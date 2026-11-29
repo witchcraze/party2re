@@ -13,38 +13,11 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
-	"github.com/witchcraze/party2re/internal/collection"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/lottery"
 )
-
-type testLegendInductor struct {
-	err   error
-	calls []string
-}
-
-func (l *testLegendInductor) RecordLegend(ctx context.Context, category, characterID string) error {
-	if l.err != nil {
-		return l.err
-	}
-	l.calls = append(l.calls, category+":"+characterID)
-	return nil
-}
-
-type testNewsPublisher struct {
-	err   error
-	calls []string
-}
-
-func (n *testNewsPublisher) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	if n.err != nil {
-		return n.err
-	}
-	n.calls = append(n.calls, title)
-	return nil
-}
 
 func takarakujiIsolatedDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -87,16 +60,11 @@ func TestTakarakujiDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	colSvc, err := collection.NewService(colRepo, 286, 150)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	svc, err := lottery.NewService(lotteryRepo,
 		lottery.WithCharacterRepository(charRepo),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithItemDefinitionProvider(itemCatalog),
-		lottery.WithCollectionRecorder(colSvc),
 		lottery.WithTransactionProvider(txProvider),
 	)
 	if err != nil {
@@ -267,129 +235,16 @@ func TestTakarakujiDatabaseIntegration(t *testing.T) {
 				t.Errorf("winner %s depot does not contain won prize %s", w.CharacterID, w.ItemID)
 			}
 
-			// Verify collection recording category
+			// Verify prize delivery does not record item collection (takarakuzi.cgi:237).
 			colEntries, err := colRepo.GetItemCollection(ctx, w.CharacterID, "")
 			if err != nil {
 				t.Errorf("failed getting collection for winner %s: %v", w.CharacterID, err)
 			}
-			foundCol := false
-			for _, ce := range colEntries {
-				if ce.ItemID == w.ItemID {
-					foundCol = true
-					if ce.Category == "takarakuji" {
-						t.Errorf("winner %s prize %s recorded with invalid category takarakuji", w.CharacterID, w.ItemID)
-					}
-					def, err := itemCatalog.FindByID(w.ItemID)
-					if err == nil {
-						wantCat := coreitem.LegacyCollectionCategory(def.LegacyHandKind())
-						if ce.Category != wantCat {
-							t.Errorf("winner %s prize %s recorded with wrong category %s; want %s", w.CharacterID, w.ItemID, ce.Category, wantCat)
-						}
-					}
-				}
-			}
-			if !foundCol {
-				t.Errorf("winner %s depot prize %s was not found in collection", w.CharacterID, w.ItemID)
+			if len(colEntries) != 0 {
+				t.Errorf("winner %s depot prize %s must not record collection before withdrawal, got %+v", w.CharacterID, w.ItemID, colEntries)
 			}
 		}
 	}
-
-	t.Run("Mandatory Induction Failure Causes Full Takarakuji Draw Rollback", func(t *testing.T) {
-		subDB := takarakujiIsolatedDB(t)
-
-		subLotteryRepo, err := database.NewLotteryRepository(subDB)
-		if err != nil {
-			t.Fatal(err)
-		}
-		subCharRepo, err := database.NewCharacterRepository(subDB)
-		if err != nil {
-			t.Fatal(err)
-		}
-		subDepotRepo, err := database.NewDepotRepository(subDB)
-		if err != nil {
-			t.Fatal(err)
-		}
-		subTxProvider := database.NewTransactionProvider(subDB)
-
-		inductor := &testLegendInductor{err: errors.New("takarakuji mandatory legend failure")}
-		newsPub := &testNewsPublisher{}
-
-		subColRepo, err := database.NewCollectionRepository(subDB)
-		if err != nil {
-			t.Fatal(err)
-		}
-		subColSvc, err := collection.NewService(subColRepo, 180, 1,
-			collection.WithLegendInductor(inductor),
-			collection.WithNewsPublisher(newsPub),
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		testSvc, err := lottery.NewService(subLotteryRepo,
-			lottery.WithCharacterRepository(subCharRepo),
-			lottery.WithDepotRepository(subDepotRepo),
-			lottery.WithItemDefinitionProvider(itemCatalog),
-			lottery.WithTransactionProvider(subTxProvider),
-			lottery.WithCollectionRecorder(subColSvc),
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		status, err := testSvc.GetTakarakujiStatus(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := subDB.ExecContext(ctx, "UPDATE takarakuji_rounds SET prize_1_item_id = 'item-001', prize_2_item_id = 'item-002', prize_3_item_id = 'item-003' WHERE round_id = ?", status.RoundID); err != nil {
-			t.Fatal(err)
-		}
-
-		for i := 1; i <= 20; i++ {
-			c, err := database.CreateTestCharacterWithFunds(ctx, subDB, fmt.Sprintf("TkRollbackBuyer%d_%d", i, time.Now().UnixNano()), 50000)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = testSvc.BuyTakarakujiTicket(ctx, c.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-
-		drawTime := status.DrawDate
-		_, err = testSvc.DrawTakarakuji(ctx, drawTime)
-		if err == nil {
-			t.Fatal("expected DrawTakarakuji to fail when collection induction fails")
-		}
-
-		var isDrawn bool
-		err = subDB.QueryRowContext(ctx, "SELECT is_drawn FROM takarakuji_rounds WHERE round_id = ?", status.RoundID).Scan(&isDrawn)
-		if err != nil || isDrawn {
-			t.Errorf("round in DB is_drawn = %v; want false (err=%v)", isDrawn, err)
-		}
-		tickets, err := subLotteryRepo.ListRoundTakarakujiTickets(ctx, status.RoundID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, tk := range tickets {
-			if tk.WonRank != 0 || tk.WonItemID != nil {
-				t.Errorf("ticket %s has won_rank=%d, won_item=%v; want un-won", tk.ID, tk.WonRank, tk.WonItemID)
-			}
-		}
-
-		inductor.err = nil
-		res, err := testSvc.DrawTakarakuji(ctx, drawTime)
-		if err != nil {
-			t.Fatalf("expected DrawTakarakuji to succeed after resolving inductor failure, got: %v", err)
-		}
-		if len(res.Winners) < 3 {
-			t.Errorf("expected at least 3 winners, got %d", len(res.Winners))
-		}
-		err = subDB.QueryRowContext(ctx, "SELECT is_drawn FROM takarakuji_rounds WHERE round_id = ?", status.RoundID).Scan(&isDrawn)
-		if err != nil || !isDrawn {
-			t.Errorf("round in DB is_drawn = %v; want true (err=%v)", isDrawn, err)
-		}
-	})
 }
 
 // TestTakarakujiDatabaseIsolation_SharedDataPreserved verifies that running Takarakuji
@@ -464,21 +319,12 @@ func TestTakarakujiDatabaseIsolation_SharedDataPreserved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	isoColRepo, err := database.NewCollectionRepository(isolatedDB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	isoColSvc, err := collection.NewService(isoColRepo, 286, 150)
-	if err != nil {
-		t.Fatal(err)
-	}
 	isoTxProvider := database.NewTransactionProvider(isolatedDB)
 
 	isoSvc, err := lottery.NewService(isoLotteryRepo,
 		lottery.WithCharacterRepository(isoCharRepo),
 		lottery.WithDepotRepository(isoDepotRepo),
 		lottery.WithItemDefinitionProvider(isoItemCatalog),
-		lottery.WithCollectionRecorder(isoColSvc),
 		lottery.WithTransactionProvider(isoTxProvider),
 	)
 	if err != nil {
@@ -770,14 +616,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 	})
 
 	t.Run("Does Not Record Collection on Hand or Depot Delivery", func(t *testing.T) {
-		inductor := &testLegendInductor{err: errors.New("collection must not be triggered by PlayRaffle")}
 		colRepo, err := database.NewCollectionRepository(db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		colSvc, err := collection.NewService(colRepo, 180, 1,
-			collection.WithLegendInductor(inductor),
-		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -789,7 +628,6 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 			lottery.WithDepotRepository(depotRepo),
 			lottery.WithItemDefinitionProvider(itemCatalog),
 			lottery.WithTransactionProvider(txProvider),
-			lottery.WithCollectionRecorder(colSvc),
 		)
 		if err != nil {
 			t.Fatal(err)

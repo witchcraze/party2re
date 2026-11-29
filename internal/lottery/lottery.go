@@ -68,10 +68,6 @@ type CharacterRepository interface {
 	Update(ctx context.Context, value corecharacter.Character) error
 }
 
-type CollectionRecorder interface {
-	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
-}
-
 // DeliveryNotifier records a recipient Home delivery notice inside the caller's transaction.
 type DeliveryNotifier interface {
 	AddDeliveryNotice(ctx context.Context, characterID, noticeType, message string) error
@@ -93,15 +89,14 @@ func (realClock) Now() time.Time {
 
 // Service provides high-level lottery and raffle operations.
 type Service struct {
-	repo               Repository
-	inventoryRepo      InventoryRepository
-	depotRepo          DepotRepository
-	charRepo           CharacterRepository
-	itemDefProvider    ItemDefinitionProvider
-	collectionRecorder CollectionRecorder
-	deliveryNotifier   DeliveryNotifier
-	txProvider         TransactionProvider
-	clock              Clock
+	repo             Repository
+	inventoryRepo    InventoryRepository
+	depotRepo        DepotRepository
+	charRepo         CharacterRepository
+	itemDefProvider  ItemDefinitionProvider
+	deliveryNotifier DeliveryNotifier
+	txProvider       TransactionProvider
+	clock            Clock
 }
 
 type Option func(*Service)
@@ -120,10 +115,6 @@ func WithCharacterRepository(r CharacterRepository) Option {
 
 func WithItemDefinitionProvider(p ItemDefinitionProvider) Option {
 	return func(s *Service) { s.itemDefProvider = p }
-}
-
-func WithCollectionRecorder(r CollectionRecorder) Option {
-	return func(s *Service) { s.collectionRecorder = r }
 }
 
 // WithDeliveryNotifier enables Home delivery notices for delivered takarakuji prizes.
