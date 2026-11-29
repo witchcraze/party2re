@@ -538,7 +538,7 @@ type hookSnapshotCache struct {
 	failSet   func(call int, rankingType ranking.RankingType) error
 }
 
-func (h *hookSnapshotCache) Set(ctx context.Context, rankingType ranking.RankingType, snapshot ranking.RankingSnapshot, ttl time.Duration, mode ranking.CacheWriteMode) (bool, error) {
+func (h *hookSnapshotCache) beforeSet(rankingType ranking.RankingType, snapshot ranking.RankingSnapshot) error {
 	h.mu.Lock()
 	h.setCalls++
 	call := h.setCalls
@@ -550,14 +550,12 @@ func (h *hookSnapshotCache) Set(ctx context.Context, rankingType ranking.Ranking
 		hook(rankingType, snapshot)
 	}
 	if fail != nil {
-		if err := fail(call, rankingType); err != nil {
-			return false, err
-		}
+		return fail(call, rankingType)
 	}
-	return h.mockSnapshotCache.Set(ctx, rankingType, snapshot, ttl, mode)
+	return nil
 }
 
-func (h *hookSnapshotCache) SetPair(ctx context.Context, pair ranking.SnapshotPair, ttl time.Duration, mode ranking.CacheWriteMode) (bool, error) {
+func (h *hookSnapshotCache) beforeSetPair(pair ranking.SnapshotPair, mode ranking.CacheWriteMode) error {
 	h.mu.Lock()
 	h.setCalls++
 	call := h.setCalls
@@ -569,11 +567,37 @@ func (h *hookSnapshotCache) SetPair(ctx context.Context, pair ranking.SnapshotPa
 		hook(pair, mode)
 	}
 	if fail != nil {
-		if err := fail(call, pair.Leader.RankingType); err != nil {
-			return false, err
-		}
+		return fail(call, pair.Leader.RankingType)
+	}
+	return nil
+}
+
+func (h *hookSnapshotCache) Set(ctx context.Context, rankingType ranking.RankingType, snapshot ranking.RankingSnapshot, ttl time.Duration, mode ranking.CacheWriteMode) (bool, error) {
+	if err := h.beforeSet(rankingType, snapshot); err != nil {
+		return false, err
+	}
+	return h.mockSnapshotCache.Set(ctx, rankingType, snapshot, ttl, mode)
+}
+
+func (h *hookSnapshotCache) SetIfUnchanged(ctx context.Context, rankingType ranking.RankingType, snapshot ranking.RankingSnapshot, ttl time.Duration, expectedRaw string) (bool, error) {
+	if err := h.beforeSet(rankingType, snapshot); err != nil {
+		return false, err
+	}
+	return h.mockSnapshotCache.SetIfUnchanged(ctx, rankingType, snapshot, ttl, expectedRaw)
+}
+
+func (h *hookSnapshotCache) SetPair(ctx context.Context, pair ranking.SnapshotPair, ttl time.Duration, mode ranking.CacheWriteMode) (bool, error) {
+	if err := h.beforeSetPair(pair, mode); err != nil {
+		return false, err
 	}
 	return h.mockSnapshotCache.SetPair(ctx, pair, ttl, mode)
+}
+
+func (h *hookSnapshotCache) SetPairIfUnchanged(ctx context.Context, pair ranking.SnapshotPair, ttl time.Duration, expectedRaw string) (bool, error) {
+	if err := h.beforeSetPair(pair, ranking.CacheWriteBackfill); err != nil {
+		return false, err
+	}
+	return h.mockSnapshotCache.SetPairIfUnchanged(ctx, pair, ttl, expectedRaw)
 }
 
 func TestPairedBoards_DelayedBackfillDoesNotSplitOrRevertUpdatedPair(t *testing.T) {

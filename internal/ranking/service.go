@@ -240,52 +240,6 @@ func (s *Service) publishPairSnapshots(ctx context.Context, pair boardPairSpec, 
 	s.storeRefreshedCache(pairCacheKey(pair), pairData, 0, laterTime(leader.snapshot.CalculatedAt, dependent.snapshot.CalculatedAt))
 }
 
-type loadedSnapshot struct {
-	data         any
-	total        int
-	calculatedAt time.Time
-}
-
-func decodePairSnapshot(pair boardPairSpec, sp SnapshotPair) (pairCacheData, time.Time, error) {
-	if sp.Leader.SnapshotData == "" {
-		return pairCacheData{}, time.Time{}, fmt.Errorf("decode ranking snapshot %s: empty snapshot_data", pair.leaderType)
-	}
-	if sp.Dependent.SnapshotData == "" {
-		return pairCacheData{}, time.Time{}, fmt.Errorf("decode ranking snapshot %s: empty snapshot_data", pair.dependentType)
-	}
-	leaderRaw, err := unmarshalSnapshotData(pair.leaderType, sp.Leader.SnapshotData)
-	if err != nil {
-		return pairCacheData{}, time.Time{}, fmt.Errorf("decode ranking snapshot %s: %w", pair.leaderType, err)
-	}
-	depRaw, err := unmarshalSnapshotData(pair.dependentType, sp.Dependent.SnapshotData)
-	if err != nil {
-		return pairCacheData{}, time.Time{}, fmt.Errorf("decode ranking snapshot %s: %w", pair.dependentType, err)
-	}
-	leaderList, ok := leaderRaw.([]CharacterRankingEntry)
-	if !ok {
-		return pairCacheData{}, time.Time{}, fmt.Errorf("unexpected snapshot data type %T for %s", leaderRaw, pair.leaderType)
-	}
-	depList, ok := depRaw.([]CharacterRankingEntry)
-	if !ok {
-		return pairCacheData{}, time.Time{}, fmt.Errorf("unexpected snapshot data type %T for %s", depRaw, pair.dependentType)
-	}
-	return pairCacheData{
-		leader:         leaderList,
-		leaderTotal:    sp.Leader.TotalCount,
-		leaderCalc:     sp.Leader.CalculatedAt,
-		dependent:      depList,
-		dependentTotal: sp.Dependent.TotalCount,
-		dependentCalc:  sp.Dependent.CalculatedAt,
-	}, laterTime(sp.Leader.CalculatedAt, sp.Dependent.CalculatedAt), nil
-}
-
-func extractPairBoard(data pairCacheData, pair boardPairSpec, t RankingType) (any, int, time.Time) {
-	if t == pair.leaderType {
-		return data.leader, data.leaderTotal, data.leaderCalc
-	}
-	return data.dependent, data.dependentTotal, data.dependentCalc
-}
-
 func (s *Service) getOrLoadSnapshot(ctx context.Context, t RankingType) (any, int, time.Time, error) {
 	if pair, ok := exclusionPairFor(t); ok {
 		return s.getOrLoadPairSnapshot(ctx, pair, t)
@@ -312,15 +266,20 @@ func (s *Service) getOrLoadPairSnapshot(ctx context.Context, pair boardPairSpec,
 		// Capture refresh sequence before checking external stores so a concurrent refresh wins.
 		_, seqBefore, _ := s.readFreshCache(key)
 
+		var failedRaw string
 		if s.valkeyCache != nil {
-			if sp, found, err := s.valkeyCache.GetPair(ctx, pair.leaderType, pair.dependentType); err == nil && found {
-				if pairData, updatedAt, err := decodePairSnapshot(pair, sp); err == nil {
-					stored := s.storeBackfillCache(key, seqBefore, pairData, 0, updatedAt)
-					if pd, ok := stored.data.(pairCacheData); ok {
-						return pd, nil
+			sp, raw, found, err := s.getPairFromCache(ctx, pair.leaderType, pair.dependentType)
+			if err == nil {
+				if found {
+					if pairData, updatedAt, decErr := decodePairSnapshot(pair, sp); decErr == nil {
+						stored := s.storeBackfillCache(key, seqBefore, pairData, 0, updatedAt)
+						if pd, ok := stored.data.(pairCacheData); ok {
+							return pd, nil
+						}
+						return pairData, nil
 					}
-					return pairData, nil
 				}
+				failedRaw = raw
 			}
 		}
 
@@ -341,7 +300,7 @@ func (s *Service) getOrLoadPairSnapshot(ctx context.Context, pair boardPairSpec,
 		}
 
 		if s.valkeyCache != nil {
-			written, setErr := s.valkeyCache.SetPair(ctx, sp, s.cacheTTL, CacheWriteBackfill)
+			written, setErr := s.backfillPairToCache(ctx, sp, failedRaw)
 			if setErr == nil && !written {
 				if reloaded, found, getErr := s.valkeyCache.GetPair(ctx, pair.leaderType, pair.dependentType); getErr == nil && found {
 					if newerData, newerUpdatedAt, decErr := decodePairSnapshot(pair, reloaded); decErr == nil {
@@ -387,16 +346,21 @@ func (s *Service) getOrLoadSingleSnapshot(ctx context.Context, t RankingType) (a
 
 		_, seqBefore, _ := s.readFreshCache(key)
 
+		var failedRaw string
 		if s.valkeyCache != nil {
-			if snap, found, err := s.valkeyCache.Get(ctx, t); err == nil && found && snap.SnapshotData != "" {
-				if data, err := unmarshalSnapshotData(t, snap.SnapshotData); err == nil {
-					stored := s.storeBackfillCache(key, seqBefore, data, snap.TotalCount, snap.CalculatedAt)
-					return loadedSnapshot{
-						data:         stored.data,
-						total:        stored.total,
-						calculatedAt: stored.updatedAt,
-					}, nil
+			snap, raw, found, err := s.getSingleFromCache(ctx, t)
+			if err == nil {
+				if found && snap.SnapshotData != "" {
+					if data, decErr := unmarshalSnapshotData(t, snap.SnapshotData); decErr == nil {
+						stored := s.storeBackfillCache(key, seqBefore, data, snap.TotalCount, snap.CalculatedAt)
+						return loadedSnapshot{
+							data:         stored.data,
+							total:        stored.total,
+							calculatedAt: stored.updatedAt,
+						}, nil
+					}
 				}
+				failedRaw = raw
 			}
 		}
 
@@ -412,7 +376,7 @@ func (s *Service) getOrLoadSingleSnapshot(ctx context.Context, t RankingType) (a
 		calcAt := snap.CalculatedAt
 
 		if s.valkeyCache != nil {
-			written, setErr := s.valkeyCache.Set(ctx, t, snap, s.cacheTTL, CacheWriteBackfill)
+			written, setErr := s.backfillSingleToCache(ctx, t, snap, failedRaw)
 			if setErr == nil && !written {
 				if reloaded, found, getErr := s.valkeyCache.Get(ctx, t); getErr == nil && found && reloaded.SnapshotData != "" {
 					if newerData, decErr := unmarshalSnapshotData(t, reloaded.SnapshotData); decErr == nil {
