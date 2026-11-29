@@ -98,13 +98,15 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		}
 	}
 
-	// A physical blow misses when hit < rand(100), even on a critical (_skill.cgi:8850),
-	// so the leader's hit is raised past the roll; the rival has no agility to dodge.
+	// A blow can miss on the hit roll or the target's agility, even on a critical;
+	// only weapon 63 exempts the attacker from both (_skill.cgi:8848–8853). The
+	// run-state item leaves the leader's stats, and so kill_p, unchanged.
 	sureHit := func() {
 		a.editRun(runID, func(state map[string]any) {
 			for _, raw := range state["battle"].(map[string]any)["actors"].([]any) {
 				if actor := raw.(map[string]any); actor["ID"] == leader {
-					actor["hit"] = 100
+					items, _ := actor["ItemDefinitionIDs"].([]any)
+					actor["ItemDefinitionIDs"] = append(items, "weapon-63")
 				}
 			}
 		})
