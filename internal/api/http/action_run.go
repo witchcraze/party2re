@@ -227,6 +227,8 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	return out
 }
 
+const runBusyCode = "RUN_BUSY"
+
 func runRejection(err error) (int, ErrorDetail) {
 	if status, detail := adventureActionRejection(err); status != 0 {
 		return status, detail
@@ -251,7 +253,7 @@ func runRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, runhost.ErrCooldown):
 		return conflict("RUN_COOLDOWN", "まだ行動することはできません")
 	case errors.Is(err, runhost.ErrBusy), errors.Is(err, party.ErrMemberBusy), errors.Is(err, party.ErrAlreadyInParty):
-		return conflict("RUN_BUSY", "A participant has unfinished work.")
+		return conflict(runBusyCode, "A participant has unfinished work.")
 	case errors.Is(err, runhost.ErrForbidden), errors.Is(err, runhost.ErrNotParticipant), errors.Is(err, party.ErrNotPartyLeader), errors.Is(err, party.ErrCharacterNotInParty), errors.Is(err, adventure.ErrLeaderOnly):
 		return http.StatusForbidden, ErrorDetail{Code: "RUN_FORBIDDEN", Message: "This character cannot perform that run command."}
 	case errors.Is(err, runhost.ErrNotFound), errors.Is(err, party.ErrNotFound):

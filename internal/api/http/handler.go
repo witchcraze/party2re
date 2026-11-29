@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/ratelimit"
 	"github.com/witchcraze/party2re/internal/rescue"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/shop"
 )
 
@@ -503,24 +504,7 @@ func (h *Handler) handleDeletePlayerMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req deletePlayerRequest
-	if !decodeOptionalJSON(w, r, &req) {
-		return
-	}
-
-	if err := h.players.DeleteAccount(r.Context(), player.ID, req.Password); err != nil {
-		if errors.Is(err, coreplayer.ErrAuthentication) {
-			writeError(w, http.StatusUnauthorized, errors.New("invalid password"))
-			return
-		}
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, map[string]any{
-		"deleted":   true,
-		"player_id": player.ID,
-	})
+	h.deletePlayerAccount(w, r, player.ID)
 }
 
 func (h *Handler) handleDeletePlayerByID(w http.ResponseWriter, r *http.Request) {
@@ -540,17 +524,24 @@ func (h *Handler) handleDeletePlayerByID(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	h.deletePlayerAccount(w, r, targetID)
+}
+
+func (h *Handler) deletePlayerAccount(w http.ResponseWriter, r *http.Request, targetID string) {
 	var req deletePlayerRequest
 	if !decodeOptionalJSON(w, r, &req) {
 		return
 	}
 
 	if err := h.players.DeleteAccount(r.Context(), targetID, req.Password); err != nil {
-		if errors.Is(err, coreplayer.ErrAuthentication) {
+		switch {
+		case errors.Is(err, coreplayer.ErrAuthentication):
 			writeError(w, http.StatusUnauthorized, errors.New("invalid password"))
-			return
+		case errors.Is(err, coreplayer.ErrPlayerNotFound):
+			writeError(w, http.StatusNotFound, coreplayer.ErrPlayerNotFound)
+		default:
+			writeDeletionError(w, err)
 		}
-		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -558,6 +549,14 @@ func (h *Handler) handleDeletePlayerByID(w http.ResponseWriter, r *http.Request)
 		"deleted":   true,
 		"player_id": targetID,
 	})
+}
+
+func writeDeletionError(w http.ResponseWriter, err error) {
+	if errors.Is(err, runhost.ErrBusy) {
+		writeAppError(w, http.StatusConflict, runBusyCode, "A character has unfinished run work.")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, err)
 }
 
 // Character
@@ -632,7 +631,7 @@ func (h *Handler) handleDeleteCharacter(w http.ResponseWriter, r *http.Request) 
 				writeError(w, http.StatusNotFound, err)
 				return
 			}
-			writeError(w, http.StatusInternalServerError, err)
+			writeDeletionError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{

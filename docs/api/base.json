@@ -19197,6 +19197,24 @@
             }
           }
         }
+      },
+      "RunBusy": {
+        "description": "Deletion was blocked by unfinished run work. The error code is RUN_BUSY.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "$ref": "#/components/schemas/ActionErrorDetail"
+                }
+              },
+              "required": [
+                "error"
+              ]
+            }
+          }
+        }
       }
     }
   }

@@ -10,6 +10,24 @@
           }
         },
         "description": "Request failed"
+      },
+      "RunBusy": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "error": {
+                  "$ref": "#/components/schemas/ActionErrorDetail"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "description": "Deletion was blocked by unfinished run work. The error code is RUN_BUSY."
       }
     },
     "schemas": {
@@ -20233,43 +20251,22 @@
             "description": "Bad Request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Character not found"
           },
+          "409": {
+            "$ref": "#/components/responses/RunBusy"
+          },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           }
         },
@@ -25258,31 +25255,26 @@
             "description": "Bad Request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Player account not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/RunBusy"
+          },
           "415": {
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           }
         },
@@ -25349,37 +25341,26 @@
             "description": "Bad Request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Player account not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/RunBusy"
           },
           "415": {
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           }
         },
