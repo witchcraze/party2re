@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
 func TestValkeyRoomLock_MutualExclusion(t *testing.T) {
@@ -185,6 +186,33 @@ func TestValkeyRoomLock_Cancellation(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("WithRoomLock did not abort promptly on cancellation")
+	}
+}
+
+func TestValkeyRoomLock_AlreadyDoneContext(t *testing.T) {
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	expired, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer stop()
+
+	for name, ctx := range map[string]context.Context{"canceled": canceled, "expired": expired} {
+		t.Run(name, func(t *testing.T) {
+			client := valkeytest.NewMockClient()
+			repo, err := casino.NewValkeyRoomRepository(client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = repo.WithRoomLock(ctx, "room-done", func(context.Context) error {
+				t.Fatal("callback ran with a done context")
+				return nil
+			})
+			if !errors.Is(err, ctx.Err()) {
+				t.Fatalf("WithRoomLock returned %v, want %v", err, ctx.Err())
+			}
+			if commands := client.RecordedCommandStrings(); len(commands) != 0 {
+				t.Fatalf("unexpected Valkey commands: %v", commands)
+			}
+		})
 	}
 }
 

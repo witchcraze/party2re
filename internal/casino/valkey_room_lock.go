@@ -68,6 +68,10 @@ func (v *ValkeyRoomRepository) withAdmissionLock(ctx context.Context, roomID, ch
 }
 
 func (v *ValkeyRoomRepository) withLockKey(ctx context.Context, lockKey string, fn func(context.Context) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	token := id.New()
 	lockTTL := int64(DefaultRoomLockTTL.Seconds())
 	if lockTTL < 1 {
