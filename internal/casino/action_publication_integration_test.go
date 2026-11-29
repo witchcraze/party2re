@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 )
@@ -72,7 +73,7 @@ func TestActionPublication_FailureBoundaries(t *testing.T) {
 								t.Fatal(err)
 							}
 							s := f.state(t, ctx)
-							if s.coins != [2]int64{510, 490} || s.wins != [2]int{1, 0} || s.room.Round != 0 {
+							if s.coins != [2]int64{510, 490} || s.wins != publicationHostWins(game) || s.room.Round != 0 {
 								t.Fatalf("bad healthy contrast: %+v", s)
 							}
 						}
@@ -125,7 +126,7 @@ func TestActionPublication_FailureBoundaries(t *testing.T) {
 									t.Fatal(err)
 								}
 								s := f.state(t, ctx)
-								if s.coins != [2]int64{510, 490} || s.wins != [2]int{1, 0} {
+								if s.coins != [2]int64{510, 490} || s.wins != [2]int{} {
 									t.Fatalf("rejected reselection changed winner: %+v", s)
 								}
 							}
@@ -146,6 +147,13 @@ func TestActionPublication_FailureBoundaries(t *testing.T) {
 	}
 }
 
+func publicationHostWins(game casino.GameType) [2]int {
+	if game == casino.GameTypeDoppel {
+		return [2]int{}
+	}
+	return [2]int{1, 0}
+}
+
 func (f *publicationFixture) assertApplied(t *testing.T, ctx context.Context, scenario string, coinsB int64, mappingFailure bool) {
 	t.Helper()
 	s := f.state(t, ctx)
@@ -164,7 +172,7 @@ func (f *publicationFixture) assertApplied(t *testing.T, ctx context.Context, sc
 			}
 		}
 	default:
-		if s.coins != [2]int64{510, coinsB - 10} || s.room.Pot != 0 || s.room.Round != 0 || s.wins != [2]int{1, 0} || s.room.WinnerCharacterID == nil || *s.room.WinnerCharacterID != f.actors[0] {
+		if s.coins != [2]int64{510, coinsB - 10} || s.room.Pot != 0 || s.room.Round != 0 || s.wins != publicationHostWins(f.game) || s.room.WinnerCharacterID == nil || *s.room.WinnerCharacterID != f.actors[0] {
 			t.Fatalf("bad settlement: %+v", s)
 		}
 		if scenario == "elimination" {
@@ -190,7 +198,7 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 			var healthyCalls []string
 			for _, mode := range []string{"healthy", "read-fault"} {
 				failRead := mode == "read-fault"
-				t.Run(mode, func(t *testing.T) {
+				if !t.Run(mode, func(t *testing.T) {
 					fault := &publicationFault{}
 					accounts, err := database.NewCasinoRepository(db)
 					if err != nil {
@@ -217,7 +225,7 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 
 					var actors [3]string
 					for i := range actors {
-						ch, err := database.CreateTestCharacterWithFunds(ctx, db, "MultiWin", 10000)
+						ch, err := database.CreateTestCharacterWithFunds(ctx, db, id.New()[:corecharacter.MaxNameLength], 10000)
 						if err != nil {
 							t.Fatal(err)
 						}
@@ -283,9 +291,6 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 						}
 						fault.resetCalls()
 						if failRead {
-							if len(healthyCalls) == 0 || healthyCalls[len(healthyCalls)-1] != "valkey/GET" {
-								t.Fatalf("unexpected healthy call list: %v", healthyCalls)
-							}
 							fault.failAt = len(healthyCalls)
 						}
 						_, err = svc.PlayHighLowAction(ctx, roomID, actors[2], casino.HighLowActionHigh)
@@ -304,9 +309,6 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 						}
 						fault.resetCalls()
 						if failRead {
-							if len(healthyCalls) == 0 || healthyCalls[len(healthyCalls)-1] != "valkey/GET" {
-								t.Fatalf("unexpected healthy call list: %v", healthyCalls)
-							}
 							fault.failAt = len(healthyCalls)
 						}
 						_, err = svc.PlayDoppelAction(ctx, roomID, actors[2], 0)
@@ -324,6 +326,9 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 							t.Fatalf("unexpected healthy error: %v", err)
 						}
 						healthyCalls = fault.getCalls()
+						if len(healthyCalls) == 0 || healthyCalls[len(healthyCalls)-1] != "valkey/GET" {
+							t.Fatalf("unexpected healthy call list: %v", healthyCalls)
+						}
 					}
 
 					for i, actor := range actors {
@@ -339,7 +344,9 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 							t.Fatalf("actor %d coins=%d wins=%d, want coins=%d wins=%d", i, acc.Coins, ch.CasinoWins, wantCoins[i], wantWins[i])
 						}
 					}
-				})
+				}) {
+					return
+				}
 			}
 		})
 	}

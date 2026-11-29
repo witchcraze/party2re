@@ -68,7 +68,9 @@ func (s *Service) finalizeShowdown(txCtx context.Context, room *Room, members *[
 				room.LeaderCharacterID = primaryWinner
 			}
 		} else {
-			m.Action = "待機中"
+			if room.GameType != GameTypeHighLow {
+				m.Action = "待機中"
+			}
 			m.UpdatedAt = now
 		}
 	}

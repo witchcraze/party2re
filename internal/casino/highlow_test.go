@@ -200,6 +200,24 @@ func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
 	if p3Acc.Coins != 470 {
 		t.Errorf("P3 coins = %d, want 470", p3Acc.Coins)
 	}
+	view, err := casino.RoomSnapshotForTest(svc, ctx, roomID, p1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantActions := map[string]casino.HighLowAction{p1: casino.HighLowActionHigh, p2: casino.HighLowActionLow, p3: casino.HighLowActionCall}
+	for _, member := range view.Members {
+		if want := string(wantActions[member.CharacterID]); member.Action != want {
+			t.Errorf("%s action = %q, want %q", member.CharacterID, member.Action, want)
+		}
+	}
+	if _, err := svc.StartHighLow(ctx, roomID, p1); err != nil {
+		t.Fatal(err)
+	}
+	for _, actor := range []string{p1, p2, p3} {
+		if got := memberAction(t, roomRepo, roomID, actor); got != "" {
+			t.Errorf("%s action on restart = %q, want empty", actor, got)
+		}
+	}
 }
 
 func TestMultiplayerHighLow_TwoPlayer_LowProhibited(t *testing.T) {

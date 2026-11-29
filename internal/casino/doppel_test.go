@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 func TestParseDoppelMark(t *testing.T) {
@@ -48,7 +49,8 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
+	charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -56,6 +58,9 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 	p1 := "dp-p1"
 	p2 := "dp-p2"
 	p3 := "dp-p3"
+	for _, actor := range []string{p1, p2, p3} {
+		charRepo.chars[actor] = corecharacter.Character{ID: actor}
+	}
 
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 500}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 500}
@@ -154,6 +159,16 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 	if finalDetail.Room.LeaderCharacterID != p2 {
 		t.Errorf("expected new leader P2, got %s", finalDetail.Room.LeaderCharacterID)
 	}
+	for _, member := range finalDetail.Members {
+		if member.Action != "待機中" {
+			t.Errorf("%s action = %q, want 待機中", member.CharacterID, member.Action)
+		}
+	}
+	for actor, want := range map[string]int{p1: 0, p2: 1, p3: 0} {
+		if got := charRepo.chars[actor].CasinoWins; got != want {
+			t.Errorf("%s wins = %d, want %d", actor, got, want)
+		}
+	}
 
 	p2Acc, _ := casinoRepo.GetAccount(ctx, p2)
 	p3Acc, _ := casinoRepo.GetAccount(ctx, p3)
@@ -173,7 +188,8 @@ func TestMultiplayerDoppel_ParentWins_LeaderKept(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
+	charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,6 +197,9 @@ func TestMultiplayerDoppel_ParentWins_LeaderKept(t *testing.T) {
 	p1 := "dp-lead"
 	p2 := "dp-c1"
 	p3 := "dp-c2"
+	for _, actor := range []string{p1, p2, p3} {
+		charRepo.chars[actor] = corecharacter.Character{ID: actor}
+	}
 
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 100}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 100}
@@ -221,6 +240,9 @@ func TestMultiplayerDoppel_ParentWins_LeaderKept(t *testing.T) {
 	// P1: 100 - 10 + 30 = 120 coins!
 	if p1Acc.Coins != 120 {
 		t.Errorf("P1 coins = %d, want 120", p1Acc.Coins)
+	}
+	if got := charRepo.chars[p1].CasinoWins; got != 0 {
+		t.Errorf("parent wins = %d, want 0", got)
 	}
 }
 

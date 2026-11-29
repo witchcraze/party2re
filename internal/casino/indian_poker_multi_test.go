@@ -151,6 +151,11 @@ func TestMultiplayerIndianPoker_FullLifecycle(t *testing.T) {
 	if finalDetail.Room.WinnerCharacterID == nil || *finalDetail.Room.WinnerCharacterID != p2 {
 		t.Errorf("expected winner P2, got %v", finalDetail.Room.WinnerCharacterID)
 	}
+	for _, member := range finalDetail.Members {
+		if member.Action != "待機中" {
+			t.Errorf("%s action = %q, want 待機中", member.CharacterID, member.Action)
+		}
+	}
 
 	// P2 paid: 10 (R1) + 20 (R2) = 30 coins. P2 gets 90 pot coins.
 	// P2 balance: 500 - 30 + 90 = 560 coins!
