@@ -9,7 +9,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreitem "github.com/witchcraze/party2re/internal/core/item"
 )
 
 const (
@@ -177,23 +176,13 @@ func RollNewRoundPrizes() (prize1 string, amount1 int, prize2 string, amount2 in
 	return prize1, amount1, prize2, amount2, prize3, amount3, nil
 }
 
-func (s *Service) resolveItemInfo(itemID string) (string, string) {
-	name := itemID
-	handKind := coreitem.LegacyHandKindByID(itemID)
+func (s *Service) resolveItemName(itemID string) string {
 	if s.itemDefProvider != nil {
-		if def, err := s.itemDefProvider.FindByID(itemID); err == nil {
-			if def.Name != "" {
-				name = def.Name
-			}
-			handKind = def.LegacyHandKind()
+		if def, err := s.itemDefProvider.FindByID(itemID); err == nil && def.Name != "" {
+			return def.Name
 		}
 	}
-	return name, coreitem.LegacyCollectionCategory(handKind)
-}
-
-func (s *Service) resolveItemName(itemID string) string {
-	name, _ := s.resolveItemInfo(itemID)
-	return name
+	return itemID
 }
 
 func (s *Service) getOrCreateActiveRound(ctx context.Context, now time.Time) (TakarakujiRound, error) {

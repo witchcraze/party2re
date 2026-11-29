@@ -169,9 +169,10 @@ func (s *Service) deliverPrizeToDepot(ctx context.Context, characterID, itemID s
 	var char corecharacter.Character
 	if s.charRepo != nil {
 		c, err := s.charRepo.FindByID(ctx, characterID)
-		if err == nil {
-			char = c
+		if err != nil {
+			return err
 		}
+		char = c
 	}
 
 	dep, err := s.depotRepo.FindByCharacterIDForUpdate(ctx, characterID)
@@ -194,13 +195,6 @@ func (s *Service) deliverPrizeToDepot(ctx context.Context, characterID, itemID s
 
 	if err := s.depotRepo.Save(ctx, dep); err != nil {
 		return err
-	}
-
-	if s.collectionRecorder != nil {
-		itemName, category := s.resolveItemInfo(itemID)
-		if err := s.collectionRecorder.RecordItemDiscovered(ctx, characterID, itemID, itemName, category); err != nil {
-			return err
-		}
 	}
 
 	if s.deliveryNotifier != nil {

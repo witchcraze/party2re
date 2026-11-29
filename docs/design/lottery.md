@@ -1,8 +1,6 @@
 # Lottery Design
 
-Prize tables, prices, schedules and transport for Raffle (`party2/lib/lot.cgi`) and Takarakuji (`party2/lib/takarakuzi.cgi`) are owned by code and [OpenAPI](../api/openapi.json); prize delivery capacity is owned by [Depot delivery capacity](depot.md#delivery-capacity-by-caller).
-
-- **Collection gap ([#3110](https://github.com/witchcraze/party2re/issues/3110)):** `DrawTakarakuji` still calls `RecordItemDiscovered` by legacy hand kind on Depot delivery, whereas `party2/lib/takarakuzi.cgi:237` only calls `send_item` without `add_collection`.
+Prize tables, prices, schedules and transport for Takarakuji (`party2/lib/takarakuzi.cgi`) are owned by code and [OpenAPI](../api/openapi.json); prize delivery capacity is owned by [Depot delivery capacity](depot.md#delivery-capacity-by-caller).
 
 ## Prize lineup and winner selection
 

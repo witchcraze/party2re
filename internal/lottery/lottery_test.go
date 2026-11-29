@@ -184,9 +184,13 @@ func (m *mockInventoryRepo) Save(ctx context.Context, value coreinventory.Invent
 
 type mockCharacterRepo struct {
 	characters map[string]corecharacter.Character
+	findErr    error
 }
 
 func (m *mockCharacterRepo) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
+	if m.findErr != nil {
+		return corecharacter.Character{}, m.findErr
+	}
 	if m.characters == nil {
 		return corecharacter.Character{}, corecharacter.ErrNotFound
 	}
@@ -980,37 +984,36 @@ func TestPlayRaffle(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// Keep rolling until we hit an item win (<= 75/1000 chance) to verify depot delivery
-		hitItem := false
-		for i := 0; i < 200; i++ {
-			res, _, _, err := svc.PlayRaffle(ctx, "char-1")
-			if err != nil {
-				t.Fatalf("PlayRaffle failed: %v", err)
-			}
-			if res.Prize.ItemDefinitionID != "" {
-				hitItem = true
-				if !res.TransferredToDepot {
-					t.Errorf("expected item delivered to depot when hand occupied, got transferred_to_depot=false")
-				}
-				dp, err := depotRepo.FindByCharacterID(ctx, "char-1")
-				if err != nil {
-					t.Fatal(err)
-				}
-				found := false
-				for _, it := range dp.Items {
-					if it.DefinitionID == res.Prize.ItemDefinitionID {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected won item %s in depot, got %+v", res.Prize.ItemDefinitionID, dp.Items)
-				}
+		origReader := rand.Reader
+		// Roll 45 (5th prize item-012, 祈りの指輪), subRoll 0, plus bytes for id.New().
+		randBuf := make([]byte, 64)
+		randBuf[1] = 45
+		rand.Reader = bytes.NewReader(randBuf)
+		defer func() { rand.Reader = origReader }()
+
+		res, _, _, err := svc.PlayRaffle(ctx, "char-1")
+		if err != nil {
+			t.Fatalf("PlayRaffle failed: %v", err)
+		}
+		if res.Prize.ItemDefinitionID != "item-012" {
+			t.Fatalf("expected prize item-012, got %+v", res.Prize)
+		}
+		if !res.TransferredToDepot {
+			t.Fatalf("expected item delivered to depot when hand occupied, got transferred_to_depot=false")
+		}
+		dp, err := depotRepo.FindByCharacterID(ctx, "char-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, it := range dp.Items {
+			if it.DefinitionID == res.Prize.ItemDefinitionID {
+				found = true
 				break
 			}
 		}
-		if !hitItem {
-			t.Log("Note: did not hit item win in 200 trials (random test)")
+		if !found {
+			t.Fatalf("expected won item %s in depot, got %+v", res.Prize.ItemDefinitionID, dp.Items)
 		}
 	})
 
@@ -1108,269 +1111,58 @@ func TestPlayRaffle(t *testing.T) {
 	})
 }
 
-type mockCollectionRecord struct {
-	characterID string
-	itemID      string
-	itemName    string
-	category    string
-}
-
-type mockCollectionRecorder struct {
-	records []mockCollectionRecord
-	err     error
-}
-
-func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error {
-	if m.err != nil {
-		return m.err
-	}
-	m.records = append(m.records, mockCollectionRecord{
-		characterID: characterID,
-		itemID:      itemID,
-		itemName:    itemName,
-		category:    category,
-	})
-	return nil
-}
-
-func TestDrawTakarakuji_CollectionCategories(t *testing.T) {
-	jst := time.FixedZone("JST", 9*60*60)
-	drawTime := time.Date(2026, 9, 11, 0, 0, 0, 0, jst)
-
-	activeRound := lottery.TakarakujiRound{
-		RoundID:      1,
-		DrawDate:     drawTime,
-		IsDrawn:      false,
-		Prize1ItemID: "item-129",
-		Prize1Amount: 1,
-		Prize2ItemID: "weapon-40",
-		Prize2Amount: 1,
-		Prize3ItemID: "armor-40",
-		Prize3Amount: 1,
-	}
-
-	tickets := make([]lottery.TakarakujiTicket, 20)
-	for i := 0; i < 20; i++ {
-		tickets[i] = lottery.TakarakujiTicket{
-			ID:          fmt.Sprintf("t-%d", i+1),
-			RoundID:     1,
-			CharacterID: fmt.Sprintf("char-%d", i+1),
-		}
-	}
-
-	repo := &mockLotteryRepo{
-		getActiveTakarakujiRoundFn: func(ctx context.Context) (lottery.TakarakujiRound, error) {
-			return activeRound, nil
-		},
-		listRoundTakarakujiTicketsFn: func(ctx context.Context, roundID int) ([]lottery.TakarakujiTicket, error) {
-			return tickets, nil
-		},
-		settleTakarakujiRoundFn: func(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []lottery.TakarakujiTicket) error {
-			return nil
-		},
-		createTakarakujiRoundFn: func(ctx context.Context, round lottery.TakarakujiRound) (lottery.TakarakujiRound, error) {
-			round.RoundID = 2
-			return round, nil
-		},
-	}
-
-	depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
-	recorder := &mockCollectionRecorder{}
-
-	itemDefs := &mockItemDefProvider{
-		names: map[string]string{
-			"item-129":  "神の錬金レシピ",
-			"weapon-40": "流銀の剣",
-			"armor-40":  "流銀の鎧",
-		},
-	}
-
-	svc, err := lottery.NewService(repo,
-		lottery.WithDepotRepository(depotRepo),
-		lottery.WithItemDefinitionProvider(itemDefs),
-		lottery.WithCollectionRecorder(recorder),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	result, err := svc.DrawTakarakuji(context.Background(), drawTime)
-	if err != nil {
-		t.Fatalf("DrawTakarakuji failed: %v", err)
-	}
-
-	if len(result.Winners) != 3 {
-		t.Fatalf("expected 3 winners, got %d", len(result.Winners))
-	}
-
-	// Verify recorder captured real winners with appropriate categories
-	if len(recorder.records) == 0 {
-		t.Fatal("expected at least one collection recording for real winners")
-	}
-
-	catCounts := make(map[string]int)
-	for _, rec := range recorder.records {
-		catCounts[rec.category]++
-		if rec.category == "takarakuji" {
-			t.Errorf("item %s was recorded with invalid category %q (must be weapon, armor, or item)", rec.itemID, rec.category)
-		}
-		switch rec.itemID {
-		case "weapon-40":
-			if rec.category != "weapon" {
-				t.Errorf("weapon-40 category = %q; want weapon", rec.category)
-			}
-		case "armor-40":
-			if rec.category != "armor" {
-				t.Errorf("armor-40 category = %q; want armor", rec.category)
-			}
-		case "item-129":
-			if rec.category != "item" {
-				t.Errorf("item-129 category = %q; want item", rec.category)
-			}
-		}
-	}
-
-	if catCounts["weapon"] != 1 {
-		t.Errorf("expected 1 weapon recording, got %d", catCounts["weapon"])
-	}
-	if catCounts["armor"] != 1 {
-		t.Errorf("expected 1 armor recording, got %d", catCounts["armor"])
-	}
-	if catCounts["item"] != 1 {
-		t.Errorf("expected 1 item recording, got %d", catCounts["item"])
-	}
-	if catCounts["takarakuji"] != 0 {
-		t.Errorf("expected 0 takarakuji recordings, got %d", catCounts["takarakuji"])
-	}
-}
-
-func TestPlayRaffle_DoesNotRecordCollection(t *testing.T) {
-	cases := []struct {
-		name               string
-		occupiedHand       bool
-		wantDepot          bool
-		collectionErrOnHit error
-	}{
-		{
-			name:               "Empty hand delivers to inventory without recording collection",
-			occupiedHand:       false,
-			wantDepot:          false,
-			collectionErrOnHit: errors.New("collection recorder must not be called"),
-		},
-		{
-			name:               "Occupied hand delivers to depot without recording collection",
-			occupiedHand:       true,
-			wantDepot:          true,
-			collectionErrOnHit: errors.New("collection recorder must not be called"),
-		},
-	}
-
-	catalog, err := coreitem.DefaultCatalog()
-	if err != nil {
-		t.Fatalf("DefaultCatalog failed: %v", err)
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			invRepo := &mockInventoryRepo{}
-			if tc.occupiedHand {
-				existing, err := coreitem.NewInstance("item-001", 1)
-				if err != nil {
-					t.Fatal(err)
-				}
-				invRepo.inventories = map[string]coreinventory.Inventory{
-					"char-1": {CharacterID: "char-1", Items: []coreitem.Instance{existing}},
-				}
-			}
-
-			origReader := rand.Reader
-			// Roll 45 (5th prize item-012, 祈りの指輪, SlotAccessory), subRoll 0, plus bytes for id.New().
-			randBuf := make([]byte, 64)
-			randBuf[1] = 45
-			rand.Reader = bytes.NewReader(randBuf)
-			defer func() { rand.Reader = origReader }()
-
-			repo := &mockLotteryRepo{
-				getRaffleTicketsFn: func(context.Context, string) (int, error) { return 3, nil },
-				useRaffleTicketsFn: func(context.Context, string, int) (int, error) { return 0, nil },
-			}
-			charRepo := &mockCharacterRepo{
-				characters: map[string]corecharacter.Character{
-					"char-1": {ID: "char-1", JobLevel: 5},
-				},
-			}
-			depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
-			recorder := &mockCollectionRecorder{err: tc.collectionErrOnHit}
-
-			svc, err := lottery.NewService(repo,
-				lottery.WithCharacterRepository(charRepo),
-				lottery.WithInventoryRepository(invRepo),
-				lottery.WithDepotRepository(depotRepo),
-				lottery.WithItemDefinitionProvider(catalog),
-				lottery.WithCollectionRecorder(recorder),
-			)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			res, _, _, err := svc.PlayRaffle(context.Background(), "char-1")
-			if err != nil {
-				t.Fatalf("PlayRaffle failed: %v", err)
-			}
-			if res.Prize.ItemDefinitionID != "item-012" {
-				t.Fatalf("expected prize item-012, got %+v", res.Prize)
-			}
-			if res.TransferredToDepot != tc.wantDepot {
-				t.Fatalf("TransferredToDepot = %v, want %v", res.TransferredToDepot, tc.wantDepot)
-			}
-			if len(recorder.records) != 0 {
-				t.Fatalf("expected 0 collection recordings, got %+v", recorder.records)
-			}
-		})
-	}
-}
-
-func TestDrawTakarakuji_PropagatesCollectionError(t *testing.T) {
+func TestDrawTakarakuji_PropagatesCharacterLookupError(t *testing.T) {
 	origReader := rand.Reader
 	rand.Reader = bytes.NewReader(make([]byte, 1024))
 	defer func() { rand.Reader = origReader }()
 
 	jst := time.FixedZone("JST", 9*60*60)
 	drawTime := time.Date(2026, 9, 11, 0, 0, 0, 0, jst)
-	activeRound := lottery.TakarakujiRound{
-		RoundID:      1,
-		DrawDate:     drawTime,
-		Prize1ItemID: "item-129",
-		Prize1Amount: 1,
-	}
-	tickets := []lottery.TakarakujiTicket{
-		{ID: "t-1", RoundID: 1, CharacterID: "char-1"},
-	}
 	repo := &mockLotteryRepo{
 		getActiveTakarakujiRoundFn: func(ctx context.Context) (lottery.TakarakujiRound, error) {
-			return activeRound, nil
+			return lottery.TakarakujiRound{
+				RoundID:      1,
+				DrawDate:     drawTime,
+				Prize1ItemID: "item-129",
+				Prize1Amount: 1,
+			}, nil
 		},
 		listRoundTakarakujiTicketsFn: func(ctx context.Context, roundID int) ([]lottery.TakarakujiTicket, error) {
-			return tickets, nil
+			return []lottery.TakarakujiTicket{{ID: "t-1", RoundID: 1, CharacterID: "char-1"}}, nil
 		},
 	}
-	depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
-	colErr := errors.New("takarakuji collection failed")
-	recorder := &mockCollectionRecorder{err: colErr}
-	itemDefs := &mockItemDefProvider{
-		names: map[string]string{"item-129": "神の錬金レシピ"},
+
+	expandedDepot, err := depot.NewDepotWithCapacity("char-1", 10, 0, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
+	wantCapacity := expandedDepot.Capacity
+	depotRepo := &mockDepotRepo{
+		depot: map[string]depot.Depot{"char-1": expandedDepot},
+	}
+
+	findErr := errors.New("character lookup failed")
+	charRepo := &mockCharacterRepo{findErr: findErr}
+	txProv := &mockTxProvider{}
+
 	svc, err := lottery.NewService(repo,
+		lottery.WithCharacterRepository(charRepo),
 		lottery.WithDepotRepository(depotRepo),
-		lottery.WithItemDefinitionProvider(itemDefs),
-		lottery.WithCollectionRecorder(recorder),
+		lottery.WithTransactionProvider(txProv),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, err = svc.DrawTakarakuji(context.Background(), drawTime)
-	if !errors.Is(err, colErr) {
-		t.Fatalf("expected collection error %v, got: %v", colErr, err)
+	if !errors.Is(err, findErr) {
+		t.Fatalf("expected error %v, got %v", findErr, err)
+	}
+	if !txProv.rolledBack || txProv.committed {
+		t.Fatalf("expected rollback on character lookup failure: rolledBack=%v committed=%v", txProv.rolledBack, txProv.committed)
+	}
+	if got := depotRepo.depot["char-1"].Capacity; got != wantCapacity {
+		t.Fatalf("depot capacity = %d, want %d (must not be overwritten to 5)", got, wantCapacity)
 	}
 }
 
@@ -1576,68 +1368,5 @@ func TestPlayRaffle_DoesNotSendDeliveryNotice(t *testing.T) {
 	}
 	if len(notifier.notices) != 0 {
 		t.Fatalf("expected zero notices from raffle, got %+v", notifier.notices)
-	}
-}
-
-func TestDrawTakarakuji_ShieldAndAccessoryRecordAsItem(t *testing.T) {
-	jst := time.FixedZone("JST", 9*60*60)
-	drawTime := time.Date(2026, 9, 11, 0, 0, 0, 0, jst)
-
-	activeRound := lottery.TakarakujiRound{
-		RoundID:      1,
-		DrawDate:     drawTime,
-		Prize1ItemID: "item-071",
-		Prize1Amount: 1,
-		Prize2ItemID: "item-012",
-		Prize2Amount: 1,
-		Prize3ItemID: "weapon-40",
-		Prize3Amount: 1,
-	}
-	tickets := make([]lottery.TakarakujiTicket, 20)
-	for i := 0; i < 20; i++ {
-		tickets[i] = lottery.TakarakujiTicket{
-			ID:          fmt.Sprintf("t-%d", i+1),
-			RoundID:     1,
-			CharacterID: fmt.Sprintf("char-%d", i+1),
-		}
-	}
-
-	repo := &mockLotteryRepo{
-		getActiveTakarakujiRoundFn:   func(context.Context) (lottery.TakarakujiRound, error) { return activeRound, nil },
-		listRoundTakarakujiTicketsFn: func(context.Context, int) ([]lottery.TakarakujiTicket, error) { return tickets, nil },
-		createTakarakujiRoundFn:      func(_ context.Context, r lottery.TakarakujiRound) (lottery.TakarakujiRound, error) { return r, nil },
-	}
-	catalog, err := coreitem.DefaultCatalog()
-	if err != nil {
-		t.Fatalf("DefaultCatalog failed: %v", err)
-	}
-	depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
-	recorder := &mockCollectionRecorder{}
-
-	svc, err := lottery.NewService(repo,
-		lottery.WithDepotRepository(depotRepo),
-		lottery.WithItemDefinitionProvider(catalog),
-		lottery.WithCollectionRecorder(recorder),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := svc.DrawTakarakuji(context.Background(), drawTime); err != nil {
-		t.Fatalf("DrawTakarakuji failed: %v", err)
-	}
-
-	got := make(map[string]string, len(recorder.records))
-	for _, rec := range recorder.records {
-		got[rec.itemID] = rec.category
-	}
-	for itemID, wantCat := range map[string]string{
-		"item-071":  "item",
-		"item-012":  "item",
-		"weapon-40": "weapon",
-	} {
-		if got[itemID] != wantCat {
-			t.Errorf("%s category = %q, want %q", itemID, got[itemID], wantCat)
-		}
 	}
 }

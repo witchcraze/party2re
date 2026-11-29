@@ -227,9 +227,6 @@ func newMiscServices(
 	if core.txProvider != nil {
 		lotOpts = append(lotOpts, lottery.WithTransactionProvider(core.txProvider))
 	}
-	if collectionService != nil {
-		lotOpts = append(lotOpts, lottery.WithCollectionRecorder(collectionService))
-	}
 	if soc.home != nil {
 		lotOpts = append(lotOpts, lottery.WithDeliveryNotifier(soc.home))
 	}
