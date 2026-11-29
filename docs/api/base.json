@@ -19063,6 +19063,13 @@
           },
           "select_params": {
             "$ref": "#/components/schemas/SelectedSceneSubject"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "challenge"
+            ],
+            "description": "challenge for a Challenge room; omitted for an Adventure Party."
           }
         },
         "required": [

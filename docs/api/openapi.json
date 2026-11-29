@@ -14700,6 +14700,13 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "description": "challenge for a Challenge room; omitted for an Adventure Party.",
+            "enum": [
+              "challenge"
+            ],
+            "type": "string"
+          },
           "leader_character_id": {
             "type": "string"
           },
