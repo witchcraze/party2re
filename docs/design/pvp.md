@@ -4,7 +4,7 @@ The Colosseum reconstructs `party2/lib/vs_player.cgi` and `party2/lib/quest.cgi:
 
 ## Rules and Open Gaps
 
-- **`@きっく` (`pvp_kick`):** kicked members' bets remain in `prize_pool` (`_skill.cgi:796–837`; revisiting bet refund is tracked in [#2586](https://github.com/witchcraze/party2re/issues/2586)).
+- **`@きっく` (`pvp_kick`) — Decision (#2586):** keep legacy forfeiture. A kicked member's bet stays in `prize_pool` (`_skill.cgi:796–837`), unlike the pre-start `@にげる` refund (`_battle.cgi:1230–1234`).
 - **Inactivity (`quest.cgi:86–91,172–184`, `_battle.cgi:453–461`):**
   - **Non-obvious legacy behavior:** `quest.cgi:928–1079` (`add_member`) writes join messages to `$logdir/quest.cgi` rather than the room's `log.cgi`, so joining does not refresh the inactivity clock.
   - **Decision (#2343):** GET stays read-only, so the scheduled worker sweeps overdue rooms in place of legacy's cleanup on every quest-list view (`quest.cgi:80–91`); mutating accesses still time out a room they reach first. Gap: the sleep hour counts from cleanup, not from each member's last save as `sleep.cgi:19` does ([#2987](https://github.com/witchcraze/party2re/issues/2987)).
