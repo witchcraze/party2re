@@ -126,24 +126,42 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 	}
 }
 
-type questTierStub struct{ ChallengeService }
+type questTierStub struct {
+	ChallengeService
+	gotJobLevel *int
+	available   []challenge.ChallengeTier
+}
 
 func (questTierStub) ListTiers() []challenge.ChallengeTier {
 	return []challenge.ChallengeTier{{ID: "novice", Name: "Novice"}}
+}
+
+func (s questTierStub) AvailableTiers(jobLevel int) []challenge.ChallengeTier {
+	if s.gotJobLevel != nil {
+		*s.gotJobLevel = jobLevel
+	}
+	if s.available != nil {
+		return s.available
+	}
+	return s.ListTiers()
 }
 
 // The ＠チャレンジ form (quest.cgi:418–429) creates a stage-fixed Challenge
 // room; the stage, not the client, sets its cap and join condition.
 func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+	f.char.JobLevel = 4
 	lobbies := &partyLobbyStub{}
-	h, quest := questRouter(t, f, store, lobbies, WithChallenge(questTierStub{}))
+	gotJobLevel := -1
+	tiers := []challenge.ChallengeTier{{ID: "0", Name: "最弱逆襲"}, {ID: "1", Name: "怒羊牧場"}}
+	h, quest := questRouter(t, f, store, lobbies, WithChallenge(questTierStub{gotJobLevel: &gotJobLevel, available: tiers}))
 	router := h.Router()
 	store.selection = quest
 	status, obs := navigationGET(t, router)
 	data := decodeSceneData[QuestSceneData](t, obs)
-	if status != 200 || len(data.ChallengeStages) != 1 || data.ChallengeStages[0] != (QuestStage{ID: "novice", Name: "Novice"}) || !slices.Contains(actionIDs(obs.AvailableActions), "challenge_create") || !slices.Contains(actionIDs(obs.AvailableActions), "challenge_start") {
-		t.Fatalf("quest scene: %d %+v %v", status, data.ChallengeStages, actionIDs(obs.AvailableActions))
+	wantStages := []QuestStage{{ID: "0", Name: "最弱逆襲"}, {ID: "1", Name: "怒羊牧場"}}
+	if status != 200 || gotJobLevel != 4 || !slices.Equal(data.ChallengeStages, wantStages) || !slices.Contains(actionIDs(obs.AvailableActions), "challenge_create") || !slices.Contains(actionIDs(obs.AvailableActions), "challenge_start") {
+		t.Fatalf("quest scene: %d job=%d %+v %v", status, gotJobLevel, data.ChallengeStages, actionIDs(obs.AvailableActions))
 	}
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":18,"password":"pw"}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"create/hero/T/3/18/0//pw/challenge"}) {
 		t.Fatalf("create: %d %s %v", status, raw, lobbies.calls)

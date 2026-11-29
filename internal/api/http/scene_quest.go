@@ -111,10 +111,10 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 	for _, st := range available {
 		stages = append(stages, QuestStage{ID: st.ID, Name: st.Name})
 	}
-	// The ＠チャレンジ form offers every stage; creation applies its gates (quest.cgi:272–277).
+	// The ＠チャレンジ form offers the ordered prefix for the actor's job level (quest.cgi:272–277).
 	challengeStages := []QuestStage{}
 	if h.challenges != nil {
-		for _, t := range h.challenges.ListTiers() {
+		for _, t := range h.challenges.AvailableTiers(r.Snapshot.Character.JobLevel) {
 			challengeStages = append(challengeStages, QuestStage{ID: t.ID, Name: t.Name})
 		}
 	}

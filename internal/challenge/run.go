@@ -114,6 +114,21 @@ func (s *RunService) ListTiers() []ChallengeTier {
 	return list
 }
 
+// AvailableTiers lists the ＠チャレンジ selector's ordered stage prefix for
+// jobLevel (quest.cgi:272–277).
+func (s *RunService) AvailableTiers(jobLevel int) []ChallengeTier {
+	list := make([]ChallengeTier, 0, len(stageOrder))
+	for i, id := range stageOrder {
+		if t, ok := s.cfg.Tiers[id]; ok {
+			list = append(list, t)
+		}
+		if (i+1)*3 >= jobLevel {
+			break
+		}
+	}
+	return list
+}
+
 // GetHallOfFame is stageID's world record (challenge.cgi), nil while none exists.
 func (s *RunService) GetHallOfFame(ctx context.Context, stageID string) (*HallOfFameEntry, error) {
 	if _, ok := s.cfg.Tiers[stageID]; !ok {

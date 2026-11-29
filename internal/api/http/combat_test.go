@@ -43,6 +43,9 @@ func (s *stubChallengeService) ReplaySolo(context.Context, string, string, runho
 func (s *stubChallengeService) ListTiers() []challenge.ChallengeTier {
 	return []challenge.ChallengeTier{{ID: "novice", Name: "Novice"}}
 }
+func (s *stubChallengeService) AvailableTiers(int) []challenge.ChallengeTier {
+	return s.ListTiers()
+}
 func (s *stubChallengeService) GetHallOfFame(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error) {
 	if s.hallOfFameFn != nil {
 		return s.hallOfFameFn(ctx, tierID)
