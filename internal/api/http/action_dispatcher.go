@@ -27,7 +27,7 @@ type actionCommand struct {
 type actionReplay struct {
 	// An owned receipt permits explicit replay after continuation disappears.
 	allow func(context.Context, string, string, json.RawMessage) (bool, error)
-	// A read-only receipt response needs neither action eligibility nor a new wait.
+	// Recovery of a committed result needs neither action eligibility nor a new wait.
 	committed func(context.Context, string, string, json.RawMessage) (any, error)
 }
 
@@ -222,7 +222,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
 					return
 				}
-				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify the owned command receipt.")
+				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.")
 				return
 			}
 			if result != nil {

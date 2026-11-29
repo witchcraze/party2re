@@ -145,7 +145,8 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)
 
-	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "challenge_party_start", nil, http.StatusOK)
+	lobby := a.runContext(leaderToken, leader)
+	started := a.runCommand(leaderToken, leader, lobby, "challenge_party_start", nil, http.StatusOK)
 	runID, run := started.Result.RunID, started.Context.Scene.Data.Run
 	if started.Result.Round != 0 || run == nil || run.RunID != runID || len(run.Actors) != 2 || !submittable(started.Context, "advance") {
 		t.Fatalf("lobby start resolved more than enrollment: %+v / %+v", started.Result, run)
@@ -246,5 +247,13 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	}
 	if remaining != 0 {
 		t.Fatalf("run kept %d enrollments", remaining)
+	}
+	deadline := a.holdActionWait(leader)
+	defer a.elapseActionWait(leader)
+	if late := a.runCommand(leaderToken, leader, lobby, "challenge_party_start", nil, http.StatusOK); late.Result != started.Result || late.Context.Scene.Data.Run != nil {
+		t.Fatalf("replay after exit: %+v", late)
+	}
+	if got := a.actionWaitDeadline(leader); got != deadline {
+		t.Fatalf("replay changed the current wait deadline from %d to %d", deadline, got)
 	}
 }

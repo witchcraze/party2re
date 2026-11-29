@@ -96,7 +96,7 @@ func (s *runStub) EnterParty(_ context.Context, player, actor, partyID string) (
 	return runhost.Receipt{Command: runhost.Command{PlayerID: player, ActorID: actor, RunID: "run", ID: "enroll", Action: "enroll"}, Version: 1}, nil
 }
 
-func (s *runStub) GetPartyReceipt(context.Context, string, string, string) (*runhost.Receipt, error) {
+func (s *runStub) ReplayParty(context.Context, string, string, string) (*runhost.Receipt, error) {
 	return nil, nil
 }
 

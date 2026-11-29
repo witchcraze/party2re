@@ -572,7 +572,7 @@ Re-read current [entry eligibility](#entry-and-continuation) before execution;
 reject an ineligible entry or a selection-fixed input with another value with
 `409 ACTION_UNAVAILABLE`. The legacy [action wait](place-log.md#action-wait)
 rejects gated commands with `409 ACTION_WAIT`; `character.action_wait_ms` reports
-the remaining time. See [solo start recovery](#normal-run-commands-and-recovery)
+the remaining time. See [start recovery](#normal-run-commands-and-recovery)
 for retrying a committed start during that wait. Scheduled/timer read errors stop
 execution with `500 ACTION_PREFLIGHT_FAILED`, without execution or context. An earlier
 `available_actions` list is never execution authorization.
@@ -610,15 +610,17 @@ Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands kee
 
 The `run_*` commands and `adventure` activity route to the owning [run host](transient-run-state.md#run-host-durable-command-boundary-1325). The [OpenAPI schema](../api/openapi.json) owns their inputs and results.
 
-- Solo and lobby starts enroll a round-0 run without resolving combat. For
-  `adventure_start` and `challenge_start`, reuse the actor's original
-  `command_id` and inputs to recover the receipt, even during an action wait.
-  Recovery never starts or extends a wait. Changing the input under that
-  identity returns `RUN_CONFLICT`.
+- Recover a committed start even during an action wait by resending its original
+  input. Solo starts use `command_id` and reject input changes with `RUN_CONFLICT`.
+  Lobby starts use `party_id` or, for `pvp_start`, `room_id`. They finish the
+  [original lobby's handoff](transient-run-state.md#authority-and-ownership)
+  before returning its receipt. Start recovery leaves the current wait intact.
 - Run commands bind the observed run identity and version to an actor-scoped command ID. Targets identify encounter entities only.
 - `run_recover` resumes a committed idle cleanup whose penalty projection is pending; otherwise it requests the owner cleanup.
 - Mode-specific projections in the `run` observation are shared with enrolled room members. Recipient ledgers stay actor-owned. Only submittable operations become command inputs. GET does not mutate run state, and storage errors do not imply absence.
-- A lost response is resolved by resending the identical command, which returns the stored receipt even after personal exit; a foreign identity or changed input is rejected. Clients never mint a new identity to retry an unknown outcome, and a version conflict requires fresh observation. Unfinished mandatory effects keep entry blocked; optional Replay or cleanup failures do not change a committed result.
+- To recover an unknown outcome, resend the identical command with its original
+  identity. The actor's receipt survives personal exit. A version conflict
+  requires fresh observation. Unfinished mandatory effects keep entry blocked.
 
 ### Outcome responses
 

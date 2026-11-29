@@ -408,7 +408,6 @@ retries only matching cleanup; mandatory penalties remain durable pending work.
 Unsupported encodings and store errors fail closed, without memory fallback.
 Replay/scene publication is optional, must not repeat committed effects and follows
 the [Replay source/copy contract](../design/replay.md#command-commit-and-publication-failure).
-Clients retain GET-only recovery and do not automatically replay POST requests.
 
 ### System-opened rooms
 

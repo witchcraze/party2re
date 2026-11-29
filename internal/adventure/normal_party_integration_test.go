@@ -124,26 +124,38 @@ func TestNormalRunPartyHandoffAndIndividualExit(t *testing.T) {
 	if _, err := a.service.KickMember(context.Background(), lobby, leader.ID, f.actors[1].ID); !errors.Is(err, runhost.ErrBusy) {
 		t.Fatal(err)
 	}
-	// Simulate an expired live lobby: SQL admission remains sufficient on restart.
+	member := f.actors[1]
+	if _, err := f.svc.ReplayParty(context.Background(), member.PlayerID, member.ID, lobby); !errors.Is(err, runhost.ErrForbidden) {
+		t.Fatalf("foreign replay: %v", err)
+	}
+	if receipt, err := f.svc.ReplayParty(context.Background(), leader.PlayerID, leader.ID, lobby); receipt != nil || !errors.Is(err, runhost.ErrRecovery) {
+		t.Fatalf("replay during cleanup failure: %+v / %v", receipt, err)
+	}
 	a.fail.Store(false)
-	admission, err := f.store.FindAdmission(context.Background(), entry.Command.RunID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.CleanupLobby(context.Background(), *admission); err != nil {
-		t.Fatal(err)
-	}
 	f.restart(t)
-	again, err := f.svc.EnterParty(context.Background(), leader.PlayerID, leader.ID, lobby)
-	if err != nil || !reflect.DeepEqual(entry, again) {
-		t.Fatal(again, err)
+	stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(int, int) error {
+		again, err := f.svc.ReplayParty(context.Background(), leader.PlayerID, leader.ID, lobby)
+		if err == nil && (again == nil || !reflect.DeepEqual(entry, *again)) {
+			return errors.New("replay did not return the committed admission")
+		}
+		return err
+	})
+	if stats.Failures != 0 {
+		t.Fatal(stats)
+	}
+	if _, _, err := a.service.GetActiveParty(context.Background(), leader.ID); !errors.Is(err, party.ErrNotFound) {
+		t.Fatalf("lobby after recovery: %v", err)
 	}
 	runID := entry.Command.RunID
 	r, err := f.store.FindRun(context.Background(), runID)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || r == nil || r.Version != entry.Version {
+		t.Fatal(r, err)
 	}
-	member := f.actors[1]
+	for _, actor := range f.actors {
+		if c, err := f.chars.FindByID(context.Background(), actor.ID); err != nil || c.Money != actor.Money {
+			t.Fatalf("replay changed assets for %s: %+v / %v", actor.ID, c, err)
+		}
+	}
 	if _, err := f.svc.Command(context.Background(), runhost.Command{PlayerID: member.PlayerID, ActorID: member.ID, RunID: runID, ID: "first", Version: r.Version, Action: "advance"}); !errors.Is(err, adventure.ErrLeaderOnly) {
 		t.Fatal(err)
 	}

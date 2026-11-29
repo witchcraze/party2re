@@ -331,4 +331,27 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	if remaining != 0 {
 		t.Fatalf("run kept %d enrollments after the last exit", remaining)
 	}
+
+	quest = a.context(leaderToken, leader)
+	if !quest.offers("party_create") {
+		quest = a.enter(leaderToken, leader, quest, "quest")
+	}
+	a.offered(leaderToken, leader, quest, "party_create", map[string]any{"name": "next-lobby", "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK)
+	defer func() {
+		a.resetRateLimits(leaderToken)
+		a.elapseActionWait(leader)
+		a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_leave", nil, http.StatusOK)
+	}()
+	newLobby := a.runContext(leaderToken, leader).Scene.Data.Activities[0].ID
+	deadline := a.holdActionWait(leader)
+	if fresh := a.command(leaderToken, leader, "party_start", map[string]any{"party_id": newLobby}, http.StatusConflict); fresh.Error.Code != "ACTION_WAIT" {
+		t.Fatalf("fresh lobby start: %+v", fresh.Error)
+	}
+	late := a.runCommand(leaderToken, leader, lobby, "party_start", nil, http.StatusOK)
+	if late.Result != started.Result || late.Context.Scene.Data.Run != nil || len(late.Context.Scene.Data.Activities) != 1 || late.Context.Scene.Data.Activities[0].ID != newLobby {
+		t.Fatalf("replay changed the new lobby or result: %+v", late)
+	}
+	if got := a.actionWaitDeadline(leader); got != deadline {
+		t.Fatalf("replay changed the current wait deadline from %d to %d", deadline, got)
+	}
 }

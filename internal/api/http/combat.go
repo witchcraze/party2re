@@ -15,7 +15,7 @@ type ChallengeService interface {
 	EnterSolo(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error)
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
-	GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
+	ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 	ListTiers() []challenge.ChallengeTier
 	GetHallOfFame(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error)
 	ListHallOfFame(ctx context.Context) ([]challenge.HallOfFameEntry, error)
@@ -36,7 +36,7 @@ func WithChallenge(c ChallengeService) Option {
 		registerRunCommand(h, "challenge_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := c.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(c.GetPartyReceipt, "party_id"))
+		}, partyStartReplay(c.ReplayParty, "party_id"))
 	}
 }
 
