@@ -18764,7 +18764,7 @@
             "items": {
               "$ref": "#/components/schemas/QuestStage"
             },
-            "description": "Stages the ＠チャレンジ form offers; challenge_create applies the stage's gates."
+            "description": "Stages the ＠チャレンジ form offers for the actor's job level; challenge_create and challenge_start apply the stage's gates."
           },
           "parties": {
             "type": "array",

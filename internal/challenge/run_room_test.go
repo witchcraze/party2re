@@ -65,3 +65,41 @@ func TestTierAdmitGates(t *testing.T) {
 		}
 	}
 }
+
+// quest.cgi:271–277 lists stages in order, stopping after the first whose
+// (stage + 1) * 3 >= job_lv; ListTiers keeps the full public catalog.
+func TestAvailableTiersJobLevelPrefix(t *testing.T) {
+	tiers, err := LoadTiers()
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &RunService{cfg: RunConfig{Tiers: tiers}}
+	ids := func(list []ChallengeTier) []string {
+		out := make([]string, len(list))
+		for i, tier := range list {
+			out[i] = tier.ID
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		jobLevel int
+		want     []string
+	}{
+		{0, []string{"0"}},
+		{1, []string{"0"}},
+		{3, []string{"0"}},
+		{4, []string{"0", "1"}},
+		{6, []string{"0", "1"}},
+		{7, []string{"0", "1", "2"}},
+		{24, []string{"0", "1", "2", "3", "4", "5", "6", "7"}},
+		{25, []string{"0", "1", "2", "3", "4", "5", "6", "7", "8"}},
+		{99, []string{"0", "1", "2", "3", "4", "5", "6", "7", "8"}},
+	} {
+		if got := ids(svc.AvailableTiers(tc.jobLevel)); !slices.Equal(got, tc.want) {
+			t.Errorf("jobLevel=%d: got %v, want %v", tc.jobLevel, got, tc.want)
+		}
+	}
+	if got := ids(svc.ListTiers()); !slices.Equal(got, []string{"0", "1", "2", "3", "4", "5", "6", "7", "8"}) {
+		t.Errorf("ListTiers: got %v", got)
+	}
+}

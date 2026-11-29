@@ -17,6 +17,7 @@ type ChallengeService interface {
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
 	ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 	ListTiers() []challenge.ChallengeTier
+	AvailableTiers(jobLevel int) []challenge.ChallengeTier
 	GetHallOfFame(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error)
 	ListHallOfFame(ctx context.Context) ([]challenge.HallOfFameEntry, error)
 }
