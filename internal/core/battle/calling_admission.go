@@ -12,7 +12,7 @@ func (s *LifetimeState) validateCallingBody(c *RosterContext, job int, helperID,
 		sc := callingStatusContext(&child)
 		if area {
 			if !death {
-				return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child.DamageContext}, []string{value}, category, chance, rng)
+				return p.validateControlStatuses(&child.DamageContext, []string{value}, category, chance, rng)
 			}
 			return p.ValidateAreaStatus(&sc, e, chance, false, death, rng)
 		}
@@ -74,7 +74,7 @@ func (s *LifetimeState) validateCallingBody(c *RosterContext, job int, helperID,
 		if err := status("instant-death", CategoryPhysical, 40, false, true); err != nil {
 			return err
 		}
-		return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child.DamageContext}, []string{StatusPhysicalSeal, StatusDofuu}, CategoryMagic, 75, rng)
+		return p.validateControlStatuses(&child.DamageContext, []string{StatusPhysicalSeal, StatusDofuu}, CategoryMagic, 75, rng)
 	case 67:
 		switch callingAppearance(h, 67) {
 		case 0:

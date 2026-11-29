@@ -87,7 +87,7 @@ func (s *LifetimeState) ValidateBaseGuard(c *BaseGuardContext, id string, rng ra
 		}
 		// A returned living target can enter a second physical conversion even
 		// after the first helper cures the caster's category seal.
-		return p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(e.TargetID, .15, CategoryPhysical), rng)
+		return p.ValidateStatDown(&child.EffectContext, controlEffect(e.TargetID, .15, CategoryPhysical), StatDefense, rng)
 	}
 	return p.ValidateDamage(&child.DamageContext, e, rng)
 }

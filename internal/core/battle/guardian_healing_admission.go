@@ -38,7 +38,7 @@ func (s *LifetimeState) ValidateGuardianHealing(c *GuardianHealingContext, id st
 	case "job-18-entry-0":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), StatusDeadlyPoison, CategoryMagic), rng)
 	case "job-18-entry-1":
-		return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child.DamageContext}, []string{StatusDanceSeal}, CategoryDance, 70, rng)
+		return p.validateControlStatuses(&child.DamageContext, []string{StatusDanceSeal}, CategoryDance, 70, rng)
 	case "job-18-entry-3":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), "reflection", CategoryMagic), rng)
 	case "job-18-entry-7":

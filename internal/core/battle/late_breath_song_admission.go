@@ -59,10 +59,10 @@ func (s *LifetimeState) ValidateLateBreathSong(c *LateBreathSongContext, id stri
 		death.EffectContext = child.EffectContext
 		return p.ValidateAreaStatus(&death, controlSymbol("", "instant_death", CategorySong), 18, false, true, rng)
 	case "job-85-entry-3":
-		_, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), StatusSabaku, CategorySong), false)
+		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), StatusSabaku, CategorySong), false)
 		return err
 	case "job-85-entry-4":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), StatusSabaku, CategorySong), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), StatusSabaku, CategorySong), false)
 		if err != nil {
 			return err
 		}

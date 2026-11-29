@@ -28,7 +28,7 @@ func (s *LifetimeState) validateAreaDamageStatus(c *DamageContext, power float64
 		}
 	}
 	if !counted {
-		if err := p.validateControlStatuses(&ControlClimaxContext{DamageContext: child}, []string{status}, CategoryMagic, chance, rng); err != nil {
+		if err := p.validateControlStatuses(&child, []string{status}, CategoryMagic, chance, rng); err != nil {
 			return err
 		}
 	}
@@ -66,5 +66,5 @@ func (s *LifetimeState) validateAreaDamageStatus(c *DamageContext, power float64
 	}
 	// A positive hit can cross current-HP status immunity. Its gear and
 	// defeat/reset descendants were already admitted by the damage owner.
-	return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child}, []string{status}, CategoryMagic, chance, rng)
+	return p.validateControlStatuses(&child, []string{status}, CategoryMagic, chance, rng)
 }

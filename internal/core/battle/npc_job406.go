@@ -69,7 +69,7 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 	}
 	switch id {
 	case "npc-job-406-position-0":
-		targets, err := s.controlTargets(&ControlClimaxContext{DamageContext: damage}, npc406Pick(npc408Target(f)), false)
+		targets, err := s.controlTargets(&damage, npc406Pick(npc408Target(f)), false)
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 			if p.actor(f.ActorID).HP <= 0 {
 				return nil
 			}
-			targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: damage}, npc406Pick(""), false)
+			targets, err := p.controlTargets(&damage, npc406Pick(""), false)
 			if err != nil {
 				return err
 			}

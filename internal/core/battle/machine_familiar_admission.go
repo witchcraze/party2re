@@ -20,7 +20,7 @@ func (s *LifetimeState) ValidateMachineFamiliar(c *MachineFamiliarContext, id st
 	a := p.actor(c.ActorID)
 	switch id {
 	case "job-79-entry-0":
-		if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(child.shift(), .25, CategoryMagic), rng); err != nil {
+		if err := p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), .25, CategoryMagic), StatMP, rng); err != nil {
 			return err
 		}
 		if a.categorySealed(CategoryMagic) {

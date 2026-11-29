@@ -41,11 +41,11 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 		if id == "job-58-entry-2" {
 			statuses, category, chance = []string{StatusMagicSeal, StatusPhysicalSeal, StatusDofuu}, CategoryMagic, 70
 		}
-		return p.validateControlStatuses(&child, statuses, category, chance, rng)
+		return p.validateControlStatuses(&child.DamageContext, statuses, category, chance, rng)
 	case "job-53-entry-3":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), "counter", CategoryBreath), rng)
 	case "job-53-entry-5":
-		targets, err := p.controlTargets(&child, controlSymbol(child.shift(), "possession", CategoryBreath), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "possession", CategoryBreath), false)
 		if err != nil {
 			return err
 		}
@@ -61,13 +61,13 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 			}
 		}
 	case "job-58-entry-0":
-		targets, err := p.controlTargets(&child, controlSymbol(child.shift(), "life-reduction", CategoryMagic), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "life-reduction", CategoryMagic), false)
 		if err != nil {
 			return err
 		}
 		for _, target := range targets {
 			if target != "" {
-				if err := p.validateControlDown(&child, controlEffect(target, .7, CategoryMagic), rng); err != nil {
+				if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .7, CategoryMagic), StatHP, rng); err != nil {
 					return err
 				}
 			}
@@ -87,13 +87,13 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 		return err
 	case "job-58-entry-5":
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&child, controlEffect(target, .75, CategoryMagic), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .75, CategoryMagic), StatHP, rng); err != nil {
 				return err
 			}
 		}
 	case "job-58-entry-6":
 		status, tmp := p.consumeArrow(&child)
-		targets, err := p.controlTargets(&child, controlSymbol(child.shift(), "arrow", CategoryUntyped), status || tmp != "")
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "arrow", CategoryUntyped), status || tmp != "")
 		if err != nil {
 			return err
 		}
@@ -131,7 +131,7 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 	return nil
 }
 
-func (s *LifetimeState) validateControlStatuses(c *ControlClimaxContext, statuses []string, category CallbackCategory, chance float64, rng random.Generator) error {
+func (s *LifetimeState) validateControlStatuses(c *DamageContext, statuses []string, category CallbackCategory, chance float64, rng random.Generator) error {
 	actorStates := []string{s.actor(c.ActorID).Status}
 	for _, target := range c.EnemyIDs {
 		next := slices.Clone(actorStates)
@@ -157,7 +157,7 @@ func (s *LifetimeState) validateControlStatuses(c *ControlClimaxContext, statuse
 			if err != nil {
 				return err
 			}
-			candidates, err := p.statusTargetCandidates(&child.DamageContext, converted)
+			candidates, err := p.statusTargetCandidates(&child, converted)
 			if err != nil {
 				return err
 			}
@@ -180,13 +180,9 @@ func (s *LifetimeState) validateControlStatuses(c *ControlClimaxContext, statuse
 	return nil
 }
 
-func (s *LifetimeState) validateControlDown(c *ControlClimaxContext, e TargetEffect, rng random.Generator) error {
-	return s.ValidateStatDown(&c.EffectContext, e, StatHP, rng)
-}
-
 // The source's unguarded arrow/halo writes cannot address an empty record.
 // Preserve ordinary guarded no-effect paths separately from those missing facts.
-func (s *LifetimeState) controlTargets(c *ControlClimaxContext, e TargetEffect, required bool) ([]string, error) {
+func (s *LifetimeState) controlTargets(c *DamageContext, e TargetEffect, required bool) ([]string, error) {
 	a := s.actor(c.ActorID)
 	converted, _, err := a.ConvertEnemyCategory(c.TargetContext, e)
 	if err != nil {
@@ -194,7 +190,7 @@ func (s *LifetimeState) controlTargets(c *ControlClimaxContext, e TargetEffect, 
 	}
 	var ids []string
 	if len(c.EnemyIDs) > 0 {
-		for _, candidate := range s.damageCandidates(&c.DamageContext, converted) {
+		for _, candidate := range s.damageCandidates(c, converted) {
 			if !slices.Contains(ids, candidate.TargetID) {
 				ids = append(ids, candidate.TargetID)
 			}
@@ -244,7 +240,7 @@ func (s *LifetimeState) validateControlBuffs(c *ControlClimaxContext, coefficien
 func (s *LifetimeState) validateClimax(c *ControlClimaxContext, rng random.Generator) error {
 	a := s.actor(c.ActorID)
 	power := max(a.Attack, a.Defense, a.Agility)
-	targets, err := s.controlTargets(c, controlSymbol(c.shift(), "halo", CategoryUntyped), true)
+	targets, err := s.controlTargets(&c.DamageContext, controlSymbol(c.shift(), "halo", CategoryUntyped), true)
 	if err != nil {
 		return err
 	}

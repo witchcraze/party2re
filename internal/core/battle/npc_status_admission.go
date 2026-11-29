@@ -54,13 +54,13 @@ func (s *LifetimeState) ValidateNPCStatus(c *NPCStatusContext, id string, rng ra
 	case "npc-job-93-position-2":
 		return p.ValidateAreaStatus(&status, controlSymbol("", "death", CategoryDance), 17, false, true, rng)
 	case "npc-job-93-position-3":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "life-reduction", CategoryMagic), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "life-reduction", CategoryMagic), false)
 		if err != nil {
 			return err
 		}
 		for _, target := range targets {
 			if target != "" && p.actor(target).MaxHP <= 999 && p.actor(target).BaseStats.Defense <= 999 {
-				if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .75, CategoryMagic), rng); err != nil {
+				if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .75, CategoryMagic), StatHP, rng); err != nil {
 					return err
 				}
 			}

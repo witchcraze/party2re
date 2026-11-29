@@ -67,7 +67,7 @@ func (s *LifetimeState) ValidateAdvancedMagic(c *AdvancedMagicContext, id string
 		if id == "job-19-entry-6" {
 			coefficient = .25
 		}
-		if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(child.shift(), coefficient, CategoryMagic), rng); err != nil {
+		if err := p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), coefficient, CategoryMagic), StatMP, rng); err != nil {
 			return err
 		}
 		if p.actor(child.ActorID).categorySealed(CategoryMagic) {
@@ -89,7 +89,7 @@ func (s *LifetimeState) ValidateAdvancedMagic(c *AdvancedMagicContext, id string
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.shift(), power, CategoryMagic), rng)
 	case "job-19-entry-0":
-		return p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect("", .25, CategoryMagic), rng)
+		return p.ValidateStatDown(&child.EffectContext, controlEffect("", .25, CategoryMagic), StatDefense, rng)
 	case "job-19-entry-5":
 		return p.validateAreaDamage(&child.DamageContext, dualAgilityEffect("", 125, CategoryMagic, true), rng)
 	case "job-19-entry-8":

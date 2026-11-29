@@ -27,12 +27,12 @@ func (s *LifetimeState) ValidateWeaponWeatherStance(c *WeaponWeatherStanceContex
 	case "job-24-entry-2":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), 1, CategoryMagic), StatAttack, rng)
 	case "job-27-entry-0", "job-27-entry-2":
-		coefficient, category := .2, CategoryBreath
+		coefficient, category, stat := .2, CategoryBreath, StatHit
 		if id == "job-27-entry-2" {
-			coefficient, category = .3, CategoryMagic
+			coefficient, category, stat = .3, CategoryMagic, StatAgility
 		}
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, coefficient, category), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, coefficient, category), stat, rng); err != nil {
 				return err
 			}
 		}
@@ -51,7 +51,7 @@ func (s *LifetimeState) ValidateWeaponWeatherStance(c *WeaponWeatherStanceContex
 		}
 		return nil
 	case "job-27-entry-7":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "break", CategoryPhysical), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "break", CategoryPhysical), false)
 		if err != nil {
 			return err
 		}
@@ -62,7 +62,7 @@ func (s *LifetimeState) ValidateWeaponWeatherStance(c *WeaponWeatherStanceContex
 			q := p.callbackCopy()
 			t := q.actor(target)
 			t.Temporary, t.Tension, t.Attack = "", 1, t.BaseStats.Attack
-			if err := q.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .2, CategoryPhysical), rng); err != nil {
+			if err := q.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryPhysical), StatAttack, rng); err != nil {
 				return err
 			}
 		}

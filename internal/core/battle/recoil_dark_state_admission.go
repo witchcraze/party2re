@@ -34,7 +34,7 @@ func (s *LifetimeState) ValidateRecoilDarkState(c *RecoilDarkStateContext, id st
 		a.Defense -= int(float64(a.Defense) * .5)
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(c.ActorID, 1, CategoryUntyped), StatAttack, rng)
 	case "job-38-entry-1":
-		if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(child.shift(), .2, CategoryMagic), rng); err != nil {
+		if err := p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), .2, CategoryMagic), StatMP, rng); err != nil {
 			return err
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(c.ActorID, 1, CategoryMagic), rng)
@@ -51,7 +51,7 @@ func (s *LifetimeState) ValidateRecoilDarkState(c *RecoilDarkStateContext, id st
 			return p.validatePartyTarget(child.TargetContext, controlEffect(c.ActorID, 1, CategoryMagic), rng)
 		}
 		if id == "job-22-entry-3" {
-			return p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect("", .1, CategoryPhysical), rng)
+			return p.ValidateStatDown(&child.EffectContext, controlEffect("", .1, CategoryPhysical), StatHit, rng)
 		}
 		return nil
 	}

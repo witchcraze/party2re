@@ -28,11 +28,11 @@ func (s *LifetimeState) ValidateBasicMagic(c *BasicMagicContext, id string, rng 
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.shift(), power, CategoryMagic), rng)
 	case "job-6-entry-2", "job-6-entry-4":
-		coefficient, target := .2, ""
+		coefficient, target, stat := .2, "", StatHit
 		if id == "job-6-entry-2" {
-			coefficient, target = .4, child.shift()
+			coefficient, target, stat = .4, child.shift(), StatDefense
 		}
-		return p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, coefficient, CategoryMagic), rng)
+		return p.ValidateStatDown(&child.EffectContext, controlEffect(target, coefficient, CategoryMagic), stat, rng)
 	case "job-6-entry-6":
 		return p.ValidateStatus(&StatusContext{EffectContext: child.EffectContext}, controlSymbol(child.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
 	case "job-5-entry-0", "job-5-entry-4", "job-5-entry-6", "job-5-entry-9",

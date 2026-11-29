@@ -18,12 +18,11 @@ func (s *LifetimeState) ValidateSongDanceDrain(c *SongDanceDrainContext, id stri
 	case "job-14-entry-2", "job-20-entry-2":
 		return nil
 	case "job-13-entry-0", "job-14-entry-1":
-		control := ControlClimaxContext{DamageContext: child.DamageContext}
 		if id == "job-14-entry-1" {
-			return p.validateControlDown(&control, controlEffect(child.shift(), .4, CategoryDance), rng)
+			return p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), .4, CategoryDance), StatMP, rng)
 		}
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&control, controlEffect(target, .25, CategorySong), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .25, CategorySong), StatMP, rng); err != nil {
 				return err
 			}
 		}

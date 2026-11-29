@@ -39,7 +39,7 @@ func (s *LifetimeState) ValidateIncidentalJob(c *IncidentalJobContext, id string
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.ActorID, .4, CategoryPhysical), StatDefense, rng)
 	case "job-7-entry-3":
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .2, CategoryBreath), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryBreath), StatHit, rng); err != nil {
 				return err
 			}
 		}
@@ -98,11 +98,11 @@ func (s *LifetimeState) ValidateIncidentalJob(c *IncidentalJobContext, id string
 	case "job-9-entry-0":
 		return p.ValidateDamage(&child.DamageContext, dualAgilityEffect(child.shift(), float64(a.Agility)*1.4, CategoryPhysical, false), rng)
 	case "job-9-entry-1":
-		return p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(child.shift(), .4, CategoryMagic), rng)
+		return p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), .4, CategoryMagic), StatAgility, rng)
 	case "job-9-entry-2":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), .4, CategoryMagic), StatAgility, rng)
 	case "job-9-entry-8":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "armor-break", CategoryPhysical), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "armor-break", CategoryPhysical), false)
 		if err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func (s *LifetimeState) ValidateIncidentalJob(c *IncidentalJobContext, id string
 			q := p.callbackCopy()
 			t := q.actor(target)
 			t.Temporary, t.Tension, t.Defense = "", 1, t.BaseStats.Defense
-			if err := q.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .1, CategoryPhysical), rng); err != nil {
+			if err := q.ValidateStatDown(&child.EffectContext, controlEffect(target, .1, CategoryPhysical), StatDefense, rng); err != nil {
 				return err
 			}
 		}
@@ -127,7 +127,7 @@ func (s *LifetimeState) ValidateIncidentalJob(c *IncidentalJobContext, id string
 }
 
 func (s *LifetimeState) validateIncidentalDrain(c *IncidentalJobContext, rng random.Generator) error {
-	targets, err := s.controlTargets(&ControlClimaxContext{DamageContext: c.DamageContext}, controlSymbol(c.shift(), "drain", CategoryUntyped), false)
+	targets, err := s.controlTargets(&c.DamageContext, controlSymbol(c.shift(), "drain", CategoryUntyped), false)
 	if err != nil {
 		return err
 	}

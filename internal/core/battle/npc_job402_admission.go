@@ -30,7 +30,7 @@ func (s *LifetimeState) ValidateNPCJob402(c *NPCJob402Context, id string, rng ra
 				p.actor(target).Temporary = ""
 			}
 		}
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "ordered-strike", CategoryUntyped), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "ordered-strike", CategoryUntyped), false)
 		if err != nil {
 			return err
 		}
@@ -63,7 +63,7 @@ func (s *LifetimeState) ValidateNPCJob402(c *NPCJob402Context, id string, rng ra
 			return err
 		}
 		for _, next := range states {
-			if err := next.State.validateControlDown(&ControlClimaxContext{DamageContext: next.Context}, controlEffect(next.TargetID, .2, CategoryUntyped), rng); err != nil {
+			if err := next.State.ValidateStatDown(&next.Context.EffectContext, controlEffect(next.TargetID, .2, CategoryUntyped), StatCMP, rng); err != nil {
 				return err
 			}
 		}

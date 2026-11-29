@@ -37,7 +37,7 @@ func (s *LifetimeState) validateEnhancedTool(c *JobAssetContext, rng random.Gene
 	argument := p.numericMember(number)
 	self := controlEffect(argument, 1, CategoryUntyped)
 	enemy := func(target string) error {
-		_, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(target, enhancedToolSymbol, CategoryUntyped), false)
+		_, err := p.controlTargets(&child.DamageContext, controlSymbol(target, enhancedToolSymbol, CategoryUntyped), false)
 		return err
 	}
 	switch number {

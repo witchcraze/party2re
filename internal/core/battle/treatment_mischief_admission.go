@@ -40,7 +40,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 		return p.validateTreatmentArmor(&child, rng)
 	case "job-51-entry-0":
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .2, CategoryMagic), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryMagic), StatHit, rng); err != nil {
 				return err
 			}
 		}
@@ -53,7 +53,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 			}
 		}
 	case "job-51-entry-3":
-		return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child.DamageContext}, []string{StatusConfusion, StatusSleep}, CategoryMagic, 50, rng)
+		return p.validateControlStatuses(&child.DamageContext, []string{StatusConfusion, StatusSleep}, CategoryMagic, 50, rng)
 	case "job-51-entry-6":
 		child.AdditionalEffect = true
 		status := child.Status
@@ -81,7 +81,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.ActorID, 1, CategoryMagic), rng)
 	case "job-55-entry-1", "job-57-entry-5":
-		if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(child.shift(), .15, CategoryPhysical), rng); err != nil {
+		if err := p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), .15, CategoryPhysical), StatMP, rng); err != nil {
 			return err
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.ActorID, 1, CategoryPhysical), rng)
@@ -99,7 +99,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 		targets := []string{target}
 		if p.actor(target) == nil {
 			var err error
-			targets, err = p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(target, "tension", CategoryUntyped), false)
+			targets, err = p.controlTargets(&child.DamageContext, controlSymbol(target, "tension", CategoryUntyped), false)
 			if err != nil {
 				return err
 			}
@@ -203,7 +203,7 @@ func (s *LifetimeState) validateTreatmentArrow(c *TreatmentMischiefContext, id s
 			p.actor(c.ActorID).Tension = 1
 		}
 		if id == "job-57-entry-1" {
-			if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .07, CategoryPhysical), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .07, CategoryPhysical), StatHit, rng); err != nil {
 				return err
 			}
 		} else {

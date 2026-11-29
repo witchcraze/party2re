@@ -34,7 +34,7 @@ func (s *LifetimeState) ValidateHybridBreath(c *HybridBreathContext, id string, 
 		return nil
 	case "job-39-entry-3":
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .25, CategoryMagic), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .25, CategoryMagic), StatDefense, rng); err != nil {
 				return err
 			}
 		}
@@ -50,9 +50,9 @@ func (s *LifetimeState) ValidateHybridBreath(c *HybridBreathContext, id string, 
 		if id == "job-41-entry-3" {
 			status, category, chance = StatusParalyze, CategoryBreath, 35
 		}
-		return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child.DamageContext}, []string{status}, category, chance, rng)
+		return p.validateControlStatuses(&child.DamageContext, []string{status}, category, chance, rng)
 	case "job-41-entry-5":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "assault", CategoryUntyped), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "assault", CategoryUntyped), false)
 		if err != nil {
 			return err
 		}
