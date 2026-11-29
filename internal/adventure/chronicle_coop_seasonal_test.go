@@ -31,3 +31,22 @@ func TestAdventure_SeasonalSubIdentityMapping(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeSeason(t *testing.T) {
+	tests := []struct {
+		season    string
+		subID     int
+		wantName  string
+		wantSubID int
+	}{
+		{"summer", 0, "summer", 2},
+		{"", 3, "autumn", 3},
+		{"winter", 4, "winter", 4},
+		{"", 0, "", 0},
+	}
+	for _, tt := range tests {
+		if name, subID := NormalizeSeason(tt.season, tt.subID); name != tt.wantName || subID != tt.wantSubID {
+			t.Errorf("NormalizeSeason(%q, %d) = (%q, %d), want (%q, %d)", tt.season, tt.subID, name, subID, tt.wantName, tt.wantSubID)
+		}
+	}
+}

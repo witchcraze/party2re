@@ -34,3 +34,14 @@ func SubIDToSeason(subID int) string {
 		return ""
 	}
 }
+
+// NormalizeSeason fills whichever of the season name or legacy sub-identity is missing from the other.
+func NormalizeSeason(season string, subID int) (string, int) {
+	if subID == 0 {
+		subID = SeasonToSubID(season)
+	}
+	if season == "" {
+		season = SubIDToSeason(subID)
+	}
+	return season, subID
+}

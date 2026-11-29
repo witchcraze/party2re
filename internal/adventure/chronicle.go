@@ -12,23 +12,24 @@ import (
 
 // StageStatData holds raw count data for a specific stage from the repository.
 type StageStatData struct {
-	StageID       string `json:"stage_id"`
-	SeasonalSubID int    `json:"seasonal_sub_id,omitempty"`
-	Season        string `json:"season,omitempty"`
-	TotalAttempts int    `json:"total_attempts"`
-	ClearCount    int    `json:"clear_count"`
+	StageID       string
+	SeasonalSubID int
+	Season        string
+	TotalAttempts int
+	ClearCount    int
 }
 
 // AggregatedStats holds raw summary counters aggregated from the persistence layer.
 type AggregatedStats struct {
-	TotalAdventures int             `json:"total_adventures"`
-	TotalVictories  int             `json:"total_victories"`
-	TotalDefeats    int             `json:"total_defeats"`
-	TotalDraws      int             `json:"total_draws"`
-	TotalTurns      int             `json:"total_turns"`
-	TotalExpEarned  int             `json:"total_exp_earned"`
-	TotalGoldEarned int             `json:"total_gold_earned"`
-	StageStats      []StageStatData `json:"stage_stats"`
+	TotalAdventures     int
+	TotalVictories      int
+	TotalDefeats        int
+	TotalDraws          int
+	TotalTurns          int
+	TotalExpEarned      int
+	TotalGoldEarned     int
+	TotalCrystalsEarned int
+	StageStats          []StageStatData
 }
 
 // StageClearStat represents clear and attempt statistics for a specific stage with its human-readable name.
@@ -43,16 +44,17 @@ type StageClearStat struct {
 
 // AdventureChronicle provides an aggregated statistical summary of a character's adventure history.
 type AdventureChronicle struct {
-	CharacterID     string           `json:"character_id"`
-	TotalAdventures int              `json:"total_adventures"`
-	TotalVictories  int              `json:"total_victories"`
-	TotalDefeats    int              `json:"total_defeats"`
-	TotalDraws      int              `json:"total_draws"`
-	WinRate         float64          `json:"win_rate"`
-	TotalTurns      int              `json:"total_turns"`
-	TotalExpEarned  int              `json:"total_exp_earned"`
-	TotalGoldEarned int              `json:"total_gold_earned"`
-	Stages          []StageClearStat `json:"stages"`
+	CharacterID         string           `json:"character_id"`
+	TotalAdventures     int              `json:"total_adventures"`
+	TotalVictories      int              `json:"total_victories"`
+	TotalDefeats        int              `json:"total_defeats"`
+	TotalDraws          int              `json:"total_draws"`
+	WinRate             float64          `json:"win_rate"`
+	TotalTurns          int              `json:"total_turns"`
+	TotalExpEarned      int              `json:"total_exp_earned"`
+	TotalGoldEarned     int              `json:"total_gold_earned"`
+	TotalCrystalsEarned int              `json:"total_crystals_earned"`
+	Stages              []StageClearStat `json:"stages"`
 }
 
 // AdventureHistoryEntry represents an individual historical adventure record.
@@ -73,6 +75,7 @@ type AdventureHistoryEntry struct {
 	BattleTurns        int                `json:"battle_turns"`
 	RewardExperience   int                `json:"reward_experience"`
 	RewardCurrency     int                `json:"reward_currency"`
+	RewardCrystals     int                `json:"reward_crystals"`
 	RewardItemID       string             `json:"reward_item_id,omitempty"`
 	RewardItemQuantity int                `json:"reward_item_quantity,omitempty"`
 	Resolved           bool               `json:"resolved"`
@@ -160,22 +163,13 @@ func (s *Service) buildHistoryEntry(adv Adventure) AdventureHistoryEntry {
 		}
 	}
 
-	season := adv.Season
-	subID := adv.SeasonalSubID
-	if subID == 0 && season != "" {
-		subID = SeasonToSubID(season)
-	}
-	if season == "" && subID != 0 {
-		season = SubIDToSeason(subID)
-	}
-
 	return AdventureHistoryEntry{
 		ID:                 adv.ID,
 		CharacterID:        adv.CharacterID,
 		StageID:            stageID,
 		StageName:          stageName,
-		SeasonalSubID:      subID,
-		Season:             season,
+		SeasonalSubID:      adv.SeasonalSubID,
+		Season:             adv.Season,
 		MonsterID:          monsterID,
 		MonsterName:        monsterName,
 		StartedAt:          adv.StartedAt,
@@ -186,6 +180,7 @@ func (s *Service) buildHistoryEntry(adv Adventure) AdventureHistoryEntry {
 		BattleTurns:        adv.BattleResult.Turns,
 		RewardExperience:   adv.BattleResult.Reward.Experience,
 		RewardCurrency:     adv.BattleResult.Reward.Currency,
+		RewardCrystals:     adv.BattleResult.Reward.Crystals,
 		RewardItemID:       adv.RewardItemID,
 		RewardItemQuantity: adv.RewardItemQuantity,
 		Resolved:           adv.Resolved,
@@ -219,34 +214,27 @@ func (s *Service) GetChronicle(ctx context.Context, characterID string) (Adventu
 				stageName = st.Name
 			}
 		}
-		season := ss.Season
-		subID := ss.SeasonalSubID
-		if subID == 0 && season != "" {
-			subID = SeasonToSubID(season)
-		}
-		if season == "" && subID != 0 {
-			season = SubIDToSeason(subID)
-		}
 		stages = append(stages, StageClearStat{
 			StageID:       ss.StageID,
 			StageName:     stageName,
-			SeasonalSubID: subID,
-			Season:        season,
+			SeasonalSubID: ss.SeasonalSubID,
+			Season:        ss.Season,
 			ClearCount:    ss.ClearCount,
 			TotalAttempts: ss.TotalAttempts,
 		})
 	}
 
 	return AdventureChronicle{
-		CharacterID:     characterID,
-		TotalAdventures: rawStats.TotalAdventures,
-		TotalVictories:  rawStats.TotalVictories,
-		TotalDefeats:    rawStats.TotalDefeats,
-		TotalDraws:      rawStats.TotalDraws,
-		WinRate:         winRate,
-		TotalTurns:      rawStats.TotalTurns,
-		TotalExpEarned:  rawStats.TotalExpEarned,
-		TotalGoldEarned: rawStats.TotalGoldEarned,
-		Stages:          stages,
+		CharacterID:         characterID,
+		TotalAdventures:     rawStats.TotalAdventures,
+		TotalVictories:      rawStats.TotalVictories,
+		TotalDefeats:        rawStats.TotalDefeats,
+		TotalDraws:          rawStats.TotalDraws,
+		WinRate:             winRate,
+		TotalTurns:          rawStats.TotalTurns,
+		TotalExpEarned:      rawStats.TotalExpEarned,
+		TotalGoldEarned:     rawStats.TotalGoldEarned,
+		TotalCrystalsEarned: rawStats.TotalCrystalsEarned,
+		Stages:              stages,
 	}, nil
 }
