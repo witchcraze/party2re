@@ -177,9 +177,3 @@ docker compose up -d --wait mariadb valkey
 ```
 
 `docker compose down -v` removes all Compose-managed named volumes, including MariaDB and Valkey data. Use it only when explicitly discarding that local environment's data.
-
-## Related documents
-
-- [`testing.md`](testing.md) — canonical formatting, test, and analysis commands.
-- [`environment-variables.md`](environment-variables.md) — required and optional application settings.
-- [`dependency-policy.md`](dependency-policy.md) — dependency and license rules.

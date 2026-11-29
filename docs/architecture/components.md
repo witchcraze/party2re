@@ -183,13 +183,3 @@ For every new component or refactoring, verify:
 5. Could another implementation replace it without changing consumers?
 6. Would adding another component of the same kind require changes here?
 7. Is the component boundary justified by an actual responsibility rather than speculative abstraction?
-
----
-
-## Related Documents
-
-- [`overview.md`](overview.md) — overall architecture.
-- [`interfaces.md`](interfaces.md) — public component contracts.
-- [`transient-run-state.md`](transient-run-state.md) — ephemeral run state specification.
-- [`valkey-keyspace.md`](valkey-keyspace.md) — centralized Valkey keyspace SSOT.
-- [`../../AGENTS.md`](../../AGENTS.md) — mandatory architectural rules.
