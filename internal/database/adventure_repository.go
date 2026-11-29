@@ -33,14 +33,7 @@ func NewAdventureRepository(db *sql.DB) (*AdventureRepository, error) {
 }
 
 func (r *AdventureRepository) Save(ctx context.Context, value adventure.Adventure) error {
-	season := value.Season
-	subID := value.SeasonalSubID
-	if subID == 0 && season != "" {
-		subID = adventure.SeasonToSubID(season)
-	}
-	if season == "" && subID != 0 {
-		season = adventure.SubIDToSeason(subID)
-	}
+	season, subID := adventure.NormalizeSeason(value.Season, value.SeasonalSubID)
 
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO adventures
@@ -104,14 +97,7 @@ func scanAdventure(scanner adventureRowScanner) (adventure.Adventure, error) {
 	}
 	value.RewardItemID = rewardItemID.String
 	value.StageID = value.Type
-	value.SeasonalSubID = seasonalSubID
-	value.Season = seasonStr.String
-	if value.Season == "" && value.SeasonalSubID != 0 {
-		value.Season = adventure.SubIDToSeason(value.SeasonalSubID)
-	}
-	if value.SeasonalSubID == 0 && value.Season != "" {
-		value.SeasonalSubID = adventure.SeasonToSubID(value.Season)
-	}
+	value.Season, value.SeasonalSubID = adventure.NormalizeSeason(seasonStr.String, seasonalSubID)
 	value.BattleResult = corebattle.Result{
 		Outcome:  corebattle.Outcome(outcome.String),
 		WinnerID: winnerID.String,
@@ -228,7 +214,8 @@ func (r *AdventureRepository) GetAggregatedStats(ctx context.Context, characterI
 			COALESCE(SUM(CASE WHEN outcome = 'draw' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(battle_turns), 0),
 			COALESCE(SUM(reward_experience), 0),
-			COALESCE(SUM(reward_currency), 0)
+			COALESCE(SUM(reward_currency), 0),
+			COALESCE(SUM(reward_crystals), 0)
 		FROM adventures
 		WHERE character_id = ? AND resolved = TRUE
 	`, characterID, characterID, characterID).Scan(
@@ -239,6 +226,7 @@ func (r *AdventureRepository) GetAggregatedStats(ctx context.Context, characterI
 		&stats.TotalTurns,
 		&stats.TotalExpEarned,
 		&stats.TotalGoldEarned,
+		&stats.TotalCrystalsEarned,
 	)
 	if err != nil {
 		return adventure.AggregatedStats{}, err
@@ -267,13 +255,7 @@ func (r *AdventureRepository) GetAggregatedStats(ctx context.Context, characterI
 		if err := rows.Scan(&item.StageID, &item.SeasonalSubID, &seasonStr, &item.TotalAttempts, &item.ClearCount); err != nil {
 			return adventure.AggregatedStats{}, err
 		}
-		item.Season = seasonStr
-		if item.Season == "" && item.SeasonalSubID != 0 {
-			item.Season = adventure.SubIDToSeason(item.SeasonalSubID)
-		}
-		if item.SeasonalSubID == 0 && item.Season != "" {
-			item.SeasonalSubID = adventure.SeasonToSubID(item.Season)
-		}
+		item.Season, item.SeasonalSubID = adventure.NormalizeSeason(seasonStr, item.SeasonalSubID)
 		stats.StageStats = append(stats.StageStats, item)
 	}
 	if err := rows.Err(); err != nil {

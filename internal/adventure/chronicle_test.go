@@ -139,6 +139,7 @@ func TestListHistory(t *testing.T) {
 				Reward: corebattle.Reward{
 					Experience: 10,
 					Currency:   5,
+					Crystals:   2,
 				},
 			},
 			RewardItemID:       "item-herb",
@@ -200,7 +201,7 @@ func TestListHistory(t *testing.T) {
 		if first.ID != "adv-1" || first.StageName != "平原" || first.MonsterName != "スライム" {
 			t.Fatalf("expected enriched first entry, got %+v", first)
 		}
-		if first.Outcome != corebattle.OutcomeWin || first.BattleTurns != 3 || first.RewardExperience != 10 || first.RewardCurrency != 5 || first.RewardItemID != "item-herb" || first.RewardItemQuantity != 1 {
+		if first.Outcome != corebattle.OutcomeWin || first.BattleTurns != 3 || first.RewardExperience != 10 || first.RewardCurrency != 5 || first.RewardCrystals != 2 || first.RewardItemID != "item-herb" || first.RewardItemQuantity != 1 {
 			t.Fatalf("unexpected battle/reward fields in first entry: %+v", first)
 		}
 
@@ -228,13 +229,14 @@ func TestGetChronicle(t *testing.T) {
 	}
 
 	stats := AggregatedStats{
-		TotalAdventures: 100,
-		TotalVictories:  80,
-		TotalDefeats:    15,
-		TotalDraws:      5,
-		TotalTurns:      350,
-		TotalExpEarned:  2400,
-		TotalGoldEarned: 1200,
+		TotalAdventures:     100,
+		TotalVictories:      80,
+		TotalDefeats:        15,
+		TotalDraws:          5,
+		TotalTurns:          350,
+		TotalExpEarned:      2400,
+		TotalGoldEarned:     1200,
+		TotalCrystalsEarned: 7,
 		StageStats: []StageStatData{
 			{StageID: "stage-01", TotalAttempts: 60, ClearCount: 50},
 			{StageID: "stage-02", TotalAttempts: 40, ClearCount: 30},
@@ -271,7 +273,7 @@ func TestGetChronicle(t *testing.T) {
 		if chronicle.WinRate != 0.8 {
 			t.Fatalf("expected win rate 0.8, got %f", chronicle.WinRate)
 		}
-		if chronicle.TotalTurns != 350 || chronicle.TotalExpEarned != 2400 || chronicle.TotalGoldEarned != 1200 {
+		if chronicle.TotalTurns != 350 || chronicle.TotalExpEarned != 2400 || chronicle.TotalGoldEarned != 1200 || chronicle.TotalCrystalsEarned != 7 {
 			t.Fatalf("unexpected aggregates in chronicle: %+v", chronicle)
 		}
 

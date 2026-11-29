@@ -10957,6 +10957,9 @@
           "resolved": {
             "type": "boolean"
           },
+          "reward_crystals": {
+            "type": "integer"
+          },
           "reward_currency": {
             "type": "integer"
           },
@@ -11001,6 +11004,7 @@
           "battle_turns",
           "reward_experience",
           "reward_currency",
+          "reward_crystals",
           "resolved"
         ],
         "type": "object"
@@ -11448,6 +11452,9 @@
           "total_adventures": {
             "type": "integer"
           },
+          "total_crystals_earned": {
+            "type": "integer"
+          },
           "total_defeats": {
             "type": "integer"
           },
@@ -11480,6 +11487,7 @@
           "total_turns",
           "total_exp_earned",
           "total_gold_earned",
+          "total_crystals_earned",
           "stages"
         ],
         "type": "object",

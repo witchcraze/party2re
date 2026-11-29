@@ -102,6 +102,7 @@ func TestAdventureRepositoryListByCharacterIDAndAggregatedStats(t *testing.T) {
 			Reward: corebattle.Reward{
 				Experience: 20,
 				Currency:   15,
+				Crystals:   1,
 			},
 		},
 		Resolved: true,
@@ -126,6 +127,7 @@ func TestAdventureRepositoryListByCharacterIDAndAggregatedStats(t *testing.T) {
 			Reward: corebattle.Reward{
 				Experience: 20,
 				Currency:   10,
+				Crystals:   2,
 			},
 		},
 		Resolved: true,
@@ -190,8 +192,8 @@ func TestAdventureRepositoryListByCharacterIDAndAggregatedStats(t *testing.T) {
 	if stats.TotalAdventures != 3 || stats.TotalVictories != 2 || stats.TotalDefeats != 1 || stats.TotalDraws != 0 {
 		t.Fatalf("unexpected aggregate stats: %+v", stats)
 	}
-	if stats.TotalTurns != 9 || stats.TotalExpEarned != 40 || stats.TotalGoldEarned != 25 {
-		t.Fatalf("unexpected aggregates: total_turns=%d, exp=%d, gold=%d", stats.TotalTurns, stats.TotalExpEarned, stats.TotalGoldEarned)
+	if stats.TotalTurns != 9 || stats.TotalExpEarned != 40 || stats.TotalGoldEarned != 25 || stats.TotalCrystalsEarned != 3 {
+		t.Fatalf("unexpected aggregates: total_turns=%d, exp=%d, gold=%d, crystals=%d", stats.TotalTurns, stats.TotalExpEarned, stats.TotalGoldEarned, stats.TotalCrystalsEarned)
 	}
 	if len(stats.StageStats) != 2 {
 		t.Fatalf("expected 2 stage stats, got %d: %+v", len(stats.StageStats), stats.StageStats)
