@@ -4,8 +4,6 @@ import (
 	"errors"
 	"reflect"
 	"testing"
-
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 func TestRevivalTargetHooksAndAbsorptionBeforeMPFormula(t *testing.T) {
@@ -58,7 +56,9 @@ func TestRevivalNamedHelperPrecedenceAndRosterBridge(t *testing.T) {
 	}
 }
 
-func TestSacrificeFirstAndSecondDefeatShareAutomaticRevival(t *testing.T) {
+// Job7.8's own defeat after its area deaths reuses automatic revival; the
+// final MP write follows a prevented defeat.
+func TestDeathSacrificeDefeatUsesAutomaticRevival(t *testing.T) {
 	for _, ability := range []string{"pharaoh", "amulet"} {
 		s, c := revivalFixture()
 		a := s.actor("self")
@@ -68,25 +68,19 @@ func TestSacrificeFirstAndSecondDefeatShareAutomaticRevival(t *testing.T) {
 		} else {
 			a.ItemDefinitionIDs = []string{"item-193"}
 		}
-		var order []string
 		c.Defeat = nativeDefeatContext(c.TargetContext)
-		c.Deaths = &RevivalDeathCallbacks{
-			Validate: func(*LifetimeState, TargetContext, CallbackCategory, float64) error { return nil },
-			Execute: func(s *LifetimeState, _ TargetContext, _ CallbackCategory, _ float64, _ random.Generator) error {
-				order = append(order, "deaths")
-				_, err := s.ApplyDefeat(c.Defeat, "self", &targetRNG{t: t})
-				return err
-			},
-		}
-		if _, err := s.ApplyRevival(&c, "job-7-entry-8", "", &targetRNG{t: t}); err != nil {
+		c.Deaths = deathStatus(c.TargetContext)
+		rng := &targetRNG{t: t, draws: []float64{.99}} // The living enemy survives its death roll.
+		if _, err := s.ApplyRevival(&c, "job-7-entry-8", "", rng); err != nil {
 			t.Fatal(err)
 		}
+		rng.done()
 		wantHP := 101
 		if ability == "amulet" {
-			wantHP = 0
+			wantHP = 50
 		}
-		if !reflect.DeepEqual(order, []string{"deaths"}) || a.HP != wantHP || a.MP != 1 {
-			t.Fatal(s, order)
+		if a.HP != wantHP || a.MP != 1 || s.actor("enemy").HP != 100 {
+			t.Fatal(s)
 		}
 		if ability == "amulet" && len(a.ConsumedItems) != 1 {
 			t.Fatal(s)
@@ -105,13 +99,9 @@ func TestRevivalClosureErrorsStopBeforeFinalMPWrite(t *testing.T) {
 		t.Fatal(s, err)
 	}
 	s.actor("self").Gear.WeaponID = ""
-	c.Deaths = &RevivalDeathCallbacks{
-		Validate: func(*LifetimeState, TargetContext, CallbackCategory, float64) error { return failure },
-		Execute: func(*LifetimeState, TargetContext, CallbackCategory, float64, random.Generator) error {
-			t.Fatal("executed rejected closure")
-			return nil
-		},
-	}
+	// The area deaths' own defeat owner rejects the living enemy's reachable defeat.
+	c.Deaths = deathStatus(c.TargetContext)
+	c.Deaths.Defeat = rejectingDefeat(c.TargetContext, failure)
 	before := reloadLifetime(t, s)
 	if _, err := s.ApplyRevival(&c, "job-7-entry-8", "", &targetRNG{t: t}); !errors.Is(err, failure) || !reflect.DeepEqual(before, s) {
 		t.Fatal(s, err)

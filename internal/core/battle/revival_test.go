@@ -4,9 +4,12 @@ import (
 	"errors"
 	"reflect"
 	"testing"
-
-	"github.com/witchcraze/party2re/internal/core/random"
 )
+
+// deathStatus is job7.8's area instant-death owner for the given targets.
+func deathStatus(c TargetContext) *StatusContext {
+	return &StatusContext{EffectContext: EffectContext{TargetContext: c}, Defeat: nativeDefeatContext(c)}
+}
 
 func revivalFixture() (LifetimeState, RevivalContext) {
 	s, target := targetFixture()
@@ -212,35 +215,25 @@ func TestSacrificeAdmissionAndOrder(t *testing.T) {
 			if _, err := s.ApplyRevival(&c, id, "ally", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
 				t.Fatal("missing closure admitted", err)
 			}
-			var order []string
 			// Pharaoh's automatic revival protects the sacrifice; the final MP write follows.
 			s.actor("self").Abilities, s.actor("self").MP = []string{"pharaoh"}, 100
 			c.Defeat = nativeDefeatContext(c.TargetContext)
-			c.Deaths = &RevivalDeathCallbacks{
-				Validate: func(_ *LifetimeState, _ TargetContext, category CallbackCategory, chance float64) error {
-					if category != CategoryUntyped || chance != 60 {
-						t.Fatal(category, chance)
-					}
-					return nil
-				},
-				Execute: func(_ *LifetimeState, _ TargetContext, _ CallbackCategory, _ float64, _ random.Generator) error {
-					order = append(order, "deaths")
-					return nil
-				},
+			c.Deaths = deathStatus(c.TargetContext)
+			rng := &targetRNG{t: t}
+			if id == "job-7-entry-8" {
+				rng.draws = []float64{0} // The area instant death fells the living enemy.
 			}
-			if _, err := s.ApplyRevival(&c, id, "ally", &targetRNG{t: t}); err != nil {
+			if _, err := s.ApplyRevival(&c, id, "ally", rng); err != nil {
 				t.Fatal(err)
 			}
+			rng.done()
 			wantMP := 1
 			if id == "gem_sacrifice_soul" {
 				wantMP = 0
 			}
 			restored := id == "job-7-entry-8" || s.actor("ally").HP == 101 && (id != "job-50-entry-6" || s.actor("ally").MP == 100)
-			if s.actor("self").HP != 101 || s.actor("self").MP != wantMP || !restored {
-				t.Fatal(s, order)
-			}
-			if id == "job-7-entry-8" && !reflect.DeepEqual(order, []string{"deaths"}) {
-				t.Fatal(order)
+			if s.actor("self").HP != 101 || s.actor("self").MP != wantMP || !restored || id == "job-7-entry-8" && s.actor("enemy").HP != 0 {
+				t.Fatal(s)
 			}
 		})
 	}

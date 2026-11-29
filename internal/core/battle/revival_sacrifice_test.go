@@ -2,7 +2,6 @@ package battle
 
 import (
 	"errors"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"reflect"
 	"testing"
 )
@@ -33,10 +32,7 @@ func TestSacrificeBodiesAdmitTheirDefeatContinuation(t *testing.T) {
 		for _, strike := range []bool{true, false} {
 			s, c := revivalFixture()
 			c.Defeat = nativeDefeatContext(c.TargetContext)
-			c.Deaths = &RevivalDeathCallbacks{
-				Validate: func(*LifetimeState, TargetContext, CallbackCategory, float64) error { return nil },
-				Execute:  func(*LifetimeState, TargetContext, CallbackCategory, float64, random.Generator) error { return nil },
-			}
+			c.Deaths = deathStatus(c.TargetContext)
 			if strike {
 				s.actor("self").Gear.AccessoryID = "item-212"
 				s.actor("self").ItemDefinitionIDs = []string{"item-212"}
@@ -46,6 +42,29 @@ func TestSacrificeBodiesAdmitTheirDefeatContinuation(t *testing.T) {
 			if strike && !errors.Is(err, ErrUnsupportedEffect) || !strike && err != nil || !reflect.DeepEqual(before, s) {
 				t.Fatal(id, strike, err, s)
 			}
+		}
+	}
+}
+
+// _skill.cgi:1347–1353 runs the area instant death before the actor's defeat,
+// whose item212 strike (_battle.cgi:102–111) then resolves an enemy. A killable
+// living enemy can fall first, leaving a listed fallen enemy the strike cannot
+// represent, so admission rejects; an immune enemy cannot fall, so it accepts.
+func TestDeathSacrificeAdmitsDefeatAfterAreaDeaths(t *testing.T) {
+	for _, immune := range []bool{false, true} {
+		s, c := revivalFixture()
+		s.Actors, c.EnemyIDs = s.Actors[:4], []string{"enemy"} // No listed enemy has fallen yet.
+		c.Defeat = nativeDefeatContext(c.TargetContext)
+		c.Deaths = deathStatus(c.TargetContext)
+		s.actor("self").Gear.AccessoryID = "item-212"
+		s.actor("self").ItemDefinitionIDs = []string{"item-212"}
+		if immune {
+			s.actor("enemy").BaseStats.Defense = 1000
+		}
+		before := reloadLifetime(t, s)
+		err := s.ValidateRevival(&c, "job-7-entry-8", "", &targetRNG{t: t})
+		if immune && err != nil || !immune && !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+			t.Fatal(immune, err, s)
 		}
 	}
 }

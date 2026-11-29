@@ -268,7 +268,9 @@ func TestRunCombatRandomRejectsMissingDescendant(t *testing.T) {
 // slot is validated against the actual state. When job3.3 fells foe, gem66's
 // defeat reaches item212's last strike with a fallen listed enemy (an
 // unrepresented context), so the whole command restores run, CMP and receipt.
-// A harmless draw (job3.2) leaves the same custom accepted.
+// A harmless draw (job3.2) leaves the same custom accepted. Foe's base DF
+// keeps it immune to job7.8's area death, so that pool entry's item212 strike
+// stays admissible and the pool is not rejected whole.
 func TestRunCombatLaterSlotRejectsAfterRandomPredecessor(t *testing.T) {
 	for _, tc := range []struct {
 		position int
@@ -276,9 +278,11 @@ func TestRunCombatLaterSlotRejectsAfterRandomPredecessor(t *testing.T) {
 	}{{3, false}, {2, true}} {
 		f := randomFixture(t, randomDraw(3, tc.position, 8)...)
 		saveCustom(t, f, "あとで", [3]string{"gem_metronome", "gem_sacrifice_soul", ""}, 11)
+		foe := encounterEnemy("foe", 1)
+		foe.BaseStats.Defense = 1000
 		cmd := customRoom(t, f, 30, func(_ *adventure.NormalRun, a *corebattle.LifetimeActor) {
 			a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-212")
-		}, encounterEnemy("foe", 1), encounterEnemy("other", 90000))
+		}, foe, encounterEnemy("other", 90000))
 		later := combatCommand(cmd, "later", "あとで", "foe", "")
 		if !tc.accept {
 			rejected(t, f, later)

@@ -3,8 +3,7 @@ package battle
 import "github.com/witchcraze/party2re/internal/core/random"
 
 // validateSacrificeDefeat checks the self-defeat that follows each reachable
-// restoration against its owner hooks without executing them. Death-sacrifice
-// checks the entry state; its area deaths are admitted by their own owner.
+// restoration or area-death outcome against its owner hooks without executing them.
 func (s *LifetimeState) validateSacrificeDefeat(c *RevivalContext, mode string, e TargetEffect) error {
 	if c.Defeat == nil {
 		return ErrUnsupportedEffect
@@ -28,8 +27,16 @@ func (s *LifetimeState) validateSacrificeDefeat(c *RevivalContext, mode string, 
 				states = append(states, p)
 			}
 		}
-	default:
-		states = append(states, s.callbackCopy())
+	case "death-sacrifice":
+		if c.Deaths == nil || c.Deaths.Defeat == nil {
+			return ErrUnsupportedEffect
+		}
+		status := *c.Deaths
+		status.TargetContext = c.TargetContext
+		var err error
+		if states, err = s.projectAreaDeath(&status, sacrificeDeaths, 60, false, true, random.Default()); err != nil {
+			return err
+		}
 	}
 	for _, p := range states {
 		defeat := *c.Defeat
