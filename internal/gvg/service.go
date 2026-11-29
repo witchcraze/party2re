@@ -14,6 +14,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -131,17 +132,8 @@ func (s *Service) SetPostExitHook(hook PostExitHook) {
 }
 
 // SetEntryCheck rejects a character enrolled in another activity, such as a run-host match.
+// The check returns runhost.ErrBusy when it confirms enrollment.
 func (s *Service) SetEntryCheck(check func(context.Context, string) error) { s.entryCheck = check }
-
-func (s *Service) checkEntry(ctx context.Context, charID string) error {
-	if s.entryCheck == nil {
-		return nil
-	}
-	if err := s.entryCheck(ctx, charID); err != nil {
-		return errors.Join(ErrAlreadyInRoom, err)
-	}
-	return nil
-}
 
 // NewService constructs a new GvG service.
 func NewService(
@@ -176,6 +168,49 @@ func hashPassword(pw string) string {
 	return hex.EncodeToString(h[:])
 }
 
+func (s *Service) roomApplicant(ctx context.Context, charID string) (corecharacter.Character, guild.Guild, error) {
+	char, err := s.characters.FindByID(ctx, charID)
+	if errors.Is(err, corecharacter.ErrNotFound) {
+		return char, guild.Guild{}, ErrCharacterNotFound
+	}
+	if err != nil {
+		return char, guild.Guild{}, err
+	}
+	if char.Stats.HP <= 0 {
+		return char, guild.Guild{}, ErrCharacterUnconscious
+	}
+	if char.Tired >= 100 {
+		return char, guild.Guild{}, ErrCharacterExhausted
+	}
+	if s.entryCheck != nil {
+		err := s.entryCheck(ctx, charID)
+		if errors.Is(err, runhost.ErrBusy) {
+			return char, guild.Guild{}, errors.Join(ErrAlreadyInRoom, err)
+		}
+		if err != nil {
+			return char, guild.Guild{}, err
+		}
+	}
+
+	g, _, err := s.guilds.GetGuildByCharacter(ctx, charID)
+	if errors.Is(err, guild.ErrCharacterNotInGuild) {
+		return char, g, ErrActorNotInGuild
+	}
+	if err != nil {
+		return char, g, err
+	}
+	if strings.EqualFold(g.Color, DefaultColor) || g.Color == "" {
+		return char, g, ErrFriendlyGuildCannotBattle
+	}
+
+	if _, err := s.repo.GetCharacterRoom(ctx, charID); err == nil {
+		return char, g, ErrAlreadyInRoom
+	} else if !errors.Is(err, ErrRoomNotFound) {
+		return char, g, err
+	}
+	return char, g, nil
+}
+
 // CreateRoom creates a new live GvG room (quest.cgi:839 girudobatoru).
 func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req CreateRoomRequest) (RoomDetail, error) {
 	creatorCharID = strings.TrimSpace(creatorCharID)
@@ -183,32 +218,8 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		return RoomDetail{}, ErrCharacterNotFound
 	}
 
-	char, err := s.characters.FindByID(ctx, creatorCharID)
+	char, g, err := s.roomApplicant(ctx, creatorCharID)
 	if err != nil {
-		return RoomDetail{}, ErrCharacterNotFound
-	}
-	if char.Stats.HP <= 0 {
-		return RoomDetail{}, ErrCharacterUnconscious
-	}
-	if char.Tired >= 100 {
-		return RoomDetail{}, ErrCharacterExhausted
-	}
-	if err := s.checkEntry(ctx, creatorCharID); err != nil {
-		return RoomDetail{}, err
-	}
-
-	// Creator must belong to a non-friendly guild
-	g, _, err := s.guilds.GetGuildByCharacter(ctx, creatorCharID)
-	if err != nil {
-		return RoomDetail{}, ErrActorNotInGuild
-	}
-	if strings.EqualFold(g.Color, DefaultColor) || g.Color == "" {
-		return RoomDetail{}, ErrFriendlyGuildCannotBattle
-	}
-
-	if _, err := s.repo.GetCharacterRoom(ctx, creatorCharID); err == nil {
-		return RoomDetail{}, ErrAlreadyInRoom
-	} else if !errors.Is(err, ErrRoomNotFound) {
 		return RoomDetail{}, err
 	}
 
@@ -315,31 +326,8 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 
 	var result RoomDetail
 	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
-		char, err := s.characters.FindByID(lockedCtx, charID)
+		char, g, err := s.roomApplicant(lockedCtx, charID)
 		if err != nil {
-			return ErrCharacterNotFound
-		}
-		if char.Stats.HP <= 0 {
-			return ErrCharacterUnconscious
-		}
-		if char.Tired >= 100 {
-			return ErrCharacterExhausted
-		}
-		if err := s.checkEntry(lockedCtx, charID); err != nil {
-			return err
-		}
-
-		g, _, err := s.guilds.GetGuildByCharacter(lockedCtx, charID)
-		if err != nil {
-			return ErrActorNotInGuild
-		}
-		if strings.EqualFold(g.Color, DefaultColor) || g.Color == "" {
-			return ErrFriendlyGuildCannotBattle
-		}
-
-		if _, err := s.repo.GetCharacterRoom(lockedCtx, charID); err == nil {
-			return ErrAlreadyInRoom
-		} else if !errors.Is(err, ErrRoomNotFound) {
 			return err
 		}
 

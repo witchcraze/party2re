@@ -93,6 +93,7 @@ func (s *Service) SetPostExitHook(hook PostExitHook) {
 
 // SetEntryCheck rejects a character enrolled in another activity, such as a
 // run-host match, from paying a bet.
+// The check returns runhost.ErrBusy when it confirms enrollment.
 func (s *Service) SetEntryCheck(check func(context.Context, string) error) {
 	s.entryCheck = check
 }

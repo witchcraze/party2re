@@ -21,7 +21,6 @@ Guild members gather in ephemeral, real-time battle rooms to compete across mult
 
 - **Room Creation (`@ギルドバトル`, `quest.cgi:836-890`)**:
   - Room Parameters: Room Name (1–50 characters), Password (optional), Speed (default 18), Stage (0..9), Max Participants (2..8, default 8), Target Wins (1..3, default 1), and join restrictions (`need_join`).
-  - **Guild Membership Requirement**: The creator must be a member of a registered guild (`ErrActorNotInGuild`).
   - **Friendly Guild Restriction**: Guilds with the default friendly color `#FFFFFF` (or empty) are strictly prohibited from participating in GvG (`"仲良しギルドはギルド戦をすることはできません"` / `ErrFriendlyGuildCannotBattle`).
   - **Initial Prize Pool Seed**: Room creation seeds an initial **2 GP** into the room's prize pool (`add_bet($quest_id, 2)`).
   - The creator automatically adopts their guild's color (`guilds.color`) as their team color.

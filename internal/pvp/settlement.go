@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // PrizeRemitter holds a prize and raises its money notice in the caller's transaction.
@@ -38,8 +40,12 @@ func (s *Service) deductBet(ctx context.Context, characterID string, amount int)
 	}
 	// Checked under the character lock that run admission also takes.
 	if s.entryCheck != nil {
-		if err := s.entryCheck(ctx, characterID); err != nil {
+		err := s.entryCheck(ctx, characterID)
+		if errors.Is(err, runhost.ErrBusy) {
 			return errors.Join(ErrAlreadyInRoom, err)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	if err := c.DeductMoney(amount); err != nil {

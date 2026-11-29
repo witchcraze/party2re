@@ -10,6 +10,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type mockCharRepo struct {
@@ -148,6 +149,58 @@ func TestColosseum_CreateRoom(t *testing.T) {
 	_, err = svc.CreateRoom(ctx, poorChar.ID, pvp.CreateRoomRequest{Name: "RichMatch", Bet: 50})
 	if !errors.Is(err, pvp.ErrInsufficientBetFunds) {
 		t.Errorf("expected ErrInsufficientBetFunds, got %v", err)
+	}
+}
+
+func TestColosseum_AdmissionRunLookupErrors(t *testing.T) {
+	ctx := t.Context()
+	svc, chars, rooms := setupService()
+	leader := createTestCharacter("leader", "Leader", 500)
+	applicant := createTestCharacter("applicant", "Applicant", 500)
+	chars.add(leader)
+	chars.add(applicant)
+	room, err := svc.CreateRoom(ctx, leader.ID, pvp.CreateRoomRequest{Name: "Arena", Bet: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, lookupErr := range map[string]error{
+		"lookup failure": errors.New("run lookup unavailable"),
+		"active run":     runhost.ErrBusy,
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc.SetEntryCheck(func(context.Context, string) error { return lookupErr })
+			for _, operation := range []struct {
+				name string
+				call func() (pvp.RoomDetail, error)
+			}{
+				{"create", func() (pvp.RoomDetail, error) {
+					return svc.CreateRoom(ctx, applicant.ID, pvp.CreateRoomRequest{Name: "NewArena", Bet: 100})
+				}},
+				{"join", func() (pvp.RoomDetail, error) { return svc.JoinRoom(ctx, applicant.ID, room.Room.ID, "") }},
+			} {
+				t.Run(operation.name, func(t *testing.T) {
+					_, err := operation.call()
+					if !errors.Is(err, lookupErr) || errors.Is(err, pvp.ErrAlreadyInRoom) != (lookupErr == runhost.ErrBusy) {
+						t.Fatalf("admission returned %v, want %v", err, lookupErr)
+					}
+					updated, err := chars.FindByID(ctx, applicant.ID)
+					if err != nil || updated.Money != applicant.Money {
+						t.Fatalf("wallet changed to %d: %v", updated.Money, err)
+					}
+					after, err := rooms.GetRoom(ctx, room.Room.ID)
+					if err != nil || after.Room.PrizePool != room.Room.PrizePool || len(after.Members) != 1 {
+						t.Fatalf("room state changed: %+v, %v", after, err)
+					}
+					if listed, err := rooms.ListRooms(ctx); err != nil || len(listed) != 1 {
+						t.Fatalf("room list changed: %+v, %v", listed, err)
+					}
+					if roomID, err := rooms.GetCharacterRoom(ctx, applicant.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
+						t.Fatalf("applicant mapping changed: %q, %v", roomID, err)
+					}
+				})
+			}
+		})
 	}
 }
 
