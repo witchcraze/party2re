@@ -29,6 +29,7 @@ type NormalRunService interface {
 	RunService
 	EnterSolo(ctx context.Context, player, actor, key, name, stageID, mode string, speed int) (runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
+	GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 }
 
 type runParams struct {
@@ -106,7 +107,7 @@ func WithNormalRuns(runs NormalRunService) Option {
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, nil)
+		}, partyStartReplay(runs.GetPartyReceipt, "party_id"))
 		replay := runReceiptReplay(h)
 		registerRunCommand(h, "run_operation", func(ctx context.Context, player, actor string, p runOperationParams) (any, error) {
 			// chest, exit and cleanup have their own strict commands.
@@ -169,6 +170,26 @@ func runReceiptReplay(h *Handler) func(context.Context, string, string, json.Raw
 			return false, nil
 		}
 		receipt, err := runs.GetRunReceipt(ctx, player, actor, p.RunID, p.CommandID)
+		if errors.Is(err, runhost.ErrForbidden) {
+			return false, nil
+		}
+		return receipt != nil, err
+	}
+}
+
+// partyStartReplay admits an identical retry of the actor's committed lobby
+// start after the lobby disappeared; EnterParty then returns the stored receipt.
+func partyStartReplay(get func(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error), field string) func(context.Context, string, string, json.RawMessage) (bool, error) {
+	return func(ctx context.Context, player, actor string, raw json.RawMessage) (bool, error) {
+		var p map[string]any
+		if json.Unmarshal(raw, &p) != nil {
+			return false, nil
+		}
+		id, _ := p[field].(string)
+		if id == "" {
+			return false, nil
+		}
+		receipt, err := get(ctx, player, actor, id)
 		if errors.Is(err, runhost.ErrForbidden) {
 			return false, nil
 		}

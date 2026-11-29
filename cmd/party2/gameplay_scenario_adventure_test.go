@@ -252,7 +252,8 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)
 
-	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "party_start", nil, http.StatusOK)
+	lobby := a.runContext(leaderToken, leader)
+	started := a.runCommand(leaderToken, leader, lobby, "party_start", nil, http.StatusOK)
 	runID := started.Result.RunID
 	if started.Result.Round != 0 || started.Context.Scene.Data.Run == nil || started.Context.Scene.Data.Run.RunID != runID {
 		t.Fatalf("party start: %+v", started)
@@ -284,6 +285,19 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	if advanced.Result.Round != 1 {
 		t.Fatalf("leader advance: %+v", advanced.Result)
 	}
+	// A lost start response is resolved by resending the identical party_start
+	// after later commands; the member can neither read nor reuse it.
+	startParams := map[string]any{"party_id": lobby.Scene.Data.Activities[0].ID}
+	var resent runOutcome
+	body, err := json.Marshal(map[string]any{"action": "party_start", "params": startParams})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.call(leaderToken, http.MethodPost, "/api/v1/characters/"+leader+"/actions", string(body), http.StatusOK, &resent)
+	if resent.Result.RunID != runID || resent.Result.Version != started.Result.Version || resent.Result.Round != started.Result.Round {
+		t.Fatalf("resent party_start: %+v, want %+v", resent.Result, started.Result)
+	}
+	a.call(memberToken, http.MethodPost, "/api/v1/characters/"+member+"/actions", string(body), http.StatusConflict, nil)
 	observed = a.runContext(memberToken, member)
 	foe := ""
 	for _, actor := range observed.Scene.Data.Run.Actors {

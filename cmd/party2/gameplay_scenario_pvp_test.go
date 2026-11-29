@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -69,6 +70,29 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 			t.Fatalf("the blow did not fell the rival: %+v", attacked.Context.Scene.Data.Run.Actors)
 		}
 	}
+	// A lost handoff response is resolved by resending the identical pvp_start,
+	// even after later commands: it returns the original receipt and moves no gold.
+	startParams := map[string]any{"room_id": roomID}
+	resent := a.command(leaderToken, leader, "pvp_start", startParams, http.StatusOK)
+	var r struct {
+		RunID   string `json:"run_id"`
+		Version int    `json:"version"`
+		Round   int    `json:"round"`
+	}
+	if err := json.Unmarshal(resent.Result, &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.RunID != runID || r.Round != started.Result.Round || r.Version != started.Result.Version {
+		t.Fatalf("resent pvp_start: %+v, want %+v", r, started.Result)
+	}
+	if again := a.runContext(leaderToken, leader); again.Scene.Data.Run.Version != attacked.Result.Version {
+		t.Fatalf("resent pvp_start changed the run: %+v", again.Scene.Data.Run)
+	}
+	// Another member can neither read the leader's receipt nor start the match.
+	if foreign := a.command(rivalToken, rival, "pvp_start", startParams, http.StatusConflict); foreign.Error.Code != "ACTION_UNAVAILABLE" {
+		t.Fatalf("foreign pvp_start: %+v", foreign.Error)
+	}
+
 	// A command against the stale version changes nothing.
 	stale := a.runCommand(rivalToken, rival, observed, "run_operation", map[string]any{"command_id": "stale", "operation": "start"}, http.StatusConflict)
 	if stale.Error.Code != "RUN_CONFLICT" || stale.Context.Scene.Data.Run.Version != attacked.Result.Version {

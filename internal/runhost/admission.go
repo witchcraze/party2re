@@ -324,6 +324,12 @@ func (s *Service[R, P]) GetRunReceipt(ctx context.Context, player, actor, runID,
 	return receipt, nil
 }
 
+// GetPartyReceipt returns actor's own committed admission receipt for the
+// lobby partyID, so an identical start can be resent after the lobby is gone.
+func (s *Service[R, P]) GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*Receipt, error) {
+	return s.GetRunReceipt(ctx, player, actor, s.ID("party:"+partyID), "enroll")
+}
+
 // WithWaitingLobby serializes roster writers with the one-way SQL handoff, even
 // when the Valkey coordination lease expires during an in-flight admission.
 // Transaction: WithRunForUpdate. Lock Order: run(0) -> callback characters/assets(2+).
