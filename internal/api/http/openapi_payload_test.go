@@ -2,6 +2,7 @@ package http_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"reflect"
@@ -16,6 +17,7 @@ func checkOpenAPIPayload(schemas map[string]any, schema map[string]any, value an
 		return checkOpenAPIPayload(schemas, schemas[strings.TrimPrefix(ref, "#/components/schemas/")].(map[string]any), value)
 	}
 	if alternatives, ok := schema["anyOf"].([]any); ok {
+		var failures []error
 		for _, alternative := range alternatives {
 			combined := make(map[string]any)
 			for key, constraint := range schema {
@@ -26,11 +28,13 @@ func checkOpenAPIPayload(schemas map[string]any, schema map[string]any, value an
 			for key, constraint := range alternative.(map[string]any) {
 				combined[key] = constraint
 			}
-			if checkOpenAPIPayload(schemas, combined, value) == nil {
+			err := checkOpenAPIPayload(schemas, combined, value)
+			if err == nil {
 				return nil
 			}
+			failures = append(failures, err)
 		}
-		return fmt.Errorf("value matches no anyOf alternative")
+		return fmt.Errorf("value matches no anyOf alternative: %w", errors.Join(failures...))
 	}
 	kind := "null"
 	switch value.(type) {

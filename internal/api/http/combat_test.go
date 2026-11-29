@@ -16,9 +16,10 @@ import (
 )
 
 type stubChallengeService struct {
-	enterSoloFn  func(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error)
-	enterPartyFn func(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
-	hallOfFameFn func(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error)
+	enterSoloFn      func(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error)
+	enterPartyFn     func(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
+	hallOfFameFn     func(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error)
+	listHallOfFameFn func(context.Context) ([]challenge.HallOfFameEntry, error)
 }
 
 func (s *stubChallengeService) EnterSolo(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error) {
@@ -45,7 +46,10 @@ func (s *stubChallengeService) GetHallOfFame(ctx context.Context, tierID string)
 	}
 	return &challenge.HallOfFameEntry{TierID: tierID}, nil
 }
-func (s *stubChallengeService) ListHallOfFame(context.Context) ([]challenge.HallOfFameEntry, error) {
+func (s *stubChallengeService) ListHallOfFame(ctx context.Context) ([]challenge.HallOfFameEntry, error) {
+	if s.listHallOfFameFn != nil {
+		return s.listHallOfFameFn(ctx)
+	}
 	return []challenge.HallOfFameEntry{}, nil
 }
 

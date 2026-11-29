@@ -1113,7 +1113,10 @@
             "additionalProperties": {
               "type": "integer"
             },
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "revival": {
             "$ref": "#/components/schemas/BattleRevivalResult"
