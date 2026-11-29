@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
@@ -365,5 +366,135 @@ func TestRunGatewayPartyStartAndTames(t *testing.T) {
 	status, got := f.post(f.router(), "run_operation", `{"run_id":"run","version":3,"command_id":"c1","operation":"attack"}`)
 	if r := decodeRunReceipt(t, got); status != 200 || len(r.Tames) != 1 || r.Tames[0].Message == "" || r.Tames[0].MonsterID != "monster-002" {
 		t.Fatalf("taming outcome lost: %d %s", status, got)
+	}
+}
+
+func TestRunGatewayInRunReceiptReplayDuringActionWait(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{Action: "chest", Name: "chest", Kind: runhost.OperationRoom, Submittable: true})
+	f.facts[0].Actions = append(f.facts[0].Actions, "run_chest", "run_recover")
+	timers := timer.NewService(nil)
+	pc := playercontext.NewService(
+		f.gatewayFixture,
+		f.gatewayFixture,
+		timers,
+		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.facts, nil }),
+		playercontext.WithActionWait(timers, playercontext.DefaultActionWait),
+	)
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := h.Router()
+
+	opBody := `{"run_id":"run","version":3,"command_id":"op-1","operation":"attack","target_id":"foe","input":"7","second_operation":"defend","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"foe"}`
+	chestBody := `{"run_id":"run","version":3,"command_id":"chest-1","box_id":"box-closed"}`
+	exitBody := `{"run_id":"run","version":3,"command_id":"exit-1"}`
+	recoverBody := `{"run_id":"run","version":3,"command_id":"recover-1"}`
+
+	cases := []struct {
+		action, body string
+		changed      []string
+	}{
+		{
+			action: "run_operation",
+			body:   opBody,
+			changed: []string{
+				`{"run_id":"run","version":4,"command_id":"op-1","operation":"attack","target_id":"foe","input":"7","second_operation":"defend","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"foe"}`,
+				`{"run_id":"run","version":3,"command_id":"op-1","operation":"defend","target_id":"foe","input":"7","second_operation":"defend","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"foe"}`,
+				`{"run_id":"run","version":3,"command_id":"op-1","operation":"attack","target_id":"hero","input":"7","second_operation":"defend","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"foe"}`,
+				`{"run_id":"run","version":3,"command_id":"op-1","operation":"attack","target_id":"foe","input":"8","second_operation":"defend","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"foe"}`,
+				`{"run_id":"run","version":3,"command_id":"op-1","operation":"attack","target_id":"foe","input":"7","second_operation":"attack","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"foe"}`,
+				`{"run_id":"run","version":3,"command_id":"op-1","operation":"attack","target_id":"foe","input":"7","second_operation":"defend","second_target_id":"foe","follow_up_operation":"slash","follow_up_target_id":"foe"}`,
+				`{"run_id":"run","version":3,"command_id":"op-1","operation":"attack","target_id":"foe","input":"7","second_operation":"defend","second_target_id":"hero","follow_up_operation":"attack","follow_up_target_id":"foe"}`,
+				`{"run_id":"run","version":3,"command_id":"op-1","operation":"attack","target_id":"foe","input":"7","second_operation":"defend","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"hero"}`,
+				`{"run_id":"run","version":3,"command_id":"exit-1","operation":"attack"}`,
+			},
+		},
+		{
+			action: "run_chest",
+			body:   chestBody,
+			changed: []string{
+				`{"run_id":"run","version":4,"command_id":"chest-1","box_id":"box-closed"}`,
+				`{"run_id":"run","version":3,"command_id":"chest-1","box_id":"box-other"}`,
+			},
+		},
+		{
+			action:  "run_exit",
+			body:    exitBody,
+			changed: []string{`{"run_id":"run","version":4,"command_id":"exit-1"}`, `{"run_id":"run","version":3,"command_id":"op-1"}`},
+		},
+		{
+			action:  "run_recover",
+			body:    recoverBody,
+			changed: []string{`{"run_id":"run","version":4,"command_id":"recover-1"}`, `{"run_id":"run","version":3,"command_id":"exit-1"}`},
+		},
+	}
+
+	wantReceipts := make(map[string]RunReceiptResponse, len(cases))
+	for _, tc := range cases {
+		status, got := f.post(router, tc.action, tc.body)
+		if status != http.StatusOK {
+			t.Fatalf("%s initial: %d %s", tc.action, status, got)
+		}
+		wantReceipts[tc.action] = decodeRunReceipt(t, got)
+	}
+	committedCommands := len(f.runs.commands)
+	f.facts = nil
+	if err := timers.SetLock(context.Background(), timer.CategoryActionWait, "hero", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range cases {
+		status, got := f.post(router, tc.action, tc.body)
+		if status != http.StatusOK || !reflect.DeepEqual(decodeRunReceipt(t, got), wantReceipts[tc.action]) {
+			t.Fatalf("%s replay during wait: %d %s", tc.action, status, got)
+		}
+		for _, changed := range tc.changed {
+			if status, got := f.post(router, tc.action, changed); status != http.StatusConflict {
+				t.Fatalf("%s changed %s: %d %s", tc.action, changed, status, got)
+			} else {
+				assertGatewayError(t, got, "RUN_CONFLICT")
+			}
+		}
+	}
+	for _, tc := range []struct{ action, fresh string }{
+		{"run_operation", `{"run_id":"run","version":3,"command_id":"fresh-op","operation":"attack"}`},
+		{"run_chest", `{"run_id":"run","version":3,"command_id":"fresh-chest","box_id":"box-closed"}`},
+		{"run_exit", `{"run_id":"run","version":3,"command_id":"fresh-exit"}`},
+		{"run_recover", `{"run_id":"run","version":3,"command_id":"fresh-recover"}`},
+	} {
+		if status, got := f.post(router, tc.action, tc.fresh); status != http.StatusConflict {
+			t.Fatalf("%s fresh during wait: %d %s", tc.action, status, got)
+		} else {
+			assertGatewayError(t, got, "ACTION_WAIT")
+		}
+	}
+	if len(f.runs.commands) != committedCommands {
+		t.Fatalf("replay/rejected requests executed %d commands", len(f.runs.commands)-committedCommands)
+	}
+
+	// Resending a committed run_recover resumes penalty projection and fails closed when projection fails.
+	recoveredBefore := f.runs.recovered
+	if status, got := f.post(router, "run_recover", recoverBody); status != http.StatusOK || !reflect.DeepEqual(decodeRunReceipt(t, got), wantReceipts["run_recover"]) {
+		t.Fatalf("run_recover replay: %d %s", status, got)
+	}
+	if f.runs.recovered != recoveredBefore+1 {
+		t.Fatalf("run_recover replay did not resume penalty recovery: %d -> %d", recoveredBefore, f.runs.recovered)
+	}
+	f.runs.err = errors.New("valkey unavailable")
+	if status, got := f.post(router, "run_recover", recoverBody); status != http.StatusInternalServerError {
+		t.Fatalf("run_recover replay must fail when RecoverTimeout fails: %d %s", status, got)
+	}
+	f.runs.err = nil
+
+	// Foreign receipt cannot be recovered during action wait.
+	stored := f.runs.receipts["run/exit-1"]
+	stored.Command.PlayerID = "intruder"
+	f.runs.receipts["run/exit-1"] = stored
+	if status, got := f.post(router, "run_exit", exitBody); status != http.StatusConflict {
+		t.Fatalf("foreign receipt during wait: %d %s", status, got)
+	} else {
+		assertGatewayError(t, got, "ACTION_WAIT")
 	}
 }
