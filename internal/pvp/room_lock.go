@@ -6,6 +6,7 @@ import (
 
 // roomLockContextKey tracks acquired room locks in context for reentrancy.
 type roomLockContextKey struct{}
+type tryRoomLockContextKey struct{}
 
 // RoomLockRepository provides room-level distributed locking for atomic multiplayer serialization.
 type RoomLockRepository interface {
@@ -18,6 +19,15 @@ func isRoomLocked(ctx context.Context, roomID string) bool {
 		return true
 	}
 	return false
+}
+
+func withTryRoomLock(ctx context.Context) context.Context {
+	return context.WithValue(ctx, tryRoomLockContextKey{}, true)
+}
+
+func isTryRoomLock(ctx context.Context) bool {
+	try, _ := ctx.Value(tryRoomLockContextKey{}).(bool)
+	return try
 }
 
 // withRoomLockedContext returns a new context marked with the acquired roomID lock.
