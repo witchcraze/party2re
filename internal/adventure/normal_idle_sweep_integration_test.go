@@ -48,8 +48,8 @@ func assertSweptRun(t *testing.T, f *normalFixture, deadline time.Time) {
 		if err != nil || facts == nil || facts.Recipient.Disposition != "timeout" || !facts.Recipient.PenaltyUntil.Equal(deadline) || facts.Recipient.TimerPending {
 			t.Fatalf("actor %d penalty = %+v %v", i, facts, err)
 		}
-		if facts.Recipient.Conditional.Gold != 5 {
-			t.Fatalf("retained stock lost: %+v", facts.Recipient)
+		if facts.Recipient.Pending.Gold != 0 || facts.Recipient.Conditional.Gold != 5 {
+			t.Fatalf("retained stock changed: %+v", facts.Recipient)
 		}
 		after, err := f.chars.FindByID(ctx, c.ID)
 		if err != nil || !after.PendingWake || after.Money != c.Money {
