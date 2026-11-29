@@ -7,16 +7,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 type NPCJob98Context struct {
 	DamageContext
 	EquipmentReset *EquipmentResetContext
-	Arguments      []string
-}
-
-func (c *NPCJob98Context) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Arguments
 }
 
 // ApplyNPCJob98 validates the entire body before any draw, resource, argument or

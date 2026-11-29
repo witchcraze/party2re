@@ -6,16 +6,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // with their existing owners. Rebuild ports and operation counters after reload.
 type TimeMixedMagicContext struct {
 	DamageContext
-	Arguments []string
-}
-
-func (c *TimeMixedMagicContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Arguments
 }
 
 func timeMagicTemporary(id string) TemporaryEffect {

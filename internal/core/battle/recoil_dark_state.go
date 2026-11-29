@@ -7,7 +7,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 type RecoilDarkStateContext struct {
 	DamageContext
 	RawDefeat *DefeatContext
-	Arguments []string
+	Arguments
 }
 
 // RecoilDarkStateEntries preserves source order, including the separately
@@ -44,15 +44,6 @@ func RecoilDarkStateEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *RecoilDarkStateContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func recoilDarkStrike(a *LifetimeActor, id, target string) TargetEffect {

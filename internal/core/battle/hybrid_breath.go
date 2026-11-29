@@ -6,7 +6,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // reload and retain the selected entry and arguments with the frozen command.
 type HybridBreathContext struct {
 	DamageContext
-	Arguments []string
+	Arguments
 }
 
 // HybridBreathEntries preserves positions, including the separately owned
@@ -88,15 +88,6 @@ func hybridBreathDamage(id string, a *LifetimeActor) (TargetEffect, bool, bool) 
 		return e, false, false
 	}
 	return e, area, true
-}
-
-func (c *HybridBreathContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func (s *LifetimeState) hybridAssault(target string, actorID string) TargetEffect {

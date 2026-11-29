@@ -66,7 +66,7 @@ func TestNPCOrderedResetManifestAndRoles(t *testing.T) {
 				if pos == 2 {
 					wantArgs = wantArgs[1:]
 				}
-				if !reflect.DeepEqual(c.Arguments, wantArgs) || pos == 1 && s.Actors[0].Temporary != corebattle.TemporaryReduceAttack {
+				if !reflect.DeepEqual([]string(c.Arguments), wantArgs) || pos == 1 && s.Actors[0].Temporary != corebattle.TemporaryReduceAttack {
 					t.Fatal(c.Arguments, s.Actors[0])
 				}
 			})

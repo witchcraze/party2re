@@ -6,17 +6,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // defeat owners. Consumers restore facts and rebuild ports after reload.
 type TreatmentChanceContext struct {
 	DamageContext
-	Arguments []string
-	Status    StatusContext
-}
-
-func (c *TreatmentChanceContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Arguments
+	Status StatusContext
 }
 
 func treatmentChanceCure(id string) (string, CallbackCategory) {

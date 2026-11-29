@@ -5,7 +5,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // ProtectiveMagicContext retains operation facts; consumers rebuild ports after reload.
 type ProtectiveMagicContext struct {
 	DamageContext
-	Arguments []string
+	Arguments
 }
 
 // ProtectiveMagicEntries includes the separately owned revival32.4/33.6 bodies.
@@ -43,15 +43,6 @@ func ProtectiveMagicEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *ProtectiveMagicContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func protectiveMagicTemporary(id string) TemporaryEffect {

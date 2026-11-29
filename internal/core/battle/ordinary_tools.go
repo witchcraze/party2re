@@ -45,18 +45,9 @@ type OrdinaryToolContext struct {
 	OrdinaryToolInput
 	EquipmentReset *EquipmentResetContext
 	// Death owns tool248's damage descendants; nil keeps them whole gates.
-	Death     *DefeatContext
-	Arguments []string
-	Results   []OrdinaryToolResult
-}
-
-func (c *OrdinaryToolContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	target := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return target
+	Death *DefeatContext
+	Arguments
+	Results []OrdinaryToolResult
 }
 
 func (c *OrdinaryToolContext) toolTarget() string {

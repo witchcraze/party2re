@@ -45,7 +45,7 @@ func TestMachineFamiliarReloadContinuesWithoutReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeMachineFamiliar(t, run.s, run.c, run.d, loaded.EntryID, loaded.Arguments, loaded.Draws...)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].MP != 75 || s.Actors[0].MP != 103 || s.Actors[0].HP != 635 || s.Actors[0].Status != "" || resumed.HealCalls != 1 || resumed.RequesterGender != "f" || *resumed.RequesterLevel != 99 || resumed.Command != "frozen-command" || !resumed.Custom || !reflect.DeepEqual(c.Arguments, resumed.Arguments) {
+	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].MP != 75 || s.Actors[0].MP != 103 || s.Actors[0].HP != 635 || s.Actors[0].Status != "" || resumed.HealCalls != 1 || resumed.RequesterGender != "f" || *resumed.RequesterLevel != 99 || resumed.Command != "frozen-command" || !resumed.Custom || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }
@@ -76,7 +76,7 @@ func TestMachineFamiliarIndirectRestoresOnlyLostMP(t *testing.T) {
 		if kind == "entry" {
 			wantMP = 47
 		}
-		if s.Actors[0].MP != wantMP || s.Actors[1].HP != 879 || c.DamageCalls != 1 || !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+		if s.Actors[0].MP != wantMP || s.Actors[1].HP != 879 || c.DamageCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 			t.Fatal(kind, s, c)
 		}
 	}

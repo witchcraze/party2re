@@ -5,8 +5,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // MartialContext holds operation facts; consumers rebuild effect ports on load.
 type MartialContext struct {
 	DamageContext
-	Status    *StatusContext
-	Arguments []string
+	Status *StatusContext
+	Arguments
 }
 
 // MartialEntries preserves source positions, including both job4 extensions.
@@ -45,15 +45,6 @@ func MartialEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *MartialContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func applyMartialInline(s *LifetimeState, c *MartialContext, id string) bool {

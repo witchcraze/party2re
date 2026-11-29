@@ -12,26 +12,7 @@ func (d *BattleDefinitions) RegisterBooks(c *corebattle.BookContext) {
 		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
 	}
 	for _, entry := range corebattle.BookEntries() {
-		d.Invocations.Entries[entry.ID] = corebattle.CallbackDefinition{
-			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-				if c == nil {
-					return corebattle.ErrUnsupportedEffect
-				}
-				child := *c
-				child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-				return s.ValidateBook(&child, entry.ID, random.Default())
-			},
-			Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-				if c == nil {
-					return corebattle.ErrUnsupportedEffect
-				}
-				rollbackContext(f, c)
-				c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-				err := s.ApplyBook(c, entry.ID, rng)
-				f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-				return err
-			},
-		}
+		d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateBook, (*corebattle.LifetimeState).ApplyBook)
 	}
 }
 

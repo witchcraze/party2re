@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterSongDanceDrain contributes complete tables13/14/20 and binds this
@@ -19,31 +18,8 @@ func (d *BattleDefinitions) RegisterSongDanceDrain(c *corebattle.SongDanceDrainC
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-14-entry-4" {
-				d.Invocations.Entries[entry.ID] = songDanceDrainInvocation(c, entry.ID)
+				d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateSongDanceDrain, (*corebattle.LifetimeState).ApplySongDanceDrain)
 			}
 		}
-	}
-}
-
-func songDanceDrainInvocation(c *corebattle.SongDanceDrainContext, id string) corebattle.CallbackDefinition {
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			child := *c
-			child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			return s.ValidateSongDanceDrain(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplySongDanceDrain(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterCounterReset binds eighteen intrinsic bodies. Status/reset and
@@ -21,37 +20,7 @@ func (d *BattleDefinitions) RegisterCounterReset(c *corebattle.CounterResetConte
 			if entry.ID == "job-35-entry-1" || entry.ID == "job-36-copy" {
 				continue
 			}
-			d.Invocations.Entries[entry.ID] = counterResetInvocation(c, entry.ID)
+			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateCounterReset, (*corebattle.LifetimeState).ApplyCounterReset)
 		}
-	}
-}
-
-func counterResetInvocation(c *corebattle.CounterResetContext, id string) corebattle.CallbackDefinition {
-	context := func(f *corebattle.CallbackContext) (corebattle.CounterResetContext, error) {
-		if c == nil {
-			return corebattle.CounterResetContext{}, corebattle.ErrUnsupportedEffect
-		}
-		child := *c
-		child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-		return child, nil
-	}
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			child, err := context(f)
-			if err != nil {
-				return err
-			}
-			return s.ValidateCounterReset(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyCounterReset(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

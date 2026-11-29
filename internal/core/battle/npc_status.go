@@ -7,17 +7,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // Damage's Reset/Defeat ports retain their complete-admission contract.
 type NPCStatusContext struct {
 	DamageContext
-	Death     *DefeatContext
-	Arguments []string
-}
-
-func (c *NPCStatusContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Death *DefeatContext
+	Arguments
 }
 
 // ApplyNPCStatus admits the full body before arguments, random draws or writes.

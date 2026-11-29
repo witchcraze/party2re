@@ -68,7 +68,7 @@ func TestOrdinaryToolWholeAdmissionIsInert(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !errors.Is(discoveryErr, corebattle.ErrUnsupportedEffect) || !errors.Is(runErr, corebattle.ErrUnsupportedEffect) || string(before) != string(after) || !reflect.DeepEqual(args, c.Arguments) || c.Results != nil || c.DamageCalls != 0 || c.TensionCalls != 0 {
+			if !errors.Is(discoveryErr, corebattle.ErrUnsupportedEffect) || !errors.Is(runErr, corebattle.ErrUnsupportedEffect) || string(before) != string(after) || !reflect.DeepEqual(args, []string(c.Arguments)) || c.Results != nil || c.DamageCalls != 0 || c.TensionCalls != 0 {
 				t.Fatal(discoveryErr, runErr, s, c)
 			}
 		})

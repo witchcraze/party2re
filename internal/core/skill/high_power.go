@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterHighPower contributes all twenty ordered bodies without substituting
@@ -18,37 +17,7 @@ func (d *BattleDefinitions) RegisterHighPower(c *corebattle.HighPowerContext) {
 		entries := corebattle.HighPowerEntries(job)
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
-			d.Invocations.Entries[entry.ID] = highPowerInvocation(c, entry.ID)
+			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateHighPower, (*corebattle.LifetimeState).ApplyHighPower)
 		}
-	}
-}
-
-func highPowerInvocation(c *corebattle.HighPowerContext, id string) corebattle.CallbackDefinition {
-	context := func(f *corebattle.CallbackContext) (corebattle.HighPowerContext, error) {
-		if c == nil {
-			return corebattle.HighPowerContext{}, corebattle.ErrUnsupportedEffect
-		}
-		child := *c
-		child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-		return child, nil
-	}
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			child, err := context(f)
-			if err != nil {
-				return err
-			}
-			return s.ValidateHighPower(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyHighPower(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

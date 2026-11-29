@@ -57,7 +57,7 @@ func TestNPCOrderedReloadContinuesWithoutCallbackReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeNPCOrdered(t, run.s, run.c, run.d, 2, loaded.Arguments, 0, 0, 0, 0, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 421 || resumed.DamageCalls != 4 || resumed.AreaDamageCalls != 0 || resumed.Command != c.Command || !resumed.Custom || !reflect.DeepEqual(resumed.Arguments, []string{"tail"}) || resumed.Cursor != c.Cursor {
+	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 421 || resumed.DamageCalls != 4 || resumed.AreaDamageCalls != 0 || resumed.Command != c.Command || !resumed.Custom || !reflect.DeepEqual([]string(resumed.Arguments), []string{"tail"}) || resumed.Cursor != c.Cursor {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

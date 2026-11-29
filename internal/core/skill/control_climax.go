@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterControlClimax contributes full ordered tables while binding only this
@@ -21,30 +20,7 @@ func (d *BattleDefinitions) RegisterControlClimax(c *corebattle.ControlClimaxCon
 			if entry.ID == "job-53-entry-6" || entry.ID == "job-70-entry-3" {
 				continue
 			}
-			d.Invocations.Entries[entry.ID] = controlClimaxInvocation(c, entry.ID)
+			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateControlClimax, (*corebattle.LifetimeState).ApplyControlClimax)
 		}
-	}
-}
-
-func controlClimaxInvocation(c *corebattle.ControlClimaxContext, id string) corebattle.CallbackDefinition {
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			child := *c
-			child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			return s.ValidateControlClimax(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyControlClimax(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

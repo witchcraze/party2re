@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterMachineFamiliar contributes full job79/81/82 tables and binds eleven
@@ -29,31 +28,8 @@ func (d *BattleDefinitions) RegisterMachineFamiliar(c *corebattle.MachineFamilia
 			case "job-79-entry-0", "job-79-entry-1", "job-79-entry-4",
 				"job-81-entry-0", "job-81-entry-3", "job-81-entry-4",
 				"job-82-entry-1", "job-82-entry-2", "job-82-entry-3", "job-82-entry-4", "job-82-entry-5":
-				d.Invocations.Entries[entry.ID] = machineFamiliarInvocation(c, entry.ID)
+				d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateMachineFamiliar, (*corebattle.LifetimeState).ApplyMachineFamiliar)
 			}
 		}
-	}
-}
-
-func machineFamiliarInvocation(c *corebattle.MachineFamiliarContext, id string) corebattle.CallbackDefinition {
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			child := *c
-			child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			return s.ValidateMachineFamiliar(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyMachineFamiliar(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

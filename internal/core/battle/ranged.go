@@ -5,8 +5,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // RangedContext retains operation facts; rebuild effect ports after reload.
 type RangedContext struct {
 	DamageContext
-	Arguments []string
-	Status    StatusContext
+	Arguments
+	Status StatusContext
 }
 
 // RangedEntries preserves the complete positional tables at _skill.cgi:
@@ -47,15 +47,6 @@ func RangedEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *RangedContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func rangedTail(id string) (string, float64, bool) {

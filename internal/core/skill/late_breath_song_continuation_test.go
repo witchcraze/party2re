@@ -71,7 +71,7 @@ func TestLateSongReloadedContinuation(t *testing.T) {
 							t.Fatal(err)
 						}
 					}
-					if !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(c.TargetContext, resumed.TargetContext) || !reflect.DeepEqual(c.Arguments, resumed.Arguments) || c.DamageCalls != resumed.DamageCalls || c.TensionCalls != resumed.TensionCalls || c.End != resumed.End || rngs[0].Float64() != rngs[1].Float64() {
+					if !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(c.TargetContext, resumed.TargetContext) || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || c.DamageCalls != resumed.DamageCalls || c.TensionCalls != resumed.TensionCalls || c.End != resumed.End || rngs[0].Float64() != rngs[1].Float64() {
 						t.Fatal(s, loaded.State, c, resumed)
 					}
 					if (entry.ID == "job-84-entry-0" || entry.ID == "job-84-entry-3" || entry.ID == "job-85-entry-2" || entry.ID == "job-85-entry-3") && s.Actors[0].HP != 230 {

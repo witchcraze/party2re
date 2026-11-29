@@ -98,7 +98,7 @@ func TestEquippedExtensionAdmissionLeavesStateUnchanged(t *testing.T) {
 			if accepted && err != nil {
 				t.Fatal(entry.ID, err)
 			}
-			if !reflect.DeepEqual(s, before) || !reflect.DeepEqual(c.Arguments, []string{"enemy"}) {
+			if !reflect.DeepEqual(s, before) || !reflect.DeepEqual([]string(c.Arguments), []string{"enemy"}) {
 				t.Fatal(entry.ID, s)
 			}
 		}

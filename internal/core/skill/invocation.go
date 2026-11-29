@@ -19,6 +19,46 @@ func (d BattleDefinitions) InvocationAction(s *corebattle.LifetimeState, c *core
 	return ops, nil
 }
 
+type frameContext[T any] interface {
+	*T
+	FrameTarget() *corebattle.TargetContext
+	FrameArguments() *corebattle.Arguments
+}
+
+type frameMethod[P any] func(*corebattle.LifetimeState, P, string, random.Generator) error
+
+// frameInvocation binds a context's frame-driven entry: admission runs on a
+// copy; execution snapshots c (and each extra rollback) before binding the
+// frame's targets/arguments and copies them back after Apply.
+func frameInvocation[T any, P frameContext[T]](c P, id string, validate, apply frameMethod[P], extra ...func(*corebattle.CallbackContext)) corebattle.CallbackDefinition {
+	bind := func(c P, f *corebattle.CallbackContext) {
+		*c.FrameTarget(), *c.FrameArguments() = f.TargetContext, append([]string(nil), f.Arguments...)
+	}
+	return corebattle.CallbackDefinition{
+		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
+			if c == nil {
+				return corebattle.ErrUnsupportedEffect
+			}
+			child := *c
+			bind(&child, f)
+			return validate(s, &child, id, random.Default())
+		},
+		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
+			if c == nil {
+				return corebattle.ErrUnsupportedEffect
+			}
+			rollbackContext[T](f, c)
+			for _, rollback := range extra {
+				rollback(f)
+			}
+			bind(c, f)
+			err := apply(s, c, id, rng)
+			f.TargetContext, f.Arguments = *c.FrameTarget(), *c.FrameArguments()
+			return err
+		},
+	}
+}
+
 func rollbackContext[T any](f *corebattle.CallbackContext, c *T) {
 	if c == nil {
 		return

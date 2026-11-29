@@ -11,17 +11,8 @@ import (
 // Death owns the reset/defeat descendants of damage; nil keeps them whole gates.
 type EquippedExtensionContext struct {
 	DamageContext
-	Arguments []string
-	Death     *DefeatContext
-}
-
-func (c *EquippedExtensionContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	target := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return target
+	Arguments
+	Death *DefeatContext
 }
 
 type EquippedExtensionEntry struct {

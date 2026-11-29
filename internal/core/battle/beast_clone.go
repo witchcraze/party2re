@@ -5,7 +5,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // BeastCloneContext retains operation facts; ports are rebuilt after reload.
 type BeastCloneContext struct {
 	DamageContext
-	Arguments       []string
+	Arguments
 	RequesterItemID string
 	StatusDefeat    *DefeatContext
 }
@@ -51,15 +51,6 @@ func BeastCloneEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *BeastCloneContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func beastBreathPower(id string) float64 {

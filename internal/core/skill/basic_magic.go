@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterBasicMagic contributes ordered job5/6 tables and sixteen bodies.
@@ -22,30 +21,7 @@ func (d *BattleDefinitions) RegisterBasicMagic(c *corebattle.BasicMagicContext) 
 			case "job-5-entry-3", "job-5-entry-7", "job-6-entry-1", "job-6-entry-3":
 				continue
 			}
-			d.Invocations.Entries[entry.ID] = basicMagicInvocation(c, entry.ID)
+			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateBasicMagic, (*corebattle.LifetimeState).ApplyBasicMagic)
 		}
-	}
-}
-
-func basicMagicInvocation(c *corebattle.BasicMagicContext, id string) corebattle.CallbackDefinition {
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			child := *c
-			child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			return s.ValidateBasicMagic(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyBasicMagic(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

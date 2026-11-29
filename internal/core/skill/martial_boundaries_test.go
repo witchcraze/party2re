@@ -84,7 +84,7 @@ func TestMartialRepeatStopsOnReflectedDeathAndRereadsStats(t *testing.T) {
 		if s.Actors[0].HP != 0 || c.DamageCalls != 1 || s.Actors[1].HP != 1000 {
 			t.Fatal(id, s, c)
 		}
-		if id == "job-23-entry-3" && !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+		if id == "job-23-entry-3" && !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 			t.Fatal(frame)
 		}
 		if id == "job-25-entry-2" && s.Actors[0].Temporary != corebattle.TemporaryDouble {

@@ -56,7 +56,7 @@ func TestPlayerRegisteredRepresentativeCallbacks(t *testing.T) {
 			if row.id == "job-6-entry-3" {
 				args = []string{row.target, "tail"}
 			}
-			if !reflect.DeepEqual(c.Arguments, args) {
+			if !reflect.DeepEqual([]string(c.Arguments), args) {
 				t.Fatal(row.id, c.Arguments)
 			}
 		}

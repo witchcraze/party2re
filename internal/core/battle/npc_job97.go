@@ -7,16 +7,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 type NPCJob97Context struct {
 	DamageContext
 	EquipmentReset *EquipmentResetContext
-	Arguments      []string
-}
-
-func (c *NPCJob97Context) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Arguments
 }
 
 // ApplyNPCJob97 admits the complete body before arguments, RNG or effect writes.

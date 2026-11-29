@@ -5,16 +5,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // BookContext retains operation facts; consumers rebuild ports after reload.
 type BookContext struct {
 	DamageContext
-	Arguments []string
-}
-
-func (c *BookContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Arguments
 }
 
 // bookPositions is the ordered source book table (ff97fc5:_skill.cgi:479–736):

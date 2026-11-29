@@ -39,7 +39,7 @@ func TestAdvancedMagicReloadFrozenFactsWithoutReplay(t *testing.T) {
 	var definitions BattleDefinitions
 	definitions.RegisterAdvancedMagic(rebuilt)
 	executeAdvancedMagic(t, &loaded.State, rebuilt, definitions, loaded.Entry, loaded.Arguments, 0, 0, .99, 0, .99, 0, .99, 0, .99)
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 873 || rebuilt.DamageCalls != 1 || rebuilt.Cursor != c.Cursor || rebuilt.Command != c.Command || !rebuilt.Custom || !reflect.DeepEqual(rebuilt.Arguments, frozen.Arguments) {
+	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 873 || rebuilt.DamageCalls != 1 || rebuilt.Cursor != c.Cursor || rebuilt.Command != c.Command || !rebuilt.Custom || !reflect.DeepEqual([]string(rebuilt.Arguments), frozen.Arguments) {
 		t.Fatal(s, loaded.State, rebuilt)
 	}
 }

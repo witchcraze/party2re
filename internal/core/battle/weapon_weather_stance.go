@@ -6,17 +6,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // arguments and target/cursor facts, then rebuild operation ports after reload.
 type WeaponWeatherStanceContext struct {
 	DamageContext
-	Arguments    []string
+	Arguments
 	StatusDefeat *DefeatContext
-}
-
-func (c *WeaponWeatherStanceContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func (c *WeaponWeatherStanceContext) statusContext() StatusContext {
