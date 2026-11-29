@@ -34,7 +34,7 @@ func (s *stubChallengeService) EnterParty(ctx context.Context, player, actor, pa
 	}
 	return runhost.Receipt{}, nil
 }
-func (s *stubChallengeService) GetPartyReceipt(context.Context, string, string, string) (*runhost.Receipt, error) {
+func (s *stubChallengeService) ReplayParty(context.Context, string, string, string) (*runhost.Receipt, error) {
 	return nil, nil
 }
 func (s *stubChallengeService) ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error) {

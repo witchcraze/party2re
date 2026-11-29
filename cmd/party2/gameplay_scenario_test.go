@@ -388,6 +388,24 @@ func (a *scenarioApp) elapseActionWait(characterID string) {
 	}
 }
 
+func (a *scenarioApp) holdActionWait(characterID string) int64 {
+	a.t.Helper()
+	if err := timer.NewService(a.valkey).ImposeLockUntil(context.Background(), timer.CategoryActionWait, characterID, time.Now().Add(time.Minute)); err != nil {
+		a.t.Fatal(err)
+	}
+	return a.actionWaitDeadline(characterID)
+}
+
+func (a *scenarioApp) actionWaitDeadline(characterID string) int64 {
+	a.t.Helper()
+	key := timer.PrefixTimer + timer.CategoryActionWait + ":" + characterID
+	deadline, err := a.valkey.Do(context.Background(), a.valkey.B().Pexpiretime().Key(key).Build()).AsInt64()
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return deadline
+}
+
 // resetRateLimits expires the client IP's and the sessions' HTTP rate-limit
 // buckets, so a journey spanning several windows needs no wall-clock wait.
 func (a *scenarioApp) resetRateLimits(tokens ...string) {

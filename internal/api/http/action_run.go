@@ -30,7 +30,7 @@ type NormalRunService interface {
 	EnterSolo(ctx context.Context, player, actor, key, name, stageID, mode string, speed int) (runhost.Receipt, error)
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
-	GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
+	ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 }
 
 type runParams struct {
@@ -108,7 +108,7 @@ func WithNormalRuns(runs NormalRunService) Option {
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(runs.GetPartyReceipt, "party_id"))
+		}, partyStartReplay(runs.ReplayParty, "party_id"))
 		replay := runReceiptReplay(h)
 		registerRunCommand(h, "run_operation", func(ctx context.Context, player, actor string, p runOperationParams) (any, error) {
 			// chest, exit and cleanup have their own strict commands.
@@ -178,23 +178,20 @@ func runReceiptReplay(h *Handler) actionReplay {
 	}}
 }
 
-// partyStartReplay admits an identical retry of the actor's committed lobby
-// start after the lobby disappeared; EnterParty then returns the stored receipt.
-func partyStartReplay(get func(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error), field string) actionReplay {
-	return actionReplay{allow: func(ctx context.Context, player, actor string, raw json.RawMessage) (bool, error) {
-		var p map[string]any
-		if json.Unmarshal(raw, &p) != nil {
-			return false, nil
+func partyStartReplay(replay func(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error), field string) actionReplay {
+	return actionReplay{committed: func(ctx context.Context, player, actor string, raw json.RawMessage) (any, error) {
+		var params map[string]string
+		if err := json.Unmarshal(raw, &params); err != nil {
+			return nil, err
 		}
-		id, _ := p[field].(string)
-		if id == "" {
-			return false, nil
+		receipt, err := replay(ctx, player, actor, params[field])
+		if errors.Is(err, runhost.ErrForbidden) && !errors.Is(err, runhost.ErrRecovery) {
+			return nil, nil
 		}
-		receipt, err := get(ctx, player, actor, id)
-		if errors.Is(err, runhost.ErrForbidden) {
-			return false, nil
+		if err != nil || receipt == nil {
+			return nil, err
 		}
-		return receipt != nil, err
+		return toRunReceipt(*receipt), nil
 	}}
 }
 

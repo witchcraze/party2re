@@ -362,10 +362,28 @@ func (s *Service[R, P]) GetRunReceipt(ctx context.Context, player, actor, runID,
 	return receipt, nil
 }
 
-// GetPartyReceipt returns actor's own committed admission receipt for the
-// lobby partyID, so an identical start can be resent after the lobby is gone.
-func (s *Service[R, P]) GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*Receipt, error) {
-	return s.GetRunReceipt(ctx, player, actor, s.ID("party:"+partyID), "enroll")
+// ReplayParty returns the actor's committed admission after finishing the
+// original lobby's cleanup. An absent receipt leaves admission to EnterParty.
+func (s *Service[R, P]) ReplayParty(ctx context.Context, player, actor, partyID string) (*Receipt, error) {
+	if partyID == "" || s.cfg.Lobby == nil {
+		return nil, nil
+	}
+	runID := s.ID("party:" + partyID)
+	receipt, err := s.GetRunReceipt(ctx, player, actor, runID, "enroll")
+	if err != nil || receipt == nil {
+		return nil, err
+	}
+	a, err := s.cfg.Store.FindAdmission(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	if a == nil || a.ActorID != actor || a.PartyID != partyID {
+		return nil, ErrRecovery
+	}
+	if err := s.cfg.Lobby.CleanupLobby(ctx, *a); err != nil {
+		return nil, errors.Join(ErrRecovery, err)
+	}
+	return receipt, nil
 }
 
 // WithWaitingLobby serializes roster writers with the one-way SQL handoff, even

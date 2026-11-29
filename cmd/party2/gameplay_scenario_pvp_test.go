@@ -3,13 +3,28 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"testing"
 
+	"github.com/valkey-io/valkey-go"
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
+
+type failPvPRoomDelete struct {
+	valkey.Client
+	key string
+}
+
+func (f failPvPRoomDelete) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+	if slices.Equal(cmd.Commands(), []string{"DEL", f.key}) {
+		return valkeytest.MakeErrorResult(errors.New("PvP room deletion unavailable"))
+	}
+	return f.Client.Do(ctx, cmd)
+}
 
 // Two accounts meet in a Colosseum lobby. Only the leader's first かいし
 // hands the match to the run host (vs_player.cgi:75–93); members then act with
@@ -44,8 +59,18 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if early.Error.Code != "PVP_NOT_LEADER" {
 		t.Fatalf("member's first かいし: %+v", early.Error)
 	}
-	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "pvp_start", nil, http.StatusOK)
-	runID := started.Result.RunID
+	lobby := a.runContext(leaderToken, leader)
+	client := a.valkey
+	a.valkey = failPvPRoomDelete{Client: client, key: pvp.DefaultRoomKeyPrefix + roomID}
+	a.restart()
+	failed := a.runCommand(leaderToken, leader, lobby, "pvp_start", nil, http.StatusInternalServerError)
+	a.valkey = client
+	a.restart()
+	pendingRun := a.runContext(leaderToken, leader).Scene.Data.Run
+	if pendingRun == nil {
+		t.Fatal("PvP admission did not commit")
+	}
+	runID := pendingRun.RunID
 	members := []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}}
 	exitMatch := func(token, id string) {
 		t.Helper()
@@ -65,6 +90,31 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 			}
 		})
 	}
+	pendingHandoff := true
+	t.Cleanup(func() {
+		if pendingHandoff {
+			a.resetRateLimits(leaderToken)
+			a.elapseActionWait(leader)
+			a.runCommand(leaderToken, leader, lobby, "pvp_start", nil, http.StatusOK)
+		}
+	})
+	if failed.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("failed post-commit publication: %+v", failed)
+	}
+	if foreign := a.command(rivalToken, rival, "pvp_start", map[string]any{"room_id": roomID}, http.StatusConflict); foreign.Error.Code != "ACTION_UNAVAILABLE" || foreign.Result != nil {
+		t.Fatalf("foreign replay during pending handoff: %+v", foreign)
+	}
+	a.assertRowCount("SELECT COUNT(*) FROM pvp_room_transitions WHERE room_id = ? AND pending", roomID, 1)
+	a.assertRowCount("SELECT COUNT(*) FROM pvp_character_claims WHERE room_id = ?", roomID, 2)
+	deadline := a.holdActionWait(leader)
+	started := a.runCommand(leaderToken, leader, lobby, "pvp_start", nil, http.StatusOK)
+	if got := a.actionWaitDeadline(leader); got != deadline {
+		t.Fatalf("handoff retry changed the current wait deadline from %d to %d", deadline, got)
+	}
+	a.elapseActionWait(leader)
+	pendingHandoff = false
+	a.assertRowCount("SELECT COUNT(*) FROM pvp_room_transitions WHERE room_id = ? AND pending", roomID, 0)
+	a.assertRowCount("SELECT COUNT(*) FROM pvp_character_claims WHERE room_id = ?", roomID, 0)
 	run := started.Context.Scene.Data.Run
 	if started.Result.Round != 1 || run == nil || run.RunID != started.Result.RunID || run.Round != 1 || run.Version != started.Result.Version || len(run.Actors) != 2 {
 		t.Fatalf("handoff: %+v / %+v", started.Result, run)

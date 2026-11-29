@@ -15,7 +15,7 @@ import (
 // PvPRunService is the first かいし: the lobby's handoff to the run host.
 type PvPRunService interface {
 	EnterParty(ctx context.Context, player, actor, roomID string) (runhost.Receipt, error)
-	GetPartyReceipt(ctx context.Context, player, actor, roomID string) (*runhost.Receipt, error)
+	ReplayParty(ctx context.Context, player, actor, roomID string) (*runhost.Receipt, error)
 }
 
 // WithPvPRuns connects pvp_start; later rounds use the run commands.
@@ -24,7 +24,7 @@ func WithPvPRuns(runs PvPRunService) Option {
 		registerRunCommand(h, "pvp_start", func(ctx context.Context, player, actor string, p pvpLeaveParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.RoomID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(runs.GetPartyReceipt, "room_id"))
+		}, partyStartReplay(runs.ReplayParty, "room_id"))
 	}
 }
 
