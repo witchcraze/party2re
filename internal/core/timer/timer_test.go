@@ -95,42 +95,41 @@ func TestMemoryTimer_DailyQuota(t *testing.T) {
 
 	charID := "char-456"
 	action := "chapel_pray"
-	now := time.Now().In(JST)
+	now := time.Date(2026, 11, 22, 23, 58, 59, 0, JST)
+	midnight := time.Date(2026, 11, 23, 0, 0, 0, 0, JST)
 
-	// Initially not used
-	used, err := svc.HasUsedDailyQuota(ctx, action, charID)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if used {
-		t.Fatal("expected daily quota not used")
-	}
-
-	// First consumption succeeds
-	ok, err := svc.ConsumeDailyQuota(ctx, action, charID, now)
-	if err != nil || !ok {
+	if ok, err := svc.ConsumeDailyQuota(ctx, action, charID, now); err != nil || !ok {
 		t.Fatalf("expected consumption success, got ok=%v, err=%v", ok, err)
 	}
-
-	// Second consumption on same day fails
-	ok, err = svc.ConsumeDailyQuota(ctx, action, charID, now.Add(1*time.Minute))
-	if err != nil || ok {
-		t.Fatalf("expected consumption denied, got ok=%v, err=%v", ok, err)
+	if ok, err := svc.ConsumeDailyQuota(ctx, action, charID, now.Add(time.Minute)); err != nil || ok {
+		t.Fatalf("expected consumption denied before midnight, got ok=%v, err=%v", ok, err)
 	}
+	if ok, err := svc.ConsumeDailyQuota(ctx, action, charID, midnight); err != nil || !ok {
+		t.Fatalf("expected consumption at midnight, got ok=%v, err=%v", ok, err)
+	}
+}
 
-	// HasUsedDailyQuota returns true
-	used, err = svc.HasUsedDailyQuota(ctx, action, charID)
-	if err != nil || !used {
+func TestMemoryTimer_ResetDailyQuota(t *testing.T) {
+	ctx := context.Background()
+	svc := NewService(nil)
+	charID := "char-456"
+	action := "chapel_pray"
+
+	if used, err := svc.HasUsedDailyQuota(ctx, action, charID); err != nil || used {
+		t.Fatalf("expected unused quota initially, got used=%v, err=%v", used, err)
+	}
+	// Use tomorrow's quota so a midnight rollover cannot expire the fixture.
+	if ok, err := svc.ConsumeDailyQuota(ctx, action, charID, time.Now().Add(24*time.Hour)); err != nil || !ok {
+		t.Fatalf("expected consumption success, got ok=%v, err=%v", ok, err)
+	}
+	if used, err := svc.HasUsedDailyQuota(ctx, action, charID); err != nil || !used {
 		t.Fatalf("expected used=true, got used=%v, err=%v", used, err)
 	}
-
-	// Reset quota
 	if err := svc.ResetDailyQuota(ctx, action, charID); err != nil {
 		t.Fatalf("failed to reset quota: %v", err)
 	}
-	used, _ = svc.HasUsedDailyQuota(ctx, action, charID)
-	if used {
-		t.Fatal("expected quota cleared after reset")
+	if used, err := svc.HasUsedDailyQuota(ctx, action, charID); err != nil || used {
+		t.Fatalf("expected quota cleared after reset, got used=%v, err=%v", used, err)
 	}
 }
 
@@ -195,32 +194,17 @@ func TestTimer_ValidationErrors(t *testing.T) {
 	}
 }
 
-func TestMemoryTimer_ExpirationBranches(t *testing.T) {
+func TestMemoryTimer_GetRemainingLockExpired(t *testing.T) {
 	ctx := context.Background()
 	svc := NewService(nil)
 	charID := "char-mem-exp"
-	action := "daily-pray"
 
-	// GetRemainingLock when key exists in memory but has already expired
 	if err := svc.SetLock(ctx, CategorySleep, charID, -1*time.Second); err != nil {
 		t.Fatalf("unexpected error setting expired lock: %v", err)
 	}
 	rem, err := svc.GetRemainingLock(ctx, CategorySleep, charID)
 	if err != nil || rem != 0 {
 		t.Fatalf("expected 0 remaining for expired lock, got %v, err=%v", rem, err)
-	}
-
-	// ConsumeDailyQuota when key exists in memory but expired (subsequent day consumption)
-	yesterday := time.Now().In(JST).AddDate(0, 0, -2)
-	ok, err := svc.ConsumeDailyQuota(ctx, action, charID, yesterday)
-	if err != nil || !ok {
-		t.Fatalf("expected success for past quota: ok=%v, err=%v", ok, err)
-	}
-	// Consuming today should succeed because yesterday's quota expired
-	today := time.Now().In(JST)
-	ok, err = svc.ConsumeDailyQuota(ctx, action, charID, today)
-	if err != nil || !ok {
-		t.Fatalf("expected success for renewed day quota: ok=%v, err=%v", ok, err)
 	}
 }
 
