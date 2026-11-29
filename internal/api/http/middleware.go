@@ -111,7 +111,9 @@ func (h *Handler) rateLimitMiddleware(next http.Handler) http.Handler {
 
 		targetRes, targetErr := h.limiter.Allow(r.Context(), targetKey, tokenLimit, tokenWindow)
 		if targetErr != nil {
-			// Fail-open gracefully on limiter error
+			if hasIPRes {
+				h.setRateLimitHeaders(w, ipRes)
+			}
 			next.ServeHTTP(w, r)
 			return
 		}

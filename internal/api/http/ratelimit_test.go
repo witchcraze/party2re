@@ -722,7 +722,7 @@ func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
 		GeneralLimit:  5,
 		GeneralWindow: time.Minute,
 		IPLimit:       10,
-		IPWindow:      time.Minute,
+		IPWindow:      45 * time.Second,
 	}
 
 	// 1. IP limiter returns error, target limiter succeeds -> request allowed, headers reflect token limit
@@ -753,7 +753,7 @@ func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
 		t.Errorf("expected token limit 5 in header, got %s", rec1.Header().Get("X-RateLimit-Limit"))
 	}
 
-	// 2. Target limiter returns error -> request allowed (fail-open), no inconsistent rate limit headers
+	// 2. Target limiter returns error -> request allowed with aggregate IP quota headers
 	targetErrLimiter := &stubRateLimiter{
 		allowFn: func(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error) {
 			if strings.HasPrefix(key, "http:auth:") || strings.HasPrefix(key, "http:general:") {
@@ -777,8 +777,14 @@ func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("expected 200 OK on target limiter error (fail-open), got %d", rec2.Code)
 	}
-	if rec2.Header().Get("X-RateLimit-Limit") != "" {
-		t.Errorf("expected no rate limit headers on target limiter failure, got %s", rec2.Header().Get("X-RateLimit-Limit"))
+	for name, want := range map[string]string{
+		"X-RateLimit-Limit":     "10",
+		"X-RateLimit-Remaining": "9",
+		"X-RateLimit-Reset":     "45",
+	} {
+		if got := rec2.Result().Header.Get(name); got != want {
+			t.Errorf("%s = %q, want %q on target limiter failure", name, got, want)
+		}
 	}
 
 	// 3. Whitespace-only Bearer token falls back to general IP bucket, not http:auth:
