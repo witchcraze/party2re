@@ -243,6 +243,10 @@ func newCmbtServices(
 		return nil, err
 	}
 
+	challengeTiers, err := challenge.LoadTiers()
+	if err != nil {
+		return nil, err
+	}
 	partyRepo := party.NewValkeyRepository(valkeyClient)
 	partyService, err := party.NewService(
 		partyRepo,
@@ -256,6 +260,7 @@ func newCmbtServices(
 		party.WithLifetimeActorBuilder(battleAdapter),
 		party.WithTimerService(soc.timer),
 		party.WithIdleSweep(partyRepo, soc.timer),
+		party.WithChallengeStages(challengeLobbyStages(challengeTiers)),
 	)
 	if err != nil {
 		return nil, err

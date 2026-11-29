@@ -27,7 +27,7 @@ func (a normalAdmissionAdapter) CheckSoloAdmission(ctx context.Context, actor st
 }
 
 func (a normalAdmissionAdapter) WithRoster(ctx context.Context, actor, partyID string, start func(context.Context, runhost.Admission) error) error {
-	return a.service.WithNormalRoster(ctx, actor, partyID, func(ctx context.Context, p party.Party, members []party.Member) error {
+	return a.service.WithLobbyRoster(ctx, "", actor, partyID, func(ctx context.Context, p party.Party, members []party.Member) error {
 		return start(ctx, party.NormalAdmissionFromRoster(actor, p, members))
 	})
 }

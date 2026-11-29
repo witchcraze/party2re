@@ -74,7 +74,7 @@ func TestRosterRejectsCorruptMembership(t *testing.T) {
 	}
 }
 
-func TestWithNormalRosterAndAdmissionFromRoster(t *testing.T) {
+func TestWithLobbyRosterAndAdmissionFromRoster(t *testing.T) {
 	svc, repo, _, _ := setupTestService(t)
 	repo.parties["p"] = Party{ID: "p", Name: "Quest", LeaderCharacterID: "leader", StageID: "stage-01", Mode: "normal", Speed: 3, MaxMembers: 3, NeedJoin: "hp_100_o", Status: StatusRecruiting}
 	repo.members["p"] = map[string]Member{
@@ -89,7 +89,7 @@ func TestWithNormalRosterAndAdmissionFromRoster(t *testing.T) {
 	}
 
 	var called bool
-	if err := svc.WithNormalRoster(context.Background(), "leader", "p", func(_ context.Context, p Party, members []Member) error {
+	if err := svc.WithLobbyRoster(context.Background(), "", "leader", "p", func(_ context.Context, p Party, members []Member) error {
 		called = true
 		if len(members) != 2 || members[0].CharacterID != "leader" || members[1].CharacterID != "member" {
 			t.Fatalf("unexpected member order: %+v", members)
@@ -103,7 +103,7 @@ func TestWithNormalRosterAndAdmissionFromRoster(t *testing.T) {
 		}
 		return nil
 	}); err != nil || !called {
-		t.Fatalf("WithNormalRoster failed: called=%v err=%v", called, err)
+		t.Fatalf("WithLobbyRoster failed: called=%v err=%v", called, err)
 	}
 
 	// Legacy lobby without BattleActor keeps Actors nil.

@@ -33,7 +33,11 @@ type partyLobbyStub struct {
 }
 
 func (s *partyLobbyStub) CreateParty(_ context.Context, leader string, req party.CreatePartyRequest) (party.PartyDetail, error) {
-	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%s/%s", leader, req.Name, req.StageID, req.Speed, req.MaxMembers, req.NeedJoin, req.Password))
+	call := fmt.Sprintf("create/%s/%s/%s/%d/%d/%s/%s", leader, req.Name, req.StageID, req.Speed, req.MaxMembers, req.NeedJoin, req.Password)
+	if req.Kind != "" {
+		call += "/" + req.Kind
+	}
+	s.calls = append(s.calls, call)
 	return party.PartyDetail{Party: party.Party{ID: "new"}}, s.err
 }
 

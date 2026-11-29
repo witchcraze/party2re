@@ -106,6 +106,14 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 	},
 	{
+		ID:             "challenge_create",
+		Label:          "チャレンジをつくる",
+		Category:       "adventure",
+		OperationID:    "executeCharacterAction",
+		RequiredParams: []string{"name", "stage_id", "speed"},
+		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
+	},
+	{
 		ID:             "party_join",
 		Label:          "パーティーにさんかする",
 		Category:       "adventure",

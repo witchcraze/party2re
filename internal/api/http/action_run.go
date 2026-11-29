@@ -270,7 +270,7 @@ func runRejection(err error) (int, ErrorDetail) {
 		return unprocessable("RUN_TREASURE_LIMIT", "This character cannot open another box.")
 	case errors.Is(err, runhost.ErrNoParticipants), errors.Is(err, runhost.ErrRoomFull):
 		return unprocessable("RUN_ROSTER_INVALID", "The run roster is not admissible.")
-	case errors.Is(err, runhost.ErrUnavailable), errors.Is(err, runhost.ErrInvalidAction), errors.Is(err, adventure.ErrInvalidFloorAction), errors.Is(err, corebattle.ErrUnsupportedEffect), errors.Is(err, adventure.ErrInvalidCrawlMode), errors.Is(err, party.ErrStageNotFound):
+	case errors.Is(err, runhost.ErrUnavailable), errors.Is(err, runhost.ErrInvalidAction), errors.Is(err, adventure.ErrInvalidFloorAction), errors.Is(err, corebattle.ErrUnsupportedEffect), errors.Is(err, adventure.ErrInvalidCrawlMode), errors.Is(err, party.ErrStageNotFound), errors.Is(err, party.ErrLobbyKind):
 		return unprocessable("RUN_OPERATION_UNAVAILABLE", "That operation is not available now.")
 	default:
 		return 0, ErrorDetail{}

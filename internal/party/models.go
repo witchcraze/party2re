@@ -71,6 +71,7 @@ type Party struct {
 	LeaderCharacterID string    `json:"leader_character_id"`
 	Name              string    `json:"name"`
 	PasswordHash      string    `json:"-"`
+	Kind              string    `json:"kind,omitempty"`
 	StageID           string    `json:"stage_id"`
 	Season            string    `json:"season,omitempty"`
 	Mode              string    `json:"mode,omitempty"`
@@ -108,6 +109,7 @@ type PartySummary struct {
 	LeaderCharacterID string    `json:"leader_character_id"`
 	LeaderName        string    `json:"leader_name"`
 	MemberNames       []string  `json:"member_names"`
+	Kind              string    `json:"kind,omitempty"`
 	StageID           string    `json:"stage_id"`
 	StageName         string    `json:"stage_name"`
 	Speed             int       `json:"speed"`
@@ -121,6 +123,7 @@ type PartySummary struct {
 
 type CreatePartyRequest struct {
 	Name       string `json:"name"`
+	Kind       string `json:"kind,omitempty"`
 	StageID    string `json:"stage_id"`
 	Mode       string `json:"mode,omitempty"`
 	Password   string `json:"password,omitempty"`
@@ -148,6 +151,7 @@ func newSummary(p Party, joinOrder []Member) PartySummary {
 		LeaderCharacterID: p.LeaderCharacterID,
 		LeaderName:        leaderName,
 		MemberNames:       names,
+		Kind:              p.Kind,
 		StageID:           p.StageID,
 		Speed:             p.Speed,
 		CurrentMembers:    len(joinOrder),

@@ -208,6 +208,17 @@ func (a *scenarioApp) registerAccount(autoCleanup bool) (playerID, name, token, 
 	return session.PlayerID, name, session.ID, character.ID
 }
 
+// questPartyRow is a recruiting lobby in the quest scene.
+type questPartyRow struct {
+	Name         string         `json:"name"`
+	Kind         string         `json:"kind"`
+	StageName    string         `json:"stage_name"`
+	MaxMembers   int            `json:"max_members"`
+	NeedJoin     string         `json:"need_join"`
+	MemberNames  []string       `json:"member_names"`
+	SelectParams map[string]any `json:"select_params"`
+}
+
 type scenarioContext struct {
 	Character struct {
 		Gold         int   `json:"gold"`
@@ -241,12 +252,8 @@ type scenarioContext struct {
 				CharacterID string `json:"character_id"`
 			} `json:"mastery"`
 			CustomSkill *customskill.CustomSkill `json:"custom_skill"`
-			Parties     []struct {
-				Name         string         `json:"name"`
-				MemberNames  []string       `json:"member_names"`
-				SelectParams map[string]any `json:"select_params"`
-			} `json:"parties"`
-			Runs []struct {
+			Parties     []questPartyRow          `json:"parties"`
+			Runs        []struct {
 				Name        string   `json:"name"`
 				StageName   string   `json:"stage_name"`
 				MemberNames []string `json:"member_names"`

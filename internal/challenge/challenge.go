@@ -294,7 +294,7 @@ func NewService(
 		battleEngine = corebattle.Engine{}
 	}
 
-	tiers, err := loadTiers()
+	tiers, err := LoadTiers()
 	if err != nil {
 		return nil, fmt.Errorf("load challenge tiers catalog: %w", err)
 	}
@@ -328,7 +328,8 @@ func NewService(
 	return s, nil
 }
 
-func loadTiers() (map[string]ChallengeTier, error) {
+// LoadTiers decodes the shipped stage catalog (challenge/*.cgi).
+func LoadTiers() (map[string]ChallengeTier, error) {
 	var list []struct {
 		ChallengeTier
 		Monsters []ChallengeMonster `json:"monsters"`

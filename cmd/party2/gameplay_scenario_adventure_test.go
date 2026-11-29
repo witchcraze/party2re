@@ -243,13 +243,7 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_create", map[string]any{"name": "scenario", "stage_id": "stage-01", "speed": 3, "max_members": 4}, http.StatusOK)
 	quest := a.enter(memberToken, member, a.context(memberToken, member), "quest")
 	parties := quest.Scene.Data.Parties
-	i := slices.IndexFunc(parties, func(p struct {
-		Name         string         `json:"name"`
-		MemberNames  []string       `json:"member_names"`
-		SelectParams map[string]any `json:"select_params"`
-	}) bool {
-		return p.Name == "scenario"
-	})
+	i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == "scenario" })
 	if i < 0 || len(parties[i].MemberNames) != 1 {
 		t.Fatalf("lobby not listed: %+v", parties)
 	}
