@@ -147,8 +147,7 @@ func TestCasinoPrizeDepotDatabaseIntegration(t *testing.T) {
 
 	ctx := context.Background()
 
-	// 1. Create test character with 10,000 gold
-	char, err := database.CreateTestCharacterWithFunds(ctx, db, "PrizeBuyer", 10000)
+	char, err := database.CreateTestCharacterWithFunds(ctx, db, "PrizeBuyer", 10200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,6 +184,25 @@ func TestCasinoPrizeDepotDatabaseIntegration(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("expected item-004 to be in depot, got items: %+v", dep.Items)
+	}
+
+	if acc, err := casinoRepo.DebitCardBet(ctx, char.ID, 405); err != nil || acc.Coins != -5 {
+		t.Fatalf("card wager: coins=%d err=%v, want -5", acc.Coins, err)
+	}
+	if acc, err := svc.GetAccount(ctx, char.ID); err != nil || acc.Coins != -5 {
+		t.Fatalf("persisted coins=%d err=%v, want -5", acc.Coins, err)
+	}
+	if _, _, err := svc.SpinSlot(ctx, char.ID, 1); !errors.Is(err, casino.ErrInsufficientCoins) {
+		t.Errorf("slot spin on debt: %v, want ErrInsufficientCoins", err)
+	}
+	if _, err := svc.ExchangePrize(ctx, char.ID, 100, 1); !errors.Is(err, casino.ErrInsufficientCoins) {
+		t.Errorf("prize exchange on debt: %v, want ErrInsufficientCoins", err)
+	}
+	if _, _, err := svc.ExchangeGoldToCoins(ctx, char.ID, 11); !errors.Is(err, casino.ErrInsufficientGold) {
+		t.Errorf("coin exchange without gold: %v, want ErrInsufficientGold", err)
+	}
+	if acc, ch, err := svc.ExchangeGoldToCoins(ctx, char.ID, 3); err != nil || acc.Coins != -2 || ch.Money != 140 {
+		t.Fatalf("coin exchange: coins=%d gold=%d err=%v, want -2 and 140", acc.Coins, ch.Money, err)
 	}
 }
 

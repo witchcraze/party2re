@@ -37,6 +37,7 @@ type Repository interface {
 	GetAccount(ctx context.Context, characterID string) (Account, error)
 	GetAccountForUpdate(ctx context.Context, characterID string) (Account, error)
 	AdjustCoins(ctx context.Context, characterID string, coinDelta int64) (Account, error)
+	DebitCardBet(ctx context.Context, characterID string, bet int64) (Account, error)
 	DeductBetAndCreditPayout(ctx context.Context, characterID string, bet int64, payout int64) (Account, error)
 }
 

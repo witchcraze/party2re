@@ -680,6 +680,12 @@ func (r *raceSafeGatewayChars) DeductBetAndCreditPayout(ctx context.Context, id 
 	return r.AdjustCoins(ctx, id, payout-bet)
 }
 
+func (r *raceSafeGatewayChars) DebitCardBet(ctx context.Context, id string, bet int64) (casino.Account, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.accounts.DebitCardBet(ctx, id, bet)
+}
+
 func (r *raceSafeGatewayChars) ListPlayers(context.Context, string) ([]coreplayer.Player, error) {
 	return nil, nil
 }

@@ -89,6 +89,13 @@ func (r publicationAccounts) DeductBetAndCreditPayout(ctx context.Context, charI
 	return r.Repository.DeductBetAndCreditPayout(ctx, charID, bet, payout)
 }
 
+func (r publicationAccounts) DebitCardBet(ctx context.Context, charID string, bet int64) (casino.Account, error) {
+	if err := r.fault.hit("sql/wager-payout"); err != nil {
+		return casino.Account{}, err
+	}
+	return r.Repository.DebitCardBet(ctx, charID, bet)
+}
+
 type publicationCharacters struct {
 	casino.CharacterRepository
 	fault *publicationFault

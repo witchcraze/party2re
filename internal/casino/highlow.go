@@ -215,18 +215,11 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 				return ErrInvalidHighLowAction
 			}
 
-			betToDeduct := room.CurrentBet
-			if acc.Coins < betToDeduct {
-				betToDeduct = acc.Coins // all-in remaining coins
+			acc, err = s.repo.DebitCardBet(txCtx, characterID, room.CurrentBet)
+			if err != nil {
+				return err
 			}
-
-			if betToDeduct > 0 {
-				_, err = s.repo.DeductBetAndCreditPayout(txCtx, characterID, betToDeduct, 0)
-				if err != nil {
-					return err
-				}
-				room.Pot += betToDeduct
-			}
+			room.Pot += room.CurrentBet
 
 			now := time.Now().UTC()
 			member.Action = string(action)
@@ -238,7 +231,7 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 				}
 			}
 
-			if err := s.evaluateHighLowRound(txCtx, room, &members, acc.Coins-betToDeduct, now, s.incrementCasinoWins); err != nil {
+			if err := s.evaluateHighLowRound(txCtx, room, &members, acc.Coins, now, s.incrementCasinoWins); err != nil {
 				return err
 			}
 

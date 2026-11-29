@@ -14,5 +14,5 @@ The `インディアン`/`ハイロウ`/`ドッペル` dispatch entries select t
 
 ## Game rules
 
-- Legacy card-game bets can drive coin balances negative ([#2642](https://github.com/witchcraze/party2re/issues/2642)).
+- Card-game wagers can drive the balance below zero. Later coin credits pay down the debt (`party2/lib/_casino.cgi:262–290`, `party2/lib/casino.cgi:651–665`).
 - A Doppel parent win pays the pot without increasing casino wins. The legacy win write passes an unset recipient and the old counter value (`party2/lib/casino_doppel.cgi:115–140`), and `regist_you_data` ignores the empty recipient (`party2/lib/system.cgi:861–864`).

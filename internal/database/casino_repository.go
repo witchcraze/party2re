@@ -77,18 +77,27 @@ func (r *CasinoRepository) DeductBetAndCreditPayout(ctx context.Context, charact
 	if bet < 0 || payout < 0 {
 		return casino.Account{}, errors.New("bet and payout must be non-negative")
 	}
+	return r.changeBalance(ctx, characterID, bet, payout)
+}
 
+func (r *CasinoRepository) DebitCardBet(ctx context.Context, characterID string, bet int64) (casino.Account, error) {
+	if bet <= 0 {
+		return casino.Account{}, casino.ErrInvalidAmount
+	}
+	return r.changeBalance(ctx, characterID, 0, -bet)
+}
+
+func (r *CasinoRepository) changeBalance(ctx context.Context, characterID string, coveredBet, delta int64) (casino.Account, error) {
 	var acc casino.Account
 	err := RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		executor := ExecutorFromContext(txCtx, r.db)
 
-		// 1. If bet > 0, atomically verify and deduct bet
-		if bet > 0 {
+		if coveredBet > 0 {
 			res, err := executor.ExecContext(txCtx, `
 				UPDATE casino_accounts
 				SET coins = coins - ?
 				WHERE character_id = ? AND coins >= ?
-			`, bet, characterID, bet)
+			`, coveredBet, characterID, coveredBet)
 			if err != nil {
 				return err
 			}
@@ -101,60 +110,43 @@ func (r *CasinoRepository) DeductBetAndCreditPayout(ctx context.Context, charact
 			}
 		}
 
-		// 2. If payout > 0, credit payout to account
-		if payout > 0 {
-			if bet > 0 {
-				// Account already exists and is locked by step 1. Update coins directly
-				// without INSERT to avoid unnecessary FK shared lock inversion on characters.
-				_, err := executor.ExecContext(txCtx, `
-					UPDATE casino_accounts
-					SET coins = coins + ?
-					WHERE character_id = ?
-				`, payout, characterID)
+		if delta != 0 {
+			res, err := executor.ExecContext(txCtx, `
+				UPDATE casino_accounts
+				SET coins = coins + ?
+				WHERE character_id = ?
+			`, delta, characterID)
+			if err != nil {
+				return err
+			}
+			rows, err := res.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if rows == 0 {
+				// Lock the parent first when an account row has to be inserted.
+				var exists string
+				err := executor.QueryRowContext(txCtx, `
+					SELECT id
+					FROM characters
+					WHERE id = ?
+					FOR UPDATE
+				`, characterID).Scan(&exists)
 				if err != nil {
 					return err
 				}
-			} else {
-				// bet == 0: attempt UPDATE first
-				res, err := executor.ExecContext(txCtx, `
-					UPDATE casino_accounts
-					SET coins = coins + ?
-					WHERE character_id = ?
-				`, payout, characterID)
-				if err != nil {
-					return err
-				}
-				rows, err := res.RowsAffected()
-				if err != nil {
-					return err
-				}
-				if rows == 0 {
-					// Account does not exist yet. Lock character first (Rank 2) before INSERT
-					// to strictly satisfy lock hierarchy before InnoDB checks foreign key constraint.
-					var exists string
-					err := executor.QueryRowContext(txCtx, `
-						SELECT id
-						FROM characters
-						WHERE id = ?
-						FOR UPDATE
-					`, characterID).Scan(&exists)
-					if err != nil {
-						return err
-					}
 
-					_, err = executor.ExecContext(txCtx, `
-						INSERT INTO casino_accounts (character_id, coins)
-						VALUES (?, ?)
-						ON DUPLICATE KEY UPDATE coins = coins + VALUES(coins)
-					`, characterID, payout)
-					if err != nil {
-						return err
-					}
+				_, err = executor.ExecContext(txCtx, `
+					INSERT INTO casino_accounts (character_id, coins)
+					VALUES (?, ?)
+					ON DUPLICATE KEY UPDATE coins = coins + VALUES(coins)
+				`, characterID, delta)
+				if err != nil {
+					return err
 				}
 			}
 		}
 
-		// 3. Scan updated account
 		err := executor.QueryRowContext(txCtx, `
 			SELECT character_id, coins, updated_at
 			FROM casino_accounts

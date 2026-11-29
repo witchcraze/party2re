@@ -3,12 +3,13 @@ package database
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math/rand"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 )
@@ -39,25 +40,36 @@ func TestConcurrencyStressCasinoExchanges(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	numChars := 3
+	const numChars, initialGold, initialCoins = 3, 50000, 1
 	charIDs := make([]string, numChars)
-	suffix := id.New()[:8]
 	for i := 0; i < numChars; i++ {
-		c, err := CreateTestCharacterWithFunds(ctx, db, fmt.Sprintf("Casino_%s_%d", suffix, i), 50000)
+		c, err := CreateTestCharacterWithFunds(ctx, db, id.New()[:corecharacter.MaxNameLength], initialGold)
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(func() {
+			for _, query := range []string{"DELETE FROM character_depots WHERE character_id = ?", "DELETE FROM characters WHERE id = ?"} {
+				if _, err := db.ExecContext(ctx, query, c.ID); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+			if _, err := db.ExecContext(ctx, "DELETE FROM players WHERE id = ?", c.PlayerID); err != nil {
+				t.Error(err)
+			}
+		})
 		charIDs[i] = c.ID
-		if _, err := casinoRepo.AdjustCoins(ctx, c.ID, 1000); err != nil {
+		if _, err := casinoRepo.AdjustCoins(ctx, c.ID, initialCoins); err != nil {
 			t.Fatal(err)
 		}
 	}
 
+	var issuedCoins, spentGold atomic.Int64
 	cfg := GetStressConfig()
 	res := RunConcurrentStressTest(t, cfg, func(workerID int, op int) error {
 		r := rand.New(rand.NewSource(time.Now().UnixNano() + int64(workerID*1000+op)))
 		charID := charIDs[r.Intn(numChars)]
-		action := r.Intn(3)
+		action := r.Intn(4)
 
 		switch action {
 		case 0:
@@ -66,12 +78,17 @@ func TestConcurrencyStressCasinoExchanges(t *testing.T) {
 			if err != nil && !errors.Is(err, casino.ErrInsufficientGold) {
 				return err
 			}
+			if err == nil {
+				issuedCoins.Add(10)
+				spentGold.Add(10 * casino.GoldPerCoin)
+			}
 		case 1:
 			// AdjustCoins: add 10 coins
 			_, err := casinoRepo.AdjustCoins(ctx, charID, 10)
 			if err != nil {
 				return err
 			}
+			issuedCoins.Add(10)
 		case 2:
 			// DeductBetAndCreditPayout: bet 5 coins, payout 0 or 15 coins
 			payout := int64(0)
@@ -82,10 +99,36 @@ func TestConcurrencyStressCasinoExchanges(t *testing.T) {
 			if err != nil && !errors.Is(err, casino.ErrInsufficientCoins) {
 				return err
 			}
+			if err == nil {
+				issuedCoins.Add(payout - 5)
+			}
+		case 3:
+			if _, err := casinoRepo.DebitCardBet(ctx, charID, 5); err != nil {
+				return err
+			}
+			issuedCoins.Add(-5)
 		}
 		return nil
 	})
 
-	t.Logf("Casino Concurrency Stress Test Completed: %d operations across %d workers in %v with 0 deadlocks",
-		res.TotalOps, cfg.Workers, res.Duration)
+	if res.Failures != 0 || res.Deadlocks != 0 {
+		t.Fatalf("casino exchange stress failed: %+v", res)
+	}
+	t.Logf("casino exchange stress: %+v", res)
+	var coins, gold int64
+	for _, charID := range charIDs {
+		acc, err := casinoRepo.GetAccount(ctx, charID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ch, err := charRepo.FindByID(ctx, charID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		coins += acc.Coins
+		gold += int64(ch.Money)
+	}
+	if coins != numChars*initialCoins+issuedCoins.Load() || gold != numChars*initialGold-spentGold.Load() {
+		t.Fatalf("casino assets diverged: coins=%d (net change %d), gold=%d (spent %d)", coins, issuedCoins.Load(), gold, spentGold.Load())
+	}
 }

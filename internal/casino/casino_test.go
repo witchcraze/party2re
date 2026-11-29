@@ -30,6 +30,10 @@ func (m *mockCasinoRepo) GetAccountForUpdate(ctx context.Context, charID string)
 	return m.GetAccount(ctx, charID)
 }
 
+func (m *mockCasinoRepo) DebitCardBet(ctx context.Context, charID string, bet int64) (casino.Account, error) {
+	return m.AdjustCoins(ctx, charID, -bet)
+}
+
 func (m *mockCasinoRepo) AdjustCoins(ctx context.Context, charID string, delta int64) (casino.Account, error) {
 	if m.adjustFn != nil {
 		return m.adjustFn(ctx, charID, delta)
