@@ -7,12 +7,14 @@ import (
 	"testing"
 	"time"
 
+	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -52,7 +54,7 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 		}
 	})
 
-	f.soc.worker = scheduling.NewWorker(f.soc.schedRepo, 20*time.Millisecond, logging.Nop())
+	f.soc.worker = scheduling.NewWorker(f.soc.schedRepo, 100*time.Millisecond, logging.Nop())
 	if err := registerWorkers(f.soc, &cmbtServices{}, &miscServices{casino: f.misc.casino}); err != nil {
 		t.Fatal(err)
 	}
@@ -108,5 +110,87 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	}
 	if wake, err := f.soc.home.Wake(ctx, actor); err != nil || !wake.Recovered {
 		t.Fatalf("explicit Wake failed: %+v %v", wake, err)
+	}
+}
+
+type casinoIdleTimerFault struct {
+	valkeygo.Client
+	before func(context.Context, []string) error
+}
+
+func (c *casinoIdleTimerFault) Do(ctx context.Context, cmd valkeygo.Completed) valkeygo.ValkeyResult {
+	if c.before != nil {
+		if err := c.before(ctx, cmd.Commands()); err != nil {
+			return valkeygo.NewErrorResult(err)
+		}
+	}
+	return c.Client.Do(ctx, cmd)
+}
+
+func TestCasinoIdleSleepKeepsWakeOnPartialTimerFailure(t *testing.T) {
+	client := &casinoIdleTimerFault{Client: testutil.OpenValkey(t)}
+	f := newHookWiringFixture(t, client)
+	ctx, actor := t.Context(), f.char.ID
+	sleepKey := timer.PrefixTimer + timer.CategorySleep + ":" + actor
+	asleepKey := timer.PrefixTimer + timer.CategoryAsleep + ":" + actor
+	failure := errors.New("timer write failed")
+
+	for _, tc := range []struct {
+		name        string
+		pendingWake bool
+	}{
+		{"wake marker write fails", false},
+		{"timed sleep partially applies", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Cleanup(func() {
+				client.before = nil
+				for _, category := range []string{timer.CategorySleep, timer.CategoryAsleep, timer.CategoryWaking} {
+					if err := f.soc.timer.ReleaseLock(context.WithoutCancel(ctx), category, actor); err != nil {
+						t.Error(err)
+					}
+				}
+			})
+			var wakeErr error
+			client.before = func(ctx context.Context, args []string) error {
+				if len(args) < 2 {
+					return nil
+				}
+				if args[0] == "SET" && args[1] == sleepKey {
+					_, wakeErr = f.soc.home.Wake(ctx, actor)
+				}
+				markerWrite := (args[0] == "SET" && args[1] == asleepKey) ||
+					((args[0] == "EVAL" || args[0] == "EVALSHA") && len(args) == 7 && args[4] == asleepKey)
+				if (!tc.pendingWake && markerWrite) || (tc.pendingWake && args[0] == "PEXPIREAT" && args[1] == sleepKey) {
+					return failure
+				}
+				return nil
+			}
+
+			until := time.Now().Add(time.Minute)
+			if err := sleepIdleCasinoCharacter(ctx, f.soc.timer, actor, until); !errors.Is(err, failure) {
+				t.Fatalf("partial write error=%v, want %v", err, failure)
+			}
+			if active, err := f.soc.timer.IsLocked(ctx, timer.CategorySleep, actor); err != nil || active != tc.pendingWake {
+				t.Fatalf("timed sleep active=%t err=%v, want %t", active, err, tc.pendingWake)
+			}
+			if tc.pendingWake && !errors.Is(wakeErr, home.ErrWakeInProgress) {
+				t.Fatalf("Wake during timer publication=%v, want ErrWakeInProgress", wakeErr)
+			}
+
+			client.before = nil
+			if err := f.soc.timer.ReleaseLock(ctx, timer.CategorySleep, actor); err != nil {
+				t.Fatal(err)
+			}
+			if err := sleepIdleCasinoCharacter(ctx, f.soc.timer, actor, time.Now().Add(-time.Minute)); err != nil {
+				t.Fatal(err)
+			}
+			if state, err := f.soc.home.GetSleepStatus(ctx, actor); err != nil || state.Sleeping || state.CanWake != tc.pendingWake {
+				t.Fatalf("after deadline state=%+v err=%v, want CanWake=%t", state, err, tc.pendingWake)
+			}
+			if woke, err := f.soc.home.Wake(ctx, actor); err != nil || woke.Recovered != tc.pendingWake {
+				t.Fatalf("explicit Wake got %+v err=%v, want recovery=%t", woke, err, tc.pendingWake)
+			}
+		})
 	}
 }

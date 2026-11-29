@@ -122,9 +122,10 @@ reads leave the roster and index alone. The worker rechecks idleness under the
 room lock and completes any pending departure before using the remaining roster.
 An idle departure snapshot can supply the roster within the safety TTL without
 restoring admission. Sleep writes use absolute deadlines and preserve longer
-existing timers. A failed write leaves the roster for retry. Individual sleep
-writes may become visible before all participants' timers and the room deletion
-have completed.
+existing timers. Under the Home Wake claim, the pending-Wake marker is written
+before the timed lock, so timed sleep always leaves an explicit Wake to complete.
+A failed write leaves the roster for retry. Individual sleep writes can become
+visible before the sweep completes.
 
 <a id="gvg-round-retry-identity-target"></a>
 
