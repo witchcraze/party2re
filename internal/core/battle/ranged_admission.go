@@ -41,7 +41,7 @@ func (s *LifetimeState) ValidateRanged(c *RangedContext, id string, rng random.G
 	case "job-42-entry-2":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(c.ActorID, 1, CategoryUntyped), StatAgility, rng)
 	case "job-11-entry-4":
-		if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(child.shift(), .15, CategoryPhysical), rng); err != nil {
+		if err := p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), .15, CategoryPhysical), StatMP, rng); err != nil {
 			return err
 		}
 		if a.categorySealed(CategoryPhysical) {
@@ -49,7 +49,7 @@ func (s *LifetimeState) ValidateRanged(c *RangedContext, id string, rng random.G
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(c.ActorID, 1, CategoryPhysical), rng)
 	case "job-42-entry-5":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "collapse", CategoryMagic), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "collapse", CategoryMagic), false)
 		if err != nil {
 			return err
 		}
@@ -58,7 +58,7 @@ func (s *LifetimeState) ValidateRanged(c *RangedContext, id string, rng random.G
 		}
 		for _, target := range targets {
 			if target != "" && p.actor(target).MaxHP <= 999 && p.actor(target).BaseStats.Defense <= 999 {
-				if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .75, CategoryMagic), rng); err != nil {
+				if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .75, CategoryMagic), StatHP, rng); err != nil {
 					return err
 				}
 			}
@@ -88,7 +88,7 @@ func (s *LifetimeState) ValidateRanged(c *RangedContext, id string, rng random.G
 			continue
 		}
 		if symbol == "" {
-			if err := next.State.validateControlDown(&ControlClimaxContext{DamageContext: next.Context}, controlEffect(t.ID, chance, CategoryPhysical), rng); err != nil {
+			if err := next.State.ValidateStatDown(&next.Context.EffectContext, controlEffect(t.ID, chance, CategoryPhysical), StatHit, rng); err != nil {
 				return err
 			}
 		} else {

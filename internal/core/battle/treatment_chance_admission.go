@@ -111,13 +111,12 @@ func (s *LifetimeState) ValidateTreatmentChance(c *TreatmentChanceContext, id st
 }
 
 func (s *LifetimeState) validateChanceStatSequence(c *TreatmentChanceContext, id string, rng random.Generator) error {
-	coefficient, category := .18, CategoryDance
+	coefficient, category, stat := .18, CategoryDance, StatMP
 	if id == "job-45-entry-4" {
-		coefficient, category = .4, CategorySong
+		coefficient, category, stat = .4, CategorySong, StatAttack
 	}
 	e := controlEffect(c.shift(), coefficient, category)
-	control := ControlClimaxContext{DamageContext: c.DamageContext}
-	if err := s.validateControlDown(&control, e, rng); err != nil {
+	if err := s.ValidateStatDown(&c.EffectContext, e, stat, rng); err != nil {
 		return err
 	}
 	if id == "job-45-entry-3" {
@@ -131,7 +130,7 @@ func (s *LifetimeState) validateChanceStatSequence(c *TreatmentChanceContext, id
 		return err
 	}
 	for _, candidate := range s.damageCandidates(&c.DamageContext, converted) {
-		if err := s.validateControlDown(&control, controlEffect(candidate.TargetID, .4, category), rng); err != nil {
+		if err := s.ValidateStatDown(&c.EffectContext, controlEffect(candidate.TargetID, .4, category), StatDefense, rng); err != nil {
 			return err
 		}
 	}

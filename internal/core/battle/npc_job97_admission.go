@@ -51,7 +51,7 @@ func (s *LifetimeState) ValidateNPCJob97(c *NPCJob97Context, id string, rng rand
 		child.AdditionalEffect = true
 		return p.validateAreaDamageStatus(&child.DamageContext, power, status, chance, rng)
 	case "npc-job-97-position-9":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "life-reduction", CategoryMagic), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "life-reduction", CategoryMagic), false)
 		if err != nil {
 			return err
 		}
@@ -61,7 +61,7 @@ func (s *LifetimeState) ValidateNPCJob97(c *NPCJob97Context, id string, rng rand
 			}
 			t := p.actor(target)
 			if t.MaxHP <= 999 && t.BaseStats.Defense <= 999 {
-				if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .75, CategoryMagic), rng); err != nil {
+				if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .75, CategoryMagic), StatHP, rng); err != nil {
 					return err
 				}
 			}

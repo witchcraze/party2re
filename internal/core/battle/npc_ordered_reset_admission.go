@@ -24,7 +24,7 @@ func (s *LifetimeState) ValidateNPCOrderedReset(c *NPCOrderedResetContext, id st
 	case "npc-job-403-position-1":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(c.ActorID, .5, CategoryUntyped), StatDefense, rng)
 	case "npc-job-403-position-2":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "three-pronged-strike", CategoryUntyped), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "three-pronged-strike", CategoryUntyped), false)
 		if err != nil {
 			return err
 		}

@@ -30,15 +30,15 @@ func (s *LifetimeState) ValidateCounterReset(c *CounterResetContext, id string, 
 		child.AdditionalEffect = true
 		return p.validateAreaDamageStatus(&child.DamageContext, 150, StatusParalyze, 20, rng)
 	case "job-37-entry-0":
-		return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child.DamageContext}, []string{StatusMagicSeal}, CategoryMagic, 70, rng)
+		return p.validateControlStatuses(&child.DamageContext, []string{StatusMagicSeal}, CategoryMagic, 70, rng)
 	case "job-37-entry-2":
-		return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child.DamageContext}, []string{StatusDanceSeal}, CategoryDance, 70, rng)
+		return p.validateControlStatuses(&child.DamageContext, []string{StatusDanceSeal}, CategoryDance, 70, rng)
 	case "job-37-entry-4":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), string(TemporaryReflectMagic), CategoryMagic), rng)
 	case "job-37-entry-5":
 		return p.ValidateStatus(&status, controlSymbol(child.shift(), StatusPhysicalSeal, CategoryUntyped), 80, false, false, rng)
 	case "job-37-entry-7":
-		_, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "break", CategoryPhysical), false)
+		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "break", CategoryPhysical), false)
 		return err
 	}
 	return ErrUnsupportedEffect

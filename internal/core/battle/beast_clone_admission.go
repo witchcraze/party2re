@@ -22,7 +22,7 @@ func (s *LifetimeState) ValidateBeastClone(c *BeastCloneContext, id string, rng 
 	}
 	if status, category, chance, area := beastStatus(id); status != "" {
 		if area {
-			return p.validateControlStatuses(&ControlClimaxContext{DamageContext: child.DamageContext}, []string{status}, category, chance, rng)
+			return p.validateControlStatuses(&child.DamageContext, []string{status}, category, chance, rng)
 		}
 		sc := child.statusContext()
 		return p.ValidateStatus(&sc, controlSymbol(child.shift(), status, category), chance, false, id == "job-26-entry-5", rng)
@@ -62,7 +62,7 @@ func (s *LifetimeState) ValidateBeastClone(c *BeastCloneContext, id string, rng 
 		return p.validateBeastParalysis(&child, child.shift(), rng)
 	case "job-26-entry-2":
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .2, CategoryMagic), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryMagic), StatHit, rng); err != nil {
 				return err
 			}
 		}

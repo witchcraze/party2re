@@ -51,7 +51,7 @@ func (s *LifetimeState) ValidateNamedField(c *NamedFieldContext, id string, rng 
 	case "cosmic":
 		return p.validatePartyTarget(child.TargetContext, controlEffect(c.ActorID, float64(p.actor(c.ActorID).MaxMP)*.075, CategoryMagic), rng)
 	case "antlion", "grave":
-		targets, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), name, CategoryUntyped), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), name, CategoryUntyped), false)
 		if err != nil {
 			return err
 		}

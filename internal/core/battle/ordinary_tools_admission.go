@@ -52,7 +52,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 	if tmp := ordinaryToolTemporary(id); tmp != "" {
 		e := controlSymbol(child.toolTarget(), string(tmp), CategoryTool)
 		if id == "tool-82" {
-			_, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, e, false)
+			_, err := p.controlTargets(&child.DamageContext, e, false)
 			return err
 		}
 		return p.validatePartyTarget(c.TargetContext, e, rng)
@@ -93,7 +93,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 			}
 		} else {
 			var err error
-			targets, err = p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, e, false)
+			targets, err = p.controlTargets(&child.DamageContext, e, false)
 			if err != nil {
 				return err
 			}
@@ -144,7 +144,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 		if c.RequesterMaxHP == nil || *c.RequesterMaxHP < 0 {
 			return ErrUnsupportedEffect
 		}
-		_, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.toolTarget(), "capture", CategoryTool), false)
+		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.toolTarget(), "capture", CategoryTool), false)
 		return err
 	case "tool-248":
 		return p.validateProjectile(&child.DamageContext, c.Death, child.toolTarget(), toolProjectile, rng)

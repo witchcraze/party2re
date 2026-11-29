@@ -18,12 +18,11 @@ func (s *LifetimeState) ValidateRitualDance(c *RitualDanceContext, id string, rn
 	}
 	p, child := s.callbackCopy(), *c
 	child.Arguments = slices.Clone(c.Arguments)
-	control := ControlClimaxContext{DamageContext: child.DamageContext}
 	switch id {
 	case "job-75-entry-0":
-		return p.validateControlStatuses(&control, []string{StatusMagicSeal, StatusPhysicalSeal, StatusKinju}, CategoryMagic, 75, rng)
+		return p.validateControlStatuses(&child.DamageContext, []string{StatusMagicSeal, StatusPhysicalSeal, StatusKinju}, CategoryMagic, 75, rng)
 	case "job-75-entry-1":
-		_, err := p.controlTargets(&control, controlEffect(child.shift(), 0, CategoryUntyped), false)
+		_, err := p.controlTargets(&child.DamageContext, controlEffect(child.shift(), 0, CategoryUntyped), false)
 		return err
 	case "job-75-entry-2":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), "accuracy", CategoryUntyped), rng)
@@ -32,11 +31,11 @@ func (s *LifetimeState) ValidateRitualDance(c *RitualDanceContext, id string, rn
 	case "job-75-entry-4":
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.ActorID, 1, CategoryUntyped), rng)
 	case "job-75-entry-6":
-		_, err := p.controlTargets(&control, controlSymbol(child.shift(), "forbidden", CategoryMagic), false)
+		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "forbidden", CategoryMagic), false)
 		return err
 	case "job-76-entry-0":
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&control, controlEffect(target, .2, CategoryMagic), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryMagic), StatHit, rng); err != nil {
 				return err
 			}
 		}

@@ -19,17 +19,16 @@ func (s *LifetimeState) ValidateTimeMixedMagic(c *TimeMixedMagicContext, id stri
 	}
 	switch id {
 	case "job-29-entry-0", "job-29-entry-5":
-		coefficient := .45
+		coefficient, stat := .45, StatAgility
 		if id == "job-29-entry-5" {
-			coefficient = .5
+			coefficient, stat = .5, StatHP
 		}
-		e := controlEffect(child.shift(), coefficient, CategoryMagic)
-		return p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, e, rng)
+		return p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), coefficient, CategoryMagic), stat, rng)
 	case "job-29-entry-1":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), .45, CategoryMagic), StatAgility, rng)
 	case "job-29-entry-3":
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .35, CategoryMagic), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .35, CategoryMagic), StatAgility, rng); err != nil {
 				return err
 			}
 		}

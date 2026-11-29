@@ -19,7 +19,7 @@ func (s *LifetimeState) ValidateNPCJob98(c *NPCJob98Context, id string, rng rand
 	child.Arguments = slices.Clone(c.Arguments)
 	switch id {
 	case "npc-job-98-position-0", "npc-job-98-position-5":
-		_, err := p.controlTargets(&ControlClimaxContext{DamageContext: child.DamageContext}, controlSymbol(child.shift(), "life-to-one", CategoryMagic), false)
+		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "life-to-one", CategoryMagic), false)
 		return err
 	case "npc-job-98-position-1":
 		return p.ValidateStatusEntry(&StatusContext{EffectContext: child.EffectContext}, child.EquipmentReset, "job-35-entry-1", "", rng)

@@ -285,7 +285,7 @@ func (s *LifetimeState) validateProjectile(c *DamageContext, defeat *DefeatConte
 	child := *c
 	child.symbolicConversion = true
 	a := s.actor(c.ActorID)
-	targets, err := s.controlTargets(&ControlClimaxContext{DamageContext: child}, controlSymbol(target, projectileSymbol, CategoryPhysical), false)
+	targets, err := s.controlTargets(&child, controlSymbol(target, projectileSymbol, CategoryPhysical), false)
 	if err != nil {
 		return err
 	}

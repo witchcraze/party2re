@@ -46,8 +46,7 @@ func (s *LifetimeState) ValidateHighPower(c *HighPowerContext, id string, rng ra
 		if a.categorySealed(category) {
 			a.Status = ""
 		}
-		context := ControlClimaxContext{DamageContext: child.DamageContext}
-		targets, err := p.controlTargets(&context, controlSymbol(child.shift(), "collapse", category), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "collapse", category), false)
 		if err != nil {
 			return err
 		}
@@ -64,7 +63,7 @@ func (s *LifetimeState) ValidateHighPower(c *HighPowerContext, id string, rng ra
 				}
 			case "job-52-entry-2":
 				t.Temporary, t.Tension, t.Defense = "", 1, t.BaseStats.Defense
-				if err := q.validateControlDown(&ControlClimaxContext{DamageContext: nested.DamageContext}, controlEffect(target, .1, CategoryPhysical), rng); err != nil {
+				if err := q.ValidateStatDown(&nested.EffectContext, controlEffect(target, .1, CategoryPhysical), StatDefense, rng); err != nil {
 					return err
 				}
 			}
@@ -93,7 +92,7 @@ func (s *LifetimeState) ValidateHighPower(c *HighPowerContext, id string, rng ra
 		// Stat-down has no external descendants, but its second category
 		// conversion and resource contract still need the shared validation.
 		for _, target := range child.EnemyIDs {
-			if err := p.validateControlDown(&ControlClimaxContext{DamageContext: child.DamageContext}, controlEffect(target, .08, CategoryMagic), rng); err != nil {
+			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .08, CategoryMagic), StatHit, rng); err != nil {
 				return err
 			}
 		}
