@@ -98,8 +98,20 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		}
 	}
 
+	// A physical blow misses when hit < rand(100), even on a critical (_skill.cgi:8850),
+	// so the leader's hit is raised past the roll; the rival has no agility to dodge.
+	sureHit := func() {
+		a.editRun(runID, func(state map[string]any) {
+			for _, raw := range state["battle"].(map[string]any)["actors"].([]any) {
+				if actor := raw.(map[string]any); actor["ID"] == leader {
+					actor["hit"] = 100
+				}
+			}
+		})
+	}
 	// The leader's first かいし was its action, so the blow waits out its interval.
 	a.expireRunInterval(runID, leader)
+	sureHit()
 	before := a.runContext(leaderToken, leader)
 	attacked := a.runCommand(leaderToken, leader, before, "run_operation", map[string]any{"command_id": "blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	for _, actor := range attacked.Context.Scene.Data.Run.Actors {
@@ -149,6 +161,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatalf("round 2 standing: %q / %+v", standing.Scene.Title, view)
 	}
 	a.expireRunInterval(runID, leader)
+	sureHit()
 	finalBlow := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "final-blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	afterRestart := a.runContext(rivalToken, rival)
 	pay := map[string]any{"command_id": "pay", "operation": "start"}
