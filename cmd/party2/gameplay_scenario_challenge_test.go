@@ -102,6 +102,7 @@ func (a *scenarioApp) clearWave(runID string, actors map[string]string) {
 	for i := 0; i < 40; i++ {
 		for actor, token := range actors {
 			a.expireRunInterval(runID, actor)
+			a.resetRateLimits(token)
 			observed := a.runContext(token, actor)
 			foe := ""
 			for _, x := range observed.Scene.Data.Run.Actors {
@@ -166,6 +167,7 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	advance := func(token, actor, key string, round int) runOutcome {
 		t.Helper()
 		a.expireRunInterval(runID, actor)
+		a.resetRateLimits(token)
 		out := a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{"command_id": key, "operation": "advance"}, http.StatusOK)
 		if out.Result.Round != round || submittable(out.Context, "advance") {
 			t.Fatalf("advance to round %d: %+v", round, out.Result)
@@ -193,6 +195,7 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 		state["boxes"] = []any{map[string]any{"id": "box-1", "name": "宝箱", "item_id": "item-004"}, map[string]any{"id": "box-2", "name": "宝箱", "item_id": "item-005"}}
 	})
 	a.expireRunInterval(runID, member)
+	a.resetRateLimits(leaderToken, memberToken, outsiderToken)
 	before := a.runContext(memberToken, member)
 	chest := map[string]any{"command_id": "m-chest", "box_id": "box-1"}
 	opened := a.runCommand(memberToken, member, before, "run_chest", chest, http.StatusOK)
