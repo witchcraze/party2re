@@ -29,6 +29,7 @@ type NormalRunService interface {
 	RunService
 	EnterSolo(ctx context.Context, player, actor, key, name, stageID, mode string, speed int) (runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
+	GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 }
 
 type runParams struct {
@@ -90,10 +91,12 @@ type RunRecipientResponse struct {
 var errInvalidRunParams = errors.New("invalid run command parameters")
 
 // WithNormalRuns connects normal-adventure enrollment, the run commands and
-// the active run scene.
+// the active run scene. The run commands use WithRunHosts' router when given.
 func WithNormalRuns(runs NormalRunService) Option {
 	return func(h *Handler) {
-		h.runs = runs
+		if h.runs == nil {
+			h.runs = runs
+		}
 		registerRunCommand(h, "adventure_start", func(ctx context.Context, player, actor string, p adventureStartParams) (any, error) {
 			if p.CommandID == "" {
 				return nil, errInvalidRunParams
@@ -104,8 +107,8 @@ func WithNormalRuns(runs NormalRunService) Option {
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, nil)
-		replay := runReceiptReplay(runs)
+		}, partyStartReplay(runs.GetPartyReceipt, "party_id"))
+		replay := runReceiptReplay(h)
 		registerRunCommand(h, "run_operation", func(ctx context.Context, player, actor string, p runOperationParams) (any, error) {
 			// chest, exit and cleanup have their own strict commands.
 			if p.Operation == "" || slices.Contains([]string{"chest", "exit", "cleanup", "enroll", "join"}, p.Operation) {
@@ -113,26 +116,32 @@ func WithNormalRuns(runs NormalRunService) Option {
 			}
 			cmd := p.command(player, actor, p.Operation, p.TargetID)
 			cmd.Input, cmd.SecondAction, cmd.SecondTargetID, cmd.FollowUpAction, cmd.FollowUpTargetID = p.Input, p.SecondOperation, p.SecondTargetID, p.FollowUpOperation, p.FollowUpTargetID
-			return runCommand(ctx, runs, cmd)
+			return runCommand(ctx, h.runs, cmd)
 		}, replay)
 		registerRunCommand(h, "run_chest", func(ctx context.Context, player, actor string, p runChestParams) (any, error) {
-			return runCommand(ctx, runs, p.command(player, actor, "chest", p.BoxID))
+			return runCommand(ctx, h.runs, p.command(player, actor, "chest", p.BoxID))
 		}, replay)
 		registerRunCommand(h, "run_exit", func(ctx context.Context, player, actor string, p runParams) (any, error) {
-			return runCommand(ctx, runs, p.command(player, actor, "exit", ""))
+			return runCommand(ctx, h.runs, p.command(player, actor, "exit", ""))
 		}, replay)
 		registerRunCommand(h, "run_recover", func(ctx context.Context, player, actor string, p runParams) (any, error) {
-			obs, err := runs.ObserveRun(ctx, player, actor)
+			obs, err := h.runs.ObserveRun(ctx, player, actor)
 			if err != nil {
 				return nil, err
 			}
 			// A committed cleanup whose penalty projection failed resumes it.
 			if obs != nil && obs.RunID == p.RunID && obs.Recipient.TimerPending {
-				return nil, runs.RecoverTimeout(ctx, player, actor, p.RunID)
+				return nil, h.runs.RecoverTimeout(ctx, player, actor, p.RunID)
 			}
-			return runCommand(ctx, runs, p.command(player, actor, "cleanup", ""))
+			return runCommand(ctx, h.runs, p.command(player, actor, "cleanup", ""))
 		}, replay)
 	}
+}
+
+// WithRunHosts routes the run commands and the active run scene to every run
+// kind's host.
+func WithRunHosts(runs RunService) Option {
+	return func(h *Handler) { h.runs = runs }
 }
 
 func (p runParams) command(player, actor, action, target string) runhost.Command {
@@ -153,13 +162,34 @@ func runCommand(ctx context.Context, runs RunService, cmd runhost.Command) (any,
 // runReceiptReplay admits an explicit retry of a committed command after its
 // continuation disappeared, such as after personal exit. Command itself
 // returns the stored result only for identical input.
-func runReceiptReplay(runs RunService) func(context.Context, string, string, json.RawMessage) (bool, error) {
+func runReceiptReplay(h *Handler) func(context.Context, string, string, json.RawMessage) (bool, error) {
 	return func(ctx context.Context, player, actor string, raw json.RawMessage) (bool, error) {
+		runs := h.runs
 		var p runParams
 		if json.Unmarshal(raw, &p) != nil || p.RunID == "" || p.CommandID == "" {
 			return false, nil
 		}
 		receipt, err := runs.GetRunReceipt(ctx, player, actor, p.RunID, p.CommandID)
+		if errors.Is(err, runhost.ErrForbidden) {
+			return false, nil
+		}
+		return receipt != nil, err
+	}
+}
+
+// partyStartReplay admits an identical retry of the actor's committed lobby
+// start after the lobby disappeared; EnterParty then returns the stored receipt.
+func partyStartReplay(get func(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error), field string) func(context.Context, string, string, json.RawMessage) (bool, error) {
+	return func(ctx context.Context, player, actor string, raw json.RawMessage) (bool, error) {
+		var p map[string]any
+		if json.Unmarshal(raw, &p) != nil {
+			return false, nil
+		}
+		id, _ := p[field].(string)
+		if id == "" {
+			return false, nil
+		}
+		receipt, err := get(ctx, player, actor, id)
 		if errors.Is(err, runhost.ErrForbidden) {
 			return false, nil
 		}
@@ -199,6 +229,9 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 
 func runRejection(err error) (int, ErrorDetail) {
 	if status, detail := adventureActionRejection(err); status != 0 {
+		return status, detail
+	}
+	if status, detail := pvpRunRejection(err); status != 0 {
 		return status, detail
 	}
 	conflict := func(code, message string) (int, ErrorDetail) {

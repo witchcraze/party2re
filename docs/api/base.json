@@ -5091,39 +5091,6 @@
               "type": "object",
               "properties": {
                 "action": {
-                  "const": "pvp_advance"
-                }
-              },
-              "required": [
-                "action"
-              ]
-            },
-            "then": {
-              "type": "object",
-              "properties": {
-                "params": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "room_id": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "room_id"
-                  ]
-                }
-              },
-              "required": [
-                "params"
-              ]
-            }
-          },
-          {
-            "if": {
-              "type": "object",
-              "properties": {
-                "action": {
                   "const": "pvp_leave"
                 }
               },
@@ -15441,9 +15408,6 @@
           "need_join": {
             "type": "string"
           },
-          "prize_per_member": {
-            "type": "integer"
-          },
           "prize_pool": {
             "type": "integer"
           },
@@ -15462,20 +15426,8 @@
           "target_wins": {
             "type": "integer"
           },
-          "team_scores": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
           "updated_at": {
             "format": "date-time",
-            "type": "string"
-          },
-          "winner_team": {
             "type": "string"
           }
         },
@@ -15492,7 +15444,6 @@
           "prize_pool",
           "status",
           "round",
-          "team_scores",
           "created_at",
           "updated_at"
         ],
@@ -15535,70 +15486,6 @@
           "name",
           "bet"
         ],
-        "additionalProperties": false
-      },
-      "PvPRoundResolution": {
-        "properties": {
-          "awarded_character_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "battle_log": {
-            "items": {
-              "$ref": "#/components/schemas/BattleTurnLog"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "match_completed": {
-            "type": "boolean"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "overall_winner_team": {
-            "type": "string"
-          },
-          "prize_per_member": {
-            "type": "integer"
-          },
-          "round": {
-            "type": "integer"
-          },
-          "team_scores": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "turns": {
-            "type": "integer"
-          },
-          "winner_team": {
-            "type": "string"
-          },
-          "winner_team_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "round",
-          "outcome",
-          "team_scores",
-          "match_completed",
-          "turns"
-        ],
-        "type": "object",
         "additionalProperties": false
       },
       "PvPJoinRoomRequest": {

@@ -55,6 +55,7 @@ type candidate struct {
 	key      string
 	heldTool string
 	custom   bool
+	fallen   bool
 }
 
 type operations struct {
@@ -181,7 +182,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 	for _, c := range room {
 		ops.addSpecial(c.Action, c.Source, OperationRoom)
 		listed := ops.byKey[skill.OperationNameKey(c.Source)]
-		listed.check = c.Check
+		listed.check, listed.fallen = c.Check, c.Fallen
 		ops.byKey[skill.OperationNameKey(c.Source)] = listed
 	}
 	if enemies && !cursed {

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -40,7 +39,6 @@ func (r *PvPTransitionRepository) FindTransition(ctx context.Context, roomID str
 	}
 	t.Pending = pending
 	t.Detail.Room.PasswordHash = t.PasswordHash
-	t.Detail.Room.PendingPvPKills = maps.Clone(t.PendingPvPKills)
 	t.Detail.Room.FinancialVersion = t.Version
 	if lastActivity.Valid {
 		t.LastActivityAt = lastActivity.Time.UTC()

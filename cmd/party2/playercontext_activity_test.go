@@ -132,7 +132,7 @@ func TestFeatureActivityComposition(t *testing.T) {
 		t.Fatalf("empty: %v %v", facts, err)
 	}
 	f.party, f.member = party.Party{ID: "party", Status: party.StatusRecruiting, LeaderCharacterID: "hero"}, party.Member{PartyID: "party", CharacterID: "hero", IsLeader: true}
-	pv.room = pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "pvp", Status: pvp.StatusInProgress, LeaderCharacterID: "hero", Round: 2}, Members: []pvp.RoomMember{{CharacterID: "hero"}}}
+	pv.room = pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "pvp", Status: pvp.StatusRecruiting, LeaderCharacterID: "hero"}, Members: []pvp.RoomMember{{CharacterID: "hero"}}}
 	gv.room = gvg.RoomDetail{Room: gvg.GvGRoom{ID: "gvg", Status: gvg.StatusInProgress, LeaderCharacterID: "hero", Round: 3}, Members: []gvg.GvGMember{{CharacterID: "hero"}}}
 	f.exp = &dungeon.ActiveExpedition{ID: "dungeon", CharacterID: "hero", Status: dungeon.StatusExploring, CurrentHP: 1, Round: 30, RoundLimit: 50}
 	f.session = &challenge.ChallengeSession{ID: "challenge", Revision: 1, CharacterID: "hero", Status: challenge.StatusActive, CurrentRound: 5}
@@ -141,7 +141,7 @@ func TestFeatureActivityComposition(t *testing.T) {
 	if err != nil || len(facts) != 6 {
 		t.Fatalf("all facts: %+v %v", facts, err)
 	}
-	for i, want := range [][]string{{"party_leave", "party_start", "party_kick"}, {"pvp_leave", "pvp_advance"}, {"gvg_leave", "gvg_advance"}, {"dungeon_move", "dungeon_escape"}, {"challenge_advance", "challenge_retire"}, {"casino_room_leave", "place_say"}} {
+	for i, want := range [][]string{{"party_leave", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}, {"gvg_leave", "gvg_advance"}, {"dungeon_move", "dungeon_escape"}, {"challenge_advance", "challenge_retire"}, {"casino_room_leave", "place_say"}} {
 		if !slices.Equal(facts[i].Actions, want) {
 			t.Fatalf("%s actions=%v want=%v", facts[i].Kind, facts[i].Actions, want)
 		}
@@ -230,10 +230,7 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 		{"party", party.StatusRecruiting, "member", 0, []string{"party_leave"}},
 		{"party", party.StatusInProgress, "member", 0, []string{"party_leave"}},
 		{"pvp", pvp.StatusRecruiting, "leader", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}},
-		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite"}},
-		{"pvp", pvp.StatusInProgress, "leader", 1, []string{"pvp_leave", "pvp_advance"}},
-		{"pvp", pvp.StatusInProgress, "member", 1, []string{"pvp_leave"}},
-		{"pvp", pvp.StatusCompleted, "member", 1, []string{"pvp_leave"}},
+		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start"}},
 		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "gvg_start"}},
 		{"gvg", gvg.StatusRecruiting, "member", 0, []string{"gvg_leave"}},
 		{"gvg", gvg.StatusInProgress, "leader", 1, []string{"gvg_leave", "gvg_advance"}},

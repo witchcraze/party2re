@@ -159,7 +159,7 @@ type Handler struct {
 	parties        PartyService
 	questStages    QuestStageLister
 	questRuns      QuestRunLister
-	runs           NormalRunService
+	runs           RunService
 	altar          AltarService
 	bank           BankService
 	blacksmith     BlacksmithService
@@ -369,8 +369,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /pvp/rooms/{room_id}", h.handleGetPvPRoom)
 	mux.HandleFunc("POST /characters/{id}/pvp/rooms/{room_id}/join", h.handleJoinPvPRoom)
 	mux.HandleFunc("POST /characters/{id}/pvp/rooms/{room_id}/team", h.handleSelectPvPTeam)
-	mux.HandleFunc("POST /characters/{id}/pvp/rooms/{room_id}/start", h.handleStartPvPMatch)
-	mux.HandleFunc("POST /characters/{id}/pvp/rooms/{room_id}/advance", h.handleAdvancePvPRound)
 
 	// Guild Battles (Live Multi-Round GvG Rooms)
 	mux.HandleFunc("POST /characters/{id}/gvg/rooms", h.handleCreateGvGRoom)

@@ -20,6 +20,19 @@ var (
 	ErrNotDecided    = errors.New("more than one team is still standing")
 )
 
+// UnsetColorsError names, in room order, the members the first かいし found
+// without a color (vs_player.cgi:78–87).
+type UnsetColorsError struct{ Names []string }
+
+func (e UnsetColorsError) Error() string { return ErrTeamsNotConfigured.Error() }
+func (UnsetColorsError) Unwrap() error   { return ErrTeamsNotConfigured }
+
+// RoundLimitError carries the round a later かいし found past the limit (vs_player.cgi:100–103).
+type RoundLimitError struct{ Round int }
+
+func (e RoundLimitError) Error() string { return ErrRoundLimit.Error() }
+func (RoundLimitError) Unwrap() error   { return ErrRoundLimit }
+
 // Run is the PvP room library's snapshot: legacy $win, bet.cgi and win.cgi.
 type Run struct {
 	runhost.State

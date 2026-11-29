@@ -66,9 +66,10 @@ func (matchRoom) Record(context.Context, *Run, string, string) error { return ni
 
 func (matchRoom) Conditional(*Run) bool { return false }
 
-// Choices is add_battle_action's かいし, offered in every round (vs_player.cgi:40–41).
+// Choices is add_battle_action's かいし, offered in every round (vs_player.cgi:40–41);
+// a fallen member may still call it (_battle.cgi:654–662).
 func (matchRoom) Choices(*Run, string) []runhost.Choice {
-	return []runhost.Choice{{Action: "start", Source: "かいし"}}
+	return []runhost.Choice{{Action: "start", Source: "かいし", Fallen: true}}
 }
 
 // Responds is false: vs_player disables npc_turn (vs_player.cgi:219).
@@ -87,7 +88,7 @@ func (s *RunService) kaishi(ctx context.Context, r *Run, actor string) (runhost.
 	}
 	// Checked before the tally, so round 11 is played but never counted.
 	if r.Round > 10 {
-		return runhost.Effects{}, ErrRoundLimit
+		return runhost.Effects{}, RoundLimitError{Round: r.Round}
 	}
 	alive := map[string]bool{}
 	for _, a := range inRoom(r) {

@@ -146,6 +146,9 @@ func wireHooks(
 		if cmbt.boss != nil {
 			cmbt.boss.SetExitEffects(misc.tavern.ResetFullness)
 		}
+		if cmbt.pvpRuns != nil {
+			cmbt.pvpRuns.SetExitEffects(misc.tavern.ResetFullness)
+		}
 		if cmbt.party != nil {
 			cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})
 		}
@@ -173,6 +176,9 @@ func wireHooks(
 		}
 		if cmbt.boss != nil {
 			cmbt.boss.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
+		}
+		if cmbt.pvpRuns != nil {
+			cmbt.pvpRuns.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
 		}
 	}
 	if econ.alchemy != nil {
@@ -305,6 +311,8 @@ func newHTTPHandler(
 		http.WithQuestStages(cmbt.stages),
 		http.WithQuestRuns(cmbt.normal),
 		http.WithNormalRuns(cmbt.normal),
+		http.WithRunHosts(cmbt.runHosts()),
+		http.WithPvPRuns(cmbt.pvpRuns),
 		http.WithAltar(misc.altar),
 		http.WithWishingWell(misc.wishingwell),
 		http.WithBlacksmith(econ.blacksmith),

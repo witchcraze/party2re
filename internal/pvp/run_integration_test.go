@@ -103,7 +103,7 @@ func newMatchFixture(t *testing.T, targetWins int, colors ...string) *matchFixtu
 		t.Fatal(err)
 	}
 	prizes := newSQLPrizeRemitter(t, f.db)
-	if f.lobby, err = pvp.NewService(f.rooms, f.chars, mockBattleEngine{}, pvp.WithTransactionProvider(tx), pvp.WithPrizeRemitter(prizes), pvp.WithTransitionRepository(f.claims), pvp.WithClock(f.clock.Now)); err != nil {
+	if f.lobby, err = pvp.NewService(f.rooms, f.chars, pvp.WithTransactionProvider(tx), pvp.WithTransitionRepository(f.claims), pvp.WithClock(f.clock.Now)); err != nil {
 		t.Fatal(err)
 	}
 	for range colors {
@@ -226,6 +226,21 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	if r.Round != 1 || r.Pool != 2*runBet || r.TargetWins != 1 || r.Actor(a).TeamID != pvp.ColorRed || r.Actor(b).TeamID != pvp.ColorBlue {
 		t.Fatal("handoff", r.Round, r.Pool, r.TargetWins)
 	}
+	// The receipt reports the committed round 1, as the owned read does (#2750).
+	if obs, err := f.svc.GetActorRun(ctx, f.actors[0].PlayerID, a); err != nil || entry.Round != 1 || entry.Version != r.Version || obs.Round != entry.Round || obs.Version != entry.Version {
+		t.Fatal("receipt round", entry.Round, entry.Version, obs, err)
+	}
+	// A handed-off member cannot pay into another lobby.
+	f.lobby.SetEntryCheck(func(ctx context.Context, actor string) error {
+		active, err := f.svc.HasActiveRun(ctx, actor)
+		if err == nil && active {
+			err = runhost.ErrBusy
+		}
+		return err
+	})
+	if _, err := f.lobby.CreateRoom(ctx, b, pvp.CreateRoomRequest{Name: "Second", Bet: runBet}); !errors.Is(err, pvp.ErrAlreadyInRoom) || f.character(t, 1).Money != 1000-runBet {
+		t.Fatal("enrolled member opened a lobby", err)
+	}
 	if _, err := f.rooms.GetRoom(ctx, f.roomID); !errors.Is(err, pvp.ErrRoomNotFound) {
 		t.Fatal("lobby room survived the handoff", err)
 	}
@@ -273,7 +288,20 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	if _, err := f.svc.Command(ctx, attack); err != nil {
 		t.Fatal("attack replay", err)
 	}
+	if again, err := f.start(t, 0); err != nil || !reflect.DeepEqual(again, entry) {
+		t.Fatal("handoff retry after a later command", again, err)
+	}
 
+	// The fallen loser is offered only かいし and にげる (_battle.cgi:654–662).
+	obs, err := f.svc.ObserveRun(ctx, f.actors[1].PlayerID, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range obs.Choices {
+		if c.Submittable != (c.Action == "start" || c.Action == "exit") {
+			t.Fatal("fallen choice", c)
+		}
+	}
 	// The fallen loser may call かいし without renewing its action time
 	// (_battle.cgi:655–662); the winning color takes the whole pool.
 	acted := f.run(t, runID).LastActions[b]

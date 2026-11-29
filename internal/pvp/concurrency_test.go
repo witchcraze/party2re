@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -207,12 +206,7 @@ func testConcurrentJoinRoomStress(t *testing.T, roomRepo pvp.RoomRepository) {
 	ctx := context.Background()
 
 	charRepo := newMockCharRepo()
-	battleEngine := mockBattleEngine{
-		result: corebattle.PartyBattleResult{
-			Outcome: corebattle.OutcomeWin,
-		},
-	}
-	svc, err := pvp.NewService(roomRepo, charRepo, battleEngine, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	svc, err := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatalf("failed to create pvp service: %v", err)
 	}

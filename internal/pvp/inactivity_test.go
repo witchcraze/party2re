@@ -47,9 +47,7 @@ func newClockedService(t *testing.T, outcome corebattle.Outcome, start time.Time
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
-		mockBattleEngine{result: corebattle.PartyBattleResult{Outcome: outcome, Turns: 1}},
 		pvp.WithTransitionRepository(transRepo),
-		pvp.WithPrizeRemitter(charRepo),
 		pvp.WithTimerService(timers),
 		pvp.WithClock(func() time.Time { return now }),
 	)
@@ -119,25 +117,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 		t.Fatalf("expected active at exact 1800s boundary, got %v", err)
 	}
 
-	// StartMatch and non-final AdvanceRound refresh LastActivityAt.
-	*now = now.Add(5 * time.Minute)
-	if _, err := svc.StartMatch(ctx, alice.ID, room.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	tr, _ = trans.FindTransition(ctx, room.Room.ID)
-	if !tr.LastActivityAt.Equal(*now) {
-		t.Fatalf("StartMatch did not refresh LastActivityAt: %s want %s", tr.LastActivityAt, *now)
-	}
-
-	*now = now.Add(5 * time.Minute)
-	if _, err := svc.AdvanceRound(ctx, alice.ID, room.Room.ID); err != nil {
-		t.Fatal(err)
-	}
 	lastAct := *now
-	tr, _ = trans.FindTransition(ctx, room.Room.ID)
-	if !tr.LastActivityAt.Equal(lastAct) {
-		t.Fatalf("AdvanceRound did not refresh LastActivityAt: %s want %s", tr.LastActivityAt, lastAct)
-	}
 
 	// At lastAct + 1801s, LeaveRoom triggers inactivity cleanup for both participants.
 	*now = lastAct.Add(pvp.InactivityTimeout + time.Second)
@@ -167,85 +147,6 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 	}
 }
 
-func TestPvPInactivity_CompletedRoomTimeoutAndEvictionDistinction(t *testing.T) {
-	ctx := context.Background()
-	t0 := time.Now().UTC().Truncate(time.Second)
-
-	t.Run("completed room inactivity penalizes only remaining members", func(t *testing.T) {
-		svc, chars, _, trans, timers, now := newClockedService(t, corebattle.OutcomeWin, t0)
-		alice := createTestCharacter("char-1", "Alice", 500)
-		bob := createTestCharacter("char-2", "Bob", 500)
-		chars.add(alice)
-		chars.add(bob)
-
-		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "CompletedIdle", Bet: 100, TargetWins: 1})
-		_, _ = svc.JoinRoom(ctx, bob.ID, room.Room.ID, "")
-		_, _ = svc.SelectTeam(ctx, alice.ID, room.Room.ID, pvp.ColorRed)
-		_, _ = svc.SelectTeam(ctx, bob.ID, room.Room.ID, pvp.ColorBlue)
-		_, _ = svc.StartMatch(ctx, alice.ID, room.Room.ID)
-		res, err := svc.AdvanceRound(ctx, alice.ID, room.Room.ID)
-		if err != nil || !res.MatchCompleted {
-			t.Fatalf("AdvanceRound: %+v %v", res, err)
-		}
-
-		// Alice leaves right away: no sleep penalty for Alice.
-		*now = t0.Add(time.Minute)
-		if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); err != nil {
-			t.Fatal(err)
-		}
-		aliceAfter, _ := chars.FindByID(ctx, alice.ID)
-		if aliceAfter.PendingWake {
-			t.Fatal("departed Alice should not have PendingWake")
-		}
-
-		// Bob stays past 1800s after Alice's leave -> timeout applies only to Bob.
-		*now = now.Add(pvp.InactivityTimeout + time.Second)
-		if _, err := svc.LeaveRoom(ctx, bob.ID, room.Room.ID); err != nil {
-			t.Fatal(err)
-		}
-		tr, _ := trans.FindTransition(ctx, room.Room.ID)
-		if tr.Kind != "timeout" || tr.ForfeitedPool != 0 || len(tr.RemovedIDs) != 1 || tr.RemovedIDs[0] != bob.ID {
-			t.Fatalf("unexpected completed timeout transition: %+v", tr)
-		}
-		aliceFinal, _ := chars.FindByID(ctx, alice.ID)
-		bobFinal, _ := chars.FindByID(ctx, bob.ID)
-		if aliceFinal.PendingWake || !bobFinal.PendingWake {
-			t.Fatalf("PendingWake alice=%v bob=%v; want false/true", aliceFinal.PendingWake, bobFinal.PendingWake)
-		}
-		if locked, _ := timers.IsLocked(ctx, timer.CategorySleep, alice.ID); locked {
-			t.Fatal("Alice should not be sleeping")
-		}
-		if locked, _ := timers.IsLocked(ctx, timer.CategorySleep, bob.ID); !locked {
-			t.Fatal("Bob should be sleeping")
-		}
-	})
-
-	t.Run("arbitrary eviction before 1800s adds no sleep", func(t *testing.T) {
-		svc, chars, rooms, trans, timers, now := newClockedService(t, corebattle.OutcomeWin, t0)
-		alice := createTestCharacter("char-1", "Alice", 500)
-		chars.add(alice)
-		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Evicted", Bet: 100})
-		*now = t0.Add(5 * time.Minute)
-		if err := rooms.DeleteRoom(ctx, room.Room.ID); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); err != nil {
-			t.Fatal(err)
-		}
-		tr, _ := trans.FindTransition(ctx, room.Room.ID)
-		if tr.Kind != "abandon" || tr.ForfeitedPool != 100 {
-			t.Fatalf("expected abandon without timeout, got %+v", tr)
-		}
-		c, _ := chars.FindByID(ctx, alice.ID)
-		if c.PendingWake {
-			t.Fatal("missing-key recovery must not set PendingWake")
-		}
-		if locked, _ := timers.IsLocked(ctx, timer.CategorySleep, alice.ID); locked {
-			t.Fatal("missing-key recovery must not set sleep lock")
-		}
-	})
-}
-
 func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
@@ -260,11 +161,11 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		timers := timer.NewService(nil)
 		storageErr := errors.New("valkey unavailable")
 
-		svc, _ := pvp.NewService(rooms, chars, mockBattleEngine{}, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
+		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "ConnErr", Bet: 100})
 
 		now = t0.Add(pvp.InactivityTimeout + time.Minute)
-		downSvc, _ := pvp.NewService(failingReadRooms{RoomRepository: rooms, err: storageErr}, chars, mockBattleEngine{}, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
+		downSvc, _ := pvp.NewService(failingReadRooms{RoomRepository: rooms, err: storageErr}, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
 		if _, err := downSvc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, storageErr) {
 			t.Fatalf("expected storageErr, got %v", err)
 		}
@@ -291,7 +192,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failOnID: bob.ID, failErr: timerErr}
 
-		svc, _ := pvp.NewService(rooms, chars, mockBattleEngine{}, pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }))
+		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Retry", Bet: 100})
 		_, _ = svc.JoinRoom(ctx, bob.ID, room.Room.ID, "")
 
@@ -329,7 +230,7 @@ func TestPvPInactivity_LazyCleanupOnOtherMutations(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
 
-	for _, op := range []string{"select", "start", "advance", "join", "create"} {
+	for _, op := range []string{"select", "join", "create"} {
 		t.Run(op, func(t *testing.T) {
 			svc, chars, _, trans, timers, now := newClockedService(t, corebattle.OutcomeWin, t0)
 			alice := createTestCharacter("char-1", "Alice", 500)
@@ -340,24 +241,12 @@ func TestPvPInactivity_LazyCleanupOnOtherMutations(t *testing.T) {
 			chars.add(charlie)
 
 			room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Lazy-" + op, Bet: 100, MaxMembers: 3})
-			if op == "start" || op == "advance" {
-				_, _ = svc.JoinRoom(ctx, bob.ID, room.Room.ID, "")
-				_, _ = svc.SelectTeam(ctx, alice.ID, room.Room.ID, pvp.ColorRed)
-				_, _ = svc.SelectTeam(ctx, bob.ID, room.Room.ID, pvp.ColorBlue)
-			}
-			if op == "advance" {
-				_, _ = svc.StartMatch(ctx, alice.ID, room.Room.ID)
-			}
 
 			*now = t0.Add(pvp.InactivityTimeout + time.Second)
 			var err error
 			switch op {
 			case "select":
 				_, err = svc.SelectTeam(ctx, alice.ID, room.Room.ID, pvp.ColorRed)
-			case "start":
-				_, err = svc.StartMatch(ctx, alice.ID, room.Room.ID)
-			case "advance":
-				_, err = svc.AdvanceRound(ctx, alice.ID, room.Room.ID)
 			case "join":
 				_, err = svc.JoinRoom(ctx, charlie.ID, room.Room.ID, "")
 			case "create":
@@ -424,7 +313,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		trans := pvp.NewMemoryTransitionRepository()
 		timers := timer.NewService(nil)
 
-		svc, _ := pvp.NewService(rooms, chars, mockBattleEngine{}, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
+		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "PendingLeave", Bet: 100})
 		_, _ = svc.JoinRoom(ctx, bob.ID, room.Room.ID, "")
 
@@ -432,7 +321,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		now = t0.Add(5 * time.Minute)
 		failErr := errors.New("save failed")
 		faultRooms := &failingDeleteRooms{RoomRepository: rooms, failSave: failErr}
-		faultSvc, _ := pvp.NewService(faultRooms, chars, mockBattleEngine{}, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
+		faultSvc, _ := pvp.NewService(faultRooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
 		if _, err := faultSvc.LeaveRoom(ctx, bob.ID, room.Room.ID); !errors.Is(err, failErr) {
 			t.Fatalf("expected failErr, got %v", err)
 		}
@@ -470,7 +359,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failErr: timerErr}
 
-		svc, _ := pvp.NewService(rooms, chars, mockBattleEngine{}, pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }))
+		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "ExpiredPenalty", Bet: 100})
 		now = t0.Add(pvp.InactivityTimeout + time.Second) // still in past (> 90m ago), so PenaltyUntil < time.Now()
 		if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, timerErr) {
@@ -497,92 +386,6 @@ func (r *failingDeleteRooms) SaveRoom(ctx context.Context, room pvp.ColosseumRoo
 		return err
 	}
 	return r.RoomRepository.SaveRoom(ctx, room, members)
-}
-
-func TestPvPInactivity_NonFinalKillsSurviveValkeyExpiryAndRetry(t *testing.T) {
-	ctx := context.Background()
-	t0 := time.Now().UTC().Truncate(time.Second)
-	now := t0
-
-	chars := newMockCharRepo()
-	alice := createTestCharacter("char-1", "Alice", 500)
-	bob := createTestCharacter("char-2", "Bob", 500)
-	chars.add(alice)
-	chars.add(bob)
-
-	rooms := pvp.NewMemoryRoomRepository()
-	trans := pvp.NewMemoryTransitionRepository()
-	baseTimer := timer.NewService(nil)
-	timerErr := errors.New("timer unavailable")
-	ft := &failingTimer{Service: baseTimer, failOnID: bob.ID, failErr: timerErr}
-
-	battleEngine := mockBattleEngine{
-		result: corebattle.PartyBattleResult{
-			Outcome:     corebattle.OutcomeDraw,
-			Turns:       3,
-			RemainingHP: map[string]int{alice.ID: 50, bob.ID: 50},
-			Defeats:     []corebattle.PartyBattleDefeat{{ActorID: alice.ID, TargetID: bob.ID}},
-		},
-	}
-
-	svc, err := pvp.NewService(
-		rooms,
-		chars,
-		battleEngine,
-		pvp.WithTransitionRepository(trans),
-		pvp.WithTimerService(ft),
-		pvp.WithPrizeRemitter(chars),
-		pvp.WithClock(func() time.Time { return now }),
-	)
-	if err != nil {
-		t.Fatalf("NewService failed: %v", err)
-	}
-
-	room, err := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "TimeoutKills", Bet: 100, MaxMembers: 2, TargetWins: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = svc.JoinRoom(ctx, bob.ID, room.Room.ID, "")
-	_, _ = svc.SelectTeam(ctx, alice.ID, room.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, bob.ID, room.Room.ID, pvp.ColorBlue)
-	_, _ = svc.StartMatch(ctx, alice.ID, room.Room.ID)
-
-	// Non-final round 1: Alice defeats strong Bob; kills stay pending and are NOT in characters yet.
-	res1, err := svc.AdvanceRound(ctx, alice.ID, room.Room.ID)
-	if err != nil || res1.MatchCompleted {
-		t.Fatalf("expected non-final round 1, got res=%+v err=%v", res1, err)
-	}
-	if midAlice, _ := chars.FindByID(ctx, alice.ID); midAlice.PvPWins != 0 {
-		t.Fatalf("expected PvPWins=0 before settlement/timeout, got %d", midAlice.PvPWins)
-	}
-
-	// Simulate Valkey TTL expiration alongside inactivity timeout.
-	now = t0.Add(pvp.InactivityTimeout + time.Second)
-	if err := rooms.DeleteRoom(ctx, room.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	_ = rooms.DeleteCharacterRoom(ctx, alice.ID, room.Room.ID)
-	_ = rooms.DeleteCharacterRoom(ctx, bob.ID, room.Room.ID)
-
-	// First cleanup attempt fails during timer publication after SQL timeout commit.
-	if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, timerErr) {
-		t.Fatalf("expected timerErr on interrupted timeout cleanup, got %v", err)
-	}
-
-	// Retry on fresh service instance finishes publication without double-incrementing PvPWins.
-	ft.failOnID = ""
-	if _, err := svc.LeaveRoom(ctx, bob.ID, room.Room.ID); err != nil {
-		t.Fatalf("retry LeaveRoom after timeout: %v", err)
-	}
-
-	afterAlice, _ := chars.FindByID(ctx, alice.ID)
-	afterBob, _ := chars.FindByID(ctx, bob.ID)
-	if afterAlice.PvPWins != 1 || !afterAlice.PendingWake {
-		t.Fatalf("Alice after timeout recovery = %+v (want PvPWins=1, PendingWake=true)", afterAlice)
-	}
-	if afterBob.PvPWins != 0 || !afterBob.PendingWake {
-		t.Fatalf("Bob after timeout recovery = %+v (want PvPWins=0, PendingWake=true)", afterBob)
-	}
 }
 
 func TestPvPSweepInactiveRooms_OnlyOverdueRooms(t *testing.T) {

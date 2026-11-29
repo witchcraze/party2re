@@ -244,7 +244,7 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 	r2InBattle := pvp.RoomDetail{
 		Room: pvp.ColosseumRoom{
 			ID:     "room-2",
-			Status: pvp.StatusInProgress, // should be filtered out
+			Status: pvp.StatusDisbanded, // should be filtered out
 		},
 		Members: []pvp.RoomMember{{CharacterID: "c2"}},
 	}

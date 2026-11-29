@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/pvp"
@@ -30,32 +29,8 @@ func (r *selectiveSetRooms) SetCharacterRoom(ctx context.Context, characterID, r
 
 type activityFixture struct {
 	*transitionFixture
-	timers    timer.Service
-	clock     atomic.Int64
-	battleSpy *countingDefeatBattle
-}
-
-type countingDefeatBattle struct {
-	calls   atomic.Int64
-	defeats []corebattle.PartyBattleDefeat
-}
-
-func (b *countingDefeatBattle) ResolvePartyBattle(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-	n := b.calls.Add(1)
-	rem := make(map[string]int, len(req.Allies)+len(req.Enemies))
-	for _, p := range append(req.Allies, req.Enemies...) {
-		rem[p.ID] = max(1, p.HP)
-	}
-	// First round awards leader's team (draw=false) on win? Return OutcomeWin with leader alive only so Round 1 gives 1 point.
-	for _, e := range req.Enemies {
-		rem[e.ID] = 0
-	}
-	return corebattle.PartyBattleResult{
-		Outcome:     corebattle.OutcomeWin,
-		Turns:       int(n) + 1,
-		RemainingHP: rem,
-		Defeats:     b.defeats,
-	}, nil
+	timers timer.Service
+	clock  atomic.Int64
 }
 
 func newActivityFixture(t *testing.T, start time.Time) *activityFixture {
@@ -66,9 +41,6 @@ func newActivityFixture(t *testing.T, start time.Time) *activityFixture {
 	af := &activityFixture{
 		transitionFixture: f,
 		timers:            timers,
-		battleSpy: &countingDefeatBattle{
-			defeats: []corebattle.PartyBattleDefeat{{ActorID: f.leader.ID, TargetID: f.member.ID}},
-		},
 	}
 	af.clock.Store(start.UnixNano())
 	af.restartActivity(t)
@@ -92,10 +64,8 @@ func (af *activityFixture) restartActivity(t *testing.T) {
 	svc, err := pvp.NewService(
 		af.rooms,
 		af.chars,
-		af.battleSpy,
 		pvp.WithTransactionProvider(database.NewTransactionProvider(af.db)),
 		pvp.WithTransitionRepository(store),
-		pvp.WithPrizeRemitter(newSQLPrizeRemitter(t, af.db)),
 		pvp.WithTimerService(af.timers),
 		pvp.WithClock(af.now),
 	)
@@ -180,7 +150,7 @@ func (af *activityFixture) assertConverged(t *testing.T, roomID string, wantActi
 func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 	t0 := time.Now().UTC().Truncate(time.Second)
 
-	for _, op := range []string{"select", "start", "advance"} {
+	for _, op := range []string{"select"} {
 		for _, mode := range []string{"healthy", "before-room", "after-room-zadd", "mapping"} {
 			op, mode := op, mode
 			t.Run(op+"/"+mode, func(t *testing.T) {
@@ -188,26 +158,6 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 				af := newActivityFixture(t, t0)
 				af.createAndJoin(t, 2)
 				roomID := af.room.Room.ID
-
-				switch op {
-				case "start":
-					if _, err := af.service.SelectTeam(ctx, af.leader.ID, roomID, pvp.ColorRed); err != nil {
-						t.Fatal(err)
-					}
-					if _, err := af.service.SelectTeam(ctx, af.member.ID, roomID, pvp.ColorBlue); err != nil {
-						t.Fatal(err)
-					}
-				case "advance":
-					if _, err := af.service.SelectTeam(ctx, af.leader.ID, roomID, pvp.ColorRed); err != nil {
-						t.Fatal(err)
-					}
-					if _, err := af.service.SelectTeam(ctx, af.member.ID, roomID, pvp.ColorBlue); err != nil {
-						t.Fatal(err)
-					}
-					if _, err := af.service.StartMatch(ctx, af.leader.ID, roomID); err != nil {
-						t.Fatal(err)
-					}
-				}
 
 				beforeTr, err := af.store.FindTransition(ctx, roomID)
 				if err != nil {
@@ -267,30 +217,16 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 					af.rooms.RoomRepository = sel
 				}
 
-				invoke := func() (pvp.RoomDetail, pvp.RoundResolution, error) {
-					switch op {
-					case "select":
-						d, err := af.service.SelectTeam(ctx, af.leader.ID, roomID, pvp.ColorRed)
-						return d, pvp.RoundResolution{}, err
-					case "start":
-						d, err := af.service.StartMatch(ctx, af.leader.ID, roomID)
-						return d, pvp.RoundResolution{}, err
-					default:
-						r, err := af.service.AdvanceRound(ctx, af.leader.ID, roomID)
-						return pvp.RoomDetail{}, r, err
-					}
+				invoke := func() (pvp.RoomDetail, error) {
+					return af.service.SelectTeam(ctx, af.leader.ID, roomID, pvp.ColorRed)
 				}
 
-				detail, roundRes, err := invoke()
+				_, err = invoke()
 				if mode == "healthy" {
 					if err != nil {
 						t.Fatalf("healthy %s failed: %v", op, err)
 					}
 					af.assertConverged(t, roomID, activityAt, beforeTr.Version+1, 1800)
-					if op == "advance" && (roundRes.MatchCompleted || roundRes.Round != 2 || af.battleSpy.calls.Load() != 1) {
-						t.Fatalf("unexpected healthy advance result: %+v calls=%d", roundRes, af.battleSpy.calls.Load())
-					}
-					_ = detail
 					return
 				}
 
@@ -305,9 +241,6 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 				}
 				if !midTr.Pending || !midTr.LastActivityAt.Equal(activityAt) || midTr.Version != beforeTr.Version+1 {
 					t.Fatalf("SQL state after failure=%+v; want Pending=true LastActivityAt=%s Version=%d", midTr, activityAt, beforeTr.Version+1)
-				}
-				if op == "advance" && (midTr.Result == nil || midTr.Result.Round != 2 || midTr.PendingPvPKills[af.leader.ID] != 1) {
-					t.Fatalf("SQL did not retain non-final advance result/kills: %+v", midTr)
 				}
 
 				midRoom, err := af.rooms.GetRoom(ctx, roomID)
@@ -357,42 +290,17 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 				af.setNow(retryAt)
 				af.restartActivity(t)
 
-				retryDetail, retryRound, err := invoke()
+				retryDetail, err := invoke()
 				if err != nil {
 					t.Fatalf("retry %s/%s failed: %v", op, mode, err)
 				}
 				af.assertConverged(t, roomID, activityAt, beforeTr.Version+1, 1680)
 
-				switch op {
-				case "select":
-					if retryDetail.Members[0].TeamColor != pvp.ColorRed {
-						t.Fatalf("select retry lost team color: %+v", retryDetail.Members[0])
-					}
-					if _, err := af.service.SelectTeam(ctx, af.member.ID, roomID, pvp.ColorBlue); err != nil {
-						t.Fatalf("subsequent member SelectTeam failed: %v", err)
-					}
-				case "start":
-					if retryDetail.Room.Status != pvp.StatusInProgress || retryDetail.Room.Round != 1 {
-						t.Fatalf("start retry returned wrong room state: %+v", retryDetail.Room)
-					}
-					if _, err := af.service.StartMatch(ctx, af.leader.ID, roomID); !errors.Is(err, pvp.ErrMatchAlreadyStarted) {
-						t.Fatalf("expected ErrMatchAlreadyStarted after recovered start, got %v", err)
-					}
-				case "advance":
-					if retryRound.MatchCompleted || retryRound.Round != 2 || retryRound.WinnerTeam != pvp.ColorRed || retryRound.Turns != 2 {
-						t.Fatalf("advance retry did not preserve round 1 result: %+v", retryRound)
-					}
-					if af.battleSpy.calls.Load() != 1 {
-						t.Fatalf("advance retry triggered second battle draw: calls=%d", af.battleSpy.calls.Load())
-					}
-					// Next AdvanceRound advances round 2 cleanly.
-					round2, err := af.service.AdvanceRound(ctx, af.leader.ID, roomID)
-					if err != nil {
-						t.Fatalf("round 2 after recovery failed: %v", err)
-					}
-					if !round2.MatchCompleted || af.battleSpy.calls.Load() != 2 {
-						t.Fatalf("expected round 2 completion on call 2, got res=%+v calls=%d", round2, af.battleSpy.calls.Load())
-					}
+				if retryDetail.Members[0].TeamColor != pvp.ColorRed {
+					t.Fatalf("select retry lost team color: %+v", retryDetail.Members[0])
+				}
+				if _, err := af.service.SelectTeam(ctx, af.member.ID, roomID, pvp.ColorBlue); err != nil {
+					t.Fatalf("subsequent member SelectTeam failed: %v", err)
 				}
 			})
 		}
@@ -402,7 +310,7 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 	t0 := time.Now().UTC().Truncate(time.Second)
 
-	t.Run("stale cached version rejected for all three activity writers", func(t *testing.T) {
+	t.Run("stale cached version rejected for SelectTeam", func(t *testing.T) {
 		ctx := context.Background()
 		af := newActivityFixture(t, t0)
 		af.createAndJoin(t, 2)
@@ -423,58 +331,6 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 			t.Fatalf("expected ErrTransitionConflict for stale SelectTeam, got %v", err)
 		}
 
-		// Restore and complete team selection, then test stale StartMatch.
-		if _, err := af.service.SelectTeam(ctx, af.leader.ID, roomID, pvp.ColorRed); err == nil {
-			t.Fatal("expected conflict on stale room")
-		}
-		freshTr, err := af.store.FindTransition(ctx, roomID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := af.rooms.SaveRoom(ctx, freshTr.Detail.Room, freshTr.Detail.Members); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := af.service.SelectTeam(ctx, af.member.ID, roomID, pvp.ColorBlue); err != nil {
-			t.Fatal(err)
-		}
-		stalePreStart, err := af.rooms.GetRoom(ctx, roomID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := af.service.StartMatch(ctx, af.leader.ID, roomID); err != nil {
-			t.Fatal(err)
-		}
-		if err := af.rooms.SaveRoom(ctx, stalePreStart.Room, stalePreStart.Members); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := af.service.StartMatch(ctx, af.leader.ID, roomID); !errors.Is(err, pvp.ErrTransitionConflict) {
-			t.Fatalf("expected ErrTransitionConflict for stale StartMatch, got %v", err)
-		}
-
-		// Restore started room and test stale AdvanceRound.
-		startedTr, err := af.store.FindTransition(ctx, roomID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := af.rooms.SaveRoom(ctx, startedTr.Detail.Room, startedTr.Detail.Members); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := af.service.AdvanceRound(ctx, af.leader.ID, roomID); err != nil {
-			t.Fatal(err)
-		}
-		if err := af.rooms.SaveRoom(ctx, startedTr.Detail.Room, startedTr.Detail.Members); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := af.service.AdvanceRound(ctx, af.leader.ID, roomID); !errors.Is(err, pvp.ErrTransitionConflict) {
-			t.Fatalf("expected ErrTransitionConflict for stale AdvanceRound, got %v", err)
-		}
-		afterTr, err := af.store.FindTransition(ctx, roomID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if afterTr.PendingPvPKills[af.leader.ID] != 1 {
-			t.Fatalf("stale AdvanceRound mutated PendingPvPKills: %+v", afterTr.PendingPvPKills)
-		}
 	})
 
 	t.Run("concurrent cleanup and pending activity mutation preserve escrow claims and penalty", func(t *testing.T) {
@@ -485,26 +341,20 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 		if _, err := af.service.SelectTeam(ctx, af.leader.ID, roomID, pvp.ColorRed); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := af.service.SelectTeam(ctx, af.member.ID, roomID, pvp.ColorBlue); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := af.service.StartMatch(ctx, af.leader.ID, roomID); err != nil {
-			t.Fatal(err)
-		}
 
-		// Inject mapping failure on non-final AdvanceRound at T0 + 5m.
+		// Inject mapping failure on the member's SelectTeam at T0 + 5m.
 		activityAt := t0.Add(5 * time.Minute)
 		af.setNow(activityAt)
 		baseRooms := af.rooms.RoomRepository
 		sel := &selectiveSetRooms{RoomRepository: baseRooms, targetCharID: af.member.ID, err: errPublication}
 		sel.armed.Store(true)
 		af.rooms.RoomRepository = sel
-		if _, err := af.service.AdvanceRound(ctx, af.leader.ID, roomID); !errors.Is(err, errPublication) {
+		if _, err := af.service.SelectTeam(ctx, af.member.ID, roomID, pvp.ColorBlue); !errors.Is(err, errPublication) {
 			t.Fatalf("expected mapping publication error, got %v", err)
 		}
 		af.rooms.RoomRepository = baseRooms
 
-		// Advance clock past inactivity timeout and race LeaveRoom cleanup against AdvanceRound.
+		// Advance clock past inactivity timeout and race LeaveRoom cleanup against SelectTeam.
 		timeoutAt := activityAt.Add(pvp.InactivityTimeout + time.Second)
 		af.setNow(timeoutAt)
 		result := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
@@ -512,14 +362,14 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 				_, err := af.service.LeaveRoom(ctx, af.member.ID, roomID)
 				return err
 			}
-			_, err := af.service.AdvanceRound(ctx, af.leader.ID, roomID)
+			_, err := af.service.SelectTeam(ctx, af.leader.ID, roomID, pvp.ColorGreen)
 			if errors.Is(err, pvp.ErrRoomNotFound) {
 				return nil
 			}
 			return err
 		})
 		if result.Failures != 0 || result.Successes == 0 {
-			t.Fatalf("concurrent cleanup + advance failed: %+v", result)
+			t.Fatalf("concurrent cleanup + select failed: %+v", result)
 		}
 
 		tr, err := af.store.FindTransition(ctx, roomID)
@@ -529,7 +379,7 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 		}
 		gotLeader, _ := af.chars.FindByID(ctx, af.leader.ID)
 		gotMember, _ := af.chars.FindByID(ctx, af.member.ID)
-		if gotLeader.Money != 900 || gotMember.Money != 900 || gotLeader.PvPWins != 1 || gotMember.PvPWins != 0 || !gotLeader.PendingWake || !gotMember.PendingWake {
+		if gotLeader.Money != 900 || gotMember.Money != 900 || !gotLeader.PendingWake || !gotMember.PendingWake {
 			t.Fatalf("unexpected character state after timeout: leader=%+v member=%+v", gotLeader, gotMember)
 		}
 		for _, actor := range []string{af.leader.ID, af.member.ID} {

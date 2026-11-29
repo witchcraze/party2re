@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
@@ -35,13 +34,10 @@ func TestPvPIntegration_DisbandRefundTransactional(t *testing.T) {
 	}
 
 	roomRepo := pvp.NewMemoryRoomRepository()
-	battleEngine := mockBattleEngine{result: corebattle.PartyBattleResult{Outcome: corebattle.OutcomeWin}}
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
-		battleEngine,
 		pvp.WithTransactionProvider(txProvider),
-		pvp.WithPrizeRemitter(newSQLPrizeRemitter(t, db)),
 		pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
 	)
 	if err != nil {
@@ -91,96 +87,5 @@ func TestPvPIntegration_DisbandRefundTransactional(t *testing.T) {
 	c2DBFinal, _ := charRepo.FindByID(ctx, c2.ID)
 	if c2DBFinal.Money != 1000 {
 		t.Fatalf("expected c2 refunded to 1000G in DB after disband, got %d", c2DBFinal.Money)
-	}
-}
-
-func TestPvPIntegration_MatchPrizeDistributionTransactional(t *testing.T) {
-	db := database.OpenTestDB(t)
-
-	ctx := context.Background()
-
-	charRepo, err := database.NewCharacterRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	txProvider := database.NewTransactionProvider(db)
-
-	c1, err := database.CreateTestCharacter(ctx, db, "PvP Winner")
-	if err != nil {
-		t.Fatal(err)
-	}
-	c2, err := database.CreateTestCharacter(ctx, db, "PvP Loser")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 500 WHERE id IN (?, ?)", c1.ID, c2.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	roomRepo := pvp.NewMemoryRoomRepository()
-	battleEngine := mockBattleEngine{
-		result: corebattle.PartyBattleResult{
-			Outcome:    corebattle.OutcomeWin,
-			WinnerSide: pvp.ColorRed,
-			WinnerTeam: pvp.ColorRed,
-			Turns:      1,
-			Defeats:    []corebattle.PartyBattleDefeat{{ActorID: c1.ID, TargetID: c2.ID}},
-		},
-	}
-	svc, err := pvp.NewService(
-		roomRepo,
-		charRepo,
-		battleEngine,
-		pvp.WithTransactionProvider(txProvider),
-		pvp.WithPrizeRemitter(newSQLPrizeRemitter(t, db)),
-		pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	detail, err := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{
-		Name:       "IntegrationPrizeRoom",
-		Bet:        100,
-		MaxMembers: 2,
-		TargetWins: 1,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, _ = svc.JoinRoom(ctx, c2.ID, detail.Room.ID, "")
-	_, _ = svc.SelectTeam(ctx, c1.ID, detail.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c2.ID, detail.Room.ID, pvp.ColorBlue)
-
-	_, err = svc.StartMatch(ctx, c1.ID, detail.Room.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	res, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID)
-	if err != nil {
-		t.Fatalf("AdvanceRound failed: %v", err)
-	}
-	if !res.MatchCompleted {
-		t.Fatal("expected match to end")
-	}
-
-	// The 200G prize is held while the wallet stays at 400G and PvPWins increases.
-	c1DB, _ := charRepo.FindByID(ctx, c1.ID)
-	c2DB, _ := charRepo.FindByID(ctx, c2.ID)
-	if c1DB.Money != 400 {
-		t.Fatalf("expected winner money 400 in DB, got %d", c1DB.Money)
-	}
-	held, err := newSQLPrizeRemitter(t, db).depot.ListRemittances(ctx, c1.ID)
-	if err != nil || len(held) != 1 || held[0].Amount != 200 {
-		t.Fatalf("held prize = %+v: %v", held, err)
-	}
-	if c1DB.PvPWins != 1 {
-		t.Fatalf("expected winner PvPWins 1 in DB, got %d", c1DB.PvPWins)
-	}
-	if c2DB.Money != 400 {
-		t.Fatalf("expected loser money 400 in DB, got %d", c2DB.Money)
 	}
 }

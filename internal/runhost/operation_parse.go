@@ -211,7 +211,7 @@ func (o *operations) bind(c candidate, target, input string, legacy bool) (parse
 	if err != nil {
 		return parsedAction{}, err
 	}
-	if o.actor != nil && o.actor.HP <= 0 && !action.FallenSelf && c.Action != "exit" && c.Kind != OperationWhisper && c.Kind != OperationScreenshot {
+	if o.actor != nil && o.actor.HP <= 0 && !action.FallenSelf && !c.fallen && c.Action != "exit" && c.Kind != OperationWhisper && c.Kind != OperationScreenshot {
 		return parsedAction{}, ErrActorUnconscious
 	}
 	if c.Kind != OperationBattle {

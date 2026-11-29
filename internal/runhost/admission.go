@@ -212,7 +212,7 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		if err := s.cfg.Store.SaveRun(ctx, run, 0); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: 1, Recipient: r.Recipients[a.ActorID]}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[a.ActorID]}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	// The outer waiting-admission transaction must resolve before receipts can prove commit.
@@ -322,6 +322,12 @@ func (s *Service[R, P]) GetRunReceipt(ctx context.Context, player, actor, runID,
 		return nil, ErrForbidden
 	}
 	return receipt, nil
+}
+
+// GetPartyReceipt returns actor's own committed admission receipt for the
+// lobby partyID, so an identical start can be resent after the lobby is gone.
+func (s *Service[R, P]) GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*Receipt, error) {
+	return s.GetRunReceipt(ctx, player, actor, s.ID("party:"+partyID), "enroll")
 }
 
 // WithWaitingLobby serializes roster writers with the one-way SQL handoff, even

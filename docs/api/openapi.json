@@ -4575,39 +4575,6 @@
             "if": {
               "properties": {
                 "action": {
-                  "const": "pvp_advance"
-                }
-              },
-              "required": [
-                "action"
-              ],
-              "type": "object"
-            },
-            "then": {
-              "properties": {
-                "params": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "room_id": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "room_id"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "params"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "action": {
                   "const": "pvp_leave"
                 }
               },
@@ -14311,9 +14278,6 @@
           "need_join": {
             "type": "string"
           },
-          "prize_per_member": {
-            "type": "integer"
-          },
           "prize_pool": {
             "type": "integer"
           },
@@ -14332,20 +14296,8 @@
           "target_wins": {
             "type": "integer"
           },
-          "team_scores": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
           "updated_at": {
             "format": "date-time",
-            "type": "string"
-          },
-          "winner_team": {
             "type": "string"
           }
         },
@@ -14362,7 +14314,6 @@
           "prize_pool",
           "status",
           "round",
-          "team_scores",
           "created_at",
           "updated_at"
         ],
@@ -14588,70 +14539,6 @@
         },
         "required": [
           "rooms"
-        ],
-        "type": "object"
-      },
-      "PvPRoundResolution": {
-        "additionalProperties": false,
-        "properties": {
-          "awarded_character_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "battle_log": {
-            "items": {
-              "$ref": "#/components/schemas/BattleTurnLog"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "match_completed": {
-            "type": "boolean"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "overall_winner_team": {
-            "type": "string"
-          },
-          "prize_per_member": {
-            "type": "integer"
-          },
-          "round": {
-            "type": "integer"
-          },
-          "team_scores": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "turns": {
-            "type": "integer"
-          },
-          "winner_team": {
-            "type": "string"
-          },
-          "winner_team_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "round",
-          "outcome",
-          "team_scores",
-          "match_completed",
-          "turns"
         ],
         "type": "object"
       },
@@ -22790,84 +22677,6 @@
         ]
       }
     },
-    "/characters/{id}/pvp/rooms/{room_id}/advance": {
-      "post": {
-        "operationId": "postCharactersIdPvpRoomsRoomIdAdvance",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PvPRoundResolution"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Advance PvPRound",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
     "/characters/{id}/pvp/rooms/{room_id}/join": {
       "post": {
         "operationId": "postCharactersIdPvpRoomsRoomIdJoin",
@@ -22955,84 +22764,6 @@
           }
         ],
         "summary": "Join PvPRoom",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/pvp/rooms/{room_id}/start": {
-      "post": {
-        "operationId": "postCharactersIdPvpRoomsRoomIdStart",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PvPRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Start PvPMatch",
         "tags": [
           "Combat"
         ]

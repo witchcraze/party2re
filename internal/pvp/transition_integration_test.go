@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/valkey-io/valkey-go"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
@@ -65,31 +64,6 @@ func (r *transitionCharacters) Update(ctx context.Context, c corecharacter.Chara
 	return nil
 }
 
-type transitionPrizes struct {
-	pvp.PrizeRemitter
-	fail *atomic.Bool
-}
-
-func (p transitionPrizes) HoldPrize(ctx context.Context, characterID, arenaName string, amount int) error {
-	if err := p.PrizeRemitter.HoldPrize(ctx, characterID, arenaName, amount); err != nil {
-		return err
-	}
-	if p.fail.CompareAndSwap(true, false) {
-		return errors.New("injected SQL failure after prize hold")
-	}
-	return nil
-}
-
-type transitionBattle struct {
-	calls   atomic.Int64
-	outcome corebattle.Outcome
-}
-
-func (b *transitionBattle) ResolvePartyBattle(corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-	b.calls.Add(1)
-	return corebattle.PartyBattleResult{Outcome: b.outcome}, nil
-}
-
 type transitionFixture struct {
 	db             *sql.DB
 	client         valkey.Client
@@ -97,7 +71,6 @@ type transitionFixture struct {
 	chars          *transitionCharacters
 	store          *database.PvPTransitionRepository
 	service        *pvp.Service
-	battle         *transitionBattle
 	leader, member corecharacter.Character
 	room           pvp.RoomDetail
 	roomIDs        map[string]bool
@@ -127,7 +100,7 @@ func newTransitionFixture(t *testing.T) *transitionFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &transitionFixture{db: db, client: client, rooms: &transitionRooms{RoomRepository: rooms}, chars: &transitionCharacters{CharacterRepository: chars}, store: store, battle: &transitionBattle{outcome: corebattle.OutcomeWin}, roomIDs: map[string]bool{}}
+	f := &transitionFixture{db: db, client: client, rooms: &transitionRooms{RoomRepository: rooms}, chars: &transitionCharacters{CharacterRepository: chars}, store: store, roomIDs: map[string]bool{}}
 	f.leader, err = database.CreateTestCharacterWithFunds(ctx, db, "P"+id.New()[:7], 1000)
 	if err != nil {
 		t.Fatal(err)
@@ -253,7 +226,7 @@ func (f *transitionFixture) restart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := pvp.NewService(f.rooms, f.chars, f.battle, pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)), pvp.WithTransitionRepository(store), pvp.WithPrizeRemitter(transitionPrizes{PrizeRemitter: newSQLPrizeRemitter(t, f.db), fail: &f.chars.fail}))
+	svc, err := pvp.NewService(f.rooms, f.chars, pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)), pvp.WithTransitionRepository(store))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,30 +256,6 @@ func (f *transitionFixture) prepare(t *testing.T, kind string) {
 	if _, err := f.service.JoinRoom(ctx, f.member.ID, f.room.Room.ID, "secret"); err != nil {
 		t.Fatal(err)
 	}
-	if kind == "inprogress-leave" || kind == "forfeit" || kind == "forfeit-win" || kind == "settle" || kind == "draw" {
-		if _, err := f.service.SelectTeam(ctx, f.leader.ID, f.room.Room.ID, pvp.ColorRed); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := f.service.SelectTeam(ctx, f.member.ID, f.room.Room.ID, pvp.ColorBlue); err != nil {
-			t.Fatal(err)
-		}
-		detail, err := f.service.StartMatch(ctx, f.leader.ID, f.room.Room.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if kind == "forfeit" || kind == "forfeit-win" {
-			if _, err := f.service.LeaveRoom(ctx, f.member.ID, f.room.Room.ID); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if kind == "draw" {
-			f.battle.outcome = corebattle.OutcomeDraw
-			detail.Room.Round = pvp.MaxRounds
-			if err := f.rooms.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
 }
 func (f *transitionFixture) act(t *testing.T, kind string) error {
 	t.Helper()
@@ -317,14 +266,11 @@ func (f *transitionFixture) act(t *testing.T, kind string) error {
 	case "join":
 		_, err := f.service.JoinRoom(ctx, f.member.ID, f.room.Room.ID, "secret")
 		return err
-	case "leave", "inprogress-leave":
+	case "leave":
 		_, err := f.service.LeaveRoom(ctx, f.member.ID, f.room.Room.ID)
 		return err
-	case "handover", "disband", "forfeit":
+	default: // handover, disband
 		_, err := f.service.LeaveRoom(ctx, f.leader.ID, f.room.Room.ID)
-		return err
-	default:
-		_, err := f.service.AdvanceRound(ctx, f.leader.ID, f.room.Room.ID)
 		return err
 	}
 }
@@ -388,23 +334,17 @@ func (f *transitionFixture) assertOutcome(t *testing.T, kind string) {
 		f.assertConservedFunds(t, 1000, 900, 0, 100, 0)
 	case "disband":
 		f.assertConservedFunds(t, 1000, 1000, 0, 0, 0)
-	case "inprogress-leave":
-		f.assertConservedFunds(t, 900, 900, 0, 200, 0)
-	case "forfeit", "draw":
-		f.assertConservedFunds(t, 900, 900, 0, 0, 200)
-	case "forfeit-win", "settle":
-		f.assertConservedFunds(t, 900, 900, 1, 0, 0)
 	}
 }
 
 func TestPvPFinancialPublicationIntegration(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []string{"create", "join", "leave", "handover", "disband", "inprogress-leave", "forfeit", "forfeit-win", "settle", "draw"} {
+	for _, kind := range []string{"create", "join", "leave", "handover", "disband"} {
 		faults := []string{"save", "set"}
-		if kind == "leave" || kind == "handover" || kind == "inprogress-leave" {
+		if kind == "leave" || kind == "handover" {
 			faults = append(faults, "delete-member")
 		}
-		if kind == "disband" || kind == "forfeit" {
+		if kind == "disband" {
 			faults = []string{"delete-room", "delete-member"}
 		}
 		for _, fault := range faults {
@@ -426,18 +366,6 @@ func TestPvPFinancialPublicationIntegration(t *testing.T) {
 						t.Fatal(err)
 					}
 					f.assertOutcome(t, kind)
-					if kind == "settle" || kind == "draw" || kind == "forfeit-win" {
-						if err := f.act(t, kind); err != nil {
-							t.Fatal(err)
-						}
-						wantCalls := int64(1)
-						if kind == "forfeit-win" {
-							wantCalls = 0
-						}
-						if f.battle.calls.Load() != wantCalls {
-							t.Fatalf("unexpected battle calls: got %d want %d", f.battle.calls.Load(), wantCalls)
-						}
-					}
 					if kind == "handover" {
 						rm, err := f.service.GetRoom(context.Background(), f.room.Room.ID)
 						if err != nil || rm.Room.LeaderCharacterID != f.member.ID {
@@ -456,7 +384,7 @@ func TestPvPFinancialPublicationIntegration(t *testing.T) {
 }
 
 func TestPvPFinancialRollbackIntegration(t *testing.T) {
-	for _, kind := range []string{"create", "join", "leave", "handover", "disband", "forfeit-win", "settle"} {
+	for _, kind := range []string{"create", "join", "leave", "handover", "disband"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newTransitionFixture(t)
 			f.prepare(t, kind)
@@ -492,7 +420,7 @@ func TestPvPFinancialRollbackIntegration(t *testing.T) {
 
 func TestPvPFinancialConcurrentIntegration(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []string{"create", "join", "leave", "handover", "disband", "inprogress-leave", "forfeit", "forfeit-win", "settle", "draw"} {
+	for _, kind := range []string{"create", "join", "leave", "handover", "disband"} {
 		kind := kind
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
@@ -509,14 +437,11 @@ func TestPvPFinancialConcurrentIntegration(t *testing.T) {
 				case "join":
 					_, err := f.service.JoinRoom(ctx, f.member.ID, f.room.Room.ID, "secret")
 					return err
-				case "leave", "inprogress-leave":
+				case "leave":
 					_, err := f.service.LeaveRoom(ctx, f.member.ID, f.room.Room.ID)
 					return err
-				case "handover", "disband", "forfeit":
+				default: // handover, disband
 					_, err := f.service.LeaveRoom(ctx, f.leader.ID, f.room.Room.ID)
-					return err
-				default:
-					_, err := f.service.AdvanceRound(ctx, f.leader.ID, f.room.Room.ID)
 					return err
 				}
 			})

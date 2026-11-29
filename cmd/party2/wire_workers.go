@@ -29,6 +29,9 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 	if cmbt.boss != nil {
 		soc.worker.RegisterReconciler("boss_run_idle_sweep", cmbt.boss.SweepIdle)
 	}
+	if cmbt.pvpRuns != nil {
+		soc.worker.RegisterReconciler("pvp_run_idle_sweep", cmbt.pvpRuns.SweepIdle)
+	}
 
 	soc.registerWorkerHandlers(misc.activity, misc.chapel, misc.lottery, misc.contest)
 

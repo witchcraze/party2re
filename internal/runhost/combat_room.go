@@ -17,6 +17,8 @@ import (
 type Choice struct {
 	Action, Source string
 	Check          func(target string) error
+	// Fallen lets a fallen actor submit it, as an arena's かいし (_battle.cgi:654–662).
+	Fallen bool
 }
 
 // CombatRoom supplies a room library's branches of the shared battle routines

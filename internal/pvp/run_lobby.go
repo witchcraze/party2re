@@ -55,18 +55,20 @@ func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start 
 }
 
 // checkFirstKaishi applies the first かいし's checks in legacy order: two
-// colors, every member's color, then the leader.
+// colors, every member's color, then the leader (vs_player.cgi:75–92).
 func checkFirstKaishi(d RoomDetail, actor string) error {
-	colors, unset := map[string]bool{}, false
+	colors, unset := map[string]bool{}, []string{}
 	for _, m := range d.Members {
 		colors[m.TeamColor] = true
-		unset = unset || m.TeamColor == ""
+		if m.TeamColor == "" {
+			unset = append(unset, m.CharacterName)
+		}
 	}
 	switch {
 	case len(colors) <= 1:
 		return ErrNeedAtLeastTwoTeams
-	case unset:
-		return ErrTeamsNotConfigured
+	case len(unset) > 0:
+		return UnsetColorsError{Names: unset}
 	case d.Room.LeaderCharacterID != actor:
 		return ErrNotRoomLeader
 	}

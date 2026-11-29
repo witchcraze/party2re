@@ -14,21 +14,19 @@ import (
 var ErrTransitionConflict = errors.New("colosseum transition changed; retry the operation")
 
 // Transition is the durable financial claim and the exact publication to retry.
-// PasswordHash and PendingPvPKills are persisted separately because ColosseumRoom omits them from public JSON.
+// PasswordHash is persisted separately because ColosseumRoom omits it from public JSON.
 type Transition struct {
-	Version         int
-	Kind            string
-	ActorID         string
-	Detail          RoomDetail
-	PasswordHash    string
-	PendingPvPKills map[string]int
-	AddedID         string
-	RemovedIDs      []string
-	Result          *RoundResolution
-	ForfeitedPool   int
-	LastActivityAt  time.Time
-	PenaltyUntil    time.Time
-	Pending         bool
+	Version        int
+	Kind           string
+	ActorID        string
+	Detail         RoomDetail
+	PasswordHash   string
+	AddedID        string
+	RemovedIDs     []string
+	ForfeitedPool  int
+	LastActivityAt time.Time
+	PenaltyUntil   time.Time
+	Pending        bool
 }
 
 // TransitionRepository commits a unique room version with its asset mutation.
@@ -44,7 +42,7 @@ type TransitionRepository interface {
 
 // IsActivityTransitionKind reports whether kind is a room-activity writer subject to inactivity guards.
 func IsActivityTransitionKind(kind string) bool {
-	return kind == "select" || kind == "start" || kind == "advance" || kind == "kick" || kind == "host"
+	return kind == "select" || kind == "kick" || kind == "host"
 }
 
 func WithTransitionRepository(repo TransitionRepository) Option {
@@ -88,7 +86,6 @@ func (s *Service) commitSQL(ctx context.Context, t Transition, mutate func(conte
 	t.Detail.Room.FinancialVersion = t.Version
 	t.Pending = true
 	t.PasswordHash = t.Detail.Room.PasswordHash
-	t.PendingPvPKills = cloneIntMap(t.Detail.Room.PendingPvPKills)
 	if t.LastActivityAt.IsZero() {
 		t.LastActivityAt = t.Detail.Room.LastActivityAt
 	}
@@ -109,7 +106,6 @@ func (s *Service) commitSQL(ctx context.Context, t Transition, mutate func(conte
 
 func (s *Service) publishTransition(ctx context.Context, t Transition) (Transition, error) {
 	t.Detail.Room.PasswordHash = t.PasswordHash
-	t.Detail.Room.PendingPvPKills = cloneIntMap(t.PendingPvPKills)
 	t.Detail.Room.FinancialVersion = t.Version
 	t.Detail.Room.LastActivityAt = t.LastActivityAt
 	if t.Detail.Room.Status == StatusDisbanded {
@@ -283,13 +279,7 @@ func NewMemoryTransitionRepository() *MemoryTransitionRepository {
 
 // CanTransitionFrom checks whether a transition kind is allowed from the prior room status.
 func CanTransitionFrom(prevStatus, kind string) bool {
-	if prevStatus == StatusDisbanded {
-		return false
-	}
-	if prevStatus == StatusCompleted {
-		return kind == "leave" || kind == "disband" || kind == "abandon" || kind == "timeout"
-	}
-	return true
+	return prevStatus != StatusDisbanded
 }
 
 func (r *MemoryTransitionRepository) FindTransition(_ context.Context, roomID string) (Transition, error) {
@@ -306,7 +296,6 @@ func (r *MemoryTransitionRepository) FindTransition(_ context.Context, roomID st
 	}
 	t.Detail.Room.FinancialVersion = t.Version
 	t.Detail.Room.PasswordHash = t.PasswordHash
-	t.Detail.Room.PendingPvPKills = cloneIntMap(t.PendingPvPKills)
 	t.Detail.Room.LastActivityAt = t.LastActivityAt
 	return t, nil
 }

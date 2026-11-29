@@ -14,14 +14,12 @@ import (
 )
 
 type stubColosseumPvPService struct {
-	createRoomFn   func(ctx context.Context, leaderID string, req pvp.CreateRoomRequest) (pvp.RoomDetail, error)
-	getRoomFn      func(ctx context.Context, roomID string) (pvp.RoomDetail, error)
-	listRoomsFn    func(ctx context.Context) ([]pvp.RoomSummary, error)
-	joinRoomFn     func(ctx context.Context, characterID string, roomID string, password string) (pvp.RoomDetail, error)
-	kickMemberFn   func(ctx context.Context, roomID string, leaderID string, targetID string) (pvp.KickResult, error)
-	selectTeamFn   func(ctx context.Context, characterID string, roomID string, teamColor string) (pvp.RoomDetail, error)
-	startMatchFn   func(ctx context.Context, leaderID string, roomID string) (pvp.RoomDetail, error)
-	advanceRoundFn func(ctx context.Context, leaderID string, roomID string) (pvp.RoundResolution, error)
+	createRoomFn func(ctx context.Context, leaderID string, req pvp.CreateRoomRequest) (pvp.RoomDetail, error)
+	getRoomFn    func(ctx context.Context, roomID string) (pvp.RoomDetail, error)
+	listRoomsFn  func(ctx context.Context) ([]pvp.RoomSummary, error)
+	joinRoomFn   func(ctx context.Context, characterID string, roomID string, password string) (pvp.RoomDetail, error)
+	kickMemberFn func(ctx context.Context, roomID string, leaderID string, targetID string) (pvp.KickResult, error)
+	selectTeamFn func(ctx context.Context, characterID string, roomID string, teamColor string) (pvp.RoomDetail, error)
 }
 
 func (s *stubColosseumPvPService) CreateRoom(ctx context.Context, leaderID string, req pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
@@ -128,34 +126,6 @@ func (s *stubColosseumPvPService) SelectTeam(ctx context.Context, characterID st
 		Members: []pvp.RoomMember{
 			{RoomID: roomID, CharacterID: characterID, TeamColor: teamColor},
 		},
-	}, nil
-}
-
-func (s *stubColosseumPvPService) StartMatch(ctx context.Context, leaderID string, roomID string) (pvp.RoomDetail, error) {
-	if s.startMatchFn != nil {
-		return s.startMatchFn(ctx, leaderID, roomID)
-	}
-	if leaderID != "c1" {
-		return pvp.RoomDetail{}, pvp.ErrNotRoomLeader
-	}
-	return pvp.RoomDetail{
-		Room: pvp.ColosseumRoom{ID: roomID, Status: pvp.StatusInProgress, Round: 1},
-	}, nil
-}
-
-func (s *stubColosseumPvPService) AdvanceRound(ctx context.Context, leaderID string, roomID string) (pvp.RoundResolution, error) {
-	if s.advanceRoundFn != nil {
-		return s.advanceRoundFn(ctx, leaderID, roomID)
-	}
-	if leaderID != "c1" {
-		return pvp.RoundResolution{}, pvp.ErrNotRoomLeader
-	}
-	return pvp.RoundResolution{
-		Round:          1,
-		Outcome:        "round_win",
-		WinnerTeam:     pvp.ColorRed,
-		WinnerTeamName: "Red",
-		TeamScores:     map[string]int{pvp.ColorRed: 1},
 	}, nil
 }
 
@@ -405,41 +375,4 @@ func TestColosseumPvPEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/start - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/characters/c1/pvp/rooms/room-1/start", nil)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/start - not leader 403", func(t *testing.T) {
-		stubPvP.startMatchFn = func(_ context.Context, _ string, _ string) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, pvp.ErrNotRoomLeader
-		}
-		defer func() { stubPvP.startMatchFn = nil }()
-
-		req := httptest.NewRequest(http.MethodPost, "/characters/c1/pvp/rooms/room-1/start", nil)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected 403 Forbidden, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/advance - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/characters/c1/pvp/rooms/room-1/advance", nil)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
 }

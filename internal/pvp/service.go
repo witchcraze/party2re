@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -23,20 +22,9 @@ type CharacterRepository interface {
 	Update(ctx context.Context, character corecharacter.Character) error
 }
 
-// BattleEngine defines the battle resolution contract.
-type BattleEngine interface {
-	ResolvePartyBattle(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error)
-}
-
-// ParticipantBuilder constructs a Participant from character ID with current HP.
+// ParticipantBuilder supplies a member's battle maxima for the lobby roster.
 type ParticipantBuilder interface {
-	BuildParticipantWithCurrentHP(ctx context.Context, characterID string, currentHP int) (corebattle.Participant, error)
 	BuildBattleMaxima(ctx context.Context, char corecharacter.Character) (hp, mp int, err error)
-}
-
-// StatefulParticipantBuilder builds a combat participant with current vitality and buffered item consumption.
-type StatefulParticipantBuilder interface {
-	BuildParticipantWithState(ctx context.Context, characterID string, hp int, mp *int, consumed []corebattle.ConsumedItem) (corebattle.Participant, error)
 }
 
 // PostBattleSettler persists post-exit character vitality, fatigue, item consumption, and accessory bonuses.
@@ -87,21 +75,26 @@ func WithActionWait(writer ActionWaitWriter) Option {
 type Service struct {
 	repo               RoomRepository
 	characters         CharacterRepository
-	battleEngine       BattleEngine
 	participantBuilder ParticipantBuilder
 	settler            PostBattleSettler
 	postExitHook       PostExitHook
 	txProvider         TransactionProvider
 	transitions        TransitionRepository
-	prizes             PrizeRemitter
 	timers             TimerService
 	actionWait         ActionWaitWriter
+	entryCheck         func(context.Context, string) error
 	clock              func() time.Time
 }
 
 // SetPostExitHook configures the post-exit hook after service construction.
 func (s *Service) SetPostExitHook(hook PostExitHook) {
 	s.postExitHook = hook
+}
+
+// SetEntryCheck rejects a character enrolled in another activity, such as a
+// run-host match, from paying a bet.
+func (s *Service) SetEntryCheck(check func(context.Context, string) error) {
+	s.entryCheck = check
 }
 
 // SetActionWait configures the kick wait writer after service construction.
@@ -112,17 +105,15 @@ func (s *Service) SetActionWait(writer ActionWaitWriter) {
 func NewService(
 	repo RoomRepository,
 	characters CharacterRepository,
-	battleEngine BattleEngine,
 	opts ...Option,
 ) (*Service, error) {
-	if repo == nil || characters == nil || battleEngine == nil {
+	if repo == nil || characters == nil {
 		return nil, ErrInvalidDependencies
 	}
 
 	svc := &Service{
-		repo:         repo,
-		characters:   characters,
-		battleEngine: battleEngine,
+		repo:       repo,
+		characters: characters,
 	}
 
 	for _, opt := range opts {
@@ -228,7 +219,6 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 		NeedJoin:          req.NeedJoin,
 		Status:            StatusRecruiting,
 		Round:             0,
-		TeamScores:        make(map[string]int),
 		CreatedAt:         now,
 		UpdatedAt:         now,
 		LastActivityAt:    now,
