@@ -202,6 +202,60 @@ func TestGVG_WithRoomLock_ReentrancyAndMutualExclusion_Valkey(t *testing.T) {
 	}
 }
 
+func TestGVG_WithRoomLock_ReturnsValkeyErrorWithoutRetry(t *testing.T) {
+	storageErr := errors.New("valkey connection refused")
+	attempts := 0
+	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		attempts++
+		if attempts > 1 {
+			t.Fatal("retried after a Valkey error")
+		}
+		args := cmd.Commands()
+		if len(args) < 4 || args[0] != "SET" || args[1] != gvg.DefaultRoomLockKeyPrefix+"room-err" || args[3] != "NX" {
+			t.Fatalf("unexpected Valkey command: %v", args)
+		}
+		return valkeytest.MakeErrorResult(storageErr)
+	}))
+	repo, err := gvg.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = repo.WithRoomLock(t.Context(), "room-err", func(context.Context) error {
+		t.Fatal("callback ran without a room lock")
+		return nil
+	})
+	if !errors.Is(err, storageErr) {
+		t.Fatalf("WithRoomLock returned %v, want %v", err, storageErr)
+	}
+}
+
+func TestGVG_WithRoomLock_AlreadyDoneContext(t *testing.T) {
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	expired, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer stop()
+
+	for name, ctx := range map[string]context.Context{"canceled": canceled, "expired": expired} {
+		t.Run(name, func(t *testing.T) {
+			client := valkeytest.NewMockClient()
+			repo, err := gvg.NewValkeyRoomRepository(client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = repo.WithRoomLock(ctx, "room-done", func(context.Context) error {
+				t.Fatal("callback ran with a done context")
+				return nil
+			})
+			if !errors.Is(err, ctx.Err()) {
+				t.Fatalf("WithRoomLock returned %v, want %v", err, ctx.Err())
+			}
+			if commands := client.RecordedCommandStrings(); len(commands) != 0 {
+				t.Fatalf("unexpected Valkey commands: %v", commands)
+			}
+		})
+	}
+}
+
 func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) {
 	t.Helper()
 	ctx := context.Background()

@@ -36,6 +36,9 @@ func (v *ValkeyRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	if isRoomLocked(ctx, roomID) {
 		return fn(ctx)
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	token := id.New()
 	lockKey := DefaultRoomLockKeyPrefix + roomID
@@ -52,15 +55,16 @@ func (v *ValkeyRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	acquired := false
 	for time.Now().Before(deadline) {
 		cmd := v.client.B().Set().Key(lockKey).Value(token).Nx().ExSeconds(lockTTL).Build()
-		res := v.client.Do(ctx, cmd)
-		if res.Error() == nil {
+		err := v.client.Do(ctx, cmd).Error()
+		if err == nil {
 			acquired = true
 			break
 		}
-		if !valkey.IsValkeyNil(res.Error()) {
-			if ctx.Err() != nil {
-				return ctx.Err()
+		if !valkey.IsValkeyNil(err) {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
 			}
+			return err
 		}
 
 		select {
