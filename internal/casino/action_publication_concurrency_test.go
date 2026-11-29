@@ -86,7 +86,7 @@ func TestActionPublication_ConcurrentWagers(t *testing.T) {
 						wins := 0
 						if actor == *room.WinnerCharacterID {
 							want = int64(500 + 10*(op+1))
-							wins = op + 1
+							wins = publicationHostWins(game)[i] * (op + 1)
 						}
 						if acc.Coins != want {
 							return fmt.Errorf("actor %d duplicate wager/payout: got %d want %d", i, acc.Coins, want)

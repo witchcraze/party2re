@@ -1,42 +1,18 @@
 # Casino Design
 
-## Overview
-
-The Casino follows `party2/lib/casino.cgi`, `_casino.cgi`, `casino_indian.cgi`, `casino_highlow.cgi`, `casino_doppel.cgi` and `casino_slot.cgi`: one-way coin exchange, a prize exchange, the solo slot machine and multiplayer Indian poker, High & Low and Doppelganger rooms. Formulas, catalogs and transport live in code and [OpenAPI](../api/openapi.json); live rooms are Valkey state ([transient run state](../architecture/transient-run-state.md)).
-
-## Currency
-
-- Exchange is one way: 1 coin = 20 gold (`casino.cgi:651–665`). Coins never convert back to gold.
-- Prizes are delivered to the Depot, past capacity if needed (`casino.cgi:609–623`; [delivery capacity](depot.md#delivery-capacity-by-caller)); coin deduction and delivery commit together.
-
 ## Rooms
 
-- Casino owns a 30-minute idle lifetime, renewed by room commands and room speech ([casino rooms](../architecture/place-log.md#casino-rooms)). Open: legacy expiry also puts participants to sleep (#2635).
-- After an error, clients observe room and account state instead of replaying a wager; repeated actions on a finished round or an already-submitted turn are rejected. Publication ordering and cross-store limits are owned by [transient run state](../architecture/transient-run-state.md#casino-financial-and-departure-publication).
+Legacy expiry puts participants to sleep ([#2635](https://github.com/witchcraze/party2re/issues/2635)). [Casino room logs](../architecture/place-log.md#casino-rooms) own speech and idle renewal. [Transient run state](../architecture/transient-run-state.md#casino-financial-and-departure-publication) owns financial publication and client recovery.
 
 ### Observation and visibility
 
-The anonymous lobby is a window of at most 100 active rooms with public summary facts only (no members, cards, marks, actions, pot or private timestamps). Selecting a room grants no admission: join and spectate stay explicit mutations that enforce the password and spectator allowance. Detail requires an owned character that is an actual participant or admitted spectator. Reads never start, advance, wager, settle or renew the idle lifetime.
-
-| Game / phase | Participant | Admitted spectator |
-| --- | --- | --- |
-| Indian, active | Own card hidden unless folded or waiting; other cards and declarations visible | Participant cards/declarations visible |
-| Highlow, active | Own card/action visible; other cards hidden except waiting members; competitive declarations hidden, continue/wait visible | Same, without an own card |
-| Doppel, active | Own mark visible; other marks hidden | All marks hidden |
-| Before start / after settlement (`round <= 0`) | Remaining cards/marks and declarations visible | Same |
-
-Settlement returns the room to waiting with round zero; there is no separate finished status.
+The anonymous lobby exposes public summaries of active rooms. Room detail requires an owned character admitted explicitly through join or spectate. Those commands enforce the room password and spectator allowance. Observation does not advance play, settle wagers or renew the room lifetime.
 
 ### Scoped legacy dispatch reconciliation
 
-The `インディアン`/`ハイロウ`/`ドッペル` entries in the lobby dispatch are the game type of `casino_room_create`, not in-room actions (`casino.cgi:102–104,299–333`). Open: in-room `すくしょ` waits for the server-side capture (#2638); and card-game bets stop at the balance instead of driving it negative (#2642).
+The `インディアン`/`ハイロウ`/`ドッペル` dispatch entries select the game type for `casino_room_create` (`party2/lib/casino.cgi:102–104,299–333`). The [Gateway mapping](../architecture/client-agent-api.md#entry-and-continuation) covers in-room commands. In-room `すくしょ` awaits server-side capture ([#2638](https://github.com/witchcraze/party2re/issues/2638)).
 
 ## Game rules
 
-Non-obvious rules (deck, pot and round mechanics live in code):
-
-- Indian and High & Low fold still pay the current bet into the pot (`casino_indian.cgi:102`). Players with zero coins are ejected after settlement.
-- High & Low splits the pot between the highest High and lowest Low only with more than two players; a showdown with no High or Low declaration voids the pot (“お流れ”). Low requires more than two participants.
-- Doppel: coins are taken on a player's first selection in the round only. Matching children split the pot and one of them, chosen at random, becomes the leader; with no match the leader takes the pot and keeps leadership.
-- Slot: the 200-coin bet is limited to job46 (`casino.cgi:98,109–111`); a miss adds 1 fatigue (`casino.cgi:583,588`); the Wish 5 blessing gives a 25% chance of +50% on winning spins (`casino.cgi:565–568,577–580`).
-- Showdown winners increment casino wins (`casino_indian.cgi:165`, `casino_highlow.cgi:216`, `casino_doppel.cgi:120,138`), which feed the gambler ranking (`ranking.cgi:16`) and, with item039, unlock job46 at 10 wins (`_data.cgi:134`).
+- Legacy card-game bets can drive coin balances negative ([#2642](https://github.com/witchcraze/party2re/issues/2642)).
+- A Doppel parent win pays the pot without increasing casino wins. The legacy win write passes an unset recipient and the old counter value (`party2/lib/casino_doppel.cgi:115–140`), and `regist_you_data` ignores the empty recipient (`party2/lib/system.cgi:861–864`).

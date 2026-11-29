@@ -251,8 +251,8 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 		}
 		acc1, _ := casinoRepo.GetAccount(ctx, "p1")
 		ch1, _ := charRepo.FindByID(ctx, "p1")
-		if acc1.Coins != 520 || ch1.Tired != 1 || ch1.CasinoWins != 1 {
-			t.Fatalf("expected p1 coins=520 tired=1 wins=1, got coins=%d tired=%d wins=%d", acc1.Coins, ch1.Tired, ch1.CasinoWins)
+		if acc1.Coins != 520 || ch1.Tired != 1 || ch1.CasinoWins != 0 {
+			t.Fatalf("expected p1 coins=520 tired=1 wins=0, got coins=%d tired=%d wins=%d", acc1.Coins, ch1.Tired, ch1.CasinoWins)
 		}
 	})
 

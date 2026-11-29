@@ -308,7 +308,8 @@ func (s *Service) evaluateDoppelRound(txCtx context.Context, room *Room, members
 		if _, err := s.repo.DeductBetAndCreditPayout(txCtx, room.LeaderCharacterID, 0, room.Pot); err != nil {
 			return err
 		}
-		showdownWinners = []string{room.LeaderCharacterID}
+		// The legacy parent payout does not record a win.
+		return s.finalizeShowdown(txCtx, room, members, []string{room.LeaderCharacterID}, now, nil)
 	}
 
 	return s.finalizeShowdown(txCtx, room, members, showdownWinners, now, creditWins)
