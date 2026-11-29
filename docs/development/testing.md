@@ -481,4 +481,3 @@ gameplay coverage remains distinct from the container smoke check.
 
 - [`../../AGENTS.md`](../../AGENTS.md) & [`.agents/rules/01-development-workflow.md`](../../.agents/rules/01-development-workflow.md) — mandatory TDD and DoD rules.
 - [`development-environment.md`](development-environment.md) — local services and reset procedures.
-- [`openapi.md`](openapi.md) — transport specification maintenance.

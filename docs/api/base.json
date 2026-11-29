@@ -193,7 +193,10 @@
             "additionalProperties": {
               "type": "integer"
             },
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "target_id": {
             "type": "string"
