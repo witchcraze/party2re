@@ -246,8 +246,9 @@ func TestMemoryTimer_ResetDungeonOnceWithClaim(t *testing.T) {
 	if err := svc.SetLock(ctx, CategoryDungeonOnce, "c1", time.Hour); err != nil {
 		t.Fatalf("SetLock: %v", err)
 	}
-	if _, err := svc.ConsumeDailyQuota(ctx, "dungeon_once", "c1", time.Now()); err != nil {
-		t.Fatalf("ConsumeDailyQuota: %v", err)
+	// Keep the fixture live if the claim check spans midnight.
+	if ok, err := svc.ConsumeDailyQuota(ctx, "dungeon_once", "c1", time.Now().Add(24*time.Hour)); err != nil || !ok {
+		t.Fatalf("ConsumeDailyQuota: ok=%v, err=%v", ok, err)
 	}
 
 	// Reset with wrong token fails and preserves both
@@ -258,8 +259,8 @@ func TestMemoryTimer_ResetDungeonOnceWithClaim(t *testing.T) {
 	if locked, _ := svc.IsLocked(ctx, CategoryDungeonOnce, "c1"); !locked {
 		t.Fatal("dungeon_once lock must be preserved")
 	}
-	if has, _ := svc.HasUsedDailyQuota(ctx, "dungeon_once", "c1"); !has {
-		t.Fatal("dungeon_once quota must be preserved")
+	if has, err := svc.HasUsedDailyQuota(ctx, "dungeon_once", "c1"); err != nil || !has {
+		t.Fatalf("dungeon_once quota must be preserved, got used=%v, err=%v", has, err)
 	}
 
 	// Reset with correct token succeeds and deletes both atomically
@@ -270,8 +271,8 @@ func TestMemoryTimer_ResetDungeonOnceWithClaim(t *testing.T) {
 	if locked, _ := svc.IsLocked(ctx, CategoryDungeonOnce, "c1"); locked {
 		t.Fatal("dungeon_once lock must be deleted")
 	}
-	if has, _ := svc.HasUsedDailyQuota(ctx, "dungeon_once", "c1"); has {
-		t.Fatal("dungeon_once quota must be deleted")
+	if has, err := svc.HasUsedDailyQuota(ctx, "dungeon_once", "c1"); err != nil || has {
+		t.Fatalf("dungeon_once quota must be deleted, got used=%v, err=%v", has, err)
 	}
 }
 
