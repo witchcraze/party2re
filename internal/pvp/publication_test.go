@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
 
@@ -26,7 +25,7 @@ func TestCreatePublicationRetryPreservesBet(t *testing.T) {
 	chars := newMockCharRepo()
 	chars.add(createTestCharacter("leader", "Leader", 1000))
 	rooms := &failingPublicationRooms{RoomRepository: pvp.NewMemoryRoomRepository(), failSave: true}
-	svc, err := pvp.NewService(rooms, chars, mockBattleEngine{result: corebattle.PartyBattleResult{Outcome: corebattle.OutcomeWin}}, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}

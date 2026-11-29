@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
@@ -86,7 +85,7 @@ func TestPvPRecoveryGateway(t *testing.T) {
 			f := &pvpLeaveFixture{gatewayFixture: newGatewayFixture(t)}
 			rooms := pvp.NewMemoryRoomRepository()
 			var err error
-			f.service, err = pvp.NewService(rooms, f, &struct{ pvp.BattleEngine }{}, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+			f.service, err = pvp.NewService(rooms, f, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,80 +140,6 @@ func TestPvPRecoveryGateway(t *testing.T) {
 	}
 }
 
-func TestPvPLeaveInProgressGateway(t *testing.T) {
-	ctx := context.Background()
-	f := &pvpLeaveFixture{gatewayFixture: newGatewayFixture(t)}
-	rival, _ := corecharacter.New("Rival")
-	rival.ID = "rival"
-	rival.PlayerID = "rival-owner"
-	rival.Money = 100
-	rival.Stats.HP = 100
-	rival.Stats.MaxHP = 100
-	outsider, _ := corecharacter.New("Outsider")
-	outsider.ID = "outsider"
-	outsider.PlayerID = "outsider-owner"
-	rooms := pvp.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, &multiCharFixture{chars: map[string]corecharacter.Character{"hero": f.char, "rival": rival, "outsider": outsider}}, &inProgressTestEngine{}, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.service = svc
-	room, err := svc.CreateRoom(ctx, "hero", pvp.CreateRoomRequest{Name: "Live", Bet: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.JoinRoom(ctx, "rival", room.Room.ID, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.SelectTeam(ctx, "hero", room.Room.ID, pvp.ColorRed); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.SelectTeam(ctx, "rival", room.Room.ID, pvp.ColorBlue); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.StartMatch(ctx, "hero", room.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
-		detail, err := svc.GetCharacterRoom(ctx, actor)
-		if err != nil {
-			return nil, nil
-		}
-		role := "member"
-		if detail.Room.LeaderCharacterID == actor {
-			role = "leader"
-		}
-		return []playercontext.Activity{{Kind: "pvp", ID: detail.Room.ID, Phase: detail.Room.Status, Round: detail.Room.Round, Role: role, Actions: []string{"pvp_leave", "pvp_advance"}}}, nil
-	}))
-	router := f.gatewayFixture.router("rescue_request", timer.NewService(nil), WithPvP(f), WithPlayerContext(pc))
-
-	// Unrelated actor is rejected at gateway & service level
-	status, _ := gatewayRequest(t, router, "other", "session", "application/json", `{"action":"pvp_leave","params":{"room_id":"`+room.Room.ID+`"}}`, nil)
-	if status != 403 {
-		t.Fatalf("expected 403 for unrelated actor, got %d", status)
-	}
-	if _, err := svc.LeaveRoom(ctx, "outsider", room.Room.ID); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
-		t.Fatalf("expected ErrCharacterNotInRoom for unrelated actor, got %v", err)
-	}
-
-	// Leader leaves in_progress via pvp_leave: 200 OK, no refund, claim released, rival becomes leader
-	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_leave","params":{"room_id":"`+room.Room.ID+`"}}`, nil)
-	if status != 200 || string(raw["success"]) != "true" {
-		t.Fatalf("expected 200 success for in-progress leave, got %d %s", status, raw)
-	}
-	claim, err := svc.GetCharacterClaim(ctx, "hero")
-	if err != nil || claim != "" {
-		t.Fatalf("expected hero claim released, got %q err=%v", claim, err)
-	}
-	updated, err := svc.GetRoom(ctx, room.Room.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if updated.Room.LeaderCharacterID != "rival" || updated.Room.PrizePool != 20 {
-		t.Fatalf("expected rival promoted to leader with 20G pool intact, got %+v", updated.Room)
-	}
-}
-
 type multiCharFixture struct {
 	chars map[string]corecharacter.Character
 }
@@ -234,12 +159,6 @@ func (m *multiCharFixture) FindByIDForUpdate(ctx context.Context, id string) (co
 func (m *multiCharFixture) Update(_ context.Context, char corecharacter.Character) error {
 	m.chars[char.ID] = char
 	return nil
-}
-
-type inProgressTestEngine struct{}
-
-func (inProgressTestEngine) ResolvePartyBattle(_ corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-	return corebattle.PartyBattleResult{}, errors.New("unexpected battle call")
 }
 
 func TestPvPLeaveUnconfigured(t *testing.T) {
@@ -340,7 +259,7 @@ func TestPvPKickGateway(t *testing.T) {
 		waits:          make(map[string]time.Time),
 	}
 	rooms := pvp.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, store, &inProgressTestEngine{}, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +357,7 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 	peer.Stats.HP, peer.Stats.MaxHP = 100, 100
 	chars := &multiCharFixture{chars: map[string]corecharacter.Character{"hero": f.char, "peer": peer}}
 	rooms := pvp.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, chars, &inProgressTestEngine{}, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,7 +423,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 		},
 	}
 	rooms := pvp.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, store, &inProgressTestEngine{}, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -621,5 +540,26 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	}
 	if len(placeLog.byPlace[questPlace]) != 2 {
 		t.Fatalf("expected notice posted once on pvp_kick gateway retry, got %+v", placeLog.byPlace[questPlace])
+	}
+}
+
+// かいし rejections carry the legacy texts (vs_player.cgi:75–103,160).
+func TestPvPRunRejectionTexts(t *testing.T) {
+	for _, tc := range []struct {
+		err           error
+		status        int
+		code, message string
+	}{
+		{pvp.UnsetColorsError{Names: []string{"A", "B"}}, 422, "PVP_TEAMS_NOT_CONFIGURED", "A,B,のプレイヤーが、まだパーティーを決めていません"},
+		{pvp.RoundLimitError{Round: 11}, 422, "PVP_ROUND_LIMIT", "11 ラウンドまで決着がつきませんでした。＠にげるで解散してください"},
+		{pvp.ErrNeedAtLeastTwoTeams, 422, "PVP_NO_OPPONENT", "対戦するパーティーがいません"},
+		{pvp.ErrNotRoomLeader, 403, "PVP_NOT_LEADER", "一番始めの ＠かいし をすることができるのはリーダーのみです"},
+		{pvp.ErrMatchFinished, 422, "PVP_MATCH_FINISHED", "※クエストは終了しました。＠にげるで解散してください"},
+		{pvp.ErrNotDecided, 422, "PVP_NOT_DECIDED", "決着がついていません"},
+	} {
+		status, detail := runRejection(tc.err)
+		if status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
+			t.Errorf("%v: %d %+v", tc.err, status, detail)
+		}
 	}
 }

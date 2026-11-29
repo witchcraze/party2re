@@ -42,10 +42,9 @@ func newSweepFixture(t *testing.T) (*transitionFixture, *atomic.Int64, *faultTim
 	cleanupSleepTimers(t, timers.Service, f.leader.ID, f.member.ID)
 	clock := &atomic.Int64{}
 	clock.Store(now.UnixNano())
-	svc, err := pvp.NewService(f.rooms, f.chars, f.battle,
+	svc, err := pvp.NewService(f.rooms, f.chars,
 		pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		pvp.WithTransitionRepository(ownedSweepStore{TransitionRepository: f.store, owned: f.roomIDs}),
-		pvp.WithPrizeRemitter(newSQLPrizeRemitter(t, f.db)),
 		pvp.WithTimerService(timers),
 		pvp.WithClock(func() time.Time { return time.Unix(0, clock.Load()).UTC() }),
 	)
@@ -155,15 +154,11 @@ func TestPvPSweepRacesLiveMutationsIntegration(t *testing.T) {
 	clock.Store(timeoutAt.UnixNano())
 	overdue := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 		var err error
-		switch worker % 5 {
+		switch worker % 3 {
 		case 0:
 			err = f.service.SweepInactiveRooms(ctx)
 		case 1:
 			_, err = f.service.SelectTeam(ctx, f.member.ID, roomID, colors[op%2])
-		case 2:
-			_, err = f.service.StartMatch(ctx, f.leader.ID, roomID)
-		case 3:
-			_, err = f.service.AdvanceRound(ctx, f.leader.ID, roomID)
 		default:
 			_, err = f.service.LeaveRoom(ctx, f.member.ID, roomID)
 		}

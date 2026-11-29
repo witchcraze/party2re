@@ -62,7 +62,7 @@ func TestPvPValkeyCommandRejectionIntegration(t *testing.T) {
 	for _, command := range []string{"SET", "ZADD", "DEL"} {
 		t.Run(command, func(t *testing.T) {
 			f := newTransitionFixture(t)
-			kind := "settle"
+			kind := "leave"
 			if command == "DEL" {
 				kind = "disband"
 			}
@@ -99,8 +99,8 @@ func TestPvPValkeyCommandRejectionIntegration(t *testing.T) {
 			if err := f.act(t, kind); err != nil {
 				t.Fatal(err)
 			}
-			if kind == "settle" {
-				f.assertFunds(t, 900, 900, 1, 0)
+			if kind == "leave" {
+				f.assertFunds(t, 900, 1000, 0, 100)
 			} else {
 				f.assertFunds(t, 1000, 1000, 0, 0)
 			}

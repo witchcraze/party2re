@@ -8,7 +8,6 @@ import (
 	"sync"
 	"testing"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
@@ -16,18 +15,10 @@ import (
 type mockCharRepo struct {
 	mu         sync.Mutex
 	characters map[string]corecharacter.Character
-	prizes     map[string]int
 }
 
 func newMockCharRepo() *mockCharRepo {
-	return &mockCharRepo{characters: make(map[string]corecharacter.Character), prizes: make(map[string]int)}
-}
-
-func (m *mockCharRepo) HoldPrize(_ context.Context, characterID, _ string, amount int) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.prizes[characterID] += amount
-	return nil
+	return &mockCharRepo{characters: make(map[string]corecharacter.Character)}
 }
 
 func (m *mockCharRepo) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
@@ -57,15 +48,6 @@ func (m *mockCharRepo) add(c corecharacter.Character) {
 	m.characters[c.ID] = c
 }
 
-type mockBattleEngine struct {
-	result corebattle.PartyBattleResult
-	err    error
-}
-
-func (m mockBattleEngine) ResolvePartyBattle(_ corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-	return m.result, m.err
-}
-
 func createTestCharacter(id, name string, money int) corecharacter.Character {
 	char, _ := corecharacter.New(name)
 	char.ID = id
@@ -78,23 +60,16 @@ func createTestCharacter(id, name string, money int) corecharacter.Character {
 	return char
 }
 
-func setupService(battleOutcome corebattle.Outcome) (*pvp.Service, *mockCharRepo, *pvp.MemoryRoomRepository) {
+func setupService() (*pvp.Service, *mockCharRepo, *pvp.MemoryRoomRepository) {
 	charRepo := newMockCharRepo()
 	roomRepo := pvp.NewMemoryRoomRepository()
-	battleEngine := mockBattleEngine{
-		result: corebattle.PartyBattleResult{
-			Outcome: battleOutcome,
-			Turns:   3,
-			Logs:    []corebattle.TurnLog{{Turn: 1, Kind: "damage"}},
-		},
-	}
-	svc, _ := pvp.NewService(roomRepo, charRepo, battleEngine, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()), pvp.WithPrizeRemitter(charRepo))
+	svc, _ := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
 	return svc, charRepo, roomRepo
 }
 
 func TestColosseum_CreateRoom(t *testing.T) {
 	ctx := context.Background()
-	svc, charRepo, _ := setupService(corebattle.OutcomeWin)
+	svc, charRepo, _ := setupService()
 
 	hero := createTestCharacter("char-1", "Hero", 500)
 	charRepo.add(hero)
@@ -178,7 +153,7 @@ func TestColosseum_CreateRoom(t *testing.T) {
 
 func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 	ctx := context.Background()
-	svc, charRepo, _ := setupService(corebattle.OutcomeWin)
+	svc, charRepo, _ := setupService()
 
 	c1 := createTestCharacter("char-1", "Alice", 500)
 	c2 := createTestCharacter("char-2", "Bob", 300)
@@ -310,9 +285,9 @@ func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 	}
 }
 
-func TestColosseum_SelectTeamAndStartMatch(t *testing.T) {
+func TestColosseum_SelectTeam(t *testing.T) {
 	ctx := context.Background()
-	svc, charRepo, _ := setupService(corebattle.OutcomeWin)
+	svc, charRepo, _ := setupService()
 
 	c1 := createTestCharacter("char-1", "Alice", 500)
 	c2 := createTestCharacter("char-2", "Bob", 500)
@@ -333,538 +308,11 @@ func TestColosseum_SelectTeamAndStartMatch(t *testing.T) {
 		t.Errorf("expected ErrInvalidTeamColor, got %v", err)
 	}
 
-	// Start without selecting teams fails
-	_, err = svc.StartMatch(ctx, c1.ID, detail.Room.ID)
-	if !errors.Is(err, pvp.ErrTeamsNotConfigured) {
-		t.Errorf("expected ErrTeamsNotConfigured, got %v", err)
-	}
-
-	// Both pick Red: only 1 team, start fails
-	_, _ = svc.SelectTeam(ctx, c1.ID, detail.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c2.ID, detail.Room.ID, pvp.ColorRed)
-	_, err = svc.StartMatch(ctx, c1.ID, detail.Room.ID)
-	if !errors.Is(err, pvp.ErrNeedAtLeastTwoTeams) {
-		t.Errorf("expected ErrNeedAtLeastTwoTeams, got %v", err)
-	}
-
-	// Bob switches to Blue
-	_, _ = svc.SelectTeam(ctx, c2.ID, detail.Room.ID, pvp.ColorBlue)
-
-	// Non-leader cannot start
-	_, err = svc.StartMatch(ctx, c2.ID, detail.Room.ID)
-	if !errors.Is(err, pvp.ErrNotRoomLeader) {
-		t.Errorf("expected ErrNotRoomLeader, got %v", err)
-	}
-
-	// Leader starts match
-	started, err := svc.StartMatch(ctx, c1.ID, detail.Room.ID)
-	if err != nil {
-		t.Fatalf("unexpected start error: %v", err)
-	}
-	if started.Room.Status != pvp.StatusInProgress || started.Room.Round != 1 {
-		t.Errorf("expected in_progress round 1, got status %q round %d", started.Room.Status, started.Room.Round)
-	}
-
-	// Cannot select team after start
-	_, err = svc.SelectTeam(ctx, c1.ID, detail.Room.ID, pvp.ColorGreen)
-	if !errors.Is(err, pvp.ErrMatchAlreadyStarted) {
-		t.Errorf("expected ErrMatchAlreadyStarted, got %v", err)
-	}
-}
-
-func TestColosseum_AdvanceRoundAndMatchVictory(t *testing.T) {
-	ctx := context.Background()
-	svc, charRepo, _ := setupService(corebattle.OutcomeWin) // Team 1 (Allies) wins
-
-	c1 := createTestCharacter("char-1", "Alice", 500)
-	c2 := createTestCharacter("char-2", "Bob", 500)
-	charRepo.add(c1)
-	charRepo.add(c2)
-
-	detail, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{
-		Name:       "Championship",
-		Bet:        100,
-		MaxMembers: 2,
-		TargetWins: 1, // 1 win needed for overall victory
-	})
-	_, _ = svc.JoinRoom(ctx, c2.ID, detail.Room.ID, "")
-	_, _ = svc.SelectTeam(ctx, c1.ID, detail.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c2.ID, detail.Room.ID, pvp.ColorBlue)
-	_, _ = svc.StartMatch(ctx, c1.ID, detail.Room.ID)
-
-	// Advance Round 1 -> Alice's team (Red) wins
-	res, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID)
-	if err != nil {
-		t.Fatalf("unexpected AdvanceRound error: %v", err)
-	}
-
-	if !res.MatchCompleted {
-		t.Fatalf("expected match completed on reaching target wins 1")
-	}
-	if res.OverallWinnerTeam != pvp.ColorRed {
-		t.Errorf("expected winner team Red, got %s", res.OverallWinnerTeam)
-	}
-	if res.PrizePerMember != 200 {
-		t.Errorf("expected prize 200G awarded, got %d", res.PrizePerMember)
-	}
-
-	// The 200G prize is held separately from Alice's wallet.
-	updatedAlice, _ := charRepo.FindByID(ctx, c1.ID)
-	if updatedAlice.Money != 400 || charRepo.prizes[c1.ID] != 200 {
-		t.Errorf("expected wallet 400 and held prize 200, got %d / %d", updatedAlice.Money, charRepo.prizes[c1.ID])
-	}
-	if updatedAlice.PvPWins != 0 {
-		t.Errorf("expected Alice PvPWins 0 without strong defeats, got %d", updatedAlice.PvPWins)
-	}
-
-	// Verify Bob's wallet has 500 - 100 bet = 400G
-	updatedBob, _ := charRepo.FindByID(ctx, c2.ID)
-	if updatedBob.Money != 400 {
-		t.Errorf("expected Bob money 400, got %d", updatedBob.Money)
-	}
-	if updatedBob.PvPWins != 0 {
-		t.Errorf("expected Bob PvPWins 0, got %d", updatedBob.PvPWins)
-	}
-}
-
-func TestColosseum_MultiRound_2v2TeamBattle(t *testing.T) {
-	ctx := context.Background()
-	svc, charRepo, _ := setupService(corebattle.OutcomeWin) // Leader's team (Red) wins
-
-	c1 := createTestCharacter("char-1", "Alice", 1000)
-	c2 := createTestCharacter("char-2", "Bob", 1000)
-	c3 := createTestCharacter("char-3", "Charlie", 1000)
-	c4 := createTestCharacter("char-4", "Dave", 1000)
-	charRepo.add(c1)
-	charRepo.add(c2)
-	charRepo.add(c3)
-	charRepo.add(c4)
-
-	// Create room with 100G bet, TargetWins = 2
-	detail, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{
-		Name:       "2v2Championship",
-		Bet:        100,
-		MaxMembers: 4,
-		TargetWins: 2,
-	})
-	_, _ = svc.JoinRoom(ctx, c2.ID, detail.Room.ID, "")
-	_, _ = svc.JoinRoom(ctx, c3.ID, detail.Room.ID, "")
-	_, _ = svc.JoinRoom(ctx, c4.ID, detail.Room.ID, "")
-
-	// Red team: Alice (c1) and Charlie (c3)
-	// Blue team: Bob (c2) and Dave (c4)
-	_, _ = svc.SelectTeam(ctx, c1.ID, detail.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c3.ID, detail.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c2.ID, detail.Room.ID, pvp.ColorBlue)
-	_, _ = svc.SelectTeam(ctx, c4.ID, detail.Room.ID, pvp.ColorBlue)
-
-	_, _ = svc.StartMatch(ctx, c1.ID, detail.Room.ID)
-
-	// Round 1: Red wins (score: Red 1, Blue 0). Not completed yet (TargetWins = 2)
-	res1, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID)
-	if err != nil {
-		t.Fatalf("round 1 failed: %v", err)
-	}
-	if res1.MatchCompleted {
-		t.Fatalf("expected match not completed after 1 win when target is 2")
-	}
-	if res1.TeamScores[pvp.ColorRed] != 1 {
-		t.Errorf("expected Red score 1, got %d", res1.TeamScores[pvp.ColorRed])
-	}
-
-	// Round 2: Red wins again (score: Red 2). Match completed!
-	res2, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID)
-	if err != nil {
-		t.Fatalf("round 2 failed: %v", err)
-	}
-	if !res2.MatchCompleted {
-		t.Fatalf("expected match completed after 2nd win")
-	}
-	if res2.OverallWinnerTeam != pvp.ColorRed {
-		t.Errorf("expected overall winner Red, got %s", res2.OverallWinnerTeam)
-	}
-
-	// Total prize pool: 400G (100G x 4 players).
-	// Red team has 2 winners (Alice and Charlie).
-	// Prize per winner: 400 / 2 = 200G!
-	if res2.PrizePerMember != 200 {
-		t.Errorf("expected 200G per winner, got %d", res2.PrizePerMember)
-	}
-
-	updatedAlice, _ := charRepo.FindByID(ctx, c1.ID)
-	if updatedAlice.Money != 900 || charRepo.prizes[c1.ID] != 200 {
-		t.Errorf("expected wallet 900 and held prize 200, got %d / %d", updatedAlice.Money, charRepo.prizes[c1.ID])
-	}
-	if updatedAlice.PvPWins != 0 {
-		t.Errorf("expected Alice PvPWins 0 without strong defeats, got %d", updatedAlice.PvPWins)
-	}
-
-	updatedCharlie, _ := charRepo.FindByID(ctx, c3.ID)
-	if updatedCharlie.Money != 900 || charRepo.prizes[c3.ID] != 200 {
-		t.Errorf("expected wallet 900 and held prize 200, got %d / %d", updatedCharlie.Money, charRepo.prizes[c3.ID])
-	}
-	if updatedCharlie.PvPWins != 0 {
-		t.Errorf("expected Charlie PvPWins 0 without strong defeats, got %d", updatedCharlie.PvPWins)
-	}
-
-	// Losers (Bob & Dave) should have 900G each (1000 - 100) and 0 PvPWins
-	updatedBob, _ := charRepo.FindByID(ctx, c2.ID)
-	if updatedBob.Money != 900 || updatedBob.PvPWins != 0 {
-		t.Errorf("expected Bob money 900 and 0 wins, got %d / %d", updatedBob.Money, updatedBob.PvPWins)
-	}
-}
-
-type scriptedBattleEngine struct {
-	results []corebattle.PartyBattleResult
-	idx     int
-}
-
-func (e *scriptedBattleEngine) ResolvePartyBattle(_ corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-	res := e.results[e.idx]
-	e.idx++
-	return res, nil
-}
-
-func TestColosseum_KillPRecordedPerStrongDefeatAcrossRounds(t *testing.T) {
-	ctx := context.Background()
-	charRepo := newMockCharRepo()
-	roomRepo := pvp.NewMemoryRoomRepository()
-
-	// Alice (strong=170) vs StrongBob (strong=170 > 85) and WeakFoe (strong=50 <= 85)
-	alice := createTestCharacter("char-1", "Alice", 500)
-	teammate := createTestCharacter("char-2", "Teammate", 500)
-	strongBob := createTestCharacter("char-3", "StrongBob", 500)
-	weakFoe := createTestCharacter("char-4", "WeakFoe", 500)
-	weakFoe.Stats.MaxHP, weakFoe.Stats.HP = 50, 50
-	weakFoe.Stats.Attack, weakFoe.Stats.Defense, weakFoe.Stats.Agility = 0, 0, 0
-	for _, c := range []corecharacter.Character{alice, teammate, strongBob, weakFoe} {
-		charRepo.add(c)
-	}
-
-	engine := &scriptedBattleEngine{
-		results: []corebattle.PartyBattleResult{
-			{
-				// Round 1: ends in draw, but Alice defeated StrongBob earlier in combat (teammate did not).
-				Outcome:     corebattle.OutcomeDraw,
-				Turns:       4,
-				RemainingHP: map[string]int{"char-1": 50, "char-2": 0, "char-3": 0, "char-4": 50},
-				Defeats:     []corebattle.PartyBattleDefeat{{ActorID: "char-1", TargetID: "char-3"}},
-			},
-			{
-				// Round 2: Alice defeats StrongBob and WeakFoe -> only StrongBob counts; teammate gets 0.
-				Outcome:     corebattle.OutcomeWin,
-				Turns:       3,
-				RemainingHP: map[string]int{"char-1": 80, "char-2": 80, "char-3": 0, "char-4": 0},
-				Defeats: []corebattle.PartyBattleDefeat{
-					{ActorID: "char-1", TargetID: "char-3"},
-					{ActorID: "char-1", TargetID: "char-4"},
-				},
-			},
-		},
-	}
-
-	svc, err := pvp.NewService(roomRepo, charRepo, engine, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()), pvp.WithPrizeRemitter(charRepo))
-	if err != nil {
-		t.Fatalf("NewService failed: %v", err)
-	}
-	detail, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "StrongKillP", Bet: 100, MaxMembers: 4, TargetWins: 1})
-	_, _ = svc.JoinRoom(ctx, teammate.ID, detail.Room.ID, "")
-	_, _ = svc.JoinRoom(ctx, strongBob.ID, detail.Room.ID, "")
-	_, _ = svc.JoinRoom(ctx, weakFoe.ID, detail.Room.ID, "")
-	_, _ = svc.SelectTeam(ctx, alice.ID, detail.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, teammate.ID, detail.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, strongBob.ID, detail.Room.ID, pvp.ColorBlue)
-	_, _ = svc.SelectTeam(ctx, weakFoe.ID, detail.Room.ID, pvp.ColorBlue)
-	_, _ = svc.StartMatch(ctx, alice.ID, detail.Room.ID)
-
-	if _, err := svc.AdvanceRound(ctx, alice.ID, detail.Room.ID); err != nil {
-		t.Fatalf("round 1 failed: %v", err)
-	}
-	// Non-final round keeps kills pending in room until match completion.
-	midAlice, _ := charRepo.FindByID(ctx, alice.ID)
-	if midAlice.PvPWins != 0 {
-		t.Fatalf("expected pending PvPWins=0 before settlement, got %d", midAlice.PvPWins)
-	}
-
-	res2, err := svc.AdvanceRound(ctx, alice.ID, detail.Room.ID)
-	if err != nil || !res2.MatchCompleted {
-		t.Fatalf("round 2 settlement failed: res=%+v err=%v", res2, err)
-	}
-
-	finAlice, _ := charRepo.FindByID(ctx, alice.ID)
-	finTeammate, _ := charRepo.FindByID(ctx, teammate.ID)
-	finBob, _ := charRepo.FindByID(ctx, strongBob.ID)
-	if finAlice.PvPWins != 2 {
-		t.Errorf("expected Alice PvPWins 2 (1 per strong defeat across rounds, excluding weak foe), got %d", finAlice.PvPWins)
-	}
-	if finTeammate.PvPWins != 0 || charRepo.prizes[teammate.ID] != 200 {
-		t.Errorf("expected winning teammate with 0 kills to get prize 200 and PvPWins 0, got prize=%d wins=%d", charRepo.prizes[teammate.ID], finTeammate.PvPWins)
-	}
-	if finBob.PvPWins != 0 {
-		t.Errorf("expected StrongBob PvPWins 0, got %d", finBob.PvPWins)
-	}
-}
-
-func TestColosseum_MaxRoundsDraw(t *testing.T) {
-	ctx := context.Background()
-	svc, charRepo, _ := setupService(corebattle.OutcomeDraw) // Always draws
-
-	c1 := createTestCharacter("char-1", "Alice", 500)
-	c2 := createTestCharacter("char-2", "Bob", 500)
-	charRepo.add(c1)
-	charRepo.add(c2)
-
-	detail, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{
-		Name:       "EndlessDuel",
-		Bet:        100,
-		MaxMembers: 2,
-		TargetWins: 3,
-	})
-	_, _ = svc.JoinRoom(ctx, c2.ID, detail.Room.ID, "")
-	_, _ = svc.SelectTeam(ctx, c1.ID, detail.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c2.ID, detail.Room.ID, pvp.ColorBlue)
-	_, _ = svc.StartMatch(ctx, c1.ID, detail.Room.ID)
-
-	// Simulate 10 rounds of draws
-	var lastRes pvp.RoundResolution
-	for r := 1; r <= 10; r++ {
-		var err error
-		lastRes, err = svc.AdvanceRound(ctx, c1.ID, detail.Room.ID)
-		if err != nil {
-			t.Fatalf("round %d failed: %v", r, err)
-		}
-	}
-
-	if !lastRes.MatchCompleted {
-		t.Errorf("expected match completed at round 10")
-	}
-	if lastRes.Outcome != "match_draw" {
-		t.Errorf("expected match_draw outcome, got %s", lastRes.Outcome)
-	}
-
-	// Legacy vs_player.cgi gives NO bet refund on undecided max-round draw
-	updatedAlice, _ := charRepo.FindByID(ctx, c1.ID)
-	if updatedAlice.Money != 400 {
-		t.Errorf("expected Alice money to remain 400 (no draw refund), got %d", updatedAlice.Money)
-	}
-	updatedBob, _ := charRepo.FindByID(ctx, c2.ID)
-	if updatedBob.Money != 400 {
-		t.Errorf("expected Bob money to remain 400 (no draw refund), got %d", updatedBob.Money)
-	}
-}
-
-func TestColosseum_LeaveRoom_InProgress_AndForfeit(t *testing.T) {
-	ctx := context.Background()
-	charRepo := newMockCharRepo()
-	roomRepo := pvp.NewMemoryRoomRepository()
-	transRepo := pvp.NewMemoryTransitionRepository()
-	svc, err := pvp.NewService(
-		roomRepo,
-		charRepo,
-		mockBattleEngine{err: errors.New("battle engine must not be called when only one team remains")},
-		pvp.WithTransitionRepository(transRepo),
-		pvp.WithPrizeRemitter(charRepo),
-	)
-	if err != nil {
+	if _, err := svc.SelectTeam(ctx, c1.ID, detail.Room.ID, pvp.ColorRed); err != nil {
 		t.Fatal(err)
 	}
-
-	c1 := createTestCharacter("char-1", "Alice", 500)
-	c2 := createTestCharacter("char-2", "Bob", 500)
-	c3 := createTestCharacter("char-3", "Charlie", 500)
-	charRepo.add(c1)
-	charRepo.add(c2)
-	charRepo.add(c3)
-
-	// Case 1: Leader leaves mid-match -> no refund, Bob becomes leader and wins remaining pool via AdvanceRound
-	d1, err := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "ForfeitWin", Bet: 100, MaxMembers: 2, TargetWins: 1})
-	if err != nil {
-		t.Fatal(err)
+	got, err := svc.SelectTeam(ctx, c2.ID, detail.Room.ID, pvp.ColorBlue)
+	if err != nil || got.Members[1].TeamColor != pvp.ColorBlue {
+		t.Fatalf("SelectTeam = %+v, %v", got.Members, err)
 	}
-	_, _ = svc.JoinRoom(ctx, c2.ID, d1.Room.ID, "")
-	_, _ = svc.SelectTeam(ctx, c1.ID, d1.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c2.ID, d1.Room.ID, pvp.ColorBlue)
-	_, _ = svc.StartMatch(ctx, c1.ID, d1.Room.ID)
-
-	if _, err := svc.LeaveRoom(ctx, c3.ID, d1.Room.ID); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
-		t.Fatalf("expected ErrCharacterNotInRoom for unrelated actor in_progress, got %v", err)
-	}
-	if _, err := svc.LeaveRoom(ctx, c1.ID, d1.Room.ID); err != nil {
-		t.Fatalf("unexpected in_progress leader leave error: %v", err)
-	}
-	// Retry is idempotent
-	if _, err := svc.LeaveRoom(ctx, c1.ID, d1.Room.ID); err != nil {
-		t.Fatalf("unexpected retry leave error: %v", err)
-	}
-	aAfter, _ := charRepo.FindByID(ctx, c1.ID)
-	if aAfter.Money != 400 {
-		t.Fatalf("expected no refund for in_progress leave, got %d", aAfter.Money)
-	}
-	afterLeave, err := svc.GetRoom(ctx, d1.Room.ID)
-	if err != nil || afterLeave.Room.LeaderCharacterID != c2.ID || afterLeave.Room.LeaderName != c2.Name || afterLeave.Room.PrizePool != 200 {
-		t.Fatalf("expected Bob (%s) promoted with 200G pool, got %+v err=%v", c2.Name, afterLeave.Room, err)
-	}
-
-	res, err := svc.AdvanceRound(ctx, c2.ID, d1.Room.ID)
-	if err != nil {
-		t.Fatalf("expected AdvanceRound sole surviving team win, got %v", err)
-	}
-	if !res.MatchCompleted || res.OverallWinnerTeam != pvp.ColorBlue || res.PrizePerMember != 200 || charRepo.prizes[c2.ID] != 200 {
-		t.Fatalf("expected Bob to win 200G forfeited pool, got res=%+v prizes=%+v", res, charRepo.prizes)
-	}
-	if _, err := svc.LeaveRoom(ctx, c2.ID, d1.Room.ID); err != nil {
-		t.Fatalf("expected Bob to exit completed room before re-entering: %v", err)
-	}
-
-	// Case 2: Both members leave in_progress -> room closes with durable ForfeitedPool
-	d2, err := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "MutualForfeit", Bet: 100, MaxMembers: 2, TargetWins: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.JoinRoom(ctx, c2.ID, d2.Room.ID, ""); err != nil {
-		t.Fatalf("JoinRoom d2: %v", err)
-	}
-	_, _ = svc.SelectTeam(ctx, c1.ID, d2.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c2.ID, d2.Room.ID, pvp.ColorBlue)
-	_, _ = svc.StartMatch(ctx, c1.ID, d2.Room.ID)
-
-	if _, err := svc.LeaveRoom(ctx, c2.ID, d2.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.LeaveRoom(ctx, c1.ID, d2.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	tr, err := transRepo.FindTransition(ctx, d2.Room.ID)
-	if err != nil || tr.Kind != "forfeit" || tr.ForfeitedPool != 200 || tr.Detail.Room.Status != pvp.StatusDisbanded {
-		t.Fatalf("expected forfeit transition with 200G ForfeitedPool, got %+v err=%v", tr, err)
-	}
-	if _, err := svc.LeaveRoom(ctx, c1.ID, d2.Room.ID); err != nil {
-		t.Fatalf("expected idempotent retry on forfeit, got %v", err)
-	}
-	if _, err := svc.GetRoom(ctx, d2.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
-		t.Fatalf("expected room deleted after last-member forfeit, got %v", err)
-	}
-}
-
-func TestColosseum_LeaveRoom_Completed(t *testing.T) {
-	ctx := context.Background()
-	svc, charRepo, _ := setupService(corebattle.OutcomeWin)
-
-	c1 := createTestCharacter("char-1", "Alice", 500)
-	c2 := createTestCharacter("char-2", "Bob", 500)
-	c3 := createTestCharacter("char-3", "Outsider", 500)
-	charRepo.add(c1)
-	charRepo.add(c2)
-	charRepo.add(c3)
-
-	d, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "PostMatchExit", Bet: 100, MaxMembers: 2, TargetWins: 1})
-	_, _ = svc.JoinRoom(ctx, c2.ID, d.Room.ID, "")
-	_, _ = svc.SelectTeam(ctx, c1.ID, d.Room.ID, pvp.ColorRed)
-	_, _ = svc.SelectTeam(ctx, c2.ID, d.Room.ID, pvp.ColorBlue)
-	_, _ = svc.StartMatch(ctx, c1.ID, d.Room.ID)
-	res, err := svc.AdvanceRound(ctx, c1.ID, d.Room.ID)
-	if err != nil || !res.MatchCompleted {
-		t.Fatalf("expected completed match, got %+v err=%v", res, err)
-	}
-
-	if _, err := svc.LeaveRoom(ctx, c3.ID, d.Room.ID); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
-		t.Fatalf("expected ErrCharacterNotInRoom for unrelated actor in completed room, got %v", err)
-	}
-	if _, err := svc.LeaveRoom(ctx, c1.ID, d.Room.ID); err != nil {
-		t.Fatalf("expected leader completed leave success, got %v", err)
-	}
-	if _, err := svc.LeaveRoom(ctx, c1.ID, d.Room.ID); err != nil {
-		t.Fatalf("expected idempotent retry after completed leave, got %v", err)
-	}
-	rem, err := svc.GetRoom(ctx, d.Room.ID)
-	if err != nil || rem.Room.LeaderCharacterID != c2.ID || rem.Room.LeaderName != c2.Name || len(rem.Members) != 1 {
-		t.Fatalf("expected Bob (%s) promoted on completed leader exit, got %+v err=%v", c2.Name, rem, err)
-	}
-	if _, err := svc.LeaveRoom(ctx, c2.ID, d.Room.ID); err != nil {
-		t.Fatalf("expected final completed leave success, got %v", err)
-	}
-	if _, err := svc.LeaveRoom(ctx, c2.ID, d.Room.ID); err != nil {
-		t.Fatalf("expected idempotent retry on deleted completed room, got %v", err)
-	}
-	if _, err := svc.GetRoom(ctx, d.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
-		t.Fatalf("expected ErrRoomNotFound after final completed leave, got %v", err)
-	}
-	if charRepo.prizes[c1.ID] != 200 || charRepo.prizes[c2.ID] != 0 {
-		t.Fatalf("expected single 200G prize without duplicates/refunds, got %+v", charRepo.prizes)
-	}
-}
-
-func TestColosseum_LeaveRoom_Completed_PreservesAdvanceRoundReplay(t *testing.T) {
-	ctx := context.Background()
-	t.Run("non-leader exits and remaining leader retries AdvanceRound", func(t *testing.T) {
-		svc, charRepo, _ := setupService(corebattle.OutcomeWin)
-		c1 := createTestCharacter("char-1", "Alice", 500)
-		c2 := createTestCharacter("char-2", "Bob", 500)
-		charRepo.add(c1)
-		charRepo.add(c2)
-
-		d, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "RetryAfterExit", Bet: 100, MaxMembers: 2, TargetWins: 1})
-		_, _ = svc.JoinRoom(ctx, c2.ID, d.Room.ID, "")
-		_, _ = svc.SelectTeam(ctx, c1.ID, d.Room.ID, pvp.ColorRed)
-		_, _ = svc.SelectTeam(ctx, c2.ID, d.Room.ID, pvp.ColorBlue)
-		_, _ = svc.StartMatch(ctx, c1.ID, d.Room.ID)
-		res, err := svc.AdvanceRound(ctx, c1.ID, d.Room.ID)
-		if err != nil || !res.MatchCompleted {
-			t.Fatalf("expected completed match, got %+v err=%v", res, err)
-		}
-
-		if _, err := svc.LeaveRoom(ctx, c2.ID, d.Room.ID); err != nil {
-			t.Fatalf("expected non-leader completed leave success, got %v", err)
-		}
-
-		replayed, err := svc.AdvanceRound(ctx, c1.ID, d.Room.ID)
-		if err != nil {
-			t.Fatalf("expected leader AdvanceRound retry after member exit to replay result, got %v", err)
-		}
-		if !replayed.MatchCompleted || replayed.WinnerTeam != res.WinnerTeam || replayed.PrizePerMember != res.PrizePerMember {
-			t.Fatalf("expected replayed resolution %+v, got %+v", res, replayed)
-		}
-		if charRepo.prizes[c1.ID] != 200 || charRepo.prizes[c2.ID] != 0 {
-			t.Fatalf("expected no duplicate prize on retry, got %+v", charRepo.prizes)
-		}
-	})
-
-	t.Run("leader exits and promoted remaining leader retries AdvanceRound until last exit", func(t *testing.T) {
-		svc, charRepo, _ := setupService(corebattle.OutcomeWin)
-		c1 := createTestCharacter("char-1", "Alice", 500)
-		c2 := createTestCharacter("char-2", "Bob", 500)
-		charRepo.add(c1)
-		charRepo.add(c2)
-
-		d, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "PromotedRetry", Bet: 100, MaxMembers: 2, TargetWins: 1})
-		_, _ = svc.JoinRoom(ctx, c2.ID, d.Room.ID, "")
-		_, _ = svc.SelectTeam(ctx, c1.ID, d.Room.ID, pvp.ColorRed)
-		_, _ = svc.SelectTeam(ctx, c2.ID, d.Room.ID, pvp.ColorBlue)
-		_, _ = svc.StartMatch(ctx, c1.ID, d.Room.ID)
-		res, err := svc.AdvanceRound(ctx, c1.ID, d.Room.ID)
-		if err != nil || !res.MatchCompleted {
-			t.Fatalf("expected completed match, got %+v err=%v", res, err)
-		}
-
-		if _, err := svc.LeaveRoom(ctx, c1.ID, d.Room.ID); err != nil {
-			t.Fatalf("expected leader completed leave success, got %v", err)
-		}
-		if _, err := svc.AdvanceRound(ctx, c1.ID, d.Room.ID); !errors.Is(err, pvp.ErrNotRoomLeader) {
-			t.Fatalf("expected ErrNotRoomLeader for departed leader, got %v", err)
-		}
-		replayed, err := svc.AdvanceRound(ctx, c2.ID, d.Room.ID)
-		if err != nil {
-			t.Fatalf("expected promoted leader AdvanceRound retry to succeed, got %v", err)
-		}
-		if !replayed.MatchCompleted || replayed.WinnerTeam != res.WinnerTeam || replayed.PrizePerMember != res.PrizePerMember {
-			t.Fatalf("expected replayed resolution %+v, got %+v", res, replayed)
-		}
-
-		if _, err := svc.LeaveRoom(ctx, c2.ID, d.Room.ID); err != nil {
-			t.Fatalf("expected final completed leave success, got %v", err)
-		}
-		if _, err := svc.AdvanceRound(ctx, c2.ID, d.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
-			t.Fatalf("expected ErrRoomNotFound after final leave disbanded room, got %v", err)
-		}
-	})
 }

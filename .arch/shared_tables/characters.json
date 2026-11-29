@@ -164,7 +164,7 @@
       "caller_method": "internal/pvp/settlement.go#Service.deductBet",
       "lock_mode": "SELECT ... FOR UPDATE (ascending ID for multiple characters)",
       "lock_order": 2,
-      "purpose": "Financial mutation inside the durable room transition transaction; room claim precedes characters and participation claims follow them"
+      "purpose": "Financial mutation inside the durable room transition transaction; room claim precedes characters and participation claims follow them. The entry check reads run enrollment under this lock, which run admission also takes"
     },
     {
       "module": "pvp",
@@ -172,13 +172,6 @@
       "lock_mode": "SELECT ... FOR UPDATE (ascending ID for multiple characters)",
       "lock_order": 2,
       "purpose": "Financial mutation inside the durable room transition transaction; room claim precedes characters and participation claims follow them"
-    },
-    {
-      "module": "pvp",
-      "caller_method": "internal/pvp/settlement.go#Service.settleRewards",
-      "lock_mode": "SELECT ... FOR UPDATE (ascending ID for multiple characters)",
-      "lock_order": 2,
-      "purpose": "Financial and kill_p mutation inside the durable room transition transaction; room claim precedes characters and participation claims follow them"
     },
     {
       "module": "gvg",

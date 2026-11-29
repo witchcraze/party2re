@@ -14,13 +14,7 @@ import (
 )
 
 type captureEngine struct {
-	lastReq   corebattle.PartyBattleRequest
-	heldPrize int
-}
-
-func (c *captureEngine) HoldPrize(_ context.Context, _, _ string, amount int) error {
-	c.heldPrize += amount
-	return nil
+	lastReq corebattle.PartyBattleRequest
 }
 
 func (c *captureEngine) ResolvePartyBattle(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
@@ -62,108 +56,6 @@ func setupEquippedCharacter(ctx context.Context, charRepo *mockCharRepo, invRepo
 	equip.Slots[coreitem.SlotMainHand] = sword.ID
 	equip.Slots[coreitem.SlotBody] = armor.ID
 	_ = equipRepo.Save(ctx, equip)
-}
-
-func TestCombatWiring_PvPEquippedParticipant(t *testing.T) {
-	ctx := context.Background()
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	equipRepo := newMockEquipRepo()
-
-	setupEquippedCharacter(ctx, charRepo, invRepo, equipRepo, "char-pvp", 30, 20, 25)
-
-	battleAdapter := battle.NewService(
-		battle.WithCharacterRepository(charRepo),
-		battle.WithInventoryRepository(invRepo),
-		battle.WithEquipmentRepository(equipRepo),
-	)
-
-	capture := &captureEngine{}
-	roomRepo := pvp.NewMemoryRoomRepository()
-	pvpService, err := pvp.NewService(
-		roomRepo,
-		charRepo,
-		capture,
-		pvp.WithParticipantBuilder(battleAdapter),
-		pvp.WithPrizeRemitter(capture),
-		pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
-	)
-	if err != nil {
-		t.Fatalf("NewService failed: %v", err)
-	}
-
-	detail, err := pvpService.CreateRoom(ctx, "char-pvp", pvp.CreateRoomRequest{
-		Name:       "PvPTestRoom",
-		MaxMembers: 2,
-		Bet:        100,
-		TargetWins: 1,
-	})
-	if err != nil {
-		t.Fatalf("CreateRoom failed: %v", err)
-	}
-
-	// Add opponent
-	opp := corecharacter.Character{
-		ID:    "char-opp",
-		Name:  "対戦相手",
-		Money: 1000,
-		Stats: corecharacter.Stats{
-			HP: 100, MaxHP: 100, Attack: 20, Defense: 10,
-		},
-	}
-	_ = charRepo.Update(ctx, opp)
-	_, err = pvpService.JoinRoom(ctx, "char-opp", detail.Room.ID, "")
-	if err != nil {
-		t.Fatalf("JoinRoom failed: %v", err)
-	}
-
-	_, _ = pvpService.SelectTeam(ctx, "char-pvp", detail.Room.ID, pvp.ColorRed)
-	_, _ = pvpService.SelectTeam(ctx, "char-opp", detail.Room.ID, pvp.ColorBlue)
-
-	_, err = pvpService.StartMatch(ctx, "char-pvp", detail.Room.ID)
-	if err != nil {
-		t.Fatalf("StartMatch failed: %v", err)
-	}
-
-	_, err = pvpService.AdvanceRound(ctx, "char-pvp", detail.Room.ID)
-	if err != nil {
-		t.Fatalf("AdvanceRound failed: %v", err)
-	}
-	if capture.heldPrize != 200 {
-		t.Fatalf("held prize=%d, want 200", capture.heldPrize)
-	}
-
-	// Verify that participant passed into engine had equipped stats (atk: 30+14=44, def: 20+24=44, agi: 25-9-8=8)
-	var pvpPart *corebattle.Participant
-	for i := range capture.lastReq.Allies {
-		if capture.lastReq.Allies[i].ID == "char-pvp" {
-			pvpPart = &capture.lastReq.Allies[i]
-			break
-		}
-	}
-	if pvpPart == nil {
-		for i := range capture.lastReq.Enemies {
-			if capture.lastReq.Enemies[i].ID == "char-pvp" {
-				pvpPart = &capture.lastReq.Enemies[i]
-				break
-			}
-		}
-	}
-	if pvpPart == nil {
-		t.Fatalf("char-pvp participant not found in battle request")
-	}
-	if pvpPart.Attack != 44 {
-		t.Errorf("pvpPart.Attack = %d, want 44 (equipped weapon-08)", pvpPart.Attack)
-	}
-	if pvpPart.Defense != 44 {
-		t.Errorf("pvpPart.Defense = %d, want 44 (equipped armor-07)", pvpPart.Defense)
-	}
-	if pvpPart.Agility != 8 {
-		t.Errorf("pvpPart.Agility = %d, want 8 (agility modified by weight)", pvpPart.Agility)
-	}
-	if pvpPart.TeamID != pvp.ColorRed {
-		t.Errorf("pvpPart.TeamID = %s, want %s", pvpPart.TeamID, pvp.ColorRed)
-	}
 }
 
 func TestCombatWiring_EquippedParticipantWithCurrentHP_AndGuild(t *testing.T) {

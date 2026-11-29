@@ -122,11 +122,25 @@ type Service struct {
 	txProvider         TransactionProvider
 	exitClaims         ExitClaimRepository
 	postExitHook       PostExitHook
+	entryCheck         func(context.Context, string) error
 }
 
 // SetPostExitHook configures the post-exit hook after service construction.
 func (s *Service) SetPostExitHook(hook PostExitHook) {
 	s.postExitHook = hook
+}
+
+// SetEntryCheck rejects a character enrolled in another activity, such as a run-host match.
+func (s *Service) SetEntryCheck(check func(context.Context, string) error) { s.entryCheck = check }
+
+func (s *Service) checkEntry(ctx context.Context, charID string) error {
+	if s.entryCheck == nil {
+		return nil
+	}
+	if err := s.entryCheck(ctx, charID); err != nil {
+		return errors.Join(ErrAlreadyInRoom, err)
+	}
+	return nil
 }
 
 // NewService constructs a new GvG service.
@@ -178,6 +192,9 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 	}
 	if char.Tired >= 100 {
 		return RoomDetail{}, ErrCharacterExhausted
+	}
+	if err := s.checkEntry(ctx, creatorCharID); err != nil {
+		return RoomDetail{}, err
 	}
 
 	// Creator must belong to a non-friendly guild
@@ -307,6 +324,9 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 		}
 		if char.Tired >= 100 {
 			return ErrCharacterExhausted
+		}
+		if err := s.checkEntry(lockedCtx, charID); err != nil {
+			return err
 		}
 
 		g, _, err := s.guilds.GetGuildByCharacter(lockedCtx, charID)

@@ -9,7 +9,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-// LeaveRoom departs a live PvP room (@にげる) across recruiting, in-progress, and completed phases.
+// LeaveRoom departs a round-0 PvP lobby (@にげる).
 // The result carries the standing Tavern delivery settled by this call; replays carry none.
 func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID string) (LeaveResult, error) {
 	var result LeaveResult
@@ -66,102 +66,35 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 		}
 		hasRemaining := removeMemberAndTransferLeader(&detail, characterID, departing.IsLeader)
 
-		switch detail.Room.Status {
-		case StatusRecruiting:
-			refundAmount := 0
-			if detail.Room.Round == 0 {
-				refundAmount = detail.Room.Bet
-			}
-			kind := "disband"
-			if hasRemaining {
-				kind = "leave"
-				detail.Room.PrizePool -= refundAmount
-				if detail.Room.PrizePool < 0 {
-					detail.Room.PrizePool = 0
-				}
-			} else {
-				detail.Room.Status = StatusDisbanded
-				detail.Room.PrizePool = 0
-			}
-			detail.Room.UpdatedAt = now
-			detail.Room.LastActivityAt = now
-			return s.commitTransition(lockedCtx, Transition{
-				Kind:           kind,
-				ActorID:        characterID,
-				Detail:         detail,
-				RemovedIDs:     []string{char.ID},
-				LastActivityAt: now,
-			}, func(txCtx context.Context) error {
-				if err := s.refundMembers(txCtx, []string{char.ID}, refundAmount); err != nil {
-					return err
-				}
-				delivery, err := s.applyExitSideEffects(txCtx, char.ID, detail.Room.Round, departing)
-				result = LeaveResult{RefundedBet: refundAmount, Delivery: delivery}
-				return err
-			})
-
-		case StatusInProgress:
-			kind := "forfeit"
-			forfeitedPool := 0
-			var pendingKills map[string]int
-			if hasRemaining {
-				kind = "leave"
-			} else {
-				forfeitedPool = detail.Room.PrizePool
-				detail.Room.Status = StatusDisbanded
-				detail.Room.PrizePool = 0
-				pendingKills = cloneIntMap(detail.Room.PendingPvPKills)
-				detail.Room.PendingPvPKills = nil
-			}
-			detail.Room.UpdatedAt = now
-			detail.Room.LastActivityAt = now
-			return s.commitTransition(lockedCtx, Transition{
-				Kind:           kind,
-				ActorID:        characterID,
-				Detail:         detail,
-				RemovedIDs:     []string{char.ID},
-				ForfeitedPool:  forfeitedPool,
-				LastActivityAt: now,
-			}, func(txCtx context.Context) error {
-				if err := s.lockExitCharacters(txCtx, char.ID, pendingKills); err != nil {
-					return err
-				}
-				if err := s.settleRewards(txCtx, nil, "", 0, pendingKills); err != nil {
-					return err
-				}
-				delivery, err := s.applyExitSideEffects(txCtx, char.ID, detail.Room.Round, departing)
-				result.Delivery = delivery
-				return err
-			})
-
-		case StatusCompleted:
-			kind := "disband"
-			var preservedResult *RoundResolution
-			if hasRemaining {
-				kind = "leave"
-				preservedResult = last.Result
-			} else {
-				detail.Room.Status = StatusDisbanded
-			}
-			detail.Room.UpdatedAt = now
-			detail.Room.LastActivityAt = now
-			return s.commitTransition(lockedCtx, Transition{
-				Kind:           kind,
-				ActorID:        characterID,
-				Detail:         detail,
-				RemovedIDs:     []string{char.ID},
-				Result:         preservedResult,
-				ForfeitedPool:  last.ForfeitedPool,
-				LastActivityAt: now,
-			}, func(txCtx context.Context) error {
-				delivery, err := s.applyExitSideEffects(txCtx, char.ID, detail.Room.Round, departing)
-				result.Delivery = delivery
-				return err
-			})
-
-		default:
+		if detail.Room.Status != StatusRecruiting {
 			return s.repo.DeleteCharacterRoom(lockedCtx, char.ID, roomID)
 		}
+		// A lobby departure refunds the bet (_battle.cgi:1229–1233).
+		refundAmount := detail.Room.Bet
+		kind := "disband"
+		if hasRemaining {
+			kind = "leave"
+			detail.Room.PrizePool = max(0, detail.Room.PrizePool-refundAmount)
+		} else {
+			detail.Room.Status = StatusDisbanded
+			detail.Room.PrizePool = 0
+		}
+		detail.Room.UpdatedAt = now
+		detail.Room.LastActivityAt = now
+		return s.commitTransition(lockedCtx, Transition{
+			Kind:           kind,
+			ActorID:        characterID,
+			Detail:         detail,
+			RemovedIDs:     []string{char.ID},
+			LastActivityAt: now,
+		}, func(txCtx context.Context) error {
+			if err := s.refundMembers(txCtx, []string{char.ID}, refundAmount); err != nil {
+				return err
+			}
+			delivery, err := s.applyExitSideEffects(txCtx, char.ID, departing)
+			result = LeaveResult{RefundedBet: refundAmount, Delivery: delivery}
+			return err
+		})
 	})
 	if err != nil {
 		return LeaveResult{}, err
@@ -244,30 +177,10 @@ func kickResultFromDetail(detail RoomDetail, leaderID string) KickResult {
 	return KickResult{RoomName: detail.Room.Name, LeaderName: leaderName}
 }
 
-func (s *Service) lockExitCharacters(ctx context.Context, charID string, pendingKills map[string]int) error {
-	if len(pendingKills) == 0 {
-		return nil
-	}
-	ids := []string{charID}
-	for id, count := range pendingKills {
-		if id != "" && count > 0 {
-			ids = append(ids, id)
-		}
-	}
-	sortedIDs := sortCharacterIDs(ids)
-	if len(sortedIDs) <= 1 {
-		return nil
-	}
-	for _, id := range sortedIDs {
-		if _, err := s.characters.FindByIDForUpdate(ctx, id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *Service) applyExitSideEffects(ctx context.Context, charID string, round int, departing RoomMember) (*DeliveryOutcome, error) {
-	exitFatigue := round*3 + 1
+// applyExitSideEffects is にげる's exit for round 0: fatigue round×3+1 and
+// the exit item bonuses (_battle.cgi:1184–1375).
+func (s *Service) applyExitSideEffects(ctx context.Context, charID string, departing RoomMember) (*DeliveryOutcome, error) {
+	const exitFatigue = 1
 	if s.settler == nil {
 		char, err := s.characters.FindByIDForUpdate(ctx, charID)
 		if err != nil {
@@ -287,20 +200,14 @@ func (s *Service) applyExitSideEffects(ctx context.Context, charID string, round
 		if departing.MP != nil {
 			remMP = map[string]int{charID: *departing.MP}
 		}
-		var consumed map[string][]corebattle.ConsumedItem
-		if len(departing.ConsumedItems) > 0 {
-			consumed = map[string][]corebattle.ConsumedItem{charID: departing.ConsumedItems}
-		}
 		req := battle.ApplyPostBattleRequest{
 			CharacterIDs:          []string{charID},
 			PreserveEarnedRewards: true,
 			RecipientRewards:      map[string]corebattle.Reward{charID: {}},
 			ExitFatigue:           exitFatigue,
-			ExitBonusRounds:       round,
 			BattleResult: corebattle.PartyBattleResult{
-				RemainingHP:   map[string]int{charID: departing.HP},
-				RemainingMP:   remMP,
-				ConsumedItems: consumed,
+				RemainingHP: map[string]int{charID: departing.HP},
+				RemainingMP: remMP,
 			},
 		}
 		if _, err := s.settler.ApplyPostBattleResult(ctx, req); err != nil {

@@ -13,7 +13,7 @@ func TestActivityAuthorityAndContinuationGates(t *testing.T) {
 	s, store, readers, _ := navigationFixture(t)
 	ctx := readers.ctx
 	store.selection = Selection{Destination: "bank"}
-	activity := Activity{Kind: "pvp", ID: "room", Role: "leader", Phase: "in_progress", Actions: []string{"pvp_advance"}}
+	activity := Activity{Kind: "pvp", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"pvp_kick"}}
 	s.readActivities = func(got context.Context, owner, actor string) ([]Activity, error) {
 		if got != ctx || owner != "owner" || actor != "hero" {
 			t.Fatal("lost owned identity/context")
@@ -24,14 +24,14 @@ func TestActivityAuthorityAndContinuationGates(t *testing.T) {
 	if err != nil || r.Snapshot.LocationID != "pvp" || r.Navigation != nil || store.reads != 0 {
 		t.Fatalf("active authority: %+v %v reads=%d", r, err, store.reads)
 	}
-	if !slices.Contains(r.AvailableActions, "pvp_advance") || slices.Contains(r.AvailableActions, "bank_deposit") || slices.Contains(r.AvailableActions, "pvp_leave") {
+	if !slices.Contains(r.AvailableActions, "pvp_kick") || slices.Contains(r.AvailableActions, "bank_deposit") || slices.Contains(r.AvailableActions, "pvp_leave") {
 		t.Fatalf("role/phase eligibility: %v", r.AvailableActions)
 	}
 	// Unfinished work conflicts with the room; only verified recovery is allowed.
 	readers.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StateProcessing}}
-	activity.Actions = []string{"pvp_advance", "gvg_leave"}
+	activity.Actions = []string{"pvp_kick", "gvg_leave"}
 	r, err = s.Query(ctx, "hero", "owner")
-	if err != nil || r.Snapshot.LocationID != "activity_conflict" || slices.Contains(r.AvailableActions, "pvp_advance") || slices.Contains(r.AvailableActions, "gvg_leave") {
+	if err != nil || r.Snapshot.LocationID != "activity_conflict" || slices.Contains(r.AvailableActions, "pvp_kick") || slices.Contains(r.AvailableActions, "gvg_leave") {
 		t.Fatalf("conflict: %+v %v", r, err)
 	}
 	activity.Kind, activity.Actions = "gvg", []string{"gvg_advance", "gvg_leave"}

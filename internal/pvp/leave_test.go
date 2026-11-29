@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
 
@@ -24,39 +22,6 @@ func (r *recordingSettler) ApplyPostBattleResult(_ context.Context, req battle.A
 	}
 	r.requests = append(r.requests, req)
 	return battle.ApplyPostBattleResponse{}, nil
-}
-
-type statefulParticipantMock struct {
-	calls []struct {
-		id       string
-		hp       int
-		mp       *int
-		consumed []corebattle.ConsumedItem
-	}
-}
-
-func (m *statefulParticipantMock) BuildParticipantWithCurrentHP(_ context.Context, characterID string, currentHP int) (corebattle.Participant, error) {
-	return corebattle.MustNewParticipant(characterID, currentHP, 20, 10), nil
-}
-
-func (m *statefulParticipantMock) BuildBattleMaxima(_ context.Context, char corecharacter.Character) (int, int, error) {
-	return char.Stats.MaxHP, char.Stats.MaxMP, nil
-}
-
-func (m *statefulParticipantMock) BuildParticipantWithState(_ context.Context, characterID string, hp int, mp *int, consumed []corebattle.ConsumedItem) (corebattle.Participant, error) {
-	m.calls = append(m.calls, struct {
-		id       string
-		hp       int
-		mp       *int
-		consumed []corebattle.ConsumedItem
-	}{characterID, hp, mp, slices.Clone(consumed)})
-	p := corebattle.MustNewParticipant(characterID, hp, 20, 10)
-	p.MaxHP = 100
-	p.MaxMP = 50
-	if mp != nil {
-		p.MP = *mp
-	}
-	return p, nil
 }
 
 type recordingActionWait struct {
@@ -103,14 +68,6 @@ func (r *failingRoomRepo) DeleteCharacterRoom(ctx context.Context, characterID, 
 	return r.RoomRepository.DeleteCharacterRoom(ctx, characterID, roomID)
 }
 
-type leaveScriptedBattleEngine struct {
-	fn func(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error)
-}
-
-func (e leaveScriptedBattleEngine) ResolvePartyBattle(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-	return e.fn(req)
-}
-
 func TestPvPLeaveSideEffects(t *testing.T) {
 	ctx := context.Background()
 
@@ -120,7 +77,7 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		settler := &recordingSettler{}
 		var hookCalls []string
 		svc, err := pvp.NewService(
-			roomRepo, charRepo, mockBattleEngine{},
+			roomRepo, charRepo,
 			pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithPostExitHook(func(_ context.Context, characterID string) (*pvp.DeliveryOutcome, error) {
@@ -165,93 +122,6 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		}
 	})
 
-	t.Run("multi-round consumed items and final-round 0 HP copyback reach LeaveRoom", func(t *testing.T) {
-		charRepo := newMockCharRepo()
-		roomRepo := pvp.NewMemoryRoomRepository()
-		builder := &statefulParticipantMock{}
-		settler := &recordingSettler{}
-		roundCalls := 0
-		engine := leaveScriptedBattleEngine{fn: func(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-			roundCalls++
-			if roundCalls == 1 {
-				return corebattle.PartyBattleResult{
-					Outcome:     corebattle.OutcomeDraw,
-					RemainingHP: map[string]int{"c1": 50, "c2": 60},
-					RemainingMP: map[string]int{"c1": 15, "c2": 20},
-					ConsumedItems: map[string][]corebattle.ConsumedItem{
-						"c1": {{ID: "item-101", Quantity: 1}},
-					},
-				}, nil
-			}
-			return corebattle.PartyBattleResult{
-				Outcome:     corebattle.OutcomeWin,
-				RemainingHP: map[string]int{"c1": 70, "c2": 0},
-				RemainingMP: map[string]int{"c1": 10, "c2": 5},
-			}, nil
-		}}
-		svc, err := pvp.NewService(
-			roomRepo, charRepo, engine,
-			pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
-			pvp.WithParticipantBuilder(builder),
-			pvp.WithPostBattleSettler(settler),
-			pvp.WithPrizeRemitter(charRepo),
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-		c1 := createTestCharacter("c1", "Alice", 500)
-		c1.Stats.MP, c1.Stats.MaxMP = 30, 50
-		c2 := createTestCharacter("c2", "Bob", 500)
-		c2.Stats.MP, c2.Stats.MaxMP = 40, 50
-		charRepo.add(c1)
-		charRepo.add(c2)
-
-		room, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "Multi", Bet: 50, TargetWins: 1})
-		_, _ = svc.JoinRoom(ctx, c2.ID, room.Room.ID, "")
-		_, _ = svc.SelectTeam(ctx, c1.ID, room.Room.ID, pvp.ColorRed)
-		_, _ = svc.SelectTeam(ctx, c2.ID, room.Room.ID, pvp.ColorBlue)
-		_, _ = svc.StartMatch(ctx, c1.ID, room.Room.ID)
-
-		if _, err := svc.AdvanceRound(ctx, c1.ID, room.Room.ID); err != nil {
-			t.Fatalf("round 1 draw: %v", err)
-		}
-		res2, err := svc.AdvanceRound(ctx, c1.ID, room.Room.ID)
-		if err != nil {
-			t.Fatalf("round 2 win: %v", err)
-		}
-		if !res2.MatchCompleted {
-			t.Fatalf("expected match completed on round 2")
-		}
-		// Round 2 builder call for c1 must see round 1 consumed items.
-		var sawRound2Consumed bool
-		for _, call := range builder.calls {
-			if call.id == "c1" && len(call.consumed) == 1 && call.consumed[0].ID == "item-101" {
-				sawRound2Consumed = true
-			}
-		}
-		if !sawRound2Consumed {
-			t.Fatalf("expected round 2 builder to receive c1 consumed items, got %+v", builder.calls)
-		}
-
-		if res, err := svc.LeaveRoom(ctx, c1.ID, room.Room.ID); err != nil || res.RefundedBet != 0 {
-			t.Fatalf("c1 LeaveRoom = %+v, %v; want no refund after the start", res, err)
-		}
-		if _, err := svc.LeaveRoom(ctx, c2.ID, room.Room.ID); err != nil {
-			t.Fatalf("c2 LeaveRoom: %v", err)
-		}
-		if len(settler.requests) != 2 {
-			t.Fatalf("settler calls = %d, want 2", len(settler.requests))
-		}
-		r1 := settler.requests[0]
-		if r1.ExitFatigue != 7 || r1.ExitBonusRounds != 2 || r1.BattleResult.RemainingHP["c1"] != 70 || r1.BattleResult.RemainingMP["c1"] != 10 || len(r1.BattleResult.ConsumedItems["c1"]) != 1 {
-			t.Fatalf("unexpected c1 exit settler request: %+v", r1)
-		}
-		r2 := settler.requests[1]
-		if r2.ExitFatigue != 7 || r2.ExitBonusRounds != 2 || r2.BattleResult.RemainingHP["c2"] != 0 || r2.BattleResult.RemainingMP["c2"] != 5 {
-			t.Fatalf("unexpected c2 exit settler request: %+v", r2)
-		}
-	})
-
 	t.Run("timeout and missing-room abandon do not apply exit fatigue or hooks", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
 		charRepo := newMockCharRepo()
@@ -260,7 +130,7 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		hookCalls := 0
 		timers := &stubTimerService{}
 		svc, err := pvp.NewService(
-			roomRepo, charRepo, mockBattleEngine{},
+			roomRepo, charRepo,
 			pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithPostExitHook(func(context.Context, string) (*pvp.DeliveryOutcome, error) { hookCalls++; return nil, nil }),
@@ -305,7 +175,7 @@ func TestPvPKickMember(t *testing.T) {
 		waits := &recordingActionWait{}
 		hookCalls := 0
 		svc, err := pvp.NewService(
-			roomRepo, charRepo, mockBattleEngine{},
+			roomRepo, charRepo,
 			pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithPostExitHook(func(context.Context, string) (*pvp.DeliveryOutcome, error) { hookCalls++; return nil, nil }),
@@ -368,30 +238,11 @@ func TestPvPKickMember(t *testing.T) {
 		}
 	})
 
-	t.Run("cannot kick after match start", func(t *testing.T) {
-		charRepo := newMockCharRepo()
-		roomRepo := pvp.NewMemoryRoomRepository()
-		svc, _ := pvp.NewService(roomRepo, charRepo, mockBattleEngine{}, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
-		c1 := createTestCharacter("c1", "Alice", 500)
-		c2 := createTestCharacter("c2", "Bob", 500)
-		charRepo.add(c1)
-		charRepo.add(c2)
-		room, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "Started", Bet: 50})
-		_, _ = svc.JoinRoom(ctx, c2.ID, room.Room.ID, "")
-		_, _ = svc.SelectTeam(ctx, c1.ID, room.Room.ID, pvp.ColorRed)
-		_, _ = svc.SelectTeam(ctx, c2.ID, room.Room.ID, pvp.ColorBlue)
-		_, _ = svc.StartMatch(ctx, c1.ID, room.Room.ID)
-
-		if _, err := svc.KickMember(ctx, room.Room.ID, c1.ID, c2.ID); !errors.Is(err, pvp.ErrMatchAlreadyStarted) {
-			t.Fatalf("post-start kick = %v, want ErrMatchAlreadyStarted", err)
-		}
-	})
-
 	t.Run("kick retry after a pending wait failure replays the target name", func(t *testing.T) {
 		charRepo := newMockCharRepo()
 		waits := &recordingActionWait{err: errors.New("wait store down")}
 		svc, _ := pvp.NewService(
-			pvp.NewMemoryRoomRepository(), charRepo, mockBattleEngine{},
+			pvp.NewMemoryRoomRepository(), charRepo,
 			pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
 			pvp.WithActionWait(waits),
 		)
@@ -418,7 +269,7 @@ func TestPvPKickMember(t *testing.T) {
 		rooms := &failingRoomRepo{RoomRepository: baseRooms}
 		waits := &recordingActionWait{err: errors.New("wait store down")}
 		svc, _ := pvp.NewService(
-			rooms, charRepo, mockBattleEngine{},
+			rooms, charRepo,
 			pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
 			pvp.WithActionWait(waits),
 			pvp.WithClock(func() time.Time { return now }),

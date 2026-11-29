@@ -36,7 +36,7 @@ func TestPvPRecoveryClearsContextAndRescueActivity(t *testing.T) {
 		"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Money: 100, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 	}}
 	rooms := pvp.NewMemoryRoomRepository()
-	service, err := pvp.NewService(rooms, chars, &struct{ pvp.BattleEngine }{}, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	service, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}

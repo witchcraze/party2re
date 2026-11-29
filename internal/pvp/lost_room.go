@@ -6,7 +6,7 @@ import (
 
 // abandonLostRoom follows legacy missing-file recovery: release membership without a refund.
 func (s *Service) abandonLostRoom(ctx context.Context, characterID string, last Transition) error {
-	if last.Version == 0 || (last.Detail.Room.Status != StatusRecruiting && last.Detail.Room.Status != StatusInProgress && last.Detail.Room.Status != StatusCompleted) {
+	if last.Version == 0 || last.Detail.Room.Status != StatusRecruiting {
 		return ErrRoomNotFound
 	}
 	found := false

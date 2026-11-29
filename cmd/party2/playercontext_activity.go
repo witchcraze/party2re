@@ -43,8 +43,11 @@ type casinoActivityReader interface {
 
 type contextActivityReaders struct {
 	normal interface {
-		ObserveRun(context.Context, string, string) (*runhost.Observation, error)
 		HasActiveRun(context.Context, string) (bool, error)
+	}
+	// runs observes the actor's run of any routed kind as the run activity.
+	runs interface {
+		ObserveRun(context.Context, string, string) (*runhost.Observation, error)
 	}
 	party     partyActivityReader
 	pvp       pvpActivityReader
@@ -55,7 +58,7 @@ type contextActivityReaders struct {
 }
 
 func newContextActivityReaders(cmbt *cmbtServices, misc *miscServices) contextActivityReaders {
-	return contextActivityReaders{party: cmbt.party, pvp: cmbt.pvp, gvg: cmbt.gvg, dungeon: cmbt.dungeon, challenge: cmbt.challenge, casino: misc.casino, normal: cmbt.normal}
+	return contextActivityReaders{party: cmbt.party, pvp: cmbt.pvp, gvg: cmbt.gvg, dungeon: cmbt.dungeon, challenge: cmbt.challenge, casino: misc.casino, normal: cmbt.normal, runs: cmbt.runHosts()}
 }
 
 // ActivityKinds adapts the context observation to rescue's activity port.
@@ -77,10 +80,10 @@ type pvpPendingPenaltyReader interface {
 
 func (r contextActivityReaders) read(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 	facts := []playercontext.Activity{}
-	if r.normal != nil {
-		run, err := r.normal.ObserveRun(ctx, owner, actor)
+	if r.runs != nil {
+		run, err := r.runs.ObserveRun(ctx, owner, actor)
 		if err != nil {
-			return nil, fmt.Errorf("normal adventure activity: %w", err)
+			return nil, fmt.Errorf("run activity: %w", err)
 		}
 		if run != nil {
 			facts = append(facts, runActivity(run))
@@ -121,14 +124,12 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 		if pv.Room.LeaderCharacterID == actor {
 			a.Role = "leader"
 		}
-		if pv.Room.Status == pvp.StatusRecruiting && pv.Room.Round == 0 {
-			a.Actions = append(a.Actions, "pvp_team", "player_inspect", "pvp_invite")
+		if pv.Room.Status == pvp.StatusRecruiting {
+			// かいし is offered to every member; only the leader's first one starts (vs_player.cgi:40–41,89–92).
+			a.Actions = append(a.Actions, "pvp_team", "player_inspect", "pvp_invite", "pvp_start")
 			if a.Role == "leader" {
-				a.Actions = append(a.Actions, "pvp_start", "pvp_kick")
+				a.Actions = append(a.Actions, "pvp_kick")
 			}
-		}
-		if a.Role == "leader" && pv.Room.Status == pvp.StatusInProgress {
-			a.Actions = append(a.Actions, "pvp_advance")
 		}
 		facts = append(facts, a)
 	} else {

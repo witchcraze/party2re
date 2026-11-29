@@ -9,7 +9,6 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
-	"github.com/witchcraze/party2re/internal/pvp"
 )
 
 type dungeonStepResultResponse struct {
@@ -66,11 +65,6 @@ func toChallengeRoundResult(result *challenge.RoundResult) *challengeRoundResult
 type challengeCommandResultResponse struct {
 	*challenge.CommandResult
 	Round *challengeRoundResultResponse `json:"round,omitempty"`
-}
-
-type pvpRoundResponse struct {
-	pvp.RoundResolution
-	BattleLog []turnLogResponse `json:"battle_log,omitempty"`
 }
 
 type gvgRoundResponse struct {

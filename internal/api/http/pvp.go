@@ -19,8 +19,6 @@ type PvPService interface {
 	LeaveRoom(ctx context.Context, characterID string, roomID string) (pvp.LeaveResult, error)
 	KickMember(ctx context.Context, roomID string, leaderID string, targetID string) (pvp.KickResult, error)
 	SelectTeam(ctx context.Context, characterID string, roomID string, teamColor string) (pvp.RoomDetail, error)
-	StartMatch(ctx context.Context, leaderID string, roomID string) (pvp.RoomDetail, error)
-	AdvanceRound(ctx context.Context, leaderID string, roomID string) (pvp.RoundResolution, error)
 }
 
 // WithPvP configures the pvp service for the Handler.
@@ -241,76 +239,5 @@ func (h *Handler) handleSelectPvPTeam(w http.ResponseWriter, r *http.Request) {
 		}
 
 		writeJSON(w, http.StatusOK, detail)
-	})
-}
-
-func (h *Handler) handleStartPvPMatch(w http.ResponseWriter, r *http.Request) {
-	if h.pvp == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("pvp service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	roomID := r.PathValue("room_id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		detail, err := h.pvp.StartMatch(r.Context(), char.ID, roomID)
-		if err != nil {
-			if errors.Is(err, pvp.ErrRoomNotFound) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			if errors.Is(err, pvp.ErrRoomInactive) {
-				writeError(w, http.StatusConflict, err)
-				return
-			}
-			if errors.Is(err, pvp.ErrNotRoomLeader) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, pvp.ErrMatchAlreadyStarted) || errors.Is(err, pvp.ErrNotEnoughParticipants) ||
-				errors.Is(err, pvp.ErrTeamsNotConfigured) || errors.Is(err, pvp.ErrNeedAtLeastTwoTeams) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, detail)
-	})
-}
-
-func (h *Handler) handleAdvancePvPRound(w http.ResponseWriter, r *http.Request) {
-	if h.pvp == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("pvp service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	roomID := r.PathValue("room_id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		res, err := h.pvp.AdvanceRound(r.Context(), char.ID, roomID)
-		if err != nil {
-			if errors.Is(err, pvp.ErrRoomNotFound) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			if errors.Is(err, pvp.ErrRoomInactive) {
-				writeError(w, http.StatusConflict, err)
-				return
-			}
-			if errors.Is(err, pvp.ErrNotRoomLeader) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, pvp.ErrMatchNotInProgress) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, pvpRoundResponse{RoundResolution: res, BattleLog: toTurnLogs(res.BattleLog)})
 	})
 }

@@ -42,7 +42,7 @@ func TestPublicActivityReaders(t *testing.T) {
 			r.party = &activityFixtures{party: party.Party{ID: "private", Status: party.StatusRecruiting}, member: party.Member{CharacterID: "hero", PartyID: "private"}}
 		}, true},
 		{"pvp room", func(r *contextActivityReaders) {
-			r.pvp = &pvpActivityFixture{room: pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "private", Status: pvp.StatusInProgress}, Members: []pvp.RoomMember{{CharacterID: "hero"}}}}
+			r.pvp = &pvpActivityFixture{room: pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "private", Status: pvp.StatusRecruiting}, Members: []pvp.RoomMember{{CharacterID: "hero"}}}}
 		}, true},
 		{"pvp claim after room loss", func(r *contextActivityReaders) { r.pvp = &pvpActivityFixture{claim: "private"} }, true},
 		{"gvg room", func(r *contextActivityReaders) {

@@ -5,7 +5,7 @@ is in [the database rules](../../.agents/rules/05-database-and-caching.md).
 
 ## Candidate C: Ephemeral Turn & Session Lobby
 
-Valkey owns live Party lobbies and PvP, GvG, and Casino rooms. Durable
+Valkey owns live Party and PvP lobbies and GvG and Casino rooms. Durable
 `casino_accounts` stays in SQL. Listing rooms can read every entry in the
 activity index. See the [Valkey key inventory](valkey-keyspace.md#current-key-inventory)
 for keys, lifetimes, and coordination locks.
@@ -31,11 +31,11 @@ wake recovery).
 
 ### PvP financial publication
 
-PvP keeps live teams and rounds in Valkey. SQL (`pvp_room_transitions` and
-`pvp_character_claims`) is the durable boundary for financial mutations, versioned
-room-activity transitions (`last_activity_at`), final match/forfeiture outcomes,
-active participation claims (including unleft `completed` rooms until departure or
-timeout), and timeout sleep obligations. A unique character claim rolls back
+PvP keeps round-0 lobbies in Valkey; the first `かいし` hands the match to the
+[run host](#run-host-durable-command-boundary-1325). SQL (`pvp_room_transitions` and
+`pvp_character_claims`) is the durable boundary for lobby financial mutations, versioned
+room-activity transitions (`last_activity_at`), forfeiture outcomes, active
+participation claims and timeout sleep obligations. A unique character claim rolls back
 competing admission in one transaction, `disbanded` rooms reject further
 transitions, and financial versions reject stale cached snapshots.
 
@@ -50,17 +50,9 @@ already-departed claims and commits/publishes inactivity timeout cleanup for the
 remaining roster. Removed claims remain reserved until room, reverse-mapping, and
 any timeout sleep-timer writes succeed.
 
-Final round retries return the stored result until timeout. Other pending
-transitions (team selection, match start, non-final round) return their stored
-result only to the call whose room lock recovers the publication. `advance`
-carries no round or request identity: after another operation, even a rejected
-`CreateRoom`, publishes the round, or after a published success response is lost,
-resending `advance` resolves the next round. GET room never recovers publication,
-so a client with an unknown outcome resends only while `round` is unchanged; this
-narrows the window but does not close it. Per
-[#1867](https://github.com/witchcraze/party2re/issues/1867),
-[#2736](https://github.com/witchcraze/party2re/issues/2736) replaces this engine
-with run-host commands carrying actor receipts instead of fixing it.
+A pending team selection or kick returns its stored result only to the call
+whose room lock recovers the publication; the handoff is retried through the
+run host's admission receipt.
 
 These SQL records have no automatic expiry. Valkey connectivity failures always
 propagate without settling or penalizing. For a published room missing before
