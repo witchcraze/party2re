@@ -24,8 +24,7 @@ func TestTreatmentMischiefInertAdmissionAndWholeActionRejection(t *testing.T) {
 					if entry.ID == "job-50-entry-6" {
 						continue
 					}
-					c.Reset = func(string) error { t.Fatal("reset during admission"); return nil }
-					c.Defeat = func(string) error { t.Fatal("defeat during admission"); return nil }
+					c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat during admission"); return nil })
 					c.Status.Defeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 						t.Fatal("reward during admission")
 						return nil

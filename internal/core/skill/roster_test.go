@@ -16,7 +16,7 @@ func rosterRegistryFixture() (corebattle.LifetimeState, corebattle.RosterContext
 		{Participant: corebattle.Participant{ID: "self", TeamID: "party", HP: 50, MaxHP: 100, Attack: 10, Gear: &corebattle.BattleGearStats{}}, Jobs: corebattle.BattleJobs{JobID: "job-60", OldJobID: "job-59"}, Hit: 95, Tension: 1},
 		{Participant: corebattle.Participant{ID: "enemy", TeamID: "npc", HP: 1000, MaxHP: 1000, Gear: &corebattle.BattleGearStats{}}, NPC: true, Hit: 95, Tension: 1},
 	}}
-	c := corebattle.RosterContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}, RequesterLevel: &level}, GuaranteedHit: true, Defeat: func(string) error { return nil }}, EnemyTeamID: "npc"}
+	c := corebattle.RosterContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}, RequesterLevel: &level}, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{})}, EnemyTeamID: "npc"}
 	d := BattleDefinitions{RosterSkills: map[string]bool{}, Invocations: corebattle.CallbackCatalog{JobTables: map[int]corebattle.CallbackTable{}, Entries: map[string]corebattle.CallbackDefinition{}}}
 	return s, c, d
 }

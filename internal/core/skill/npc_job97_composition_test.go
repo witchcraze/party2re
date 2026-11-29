@@ -35,16 +35,18 @@ func TestNPC97RepeatedCountDeathAndPerHitAttack(t *testing.T) {
 		if c.DamageCalls != 0 {
 			t.Fatal(c)
 		}
-		// A defeat hook may update actor AT; subsequent hits read it anew.
+		// A revived target keeps receiving the remaining hits.
 		s, c, d = npc97Fixture()
 		s.Actors[1].HP = 1
-		c.Defeat = func(string) error { s.Actors[0].Attack = 200; s.Actors[1].HP = 1000; return nil }
+		s.Actors[1].Abilities, s.Actors[1].MP, s.Actors[1].MaxMP = []string{"pharaoh"}, 100, 100
+		c.Defeat = nativeDefeatContext(c.TargetContext)
 		executeNPC97(t, &s, c, d, pos, nil, 0, 0, 0, 0, 0, 0, 0)
-		laterDamage := 76
+		// Revival resets enemy DF to base 30: floor((85×.5−9)×.9)=30, floor((90×.5−9)×.9)=32.
+		laterDamage := 30
 		if pos == 1 {
-			laterDamage = 81
+			laterDamage = 32
 		}
-		if s.Actors[1].HP != 1000-2*laterDamage {
+		if s.Actors[1].HP != 999-2*laterDamage {
 			t.Fatal(s.Actors, c)
 		}
 	}

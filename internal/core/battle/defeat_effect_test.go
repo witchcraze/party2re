@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestNativeDefeatResetFinalStrikeAndAsymmetricInheritance(t *testing.T) {
+func TestDefeatResetFinalStrikeAndAsymmetricInheritance(t *testing.T) {
 	for _, dying := range []string{"self", "enemy"} {
 		s, c := statusFixture()
 		if dying == "self" {
@@ -49,7 +49,7 @@ func TestNativeDefeatResetFinalStrikeAndAsymmetricInheritance(t *testing.T) {
 	}
 }
 
-func TestNativeDefeatRevivalOrderConsumptionAndSecondCurseDeath(t *testing.T) {
+func TestDefeatRevivalOrderConsumptionAndSecondCurseDeath(t *testing.T) {
 	for _, tc := range []struct {
 		name, accessory string
 		tmp             TemporaryEffect

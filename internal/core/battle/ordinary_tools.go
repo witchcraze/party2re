@@ -227,7 +227,7 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 				}
 			}
 		case "tool-248":
-			defer s.bindNativeDamage(&c.DamageContext, c.Death, rng)()
+			defer bindDamageDefeat(&c.DamageContext, c.Death)()
 			if err := s.applyProjectile(&c.DamageContext, c.Death, c.toolTarget(), toolProjectile, rng); err != nil {
 				return err
 			}

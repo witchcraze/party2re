@@ -44,11 +44,12 @@ func TestNPCStatusDamageReturnAndArmedClaw(t *testing.T) {
 				draws = nil
 			case "lethal":
 				s.Actors[1].HP = 1
-				c.Defeat = func(string) error { return nil }
+				c.Defeat = nativeDefeatContext(c.TargetContext)
 			case "revived":
 				s.Actors[1].HP = 1
-				c.Defeat = func(string) error { s.Actors[1].HP = 300; return nil }
-				draws = append(draws, 0)
+				s.Actors[1].Temporary = corebattle.TemporaryRevival
+				c.Defeat = nativeDefeatContext(c.TargetContext)
+				draws = append(draws, 0, 0) // Revival HP, then the status chance.
 			case "zero-modifier":
 				s.Actors[0].ItemDefinitionIDs = []string{"item-239"}
 				c.DamageCalls = 1

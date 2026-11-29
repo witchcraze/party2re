@@ -19,7 +19,7 @@ func TestLateSongRegistrationAndPureAdmission(t *testing.T) {
 				t.Fatal(err)
 			}
 			original := f
-			c.Defeat = func(string) error { t.Fatal("defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat during admission"); return nil })
 			_, bound := d.Invocations.Entries[entry.ID]
 			_, err = d.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t})
 			if bound != (err == nil) {

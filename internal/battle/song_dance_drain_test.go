@@ -36,7 +36,7 @@ func TestSongDanceDrainUsesReloadedAdapterAttack(t *testing.T) {
 	if loaded.Actors[0].Jobs.JobID != "job-20" || loaded.Actors[0].Jobs.SP != 100 || loaded.Actors[0].BaseStats.Attack != 50 || loaded.Actors[0].Gear == nil {
 		t.Fatal(loaded.Actors[0])
 	}
-	c := corebattle.SongDanceDrainContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}}, GuaranteedHit: true, Defeat: func(string) error { return nil }}}
+	c := corebattle.SongDanceDrainContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}}, GuaranteedHit: true, Defeat: acceptingDefeat(nil)}}
 	var d skill.BattleDefinitions
 	d.RegisterSongDanceDrain(&c)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}

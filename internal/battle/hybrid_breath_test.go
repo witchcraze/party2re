@@ -36,7 +36,7 @@ func TestHybridBreathUsesReloadedAdapterDefense(t *testing.T) {
 	if loaded.Actors[0].Jobs.JobID != "job-44" || loaded.Actors[0].Jobs.SP != 120 || loaded.Actors[0].Gear == nil || loaded.Actors[0].BaseStats.Defense != 80 {
 		t.Fatal(loaded.Actors[0])
 	}
-	c := corebattle.HybridBreathContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}}, GuaranteedHit: true, Defeat: func(string) error { return nil }}}
+	c := corebattle.HybridBreathContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}}, GuaranteedHit: true, Defeat: acceptingDefeat(nil)}}
 	var definitions skill.BattleDefinitions
 	definitions.RegisterHybridBreath(&c)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}

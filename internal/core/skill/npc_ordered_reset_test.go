@@ -206,8 +206,10 @@ func TestNPCOrderedVortexCapAndNoCasterDeathGuard(t *testing.T) {
 	s.Actors = append(s.Actors, other)
 	c.EnemyIDs = append(c.EnemyIDs, "other")
 	s.Actors[0].HP, s.Actors[0].Status = 1, corebattle.StatusConfusion
-	executeNPCOrdered(t, &s, c, d, 3, nil, 0, 0, 0, 0)
-	if s.Actors[0].HP != 0 || s.Actors[0].Status != "" || s.Actors[1].HP != 1000 || s.Actors[3].HP != 1000 || c.DamageCalls != 2 {
+	// The caster's defeat resets its confusion, so the unguarded second hit
+	// resolves an ordinary enemy instead of the fallen caster.
+	executeNPCOrdered(t, &s, c, d, 3, nil, 0, 0, 0)
+	if s.Actors[0].HP != 0 || s.Actors[0].Status != "" || s.Actors[1].HP != 1000 || s.Actors[3].HP != 550 || c.DamageCalls != 2 {
 		t.Fatal(s, c)
 	}
 }

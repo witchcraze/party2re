@@ -81,30 +81,14 @@ func TestDualAgilitySavedStatsAndNoExtraSealInvocations(t *testing.T) {
 			s.Actors[0].Attack = 101 // floor(101 × .75) = 75.
 			s.Actors[0].Abilities = []string{"seal_shinsoku"}
 			s.Actors[0].Extended = corebattle.ExtendedPurification
-			var observed []int
-			c.Reset = func(string) error {
-				observed = append(observed, s.Actors[0].Attack, s.Actors[0].Agility, s.Actors[0].Hit)
-				// A real reset during the first attack must affect the second,
-				// while the enclosing callback still restores its saved stats.
-				s.Actors[0].Attack, s.Actors[0].Agility, s.Actors[0].Hit = 20, 7, 60
-				return nil
-			}
+			// The purification reset targets the enemy; the callback restores the actor's saved stats.
 			draws := []float64{0, .5, 0}
-			want := []int{101, 200, hit + 5}
 			if id == "job-77-entry-0" {
 				draws = append(draws, 0, .5, 0)
-				want = []int{75, 40, hit, 20, 7, 60}
 			}
 			executeDual(t, &s, c, d, id, []string{"enemy"}, draws...)
-			if !reflect.DeepEqual(observed, want) {
-				t.Fatal(id, hit, observed, want)
-			}
-			if id == "job-77-entry-0" {
-				if s.Actors[0].Attack != 101 || s.Actors[0].Agility != 7 || s.Actors[0].Hit != 60 || c.ToolCategory.SavedAttack != 101 {
-					t.Fatal(s.Actors[0], c)
-				}
-			} else if s.Actors[0].Agility != 40 || s.Actors[0].Hit != hit || s.Actors[0].Attack != 20 {
-				t.Fatal(s.Actors[0])
+			if s.Actors[0].Attack != 101 || s.Actors[0].Agility != 40 || s.Actors[0].Hit != hit || id == "job-77-entry-0" && c.ToolCategory.SavedAttack != 101 {
+				t.Fatal(id, hit, s.Actors[0], c)
 			}
 		}
 	}
@@ -118,11 +102,9 @@ func TestDualAgilityCasterDeathBetweenHits(t *testing.T) {
 		if id == "job-77-entry-3" {
 			s.Actors[0].Status = corebattle.StatusConfusion
 		}
-		c.Defeat = func(string) error {
-			s.Actors[0].HP = 0
-			s.Actors[0].Attack, s.Actors[0].Agility, s.Actors[0].Hit = 20, 7, 50
-			return nil
-		}
+		// The caster's reset writes base stats; callbacks restore their own.
+		s.Actors[0].BaseStats = corebattle.BattleBaseStats{Attack: 20, Agility: 7}
+		c.Defeat = nativeDefeatContext(c.TargetContext)
 		draws := []float64{0}
 		wantCalls := 1
 		switch id {
@@ -217,7 +199,7 @@ func TestDualAgilityAccuracyCapAndCapturedTargetDeath(t *testing.T) {
 	}
 	s, c, d := dualAgilityFixture()
 	s.Actors[1].HP = 1
-	c.Defeat = func(string) error { s.Actors[1].HP = 0; return nil }
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	executeDual(t, &s, c, d, "job-77-entry-3", []string{"enemy", "fallen", "self"}, 0)
 	if c.DamageCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string{"fallen", "self"}) || s.Actors[0].HP != 1000 {
 		t.Fatal(s, c)
@@ -227,10 +209,7 @@ func TestDualAgilityAccuracyCapAndCapturedTargetDeath(t *testing.T) {
 		s, c, _ := dualAgilityFixture()
 		s.Actors[1].HP = 1
 		failure := errors.New("owner failed")
-		c.Defeat = func(string) error {
-			s.Actors[0].Attack, s.Actors[0].Agility, s.Actors[0].Hit = 20, 7, 50
-			return failure
-		}
+		c.Defeat = rejectingDefeat(c.TargetContext, failure)
 		c.Arguments = []string{"enemy"}
 		err := s.ApplyDualAgility(c, id, &damageGemDraws{t: t, draws: []float64{.5, 0}})
 		if !errors.Is(err, failure) || id == "job-77-entry-0" && s.Actors[0].Attack != 100 || id == "job-83-entry-0" && (s.Actors[0].Agility != 40 || s.Actors[0].Hit != 95) {

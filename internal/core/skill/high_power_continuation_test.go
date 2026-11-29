@@ -34,7 +34,7 @@ func TestHighPowerReloadContinuesWithoutReplay(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	resumed := &corebattle.HighPowerContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, RequesterLevel: &loaded.RequesterLevel}, End: loaded.End, GuaranteedHit: true, Defeat: func(string) error { return nil }}, EquipmentReset: &loaded.Reset}
+	resumed := &corebattle.HighPowerContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, RequesterLevel: &loaded.RequesterLevel}, End: loaded.End, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{})}, EquipmentReset: &loaded.Reset}
 	rebuilt := BattleDefinitions{}
 	rebuilt.RegisterHighPower(resumed)
 	for _, run := range []struct {

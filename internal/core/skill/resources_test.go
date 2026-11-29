@@ -33,7 +33,7 @@ func TestResourceRegistrationAndBoundaries(t *testing.T) {
 				}
 			}
 			c := corebattle.DamageContext{EffectContext: base, GuaranteedHit: true}
-			c.Defeat = func(string) error { return nil } // High-HP fixture cannot reach defeat.
+			c.Defeat = nativeDefeatContext(c.TargetContext) // High-HP fixture cannot reach defeat.
 			var d BattleDefinitions
 			d.RegisterResources(&c)
 			if len(d.Invocations.JobTables) != 0 || len(d.Gems) != 0 {

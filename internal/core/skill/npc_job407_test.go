@@ -52,7 +52,7 @@ func npc407Fixture(iceMaxHP ...int) (corebattle.LifetimeState, *corebattle.Roste
 	goddess.Jobs = corebattle.BattleJobs{JobID: "job-408", SP: 999, OldJobID: "job-9", OldSP: 9}
 	level := 50
 	c := &corebattle.RosterContext{
-		DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "statue", PartyIDs: party, EnemyIDs: []string{"hero"}}, RequesterLevel: &level, ActorNPC: true}, Defeat: func(string) error { return nil }},
+		DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "statue", PartyIDs: party, EnemyIDs: []string{"hero"}}, RequesterLevel: &level, ActorNPC: true}, Defeat: nativeDefeatContext(corebattle.TargetContext{})},
 		EnemyPool:     pool, EXPool: []corebattle.LifetimeActor{pool[0], statuePayload, pool[0]}, EXXPool: []corebattle.LifetimeActor{goddess}, ReloadDraws: 1,
 		Death: &corebattle.DefeatContext{Rewards: &corebattle.DefeatRewards{
 			Validate: func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil },

@@ -30,8 +30,7 @@ func TestControlClimaxCasterDeathAdmission(t *testing.T) {
 			if row.revived {
 				a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-193")
 			}
-			defeats := 0
-			c.Defeat = func(string) error { defeats++; return nil }
+			c.Defeat = nativeDefeatContext(c.TargetContext)
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
 			original := frame
 			before, err := json.Marshal(s)
@@ -53,7 +52,7 @@ func TestControlClimaxCasterDeathAdmission(t *testing.T) {
 			if marshalErr != nil {
 				t.Fatal(marshalErr)
 			}
-			if string(before) != string(after) || !reflect.DeepEqual(frame, original) || defeats != 0 || c.DamageCalls != 0 {
+			if string(before) != string(after) || !reflect.DeepEqual(frame, original) || c.DamageCalls != 0 {
 				t.Fatal("admission changed inputs", s, c, frame)
 			}
 			if row.reject {
@@ -62,8 +61,8 @@ func TestControlClimaxCasterDeathAdmission(t *testing.T) {
 			if err := s.ApplyInvocations(&frame, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0}}); err != nil {
 				t.Fatal(err)
 			}
-			if s.Actors[0].HP != 0 || s.Actors[0].Agility != 100 || c.DamageCalls != 1 || defeats != 1 {
-				t.Fatal(s, c, defeats)
+			if s.Actors[0].HP != 0 || s.Actors[0].Agility != 100 || c.DamageCalls != 1 {
+				t.Fatal(s, c)
 			}
 		})
 	}
@@ -86,7 +85,6 @@ func TestControlClimaxLivingAlternativesRemainGated(t *testing.T) {
 				args[0] = "enemy"
 			case "pre-hit-reset":
 				a.Extended = corebattle.ExtendedPurification
-				c.Reset = func(string) error { t.Fatal("reset during admission"); return nil }
 			case "pharaoh":
 				a.Abilities = append(a.Abilities, "pharaoh")
 			case "retained-revival-tension":

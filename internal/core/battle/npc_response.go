@@ -85,15 +85,14 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	op.Damage.DamageCalls, op.Damage.AreaDamageCalls = 0, 0
 	op.Damage.HealCalls, op.Damage.PartyHealCalls, op.Damage.TensionCalls = 0, 0, 0
 	op.Damage.End = EndProcessing{}
-	op.Damage.Reset, op.Damage.Defeat = nil, nil
+	op.Damage.Defeat = nil
 	frame := cloneCallbackContext(CallbackContext{TargetContext: op.Damage.TargetContext, Damage: &op.Damage, Defeat: op.Defeat, Assets: op.Assets, ArithmeticDivisor: op.ArithmeticDivisor})
 	if len(frame.EnemyIDs) == 0 {
 		return NPCOperationResult{Target: frame.TargetContext, NextSeed: slices.Clone(seed)}, nil
 	}
 	if frame.Defeat != nil {
 		frame.Defeat.TargetContext = frame.TargetContext
-		*frame.Damage = work.nativeDamageContext(*frame.Damage, frame.Defeat, rng)
-		frame.Damage.responseDefeat = frame.Defeat
+		frame.Damage.Defeat = boundDefeat(frame.Defeat)
 	}
 	result, err := work.applyNPCResponse(&op.Field, &frame, prepare, rng)
 	if err != nil {
@@ -158,7 +157,7 @@ func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *Callba
 		if frame.Damage != nil {
 			c.DamageContext = *frame.Damage
 		}
-		c.Defeat = frame.Defeat
+		c.Defeat = boundDefeat(frame.Defeat)
 		c.TargetContext = frame.TargetContext
 		mergeNPCEffects(&c.EffectContext, &s.npcResponse.effects)
 		if c.Defeat != nil {

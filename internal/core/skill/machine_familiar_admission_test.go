@@ -23,8 +23,7 @@ func TestMachineFamiliarAdmissionIsInertAndDefaultEmpty(t *testing.T) {
 			weapon := 7
 			gear := s.Actors[0].Gear
 			gear.WeaponAttack = &weapon
-			c.Reset = func(string) error { t.Fatal("external reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("external defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("external defeat during admission"); return nil })
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 			original := f
 			before, err := json.Marshal(s)
@@ -56,15 +55,13 @@ func TestMachineFamiliarAdmissionIsInertAndDefaultEmpty(t *testing.T) {
 }
 
 func TestMachineFamiliarRejectsCompleteClosureBeforeEffects(t *testing.T) {
-	for _, bad := range []string{"damage", "reset", "song205", "stat201", "stat205", "later-target", "later-callback", "prior-effect"} {
+	for _, bad := range []string{"damage", "song205", "stat201", "stat205", "later-target", "later-callback", "prior-effect"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := machineFamiliarFixture()
 			ids := []string{"job-82-entry-5"}
 			switch bad {
 			case "damage":
 				c.Defeat = nil
-			case "reset":
-				s.Actors[0].Extended = corebattle.ExtendedPurification
 			case "song205":
 				ids[0] = "job-81-entry-4"
 				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}

@@ -40,7 +40,7 @@ func TestArithmeticUsesAdapterSnapshotWithoutPersistentWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = reloaded
-	c := corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"other"}}, Divisor: 4, Defeat: func(string) error { return nil }}
+	c := corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"other"}}, Divisor: 4, Defeat: acceptingDefeat(nil)}
 	d := skill.BattleDefinitions{}
 	d.RegisterArithmetic(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, ArithmeticDivisor: 4}

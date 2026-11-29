@@ -63,11 +63,11 @@ func cloneCallbackContext(c CallbackContext) CallbackContext {
 	}
 	if c.Damage != nil {
 		damage := *c.Damage
-		if damage.responseDefeat != nil {
-			if damage.responseDefeat == originalDefeat {
-				damage.responseDefeat = c.Defeat
+		if damage.Defeat != nil {
+			if damage.Defeat == originalDefeat {
+				damage.Defeat = c.Defeat
 			} else {
-				damage.responseDefeat = cloneCallbackContext(CallbackContext{Defeat: damage.responseDefeat}).Defeat
+				damage.Defeat = cloneCallbackContext(CallbackContext{Defeat: damage.Defeat}).Defeat
 			}
 		}
 		damage.PartyIDs = slices.Clone(damage.PartyIDs)

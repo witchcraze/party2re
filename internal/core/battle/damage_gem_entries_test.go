@@ -9,7 +9,7 @@ import (
 func TestDamageGemCommitsTargetResourcesAtEveryHelper(t *testing.T) {
 	for _, source := range []int{13, 26} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		s.actor("enemy").HP = 1000
 		s.actor("enemy").MP = 0
 		s.actor("enemy").Temporary = TemporaryAbsorbMagic
@@ -26,7 +26,7 @@ func TestDamageGemCommitsTargetResourcesAtEveryHelper(t *testing.T) {
 		rng.done()
 	}
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	c.GuaranteedHit = true
 	s.actor("self").Abilities = []string{"seal_kotowari"}
 	s.actor("enemy").HP = 1000
@@ -37,7 +37,7 @@ func TestDamageGemCommitsTargetResourcesAtEveryHelper(t *testing.T) {
 
 func TestDrainCureThenActivationAdmissionIncludesNewTargets(t *testing.T) {
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("self").Status = StatusMagicSeal
 	s.actor("enemy").HP = 1
 	c.Item195Activated = true
@@ -56,7 +56,7 @@ func TestDamageGemMultiHitEndpointsPerHitPowerAndDeathStop(t *testing.T) {
 	for _, source := range []int{6, 7, 8, 9} {
 		for _, upper := range []bool{false, true} {
 			s, c := damageFixture()
-			admitDamage(&s, &c)
+			admitDamage(&c)
 			c.GuaranteedHit = true
 			s.actor("self").Attack = 100
 			s.actor("enemy").HP, s.actor("enemy").Defense = 2000, 0
@@ -100,7 +100,7 @@ func TestDamageGemMultiHitEndpointsPerHitPowerAndDeathStop(t *testing.T) {
 			rng.done()
 		}
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		c.GuaranteedHit = true
 		s.actor("self").Attack, s.actor("self").Defense = 1000, 0
 		s.actor("enemy").Temporary = TemporaryReflectAttack
@@ -124,7 +124,7 @@ func TestDamageGemAreaCoefficientsCategoriesAndOrder(t *testing.T) {
 		{16, 45, 38, CategoryMagic}, {17, 180, 153, CategoryMagic}, {18, 135, 114, CategoryBreath},
 	} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		c.GuaranteedHit = true
 		s.actor("self").Attack = 100
 		for _, id := range c.EnemyIDs {
@@ -142,7 +142,7 @@ func TestDamageGemAreaCoefficientsCategoriesAndOrder(t *testing.T) {
 func TestDrainRequestedPowerCapAndReturnedTarget(t *testing.T) {
 	for _, hp := range []int{1499, 1500, 4000} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		s.actor("enemy").HP = hp
 		s.actor("enemy").Defense = 10000
 		s.actor("enemy").BaseStats.Defense = 1000
@@ -158,7 +158,7 @@ func TestDrainRequestedPowerCapAndReturnedTarget(t *testing.T) {
 		rng.done()
 	}
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("enemy").Temporary = TemporaryReflectMagic
 	rng := &targetRNG{t: t, draws: []float64{0, 0, 0}}
 	r, err := s.ApplyDamageGem(26, &c, "enemy", rng)
@@ -195,15 +195,8 @@ func TestDamageGemRecoilSkipsReturnedZeroAndSacrificeStillRuns(t *testing.T) {
 	}
 	s, c = damageFixture()
 	s.actor("enemy").Temporary = TemporaryNullMagic
-	defeats := 0
-	c.Defeat = func(id string) error {
-		defeats++
-		if id != "self" {
-			t.Fatal(id)
-		}
-		return nil
-	}
-	if r, err := s.ApplyDamageGem(72, &c, "enemy", &targetRNG{t: t}); err != nil || len(r) != 1 || r[0].Returned || defeats != 1 || c.DamageCalls != 0 {
-		t.Fatal(r, err, defeats, c)
+	c.Defeat = rewardedDefeat(c.TargetContext, func(id string) error { t.Fatal(id); return nil })
+	if r, err := s.ApplyDamageGem(72, &c, "enemy", &targetRNG{t: t}); err != nil || len(r) != 1 || r[0].Returned || s.actor("self").HP != 0 || c.DamageCalls != 0 {
+		t.Fatal(r, err, s, c)
 	}
 }

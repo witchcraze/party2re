@@ -144,12 +144,7 @@ func TestBaseGuardDamageTailGuards(t *testing.T) {
 	s, c, d := baseGuardFixture()
 	s.Actors[0].HP = 1
 	s.Actors[1].Temporary = corebattle.TemporaryReflectAttack
-	c.Defeat = func(id string) error {
-		if id != "self" {
-			t.Fatal(id)
-		}
-		return nil
-	}
+	c.Defeat = rewardedDefeat(c.TargetContext, func(id string) error { t.Fatal(id); return nil })
 	executeBaseGuard(t, &s, c, d, "job-2-entry-6", []string{"enemy", "fallen"}, 0)
 	if s.Actors[0].HP != 0 || c.DamageCalls != 1 || s.Actors[2].HP != 100 || len(c.Arguments) != 1 || c.Arguments[0] != "fallen" {
 		t.Fatal(s, c)

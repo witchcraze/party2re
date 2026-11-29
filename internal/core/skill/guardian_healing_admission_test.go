@@ -21,7 +21,7 @@ func TestGuardianAdmissionIsInertAndRejectsCompleteAction(t *testing.T) {
 			if missing {
 				delete(d.Invocations.Entries, id)
 			}
-			c.Defeat = func(string) error { t.Fatal("defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat during admission"); return nil })
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 			before, err := json.Marshal(s)
 			if err != nil {
@@ -102,7 +102,7 @@ func TestGuardianRegistrationAndRevivalOwners(t *testing.T) {
 	for _, first := range []bool{false, true} {
 		s, c, _ := guardianFixture()
 		var d BattleDefinitions
-		r := corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: func(string) error { return nil }}
+		r := corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: nativeDefeatContext(corebattle.TargetContext{})}
 		if first {
 			d.RegisterRevivals(&r)
 		}
@@ -140,7 +140,7 @@ func TestGuardianIndirectCostsAndTargetArguments(t *testing.T) {
 		s, c, d := guardianFixture()
 		s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-18", SP: 0}
 		s.Actors[0].MP = 0
-		d.RegisterRevivals(&corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: func(string) error { return nil }})
+		d.RegisterRevivals(&corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: nativeDefeatContext(corebattle.TargetContext{})})
 		d.Invocations.Entries["indirect"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: kind}}
 		draws := []float64{7.0 / 8, 0, 0, 0}
 		if kind == "random" {

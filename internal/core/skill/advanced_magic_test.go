@@ -33,15 +33,7 @@ func executeAdvancedMagic(t *testing.T, s *corebattle.LifetimeState, c *corebatt
 		t.Fatal(id, err)
 	}
 	rng := &damageGemDraws{t: t, draws: draws}
-	c.Defeat = func(target string) error {
-		c.Status.Defeat.TargetContext = c.TargetContext
-		_, err := s.ApplyDefeat(c.Status.Defeat, target, rng)
-		return err
-	}
-	c.Reset = func(target string) error {
-		c.Status.Defeat.TargetContext = c.TargetContext
-		return s.ApplyEquipmentReset(&c.Status.Defeat.EquipmentResetContext, target, rng)
-	}
+	c.Defeat = c.Status.Defeat
 	if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); err != nil {
 		t.Fatal(id, err)
 	}

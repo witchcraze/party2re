@@ -47,7 +47,7 @@ func TestWeaponSealAdapterPreservesAdmissionFactsOnReload(t *testing.T) {
 	if reloaded.Actors[0].WeaponSeal != 7 || reloaded.Actors[0].Jobs.OldSP != 90 || reloaded.Actors[0].Gear.WeaponID != "weapon-36" || len(reloaded.Actors[0].Skills) != 0 {
 		t.Fatal(reloaded)
 	}
-	c := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: char.ID, PartyIDs: []string{char.ID}, EnemyIDs: []string{"enemy"}}}, Defeat: func(string) error { return nil }}
+	c := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: char.ID, PartyIDs: []string{char.ID}, EnemyIDs: []string{"enemy"}}}, Defeat: acceptingDefeat(nil)}
 	var definitions skill.BattleDefinitions
 	definitions.RegisterWeaponSeals(&c)
 	rng := random.NewDeterministic(1440)
@@ -62,4 +62,17 @@ func TestWeaponSealAdapterPreservesAdmissionFactsOnReload(t *testing.T) {
 	if reloaded.Actors[1].HP >= 1000 || reloaded.Actors[0].MP != 40 || !reflect.DeepEqual(chars.characters[char.ID], char) {
 		t.Fatal(reloaded, chars.characters)
 	}
+}
+
+// acceptingDefeat validates every defeat; onReward, when set, observes rewarded ones.
+func acceptingDefeat(onReward func()) *corebattle.DefeatContext {
+	return &corebattle.DefeatContext{Rewards: &corebattle.DefeatRewards{
+		Validate: func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil },
+		Apply: func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
+			if onReward != nil {
+				onReward()
+			}
+			return nil
+		},
+	}}
 }

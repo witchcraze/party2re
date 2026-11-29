@@ -126,20 +126,8 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 		LateBreathSong:      &corebattle.LateBreathSongContext{DamageContext: d, BurnStrike: burn, Death: p.status},
 		Resources:           &resources,
 		Revival: &corebattle.RevivalContext{
-			TargetContext: d.TargetContext, NativeDefeat: p.defeat, Defeat: d.Defeat,
-			Deaths: &corebattle.RevivalDeathCallbacks{
-				Validate: func(s *corebattle.LifetimeState, target corebattle.TargetContext, category corebattle.CallbackCategory, chance float64) error {
-					status := *p.status
-					status.TargetContext = target
-					return s.ValidateAreaStatus(&status, instantDeath(category), chance, false, true, random.Default())
-				},
-				Execute: func(s *corebattle.LifetimeState, target corebattle.TargetContext, category corebattle.CallbackCategory, chance float64, rng random.Generator) error {
-					status := *p.status
-					status.TargetContext = target
-					_, err := s.ApplyAreaStatus(&status, instantDeath(category), chance, false, true, rng)
-					return err
-				},
-			},
+			TargetContext: d.TargetContext, Defeat: p.defeat,
+			Deaths: p.status,
 		},
 		Status: p.status,
 		Reset:  reset,
@@ -237,8 +225,4 @@ func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackC
 		facts.Target = work.TargetContext
 	}
 	return facts, nil
-}
-
-func instantDeath(category corebattle.CallbackCategory) corebattle.TargetEffect {
-	return corebattle.TargetEffect{Payload: corebattle.CallbackPayload{Symbol: "instant_death"}, Category: category}
 }

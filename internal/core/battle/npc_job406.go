@@ -83,12 +83,12 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 		}
 	case "npc-job-406-position-1":
 		p := s.callbackCopy()
-		damage = p.nativeDamageContext(damage, f.Defeat, rng)
+		damage.Defeat = boundDefeat(f.Defeat)
 		return p.admitNPC405Area(&damage, f.Defeat, dualAgilityEffect("", float64(a.Defense), CategoryPhysical, false), rng)
 	case "npc-job-406-position-2":
 		damage.AdditionalEffect = true
 		p := s.callbackCopy()
-		damage = p.nativeDamageContext(damage, f.Defeat, rng)
+		damage.Defeat = boundDefeat(f.Defeat)
 		for range 6 {
 			if p.actor(f.ActorID).HP <= 0 {
 				return nil
@@ -121,11 +121,10 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 	damage := f.Damage
 	damage.TargetContext = f.TargetContext
 	previous := *damage
-	native := s.nativeDamageContext(*damage, f.Defeat, rng)
-	damage.Reset, damage.Defeat, damage.responseDefeat = native.Reset, native.Defeat, f.Defeat
+	damage.Defeat = boundDefeat(f.Defeat)
 	defer s.ownTargetResources(&damage.EffectContext)()
 	defer func() {
-		damage.Reset, damage.Defeat, damage.responseDefeat = previous.Reset, previous.Defeat, previous.responseDefeat
+		damage.Defeat = previous.Defeat
 		// The add-effect flag lasts one NPC action (_npc_action.cgi:101).
 		damage.AdditionalEffect = previous.AdditionalEffect
 	}()

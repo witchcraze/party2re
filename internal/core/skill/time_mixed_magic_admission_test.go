@@ -24,8 +24,7 @@ func TestTimeMixedMagicAdmissionIsInert(t *testing.T) {
 			weapon := 7
 			gear := s.Actors[0].Gear
 			gear.WeaponAttack = &weapon
-			c.Reset = func(string) error { t.Fatal("reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat during admission"); return nil })
 			c.Damage = func(corebattle.TargetContext, corebattle.TargetEffect, random.Generator) error {
 				t.Fatal("stat tail during admission")
 				return nil
@@ -52,7 +51,7 @@ func TestTimeMixedMagicAdmissionIsInert(t *testing.T) {
 }
 
 func TestTimeMixedMagicMissingDescendantsRejectBeforeMutation(t *testing.T) {
-	for _, row := range []string{"damage", "defeat", "reset", "agility-tail", "stat-tension", "later-hit", "activation", "unknown-later", "unsupported-later-field"} {
+	for _, row := range []string{"damage", "defeat", "agility-tail", "stat-tension", "later-hit", "activation", "unknown-later", "unsupported-later-field"} {
 		t.Run(row, func(t *testing.T) {
 			s, c, d := timeMagicFixture()
 			ids, target := []string{"job-30-entry-8"}, "missing"
@@ -61,8 +60,6 @@ func TestTimeMixedMagicMissingDescendantsRejectBeforeMutation(t *testing.T) {
 				c.Defeat = nil
 			case "defeat":
 				ids[0], c.Defeat = "job-31-entry-1", nil
-			case "reset":
-				s.Actors[0].Extended = corebattle.ExtendedPurification
 			case "agility-tail":
 				ids[0], target = "job-29-entry-1", "self"
 				s.Actors[0].ItemDefinitionIDs = []string{"item-201"}

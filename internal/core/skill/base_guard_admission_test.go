@@ -21,8 +21,7 @@ func TestBaseGuardAdmissionPurityEveryEntry(t *testing.T) {
 				if reject {
 					delete(d.Invocations.Entries, entry.ID)
 				}
-				c.Reset = func(string) error { t.Fatal("validation ran reset"); return nil }
-				c.Defeat = func(string) error { t.Fatal("validation ran defeat"); return nil }
+				c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("validation ran defeat"); return nil })
 				c.Arguments = []string{"frozen"}
 				frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 				args, party, gear := frame.Arguments, frame.PartyIDs, s.Actors[0].Gear

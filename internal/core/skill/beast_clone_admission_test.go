@@ -25,8 +25,7 @@ func TestBeastCloneAdmissionIsInert(t *testing.T) {
 			gear.WeaponAttack = &weapon
 			s.Actors[0].JobHistory = map[string]*int{"job-10": &history}
 			c.Arguments = []string{"original", "tail"}
-			c.Reset = func(string) error { t.Fatal("external reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("external defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("external defeat during admission"); return nil })
 			c.StatusDefeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 				t.Fatal("external settlement during admission")
 				return nil

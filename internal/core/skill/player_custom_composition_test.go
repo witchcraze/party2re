@@ -99,7 +99,7 @@ func TestPlayerCustomSacrificeRevivalAndLateCost(t *testing.T) {
 			s.Actors[0].Abilities = []string{"pharaoh"}
 		}
 		s.Actors[0].Custom = &corebattle.CustomLoadout{Name: "custom", Gems: [3]string{"gem_sacrifice_soul", "gem_cure_sleep", ""}, Cost: 25}
-		c.NativeDefeat = &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: c.TargetContext}}
+		c.Defeat = &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: c.TargetContext}}
 		d.RegisterRevivals(&c)
 		status := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: c.TargetContext}}
 		d.RegisterStatuses(&status, nil)

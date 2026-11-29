@@ -91,7 +91,7 @@ func TestAreaRevisitedDefenseRequiresTailAdmission(t *testing.T) {
 				}
 			}
 			if supported {
-				admitDamage(&s, &c)
+				admitDamage(&c)
 			}
 			before := reloadLifetime(t, s)
 			rng := &targetRNG{t: t}
@@ -173,7 +173,7 @@ func TestRandomMultiHitDefenseIsValidatedBeforeCountDraw(t *testing.T) {
 		rng.done()
 	}
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	c.GuaranteedHit = true
 	for _, id := range c.EnemyIDs {
 		s.actor(id).HP = 100
@@ -190,7 +190,7 @@ func TestRandomMultiHitDefenseIsValidatedBeforeCountDraw(t *testing.T) {
 func TestRepeatAdmissionUsesMaximumHitCountAfterItem195Activation(t *testing.T) {
 	for _, source := range []int{8, 6} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		c.GuaranteedHit = true
 		s.actor("enemy").HP = 1000
 		s.actor("enemy").Temporary = TemporaryOneHitDefense

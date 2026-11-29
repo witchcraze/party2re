@@ -137,24 +137,7 @@ func TestSacrificeAutomaticRevivalControlsLaterSlotsAndCMP(t *testing.T) {
 		if protect {
 			s.Actors[0].Temporary = corebattle.TemporaryRevival
 		}
-		reset := func(id string) error {
-			for i := range s.Actors {
-				if s.Actors[i].ID == id {
-					s.Actors[i].ResetEffects(corebattle.LifetimeReset{})
-				}
-			}
-			return nil
-		}
-		defeats := 0
-		c.Defeat = func(id string) error {
-			defeats++
-			r, err := s.ApplyAutomaticRevival(&corebattle.AutomaticRevivalContext{TargetContext: c.TargetContext, Reset: reset}, id, random.NewDeterministic(1))
-			if err != nil || r.Prevented {
-				return err
-			}
-			s.Actors[0].HP = 0
-			return reset(id)
-		}
+		c.Defeat = nativeDefeatContext(c.TargetContext)
 		d.RegisterRevivals(&c)
 		later := 0
 		d.Invocations.Entries["later"] = corebattle.CallbackDefinition{
@@ -173,15 +156,19 @@ func TestSacrificeAutomaticRevivalControlsLaterSlotsAndCMP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); err != nil {
+		var rng random.Generator = noArithmeticDraws{t}
+		if protect {
+			rng = &damageGemDraws{t: t, draws: []float64{0}} // Temporary revival's HP draw.
+		}
+		if err = s.ApplyInvocations(&frame, d.Invocations, ops, rng); err != nil {
 			t.Fatal(err)
 		}
 		wantLater, wantCMP := 0, 15
 		if protect {
 			wantLater, wantCMP = 1, 10
 		}
-		if later != wantLater || s.Actors[0].CMP != wantCMP || defeats != 1 || s.Actors[2].HP != 101 {
-			t.Fatal(s, later, defeats)
+		if later != wantLater || s.Actors[0].CMP != wantCMP || s.Actors[2].HP != 101 {
+			t.Fatal(s, later)
 		}
 	}
 }

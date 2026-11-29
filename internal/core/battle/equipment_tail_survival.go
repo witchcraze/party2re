@@ -24,7 +24,8 @@ func (s *LifetimeState) equipment208Nonlethal(c *EquipmentTailContext, count int
 	for i := range p.Actors {
 		p.Actors[i].ConsumeOneHitDefense()
 	}
-	damage := p.nativeDamageContext(c.DamageContext, c.Defeat, rng)
+	damage := c.DamageContext
+	damage.Defeat = boundDefeat(c.Defeat)
 	totals := make(map[string]int)
 	for hit := range count {
 		damage.DamageCalls = c.DamageCalls + hit

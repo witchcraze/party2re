@@ -18,8 +18,7 @@ func TestIncidentalJobAdmissionIsInertForEveryBody(t *testing.T) {
 				t.Fatal("admission ran reward")
 				return nil
 			}
-			c.Reset = func(string) error { t.Fatal("admission ran reset"); return nil }
-			c.Defeat = func(string) error { t.Fatal("admission ran defeat"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("admission ran defeat"); return nil })
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self", "tail"}}
 			before, err := json.Marshal(s)
 			if err != nil {

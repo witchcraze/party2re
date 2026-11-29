@@ -15,14 +15,7 @@ func timeMagicFixture() (corebattle.LifetimeState, *corebattle.TimeMixedMagicCon
 	s.Actors[1].HP, s.Actors[1].Defense, s.Actors[1].Agility = 900, 80, 40
 	s.Actors[1].BaseStats = s.Actors[0].BaseStats
 	c := &corebattle.TimeMixedMagicContext{DamageContext: base.DamageContext}
-	c.Defeat = func(id string) error {
-		for i := range s.Actors {
-			if s.Actors[i].ID == id {
-				s.Actors[i].HP = 0
-			}
-		}
-		return nil
-	}
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	var d BattleDefinitions
 	d.RegisterTimeMixedMagic(c)
 	return s, c, d

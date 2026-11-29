@@ -127,7 +127,8 @@ func TestMachineFamiliarSongOrderAndIndependentHeal(t *testing.T) {
 func TestMachineFamiliarHammerRestoresAttackAfterDeath(t *testing.T) {
 	s, c, d := machineFamiliarFixture()
 	s.Actors[1].Temporary, s.Actors[0].HP = corebattle.TemporaryReflectAttack, 1
-	c.Defeat = func(id string) error { s.Actors[0].Attack = 777; return nil }
+	c.Defeat = nativeDefeatContext(c.TargetContext)
+	s.Actors[0].BaseStats.Attack = 777 // The defeat's reset writes base AT; the callback restores its own.
 	executeMachineFamiliar(t, &s, c, d, "job-82-entry-1", []string{"enemy"}, .5, 0)
 	if s.Actors[0].HP != 0 || s.Actors[0].Attack != 100 || c.DamageCalls != 1 {
 		t.Fatal(s, c)

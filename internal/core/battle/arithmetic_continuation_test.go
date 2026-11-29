@@ -70,7 +70,7 @@ func TestArithmeticDirectCallbackRetainsCapturedIdentity(t *testing.T) {
 func TestArithmeticDefeatErrorAndNoEffectAdmission(t *testing.T) {
 	s, c := arithmeticFixture()
 	failure := errors.New("defeat failed")
-	c.Defeat = func(string) error { return failure }
+	c.Defeat = rejectingDefeat(c.TargetContext, failure)
 	if _, err := s.ApplyArithmetic(&c, "job-31-death", "", &targetRNG{t: t}); !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
@@ -111,29 +111,23 @@ func TestArithmeticOrderedContinuationAndEndProcessing(t *testing.T) {
 	var finalResults []ArithmeticResult
 	for _, reload := range []bool{false, true} {
 		s, c := arithmeticFixture()
-		// The first defeat's injected owner changes later eligibility. This is
-		// a boundary fixture, not certification of the absent equipment catalog.
+		// Self's temporary revival protects it; later defeats drop crystals.
 		s.actor("fallen").HP = -1
-		s.actor("ally").HP = 1000
-		c.Defeat = func(id string) error {
-			a := s.actor(id)
-			if id == "self" {
-				a.HP = 100 // supplied revival owner
-				s.actor("fallen").HP = 100
-				s.actor("ally").HP = 999
-			} else {
-				if !a.CrystalDropped {
-					a.CrystalDropped = true
-					s.DroppedCrystals++
-				}
+		s.actor("ally").HP = 999
+		s.actor("self").Temporary = TemporaryRevival
+		c.Defeat = nativeDefeatContext(c.TargetContext)
+		c.Defeat.Rewards.Apply = func(s *LifetimeState, _ TargetContext, id string) error {
+			if a := s.actor(id); !a.CrystalDropped {
+				a.CrystalDropped = true
+				s.DroppedCrystals++
 			}
 			return nil
 		}
 		if reload {
 			s = reloadLifetime(t, s)
 		}
-		r, err := s.ApplyArithmetic(&c, "job-31-death", "", &targetRNG{t: t})
-		if err != nil || s.actor("fallen").HP != 0 || s.actor("ally").HP != 0 || s.DroppedCrystals != 3 {
+		r, err := s.ApplyArithmetic(&c, "job-31-death", "", &targetRNG{t: t, draws: []float64{0}})
+		if err != nil || s.actor("self").HP != 100 || s.actor("fallen").HP != -1 || s.actor("ally").HP != 0 || s.DroppedCrystals != 2 {
 			t.Fatal(r, s, err)
 		}
 		results := []ArithmeticResult{r}
@@ -148,7 +142,7 @@ func TestArithmeticOrderedContinuationAndEndProcessing(t *testing.T) {
 			s = reloadLifetime(t, s)
 		}
 		r, err = s.ApplyArithmetic(&c, "job-72-revive", "", &targetRNG{t: t})
-		if err != nil || s.actor("fallen").HP != 1000 || s.actor("dead_enemy").HP != 1000 || s.DroppedCrystals != 3 {
+		if err != nil || s.actor("fallen").HP != 1000 || s.actor("dead_enemy").HP != 1000 || s.DroppedCrystals != 2 {
 			t.Fatal(r, s, err)
 		}
 		results = append(results, r)

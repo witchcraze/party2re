@@ -36,13 +36,10 @@ func (s *LifetimeState) ApplyNPCJob402(c *NPCJob402Context, id string, rng rando
 	if err := s.ValidateNPCJob402(c, id, rng); err != nil {
 		return err
 	}
-	previous := c.DamageContext
-	native := s.nativeDamageContext(c.DamageContext, c.Death, rng)
-	c.Reset, c.Defeat = native.Reset, native.Defeat
+	previous := c.Defeat
+	c.Defeat = boundDefeat(c.Death)
 	defer s.ownTargetResources(&c.EffectContext)()
-	defer func() {
-		c.Reset, c.Defeat = previous.Reset, previous.Defeat
-	}()
+	defer func() { c.Defeat = previous }()
 	switch id {
 	case "npc-job-402-position-0":
 		for range 3 {

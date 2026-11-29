@@ -75,7 +75,7 @@ func TestMartialRepeatStopsOnReflectedDeathAndRereadsStats(t *testing.T) {
 		s, c, d := martialFixture()
 		s.Actors[0].HP = 1
 		s.Actors[1].Temporary = corebattle.TemporaryReflectAttack
-		c.Defeat = func(string) error { s.Actors[0].HP = 0; return nil }
+		c.Defeat = nativeDefeatContext(c.TargetContext)
 		draws := []float64{0}
 		if id == "job-4-entry-7" {
 			draws = []float64{.999, 0, 0}
@@ -93,9 +93,9 @@ func TestMartialRepeatStopsOnReflectedDeathAndRereadsStats(t *testing.T) {
 	}
 	s, c, d := martialFixture()
 	s.Actors[0].Extended = corebattle.ExtendedPurification
-	c.Reset = func(string) error { s.Actors[0].Agility = 20; return nil }
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	executeMartial(t, &s, c, d, "job-23-entry-3", []string{"enemy", "enemy"}, 0, 0)
-	if s.Actors[1].HP != 942 || c.DamageCalls != 2 { // floor88×.45 + floor44×.45
+	if s.Actors[1].HP != 922 || c.DamageCalls != 2 { // floor88×.45 twice: purification resets the enemy, not the caster
 		t.Fatal(s, c)
 	}
 }
@@ -120,7 +120,7 @@ func TestMartialDrainReturnAndHealOrder(t *testing.T) {
 	s.Actors[0].HP = 1
 	s.Actors[1].Temporary = corebattle.TemporaryReflectAttack
 	s.Actors[2].HP, s.Actors[2].MaxHP = 100, 1000
-	c.Defeat = func(string) error { s.Actors[0].HP = 0; return nil }
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	executeMartial(t, &s, c, d, "job-23-entry-2", []string{"enemy"}, 0)
 	if s.Actors[0].HP != 0 || s.Actors[2].HP != 100 || c.HealCalls != 0 {
 		t.Fatal(s, c)

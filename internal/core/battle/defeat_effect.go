@@ -27,6 +27,8 @@ type DefeatContext struct {
 	// Fortress belongs to the field owner; the load snapshot and current anti
 	// predicate are checked here only after the source reward reachability guard.
 	Fortress *DefeatRewards
+	// unsupported marks an owner bound without a defeat context; see boundDefeat.
+	unsupported bool
 }
 
 type DefeatResult struct {
@@ -37,6 +39,9 @@ type DefeatResult struct {
 func (s *LifetimeState) ValidateDefeat(c *DefeatContext, targetID string, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
+	}
+	if c.unsupported {
+		return ErrUnsupportedEffect
 	}
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
@@ -123,11 +128,9 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 		damage := DamageContext{
 			EffectContext: EffectContext{TargetContext: c.TargetContext},
 			ToolCategory:  c.ToolCategory,
-			Defeat: func(targetID string) error {
-				// The hit comes from the holder; targeting and rewards still use the operation actor.
-				_, err := s.applyDefeat(c, targetID, id, rng)
-				return err
-			},
+			// The hit comes from the holder; targeting and rewards still use the operation actor.
+			Defeat:       c,
+			strikeHolder: id,
 		}
 		strike, err := s.ApplyToolDamage(&damage, target.TargetID, float64(s.actor(id).Attack)*1.5, false, false, rng)
 		if err != nil {

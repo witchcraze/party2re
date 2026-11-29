@@ -55,7 +55,7 @@ func TestSummonAppearanceAdmissionNeverRunsPorts(t *testing.T) {
 		return nil
 	}
 	c.Damage = apply
-	c.Defeat = func(string) error { t.Fatal("admission executed defeat"); return nil }
+	c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("admission executed defeat"); return nil })
 	tc.Damage = apply
 	tc.AreaDamage = func(corebattle.TargetContext, float64, corebattle.CallbackCategory, bool, random.Generator) error {
 		t.Fatal("admission executed area damage")

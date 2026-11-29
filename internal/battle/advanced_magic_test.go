@@ -36,7 +36,7 @@ func TestAdvancedMagicUsesReloadedAdapterFacts(t *testing.T) {
 	if loaded.Actors[0].Jobs.JobID != "job-15" || loaded.Actors[0].Jobs.SP != 130 || loaded.Actors[0].Gear == nil || loaded.Actors[0].BaseStats.Defense != 80 {
 		t.Fatal(loaded)
 	}
-	c := &corebattle.AdvancedMagicContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}}, Defeat: func(string) error { t.Fatal("nonlethal vector"); return nil }}}
+	c := &corebattle.AdvancedMagicContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}}, Defeat: acceptingDefeat(func() { t.Fatal("nonlethal vector") })}}
 	var d skill.BattleDefinitions
 	d.RegisterAdvancedMagic(c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}

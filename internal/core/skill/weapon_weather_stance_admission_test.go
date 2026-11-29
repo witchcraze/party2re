@@ -24,8 +24,7 @@ func TestWeaponWeatherStanceAdmissionIsInert(t *testing.T) {
 			weapon := 7
 			gear := s.Actors[0].Gear
 			gear.WeaponAttack = &weapon
-			c.Reset = func(string) error { t.Fatal("external reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("external defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("external defeat during admission"); return nil })
 			c.StatusDefeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 				t.Fatal("external rewards during admission")
 				return nil
@@ -52,15 +51,13 @@ func TestWeaponWeatherStanceAdmissionIsInert(t *testing.T) {
 }
 
 func TestWeaponWeatherStanceRejectsMissingDescendantsBeforeMutation(t *testing.T) {
-	for _, bad := range []string{"damage", "reset", "status", "death", "later-area", "unknown-later", "unknown-after-damage"} {
+	for _, bad := range []string{"damage", "status", "death", "later-area", "unknown-later", "unknown-after-damage"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := weaponWeatherStanceFixture()
 			ids := []string{"job-24-entry-0"}
 			switch bad {
 			case "damage":
 				c.Defeat = nil
-			case "reset":
-				s.Actors[0].Extended = corebattle.ExtendedPurification
 			case "status":
 				ids[0], s.Actors[1].Gear = "job-28-entry-1", nil
 			case "death":

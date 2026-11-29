@@ -18,7 +18,7 @@ func TestArithmeticRegisteredResidues(t *testing.T) {
 				s, c, d := arithmeticRegistryFixture()
 				s.Actors[1].MP, s.Actors[2].MP = mp, mp
 				c.SubmittedText = "＠倍数指定＠" + leaf.Name + " "
-				c.Defeat = func(string) error { return nil }
+				c.Defeat = nativeDefeatContext(c.TargetContext)
 				frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
 				ops, err := d.InvocationAction(&s, &frame, []string{divisor.id}, noArithmeticDraws{t})
 				if err != nil {
@@ -64,7 +64,7 @@ func TestArithmeticRegisteredHPAndBaseDefenseBoundaries(t *testing.T) {
 		s, c, d := arithmeticRegistryFixture()
 		s.Actors[1].MP = 0
 		s.Actors[2].HP, s.Actors[2].BaseStats.Defense = tc.hp, tc.defense
-		c.Defeat = func(string) error { return nil }
+		c.Defeat = nativeDefeatContext(c.TargetContext)
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, ArithmeticDivisor: 4}
 		rng := &damageGemDraws{t: t, draws: make([]float64, tc.draws)}
 		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: tc.id}}, rng); err != nil || s.Actors[2].HP != tc.want || rng.used != tc.draws {

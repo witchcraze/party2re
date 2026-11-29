@@ -16,7 +16,7 @@ func weaponSealFixture(seal int) (corebattle.LifetimeState, corebattle.DamageCon
 		{Participant: corebattle.Participant{ID: "enemy", TeamID: "npc", HP: 1000, Gear: &corebattle.BattleGearStats{}}, NPC: true, Tension: 1},
 		{Participant: corebattle.Participant{ID: "last", TeamID: "npc", HP: 1000, Gear: &corebattle.BattleGearStats{}}, NPC: true, Tension: 1},
 	}}
-	c := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy", "last"}}}, Defeat: func(string) error { return nil }}
+	c := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy", "last"}}}, Defeat: nativeDefeatContext(corebattle.TargetContext{})}
 	return s, c
 }
 

@@ -96,7 +96,8 @@ func (s *LifetimeState) validateExtensionBody(c *EquippedExtensionContext, id st
 		return nil
 	case "extension-201":
 		target := child.shift()
-		damage := p.nativeDamageContext(child.DamageContext, c.Death, rng)
+		damage := child.DamageContext
+		damage.Defeat = boundDefeat(c.Death)
 		if err := p.ValidateExtension201(&damage, target, rng); err != nil || a.Agility <= a.BaseStats.Agility {
 			return err
 		}
@@ -140,7 +141,7 @@ func (s *LifetimeState) ApplyEquippedExtension(c *EquippedExtensionContext, id s
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
-	defer s.bindNativeDamage(&c.DamageContext, c.Death, rng)()
+	defer bindDamageDefeat(&c.DamageContext, c.Death)()
 	a := s.actor(c.ActorID)
 	switch id {
 	case "extension-165":
@@ -222,24 +223,12 @@ func (s *LifetimeState) mirrorRecipient(a *LifetimeActor, target string) string 
 	return target
 }
 
-// bindNativeDamage routes damage descendants to their owner and carries the
+// bindDamageDefeat routes damage descendants to their owner and carries the
 // shared cursor both ways, so a nested item159 reset reaches later cursor reads.
-func (s *LifetimeState) bindNativeDamage(c *DamageContext, defeat *DefeatContext, rng random.Generator) func() {
-	reset, kill := c.Reset, c.Defeat
-	native := s.nativeDamageContext(*c, defeat, rng)
-	shared := func(hook func(string) error) func(string) error {
-		return func(id string) error {
-			if defeat == nil {
-				return hook(id)
-			}
-			defeat.Cursor = c.Cursor
-			err := hook(id)
-			c.Cursor = defeat.Cursor
-			return err
-		}
-	}
-	c.Reset, c.Defeat = shared(native.Reset), shared(native.Defeat)
-	return func() { c.Reset, c.Defeat = reset, kill }
+func bindDamageDefeat(c *DamageContext, defeat *DefeatContext) func() {
+	previous, shared := c.Defeat, c.shareCursor
+	c.Defeat, c.shareCursor = boundDefeat(defeat), true
+	return func() { c.Defeat, c.shareCursor = previous, shared }
 }
 
 // applyProjectile uses the persistent requester's level, never the actor's. The

@@ -42,7 +42,7 @@ func TestProtectiveMagicReloadContinuesWithoutReplay(t *testing.T) {
 	}
 	resumed := &corebattle.ProtectiveMagicContext{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, HealCalls: loaded.HealCalls, PartyHealCalls: loaded.PartyHealCalls, RequesterLevel: &loaded.RequesterLevel},
-		Cursor:        loaded.Cursor, GuaranteedHit: true, Defeat: func(string) error { return nil },
+		Cursor:        loaded.Cursor, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{}),
 	}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterProtectiveMagic(resumed)

@@ -10,6 +10,7 @@ func arithmeticFixture() (LifetimeState, ArithmeticContext) {
 	s, target := targetFixture()
 	for i := range s.Actors {
 		s.Actors[i].MP, s.Actors[i].MaxHP = 20, 1000
+		s.Actors[i].Gear = &BattleGearStats{}
 	}
 	return s, ArithmeticContext{TargetContext: target, Divisor: 4, Discovered: ArithmeticEntries("job-72")}
 }
@@ -27,7 +28,7 @@ func TestArithmeticResiduesAndSides(t *testing.T) {
 					s.Actors[i].MP = mp
 				}
 				var defeated []string
-				c.Defeat = func(id string) error { defeated = append(defeated, id); return nil }
+				c.Defeat = rewardedDefeat(c.TargetContext, func(id string) error { defeated = append(defeated, id); return nil })
 				before := reloadLifetime(t, s)
 				rng := &targetRNG{t: t}
 				selected := mp != 0 && mp%divisor == 0
@@ -61,7 +62,7 @@ func TestArithmeticResiduesAndSides(t *testing.T) {
 				if !selected && !reflect.DeepEqual(s, before) {
 					t.Fatal("MP0/residue mutated", s)
 				}
-				if selected && (id == "job-31-death" || id == "job-72-death" || id == "job-72-damage") && !reflect.DeepEqual(defeated, []string{"self", "ally", "enemy"}) {
+				if selected && (id == "job-31-death" || id == "job-72-death" || id == "job-72-damage") && !reflect.DeepEqual(defeated, []string{"ally", "enemy"}) {
 					t.Fatal(defeated)
 				}
 			}
@@ -79,7 +80,7 @@ func TestArithmeticHPDefenseAndDrawBoundaries(t *testing.T) {
 				}
 				a := s.actor("enemy")
 				a.MP, a.HP, a.BaseStats.Defense = 20, hp, defense
-				c.Defeat = func(string) error { return nil }
+				c.Defeat = nativeDefeatContext(c.TargetContext)
 				rng := &targetRNG{t: t}
 				want := hp
 				switch id {

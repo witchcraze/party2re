@@ -24,8 +24,7 @@ func TestCounterResetAdmissionIsInert(t *testing.T) {
 			weapon := 7
 			gear := s.Actors[0].Gear
 			gear.WeaponAttack = &weapon
-			c.Reset = func(string) error { t.Fatal("external reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("external defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("external defeat during admission"); return nil })
 			c.StatusDefeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 				t.Fatal("external rewards during admission")
 				return nil

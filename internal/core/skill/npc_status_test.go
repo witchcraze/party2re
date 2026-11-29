@@ -72,14 +72,7 @@ func TestNPCStatusAllPositions(t *testing.T) {
 				if entry.ID != fmt.Sprintf("npc-job-%d-position-%d", row.job, row.pos) || entry.RequiredSP != row.sp || entry.MPCost != row.mp || entry.Extended {
 					t.Fatal(entry)
 				}
-				c.Defeat = func(id string) error {
-					for i := range s.Actors {
-						if s.Actors[i].ID == id {
-							s.Actors[i].HP = 0
-						}
-					}
-					return nil
-				}
+				c.Defeat = nativeDefeatContext(c.TargetContext)
 				executeNPCStatus(t, &s, c, d, row.job, row.pos, []string{"enemy", "tail"}, row.draws...)
 				if s.Actors[1].HP != row.hp || s.Actors[1].Status != row.status || s.Actors[0].CMP != 90 {
 					t.Fatal(s.Actors, c)

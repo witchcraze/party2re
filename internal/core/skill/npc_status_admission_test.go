@@ -56,7 +56,7 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 				s.Actors[0].MaxHP = -1
 			}
 			c.Arguments = args
-			c.Defeat = func(string) error { t.Fatal("rejected callback invoked defeat"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("rejected callback invoked defeat"); return nil })
 			before, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)

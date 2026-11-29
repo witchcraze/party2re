@@ -35,7 +35,7 @@ func TestMartialReloadContinuesFrozenInputWithoutReplay(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	resumed := &corebattle.MartialContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, HealCalls: loaded.HealCalls, RequesterLevel: &loaded.Level}, Cursor: loaded.Cursor, End: loaded.End, GuaranteedHit: true, Defeat: func(string) error { return nil }}}
+	resumed := &corebattle.MartialContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, HealCalls: loaded.HealCalls, RequesterLevel: &loaded.Level}, Cursor: loaded.Cursor, End: loaded.End, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{})}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterMartial(resumed)
 	for _, run := range []struct {

@@ -46,7 +46,7 @@ func TestNPCOrderedReloadContinuesWithoutCallbackReplay(t *testing.T) {
 	resumed := &corebattle.NPCOrderedResetContext{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, RequesterLevel: &loaded.RequesterLevel, ActorNPC: true},
 		Cursor:        loaded.Cursor, GuaranteedHit: true,
-		Defeat: func(string) error { t.Fatal("unexpected defeat"); return nil },
+		Defeat: rewardedDefeat(corebattle.TargetContext{}, func(string) error { t.Fatal("unexpected defeat"); return nil }),
 	}, EquipmentReset: &corebattle.EquipmentResetContext{Seals: &loaded.Seals}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterNPCOrderedReset(resumed)

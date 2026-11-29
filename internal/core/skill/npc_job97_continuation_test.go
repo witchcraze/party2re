@@ -46,7 +46,7 @@ func TestNPC97ResetFrozenReloadAndCompletedCallbackFacts(t *testing.T) {
 	resumed := &corebattle.NPCJob97Context{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, ActorNPC: true},
 		Cursor:        loaded.Cursor, GuaranteedHit: true,
-		Defeat: func(string) error { t.Fatal("unexpected defeat"); return nil },
+		Defeat: rewardedDefeat(corebattle.TargetContext{}, func(string) error { t.Fatal("unexpected defeat"); return nil }),
 	}, EquipmentReset: &corebattle.EquipmentResetContext{Seals: &loaded.Seals}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterNPCJob97(resumed)

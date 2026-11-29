@@ -26,7 +26,7 @@ func TestTreatmentChanceAdmissionPurity(t *testing.T) {
 				}
 				original := *c
 				defeat := *c.Status.Defeat
-				c.Defeat = func(string) error { t.Fatal("external defeat during admission"); return nil }
+				c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("external defeat during admission"); return nil })
 				c.Status.Defeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 					t.Fatal("external reward during admission")
 					return nil

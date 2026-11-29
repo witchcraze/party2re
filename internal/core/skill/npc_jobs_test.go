@@ -244,7 +244,7 @@ func TestNPCEscapeOnlyWritesHPAndPrunesAtSave(t *testing.T) {
 		want := *a
 		want.HP = 0
 		beforeContext := c.TargetContext
-		c.Defeat = func(string) error { t.Fatal("escape invoked defeat"); return nil }
+		c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("escape invoked defeat"); return nil })
 		d.RegisterNPCJobs(&c)
 		applyNPCJob(t, &s, &c, d, "npc-job-99-position-0", noArithmeticDraws{t})
 		if !reflect.DeepEqual(s.Actors[index], want) || !reflect.DeepEqual(c.TargetContext, beforeContext) || s.DroppedCrystals != 0 || c.DamageCalls != 0 {

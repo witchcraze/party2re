@@ -42,7 +42,7 @@ func TestRecoilDarkReloadWithoutReplay(t *testing.T) {
 		}
 		resumed := &corebattle.RecoilDarkStateContext{DamageContext: corebattle.DamageContext{
 			EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, RequesterLevel: &loaded.RequesterLevel, DamageCalls: loaded.DamageCalls, HealCalls: loaded.HealCalls},
-			End:           loaded.End, Cursor: loaded.Cursor, GuaranteedHit: true, Defeat: func(string) error { return nil },
+			End:           loaded.End, Cursor: loaded.Cursor, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{}),
 		}}
 		rebuilt := BattleDefinitions{}
 		rebuilt.RegisterRecoilDarkState(resumed)
@@ -73,11 +73,7 @@ func TestRecoilDarkDamageDefeatBeforeTail(t *testing.T) {
 			draws = append(draws, 0, 0)
 		}
 		rng := &damageGemDraws{t: t, draws: draws}
-		c.Defeat = func(id string) error {
-			defeat.TargetContext = c.TargetContext
-			_, err := s.ApplyDefeat(defeat, id, rng)
-			return err
-		}
+		c.Defeat = defeat
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
 		ops, err := d.InvocationAction(&s, &frame, []string{"job-38-entry-0"}, noArithmeticDraws{t})
 		if err != nil {

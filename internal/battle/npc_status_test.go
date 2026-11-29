@@ -48,7 +48,7 @@ func TestNPCStatusAdapterArmedFactsAndRequesterResetAfterReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	level := 10
-	c := corebattle.NPCStatusContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "player", PartyIDs: []string{"player"}, EnemyIDs: []string{"npc"}}, RequesterLevel: &level}, GuaranteedHit: true, Defeat: func(string) error { t.Fatal("nonlethal claw must not defeat"); return nil }}, Death: &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}}}
+	c := corebattle.NPCStatusContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "player", PartyIDs: []string{"player"}, EnemyIDs: []string{"npc"}}, RequesterLevel: &level}, GuaranteedHit: true, Defeat: acceptingDefeat(func() { t.Fatal("nonlethal claw must not defeat") })}, Death: &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}}}
 	var d skill.BattleDefinitions
 	d.RegisterNPCStatus(&c)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"npc"}}

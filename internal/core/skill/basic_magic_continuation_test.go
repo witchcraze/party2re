@@ -37,7 +37,7 @@ func TestBasicMagicReloadFrozenInputWithoutReplay(t *testing.T) {
 	}
 	resumed := &corebattle.BasicMagicContext{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, RequesterLevel: &loaded.RequesterLevel},
-		Cursor:        loaded.Cursor, Defeat: func(string) error { t.Fatal("unexpected defeat"); return nil },
+		Cursor:        loaded.Cursor, Defeat: rewardedDefeat(corebattle.TargetContext{}, func(string) error { t.Fatal("unexpected defeat"); return nil }),
 	}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterBasicMagic(resumed)

@@ -169,10 +169,9 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 	symbol, chance, death := rangedTail(id)
 	if chance != 0 {
 		c.AdditionalEffect = true
-		previousReset, previousDefeat := c.Reset, c.Defeat
-		damage := s.nativeDamageContext(c.DamageContext, c.Status.Defeat, rng)
-		c.Reset, c.Defeat = damage.Reset, damage.Defeat
-		defer func() { c.Reset, c.Defeat = previousReset, previousDefeat }()
+		previousDefeat := c.Defeat
+		c.Defeat = boundDefeat(c.Status.Defeat)
+		defer func() { c.Defeat = previousDefeat }()
 	}
 	r, err := s.ApplyDamage(&c.DamageContext, rangedDamage(a, id, c.shift()), rng)
 	if err != nil || chance == 0 || !r.Returned || r.TargetID == "" || s.actor(r.TargetID).HP <= 0 {

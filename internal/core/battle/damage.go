@@ -2,17 +2,20 @@ package battle
 
 import "github.com/witchcraze/party2re/internal/core/random"
 
-// DamageContext carries only this operation's facts. Reset/Defeat must be fully
-// admitted by their owners, including all reachable descendants, before use.
-// They share this state and cursor; nil retains the whole-effect gate.
+// DamageContext carries only this operation's facts. Defeat owns the defeat and
+// equipment reset of damaged targets; nil retains the whole-effect gate.
 type DamageContext struct {
 	EffectContext
 	End                    EndProcessing
 	GuaranteedHit, Ordered bool
-	Reset, Defeat          func(string) error
+	Defeat                 *DefeatContext
 	Cursor                 TargetCursor
 	ToolCategory           ToolCategoryContext
-	responseDefeat         *DefeatContext
+	// strikeHolder credits item212's final strike defeat to its holder.
+	strikeHolder string
+	// shareCursor carries Cursor through Defeat both ways, so a nested item159
+	// reset reaches later cursor reads.
+	shareCursor bool
 }
 
 // ToolCategoryContext records the only checked package-category producers.
@@ -101,9 +104,6 @@ func (s *LifetimeState) validateDamageRecipients(c *DamageContext, candidates []
 			return err
 		}
 		if c.Defeat == nil || t.Gear == nil || a.Gear == nil || a.Agility < 0 || t.Agility < 0 {
-			return ErrUnsupportedEffect
-		}
-		if (a.Extended == ExtendedPurification || hasAbility(a.Abilities, "seal_kuu")) && c.Reset == nil {
 			return ErrUnsupportedEffect
 		}
 	}

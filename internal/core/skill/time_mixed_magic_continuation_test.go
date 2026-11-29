@@ -29,7 +29,7 @@ func TestTimeMixedMagicReloadFrozenCommandWithoutReplay(t *testing.T) {
 	for _, state := range []*corebattle.LifetimeState{&s, &loaded.State} {
 		_, rebuilt, _ := timeMagicFixture()
 		rebuilt.TargetContext = loaded.Target
-		rebuilt.Defeat = func(string) error { t.Fatal("unexpected defeat"); return nil }
+		rebuilt.Defeat = rewardedDefeat(rebuilt.TargetContext, func(string) error { t.Fatal("unexpected defeat"); return nil })
 		var definitions BattleDefinitions
 		definitions.RegisterTimeMixedMagic(rebuilt)
 		executeTimeMagic(t, state, rebuilt, definitions, loaded.Entry, loaded.Arguments, 0, 0, 0, 0, 0, 0)
@@ -99,12 +99,13 @@ func TestTimeMixedMagicDelegatedExtendedCostAndExplicitTarget(t *testing.T) {
 func TestTimeMixedMagicExtendedReadsStatsAfterEarlierDefeat(t *testing.T) {
 	s, c, d := timeMagicFixture()
 	s.Actors[1].HP = 50
-	c.Defeat = func(id string) error {
+	c.Defeat = nativeDefeatContext(c.TargetContext)
+	c.Defeat.Rewards.Apply = func(st *corebattle.LifetimeState, _ corebattle.TargetContext, id string) error {
 		if id != "enemy" {
 			t.Fatal(id)
 		}
-		s.Actors[1].HP = 900
-		s.Actors[0].Defense, s.Actors[0].Agility = 200, 60
+		st.Actors[1].HP = 900
+		st.Actors[0].Defense, st.Actors[0].Agility = 200, 60
 		return nil
 	}
 	executeTimeMagic(t, &s, c, d, "job-30-entry-8", nil, 0, 0, 0, 0, 0, 0)

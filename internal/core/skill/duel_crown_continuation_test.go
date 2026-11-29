@@ -33,7 +33,7 @@ func TestDuelCrownReloadContinuesWithoutReplay(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	resumed := &corebattle.DuelCrownContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls}, End: loaded.End, GuaranteedHit: true, Defeat: func(string) error { return nil }}}
+	resumed := &corebattle.DuelCrownContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls}, End: loaded.End, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{})}}
 	rebuilt := BattleDefinitions{}
 	rebuilt.RegisterDuelCrown(resumed)
 	for _, run := range []struct {

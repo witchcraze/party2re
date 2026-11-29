@@ -186,3 +186,23 @@ func TestRecoilDarkResourceAndStatusTails(t *testing.T) {
 		t.Fatal(s, c)
 	}
 }
+
+func nativeDefeatContext(c corebattle.TargetContext) *corebattle.DefeatContext {
+	d := rawDefeatContext()
+	d.TargetContext = c
+	return d
+}
+
+// rewardedDefeat accepts every defeat and reports each rewarded target.
+func rewardedDefeat(c corebattle.TargetContext, apply func(string) error) *corebattle.DefeatContext {
+	d := nativeDefeatContext(c)
+	d.Rewards.Apply = func(_ *corebattle.LifetimeState, _ corebattle.TargetContext, id string) error { return apply(id) }
+	return d
+}
+
+// rejectingDefeat fails every rewarded defeat with err at validation.
+func rejectingDefeat(c corebattle.TargetContext, err error) *corebattle.DefeatContext {
+	d := nativeDefeatContext(c)
+	d.Rewards.Validate = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return err }
+	return d
+}
