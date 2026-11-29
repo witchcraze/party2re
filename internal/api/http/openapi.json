@@ -11,6 +11,50 @@
         },
         "description": "Request failed"
       },
+      "RateLimitExceeded": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Too Many Requests - rate limit exceeded",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before retrying.",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Limit": {
+            "description": "Maximum requests allowed in the current window.",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Remaining": {
+            "description": "Remaining requests in the current window.",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Reset": {
+            "description": "Seconds until the current rate-limit window resets.",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        }
+      },
       "RunBusy": {
         "content": {
           "application/json": {
@@ -25204,6 +25248,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -26420,6 +26467,9 @@
           "415": {
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
             "content": {
