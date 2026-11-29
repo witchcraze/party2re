@@ -19,13 +19,13 @@ func TestNonJobInvocationGeneralRandomFullTableBindings(t *testing.T) {
 				s, c, d := playerDispatchFixture()
 				s.Actors[0].MP, s.Actors[0].Jobs.SP = 1, 0
 				child := fmt.Sprintf("job-%d-entry-%d", row.job, row.position)
-				d.Invocations.Entries[child] = baseGuardInvocation(c, child)
+				d.Invocations.Entries[child] = frameInvocation(c, child, (*corebattle.LifetimeState).ValidateBaseGuard, (*corebattle.LifetimeState).ApplyBaseGuard)
 				d.RegisterNonJobInvocations()
 				f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"fallen", "tail"}}
 				// First position is extended: redraw in the same job, not a new job.
 				rng := &damageGemDraws{t: t, draws: []float64{(float64(row.job) - .5) / 87, 0, (float64(row.position) + .5) / float64(row.size)}}
 				runNonJobInvocation(t, &s, &f, d, []string{id}, rng)
-				if rng.used != 3 || s.Actors[0].Temporary != corebattle.TemporaryCovering || s.Actors[2].Temporary != corebattle.TemporaryCover || s.Actors[0].MP != 1 || !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+				if rng.used != 3 || s.Actors[0].Temporary != corebattle.TemporaryCovering || s.Actors[2].Temporary != corebattle.TemporaryCover || s.Actors[0].MP != 1 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 					t.Fatal(s, c, rng.used)
 				}
 			})
@@ -40,7 +40,7 @@ func TestNonJobInvocationTool84StarterDuplicatePositions(t *testing.T) {
 		d.RegisterNonJobInvocations()
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 		runNonJobInvocation(t, &s, &f, d, []string{"tool-84"}, &damageGemDraws{t: t, draws: []float64{(float64(pos) + .5) / 5, .5, 0}})
-		if s.Actors[1].HP != 977 || !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+		if s.Actors[1].HP != 977 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 			t.Fatal(s, c)
 		}
 	}

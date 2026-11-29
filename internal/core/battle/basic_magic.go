@@ -5,7 +5,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // BasicMagicContext retains operation facts; consumers rebuild ports after reload.
 type BasicMagicContext struct {
 	DamageContext
-	Arguments []string
+	Arguments
 }
 
 // BasicMagicEntries preserves source order, including the separately owned
@@ -40,15 +40,6 @@ func BasicMagicEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *BasicMagicContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 // basicMagicDamage returns the continuous base interval before helper rounding.

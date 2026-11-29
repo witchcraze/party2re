@@ -49,7 +49,7 @@ func TestSongDanceDrainUsesReloadedAdapterAttack(t *testing.T) {
 	}
 	// CurrentAT100×1.7 returns76..101 damage despite target HP1. Recovery
 	// uses floor50% of that return, then its own .9..1.2 roll:34..60HP.
-	if loaded.Actors[1].HP != 0 || loaded.Actors[0].HP < 534 || loaded.Actors[0].HP > 560 || loaded.Actors[0].MP != 80 || c.DamageCalls != 1 || c.HealCalls != 1 || !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+	if loaded.Actors[1].HP != 0 || loaded.Actors[0].HP < 534 || loaded.Actors[0].HP > 560 || loaded.Actors[0].MP != 80 || c.DamageCalls != 1 || c.HealCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 		t.Fatal(loaded, c)
 	}
 	if !reflect.DeepEqual(chars.characters[char.ID], char) {

@@ -6,17 +6,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // ports after reload; NPC selection, listed costs and receipts stay with callers.
 type NPCJob402Context struct {
 	DamageContext
-	Death     *DefeatContext
-	Arguments []string
-}
-
-func (c *NPCJob402Context) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Death *DefeatContext
+	Arguments
 }
 
 func npc402SpeedCount(actor, target *LifetimeActor) int {

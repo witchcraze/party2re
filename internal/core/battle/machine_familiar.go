@@ -6,7 +6,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // gender and the selected form identity and rebuild runtime ports after reload.
 type MachineFamiliarContext struct {
 	DamageContext
-	Arguments       []string
+	Arguments
 	RequesterGender string
 }
 
@@ -19,15 +19,6 @@ func FamiliarEntries() []CallbackEntry {
 		{ID: "job-81-entry-3", Name: "chance-strike", RequiredSP: 95, MPCost: 10},
 		{ID: "job-81-entry-4", Name: "party-song", RequiredSP: 130, MPCost: 43},
 	}
-}
-
-func (c *MachineFamiliarContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 // ApplyMachineFamiliar executes intrinsic bodies, leaving listed costs and

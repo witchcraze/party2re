@@ -68,7 +68,7 @@ func TestNPC97ResetFrozenReloadAndCompletedCallbackFacts(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeNPC97(t, run.s, run.c, run.d, 5, []string{"enemy", "tail"}, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || resumed.End != c.End || resumed.DamageCalls != c.DamageCalls || !reflect.DeepEqual(resumed.Arguments, []string{"tail"}) {
+	if !reflect.DeepEqual(s, loaded.State) || resumed.End != c.End || resumed.DamageCalls != c.DamageCalls || !reflect.DeepEqual([]string(resumed.Arguments), []string{"tail"}) {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 	// A completed callback's persisted facts are loaded as facts; durable

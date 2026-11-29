@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterRitualDance contributes complete ordered tables and eleven bodies.
@@ -20,31 +19,8 @@ func (d *BattleDefinitions) RegisterRitualDance(c *corebattle.RitualDanceContext
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-75-entry-5" && entry.ID != "job-76-entry-3" {
-				d.Invocations.Entries[entry.ID] = ritualDanceInvocation(c, entry.ID)
+				d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateRitualDance, (*corebattle.LifetimeState).ApplyRitualDance)
 			}
 		}
-	}
-}
-
-func ritualDanceInvocation(c *corebattle.RitualDanceContext, id string) corebattle.CallbackDefinition {
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			child := *c
-			child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			return s.ValidateRitualDance(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyRitualDance(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

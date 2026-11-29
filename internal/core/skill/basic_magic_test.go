@@ -106,7 +106,7 @@ func TestBasicMagicManifest(t *testing.T) {
 			if area {
 				wantArgs = args
 			}
-			if !reflect.DeepEqual(c.Arguments, wantArgs) || row.damage > 0 && c.DamageCalls != 1 {
+			if !reflect.DeepEqual([]string(c.Arguments), wantArgs) || row.damage > 0 && c.DamageCalls != 1 {
 				t.Fatal(c.Arguments, wantArgs, c)
 			}
 		})

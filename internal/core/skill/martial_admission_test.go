@@ -40,7 +40,7 @@ func TestMartialWholeActionAdmissionIsInert(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || *gear != (corebattle.BattleGearStats{}) || !reflect.DeepEqual(args, []string{"enemy", "enemy"}) || !reflect.DeepEqual(party, []string{"self", "fallen"}) || !reflect.DeepEqual(c.Arguments, []string{"frozen"}) || c.DamageCalls != 0 {
+			if string(before) != string(after) || *gear != (corebattle.BattleGearStats{}) || !reflect.DeepEqual(args, []string{"enemy", "enemy"}) || !reflect.DeepEqual(party, []string{"self", "fallen"}) || !reflect.DeepEqual([]string(c.Arguments), []string{"frozen"}) || c.DamageCalls != 0 {
 				t.Fatal(s, c, frame)
 			}
 		}

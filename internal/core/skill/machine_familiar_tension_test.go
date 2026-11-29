@@ -136,7 +136,7 @@ func TestMachineFamiliarTensionAdmissionReachability(t *testing.T) {
 			}
 			if s.Actors[1].HP != wantHP || s.Actors[0].Tension != wantTension || c.TensionCalls != wantCalls ||
 				c.DamageCalls != 1 || rng.used != len(draws) || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 ||
-				!reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+				!reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 				t.Fatal(s, c, frame, rng.used)
 			}
 			if mode == "reflected-living" && s.Actors[0].HP != 302 {

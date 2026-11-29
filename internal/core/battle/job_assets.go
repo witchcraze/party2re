@@ -27,7 +27,7 @@ type JobAssets struct {
 
 type JobAssetContext struct {
 	DamageContext
-	Arguments     []string
+	Arguments
 	Assets        *JobAssets
 	DefeatContext *DefeatContext
 	Roster        *RosterContext // Enhanced item78's summon pool; other bodies ignore it.
@@ -38,15 +38,6 @@ type JobAssetContext struct {
 	Travel  *StoredToolTravel
 	// ResponseSuppressed is job86.3's successful withdrawal output for the tail.
 	ResponseSuppressed bool
-}
-
-func (c *JobAssetContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func (c *JobAssetContext) power(a *LifetimeActor, id string) float64 {

@@ -7,16 +7,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 type NPCOrderedResetContext struct {
 	DamageContext
 	EquipmentReset *EquipmentResetContext
-	Arguments      []string
-}
-
-func (c *NPCOrderedResetContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Arguments
 }
 
 func (s *LifetimeState) npcOrderedReset(c *NPCOrderedResetContext, target string, rng random.Generator) error {

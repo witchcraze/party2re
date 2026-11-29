@@ -64,7 +64,7 @@ func TestNPC97WholeEntryRejectionIsInert(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || !reflect.DeepEqual(c.Arguments, contextBefore.Arguments) || !reflect.DeepEqual(f.Arguments, contextBefore.Arguments) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.AdditionalEffect || c.Cursor != contextBefore.Cursor || gear != s.Actors[0].Gear || c.EquipmentReset != nil && c.EquipmentReset.Cursor != (corebattle.TargetCursor{}) {
+			if string(before) != string(after) || !reflect.DeepEqual([]string(c.Arguments), []string(contextBefore.Arguments)) || !reflect.DeepEqual(f.Arguments, []string(contextBefore.Arguments)) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.AdditionalEffect || c.Cursor != contextBefore.Cursor || gear != s.Actors[0].Gear || c.EquipmentReset != nil && c.EquipmentReset.Cursor != (corebattle.TargetCursor{}) {
 				t.Fatal(s, c, f)
 			}
 		})

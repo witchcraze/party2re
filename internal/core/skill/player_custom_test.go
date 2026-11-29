@@ -22,7 +22,7 @@ func TestPlayerCustomRepeatedRandomSlots(t *testing.T) {
 	s, c, d := playerDispatchFixture()
 	s.Actors[0].MP, s.Actors[0].CMP, s.Actors[0].Jobs.SP = 1, 30, 0
 	s.Actors[0].Custom = &corebattle.CustomLoadout{Name: "custom", Gems: [3]string{"gem_metronome", "gem_metronome", "gem_metronome"}, Cost: 18}
-	d.Invocations.Entries["job-1-entry-2"] = baseGuardInvocation(c, "job-1-entry-2")
+	d.Invocations.Entries["job-1-entry-2"] = frameInvocation(c, "job-1-entry-2", (*corebattle.LifetimeState).ValidateBaseGuard, (*corebattle.LifetimeState).ApplyBaseGuard)
 	d.RegisterNonJobInvocations()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"fallen"}}
 	rng := &damageGemDraws{t: t, draws: []float64{.5 / 87, 0, 2.5 / 7, .5 / 87, 0, 2.5 / 7, .5 / 87, 0, 2.5 / 7}}

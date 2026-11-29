@@ -5,17 +5,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // AdvancedMagicContext retains operation facts; consumers rebuild ports after reload.
 type AdvancedMagicContext struct {
 	DamageContext
-	Arguments []string
-	Status    StatusContext
-}
-
-func (c *AdvancedMagicContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Arguments
+	Status StatusContext
 }
 
 func advancedMagicTemporary(id string) TemporaryEffect {

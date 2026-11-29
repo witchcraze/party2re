@@ -7,7 +7,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 type HighPowerContext struct {
 	DamageContext
 	EquipmentReset *EquipmentResetContext
-	Arguments      []string
+	Arguments
 }
 
 // HighPowerEntries retains every position and listed cost, including extensions.
@@ -47,15 +47,6 @@ func HighPowerEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *HighPowerContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func (s *LifetimeState) highPowerWeapon(c *HighPowerContext) {

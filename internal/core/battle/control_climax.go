@@ -13,7 +13,7 @@ type ControlMPDrain struct {
 // temporary snapshot (_battle.cgi:587–594). Rebuild hooks after loading facts.
 type ControlClimaxContext struct {
 	DamageContext
-	Arguments      []string
+	Arguments
 	PriorTemporary map[string]TemporaryEffect
 	MPDrain        *ControlMPDrain
 }
@@ -52,15 +52,6 @@ func ControlClimaxEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *ControlClimaxContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func controlEffect(target string, power float64, category CallbackCategory) TargetEffect {

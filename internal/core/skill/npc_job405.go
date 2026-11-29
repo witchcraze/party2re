@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterNPCJob405 binds both HP variants of the EX table. The variant is
@@ -28,31 +27,7 @@ func (d *BattleDefinitions) RegisterNPCJob405(c *corebattle.NPCJob405Context) {
 	}
 	for _, entries := range variants {
 		for _, entry := range entries {
-			d.Invocations.Entries[entry.ID] = npcJob405Invocation(c, entry.ID)
+			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateNPCJob405, (*corebattle.LifetimeState).ApplyNPCJob405, func(f *corebattle.CallbackContext) { rollbackContext(f, c.Death) })
 		}
-	}
-}
-
-func npcJob405Invocation(c *corebattle.NPCJob405Context, id string) corebattle.CallbackDefinition {
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			child := *c
-			child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			return s.ValidateNPCJob405(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			rollbackContext(f, c.Death)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyNPCJob405(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

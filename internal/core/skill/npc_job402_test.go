@@ -63,7 +63,7 @@ func TestNPC402AllPositionsAndRoles(t *testing.T) {
 				}
 				args := []string{"enemy", "enemy", "enemy", "tail"}
 				executeNPC402(t, &s, c, d, pos, args, row.draws...)
-				if s.Actors[1].HP != row.hp || c.DamageCalls != row.calls || !reflect.DeepEqual(c.Arguments, args[row.shifts:]) || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
+				if s.Actors[1].HP != row.hp || c.DamageCalls != row.calls || !reflect.DeepEqual([]string(c.Arguments), args[row.shifts:]) || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
 					t.Fatal(s.Actors, c)
 				}
 				if pos == 1 && (s.Actors[0].Attack != 200 || s.Actors[0].Defense != 160 || s.Actors[0].Agility != 80 || s.Actors[0].Status != corebattle.StatusDofuu) {
@@ -84,7 +84,7 @@ func TestNPC402TripleShiftsAndContinuesAfterCasterDeath(t *testing.T) {
 	s.Actors = append(s.Actors, other)
 	c.EnemyIDs = append(c.EnemyIDs, "other")
 	executeNPC402(t, &s, c, d, 0, []string{"enemy", "other", "enemy", "tail"}, 0, 0, 0)
-	if s.Actors[1].HP != 802 || s.Actors[3].HP != 901 || !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+	if s.Actors[1].HP != 802 || s.Actors[3].HP != 901 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 		t.Fatal(s, c)
 	}
 	s, c, d = npc402Fixture()

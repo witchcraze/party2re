@@ -214,7 +214,7 @@ func TestControlReloadAndDelegatedCosts(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeControl(t, run.s, run.c, run.d, loaded.Entry, loaded.Arguments, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 729 || c.DamageCalls != 2 || resumed.DamageCalls != 2 || !reflect.DeepEqual(c.Arguments, resumed.Arguments) {
+	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 729 || c.DamageCalls != 2 || resumed.DamageCalls != 2 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 	// Generated entries keep their listed MP and use the existing outer owner:

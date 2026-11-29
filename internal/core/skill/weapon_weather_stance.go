@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterWeaponWeatherStance contributes full ordered tables, binding21
@@ -19,38 +18,8 @@ func (d *BattleDefinitions) RegisterWeaponWeatherStance(c *corebattle.WeaponWeat
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-28-entry-3" {
-				d.Invocations.Entries[entry.ID] = weaponWeatherStanceInvocation(c, entry.ID)
+				d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateWeaponWeatherStance, (*corebattle.LifetimeState).ApplyWeaponWeatherStance)
 			}
 		}
-	}
-}
-
-func weaponWeatherStanceInvocation(c *corebattle.WeaponWeatherStanceContext, id string) corebattle.CallbackDefinition {
-	context := func(f *corebattle.CallbackContext) (corebattle.WeaponWeatherStanceContext, error) {
-		if c == nil {
-			return corebattle.WeaponWeatherStanceContext{}, corebattle.ErrUnsupportedEffect
-		}
-		child := *c
-		child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-		return child, nil
-	}
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			child, err := context(f)
-			if err != nil {
-				return err
-			}
-			return s.ValidateWeaponWeatherStance(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyWeaponWeatherStance(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

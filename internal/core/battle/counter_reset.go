@@ -5,7 +5,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // CounterResetContext contains operation facts; ports are rebuilt after reload.
 type CounterResetContext struct {
 	DamageContext
-	Arguments    []string
+	Arguments
 	StatusDefeat *DefeatContext
 }
 
@@ -44,15 +44,6 @@ func CounterResetEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *CounterResetContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func counterResetTemporary(id string) TemporaryEffect {

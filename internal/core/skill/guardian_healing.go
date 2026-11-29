@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterGuardianHealing binds eleven bodies and full ordered job17/18 tables.
@@ -21,37 +20,7 @@ func (d *BattleDefinitions) RegisterGuardianHealing(c *corebattle.GuardianHealin
 			if entry.ID == "job-17-entry-4" || entry.ID == "job-17-entry-6" || entry.ID == "job-18-entry-4" || entry.ID == "job-18-entry-6" {
 				continue
 			}
-			d.Invocations.Entries[entry.ID] = guardianHealingInvocation(c, entry.ID)
+			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateGuardianHealing, (*corebattle.LifetimeState).ApplyGuardianHealing)
 		}
-	}
-}
-
-func guardianHealingInvocation(c *corebattle.GuardianHealingContext, id string) corebattle.CallbackDefinition {
-	context := func(f *corebattle.CallbackContext) (corebattle.GuardianHealingContext, error) {
-		if c == nil {
-			return corebattle.GuardianHealingContext{}, corebattle.ErrUnsupportedEffect
-		}
-		child := *c
-		child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-		return child, nil
-	}
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			child, err := context(f)
-			if err != nil {
-				return err
-			}
-			return s.ValidateGuardianHealing(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(f, c)
-			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-			err := s.ApplyGuardianHealing(c, id, rng)
-			f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

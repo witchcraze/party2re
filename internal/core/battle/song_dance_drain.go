@@ -6,8 +6,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // runtime hooks from saved facts; Arguments belong to the invocation frame.
 type SongDanceDrainContext struct {
 	DamageContext
-	Arguments []string
-	Status    *StatusContext
+	Arguments
+	Status *StatusContext
 }
 
 // SongDanceDrainEntries preserves complete source order, including the
@@ -45,15 +45,6 @@ func SongDanceDrainEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *SongDanceDrainContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 // ApplySongDanceDrain executes intrinsic bodies only. Ordinary listed charges

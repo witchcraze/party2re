@@ -90,7 +90,7 @@ func TestCounterResetManifest(t *testing.T) {
 			if id == "job-35-entry-2" || row.job == 37 && (row.pos == 4 || row.pos == 5 || row.pos == 7) {
 				wantArgs = args[1:]
 			}
-			if !reflect.DeepEqual(c.Arguments, wantArgs) {
+			if !reflect.DeepEqual([]string(c.Arguments), wantArgs) {
 				t.Fatal(c.Arguments, wantArgs)
 			}
 			if row.job == 37 && row.pos == 7 && (e.Attack != 50 || e.Defense != 40 || e.Tension != 1 || e.Temporary != "") {

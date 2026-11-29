@@ -132,7 +132,7 @@ func TestNonJobInvocationTool84ConcreteTables(t *testing.T) {
 			d.RegisterNonJobInvocations()
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "enemy", "enemy", "tail"}}
 			runNonJobInvocation(t, &s, &f, d, []string{"tool-84"}, &damageGemDraws{t: t, draws: []float64{0, 0, 0, 0}})
-			if s.Actors[1].HP != 703 || s.Actors[0].MP != 80 || !reflect.DeepEqual(c.Arguments, []string{"tail"}) || c.DamageCalls != 3 {
+			if s.Actors[1].HP != 703 || s.Actors[0].MP != 80 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) || c.DamageCalls != 3 {
 				t.Fatal(s, c)
 			}
 		})

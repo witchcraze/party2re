@@ -70,7 +70,7 @@ func TestNPC97AllPositionsAndRoles(t *testing.T) {
 				if pos == 5 || pos == 9 {
 					wantArgs = wantArgs[1:]
 				}
-				if !reflect.DeepEqual(c.Arguments, wantArgs) || (pos == 4 || pos == 6) && s.Actors[0].Temporary != corebattle.TemporaryDouble || pos == 6 && (s.Actors[0].Tension != 3 || c.TensionCalls != 2) || pos == 8 && s.Actors[1].Status != corebattle.StatusParalyze || pos == 9 && s.Actors[1].Status != corebattle.StatusDeadlyPoison || pos == 10 && s.Actors[1].Status != corebattle.StatusSleep {
+				if !reflect.DeepEqual([]string(c.Arguments), wantArgs) || (pos == 4 || pos == 6) && s.Actors[0].Temporary != corebattle.TemporaryDouble || pos == 6 && (s.Actors[0].Tension != 3 || c.TensionCalls != 2) || pos == 8 && s.Actors[1].Status != corebattle.StatusParalyze || pos == 9 && s.Actors[1].Status != corebattle.StatusDeadlyPoison || pos == 10 && s.Actors[1].Status != corebattle.StatusSleep {
 					t.Fatal(s.Actors, c)
 				}
 			})

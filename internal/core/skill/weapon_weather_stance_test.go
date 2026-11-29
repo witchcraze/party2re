@@ -153,7 +153,7 @@ func TestWeaponWeatherStanceManifest(t *testing.T) {
 			if consumed {
 				wantArgs = args[1:]
 			}
-			if !reflect.DeepEqual(c.Arguments, wantArgs) {
+			if !reflect.DeepEqual([]string(c.Arguments), wantArgs) {
 				t.Fatal(c.Arguments, wantArgs)
 			}
 		})

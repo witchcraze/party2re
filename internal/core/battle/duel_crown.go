@@ -6,7 +6,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // damage owner's admission contract. Arguments belong to the invocation frame.
 type DuelCrownContext struct {
 	DamageContext
-	Arguments []string
+	Arguments
 }
 
 // DuelCrownEntries preserves the six positions at _skill.cgi:5594–5720.
@@ -19,15 +19,6 @@ func DuelCrownEntries() []CallbackEntry {
 		{ID: "job-74-entry-4", Name: "verdict", RequiredSP: 120, MPCost: 14},
 		{ID: "job-74-entry-5", Name: "crown-flurry", RequiredSP: 150, MPCost: 45},
 	}
-}
-
-func (c *DuelCrownContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 // ApplyDuelCrown executes intrinsic bodies. Listed costs belong to the outer

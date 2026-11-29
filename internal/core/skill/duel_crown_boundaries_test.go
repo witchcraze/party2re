@@ -53,7 +53,7 @@ func TestDuelCrownDuelOutcomes(t *testing.T) {
 			}
 			original := c.TargetContext
 			frame := executeDuel(t, &s, c, d, "job-74-entry-2", []string{"enemy", "tail"}, tc.draws...)
-			if s.Actors[0].HP != tc.wantActor || s.Actors[1].HP != tc.wantEnemy || c.DamageCalls != tc.calls || !reflect.DeepEqual(c.TargetContext, original) || !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+			if s.Actors[0].HP != tc.wantActor || s.Actors[1].HP != tc.wantEnemy || c.DamageCalls != tc.calls || !reflect.DeepEqual(c.TargetContext, original) || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 				t.Fatal(s, c, frame)
 			}
 			attack := 100
@@ -75,7 +75,7 @@ func TestDuelCrownFallbackUsesMembersAndEmptyEnemyDraw(t *testing.T) {
 	// A fallen requested enemy reaches members[0], the actor, rather than enemies[0].
 	s.Actors[1].HP = 0
 	frame := executeDuel(t, &s, c, d, "job-74-entry-2", []string{"enemy", "tail"}, 0, 0, .5, 0, .5, 0, 0, 0, .5, 0, .5, 0, 0)
-	if c.DamageCalls != 2 || s.Actors[0].HP != 1000 || s.Actors[0].Attack != 100 || !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+	if c.DamageCalls != 2 || s.Actors[0].HP != 1000 || s.Actors[0].Attack != 100 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 		t.Fatal(s, c, frame)
 	}
 	// With no enemies the member fallback still consumes rand(1); the swapped
@@ -170,7 +170,7 @@ func TestDuelCrownFlurryCountsGrowthAndRecoil(t *testing.T) {
 		if crown {
 			wantArgs = []string{"tail"}
 		}
-		if !reflect.DeepEqual(c.Arguments, wantArgs) {
+		if !reflect.DeepEqual([]string(c.Arguments), wantArgs) {
 			t.Fatal(frame)
 		}
 	}
@@ -189,7 +189,7 @@ func TestDuelCrownWholeActionAdmissionAndRestoration(t *testing.T) {
 		if _, err := d.InvocationAction(&s, &frame, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(id, err)
 		}
-		if !reflect.DeepEqual(s, before) || !reflect.DeepEqual(c.Arguments, context.Arguments) || c.DamageCalls != 0 || c.End.ImmediateRiskCalls != 0 {
+		if !reflect.DeepEqual(s, before) || !reflect.DeepEqual([]string(c.Arguments), []string(context.Arguments)) || c.DamageCalls != 0 || c.End.ImmediateRiskCalls != 0 {
 			t.Fatal(id, s, c)
 		}
 	}

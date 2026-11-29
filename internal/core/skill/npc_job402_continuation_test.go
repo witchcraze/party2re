@@ -51,7 +51,7 @@ func TestNPC402FrozenReloadPreservesPaidManaAndChargeWithoutReplay(t *testing.T)
 	} {
 		executeNPC402(t, run.s, run.c, run.d, 0, loaded.Arguments, 0, 0, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || loaded.State.Actors[2].MP != 5 || loaded.State.Actors[1].HP != 562 || resumed.DamageCalls != 4 || resumed.Command != c.Command || !resumed.Custom || !reflect.DeepEqual(resumed.Arguments, []string{"tail"}) {
+	if !reflect.DeepEqual(s, loaded.State) || loaded.State.Actors[2].MP != 5 || loaded.State.Actors[1].HP != 562 || resumed.DamageCalls != 4 || resumed.Command != c.Command || !resumed.Custom || !reflect.DeepEqual([]string(resumed.Arguments), []string{"tail"}) {
 		t.Fatal(s, loaded, resumed)
 	}
 	// Reloading committed facts leaves the completed body unexecuted. The run

@@ -105,7 +105,7 @@ func TestAdvancedMagicManifest(t *testing.T) {
 			if row.job == 19 && (row.pos == 0 || row.pos == 2 || row.pos == 4 || row.pos == 5 || row.pos >= 7) {
 				want = args
 			}
-			if !reflect.DeepEqual(c.Arguments, want) {
+			if !reflect.DeepEqual([]string(c.Arguments), want) {
 				t.Fatal(c.Arguments, want)
 			}
 			if row.job == 19 && row.pos == 0 && e.Defense != 60 {

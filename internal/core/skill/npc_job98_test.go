@@ -70,7 +70,7 @@ func TestNPC98AllPositionsAndRoles(t *testing.T) {
 				if pos == 0 || pos == 5 {
 					wantArgs = wantArgs[1:]
 				}
-				if !reflect.DeepEqual(c.Arguments, wantArgs) || pos == 2 && s.Actors[0].Temporary != corebattle.TemporaryReflectMagic || pos == 3 && s.Actors[0].Temporary != corebattle.TemporaryReduceMagic || pos == 4 && (s.Actors[0].Temporary != corebattle.TemporaryDouble || s.Actors[0].Tension != 3 || c.TensionCalls != 2) || pos == 7 && s.Actors[1].Temporary != corebattle.TemporaryDouble || s.Actors[2].Temporary != "" {
+				if !reflect.DeepEqual([]string(c.Arguments), wantArgs) || pos == 2 && s.Actors[0].Temporary != corebattle.TemporaryReflectMagic || pos == 3 && s.Actors[0].Temporary != corebattle.TemporaryReduceMagic || pos == 4 && (s.Actors[0].Temporary != corebattle.TemporaryDouble || s.Actors[0].Tension != 3 || c.TensionCalls != 2) || pos == 7 && s.Actors[1].Temporary != corebattle.TemporaryDouble || s.Actors[2].Temporary != "" {
 					t.Fatal(s.Actors, c)
 				}
 			})

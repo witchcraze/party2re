@@ -56,7 +56,7 @@ func TestProtectiveMagicReloadContinuesWithoutReplay(t *testing.T) {
 			t.Fatal("did not expire at fifth submission")
 		}
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 734 || s.Actors[2].MP != 0 || s.Actors[0].HP != 634 || s.Actors[0].Extended != "" || resumed.DamageCalls != 1 || resumed.HealCalls != 2 || resumed.PartyHealCalls != 1 || !reflect.DeepEqual(c.Arguments, resumed.Arguments) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-protective-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
+	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 734 || s.Actors[2].MP != 0 || s.Actors[0].HP != 634 || s.Actors[0].Extended != "" || resumed.DamageCalls != 1 || resumed.HealCalls != 2 || resumed.PartyHealCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-protective-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

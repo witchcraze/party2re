@@ -12,27 +12,10 @@ func (d *BattleDefinitions) RegisterEquippedExtensions(c *corebattle.EquippedExt
 		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
 	}
 	for _, entry := range corebattle.EquippedExtensionEntries() {
-		d.Invocations.Entries[entry.ID] = corebattle.CallbackDefinition{
-			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-				if c == nil {
-					return corebattle.ErrUnsupportedEffect
-				}
-				child := *c
-				child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-				_, err := s.ValidateEquippedExtension(&child, entry.ID, random.Default())
-				return err
-			},
-			Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-				if c == nil {
-					return corebattle.ErrUnsupportedEffect
-				}
-				rollbackContext(f, c)
-				c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
-				err := s.ApplyEquippedExtension(c, entry.ID, rng)
-				f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
-				return err
-			},
-		}
+		d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, func(s *corebattle.LifetimeState, c *corebattle.EquippedExtensionContext, id string, rng random.Generator) error {
+			_, err := s.ValidateEquippedExtension(c, id, rng)
+			return err
+		}, (*corebattle.LifetimeState).ApplyEquippedExtension)
 	}
 }
 

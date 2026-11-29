@@ -2,7 +2,6 @@ package skill
 
 import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // RegisterDualAgility binds the complete job77/job83 tables and both captured
@@ -30,40 +29,8 @@ func (d *BattleDefinitions) RegisterDualAgility(c *corebattle.DualAgilityContext
 		d.Invocations.JobTables[job] = table
 		for _, entries := range table.Variants {
 			for _, entry := range entries {
-				d.Invocations.Entries[entry.ID] = dualAgilityInvocation(c, entry.ID)
+				d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateDualAgility, (*corebattle.LifetimeState).ApplyDualAgility)
 			}
 		}
-	}
-}
-
-func dualAgilityInvocation(c *corebattle.DualAgilityContext, id string) corebattle.CallbackDefinition {
-	context := func(frame *corebattle.CallbackContext) (corebattle.DualAgilityContext, error) {
-		if c == nil {
-			return corebattle.DualAgilityContext{}, corebattle.ErrUnsupportedEffect
-		}
-		child := *c
-		child.TargetContext = frame.TargetContext
-		child.Arguments = append([]string(nil), frame.Arguments...)
-		return child, nil
-	}
-	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
-			child, err := context(frame)
-			if err != nil {
-				return err
-			}
-			return s.ValidateDualAgility(&child, id, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
-			if c == nil {
-				return corebattle.ErrUnsupportedEffect
-			}
-			rollbackContext(frame, c)
-			c.TargetContext = frame.TargetContext
-			c.Arguments = append([]string(nil), frame.Arguments...)
-			err := s.ApplyDualAgility(c, id, rng)
-			frame.TargetContext, frame.Arguments = c.TargetContext, c.Arguments
-			return err
-		},
 	}
 }

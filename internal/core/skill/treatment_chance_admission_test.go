@@ -41,7 +41,7 @@ func TestTreatmentChanceAdmissionPurity(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if string(before) != string(after) || !reflect.DeepEqual(f, frame) || !reflect.DeepEqual(c.Arguments, original.Arguments) || c.DamageCalls != 0 || !reflect.DeepEqual(c.Status.Defeat.EquipmentResetContext, defeat.EquipmentResetContext) {
+				if string(before) != string(after) || !reflect.DeepEqual(f, frame) || !reflect.DeepEqual([]string(c.Arguments), []string(original.Arguments)) || c.DamageCalls != 0 || !reflect.DeepEqual(c.Status.Defeat.EquipmentResetContext, defeat.EquipmentResetContext) {
 					t.Fatal(entry.ID, "admission changed caller facts")
 				}
 			}

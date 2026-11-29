@@ -311,7 +311,7 @@ func TestNPC405AdmissionRejectsBeforeAnyMutation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || !reflect.DeepEqual(args, c.Arguments) || c.DamageCalls != 0 {
+			if string(before) != string(after) || !reflect.DeepEqual(args, []string(c.Arguments)) || c.DamageCalls != 0 {
 				t.Fatal(s, c)
 			}
 		})

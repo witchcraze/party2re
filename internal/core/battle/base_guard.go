@@ -5,8 +5,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // BaseGuardContext holds intrinsic operation facts; rebuild ports after reload.
 type BaseGuardContext struct {
 	DamageContext
-	Status    *StatusContext
-	Arguments []string
+	Status *StatusContext
+	Arguments
 }
 
 // BaseGuardEntries retains source order and the separately owned revival3.6.
@@ -55,15 +55,6 @@ func BaseGuardEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *BaseGuardContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func baseGuardTemporary(id string) TemporaryEffect {

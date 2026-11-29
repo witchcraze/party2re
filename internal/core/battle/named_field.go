@@ -13,7 +13,7 @@ import (
 // entry ID into Discovered's name space; nil compares native names directly.
 type NamedFieldContext struct {
 	DamageContext
-	Arguments                                     []string
+	Arguments
 	Death                                         *DefeatContext
 	Roster                                        *RosterContext
 	Catalog                                       CallbackCatalog
@@ -54,15 +54,6 @@ func namedFieldSpec(id string) (string, int, int) {
 		return "library", 11, 6
 	}
 	return "", 0, 0
-}
-
-func (c *NamedFieldContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 // Only an exact `＠` + job22 command name continues (_skill.cgi:2208–2222).

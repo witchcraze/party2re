@@ -6,18 +6,9 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // after reload. JokeOutcomes contains native presentation indices, never prose.
 type IncidentalJobContext struct {
 	DamageContext
-	Arguments    []string
+	Arguments
 	Status       StatusContext
 	JokeOutcomes []int
-}
-
-func (c *IncidentalJobContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func incidentalTaunt(id string) string {

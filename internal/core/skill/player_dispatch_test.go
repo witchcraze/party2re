@@ -42,7 +42,7 @@ func TestPlayerRandomBindingsUseFullTablesAndIntrinsicChild(t *testing.T) {
 	for _, id := range []string{"job-55-entry-6", "job-56-entry-5"} {
 		s, c, d := playerDispatchFixture()
 		s.Actors[0].MP, s.Actors[0].Jobs.SP = 1, 0
-		d.Invocations.Entries["job-2-entry-3"] = baseGuardInvocation(c, "job-2-entry-3")
+		d.Invocations.Entries["job-2-entry-3"] = frameInvocation(c, "job-2-entry-3", (*corebattle.LifetimeState).ValidateBaseGuard, (*corebattle.LifetimeState).ApplyBaseGuard)
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally", "tail"}}
 		ops, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t})
 		if err != nil {
@@ -100,7 +100,7 @@ func TestPlayerGeneratedBindingFreezesChildAcrossReload(t *testing.T) {
 				rebuilt.RegisterPlayerCallbacks(PlayerCallbackContexts{BaseGuard: c, Transformations: &corebattle.TransformationContext{}}, 3)
 				d = rebuilt
 			}
-			d.Invocations.Entries["job-3-entry-4"] = baseGuardInvocation(c, "job-3-entry-4")
+			d.Invocations.Entries["job-3-entry-4"] = frameInvocation(c, "job-3-entry-4", (*corebattle.LifetimeState).ValidateBaseGuard, (*corebattle.LifetimeState).ApplyBaseGuard)
 			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{op}, noArithmeticDraws{t}); err != nil {
 				t.Fatal(err)
 			}
@@ -155,7 +155,7 @@ func TestPlayerGeneratedExcludedExtendedPositionDoesNotBlock(t *testing.T) {
 func TestPlayerGeneratedProjectionCarriesEarlierEligibility(t *testing.T) {
 	s, c, d := playerDispatchFixture()
 	s.Actors[0].MP = 3
-	d.Invocations.Entries["job-3-entry-4"] = baseGuardInvocation(c, "job-3-entry-4")
+	d.Invocations.Entries["job-3-entry-4"] = frameInvocation(c, "job-3-entry-4", (*corebattle.LifetimeState).ValidateBaseGuard, (*corebattle.LifetimeState).ApplyBaseGuard)
 	d.Invocations.Entries["later"] = corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if s.Actors[0].Temporary != corebattle.TemporaryStrongDefense {

@@ -6,17 +6,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // defeat owner. Consumers rebuild hooks from serialized facts after reload.
 type TreatmentMischiefContext struct {
 	DamageContext
-	Arguments []string
-	Status    StatusContext
-}
-
-func (c *TreatmentMischiefContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
+	Arguments
+	Status StatusContext
 }
 
 func treatmentHealing(id string) float64 {

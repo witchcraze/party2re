@@ -10,7 +10,7 @@ import (
 // classifies the actor's battle hand when it runs; an unknown hand rejects it.
 type LateBreathSongContext struct {
 	DamageContext
-	Arguments  []string
+	Arguments
 	BurnStrike bool
 	Death      *StatusContext
 }
@@ -60,15 +60,6 @@ func LateBreathSongEntries(job int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *LateBreathSongContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 func (s *LifetimeState) lateSongDamage(c *LateBreathSongContext, id, target string) TargetEffect {

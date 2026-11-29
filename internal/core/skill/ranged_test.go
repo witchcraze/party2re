@@ -135,7 +135,7 @@ func TestRangedManifest(t *testing.T) {
 			if unshifted {
 				wantArgs = []string{"enemy", "tail"}
 			}
-			if !reflect.DeepEqual(f.Arguments, []string{"enemy", "tail"}) || !reflect.DeepEqual(c.Arguments, wantArgs) {
+			if !reflect.DeepEqual(f.Arguments, []string{"enemy", "tail"}) || !reflect.DeepEqual([]string(c.Arguments), wantArgs) {
 				t.Fatal(f, c.Arguments)
 			}
 		})

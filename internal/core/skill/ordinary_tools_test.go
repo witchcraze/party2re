@@ -269,7 +269,7 @@ func TestOrdinaryToolAmbientCursor(t *testing.T) {
 			if id == "tool-75" {
 				want = 1
 			}
-			if s.Actors[idx].Tension != want || s.Actors[1].Tension != 3 || !reflect.DeepEqual(c.Arguments, []string{"enemy"}) {
+			if s.Actors[idx].Tension != want || s.Actors[1].Tension != 3 || !reflect.DeepEqual([]string(c.Arguments), []string{"enemy"}) {
 				t.Fatal(id, cursor, s.Actors, c.Arguments)
 			}
 		}

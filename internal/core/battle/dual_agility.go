@@ -6,8 +6,8 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // operation facts. Arguments belong to this callback's invocation frame.
 type DualAgilityContext struct {
 	DamageContext
-	Status    *StatusContext
-	Arguments []string
+	Status *StatusContext
+	Arguments
 }
 
 // DualAgilityEntries is the full source order at _skill.cgi:5929–5983,
@@ -37,15 +37,6 @@ func DualAgilityEntries(job int, temporary bool) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *DualAgilityContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	target := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return target
 }
 
 func dualAgilityEffect(target string, power float64, category CallbackCategory, direct bool) TargetEffect {

@@ -50,7 +50,7 @@ func TestGuardianReloadContinuesWithoutReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeGuardian(t, run.s, run.c, run.d, loaded.EntryID, loaded.Arguments, 0, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[0].HP != 271 || s.Actors[2].HP != 541 || s.Actors[1].HP != 414 || s.Actors[0].Tension != 5 || resumed.DamageCalls != 1 || resumed.HealCalls != 4 || resumed.PartyHealCalls != 0 || !reflect.DeepEqual(c.Arguments, resumed.Arguments) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-guardian-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
+	if !reflect.DeepEqual(s, loaded.State) || s.Actors[0].HP != 271 || s.Actors[2].HP != 541 || s.Actors[1].HP != 414 || s.Actors[0].Tension != 5 || resumed.DamageCalls != 1 || resumed.HealCalls != 4 || resumed.PartyHealCalls != 0 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-guardian-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

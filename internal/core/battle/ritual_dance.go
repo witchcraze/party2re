@@ -6,7 +6,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 // Runtime hooks are rebuilt by the consumer; Arguments are invocation-local.
 type RitualDanceContext struct {
 	DamageContext
-	Arguments []string
+	Arguments
 }
 
 // RitualDanceEntries retains both complete tables, including the two revivals
@@ -34,15 +34,6 @@ func RitualDanceEntries(job, partySize int) []CallbackEntry {
 		}
 	}
 	return nil
-}
-
-func (c *RitualDanceContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	target := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return target
 }
 
 // ApplyRitualDance executes intrinsic bodies; outer listed costs and indirect

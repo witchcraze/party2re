@@ -147,7 +147,7 @@ func TestDualAgilityCasterDeathBetweenHits(t *testing.T) {
 		if id == "job-83-entry-0" && (s.Actors[0].Agility != 40 || s.Actors[0].Hit != 95) {
 			t.Fatal(s.Actors[0])
 		}
-		if id == "job-83-entry-3" && !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+		if id == "job-83-entry-3" && !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 			t.Fatal(c.Arguments, frame.Arguments)
 		}
 	}
@@ -219,7 +219,7 @@ func TestDualAgilityAccuracyCapAndCapturedTargetDeath(t *testing.T) {
 	s.Actors[1].HP = 1
 	c.Defeat = func(string) error { s.Actors[1].HP = 0; return nil }
 	executeDual(t, &s, c, d, "job-77-entry-3", []string{"enemy", "fallen", "self"}, 0)
-	if c.DamageCalls != 1 || !reflect.DeepEqual(c.Arguments, []string{"fallen", "self"}) || s.Actors[0].HP != 1000 {
+	if c.DamageCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string{"fallen", "self"}) || s.Actors[0].HP != 1000 {
 		t.Fatal(s, c)
 	}
 	// A rejected external transition still restores the callback's saved values.

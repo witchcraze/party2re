@@ -22,20 +22,11 @@ type JobRoomContext struct {
 
 type JobEncounterContext struct {
 	DamageContext
-	Arguments          []string
+	Arguments
 	Room               *JobRoomContext
 	DefeatContext      *DefeatContext
 	Invoke             func(CallbackInvocation) error
 	ResponseSuppressed bool
-}
-
-func (c *JobEncounterContext) shift() string {
-	if len(c.Arguments) == 0 {
-		return ""
-	}
-	id := c.Arguments[0]
-	c.Arguments = c.Arguments[1:]
-	return id
 }
 
 // treasureView preserves ordinary confusion, cover and fallback resolution

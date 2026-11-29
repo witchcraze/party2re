@@ -55,7 +55,7 @@ func TestDuelCrownFlurryLosesCrownAfterDefeat(t *testing.T) {
 		draws = append(draws, 0, 0, 0, .5)
 	}
 	executeDuel(t, &s, c, d, "job-74-entry-5", []string{"enemy", "tail"}, draws...)
-	if c.DamageCalls != 9 || defeats != 1 || s.Actors[1].HP != 680 || !reflect.DeepEqual(c.Arguments, []string{"tail"}) {
+	if c.DamageCalls != 9 || defeats != 1 || s.Actors[1].HP != 680 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
 		t.Fatal(s, c, defeats)
 	}
 }
