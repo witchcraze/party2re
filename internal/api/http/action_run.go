@@ -28,6 +28,7 @@ type RunService interface {
 type NormalRunService interface {
 	RunService
 	EnterSolo(ctx context.Context, player, actor, key, name, stageID, mode string, speed int) (runhost.Receipt, error)
+	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
 	GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 }
@@ -54,7 +55,7 @@ type runChestParams struct {
 	BoxID string `json:"box_id"`
 }
 
-type adventureStartParams struct {
+type soloStartParams struct {
 	Name      string `json:"name"`
 	StageID   string `json:"stage_id"`
 	Speed     int    `json:"speed"`
@@ -97,13 +98,13 @@ func WithNormalRuns(runs NormalRunService) Option {
 		if h.runs == nil {
 			h.runs = runs
 		}
-		registerRunCommand(h, "adventure_start", func(ctx context.Context, player, actor string, p adventureStartParams) (any, error) {
+		registerRunCommand(h, "adventure_start", func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
 			if p.CommandID == "" {
 				return nil, errInvalidRunParams
 			}
 			receipt, err := runs.EnterSolo(ctx, player, actor, p.CommandID, p.Name, p.StageID, adventure.CrawlModeNormal, p.Speed)
 			return toRunReceipt(receipt), err
-		}, nil)
+		}, soloStartReplay(runs.ReplaySolo, adventure.CrawlModeNormal))
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
@@ -162,8 +163,8 @@ func runCommand(ctx context.Context, runs RunService, cmd runhost.Command) (any,
 // runReceiptReplay admits an explicit retry of a committed command after its
 // continuation disappeared, such as after personal exit. Command itself
 // returns the stored result only for identical input.
-func runReceiptReplay(h *Handler) func(context.Context, string, string, json.RawMessage) (bool, error) {
-	return func(ctx context.Context, player, actor string, raw json.RawMessage) (bool, error) {
+func runReceiptReplay(h *Handler) actionReplay {
+	return actionReplay{allow: func(ctx context.Context, player, actor string, raw json.RawMessage) (bool, error) {
 		runs := h.runs
 		var p runParams
 		if json.Unmarshal(raw, &p) != nil || p.RunID == "" || p.CommandID == "" {
@@ -174,13 +175,13 @@ func runReceiptReplay(h *Handler) func(context.Context, string, string, json.Raw
 			return false, nil
 		}
 		return receipt != nil, err
-	}
+	}}
 }
 
 // partyStartReplay admits an identical retry of the actor's committed lobby
 // start after the lobby disappeared; EnterParty then returns the stored receipt.
-func partyStartReplay(get func(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error), field string) func(context.Context, string, string, json.RawMessage) (bool, error) {
-	return func(ctx context.Context, player, actor string, raw json.RawMessage) (bool, error) {
+func partyStartReplay(get func(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error), field string) actionReplay {
+	return actionReplay{allow: func(ctx context.Context, player, actor string, raw json.RawMessage) (bool, error) {
 		var p map[string]any
 		if json.Unmarshal(raw, &p) != nil {
 			return false, nil
@@ -194,10 +195,26 @@ func partyStartReplay(get func(ctx context.Context, player, actor, partyID strin
 			return false, nil
 		}
 		return receipt != nil, err
-	}
+	}}
 }
 
-func registerRunCommand[P any](h *Handler, id string, execute func(context.Context, string, string, P) (any, error), replay func(context.Context, string, string, json.RawMessage) (bool, error)) {
+func soloStartReplay(replay func(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error), mode string) actionReplay {
+	return actionReplay{committed: func(ctx context.Context, player, actor string, raw json.RawMessage) (any, error) {
+		var p soloStartParams
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return nil, err
+		}
+		receipt, err := replay(ctx, player, p.CommandID, runhost.Admission{
+			ActorID: actor, Name: p.Name, StageID: p.StageID, Mode: mode, Speed: p.Speed,
+		})
+		if err != nil || receipt == nil {
+			return nil, err
+		}
+		return toRunReceipt(*receipt), nil
+	}}
+}
+
+func registerRunCommand[P any](h *Handler, id string, execute func(context.Context, string, string, P) (any, error), replay actionReplay) {
 	def, known := actionDefinition(id)
 	if !known {
 		panic("action command is not in the catalog: " + id)

@@ -37,6 +37,9 @@ func (s *stubChallengeService) EnterParty(ctx context.Context, player, actor, pa
 func (s *stubChallengeService) GetPartyReceipt(context.Context, string, string, string) (*runhost.Receipt, error) {
 	return nil, nil
 }
+func (s *stubChallengeService) ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error) {
+	return nil, nil
+}
 func (s *stubChallengeService) ListTiers() []challenge.ChallengeTier {
 	return []challenge.ChallengeTier{{ID: "novice", Name: "Novice"}}
 }

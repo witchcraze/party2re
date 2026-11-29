@@ -100,6 +100,10 @@ func (s *runStub) GetPartyReceipt(context.Context, string, string, string) (*run
 	return nil, nil
 }
 
+func (s *runStub) ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error) {
+	return nil, nil
+}
+
 type runGatewayFixture struct {
 	*gatewayFixture
 	runs  *runStub

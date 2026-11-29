@@ -33,11 +33,42 @@ func (s *Service[R, P]) Enroll(ctx context.Context, player, key string, a Admiss
 	if err := s.authorize(ctx, player, a.ActorID); err != nil {
 		return Receipt{}, err
 	}
-	if strings.TrimSpace(key) == "" || len(key) > 128 {
+	if !validSoloKey(key) {
 		return Receipt{}, ErrConflict
 	}
+	return s.enter(ctx, player, soloAdmission(a, key))
+}
+
+func validSoloKey(key string) bool {
+	return strings.TrimSpace(key) != "" && len(key) <= 128
+}
+
+func soloAdmission(a Admission, key string) Admission {
 	a.Generation, a.PartyID, a.CharacterIDs, a.MaxMembers = "solo:"+a.ActorID+":"+key, "", []string{a.ActorID}, 1
-	return s.enter(ctx, player, a)
+	return a
+}
+
+// ReplaySolo returns only the actor's committed enrollment for the same input.
+func (s *Service[R, P]) ReplaySolo(ctx context.Context, player, key string, a Admission) (*Receipt, error) {
+	if !validSoloKey(key) {
+		return nil, nil
+	}
+	a = soloAdmission(a, key)
+	saved, err := s.GetRunReceipt(ctx, player, a.ActorID, s.ID(a.Generation), "enroll")
+	if err != nil || saved == nil {
+		return saved, err
+	}
+	if err := s.cfg.Room.Prepare(&a); err != nil {
+		return nil, ErrConflict
+	}
+	cmd, err := s.enrollmentCommand(player, a)
+	if err != nil {
+		return nil, err
+	}
+	if saved.Command != cmd {
+		return nil, ErrConflict
+	}
+	return saved, nil
 }
 
 // EnterParty resolves committed admission before reading the expiring lobby.
@@ -120,11 +151,10 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 			return Receipt{}, ErrConflict
 		}
 	}
-	input, err := json.Marshal(a)
+	cmd, err := s.enrollmentCommand(player, a)
 	if err != nil {
 		return Receipt{}, err
 	}
-	cmd := Command{PlayerID: player, ActorID: a.ActorID, RunID: s.ID(a.Generation), ID: "enroll", Action: "enroll", Input: string(input)}
 	var result Receipt
 	var release func(context.Context) error
 	err = s.cfg.Store.WithRunForUpdate(ctx, cmd.RunID, true, func(ctx context.Context) error {
@@ -228,6 +258,14 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		}
 	}
 	return result, err
+}
+
+func (s *Service[R, P]) enrollmentCommand(player string, a Admission) (Command, error) {
+	input, err := json.Marshal(a)
+	if err != nil {
+		return Command{}, err
+	}
+	return Command{PlayerID: player, ActorID: a.ActorID, RunID: s.ID(a.Generation), ID: "enroll", Action: "enroll", Input: string(input)}, nil
 }
 
 func (s *Service[R, P]) resolveReceipt(ctx context.Context, cmd Command, result Receipt, cause error) (Receipt, error) {

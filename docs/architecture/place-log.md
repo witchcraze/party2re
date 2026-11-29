@@ -79,7 +79,7 @@ Each facility design lists its command echoes (the actor and NPC rows) and their
   - A successful command whose legacy counterpart keeps a non-zero `act_time` sets a per-character wait in the existing timer family.
   - The wait defaults to 4 s and is configurable.
 - **What the wait blocks**
-  - While the wait is active, Gateway commands are rejected with `409 ACTION_WAIT` and the context shows `character.action_wait_ms`, so a client can draw the gauge. The per-action dispositions are listed in [action preconditions](../design/action-preconditions.md).
+  - The [Gateway contract](client-agent-api.md#input-and-execution-boundary) describes the wait rejection and how clients observe the remaining time. See [action preconditions](../design/action-preconditions.md) for per-action rules.
   - A wait-starting command claims the wait atomically (`SET NX EX` with a token) before it runs, so concurrent commands cannot all pass; the loser gets `ACTION_WAIT`. As in legacy (`$m{wt} = $time + $act_time`, with `$time` taken at request start), the wait counts from the request start.
   - A rejected or unknown outcome releases its own claim by token, so it never keeps the wait. A failed release is logged and the claim expires with its TTL. A failed timer read or claim fails the preflight.
   - The remaining time is read in whole seconds, so `action_wait_ms` and the gate for non-starting actions may open up to about a second early. Legacy counted whole seconds too (`int($m{wt} - $time)`). Wait-starting commands are decided by the claim key itself, so they are not affected.
