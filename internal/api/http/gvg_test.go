@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type stubGvGService struct {
@@ -453,6 +454,7 @@ func (gvgHTTPStandingRepo) CommitRoundTransition(_ context.Context, _ string, _ 
 type gvgHTTPGuildRepo struct {
 	guilds     map[string]guild.Guild
 	charGuilds map[string]string
+	lookupErr  error
 }
 
 func (r gvgHTTPGuildRepo) GetGuild(_ context.Context, guildID string) (guild.Guild, []guild.Member, error) {
@@ -464,6 +466,9 @@ func (r gvgHTTPGuildRepo) GetGuild(_ context.Context, guildID string) (guild.Gui
 }
 
 func (r gvgHTTPGuildRepo) GetGuildByCharacter(_ context.Context, charID string) (guild.Guild, guild.Member, error) {
+	if r.lookupErr != nil {
+		return guild.Guild{}, guild.Member{}, r.lookupErr
+	}
 	gid, ok := r.charGuilds[charID]
 	if !ok {
 		return guild.Guild{}, guild.Member{}, guild.ErrCharacterNotInGuild
@@ -500,6 +505,52 @@ type gvgHTTPBattleEngine struct{}
 
 func (gvgHTTPBattleEngine) ResolvePartyBattle(corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
 	return corebattle.PartyBattleResult{}, nil
+}
+
+func TestGvGHTTPAdmissionLookupErrors(t *testing.T) {
+	player := coreplayer.Player{ID: "p1", Username: "hero"}
+	char := corecharacter.Character{ID: "c1", PlayerID: player.ID, Stats: corecharacter.Stats{HP: 100}}
+	players := &stubPlayerService{authenticateFn: alwaysAuthPlayer(player)}
+	characters := &stubCharacterService{getFn: func(context.Context, string) (corecharacter.Character, error) { return char, nil }}
+	storageErr := errors.New("admission lookup unavailable")
+	for _, tc := range []struct {
+		name             string
+		guildErr, runErr error
+		status           int
+	}{
+		{name: "no membership", guildErr: guild.ErrCharacterNotInGuild, status: http.StatusUnprocessableEntity},
+		{name: "membership lookup failure", guildErr: storageErr, status: http.StatusInternalServerError},
+		{name: "active run", runErr: runhost.ErrBusy, status: http.StatusUnprocessableEntity},
+		{name: "run lookup failure", runErr: storageErr, status: http.StatusInternalServerError},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), gvgHTTPStandingRepo{},
+				gvgHTTPGuildRepo{lookupErr: tc.guildErr}, gvgHTTPCharRepo{chars: map[string]corecharacter.Character{char.ID: char}},
+				gvgHTTPBattleEngine{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc.SetEntryCheck(func(context.Context, string) error { return tc.runErr })
+			router := newTestHandler(t, players, characters, &stubAdventureService{}, &stubShopService{}, apihttp.WithGvG(svc)).Router()
+			for _, op := range []struct{ name, path, body string }{
+				{"create", "/characters/c1/gvg/rooms", `{"name":"ClanWar"}`},
+				{"join", "/characters/c1/gvg/rooms/room/join", `{}`},
+			} {
+				t.Run(op.name, func(t *testing.T) {
+					req := jsonRequest(t, http.MethodPost, op.path, op.body)
+					req.Header.Set("Authorization", "Bearer valid-token")
+					rec := httptest.NewRecorder()
+					router.ServeHTTP(rec, req)
+					if rec.Code != tc.status {
+						t.Fatalf("status = %d, want %d, body = %s", rec.Code, tc.status, rec.Body)
+					}
+					if rec.Code == http.StatusInternalServerError && strings.TrimSpace(rec.Body.String()) != `{"error":"internal server error"}` {
+						t.Fatalf("unexpected error response: %s", rec.Body)
+					}
+				})
+			}
+		})
+	}
 }
 
 func TestGvGHTTPPasswordPolicyAndNoVerifierLeak(t *testing.T) {

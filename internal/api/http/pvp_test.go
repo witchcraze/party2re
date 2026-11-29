@@ -2,8 +2,10 @@ package http_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -164,6 +166,30 @@ func TestColosseumPvPEndpoints(t *testing.T) {
 
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("expected 201 Created, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("admission lookup errors are redacted", func(t *testing.T) {
+		lookupErr := errors.New("run lookup unavailable")
+		stubPvP.createRoomFn = func(context.Context, string, pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
+			return pvp.RoomDetail{}, lookupErr
+		}
+		stubPvP.joinRoomFn = func(context.Context, string, string, string) (pvp.RoomDetail, error) {
+			return pvp.RoomDetail{}, lookupErr
+		}
+		defer func() { stubPvP.createRoomFn, stubPvP.joinRoomFn = nil, nil }()
+
+		for _, op := range []struct{ path, body string }{
+			{"/characters/c1/pvp/rooms", `{"name":"Arena","bet":100}`},
+			{"/characters/c1/pvp/rooms/room-1/join", `{}`},
+		} {
+			req := jsonRequest(t, http.MethodPost, op.path, op.body)
+			req.Header.Set("Authorization", "Bearer valid-token")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != `{"error":"internal server error"}` {
+				t.Fatalf("%s returned %d: %s", op.path, rec.Code, rec.Body)
+			}
 		}
 	})
 

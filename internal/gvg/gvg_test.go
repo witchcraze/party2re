@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // mockStandingRepo implements gvg.StandingRepository for tests.
@@ -141,6 +143,7 @@ type mockGuildRepo struct {
 	guilds     map[string]guild.Guild
 	charGuilds map[string]string
 	members    map[string][]guild.Member
+	lookupErr  error
 }
 
 func newMockGuildRepo() *mockGuildRepo {
@@ -160,6 +163,9 @@ func (m *mockGuildRepo) GetGuild(_ context.Context, guildID string) (guild.Guild
 }
 
 func (m *mockGuildRepo) GetGuildByCharacter(_ context.Context, characterID string) (guild.Guild, guild.Member, error) {
+	if m.lookupErr != nil {
+		return guild.Guild{}, guild.Member{}, m.lookupErr
+	}
 	gID, ok := m.charGuilds[characterID]
 	if !ok {
 		return guild.Guild{}, guild.Member{}, guild.ErrCharacterNotInGuild
@@ -175,6 +181,7 @@ func (m *mockGuildRepo) GetGuildByCharacter(_ context.Context, characterID strin
 type mockCharRepo struct {
 	characters        map[string]corecharacter.Character
 	findForUpdateHook func()
+	lookupErr         error
 }
 
 func newMockCharRepo() *mockCharRepo {
@@ -182,9 +189,12 @@ func newMockCharRepo() *mockCharRepo {
 }
 
 func (m *mockCharRepo) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
+	if m.lookupErr != nil {
+		return corecharacter.Character{}, m.lookupErr
+	}
 	c, ok := m.characters[id]
 	if !ok {
-		return corecharacter.Character{}, gvg.ErrCharacterNotFound
+		return corecharacter.Character{}, corecharacter.ErrNotFound
 	}
 	return c, nil
 }
@@ -256,6 +266,73 @@ func TestTrophyMedalPromotion(t *testing.T) {
 	st3.PromoteMedals()
 	if st3.Orders != 0 || st3.Trophies != 1 {
 		t.Fatalf("expected 0 orders, 1 trophy, got O=%d T=%d", st3.Orders, st3.Trophies)
+	}
+}
+
+func TestRoomAdmissionLookupErrors(t *testing.T) {
+	storageErr := errors.New("lookup unavailable")
+	for _, tc := range []struct {
+		name                           string
+		characterErr, guildErr, runErr error
+		want                           error
+	}{
+		{name: "missing character", characterErr: fmt.Errorf("read character: %w", corecharacter.ErrNotFound), want: gvg.ErrCharacterNotFound},
+		{name: "character lookup failure", characterErr: storageErr, want: storageErr},
+		{name: "missing membership", guildErr: fmt.Errorf("read membership: %w", guild.ErrCharacterNotInGuild), want: gvg.ErrActorNotInGuild},
+		{name: "membership lookup failure", guildErr: context.Canceled, want: context.Canceled},
+		{name: "run lookup failure", runErr: storageErr, want: storageErr},
+		{name: "active run", runErr: runhost.ErrBusy, want: runhost.ErrBusy},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			rooms := gvg.NewMemoryRoomRepository()
+			room := gvg.GvGRoom{ID: "room", Status: gvg.StatusRecruiting, MaxMembers: 2, PrizePool: 2}
+			members := []gvg.GvGMember{{CharacterID: "leader", IsLeader: true}}
+			if err := rooms.SaveRoom(ctx, room, members); err != nil {
+				t.Fatal(err)
+			}
+			before, err := rooms.GetRoom(ctx, room.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			chars := newMockCharRepo()
+			chars.characters["applicant"] = createTestCharacter("applicant", "Applicant", 100, 0)
+			chars.lookupErr = tc.characterErr
+			guilds := newMockGuildRepo()
+			guilds.lookupErr = tc.guildErr
+			svc, err := gvg.NewService(rooms, newMockStandingRepo(), guilds, chars, &mockBattleEngine{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc.SetEntryCheck(func(context.Context, string) error { return tc.runErr })
+
+			for _, operation := range []struct {
+				name string
+				call func() (gvg.RoomDetail, error)
+			}{
+				{"create", func() (gvg.RoomDetail, error) {
+					return svc.CreateRoom(ctx, "applicant", gvg.CreateRoomRequest{Name: "NewRoom"})
+				}},
+				{"join", func() (gvg.RoomDetail, error) { return svc.JoinRoom(ctx, "applicant", room.ID, "") }},
+			} {
+				t.Run(operation.name, func(t *testing.T) {
+					_, err := operation.call()
+					if !errors.Is(err, tc.want) || errors.Is(err, gvg.ErrAlreadyInRoom) != (tc.want == runhost.ErrBusy) {
+						t.Fatalf("admission returned %v, want %v", err, tc.want)
+					}
+					after, err := rooms.GetRoom(ctx, room.ID)
+					if err != nil || !reflect.DeepEqual(after, before) {
+						t.Fatalf("room state changed: %+v, %v", after, err)
+					}
+					if listed, err := rooms.ListRooms(ctx); err != nil || len(listed) != 1 {
+						t.Fatalf("room list changed: %+v, %v", listed, err)
+					}
+					if roomID, err := rooms.GetCharacterRoom(ctx, "applicant"); !errors.Is(err, gvg.ErrRoomNotFound) {
+						t.Fatalf("applicant mapping changed: %q, %v", roomID, err)
+					}
+				})
+			}
+		})
 	}
 }
 
