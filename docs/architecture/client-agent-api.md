@@ -611,12 +611,12 @@ Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands kee
 
 ### Normal-run commands and recovery
 
-These commands are the transport of the [durable run authority](transient-run-state.md#run-host-durable-command-boundary-1325); OpenAPI owns their inputs and results. `run_*` commands and the `adventure` activity with its `run` observation are mode-neutral: they route to the host of the run's kind, which normal runs and PvP matches use now.
+The `run_*` commands and `adventure` activity route to the owning [run host](transient-run-state.md#run-host-durable-command-boundary-1325). The [OpenAPI schema](../api/openapi.json) owns their inputs and results.
 
 - `adventure_start` (solo, with a caller-minted `command_id` as its admission identity) and `party_start` (leader) return the enrolled run's identity.
-- `run_operation`, `run_chest`, `run_exit` and `run_recover` bind `run_id`, the observed `version` and an actor-scoped `command_id`; the path supplies the actor. `run_operation` takes one submittable operation with an optional encounter target and argument text, an optional additional submission admitted only under the engine's extended-state gate and, for the darkness field, its named follow-up. Targets are encounter IDs, never permission to read another member.
+- Run commands bind the observed run identity and version to an actor-scoped command ID. Targets identify encounter entities only.
 - `run_recover` resumes a committed idle cleanup whose penalty projection is pending; otherwise it requests the owner cleanup.
-- The activity scene's `run` observation carries public encounter facts, the actor's own ledger, its interval and the idle deadline on the server clock, and every discovered operation; only submittable ones become command inputs. GET never settles, advances, claims, penalizes, captures Replay or extends deadlines, and storage errors stay errors rather than absence of a run.
+- Mode-specific projections in the `run` observation are shared with enrolled room members. Recipient ledgers stay actor-owned. Only submittable operations become command inputs. GET does not mutate run state, and storage errors do not imply absence.
 - A lost response is resolved by resending the identical command, which returns the stored receipt even after personal exit; a foreign identity or changed input is rejected. Clients never mint a new identity to retry an unknown outcome, and a version conflict requires fresh observation. Unfinished mandatory effects keep entry blocked; optional Replay or cleanup failures do not change a committed result.
 
 ### Outcome responses

@@ -15,7 +15,7 @@ import (
 // (vs_player.cgi:94–216). Lobby creation, join and colors stay REST routes.
 func TestGameplayScenario_PvPMatch(t *testing.T) {
 	a := newScenarioApp(t)
-	leaderToken, leader := a.register()
+	_, leaderName, leaderToken, leader := a.registerAccount(true)
 	rivalToken, rival := a.register()
 	ctx := context.Background()
 	// The leader fells the rival in one blow; the rival is the stronger
@@ -29,7 +29,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	}
 
 	var room pvp.RoomDetail
-	a.call(leaderToken, http.MethodPost, "/characters/"+leader+"/pvp/rooms", `{"name":"arena","bet":100,"max_members":2,"target_wins":1}`, http.StatusCreated, &room)
+	a.call(leaderToken, http.MethodPost, "/characters/"+leader+"/pvp/rooms", `{"name":"arena","bet":100,"max_members":2,"target_wins":2}`, http.StatusCreated, &room)
 	roomID := room.Room.ID
 	a.call(rivalToken, http.MethodPost, "/characters/"+rival+"/pvp/rooms/"+roomID+"/join", `{}`, http.StatusOK, nil)
 	a.call(leaderToken, http.MethodPost, "/characters/"+leader+"/pvp/rooms/"+roomID+"/team", `{"team_color":"`+pvp.ColorRed+`"}`, http.StatusOK, nil)
@@ -43,11 +43,33 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatalf("member's first かいし: %+v", early.Error)
 	}
 	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "pvp_start", nil, http.StatusOK)
+	runID := started.Result.RunID
+	members := []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}}
+	exitMatch := func(token, id string) {
+		t.Helper()
+		a.expireRunInterval(runID, id)
+		if exited := a.runCommand(token, id, a.runContext(token, id), "run_exit", map[string]any{"command_id": "exit-" + id}, http.StatusOK); exited.Result.Disposition != "exit" || exited.Context.Scene.Data.Run != nil {
+			t.Fatalf("exit %s: %+v", id, exited.Result)
+		}
+	}
+	for _, member := range members {
+		t.Cleanup(func() {
+			if !t.Failed() || runID == "" {
+				return
+			}
+			a.resetRateLimits(member.token)
+			if run := a.runContext(member.token, member.id).Scene.Data.Run; run != nil && run.RunID == runID {
+				exitMatch(member.token, member.id)
+			}
+		})
+	}
 	run := started.Context.Scene.Data.Run
 	if started.Result.Round != 1 || run == nil || run.RunID != started.Result.RunID || run.Round != 1 || run.Version != started.Result.Version || len(run.Actors) != 2 {
 		t.Fatalf("handoff: %+v / %+v", started.Result, run)
 	}
-	runID := started.Result.RunID
+	if started.Context.Scene.Title != "arena(2先勝) 1回戦目" || run.PvP == nil || run.PvP.RoomName != "arena" || run.PvP.TargetWins != 2 || run.PvP.Wins == nil || len(run.PvP.Wins) != 0 {
+		t.Fatalf("match header: %q / %+v", started.Context.Scene.Title, run.PvP)
+	}
 	// Both colors stand, so a later かいし changes nothing (vs_player.cgi:158–161).
 	if undecided := a.runCommand(rivalToken, rival, a.runContext(rivalToken, rival), "run_operation", map[string]any{"command_id": "undecided", "operation": "start"}, http.StatusUnprocessableEntity); undecided.Error.Code != "PVP_NOT_DECIDED" || undecided.Context.Scene.Data.Run.Version != started.Result.Version {
 		t.Fatalf("undecided かいし: %+v", undecided)
@@ -99,13 +121,32 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatalf("stale command: %+v", stale)
 	}
 
-	// SQL owns the match across a restart; the fallen rival's かいし pays red.
+	// A fallen rival's かいし counts red's first win and starts round 2.
+	counted := a.runCommand(rivalToken, rival, a.runContext(rivalToken, rival), "run_operation", map[string]any{"command_id": "count", "operation": "start"}, http.StatusOK)
+	if counted.Result.Round != 2 {
+		t.Fatalf("counted round: %+v", counted.Result)
+	}
+	// SQL owns the tally and its notice across a restart, including for the other member.
 	a.restart()
+	standing := a.runContext(leaderToken, leader)
+	view := standing.Scene.Data.Run.PvP
+	if standing.Scene.Title != "arena(2先勝) 2回戦目" || view == nil || view.Wins[pvp.ColorRed] != 1 || view.Notice != "レッド 1勝 / " {
+		t.Fatalf("round 2 standing: %q / %+v", standing.Scene.Title, view)
+	}
+	a.expireRunInterval(runID, leader)
+	finalBlow := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "final-blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	afterRestart := a.runContext(rivalToken, rival)
 	pay := map[string]any{"command_id": "pay", "operation": "start"}
 	paid := a.runCommand(rivalToken, rival, afterRestart, "run_operation", pay, http.StatusOK)
-	if paid.Result.Version != attacked.Result.Version+1 {
+	if paid.Result.Version != finalBlow.Result.Version+1 || paid.Result.Round != 2 {
 		t.Fatalf("payout: %+v", paid.Result)
+	}
+	wantNotice := "優勝パーティーの" + leaderName + "に 200 Gが送られました！"
+	for _, observed := range []runObserved{paid.Context, a.runContext(leaderToken, leader)} {
+		run := observed.Scene.Data.Run
+		if run == nil || run.Version != paid.Result.Version || run.PvP == nil || run.PvP.Wins[pvp.ColorRed] != 2 || run.PvP.Notice != wantNotice {
+			t.Fatalf("payout observation: %+v", run)
+		}
 	}
 	// An identical retry returns the stored receipt and pays nothing more.
 	if replay := a.runCommand(rivalToken, rival, afterRestart, "run_operation", pay, http.StatusOK); replay.Result != paid.Result {
@@ -119,15 +160,12 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.assertRowCount(`SELECT COUNT(*) FROM character_pending_remittances WHERE character_id = ?`, rival, 0)
-	if held != 200 || receipts != 1 || kills != 1 {
-		t.Fatalf("prize held=%d receipts=%d kill_p=%d; want 200, 1, 1", held, receipts, kills)
+	if held != 200 || receipts != 1 || kills != 2 {
+		t.Fatalf("prize held=%d receipts=%d kill_p=%d; want 200, 1, 2", held, receipts, kills)
 	}
 
-	for _, p := range []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}} {
-		a.expireRunInterval(runID, p.id)
-		if exited := a.runCommand(p.token, p.id, a.runContext(p.token, p.id), "run_exit", map[string]any{"command_id": "exit-" + p.id}, http.StatusOK); exited.Result.Disposition != "exit" || exited.Context.Scene.Data.Run != nil {
-			t.Fatalf("exit %s: %+v", p.id, exited.Result)
-		}
+	for _, member := range members {
+		exitMatch(member.token, member.id)
 	}
 	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE run_id = ?`, runID, 0)
 	// Bets stay in the paid pool; no refund after the handoff (_battle.cgi:1229–1233).

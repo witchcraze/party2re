@@ -97,6 +97,7 @@ type Observation struct {
 	Actors               []ObservedActor
 	Boxes                []ObservedBox
 	Choices              []OperationChoice
+	Room                 any
 }
 
 // ObservedActor carries only facts every room member sees, in member order.
@@ -129,6 +130,9 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 		ReadyAt:  r.LastActions[actor].Add(time.Duration(r.Admission.Speed) * time.Second),
 		IdleAt:   r.LastActivity.Add(idleTimeout),
 		Now:      now,
+	}
+	if s.cfg.ObserveRoom != nil {
+		obs.Room = s.cfg.ObserveRoom(run)
 	}
 	for _, a := range r.Battle.Actors {
 		obs.Actors = append(obs.Actors, ObservedActor{

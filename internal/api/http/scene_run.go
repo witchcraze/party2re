@@ -3,10 +3,13 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -26,6 +29,40 @@ type RunSceneData struct {
 	Boxes      []RunBoxView         `json:"boxes"`
 	Operations []RunOperationView   `json:"operations"`
 	Recipient  RunRecipientResponse `json:"recipient"`
+	PvP        *PvPMatchView        `json:"pvp,omitempty"`
+}
+
+type PvPMatchView struct {
+	RoomName   string         `json:"room_name"`
+	TargetWins int            `json:"target_wins"`
+	Wins       map[string]int `json:"wins"`
+	Notice     string         `json:"notice,omitempty"`
+}
+
+func pvpMatchView(match pvp.MatchObservation) *PvPMatchView {
+	view := &PvPMatchView{RoomName: match.Name, TargetWins: match.TargetWins, Wins: match.Wins}
+	if view.Wins == nil {
+		view.Wins = map[string]int{}
+	}
+	if result := match.LastResult; result != nil {
+		switch {
+		case result.Draw:
+			view.Notice = fmt.Sprintf("第 %d ラウンドの勝負の結果は 「引き分け！」", result.Round)
+		case result.Payout != nil:
+			view.Notice = "優勝パーティーがいないようです…"
+			if len(result.Payout.Names) != 0 {
+				view.Notice = fmt.Sprintf("優勝パーティーの%sに %d Gが送られました！", strings.Join(result.Payout.Names, ","), result.Payout.Share)
+			}
+		default:
+			tally := make([]string, 0, len(match.Wins))
+			for color, wins := range match.Wins {
+				tally = append(tally, fmt.Sprintf("%s %d勝 / ", pvp.TeamColorName(color), wins))
+			}
+			slices.Sort(tally)
+			view.Notice = strings.Join(tally, "")
+		}
+	}
+	return view
 }
 
 type RunActorView struct {
@@ -74,6 +111,9 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		ReadyAt: obs.ReadyAt.UTC(), IdleAt: obs.IdleAt.UTC(), ServerTime: obs.Now.UTC(),
 		Actors: []RunActorView{}, Boxes: []RunBoxView{}, Operations: []RunOperationView{},
 		Recipient: runRecipient(obs.Recipient)}
+	if match, ok := obs.Room.(pvp.MatchObservation); ok {
+		data.PvP = pvpMatchView(match)
+	}
 	for _, a := range obs.Actors {
 		data.Actors = append(data.Actors, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})
 	}

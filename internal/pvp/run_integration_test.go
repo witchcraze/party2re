@@ -372,6 +372,14 @@ func TestRunKaishiTallyAndRoundLimit(t *testing.T) {
 	if r := f.run(t, runID); r.Round != 2 || len(r.Wins) != 0 || r.Actor(a).HP != r.Actor(a).MaxHP {
 		t.Fatal("draw", r.Round, r.Wins)
 	}
+	obs, err := f.svc.ObserveRun(context.Background(), f.actors[1].PlayerID, b)
+	if err != nil || obs == nil {
+		t.Fatalf("observe draw: %v / %v", obs, err)
+	}
+	match, ok := obs.Room.(pvp.MatchObservation)
+	if !ok || match.LastResult == nil || !match.LastResult.Draw || match.LastResult.Round != 1 {
+		t.Fatalf("draw observation: %+v", obs.Room)
+	}
 	f.stage(t, runID, func(r *pvp.Run) { r.Round, r.Actor(b).HP = 10, 0 })
 	f.send(t, runID, 0, "start", "")
 	if r := f.run(t, runID); r.Round != 11 || r.Wins[pvp.ColorRed] != 1 {
