@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
@@ -106,21 +107,31 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 			for _, raw := range state["battle"].(map[string]any)["actors"].([]any) {
 				if actor := raw.(map[string]any); actor["ID"] == leader {
 					items, _ := actor["ItemDefinitionIDs"].([]any)
-					actor["ItemDefinitionIDs"] = append(items, "weapon-63")
+					if !slices.Contains(items, any("weapon-63")) {
+						actor["ItemDefinitionIDs"] = append(items, "weapon-63")
+					}
 				}
 			}
 		})
+	}
+	assertRivalFelled := func(step string, got runOutcome) {
+		t.Helper()
+		for _, actor := range got.Context.Scene.Data.Run.Actors {
+			if actor.ID == rival {
+				if actor.HP > 0 {
+					t.Fatalf("%s did not fell the rival: %+v", step, got.Context.Scene.Data.Run.Actors)
+				}
+				return
+			}
+		}
+		t.Fatalf("%s omitted rival from actors: %+v", step, got.Context.Scene.Data.Run.Actors)
 	}
 	// The leader's first かいし was its action, so the blow waits out its interval.
 	a.expireRunInterval(runID, leader)
 	sureHit()
 	before := a.runContext(leaderToken, leader)
 	attacked := a.runCommand(leaderToken, leader, before, "run_operation", map[string]any{"command_id": "blow", "operation": "attack", "target_id": rival}, http.StatusOK)
-	for _, actor := range attacked.Context.Scene.Data.Run.Actors {
-		if actor.ID == rival && actor.HP > 0 {
-			t.Fatalf("the blow did not fell the rival: %+v", attacked.Context.Scene.Data.Run.Actors)
-		}
-	}
+	assertRivalFelled("round 1 blow", attacked)
 	// A lost handoff response is resolved by resending the identical pvp_start,
 	// even after later commands: it returns the original receipt and moves no gold.
 	startParams := map[string]any{"room_id": roomID}
@@ -165,6 +176,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	a.expireRunInterval(runID, leader)
 	sureHit()
 	finalBlow := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "final-blow", "operation": "attack", "target_id": rival}, http.StatusOK)
+	assertRivalFelled("round 2 blow", finalBlow)
 	afterRestart := a.runContext(rivalToken, rival)
 	pay := map[string]any{"command_id": "pay", "operation": "start"}
 	paid := a.runCommand(rivalToken, rival, afterRestart, "run_operation", pay, http.StatusOK)
