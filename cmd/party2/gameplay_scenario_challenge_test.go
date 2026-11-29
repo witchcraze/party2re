@@ -79,18 +79,23 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 	}
 }
 
-// weakenWave leaves the wave's enemies at 1 HP without attack or MP and the
-// members at full HP, a state the command loop below would otherwise reach
-// only through many random rounds.
+// weakenWave leaves the wave's enemies at 1 HP with zeroed stats/skills and
+// gives players sure-hit (weapon-63) at full HP so clearWave finishes reliably.
 func (a *scenarioApp) weakenWave(runID string) {
 	a.t.Helper()
 	a.editRun(runID, func(state map[string]any) {
 		for _, x := range state["battle"].(map[string]any)["actors"].([]any) {
 			actor := x.(map[string]any)
 			if actor["npc"] == true {
-				actor["HP"], actor["Attack"], actor["MP"] = 1, 0, 0
+				actor["HP"], actor["Attack"], actor["MP"], actor["Defense"], actor["Agility"] = 1, 0, 0, 0, 0
+				actor["Skills"], actor["Abilities"] = []any{}, []any{}
+				delete(actor, "temporary")
 			} else {
-				actor["HP"] = actor["MaxHP"]
+				actor["HP"], actor["Status"] = actor["MaxHP"], ""
+				items, _ := actor["ItemDefinitionIDs"].([]any)
+				if !slices.Contains(items, any("weapon-63")) {
+					actor["ItemDefinitionIDs"] = append(items, "weapon-63")
+				}
 			}
 		}
 	})
