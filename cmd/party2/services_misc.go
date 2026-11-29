@@ -7,7 +7,6 @@ import (
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
-	"github.com/witchcraze/party2re/internal/activity"
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/altar"
 	"github.com/witchcraze/party2re/internal/blackmarket"
@@ -52,7 +51,6 @@ type miscServices struct {
 	altar          *altar.Service
 	wishingwell    *wishingwell.Service
 	maint          *maintenance.Service
-	activity       *activity.Service
 }
 
 func newMiscServices(
@@ -385,19 +383,6 @@ func newMiscServices(
 		return nil, err
 	}
 
-	activityRepo, err := database.NewActivityRepository(db)
-	if err != nil {
-		return nil, err
-	}
-	var activityScheduler activity.Scheduler
-	if soc.sched != nil {
-		activityScheduler = soc.sched
-	}
-	activityService, err := activity.NewService(activityRepo, core.charRepo, activityScheduler, nil)
-	if err != nil {
-		return nil, err
-	}
-
 	medalService.SetMutationCheck(normalWriter(core).check)
 	monsterService.SetMutationCheck(normalWriter(core).check)
 	casinoService.SetMutationCheck(normalWriter(core).check)
@@ -421,7 +406,6 @@ func newMiscServices(
 		homeMemberRepo: homeMemberRepo,
 		contest:        contestService,
 		maint:          maintService,
-		activity:       activityService,
 		altar:          altarService,
 		wishingwell:    wishingwellService,
 	}, nil

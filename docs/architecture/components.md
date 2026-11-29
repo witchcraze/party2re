@@ -192,5 +192,4 @@ For every new component or refactoring, verify:
 - [`interfaces.md`](interfaces.md) — public component contracts.
 - [`transient-run-state.md`](transient-run-state.md) — ephemeral run state specification.
 - [`valkey-keyspace.md`](valkey-keyspace.md) — centralized Valkey keyspace SSOT.
-- [`../design/game-overview.md`](../design/game-overview.md) — domain context.
 - [`../../AGENTS.md`](../../AGENTS.md) — mandatory architectural rules.

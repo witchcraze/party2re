@@ -55,16 +55,6 @@ func TestRoomWiringRequiresValkey(t *testing.T) {
 	}
 }
 
-func TestActivityWiringWithoutScheduler(t *testing.T) {
-	f := newHookWiringFixture(t, testutil.OpenValkey(t))
-	if f.misc.activity == nil {
-		t.Fatal("misc wiring is missing Activity")
-	}
-	if _, err := f.misc.activity.StartTraining(context.Background(), f.char.ID); err != nil {
-		t.Fatalf("start training without a scheduler: %v", err)
-	}
-}
-
 func TestRescueActionCleanerWiring(t *testing.T) {
 	client := testutil.OpenValkey(t)
 	f := newHookWiringFixture(t, client)
@@ -179,7 +169,7 @@ func TestRegisterWorkerHandlers_ChapelReset(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	soc.registerWorkerHandlers(nil, chapelService, nil, nil)
+	soc.registerWorkerHandlers(chapelService, nil, nil)
 
 	// Dispatch residual chapel_reset action via worker: must be a no-op migration
 	// that does not clear character blessings.
@@ -459,7 +449,7 @@ func TestRegisterWorkerHandlers_ContestSettlement(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	soc.registerWorkerHandlers(nil, nil, nil, contestSvc)
+	soc.registerWorkerHandlers(nil, nil, contestSvc)
 
 	// Dispatch contest_settlement action via worker
 	ctx := context.Background()
@@ -795,7 +785,7 @@ func TestContestPeriodicReconciliationWired(t *testing.T) {
 		sched:  scheduling.NewService(queue),
 		worker: scheduling.NewWorker(queue, time.Millisecond, logging.Nop()),
 	}
-	soc.registerWorkerHandlers(nil, nil, nil, contestSvc)
+	soc.registerWorkerHandlers(nil, nil, contestSvc)
 	if err := wireContestSettlement(soc.sched, contestSvc); err != nil {
 		t.Fatalf("wireContestSettlement failed: %v", err)
 	}

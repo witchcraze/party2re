@@ -144,7 +144,6 @@ a concrete need rather than speculative infrastructure.
 - [`AGENTS.md`](../../AGENTS.md) — mandatory architectural and development rules.
 - [`components.md`](components.md) — component responsibilities and boundaries.
 - [`interfaces.md`](interfaces.md) — component contracts.
-- [`../design/game-overview.md`](../design/game-overview.md) — game/domain context.
 
 
 ## UI-independent operations and external access
