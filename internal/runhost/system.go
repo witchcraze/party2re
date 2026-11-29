@@ -211,6 +211,10 @@ func (s *Service[R, P]) SweepIdle(ctx context.Context) error {
 	var errs []error
 	swept := 0
 	for _, r := range runs {
+		if err := ctx.Err(); err != nil {
+			errs = append(errs, err)
+			break
+		}
 		if swept == sweepBatchLimit {
 			break
 		}

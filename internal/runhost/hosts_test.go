@@ -2,7 +2,9 @@ package runhost_test
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -70,5 +72,66 @@ func TestHostsRouteByRunKind(t *testing.T) {
 	}
 	if _, err := (runhost.Hosts{}).Command(ctx, runhost.Command{RunID: "p"}); err != runhost.ErrUnavailable {
 		t.Fatalf("empty hosts = %v", err)
+	}
+}
+
+type cancelSweepStore struct {
+	runhost.Store[sysRun]
+	runs   []runhost.State
+	cancel context.CancelFunc
+	calls  int
+}
+
+func (s *cancelSweepStore) ListRuns(context.Context, string) ([]runhost.State, error) {
+	return s.runs, nil
+}
+
+func (s *cancelSweepStore) WithRunForUpdate(ctx context.Context, _ string, _ bool, _ func(context.Context) error) error {
+	s.calls++
+	if s.calls == 1 {
+		s.cancel()
+	}
+	return ctx.Err()
+}
+
+type noopSweepDeps struct {
+	runhost.Characters
+	runhost.ActorBuilder
+	runhost.Settler
+}
+
+func TestSweepIdleStopsOnCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	clock := &sysClock{}
+	clock.nanos.Store(time.Unix(3600, 0).UnixNano())
+	stale := time.Unix(0, 0)
+	store := &cancelSweepStore{
+		runs: []runhost.State{
+			{ID: "run-1", Roster: []string{"char-1"}, LastActivity: stale},
+			{ID: "run-2", Roster: []string{"char-2"}, LastActivity: stale},
+		},
+		cancel: cancel,
+	}
+	deps := &noopSweepDeps{}
+	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
+		Kind:       "normal",
+		Store:      store,
+		Characters: deps,
+		Builder:    deps,
+		Settler:    deps,
+		Clock:      clock,
+		Penalty:    sysPenalty{},
+		Room:       sysRoom{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = svc.SweepIdle(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("SweepIdle error = %v, want context.Canceled", err)
+	}
+	if store.calls != 1 {
+		t.Fatalf("WithRunForUpdate calls = %d, want 1", store.calls)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
@@ -16,6 +17,10 @@ type Worker struct {
 	reconcilers map[string]func(context.Context) error
 	interval    time.Duration
 	logger      logging.Logger
+
+	reconcileMu sync.Mutex
+	inFlight    map[string]bool
+	wg          sync.WaitGroup
 }
 
 func NewWorker(repo core_scheduling.ScheduledActionRepository, interval time.Duration, logger logging.Logger) *Worker {
@@ -25,6 +30,7 @@ func NewWorker(repo core_scheduling.ScheduledActionRepository, interval time.Dur
 		reconcilers: make(map[string]func(context.Context) error),
 		interval:    interval,
 		logger:      logger,
+		inFlight:    make(map[string]bool),
 	}
 }
 
@@ -34,12 +40,16 @@ func (w *Worker) RegisterHandler(actionType string, handler ActionHandler) {
 
 // RegisterReconciler opts a feature into running fn on every tick to repair or expire its own state.
 func (w *Worker) RegisterReconciler(actionType string, reconcile func(context.Context) error) {
+	if reconcile == nil {
+		return
+	}
 	w.reconcilers[actionType] = reconcile
 }
 
 func (w *Worker) Run(ctx context.Context) {
 	ticker := time.NewTicker(w.interval)
 	defer ticker.Stop()
+	defer w.wg.Wait()
 
 	w.logger.Info(ctx, "Starting scheduled action worker", slog.String("interval", w.interval.String()))
 
@@ -49,31 +59,74 @@ func (w *Worker) Run(ctx context.Context) {
 			w.logger.Info(ctx, "Stopping scheduled action worker")
 			return
 		case <-ticker.C:
-			w.processActions(ctx)
+			w.processDueActions(ctx)
+			if ctx.Err() == nil {
+				w.launchReconcilers(ctx)
+			}
 		}
 	}
 }
 
 const defaultFetchLimit = 50
 
-// processActions runs due actions before reconcilers, and bounds each reconciler to
-// one interval, so a slow reconciler never delays the tick's due actions; cancelled
-// work is retried on the next tick.
+// processActions runs one synchronous worker tick (due actions before reconcilers)
+// and waits for launched reconcilers to finish. Run calls processDueActions and
+// launchReconcilers without waiting so slow callbacks never delay later polls.
 func (w *Worker) processActions(ctx context.Context) {
-	if actions, err := w.repo.FetchDue(ctx, time.Now(), defaultFetchLimit); err != nil {
-		w.logger.Error(ctx, "Failed to fetch due actions", err)
-	} else {
-		for _, action := range actions {
-			w.processAction(ctx, action)
-		}
+	w.processDueActions(ctx)
+	if ctx.Err() == nil {
+		w.launchReconcilers(ctx)
 	}
-	for actionType, reconcile := range w.reconcilers {
-		reconcileCtx, cancel := context.WithTimeout(ctx, w.interval)
-		err := reconcile(reconcileCtx)
-		cancel()
-		if err != nil {
-			w.logger.Error(ctx, "Failed to reconcile scheduled actions", err, slog.String("type", actionType))
+	w.wg.Wait()
+}
+
+func (w *Worker) processDueActions(ctx context.Context) {
+	actions, err := w.repo.FetchDue(ctx, time.Now(), defaultFetchLimit)
+	if err != nil {
+		w.logger.Error(ctx, "Failed to fetch due actions", err)
+		return
+	}
+	for _, action := range actions {
+		if ctx.Err() != nil {
+			return
 		}
+		w.processAction(ctx, action)
+	}
+}
+
+func (w *Worker) launchReconcilers(ctx context.Context) {
+	for actionType, reconcile := range w.reconcilers {
+		if ctx.Err() != nil {
+			return
+		}
+		w.reconcileMu.Lock()
+		if w.inFlight[actionType] {
+			w.reconcileMu.Unlock()
+			continue
+		}
+		w.inFlight[actionType] = true
+		w.wg.Add(1)
+		w.reconcileMu.Unlock()
+
+		go w.runReconciler(ctx, actionType, reconcile)
+	}
+}
+
+func (w *Worker) runReconciler(ctx context.Context, actionType string, reconcile func(context.Context) error) {
+	reconcileCtx, cancel := context.WithTimeout(ctx, w.interval)
+	defer func() {
+		cancel()
+		w.reconcileMu.Lock()
+		delete(w.inFlight, actionType)
+		w.reconcileMu.Unlock()
+		w.wg.Done()
+	}()
+
+	if reconcileCtx.Err() != nil {
+		return
+	}
+	if err := reconcile(reconcileCtx); err != nil {
+		w.logger.Error(ctx, "Failed to reconcile scheduled actions", err, slog.String("type", actionType))
 	}
 }
 
