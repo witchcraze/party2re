@@ -113,7 +113,7 @@ graph TD
 - [`exile.md`](exile.md) — Player-run exile petitions (50+ job changes, 10-vote verdicts with 1-hour or 5-day sleep), reproduced with the original's quirks.
 - [`eventplaza.md`](eventplaza.md) — Real-time 5-minute concurrency presence tracking, 3x markup traveling merchant bazaar, and victory celebration crowds.
 - [`casino.md`](casino.md) — Multi-player room lobby (2..8 players), Indian Poker, High & Low, Doppelganger, solo 3-reel slot machine, and 18 authentic prizes routed to depot.
-- [`lottery.md`](lottery.md) — Server-wide 20-ticket Takarakuji lottery with rollover jackpot, and Tavern Fukubiki raffle.
+- [`lottery.md`](lottery.md) — Takarakuji prize-lineup and winner-selection departures from legacy, and open collection-parity gap.
 - [`photo-contest.md`](photo-contest.md) — 10-day seasonal cycles, screenshot submissions, community voting, prize delivery, and Hall of Fame.
 - [`collection.md`](collection.md) — Illustrated monster encyclopedia and item discovery compendium with auto-record.
 - [`ranking.md`](ranking.md) — 9 competitive leaderboards (7 `ranking.cgi` boards, job popularity, weekly job changes) and 6 hall-of-fame categories with Valkey snapshot caching.
