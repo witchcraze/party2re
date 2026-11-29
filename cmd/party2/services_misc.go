@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/collection"
 	"github.com/witchcraze/party2re/internal/contest"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/god"
@@ -293,6 +294,16 @@ func newMiscServices(
 		casino.WithDepotRepository(econ.depotRepo),
 		casino.WithCharacterRepository(core.charRepo),
 		casino.WithRoomRepository(casinoRoomRepo),
+		casino.WithIdleRoomSleep(func(ctx context.Context, characterID string, until time.Time) error {
+			if !until.After(time.Now()) {
+				return nil
+			}
+			if err := soc.timer.ExtendLockUntil(ctx, timer.CategorySleep, characterID, until); err != nil {
+				return err
+			}
+			_, err := soc.timer.TryLock(ctx, timer.CategoryAsleep, characterID, 365*24*time.Hour)
+			return err
+		}),
 		casino.WithBlessingProvider(casino.BlessingProviderFunc(func(ctx context.Context, characterID string) (bool, error) {
 			b, err := chapelRepo.GetBlessing(ctx, characterID)
 			if err != nil {

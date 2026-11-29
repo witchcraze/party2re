@@ -210,6 +210,12 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 		claimed := departureClaimedIDs(members)
 		remaining := slices.Delete(members, index, index+1)
 		now := time.Now().UTC()
+		for i := range remaining {
+			if remaining[i].CharacterID == leaderID {
+				remaining[i].LastActionAt = now
+				break
+			}
+		}
 		room.UpdatedAt = now
 		room.DepartureVersion = previous.Version + 1
 		d := Departure{

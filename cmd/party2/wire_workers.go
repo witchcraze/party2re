@@ -19,6 +19,9 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 	if cmbt.pvp != nil {
 		soc.worker.RegisterReconciler("pvp_inactivity_sweep", cmbt.pvp.SweepInactiveRooms)
 	}
+	if misc.casino != nil {
+		soc.worker.RegisterReconciler("casino_room_idle_sweep", misc.casino.PurgeIdleRooms)
+	}
 	if cmbt.party != nil {
 		soc.worker.RegisterReconciler("party_lobby_idle_sweep", cmbt.party.SweepIdle)
 	}

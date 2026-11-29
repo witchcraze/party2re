@@ -6,8 +6,7 @@ is in [the database rules](../../.agents/rules/05-database-and-caching.md).
 ## Candidate C: Ephemeral Turn & Session Lobby
 
 Valkey owns live Party and PvP lobbies and GvG and Casino rooms. Durable
-`casino_accounts` stays in SQL. Listing rooms can read every entry in the
-activity index. See the [Valkey key inventory](valkey-keyspace.md#current-key-inventory)
+`casino_accounts` stays in SQL. See the [Valkey key inventory](valkey-keyspace.md#current-key-inventory)
 for keys, lifetimes, and coordination locks.
 
 PlayerContext observes these owners through public service ports. Party's actor
@@ -104,7 +103,28 @@ reconstructs a missing/expired Valkey room from `gvg_match_transitions`.
 
 Indian Poker, HighLow and Doppel actions hold the room lock while staging the complete room/member result inside the SQL transaction: required reads, wagers, payouts and wins run before one authoritative Valkey payload `SET` publishes the result, and SQL commits only after that `SET` succeeds. Failures before payload publication roll back SQL and leave the previous room snapshot unchanged. Post-payload synchronization updates `party2:casino:rooms:active` and matching `party2:casino:character:<character_id>` pointers across all members; failures return `SecondarySyncError` / `ErrSecondarySync` (HTTP 500) while letting SQL commit. Admission avoids overwriting a different live room mapping, renewal never resurrects absent mappings, and owned room-view reads resolve stale pointers once live roster admission is gone while unreadable or blank mappings error. Clients observe room and account state before acting rather than replaying unconfirmed commands: Indian Poker and HighLow reject duplicate turns, Doppel allows reselection before settlement without another wager, and settled rooms reject game actions. This game-action boundary handles confirmed failures without crash-proof cross-store settlement or automatic wager replay; unknown `SET` acknowledgements, SQL commit/finalization failures and lost game state still require separate settlement recovery.
 
-**Departure recovery** uses the SQL-first publication pattern limited to Casino departure and kick: SQL commits participant fatigue (none for spectators or kicks), the complete departure outcome and, for kicks, the target's 60-second action-wait deadline before room and timer publication. Only the latest receipt per room is retained indefinitely; pending roster claims survive Valkey loss and release after room, index, conditional mapping and kick-wait writes succeed, serialized with admission on character SQL row locks. Subsequent Casino room commands and `POST /actions` resume pending publication under the room lock without repeating fatigue, wagers, progression or kick deadlines, while preserving later character updates. Kick recovery extends `party2:timer:action_wait:<target>` via `ImposeLockUntil`, superseding any in-flight claim token so a failed concurrent command's release cannot delete the imposed wait, while neither shortening a longer active wait nor reviving an expired deadline. Pending room state is restorable only until the original departure deadline (cleanup finishes thereafter without resurrecting the room), acknowledged receipts never republish, and retries of the latest departure/kick are idempotent without double fatigue or wait reset (a new admission resets identity; superseded departures are not replayable, and voluntary leaves are never kick replays). Owned GETs stay read-only and surface pending recovery (`ErrDepartureRecovery`, HTTP 500 on failed publication/acknowledgement). This protocol retains the room-lease boundary; multi-instance fencing remains outside its guarantee ([#1574](https://github.com/witchcraze/party2re/issues/1574)).
+**Departure recovery** commits the full departure outcome and any fatigue or
+kick wait to SQL before publishing room and timer state. The latest receipt per
+room is retained indefinitely. Pending roster claims survive Valkey loss,
+serialize with admission on character row locks, and release after room, index,
+conditional mapping and kick-wait writes succeed. Room commands and
+`POST /actions` resume pending publication under the room lock. A kick's
+absolute deadline supersedes a prior action-wait claim token and preserves
+longer waits. Restored admission ends at the original room idle deadline.
+Acknowledged receipts never republish. Idempotent retry applies to the latest
+matching departure or kick until a new admission. Owned GETs leave pending
+recovery to commands and surface it as `ErrDepartureRecovery`.
+Multi-instance room lease fencing remains tracked in
+[#1574](https://github.com/witchcraze/party2re/issues/1574).
+
+**Casino inactivity** runs in the scheduled worker. Lobby and character-context
+reads leave the roster and index alone. The worker rechecks idleness under the
+room lock and completes any pending departure before using the remaining roster.
+An idle departure snapshot can supply the roster within the safety TTL without
+restoring admission. Sleep writes use absolute deadlines and preserve longer
+existing timers. A failed write leaves the roster for retry. Individual sleep
+writes may become visible before all participants' timers and the room deletion
+have completed.
 
 <a id="gvg-round-retry-identity-target"></a>
 

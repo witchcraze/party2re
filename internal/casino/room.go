@@ -153,6 +153,7 @@ type RoomMember struct {
 	CardDisplay   string    `json:"card_display,omitempty"`
 	JoinedAt      time.Time `json:"joined_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
+	LastActionAt  time.Time `json:"last_action_at,omitzero"`
 }
 
 type RoomDetail struct {
@@ -187,7 +188,8 @@ type RoomLifecycleRepository interface {
 	// ErrSecondarySync means the payload applied; SQL must still commit.
 	UpdateRoomDetail(ctx context.Context, detail RoomDetail) error
 	DeleteRoom(ctx context.Context, roomID string) error
-	PurgeIdleRooms(ctx context.Context, cutoff time.Time) (int, error)
+	ListIdleRoomIDs(ctx context.Context, cutoff time.Time) ([]string, error)
+	GetRoomForPurge(ctx context.Context, roomID string) (*RoomDetail, error)
 }
 
 type RoomMemberRepository interface {
@@ -333,22 +335,10 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 
 const IdleRoomTimeout = 1800 * time.Second // 30 minutes (party2/lib/casino.cgi:38)
 
-// PurgeIdleRooms deletes rooms that have been inactive for more than 1800 seconds (party2/lib/casino.cgi:38, 124-129).
-func (s *Service) PurgeIdleRooms(ctx context.Context) (int, error) {
-	if s.roomRepo == nil {
-		return 0, errors.New("room repository is required")
-	}
-	cutoff := time.Now().UTC().Add(-IdleRoomTimeout)
-	return s.roomRepo.PurgeIdleRooms(ctx, cutoff)
-}
-
-// ListRooms returns all active rooms, purging any idle rooms (> 1800s inactive) first (party2/lib/casino.cgi:124-129).
+// ListRooms returns public summaries of active rooms without changing them.
 func (s *Service) ListRooms(ctx context.Context) ([]RoomSummary, error) {
 	if s.roomRepo == nil {
 		return nil, errors.New("room repository is required")
-	}
-	if _, err := s.PurgeIdleRooms(ctx); err != nil {
-		return nil, err
 	}
 	rooms, err := s.roomRepo.ListActiveRooms(ctx)
 	if err != nil {

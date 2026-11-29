@@ -95,6 +95,7 @@ type Service struct {
 	roomRepo         RoomRepository
 	departures       DepartureRepository
 	actionWait       ActionWaitWriter
+	idleRoomSleep    func(context.Context, string, time.Time) error
 	depotRepo        DepotRepository
 	charRepo         CharacterRepository
 	invRepo          InventoryRepository

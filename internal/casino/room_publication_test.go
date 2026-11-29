@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
 )
@@ -17,7 +18,7 @@ func TestRoomPublication_AdapterParity(t *testing.T) {
 	for name, rooms := range map[string]casino.RoomRepository{"memory": casino.NewMemoryRoomRepository(), "valkey": valkeyRooms} {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
-			room := casino.Room{ID: "room", PasswordHash: "secret", HasPassword: true, Status: casino.RoomStatusInProgress}
+			room := casino.Room{ID: "room", PasswordHash: "secret", HasPassword: true, Status: casino.RoomStatusInProgress, UpdatedAt: time.Now().UTC()}
 			member := casino.RoomMember{RoomID: room.ID, CharacterID: "leader", Card: 12}
 			spectator := casino.RoomMember{RoomID: room.ID, CharacterID: "spectator", IsSpectator: true, Card: -1}
 			loser := casino.RoomMember{RoomID: room.ID, CharacterID: "loser", Card: 0}

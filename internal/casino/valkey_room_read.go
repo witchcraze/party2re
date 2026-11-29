@@ -7,16 +7,11 @@ import (
 	"time"
 )
 
-// ListActiveRooms lists non-disbanded rooms from the active sorted set with lazy pruning.
+// ListActiveRooms reads recent entries and filters missing, idle and disbanded rooms.
 func (v *ValkeyRoomRepository) ListActiveRooms(ctx context.Context) ([]RoomDetail, error) {
-	now := time.Now().UTC()
-	cutoff := float64(now.Add(-DefaultLobbyTTL).Unix())
-	remCmd := v.client.B().Zremrangebyscore().Key(DefaultRoomsActiveIndexKey).Min("-inf").Max(strconv.FormatFloat(cutoff, 'f', 0, 64)).Build()
-	if err := v.client.Do(ctx, remCmd).Error(); err != nil {
-		return nil, err
-	}
-
-	cmd := v.client.B().Zrevrange().Key(DefaultRoomsActiveIndexKey).Start(0).Stop(99).Build()
+	cutoff := time.Now().Add(-IdleRoomTimeout)
+	cmd := v.client.B().Zrevrangebyscore().Key(DefaultRoomsActiveIndexKey).
+		Max("+inf").Min(strconv.FormatInt(cutoff.Unix(), 10)).Limit(0, 100).Build()
 	res := v.client.Do(ctx, cmd)
 	if err := res.Error(); err != nil {
 		return nil, err
@@ -30,17 +25,13 @@ func (v *ValkeyRoomRepository) ListActiveRooms(ctx context.Context) ([]RoomDetai
 	var list []RoomDetail
 	for _, id := range roomIDs {
 		dto, err := v.getRoomDetail(ctx, id)
-		if err != nil {
-			if errors.Is(err, ErrRoomNotFound) {
-				if err := v.client.Do(ctx, v.client.B().Zrem().Key(DefaultRoomsActiveIndexKey).Member(id).Build()).Error(); err != nil {
-					return nil, err
-				}
-			} else {
-				return nil, err
-			}
+		if errors.Is(err, ErrRoomNotFound) {
 			continue
 		}
-		if dto.Room.Status != RoomStatusDisbanded {
+		if err != nil {
+			return nil, err
+		}
+		if dto.Room.Status != RoomStatusDisbanded && !dto.Room.UpdatedAt.Before(cutoff) {
 			list = append(list, RoomDetail{
 				Room:    dto.Room,
 				Members: dto.Members,
@@ -50,39 +41,18 @@ func (v *ValkeyRoomRepository) ListActiveRooms(ctx context.Context) ([]RoomDetai
 	return list, nil
 }
 
-// PurgeIdleRooms explicitly deletes rooms whose last activity is before cutoff.
-func (v *ValkeyRoomRepository) PurgeIdleRooms(ctx context.Context, cutoff time.Time) (int, error) {
+func (v *ValkeyRoomRepository) ListIdleRoomIDs(ctx context.Context, cutoff time.Time) ([]string, error) {
 	cmd := v.client.B().Zrangebyscore().Key(DefaultRoomsActiveIndexKey).
-		Min("-inf").Max(strconv.FormatFloat(float64(cutoff.Unix()), 'f', 0, 64)).Build()
-	res := v.client.Do(ctx, cmd)
-	if err := res.Error(); err != nil {
-		return 0, err
-	}
-	expiredIDs, err := res.AsStrSlice()
+		Min("-inf").Max(strconv.FormatInt(cutoff.Unix(), 10)).Build()
+	return v.client.Do(ctx, cmd).AsStrSlice()
+}
+
+func (v *ValkeyRoomRepository) GetRoomForPurge(ctx context.Context, roomID string) (*RoomDetail, error) {
+	dto, err := v.getRoomDetail(ctx, roomID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	count := 0
-	for _, id := range expiredIDs {
-		err := v.WithRoomLock(ctx, id, func(lockedCtx context.Context) error {
-			room, err := v.GetRoom(lockedCtx, id)
-			if err != nil && !errors.Is(err, ErrRoomNotFound) {
-				return err
-			}
-			if room != nil && room.UpdatedAt.After(cutoff) {
-				return nil
-			}
-			if err := v.DeleteRoom(lockedCtx, id); err != nil {
-				return err
-			}
-			count++
-			return nil
-		})
-		if err != nil {
-			return count, err
-		}
-	}
-	return count, nil
+	return &RoomDetail{Room: dto.Room, Members: dto.Members}, nil
 }
 
 func (v *ValkeyRoomRepository) populateMemberName(ctx context.Context, m *RoomMember) error {
