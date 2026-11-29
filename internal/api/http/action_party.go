@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -27,6 +28,7 @@ func WithParty(p PartyService) Option {
 	return func(h *Handler) {
 		h.parties = p
 		partyCreateCommand(p)(h)
+		challengeCreateCommand(p)(h)
 		partyJoinCommand(p)(h)
 		partyLeaveCommand(p)(h)
 		partyKickCommand(p)(h)
@@ -41,6 +43,14 @@ type partyCreateParams struct {
 	MaxMembers int    `json:"max_members"`
 	NeedJoin   string `json:"need_join"`
 	Password   string `json:"password"`
+}
+
+// ＠チャレンジ form fields (quest.cgi:418–429); the stage fixes the cap and join condition.
+type challengeCreateParams struct {
+	Name     string `json:"name"`
+	StageID  string `json:"stage_id"`
+	Speed    int    `json:"speed"`
+	Password string `json:"password"`
 }
 
 type partyJoinParams struct {
@@ -79,6 +89,26 @@ func partyCreateCommand(service PartyService) Option {
 			Name: p.Name, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password,
 		})
 	}, partyLobbyRejection)
+}
+
+func challengeCreateCommand(service PartyService) Option {
+	if service == nil {
+		return withActionCommand[challengeCreateParams]("challenge_create", nil, nil)
+	}
+	return withActionCommand("challenge_create", func(ctx context.Context, actor string, p challengeCreateParams) (any, error) {
+		return service.CreateParty(ctx, actor, party.CreatePartyRequest{
+			Name: p.Name, Kind: party.KindChallenge, StageID: p.StageID, Speed: p.Speed, Password: p.Password,
+		})
+	}, challengeCreateRejection)
+}
+
+// challengeCreateRejection words the stocked level-up as a challenge (quest.cgi:713).
+func challengeCreateRejection(err error) (int, ErrorDetail) {
+	status, detail := partyLobbyRejection(err)
+	if detail.Code == "PARTY_LEVEL_UP_STOCKED" {
+		detail.Message = "レベルアップをストックした状態で挑戦することはできません"
+	}
+	return status, detail
 }
 
 func partyJoinCommand(service PartyService) Option {
@@ -182,7 +212,13 @@ func partyLobbyRejection(err error) (int, ErrorDetail) {
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_JOIN_CONDITION", Message: "参加条件を満たしていません"}
 	case errors.Is(err, party.ErrInvalidPartyName), errors.Is(err, party.ErrInvalidMaxMembers), errors.Is(err, party.ErrInvalidSpeed), errors.Is(err, party.ErrStageNotFound):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
-	case errors.Is(err, adventure.ErrStageNotAvailable), errors.Is(err, adventure.ErrJobLevelRequirementNotMet):
+	case errors.Is(err, challenge.ErrPendingLevelUp):
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_UP_STOCKED", Message: "レベルアップをストックした状態で参加することはできません"}
+	case errors.Is(err, challenge.ErrLevelTooHigh):
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_LIMIT", Message: "レベル100以上では挑戦することはできません"}
+	case errors.Is(err, challenge.ErrNeedOverLvNotMet):
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_LIMIT", Message: "レベル99以下では挑戦することはできません"}
+	case errors.Is(err, adventure.ErrStageNotAvailable), errors.Is(err, adventure.ErrJobLevelRequirementNotMet), errors.Is(err, challenge.ErrJobLevelTooLow):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_STAGE_UNAVAILABLE", Message: "冒険場所が異常です"}
 	case errors.Is(err, party.ErrDailyOnceAlreadyUsed):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_DAILY_ONCE_USED", Message: err.Error()}

@@ -25,6 +25,7 @@ type Service struct {
 	sleep                SleepTimer
 	actionWait           ActionWaitWriter
 	tavernExit           TavernExitSettler
+	challengeStages      ChallengeStages
 	clock                func() time.Time
 	rng                  func(n int) int
 }
@@ -89,7 +90,7 @@ func (s *Service) ListParties(ctx context.Context, status string, limit, offset 
 		return pagination.Page[PartySummary]{}, err
 	}
 	for i := range items {
-		items[i].StageName = s.stageName(items[i].StageID)
+		items[i].StageName = s.stageName(items[i].Kind, items[i].StageID)
 	}
 	return pagination.NewPage(items, total, limit, offset), nil
 }
@@ -101,19 +102,8 @@ func (s *Service) GetPartySummary(ctx context.Context, partyID string) (PartySum
 		return PartySummary{}, err
 	}
 	summary := newSummary(detail.Party, detail.Members)
-	summary.StageName = s.stageName(summary.StageID)
+	summary.StageName = s.stageName(summary.Kind, summary.StageID)
 	return summary, nil
-}
-
-func (s *Service) stageName(id string) string {
-	if s.stages == nil {
-		return ""
-	}
-	st, err := s.stages.FindByID(id)
-	if err != nil {
-		return ""
-	}
-	return st.Name
 }
 
 func (s *Service) buildBattleActor(ctx context.Context, characterID string) (*battle.LifetimeActor, error) {
@@ -195,6 +185,14 @@ func (s *Service) joinWaitingLobby(txCtx context.Context, p Party, characterID, 
 	// Only the creator passes the stage gate (quest.cgi:518–524 vs add_member).
 	if p.NeedJoin != "" {
 		if err := ValidateNeedJoin(p.NeedJoin, char); err != nil {
+			return nil, err
+		}
+	}
+	if p.Kind == KindChallenge {
+		if s.challengeStages == nil {
+			return nil, ErrStageNotFound
+		}
+		if err := s.challengeStages.AdmitChallengeMember(p.StageID, char, false); err != nil {
 			return nil, err
 		}
 	}

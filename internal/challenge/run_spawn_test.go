@@ -45,7 +45,7 @@ func (b blessingOf) GetActiveBlessing(context.Context, string) (string, error) {
 // spawnRun spawns for hero; edit adds members or the taken-treasure flag.
 func spawnRun(t *testing.T, stage string, round int, rng *scriptRNG, edit ...func(*Run, *RunConfig)) *Run {
 	t.Helper()
-	tiers, err := loadTiers()
+	tiers, err := LoadTiers()
 	if err != nil {
 		t.Fatal(err)
 	}

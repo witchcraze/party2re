@@ -54,13 +54,14 @@ type QuestParty struct {
 // QuestSceneData is the quest place (quest.cgi): creatable stages, waiting
 // Party lobbies, in-progress normal runs and PvP/GvG waiting rooms.
 type QuestSceneData struct {
-	Parent       string            `json:"parent"`
-	Stages       []QuestStage      `json:"stages"`
-	Parties      []QuestParty      `json:"parties"`
-	Runs         []QuestRun        `json:"runs"`
-	Arenas       []pvp.RoomSummary `json:"arenas"`
-	GuildBattles []gvg.RoomSummary `json:"guild_battles"`
-	Page         ScenePage         `json:"page"`
+	Parent          string            `json:"parent"`
+	Stages          []QuestStage      `json:"stages"`
+	ChallengeStages []QuestStage      `json:"challenge_stages"`
+	Parties         []QuestParty      `json:"parties"`
+	Runs            []QuestRun        `json:"runs"`
+	Arenas          []pvp.RoomSummary `json:"arenas"`
+	GuildBattles    []gvg.RoomSummary `json:"guild_battles"`
+	Page            ScenePage         `json:"page"`
 }
 
 type QuestPartyParams struct {
@@ -110,7 +111,14 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 	for _, st := range available {
 		stages = append(stages, QuestStage{ID: st.ID, Name: st.Name})
 	}
-	data := QuestSceneData{Parent: "town", Stages: stages, Parties: rows, Runs: []QuestRun{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
+	// The ＠チャレンジ form offers every stage; creation applies its gates (quest.cgi:272–277).
+	challengeStages := []QuestStage{}
+	if h.challenges != nil {
+		for _, t := range h.challenges.ListTiers() {
+			challengeStages = append(challengeStages, QuestStage{ID: t.ID, Name: t.Name})
+		}
+	}
+	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, Parties: rows, Runs: []QuestRun{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
 	// Only Party lobbies page; the other rooms are few and listed on the first page.
 	if n.Offset == 0 {
 		if err := h.questOtherRooms(ctx, &data); err != nil {
@@ -154,9 +162,10 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 }
 
 // questFacility is 冒険に出る (config.cgi @places, lib/quest.cgi): solo and
-// Party quests are created here, and waiting lobbies are joined from its list.
+// Party quests and Challenge rooms are created here, and waiting lobbies are
+// joined from its list.
 var questFacility = facility{
-	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create"},
+	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create"},
 	subjectCommands: []string{"party_join"},
 	bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
 		return map[string]map[string]any{"party_join": {"party_id": n.Subject.ID}}

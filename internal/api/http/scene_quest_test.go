@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -125,6 +126,39 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 	}
 }
 
+type questTierStub struct{ ChallengeService }
+
+func (questTierStub) ListTiers() []challenge.ChallengeTier {
+	return []challenge.ChallengeTier{{ID: "novice", Name: "Novice"}}
+}
+
+// The ＠チャレンジ form (quest.cgi:418–429) creates a stage-fixed Challenge
+// room; the stage, not the client, sets its cap and join condition.
+func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
+	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+	lobbies := &partyLobbyStub{}
+	h, quest := questRouter(t, f, store, lobbies, WithChallenge(questTierStub{}))
+	router := h.Router()
+	store.selection = quest
+	status, obs := navigationGET(t, router)
+	data := decodeSceneData[QuestSceneData](t, obs)
+	if status != 200 || len(data.ChallengeStages) != 1 || data.ChallengeStages[0] != (QuestStage{ID: "novice", Name: "Novice"}) || !slices.Contains(actionIDs(obs.AvailableActions), "challenge_create") {
+		t.Fatalf("quest scene: %d %+v %v", status, data.ChallengeStages, actionIDs(obs.AvailableActions))
+	}
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":18,"password":"pw"}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"create/hero/T/3/18/0//pw/challenge"}) {
+		t.Fatalf("create: %d %s %v", status, raw, lobbies.calls)
+	}
+	lobbies.err = challenge.ErrPendingLevelUp
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "挑戦することはできません") {
+		t.Fatalf("stocked level-up: %d %s", status, raw)
+	}
+	store.selection.Subject = playercontext.Subject{Kind: "party", ID: "open"}
+	lobbies.parties = []party.PartySummary{{ID: "open", Kind: party.KindChallenge, CurrentMembers: 1, MaxMembers: 2, Status: party.StatusRecruiting}}
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_join","params":{"party_id":"open"}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "参加することはできません") {
+		t.Fatalf("joiner stocked level-up: %d %s", status, raw)
+	}
+}
+
 // Legacy lists every room under $questdir (quest.cgi:80–170). Entry to runs
 // and PvP/GvG rooms is not a Gateway command, so the scene offers none.
 func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
@@ -174,6 +208,10 @@ func TestQuestCreateJoinRejections(t *testing.T) {
 		{"stage gate", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-09","speed":3,"max_members":4}}`, adventure.ErrJobLevelRequirementNotMet, 422},
 		{"already in party", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":4}}`, party.ErrAlreadyInParty, 409},
 		{"daily once", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-26","speed":3,"max_members":4}}`, party.ErrDailyOnceAlreadyUsed, 422},
+		{"challenge extra field", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3,"max_members":4}}`, nil, 400},
+		{"challenge job level", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, challenge.ErrJobLevelTooLow, 422},
+		{"challenge level limit", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, challenge.ErrLevelTooHigh, 422},
+		{"challenge unknown stage", `{"action":"challenge_create","params":{"name":"T","stage_id":"9","speed":3}}`, party.ErrStageNotFound, 400},
 		{"full", `{"action":"party_join","params":{"party_id":"open"}}`, party.ErrPartyFull, 409},
 		{"password", `{"action":"party_join","params":{"party_id":"open","password":"x"}}`, party.ErrInvalidPassword, 403},
 		{"condition", `{"action":"party_join","params":{"party_id":"open"}}`, party.ErrNeedJoinNotMet, 422},

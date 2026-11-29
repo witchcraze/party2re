@@ -73,7 +73,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	}
 	if cfg.Tiers == nil {
 		var err error
-		if cfg.Tiers, err = loadTiers(); err != nil {
+		if cfg.Tiers, err = LoadTiers(); err != nil {
 			return nil, err
 		}
 	}

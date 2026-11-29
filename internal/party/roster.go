@@ -96,12 +96,16 @@ func (s *Service) withWaitingLobby(ctx context.Context, partyID string, fn func(
 	return fn(ctx)
 }
 
-// WithNormalRoster validates the live roster inside the durable handoff lock.
-// The callback receives the party and members ordered with the leader first.
-func (s *Service) WithNormalRoster(ctx context.Context, actor, partyID string, start func(context.Context, Party, []Member) error) error {
+// WithLobbyRoster validates the live roster of a lobby of kind inside the
+// durable handoff lock. The callback receives the party and members ordered
+// with the leader first.
+func (s *Service) WithLobbyRoster(ctx context.Context, kind, actor, partyID string, start func(context.Context, Party, []Member) error) error {
 	return s.repo.WithPartyAdventureLock(ctx, partyID, func(ctx context.Context) error {
 		return s.withWaitingLobby(ctx, partyID, func(ctx context.Context) error {
 			return s.withRosterDetail(ctx, actor, partyID, nil, func(ctx context.Context, detail PartyDetail, ids []string) error {
+				if detail.Party.Kind != kind {
+					return ErrLobbyKind
+				}
 				byID := make(map[string]Member, len(detail.Members))
 				for _, m := range detail.Members {
 					byID[m.CharacterID] = m

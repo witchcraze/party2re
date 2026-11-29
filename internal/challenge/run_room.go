@@ -30,15 +30,19 @@ func (room stageRoom) Prepare(a *runhost.Admission) error {
 	return nil
 }
 
-// AdmitMember applies the creator's stage gates (quest.cgi:539–540,712)
-// and every member's join condition and stocked level-up (quest.cgi:928–972).
+// AdmitMember re-applies the room gates at the run's start.
 func (room stageRoom) AdmitMember(ctx context.Context, r *Run, id string) error {
 	c, err := room.s.cfg.Characters.FindByID(ctx, id)
 	if err != nil {
 		return err
 	}
-	tier := room.s.cfg.Tiers[r.Admission.StageID]
-	if id == r.Admission.ActorID {
+	return room.s.cfg.Tiers[r.Admission.StageID].Admit(c, id == r.Admission.ActorID)
+}
+
+// Admit applies the creator's stage gates (quest.cgi:539–540,712) and every
+// member's join condition and stocked level-up (quest.cgi:928–972).
+func (tier ChallengeTier) Admit(c corecharacter.Character, creator bool) error {
+	if creator {
 		stage, err := strconv.Atoi(tier.ID)
 		if err != nil {
 			return ErrTierNotFound

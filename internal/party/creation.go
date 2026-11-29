@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 )
@@ -26,13 +27,26 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	if err := ValidatePartyName(req.Name); err != nil {
 		return PartyDetail{}, err
 	}
-	mode, err := ValidatePartyMode(req.Mode)
-	if err != nil {
-		return PartyDetail{}, err
-	}
-
-	stage, err := s.stages.FindByID(req.StageID)
-	if err != nil {
+	var stage adventure.Stage
+	mode, maxMembers := "", req.MaxMembers
+	switch req.Kind {
+	case "":
+		var err error
+		if mode, err = ValidatePartyMode(req.Mode); err != nil {
+			return PartyDetail{}, err
+		}
+		if stage, err = s.stages.FindByID(req.StageID); err != nil {
+			return PartyDetail{}, ErrStageNotFound
+		}
+	case KindChallenge:
+		// The stage file fixes the cap and join condition (quest.cgi:719–722).
+		cs, err := s.findChallengeStage(req.StageID)
+		if err != nil {
+			return PartyDetail{}, err
+		}
+		stage = adventure.Stage{ID: req.StageID, Name: cs.Name}
+		maxMembers, req.NeedJoin = cs.MaxMembers, cs.NeedJoin
+	default:
 		return PartyDetail{}, ErrStageNotFound
 	}
 
@@ -41,7 +55,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		return PartyDetail{}, ErrInvalidSpeed // quest.cgi:551–552
 	}
 
-	maxMembers := req.MaxMembers
 	if maxMembers <= 0 {
 		maxMembers = MaxPartyMembers
 	}
@@ -64,7 +77,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		}
 	}()
 
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		leaderChar, err := s.charRepo.FindByIDForUpdate(txCtx, leaderCharID)
 		if err != nil {
 			return err
@@ -84,8 +97,10 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		if leaderChar.Tired >= 100 {
 			return ErrCharacterExhausted
 		}
-		if err := s.stages.CanAccessStage(leaderChar, stage.ID); err != nil {
-			return err
+		if req.Kind == "" {
+			if err := s.stages.CanAccessStage(leaderChar, stage.ID); err != nil {
+				return err
+			}
 		}
 		if stage.DailyOnce && s.timer != nil {
 			lockToken = id.New()
@@ -100,6 +115,11 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		}
 		if req.NeedJoin != "" {
 			if err := ValidateNeedJoin(req.NeedJoin, leaderChar); err != nil {
+				return err
+			}
+		}
+		if req.Kind == KindChallenge {
+			if err := s.challengeStages.AdmitChallengeMember(stage.ID, leaderChar, true); err != nil {
 				return err
 			}
 		}
@@ -127,6 +147,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			LeaderCharacterID: leaderChar.ID,
 			Name:              strings.TrimSpace(req.Name),
 			PasswordHash:      passHash,
+			Kind:              req.Kind,
 			StageID:           stage.ID,
 			Season:            chosenSeason,
 			Mode:              mode,

@@ -3789,6 +3789,59 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "challenge_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                    },
+                    "stage_id": {
+                      "type": "string",
+                      "description": "Challenge stage ID (0–8); the stage fixes the member cap and join condition."
+                    },
+                    "speed": {
+                      "type": "integer",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "description": "Per-actor action interval in seconds."
+                    },
+                    "password": {
+                      "type": "string",
+                      "description": "合言葉; omit for none."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "stage_id",
+                    "speed"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "party_join"
                 }
               },
@@ -11395,6 +11448,13 @@
               "type": "string"
             },
             "description": "Leader first, then members in join order."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "challenge"
+            ],
+            "description": "challenge for a Challenge room; omitted for an Adventure Party."
           }
         },
         "required": [
@@ -19067,6 +19127,13 @@
             },
             "description": "Stages the actor can create a solo or Party quest on."
           },
+          "challenge_stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestStage"
+            },
+            "description": "Stages the ＠チャレンジ form offers; challenge_create applies the stage's gates."
+          },
           "parties": {
             "type": "array",
             "items": {
@@ -19101,13 +19168,14 @@
         "required": [
           "parent",
           "stages",
+          "challenge_stages",
           "parties",
           "runs",
           "arenas",
           "guild_battles",
           "page"
         ],
-        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (newest first, paged), in-progress normal runs and recruiting PvP/GvG rooms. Only Party lobbies offer a command here. Reading admits no one."
+        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress normal runs and recruiting PvP/GvG rooms. Only Party lobbies offer a command here. Reading admits no one."
       },
       "QuestSelectedSceneData": {
         "type": "object",
