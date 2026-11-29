@@ -252,22 +252,11 @@ func (s *Service) recordHeldCollection(ctx context.Context, characterID string, 
 				itemName = name
 			}
 		}
-		if err := s.collection.RecordItemDiscovered(ctx, characterID, held.DefinitionID, itemName, collectionCategoryForHandKind(handKind)); err != nil {
+		if err := s.collection.RecordItemDiscovered(ctx, characterID, held.DefinitionID, itemName, coreitem.LegacyCollectionCategory(handKind)); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func collectionCategoryForHandKind(kind int) string {
-	switch kind {
-	case 1:
-		return "weapon"
-	case 2:
-		return "armor"
-	default:
-		return "item"
-	}
 }
 
 // WithdrawListing withdraws a listed item back to the owner's depot.
