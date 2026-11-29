@@ -375,7 +375,7 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	}
 	_ = charRepo.Save(ctx, char)
 
-	invRepo := &mockInvRepo{}
+	invRepo := &mockInvRepo{inventories: make(map[string]coreinventory.Inventory)}
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
 	collector := &mockCollectionRecorder{}
 	helper := &mockHelperProvider{activeItemIDs: []string{"item-045"}}
@@ -450,18 +450,19 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	if updatedChar.Money != 700 {
 		t.Errorf("expected money 700, got %d", updatedChar.Money)
 	}
-	if len(collector.records) != 1 || collector.records[0] != "char-1:item-044:ITEM" {
-		t.Errorf("unexpected collection records: %+v", collector.records)
+	wantCall := collectionRecordCall{
+		CharacterID: "char-1",
+		ItemID:      "item-044",
+		ItemName:    "ピンクスカート",
+		Category:    "item",
+	}
+	if len(collector.calls) != 1 || collector.calls[0] != wantCall {
+		t.Errorf("unexpected collection calls: %+v, want [%+v]", collector.calls, wantCall)
 	}
 
-	// 5. Fill inventory -> Overflow to depot
-	inv, _ := invRepo.FindByCharacterIDForUpdate(ctx, "char-1")
-	for i := len(inv.Items); i < coreinventory.DefaultMaxCapacity; i++ {
-		dummy, _ := coreitem.NewInstance(fmt.Sprintf("dummy-%d", i), 1)
-		_ = inv.Add(dummy)
-	}
-	_ = invRepo.Save(ctx, inv)
-
+	// 5. Occupied tool hand -> Overflow to depot without collection discovery
+	collector.records = nil
+	collector.calls = nil
 	resOverflow, err := svc.BuyCostumeItem(ctx, "char-1", 44)
 	if err != nil {
 		t.Fatalf("BuyCostumeItem overflow failed: %v", err)
@@ -469,11 +470,28 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	if resOverflow.DeliveredTo != "depot" {
 		t.Errorf("expected delivered to depot, got %s", resOverflow.DeliveredTo)
 	}
+	if len(collector.calls) != 0 {
+		t.Errorf("expected no collection calls on depot overflow, got %+v", collector.calls)
+	}
 
-	// 6. Collection error propagates
+	// Depot overflow does not consult collection recorder even if recorder would fail
 	colErr := errors.New("oracle collection failure")
 	collector.err = colErr
-	_, err = svc.BuyCostumeItem(ctx, "char-1", 44)
+	if resOverflowWithErr, err := svc.BuyCostumeItem(ctx, "char-1", 44); err != nil {
+		t.Fatalf("expected depot overflow to skip collection recorder, got %v", err)
+	} else if resOverflowWithErr.DeliveredTo != "depot" {
+		t.Errorf("expected delivered to depot, got %s", resOverflowWithErr.DeliveredTo)
+	}
+	if len(collector.calls) != 0 {
+		t.Errorf("expected no collection calls on depot overflow, got %+v", collector.calls)
+	}
+
+	// 6. Collection error propagates when delivered to empty tool hand
+	charErr := char
+	charErr.ID = "char-err"
+	charErr.Money = 1000
+	_ = charRepo.Save(ctx, charErr)
+	_, err = svc.BuyCostumeItem(ctx, "char-err", 44)
 	if !errors.Is(err, colErr) {
 		t.Fatalf("expected collection error %v, got %v", colErr, err)
 	}
@@ -501,6 +519,91 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	}
 	if resEmpty.ItemNo != 45 {
 		t.Errorf("expected bought item 45, got %d", resEmpty.ItemNo)
+	}
+}
+
+func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
+	ctx := context.Background()
+	charRepo := &mockCharRepo{chars: make(map[string]corecharacter.Character)}
+	_ = charRepo.Save(ctx, corecharacter.Character{
+		ID:       "char-held",
+		Name:     "アリス",
+		JobLevel: 5,
+		Money:    2000,
+	})
+	_ = charRepo.Save(ctx, corecharacter.Character{
+		ID:       "char-occupied",
+		Name:     "ボブ",
+		JobLevel: 5,
+		Money:    2000,
+	})
+
+	catalog := &mockCatalog{items: map[string]coreitem.Definition{
+		"weapon-02": {ID: "weapon-02", Name: "どうのつるぎ", Slot: coreitem.SlotMainHand},
+		"armor-01":  {ID: "armor-01", Name: "ぬののふく", Slot: coreitem.SlotBody},
+		"item-071":  {ID: "item-071", Name: "天上の盾と兜", Slot: coreitem.SlotOffHand},
+	}}
+
+	invRepo := &mockInvRepo{inventories: make(map[string]coreinventory.Inventory)}
+	heldInv, _ := coreinventory.New("char-held")
+	_ = heldInv.Add(coreitem.Instance{ID: "h-w", DefinitionID: "weapon-02", Quantity: 1})
+	_ = heldInv.Add(coreitem.Instance{ID: "h-a", DefinitionID: "armor-01", Quantity: 1})
+	invRepo.inventories["char-held"] = heldInv
+
+	occupiedInv, _ := coreinventory.New("char-occupied")
+	_ = occupiedInv.Add(coreitem.Instance{ID: "o-w", DefinitionID: "weapon-02", Quantity: 1})
+	_ = occupiedInv.Add(coreitem.Instance{ID: "o-t", DefinitionID: "item-071", Quantity: 1})
+	invRepo.inventories["char-occupied"] = occupiedInv
+
+	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
+	collector := &mockCollectionRecorder{}
+	svc := store.NewService(
+		newMockStoreRepo(),
+		charRepo,
+		depotRepo,
+		catalog,
+		&mockTxProvider{},
+		store.WithInventoryRepository(invRepo),
+		store.WithCollectionRecorder(collector),
+	)
+
+	// Hand delivery runs add_collection for all held hand items (weapon, armor, and bought costume).
+	resHand, err := svc.BuyCostumeItem(ctx, "char-held", 44)
+	if err != nil {
+		t.Fatalf("BuyCostumeItem hand delivery failed: %v", err)
+	}
+	if resHand.DeliveredTo != string(depot.DeliveredToInventory) {
+		t.Fatalf("expected inventory delivery, got %s", resHand.DeliveredTo)
+	}
+	wantCalls := []collectionRecordCall{
+		{CharacterID: "char-held", ItemID: "weapon-02", ItemName: "どうのつるぎ", Category: "weapon"},
+		{CharacterID: "char-held", ItemID: "armor-01", ItemName: "ぬののふく", Category: "armor"},
+		{CharacterID: "char-held", ItemID: "item-044", ItemName: "ピンクスカート", Category: "item"},
+	}
+	if len(collector.calls) != len(wantCalls) {
+		t.Fatalf("collection calls = %+v, want %+v", collector.calls, wantCalls)
+	}
+	for i, want := range wantCalls {
+		if collector.calls[i] != want {
+			t.Errorf("call[%d] = %+v, want %+v", i, collector.calls[i], want)
+		}
+	}
+
+	// Occupied tool hand routes to Depot and skips add_collection altogether.
+	collector.calls = nil
+	resDepot, err := svc.BuyCostumeItem(ctx, "char-occupied", 44)
+	if err != nil {
+		t.Fatalf("BuyCostumeItem depot delivery failed: %v", err)
+	}
+	if resDepot.DeliveredTo != string(depot.DeliveredToDepot) {
+		t.Fatalf("expected depot delivery, got %s", resDepot.DeliveredTo)
+	}
+	if len(collector.calls) != 0 {
+		t.Fatalf("expected no collection calls when tool hand is occupied, got %+v", collector.calls)
+	}
+	dep := depotRepo.depots["char-occupied"]
+	if len(dep.Items) != 1 || dep.Items[0].DefinitionID != "item-044" {
+		t.Fatalf("expected item-044 in depot, got %+v", dep.Items)
 	}
 }
 
