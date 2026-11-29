@@ -25262,6 +25262,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Player account not found"
+          },
           "409": {
             "$ref": "#/components/responses/RunBusy"
           },
@@ -25343,6 +25347,10 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Player account not found"
           },
           "409": {
             "$ref": "#/components/responses/RunBusy"

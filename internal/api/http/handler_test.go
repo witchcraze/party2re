@@ -932,6 +932,7 @@ func TestCORS_ParseCORSOrigins(t *testing.T) {
 
 func TestPlayerDeletionEndpoints(t *testing.T) {
 	var deletedPlayerID string
+	var attemptedOtherPlayer bool
 	playerSvc := &stubPlayerService{
 		authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
 			if sessionID == "valid-session" {
@@ -940,6 +941,10 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 			return coreplayer.Player{}, errors.New("invalid session")
 		},
 		deleteAccountFn: func(ctx context.Context, playerID, password string) error {
+			if playerID == "player-other" {
+				attemptedOtherPlayer = true
+				return errors.Join(errors.New("private storage context"), coreplayer.ErrPlayerNotFound)
+			}
 			if password == "wrongpassword" {
 				return coreplayer.ErrAuthentication
 			}
@@ -948,7 +953,7 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 		},
 	}
 
-	h := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
+	h := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithAdminAPIKey("test-admin"))
 	router := h.Router()
 
 	t.Run("DELETE /players/me rejects unauthorized request", func(t *testing.T) {
@@ -996,8 +1001,23 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected 403 Forbidden, got %d", rec.Code)
+		if rec.Code != http.StatusForbidden || attemptedOtherPlayer {
+			t.Fatalf("non-owner deletion returned %d, attempted deletion: %t", rec.Code, attemptedOtherPlayer)
+		}
+	})
+
+	t.Run("DELETE /players/{id} reports missing target to admin", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodDelete, "/players/player-other", nil)
+		req.Header.Set("Authorization", "Bearer valid-session")
+		req.Header.Set("X-Admin-Key", "test-admin")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		var response struct {
+			Error string `json:"error"`
+		}
+		if rec.Code != http.StatusNotFound || json.Unmarshal(rec.Body.Bytes(), &response) != nil || response.Error != "player not found" {
+			t.Fatalf("missing player: %d %s", rec.Code, rec.Body.String())
 		}
 	})
 }

@@ -534,11 +534,14 @@ func (h *Handler) deletePlayerAccount(w http.ResponseWriter, r *http.Request, ta
 	}
 
 	if err := h.players.DeleteAccount(r.Context(), targetID, req.Password); err != nil {
-		if errors.Is(err, coreplayer.ErrAuthentication) {
+		switch {
+		case errors.Is(err, coreplayer.ErrAuthentication):
 			writeError(w, http.StatusUnauthorized, errors.New("invalid password"))
-			return
+		case errors.Is(err, coreplayer.ErrPlayerNotFound):
+			writeError(w, http.StatusNotFound, coreplayer.ErrPlayerNotFound)
+		default:
+			writeDeletionError(w, err)
 		}
-		writeDeletionError(w, err)
 		return
 	}
 
