@@ -2,7 +2,6 @@
 
 ## Rules
 
-- **Pitfall:** only items up to No. 141 count toward completion. Higher-numbered items stay visible without counting (`lib/collection.cgi:45–49,81–87`).
 - Legacy equipment columns use values calculated when the tables load, including random rolls and some strengths based on the viewer's stats (`lib/_data.cgi:399–407,440–452,511–516`). The Home view uses the same nominal values as the shops so repeated observations show stable values.
 - A monster's first-defeat stats and rewards are an immutable snapshot; later defeats only increment the count. **Decision:** records predating the snapshot stay empty instead of fabricating stats.
 - PvP opponents never enter the monster book.
