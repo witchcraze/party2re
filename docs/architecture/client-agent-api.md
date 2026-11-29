@@ -294,27 +294,26 @@ the observed home's `target_home_id`, while the authenticated actor remains the
 sleeping character. Owner-private fields are never inferred from a target ID. Without a configured navigation store,
 connected entry discovery remains usable. Dispatcher entry evaluation is
 separate: a full explicit command never binds its target to the displayed scene.
-Actual sleep, unfinished scheduling, Party/PvP/GvG/Casino membership and
-Dungeon/Challenge buffers override ordinary selection. Activity observations
+Actual sleep, unfinished scheduling, Party/PvP/GvG/Casino membership,
+Dungeon buffers and run-host runs override ordinary selection. Activity observations
 contain only kind, ID, owned role, phase, round/floor, an optional expected revision,
 an existing optional party
 relation and eligible continuation IDs. Room secrets, cards, provisional rewards
 and private member data are excluded. These observations use production
-public-service readers; historical records alone never determine activity, while
-unfinished Challenge SQL claims explicitly preserve unresolved activity.
+public-service readers; historical records alone never determine activity.
 
 `scene.kind:activity` carries `data.activities`; `activity_conflict` retains all
 contradictory exclusive facts and only verified leave/recovery candidates.
-An explicitly linked live Party roster and one Dungeon/Challenge run are one
+An explicitly linked live Party roster and one Dungeon or run-host run are one
 activity, with the run selecting the scene. Multiple runs still conflict; no
 missing relationship is inferred. Terminal run buffers remain observable until
 their feature owner removes them; observing them never replays settlement.
-Dungeon/Challenge discovery uses the consented
+Dungeon discovery uses the consented
 [run-member references](transient-run-state.md#candidate-d-in-progress-run-buffers).
 An enrolled follower observes `role:member`;
 membership never authorizes executing the controlling actor's commands.
 
-Run activity details (Dungeon expeditions, Challenge runs) come from one owned snapshot per observation; an absent or changed run/revision between the activity and detail reads fails the observation rather than mixing facts. Private event, reward and member data stay private, and followers never receive leader controls. Projections and continuation rules are owned by the [Dungeon design](../design/dungeon.md#native-map-contract), the [Challenge exit boundary](transient-run-state.md#challenge-participant-exit-target) and the run-state architecture. GET never advances, escapes, settles or publishes a run.
+Dungeon expedition details come from one owned snapshot per observation; an absent or changed run/revision between the activity and detail reads fails the observation rather than mixing facts. Private event, reward and member data stay private, and followers never receive leader controls. Projections and continuation rules are owned by the [Dungeon design](../design/dungeon.md#native-map-contract) and the run-state architecture. GET never advances, escapes, settles or publishes a run.
 
 Continuation eligibility comes from actual membership, role and phase, instead
 of entry's town/cooldown/HP/fatigue/currency gates. Exact team setup,
@@ -448,14 +447,13 @@ authority; it makes no combat, wager or settlement formula parity claim.
 | Legacy dispatch / actions | Current observation or retained execution / owner |
 | --- | --- |
 | `party.cgi:14–30`: sleep → saved module → park, then member read/action dispatch | Shared owned Query derives sleep/work/room/run facts before ordinary selection. Explicit Wake/Rescue is the approved transport/recovery contract; GET never performs legacy automatic recovery. |
-| `config.cgi` `@places` `冒険に出る` → `lib/quest.cgi:80–199,474–622,897–1080`: room list, `つくる` (`パーティー`, `とうぎじょう`, `ギルドバトル`, `ダンジョン`, `チャレンジ` forms), `さんか`, `けんがく` | The `quest` scene lists the actor's creatable stages, recruiting Party lobbies, in-progress normal runs and recruiting PvP/GvG rooms. In-progress rows come from the run host's live runs, so other modes join that listing once they run there. Only a selected Party lobby offers a command: `party_join`, bound to it and hidden when full. The `パーティー` form maps to `party_create`, and to `adventure_start` for one member: Go enrolls a solo quest directly in its floor-0 run rather than through a one-member lobby. The `チャレンジ` form maps to `challenge_create`, a Party lobby of the Challenge kind whose stage fixes its cap and join condition; `party_start` rejects it, and its run start is #2652. In-progress Dungeon/Challenge/PvP/GvG rooms (#2859), sealing rooms (#2783), `けんがく` (#2728) and the PvP/GvG/Dungeon creation forms (their cutover issues) are not yet in the scene; PvP/GvG/Dungeon/Challenge run entry stays behind their REST routes. Selection alone grants no admission. |
+| `config.cgi` `@places` `冒険に出る` → `lib/quest.cgi:80–199,474–622,897–1080`: room list, `つくる` (`パーティー`, `とうぎじょう`, `ギルドバトル`, `ダンジョン`, `チャレンジ` forms), `さんか`, `けんがく` | The `quest` scene lists the actor's creatable stages, recruiting Party lobbies, in-progress normal runs and recruiting PvP/GvG rooms. In-progress rows come from the run host's live runs, so other modes join that listing once they run there. Only a selected Party lobby offers a command: `party_join`, bound to it and hidden when full. The `パーティー` form maps to `party_create`, and to `adventure_start` for one member: Go enrolls a solo quest directly in its floor-0 run rather than through a one-member lobby. The `チャレンジ` form maps to `challenge_create`, a Party lobby of the Challenge kind whose stage fixes its cap and join condition and whose leader starts it with `challenge_party_start`; `challenge_start` enrolls one member directly. In-progress Dungeon/Challenge/PvP/GvG rooms (#2859), sealing rooms (#2783), `けんがく` (#2728) and the PvP/GvG/Dungeon creation forms (their cutover issues) are not yet in the scene; PvP/GvG/Dungeon entry stays behind their REST routes. Selection alone grants no admission. |
 | `lib/_skill.cgi:155–164`, `lib/vs_monster.cgi:56–58`, `lib/_battle.cgi:1184–1222,1330–1346`: round-0 `にげる`, leader `きっく`, leader's first `すすむ` | Public Party.GetActiveParty supplies verified membership. Gateway `party_start` enrolls the roster in a [normal run](#normal-run-commands-and-recovery); `party_leave`/`party_kick` call LeaveParty/KickMember. The legacy room has no readiness or disband, so neither exists. Invitation `さそう` is #3021. |
 | `lib/vs_player.cgi:32–41`, `vs_guild.cgi:31–38`, `lib/_skill.cgi:161–164`: `かいし`, pre-round `しらべる`/`きっく`/`さそう`, PvP `ぱーてぃー` | GetCharacterRoom verifies actor membership; Gateway `pvp_leave`/`gvg_leave`, `pvp_kick` and pre-round `player_inspect` cover PvP/GvG exit, PvP pre-start kick and player inspection, and `pvp_invite` is PvP `さそう` ([lobby invitation](place-log.md#writers)); GvG `さそう` is #3021. PvP `かいし` is offered to every lobby member: `pvp_start` hands the lobby to a [run](#normal-run-commands-and-recovery) only for the leader, and later `かいし` is `run_operation` `start`, also for a fallen member (`_battle.cgi:654–662`). GvG start/advance and `pvp_team` correspond to retained character room routes; detail/party inspection and remaining mutation migration belong to #948. |
 | `lib/_casino.cgi:10–32,100–111`: `にげる`, `すくしょ`, `かいし`, `さそう`, leader `きっく`; delegated game actions | Casino.GetCharacterRoomView reuses owned admitted GetRoomView; context composes masked detail and role/phase choices. Gateway `casino_room_leave`/`casino_room_start`/`casino_room_kick` call LeaveRoom/StartGame/KickMember; speech is `place_say` into the [room log](place-log.md#casino-rooms) and `casino_room_invite` is the [lobby invitation](place-log.md#writers); in-room screenshot is #2638. |
 | `lib/casino_indian.cgi:10–16`: `つづける`, `しょうぶ`, `おりる`; `casino_highlow.cgi:10–27`: `つづける`, `ハイ`, conditional `ロウ`, `おりる`; `casino_doppel.cgi:10–15`: generated marks | Gateway `casino_room_action` calls PlayRoomAction with one of the service-owned choices the context offers; legacy/current menu differences are recorded in the [scoped Casino mapping](../design/casino.md#scoped-legacy-dispatch-reconciliation). |
 | `lib/vs_dungeon.cgi:33–48`: leader initial `すすむ`, `にし`, `きた`, `みなみ`, `ひがし`, `ちず`, treasure `しらべる` | Owned ObserveExpedition supplies actor-visible map, floor/revision/turn facts and verified direction/Fight/Escape candidates. Standalone map GET is replaced by context; map listing and Move/Fight/Escape REST remain. Current StartPartyExpedition/Move bundle initialization/tile resolution; native initial advance/treasure inspection remains under the [Dungeon action mapping](../design/dungeon.md#legacy-action-reconciliation), and per-participant combat/exit remains #1204. |
-| `lib/vs_challenge.cgi:20–46`: treasure `しらべる`, phase-dependent `すすむ` | Owned GetActiveSession supplies phase/round; AdvanceRound remains the retained character challenge advance operation and unconnected candidate. Treasure/battle/party detail reconciliation remains #948. |
-| `lib/_skill.cgi:158` → `lib/_battle.cgi:1184–1222,1330–1346`: participant `にげる` | Gateway `challenge_retire` → `Challenge.Service.ExitSession` settles the caller, preserves survivors and hands leadership to the first remaining member; last exit ends the run. Shared settlement owns resource/consumption/reward/record/fullness effects. |
+| `lib/vs_challenge.cgi:20–46`: treasure `しらべる`, `すすむ`; `lib/_battle.cgi:1184–1222`: participant `にげる` | Challenge runs on the run host: after `challenge_start` or `challenge_party_start`, `すすむ`, battle operations, `しらべる` and `にげる` are the [run commands](#normal-run-commands-and-recovery). |
 | Inherited `lib/_skill.cgi:22–29,78–79,282–317`: spectator `ささやき`/`にげる`/`すくしょ`, generated job/custom skills and `すとっく`, then `add_battle_action` | Normal runs discover this menu, including `すとっく`, through the owned run observation and execute it with [run commands](#normal-run-commands-and-recovery). Spectating (#2728), whisper/comment (#948) and screenshot (#2638) stay listed but unconnected; other modes' per-turn commands remain #948; rendering belongs to #140. |
 | `lib/sleep.cgi:18–42`: empty action menu, elapsed automatic vitality recovery | Existing timer facts preserve sleep and elapsed recovery pending; only explicit connected Wake/Rescue commands can recover. GET changes no vitality, timer or feature record. |
 
@@ -605,7 +603,7 @@ Only explicitly mapped 4xx errors are known rejections; every other execution er
 
 Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands keep their feature owners' rules ([Bank](../design/bank.md), [Shop](../design/shops.md#10-shop-scenes-and-commands), [SecretShop](../design/shops.md#7-secret-shop), [Adventure](../design/adventure.md), [Rescue](../design/rescue-and-helper.md#emergency-rescue), [Home recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi)). Cross-cutting points:
 
-- `adventure_start` and `party_start` enroll a floor-0 [normal run](#normal-run-commands-and-recovery) and resolve no combat.
+- `adventure_start`/`party_start` and `challenge_start`/`challenge_party_start` enroll a round-0 [run](#normal-run-commands-and-recovery) and resolve no combat.
 - `rescue_request` bypasses ordinary entry and Sleep/CanWake gates and does not guarantee that sleep is removed.
 - An early Wake reaches the service and returns its known rejection; an awake character has no eligible Wake.
 
@@ -613,7 +611,7 @@ Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands kee
 
 The `run_*` commands and `adventure` activity route to the owning [run host](transient-run-state.md#run-host-durable-command-boundary-1325). The [OpenAPI schema](../api/openapi.json) owns their inputs and results.
 
-- `adventure_start` (solo, with a caller-minted `command_id` as its admission identity) and `party_start` (leader) return the enrolled run's identity.
+- `adventure_start`/`challenge_start` (solo, with a caller-minted `command_id` as its admission identity) and `party_start`/`challenge_party_start` (leader) return the enrolled run's identity.
 - Run commands bind the observed run identity and version to an actor-scoped command ID. Targets identify encounter entities only.
 - `run_recover` resumes a committed idle cleanup whose penalty projection is pending; otherwise it requests the owner cleanup.
 - Mode-specific projections in the `run` observation are shared with enrolled room members. Recipient ledgers stay actor-owned. Only submittable operations become command inputs. GET does not mutate run state, and storage errors do not imply absence.

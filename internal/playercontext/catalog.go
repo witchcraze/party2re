@@ -123,10 +123,10 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	},
 	{
 		ID:             "challenge_start",
-		Label:          "試練の道（連戦チャレンジ）",
+		Label:          "チャレンジに挑戦する",
 		Category:       "adventure",
-		OperationID:    "startChallengeSession",
-		RequiredParams: []string{"tier_id"},
+		OperationID:    "executeCharacterAction",
+		RequiredParams: []string{"name", "stage_id", "speed", "command_id"},
 		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 	},
 	{

@@ -370,29 +370,6 @@ func TestGuardSleepingCharacter(t *testing.T) {
 		}
 	})
 
-	t.Run("combat challenge start returns 409 Conflict when sleeping", func(t *testing.T) {
-		mockHome := &mockHomeService{
-			getSleepStatusFn: func(ctx context.Context, characterID string) (home.SleepStatus, error) {
-				return home.SleepStatus{
-					Sleeping:         true,
-					RemainingSeconds: 300,
-				}, nil
-			},
-		}
-		h, err := apihttp.NewHandler(players, chars, &stubAdventureService{}, &stubShopService{}, apihttp.WithHome(mockHome), apihttp.WithChallenge(&stubChallengeService{}))
-		if err != nil {
-			t.Fatalf("failed to create handler: %v", err)
-		}
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/characters/char-1/challenges/start", bytes.NewReader([]byte(`{"tier_id":"tier-1"}`)))
-		req.Header.Set("Authorization", "Bearer valid-session")
-		req.Header.Set("Content-Type", "application/json")
-		h.Router().ServeHTTP(rec, req)
-		if rec.Code != http.StatusConflict {
-			t.Errorf("expected 409 Conflict for challenge when sleeping, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
 	t.Run("pvp room create returns 409 Conflict when sleeping", func(t *testing.T) {
 		mockHome := &mockHomeService{
 			getSleepStatusFn: func(ctx context.Context, characterID string) (home.SleepStatus, error) {
@@ -422,17 +399,17 @@ func TestGuardSleepingCharacter(t *testing.T) {
 				return home.SleepStatus{}, errors.New("storage error")
 			},
 		}
-		h, err := apihttp.NewHandler(players, chars, &stubAdventureService{}, &stubShopService{}, apihttp.WithHome(mockHome), apihttp.WithChallenge(&stubChallengeService{}))
+		h, err := apihttp.NewHandler(players, chars, &stubAdventureService{}, &stubShopService{}, apihttp.WithHome(mockHome), apihttp.WithPvP(&stubColosseumPvPService{}))
 		if err != nil {
 			t.Fatalf("failed to create handler: %v", err)
 		}
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/characters/char-1/challenges/start", bytes.NewReader([]byte(`{"tier_id":"tier-1"}`)))
+		req := httptest.NewRequest(http.MethodPost, "/characters/char-1/pvp/rooms", bytes.NewReader([]byte(`{"name":"Room"}`)))
 		req.Header.Set("Authorization", "Bearer valid-session")
 		req.Header.Set("Content-Type", "application/json")
 		h.Router().ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
-			t.Errorf("expected 500 Internal Server Error for challenge when sleep lookup fails, got %d: %s", rec.Code, rec.Body.String())
+			t.Errorf("expected 500 Internal Server Error for pvp when sleep lookup fails, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
@@ -442,19 +419,19 @@ func TestGuardSleepingCharacter(t *testing.T) {
 				return home.SleepStatus{}, ctx.Err()
 			},
 		}
-		h, err := apihttp.NewHandler(players, chars, &stubAdventureService{}, &stubShopService{}, apihttp.WithHome(mockHome), apihttp.WithChallenge(&stubChallengeService{}))
+		h, err := apihttp.NewHandler(players, chars, &stubAdventureService{}, &stubShopService{}, apihttp.WithHome(mockHome), apihttp.WithPvP(&stubColosseumPvPService{}))
 		if err != nil {
 			t.Fatalf("failed to create handler: %v", err)
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/characters/char-1/challenges/start", bytes.NewReader([]byte(`{"tier_id":"tier-1"}`))).WithContext(ctx)
+		req := httptest.NewRequest(http.MethodPost, "/characters/char-1/pvp/rooms", bytes.NewReader([]byte(`{"name":"Room"}`))).WithContext(ctx)
 		req.Header.Set("Authorization", "Bearer valid-session")
 		req.Header.Set("Content-Type", "application/json")
 		h.Router().ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
-			t.Errorf("expected 500 Internal Server Error for challenge on canceled context, got %d: %s", rec.Code, rec.Body.String())
+			t.Errorf("expected 500 Internal Server Error for pvp on canceled context, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 }

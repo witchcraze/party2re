@@ -3842,6 +3842,62 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "challenge_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Challenge name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                    },
+                    "stage_id": {
+                      "type": "string",
+                      "description": "Challenge stage ID (0–8)."
+                    },
+                    "speed": {
+                      "type": "integer",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "description": "Per-actor action interval in seconds."
+                    },
+                    "command_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "stage_id",
+                    "speed",
+                    "command_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "party_join"
                 }
               },
@@ -4697,6 +4753,39 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "challenge_party_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "party_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "party_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "run_operation"
                 }
               },
@@ -5389,39 +5478,6 @@
                 }
               },
               "required": []
-            }
-          },
-          {
-            "if": {
-              "type": "object",
-              "properties": {
-                "action": {
-                  "const": "challenge_advance"
-                }
-              },
-              "required": [
-                "action"
-              ]
-            },
-            "then": {
-              "type": "object",
-              "properties": {
-                "params": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "session_id": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "session_id"
-                  ]
-                }
-              },
-              "required": [
-                "params"
-              ]
             }
           },
           {
@@ -6134,45 +6190,6 @@
                 "params"
               ],
               "type": "object"
-            }
-          },
-          {
-            "if": {
-              "type": "object",
-              "properties": {
-                "action": {
-                  "const": "challenge_retire"
-                }
-              },
-              "required": [
-                "action"
-              ]
-            },
-            "then": {
-              "type": "object",
-              "properties": {
-                "params": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "session_id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "expected_revision": {
-                      "type": "integer",
-                      "minimum": 1
-                    }
-                  },
-                  "required": [
-                    "session_id",
-                    "expected_revision"
-                  ]
-                }
-              },
-              "required": [
-                "params"
-              ]
             }
           },
           {
@@ -11938,87 +11955,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "AdvanceChallengeResponse": {
-        "properties": {
-          "round_result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChallengeRoundResult"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "session": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChallengeSession"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "round_result",
-          "session"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "ChallengeRoundResult": {
-        "properties": {
-          "awarded_item": {
-            "type": "string"
-          },
-          "battle_result": {
-            "$ref": "#/components/schemas/BattleResult"
-          },
-          "character_current_hp": {
-            "type": "integer"
-          },
-          "monster_name": {
-            "type": "string"
-          },
-          "recovered_hp": {
-            "type": "integer"
-          },
-          "round": {
-            "type": "integer"
-          },
-          "round_exp": {
-            "type": "integer"
-          },
-          "round_gold": {
-            "type": "integer"
-          },
-          "session_ended": {
-            "type": "boolean"
-          },
-          "session_status": {
-            "type": "string"
-          },
-          "won": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "round",
-          "monster_name",
-          "battle_result",
-          "won",
-          "recovered_hp",
-          "character_current_hp",
-          "round_exp",
-          "round_gold",
-          "session_ended",
-          "session_status"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
       "BattleResult": {
         "properties": {
           "LoserID": {
@@ -12052,267 +11988,6 @@
           "LoserID",
           "Turns",
           "Reward"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "ChallengeSession": {
-        "properties": {
-          "accumulated_exp": {
-            "type": "integer"
-          },
-          "accumulated_gold": {
-            "type": "integer"
-          },
-          "accumulated_items": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "character_current_hp": {
-            "type": "integer"
-          },
-          "character_id": {
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "current_round": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "members": {
-            "items": {
-              "$ref": "#/components/schemas/ChallengeMember"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "party_color": {
-            "type": "string"
-          },
-          "party_id": {
-            "type": "string"
-          },
-          "party_name": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "tier_id": {
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "revision": {
-            "type": "integer"
-          },
-          "recovery_pending": {
-            "type": "boolean"
-          },
-          "treasure_awards": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "item_id": {
-                  "type": "string"
-                },
-                "recipient_id": {
-                  "type": "string"
-                },
-                "delivered": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "item_id",
-                "recipient_id",
-                "delivered"
-              ]
-            }
-          }
-        },
-        "required": [
-          "id",
-          "character_id",
-          "tier_id",
-          "current_round",
-          "character_current_hp",
-          "accumulated_exp",
-          "accumulated_gold",
-          "accumulated_items",
-          "status",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "ChallengeMember": {
-        "properties": {
-          "agility": {
-            "type": "integer"
-          },
-          "attack": {
-            "type": "integer"
-          },
-          "character_current_hp": {
-            "type": "integer"
-          },
-          "character_id": {
-            "type": "string"
-          },
-          "character_name": {
-            "type": "string"
-          },
-          "defense": {
-            "type": "integer"
-          },
-          "icon": {
-            "type": "string"
-          },
-          "job_id": {
-            "type": "string"
-          },
-          "level": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "old_job_id": {
-            "type": "string"
-          },
-          "character_current_mp": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Remaining MP carried between rounds, including zero. Absent only in pre-upgrade snapshots."
-          },
-          "consumed_items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BattleConsumedItem"
-            },
-            "description": "Cumulative combat consumption buffered until terminal settlement."
-          },
-          "accumulated_exp": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "EXP earned by this member while alive at each cleared round."
-          },
-          "accumulated_gold": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Gold earned by this member while alive at each cleared round."
-          },
-          "exit_bonus_exp": {
-            "type": "integer"
-          },
-          "exit_bonus_gold": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "character_id",
-          "character_name",
-          "icon",
-          "job_id",
-          "level",
-          "character_current_hp",
-          "max_hp",
-          "max_mp",
-          "attack",
-          "defense",
-          "agility",
-          "accumulated_exp",
-          "accumulated_gold"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "ChallengeSessionResponse": {
-        "properties": {
-          "session": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChallengeSession"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "session"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "ChallengeRecordsResponse": {
-        "properties": {
-          "records": {
-            "items": {
-              "$ref": "#/components/schemas/ChallengeCharacterChallengeRecord"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "records"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "ChallengeCharacterChallengeRecord": {
-        "properties": {
-          "best_cleared_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "character_id": {
-            "type": "string"
-          },
-          "highest_round": {
-            "type": "integer"
-          },
-          "tier_id": {
-            "type": "string"
-          },
-          "total_attempts": {
-            "type": "integer"
-          },
-          "total_victories": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "character_id",
-          "tier_id",
-          "highest_round",
-          "total_attempts",
-          "total_victories",
-          "best_cleared_at"
         ],
         "type": "object",
         "additionalProperties": false
@@ -16208,57 +15883,6 @@
           "openapi",
           "info",
           "paths"
-        ]
-      },
-      "ChallengeCommandResult": {
-        "type": "object",
-        "properties": {
-          "actor_id": {
-            "type": "string"
-          },
-          "action": {
-            "type": "string"
-          },
-          "expected_revision": {
-            "type": "integer"
-          },
-          "session": {
-            "$ref": "#/components/schemas/ChallengeSession"
-          },
-          "round": {
-            "$ref": "#/components/schemas/ChallengeRoundResult"
-          },
-          "settled": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChallengeMember"
-            }
-          }
-        },
-        "required": [
-          "actor_id",
-          "action",
-          "expected_revision",
-          "session"
-        ]
-      },
-      "ChallengeRetireResult": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ChallengeCommandResult"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "recovery_pending": {
-                "type": "boolean",
-                "description": "Settlement is committed; publication still requires explicit recovery. GET never repairs it."
-              }
-            },
-            "required": [
-              "recovery_pending"
-            ]
-          }
         ]
       },
       "DungeonActiveEncounter": {

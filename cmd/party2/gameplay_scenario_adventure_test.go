@@ -114,28 +114,14 @@ func (a *scenarioApp) runCommand(token, hero string, observed runObserved, actio
 // store, so the interval stays under test without a wall-clock wait.
 func (a *scenarioApp) expireRunInterval(runID, actor string) {
 	a.t.Helper()
-	ctx := context.Background()
-	var raw []byte
-	if err := a.db.QueryRowContext(ctx, `SELECT state_json FROM runs WHERE run_id = ?`, runID).Scan(&raw); err != nil {
-		a.t.Fatal(err)
-	}
-	var state map[string]any
-	if err := json.Unmarshal(raw, &state); err != nil {
-		a.t.Fatal(err)
-	}
-	last, _ := state["last_actions"].(map[string]any)
-	if last == nil {
-		last = map[string]any{}
-	}
-	last[actor] = time.Now().UTC().Add(-time.Minute).Format(time.RFC3339Nano)
-	state["last_actions"] = last
-	raw, err := json.Marshal(state)
-	if err != nil {
-		a.t.Fatal(err)
-	}
-	if _, err := a.db.ExecContext(ctx, `UPDATE runs SET state_json = ? WHERE run_id = ?`, raw, runID); err != nil {
-		a.t.Fatal(err)
-	}
+	a.editRun(runID, func(state map[string]any) {
+		last, _ := state["last_actions"].(map[string]any)
+		if last == nil {
+			last = map[string]any{}
+		}
+		last[actor] = time.Now().UTC().Add(-time.Minute).Format(time.RFC3339Nano)
+		state["last_actions"] = last
+	})
 }
 
 func submittable(o runObserved, operation string) bool {

@@ -58,7 +58,7 @@ func activityLocation(facts []Activity) string {
 	for _, fact := range facts {
 		// An explicitly linked party roster and its run are one activity.
 		if fact.Kind == "party" && slices.ContainsFunc(facts, func(run Activity) bool {
-			return (run.Kind == "dungeon" || run.Kind == "challenge" || run.Kind == "adventure") && run.PartyID == fact.ID
+			return (run.Kind == "dungeon" || run.Kind == "adventure") && run.PartyID == fact.ID
 		}) {
 			continue
 		}

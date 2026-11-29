@@ -10,12 +10,14 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-type normalAdmissionAdapter struct {
+// lobbyAdmissionAdapter hands a run host the roster of a Party lobby of kind.
+type lobbyAdmissionAdapter struct {
 	service *party.Service
 	store   *party.ValkeyRepository
+	kind    string
 }
 
-func (a normalAdmissionAdapter) CheckSoloAdmission(ctx context.Context, actor string) error {
+func (a lobbyAdmissionAdapter) CheckSoloAdmission(ctx context.Context, actor string) error {
 	_, _, err := a.service.GetActiveParty(ctx, actor)
 	if errors.Is(err, party.ErrNotFound) {
 		return nil
@@ -26,13 +28,13 @@ func (a normalAdmissionAdapter) CheckSoloAdmission(ctx context.Context, actor st
 	return runhost.ErrBusy
 }
 
-func (a normalAdmissionAdapter) WithRoster(ctx context.Context, actor, partyID string, start func(context.Context, runhost.Admission) error) error {
-	return a.service.WithLobbyRoster(ctx, "", actor, partyID, func(ctx context.Context, p party.Party, members []party.Member) error {
-		return start(ctx, party.NormalAdmissionFromRoster(actor, p, members))
+func (a lobbyAdmissionAdapter) WithRoster(ctx context.Context, actor, partyID string, start func(context.Context, runhost.Admission) error) error {
+	return a.service.WithLobbyRoster(ctx, a.kind, actor, partyID, func(ctx context.Context, p party.Party, members []party.Member) error {
+		return start(ctx, party.AdmissionFromRoster(actor, p, members))
 	})
 }
 
-func (a normalAdmissionAdapter) CleanupLobby(ctx context.Context, snapshot runhost.Admission) error {
+func (a lobbyAdmissionAdapter) CleanupLobby(ctx context.Context, snapshot runhost.Admission) error {
 	state := party.LobbyState{Party: party.Party{ID: snapshot.PartyID, LeaderCharacterID: snapshot.ActorID}}
 	for _, id := range snapshot.CharacterIDs {
 		state.Members = append(state.Members, party.Member{PartyID: snapshot.PartyID, CharacterID: id})

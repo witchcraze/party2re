@@ -42,7 +42,7 @@ func (a *normalPartyAdmission) CheckSoloAdmission(ctx context.Context, actor str
 
 func (a *normalPartyAdmission) WithRoster(ctx context.Context, actor, partyID string, fn func(context.Context, runhost.Admission) error) error {
 	return a.service.WithLobbyRoster(ctx, "", actor, partyID, func(ctx context.Context, p party.Party, members []party.Member) error {
-		return fn(ctx, party.NormalAdmissionFromRoster(actor, p, members))
+		return fn(ctx, party.AdmissionFromRoster(actor, p, members))
 	})
 }
 func (a *normalPartyAdmission) CleanupLobby(ctx context.Context, snapshot runhost.Admission) error {

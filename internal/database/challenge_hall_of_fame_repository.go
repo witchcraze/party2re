@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 
 	"github.com/witchcraze/party2re/internal/challenge"
@@ -12,6 +13,10 @@ import (
 // concurrent lower record never overwrites it. It reports whether it wrote.
 func (r *ChallengeRepository) RaiseHallOfFame(ctx context.Context, entry challenge.HallOfFameEntry) (bool, error) {
 	// party_name etc. precede highest_round: MariaDB assigns left to right.
+	members, err := json.Marshal(entry.Members)
+	if err != nil {
+		return false, err
+	}
 	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO challenge_hall_of_fame (tier_id, highest_round, party_name, party_color, cleared_at, members_json)
 		VALUES (?, ?, ?, ?, ?, ?)
@@ -21,7 +26,7 @@ func (r *ChallengeRepository) RaiseHallOfFame(ctx context.Context, entry challen
 			cleared_at = IF(VALUES(highest_round) > highest_round, VALUES(cleared_at), cleared_at),
 			members_json = IF(VALUES(highest_round) > highest_round, VALUES(members_json), members_json),
 			highest_round = GREATEST(highest_round, VALUES(highest_round))`,
-		entry.TierID, entry.HighestRound, entry.PartyName, entry.PartyColor, entry.ClearedAt, challenge.EncodeJSON(entry.Members))
+		entry.TierID, entry.HighestRound, entry.PartyName, entry.PartyColor, entry.ClearedAt, string(members))
 	if err != nil {
 		return false, err
 	}
@@ -54,7 +59,8 @@ func (r *ChallengeRepository) GetHallOfFame(ctx context.Context, tierID string) 
 		return nil, err
 	}
 
-	members, err := challenge.DecodeJSON[[]challenge.HallOfFameMember](membersJSON)
+	var members []challenge.HallOfFameMember
+	err = json.Unmarshal([]byte(membersJSON), &members)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +96,8 @@ func (r *ChallengeRepository) ListHallOfFame(ctx context.Context) ([]challenge.H
 		); err != nil {
 			return nil, err
 		}
-		members, err := challenge.DecodeJSON[[]challenge.HallOfFameMember](membersJSON)
+		var members []challenge.HallOfFameMember
+		err = json.Unmarshal([]byte(membersJSON), &members)
 		if err != nil {
 			return nil, err
 		}

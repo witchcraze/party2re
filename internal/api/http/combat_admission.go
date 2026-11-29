@@ -4,15 +4,11 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/party"
 )
 
 func writeCombatAdmissionError(w http.ResponseWriter, err error) bool {
-	if writeChallengeRecoveryError(w, err) {
-		return true
-	}
 	switch {
 	case errors.Is(err, party.ErrNotFound), errors.Is(err, party.ErrCharacterNotInParty):
 		writeError(w, http.StatusBadRequest, err)
@@ -21,8 +17,7 @@ func writeCombatAdmissionError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, party.ErrPartyNotRecruiting),
 		errors.Is(err, party.ErrMemberBusy), errors.Is(err, party.ErrCharacterUnconscious),
 		errors.Is(err, party.ErrCharacterExhausted), errors.Is(err, party.ErrDailyOnceAlreadyUsed),
-		errors.Is(err, dungeon.ErrActiveExpeditionExists), errors.Is(err, dungeon.ErrActorFallen),
-		errors.Is(err, challenge.ErrActiveSessionExists):
+		errors.Is(err, dungeon.ErrActiveExpeditionExists), errors.Is(err, dungeon.ErrActorFallen):
 		writeError(w, http.StatusUnprocessableEntity, err)
 	case errors.Is(err, dungeon.ErrCombatActive):
 		writeError(w, http.StatusConflict, errors.New("※敵を全て倒すまで、先に進むことはできません"))

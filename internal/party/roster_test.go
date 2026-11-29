@@ -94,7 +94,7 @@ func TestWithLobbyRosterAndAdmissionFromRoster(t *testing.T) {
 		if len(members) != 2 || members[0].CharacterID != "leader" || members[1].CharacterID != "member" {
 			t.Fatalf("unexpected member order: %+v", members)
 		}
-		adm := NormalAdmissionFromRoster("leader", p, members)
+		adm := AdmissionFromRoster("leader", p, members)
 		if len(adm.Actors) != 2 || adm.Actors[0].MaxHP != 220 || adm.Actors[1].MaxMP != 120 {
 			t.Fatalf("unexpected NormalAdmission actors: %+v", adm.Actors)
 		}
@@ -107,7 +107,7 @@ func TestWithLobbyRosterAndAdmissionFromRoster(t *testing.T) {
 	}
 
 	// Legacy lobby without BattleActor keeps Actors nil.
-	legacy := NormalAdmissionFromRoster("leader", repo.parties["p"], []Member{{CharacterID: "leader"}, {CharacterID: "member"}})
+	legacy := AdmissionFromRoster("leader", repo.parties["p"], []Member{{CharacterID: "leader"}, {CharacterID: "member"}})
 	if legacy.Actors != nil {
 		t.Fatalf("expected nil Actors for legacy lobby, got %+v", legacy.Actors)
 	}

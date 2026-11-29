@@ -165,7 +165,7 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 // Party quests and Challenge rooms are created here, and waiting lobbies are
 // joined from its list.
 var questFacility = facility{
-	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create"},
+	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start"},
 	subjectCommands: []string{"party_join"},
 	bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
 		return map[string]map[string]any{"party_join": {"party_id": n.Subject.ID}}

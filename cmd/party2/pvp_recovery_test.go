@@ -48,7 +48,7 @@ func TestPvPRecoveryClearsContextAndRescueActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := &activityFixtures{}
-	readers := contextActivityReaders{party: f, pvp: service, gvg: &gvgActivityFixture{}, dungeon: f, challenge: f, casino: f}
+	readers := contextActivityReaders{party: f, pvp: service, gvg: &gvgActivityFixture{}, dungeon: f, casino: f}
 	state := pvpRecoveryRescueState{}
 	rescues := rescue.NewService(state, chars, state, nil, state)
 	rescues.SetActivityReader(readers)

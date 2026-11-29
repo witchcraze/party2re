@@ -12,6 +12,7 @@ import (
 )
 
 // publicActivity uses viewer-independent public reads, never the owned context query.
+// The run host's enrollment read covers every run kind, Challenge included.
 func (r contextActivityReaders) publicActivity(ctx context.Context, actor string) (bool, error) {
 	active, err := r.normal.HasActiveRun(ctx, actor)
 	if err != nil {
@@ -60,16 +61,6 @@ func (r contextActivityReaders) publicActivity(ctx context.Context, actor string
 	if exp != nil {
 		if !exp.ContainsCharacter(actor) {
 			return false, errors.New("public dungeon membership mismatch")
-		}
-		active = true
-	}
-	session, err := r.challenge.GetActiveSession(ctx, actor)
-	if err != nil {
-		return false, fmt.Errorf("public challenge activity: %w", err)
-	}
-	if session != nil {
-		if !session.ContainsCharacter(actor) {
-			return false, errors.New("public challenge membership mismatch")
 		}
 		active = true
 	}

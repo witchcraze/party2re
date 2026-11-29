@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/witchcraze/party2re/internal/battle"
-	"github.com/witchcraze/party2re/internal/challenge"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -48,23 +47,6 @@ func toDungeonStepResult(result dungeon.ExpeditionStepResult) dungeonStepResultR
 		response.Message = "もう掘り出せるものがなさそうだ…"
 	}
 	return response
-}
-
-type challengeRoundResultResponse struct {
-	*challenge.RoundResult
-	BattleResult battleResultResponse `json:"battle_result"`
-}
-
-func toChallengeRoundResult(result *challenge.RoundResult) *challengeRoundResultResponse {
-	if result == nil {
-		return nil
-	}
-	return &challengeRoundResultResponse{RoundResult: result, BattleResult: toBattleResult(result.BattleResult)}
-}
-
-type challengeCommandResultResponse struct {
-	*challenge.CommandResult
-	Round *challengeRoundResultResponse `json:"round,omitempty"`
 }
 
 type gvgRoundResponse struct {

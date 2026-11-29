@@ -137,7 +137,7 @@ func wireHooks(
 	}
 	if misc.tavern != nil {
 		if cmbt.challenge != nil {
-			cmbt.challenge.ConfigureFullnessResetter(misc.tavern)
+			cmbt.challenge.SetExitEffects(misc.tavern.ResetFullness)
 		}
 		soc.home.SetFullnessResetter(misc.tavern)
 		if cmbt.normal != nil {
@@ -179,6 +179,9 @@ func wireHooks(
 		}
 		if cmbt.pvpRuns != nil {
 			cmbt.pvpRuns.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
+		}
+		if cmbt.challenge != nil {
+			cmbt.challenge.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
 		}
 	}
 	if econ.alchemy != nil {
