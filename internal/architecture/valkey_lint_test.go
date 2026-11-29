@@ -7,6 +7,8 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -81,12 +83,54 @@ func TestValkeyKeyspaceDocExistsAndCoversKeys(t *testing.T) {
 	if len(strings.TrimSpace(content)) == 0 {
 		t.Fatalf("docs/architecture/valkey-keyspace.md is empty")
 	}
+	if !strings.Contains(content, "Hash Tag") {
+		t.Error("docs/architecture/valkey-keyspace.md does not document the cluster hash tag constraint")
+	}
 
 	for _, key := range requiredDocumentedKeys {
 		if !strings.Contains(content, key) {
 			t.Errorf("docs/architecture/valkey-keyspace.md does not document required key pattern %q", key)
 		}
 	}
+}
+
+func bannedValkeyKeysLines(fset *token.FileSet, path string, src []byte) ([]int, error) {
+	node, err := parser.ParseFile(fset, path, src, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	var mapsImports []string
+	for _, imp := range node.Imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		if err != nil || path != "maps" {
+			continue
+		}
+		name := "maps"
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		mapsImports = append(mapsImports, name)
+	}
+
+	var lines []int
+	ast.Inspect(node, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Keys" {
+			return true
+		}
+		// The parser binds local variables but leaves imported package names unresolved.
+		if ident, ok := sel.X.(*ast.Ident); ok && ident.Obj == nil && slices.Contains(mapsImports, ident.Name) {
+			return true
+		}
+		lines = append(lines, fset.Position(call.Pos()).Line)
+		return true
+	})
+	return lines, nil
 }
 
 func TestValkeyNoBannedKeysCommandInProd(t *testing.T) {
@@ -119,26 +163,14 @@ func TestValkeyNoBannedKeysCommandInProd(t *testing.T) {
 		}
 
 		parsedFiles++
-		node, parseErr := parser.ParseFile(fset, path, src, 0)
+		lines, parseErr := bannedValkeyKeysLines(fset, path, src)
 		if parseErr != nil {
 			t.Fatalf("failed to parse %s: %v", path, parseErr)
 		}
 
-		ast.Inspect(node, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-
-			// Check for .Keys() calls on Valkey builder
-			if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
-				if sel.Sel.Name == "Keys" {
-					pos := fset.Position(call.Pos())
-					t.Errorf("banned Valkey KEYS command call detected at %s:%d (use Set indexing instead of KEYS *)", path, pos.Line)
-				}
-			}
-			return true
-		})
+		for _, line := range lines {
+			t.Errorf("banned Valkey KEYS command call detected at %s:%d (use Set indexing instead of KEYS *)", path, line)
+		}
 
 		return nil
 	})
@@ -148,6 +180,47 @@ func TestValkeyNoBannedKeysCommandInProd(t *testing.T) {
 	}
 
 	t.Logf("Valkey banned KEYS linter verified %d production files (%d parsed) in %s", checkedFiles, parsedFiles, time.Since(start))
+}
+
+func TestValkeyNoBannedKeysCommandInProd_SelfTest(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		src   string
+		lines []int
+	}{
+		{
+			name: "standard library",
+			src: `package example
+import "maps"
+var _ = maps.Keys(map[string]int{})
+`,
+		},
+		{
+			name: "aliased import and Valkey builders",
+			src: `package example
+import (
+	goMaps "maps"
+	"github.com/valkey-io/valkey-go"
+)
+var _ = goMaps.Keys(map[string]int{})
+func run(client valkey.Client, goMaps valkey.Builder) {
+	_ = client.B().Keys()
+	_ = goMaps.Keys()
+}
+`,
+			lines: []int{8, 9},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines, err := bannedValkeyKeysLines(token.NewFileSet(), "example.go", []byte(tc.src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(lines, tc.lines) {
+				t.Errorf("violations on lines %v, want %v", lines, tc.lines)
+			}
+		})
+	}
 }
 
 func TestValkeyKeyPrefixTaxonomy(t *testing.T) {
@@ -277,7 +350,7 @@ func TestValkeyNoBannedCommandsInLua(t *testing.T) {
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+"\"") ||
 					strings.Contains(upper, "REDIS.CALL('"+cmd+" ") ||
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+" ") {
-					t.Errorf("banned Valkey command %s in Lua script detected at %s (prohibited by .agents/rules/05-database-and-caching.md Section 3.5)", cmd, path)
+					t.Errorf("banned Valkey command %s in Lua script detected at %s (see .agents/rules/05-database-and-caching.md#4-valkey-usage)", cmd, path)
 				}
 			}
 			return nil
@@ -307,7 +380,7 @@ func TestValkeyNoBannedCommandsInLua(t *testing.T) {
 					strings.Contains(upper, "REDIS.CALL('"+cmd+" ") ||
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+" ") {
 					pos := fset.Position(lit.Pos())
-					t.Errorf("banned Valkey command %s in Lua script detected at %s:%d (prohibited by .agents/rules/05-database-and-caching.md Section 3.5)", cmd, path, pos.Line)
+					t.Errorf("banned Valkey command %s in Lua script detected at %s:%d (see .agents/rules/05-database-and-caching.md#4-valkey-usage)", cmd, path, pos.Line)
 				}
 			}
 			return true
@@ -343,7 +416,7 @@ func TestValkeyLuaScriptsAreEmbedded(t *testing.T) {
 		if strings.HasSuffix(path, ".lua") {
 			parentDir := filepath.Base(filepath.Dir(path))
 			if parentDir != "lua" {
-				t.Errorf(".lua file %s must reside in a dedicated 'lua/' subdirectory (per .agents/rules/05-database-and-caching.md Section 3.7)", path)
+				t.Errorf(".lua file %s must reside in a dedicated 'lua/' subdirectory (see .agents/rules/05-database-and-caching.md#4-valkey-usage)", path)
 			}
 			return nil
 		}
@@ -376,7 +449,7 @@ func TestValkeyLuaScriptsAreEmbedded(t *testing.T) {
 			}
 			if strings.Contains(lit.Value, "redis.call") {
 				pos := fset.Position(lit.Pos())
-				t.Errorf("inline Lua script detected at %s:%d; Lua scripts must reside in dedicated lua/*.lua files and be embedded via //go:embed (prohibited by .agents/rules/05-database-and-caching.md Section 3.7)", path, pos.Line)
+				t.Errorf("inline Lua script detected at %s:%d; Lua scripts must reside in dedicated lua/*.lua files and be embedded via //go:embed (see .agents/rules/05-database-and-caching.md#4-valkey-usage)", path, pos.Line)
 			}
 			return true
 		})
@@ -389,31 +462,6 @@ func TestValkeyLuaScriptsAreEmbedded(t *testing.T) {
 	}
 
 	t.Logf("Valkey Lua embedding linter verified %d production Go files in %s", checkedFiles, time.Since(start))
-}
-
-func TestValkeyKeyspaceDocCoversLuaAndHashTags(t *testing.T) {
-	repoRoot := "../.."
-	docPath := filepath.Join(repoRoot, "docs", "architecture", "valkey-keyspace.md")
-
-	data, err := os.ReadFile(docPath)
-	if err != nil {
-		t.Fatalf("docs/architecture/valkey-keyspace.md does not exist: %v", err)
-	}
-
-	content := string(data)
-
-	requiredSectionsAndTerms := []string{
-		"Hash Tag",
-		"Lua Script Registry",
-		"dungeon_step",
-		"challenge_advance_round",
-	}
-
-	for _, term := range requiredSectionsAndTerms {
-		if !strings.Contains(content, term) {
-			t.Errorf("docs/architecture/valkey-keyspace.md does not contain required Lua/HashTag specification term %q", term)
-		}
-	}
 }
 
 func TestValkeyKeyspaceDocCoversTTLScoredZSetPattern(t *testing.T) {

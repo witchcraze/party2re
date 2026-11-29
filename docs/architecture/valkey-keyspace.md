@@ -19,9 +19,9 @@ settlement needs its own verified idempotency and recovery boundary.
 ## Naming and Cluster Hash Tag
 
 Keys use `party2:<namespace>:<entity>[:<identifier>]`; identifiers can contain
-UUID punctuation and hash tags. The registered taxonomy includes session,
-player, maintenance, scheduled, ratelimit, ranking, party, dungeon, challenge,
-timer, daily, pvp, gvg, eventplaza, casino, and playercontext. Tests can use `party2:test:`.
+UUID punctuation and hash tags. Production namespaces are registered in
+[the Valkey linter](../../internal/architecture/valkey_lint_test.go) under
+`validProdNamespaces`. Tests can use `party2:test:`.
 The historical `party2:boss:` namespace remains registered in the linter but
 does not imply a live shared-HP boss store.
 
@@ -38,10 +38,10 @@ readiness. Introducing Cluster requires resolving those multi-key placements.
 | `party2:session:<token>` | Valkey Master | `String` | 7 days (`604800s`), sliding or fixed | JSON (`PlayerSession`: `token`, `player_id`, `created_at`, `expires_at`) | `internal/player` | `CreateSession` (SET EX), `GetSession` (GET), `DeleteSession` (DEL), `DeleteSessionsByPlayerID` (bulk DEL). |
 | `party2:player:sessions:<player_id>` | Valkey Master | `Sorted Set (ZSet)` | 7 days (`604800s`), refreshed on login | Member: session token, Score: `ExpiresAt.Unix()` (`float64`) | `internal/player` | `Save` (ZADD + EXPIRE + lazy ZREMRANGEBYSCORE), `FindByID` (lazy ZREMRANGEBYSCORE), `Revoke` (ZREM + lazy ZREMRANGEBYSCORE), `DeleteByPlayerID` (ZRANGE -> DEL tokens + DEL key). Automatic expiration score tracking eliminates stale token accumulation. |
 | `party2:maintenance:status` | SQL-backed projection | `String` | None (Persistent / Admin managed) | JSON (`Status`: `enabled`, `message`, `estimated_end_time`, `updated_at`) | `internal/maintenance` | `SetStatus` (SET without TTL), `GetStatus` (GET with in-memory sync), admin endpoints (`POST/PUT /admin/maintenance`). Backed by `system_maintenance` MariaDB table. |
-| `party2:scheduled:pending` | Valkey Master | `Sorted Set (ZSet)` | None (Dynamic queue) | Member: Action ID (`string`), Score: `ExecuteAt.Unix()` (`float64`) | `internal/scheduling` | `ScheduleAction` (ZADD), `FetchDue` (bounded ZRANGEBYSCORE traversal; transient read errors preserve queue membership, stale entries cleaned via ZREM; Processing separated from execution candidates via ZREM, then re-read and re-added unless still Processing or missing; terminal Save re-adds via ZADD before cleanup and removes pending membership last), `CancelAction` (ZREM). |
-| `party2:scheduled:action:<id>` | Valkey Master | `String` | No TTL while unfinished; 24h terminal retention; cancellation deletes | JSON (`ScheduledAction`: `id`, `action_type`, `payload`, `execute_at`, `state`) | `internal/scheduling` | `ScheduleAction` (SET), `GetAction` (GET), `Save` (SET with RetainUntil for terminal actions), `CancelByActorID` (DEL). |
-| `party2:scheduled:lock:<id>` | Distributed Coordination | `String` | 5 minutes (`300s` worker lock) | Flag (`"1"`) | `internal/scheduling` | `AcquireLock` (SET NX EX 300), released via DEL on completion or auto-released on worker crash. |
-| `party2:scheduled:actor:<actor_id>` | Valkey Master | `Set` | None; membership removed on completion/failure, index deleted on actor cancellation | Scheduled Action IDs (`string`) | `internal/scheduling` | `Schedule` (SADD prior to ZADD enqueueing; failure halts and cleans up), `FindPendingByActorID` (SMEMBERS + MGET, Pending/Processing only), `Save` (SREM for terminal states), `CancelByActorID` (DEL on success; write errors halt and propagate without destructive index deletion). An index, not an exclusive actor lock. |
+| `party2:scheduled:pending` | Valkey Master | Sorted set | No TTL | Action IDs scored by execution time | `internal/scheduling` | [Scheduled work lifecycle](#scheduled-work-lifecycle). |
+| `party2:scheduled:action:<id>` | Valkey Master | String | No TTL while unfinished. Normally retained 24 hours after completion or failure. Cancellation deletes it. | Scheduled action payload | `internal/scheduling` | |
+| `party2:scheduled:lock:<id>` | Distributed coordination | String | 5-minute safety TTL | Worker lock flag | `internal/scheduling` | Removed by finalization or cancellation. |
+| `party2:scheduled:actor:<actor_id>` | Valkey Master | Set | Membership removed at finalization. Cancellation deletes the index. | Scheduled action IDs | `internal/scheduling` | Discovers unfinished work for an actor. |
 | `party2:ratelimit:<key>` | Distributed Coordination | `String` (Atomic Int) | Window duration (e.g. 60s or 900s) | Integer counter | `internal/ratelimit` | `Allow` (`INCR` + conditional `EXPIRE` on count == 1). |
 | `party2:ranking:snapshot:<category>` (standalone)<br>`party2:ranking:snapshot:pair:<leader>:<dependent>` (exclusion pairs: `pvp_victory:monster_kills`, `mao_count:hero_count`) | Valkey Cache | `String` | 5 minutes (`300s`) | JSON (`cachedEntry`: UTC timestamp + `RankingSnapshot` or `SnapshotPair`) | `internal/ranking` | `Set` / `SetPair` (`lua/set_snapshot.lua`: refresh overwrites same/newer or invalid entries; SQL-fallback backfill writes only when absent, invalid or strictly older), `Get` / `GetPair`, `Delete`. Rebuilt on miss from MariaDB `ranking_snapshots` (`GetAllSnapshots` for pairs). |
 | `party2:party:lobby:<party_id>` | Valkey Master | String | 2-hour safety TTL | Lobby, roster and timeout state | `internal/party` | [Waiting lobby lifecycle](transient-run-state.md#party-waiting-lobbies). |
@@ -75,54 +75,27 @@ Dungeon and Challenge additionally use the hash-tagged state/reward keys in
 Valkey key. The withdrawn Candidate E `party2:boss:` keys and `boss_damage`
 script are documented only in [the historical note](transient-boss-hp.md).
 
-## Scheduled terminal persistence and recovery
+## Scheduled work lifecycle
 
-`ValkeyRepository.Save` persists Completed/Failed, re-adds pending queue
-membership at the original `ExecuteAt` score, then deletes the worker lock,
-removes actor membership, and finally removes pending queue membership.
-Each required write error propagates and stops subsequent cleanup. If the
-terminal SET fails before being applied, the stored Processing payload, queue,
-actor index and lock remain unchanged. A lost response can leave the write's
-outcome uncertain; this ordering does not make the writes atomic.
+- **Discovery.** Registration indexes actor-owned work before enqueueing it.
+  The actor Set supports read-only discovery of Pending and Processing work,
+  including overdue actions. It skips missing or terminal records and propagates
+  invalid payloads and storage errors. The separate worker lock coordinates dispatch.
+- **Processing.** An unfinished payload stays discoverable by actor even when
+  separated from the execution queue. Lock expiry leaves the feature outcome
+  uncertain, so Processing requires owner reconciliation or explicit cancellation.
+- **Terminal recovery.** Persist the outcome and restore queue discovery before
+  destructive cleanup. Keep the original retention deadline across retries.
+  The worker finalizes queued terminal records without redispatching the feature
+  handler. Write failures stop dependent cleanup. Publication and cleanup use
+  separate writes, so feature owners still need their own cross-store recovery.
+- **Cancellation.** A partial cancellation preserves the actor index for retry.
+  Rescue coordinates receipt revalidation through confirmation under the character
+  lock to protect successor work. Its [committed deadline](../design/rescue-and-helper.md#emergency-rescue)
+  governs recovery. Publishing that deadline preserves any longer or persistent sleep lock.
 
-Terminal retention uses the remaining whole seconds until the original
-`RetainUntil` (normally 24 hours after completion/failure). Retrying metadata
-does not start a new retention window. A zero deadline keeps a persistent
-terminal payload. With less than one whole second remaining, Save first writes
-a persistent terminal payload, then deletes it after lock/actor cleanup and
-before queue removal. A failed payload DEL therefore leaves a terminal record
-queued for recovery, rather than an unfinished record hidden from discovery.
-
-After a successful terminal SET, later cleanup failures leave the known outcome
-and its retention policy intact. `FetchDue` may return such terminal records;
-Worker retries Save as metadata-only finalization, even if a lock remains,
-without transitioning to Processing or invoking the feature handler. If an
-already expired/deleted payload is missing, FetchDue removes only its stale
-queue entry. If prolonged cleanup failure outlasts retention, the actor Set may
-retain a stale ID until actor cancellation; actor observation skips missing or
-terminal payloads without modifying the index.
-
-Processing has no TTL and remains visible to actor observation. Worker never
-redispatches Processing, including after lock expiry: the feature handler may
-already have applied effects before final persistence failed. `FetchDue` traverses the queue in bounded batches and separates preserved Processing
-records from execution candidates by removing their pending queue membership while
-keeping their authoritative payload, lock, and actor discovery intact, preventing
-retained records from starving subsequent due actions across ticks. Pagination offsets
-track entries retained in the queue so purges of stale, malformed, or unexecutable
-records do not skip subsequent entries.
-
-A peer `FetchDue` may separate a Processing record while its worker is still
-running the handler. Save's re-add after the terminal SET keeps that outcome
-discoverable for metadata-only retries. A stale peer read (Processing read, then
-terminal publication, then the peer's removal) is reconciled by `FetchDue`
-re-reading the payload after each Processing removal and re-adding it unless it
-is still Processing or missing; a failed re-read re-adds conservatively before
-returning the error. These are ordered single-key commands, not a cross-slot
-atomic script, and a failing re-add returns its storage error. Restored records
-count as retained for pagination. Processing itself still requires feature-specific reconciliation or explicit
-cancellation, not automatic replay. Worker logs persistence/cleanup errors; Save
-returns them to direct callers. These guarantees concern scheduling metadata,
-not exactly-once feature execution or lossless SQL/Valkey settlement across a crash.
+Lottery restores missing reservations from the current SQL round without replaying
+committed prizes or notices.
 
 ## Approved navigation storage boundary
 
@@ -190,77 +163,8 @@ body and ledger and retains only a revision fingerprint until the recorded deadl
 Admission claims, transition ordering and legacy migration belong to
 [transient run state](transient-run-state.md#challenge-participant-exit-target).
 
-## Lua Script Registry
-
-The following registry describes current scripts. Exact arguments and error
-codes are owned by the embedded `.lua` source; this table is navigation, not
-a claim that every service operation consists of one atomic script.
-
-| Script Identifier | Source Location | Target Keys | Parameters | Operation Description & Invariant Guarantees |
-| :--- | :--- | :--- | :--- | :--- |
-| `ranking_set_snapshot` | `internal/ranking/lua/set_snapshot.lua` (`setSnapshotLua`) | Standalone or paired ranking snapshot key | Entry JSON, TTL ms, mode, timestamp, kind (order: the script) | Atomically writes a snapshot or exclusion pair with `PX` TTL; rejects stale refreshes and prevents SQL-fallback backfills from overwriting valid current or newer entries while repairing corrupt/empty cache payloads. |
-| `dungeon_step` | `internal/dungeon/lua/dungeon_step.lua` (`dungeonStepLua`) | `{char:<id>}:state`, `{char:<id>}:rewards` | Run ID, revision, movement, vitality, rewards, encounter and map state (order: the script) | Atomically advances coordinates, updates HP/MP/round and consumed items, records one-time event keys, replaces `map_state`, updates member stock and appends pending defeat credits once per event. Exhausted runs stay active at a zero budget. |
-| `dungeon_ack_credits` | `internal/dungeon/lua/ack_credits.lua` (`ackCreditsLua`) | `{char:<id>}:state` | Run ID, settled credit IDs (order: the script) | Removes settled credits from `state.credits` without changing the revision; missing or replaced runs are no-ops. |
-| `dungeon_delete_expedition` | `internal/dungeon/lua/delete_expedition.lua` (`deleteExpeditionLua`) | Owner state and rewards keys in `{char:<id>}` | Owner character ID, finalized run ID (order: the script) | Atomically deletes both buffers only when state still matches that owner/run; absent or replaced runs are no-ops. |
-| `challenge_publish_run` | `internal/challenge/lua/publish_run.lua` | Run session/reward hashes in `{run:<id>}` | Accepted revision, snapshot/ledger, status, deadline (order: the script) | Conditional publication; retry restores both hashes without renewing the deadline; older revisions cannot overwrite newer ones. |
-| `challenge_freeze_legacy` | `internal/challenge/lua/freeze_legacy.lua` | One matching legacy session hash | Immutable run ID (order: the script) | Freezes old advance writers before canonical migration publication, without renewing TTL. |
-| `challenge_claim_member` | `internal/challenge/lua/claim_member.lua` | One actor member key | Immutable run ID, optional legacy reference (order: the script) | Installs the run reference; rejects another enrollment. |
-| `challenge_advance_round` | `internal/challenge/lua/challenge_round.lua` (`challengeRoundLua`) | Legacy `{char:<id>}:session`, `:rewards` | Expected session/round, HP, reward/item deltas, timestamp, TTL, members JSON (order: the script) | Legacy-buffer adapter only; coordinated writers use `challenge_publish_run`. Compares session ID, active status and round before advancing the wave and saving member state and shared rewards atomically. |
-| `combat_release_member` | `internal/{dungeon,challenge}/lua/release_member.lua` | Owning feature's member reference | Expected run ID (order: the script) | Deletes only the matching reference per member hash slot so old cleanup preserves replacement enrollments. |
-| `casino_release_room_lock` | `internal/casino/lua/release_room_lock.lua` (`releaseRoomLockLua`) | Casino room or character lock key | Lock token (order: the script) | Atomically deletes the lock key only if its value matches the caller's token. |
-| `pvp_delete_character_room` | `internal/pvp/lua/delete_character_room.lua` (`deleteCharacterRoomLua`) | Character mapping | Room ID (order: the script) | Deletes only when the mapping still names that room, preserving later admissions. |
-| `pvp_release_room_lock` | `internal/pvp/lua/release_room_lock.lua` (`releaseRoomLockLua`) | `party2:pvp:lock:room:<room_id>` | Lock token (order: the script) | Atomically deletes the room lock key only if its value matches the caller's token (Issue #652). |
-| `gvg_delete_character_room` | `internal/gvg/lua/delete_character_room.lua` (`deleteCharacterRoomLua`) | Character mapping | Room ID (order: the script) | Deletes only when the mapping still names that room, preserving later admissions. |
-| `gvg_release_room_lock` | `internal/gvg/lua/release_room_lock.lua` (`releaseRoomLockLua`) | `party2:gvg:lock:room:<room_id>` | Lock token (order: the script) | Atomically deletes the room lock key only if its value matches the caller's token (Issue #652). |
-| `casino_claim_character_room` | `internal/casino/lua/claim_character_room.lua` (`claimCharacterRoomLua`) | `party2:casino:character:<character_id>` | Room ID, expected previous room ID, TTL (order: the script) | Claims/replaces a mapping under the character admission lock when absent, already matching or matching the verified stale ID; rejects conflicting foreign claims and blank values. |
-| `casino_renew_character_room` | `internal/casino/lua/renew_character_room.lua` (`renewCharacterRoomLua`) | `party2:casino:character:<character_id>` | Room ID, TTL (order: the script) | Atomically refreshes the character room mapping TTL only when its current value matches the mutating room. |
-| `casino_delete_character_room` | `internal/casino/lua/delete_character_room.lua` (`deleteCharacterRoomLua`) | `party2:casino:character:<character_id>` | Room ID (order: the script) | Atomically deletes the character room mapping only when its current value matches the mutating room. |
-
-Lua scripts live in feature `lua/` directories and use `go:embed`. Party scripts
-operate on bounded member JSON; Challenge reward arrays also use JSON.
-Payload limits, complexity, and execution budgets require review/measurement.
-Do not claim a sub-millisecond guarantee from embedding or command linting.
-
 ## Mechanical verification
 
-`internal/architecture/valkey_lint_test.go` checks registered string prefixes,
-selected required documentation terms, banned commands, and Lua embedding.
-It does not validate TTL values, exhaustively discover dynamic keys, verify
-cluster colocation, prove crash recovery, or benchmark runtime complexity.
-Run the architectural tests and `make check` after keyspace changes.
-
-## Scheduled work lifecycle
-
-Pending/Processing work remains unfinished after its execution deadline. The
-actor query reads its Set index and bulk payloads, returning only that actor's
-Pending/Processing records, omitting terminal/missing payloads and propagating
-invalid-record/storage errors. This read changes no records/timers and acquires
-no exclusive actor lock; feature services own eligibility and settlement.
-
-Registration writes payload, then actor membership (if present), then pending
-queue membership. A failed index/enqueue halts later steps, attempts compensation
-of partial entries and returns the underlying error. Retries use idempotent
-SET/SADD/ZADD, not repeated feature execution.
-
-Lottery owns reservation recovery from the current SQL round: startup and the
-Worker's explicitly registered periodic reconciliation restore missing work,
-including after a committed draw loses its next registration. Registration
-failure is reported separately from SQL settlement; recovery must not replay
-committed prizes or Home notices. For discovered Pending work, recovery restores
-missing queue membership without replacing payloads or existing scores; new
-registrations use distinct IDs so terminal saves cannot overwrite another reservation.
-
-`FetchDue` preserves queued work on transient payload-read errors/cancellation;
-it removes genuinely missing entries and propagates cleanup errors. Malformed or
-invalid payloads are removed from execution candidates. Processing/terminal
-handling and bounded traversal follow [terminal recovery](#scheduled-terminal-persistence-and-recovery).
-
-Actor cancellation removes queue membership, payload and lock per action before
-deleting the actor index. A failure halts later destructive cleanup, preserves
-the actor index for discovery/retry and returns the error plus successful count.
-An empty/missing index succeeds with zero actions. Rescue commits its penalty
-before cancelling and resumes it after a failure ([rescue](../design/rescue-and-helper.md#emergency-rescue)).
-Rescue owns character-row coordination from receipt revalidation through application
-and confirmation, so a delayed invocation cannot replay a completed receipt against
-later work. The timer owns monotonic absolute-deadline publication: an elapsed
-obligation creates no sleep, and a longer current or persistent lock is preserved.
+Run the Valkey lints in `internal/architecture` after editing the keyspace.
+Key lifetimes, cluster colocation, crash recovery, and Lua execution cost need
+their own verification. See the [project testing procedure](../development/testing.md).
