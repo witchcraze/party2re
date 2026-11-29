@@ -130,6 +130,12 @@ func (w *Worker) runReconciler(ctx context.Context, actionType string, reconcile
 	}
 }
 
+func (w *Worker) isReconcilerInFlight(actionType string) bool {
+	w.reconcileMu.Lock()
+	defer w.reconcileMu.Unlock()
+	return w.inFlight[actionType]
+}
+
 // ProcessAction executes the processing lifecycle for a single scheduled action.
 func (w *Worker) ProcessAction(ctx context.Context, action core_scheduling.ScheduledAction) {
 	w.processAction(ctx, action)
@@ -156,6 +162,11 @@ func (w *Worker) processAction(ctx context.Context, action core_scheduling.Sched
 	// FetchDue excludes Processing from candidate batches; defense-in-depth ensures
 	// direct dispatches never re-execute them.
 	if action.State == core_scheduling.StateProcessing {
+		return
+	}
+	// Defer pending dispatch while the same feature's reconciler is running so
+	// handlers and reconcilers sharing a feature mutex never stall the poll loop.
+	if w.isReconcilerInFlight(action.ActionType) {
 		return
 	}
 

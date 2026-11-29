@@ -756,3 +756,96 @@ func TestWorker_Run_ShutdownCancelsAndJoinsReconcilers(t *testing.T) {
 		t.Fatal("worker.Run returned before joining active reconciler")
 	}
 }
+
+func TestWorker_Run_SkipsSameTypeDispatchWhileReconcilerInFlight(t *testing.T) {
+	repo := newMockRepository()
+	worker := NewWorker(repo, 10*time.Millisecond, &mockLogger{})
+
+	var featureMu sync.Mutex
+	reconcileStarted := make(chan struct{})
+	releaseReconcile := make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseReconcile) }) }
+	t.Cleanup(release)
+
+	var reconcileCalls atomic.Int32
+	worker.RegisterReconciler("shared", func(ctx context.Context) error {
+		featureMu.Lock()
+		defer featureMu.Unlock()
+		if reconcileCalls.Add(1) == 1 {
+			close(reconcileStarted)
+			<-releaseReconcile
+		}
+		return nil
+	})
+
+	sharedHandled := make(chan string, 1)
+	worker.RegisterHandler("shared", handlerFunc(func(_ context.Context, a core_scheduling.ScheduledAction) error {
+		featureMu.Lock()
+		defer featureMu.Unlock()
+		select {
+		case sharedHandled <- a.ID:
+		default:
+		}
+		return nil
+	}))
+
+	otherHandled := make(chan string, 1)
+	worker.RegisterHandler("other", handlerFunc(func(_ context.Context, a core_scheduling.ScheduledAction) error {
+		select {
+		case otherHandled <- a.ID:
+		default:
+		}
+		return nil
+	}))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		worker.Run(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		release()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+	})
+
+	waitSignal(t, reconcileStarted, "shared reconciler acquiring feature mutex")
+
+	past := time.Now().Add(-time.Second)
+	for _, action := range []core_scheduling.ScheduledAction{
+		{ID: "shared-due", ActionType: "shared", ActorID: "actor-1", State: core_scheduling.StatePending, ExecuteAt: past},
+		{ID: "other-due", ActionType: "other", ActorID: "actor-2", State: core_scheduling.StatePending, ExecuteAt: past},
+	} {
+		if err := repo.Schedule(ctx, action); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// "other-due" must complete even though "shared-due" precedes it and the
+	// "shared" reconciler still holds featureMu.
+	waitActionID(t, otherHandled, "other-due")
+
+	release()
+	waitActionID(t, sharedHandled, "shared-due")
+
+	cancel()
+	waitSignal(t, done, "worker shutdown")
+
+	repo.mu.Lock()
+	saved := repo.saved["shared-due"]
+	repo.mu.Unlock()
+	if saved.State != core_scheduling.StateCompleted {
+		t.Fatalf("shared-due state = %s, want %s", saved.State, core_scheduling.StateCompleted)
+	}
+}
+
+type handlerFunc func(context.Context, core_scheduling.ScheduledAction) error
+
+func (f handlerFunc) Handle(ctx context.Context, a core_scheduling.ScheduledAction) error {
+	return f(ctx, a)
+}
