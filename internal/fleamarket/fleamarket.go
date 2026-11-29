@@ -336,7 +336,7 @@ func (s *Service) CreateListing(
 						handKind = def.LegacyHandKind()
 					}
 				}
-				if err := s.collectionRecorder.RecordItemDiscovered(txCtx, seller.ID, held.DefinitionID, heldName, collectionCategoryForHandKind(handKind)); err != nil {
+				if err := s.collectionRecorder.RecordItemDiscovered(txCtx, seller.ID, held.DefinitionID, heldName, coreitem.LegacyCollectionCategory(handKind)); err != nil {
 					return err
 				}
 			}
@@ -348,17 +348,6 @@ func (s *Service) CreateListing(
 		return Listing{}, err
 	}
 	return created, nil
-}
-
-func collectionCategoryForHandKind(kind int) string {
-	switch kind {
-	case 1:
-		return "weapon"
-	case 2:
-		return "armor"
-	default:
-		return "item"
-	}
 }
 
 // lowestFreeNumber returns the smallest positive number missing from the
