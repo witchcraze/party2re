@@ -42,7 +42,6 @@ type ChallengeMonster struct {
 type ChallengeTier struct {
 	ID               string   `json:"id"`
 	Name             string   `json:"name"`
-	Description      string   `json:"description"`
 	MaxParticipants  int      `json:"max_participants"`
 	NeedJoin         string   `json:"need_join,omitempty"`
 	NeedOverLv       bool     `json:"need_over_lv,omitempty"`

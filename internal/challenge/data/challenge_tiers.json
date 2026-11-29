@@ -2,7 +2,6 @@
   {
     "id": "0",
     "name": "最弱逆襲",
-    "description": "初心者向けの試練。モンスターの最弱種からの逆襲に立ち向かう。",
     "max_participants": 1,
     "need_join": "hp_400_u",
     "treasure_round": 10,
@@ -52,7 +51,6 @@
   {
     "id": "1",
     "name": "怒羊牧場",
-    "description": "狂暴化した羊たちの牧場での生存戦。",
     "max_participants": 2,
     "need_join": "hp_400_u",
     "treasure_round": 10,
@@ -103,7 +101,6 @@
   {
     "id": "2",
     "name": "恐怖肝試",
-    "description": "死霊や悪霊が蠢く恐怖の試練。",
     "max_participants": 2,
     "treasure_round": 10,
     "treasure_round_max": 20,
@@ -259,7 +256,6 @@
   {
     "id": "3",
     "name": "幻覚猛毒",
-    "description": "猛毒を撒き散らすキノコたちの胞子迷宮。",
     "max_participants": 3,
     "treasure_round": 10,
     "treasure_round_max": 20,
@@ -346,7 +342,6 @@
   {
     "id": "4",
     "name": "即死博打",
-    "description": "一撃必殺と不確実性が交錯する危険な賭け場。",
     "max_participants": 4,
     "treasure_round": 10,
     "treasure_round_max": 20,
@@ -487,7 +482,6 @@
   {
     "id": "5",
     "name": "花火大会",
-    "description": "大爆発を引き起こす岩石群との激闘。",
     "max_participants": 4,
     "treasure_round": 20,
     "treasure_round_max": 30,
@@ -528,7 +522,6 @@
   {
     "id": "6",
     "name": "鉄壁要塞",
-    "description": "強固な防御を誇る鉱石とメタルの要塞。",
     "max_participants": 3,
     "treasure_round": 20,
     "treasure_round_max": 30,
@@ -738,7 +731,6 @@
   {
     "id": "7",
     "name": "最強王者",
-    "description": "伝説の魔物たちが勢揃いする頂上決戦。",
     "max_participants": 1,
     "treasure_round": 30,
     "treasure_round_max": 50,
@@ -1035,7 +1027,6 @@
   {
     "id": "8",
     "name": "真・最強王者",
-    "description": "レベル限界突破者（Lv100以上）のみが足を踏み入れることを許される、真の極限試練。",
     "max_participants": 1,
     "need_over_lv": true,
     "treasure_round": 30,

@@ -139,6 +139,9 @@ func TestCombatEndpoints(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200 OK, got %d", rec.Code)
 		}
+		if strings.Contains(rec.Body.String(), `"description"`) {
+			t.Fatalf("tier listing contains a description: %s", rec.Body.String())
+		}
 	})
 
 	// Challenge combat runs on the Gateway; the replaced REST routes and the
