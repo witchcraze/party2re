@@ -6,7 +6,86 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
+
+func TestGatewayReplaysSoloStart(t *testing.T) {
+	for _, tc := range []struct{ action, stage string }{
+		{"adventure_start", "stage-00"},
+		{"challenge_start", "1"},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			a := newScenarioApp(t)
+			token, actor := a.register()
+			foreignToken, foreign := a.register()
+			ctx := context.Background()
+			if tc.action == "challenge_start" {
+				if _, err := a.db.ExecContext(ctx, `UPDATE characters SET job_level = 1 WHERE id = ?`, actor); err != nil {
+					t.Fatal(err)
+				}
+			}
+			quest := a.enter(token, actor, a.context(token, actor), "quest")
+			params := map[string]any{"command_id": "start", "name": "solo-quest", "stage_id": tc.stage, "speed": 3}
+			first := a.offered(token, actor, quest, tc.action, params, http.StatusOK)
+			exited := false
+			t.Cleanup(func() {
+				if !exited {
+					a.resetRateLimits(token)
+					a.elapseActionWait(actor)
+					a.runCommand(token, actor, a.runContext(token, actor), "run_exit", map[string]any{"command_id": "exit"}, http.StatusOK)
+				}
+			})
+			if first.Context.offers(tc.action) {
+				t.Fatal("solo start still offered after enrollment")
+			}
+			waits := timer.NewService(a.valkey)
+			if err := waits.ImposeLockUntil(ctx, timer.CategoryActionWait, actor, time.Now().Add(time.Minute)); err != nil {
+				t.Fatal(err)
+			}
+			if again := a.command(token, actor, tc.action, params, http.StatusOK); string(again.Result) != string(first.Result) {
+				t.Fatalf("replay result %s, want %s", again.Result, first.Result)
+			}
+			params["stage_id"] = "unknown-stage"
+			if changed := a.command(token, actor, tc.action, params, http.StatusConflict); changed.Error.Code != "RUN_CONFLICT" {
+				t.Fatalf("changed input: %s", changed.Error.Code)
+			}
+			params["stage_id"], params["command_id"] = tc.stage, "new-start"
+			if fresh := a.command(token, actor, tc.action, params, http.StatusConflict); fresh.Error.Code != "ACTION_WAIT" {
+				t.Fatalf("fresh identity during action wait: %s", fresh.Error.Code)
+			}
+			params["command_id"] = "start"
+			if other := a.command(foreignToken, foreign, tc.action, params, http.StatusConflict); other.Error.Code != "ACTION_UNAVAILABLE" || other.Result != nil {
+				t.Fatalf("foreign replay: %+v", other)
+			}
+			body, err := json.Marshal(map[string]any{"action": tc.action, "params": params})
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.call(foreignToken, http.MethodPost, "/api/v1/characters/"+actor+"/actions", string(body), http.StatusForbidden, nil)
+			a.elapseActionWait(actor)
+			if again := a.command(token, actor, tc.action, params, http.StatusOK); string(again.Result) != string(first.Result) {
+				t.Fatalf("retry after the wait: %s, want %s", again.Result, first.Result)
+			}
+			if remaining, err := waits.GetRemainingLock(ctx, timer.CategoryActionWait, actor); err != nil || remaining > 0 {
+				t.Fatalf("retry started a wait: %v, %v", remaining, err)
+			}
+			observed := a.runContext(token, actor)
+			if run := observed.Scene.Data.Run; run == nil || run.Version != 1 || run.Round != 0 || len(run.Actors) != 1 || run.Actors[0].ID != actor {
+				t.Fatalf("retries changed enrollment: %+v", run)
+			}
+			a.runCommand(token, actor, observed, "run_exit", map[string]any{"command_id": "exit"}, http.StatusOK)
+			exited = true
+			if late := a.command(token, actor, tc.action, params, http.StatusOK); string(late.Result) != string(first.Result) {
+				t.Fatalf("replay after exit: %s, want %s", late.Result, first.Result)
+			}
+			if run := a.runContext(token, actor).Scene.Data.Run; run != nil {
+				t.Fatalf("replay enrolled a new run: %+v", run)
+			}
+		})
+	}
+}
 
 // editRun rewrites a run's stored snapshot: explicit setup for states that
 // would take many commands to reach.

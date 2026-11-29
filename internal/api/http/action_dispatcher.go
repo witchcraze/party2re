@@ -21,9 +21,14 @@ import (
 type actionCommand struct {
 	prepare func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error)
 	reject  func(error) (int, ErrorDetail)
+	replay  actionReplay
+}
+
+type actionReplay struct {
 	// An owned receipt permits explicit replay after continuation disappears.
-	// It receives the authenticated player and the path actor.
-	replay func(context.Context, string, string, json.RawMessage) (bool, error)
+	allow func(context.Context, string, string, json.RawMessage) (bool, error)
+	// A read-only receipt response needs neither action eligibility nor a new wait.
+	committed func(context.Context, string, string, json.RawMessage) (any, error)
 }
 
 // withActionCommand is the package-local seam for subsequent service adapters.
@@ -210,6 +215,21 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to refresh the place member list.")
 			return
 		}
+		if command.replay.committed != nil {
+			result, err := command.replay.committed(r.Context(), player.ID, char.ID, params)
+			if err != nil {
+				if status, detail := command.reject(err); status >= 400 && status < 500 {
+					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
+					return
+				}
+				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify the owned command receipt.")
+				return
+			}
+			if result != nil {
+				h.writeActionSuccess(w, r, player.ID, char.ID, result)
+				return
+			}
+		}
 		def, _ := actionDefinition(req.Action)
 		// Legacy rejects every registered action while $m{wt} runs (lib/system.cgi:641-644).
 		if current.Snapshot.ActionWait > 0 && !(playercontext.ActionWaitGate{}).Allows(def, &current.Snapshot) {
@@ -222,8 +242,8 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		earlyWake := def.RequiresWake && current.Snapshot.SleepRemaining > 0
 		if !earlyWake && !slices.Contains(current.AvailableActions, req.Action) {
 			replay := false
-			if command.replay != nil {
-				replay, err = command.replay(r.Context(), player.ID, char.ID, params)
+			if command.replay.allow != nil {
+				replay, err = command.replay.allow(r.Context(), player.ID, char.ID, params)
 				if err != nil {
 					writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify the owned command receipt.")
 					return
@@ -306,8 +326,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				h.appendNPCLog(r.Context(), current, row, name, reply, "")
 			}
 		}
-		observation, refreshError := h.refreshActionContext(r.Context(), player.ID, char.ID)
-		writeJSON(w, http.StatusOK, actionSuccessResponse{Success: true, Result: result, Context: observation, ContextError: refreshError})
+		h.writeActionSuccess(w, r, player.ID, char.ID, result)
 	})
 }
 
@@ -329,6 +348,11 @@ func matchesBoundParams(raw json.RawMessage, bound map[string]any) bool {
 func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, playerID, charID string, status int, detail ErrorDetail) {
 	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID)
 	writeJSON(w, status, actionRejectionResponse{actionFailureResponse: actionFailureResponse{Error: detail}, Context: observation, ContextError: refreshError})
+}
+
+func (h *Handler) writeActionSuccess(w http.ResponseWriter, r *http.Request, playerID, charID string, result any) {
+	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID)
+	writeJSON(w, http.StatusOK, actionSuccessResponse{Success: true, Result: result, Context: observation, ContextError: refreshError})
 }
 
 func (h *Handler) refreshActionContext(ctx context.Context, playerID, charID string) (*PlayerContextResponse, *ErrorDetail) {

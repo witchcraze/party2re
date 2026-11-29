@@ -570,11 +570,11 @@ retirement still requires the tracked replacement verification.
 
 Re-read current [entry eligibility](#entry-and-continuation) before execution;
 reject an ineligible entry or a selection-fixed input with another value with
-`409 ACTION_UNAVAILABLE`. While the legacy [action wait](place-log.md#action-wait)
-runs, every command except rescue, wake and speech is rejected first with
-`409 ACTION_WAIT` and no execution; `character.action_wait_ms` reports the
-remaining time. Scheduled/timer read errors stop execution with
-`500 ACTION_PREFLIGHT_FAILED`, without execution or context. An earlier
+`409 ACTION_UNAVAILABLE`. The legacy [action wait](place-log.md#action-wait)
+rejects gated commands with `409 ACTION_WAIT`; `character.action_wait_ms` reports
+the remaining time. See [solo start recovery](#normal-run-commands-and-recovery)
+for retrying a committed start during that wait. Scheduled/timer read errors stop
+execution with `500 ACTION_PREFLIGHT_FAILED`, without execution or context. An earlier
 `available_actions` list is never execution authorization.
 Preserve the shared Sleep/CanWake guard for ordinary commands and explicit
 Wake/Rescue exceptions. During an active sleep duration, an explicit Wake request
@@ -603,7 +603,6 @@ Only explicitly mapped 4xx errors are known rejections; every other execution er
 
 Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands keep their feature owners' rules ([Bank](../design/bank.md), [Shop](../design/shops.md#10-shop-scenes-and-commands), [SecretShop](../design/shops.md#7-secret-shop), [Adventure](../design/adventure.md), [Rescue](../design/rescue-and-helper.md#emergency-rescue), [Home recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi)). Cross-cutting points:
 
-- `adventure_start`/`party_start` and `challenge_start`/`challenge_party_start` enroll a round-0 [run](#normal-run-commands-and-recovery) and resolve no combat.
 - `rescue_request` bypasses ordinary entry and Sleep/CanWake gates and does not guarantee that sleep is removed.
 - An early Wake reaches the service and returns its known rejection; an awake character has no eligible Wake.
 
@@ -611,7 +610,11 @@ Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands kee
 
 The `run_*` commands and `adventure` activity route to the owning [run host](transient-run-state.md#run-host-durable-command-boundary-1325). The [OpenAPI schema](../api/openapi.json) owns their inputs and results.
 
-- `adventure_start`/`challenge_start` (solo, with a caller-minted `command_id` as its admission identity) and `party_start`/`challenge_party_start` (leader) return the enrolled run's identity.
+- Solo and lobby starts enroll a round-0 run without resolving combat. For
+  `adventure_start` and `challenge_start`, reuse the actor's original
+  `command_id` and inputs to recover the receipt, even during an action wait.
+  Recovery never starts or extends a wait. Changing the input under that
+  identity returns `RUN_CONFLICT`.
 - Run commands bind the observed run identity and version to an actor-scoped command ID. Targets identify encounter entities only.
 - `run_recover` resumes a committed idle cleanup whose penalty projection is pending; otherwise it requests the owner cleanup.
 - Mode-specific projections in the `run` observation are shared with enrolled room members. Recipient ledgers stay actor-owned. Only submittable operations become command inputs. GET does not mutate run state, and storage errors do not imply absence.

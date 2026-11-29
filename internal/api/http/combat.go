@@ -13,6 +13,7 @@ import (
 // catalog and hall of fame reads; the run commands go through WithRunHosts.
 type ChallengeService interface {
 	EnterSolo(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error)
+	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
 	GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 	ListTiers() []challenge.ChallengeTier
@@ -20,25 +21,18 @@ type ChallengeService interface {
 	ListHallOfFame(ctx context.Context) ([]challenge.HallOfFameEntry, error)
 }
 
-type challengeStartParams struct {
-	Name      string `json:"name"`
-	StageID   string `json:"stage_id"`
-	Speed     int    `json:"speed"`
-	CommandID string `json:"command_id"`
-}
-
 // WithChallenge connects Challenge entry (solo and from a Challenge lobby)
 // and the catalog and hall of fame reads.
 func WithChallenge(c ChallengeService) Option {
 	return func(h *Handler) {
 		h.challenges = c
-		registerRunCommand(h, "challenge_start", func(ctx context.Context, player, actor string, p challengeStartParams) (any, error) {
+		registerRunCommand(h, "challenge_start", func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
 			if p.CommandID == "" {
 				return nil, errInvalidRunParams
 			}
 			receipt, err := c.EnterSolo(ctx, player, actor, p.CommandID, p.Name, p.StageID, p.Speed)
 			return toRunReceipt(receipt), err
-		}, nil)
+		}, soloStartReplay(c.ReplaySolo, ""))
 		registerRunCommand(h, "challenge_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := c.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
