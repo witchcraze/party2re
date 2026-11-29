@@ -97,7 +97,8 @@ func (s *RunService) kaishi(ctx context.Context, r *Run, actor string) (runhost.
 		}
 	}
 	switch len(alive) {
-	case 0: // draw: no tally
+	case 0:
+		r.LastResult = &MatchRoundResult{Round: r.Round, Draw: true}
 	case 1:
 		for color := range alive {
 			r.Wins[color]++
@@ -105,6 +106,7 @@ func (s *RunService) kaishi(ctx context.Context, r *Run, actor string) (runhost.
 				return s.giveBet(r, color), nil
 			}
 		}
+		r.LastResult = &MatchRoundResult{Round: r.Round}
 	default:
 		return runhost.Effects{}, ErrNotDecided
 	}
@@ -156,18 +158,18 @@ func shuffle(r *Run, intn func(int) int) {
 // (vs_player.cgi:186–216). n counts every room member of that color, so an
 // allied summon dilutes the share without receiving one; the remainder is lost.
 func (s *RunService) giveBet(r *Run, color string) runhost.Effects {
-	var n int
-	var winners []string
+	var names, winners []string
 	for _, a := range inRoom(r) {
 		if a.TeamID != color {
 			continue
 		}
-		n++
+		names = append(names, a.Name)
 		if slices.Contains(r.Roster, a.ID) {
 			winners = append(winners, a.ID)
 		}
 	}
-	share := r.Pool / max(n, 1)
+	share := r.Pool / max(len(names), 1)
+	r.LastResult = &MatchRoundResult{Round: r.Round, Payout: &MatchPayout{Names: names, Share: share}}
 	name := r.Admission.Name
 	r.Pool, r.Paid = 0, true
 	return runhost.Effects{Settled: func(ctx context.Context) error {

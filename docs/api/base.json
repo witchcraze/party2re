@@ -18731,6 +18731,37 @@
           "round": {
             "type": "integer"
           },
+          "pvp": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Public match facts present only for a PvP run. The current round is the enclosing run's round.",
+            "properties": {
+              "room_name": {
+                "type": "string"
+              },
+              "target_wins": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "wins": {
+                "type": "object",
+                "description": "Counted wins keyed by team color (the actor's team_id). Colors without a win are omitted.",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "notice": {
+                "type": "string",
+                "description": "Latest committed round-result or payout notice as plain text, when recorded for the match."
+              }
+            },
+            "required": [
+              "room_name",
+              "target_wins",
+              "wins"
+            ]
+          },
           "leader_id": {
             "type": "string"
           },

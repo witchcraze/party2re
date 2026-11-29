@@ -15,18 +15,25 @@ type runObserved struct {
 		Tired int `json:"tired"`
 	} `json:"character"`
 	Scene struct {
-		Kind string `json:"kind"`
-		Data struct {
+		Kind  string `json:"kind"`
+		Title string `json:"title"`
+		Data  struct {
 			Activities []struct {
 				Kind    string   `json:"kind"`
 				ID      string   `json:"id"`
 				Actions []string `json:"actions"`
 			} `json:"activities"`
 			Run *struct {
-				RunID      string `json:"run_id"`
-				Version    int    `json:"version"`
-				Round      int    `json:"round"`
-				LeaderID   string `json:"leader_id"`
+				RunID    string `json:"run_id"`
+				Version  int    `json:"version"`
+				Round    int    `json:"round"`
+				LeaderID string `json:"leader_id"`
+				PvP      *struct {
+					RoomName   string         `json:"room_name"`
+					TargetWins int            `json:"target_wins"`
+					Wins       map[string]int `json:"wins"`
+					Notice     string         `json:"notice"`
+				} `json:"pvp"`
 				Operations []struct {
 					Operation   string `json:"operation"`
 					Submittable bool   `json:"submittable"`

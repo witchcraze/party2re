@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -190,7 +191,7 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 		t.Fatalf("GET: %d", status)
 	}
 	data := decodeSceneData[ActivitySceneData](t, observation)
-	if data.Run == nil || data.Run.Version != 3 || len(data.Run.Operations) != 4 || data.Run.Boxes[1].ItemName != "" || data.Run.Boxes[0].ItemName != "やくそう" {
+	if data.Run == nil || observation.Scene.Title != "冒険" || data.Run.PvP != nil || data.Run.Version != 3 || len(data.Run.Operations) != 4 || data.Run.Boxes[1].ItemName != "" || data.Run.Boxes[0].ItemName != "やくそう" {
 		t.Fatalf("run scene: %+v", data.Run)
 	}
 	var offered *ContextAction
@@ -240,6 +241,35 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 			t.Fatalf("%v: %d %s", err, status, got)
 		}
 		assertGatewayError(t, got, want)
+	}
+}
+
+func TestRunGatewayPvPScene(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	router := f.router()
+	for _, tc := range []struct {
+		name   string
+		result *pvp.MatchRoundResult
+		notice string
+	}{
+		{name: "existing snapshot"},
+		{name: "draw", result: &pvp.MatchRoundResult{Round: 1, Draw: true}, notice: "第 1 ラウンドの勝負の結果は 「引き分け！」"},
+		{name: "no winner", result: &pvp.MatchRoundResult{Round: 2, Payout: &pvp.MatchPayout{}}, notice: "優勝パーティーがいないようです…"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f.runs.obs.Room = pvp.MatchObservation{Name: "arena", TargetWins: 3, Wins: map[string]int{pvp.ColorRed: 1}, LastResult: tc.result}
+			status, observation := navigationGET(t, router)
+			if status != http.StatusOK || observation.Scene.Title != "arena(3先勝) 2回戦目" {
+				t.Fatalf("match title: %d %q", status, observation.Scene.Title)
+			}
+			run := decodeSceneData[ActivitySceneData](t, observation).Run
+			if run == nil || run.Round != 2 || run.PvP == nil || run.PvP.RoomName != "arena" || run.PvP.TargetWins != 3 || run.PvP.Wins[pvp.ColorRed] != 1 || run.PvP.Notice != tc.notice {
+				t.Fatalf("match observation: %+v", run)
+			}
+		})
+	}
+	if len(f.runs.commands) != 0 {
+		t.Fatal("GET executed a command")
 	}
 }
 

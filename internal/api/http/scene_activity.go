@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -31,6 +32,10 @@ var activitySceneTitles = map[string]string{
 }
 
 func activitySceneTitle(kind string, data ActivitySceneData) string {
+	if kind == "adventure" && data.Run != nil && data.Run.PvP != nil {
+		match := data.Run.PvP
+		return fmt.Sprintf("%s(%d先勝) %d回戦目", match.RoomName, match.TargetWins, data.Run.Round)
+	}
 	if kind == "dungeon" && data.Dungeon != nil && data.Dungeon.FloorName != "" {
 		return data.Dungeon.FloorName
 	}
