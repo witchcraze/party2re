@@ -54,7 +54,7 @@ func TestNPCOrderedResetUsesReloadedAdapterGearAndRequester(t *testing.T) {
 	level := 10 // Requester facts are independent of the NPC and target levels.
 	c := corebattle.NPCOrderedResetContext{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "npc", PartyIDs: []string{"npc"}, EnemyIDs: []string{"player"}}, ActorNPC: true, RequesterLevel: &level},
-		Defeat:        func(string) error { t.Fatal("unexpected defeat"); return nil },
+		Defeat:        acceptingDefeat(func() { t.Fatal("unexpected defeat") }),
 	}, EquipmentReset: &corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}}
 	var d skill.BattleDefinitions
 	d.RegisterNPCOrderedReset(&c)

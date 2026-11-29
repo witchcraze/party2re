@@ -26,7 +26,9 @@ func appendDamageContinuation(states []damageContinuation, s LifetimeState, c Da
 // Project callback damage and native tails without external Apply
 // hooks. upper is the raw interval ceiling before target and shared modifiers.
 func (s *LifetimeState) projectCallbackDamage(c *DamageContext, defeat *DefeatContext, e TargetEffect, upper float64, followed bool, rng random.Generator) ([]damageContinuation, error) {
-	damage := s.nativeDamageContext(*c, defeat, rng)
+	damage := *c
+	// Lethal hits validate defeat below; nonlethal ones need no owner.
+	damage.Defeat = boundDefeat(defeat)
 	if err := s.ValidateDamage(&damage, e, rng); err != nil {
 		return nil, err
 	}
@@ -279,48 +281,43 @@ func (s *LifetimeState) projectCallbackHit(defeat *DefeatContext, damage DamageC
 	return results, nil
 }
 
-// NativeDamageContext binds damage's Reset and Defeat hooks to s and defeat,
-// the owners native callback bodies use. Consumers bind once per operation.
-func (s *LifetimeState) NativeDamageContext(damage DamageContext, defeat *DefeatContext, rng random.Generator) DamageContext {
-	return s.nativeDamageContext(damage, defeat, rng)
-}
-
-func (s *LifetimeState) nativeDamageContext(damage DamageContext, defeat *DefeatContext, rng random.Generator) DamageContext {
-	damage.responseDefeat = nil
-	damage.Reset = func(target string) error {
-		if defeat == nil {
-			return ErrUnsupportedEffect
-		}
-		defeat.TargetContext = damage.TargetContext
-		return s.ApplyEquipmentReset(&defeat.EquipmentResetContext, target, rng)
+// boundDefeat binds an owner's optional defeat context. A missing one passes the
+// lightweight recipient gate and rejects when a defeat or reset is reached.
+func boundDefeat(d *DefeatContext) *DefeatContext {
+	if d == nil {
+		return &DefeatContext{unsupported: true}
 	}
-	damage.Defeat = func(target string) error {
-		if defeat == nil {
-			return ErrUnsupportedEffect
-		}
-		defeat.TargetContext = damage.TargetContext
-		_, err := s.ApplyDefeat(defeat, target, rng)
-		return err
-	}
-	return damage
+	return d
 }
 
 func (s *LifetimeState) applyDamageDefeat(c *DamageContext, id string, rng random.Generator) error {
-	if c.responseDefeat == nil {
-		return c.Defeat(id)
+	if c.Defeat == nil || c.Defeat.unsupported {
+		return ErrUnsupportedEffect
 	}
-	death := *c.responseDefeat
-	death.TargetContext = c.TargetContext
-	_, err := s.ApplyDefeat(&death, id, rng)
-	c.responseDefeat.Cursor = death.Cursor
+	defer c.bindDefeat()()
+	var err error
+	if c.strikeHolder != "" {
+		_, err = s.applyDefeat(c.Defeat, id, c.strikeHolder, rng)
+	} else {
+		_, err = s.ApplyDefeat(c.Defeat, id, rng)
+	}
 	return err
 }
 
 func (s *LifetimeState) applyDamageReset(c *DamageContext, id string, rng random.Generator) error {
-	if c.responseDefeat == nil {
-		return c.Reset(id)
+	if c.Defeat == nil || c.Defeat.unsupported {
+		return ErrUnsupportedEffect
 	}
-	reset := &c.responseDefeat.EquipmentResetContext
-	reset.TargetContext = c.TargetContext
-	return s.ApplyEquipmentReset(reset, id, rng)
+	defer c.bindDefeat()()
+	return s.ApplyEquipmentReset(&c.Defeat.EquipmentResetContext, id, rng)
+}
+
+// bindDefeat points Defeat at this damage's targets before a descendant runs.
+func (c *DamageContext) bindDefeat() func() {
+	c.Defeat.TargetContext = c.TargetContext
+	if !c.shareCursor {
+		return func() {}
+	}
+	c.Defeat.Cursor = c.Cursor
+	return func() { c.Cursor = c.Defeat.Cursor }
 }

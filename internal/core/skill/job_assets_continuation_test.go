@@ -98,7 +98,7 @@ func TestJobAssetWalletWaveRetainsDebitAndAreaOrder(t *testing.T) {
 	}
 }
 
-func TestJobAssetNativeDefeatCompletesBeforeCredit(t *testing.T) {
+func TestJobAssetDefeatCompletesBeforeCredit(t *testing.T) {
 	s, c, f, d := jobAssetFixture()
 	_, native, _ := counterResetFixture()
 	f.Defeat = native.StatusDefeat

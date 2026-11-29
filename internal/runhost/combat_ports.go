@@ -126,7 +126,7 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 		LateBreathSong:      &corebattle.LateBreathSongContext{DamageContext: d, BurnStrike: burn, Death: p.status},
 		Resources:           &resources,
 		Revival: &corebattle.RevivalContext{
-			TargetContext: d.TargetContext, NativeDefeat: p.defeat, Defeat: d.Defeat,
+			TargetContext: d.TargetContext, Defeat: p.defeat,
 			Deaths: &corebattle.RevivalDeathCallbacks{
 				Validate: func(s *corebattle.LifetimeState, target corebattle.TargetContext, category corebattle.CallbackCategory, chance float64) error {
 					status := *p.status

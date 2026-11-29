@@ -23,8 +23,7 @@ func TestHybridBreathAdmissionIsInert(t *testing.T) {
 			weapon := 7
 			gear := s.Actors[0].Gear
 			gear.WeaponAttack = &weapon
-			c.Reset = func(string) error { t.Fatal("external reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("external defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("external defeat during admission"); return nil })
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 			original := f
 			before, err := json.Marshal(s)
@@ -47,15 +46,13 @@ func TestHybridBreathAdmissionIsInert(t *testing.T) {
 }
 
 func TestHybridBreathRejectsMissingDescendantsBeforeMutation(t *testing.T) {
-	for _, bad := range []string{"damage", "purification", "buff", "later-status", "later-area", "unknown-later"} {
+	for _, bad := range []string{"damage", "buff", "later-status", "later-area", "unknown-later"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := hybridBreathFixture()
 			ids := []string{"job-40-entry-2"}
 			switch bad {
 			case "damage":
 				c.Defeat = nil
-			case "purification":
-				s.Actors[0].Extended = corebattle.ExtendedPurification
 			case "buff":
 				ids[0] = "job-39-entry-1"
 				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}

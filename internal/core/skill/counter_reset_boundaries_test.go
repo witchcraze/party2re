@@ -114,7 +114,7 @@ func TestCounterResetReflectionAliasingAndBaselines(t *testing.T) {
 		s, c, d := counterResetFixture()
 		pos := map[corebattle.CallbackCategory]int{corebattle.CategoryDance: 0, corebattle.CategoryBreath: 1, corebattle.CategoryMagic: 2, corebattle.CategoryPhysical: 3}[category]
 		executeCounterReset(t, &s, c, d, fmt.Sprintf("job-36-entry-%d", pos), nil)
-		incoming := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "enemy", PartyIDs: []string{"enemy"}, EnemyIDs: []string{"self", "fallen"}}}, GuaranteedHit: true, Defeat: func(string) error { return nil }}
+		incoming := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "enemy", PartyIDs: []string{"enemy"}, EnemyIDs: []string{"self", "fallen"}}}, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{})}
 		for _, effectCategory := range []corebattle.CallbackCategory{corebattle.CategoryUntyped, category} {
 			rng := &damageGemDraws{t: t, draws: []float64{0}}
 			r, err := s.ApplyDamage(&incoming, corebattle.TargetEffect{TargetID: "self", Category: effectCategory, Payload: corebattle.CallbackPayload{Number: 100}, Arguments: []string{"1"}}, rng)

@@ -216,7 +216,7 @@ func TestExtension201GuardAndCursor(t *testing.T) {
 	if s.actor("enemy").Agility != 70 || s.actor("ally").Agility != ally || c.Cursor.ActorID != "enemy" {
 		t.Fatal(c.Cursor, s)
 	}
-	if c.Reset != nil || c.Defeat != nil {
+	if c.Defeat != nil {
 		t.Fatal("bound hooks must not outlive the operation")
 	}
 }

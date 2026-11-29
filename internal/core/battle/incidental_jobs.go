@@ -52,10 +52,9 @@ func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, r
 	defer s.ownTargetResources(&c.EffectContext)()
 	defer func() { c.Status.EffectContext = c.EffectContext }()
 	if id == "job-7-entry-5" || id == "job-9-entry-7" || id == "job-9-entry-9" {
-		previousReset, previousDefeat := c.Reset, c.Defeat
-		damage := s.nativeDamageContext(c.DamageContext, c.Status.Defeat, rng)
-		c.Reset, c.Defeat = damage.Reset, damage.Defeat
-		defer func() { c.Reset, c.Defeat = previousReset, previousDefeat }()
+		previousDefeat := c.Defeat
+		c.Defeat = boundDefeat(c.Status.Defeat)
+		defer func() { c.Defeat = previousDefeat }()
 	}
 	if symbol, category, chance := incidentalAreaStatus(id); symbol != "" {
 		c.Status.EffectContext = c.EffectContext

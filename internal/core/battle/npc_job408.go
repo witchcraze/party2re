@@ -49,7 +49,7 @@ func (s *LifetimeState) validateNPC408(f *CallbackContext, id string, rng random
 			return err
 		}
 		p := s.callbackCopy()
-		damage = p.nativeDamageContext(damage, f.Defeat, rng)
+		damage.Defeat = boundDefeat(f.Defeat)
 		for _, target := range f.EnemyIDs {
 			e := dualAgilityEffect(target, 400, CategoryUntyped, true)
 			if err := p.admitNPC405Hit(&damage, f.Defeat, e, 400, rng); err != nil {
@@ -64,7 +64,7 @@ func (s *LifetimeState) validateNPC408(f *CallbackContext, id string, rng random
 			hits++
 		}
 		p := s.callbackCopy()
-		damage = p.nativeDamageContext(damage, f.Defeat, rng)
+		damage.Defeat = boundDefeat(f.Defeat)
 		for range hits {
 			if err := p.admitNPC405Area(&damage, f.Defeat, dualAgilityEffect("", 180, CategoryBreath, true), rng); err != nil {
 				return err
@@ -97,11 +97,10 @@ func (s *LifetimeState) applyNPC408(f *CallbackContext, id string, rng random.Ge
 	damage := f.Damage
 	damage.TargetContext = f.TargetContext
 	previous := *damage
-	native := s.nativeDamageContext(*damage, f.Defeat, rng)
-	damage.Reset, damage.Defeat, damage.responseDefeat = native.Reset, native.Defeat, f.Defeat
+	damage.Defeat = boundDefeat(f.Defeat)
 	defer s.ownTargetResources(&damage.EffectContext)()
 	defer func() {
-		damage.Reset, damage.Defeat, damage.responseDefeat = previous.Reset, previous.Defeat, previous.responseDefeat
+		damage.Defeat = previous.Defeat
 	}()
 	wounded := npc408Wounded(s.actor(f.ActorID))
 	switch id {

@@ -36,8 +36,7 @@ func TestNPCOrderedWholeEntryAdmissionIsInert(t *testing.T) {
 			case "item110":
 				s.Actors[2].Gear.AccessoryID = "item-110"
 			}
-			c.Reset = func(string) error { t.Fatal("reset ran during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("defeat ran during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat ran during admission"); return nil })
 			if row.name == "missing-damage" {
 				c.Defeat = nil
 			}

@@ -159,10 +159,9 @@ func TestGuardianRestorationReflectionKillAndNormalReturn(t *testing.T) {
 	s, c, d := guardianFixture()
 	s.Actors[0].HP, s.Actors[0].Tension = 1, 6
 	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
-	defeated := ""
-	c.Defeat = func(id string) error { defeated = id; return nil }
+	c.Defeat = rewardedDefeat(c.TargetContext, func(id string) error { t.Fatal(id); return nil })
 	executeGuardian(t, &s, c, d, "job-18-entry-7", []string{"enemy"}, 0, 0, 0)
-	if defeated != "self" || s.Actors[0].HP != 0 || s.Actors[0].Tension != 6 || s.Actors[1].HP != 900 || s.Actors[2].HP != 271 || !s.SkillHistory["party"]["job-18-entry-7"] {
-		t.Fatal(defeated, s)
+	if s.Actors[0].HP != 0 || s.Actors[0].Tension != 6 || s.Actors[1].HP != 900 || s.Actors[2].HP != 271 || !s.SkillHistory["party"]["job-18-entry-7"] {
+		t.Fatal(s)
 	}
 }

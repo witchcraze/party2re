@@ -19,7 +19,7 @@ func TestAreaDamageInitialThresholdAndInvocationOrder(t *testing.T) {
 		{200, nil, []int{180, 153}},
 	} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		s.actor("self").ItemDefinitionIDs = tc.items
 		s.actor("enemy").HP = 1000
 		s.actor("dead_enemy").HP = 1000
@@ -43,7 +43,7 @@ func TestAreaDamageInitialThresholdAndInvocationOrder(t *testing.T) {
 	rng.done()
 	// A reflected defeat stops the loop; the later target gets no invocation.
 	s, c = damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("enemy").Temporary = TemporaryReflectMagic
 	s.actor("dead_enemy").HP = 1000
 	rng = &targetRNG{t: t, draws: []float64{0}}
@@ -56,7 +56,7 @@ func TestAreaDamageInitialThresholdAndInvocationOrder(t *testing.T) {
 
 func TestDamageReturnedTargetDefenseAndMinimumDraws(t *testing.T) {
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("enemy").Temporary = TemporaryCover
 	s.actor("dead_enemy").Temporary = TemporaryCovering
 	s.actor("dead_enemy").HP = 1000
@@ -70,7 +70,7 @@ func TestDamageReturnedTargetDefenseAndMinimumDraws(t *testing.T) {
 	rng.done()
 	// Confusion can select fallen: damage redirects to actor after counting.
 	s, c = damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("self").Status = StatusConfusion
 	rng = &targetRNG{t: t, draws: []float64{.8, .2, 0}}
 	r, err = s.ApplyDamage(&c, TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Number: 10}, Arguments: []string{"1"}}, rng)
@@ -87,7 +87,7 @@ func TestDamageGemConcreteFormulasAndTails(t *testing.T) {
 	} {
 		t.Run(fmt.Sprint(tc.id), func(t *testing.T) {
 			s, c := damageFixture()
-			admitDamage(&s, &c)
+			admitDamage(&c)
 			c.GuaranteedHit = true
 			s.actor("enemy").HP = 2000
 			rng := &targetRNG{t: t, draws: []float64{0}}
@@ -106,7 +106,7 @@ func TestDamageGemConcreteFormulasAndTails(t *testing.T) {
 	}
 	for _, id := range []int{6, 7, 8, 9} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		c.GuaranteedHit = true
 		s.actor("enemy").HP = 2000
 		hits := map[int]int{6: 3, 7: 7, 8: 2, 9: 2}[id]
@@ -135,7 +135,7 @@ func TestDamageGemConcreteFormulasAndTails(t *testing.T) {
 	}
 	// Drain's recovery uses the original capped power, not actual damage dealt.
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("enemy").HP = 2000
 	s.actor("enemy").Temporary = TemporaryDouble
 	rng := &targetRNG{t: t, draws: []float64{0, 0}}
@@ -183,7 +183,7 @@ func TestDamageWholeProducerAdmissionAndNoEffect(t *testing.T) {
 
 func TestDrainAdmissionIncludesSecondTargetResolution(t *testing.T) {
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("enemy").Temporary = TemporaryReflectMagic
 	s.actor("dead_enemy").HP = 100
 	s.actor("dead_enemy").Gear = nil
@@ -233,7 +233,7 @@ func TestAreaNoEffectDoesNotActivateConfusionOrRemoveSingleBlock(t *testing.T) {
 func TestDamageRecoilAndInterceptionSkippedTails(t *testing.T) {
 	for _, hp := range []int{999, 1000} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		c.GuaranteedHit = true
 		s.actor("self").HP = hp
 		s.actor("enemy").HP = 1000
@@ -249,7 +249,7 @@ func TestDamageRecoilAndInterceptionSkippedTails(t *testing.T) {
 		rng.done()
 	}
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	rng := &targetRNG{t: t, draws: []float64{.99}}
 	r, err := s.ApplyDamageGem(3, &c, "enemy", rng)
 	if err != nil || len(r) != 1 || c.End.ImmediateRiskCalls != 0 {
@@ -257,7 +257,7 @@ func TestDamageRecoilAndInterceptionSkippedTails(t *testing.T) {
 	}
 	rng.done()
 	s, c = damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	c.GuaranteedHit = true
 	s.actor("self").Temporary = TemporaryOneHitDefense
 	s.actor("enemy").HP = 1000
@@ -275,7 +275,7 @@ func TestExtension201CursorAfterDamage(t *testing.T) {
 	for _, cursor := range []string{"self", "ally", "fallen"} {
 		for _, mode := range []string{"damage", "block", "rejected", "redirected", "nested reset"} {
 			s, c := damageFixture()
-			admitDamage(&s, &c)
+			admitDamage(&c)
 			c.Cursor = TargetCursor{Source: "item150", ActorID: cursor}
 			s.actor("enemy").HP = 1000
 			s.actor(cursor).Gear = &BattleGearStats{WeaponWeight: 20, ArmorWeight: 10}
@@ -293,8 +293,10 @@ func TestExtension201CursorAfterDamage(t *testing.T) {
 				rng.draws = nil
 			case "nested reset":
 				s.actor("self").Abilities = []string{"seal_kuu"}
-				rng.draws = append(rng.draws, 0)
-				c.Reset = func(id string) error { c.Cursor = TargetCursor{Source: "item159", ActorID: "enemy"}; return nil }
+				// Item159's reset moves the shared cursor to the reset enemy.
+				s.actor("enemy").Gear.AccessoryID = "item-159"
+				rng.draws = append(rng.draws, 0, 1.0/3, .334, 0)
+				c.shareCursor = true
 			}
 			_, err := s.ApplyExtension201(&c, "enemy", rng)
 			if err != nil || s.actor("self").Agility > s.actor("self").BaseStats.Agility {
@@ -316,7 +318,7 @@ func TestExtension201CursorAfterDamage(t *testing.T) {
 	}
 	for _, cursor := range []TargetCursor{{Source: "submitted", ActorID: "enemy"}, {Source: "item150", ActorID: "missing"}} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		c.Cursor = cursor
 		before := reloadLifetime(t, s)
 		_, err := s.ApplyExtension201(&c, "enemy", &targetRNG{t: t})
@@ -334,7 +336,7 @@ func TestExtension201CursorAfterDamage(t *testing.T) {
 func TestDamageContinuationReloadMatches(t *testing.T) {
 	run := func(reload bool) (LifetimeState, DamageContext, int) {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		s.Fields.Default = "darkness"
 		s.actor("enemy").HP = 1000
 		rng := &targetRNG{t: t, draws: []float64{0, .5}}

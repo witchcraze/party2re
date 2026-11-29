@@ -18,7 +18,7 @@ func TestRangedRegistrationAndPureAdmission(t *testing.T) {
 		for _, entry := range corebattle.RangedEntries(job) {
 			t.Run(entry.ID, func(t *testing.T) {
 				s, c, d := rangedFixture()
-				c.Defeat = func(string) error { t.Fatal("admission executed damage hook"); return nil }
+				c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("admission executed damage hook"); return nil })
 				c.Status.Defeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 					t.Fatal("admission executed defeat hook")
 					return nil

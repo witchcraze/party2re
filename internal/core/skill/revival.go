@@ -42,13 +42,13 @@ func (d BattleDefinitions) RevivalInvocation(c *corebattle.RevivalContext, id st
 	context := func(frame *corebattle.CallbackContext) corebattle.RevivalContext {
 		child := *c
 		child.TargetContext = frame.TargetContext
-		if child.NativeDefeat != nil {
-			defeat := *child.NativeDefeat
+		if child.Defeat != nil {
+			defeat := *child.Defeat
 			defeat.TargetContext = frame.TargetContext
 			if frame.Defeat != nil {
 				defeat.Cursor = frame.Defeat.Cursor
 			}
-			child.NativeDefeat = &defeat
+			child.Defeat = &defeat
 		}
 		return child
 	}
@@ -79,8 +79,8 @@ func (d BattleDefinitions) RevivalInvocation(c *corebattle.RevivalContext, id st
 				frame.Arguments = frame.Arguments[1:]
 			}
 			frame.TargetContext = c.TargetContext
-			if c.NativeDefeat != nil {
-				frame.Defeat = c.NativeDefeat
+			if c.Defeat != nil {
+				frame.Defeat = c.Defeat
 			}
 			return err
 		},

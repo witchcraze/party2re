@@ -10,7 +10,7 @@ func TestNamedFieldCosmicSingleCounterAreaAndAntiReads(t *testing.T) {
 		{0, 0, 0, 108, []float64{0}}, {1, 0, 0, 205, []float64{0, 0, 0}}, {1, 1, 0, 108, []float64{0}}, {1, 0, 1, 205, []float64{0, 0, 0}},
 	} {
 		s, c := namedFieldFixture()
-		c.DamageContext = s.nativeDamageContext(c.DamageContext, c.Death, &targetRNG{t: t})
+		c.DamageContext.Defeat = c.Death
 		s.Fields = LifetimeFields{Default: "cosmic", AntiTurns: row.anti}
 		s.actor("enemy").HP = 1000
 		c.DamageCalls, c.AreaDamageCalls = row.count, row.area
@@ -31,7 +31,7 @@ func TestNamedFieldAntlionIndependentRollsAndZeroSkips(t *testing.T) {
 		{0, 0, StatusDofuu, 120}, {0, .5, StatusDofuu, 150}, {1.0 / 3, 0, "", 120}, {1.0 / 3, .5, "", 150},
 	} {
 		s, c := namedFieldFixture()
-		c.Defeat = func(string) error { return nil }
+		c.Defeat = nativeDefeatContext(c.TargetContext)
 		s.actor("enemy").HP = 1000
 		s.Fields.Default = "antlion"
 		rng := &targetRNG{t: t, draws: []float64{0, row.state, row.defense}}

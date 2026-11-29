@@ -42,7 +42,7 @@ func (s *LifetimeState) ValidateJobAssets(c *JobAssetContext, id string, rng ran
 	child.ActorNPC = p.actor(c.ActorID).NPC
 	child.Arguments = append([]string(nil), c.Arguments...)
 	if child.DefeatContext != nil {
-		child.DamageContext = p.nativeDamageContext(child.DamageContext, child.DefeatContext, rng)
+		child.DamageContext.Defeat = boundDefeat(child.DefeatContext)
 	}
 	power := child.power(p.actor(c.ActorID), id)
 	e := dualAgilityEffect(child.shift(), power, CategoryPhysical, false)

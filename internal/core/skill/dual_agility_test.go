@@ -13,7 +13,7 @@ func dualAgilityFixture() (corebattle.LifetimeState, *corebattle.DualAgilityCont
 		{Participant: corebattle.Participant{ID: "enemy", TeamID: "enemy", HP: 1000, MaxHP: 1000, Gear: &corebattle.BattleGearStats{}}, Tension: 1},
 		{Participant: corebattle.Participant{ID: "fallen", TeamID: "party", Gear: &corebattle.BattleGearStats{}}, Hit: 99, Tension: 1},
 	}}
-	c := &corebattle.DualAgilityContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self", "fallen"}, EnemyIDs: []string{"enemy"}}}, GuaranteedHit: true, Defeat: func(string) error { return nil }}}
+	c := &corebattle.DualAgilityContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self", "fallen"}, EnemyIDs: []string{"enemy"}}}, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{})}}
 	d := BattleDefinitions{}
 	d.RegisterDualAgility(c)
 	return s, c, d

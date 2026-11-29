@@ -87,13 +87,7 @@ func TestNormalRunTreasureProjectCombatStatsAndReconcile(t *testing.T) {
 	defeat := corebattle.DefeatContext{EquipmentResetContext: reset, Rewards: rewards}
 	damage := corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: frame, RequesterLevel: &level},
-		Defeat: func(id string) error {
-			_, err := state.ApplyDefeat(&defeat, id, &fixedRNG{})
-			return err
-		},
-		Reset: func(id string) error {
-			return state.ApplyEquipmentReset(&reset, id, &fixedRNG{})
-		},
+		Defeat:        &defeat,
 	}
 	res, err := state.ApplyDamage(&damage, corebattle.TargetEffect{
 		TargetID: "box-1",
@@ -139,13 +133,7 @@ func TestNormalRunTreasureProjectCombatStatsAndReconcile(t *testing.T) {
 	reloadedDefeat := corebattle.DefeatContext{EquipmentResetContext: reloadedReset, Rewards: reloadedRewards}
 	reloadedDmg := corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: reloadedFrame, RequesterLevel: &level},
-		Defeat: func(id string) error {
-			_, err := reloadedState.ApplyDefeat(&reloadedDefeat, id, &fixedRNG{})
-			return err
-		},
-		Reset: func(id string) error {
-			return reloadedState.ApplyEquipmentReset(&reloadedReset, id, &fixedRNG{})
-		},
+		Defeat:        &reloadedDefeat,
 	}
 	var defs skill.BattleDefinitions
 	defs.RegisterPlayerCallbacks(skill.PlayerCallbackContexts{BaseGuard: &corebattle.BaseGuardContext{DamageContext: reloadedDmg}}, 1)

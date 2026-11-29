@@ -56,7 +56,7 @@ func TestDamageDirectNormalAndResolvedDefense(t *testing.T) {
 		for _, normal := range []bool{false, true} {
 			s, c := damageFixture()
 			c.GuaranteedHit = true
-			c.Defeat = func(string) error { return nil }
+			admitDamage(&c)
 			s.actor("enemy").HP = 1000
 			s.actor("enemy").Defense = 100
 			s.actor("enemy").Gear.ArmorDefense = 20

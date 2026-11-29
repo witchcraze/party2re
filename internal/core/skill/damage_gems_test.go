@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 type damageGemDraws struct {
@@ -33,14 +32,7 @@ func damageGemRegistryFixture() (corebattle.LifetimeState, corebattle.DamageCont
 	s.Actors[0].HP, s.Actors[0].MaxHP, s.Actors[0].MP, s.Actors[0].CMP = 100, 100, 80, 90
 	s.Actors[0].Attack = 100
 	c := rc.DamageContext
-	c.Defeat = func(id string) error {
-		for i := range s.Actors {
-			if s.Actors[i].ID == id {
-				s.Actors[i].HP = 0
-			}
-		}
-		return nil
-	}
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	return s, c, d
 }
 
@@ -188,16 +180,10 @@ func TestDamageGemRepeatAndReloadPreserveFactsWithoutReplaying(t *testing.T) {
 func TestDamageGemSacrificeUsesSharedAutomaticRevival(t *testing.T) {
 	s, c, d := damageGemRegistryFixture()
 	s.Actors[0].Temporary = corebattle.TemporaryRevival
-	c.Defeat = func(id string) error {
-		result, err := s.ApplyAutomaticRevival(&corebattle.AutomaticRevivalContext{TargetContext: c.TargetContext, Reset: func(string) error { s.Actors[0].ResetEffects(corebattle.LifetimeReset{}); return nil }}, id, random.NewDeterministic(1))
-		if err != nil || !result.Prevented {
-			t.Fatal(result, err)
-		}
-		return err
-	}
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	d.RegisterDamageGems(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if err := d.Invocations.Entries["gem_kamikaze_sky"].Execute(&s, &frame, &damageGemDraws{t: t, draws: []float64{0}}); err != nil || s.Actors[0].HP <= 0 || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
+	if err := d.Invocations.Entries["gem_kamikaze_sky"].Execute(&s, &frame, &damageGemDraws{t: t, draws: []float64{0, 0}}); err != nil || s.Actors[0].HP <= 0 || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
 		t.Fatal(s, err)
 	}
 }

@@ -35,7 +35,7 @@ func TestBaseGuardReloadContinuesFrozenFactsWithoutReplay(t *testing.T) {
 	}
 	resumed := &corebattle.BaseGuardContext{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, RequesterLevel: &loaded.Level, AdditionalEffect: loaded.AdditionalEffect},
-		Cursor:        loaded.Cursor, End: loaded.End, GuaranteedHit: true, Defeat: func(string) error { return nil },
+		Cursor:        loaded.Cursor, End: loaded.End, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{}),
 	}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterBaseGuard(resumed)

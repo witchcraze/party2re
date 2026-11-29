@@ -117,7 +117,7 @@ func TestRitualDanceCompleteIndirectTablesAndResourceWrappers(t *testing.T) {
 func TestRitualDanceIndirectRestoresInternalMPDecrease(t *testing.T) {
 	s, c, d := ritualDanceFixture()
 	s.Actors[2].MaxHP = 101
-	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: func(string) error { s.Actors[0].HP = 0; return nil }}
+	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: nativeDefeatContext(c.TargetContext)}
 	d.RegisterRevivals(revival)
 	for job := 1; job <= 87; job++ {
 		if job != 75 && job != 76 {

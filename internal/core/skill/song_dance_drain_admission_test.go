@@ -23,7 +23,7 @@ func TestSongDanceDrainRegistrationAndPureAdmission(t *testing.T) {
 				t.Fatal(err)
 			}
 			original, gear := f, *s.Actors[1].Gear
-			c.Defeat = func(string) error { t.Fatal("admission executed damage hook"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("admission executed damage hook"); return nil })
 			c.Status.Defeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 				t.Fatal("admission executed defeat hook")
 				return nil
@@ -53,7 +53,7 @@ func TestSongDanceDrainRegistrationAndPureAdmission(t *testing.T) {
 		}
 	}
 	// Registration preserves the separately owned sacrifice regardless of order.
-	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: func(string) error { return nil }}
+	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: nativeDefeatContext(corebattle.TargetContext{})}
 	d.RegisterRevivals(revival)
 	d.RegisterSongDanceDrain(c)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
@@ -176,7 +176,7 @@ func TestSongDanceDrainDelegatedCostsAndCompletePools(t *testing.T) {
 	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal("missing14.4 must reject entire pool", err)
 	}
-	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: func(string) error { return nil }}
+	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: nativeDefeatContext(corebattle.TargetContext{})}
 	d.RegisterRevivals(revival)
 	executeSongDance(t, &s, c, d, "tool", []string{"enemy"}, .3) // Select stance14.2.
 	if s.Actors[0].MP != 80 || s.Actors[0].Temporary != corebattle.TemporaryDeflect {

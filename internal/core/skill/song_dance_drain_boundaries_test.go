@@ -155,12 +155,7 @@ func TestSongDanceDrainDanceOrderAndDeath(t *testing.T) {
 	s, c, d := songDanceFixture()
 	s.Actors[0].HP, s.Actors[0].Status = 1, corebattle.StatusConfusion
 	// Confusion selects the caster; first damage kills them before later hits.
-	c.Defeat = func(id string) error {
-		if id != "self" {
-			t.Fatal(id)
-		}
-		return nil
-	}
+	c.Defeat = rewardedDefeat(c.TargetContext, func(id string) error { t.Fatal(id); return nil })
 	executeSongDance(t, &s, c, d, "job-14-entry-5", nil, .99, 0, 0)
 	if s.Actors[0].HP != 0 || c.DamageCalls != 1 || s.Actors[1].HP != 900 {
 		t.Fatal(s, c)

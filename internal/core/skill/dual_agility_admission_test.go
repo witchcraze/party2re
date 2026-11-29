@@ -18,8 +18,7 @@ func TestDualAgilityWholeActionAdmissionIsInert(t *testing.T) {
 		// recipient still needs complete gear, after the first defense expires.
 		s.Actors[0].Gear = nil
 		s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
-		c.Reset = func(string) error { t.Fatal("validation ran reset"); return nil }
-		c.Defeat = func(string) error { t.Fatal("validation ran defeat"); return nil }
+		c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("validation ran defeat"); return nil })
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "enemy", "enemy"}}
 		gear, args, party := s.Actors[1].Gear, frame.Arguments, frame.PartyIDs
 		before, err := json.Marshal(s)

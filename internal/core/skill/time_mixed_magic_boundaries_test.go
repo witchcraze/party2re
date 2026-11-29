@@ -23,11 +23,11 @@ func TestTimeMixedMagicEveryPositionMagicSealBoundary(t *testing.T) {
 				draws = []float64{.99, .99}
 			}
 			executeTimeMagic(t, &s, c, d, id, []string{"enemy"}, draws...)
-			wantHP := 500
+			wantHP, wantStatus := 500, corebattle.StatusMagicSeal
 			if id == "job-31-entry-0" {
-				wantHP = 0
+				wantHP, wantStatus = 0, "" // The caster's defeat resets its status.
 			}
-			if s.Actors[0].HP != wantHP || s.Actors[1].HP != 900 || s.Actors[0].Status != corebattle.StatusMagicSeal || c.DamageCalls != 0 || c.HealCalls != 0 {
+			if s.Actors[0].HP != wantHP || s.Actors[1].HP != 900 || s.Actors[0].Status != wantStatus || c.DamageCalls != 0 || c.HealCalls != 0 {
 				t.Fatal(s, c)
 			}
 			if (s.Actors[0].Temporary == corebattle.TemporaryReduceMagic) != (id == "job-31-entry-3") {
@@ -53,10 +53,17 @@ func TestTimeMixedMagicRouletteRawRosterAndBoundaries(t *testing.T) {
 			// Raw roulette bypasses normal targeting, item195, reflection and NPC immunity.
 			s.Actors[0].Status, c.Item195Activated = corebattle.StatusConfusion, true
 			s.Actors[1].NPC, s.Actors[1].Temporary = true, corebattle.TemporaryReflectMagic
-			defeated := ""
-			c.Defeat = func(id string) error { defeated = id; return nil }
 			executeTimeMagic(t, &s, c, d, "job-31-entry-1", []string{"ignored"}, row.draw)
-			if defeated != row.want || c.DamageCalls != 0 || s.Actors[0].Status != corebattle.StatusConfusion {
+			defeated, status := "", corebattle.StatusConfusion
+			for _, a := range s.Actors[:2] {
+				if a.HP == 0 {
+					defeated = a.ID
+				}
+			}
+			if defeated == "self" {
+				status = "" // The caster's defeat resets its status.
+			}
+			if defeated != row.want || c.DamageCalls != 0 || s.Actors[0].Status != status {
 				t.Fatal(defeated, row, s)
 			}
 		})

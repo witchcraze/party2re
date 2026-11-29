@@ -29,8 +29,7 @@ func TestRecoilDarkAdmissionPurity(t *testing.T) {
 					t.Fatal("reward Apply during admission")
 					return nil
 				}
-				c.Defeat = func(string) error { t.Fatal("external defeat during admission"); return nil }
-				c.Reset = func(string) error { t.Fatal("external reset during admission"); return nil }
+				c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("external defeat during admission"); return nil })
 				frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 				before, err := json.Marshal(s)
 				if err != nil {

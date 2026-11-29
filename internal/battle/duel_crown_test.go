@@ -36,7 +36,7 @@ func TestDuelCrownUsesReloadedAdapterFacts(t *testing.T) {
 	if loaded.Actors[0].Jobs.JobID != "job-74" || loaded.Actors[0].Jobs.SP != 150 || loaded.Actors[0].Gear == nil || loaded.Actors[0].BaseStats.Attack != 100 {
 		t.Fatal(loaded)
 	}
-	c := &corebattle.DuelCrownContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}}, GuaranteedHit: true, Defeat: func(string) error { return nil }}}
+	c := &corebattle.DuelCrownContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}}, GuaranteedHit: true, Defeat: acceptingDefeat(nil)}}
 	d := skill.BattleDefinitions{}
 	d.RegisterDuelCrown(c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}

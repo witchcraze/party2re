@@ -2,25 +2,41 @@ package battle
 
 import "github.com/witchcraze/party2re/internal/core/random"
 
-// validateSacrificeDefeat checks the self-defeat that follows full party
-// healing against its owner hooks without executing them.
-func (s *LifetimeState) validateSacrificeDefeat(c *RevivalContext) error {
-	if err := s.validateTargetContext(c.TargetContext, random.Default()); err != nil {
-		return err
+// validateSacrificeDefeat checks the self-defeat that follows each reachable
+// restoration against its owner hooks without executing them. Death-sacrifice
+// checks the entry state; its area deaths are admitted by their own owner.
+func (s *LifetimeState) validateSacrificeDefeat(c *RevivalContext, mode string, e TargetEffect) error {
+	if c.Defeat == nil {
+		return ErrUnsupportedEffect
 	}
-	for _, a := range s.Actors {
-		if a.MaxHP < 0 || a.MaxHP > 1e12 || a.MaxMP < 0 || a.MaxMP > 1e12 || a.MP < 0 || a.MP > 1e12 {
-			return ErrInvalidParticipant
+	var states []LifetimeState
+	switch mode {
+	case "sacrifice":
+		p := s.callbackCopy()
+		for _, target := range c.PartyIDs {
+			if target != c.ActorID {
+				p.actor(target).HP = p.actor(target).MaxHP
+			}
+		}
+		states = append(states, p)
+	case "last":
+		for _, candidate := range s.partyTargetCandidates(c.TargetContext, e, nil) {
+			if candidate.TargetID != c.ActorID {
+				p := s.callbackCopy()
+				t := p.actor(candidate.TargetID)
+				t.HP, t.MP = t.MaxHP, t.MaxMP
+				states = append(states, p)
+			}
+		}
+	default:
+		states = append(states, s.callbackCopy())
+	}
+	for _, p := range states {
+		defeat := *c.Defeat
+		defeat.TargetContext = c.TargetContext
+		if _, err := p.projectDefeatBranches(&defeat, c.ActorID, random.Default(), map[string]bool{}, true); err != nil {
+			return err
 		}
 	}
-	p := s.callbackCopy()
-	for _, target := range c.PartyIDs {
-		if target != c.ActorID {
-			p.actor(target).HP = p.actor(target).MaxHP
-		}
-	}
-	defeat := *c.NativeDefeat
-	defeat.TargetContext = c.TargetContext
-	_, err := p.projectDefeatBranches(&defeat, c.ActorID, random.Default(), map[string]bool{}, true)
-	return err
+	return nil
 }

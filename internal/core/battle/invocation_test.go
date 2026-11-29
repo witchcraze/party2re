@@ -143,7 +143,7 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 		}
 		sharedDefeat := &DefeatContext{EquipmentResetContext: EquipmentResetContext{TargetContext: c.TargetContext}}
 		c.Defeat = sharedDefeat
-		c.Damage = &DamageContext{EffectContext: EffectContext{TargetContext: c.TargetContext}, responseDefeat: sharedDefeat}
+		c.Damage = &DamageContext{EffectContext: EffectContext{TargetContext: c.TargetContext}, Defeat: sharedDefeat}
 		c.Status = &StatusContext{EffectContext: EffectContext{TargetContext: c.TargetContext}, Defeat: sharedDefeat}
 		c.Inspection = map[string]InspectionContent{"a": {Empty: true}}
 		d.Entries["debit-and-swap"] = CallbackDefinition{
@@ -165,7 +165,7 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 				replacementDefeat := *frame.Defeat
 				replacementDefeat.Cursor = TargetCursor{ActorID: "other"}
 				frame.Status.Defeat = &replacementDefeat
-				frame.Damage.responseDefeat = &replacementDefeat
+				frame.Damage.Defeat = &replacementDefeat
 				frame.Inspection["b"] = InspectionContent{Empty: true}
 				return nil
 			},
@@ -206,19 +206,19 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 	if origDamage.DamageCalls != 0 || origStatus.HealCalls != 0 || origDefeat.Cursor.ActorID != "" {
 		t.Fatalf("context pointers leaked: %+v %+v %+v", origDamage, origStatus, origDefeat)
 	}
-	if origDamage.responseDefeat != origDefeat || origStatus.Defeat != origDefeat || c.Damage != origDamage || c.Status != origStatus || c.Defeat != origDefeat {
-		t.Fatalf("Defeat sharing broke on restore: dmg=%p status=%p defeat=%p", origDamage.responseDefeat, origStatus.Defeat, origDefeat)
+	if origDamage.Defeat != origDefeat || origStatus.Defeat != origDefeat || c.Damage != origDamage || c.Status != origStatus || c.Defeat != origDefeat {
+		t.Fatalf("Defeat sharing broke on restore: dmg=%p status=%p defeat=%p", origDamage.Defeat, origStatus.Defeat, origDefeat)
 	}
 	if len(origBans) != 1 || origBans["existing"] != 1 || origStoredHist["party"]["item-170"] || origStoredInner["item-170"] || !origStoredInner["item-001"] || origSkillInner["item-170"] || !origSkillInner["prior"] || len(origInspection) != 1 {
 		t.Fatalf("maps leaked: bans=%v stored=%v innerStored=%v innerSkill=%v insp=%v", origBans, origStoredHist, origStoredInner, origSkillInner, origInspection)
 	}
 
-	// Independent non-shared Status.Defeat / Damage.responseDefeat referents also restore.
+	// Independent non-shared Status.Defeat / Damage.Defeat referents also restore.
 	s, c, d, _, _, _, origDamage, origStatus, origDefeat, _ = setup()
 	statusDefeat := &DefeatContext{EquipmentResetContext: EquipmentResetContext{TargetContext: c.TargetContext, Cursor: TargetCursor{ActorID: "status-orig"}}}
 	respDefeat := &DefeatContext{EquipmentResetContext: EquipmentResetContext{TargetContext: c.TargetContext, Cursor: TargetCursor{ActorID: "resp-orig"}}}
 	c.Status.Defeat = statusDefeat
-	c.Damage.responseDefeat = respDefeat
+	c.Damage.Defeat = respDefeat
 	d.Entries["mutate-independent-defeats"] = CallbackDefinition{
 		Validate: func(*LifetimeState, *CallbackContext) error { return nil },
 		Execute: func(state *LifetimeState, frame *CallbackContext, _ random.Generator) error {
@@ -226,14 +226,14 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 			frame.Assets.Wallet -= 30
 			frame.Defeat.Cursor = TargetCursor{ActorID: "mutated-defeat"}
 			frame.Status.Defeat.Cursor = TargetCursor{ActorID: "mutated-status-defeat"}
-			frame.Damage.responseDefeat.Cursor = TargetCursor{ActorID: "mutated-resp-defeat"}
+			frame.Damage.Defeat.Cursor = TargetCursor{ActorID: "mutated-resp-defeat"}
 			return nil
 		},
 	}
 	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "mutate-independent-defeats"}, {Kind: "entry", EntryID: "reject-if-debited"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatalf("err = %v, want ErrUnsupportedEffect", err)
 	}
-	if origDefeat.Cursor.ActorID != "" || statusDefeat.Cursor.ActorID != "status-orig" || respDefeat.Cursor.ActorID != "resp-orig" || origStatus.Defeat != statusDefeat || origDamage.responseDefeat != respDefeat {
+	if origDefeat.Cursor.ActorID != "" || statusDefeat.Cursor.ActorID != "status-orig" || respDefeat.Cursor.ActorID != "resp-orig" || origStatus.Defeat != statusDefeat || origDamage.Defeat != respDefeat {
 		t.Fatalf("independent defeat referents leaked: defeat=%+v status=%+v resp=%+v", origDefeat.Cursor, statusDefeat.Cursor, respDefeat.Cursor)
 	}
 

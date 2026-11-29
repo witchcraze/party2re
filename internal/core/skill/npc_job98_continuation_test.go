@@ -42,7 +42,7 @@ func TestNPC98ResetFrozenReloadWithoutCallbackReplay(t *testing.T) {
 	}
 	resumed := &corebattle.NPCJob98Context{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, ActorNPC: true},
-		Defeat:        func(string) error { t.Fatal("reset must not defeat"); return nil },
+		Defeat:        rewardedDefeat(corebattle.TargetContext{}, func(string) error { t.Fatal("reset must not defeat"); return nil }),
 	}, EquipmentReset: &corebattle.EquipmentResetContext{Seals: &loaded.Seals}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterNPCJob98(resumed)

@@ -33,7 +33,7 @@ func TestCounterResetReloadContinuesWithoutReplay(t *testing.T) {
 	}
 	resumed := &corebattle.CounterResetContext{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, AreaDamageCalls: loaded.AreaDamageCalls, RequesterLevel: &loaded.RequesterLevel, AdditionalEffect: true},
-		Cursor:        loaded.Cursor, GuaranteedHit: true, Defeat: func(string) error { return nil },
+		Cursor:        loaded.Cursor, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{}),
 	}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterCounterReset(resumed)
@@ -80,11 +80,7 @@ func TestCounterResetOrderedDamageChangesLaterEligibility(t *testing.T) {
 	s.Actors[0].HP, s.Actors[0].Temporary = 1, corebattle.TemporaryRevival
 	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
 	rng := &damageGemDraws{t: t, draws: []float64{0, 0, 0, 0, 0}}
-	c.Defeat = func(id string) error {
-		c.StatusDefeat.TargetContext = c.TargetContext
-		_, err := s.ApplyDefeat(c.StatusDefeat, id, rng)
-		return err
-	}
+	c.Defeat = c.StatusDefeat
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	ops, err := d.InvocationAction(&s, &f, []string{"job-35-entry-6"}, noArithmeticDraws{t})
 	if err != nil {

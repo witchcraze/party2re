@@ -8,8 +8,8 @@ import (
 
 // ArithmeticContext is operation-local. Discovered is the caller's complete,
 // ordered admitted name list, including unsupported descendants for gating.
-// Defeat must already admit the complete ordered defeat/drop/reset closure;
-// nil leaves reachable defeats unsupported. It shares the damage owner's hook.
+// Defeat is the operation's defeat owner, shared with damage; nil leaves
+// reachable defeats unsupported.
 // Divisor lasts for one command, never a saved turn.
 // NameKey maps a submitted child name into Discovered's name space; nil
 // compares the names directly.
@@ -19,7 +19,7 @@ type ArithmeticContext struct {
 	Discovered    []ArithmeticEntry
 	NameKey       func(string) string
 	Divisor       int
-	Defeat        func(string) error
+	Defeat        *DefeatContext
 }
 
 type ArithmeticResult struct {
@@ -212,7 +212,8 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 			applyArithmeticValue(a, callback)
 		}
 		if a.HP == 0 && (callback == "job-31-death" || callback == "job-72-death" || callback == "job-72-damage") {
-			if err := c.Defeat(targetID); err != nil {
+			c.Defeat.TargetContext = c.TargetContext
+			if _, err := s.ApplyDefeat(c.Defeat, targetID, rng); err != nil {
 				return r, err
 			}
 			a = s.actor(targetID)

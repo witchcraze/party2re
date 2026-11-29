@@ -166,7 +166,7 @@ type contextSnapshot struct {
 	origAssets       *JobAssets
 	origAssetsHeld   *string
 	origDamage       *DamageContext
-	origRespDefeat   *DefeatContext
+	origDamageDefeat *DefeatContext
 	origStatus       *StatusContext
 	origStatusDefeat *DefeatContext
 	origDefeat       *DefeatContext
@@ -183,9 +183,9 @@ func snapshotContext(c *CallbackContext) contextSnapshot {
 	if c.Assets != nil {
 		origAssetsHeld = c.Assets.HeldToolID
 	}
-	var origRespDefeat, origStatusDefeat *DefeatContext
+	var origDamageDefeat, origStatusDefeat *DefeatContext
 	if c.Damage != nil {
-		origRespDefeat = c.Damage.responseDefeat
+		origDamageDefeat = c.Damage.Defeat
 	}
 	if c.Status != nil {
 		origStatusDefeat = c.Status.Defeat
@@ -195,7 +195,7 @@ func snapshotContext(c *CallbackContext) contextSnapshot {
 		origAssets:       c.Assets,
 		origAssetsHeld:   origAssetsHeld,
 		origDamage:       c.Damage,
-		origRespDefeat:   origRespDefeat,
+		origDamageDefeat: origDamageDefeat,
 		origStatus:       c.Status,
 		origStatusDefeat: origStatusDefeat,
 		origDefeat:       c.Defeat,
@@ -223,8 +223,8 @@ func (snap contextSnapshot) restorePointers() {
 	if snap.origStatusDefeat != nil && snap.origStatusDefeat != snap.origDefeat && saved.Status != nil && saved.Status.Defeat != nil {
 		*snap.origStatusDefeat = *saved.Status.Defeat
 	}
-	if snap.origRespDefeat != nil && snap.origRespDefeat != snap.origDefeat && snap.origRespDefeat != snap.origStatusDefeat && saved.Damage != nil && saved.Damage.responseDefeat != nil {
-		*snap.origRespDefeat = *saved.Damage.responseDefeat
+	if snap.origDamageDefeat != nil && snap.origDamageDefeat != snap.origDefeat && snap.origDamageDefeat != snap.origStatusDefeat && saved.Damage != nil && saved.Damage.Defeat != nil {
+		*snap.origDamageDefeat = *saved.Damage.Defeat
 	}
 	if snap.origStatus != nil && saved.Status != nil {
 		*snap.origStatus = *saved.Status
@@ -232,7 +232,7 @@ func (snap contextSnapshot) restorePointers() {
 	}
 	if snap.origDamage != nil && saved.Damage != nil {
 		*snap.origDamage = *saved.Damage
-		snap.origDamage.responseDefeat = snap.origRespDefeat
+		snap.origDamage.Defeat = snap.origDamageDefeat
 	}
 }
 

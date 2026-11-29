@@ -28,7 +28,8 @@ func (s *LifetimeState) ValidateNPCJob407(c *RosterContext, id string, rng rando
 		return err
 	}
 	p, child := s.callbackCopy(), *c
-	damage := p.nativeDamageContext(child.DamageContext, child.Death, rng)
+	damage := child.DamageContext
+	damage.Defeat = boundDefeat(child.Death)
 	switch id {
 	case "npc-job-407-position-0", "npc-job-407-position-1":
 		return p.validateNPC407Roster(&child, rng)
@@ -59,13 +60,10 @@ func (s *LifetimeState) ApplyNPCJob407(c *RosterContext, id string, rng random.G
 	if err := s.ValidateNPCJob407(c, id, rng); err != nil {
 		return err
 	}
-	previous := c.DamageContext
-	native := s.nativeDamageContext(c.DamageContext, c.Death, rng)
-	c.Reset, c.Defeat = native.Reset, native.Defeat
+	previous := c.Defeat
+	c.Defeat = boundDefeat(c.Death)
 	defer s.ownTargetResources(&c.EffectContext)()
-	defer func() {
-		c.Reset, c.Defeat = previous.Reset, previous.Defeat
-	}()
+	defer func() { c.Defeat = previous }()
 	switch id {
 	case "npc-job-407-position-0", "npc-job-407-position-1":
 		return s.applyNPC407Roster(c, rng)

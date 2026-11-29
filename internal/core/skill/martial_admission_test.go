@@ -17,8 +17,7 @@ func TestMartialWholeActionAdmissionIsInert(t *testing.T) {
 				c.ToolCategory.Source = "unknown"
 			}
 			s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
-			c.Reset = func(string) error { t.Fatal("admission ran reset"); return nil }
-			c.Defeat = func(string) error { t.Fatal("admission ran defeat"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("admission ran defeat"); return nil })
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "enemy"}}
 			c.Arguments = []string{"frozen"}
 			gear, args, party := s.Actors[1].Gear, frame.Arguments, frame.PartyIDs

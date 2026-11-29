@@ -69,20 +69,13 @@ func TestSacrificeFirstAndSecondDefeatShareAutomaticRevival(t *testing.T) {
 			a.ItemDefinitionIDs = []string{"item-193"}
 		}
 		var order []string
-		reset := func(id string) error { s.actor(id).ResetEffects(LifetimeReset{}); return nil }
-		c.Defeat = func(id string) error {
-			order = append(order, "defeat")
-			r, err := s.ApplyAutomaticRevival(&AutomaticRevivalContext{TargetContext: c.TargetContext, Reset: reset}, id, &targetRNG{t: t})
-			if err != nil || r.Prevented {
-				return err
-			}
-			s.actor(id).HP = 0
-			return reset(id)
-		}
+		c.Defeat = nativeDefeatContext(c.TargetContext)
 		c.Deaths = &RevivalDeathCallbacks{
 			Validate: func(*LifetimeState, TargetContext, CallbackCategory, float64) error { return nil },
-			Execute: func(_ *LifetimeState, _ TargetContext, _ CallbackCategory, _ float64, _ random.Generator) error {
-				return c.Defeat("self")
+			Execute: func(s *LifetimeState, _ TargetContext, _ CallbackCategory, _ float64, _ random.Generator) error {
+				order = append(order, "deaths")
+				_, err := s.ApplyDefeat(c.Defeat, "self", &targetRNG{t: t})
+				return err
 			},
 		}
 		if _, err := s.ApplyRevival(&c, "job-7-entry-8", "", &targetRNG{t: t}); err != nil {
@@ -92,7 +85,7 @@ func TestSacrificeFirstAndSecondDefeatShareAutomaticRevival(t *testing.T) {
 		if ability == "amulet" {
 			wantHP = 0
 		}
-		if !reflect.DeepEqual(order, []string{"defeat", "defeat"}) || a.HP != wantHP || a.MP != 1 {
+		if !reflect.DeepEqual(order, []string{"deaths"}) || a.HP != wantHP || a.MP != 1 {
 			t.Fatal(s, order)
 		}
 		if ability == "amulet" && len(a.ConsumedItems) != 1 {
@@ -104,10 +97,14 @@ func TestSacrificeFirstAndSecondDefeatShareAutomaticRevival(t *testing.T) {
 func TestRevivalClosureErrorsStopBeforeFinalMPWrite(t *testing.T) {
 	failure := errors.New("defeat failed")
 	s, c := revivalFixture()
-	c.Defeat = func(string) error { return failure }
-	if _, err := s.ApplyRevival(&c, "gem_sacrifice_soul", "", &targetRNG{t: t}); !errors.Is(err, failure) || s.actor("self").MP != 3 {
+	// Self-defeat skips rewards; its equipment reset lacks the requester level.
+	attack := 10
+	s.actor("self").Gear.WeaponID, s.actor("self").Gear.WeaponAttack = "weapon-69", &attack
+	c.Defeat = nativeDefeatContext(c.TargetContext)
+	if _, err := s.ApplyRevival(&c, "gem_sacrifice_soul", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || s.actor("self").MP != 3 {
 		t.Fatal(s, err)
 	}
+	s.actor("self").Gear.WeaponID = ""
 	c.Deaths = &RevivalDeathCallbacks{
 		Validate: func(*LifetimeState, TargetContext, CallbackCategory, float64) error { return failure },
 		Execute: func(*LifetimeState, TargetContext, CallbackCategory, float64, random.Generator) error {

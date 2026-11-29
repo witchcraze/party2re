@@ -213,20 +213,9 @@ func TestSacrificeAdmissionAndOrder(t *testing.T) {
 				t.Fatal("missing closure admitted", err)
 			}
 			var order []string
-			c.Defeat = func(target string) error {
-				order = append(order, "defeat")
-				if target != "self" || s.actor(target).HP != 100 {
-					t.Fatal("sacrifice pre-cleared HP", s)
-				}
-				if id != "job-7-entry-8" && s.actor("ally").HP != 101 {
-					t.Fatal("defeat before restoration", s)
-				}
-				if id == "job-50-entry-6" && s.actor("ally").MP != 100 {
-					t.Fatal(s)
-				}
-				s.actor(target).HP, s.actor(target).MP = 20, 50 // automatic revival protection
-				return nil
-			}
+			// Pharaoh's automatic revival protects the sacrifice; the final MP write follows.
+			s.actor("self").Abilities, s.actor("self").MP = []string{"pharaoh"}, 100
+			c.Defeat = nativeDefeatContext(c.TargetContext)
 			c.Deaths = &RevivalDeathCallbacks{
 				Validate: func(_ *LifetimeState, _ TargetContext, category CallbackCategory, chance float64) error {
 					if category != CategoryUntyped || chance != 60 {
@@ -246,10 +235,11 @@ func TestSacrificeAdmissionAndOrder(t *testing.T) {
 			if id == "gem_sacrifice_soul" {
 				wantMP = 0
 			}
-			if s.actor("self").HP != 20 || s.actor("self").MP != wantMP || order[len(order)-1] != "defeat" {
+			restored := id == "job-7-entry-8" || s.actor("ally").HP == 101 && (id != "job-50-entry-6" || s.actor("ally").MP == 100)
+			if s.actor("self").HP != 101 || s.actor("self").MP != wantMP || !restored {
 				t.Fatal(s, order)
 			}
-			if id == "job-7-entry-8" && !reflect.DeepEqual(order, []string{"deaths", "defeat"}) {
+			if id == "job-7-entry-8" && !reflect.DeepEqual(order, []string{"deaths"}) {
 				t.Fatal(order)
 			}
 		})

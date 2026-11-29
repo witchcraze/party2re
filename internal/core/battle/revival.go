@@ -2,16 +2,13 @@ package battle
 
 import "github.com/witchcraze/party2re/internal/core/random"
 
-// RevivalContext shares the fully admitted defeat closure with damage. Defeat
+// RevivalContext shares the defeat owner with damage. A sacrifice's defeat
 // includes automatic revival, reset and rewards, even for a living sacrifice.
 // Missing owners retain whole-entry gates; no fallback damage/reset is invented.
 type RevivalContext struct {
 	TargetContext
-	Defeat func(string) error
-	// NativeDefeat binds gem66's native closure for validation, projection and
-	// execution. Other sacrifice bodies retain their existing Defeat owner.
-	NativeDefeat *DefeatContext
-	Deaths       *RevivalDeathCallbacks
+	Defeat *DefeatContext
+	Deaths *RevivalDeathCallbacks
 }
 
 // RevivalDeathCallbacks is the status owner's complete area instant-death
@@ -83,12 +80,9 @@ func (s *LifetimeState) ValidateRevival(c *RevivalContext, id, targetID string, 
 		}
 	}
 	if b.mode == "sacrifice" || b.mode == "death-sacrifice" || b.mode == "last" {
-		if c.Defeat == nil && !(id == "gem_sacrifice_soul" && c.NativeDefeat != nil) {
-			return ErrUnsupportedEffect
+		if err := s.validateSacrificeDefeat(c, b.mode, revivalTarget(id, targetID)); err != nil {
+			return err
 		}
-	}
-	if id == "gem_sacrifice_soul" && c.NativeDefeat != nil {
-		return s.validateSacrificeDefeat(c)
 	}
 	if b.mode == "death-sacrifice" {
 		if c.Deaths == nil || c.Deaths.Validate == nil || c.Deaths.Execute == nil {
@@ -206,14 +200,8 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 
 func (s *LifetimeState) finishSacrifice(c *RevivalContext, id string, r RevivalActionResult, rng random.Generator) (RevivalActionResult, error) {
 	// Do not clear HP first: defeat can prevent the sacrifice by reviving actor.
-	var err error
-	if id == "gem_sacrifice_soul" && c.NativeDefeat != nil {
-		c.NativeDefeat.TargetContext = c.TargetContext
-		_, err = s.ApplyDefeat(c.NativeDefeat, c.ActorID, rng)
-	} else {
-		err = c.Defeat(c.ActorID)
-	}
-	if err != nil {
+	c.Defeat.TargetContext = c.TargetContext
+	if _, err := s.ApplyDefeat(c.Defeat, c.ActorID, rng); err != nil {
 		return r, err
 	}
 	s.actor(c.ActorID).MP = 1

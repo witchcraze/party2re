@@ -22,7 +22,7 @@ func TestControlAdmissionPurityAndRegistration(t *testing.T) {
 				c.PriorTemporary = map[string]corebattle.TemporaryEffect{"self": corebattle.TemporaryDouble}
 				s.Actors[0].Jobs.JobID = fmt.Sprintf("job-%d", job)
 				calls := 0
-				c.Defeat = func(string) error { calls++; return nil }
+				c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { calls++; return nil })
 				c.MPDrain = &corebattle.ControlMPDrain{
 					Validate: func(*corebattle.LifetimeState, *corebattle.EffectContext, corebattle.TargetEffect) error { return nil },
 					Apply: func(*corebattle.LifetimeState, *corebattle.EffectContext, corebattle.TargetEffect, random.Generator) (corebattle.EffectApplication, error) {
@@ -156,19 +156,16 @@ func TestControlPossessionRestoresActorOnErrorAndAlias(t *testing.T) {
 	s, c, d := controlFixture()
 	s.Actors[1].HP = 1
 	s.Actors[1].NPC = true
-	sentinel := errors.New("defeat failed")
-	c.Defeat = func(id string) error {
-		if c.ActorID != "enemy" || !c.ActorNPC || id != "enemy" || len(c.Arguments) != 1 || c.Arguments[0] != "tail" {
-			t.Fatal(c, id)
-		}
-		return sentinel
-	}
+	// The NPC actor skips rewards; the enemy's equipment reset lacks the requester level.
+	attack := 10
+	s.Actors[1].Gear.WeaponID, s.Actors[1].Gear.WeaponAttack = "weapon-69", &attack
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 	ops, err := d.InvocationAction(&s, &f, []string{"job-53-entry-5"}, noArithmeticDraws{t})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, .5, 0, 0}}); !errors.Is(err, sentinel) {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, .5, 0, 0}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	if c.ActorID != "self" || c.ActorNPC || f.ActorID != "self" || len(c.Arguments) != 0 || !reflect.DeepEqual(f.Arguments, []string{"enemy", "tail"}) {
@@ -203,7 +200,7 @@ func TestControlReloadAndDelegatedCosts(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	resumed := &corebattle.ControlClimaxContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls}, GuaranteedHit: true, Defeat: func(string) error { return nil }}, PriorTemporary: loaded.Prior}
+	resumed := &corebattle.ControlClimaxContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls}, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{})}, PriorTemporary: loaded.Prior}
 	rebuilt := BattleDefinitions{}
 	rebuilt.RegisterControlClimax(resumed)
 	c.PriorTemporary = frozen.Prior

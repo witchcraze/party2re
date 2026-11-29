@@ -12,6 +12,20 @@ func nativeDefeatContext(c TargetContext) *DefeatContext {
 	}}
 }
 
+// rewardedDefeat accepts every defeat and reports each rewarded target.
+func rewardedDefeat(c TargetContext, apply func(string) error) *DefeatContext {
+	d := nativeDefeatContext(c)
+	d.Rewards.Apply = func(_ *LifetimeState, _ TargetContext, id string) error { return apply(id) }
+	return d
+}
+
+// rejectingDefeat fails every rewarded defeat with err at validation.
+func rejectingDefeat(c TargetContext, err error) *DefeatContext {
+	d := nativeDefeatContext(c)
+	d.Rewards.Validate = func(*LifetimeState, TargetContext, string) error { return err }
+	return d
+}
+
 func TestStatusShieldAndEquipmentPairDrawOrder(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -241,13 +255,7 @@ func TestDamageSeal11UsesNativeResetAndPreservesTensionAndCursor(t *testing.T) {
 	s.actor("enemy").ItemDefinitionIDs = []string{"item-159"}
 	s.actor("enemy").Tension = 5
 	rng := &targetRNG{t: t, draws: []float64{0, 0, .9, .9, .9}}
-	damage := DamageContext{EffectContext: c.EffectContext}
-	damage.Reset = func(id string) error {
-		err := s.ApplyEquipmentReset(&defeat.EquipmentResetContext, id, rng)
-		damage.Cursor = defeat.Cursor
-		return err
-	}
-	damage.Defeat = func(id string) error { _, err := s.ApplyDefeat(defeat, id, rng); return err }
+	damage := DamageContext{EffectContext: c.EffectContext, Defeat: defeat, shareCursor: true}
 	if err := s.ValidateEquipmentReset(&defeat.EquipmentResetContext, "enemy", rng); err != nil {
 		t.Fatal(err)
 	}

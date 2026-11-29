@@ -159,11 +159,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 	case "job-46-entry-3":
 		// Source31.1 has the same raw roulette body; supply its admitted defeat.
 		child := TimeMixedMagicContext{DamageContext: c.DamageContext}
-		child.Defeat = func(target string) error {
-			c.Status.Defeat.TargetContext = c.TargetContext
-			_, err := s.ApplyDefeat(c.Status.Defeat, target, rng)
-			return err
-		}
+		child.Defeat = boundDefeat(c.Status.Defeat)
 		return s.ApplyTimeMixedMagic(&child, "job-31-entry-1", rng)
 	case "job-46-entry-5":
 		if rng.Float64() >= .5 {
@@ -185,11 +181,10 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 				continue
 			case t.HP > 999:
 				power := min(1800, t.MaxHP/2)
-				damage := s.nativeDamageContext(c.DamageContext, c.Status.Defeat, rng)
-				reset, defeat := c.Reset, c.Defeat
-				c.Reset, c.Defeat = damage.Reset, damage.Defeat
+				defeat := c.Defeat
+				c.Defeat = boundDefeat(c.Status.Defeat)
 				_, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(target, float64(power), CategoryUntyped, true), rng)
-				c.Reset, c.Defeat = reset, defeat
+				c.Defeat = defeat
 				if err != nil {
 					return err
 				}

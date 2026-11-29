@@ -133,11 +133,12 @@ func TestRitualDanceGroupOrderedAdmissionAndActorRestoration(t *testing.T) {
 	s.Actors[0].Attack = 0
 	s.Actors[2].HP, s.Actors[2].Attack, s.Actors[2].Tension, s.Actors[2].NPC = 100, 100, 5, true
 	s.Actors[1].HP = 1
-	failure := errors.New("defeat unavailable")
-	c.Defeat = func(string) error { return failure }
+	// The NPC actor skips rewards; the enemy's equipment reset lacks the requester level.
+	attack := 10
+	s.Actors[1].Gear = &corebattle.BattleGearStats{WeaponID: "weapon-69", WeaponAttack: &attack}
 	f = corebattle.CallbackContext{TargetContext: c.TargetContext}
 	err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-76-entry-5"}}, &damageGemDraws{t: t, draws: []float64{0, 0, 0, 0, 0}})
-	if !errors.Is(err, failure) || c.ActorID != "self" || c.ActorNPC || s.Actors[2].Tension != 5 || f.ActorID != "self" {
+	if !errors.Is(err, corebattle.ErrUnsupportedEffect) || c.ActorID != "self" || c.ActorNPC || s.Actors[2].Tension != 5 || f.ActorID != "self" {
 		t.Fatal(err, s, c, f)
 	}
 }
@@ -159,22 +160,15 @@ func TestRitualDanceGroupAdmitsTargetsAfterCoverDefeat(t *testing.T) {
 			if missing == "next-coverer" {
 				cover.Gear = nil
 			} else {
+				// An unsupported recipient whose gear still lets the cover's defeat validate.
 				cover.HP = 900
-				s.Actors[1].Gear = nil
+				s.Actors[1].Agility = -1
 			}
 			s.Actors = append(s.Actors, cover)
 			c.EnemyIDs = append(c.EnemyIDs, cover.ID)
 		}
 		calls := 0
-		c.Defeat = func(id string) error {
-			calls++
-			for i := range s.Actors {
-				if s.Actors[i].ID == id {
-					s.Actors[i].Temporary = ""
-				}
-			}
-			return nil
-		}
+		c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { calls++; return nil })
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 		_, err := d.InvocationAction(&s, &f, []string{"job-76-entry-5"}, noArithmeticDraws{t})
 		if missing == "protected" || missing == "next-coverer" {

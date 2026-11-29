@@ -2,8 +2,8 @@ package battle
 
 import "github.com/witchcraze/party2re/internal/core/random"
 
-// NPCJob405Context retains intrinsic callback facts. Rebuild native defeat/reset
-// ports after reload; NPC selection, listed costs and receipts stay with callers.
+// NPCJob405Context retains intrinsic callback facts. Death owns defeat and reset;
+// NPC selection, listed costs and receipts stay with callers.
 type NPCJob405Context struct {
 	DamageContext
 	Death *DefeatContext
@@ -35,13 +35,10 @@ func (s *LifetimeState) ApplyNPCJob405(c *NPCJob405Context, id string, rng rando
 	if err := s.ValidateNPCJob405(c, id, rng); err != nil {
 		return err
 	}
-	previous := c.DamageContext
-	native := s.nativeDamageContext(c.DamageContext, c.Death, rng)
-	c.Reset, c.Defeat = native.Reset, native.Defeat
+	previous := c.Defeat
+	c.Defeat = boundDefeat(c.Death)
 	defer s.ownTargetResources(&c.EffectContext)()
-	defer func() {
-		c.Reset, c.Defeat = previous.Reset, previous.Defeat
-	}()
+	defer func() { c.Defeat = previous }()
 	switch id {
 	case "npc-job-405-position-0", "npc-job-405-position-0-wounded":
 		hits := 4

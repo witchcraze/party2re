@@ -24,18 +24,9 @@ func TestDuelCrownAllyFallbackAndReplyActivation(t *testing.T) {
 
 	s, c, d = duelFixture()
 	s.Actors[1].Extended = corebattle.ExtendedPurification
-	var replyActors []string
-	c.Reset = func(string) error {
-		replyActors = append(replyActors, c.ActorID)
-		if c.ActorID != "enemy" || !reflect.DeepEqual(c.PartyIDs, []string{"enemy"}) || !reflect.DeepEqual(c.EnemyIDs, []string{"self", "fallen"}) {
-			t.Fatal(c)
-		}
-		c.Item195Activated = true
-		return nil
-	}
-	executeDuel(t, &s, c, d, "job-74-entry-2", []string{"enemy"}, .5, 0, 0, .5, 0, .5, .99, 0, 0, .5, .99, 0)
-	if !c.Item195Activated || c.ActorID != "self" || !reflect.DeepEqual(replyActors, []string{"enemy", "enemy"}) {
-		t.Fatal(s, c, replyActors)
+	executeDuel(t, &s, c, d, "job-74-entry-2", []string{"enemy"}, .5, 0, 0, .5, 0, .5, 0, 0, .5, 0)
+	if c.ActorID != "self" {
+		t.Fatal(s, c)
 	}
 }
 
@@ -44,10 +35,11 @@ func TestDuelCrownFlurryLosesCrownAfterDefeat(t *testing.T) {
 	s.Actors[0].Extended = corebattle.ExtendedCrown
 	s.Actors[1].HP = 1
 	defeats := 0
-	c.Defeat = func(string) error {
+	c.Defeat = nativeDefeatContext(c.TargetContext)
+	c.Defeat.Rewards.Apply = func(st *corebattle.LifetimeState, _ corebattle.TargetContext, _ string) error {
 		defeats++
-		s.Actors[0].Extended = ""
-		s.Actors[1].HP = 1000
+		st.Actors[0].Extended = ""
+		st.Actors[1].HP = 1000
 		return nil
 	}
 	var draws []float64

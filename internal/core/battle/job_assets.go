@@ -67,12 +67,11 @@ func (s *LifetimeState) ApplyJobAssets(c *JobAssetContext, id string, rng random
 	}
 	c.ActorNPC = s.actor(c.ActorID).NPC
 	defer s.ownTargetResources(&c.EffectContext)()
-	// Match admission: without a native closure the supplied Defeat stays bound.
+	// Match admission: without a DefeatContext the supplied Defeat stays bound.
 	if c.DefeatContext != nil {
-		previousReset, previousDefeat := c.Reset, c.Defeat
-		damage := s.nativeDamageContext(c.DamageContext, c.DefeatContext, rng)
-		c.Reset, c.Defeat = damage.Reset, damage.Defeat
-		defer func() { c.Reset, c.Defeat = previousReset, previousDefeat }()
+		previousDefeat := c.Defeat
+		c.Defeat = boundDefeat(c.DefeatContext)
+		defer func() { c.Defeat = previousDefeat }()
 	}
 	if id == "job-78-entry-0" {
 		return s.applyEnhancedTool(c, rng)

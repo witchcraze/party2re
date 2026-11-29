@@ -77,7 +77,7 @@ func (s *LifetimeState) validateNPCChoices(c *CallbackContext, plan NPCActionPla
 			if err := s.ValidateNormalAttack(&child, "", rng); err != nil {
 				return err
 			}
-			defeat := child.responseDefeat
+			defeat := child.Defeat
 			if defeat == nil && continuation == nil {
 				continue
 			}

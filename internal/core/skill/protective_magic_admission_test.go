@@ -25,8 +25,7 @@ func TestProtectiveMagicAdmissionIsInert(t *testing.T) {
 			gear := s.Actors[0].Gear
 			gear.WeaponAttack = &weapon
 			c.RequesterLevel = &level
-			c.Reset = func(string) error { t.Fatal("reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat during admission"); return nil })
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 			original := f
 			before, err := json.Marshal(s)

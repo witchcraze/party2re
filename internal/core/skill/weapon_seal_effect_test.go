@@ -79,9 +79,6 @@ func TestWeaponSealNoEffectAndUnsupportedTails(t *testing.T) {
 	}{
 		{"missing defeat", func(_ *corebattle.LifetimeState, c *corebattle.DamageContext) { c.Defeat = nil }, true},
 		{"unsupported tool provenance", func(_ *corebattle.LifetimeState, c *corebattle.DamageContext) { c.ToolCategory.Source = "unknown" }, true},
-		{"missing reset", func(s *corebattle.LifetimeState, _ *corebattle.DamageContext) {
-			s.Actors[0].Extended = corebattle.ExtendedPurification
-		}, true},
 		{"blocked before tails", func(s *corebattle.LifetimeState, c *corebattle.DamageContext) {
 			c.Defeat = nil
 			s.Fields.Default = "cosmic"
@@ -114,14 +111,9 @@ func TestWeaponSealReflectionDeathStopsLaterEnemiesAndKeepsOuterDebit(t *testing
 	s, c := weaponSealFixture(8)
 	s.Actors[0].HP, s.Actors[0].MP = 1, 27
 	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
-	defeated := ""
-	c.Defeat = func(id string) error {
-		if s.Actors[0].MP != 27 {
-			t.Fatal("charged before effect", s.Actors[0].MP)
-		}
-		defeated = id
-		return nil
-	}
+	attack := 0 // The caster's defeat reset reads its weapon attack.
+	s.Actors[0].Gear.WeaponAttack = &attack
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	var d BattleDefinitions
 	d.RegisterWeaponSeals(&c)
 	entry, err := d.WeaponSealAction(&s, &c, "seal-8-magic", noArithmeticDraws{t})
@@ -133,8 +125,8 @@ func TestWeaponSealReflectionDeathStopsLaterEnemiesAndKeepsOuterDebit(t *testing
 		t.Fatal(err)
 	}
 	s.Actors[0].MP = max(0, s.Actors[0].MP-entry.MPCost)
-	if defeated != "self" || s.Actors[0].HP != 0 || s.Actors[0].MP != 0 || s.Actors[2].HP != 1000 || c.DamageCalls != 1 || c.AreaDamageCalls != 1 {
-		t.Fatal(s, c, defeated)
+	if s.Actors[0].HP != 0 || s.Actors[0].MP != 0 || s.Actors[2].HP != 1000 || c.DamageCalls != 1 || c.AreaDamageCalls != 1 {
+		t.Fatal(s, c)
 	}
 }
 
@@ -146,13 +138,14 @@ func TestRegisteredWeaponSealAbsorptionBeforeDamageAndDarknessTail(t *testing.T)
 			s.Actors[1].HP = 1
 			s.Actors[1].MP, s.Actors[1].MaxMP = 5, 30
 			s.Actors[1].Temporary = corebattle.TemporaryAbsorbMagic
-			c.Defeat = func(id string) error {
+			c.Defeat = nativeDefeatContext(c.TargetContext)
+			c.Defeat.Rewards.Apply = func(st *corebattle.LifetimeState, _ corebattle.TargetContext, id string) error {
 				wantMP := 30
 				if i == 0 {
 					wantMP = 5
 				}
-				if id != "enemy" || s.Actors[1].MP != wantMP || s.Actors[0].MP != 100 {
-					t.Fatal("target recovery must precede defeat and outer debit", id, s.Actors)
+				if id != "enemy" || st.Actors[1].MP != wantMP || st.Actors[0].MP != 100 {
+					t.Fatal("target recovery must precede defeat and outer debit", id, st.Actors)
 				}
 				return nil
 			}

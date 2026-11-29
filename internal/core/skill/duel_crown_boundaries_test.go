@@ -44,10 +44,11 @@ func TestDuelCrownDuelOutcomes(t *testing.T) {
 			s.Actors[0].Abilities = []string{"seal_shinsoku"} // The callback calls the helper, not the repeated outer command.
 			s.Actors[0].HP, s.Actors[1].HP, s.Actors[1].Attack = tc.actorHP, tc.enemyHP, tc.enemyAT
 			var defeated []string
-			c.Defeat = func(id string) error {
+			c.Defeat = nativeDefeatContext(c.TargetContext)
+			c.Defeat.Rewards.Apply = func(st *corebattle.LifetimeState, _ corebattle.TargetContext, id string) error {
 				defeated = append(defeated, id)
 				if tc.both {
-					s.Actors[0].HP, s.Actors[1].HP = 0, 0
+					st.Actors[0].HP, st.Actors[1].HP = 0, 0
 				}
 				return nil
 			}
@@ -204,7 +205,7 @@ func TestDuelCrownWholeActionAdmissionAndRestoration(t *testing.T) {
 	s, c, d = duelFixture()
 	s.Actors[0].HP = 1
 	failure := errors.New("defeat failed")
-	c.Defeat = func(string) error { return failure }
+	c.Defeat = rejectingDefeat(c.TargetContext, failure)
 	original := c.TargetContext
 	c.Arguments = []string{"enemy"}
 	err := s.ApplyDuelCrown(c, "job-74-entry-2", &damageGemDraws{t: t, draws: []float64{.5, 0, .5, 0}})

@@ -158,7 +158,7 @@ func TestStatusRevivalGemFrozenReloadAndRebuiltPorts(t *testing.T) {
 		}
 		var d BattleDefinitions
 		defeat := corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: input.Target}}
-		revival := corebattle.RevivalContext{TargetContext: input.Target, NativeDefeat: &defeat}
+		revival := corebattle.RevivalContext{TargetContext: input.Target, Defeat: &defeat}
 		status := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: input.Target}}
 		d.RegisterRevivals(&revival)
 		d.RegisterStatuses(&status, nil)
@@ -400,7 +400,7 @@ func TestSacrificeGemNativeContinuationAndEarlyRejection(t *testing.T) {
 			if protect {
 				s.Actors[0].Abilities = []string{"pharaoh"}
 			}
-			c.NativeDefeat = &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: c.TargetContext}}
+			c.Defeat = &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: c.TargetContext}}
 			d.RegisterRevivals(&c)
 			status := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: c.TargetContext}}
 			d.RegisterStatuses(&status, nil)
@@ -415,7 +415,7 @@ func TestSacrificeGemNativeContinuationAndEarlyRejection(t *testing.T) {
 			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_sacrifice_soul"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(before, s) || c.NativeDefeat.Cursor != (corebattle.TargetCursor{}) {
+			if !reflect.DeepEqual(before, s) || c.Defeat.Cursor != (corebattle.TargetCursor{}) {
 				t.Fatal("rejection mutated caller")
 			}
 			ids = []string{"gem_sacrifice_soul", "gem_cure_sleep"}

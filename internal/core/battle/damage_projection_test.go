@@ -31,7 +31,7 @@ func TestPhysicalCallbackProjectionBoundsAndDefenseGrowth(t *testing.T) {
 			a.Extended = ExtendedFlame
 		}
 		c.GuaranteedHit = true
-		c.Defeat = func(string) error { t.Fatal("nonlethal vector invoked defeat"); return nil }
+		c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("nonlethal vector invoked defeat"); return nil })
 		e := dualAgilityEffect("enemy", 100, CategoryPhysical, row.direct)
 		states, err := s.projectCallbackDamage(&c.DamageContext, nil, e, 100, true, &targetRNG{t: t})
 		if err != nil {

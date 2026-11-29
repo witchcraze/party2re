@@ -107,7 +107,7 @@ func TestResourceBodiesAndReload(t *testing.T) {
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			s, c := damageFixture()
-			admitDamage(&s, &c)
+			admitDamage(&c)
 			c.GuaranteedHit = true
 			s.actor("self").CMP = 90
 			s.actor("ally").MaxMP = 100

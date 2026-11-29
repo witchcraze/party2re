@@ -17,7 +17,8 @@ func (s *LifetimeState) ValidateNPCJob405(c *NPCJob405Context, id string, rng ra
 	}
 	p, child := s.callbackCopy(), *c
 	child.Arguments = slices.Clone(c.Arguments)
-	damage := p.nativeDamageContext(child.DamageContext, child.Death, rng)
+	damage := child.DamageContext
+	damage.Defeat = boundDefeat(child.Death)
 	switch id {
 	case "npc-job-405-position-0", "npc-job-405-position-0-wounded":
 		hits := 4

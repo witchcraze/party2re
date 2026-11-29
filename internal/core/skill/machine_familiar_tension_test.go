@@ -89,15 +89,14 @@ func TestMachineFamiliarTensionAdmissionReachability(t *testing.T) {
 				s.Actors[0].ItemDefinitionIDs = append(s.Actors[0].ItemDefinitionIDs, "weapon-35")
 				s.Actors[1].HP, reject = 300, true // Optional×1.2 makes the hit lethal.
 			}
-			c.Reset = func(string) error { t.Fatal("reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat during admission"); return nil })
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
 			before, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
 			}
 			contextBefore, frameBefore := *c, frame
-			contextBefore.Reset, contextBefore.Defeat = nil, nil
+			contextBefore.Defeat = nil
 			argsBefore := append([]string(nil), args...)
 			levelBefore := 0
 			if c.RequesterLevel != nil {
@@ -120,7 +119,7 @@ func TestMachineFamiliarTensionAdmissionReachability(t *testing.T) {
 			}
 			// Inspect shared slices independently of the shallow context snapshots.
 			contextAfter := *c
-			contextAfter.Reset, contextAfter.Defeat = nil, nil
+			contextAfter.Defeat = nil
 			if string(before) != string(after) || !reflect.DeepEqual(frameBefore, frame) ||
 				!reflect.DeepEqual(partyBefore, c.PartyIDs) || !reflect.DeepEqual(enemiesBefore, c.EnemyIDs) ||
 				!reflect.DeepEqual(args, argsBefore) ||

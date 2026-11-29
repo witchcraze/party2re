@@ -21,7 +21,7 @@ func addRosterHelper(t *testing.T, s *LifetimeState, c *RosterContext, job int) 
 
 func admitRosterDamage(s *LifetimeState, c *RosterContext) {
 	c.GuaranteedHit = true
-	c.Defeat = func(id string) error { s.actor(id).HP = 0; return nil }
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 }
 
 func TestCallingLookupPresenceAppearanceAndFallenOrder(t *testing.T) {
@@ -235,7 +235,7 @@ func TestCommandRestorationThroughReloadAndError(t *testing.T) {
 		t.Fatal(err)
 	}
 	c2 := c
-	c2.Defeat = func(target string) error { loaded.actor(target).HP = 0; return nil }
+	c2.Defeat = nativeDefeatContext(c2.TargetContext)
 	r1, err := s.ApplyRoster(&c, "job-59-attack", "enemy", random.NewDeterministic(9))
 	if err != nil {
 		t.Fatal(err)
@@ -249,7 +249,7 @@ func TestCommandRestorationThroughReloadAndError(t *testing.T) {
 	}
 	failure := errors.New("defeat failed")
 	s.actor("enemy").HP = 1
-	c.Defeat = func(string) error { return failure }
+	c.Defeat = rejectingDefeat(c.TargetContext, failure)
 	if _, err := s.ApplyRoster(&c, "job-59-attack", "enemy", random.NewDeterministic(9)); !errors.Is(err, failure) || c.ActorID != "player" {
 		t.Fatal(err, c.ActorID)
 	}

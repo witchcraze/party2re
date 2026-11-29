@@ -22,8 +22,7 @@ func TestBasicMagicAdmissionIsInert(t *testing.T) {
 			weapon := 7
 			gear := s.Actors[0].Gear
 			gear.WeaponAttack = &weapon
-			c.Reset = func(string) error { t.Fatal("reset during admission"); return nil }
-			c.Defeat = func(string) error { t.Fatal("defeat during admission"); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat during admission"); return nil })
 			c.Damage = func(corebattle.TargetContext, corebattle.TargetEffect, random.Generator) error {
 				t.Fatal("stat tail during admission")
 				return nil
@@ -51,7 +50,7 @@ func basicMagicSnapshot(t *testing.T, s corebattle.LifetimeState) string {
 }
 
 func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
-	for _, row := range []string{"damage", "status-gear", "stat-tension", "reset", "activation", "unknown-later", "missing-representative", "forbidden-item"} {
+	for _, row := range []string{"damage", "status-gear", "stat-tension", "activation", "unknown-later", "missing-representative", "forbidden-item"} {
 		t.Run(row, func(t *testing.T) {
 			s, c, d := basicMagicFixture()
 			ids, target := []string{"job-6-entry-5"}, "enemy"
@@ -63,8 +62,6 @@ func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			case "stat-tension":
 				ids[0], target = "job-5-entry-1", "self"
 				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}
-			case "reset":
-				s.Actors[0].Extended = corebattle.ExtendedPurification
 			case "activation":
 				ids[0] = "job-5-entry-9"
 				other := s.Actors[1]

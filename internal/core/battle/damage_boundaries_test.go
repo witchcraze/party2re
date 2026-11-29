@@ -6,13 +6,8 @@ import (
 	"testing"
 )
 
-func admitDamage(s *LifetimeState, c *DamageContext) {
-	c.Defeat = func(id string) error { s.actor(id).HP = 0; return nil }
-	c.Reset = func(id string) error {
-		a := s.actor(id)
-		a.ResetEffects(LifetimeReset{Attack: a.BaseStats.Attack, Defense: a.BaseStats.Defense, Agility: a.BaseStats.Agility})
-		return nil
-	}
+func admitDamage(c *DamageContext) {
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 }
 
 func TestDamageModifierBoundaries(t *testing.T) {
@@ -84,7 +79,7 @@ func TestDamageHitStrictBoundaryAndCounters(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := damageFixture()
-			admitDamage(&s, &c)
+			admitDamage(&c)
 			s.actor("enemy").HP = 1000
 			s.actor("enemy").Status = tc.status
 			if tc.weapon {
@@ -121,7 +116,7 @@ func TestDamageShieldBaseDefenseAndToolContext(t *testing.T) {
 		for _, tool := range []bool{false, true} {
 			for _, category := range []CallbackCategory{CategoryPhysical, CategoryMagic} {
 				s, c := damageFixture()
-				admitDamage(&s, &c)
+				admitDamage(&c)
 				c.GuaranteedHit = true
 				target := s.actor("enemy")
 				target.HP = 1000
@@ -149,7 +144,7 @@ func TestDamageShieldBaseDefenseAndToolContext(t *testing.T) {
 	}
 	for _, source := range []string{"", "job77", "physical", "magic", "unknown"} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		c.ToolCategory = ToolCategoryContext{Source: source}
 		if source == "job77" {
 			c.ToolCategory.SavedAttack = 150
@@ -199,7 +194,7 @@ func TestDamageModifierZeroCountsWithoutTails(t *testing.T) {
 func TestDamageTensionInterceptionAndResetOrder(t *testing.T) {
 	for _, shield := range []bool{false, true} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		c.GuaranteedHit = true
 		s.actor("self").ItemDefinitionIDs = []string{"item-149"}
 		s.actor("self").Tension = 3
@@ -222,18 +217,17 @@ func TestDamageTensionInterceptionAndResetOrder(t *testing.T) {
 		rng.done()
 	}
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("self").Extended = ExtendedPurification
 	s.actor("self").Abilities = []string{"seal_kuu"}
 	s.actor("enemy").HP = 1000
 	s.actor("enemy").Status = StatusPoison
 	s.actor("enemy").Tension = 3
-	resets := 0
-	c.Reset = func(id string) error { resets++; s.actor(id).Status = ""; s.actor(id).Tension = 1; return nil }
+	s.actor("enemy").Attack = 1
 	rng := &targetRNG{t: t, draws: []float64{0, 0}}
 	_, err := s.ApplyDamage(&c, TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Number: 50}, Arguments: []string{"1"}}, rng)
-	if err != nil || resets != 2 || s.actor("enemy").Status != "" || s.actor("enemy").Tension != 3 {
-		t.Fatal(resets, err, s)
+	if err != nil || s.actor("enemy").Attack == 1 || s.actor("enemy").Status != "" || s.actor("enemy").Tension != 3 {
+		t.Fatal(err, s)
 	}
 	rng.done()
 }

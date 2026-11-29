@@ -33,7 +33,7 @@ func TestHybridBreathReloadContinuesWithoutReplay(t *testing.T) {
 	}
 	resumed := &corebattle.HybridBreathContext{DamageContext: corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, DamageCalls: loaded.DamageCalls, AreaDamageCalls: loaded.AreaDamageCalls, RequesterLevel: &loaded.RequesterLevel},
-		End:           loaded.End, GuaranteedHit: true, Defeat: func(string) error { return nil },
+		End:           loaded.End, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{}),
 	}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterHybridBreath(resumed)

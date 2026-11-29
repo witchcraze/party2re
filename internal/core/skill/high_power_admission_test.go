@@ -28,8 +28,7 @@ func TestHighPowerAdmissionPurity(t *testing.T) {
 				}
 				original := frame
 				resetOriginal := *c.EquipmentReset
-				c.Reset = func(string) error { t.Fatal("external reset during validation"); return nil }
-				c.Defeat = func(string) error { t.Fatal("external defeat during validation"); return nil }
+				c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("external defeat during validation"); return nil })
 				_, err = d.InvocationAction(&s, &frame, []string{entry.ID}, noArithmeticDraws{t})
 				if (err != nil) != reject {
 					t.Fatal(entry.ID, reject, err)
@@ -114,7 +113,8 @@ func TestHighPowerRevivalChangesLaterEligibility(t *testing.T) {
 			continue
 		}
 		executeHighPower(t, &s, c, d, ids, []string{"enemy"}, 0)
-		if s.Actors[1].HP != 0 || s.Actors[2].HP != 1 || s.Actors[0].Status != "" || s.Actors[1].Extended != "" || s.Actors[1].Tension != 3 || s.Actors[2].Tension != 5 || s.Actors[0].Temporary != corebattle.TemporaryAbsorbMagic {
+		// The revived enemy's second defeat resets its tension.
+		if s.Actors[1].HP != 0 || s.Actors[2].HP != 1 || s.Actors[0].Status != "" || s.Actors[1].Extended != "" || s.Actors[1].Tension != 1 || s.Actors[2].Tension != 5 || s.Actors[0].Temporary != corebattle.TemporaryAbsorbMagic {
 			t.Fatal(s)
 		}
 	}

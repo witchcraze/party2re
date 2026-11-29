@@ -42,12 +42,12 @@ func TestArithmeticEarlierIntrinsicChangesLaterEligibility(t *testing.T) {
 			if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) || args[0] != "enemy" || frame.PartyIDs[0] != "self" || c.Divisor != 0 {
 				t.Fatal("late rejection changed caller facts", err, s, frame, c)
 			}
-			c.Defeat = func(string) error { return nil }
+			c.Defeat = nativeDefeatContext(c.TargetContext)
 			if _, err := d.InvocationAction(&s, &frame, []string{tc.prior, tc.later}, noArithmeticDraws{t}); err != nil || !reflect.DeepEqual(before, s.Actors) {
 				t.Fatal("supplied descendant rejected or admission mutated", err, s)
 			}
 			defeats := 0
-			c.Defeat = func(string) error { defeats++; return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { defeats++; return nil })
 			rng := &damageGemDraws{t: t}
 			if tc.later == "job-72-damage" {
 				rng.draws = []float64{0}
@@ -96,15 +96,16 @@ func TestArithmeticUnknownEarlierEffectsRequireReachableDefeat(t *testing.T) {
 
 func TestArithmeticRegisteredDefeatChangesLaterMemberEligibility(t *testing.T) {
 	s, c, d := arithmeticRegistryFixture()
-	s.Actors[0].MP, s.Actors[0].HP = 5, 999
+	// The ally's defeat continuation brings the immune enemy within the death bound.
+	s.Actors[0].MP = 3
+	s.Actors[1].HP = 100
 	s.Actors[2].HP = 1000
 	var defeated []string
-	c.Defeat = func(id string) error {
+	c.Defeat = nativeDefeatContext(c.TargetContext)
+	c.Defeat.Rewards.Apply = func(st *corebattle.LifetimeState, _ corebattle.TargetContext, id string) error {
 		defeated = append(defeated, id)
-		if id == "self" {
-			s.Actors[0].HP = 100
-			s.Actors[1].HP = 100
-			s.Actors[2].HP = 999
+		if id == "ally" {
+			st.Actors[2].HP = 999
 		}
 		return nil
 	}
@@ -113,7 +114,7 @@ func TestArithmeticRegisteredDefeatChangesLaterMemberEligibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); err != nil || !reflect.DeepEqual(defeated, []string{"self", "ally", "enemy"}) || s.Actors[0].HP != 100 || s.Actors[1].HP != 0 || s.Actors[2].HP != 0 {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); err != nil || !reflect.DeepEqual(defeated, []string{"ally", "enemy"}) || s.Actors[0].HP != 1000 || s.Actors[1].HP != 0 || s.Actors[2].HP != 0 {
 		t.Fatal(err, defeated, s)
 	}
 }
@@ -151,13 +152,13 @@ func TestArithmeticFrozenContinuationReloadWithoutReplay(t *testing.T) {
 			}
 			step := input.Steps[input.Next]
 			context := corebattle.ArithmeticContext{TargetContext: input.Target, SubmittedText: step.Text, Discovered: input.Discovered,
-				Defeat: func(id string) error {
+				Defeat: rewardedDefeat(input.Target, func(id string) error {
 					defeats++
 					if id != "enemy" {
 						t.Fatal(id)
 					}
 					return nil
-				}}
+				})}
 			d := BattleDefinitions{}
 			d.RegisterArithmetic(&context)
 			frame := corebattle.CallbackContext{TargetContext: input.Target, Arguments: []string{"enemy", "tail"}}

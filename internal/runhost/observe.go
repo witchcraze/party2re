@@ -74,7 +74,7 @@ func (s *Service[R, P]) setupCombat(ctx context.Context, run *R, actor string, r
 	}
 	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.RNG, fx)
 	su.ports = newRunPorts(frame, &su.level, &su.seals, su.state.Fields.Current(), su.rewards, false)
-	su.ports.damage = su.state.NativeDamageContext(su.ports.damage, su.ports.defeat, s.cfg.RNG)
+	su.ports.damage.Defeat = su.ports.defeat
 	su.contexts = su.ports.callbacks(su.room, &su.state, requester, inspection)
 	su.contexts.Tools.RequesterMaxHP = &requester.Stats.MaxHP
 	su.rooms = bindRoomPorts(r, su.room, &su.state, frame, &su.reset, &su.contexts, su.ports, assets)

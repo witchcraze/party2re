@@ -61,7 +61,7 @@ func TestRangedReloadedContinuation(t *testing.T) {
 					}
 					// Ports are reconstructed functions; compare all data facts separately.
 					left, right := *c, *resumed
-					left.Reset, left.Defeat, right.Reset, right.Defeat = nil, nil, nil, nil
+					left.Defeat, right.Defeat = nil, nil
 					left.Status.Defeat, right.Status.Defeat = nil, nil
 					if !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(left, right) || rngs[0].Float64() != rngs[1].Float64() {
 						t.Fatal(s, loaded.State, left, right)

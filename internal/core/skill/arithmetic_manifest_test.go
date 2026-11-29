@@ -10,9 +10,9 @@ import (
 
 func arithmeticRegistryFixture() (corebattle.LifetimeState, *corebattle.ArithmeticContext, BattleDefinitions) {
 	s := corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{
-		{Participant: corebattle.Participant{ID: "self", TeamID: "party", HP: 1000, MaxHP: 1000}},
-		{Participant: corebattle.Participant{ID: "ally", TeamID: "party", HP: 0, MaxHP: 500, MP: 20}},
-		{Participant: corebattle.Participant{ID: "enemy", TeamID: "enemy", HP: 120, MaxHP: 1000, MP: 20}},
+		{Participant: corebattle.Participant{ID: "self", TeamID: "party", HP: 1000, MaxHP: 1000, Gear: &corebattle.BattleGearStats{}}},
+		{Participant: corebattle.Participant{ID: "ally", TeamID: "party", HP: 0, MaxHP: 500, MP: 20, Gear: &corebattle.BattleGearStats{}}},
+		{Participant: corebattle.Participant{ID: "enemy", TeamID: "enemy", HP: 120, MaxHP: 1000, MP: 20, Gear: &corebattle.BattleGearStats{}}},
 	}}
 	c := &corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self", "ally"}, EnemyIDs: []string{"enemy"}}, Discovered: corebattle.ArithmeticEntries("job-72")}
 	d := BattleDefinitions{}
@@ -42,7 +42,7 @@ func TestArithmeticManifestIntrinsicResults(t *testing.T) {
 		t.Run(tc.id, func(t *testing.T) {
 			s, c, d := arithmeticRegistryFixture()
 			var defeated []string
-			c.Defeat = func(id string) error { defeated = append(defeated, id); return nil }
+			c.Defeat = rewardedDefeat(c.TargetContext, func(id string) error { defeated = append(defeated, id); return nil })
 			c.SubmittedText = "＠倍数指定＠×反射 "
 			if tc.pos == 2 && tc.job == 72 {
 				s.Actors[2].MP = 18

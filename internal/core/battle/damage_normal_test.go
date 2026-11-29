@@ -17,7 +17,7 @@ func TestNormalAttackRetainsFirstHitWhenFollowupOwnerFails(t *testing.T) {
 	s.actor("self").Attack = 150
 	s.actor("self").ItemDefinitionIDs = []string{"item-147"}
 	failure := errors.New("defeat owner failed")
-	c.Defeat = func(string) error { return failure }
+	c.Defeat = rejectingDefeat(c.TargetContext, failure)
 	rng := &targetRNG{t: t, draws: []float64{.5, 0, 0, 0}}
 	hits, err := s.ApplyNormalAttack(&c, "enemy", rng)
 	if !errors.Is(err, failure) || len(hits) != 1 || hits[0].Amount != 67 {
@@ -29,7 +29,7 @@ func TestNormalAttackRetainsFirstHitWhenFollowupOwnerFails(t *testing.T) {
 func TestNormalAttackCriticalStillTestsPhysicalHit(t *testing.T) {
 	for _, miss := range []bool{false, true} {
 		s, c := damageFixture()
-		admitDamage(&s, &c)
+		admitDamage(&c)
 		s.actor("enemy").HP = 1000
 		// Critical gate and two agility draws, then an independent hit check.
 		draws := []float64{0, .9, 0, .95, .5, 0}
@@ -61,7 +61,7 @@ func TestNormalAttackFallenTargetDoesNotRequireDamageTail(t *testing.T) {
 
 func TestNormalAttackSealAndItemAdditionalFacts(t *testing.T) {
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	c.GuaranteedHit = true
 	s.actor("enemy").HP = 1000
 	s.actor("self").Abilities = []string{"seal_shinsoku"}
@@ -76,7 +76,7 @@ func TestNormalAttackSealAndItemAdditionalFacts(t *testing.T) {
 
 func TestStatDamageSharesOperationCounter(t *testing.T) {
 	s, c := damageFixture()
-	admitDamage(&s, &c)
+	admitDamage(&c)
 	s.actor("enemy").HP = 1000
 	s.actor("ally").ItemDefinitionIDs = []string{"item-201"}
 	c.Damage = func(target TargetContext, e TargetEffect, rng random.Generator) error {

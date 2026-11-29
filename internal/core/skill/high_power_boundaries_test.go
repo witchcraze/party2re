@@ -197,12 +197,7 @@ func TestHighPowerFourHitsStopOnDeathAndPostHitVulnerability(t *testing.T) {
 		s, c, d := highPowerFixture()
 		s.Actors[0].HP = 1
 		s.Actors[1].Temporary = corebattle.TemporaryReflectAttack
-		c.Defeat = func(id string) error {
-			if id != "self" {
-				t.Fatal(id)
-			}
-			return nil
-		}
+		c.Defeat = rewardedDefeat(c.TargetContext, func(id string) error { t.Fatal(id); return nil })
 		draws := []float64{0}
 		if id == "job-47-entry-4" {
 			draws = []float64{0, 0}
