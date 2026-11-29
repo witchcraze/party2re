@@ -24,12 +24,8 @@ type actionCommand struct {
 	replay  actionReplay
 }
 
-type actionReplay struct {
-	// An owned receipt permits explicit replay after continuation disappears.
-	allow func(context.Context, string, string, json.RawMessage) (bool, error)
-	// Recovery of a committed result needs neither action eligibility nor a new wait.
-	committed func(context.Context, string, string, json.RawMessage) (any, error)
-}
+// actionReplay recovers a committed result without action eligibility or a new wait.
+type actionReplay func(context.Context, string, string, json.RawMessage) (any, error)
 
 // withActionCommand is the package-local seam for subsequent service adapters.
 // Register only catalog IDs, once during Handler construction. A nil execute
@@ -215,8 +211,8 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to refresh the place member list.")
 			return
 		}
-		if command.replay.committed != nil {
-			result, err := command.replay.committed(r.Context(), player.ID, char.ID, params)
+		if command.replay != nil {
+			result, err := command.replay(r.Context(), player.ID, char.ID, params)
 			if err != nil {
 				if status, detail := command.reject(err); status >= 400 && status < 500 {
 					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
@@ -241,18 +237,8 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		// remains subject to entry eligibility.
 		earlyWake := def.RequiresWake && current.Snapshot.SleepRemaining > 0
 		if !earlyWake && !slices.Contains(current.AvailableActions, req.Action) {
-			replay := false
-			if command.replay.allow != nil {
-				replay, err = command.replay.allow(r.Context(), player.ID, char.ID, params)
-				if err != nil {
-					writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify the owned command receipt.")
-					return
-				}
-			}
-			if !replay {
-				h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."})
-				return
-			}
+			h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."})
+			return
 		}
 		if !matchesBoundParams(params, h.boundParams(current)[req.Action]) {
 			h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."})

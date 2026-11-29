@@ -3,12 +3,16 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
 func TestGatewayReplaysSoloStart(t *testing.T) {
@@ -182,4 +186,215 @@ func TestNormalRunGatewayObservationMatchesExecution(t *testing.T) {
 	}
 	a.expireRunInterval(runID, hero)
 	a.runCommand(token, hero, a.runContext(token, hero), "run_exit", map[string]any{"command_id": "exit"}, http.StatusOK)
+}
+
+type failValkeySet struct {
+	valkey.Client
+	key string
+}
+
+func (f failValkeySet) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+	cmds := cmd.Commands()
+	if len(cmds) >= 2 && cmds[0] == "SET" && cmds[1] == f.key {
+		return valkeytest.MakeErrorResult(errors.New("sleep penalty projection unavailable"))
+	}
+	return f.Client.Do(ctx, cmd)
+}
+
+func postRunCommand(a *scenarioApp, token, actor, action string, params any, wantStatus int) runOutcome {
+	a.t.Helper()
+	body, err := json.Marshal(map[string]any{"action": action, "params": params})
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	var out runOutcome
+	a.call(token, http.MethodPost, "/api/v1/characters/"+actor+"/actions", string(body), wantStatus, &out)
+	return out
+}
+
+func TestGatewayReplaysInRunCommandsDuringActionWait(t *testing.T) {
+	a := newScenarioApp(t)
+	token, actor := a.register()
+	foreignToken, foreign := a.register()
+	ctx := context.Background()
+
+	a.enter(token, actor, a.context(token, actor), "quest")
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "replay-run", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	runID := started.Result.RunID
+	a.elapseActionWait(actor)
+
+	opObs := a.runContext(token, actor)
+	opParams := map[string]any{"run_id": runID, "version": opObs.Scene.Data.Run.Version, "command_id": "advance", "operation": "advance"}
+	opFirst := a.runCommand(token, actor, opObs, "run_operation", map[string]any{"command_id": "advance", "operation": "advance"}, http.StatusOK)
+
+	a.editRun(runID, func(state map[string]any) {
+		state["round"], state["enemies"] = 11, []any{}
+		state["boxes"] = []any{map[string]any{"id": "box-1", "name": "宝箱", "item_id": "item-001"}}
+	})
+	a.expireRunInterval(runID, actor)
+	chestObs := a.runContext(token, actor)
+	chestParams := map[string]any{"run_id": runID, "version": chestObs.Scene.Data.Run.Version, "command_id": "open", "box_id": "box-1"}
+	chestFirst := a.runCommand(token, actor, chestObs, "run_chest", map[string]any{"command_id": "open", "box_id": "box-1"}, http.StatusOK)
+
+	a.expireRunInterval(runID, actor)
+	exitObs := a.runContext(token, actor)
+	exitParams := map[string]any{"run_id": runID, "version": exitObs.Scene.Data.Run.Version, "command_id": "exit"}
+	exitFirst := a.runCommand(token, actor, exitObs, "run_exit", map[string]any{"command_id": "exit"}, http.StatusOK)
+
+	quest := a.context(token, actor)
+	if !quest.offers("party_create") {
+		quest = a.enter(token, actor, quest, "quest")
+	}
+	a.offered(token, actor, quest, "party_create", map[string]any{"name": "next-lobby", "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK)
+	t.Cleanup(func() {
+		a.resetRateLimits(token)
+		a.elapseActionWait(actor)
+		a.offered(token, actor, a.context(token, actor), "party_leave", nil, http.StatusOK)
+	})
+	newLobby := a.runContext(token, actor).Scene.Data.Activities[0].ID
+	deadline := a.holdActionWait(actor)
+
+	var goldBefore, expBefore, tiredBefore, itemsBefore int
+	if err := a.db.QueryRowContext(ctx, `SELECT money, experience, tired FROM characters WHERE id = ?`, actor).Scan(&goldBefore, &expBefore, &tiredBefore); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM inventory_items WHERE character_id = ?`, actor).Scan(&itemsBefore); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		action  string
+		params  map[string]any
+		want    runOutcome
+		changed map[string]any
+		fresh   map[string]any
+	}{
+		{
+			action:  "run_exit",
+			params:  exitParams,
+			want:    exitFirst,
+			changed: map[string]any{"run_id": runID, "version": exitFirst.Result.Version, "command_id": "exit"},
+			fresh:   map[string]any{"run_id": runID, "version": exitFirst.Result.Version, "command_id": "fresh-exit"},
+		},
+		{
+			action:  "run_operation",
+			params:  opParams,
+			want:    opFirst,
+			changed: map[string]any{"run_id": runID, "version": opObs.Scene.Data.Run.Version, "command_id": "advance", "operation": "attack"},
+			fresh:   map[string]any{"run_id": runID, "version": opObs.Scene.Data.Run.Version, "command_id": "fresh-op", "operation": "advance"},
+		},
+		{
+			action:  "run_chest",
+			params:  chestParams,
+			want:    chestFirst,
+			changed: map[string]any{"run_id": runID, "version": chestObs.Scene.Data.Run.Version, "command_id": "open", "box_id": "box-2"},
+			fresh:   map[string]any{"run_id": runID, "version": chestObs.Scene.Data.Run.Version, "command_id": "fresh-chest", "box_id": "box-1"},
+		},
+	} {
+		replayed := postRunCommand(a, token, actor, tc.action, tc.params, http.StatusOK)
+		if !reflect.DeepEqual(replayed.Result, tc.want.Result) {
+			t.Fatalf("%s replay: got %+v, want %+v", tc.action, replayed.Result, tc.want.Result)
+		}
+		if replayed.Context.Scene.Data.Run != nil || len(replayed.Context.Scene.Data.Activities) != 1 || replayed.Context.Scene.Data.Activities[0].ID != newLobby {
+			t.Fatalf("%s replay altered lobby/run context: %+v", tc.action, replayed.Context.Scene.Data)
+		}
+		if got := a.actionWaitDeadline(actor); got != deadline {
+			t.Fatalf("%s replay altered wait deadline from %d to %d", tc.action, deadline, got)
+		}
+		if changed := a.command(token, actor, tc.action, tc.changed, http.StatusConflict); changed.Error.Code != "RUN_CONFLICT" {
+			t.Fatalf("%s changed input: %+v", tc.action, changed.Error)
+		}
+		if fresh := a.command(token, actor, tc.action, tc.fresh, http.StatusConflict); fresh.Error.Code != "ACTION_WAIT" {
+			t.Fatalf("%s fresh during wait: %+v", tc.action, fresh.Error)
+		}
+		if other := a.command(foreignToken, foreign, tc.action, tc.params, http.StatusConflict); other.Error.Code != "ACTION_UNAVAILABLE" || other.Result != nil {
+			t.Fatalf("%s foreign replay: %+v", tc.action, other)
+		}
+		body, err := json.Marshal(map[string]any{"action": tc.action, "params": tc.params})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.call(foreignToken, http.MethodPost, "/api/v1/characters/"+actor+"/actions", string(body), http.StatusForbidden, nil)
+	}
+
+	var goldAfter, expAfter, tiredAfter, itemsAfter int
+	if err := a.db.QueryRowContext(ctx, `SELECT money, experience, tired FROM characters WHERE id = ?`, actor).Scan(&goldAfter, &expAfter, &tiredAfter); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM inventory_items WHERE character_id = ?`, actor).Scan(&itemsAfter); err != nil {
+		t.Fatal(err)
+	}
+	if goldAfter != goldBefore || expAfter != expBefore || tiredAfter != tiredBefore || itemsAfter != itemsBefore {
+		t.Fatalf("replay altered settled assets: gold %d->%d exp %d->%d tired %d->%d items %d->%d", goldBefore, goldAfter, expBefore, expAfter, tiredBefore, tiredAfter, itemsBefore, itemsAfter)
+	}
+}
+
+func TestGatewayReplaysRecoverAndResumesPendingPenaltyDuringActionWait(t *testing.T) {
+	a := newScenarioApp(t)
+	token, actor := a.register()
+	foreignToken, foreign := a.register()
+	ctx := context.Background()
+	sleepKey := timer.PrefixTimer + timer.CategorySleep + ":" + actor
+	t.Cleanup(func() {
+		_ = a.valkey.Do(context.Background(), a.valkey.B().Del().Key(sleepKey).Build()).Error()
+	})
+
+	a.enter(token, actor, a.context(token, actor), "quest")
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "recover-run", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	runID := started.Result.RunID
+	a.elapseActionWait(actor)
+
+	a.editRun(runID, func(state map[string]any) {
+		state["last_activity"] = time.Now().UTC().Add(-31 * time.Minute).Format(time.RFC3339Nano)
+	})
+	obs := a.runContext(token, actor)
+	recoverParams := map[string]any{"run_id": runID, "version": obs.Scene.Data.Run.Version, "command_id": "recover-1"}
+
+	client := a.valkey
+	a.valkey = failValkeySet{Client: client, key: sleepKey}
+	a.restart()
+	failed := a.runCommand(token, actor, obs, "run_recover", map[string]any{"command_id": "recover-1"}, http.StatusInternalServerError)
+	a.valkey = client
+	a.restart()
+	if failed.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("failed penalty projection: %+v", failed.Error)
+	}
+	a.assertRowCount("SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?", actor, 1)
+	if rem, err := timer.NewService(a.valkey).GetRemainingLock(ctx, timer.CategorySleep, actor); err != nil || rem != 0 {
+		t.Fatalf("sleep penalty projected despite failure: rem=%v err=%v", rem, err)
+	}
+
+	deadline := a.holdActionWait(actor)
+	if changed := a.command(token, actor, "run_recover", map[string]any{"run_id": runID, "version": obs.Scene.Data.Run.Version + 1, "command_id": "recover-1"}, http.StatusConflict); changed.Error.Code != "RUN_CONFLICT" {
+		t.Fatalf("changed recover version: %+v", changed.Error)
+	}
+	if fresh := a.command(token, actor, "run_recover", map[string]any{"run_id": runID, "version": obs.Scene.Data.Run.Version + 1, "command_id": "recover-fresh"}, http.StatusConflict); fresh.Error.Code != "ACTION_WAIT" {
+		t.Fatalf("fresh recover during wait: %+v", fresh.Error)
+	}
+	if other := a.command(foreignToken, foreign, "run_recover", recoverParams, http.StatusConflict); other.Error.Code != "ACTION_UNAVAILABLE" || other.Result != nil {
+		t.Fatalf("foreign recover replay: %+v", other)
+	}
+	a.assertRowCount("SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?", actor, 1)
+
+	resumed := postRunCommand(a, token, actor, "run_recover", recoverParams, http.StatusOK)
+	if got := a.actionWaitDeadline(actor); got != deadline {
+		t.Fatalf("recover replay altered wait deadline from %d to %d", deadline, got)
+	}
+	a.assertRowCount("SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?", actor, 0)
+	if rem, err := timer.NewService(a.valkey).GetRemainingLock(ctx, timer.CategorySleep, actor); err != nil || rem <= 50*time.Minute {
+		t.Fatalf("sleep penalty not projected on replay: rem=%v err=%v", rem, err)
+	}
+	if resumed.Result.RunID != runID || resumed.Result.CommandID != "recover-1" || resumed.Result.Disposition != "timeout" {
+		t.Fatalf("resumed receipt: %+v", resumed.Result)
+	}
+	if resumed.Context.Scene.Data.Run != nil {
+		t.Fatalf("run still present after resumed recovery: %+v", resumed.Context.Scene.Data.Run)
+	}
+
+	// Replaying the committed cleanup receipt after disposal still returns it during a later wait.
+	again := postRunCommand(a, token, actor, "run_recover", recoverParams, http.StatusOK)
+	if again.Result != resumed.Result || a.actionWaitDeadline(actor) != deadline {
+		t.Fatalf("post-disposal recover replay: %+v vs %+v", again.Result, resumed.Result)
+	}
+	a.elapseActionWait(actor)
 }
