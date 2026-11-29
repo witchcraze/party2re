@@ -190,6 +190,5 @@ All groups below are Version 1.0 reconstruction requirements.
 ## Related Documents
 
 - [`../architecture/components.md`](../architecture/components.md)
-- [`../design/game-overview.md`](../design/game-overview.md)
 - [`../assets/required-images.md`](../assets/required-images.md)
 - [`../../AGENTS.md`](../../AGENTS.md)

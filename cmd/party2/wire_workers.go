@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/activity"
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -33,7 +32,7 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 		soc.worker.RegisterReconciler("pvp_run_idle_sweep", cmbt.pvpRuns.SweepIdle)
 	}
 
-	soc.registerWorkerHandlers(misc.activity, misc.chapel, misc.lottery, misc.contest)
+	soc.registerWorkerHandlers(misc.chapel, misc.lottery, misc.contest)
 
 	if soc.sched != nil && misc.lottery != nil {
 		if err := wireTakarakujiDrawing(soc.sched, misc.lottery); err != nil {
@@ -98,11 +97,8 @@ func registerRankingWorker(soc *socServices) error {
 	return nil
 }
 
-func (s *socServices) registerWorkerHandlers(activityService *activity.Service, chapelService *chapel.Service, lotteryService *lottery.Service, contestService *contest.Service) {
+func (s *socServices) registerWorkerHandlers(chapelService *chapel.Service, lotteryService *lottery.Service, contestService *contest.Service) {
 	if s.worker != nil {
-		if activityService != nil {
-			s.worker.RegisterHandler(activity.ActivityActionTypeTrainingComplete, activity.NewTrainingHandler(activityService))
-		}
 		if chapelService != nil {
 			s.worker.RegisterHandler(chapel.ActionTypeChapelReset, chapel.NewResetHandler(chapelService, chapel.WithScheduler(s.sched)))
 		}

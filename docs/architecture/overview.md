@@ -139,14 +139,6 @@ but mandatory cross-feature work retains an explicit contract. A single Go
 process keeps initial operation simple; extraction or another language requires
 a concrete need rather than speculative infrastructure.
 
-## Related documents
-
-- [`AGENTS.md`](../../AGENTS.md) — mandatory architectural and development rules.
-- [`components.md`](components.md) — component responsibilities and boundaries.
-- [`interfaces.md`](interfaces.md) — component contracts.
-- [`../design/game-overview.md`](../design/game-overview.md) — game/domain context.
-
-
 ## UI-independent operations and external access
 
 Game behavior lives behind application services. The current HTTP JSON API is

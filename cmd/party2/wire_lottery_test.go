@@ -93,7 +93,7 @@ func TestLotteryPeriodicReconciliationWired(t *testing.T) {
 	}
 	queue := &mockSchedRepo{}
 	soc := &socServices{sched: scheduling.NewService(queue), worker: scheduling.NewWorker(queue, time.Millisecond, logging.Nop())}
-	soc.registerWorkerHandlers(nil, nil, svc, nil)
+	soc.registerWorkerHandlers(nil, svc, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { defer close(done); soc.worker.Run(ctx) }()

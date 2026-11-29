@@ -98,8 +98,22 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		}
 	}
 
+	// A blow can miss on the hit roll or the target's agility, even on a critical;
+	// only weapon 63 exempts the attacker from both (_skill.cgi:8848–8853). The
+	// run-state item leaves the leader's stats, and so kill_p, unchanged.
+	sureHit := func() {
+		a.editRun(runID, func(state map[string]any) {
+			for _, raw := range state["battle"].(map[string]any)["actors"].([]any) {
+				if actor := raw.(map[string]any); actor["ID"] == leader {
+					items, _ := actor["ItemDefinitionIDs"].([]any)
+					actor["ItemDefinitionIDs"] = append(items, "weapon-63")
+				}
+			}
+		})
+	}
 	// The leader's first かいし was its action, so the blow waits out its interval.
 	a.expireRunInterval(runID, leader)
+	sureHit()
 	before := a.runContext(leaderToken, leader)
 	attacked := a.runCommand(leaderToken, leader, before, "run_operation", map[string]any{"command_id": "blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	for _, actor := range attacked.Context.Scene.Data.Run.Actors {
@@ -149,6 +163,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatalf("round 2 standing: %q / %+v", standing.Scene.Title, view)
 	}
 	a.expireRunInterval(runID, leader)
+	sureHit()
 	finalBlow := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "final-blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	afterRestart := a.runContext(rivalToken, rival)
 	pay := map[string]any{"command_id": "pay", "operation": "start"}
