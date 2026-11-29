@@ -187,3 +187,83 @@ func (s *Service) GetSnapshot(ctx context.Context, rankingType RankingType) (Ran
 func (s *Service) GetAllSnapshots(ctx context.Context) (map[RankingType]RankingSnapshot, error) {
 	return s.repo.GetAllSnapshots(ctx)
 }
+
+type loadedSnapshot struct {
+	data         any
+	total        int
+	calculatedAt time.Time
+}
+
+func decodePairSnapshot(pair boardPairSpec, sp SnapshotPair) (pairCacheData, time.Time, error) {
+	if sp.Leader.SnapshotData == "" {
+		return pairCacheData{}, time.Time{}, fmt.Errorf("decode ranking snapshot %s: empty snapshot_data", pair.leaderType)
+	}
+	if sp.Dependent.SnapshotData == "" {
+		return pairCacheData{}, time.Time{}, fmt.Errorf("decode ranking snapshot %s: empty snapshot_data", pair.dependentType)
+	}
+	leaderRaw, err := unmarshalSnapshotData(pair.leaderType, sp.Leader.SnapshotData)
+	if err != nil {
+		return pairCacheData{}, time.Time{}, fmt.Errorf("decode ranking snapshot %s: %w", pair.leaderType, err)
+	}
+	depRaw, err := unmarshalSnapshotData(pair.dependentType, sp.Dependent.SnapshotData)
+	if err != nil {
+		return pairCacheData{}, time.Time{}, fmt.Errorf("decode ranking snapshot %s: %w", pair.dependentType, err)
+	}
+	leaderList, ok := leaderRaw.([]CharacterRankingEntry)
+	if !ok {
+		return pairCacheData{}, time.Time{}, fmt.Errorf("unexpected snapshot data type %T for %s", leaderRaw, pair.leaderType)
+	}
+	depList, ok := depRaw.([]CharacterRankingEntry)
+	if !ok {
+		return pairCacheData{}, time.Time{}, fmt.Errorf("unexpected snapshot data type %T for %s", depRaw, pair.dependentType)
+	}
+	return pairCacheData{
+		leader:         leaderList,
+		leaderTotal:    sp.Leader.TotalCount,
+		leaderCalc:     sp.Leader.CalculatedAt,
+		dependent:      depList,
+		dependentTotal: sp.Dependent.TotalCount,
+		dependentCalc:  sp.Dependent.CalculatedAt,
+	}, laterTime(sp.Leader.CalculatedAt, sp.Dependent.CalculatedAt), nil
+}
+
+func extractPairBoard(data pairCacheData, pair boardPairSpec, t RankingType) (any, int, time.Time) {
+	if t == pair.leaderType {
+		return data.leader, data.leaderTotal, data.leaderCalc
+	}
+	return data.dependent, data.dependentTotal, data.dependentCalc
+}
+
+func (s *Service) getPairFromCache(ctx context.Context, leaderType, dependentType RankingType) (SnapshotPair, string, bool, error) {
+	if rc, ok := s.valkeyCache.(SnapshotRepairCache); ok {
+		return rc.GetPairWithRaw(ctx, leaderType, dependentType)
+	}
+	sp, found, err := s.valkeyCache.GetPair(ctx, leaderType, dependentType)
+	return sp, "", found, err
+}
+
+func (s *Service) backfillPairToCache(ctx context.Context, pair SnapshotPair, failedRaw string) (bool, error) {
+	if failedRaw != "" {
+		if rc, ok := s.valkeyCache.(SnapshotRepairCache); ok {
+			return rc.SetPairIfUnchanged(ctx, pair, s.cacheTTL, failedRaw)
+		}
+	}
+	return s.valkeyCache.SetPair(ctx, pair, s.cacheTTL, CacheWriteBackfill)
+}
+
+func (s *Service) getSingleFromCache(ctx context.Context, rankingType RankingType) (RankingSnapshot, string, bool, error) {
+	if rc, ok := s.valkeyCache.(SnapshotRepairCache); ok {
+		return rc.GetWithRaw(ctx, rankingType)
+	}
+	snap, found, err := s.valkeyCache.Get(ctx, rankingType)
+	return snap, "", found, err
+}
+
+func (s *Service) backfillSingleToCache(ctx context.Context, rankingType RankingType, snap RankingSnapshot, failedRaw string) (bool, error) {
+	if failedRaw != "" {
+		if rc, ok := s.valkeyCache.(SnapshotRepairCache); ok {
+			return rc.SetIfUnchanged(ctx, rankingType, snap, s.cacheTTL, failedRaw)
+		}
+	}
+	return s.valkeyCache.Set(ctx, rankingType, snap, s.cacheTTL, CacheWriteBackfill)
+}

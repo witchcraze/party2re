@@ -83,34 +83,47 @@ func (m *mockSnapshotCache) setExpiryLocked(key string, ttl time.Duration) {
 	}
 }
 
-func (m *mockSnapshotCache) Get(ctx context.Context, rankingType ranking.RankingType) (ranking.RankingSnapshot, bool, error) {
+func marshalMockRaw(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+func (m *mockSnapshotCache) GetWithRaw(ctx context.Context, rankingType ranking.RankingType) (ranking.RankingSnapshot, string, bool, error) {
 	if l, d, ok := mockPairFor(rankingType); ok {
-		sp, found, err := m.GetPair(ctx, l, d)
+		sp, raw, found, err := m.GetPairWithRaw(ctx, l, d)
 		if err != nil || !found {
-			return ranking.RankingSnapshot{}, false, err
+			return ranking.RankingSnapshot{}, raw, false, err
 		}
 		if rankingType == l {
-			return sp.Leader, true, nil
+			return sp.Leader, raw, true, nil
 		}
-		return sp.Dependent, true, nil
+		return sp.Dependent, raw, true, nil
 	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.getErr != nil {
-		return ranking.RankingSnapshot{}, false, m.getErr
+		return ranking.RankingSnapshot{}, "", false, m.getErr
 	}
 	key := string(rankingType)
 	if m.isExpiredLocked(key) {
 		delete(m.data, rankingType)
 		delete(m.expiry, key)
-		return ranking.RankingSnapshot{}, false, nil
+		return ranking.RankingSnapshot{}, "", false, nil
 	}
 	snap, ok := m.data[rankingType]
 	if !ok {
-		return ranking.RankingSnapshot{}, false, nil
+		return ranking.RankingSnapshot{}, "", false, nil
 	}
-	return snap, true, nil
+	return snap, marshalMockRaw(snap), true, nil
+}
+
+func (m *mockSnapshotCache) Get(ctx context.Context, rankingType ranking.RankingType) (ranking.RankingSnapshot, bool, error) {
+	snap, _, found, err := m.GetWithRaw(ctx, rankingType)
+	return snap, found, err
 }
 
 func shouldOverwriteMock(mode ranking.CacheWriteMode, existingValid bool, existingTS, newTS time.Time) bool {
@@ -123,7 +136,7 @@ func shouldOverwriteMock(mode ranking.CacheWriteMode, existingValid bool, existi
 	return !newTS.Before(existingTS)
 }
 
-func (m *mockSnapshotCache) Set(ctx context.Context, rankingType ranking.RankingType, snapshot ranking.RankingSnapshot, ttl time.Duration, mode ranking.CacheWriteMode) (bool, error) {
+func (m *mockSnapshotCache) setSingle(ctx context.Context, rankingType ranking.RankingType, snapshot ranking.RankingSnapshot, ttl time.Duration, mode ranking.CacheWriteMode, expectedRaw string) (bool, error) {
 	if _, _, ok := mockPairFor(rankingType); ok {
 		return false, fmt.Errorf("paired ranking %s must be cached via SetPair", rankingType)
 	}
@@ -141,6 +154,11 @@ func (m *mockSnapshotCache) Set(ctx context.Context, rankingType ranking.Ranking
 		delete(m.expiry, key)
 	}
 	existing, ok := m.data[rankingType]
+	if ok && mode == ranking.CacheWriteBackfill && expectedRaw != "" && marshalMockRaw(existing) == expectedRaw {
+		m.data[rankingType] = snapshot
+		m.setExpiryLocked(key, ttl)
+		return true, nil
+	}
 	valid := ok && isValidSnapshotJSON(existing.SnapshotData)
 	if !shouldOverwriteMock(mode, valid, existing.CalculatedAt, snapshot.CalculatedAt) {
 		return false, nil
@@ -150,26 +168,39 @@ func (m *mockSnapshotCache) Set(ctx context.Context, rankingType ranking.Ranking
 	return true, nil
 }
 
-func (m *mockSnapshotCache) GetPair(ctx context.Context, leaderType, dependentType ranking.RankingType) (ranking.SnapshotPair, bool, error) {
+func (m *mockSnapshotCache) Set(ctx context.Context, rankingType ranking.RankingType, snapshot ranking.RankingSnapshot, ttl time.Duration, mode ranking.CacheWriteMode) (bool, error) {
+	return m.setSingle(ctx, rankingType, snapshot, ttl, mode, "")
+}
+
+func (m *mockSnapshotCache) SetIfUnchanged(ctx context.Context, rankingType ranking.RankingType, snapshot ranking.RankingSnapshot, ttl time.Duration, expectedRaw string) (bool, error) {
+	return m.setSingle(ctx, rankingType, snapshot, ttl, ranking.CacheWriteBackfill, expectedRaw)
+}
+
+func (m *mockSnapshotCache) GetPairWithRaw(ctx context.Context, leaderType, dependentType ranking.RankingType) (ranking.SnapshotPair, string, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.getErr != nil {
-		return ranking.SnapshotPair{}, false, m.getErr
+		return ranking.SnapshotPair{}, "", false, m.getErr
 	}
 	pk := mockPairKey(leaderType, dependentType)
 	if m.isExpiredLocked("pair:" + pk) {
 		delete(m.pairs, pk)
 		delete(m.expiry, "pair:"+pk)
-		return ranking.SnapshotPair{}, false, nil
+		return ranking.SnapshotPair{}, "", false, nil
 	}
 	sp, ok := m.pairs[pk]
 	if !ok {
-		return ranking.SnapshotPair{}, false, nil
+		return ranking.SnapshotPair{}, "", false, nil
 	}
-	return sp, true, nil
+	return sp, marshalMockRaw(sp), true, nil
 }
 
-func (m *mockSnapshotCache) SetPair(ctx context.Context, pair ranking.SnapshotPair, ttl time.Duration, mode ranking.CacheWriteMode) (bool, error) {
+func (m *mockSnapshotCache) GetPair(ctx context.Context, leaderType, dependentType ranking.RankingType) (ranking.SnapshotPair, bool, error) {
+	sp, _, found, err := m.GetPairWithRaw(ctx, leaderType, dependentType)
+	return sp, found, err
+}
+
+func (m *mockSnapshotCache) setPair(ctx context.Context, pair ranking.SnapshotPair, ttl time.Duration, mode ranking.CacheWriteMode, expectedRaw string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.setErr != nil {
@@ -185,6 +216,11 @@ func (m *mockSnapshotCache) SetPair(ctx context.Context, pair ranking.SnapshotPa
 		delete(m.expiry, expKey)
 	}
 	existing, ok := m.pairs[pk]
+	if ok && mode == ranking.CacheWriteBackfill && expectedRaw != "" && marshalMockRaw(existing) == expectedRaw {
+		m.pairs[pk] = pair
+		m.setExpiryLocked(expKey, ttl)
+		return true, nil
+	}
 	valid := ok && isValidSnapshotJSON(existing.Leader.SnapshotData) && isValidSnapshotJSON(existing.Dependent.SnapshotData)
 	existingTS := existing.Leader.CalculatedAt
 	if existing.Dependent.CalculatedAt.After(existingTS) {
@@ -200,6 +236,14 @@ func (m *mockSnapshotCache) SetPair(ctx context.Context, pair ranking.SnapshotPa
 	m.pairs[pk] = pair
 	m.setExpiryLocked(expKey, ttl)
 	return true, nil
+}
+
+func (m *mockSnapshotCache) SetPair(ctx context.Context, pair ranking.SnapshotPair, ttl time.Duration, mode ranking.CacheWriteMode) (bool, error) {
+	return m.setPair(ctx, pair, ttl, mode, "")
+}
+
+func (m *mockSnapshotCache) SetPairIfUnchanged(ctx context.Context, pair ranking.SnapshotPair, ttl time.Duration, expectedRaw string) (bool, error) {
+	return m.setPair(ctx, pair, ttl, ranking.CacheWriteBackfill, expectedRaw)
 }
 
 func (m *mockSnapshotCache) Delete(ctx context.Context, rankingType ranking.RankingType) error {
@@ -678,6 +722,22 @@ func TestService_SnapshotFallbackOnMissingOrUnusableValkey(t *testing.T) {
 				c.data[ranking.RankingTypeJobPopularity] = ranking.RankingSnapshot{RankingType: ranking.RankingTypeJobPopularity, SnapshotData: "{corrupt"}
 			},
 		},
+		{
+			name: "typed corruption in valkey at same timestamp",
+			setup: func(c *mockSnapshotCache) {
+				c.pairs[mockPairKey(ranking.RankingTypePvPVictory, ranking.RankingTypeMonsterKills)] = ranking.SnapshotPair{
+					Leader:    ranking.RankingSnapshot{RankingType: ranking.RankingTypePvPVictory, SnapshotData: sqlLeader.SnapshotData, TotalCount: 1, CalculatedAt: fixedTime, UpdatedAt: fixedTime},
+					Dependent: ranking.RankingSnapshot{RankingType: ranking.RankingTypeMonsterKills, SnapshotData: `[{"score":"not-a-number"}]`, TotalCount: 1, CalculatedAt: fixedTime, UpdatedAt: fixedTime},
+				}
+				c.data[ranking.RankingTypeJobPopularity] = ranking.RankingSnapshot{
+					RankingType:  ranking.RankingTypeJobPopularity,
+					SnapshotData: `[{"percentage":"not-a-number"}]`,
+					TotalCount:   1,
+					CalculatedAt: fixedTime,
+					UpdatedAt:    fixedTime,
+				}
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -722,4 +782,452 @@ func TestService_SnapshotFallbackOnMissingOrUnusableValkey(t *testing.T) {
 			}
 		})
 	}
+}
+
+type hookRepairValkeyCache struct {
+	*ranking.ValkeySnapshotCache
+	mu                 sync.Mutex
+	onBackfill         func(rankingType ranking.RankingType)
+	onBackfillPair     func(pair ranking.SnapshotPair)
+	backfillErr        error
+	backfillPairErr    error
+	afterBackfillWrite func(written bool)
+}
+
+func (h *hookRepairValkeyCache) SetIfUnchanged(ctx context.Context, rankingType ranking.RankingType, snapshot ranking.RankingSnapshot, ttl time.Duration, expectedRaw string) (bool, error) {
+	h.mu.Lock()
+	hook := h.onBackfill
+	injectErr := h.backfillErr
+	after := h.afterBackfillWrite
+	h.mu.Unlock()
+	if hook != nil {
+		hook(rankingType)
+	}
+	if injectErr != nil {
+		return false, injectErr
+	}
+	written, err := h.ValkeySnapshotCache.SetIfUnchanged(ctx, rankingType, snapshot, ttl, expectedRaw)
+	if after != nil {
+		after(written)
+	}
+	return written, err
+}
+
+func (h *hookRepairValkeyCache) SetPairIfUnchanged(ctx context.Context, pair ranking.SnapshotPair, ttl time.Duration, expectedRaw string) (bool, error) {
+	h.mu.Lock()
+	hook := h.onBackfillPair
+	injectErr := h.backfillPairErr
+	after := h.afterBackfillWrite
+	h.mu.Unlock()
+	if hook != nil {
+		hook(pair)
+	}
+	if injectErr != nil {
+		return false, injectErr
+	}
+	written, err := h.ValkeySnapshotCache.SetPairIfUnchanged(ctx, pair, ttl, expectedRaw)
+	if after != nil {
+		after(written)
+	}
+	return written, err
+}
+
+func TestService_ValkeyRepair_RealOrNop(t *testing.T) {
+	client, err := valkey.NewClient()
+	if err != nil {
+		t.Skip("Valkey is not reachable")
+	}
+	defer client.Close()
+
+	ctx := context.Background()
+	cache := ranking.NewValkeySnapshotCache(client)
+	cleanup := func() {
+		for _, rt := range []ranking.RankingType{
+			ranking.RankingTypePvPVictory,
+			ranking.RankingTypeMaoCount,
+			ranking.RankingTypeHelper,
+			ranking.RankingTypeJobPopularity,
+		} {
+			_ = cache.Delete(ctx, rt)
+		}
+	}
+	cleanup()
+	defer cleanup()
+
+	fixedTime := time.Date(2026, 11, 29, 4, 0, 0, 0, time.UTC)
+	tsStr := fixedTime.UTC().Format("2006-01-02T15:04:05.000000000Z")
+
+	t.Run("repairs typed corruption in paired and standalone boards at same timestamp", func(t *testing.T) {
+		cleanup()
+		repo := &countingRankingRepository{mockRankingRepository: *newMockRepo()}
+		healthyLeader := ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypePvPVictory,
+			SnapshotData: `[{"rank":1,"character_id":"p1","character_name":"Leader","level":60,"score":200}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+		healthyDep := ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypeMonsterKills,
+			SnapshotData: `[{"rank":1,"character_id":"c1","character_name":"Alice","level":50,"score":100}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+		healthyHelper := ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypeHelper,
+			SnapshotData: `[{"rank":1,"character_id":"h1","character_name":"Helper","level":40,"score":50}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+		healthyJobPop := ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypeJobPopularity,
+			SnapshotData: `[{"rank":1,"job_id":"warrior","total_count":10,"male_count":6,"female_count":4,"percentage":100}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+		repo.snapshots[ranking.RankingTypePvPVictory] = healthyLeader
+		repo.snapshots[ranking.RankingTypeMonsterKills] = healthyDep
+		repo.snapshots[ranking.RankingTypeHelper] = healthyHelper
+		repo.snapshots[ranking.RankingTypeJobPopularity] = healthyJobPop
+
+		corruptPairPayload := fmt.Sprintf(
+			`{"ts":%q,"pair":{"leader":{"ranking_type":"pvp_victory","snapshot_data":%q,"total_count":1,"calculated_at":%q,"updated_at":%q},"dependent":{"ranking_type":"monster_kills","snapshot_data":"[{\"score\":\"not-a-number\"}]","total_count":1,"calculated_at":%q,"updated_at":%q}}}`,
+			tsStr, healthyLeader.SnapshotData, tsStr, tsStr, tsStr, tsStr,
+		)
+		if err := client.Do(ctx, client.B().Set().Key("party2:ranking:snapshot:pair:pvp_victory:monster_kills").Value(corruptPairPayload).Ex(30*time.Second).Build()).Error(); err != nil {
+			t.Fatalf("seed typed-corrupt pair: %v", err)
+		}
+		corruptHelperPayload := fmt.Sprintf(
+			`{"ts":%q,"snapshot":{"ranking_type":"helper","snapshot_data":"[{\"score\":\"not-a-number\"}]","total_count":1,"calculated_at":%q,"updated_at":%q}}`,
+			tsStr, tsStr, tsStr,
+		)
+		if err := client.Do(ctx, client.B().Set().Key("party2:ranking:snapshot:helper").Value(corruptHelperPayload).Ex(30*time.Second).Build()).Error(); err != nil {
+			t.Fatalf("seed typed-corrupt helper: %v", err)
+		}
+		corruptJobPopPayload := fmt.Sprintf(
+			`{"ts":%q,"snapshot":{"ranking_type":"job_popularity","snapshot_data":"[{\"percentage\":\"not-a-number\"}]","total_count":1,"calculated_at":%q,"updated_at":%q}}`,
+			tsStr, tsStr, tsStr,
+		)
+		if err := client.Do(ctx, client.B().Set().Key("party2:ranking:snapshot:job_popularity").Value(corruptJobPopPayload).Ex(30*time.Second).Build()).Error(); err != nil {
+			t.Fatalf("seed typed-corrupt job_popularity: %v", err)
+		}
+
+		// Also seed an outer cachedEntry type corruption for mao_count/hero_count.
+		healthyMao := ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypeMaoCount,
+			SnapshotData: `[{"rank":1,"character_id":"m1","character_name":"Mao","level":70,"score":9}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+		healthyHero := ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypeHeroCount,
+			SnapshotData: `[{"rank":1,"character_id":"r1","character_name":"Hero","level":70,"score":8}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+		repo.snapshots[ranking.RankingTypeMaoCount] = healthyMao
+		repo.snapshots[ranking.RankingTypeHeroCount] = healthyHero
+		corruptOuterPair := fmt.Sprintf(
+			`{"ts":%q,"pair":{"leader":{"ranking_type":"mao_count","snapshot_data":%q,"total_count":"bad-int"},"dependent":{"ranking_type":"hero_count","snapshot_data":%q,"total_count":1}}}`,
+			tsStr, healthyMao.SnapshotData, healthyHero.SnapshotData,
+		)
+		if err := client.Do(ctx, client.B().Set().Key("party2:ranking:snapshot:pair:mao_count:hero_count").Value(corruptOuterPair).Ex(30*time.Second).Build()).Error(); err != nil {
+			t.Fatalf("seed outer-corrupt pair: %v", err)
+		}
+
+		svc1, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		mkPage, err := svc1.GetMonsterKillsRanking(ctx, 10, 0)
+		if err != nil {
+			t.Fatalf("GetMonsterKillsRanking: %v", err)
+		}
+		if !mkPage.IsSnapshot || len(mkPage.Entries) != 1 || mkPage.Entries[0].CharacterID != "c1" {
+			t.Fatalf("unexpected monster_kills page: %+v", mkPage)
+		}
+
+		heroPage, err := svc1.GetHeroCountRanking(ctx, 10, 0)
+		if err != nil {
+			t.Fatalf("GetHeroCountRanking: %v", err)
+		}
+		if !heroPage.IsSnapshot || len(heroPage.Entries) != 1 || heroPage.Entries[0].CharacterID != "r1" {
+			t.Fatalf("unexpected hero_count page: %+v", heroPage)
+		}
+
+		helperPage, err := svc1.GetHelperRanking(ctx, 10, 0)
+		if err != nil {
+			t.Fatalf("GetHelperRanking: %v", err)
+		}
+		if !helperPage.IsSnapshot || len(helperPage.Entries) != 1 || helperPage.Entries[0].CharacterID != "h1" {
+			t.Fatalf("unexpected helper page: %+v", helperPage)
+		}
+
+		jobPopPage, err := svc1.GetJobPopularityRanking(ctx)
+		if err != nil {
+			t.Fatalf("GetJobPopularityRanking: %v", err)
+		}
+		if !jobPopPage.IsSnapshot || len(jobPopPage.Entries) != 1 || jobPopPage.Entries[0].JobID != "warrior" {
+			t.Fatalf("unexpected job_popularity page: %+v", jobPopPage)
+		}
+
+		// Verify persisted Valkey payloads were repaired.
+		storedPair, found, err := cache.GetPair(ctx, ranking.RankingTypePvPVictory, ranking.RankingTypeMonsterKills)
+		if err != nil || !found || storedPair.Leader.SnapshotData != healthyLeader.SnapshotData || storedPair.Dependent.SnapshotData != healthyDep.SnapshotData {
+			t.Fatalf("expected repaired pvp/monster pair in Valkey, got found=%v err=%v pair=%+v", found, err, storedPair)
+		}
+		storedMaoHero, found, err := cache.GetPair(ctx, ranking.RankingTypeMaoCount, ranking.RankingTypeHeroCount)
+		if err != nil || !found || storedMaoHero.Leader.SnapshotData != healthyMao.SnapshotData || storedMaoHero.Dependent.SnapshotData != healthyHero.SnapshotData {
+			t.Fatalf("expected repaired mao/hero pair in Valkey, got found=%v err=%v pair=%+v", found, err, storedMaoHero)
+		}
+		storedHelper, found, err := cache.Get(ctx, ranking.RankingTypeHelper)
+		if err != nil || !found || storedHelper.SnapshotData != healthyHelper.SnapshotData {
+			t.Fatalf("expected repaired helper in Valkey, got found=%v err=%v snap=%+v", found, err, storedHelper)
+		}
+		storedJobPop, found, err := cache.Get(ctx, ranking.RankingTypeJobPopularity)
+		if err != nil || !found || storedJobPop.SnapshotData != healthyJobPop.SnapshotData {
+			t.Fatalf("expected repaired job_popularity in Valkey, got found=%v err=%v snap=%+v", found, err, storedJobPop)
+		}
+
+		// Fresh service must hit repaired Valkey entries without calling SQL.
+		callsBefore := atomic.LoadInt64(&repo.getSnapshotCalls)
+		svc2, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p, err := svc2.GetPvPVictoryRanking(ctx, 10, 0); err != nil || len(p.Entries) != 1 || p.Entries[0].CharacterID != "p1" {
+			t.Fatalf("svc2 GetPvPVictoryRanking failed: page=%+v err=%v", p, err)
+		}
+		if p, err := svc2.GetMonsterKillsRanking(ctx, 10, 0); err != nil || len(p.Entries) != 1 || p.Entries[0].CharacterID != "c1" {
+			t.Fatalf("svc2 GetMonsterKillsRanking failed: page=%+v err=%v", p, err)
+		}
+		if p, err := svc2.GetHelperRanking(ctx, 10, 0); err != nil || len(p.Entries) != 1 || p.Entries[0].CharacterID != "h1" {
+			t.Fatalf("svc2 GetHelperRanking failed: page=%+v err=%v", p, err)
+		}
+		if p, err := svc2.GetJobPopularityRanking(ctx); err != nil || len(p.Entries) != 1 || p.Entries[0].JobID != "warrior" {
+			t.Fatalf("svc2 GetJobPopularityRanking failed: page=%+v err=%v", p, err)
+		}
+		if got := atomic.LoadInt64(&repo.getSnapshotCalls); got != callsBefore {
+			t.Fatalf("expected second fresh service to serve repaired Valkey entries without SQL fallback, got %d new SQL calls", got-callsBefore)
+		}
+	})
+
+	t.Run("preserves concurrent valid replacement at same timestamp during repair", func(t *testing.T) {
+		cleanup()
+		repo := newMockRepo()
+		// Gen 1 SQL state: leader=[a], dependent=[b] (from candidates [a, b]).
+		repo.pvpRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "a", Score: 10}}
+		repo.pvpTotal = 1
+		repo.monsterKillsRankings = []ranking.CharacterRankingEntry{
+			{Rank: 1, CharacterID: "a", Score: 20},
+			{Rank: 2, CharacterID: "b", Score: 15},
+		}
+		repo.monsterKillsTotal = 2
+		repo.helperRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "h1", Score: 10}}
+		repo.helperTotal = 1
+
+		writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := writerSvc.RefreshAllSnapshots(ctx); err != nil {
+			t.Fatalf("Gen 1 RefreshAllSnapshots: %v", err)
+		}
+
+		// Corrupt Valkey pair and standalone helper at the same timestamp.
+		corruptPair := fmt.Sprintf(
+			`{"ts":%q,"pair":{"leader":{"ranking_type":"pvp_victory","snapshot_data":"[{\"rank\":1,\"character_id\":\"a\",\"score\":10}]","total_count":1,"calculated_at":%q,"updated_at":%q},"dependent":{"ranking_type":"monster_kills","snapshot_data":"[{\"score\":\"not-a-number\"}]","total_count":1,"calculated_at":%q,"updated_at":%q}}}`,
+			tsStr, tsStr, tsStr, tsStr, tsStr,
+		)
+		if err := client.Do(ctx, client.B().Set().Key("party2:ranking:snapshot:pair:pvp_victory:monster_kills").Value(corruptPair).Ex(30*time.Second).Build()).Error(); err != nil {
+			t.Fatalf("seed corrupt pair: %v", err)
+		}
+		corruptHelper := fmt.Sprintf(
+			`{"ts":%q,"snapshot":{"ranking_type":"helper","snapshot_data":"[{\"score\":\"not-a-number\"}]","total_count":1,"calculated_at":%q,"updated_at":%q}}`,
+			tsStr, tsStr, tsStr,
+		)
+		if err := client.Do(ctx, client.B().Set().Key("party2:ranking:snapshot:helper").Value(corruptHelper).Ex(30*time.Second).Build()).Error(); err != nil {
+			t.Fatalf("seed corrupt helper: %v", err)
+		}
+
+		// Pause reader repair right before writing to Valkey, then publish Gen 2 at the SAME timestamp.
+		pairEntered := make(chan struct{})
+		pairRelease := make(chan struct{})
+		singleEntered := make(chan struct{})
+		singleRelease := make(chan struct{})
+		var pairPaused, singlePaused atomic.Bool
+		var pairWritten, singleWritten atomic.Bool
+
+		hookCache := &hookRepairValkeyCache{
+			ValkeySnapshotCache: cache,
+			onBackfillPair: func(_ ranking.SnapshotPair) {
+				if pairPaused.CompareAndSwap(false, true) {
+					close(pairEntered)
+					<-pairRelease
+				}
+			},
+			onBackfill: func(_ ranking.RankingType) {
+				if singlePaused.CompareAndSwap(false, true) {
+					close(singleEntered)
+					<-singleRelease
+				}
+			},
+			afterBackfillWrite: func(written bool) {
+				if pairPaused.Load() && !singlePaused.Load() {
+					pairWritten.Store(written)
+				} else if singlePaused.Load() {
+					singleWritten.Store(written)
+				}
+			},
+		}
+
+		readerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(hookCache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		pairPageCh := make(chan ranking.RankingPage[ranking.CharacterRankingEntry], 1)
+		pairErrCh := make(chan error, 1)
+		go func() {
+			p, err := readerSvc.GetMonsterKillsRanking(ctx, 10, 0)
+			pairPageCh <- p
+			pairErrCh <- err
+		}()
+		<-pairEntered
+
+		// Publish Gen 2 at the same timestamp: "b" moves to leader, "a" moves to dependent.
+		repo.pvpRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "b", Score: 30}}
+		if err := writerSvc.RefreshSnapshot(ctx, ranking.RankingTypePvPVictory); err != nil {
+			t.Fatalf("Gen 2 RefreshSnapshot pair: %v", err)
+		}
+		close(pairRelease)
+		if err := <-pairErrCh; err != nil {
+			t.Fatalf("reader GetMonsterKillsRanking: %v", err)
+		}
+		pairPage := <-pairPageCh
+		if pairWritten.Load() {
+			t.Fatalf("expected stale Gen 1 repair write to lose to same-timestamp concurrent replacement")
+		}
+		if len(pairPage.Entries) != 1 || pairPage.Entries[0].CharacterID != "a" {
+			t.Fatalf("expected reader to reload Gen 2 dependent [a], got %+v", pairPage.Entries)
+		}
+
+		storedPair, found, err := cache.GetPair(ctx, ranking.RankingTypePvPVictory, ranking.RankingTypeMonsterKills)
+		if err != nil || !found {
+			t.Fatalf("GetPair after concurrent replacement: found=%v err=%v", found, err)
+		}
+		var storedLeaders, storedDeps []ranking.CharacterRankingEntry
+		if err := json.Unmarshal([]byte(storedPair.Leader.SnapshotData), &storedLeaders); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(storedPair.Dependent.SnapshotData), &storedDeps); err != nil {
+			t.Fatal(err)
+		}
+		if len(storedLeaders) != 1 || storedLeaders[0].CharacterID != "b" || len(storedDeps) != 1 || storedDeps[0].CharacterID != "a" {
+			t.Fatalf("expected Valkey pair to preserve Gen 2 ([b] / [a]), got leader=%+v dep=%+v", storedLeaders, storedDeps)
+		}
+
+		// Same test for standalone helper board.
+		singlePageCh := make(chan ranking.RankingPage[ranking.CharacterRankingEntry], 1)
+		singleErrCh := make(chan error, 1)
+		go func() {
+			p, err := readerSvc.GetHelperRanking(ctx, 10, 0)
+			singlePageCh <- p
+			singleErrCh <- err
+		}()
+		<-singleEntered
+
+		repo.helperRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "h2", Score: 20}}
+		if err := writerSvc.RefreshSnapshot(ctx, ranking.RankingTypeHelper); err != nil {
+			t.Fatalf("Gen 2 RefreshSnapshot helper: %v", err)
+		}
+		close(singleRelease)
+		if err := <-singleErrCh; err != nil {
+			t.Fatalf("reader GetHelperRanking: %v", err)
+		}
+		singlePage := <-singlePageCh
+		if singleWritten.Load() {
+			t.Fatalf("expected stale Gen 1 standalone repair write to lose to same-timestamp concurrent replacement")
+		}
+		if len(singlePage.Entries) != 1 || singlePage.Entries[0].CharacterID != "h2" {
+			t.Fatalf("expected reader to reload Gen 2 helper [h2], got %+v", singlePage.Entries)
+		}
+		storedHelper, found, err := cache.Get(ctx, ranking.RankingTypeHelper)
+		if err != nil || !found {
+			t.Fatalf("Get helper after concurrent replacement: found=%v err=%v", found, err)
+		}
+		var storedHelpers []ranking.CharacterRankingEntry
+		if err := json.Unmarshal([]byte(storedHelper.SnapshotData), &storedHelpers); err != nil {
+			t.Fatal(err)
+		}
+		if len(storedHelpers) != 1 || storedHelpers[0].CharacterID != "h2" {
+			t.Fatalf("expected Valkey helper to preserve Gen 2 [h2], got %+v", storedHelpers)
+		}
+	})
+
+	t.Run("keeps usable SQL fallback when repair write fails", func(t *testing.T) {
+		cleanup()
+		repo := newMockRepo()
+		repo.snapshots[ranking.RankingTypePvPVictory] = ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypePvPVictory,
+			SnapshotData: `[{"rank":1,"character_id":"p1","character_name":"Leader","score":200}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+		repo.snapshots[ranking.RankingTypeMonsterKills] = ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypeMonsterKills,
+			SnapshotData: `[{"rank":1,"character_id":"c1","character_name":"Alice","score":100}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+		repo.snapshots[ranking.RankingTypeHelper] = ranking.RankingSnapshot{
+			RankingType:  ranking.RankingTypeHelper,
+			SnapshotData: `[{"rank":1,"character_id":"h1","character_name":"Helper","score":50}]`,
+			TotalCount:   1,
+			CalculatedAt: fixedTime,
+			UpdatedAt:    fixedTime,
+		}
+
+		corruptPair := fmt.Sprintf(
+			`{"ts":%q,"pair":{"leader":{"ranking_type":"pvp_victory","snapshot_data":"[]","total_count":0,"calculated_at":%q,"updated_at":%q},"dependent":{"ranking_type":"monster_kills","snapshot_data":"[{\"score\":\"not-a-number\"}]","total_count":1,"calculated_at":%q,"updated_at":%q}}}`,
+			tsStr, tsStr, tsStr, tsStr, tsStr,
+		)
+		if err := client.Do(ctx, client.B().Set().Key("party2:ranking:snapshot:pair:pvp_victory:monster_kills").Value(corruptPair).Ex(30*time.Second).Build()).Error(); err != nil {
+			t.Fatalf("seed corrupt pair: %v", err)
+		}
+		corruptHelper := fmt.Sprintf(
+			`{"ts":%q,"snapshot":{"ranking_type":"helper","snapshot_data":"[{\"score\":\"not-a-number\"}]","total_count":1,"calculated_at":%q,"updated_at":%q}}`,
+			tsStr, tsStr, tsStr,
+		)
+		if err := client.Do(ctx, client.B().Set().Key("party2:ranking:snapshot:helper").Value(corruptHelper).Ex(30*time.Second).Build()).Error(); err != nil {
+			t.Fatalf("seed corrupt helper: %v", err)
+		}
+
+		failingCache := &hookRepairValkeyCache{
+			ValkeySnapshotCache: cache,
+			backfillErr:         errors.New("valkey write failed"),
+			backfillPairErr:     errors.New("valkey pair write failed"),
+		}
+		svc, err := ranking.NewService(repo, ranking.WithSnapshotCache(failingCache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		mkPage, err := svc.GetMonsterKillsRanking(ctx, 10, 0)
+		if err != nil || !mkPage.IsSnapshot || len(mkPage.Entries) != 1 || mkPage.Entries[0].CharacterID != "c1" {
+			t.Fatalf("expected usable SQL fallback page on pair write failure, got page=%+v err=%v", mkPage, err)
+		}
+		helperPage, err := svc.GetHelperRanking(ctx, 10, 0)
+		if err != nil || !helperPage.IsSnapshot || len(helperPage.Entries) != 1 || helperPage.Entries[0].CharacterID != "h1" {
+			t.Fatalf("expected usable SQL fallback page on standalone write failure, got page=%+v err=%v", helperPage, err)
+		}
+	})
 }

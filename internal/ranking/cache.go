@@ -29,3 +29,12 @@ type SnapshotCache interface {
 	GetPair(ctx context.Context, leaderType, dependentType RankingType) (SnapshotPair, bool, error)
 	SetPair(ctx context.Context, pair SnapshotPair, ttl time.Duration, mode CacheWriteMode) (bool, error)
 }
+
+// SnapshotRepairCache is an optional SnapshotCache extension that supports
+// compare-and-replace backfill against the exact raw payload rejected by a consumer.
+type SnapshotRepairCache interface {
+	GetWithRaw(ctx context.Context, rankingType RankingType) (RankingSnapshot, string, bool, error)
+	SetIfUnchanged(ctx context.Context, rankingType RankingType, snapshot RankingSnapshot, ttl time.Duration, expectedRaw string) (bool, error)
+	GetPairWithRaw(ctx context.Context, leaderType, dependentType RankingType) (SnapshotPair, string, bool, error)
+	SetPairIfUnchanged(ctx context.Context, pair SnapshotPair, ttl time.Duration, expectedRaw string) (bool, error)
+}

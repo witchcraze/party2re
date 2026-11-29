@@ -62,31 +62,31 @@ func laterTime(a, b time.Time) time.Time {
 	return a
 }
 
-func (c *ValkeySnapshotCache) getEntry(ctx context.Context, key string) (cachedEntry, bool) {
+func (c *ValkeySnapshotCache) getEntry(ctx context.Context, key string) (cachedEntry, string, bool) {
 	if c.client == nil {
-		return cachedEntry{}, false
+		return cachedEntry{}, "", false
 	}
 
 	cmd := c.client.B().Get().Key(key).Build()
 	resp := c.client.Do(ctx, cmd)
 	if err := resp.Error(); err != nil {
 		// Graceful fail-open on missing key or connection error.
-		return cachedEntry{}, false
+		return cachedEntry{}, "", false
 	}
 
 	val, err := resp.ToString()
 	if err != nil {
-		return cachedEntry{}, false
+		return cachedEntry{}, "", false
 	}
 
 	var entry cachedEntry
 	if err := json.Unmarshal([]byte(val), &entry); err != nil {
-		return cachedEntry{}, false
+		return cachedEntry{}, val, false
 	}
-	return entry, true
+	return entry, val, true
 }
 
-func (c *ValkeySnapshotCache) execSet(ctx context.Context, key string, entry cachedEntry, ttl time.Duration, mode CacheWriteMode, ts time.Time, kind string) (bool, error) {
+func (c *ValkeySnapshotCache) execSet(ctx context.Context, key string, entry cachedEntry, ttl time.Duration, mode CacheWriteMode, ts time.Time, kind string, expectedRaw string) (bool, error) {
 	if c.client == nil || ttl <= 0 {
 		return false, nil
 	}
@@ -103,6 +103,8 @@ func (c *ValkeySnapshotCache) execSet(ctx context.Context, key string, entry cac
 	modeStr := "refresh"
 	if mode == CacheWriteBackfill {
 		modeStr = "backfill"
+	} else {
+		expectedRaw = ""
 	}
 
 	res := c.setScript.Exec(ctx, c.client, []string{key}, []string{
@@ -111,6 +113,7 @@ func (c *ValkeySnapshotCache) execSet(ctx context.Context, key string, entry cac
 		modeStr,
 		formatCacheTimestamp(ts),
 		kind,
+		expectedRaw,
 	})
 	if err := res.Error(); err != nil {
 		return false, err
@@ -122,26 +125,32 @@ func (c *ValkeySnapshotCache) execSet(ctx context.Context, key string, entry cac
 	return written == 1, nil
 }
 
-func (c *ValkeySnapshotCache) Get(ctx context.Context, rankingType RankingType) (RankingSnapshot, bool, error) {
+// GetWithRaw retrieves a snapshot and its raw cached payload for compare-and-replace repair.
+func (c *ValkeySnapshotCache) GetWithRaw(ctx context.Context, rankingType RankingType) (RankingSnapshot, string, bool, error) {
 	if pair, ok := exclusionPairFor(rankingType); ok {
-		sp, found, err := c.GetPair(ctx, pair.leaderType, pair.dependentType)
+		sp, raw, found, err := c.GetPairWithRaw(ctx, pair.leaderType, pair.dependentType)
 		if err != nil || !found {
-			return RankingSnapshot{}, false, err
+			return RankingSnapshot{}, raw, false, err
 		}
 		if rankingType == pair.leaderType {
-			return sp.Leader, true, nil
+			return sp.Leader, raw, true, nil
 		}
-		return sp.Dependent, true, nil
+		return sp.Dependent, raw, true, nil
 	}
 
-	entry, ok := c.getEntry(ctx, c.key(rankingType))
+	entry, raw, ok := c.getEntry(ctx, c.key(rankingType))
 	if !ok || entry.Snapshot == nil {
-		return RankingSnapshot{}, false, nil
+		return RankingSnapshot{}, raw, false, nil
 	}
-	return *entry.Snapshot, true, nil
+	return *entry.Snapshot, raw, true, nil
 }
 
-func (c *ValkeySnapshotCache) Set(ctx context.Context, rankingType RankingType, snapshot RankingSnapshot, ttl time.Duration, mode CacheWriteMode) (bool, error) {
+func (c *ValkeySnapshotCache) Get(ctx context.Context, rankingType RankingType) (RankingSnapshot, bool, error) {
+	snap, _, found, err := c.GetWithRaw(ctx, rankingType)
+	return snap, found, err
+}
+
+func (c *ValkeySnapshotCache) setSingle(ctx context.Context, rankingType RankingType, snapshot RankingSnapshot, ttl time.Duration, mode CacheWriteMode, expectedRaw string) (bool, error) {
 	if _, ok := exclusionPairFor(rankingType); ok {
 		return false, fmt.Errorf("paired ranking %s must be cached as a pair", rankingType)
 	}
@@ -149,18 +158,33 @@ func (c *ValkeySnapshotCache) Set(ctx context.Context, rankingType RankingType, 
 		Timestamp: formatCacheTimestamp(snapshot.CalculatedAt),
 		Snapshot:  &snapshot,
 	}
-	return c.execSet(ctx, c.key(rankingType), entry, ttl, mode, snapshot.CalculatedAt, "single")
+	return c.execSet(ctx, c.key(rankingType), entry, ttl, mode, snapshot.CalculatedAt, "single", expectedRaw)
+}
+
+func (c *ValkeySnapshotCache) Set(ctx context.Context, rankingType RankingType, snapshot RankingSnapshot, ttl time.Duration, mode CacheWriteMode) (bool, error) {
+	return c.setSingle(ctx, rankingType, snapshot, ttl, mode, "")
+}
+
+// SetIfUnchanged backfills a standalone snapshot when the key is absent, invalid, older, or still holds expectedRaw.
+func (c *ValkeySnapshotCache) SetIfUnchanged(ctx context.Context, rankingType RankingType, snapshot RankingSnapshot, ttl time.Duration, expectedRaw string) (bool, error) {
+	return c.setSingle(ctx, rankingType, snapshot, ttl, CacheWriteBackfill, expectedRaw)
+}
+
+// GetPairWithRaw retrieves an exclusion pair and its raw cached payload for compare-and-replace repair.
+func (c *ValkeySnapshotCache) GetPairWithRaw(ctx context.Context, leaderType, dependentType RankingType) (SnapshotPair, string, bool, error) {
+	entry, raw, ok := c.getEntry(ctx, c.pairKey(leaderType, dependentType))
+	if !ok || entry.Pair == nil {
+		return SnapshotPair{}, raw, false, nil
+	}
+	return *entry.Pair, raw, true, nil
 }
 
 func (c *ValkeySnapshotCache) GetPair(ctx context.Context, leaderType, dependentType RankingType) (SnapshotPair, bool, error) {
-	entry, ok := c.getEntry(ctx, c.pairKey(leaderType, dependentType))
-	if !ok || entry.Pair == nil {
-		return SnapshotPair{}, false, nil
-	}
-	return *entry.Pair, true, nil
+	sp, _, found, err := c.GetPairWithRaw(ctx, leaderType, dependentType)
+	return sp, found, err
 }
 
-func (c *ValkeySnapshotCache) SetPair(ctx context.Context, pair SnapshotPair, ttl time.Duration, mode CacheWriteMode) (bool, error) {
+func (c *ValkeySnapshotCache) setPair(ctx context.Context, pair SnapshotPair, ttl time.Duration, mode CacheWriteMode, expectedRaw string) (bool, error) {
 	spec, ok := exclusionPairFor(pair.Leader.RankingType)
 	if !ok || spec.leaderType != pair.Leader.RankingType || spec.dependentType != pair.Dependent.RankingType {
 		return false, errors.New("invalid ranking exclusion pair")
@@ -170,7 +194,16 @@ func (c *ValkeySnapshotCache) SetPair(ctx context.Context, pair SnapshotPair, tt
 		Timestamp: formatCacheTimestamp(ts),
 		Pair:      &pair,
 	}
-	return c.execSet(ctx, c.pairKey(spec.leaderType, spec.dependentType), entry, ttl, mode, ts, "pair")
+	return c.execSet(ctx, c.pairKey(spec.leaderType, spec.dependentType), entry, ttl, mode, ts, "pair", expectedRaw)
+}
+
+func (c *ValkeySnapshotCache) SetPair(ctx context.Context, pair SnapshotPair, ttl time.Duration, mode CacheWriteMode) (bool, error) {
+	return c.setPair(ctx, pair, ttl, mode, "")
+}
+
+// SetPairIfUnchanged backfills an exclusion pair when the key is absent, invalid, older, or still holds expectedRaw.
+func (c *ValkeySnapshotCache) SetPairIfUnchanged(ctx context.Context, pair SnapshotPair, ttl time.Duration, expectedRaw string) (bool, error) {
+	return c.setPair(ctx, pair, ttl, CacheWriteBackfill, expectedRaw)
 }
 
 func (c *ValkeySnapshotCache) Delete(ctx context.Context, rankingType RankingType) error {
