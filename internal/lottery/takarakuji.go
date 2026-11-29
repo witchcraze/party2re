@@ -196,11 +196,6 @@ func (s *Service) resolveItemName(itemID string) string {
 	return name
 }
 
-func (s *Service) resolveItemCategory(itemID string) string {
-	_, category := s.resolveItemInfo(itemID)
-	return category
-}
-
 func (s *Service) getOrCreateActiveRound(ctx context.Context, now time.Time) (TakarakujiRound, error) {
 	round, err := s.repo.GetActiveTakarakujiRound(ctx)
 	if err == nil {

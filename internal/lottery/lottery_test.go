@@ -1244,43 +1244,89 @@ func TestDrawTakarakuji_CollectionCategories(t *testing.T) {
 	}
 }
 
-func TestPlayRaffle_PropagatesCollectionError(t *testing.T) {
-	ctx := context.Background()
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
-	repo := &mockLotteryRepo{
-		getRaffleTicketsFn: func(ctx context.Context, charID string) (int, error) {
-			return 10, nil
+func TestPlayRaffle_DoesNotRecordCollection(t *testing.T) {
+	cases := []struct {
+		name               string
+		occupiedHand       bool
+		wantDepot          bool
+		collectionErrOnHit error
+	}{
+		{
+			name:               "Empty hand delivers to inventory without recording collection",
+			occupiedHand:       false,
+			wantDepot:          false,
+			collectionErrOnHit: errors.New("collection recorder must not be called"),
 		},
-		useRaffleTicketsFn: func(ctx context.Context, charID string, count int) (int, error) {
-			return 7, nil
+		{
+			name:               "Occupied hand delivers to depot without recording collection",
+			occupiedHand:       true,
+			wantDepot:          true,
+			collectionErrOnHit: errors.New("collection recorder must not be called"),
 		},
 	}
-	charRepo := &mockCharacterRepo{
-		characters: map[string]corecharacter.Character{
-			"char-1": {ID: "char-1", JobLevel: 5},
-		},
-	}
-	invRepo := &mockInventoryRepo{}
-	depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
-	colErr := errors.New("collection persistence failed")
-	recorder := &mockCollectionRecorder{err: colErr}
 
-	svc, err := lottery.NewService(repo,
-		lottery.WithCharacterRepository(charRepo),
-		lottery.WithInventoryRepository(invRepo),
-		lottery.WithDepotRepository(depotRepo),
-		lottery.WithCollectionRecorder(recorder),
-	)
+	catalog, err := coreitem.DefaultCatalog()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("DefaultCatalog failed: %v", err)
 	}
 
-	_, _, _, err = svc.PlayRaffle(ctx, "char-1")
-	if !errors.Is(err, colErr) {
-		t.Fatalf("expected collection error %v, got: %v", colErr, err)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			invRepo := &mockInventoryRepo{}
+			if tc.occupiedHand {
+				existing, err := coreitem.NewInstance("item-001", 1)
+				if err != nil {
+					t.Fatal(err)
+				}
+				invRepo.inventories = map[string]coreinventory.Inventory{
+					"char-1": {CharacterID: "char-1", Items: []coreitem.Instance{existing}},
+				}
+			}
+
+			origReader := rand.Reader
+			// Roll 45 (5th prize item-012, 祈りの指輪, SlotAccessory), subRoll 0, plus bytes for id.New().
+			randBuf := make([]byte, 64)
+			randBuf[1] = 45
+			rand.Reader = bytes.NewReader(randBuf)
+			defer func() { rand.Reader = origReader }()
+
+			repo := &mockLotteryRepo{
+				getRaffleTicketsFn: func(context.Context, string) (int, error) { return 3, nil },
+				useRaffleTicketsFn: func(context.Context, string, int) (int, error) { return 0, nil },
+			}
+			charRepo := &mockCharacterRepo{
+				characters: map[string]corecharacter.Character{
+					"char-1": {ID: "char-1", JobLevel: 5},
+				},
+			}
+			depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
+			recorder := &mockCollectionRecorder{err: tc.collectionErrOnHit}
+
+			svc, err := lottery.NewService(repo,
+				lottery.WithCharacterRepository(charRepo),
+				lottery.WithInventoryRepository(invRepo),
+				lottery.WithDepotRepository(depotRepo),
+				lottery.WithItemDefinitionProvider(catalog),
+				lottery.WithCollectionRecorder(recorder),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			res, _, _, err := svc.PlayRaffle(context.Background(), "char-1")
+			if err != nil {
+				t.Fatalf("PlayRaffle failed: %v", err)
+			}
+			if res.Prize.ItemDefinitionID != "item-012" {
+				t.Fatalf("expected prize item-012, got %+v", res.Prize)
+			}
+			if res.TransferredToDepot != tc.wantDepot {
+				t.Fatalf("TransferredToDepot = %v, want %v", res.TransferredToDepot, tc.wantDepot)
+			}
+			if len(recorder.records) != 0 {
+				t.Fatalf("expected 0 collection recordings, got %+v", recorder.records)
+			}
+		})
 	}
 }
 
@@ -1530,55 +1576,6 @@ func TestPlayRaffle_DoesNotSendDeliveryNotice(t *testing.T) {
 	}
 	if len(notifier.notices) != 0 {
 		t.Fatalf("expected zero notices from raffle, got %+v", notifier.notices)
-	}
-}
-
-func TestPlayRaffle_AccessoryRecordsAsItem(t *testing.T) {
-	origReader := rand.Reader
-	// Roll 45 (5th prize item-012, 祈りの指輪, SlotAccessory), subRoll 0, plus bytes for id.New().
-	randBuf := make([]byte, 64)
-	randBuf[1] = 45
-	rand.Reader = bytes.NewReader(randBuf)
-	defer func() { rand.Reader = origReader }()
-
-	catalog, err := coreitem.DefaultCatalog()
-	if err != nil {
-		t.Fatalf("DefaultCatalog failed: %v", err)
-	}
-
-	repo := &mockLotteryRepo{
-		getRaffleTicketsFn: func(context.Context, string) (int, error) { return 3, nil },
-		useRaffleTicketsFn: func(context.Context, string, int) (int, error) { return 0, nil },
-	}
-	charRepo := &mockCharacterRepo{
-		characters: map[string]corecharacter.Character{
-			"char-1": {ID: "char-1", JobLevel: 5},
-		},
-	}
-	invRepo := &mockInventoryRepo{}
-	depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
-	recorder := &mockCollectionRecorder{}
-
-	svc, err := lottery.NewService(repo,
-		lottery.WithCharacterRepository(charRepo),
-		lottery.WithInventoryRepository(invRepo),
-		lottery.WithDepotRepository(depotRepo),
-		lottery.WithItemDefinitionProvider(catalog),
-		lottery.WithCollectionRecorder(recorder),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	res, _, _, err := svc.PlayRaffle(context.Background(), "char-1")
-	if err != nil {
-		t.Fatalf("PlayRaffle failed: %v", err)
-	}
-	if res.Prize.ItemDefinitionID != "item-012" {
-		t.Fatalf("expected prize item-012, got %+v", res.Prize)
-	}
-	if len(recorder.records) != 1 || recorder.records[0].itemID != "item-012" || recorder.records[0].category != "item" {
-		t.Fatalf("recorded = %+v, want item-012 with category item", recorder.records)
 	}
 }
 

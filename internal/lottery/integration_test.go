@@ -769,25 +769,14 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("Mandatory Induction Failure Rollback and Recovery", func(t *testing.T) {
-		char, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("RaffleRollback_%d", time.Now().UnixNano()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := lotteryRepo.AddRaffleTickets(ctx, char.ID, 10); err != nil {
-			t.Fatal(err)
-		}
-
-		inductor := &testLegendInductor{err: errors.New("mandatory legend induction failure")}
-		newsPub := &testNewsPublisher{err: errors.New("best effort news failure")}
-
+	t.Run("Does Not Record Collection on Hand or Depot Delivery", func(t *testing.T) {
+		inductor := &testLegendInductor{err: errors.New("collection must not be triggered by PlayRaffle")}
 		colRepo, err := database.NewCollectionRepository(db)
 		if err != nil {
 			t.Fatal(err)
 		}
 		colSvc, err := collection.NewService(colRepo, 180, 1,
 			collection.WithLegendInductor(inductor),
-			collection.WithNewsPublisher(newsPub),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -810,71 +799,66 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		rand.Reader = &zeroRollReader{orig: origReader}
 		defer func() { rand.Reader = origReader }()
 
-		_, _, _, err = testSvc.PlayRaffle(ctx, char.ID)
-		if err == nil {
-			t.Fatal("expected PlayRaffle to fail when legend induction fails")
-		}
-
-		tickets, err := lotteryRepo.GetRaffleTickets(ctx, char.ID)
-		if err != nil || tickets != 10 {
-			t.Errorf("tickets in DB = %d; want 10 (err=%v)", tickets, err)
-		}
-		inv, err := invRepo.FindByCharacterID(ctx, char.ID)
-		if err != nil || len(inv.Items) != 0 {
-			t.Errorf("inventory in DB has %d items; want 0 (err=%v)", len(inv.Items), err)
-		}
-		dep, err := depotRepo.FindByCharacterID(ctx, char.ID)
-		if err == nil && len(dep.Items) != 0 {
-			t.Errorf("depot in DB has %d items; want 0", len(dep.Items))
-		}
-		colEntries, err := colRepo.GetItemCollection(ctx, char.ID, "item")
-		if err != nil || len(colEntries) != 0 {
-			t.Errorf("collection entries in DB = %d; want 0 (err=%v)", len(colEntries), err)
-		}
-		isCompleted, err := colRepo.IsCompleted(ctx, char.ID, "item")
-		if err != nil || isCompleted {
-			t.Errorf("milestone in DB completed = %v; want false (err=%v)", isCompleted, err)
-		}
-
-		inductor.err = nil
-
-		res, remaining, _, err := testSvc.PlayRaffle(ctx, char.ID)
+		// 1. Empty tool hand: prize lands in inventory without collection recording.
+		charHand, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("RaffleNoColHand_%d", time.Now().UnixNano()))
 		if err != nil {
-			t.Fatalf("expected PlayRaffle to succeed after resolving inductor failure, got: %v", err)
+			t.Fatal(err)
 		}
-		if res.Prize.ItemDefinitionID != "item-027" {
-			t.Errorf("expected prize item-027, got %s", res.Prize.ItemDefinitionID)
-		}
-		if remaining != 7 {
-			t.Errorf("remaining tickets = %d; want 7", remaining)
+		if _, err := lotteryRepo.AddRaffleTickets(ctx, charHand.ID, 3); err != nil {
+			t.Fatal(err)
 		}
 
-		tickets, err = lotteryRepo.GetRaffleTickets(ctx, char.ID)
-		if err != nil || tickets != 7 {
-			t.Errorf("tickets in DB = %d; want 7", tickets)
-		}
-		inv, err = invRepo.FindByCharacterID(ctx, char.ID)
-		if err != nil || len(inv.Items) != 1 {
-			t.Errorf("inventory in DB has %d items; want 1", len(inv.Items))
-		}
-		colEntries, err = colRepo.GetItemCollection(ctx, char.ID, "item")
-		if err != nil || len(colEntries) != 1 {
-			t.Errorf("collection in DB has %d items; want 1", len(colEntries))
-		}
-		isCompleted, err = colRepo.IsCompleted(ctx, char.ID, "item")
-		if err != nil || !isCompleted {
-			t.Errorf("milestone in DB completed = %v; want true", isCompleted)
-		}
-		if len(inductor.calls) != 1 {
-			t.Errorf("legend inductor calls = %d; want 1", len(inductor.calls))
-		}
-
-		_, _, _, err = testSvc.PlayRaffle(ctx, char.ID)
+		resHand, remainingHand, _, err := testSvc.PlayRaffle(ctx, charHand.ID)
 		if err != nil {
-			t.Fatalf("subsequent raffle failed: %v", err)
+			t.Fatalf("PlayRaffle (hand) failed: %v", err)
 		}
-		if len(inductor.calls) != 1 {
-			t.Errorf("legend inductor should not be called again on already completed category, calls = %d", len(inductor.calls))
+		if resHand.Prize.ItemDefinitionID != "item-027" || resHand.TransferredToDepot || remainingHand != 0 {
+			t.Fatalf("unexpected hand raffle result: res=%+v remaining=%d", resHand, remainingHand)
+		}
+		invHand, err := invRepo.FindByCharacterID(ctx, charHand.ID)
+		if err != nil || len(invHand.Items) != 1 || invHand.Items[0].DefinitionID != "item-027" {
+			t.Fatalf("inventory = %+v (err=%v), want 1 item-027", invHand.Items, err)
+		}
+		if colEntries, err := colRepo.GetItemCollection(ctx, charHand.ID, "item"); err != nil || len(colEntries) != 0 {
+			t.Fatalf("collection entries for hand = %d (err=%v); want 0", len(colEntries), err)
+		}
+
+		// 2. Occupied tool hand: prize overflows to depot without collection recording.
+		charDepot, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("RaffleNoColDepot_%d", time.Now().UnixNano()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := lotteryRepo.AddRaffleTickets(ctx, charDepot.ID, 3); err != nil {
+			t.Fatal(err)
+		}
+		invDepot, err := invRepo.FindByCharacterID(ctx, charDepot.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		existing, err := coreitem.NewInstance("item-001", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := invDepot.Add(existing); err != nil {
+			t.Fatal(err)
+		}
+		if err := invRepo.Save(ctx, invDepot); err != nil {
+			t.Fatal(err)
+		}
+
+		resDepot, remainingDepot, _, err := testSvc.PlayRaffle(ctx, charDepot.ID)
+		if err != nil {
+			t.Fatalf("PlayRaffle (depot) failed: %v", err)
+		}
+		if resDepot.Prize.ItemDefinitionID != "item-027" || !resDepot.TransferredToDepot || remainingDepot != 0 {
+			t.Fatalf("unexpected depot raffle result: res=%+v remaining=%d", resDepot, remainingDepot)
+		}
+		dep, err := depotRepo.FindByCharacterID(ctx, charDepot.ID)
+		if err != nil || len(dep.Items) != 1 || dep.Items[0].DefinitionID != "item-027" {
+			t.Fatalf("depot = %+v (err=%v), want 1 item-027", dep.Items, err)
+		}
+		if colEntries, err := colRepo.GetItemCollection(ctx, charDepot.ID, "item"); err != nil || len(colEntries) != 0 {
+			t.Fatalf("collection entries for depot = %d (err=%v); want 0", len(colEntries), err)
 		}
 	})
 }
