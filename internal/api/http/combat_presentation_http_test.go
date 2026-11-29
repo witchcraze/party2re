@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
-	"github.com/witchcraze/party2re/internal/challenge"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
@@ -31,9 +30,6 @@ func TestCombatPresentationHTTPPaths(t *testing.T) {
 		fightFn:  func(context.Context, string) (dungeon.ExpeditionStepResult, error) { return dungeonResult, nil },
 		escapeFn: func(context.Context, string) (dungeon.ExpeditionStepResult, error) { return dungeonResult, nil },
 	}
-	cs := &stubChallengeService{advanceRoundFn: func(context.Context, string, string, int) (*challenge.RoundResult, *challenge.ChallengeSession, error) {
-		return &challenge.RoundResult{BattleResult: solo}, &challenge.ChallengeSession{}, nil
-	}}
 	gs := &stubGvGService{advanceRoundFn: func(context.Context, string, string, int) (gvg.RoundResolution, error) {
 		return gvg.RoundResolution{BattleLog: logs}, nil
 	}}
@@ -42,7 +38,7 @@ func TestCombatPresentationHTTPPaths(t *testing.T) {
 	}}
 	h := newTestHandler(t, &stubPlayerService{authenticateFn: alwaysAuthPlayer(coreplayer.Player{ID: "p1"})}, &stubCharacterService{getFn: func(context.Context, string) (corecharacter.Character, error) {
 		return corecharacter.Character{ID: "c1", PlayerID: "p1"}, nil
-	}}, &stubAdventureService{}, &stubShopService{}, apihttp.WithDungeon(ds), apihttp.WithChallenge(cs), apihttp.WithGvG(gs), apihttp.WithReplay(rs))
+	}}, &stubAdventureService{}, &stubShopService{}, apihttp.WithDungeon(ds), apihttp.WithGvG(gs), apihttp.WithReplay(rs))
 	for _, tc := range []struct {
 		name, path, body string
 		keys             []string
@@ -50,7 +46,6 @@ func TestCombatPresentationHTTPPaths(t *testing.T) {
 		{"dungeon move", "/characters/c1/dungeons/move", `{"direction":"north"}`, []string{"result", "battle_result", "logs"}},
 		{"dungeon fight", "/characters/c1/dungeons/fight", "", []string{"result", "battle_result", "logs"}},
 		{"dungeon escape", "/characters/c1/dungeons/escape", "", []string{"result", "battle_result", "logs"}},
-		{"challenge", "/characters/c1/challenges/advance", `{"session_id":"run","expected_revision":1}`, []string{"round_result", "battle_result", "logs"}},
 		{"gvg", "/characters/c1/gvg/rooms/room/advance", `{"expected_round":1}`, []string{"battle_log"}},
 		{"replay", "/replays/saved", "", []string{"turn_logs"}},
 	} {

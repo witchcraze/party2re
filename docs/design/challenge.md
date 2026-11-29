@@ -2,7 +2,7 @@
 
 ## Overview
 
-Endurance challenges (`vs_challenge.cgi`, `challenge.cgi`, stages 0–8) are consecutive waves in a room on the shared run host. Stage catalogs, enemy scaling, entry gates and transport are owned by code, [OpenAPI](../api/openapi.json) and the [run-state architecture](../architecture/transient-run-state.md#challenge-participant-exit-target). Evidence: `party2/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e`.
+Endurance challenges (`vs_challenge.cgi`, `challenge.cgi`, stages 0–8) are consecutive waves in a room on the shared run host. Stage catalogs, enemy scaling, entry gates and transport are owned by code, [OpenAPI](../api/openapi.json) and the [run host](../architecture/transient-run-state.md#run-host-durable-command-boundary-1325). Evidence: `party2/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e`.
 
 **Decision ([#1866](https://github.com/witchcraze/party2re/issues/1866), 2026-11-23):** waves use explicit player commands on the shared run host instead of resolving each round in one request.
 

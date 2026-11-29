@@ -25,7 +25,6 @@ var validProdNamespaces = []string{
 	"party2:ranking:",
 	"party2:party:",
 	"party2:dungeon:",
-	"party2:challenge:",
 	"party2:boss:",
 	"party2:timer:",
 	"party2:daily:",
@@ -506,11 +505,6 @@ func TestTransientRunStateDocCoversLuaAndPersistenceBoundaries(t *testing.T) {
 	requiredTerms := []string{
 		"Candidate D",
 		"dungeon_step",
-		"SQL coordination",
-		"participant claims",
-		"command receipts",
-		"run-keyed",
-		"ErrRecoveryRequired",
 		"Two-Phase Settlement",
 		"Crash Recovery",
 	}

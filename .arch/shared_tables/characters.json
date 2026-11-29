@@ -181,13 +181,6 @@
       "purpose": "Increment characters.pvp_wins (kill_p) for stronger-opponent GvG round defeats after gvg_match_transitions(0) and before guilds(7)/gvg_standings(8)"
     },
     {
-      "module": "challenge",
-      "caller_method": "internal/database/challenge_finalization.go#ChallengeRepository.FinalizeSession",
-      "lock_mode": "SELECT ... FOR UPDATE (ascending character IDs; shared battle adapter)",
-      "lock_order": 2,
-      "purpose": "Shared participant settlement under the accepted run/revision; preserves unsettled survivors and commits consumption, earnings, bonuses and receipts together"
-    },
-    {
       "module": "dungeon",
       "caller_method": "internal/database/dungeon_repository.go#DungeonRepository.FinalizeExpedition",
       "lock_mode": "SELECT ... FOR UPDATE (ascending character IDs via FindByIDForUpdate; shared battle adapter)",

@@ -6,63 +6,44 @@ import (
 	"net/http"
 
 	"github.com/witchcraze/party2re/internal/challenge"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// ChallengeService defines endurance challenge operations exposed over HTTP.
+// ChallengeService is the Challenge run host's entry port plus its stage
+// catalog and hall of fame reads; the run commands go through WithRunHosts.
 type ChallengeService interface {
-	challengeExitService
+	EnterSolo(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error)
+	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
+	GetPartyReceipt(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 	ListTiers() []challenge.ChallengeTier
-	GetTier(tierID string) (*challenge.ChallengeTier, error)
-	StartSession(ctx context.Context, characterID string, tierID string) (*challenge.ChallengeSession, error)
-	StartPartySession(ctx context.Context, leaderID string, memberIDs []string, tierID string, partyName string, partyColor string) (*challenge.ChallengeSession, error)
-	AdvanceRound(ctx context.Context, characterID string, sessionID string, expectedRevision int) (*challenge.RoundResult, *challenge.ChallengeSession, error)
-	GetActiveSession(context.Context, string) (*challenge.ChallengeSession, error)
-	GetCharacterRecords(ctx context.Context, characterID string) ([]challenge.CharacterChallengeRecord, error)
 	GetHallOfFame(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error)
 	ListHallOfFame(ctx context.Context) ([]challenge.HallOfFameEntry, error)
 }
 
-// WithChallenge configures the challenge service for the Handler.
+type challengeStartParams struct {
+	Name      string `json:"name"`
+	StageID   string `json:"stage_id"`
+	Speed     int    `json:"speed"`
+	CommandID string `json:"command_id"`
+}
+
+// WithChallenge connects Challenge entry (solo and from a Challenge lobby)
+// and the catalog and hall of fame reads.
 func WithChallenge(c ChallengeService) Option {
 	return func(h *Handler) {
 		h.challenges = c
-		challengeRetireCommand(c)(h)
+		registerRunCommand(h, "challenge_start", func(ctx context.Context, player, actor string, p challengeStartParams) (any, error) {
+			if p.CommandID == "" {
+				return nil, errInvalidRunParams
+			}
+			receipt, err := c.EnterSolo(ctx, player, actor, p.CommandID, p.Name, p.StageID, p.Speed)
+			return toRunReceipt(receipt), err
+		}, nil)
+		registerRunCommand(h, "challenge_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
+			receipt, err := c.EnterParty(ctx, player, actor, p.PartyID)
+			return toRunReceipt(receipt), err
+		}, partyStartReplay(c.GetPartyReceipt, "party_id"))
 	}
-}
-
-// -------------------------------------------------------------------
-// Challenge Handlers & DTOs
-// -------------------------------------------------------------------
-
-type startChallengeRequest struct {
-	TierID string `json:"tier_id"`
-}
-
-type startPartyChallengeRequest struct {
-	TierID     string   `json:"tier_id"`
-	MemberIDs  []string `json:"member_ids"`
-	PartyName  string   `json:"party_name"`
-	PartyColor string   `json:"party_color"`
-}
-
-type advanceChallengeRequest struct {
-	SessionID        string `json:"session_id"`
-	ExpectedRevision int    `json:"expected_revision"`
-}
-
-type challengeSessionResponse struct {
-	Session *challenge.ChallengeSession `json:"session"`
-}
-
-type advanceChallengeResponse struct {
-	RoundResult *challengeRoundResultResponse `json:"round_result"`
-	Session     *challenge.ChallengeSession   `json:"session"`
-}
-
-type challengeRecordsResponse struct {
-	Records []challenge.CharacterChallengeRecord `json:"records"`
 }
 
 func (h *Handler) handleListChallengeTiers(w http.ResponseWriter, r *http.Request) {
@@ -70,167 +51,7 @@ func (h *Handler) handleListChallengeTiers(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
 		return
 	}
-	tiers := h.challenges.ListTiers()
-	writeJSON(w, http.StatusOK, tiers)
-}
-
-func (h *Handler) handleGetChallengeRecords(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		records, err := h.challenges.GetCharacterRecords(r.Context(), char.ID)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, challengeRecordsResponse{
-			Records: records,
-		})
-	})
-}
-
-func (h *Handler) handleStartChallenge(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req startChallengeRequest
-		if !decodeJSON(w, r, &req) {
-			return
-		}
-
-		if req.TierID == "" {
-			writeError(w, http.StatusBadRequest, errors.New("tier_id is required"))
-			return
-		}
-
-		session, err := h.challenges.StartSession(r.Context(), char.ID, req.TierID)
-		if err != nil {
-			if writeCombatAdmissionError(w, err) {
-				return
-			}
-			if errors.Is(err, challenge.ErrTierNotFound) || errors.Is(err, challenge.ErrCharacterNotFound) {
-				writeError(w, http.StatusBadRequest, err)
-				return
-			}
-			if errors.Is(err, challenge.ErrJobLevelTooLow) || errors.Is(err, challenge.ErrLevelTooHigh) ||
-				errors.Is(err, challenge.ErrNeedJoinNotMet) || errors.Is(err, challenge.ErrNeedOverLvNotMet) ||
-				errors.Is(err, challenge.ErrPendingLevelUp) || errors.Is(err, challenge.ErrCharacterUnconscious) ||
-				errors.Is(err, challenge.ErrCharacterExhausted) || errors.Is(err, challenge.ErrActiveSessionExists) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, challengeSessionResponse{
-			Session: session,
-		})
-	})
-}
-
-func (h *Handler) handleStartPartyChallenge(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req startPartyChallengeRequest
-		if !decodeJSON(w, r, &req) {
-			return
-		}
-
-		if req.TierID == "" {
-			writeError(w, http.StatusBadRequest, errors.New("tier_id is required"))
-			return
-		}
-
-		session, err := h.challenges.StartPartySession(r.Context(), char.ID, req.MemberIDs, req.TierID, req.PartyName, req.PartyColor)
-		if err != nil {
-			if writeCombatAdmissionError(w, err) {
-				return
-			}
-			if errors.Is(err, challenge.ErrTierNotFound) || errors.Is(err, challenge.ErrCharacterNotFound) {
-				writeError(w, http.StatusBadRequest, err)
-				return
-			}
-			if errors.Is(err, challenge.ErrJobLevelTooLow) || errors.Is(err, challenge.ErrLevelTooHigh) ||
-				errors.Is(err, challenge.ErrNeedJoinNotMet) || errors.Is(err, challenge.ErrNeedOverLvNotMet) ||
-				errors.Is(err, challenge.ErrPendingLevelUp) || errors.Is(err, challenge.ErrCharacterUnconscious) ||
-				errors.Is(err, challenge.ErrCharacterExhausted) || errors.Is(err, challenge.ErrActiveSessionExists) ||
-				errors.Is(err, challenge.ErrTooManyPartyMembers) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, challengeSessionResponse{
-			Session: session,
-		})
-	})
-}
-
-func (h *Handler) handleAdvanceChallenge(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req advanceChallengeRequest
-		if !decodeJSON(w, r, &req) {
-			return
-		}
-
-		if req.SessionID == "" || req.ExpectedRevision < 1 {
-			writeError(w, http.StatusBadRequest, errors.New("session_id and positive expected_revision are required"))
-			return
-		}
-
-		roundRes, session, err := h.challenges.AdvanceRound(r.Context(), char.ID, req.SessionID, req.ExpectedRevision)
-		if err != nil {
-			if writeChallengeRecoveryError(w, err) {
-				return
-			}
-			if errors.Is(err, challenge.ErrSessionRoundMismatch) || errors.Is(err, challenge.ErrRevisionConflict) {
-				writeError(w, http.StatusConflict, err)
-				return
-			}
-			if errors.Is(err, challenge.ErrSessionNotFound) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			if errors.Is(err, challenge.ErrForbidden) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, challenge.ErrSessionNotActive) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, advanceChallengeResponse{
-			RoundResult: toChallengeRoundResult(roundRes),
-			Session:     session,
-		})
-	})
+	writeJSON(w, http.StatusOK, h.challenges.ListTiers())
 }
 
 func (h *Handler) handleGetChallengeHallOfFame(w http.ResponseWriter, r *http.Request) {
@@ -238,23 +59,15 @@ func (h *Handler) handleGetChallengeHallOfFame(w http.ResponseWriter, r *http.Re
 		writeError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
 		return
 	}
-
-	tierID := r.PathValue("tier_id")
-	if tierID == "" {
-		writeError(w, http.StatusBadRequest, errors.New("tier_id is required"))
+	hof, err := h.challenges.GetHallOfFame(r.Context(), r.PathValue("tier_id"))
+	if errors.Is(err, challenge.ErrTierNotFound) || (err == nil && hof == nil) {
+		writeError(w, http.StatusNotFound, errors.New("hall of fame entry not found"))
 		return
 	}
-
-	hof, err := h.challenges.GetHallOfFame(r.Context(), tierID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if hof == nil {
-		writeError(w, http.StatusNotFound, errors.New("hall of fame entry not found"))
-		return
-	}
-
 	writeJSON(w, http.StatusOK, hof)
 }
 
@@ -263,12 +76,42 @@ func (h *Handler) handleListChallengeHallOfFame(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
 		return
 	}
-
 	list, err := h.challenges.ListHallOfFame(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-
 	writeJSON(w, http.StatusOK, list)
+}
+
+// challengeRunRejection maps the Challenge room's entry and command errors,
+// with susumu's messages (vs_challenge.cgi:38–45).
+func challengeRunRejection(err error) (int, ErrorDetail) {
+	unprocessable := func(code, message string) (int, ErrorDetail) {
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: code, Message: message}
+	}
+	switch {
+	case errors.Is(err, challenge.ErrInvalidName):
+		return http.StatusBadRequest, ErrorDetail{Code: "CHALLENGE_INVALID_NAME", Message: "Challenge name must be 1 to 50 characters without whitespace or prohibited characters."}
+	case errors.Is(err, challenge.ErrTierNotFound), errors.Is(err, challenge.ErrJobLevelTooLow):
+		return unprocessable("CHALLENGE_STAGE_UNAVAILABLE", "冒険場所が異常です")
+	case errors.Is(err, challenge.ErrLevelTooHigh):
+		return unprocessable("CHALLENGE_LEVEL_LIMIT", "レベル100以上では挑戦することはできません")
+	case errors.Is(err, challenge.ErrNeedOverLvNotMet):
+		return unprocessable("CHALLENGE_LEVEL_LIMIT", "レベル99以下では挑戦することはできません")
+	case errors.Is(err, challenge.ErrPendingLevelUp):
+		return unprocessable("CHALLENGE_LEVEL_UP_STOCKED", "レベルアップをストックした状態で挑戦することはできません")
+	case errors.Is(err, challenge.ErrNeedJoinNotMet):
+		return unprocessable("CHALLENGE_JOIN_CONDITION", "参加条件を満たしていません")
+	case errors.Is(err, challenge.ErrTooManyPartyMembers):
+		return unprocessable("RUN_ROSTER_INVALID", "The run roster is not admissible.")
+	case errors.Is(err, challenge.ErrLeaderOnly):
+		return http.StatusForbidden, ErrorDetail{Code: "RUN_FORBIDDEN", Message: "一番始めの ＠すすむ をすることができるのはリーダーのみです"}
+	case errors.Is(err, challenge.ErrActorFallen):
+		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
+	case errors.Is(err, challenge.ErrEnemiesRemain):
+		return unprocessable("RUN_OPERATION_UNAVAILABLE", "※敵を全て倒すまで、次のLv.に進むことはできません")
+	default:
+		return 0, ErrorDetail{}
+	}
 }

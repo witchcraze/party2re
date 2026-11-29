@@ -6,7 +6,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -92,16 +91,9 @@ func TestCombatAdmissionCommitFailureProduction(t *testing.T) {
 	leader, member := chars[0], chars[1]
 	// Registered after the character cleanup so it runs first: sessions reference characters.
 	ds, _ := dungeon.NewValkeyExpeditionRepository(client)
-	cs, _ := challenge.NewValkeySessionRepository(client)
 	t.Cleanup(func() {
 		for _, c := range chars {
-			if _, err := db.ExecContext(ctx, "DELETE FROM challenge_sessions WHERE character_id = ?", c.ID); err != nil {
-				t.Error(err)
-			}
 			if err := retireDungeon(ctx, ds, c.ID); err != nil {
-				t.Error(err)
-			}
-			if err := retireChallenge(ctx, combat.challenge, c.ID); err != nil {
 				t.Error(err)
 			}
 		}
@@ -130,87 +122,13 @@ func TestCombatAdmissionCommitFailureProduction(t *testing.T) {
 		if exp != nil {
 			return dungeon.ErrActiveExpeditionExists
 		}
-		session, err := combat.challenge.GetActiveSession(ctx, actor)
-		if err != nil {
-			return err
-		}
-		if session != nil {
-			return challenge.ErrActiveSessionExists
-		}
 		return nil
 	}
 	useAdmission := func(mode string) {
 		adm := combatAdmission{party: combat.party, characters: core.charRepo, busy: busy,
 			tx: commitFault{inner: core.txProvider, mode: mode, err: errInjected}}
 		combat.dungeon.ConfigureAdmission(adm)
-		challengeRepo, err := database.NewChallengeRepository(db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		challengeAdmission := combatAdmission{party: combat.party, characters: core.charRepo, busy: busy, tx: core.txProvider}
-		combat.challenge, err = challenge.NewService(challengeRepo, core.charRepo, nil, challenge.WithActiveSessionStore(cs), challenge.WithAdmission(challengeAdmission), challenge.WithTransitionRepository(&challengeCommitFault{TransitionRepository: challengeRepo, mode: mode, err: errInjected}))
-		if err != nil {
-			t.Fatal(err)
-		}
 	}
-	sqlRows := func(characterID string) int {
-		var n int
-		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM challenge_sessions WHERE character_id = ?", characterID).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-
-	t.Run("challenge solo rolled back", func(t *testing.T) {
-		useAdmission("abort")
-		_, err := combat.challenge.StartSession(ctx, leader.ID, "1")
-		if !errors.Is(err, errInjected) || errors.Is(err, challenge.ErrOutcomeUnknown) {
-			t.Fatalf("confirmed abort must return the commit failure: %v", err)
-		}
-		if run, err := combat.challenge.GetActiveSession(ctx, leader.ID); err != nil || run != nil || sqlRows(leader.ID) != 0 {
-			t.Fatalf("aborted start left state: run=%+v err=%v rows=%d", run, err, sqlRows(leader.ID))
-		}
-		useAdmission("")
-		run, err := combat.challenge.StartSession(ctx, leader.ID, "1")
-		if err != nil || run == nil {
-			t.Fatalf("retry after abort: %+v %v", run, err)
-		}
-		if err := retireChallenge(ctx, combat.challenge, leader.ID); err != nil {
-			t.Fatal(err)
-		}
-	})
-	t.Run("challenge solo lost acknowledgement", func(t *testing.T) {
-		useAdmission("lost-ack")
-		before := sqlRows(leader.ID)
-		run, err := combat.challenge.StartSession(ctx, leader.ID, "1")
-		if err != nil || run == nil || sqlRows(leader.ID) != before+1 {
-			t.Fatalf("committed start must resolve to its run: %+v %v rows=%d", run, err, sqlRows(leader.ID))
-		}
-		if active, err := combat.challenge.GetActiveSession(ctx, leader.ID); err != nil || active == nil || active.ID != run.ID {
-			t.Fatalf("run not preserved: %+v %v", active, err)
-		}
-		if _, err := combat.challenge.StartSession(ctx, leader.ID, "1"); !errors.Is(err, challenge.ErrActiveSessionExists) {
-			t.Fatalf("no duplicate run: %v", err)
-		}
-		if err := retireChallenge(ctx, combat.challenge, leader.ID); err != nil {
-			t.Fatal(err)
-		}
-	})
-	t.Run("challenge party rolled back", func(t *testing.T) {
-		useAdmission("abort")
-		before := sqlRows(leader.ID)
-		if _, err := combat.challenge.StartPartySession(ctx, leader.ID, nil, "1", "Faulty", "#FFFFFF"); !errors.Is(err, errInjected) {
-			t.Fatalf("expected the injected commit failure: %v", err)
-		}
-		for _, c := range chars {
-			if run, err := combat.challenge.GetActiveSession(ctx, c.ID); err != nil || run != nil {
-				t.Fatalf("%s still busy after abort: %+v %v", c.ID, run, err)
-			}
-		}
-		if sqlRows(leader.ID) != before {
-			t.Fatal("aborted start row persisted")
-		}
-	})
 	t.Run("dungeon party lost acknowledgement", func(t *testing.T) {
 		useAdmission("lost-ack")
 		run, err := combat.dungeon.StartPartyExpedition(ctx, leader.ID, nil, dungeon.NativeMap0ID, lobby.Party.ID)

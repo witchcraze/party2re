@@ -2,9 +2,9 @@ package http_test
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
@@ -12,85 +12,41 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type stubChallengeService struct {
-	activeFn              func(context.Context, string) (*challenge.ChallengeSession, error)
-	commandFn             func(context.Context, string, string, int) (*challenge.CommandResult, error)
-	listTiersFn           func() []challenge.ChallengeTier
-	getTierFn             func(tierID string) (*challenge.ChallengeTier, error)
-	startSessionFn        func(ctx context.Context, characterID string, tierID string) (*challenge.ChallengeSession, error)
-	advanceRoundFn        func(ctx context.Context, characterID string, sessionID string, expectedRevision int) (*challenge.RoundResult, *challenge.ChallengeSession, error)
-	getCharacterRecordsFn func(ctx context.Context, characterID string) ([]challenge.CharacterChallengeRecord, error)
-	startPartySessionFn   func(ctx context.Context, leaderID string, memberIDs []string, tierID string, partyName string, partyColor string) (*challenge.ChallengeSession, error)
-	getHallOfFameFn       func(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error)
-	listHallOfFameFn      func(ctx context.Context) ([]challenge.HallOfFameEntry, error)
+	enterSoloFn  func(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error)
+	enterPartyFn func(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
+	hallOfFameFn func(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error)
 }
 
-func (s *stubChallengeService) GetActiveSession(ctx context.Context, actor string) (*challenge.ChallengeSession, error) {
-	if s.activeFn != nil {
-		return s.activeFn(ctx, actor)
+func (s *stubChallengeService) EnterSolo(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error) {
+	if s.enterSoloFn != nil {
+		return s.enterSoloFn(ctx, player, actor, key, name, stageID, speed)
 	}
+	return runhost.Receipt{}, nil
+}
+func (s *stubChallengeService) EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error) {
+	if s.enterPartyFn != nil {
+		return s.enterPartyFn(ctx, player, actor, partyID)
+	}
+	return runhost.Receipt{}, nil
+}
+func (s *stubChallengeService) GetPartyReceipt(context.Context, string, string, string) (*runhost.Receipt, error) {
 	return nil, nil
 }
-func (s *stubChallengeService) GetCommandResult(ctx context.Context, actor, run string, rev int) (*challenge.CommandResult, error) {
-	if s.commandFn != nil {
-		return s.commandFn(ctx, actor, run, rev)
-	}
-	return nil, challenge.ErrForbidden
-}
-
-func (s *stubChallengeService) ExitSession(context.Context, string, string, int) (*challenge.CommandResult, error) {
-	return nil, challenge.ErrForbidden
-}
-
 func (s *stubChallengeService) ListTiers() []challenge.ChallengeTier {
-	if s.listTiersFn != nil {
-		return s.listTiersFn()
-	}
 	return []challenge.ChallengeTier{{ID: "novice", Name: "Novice"}}
 }
-func (s *stubChallengeService) GetTier(tierID string) (*challenge.ChallengeTier, error) {
-	if s.getTierFn != nil {
-		return s.getTierFn(tierID)
-	}
-	return &challenge.ChallengeTier{ID: tierID}, nil
-}
-func (s *stubChallengeService) StartSession(ctx context.Context, characterID string, tierID string) (*challenge.ChallengeSession, error) {
-	if s.startSessionFn != nil {
-		return s.startSessionFn(ctx, characterID, tierID)
-	}
-	return &challenge.ChallengeSession{ID: "sess-1", CharacterID: characterID, TierID: tierID, Status: challenge.StatusActive}, nil
-}
-func (s *stubChallengeService) StartPartySession(ctx context.Context, leaderID string, memberIDs []string, tierID string, partyName string, partyColor string) (*challenge.ChallengeSession, error) {
-	if s.startPartySessionFn != nil {
-		return s.startPartySessionFn(ctx, leaderID, memberIDs, tierID, partyName, partyColor)
-	}
-	return &challenge.ChallengeSession{ID: "sess-party-1", CharacterID: leaderID, TierID: tierID, PartyName: partyName, PartyColor: partyColor, Status: challenge.StatusActive}, nil
-}
-func (s *stubChallengeService) AdvanceRound(ctx context.Context, characterID string, sessionID string, expectedRevision int) (*challenge.RoundResult, *challenge.ChallengeSession, error) {
-	if s.advanceRoundFn != nil {
-		return s.advanceRoundFn(ctx, characterID, sessionID, expectedRevision)
-	}
-	return &challenge.RoundResult{Round: 1, Won: true}, &challenge.ChallengeSession{ID: sessionID, CharacterID: characterID, CurrentRound: 2, Status: challenge.StatusActive}, nil
-}
-func (s *stubChallengeService) GetCharacterRecords(ctx context.Context, characterID string) ([]challenge.CharacterChallengeRecord, error) {
-	if s.getCharacterRecordsFn != nil {
-		return s.getCharacterRecordsFn(ctx, characterID)
-	}
-	return []challenge.CharacterChallengeRecord{{CharacterID: characterID, TierID: "novice", HighestRound: 5}}, nil
-}
 func (s *stubChallengeService) GetHallOfFame(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error) {
-	if s.getHallOfFameFn != nil {
-		return s.getHallOfFameFn(ctx, tierID)
+	if s.hallOfFameFn != nil {
+		return s.hallOfFameFn(ctx, tierID)
 	}
-	return &challenge.HallOfFameEntry{TierID: tierID, HighestRound: 10, PartyName: "TopParty"}, nil
+	return &challenge.HallOfFameEntry{TierID: tierID}, nil
 }
-func (s *stubChallengeService) ListHallOfFame(ctx context.Context) ([]challenge.HallOfFameEntry, error) {
-	if s.listHallOfFameFn != nil {
-		return s.listHallOfFameFn(ctx)
-	}
-	return []challenge.HallOfFameEntry{{TierID: "novice", HighestRound: 10, PartyName: "TopParty"}}, nil
+func (s *stubChallengeService) ListHallOfFame(context.Context) ([]challenge.HallOfFameEntry, error) {
+	return []challenge.HallOfFameEntry{}, nil
 }
 
 type stubDungeonService struct {
@@ -178,82 +134,18 @@ func TestCombatEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("GET /characters/{id}/challenges/records", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/characters/c1/challenges/records", nil)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/challenges/start", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/challenges/start", `{"tier_id":"novice"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/challenges/advance", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/challenges/advance", `{"session_id":"sess-1","expected_revision":1}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	for _, body := range []string{`{"session_id":"sess-1"}`, `{"session_id":"sess-1","expected_revision":0}`, `{"session_id":"sess-1","expected_revision":-1}`} {
-		t.Run("advance requires observed revision "+body, func(t *testing.T) {
-			req := jsonRequest(t, http.MethodPost, "/characters/c1/challenges/advance", body)
+	// Challenge combat runs on the Gateway; the replaced REST routes and the
+	// invented per-character records are gone.
+	for _, route := range []string{"GET /characters/c1/challenges/records", "GET /characters/c1/challenges/active", "GET /characters/c1/challenges/sess-1/commands/1",
+		"POST /characters/c1/challenges/start", "POST /characters/c1/challenges/party-start", "POST /characters/c1/challenges/advance"} {
+		t.Run("retired "+route, func(t *testing.T) {
+			method, path, _ := strings.Cut(route, " ")
+			req := jsonRequest(t, method, path, `{}`)
 			req.Header.Set("Authorization", "Bearer valid-token")
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("missing revision accepted: %d %s", rec.Code, rec.Body.String())
-			}
-		})
-	}
-
-	for _, tc := range []struct {
-		name string
-		err  error
-		code int
-	}{
-		{"forbidden for non-owned session", challenge.ErrForbidden, http.StatusForbidden},
-		{"conflict for stale round", challenge.ErrSessionRoundMismatch, http.StatusConflict},
-		{"inventory read failure", errors.New("inventory storage unavailable"), http.StatusInternalServerError},
-		{"equipment read failure", errors.New("equipment storage unavailable"), http.StatusInternalServerError},
-		{"canceled repository read", context.Canceled, http.StatusInternalServerError},
-	} {
-		t.Run("POST /characters/{id}/challenges/advance - "+tc.name, func(t *testing.T) {
-			hError := newTestHandler(
-				t,
-				pService,
-				cService,
-				&stubAdventureService{},
-				&stubShopService{},
-				apihttp.WithChallenge(&stubChallengeService{
-					advanceRoundFn: func(ctx context.Context, characterID string, sessionID string, expectedRevision int) (*challenge.RoundResult, *challenge.ChallengeSession, error) {
-						return nil, nil, tc.err
-					},
-				}),
-			)
-			req := jsonRequest(t, http.MethodPost, "/characters/c1/challenges/advance", `{"session_id":"other-sess","expected_revision":1}`)
-			req.Header.Set("Authorization", "Bearer valid-token")
-			rec := httptest.NewRecorder()
-			hError.Router().ServeHTTP(rec, req)
-
-			if rec.Code != tc.code {
-				t.Fatalf("expected %d, got %d: %s", tc.code, rec.Code, rec.Body.String())
+			if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+				t.Fatalf("expected retired route, got %d", rec.Code)
 			}
 		})
 	}
@@ -359,17 +251,6 @@ func TestCombatEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("POST /characters/{id}/challenges/party-start", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/challenges/party-start", `{"tier_id":"novice","member_ids":["c1","c2"],"party_name":"Party","party_color":"#FF0000"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
 	t.Run("GET /challenges/hall-of-fame", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodGet, "/challenges/hall-of-fame", nil)
 		rec := httptest.NewRecorder()
@@ -390,62 +271,18 @@ func TestCombatEndpoints(t *testing.T) {
 		}
 	})
 
-	for _, errCase := range []struct {
-		name string
-		err  error
-		code int
-	}{
-		{"level too high", challenge.ErrLevelTooHigh, http.StatusUnprocessableEntity},
-		{"need over lv not met", challenge.ErrNeedOverLvNotMet, http.StatusUnprocessableEntity},
-		{"need join not met", challenge.ErrNeedJoinNotMet, http.StatusUnprocessableEntity},
-		{"pending level up", challenge.ErrPendingLevelUp, http.StatusUnprocessableEntity},
-		{"unconscious character", challenge.ErrCharacterUnconscious, http.StatusUnprocessableEntity},
-		{"exhausted character", challenge.ErrCharacterExhausted, http.StatusUnprocessableEntity},
-	} {
-		t.Run("POST /characters/{id}/challenges/start - "+errCase.name, func(t *testing.T) {
-			hErr := newTestHandler(
-				t,
-				pService,
-				cService,
-				&stubAdventureService{},
-				&stubShopService{},
-				apihttp.WithChallenge(&stubChallengeService{
-					startSessionFn: func(context.Context, string, string) (*challenge.ChallengeSession, error) {
-						return nil, errCase.err
-					},
-				}),
-			)
-			req := jsonRequest(t, http.MethodPost, "/characters/c1/challenges/start", `{"tier_id":"0"}`)
-			req.Header.Set("Authorization", "Bearer valid-token")
-			rec := httptest.NewRecorder()
-			hErr.Router().ServeHTTP(rec, req)
-			if rec.Code != errCase.code {
-				t.Fatalf("expected %d, got %d: %s", errCase.code, rec.Code, rec.Body.String())
-			}
-		})
-
-		t.Run("POST /characters/{id}/challenges/party-start - "+errCase.name, func(t *testing.T) {
-			hErr := newTestHandler(
-				t,
-				pService,
-				cService,
-				&stubAdventureService{},
-				&stubShopService{},
-				apihttp.WithChallenge(&stubChallengeService{
-					startPartySessionFn: func(context.Context, string, []string, string, string, string) (*challenge.ChallengeSession, error) {
-						return nil, errCase.err
-					},
-				}),
-			)
-			req := jsonRequest(t, http.MethodPost, "/characters/c1/challenges/party-start", `{"tier_id":"1","member_ids":["c1"]}`)
-			req.Header.Set("Authorization", "Bearer valid-token")
-			rec := httptest.NewRecorder()
-			hErr.Router().ServeHTTP(rec, req)
-			if rec.Code != errCase.code {
-				t.Fatalf("expected %d, got %d: %s", errCase.code, rec.Code, rec.Body.String())
-			}
-		})
-	}
+	t.Run("GET /challenges/hall-of-fame/{tier_id} unknown stage", func(t *testing.T) {
+		hErr := newTestHandler(t, pService, cService, &stubAdventureService{}, &stubShopService{},
+			apihttp.WithChallenge(&stubChallengeService{hallOfFameFn: func(context.Context, string) (*challenge.HallOfFameEntry, error) {
+				return nil, challenge.ErrTierNotFound
+			}}))
+		req, _ := http.NewRequest(http.MethodGet, "/challenges/hall-of-fame/99", nil)
+		rec := httptest.NewRecorder()
+		hErr.Router().ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("expected 404, got %d", rec.Code)
+		}
+	})
 }
 
 func (s *stubDungeonService) Mine(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error) {

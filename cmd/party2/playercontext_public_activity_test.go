@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
-	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
@@ -37,7 +36,7 @@ func TestPublicActivityReaders(t *testing.T) {
 		active bool
 	}{
 		{"idle", func(*contextActivityReaders) {}, false},
-		{"normal run", func(r *contextActivityReaders) { r.normal = publicNormalActivity{active: true} }, true},
+		{"run of any kind", func(r *contextActivityReaders) { r.normal = publicNormalActivity{active: true} }, true},
 		{"party lobby", func(r *contextActivityReaders) {
 			r.party = &activityFixtures{party: party.Party{ID: "private", Status: party.StatusRecruiting}, member: party.Member{CharacterID: "hero", PartyID: "private"}}
 		}, true},
@@ -51,14 +50,11 @@ func TestPublicActivityReaders(t *testing.T) {
 		{"dungeon", func(r *contextActivityReaders) {
 			r.dungeon = &activityFixtures{exp: &dungeon.ActiveExpedition{ID: "private", CharacterID: "hero"}}
 		}, true},
-		{"challenge recovery", func(r *contextActivityReaders) {
-			r.challenge = &activityFixtures{session: &challenge.ChallengeSession{ID: "private", RecoveryPending: true, Members: []challenge.ChallengeMember{{CharacterID: "hero"}}}}
-		}, true},
 		{"casino", func(r *contextActivityReaders) { r.casino = &activityFixtures{casino: &casino.RoomView{}} }, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &activityFixtures{}
-			r := contextActivityReaders{normal: publicNormalActivity{}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, dungeon: f, challenge: f, casino: f}
+			r := contextActivityReaders{normal: publicNormalActivity{}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, dungeon: f, casino: f}
 			tc.setup(&r)
 			if active, err := r.publicActivity(context.Background(), "hero"); err != nil || active != tc.active {
 				t.Fatalf("active=%v err=%v", active, err)
@@ -69,10 +65,10 @@ func TestPublicActivityReaders(t *testing.T) {
 
 func TestPublicActivitySourceFailures(t *testing.T) {
 	want := errors.New("required read failed")
-	for _, source := range []string{"normal", "party", "pvp", "pvp claim", "gvg", "dungeon", "challenge", "casino"} {
+	for _, source := range []string{"normal", "party", "pvp", "pvp claim", "gvg", "dungeon", "casino"} {
 		t.Run(source, func(t *testing.T) {
 			f := &activityFixtures{}
-			r := contextActivityReaders{normal: publicNormalActivity{active: true}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, dungeon: f, challenge: f, casino: f}
+			r := contextActivityReaders{normal: publicNormalActivity{active: true}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, dungeon: f, casino: f}
 			switch source {
 			case "normal":
 				r.normal = publicNormalActivity{err: want}
@@ -86,8 +82,6 @@ func TestPublicActivitySourceFailures(t *testing.T) {
 				r.gvg = &gvgActivityFixture{err: want}
 			case "dungeon":
 				r.dungeon = &activityFixtures{err: want}
-			case "challenge":
-				r.challenge = &activityFixtures{err: want}
 			case "casino":
 				r.casino = &activityFixtures{err: want}
 			}

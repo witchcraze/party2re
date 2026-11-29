@@ -38,7 +38,7 @@ type cmbtServices struct {
 	boss        *boss.RunService
 	dungeon     *dungeon.Service
 	replay      *replay.Service
-	challenge   *challenge.Service
+	challenge   *challenge.RunService
 	customSkill *customskill.Service
 	party       *party.Service
 	stages      *adventure.StageCatalog
@@ -57,6 +57,9 @@ func (c *cmbtServices) runHosts() runhost.Hosts {
 	}
 	if c.pvpRuns != nil {
 		hosts = append(hosts, c.pvpRuns)
+	}
+	if c.challenge != nil {
+		hosts = append(hosts, c.challenge)
 	}
 	return hosts
 }
@@ -197,25 +200,6 @@ func newCmbtServices(
 		return nil, err
 	}
 
-	challengeRepo, err := database.NewChallengeRepository(db)
-	if err != nil {
-		return nil, err
-	}
-	valkeyChallengeStore, err := challenge.NewValkeySessionRepository(valkeyClient)
-	if err != nil {
-		return nil, err
-	}
-	challengeService, err := challenge.NewService(
-		challengeRepo,
-		core.charRepo,
-		battleEngine,
-		challenge.WithActiveSessionStore(valkeyChallengeStore),
-		challenge.WithParticipantBuilder(battleAdapter),
-	)
-	if err != nil {
-		return nil, err
-	}
-
 	customSkillService, err := customskill.NewService(customSkillRepo, normalWriter(core))
 	if err != nil {
 		return nil, err
@@ -304,13 +288,6 @@ func newCmbtServices(
 		if exp != nil {
 			return dungeon.ErrActiveExpeditionExists
 		}
-		session, err := challengeService.GetActiveSession(ctx, actor)
-		if err != nil {
-			return err
-		}
-		if session != nil {
-			return challenge.ErrActiveSessionExists
-		}
 		sleep, err := soc.home.GetSleepStatus(ctx, actor)
 		if err != nil {
 			return err
@@ -344,7 +321,7 @@ func newCmbtServices(
 	}
 	normalService, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
 		Store: normalRepo, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, History: adventureRepo,
-		Stages: adventureStages, Monsters: adventureMonsters, Admission: normalAdmissionAdapter{service: partyService, store: partyRepo},
+		Stages: adventureStages, Monsters: adventureMonsters, Admission: lobbyAdmissionAdapter{service: partyService, store: partyRepo},
 		Jobs:    core.jobCatalog,
 		Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{}, CheckEntry: admission.busy,
 		EntryLocks: soc.timer, Unsealed: unseal,
@@ -353,7 +330,21 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	partyService.SetLobbyBoundary(normalService.WithWaitingLobby)
+	challengeRuns, err := newChallengeRuns(db, core, econ, battleAdapter, lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindChallenge}, normalPenaltyAdapter{timers: soc.timer}, admission.busy, helperToolNumbers(helperRepo), challengeTiers)
+	if err != nil {
+		return nil, err
+	}
+	// Roster writers serialize with the handoff of the run kind the lobby starts.
+	partyService.SetLobbyBoundary(func(ctx context.Context, partyID string, fn func(context.Context) error) error {
+		p, err := partyRepo.GetParty(ctx, partyID)
+		if err == nil && p.Kind == party.KindChallenge {
+			return challengeRuns.WithWaitingLobby(ctx, partyID, fn)
+		}
+		if err != nil && !errors.Is(err, party.ErrNotFound) {
+			return err
+		}
+		return normalService.WithWaitingLobby(ctx, partyID, fn)
+	})
 	core.normalGuard = normalService.CheckMutation
 	core.economy.SetMutationCheck(normalService.CheckMutation)
 	baseBusy := admission.busy
@@ -404,7 +395,6 @@ func newCmbtServices(
 		return until, pending, nil
 	})
 	dungeonService.ConfigureAdmission(admission)
-	challengeService.ConfigureAdmission(admission)
 	bossStore, err := database.NewRunRepository[boss.Run](db)
 	if err != nil {
 		return nil, err
@@ -448,7 +438,7 @@ func newCmbtServices(
 	gvgService.SetEntryCheck(runEntry)
 	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error {
 		err := admission.busy(ctx, actor)
-		if errors.Is(err, dungeon.ErrActiveExpeditionExists) || errors.Is(err, challenge.ErrActiveSessionExists) {
+		if errors.Is(err, dungeon.ErrActiveExpeditionExists) {
 			return errors.Join(party.ErrMemberBusy, err)
 		}
 		return err
@@ -462,7 +452,7 @@ func newCmbtServices(
 		boss:        bossService,
 		dungeon:     dungeonService,
 		replay:      replayService,
-		challenge:   challengeService,
+		challenge:   challengeRuns,
 		customSkill: customSkillService,
 		party:       partyService,
 		stages:      adventureStages,

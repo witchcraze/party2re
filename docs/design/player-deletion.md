@@ -22,11 +22,6 @@ table list belongs to the [repository](../../internal/database/character_reposit
 and migrations. Concurrent market creation and purchase participate in the
 [SQL transaction contract](../architecture/cross-domain-primitives.md#43-lock-acquisition-and-ambient-transactions).
 
-Challenge admission is shared run evidence: deleting a departed original leader
-preserves the admission row while another participant's durable claim remains,
-including completed settlement awaiting publication. Surviving participants retain
-their existing run and rewards. See the [run lifetime contract](../architecture/transient-run-state.md#identity-and-admission).
-
 Mailbox letters are per-owner copies: deletion removes only the deleted character's
 copies and leaves the counterpart's ([Home letters](home.md#2-player-to-player-letters)).
 

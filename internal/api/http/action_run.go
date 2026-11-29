@@ -236,6 +236,9 @@ func runRejection(err error) (int, ErrorDetail) {
 	if status, detail := pvpRunRejection(err); status != 0 {
 		return status, detail
 	}
+	if status, detail := challengeRunRejection(err); status != 0 {
+		return status, detail
+	}
 	conflict := func(code, message string) (int, ErrorDetail) {
 		return http.StatusConflict, ErrorDetail{Code: code, Message: message}
 	}

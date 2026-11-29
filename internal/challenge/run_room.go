@@ -11,15 +11,21 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // stageRoom is the Challenge room library (vs_challenge.cgi) the run host
 // consults inside its command transaction.
 type stageRoom struct{ s *RunService }
 
-// Prepare fixes the stage; Challenge has no season or mode selection.
+// Prepare checks the room name and fixes the stage; Challenge has no season
+// or mode selection.
 func (room stageRoom) Prepare(a *runhost.Admission) error {
-	a.StageID, a.Season, a.Mode = strings.TrimSpace(a.StageID), "", ""
+	name, err := validation.ValidateQuestName(a.Name)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidName, err)
+	}
+	a.Name, a.StageID, a.Season, a.Mode = name, strings.TrimSpace(a.StageID), "", ""
 	tier, ok := room.s.cfg.Tiers[a.StageID]
 	if !ok {
 		return ErrTierNotFound
@@ -30,8 +36,13 @@ func (room stageRoom) Prepare(a *runhost.Admission) error {
 	return nil
 }
 
-// AdmitMember re-applies the room gates at the run's start.
+// AdmitMember applies the creator's room gates to a solo room. A Challenge
+// lobby gated its creator and joiners already, and the first すすむ re-checks
+// no one (vs_challenge.cgi:36–55).
 func (room stageRoom) AdmitMember(ctx context.Context, r *Run, id string) error {
+	if r.Admission.PartyID != "" {
+		return nil
+	}
 	c, err := room.s.cfg.Characters.FindByID(ctx, id)
 	if err != nil {
 		return err

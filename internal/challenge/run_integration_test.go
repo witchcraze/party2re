@@ -27,6 +27,12 @@ type runClock struct{ nanos atomic.Int64 }
 func (c *runClock) Now() time.Time      { return time.Unix(0, c.nanos.Load()).UTC() }
 func (c *runClock) add(d time.Duration) { c.nanos.Add(int64(d)) }
 
+type zeroRNG struct{}
+
+func (zeroRNG) Intn(int) int     { return 0 }
+func (zeroRNG) IntN(int) int     { return 0 }
+func (zeroRNG) Float64() float64 { return 0 }
+
 type runPenalty struct{}
 
 func (runPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
@@ -388,8 +394,9 @@ func TestRunPairedAdvanceAppliesOnce(t *testing.T) {
 	}
 }
 
-// Only the creator meets the stage's job-change and level gates; every member
-// meets the stocked level-up check (quest.cgi:539–540,712,971).
+// A solo room's creator meets the stage's job-change and level gates
+// (quest.cgi:539–540,712). A Challenge lobby gated its members already, and
+// the first すすむ re-checks no one (vs_challenge.cgi:36–55).
 func TestRunAdmissionGates(t *testing.T) {
 	f := newRunFixture(t, 2)
 	ctx := context.Background()
@@ -400,19 +407,19 @@ func TestRunAdmissionGates(t *testing.T) {
 		}
 	}
 	a, b := f.actors[0], f.actors[1]
-	if _, err := f.svc.Enroll(ctx, a.PlayerID, "stage-1", runhost.Admission{ActorID: a.ID, StageID: "1", Speed: 3}); !errors.Is(err, challenge.ErrJobLevelTooLow) {
+	if _, err := f.svc.Enroll(ctx, a.PlayerID, "bad-name", runhost.Admission{ActorID: a.ID, Name: "a b", StageID: f.tier, Speed: 3}); !errors.Is(err, challenge.ErrInvalidName) {
 		t.Fatal(err)
 	}
-	set(1, 1, 10)
-	if _, err := f.svc.EnterParty(ctx, a.PlayerID, a.ID, id.New()); !errors.Is(err, challenge.ErrPendingLevelUp) {
+	if _, err := f.svc.Enroll(ctx, a.PlayerID, "stage-1", runhost.Admission{ActorID: a.ID, Name: "trial", StageID: "1", Speed: 3}); !errors.Is(err, challenge.ErrJobLevelTooLow) {
 		t.Fatal(err)
 	}
 	set(1, 100, 0)
-	if _, err := f.svc.Enroll(ctx, b.PlayerID, "creator", runhost.Admission{ActorID: b.ID, StageID: f.tier, Speed: 3}); !errors.Is(err, challenge.ErrLevelTooHigh) {
+	if _, err := f.svc.Enroll(ctx, b.PlayerID, "creator", runhost.Admission{ActorID: b.ID, Name: "trial", StageID: f.tier, Speed: 3}); !errors.Is(err, challenge.ErrLevelTooHigh) {
 		t.Fatal(err)
 	}
+	set(1, 1, 10)
 	if _, err := f.svc.EnterParty(ctx, a.PlayerID, a.ID, id.New()); err != nil {
-		t.Fatal("a level-100 joiner was rejected", err)
+		t.Fatal("a lobby member was re-checked at the start", err)
 	}
 }
 

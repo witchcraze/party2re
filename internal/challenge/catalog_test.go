@@ -5,13 +5,12 @@ import (
 
 	"github.com/witchcraze/party2re/internal/challenge"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 // TestCatalogMatchesLegacyStageFiles checks each stage against
 // party2/challenge/<n>.cgi: %k, $tresure_round and one @monsters entry.
 func TestCatalogMatchesLegacyStageFiles(t *testing.T) {
-	svc, err := challenge.NewService(newMockChallengeRepo(), &mockCharRepo{chars: map[string]corecharacter.Character{}}, nil)
+	tiers, err := challenge.LoadTiers()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,9 +39,9 @@ func TestCatalogMatchesLegacyStageFiles(t *testing.T) {
 		{"7", 1, 30, 50, "", false, 14, monster{10, "竜王", 650, 200, 300, 200, 100, 200, 50, "job-41", "job-25", 999, 999}},
 		{"8", 1, 30, 50, "", true, 14, monster{0, "トレント人面樹", 800, 999, 525, 210, 300, 180, 150, "job-07", "starter", 999, 999}},
 	} {
-		tier, err := svc.GetTier(want.id)
-		if err != nil {
-			t.Fatal(want.id, err)
+		tier, ok := tiers[want.id]
+		if !ok {
+			t.Fatal(want.id)
 		}
 		if tier.MaxParticipants != want.cap || tier.TreasureRound != want.low || tier.TreasureRoundMax != want.high || tier.NeedJoin != want.needJoin || tier.NeedOverLv != want.overLv || len(tier.Monsters) != want.count {
 			t.Errorf("stage %s settings = %d %d-%d %q %v %d", want.id, tier.MaxParticipants, tier.TreasureRound, tier.TreasureRoundMax, tier.NeedJoin, tier.NeedOverLv, len(tier.Monsters))
@@ -57,14 +56,14 @@ func TestCatalogMatchesLegacyStageFiles(t *testing.T) {
 
 	// Findings: stage 0 draws its job per load; the ボマー keeps its unlisted
 	// state and tmp; stage 8's tree revives and wears item247.
-	if zero, _ := svc.GetTier("0"); zero.Monsters[0].RandomJob != 59 {
+	if zero := tiers["0"]; zero.Monsters[0].RandomJob != 59 {
 		t.Error("stage 0 job is not drawn from 59 jobs")
 	}
-	bomber, _ := svc.GetTier("7")
+	bomber := tiers["7"]
 	if b := bomber.Monsters[13].Combat; b.Status != "大爆発" || b.Temporary != "するぞ" || b.Tension != 3 {
 		t.Errorf("bomber payload = %q %q %v", b.Status, b.Temporary, b.Tension)
 	}
-	tree, _ := svc.GetTier("8")
+	tree := tiers["8"]
 	if c := tree.Monsters[0].Combat; c.Temporary != corebattle.TemporaryRevival || c.Gear == nil || c.Gear.AccessoryID != "item-247" {
 		t.Errorf("tree payload = %q %+v", c.Temporary, c.Gear)
 	}

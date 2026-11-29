@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
-	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -19,7 +18,7 @@ import (
 )
 
 func TestPartyCombatAdmissionHTTP(t *testing.T) {
-	for _, domain := range []string{"dungeons", "challenges"} {
+	for _, domain := range []string{"dungeons"} {
 		for _, tc := range []struct {
 			name   string
 			err    error
@@ -31,7 +30,6 @@ func TestPartyCombatAdmissionHTTP(t *testing.T) {
 			{"nonleader", party.ErrNotPartyLeader, 403},
 			{"not recruiting", party.ErrPartyNotRecruiting, 422},
 			{"busy dungeon member", dungeon.ErrActiveExpeditionExists, 422},
-			{"busy challenge member", challenge.ErrActiveSessionExists, 422},
 			{"sleeping member", party.ErrMemberBusy, 422},
 		} {
 			t.Run(domain+"/"+tc.name, func(t *testing.T) {
@@ -46,18 +44,11 @@ func TestPartyCombatAdmissionHTTP(t *testing.T) {
 					verify(actor, ids)
 					return &dungeon.ActiveExpedition{}, tc.err
 				}}
-				cs := &stubChallengeService{startPartySessionFn: func(ctx context.Context, actor string, ids []string, target, name, color string) (*challenge.ChallengeSession, error) {
-					verify(actor, ids)
-					return &challenge.ChallengeSession{}, tc.err
-				}}
 				player := coreplayer.Player{ID: "p1"}
 				h := newTestHandler(t, &stubPlayerService{authenticateFn: alwaysAuthPlayer(player)}, &stubCharacterService{getFn: func(context.Context, string) (corecharacter.Character, error) {
 					return corecharacter.Character{ID: "c1", PlayerID: player.ID}, nil
-				}}, &stubAdventureService{}, &stubShopService{}, apihttp.WithDungeon(ds), apihttp.WithChallenge(cs))
+				}}, &stubAdventureService{}, &stubShopService{}, apihttp.WithDungeon(ds))
 				body := `{"dungeon_id":"dungeon-01"}`
-				if domain == "challenges" {
-					body = `{"tier_id":"1"}`
-				}
 				req := jsonRequest(t, http.MethodPost, "/characters/c1/"+domain+"/party-start", body)
 				req.Header.Set("Authorization", "Bearer valid-token")
 				rec := httptest.NewRecorder()
@@ -80,8 +71,6 @@ func TestStartOutcomeUnknownHTTP(t *testing.T) {
 	}{
 		{"dungeon solo", "/characters/c1/dungeons/start", `{"dungeon_id":"dungeon-01"}`, dungeon.ErrStartOutcomeUnknown},
 		{"dungeon party", "/characters/c1/dungeons/party-start", `{"dungeon_id":"dungeon-01"}`, dungeon.ErrStartOutcomeUnknown},
-		{"challenge solo", "/characters/c1/challenges/start", `{"tier_id":"1"}`, challenge.ErrOutcomeUnknown},
-		{"challenge party", "/characters/c1/challenges/party-start", `{"tier_id":"1"}`, challenge.ErrOutcomeUnknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var logBuf bytes.Buffer
@@ -96,24 +85,15 @@ func TestStartOutcomeUnknownHTTP(t *testing.T) {
 					return nil, joined
 				},
 			}
-			cs := &stubChallengeService{
-				startSessionFn: func(context.Context, string, string) (*challenge.ChallengeSession, error) { return nil, joined },
-				startPartySessionFn: func(context.Context, string, []string, string, string, string) (*challenge.ChallengeSession, error) {
-					return nil, joined
-				},
-			}
 			h := newTestHandler(t, &stubPlayerService{authenticateFn: alwaysAuthPlayer(player)}, &stubCharacterService{getFn: func(context.Context, string) (corecharacter.Character, error) {
 				return corecharacter.Character{ID: "c1", PlayerID: player.ID}, nil
-			}}, &stubAdventureService{}, &stubShopService{}, apihttp.WithDungeon(ds), apihttp.WithChallenge(cs))
+			}}, &stubAdventureService{}, &stubShopService{}, apihttp.WithDungeon(ds))
 			req := jsonRequest(t, http.MethodPost, tc.path, tc.body)
 			req.Header.Set("Authorization", "Bearer valid-token")
 			rec := httptest.NewRecorder()
 			h.Router().ServeHTTP(rec, req)
 			body := rec.Body.String()
 			wantStatus := http.StatusInternalServerError
-			if errors.Is(tc.sentinel, challenge.ErrOutcomeUnknown) {
-				wantStatus = http.StatusServiceUnavailable
-			}
 			if rec.Code != wantStatus || !strings.Contains(body, "internal server error") || strings.Contains(body, tc.sentinel.Error()) || strings.Contains(body, "secret") {
 				t.Fatalf("status=%d body=%s", rec.Code, body)
 			}

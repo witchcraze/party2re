@@ -120,8 +120,8 @@ func (s *Service) WithLobbyRoster(ctx context.Context, kind, actor, partyID stri
 	})
 }
 
-// NormalAdmissionFromRoster builds a NormalRun admission from a locked lobby roster.
-func NormalAdmissionFromRoster(actor string, p Party, members []Member) runhost.Admission {
+// AdmissionFromRoster builds a run admission from a locked lobby roster.
+func AdmissionFromRoster(actor string, p Party, members []Member) runhost.Admission {
 	ids := make([]string, len(members))
 	hasCaptured := false
 	for i, m := range members {

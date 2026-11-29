@@ -26,7 +26,7 @@ The historical `party2:boss:` namespace remains registered in the linter but
 does not imply a live shared-HP boss store.
 
 Multi-key scripts require a common Hash Tag for a clustered deployment.
-Dungeon uses `{char:<id>}`; Challenge canonical hashes use `{run:<id>}`. **Current Party lobby scripts use untagged
+Dungeon uses `{char:<id>}`. **Current Party lobby scripts use untagged
 keys**; they run against the standalone deployment and do not establish cluster
 readiness. Introducing Cluster requires resolving those multi-key placements.
 
@@ -69,7 +69,7 @@ readiness. Introducing Cluster requires resolving those multi-key placements.
 | `party2:casino:lock:room:<room_id>` | Valkey Master | `String` | 10-second safety TTL | Lock token | `internal/casino` | Serializes turns and room member mutations. Acquisition uses the caller's deadline or a 5-second fallback. Reentrant within locked contexts. Release requires the owning token. |
 | `party2:casino:lock:character:<character_id>` | Valkey Master | `String` | 10 seconds (`10s`) safety TTL | Lock token (`id.New()`) | `internal/casino` | Serializes create/join/spectate admission for one character across rooms using the room lock's bounded acquisition and token-verified release policy. Lock order is destination room then character; admission never acquires another room lock. Released on success, failure or cancellation, with TTL as crash cleanup. |
 
-Dungeon and Challenge additionally use the hash-tagged state/reward keys in
+Dungeon additionally uses the hash-tagged state/reward keys in
 [transient-run-state.md](transient-run-state.md), with 7200s sliding lifetimes.
 `party2:ranking:refresh` is a scheduled **action type**, not a separately stored
 Valkey key. The withdrawn Candidate E `party2:boss:` keys and `boss_damage`
@@ -142,7 +142,7 @@ belong to [transient run state](transient-run-state.md#casino-financial-and-depa
 
 ## Candidate D: In-Progress Run Buffers
 
-Dungeon and Challenge provisional rewards use Valkey Hashes (including JSON item
+Dungeon provisional rewards use Valkey Hashes (including JSON item
 arrays) with a 7200-second sliding lifetime; see
 [transient run state](transient-run-state.md#candidate-d-in-progress-run-buffers)
 for start, settlement and recovery boundaries. Matchmaking/invitation patterns
@@ -152,16 +152,6 @@ Dungeon additionally owns `party2:dungeon:{char:<member_id>}:member` (String, JS
 leader/run pair, **no TTL** so a follower reference does not expire while only
 the leader's buffer is renewed; natural expiry or a failed start can leave at
 most one inert reference).
-
-### Challenge run identity target
-
-Challenge live state uses `party2:challenge:{run:<session_id>}:session` and
-`party2:challenge:{run:<session_id>}:rewards` (Hashes sharing `{run:<session_id>}`,
-7200s sliding lifetime) plus per-actor `party2:challenge:{char:<character_id>}:member`
-(String immutable session ID, **no TTL**). Terminal publication removes the live
-body and ledger and retains only a revision fingerprint until the recorded deadline.
-Admission claims, transition ordering and legacy migration belong to
-[transient run state](transient-run-state.md#challenge-participant-exit-target).
 
 ## Mechanical verification
 

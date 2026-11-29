@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
-	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -21,12 +20,11 @@ import (
 )
 
 type activityFixtures struct {
-	party   party.Party
-	member  party.Member
-	exp     *dungeon.ActiveExpedition
-	session *challenge.ChallengeSession
-	casino  *casino.RoomView
-	err     error
+	party  party.Party
+	member party.Member
+	exp    *dungeon.ActiveExpedition
+	casino *casino.RoomView
+	err    error
 }
 
 func (f *activityFixtures) GetActiveParty(context.Context, string) (party.Party, party.Member, error) {
@@ -40,9 +38,6 @@ func (f *activityFixtures) GetActiveParty(context.Context, string) (party.Party,
 }
 func (f *activityFixtures) GetActiveExpedition(context.Context, string) (*dungeon.ActiveExpedition, error) {
 	return f.exp, f.err
-}
-func (f *activityFixtures) GetActiveSession(context.Context, string) (*challenge.ChallengeSession, error) {
-	return f.session, f.err
 }
 func (f *activityFixtures) GetCharacterRoomView(_ context.Context, owner, actor string) (*casino.RoomView, error) {
 	if owner != "owner" || actor != "hero" {
@@ -102,7 +97,7 @@ func (f *gvgActivityFixture) GetCharacterRoom(context.Context, string) (gvg.Room
 
 func TestPvPClaimWithoutLiveRoomIsNotIdle(t *testing.T) {
 	f, pv, gv := &activityFixtures{}, &pvpActivityFixture{claim: "lost-room"}, &gvgActivityFixture{}
-	r := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, challenge: f, casino: f}
+	r := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, casino: f}
 	ctx := context.Background()
 	facts, err := r.read(ctx, "owner", "hero")
 	if err != nil || len(facts) != 1 || facts[0].Kind != "pvp" || facts[0].ID != "lost-room" || facts[0].Phase != "recovery_pending" || !slices.Equal(facts[0].Actions, []string{"pvp_leave"}) {
@@ -126,7 +121,7 @@ func TestPvPClaimWithoutLiveRoomIsNotIdle(t *testing.T) {
 
 func TestFeatureActivityComposition(t *testing.T) {
 	f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
-	r := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, challenge: f, casino: f}
+	r := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, casino: f}
 	ctx := context.Background()
 	if facts, err := r.read(ctx, "owner", "hero"); err != nil || facts == nil || len(facts) != 0 {
 		t.Fatalf("empty: %v %v", facts, err)
@@ -135,13 +130,12 @@ func TestFeatureActivityComposition(t *testing.T) {
 	pv.room = pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "pvp", Status: pvp.StatusRecruiting, LeaderCharacterID: "hero"}, Members: []pvp.RoomMember{{CharacterID: "hero"}}}
 	gv.room = gvg.RoomDetail{Room: gvg.GvGRoom{ID: "gvg", Status: gvg.StatusInProgress, LeaderCharacterID: "hero", Round: 3}, Members: []gvg.GvGMember{{CharacterID: "hero"}}}
 	f.exp = &dungeon.ActiveExpedition{ID: "dungeon", CharacterID: "hero", Status: dungeon.StatusExploring, CurrentHP: 1, Round: 30, RoundLimit: 50}
-	f.session = &challenge.ChallengeSession{ID: "challenge", Revision: 1, CharacterID: "hero", Status: challenge.StatusActive, CurrentRound: 5}
 	f.casino = &casino.RoomView{Room: casino.RoomObservation{RoomSummary: casino.RoomSummary{ID: "casino", Status: casino.RoomStatusInProgress, GameType: casino.GameTypeIndian}, Round: 6}, Members: []casino.MemberObservation{{CharacterID: "hero", IsSpectator: true}}}
 	facts, err := r.read(ctx, "owner", "hero")
-	if err != nil || len(facts) != 6 {
+	if err != nil || len(facts) != 5 {
 		t.Fatalf("all facts: %+v %v", facts, err)
 	}
-	for i, want := range [][]string{{"party_leave", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}, {"gvg_leave", "gvg_advance"}, {"dungeon_move", "dungeon_escape"}, {"challenge_advance", "challenge_retire"}, {"casino_room_leave", "place_say"}} {
+	for i, want := range [][]string{{"party_leave", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}, {"gvg_leave", "gvg_advance"}, {"dungeon_move", "dungeon_escape"}, {"casino_room_leave", "place_say"}} {
 		if !slices.Equal(facts[i].Actions, want) {
 			t.Fatalf("%s actions=%v want=%v", facts[i].Kind, facts[i].Actions, want)
 		}
@@ -158,22 +152,22 @@ func TestFeatureActivityComposition(t *testing.T) {
 		f.casino.Members = []casino.MemberObservation{{CharacterID: "hero", IsSpectator: tc.spectator, Action: tc.action}}
 		f.casino.Room.GameType = tc.game
 		got, err := r.read(ctx, "owner", "hero")
-		if err != nil || slices.Contains(got[5].Actions, "casino_room_action") != tc.want {
+		if err != nil || slices.Contains(got[4].Actions, "casino_room_action") != tc.want {
 			t.Fatalf("turn %+v: %+v %v", tc, got, err)
 		}
 	}
 	*f.casino = before
 	// Current owner buffers remain observable even after the gameplay phase ends;
 	// observation never replays their pending settlement.
-	f.exp.Status, f.session.Status = dungeon.StatusEscaped, challenge.StatusDefeated
+	f.exp.Status = dungeon.StatusEscaped
 	got, err := r.read(ctx, "owner", "hero")
-	if err != nil || len(got) != 6 || !slices.Equal(got[3].Actions, []string{"dungeon_fight", "dungeon_escape"}) || len(got[4].Actions) != 0 {
+	if err != nil || len(got) != 5 || !slices.Equal(got[3].Actions, []string{"dungeon_fight", "dungeon_escape"}) {
 		t.Fatalf("terminal buffers: %+v %v", got, err)
 	}
-	for _, stage := range []string{"party", "pvp", "gvg", "dungeon", "challenge", "casino"} {
+	for _, stage := range []string{"party", "pvp", "gvg", "dungeon", "casino"} {
 		t.Run(stage+" failure", func(t *testing.T) {
 			f2, pv2, gv2 := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
-			r2 := contextActivityReaders{party: f2, pvp: pv2, gvg: gv2, dungeon: f2, challenge: f2, casino: f2}
+			r2 := contextActivityReaders{party: f2, pvp: pv2, gvg: gv2, dungeon: f2, casino: f2}
 			failure := errors.New(stage + " failure")
 			switch stage {
 			case "party":
@@ -184,8 +178,6 @@ func TestFeatureActivityComposition(t *testing.T) {
 				gv2.err = failure
 			case "dungeon":
 				r2.dungeon = &activityFixtures{err: failure}
-			case "challenge":
-				r2.challenge = &activityFixtures{err: failure}
 			case "casino":
 				r2.casino = &activityFixtures{err: failure}
 			}
@@ -194,10 +186,10 @@ func TestFeatureActivityComposition(t *testing.T) {
 			}
 		})
 	}
-	for _, stage := range []string{"party", "pvp", "gvg", "dungeon", "challenge", "casino"} {
+	for _, stage := range []string{"party", "pvp", "gvg", "dungeon", "casino"} {
 		t.Run(stage+" identity", func(t *testing.T) {
 			f2, pv2, gv2 := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
-			r2 := contextActivityReaders{party: f2, pvp: pv2, gvg: gv2, dungeon: f2, challenge: f2, casino: f2}
+			r2 := contextActivityReaders{party: f2, pvp: pv2, gvg: gv2, dungeon: f2, casino: f2}
 			switch stage {
 			case "party":
 				f2.party = party.Party{ID: "party"}
@@ -208,8 +200,6 @@ func TestFeatureActivityComposition(t *testing.T) {
 				gv2.room.Room.ID = "gvg"
 			case "dungeon":
 				f2.exp = &dungeon.ActiveExpedition{CharacterID: "other"}
-			case "challenge":
-				f2.session = &challenge.ChallengeSession{CharacterID: "other"}
 			case "casino":
 				f2.casino = &casino.RoomView{}
 			}
@@ -228,6 +218,7 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 	}{
 		{"party", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_start", "party_kick"}},
 		{"party", party.StatusRecruiting, "member", 0, []string{"party_leave"}},
+		{"challenge-room", party.StatusRecruiting, "leader", 0, []string{"party_leave", "challenge_party_start", "party_kick"}},
 		{"party", party.StatusInProgress, "member", 0, []string{"party_leave"}},
 		{"pvp", pvp.StatusRecruiting, "leader", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}},
 		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start"}},
@@ -243,14 +234,17 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 	} {
 		t.Run(tc.kind+"/"+tc.phase+"/"+tc.role, func(t *testing.T) {
 			f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
-			r := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, challenge: f, casino: f}
+			r := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, casino: f}
 			leader := "other"
 			if tc.role == "leader" {
 				leader = "hero"
 			}
 			switch tc.kind {
-			case "party":
+			case "party", "challenge-room":
 				f.party = party.Party{ID: "party", Status: tc.phase, LeaderCharacterID: leader}
+				if tc.kind == "challenge-room" {
+					f.party.Kind = party.KindChallenge
+				}
 				f.member = party.Member{PartyID: "party", CharacterID: "hero", IsLeader: tc.role == "leader"}
 			case "pvp":
 				pv.room = pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "pvp", Status: tc.phase, Round: tc.round, LeaderCharacterID: leader}, Members: []pvp.RoomMember{{CharacterID: "hero"}}}
@@ -270,10 +264,9 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 func TestCombatMemberActivityHasNoLeaderControls(t *testing.T) {
 	f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
 	f.exp = &dungeon.ActiveExpedition{ID: "run-d", CharacterID: "leader", Status: dungeon.StatusExploring, Members: []dungeon.ExpeditionMember{{CharacterID: "hero"}}}
-	f.session = &challenge.ChallengeSession{ID: "run-c", CharacterID: "leader", Status: challenge.StatusActive, Members: []challenge.ChallengeMember{{CharacterID: "hero"}}}
-	readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, challenge: f, casino: f}
+	readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, casino: f}
 	facts, err := readers.read(context.Background(), "owner", "hero")
-	if err != nil || len(facts) != 2 {
+	if err != nil || len(facts) != 1 {
 		t.Fatalf("member activity missing: %+v %v", facts, err)
 	}
 	for _, fact := range facts {
@@ -291,7 +284,7 @@ func TestCombatMemberActivityHasNoLeaderControls(t *testing.T) {
 
 func TestDungeonActivityEncounterAndTerminalCandidates(t *testing.T) {
 	f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
-	readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, challenge: f, casino: f}
+	readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, casino: f}
 	for _, tc := range []struct {
 		status    dungeon.ExpeditionStatus
 		encounter bool
@@ -317,34 +310,6 @@ func TestDungeonActivityEncounterAndTerminalCandidates(t *testing.T) {
 		facts, err := readers.read(context.Background(), "owner", "hero")
 		if err != nil || len(facts) != 1 || facts[0].Revision != 8 || !slices.Equal(facts[0].Actions, tc.want) {
 			t.Fatalf("%+v: %+v %v", tc, facts, err)
-		}
-	}
-}
-
-func TestChallengePendingActivitySuppressesProgress(t *testing.T) {
-	f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
-	f.session = &challenge.ChallengeSession{ID: "run", Revision: 4, CurrentRound: 3, Status: challenge.StatusActive, RecoveryPending: true, Members: []challenge.ChallengeMember{{CharacterID: "hero"}}}
-	readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, challenge: f, casino: f}
-	facts, err := readers.read(context.Background(), "owner", "hero")
-	if err != nil || len(facts) != 1 || facts[0].Phase != "recovery_pending" || facts[0].Revision != 4 || len(facts[0].Actions) != 0 {
-		t.Fatalf("pending claim lost or progressed: %+v %v", facts, err)
-	}
-}
-
-func TestChallengeExitActivityForEveryParticipant(t *testing.T) {
-	for _, leader := range []string{"hero", "other"} {
-		for _, round := range []int{1, 2} {
-			f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
-			f.session = &challenge.ChallengeSession{ID: "run", Revision: 3, CharacterID: leader, CurrentRound: round, Status: challenge.StatusActive, Members: []challenge.ChallengeMember{{CharacterID: "hero"}}}
-			readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, challenge: f, casino: f}
-			facts, err := readers.read(context.Background(), "owner", "hero")
-			want := []string{"challenge_retire"}
-			if leader == "hero" || round > 1 {
-				want = []string{"challenge_advance", "challenge_retire"}
-			}
-			if err != nil || len(facts) != 1 || facts[0].Revision != 3 || !slices.Equal(facts[0].Actions, want) {
-				t.Fatalf("leader=%s round=%d: %+v %v", leader, round, facts, err)
-			}
 		}
 	}
 }
@@ -472,7 +437,7 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 	}
 
 	f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
-	readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, challenge: f, casino: casinoSvc}
+	readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, dungeon: f, casino: casinoSvc}
 
 	for _, actor := range []string{leader, peer, spec} {
 		charKey := casino.DefaultCharacterKeyPrefix + actor

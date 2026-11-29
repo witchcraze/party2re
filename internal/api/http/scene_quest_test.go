@@ -142,7 +142,7 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 	store.selection = quest
 	status, obs := navigationGET(t, router)
 	data := decodeSceneData[QuestSceneData](t, obs)
-	if status != 200 || len(data.ChallengeStages) != 1 || data.ChallengeStages[0] != (QuestStage{ID: "novice", Name: "Novice"}) || !slices.Contains(actionIDs(obs.AvailableActions), "challenge_create") {
+	if status != 200 || len(data.ChallengeStages) != 1 || data.ChallengeStages[0] != (QuestStage{ID: "novice", Name: "Novice"}) || !slices.Contains(actionIDs(obs.AvailableActions), "challenge_create") || !slices.Contains(actionIDs(obs.AvailableActions), "challenge_start") {
 		t.Fatalf("quest scene: %d %+v %v", status, data.ChallengeStages, actionIDs(obs.AvailableActions))
 	}
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":18,"password":"pw"}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"create/hero/T/3/18/0//pw/challenge"}) {

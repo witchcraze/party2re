@@ -29,9 +29,10 @@ type Run struct {
 
 func (r *Run) Host() *runhost.State { return &r.State }
 
-// HallOfFame reads and raises a stage's world record.
+// HallOfFame reads, lists and raises the stages' world records.
 type HallOfFame interface {
 	GetHallOfFame(ctx context.Context, tierID string) (*HallOfFameEntry, error)
+	ListHallOfFame(ctx context.Context) ([]HallOfFameEntry, error)
 	RaiseHallOfFame(ctx context.Context, entry HallOfFameEntry) (bool, error)
 }
 
@@ -94,4 +95,40 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	}
 	s.Service = host
 	return s, nil
+}
+
+// EnterSolo enrolls actor alone in stageID's room named name without creating
+// an encounter (quest.cgi challenge). The caller retains key on retries.
+func (s *RunService) EnterSolo(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error) {
+	return s.Enroll(ctx, player, key, runhost.Admission{ActorID: actor, Name: name, StageID: stageID, Speed: speed})
+}
+
+// ListTiers lists the stage catalog in legacy order.
+func (s *RunService) ListTiers() []ChallengeTier {
+	list := make([]ChallengeTier, 0, len(stageOrder))
+	for _, id := range stageOrder {
+		if t, ok := s.cfg.Tiers[id]; ok {
+			list = append(list, t)
+		}
+	}
+	return list
+}
+
+// GetHallOfFame is stageID's world record (challenge.cgi), nil while none exists.
+func (s *RunService) GetHallOfFame(ctx context.Context, stageID string) (*HallOfFameEntry, error) {
+	if _, ok := s.cfg.Tiers[stageID]; !ok {
+		return nil, ErrTierNotFound
+	}
+	return s.cfg.HallOfFame.GetHallOfFame(ctx, stageID)
+}
+
+// ListHallOfFame lists every stage's world record.
+func (s *RunService) ListHallOfFame(ctx context.Context) ([]HallOfFameEntry, error) {
+	return s.cfg.HallOfFame.ListHallOfFame(ctx)
+}
+
+// SetBlessings installs provider for both the host and the treasure wave roll.
+func (s *RunService) SetBlessings(provider runhost.Blessings) {
+	s.cfg.Blessings = provider
+	s.Service.SetBlessings(provider)
 }
