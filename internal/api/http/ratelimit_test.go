@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -754,9 +755,11 @@ func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
 	}
 
 	// 2. Target limiter returns error -> request allowed with aggregate IP quota headers
+	var targetErrorReturned bool
 	targetErrLimiter := &stubRateLimiter{
 		allowFn: func(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error) {
 			if strings.HasPrefix(key, "http:auth:") || strings.HasPrefix(key, "http:general:") {
+				targetErrorReturned = true
 				return ratelimit.Result{}, errors.New("valkey target limiter error")
 			}
 			return ratelimit.Result{Allowed: true, Limit: limit, Remaining: limit - 1, ResetAfter: window}, nil
@@ -774,6 +777,9 @@ func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
 	rec2 := httptest.NewRecorder()
 	router2.ServeHTTP(rec2, req2)
 
+	if !targetErrorReturned {
+		t.Error("expected caller quota check to return the injected error")
+	}
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("expected 200 OK on target limiter error (fail-open), got %d", rec2.Code)
 	}
@@ -787,7 +793,7 @@ func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
 		}
 	}
 
-	// 3. Whitespace-only Bearer token falls back to general IP bucket, not http:auth:
+	// 3. Whitespace-only Bearer uses the general IP quota
 	var seenKeys []string
 	keyCaptureLimiter := &stubRateLimiter{
 		allowFn: func(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error) {
@@ -803,10 +809,9 @@ func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
 	req3.RemoteAddr = "192.168.1.100:12345"
 	rec3 := httptest.NewRecorder()
 	handler3.Router().ServeHTTP(rec3, req3)
-	for _, k := range seenKeys {
-		if strings.HasPrefix(k, "http:auth:") {
-			t.Fatalf("whitespace-only Bearer created auth rate-limit key %q", k)
-		}
+	wantKeys := []string{"http:ip:192.168.1.100", "http:general:192.168.1.100"}
+	if !slices.Equal(seenKeys, wantKeys) {
+		t.Errorf("rate-limit keys for whitespace-only Bearer = %q, want %q", seenKeys, wantKeys)
 	}
 }
 
