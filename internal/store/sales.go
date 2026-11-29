@@ -232,9 +232,9 @@ func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInst
 	return createdSale, nil
 }
 
-// recordHeldCollection mirrors legacy add_collection on store listings
-// (store.cgi:175-176, 276-277): registers held hand items, not the listed Depot item.
-func (s *Service) recordHeldCollection(ctx context.Context, characterID string, inv coreinventory.Inventory) error {
+// recordHeldCollection mirrors legacy add_collection (store.cgi:175-176, 276-277;
+// goods.cgi:78-79): registers all held hand items rather than a Depot-delivered item.
+func (s *Service) recordHeldCollection(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
 	if s.collection == nil {
 		return nil
 	}
@@ -245,6 +245,11 @@ func (s *Service) recordHeldCollection(ctx context.Context, characterID string, 
 			if def, err := s.itemCatalog.FindByID(held.DefinitionID); err == nil {
 				itemName = def.Name
 				handKind = def.LegacyHandKind()
+			}
+		}
+		if itemName == held.DefinitionID && len(fallbackNames) > 0 {
+			if name, ok := fallbackNames[0][held.DefinitionID]; ok && name != "" {
+				itemName = name
 			}
 		}
 		if err := s.collection.RecordItemDiscovered(ctx, characterID, held.DefinitionID, itemName, collectionCategoryForHandKind(handKind)); err != nil {

@@ -261,8 +261,13 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			return err
 		}
 
-		if s.collection != nil {
-			if err := s.collection.RecordItemDiscovered(txCtx, characterID, defID, selected.Name, "ITEM"); err != nil {
+		// Legacy goods.cgi:70-80 only calls add_collection when the item enters an empty tool hand.
+		if s.collection != nil && deliveryRes.DeliveredTo == depot.DeliveredToInventory && s.invRepo != nil {
+			inv, err := s.invRepo.FindByCharacterIDForUpdate(txCtx, characterID)
+			if err != nil {
+				return err
+			}
+			if err := s.recordHeldCollection(txCtx, characterID, inv, map[string]string{defID: selected.Name}); err != nil {
 				return err
 			}
 		}
