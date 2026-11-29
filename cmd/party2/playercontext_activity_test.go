@@ -330,6 +330,10 @@ func (s *casinoActivityAccountStub) DeductBetAndCreditPayout(_ context.Context, 
 	return acc, nil
 }
 
+func (s *casinoActivityAccountStub) DebitCardBet(ctx context.Context, charID string, bet int64) (casino.Account, error) {
+	return s.DeductBetAndCreditPayout(ctx, charID, bet, 0)
+}
+
 type casinoActivityCharStub struct {
 	casino.CharacterRepository
 	chars map[string]corecharacter.Character

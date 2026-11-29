@@ -1838,7 +1838,8 @@
         "additionalProperties": false,
         "properties": {
           "coins": {
-            "minimum": 0,
+            "description": "Casino coin balance. Card-game bets can leave a negative balance.",
+            "format": "int64",
             "type": "integer"
           },
           "gold_per_coin": {
@@ -2050,7 +2051,8 @@
         "additionalProperties": false,
         "properties": {
           "coins": {
-            "minimum": 0,
+            "description": "Casino coin balance. Card-game bets can leave a negative balance.",
+            "format": "int64",
             "type": "integer"
           },
           "controls": {

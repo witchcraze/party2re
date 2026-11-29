@@ -171,18 +171,11 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 				effectiveAction = ActionShowdown
 			}
 
-			betToDeduct := room.CurrentBet
-			if acc.Coins < betToDeduct {
-				betToDeduct = acc.Coins // all-in remaining coins
+			acc, err = s.repo.DebitCardBet(txCtx, characterID, room.CurrentBet)
+			if err != nil {
+				return err
 			}
-
-			if betToDeduct > 0 {
-				_, err = s.repo.DeductBetAndCreditPayout(txCtx, characterID, betToDeduct, 0)
-				if err != nil {
-					return err
-				}
-				room.Pot += betToDeduct
-			}
+			room.Pot += room.CurrentBet
 
 			member.Action = string(effectiveAction)
 			member.UpdatedAt = time.Now().UTC()
@@ -200,7 +193,7 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 			}
 
 			now := time.Now().UTC()
-			if err := s.evaluateIndianPokerRound(txCtx, room, &members, acc.Coins-betToDeduct, now, s.incrementCasinoWins); err != nil {
+			if err := s.evaluateIndianPokerRound(txCtx, room, &members, acc.Coins, now, s.incrementCasinoWins); err != nil {
 				return err
 			}
 

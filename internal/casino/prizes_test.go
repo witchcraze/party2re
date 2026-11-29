@@ -104,6 +104,10 @@ func (m *mockPrizeCasinoRepo) GetAccountForUpdate(ctx context.Context, character
 	return m.GetAccount(ctx, characterID)
 }
 
+func (m *mockPrizeCasinoRepo) DebitCardBet(ctx context.Context, characterID string, bet int64) (casino.Account, error) {
+	return m.AdjustCoins(ctx, characterID, -bet)
+}
+
 func (m *mockPrizeCasinoRepo) AdjustCoins(ctx context.Context, characterID string, coinDelta int64) (casino.Account, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -123,7 +127,7 @@ func (m *mockPrizeCasinoRepo) DeductBetAndCreditPayout(ctx context.Context, char
 	if !ok {
 		acc = casino.Account{CharacterID: characterID, Coins: 0}
 	}
-	if acc.Coins < bet {
+	if bet > 0 && acc.Coins < bet {
 		return acc, casino.ErrInsufficientCoins
 	}
 	acc.Coins = acc.Coins - bet + payout

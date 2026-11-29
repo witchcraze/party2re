@@ -60,7 +60,7 @@ func (r *casinoSceneAccounts) AdjustCoins(ctx context.Context, id string, delta 
 	if _, err := r.GetAccount(ctx, id); err != nil {
 		return casino.Account{}, err
 	}
-	if r.coins[id]+delta < 0 {
+	if delta < 0 && r.coins[id] < -delta {
 		return casino.Account{}, casino.ErrInsufficientCoins
 	}
 	r.coins[id] += delta
@@ -68,6 +68,14 @@ func (r *casinoSceneAccounts) AdjustCoins(ctx context.Context, id string, delta 
 }
 func (r *casinoSceneAccounts) DeductBetAndCreditPayout(ctx context.Context, id string, bet, payout int64) (casino.Account, error) {
 	return r.AdjustCoins(ctx, id, payout-bet)
+}
+
+func (r *casinoSceneAccounts) DebitCardBet(ctx context.Context, id string, bet int64) (casino.Account, error) {
+	if _, err := r.GetAccount(ctx, id); err != nil {
+		return casino.Account{}, err
+	}
+	r.coins[id] -= bet
+	return casino.Account{CharacterID: id, Coins: r.coins[id]}, nil
 }
 
 type casinoSceneCharacters struct {
@@ -303,10 +311,11 @@ func TestCasinoLobbySelectionPagingAndMenus(t *testing.T) {
 		t.Fatal("clients did not share last selection")
 	}
 	f.char.JobID = "job-46"
+	f.accounts.coins["hero"] = -5
 	f.store.selection = playercontext.Selection{Destination: "casino", Offset: 1000000, Limit: 100}
 	_, response = navigationGET(t, router)
 	data = decodeSceneData[CasinoLobbySceneData](t, response)
-	if data.Rooms == nil || len(data.Rooms) != 0 || len(data.Menu.SlotBetRates) != 5 {
+	if data.Rooms == nil || len(data.Rooms) != 0 || len(data.Menu.SlotBetRates) != 5 || data.Menu.Coins != -5 {
 		t.Fatalf("empty/menu: %+v", data)
 	}
 }
@@ -316,6 +325,7 @@ func TestCasinoActualRoomMaskingRolesAndConflicts(t *testing.T) {
 		for _, role := range []string{"leader", "member", "spectator"} {
 			t.Run(string(game)+"/"+role, func(t *testing.T) {
 				f := newCasinoSceneFixture(t)
+				f.accounts.coins = map[string]int64{"hero": -5}
 				f.room("active", game, true)
 				ctx := context.Background()
 				r, err := f.rooms.GetRoom(ctx, "active")
@@ -352,7 +362,7 @@ func TestCasinoActualRoomMaskingRolesAndConflicts(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if status != 200 || data.Casino == nil || !reflect.DeepEqual(data.Casino.View, *view) || data.Casino.Controls.Role != role || f.store.writes != 0 {
+				if status != 200 || data.Casino == nil || data.Casino.Coins != -5 || !reflect.DeepEqual(data.Casino.View, *view) || data.Casino.Controls.Role != role || f.store.writes != 0 {
 					t.Fatalf("active: %d %+v", status, data)
 				}
 				if role == "spectator" && len(data.Casino.Controls.Actions) != 0 {

@@ -165,11 +165,6 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 				return ErrAlreadyActed
 			}
 
-			acc, err := s.repo.GetAccount(txCtx, characterID)
-			if err != nil {
-				return err
-			}
-
 			members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
 			if err != nil {
 				return err
@@ -187,17 +182,10 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 
 			// Deduct bet if this is the first selection for this player in this round
 			if member.Card < 0 {
-				betToDeduct := room.Rate
-				if acc.Coins < betToDeduct {
-					betToDeduct = acc.Coins // all-in remaining coins
+				if _, err := s.repo.DebitCardBet(txCtx, characterID, room.Rate); err != nil {
+					return err
 				}
-				if betToDeduct > 0 {
-					_, err = s.repo.DeductBetAndCreditPayout(txCtx, characterID, betToDeduct, 0)
-					if err != nil {
-						return err
-					}
-					room.Pot += betToDeduct
-				}
+				room.Pot += room.Rate
 			}
 
 			now := time.Now().UTC()
