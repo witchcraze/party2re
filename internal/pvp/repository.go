@@ -179,6 +179,9 @@ func (m *MemoryRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	if isRoomLocked(ctx, roomID) {
 		return fn(ctx)
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	m.lockMu.Lock()
 	l, ok := m.roomLocks[roomID]
@@ -188,7 +191,13 @@ func (m *MemoryRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	}
 	m.lockMu.Unlock()
 
-	l.Lock()
+	if isTryRoomLock(ctx) {
+		if !l.TryLock() {
+			return ErrAcquireRoomLockTimeout
+		}
+	} else {
+		l.Lock()
+	}
 	defer l.Unlock()
 
 	lockedCtx := withRoomLockedContext(ctx, roomID)

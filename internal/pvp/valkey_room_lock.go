@@ -36,6 +36,9 @@ func (v *ValkeyRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	if isRoomLocked(ctx, roomID) {
 		return fn(ctx)
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	token := id.New()
 	lockKey := DefaultRoomLockKeyPrefix + roomID
@@ -44,29 +47,49 @@ func (v *ValkeyRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 		lockTTL = 1
 	}
 
-	deadline, ok := ctx.Deadline()
-	if !ok {
-		deadline = time.Now().Add(DefaultRoomLockTimeout)
-	}
-
-	acquired := false
-	for time.Now().Before(deadline) {
+	tryAcquire := func() (bool, error) {
 		cmd := v.client.B().Set().Key(lockKey).Value(token).Nx().ExSeconds(lockTTL).Build()
 		res := v.client.Do(ctx, cmd)
 		if res.Error() == nil {
-			acquired = true
-			break
+			return true, nil
 		}
 		if !valkey.IsValkeyNil(res.Error()) {
 			if ctx.Err() != nil {
-				return ctx.Err()
+				return false, ctx.Err()
 			}
+			return false, res.Error()
+		}
+		return false, nil
+	}
+
+	acquired := false
+	if isTryRoomLock(ctx) {
+		var err error
+		acquired, err = tryAcquire()
+		if err != nil {
+			return err
+		}
+	} else {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			deadline = time.Now().Add(DefaultRoomLockTimeout)
 		}
 
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(DefaultRoomLockRetryWait):
+		for time.Now().Before(deadline) {
+			var err error
+			acquired, err = tryAcquire()
+			if err != nil {
+				return err
+			}
+			if acquired {
+				break
+			}
+
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(DefaultRoomLockRetryWait):
+			}
 		}
 	}
 

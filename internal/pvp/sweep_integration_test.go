@@ -194,3 +194,140 @@ func TestPvPSweepRetriesFailedPublicationIntegration(t *testing.T) {
 	}
 	assertSweptTimeout(t, f, timeoutAt)
 }
+
+func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T) {
+	f := newTransitionFixture(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	timers := timer.NewService(f.client)
+	cleanupSleepTimers(t, timers, f.leader.ID, f.member.ID)
+	clock := &atomic.Int64{}
+	clock.Store(now.UnixNano())
+
+	svc, err := pvp.NewService(f.rooms, f.chars,
+		pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
+		pvp.WithTransitionRepository(ownedSweepStore{TransitionRepository: f.store, owned: f.roomIDs}),
+		pvp.WithTimerService(timers),
+		pvp.WithClock(func() time.Time { return time.Unix(0, clock.Load()).UTC() }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	busyRoom, err := svc.CreateRoom(ctx, f.leader.ID, pvp.CreateRoomRequest{Name: "BusyRoom", Bet: 100, MaxMembers: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.roomIDs[busyRoom.Room.ID] = true
+
+	clock.Store(now.Add(time.Minute).UnixNano())
+	freeRoom, err := svc.CreateRoom(ctx, f.member.ID, pvp.CreateRoomRequest{Name: "FreeRoom", Bet: 100, MaxMembers: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.roomIDs[freeRoom.Room.ID] = true
+
+	timeoutAtFree := now.Add(time.Minute + pvp.InactivityTimeout + time.Second)
+	clock.Store(timeoutAtFree.UnixNano())
+
+	held := make(chan struct{})
+	release := make(chan struct{})
+	holderErr := make(chan error, 1)
+	go func() {
+		holderErr <- f.rooms.WithRoomLock(context.Background(), busyRoom.Room.ID, func(context.Context) error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-held:
+	case err := <-holderErr:
+		t.Fatalf("holder returned before acquiring lock: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("holder did not acquire room lock")
+	}
+	released := false
+	t.Cleanup(func() {
+		if !released {
+			close(release)
+			<-holderErr
+		}
+	})
+
+	sweepCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	if err := svc.SweepInactiveRooms(sweepCtx); err != nil {
+		t.Fatalf("SweepInactiveRooms failed with busy room: %v", err)
+	}
+
+	// Free room converges with fixed sleep deadline and released claim.
+	wantUntilFree := timeoutAtFree.Add(pvp.InactivitySleepDuration)
+	trFree, err := f.store.FindTransition(ctx, freeRoom.Room.ID)
+	if err != nil || trFree.Pending || trFree.Kind != "timeout" || trFree.Detail.Room.Status != pvp.StatusDisbanded || !trFree.PenaltyUntil.Equal(wantUntilFree) {
+		t.Fatalf("unexpected free room transition: %+v %v", trFree, err)
+	}
+	memberChar, err := f.chars.FindByID(ctx, f.member.ID)
+	if err != nil || !memberChar.PendingWake || memberChar.Money != 900 {
+		t.Fatalf("unexpected swept member state: %+v %v", memberChar, err)
+	}
+	if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+f.member.ID); exp != wantUntilFree.UnixMilli() {
+		t.Fatalf("free room member sleep deadline=%d, want %d", exp, wantUntilFree.UnixMilli())
+	}
+	if claim, err := svc.GetCharacterClaim(ctx, f.member.ID); err != nil || claim != "" {
+		t.Fatalf("free room member retained claim: %q %v", claim, err)
+	}
+
+	// Busy room stays in create with its claim intact.
+	trBusy, err := f.store.FindTransition(ctx, busyRoom.Room.ID)
+	if err != nil || trBusy.Pending || trBusy.Kind != "create" || trBusy.Version != 1 {
+		t.Fatalf("unexpected busy room transition while locked: %+v %v", trBusy, err)
+	}
+	if claim, err := svc.GetCharacterClaim(ctx, f.leader.ID); err != nil || claim != busyRoom.Room.ID {
+		t.Fatalf("busy room leader lost claim: %q %v", claim, err)
+	}
+
+	// Release the busy lock and verify subsequent sweep recovers it without repeating penalties.
+	close(release)
+	released = true
+	if err := <-holderErr; err != nil {
+		t.Fatalf("lock holder error: %v", err)
+	}
+
+	timeoutAtBusy := timeoutAtFree.Add(10 * time.Second)
+	clock.Store(timeoutAtBusy.UnixNano())
+	if err := svc.SweepInactiveRooms(ctx); err != nil {
+		t.Fatalf("recovery sweep failed: %v", err)
+	}
+
+	wantUntilBusy := timeoutAtBusy.Add(pvp.InactivitySleepDuration)
+	trBusy, err = f.store.FindTransition(ctx, busyRoom.Room.ID)
+	if err != nil || trBusy.Pending || trBusy.Kind != "timeout" || trBusy.Detail.Room.Status != pvp.StatusDisbanded || !trBusy.PenaltyUntil.Equal(wantUntilBusy) {
+		t.Fatalf("unexpected recovered busy room transition: %+v %v", trBusy, err)
+	}
+	leaderChar, err := f.chars.FindByID(ctx, f.leader.ID)
+	if err != nil || !leaderChar.PendingWake || leaderChar.Money != 900 {
+		t.Fatalf("unexpected recovered leader state: %+v %v", leaderChar, err)
+	}
+	if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+f.leader.ID); exp != wantUntilBusy.UnixMilli() {
+		t.Fatalf("busy room leader sleep deadline=%d, want %d", exp, wantUntilBusy.UnixMilli())
+	}
+	if claim, err := svc.GetCharacterClaim(ctx, f.leader.ID); err != nil || claim != "" {
+		t.Fatalf("busy room leader retained claim: %q %v", claim, err)
+	}
+
+	// Repeated sweep does not republish penalties or mutate versions/assets.
+	clock.Store(timeoutAtBusy.Add(time.Minute).UnixNano())
+	if err := svc.SweepInactiveRooms(ctx); err != nil {
+		t.Fatalf("repeated sweep failed: %v", err)
+	}
+	if afterBusy, err := f.store.FindTransition(ctx, busyRoom.Room.ID); err != nil || afterBusy.Version != trBusy.Version {
+		t.Fatalf("repeated sweep changed busy room version: %d -> %+v %v", trBusy.Version, afterBusy, err)
+	}
+	if afterFree, err := f.store.FindTransition(ctx, freeRoom.Room.ID); err != nil || afterFree.Version != trFree.Version {
+		t.Fatalf("repeated sweep changed free room version: %d -> %+v %v", trFree.Version, afterFree, err)
+	}
+	if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+f.member.ID); exp != wantUntilFree.UnixMilli() {
+		t.Fatalf("free room member sleep deadline mutated on repeat sweep: %d != %d", exp, wantUntilFree.UnixMilli())
+	}
+}

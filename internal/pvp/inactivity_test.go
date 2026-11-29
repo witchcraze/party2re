@@ -3,13 +3,16 @@ package pvp_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/valkey-io/valkey-go"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
 type failingTimer struct {
@@ -423,4 +426,140 @@ func TestPvPSweepInactiveRooms_OnlyOverdueRooms(t *testing.T) {
 	if claim, _ := svc.GetCharacterClaim(ctx, bob.ID); claim != fresh.Room.ID {
 		t.Fatalf("fresh room claim lost: %q", claim)
 	}
+}
+
+func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *testing.T) {
+	t.Run("skips occupied memory lock and sweeps next room within bounded context", func(t *testing.T) {
+		ctx := context.Background()
+		t0 := time.Now().UTC().Truncate(time.Second)
+		svc, chars, rooms, trans, timers, now := newClockedService(t, corebattle.OutcomeWin, t0)
+		alice := createTestCharacter("char-1", "Alice", 500)
+		bob := createTestCharacter("char-2", "Bob", 500)
+		chars.add(alice)
+		chars.add(bob)
+
+		first, err := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Busy", Bet: 100, MaxMembers: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		*now = t0.Add(time.Minute)
+		second, err := svc.CreateRoom(ctx, bob.ID, pvp.CreateRoomRequest{Name: "Free", Bet: 100, MaxMembers: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		*now = t0.Add(time.Minute + pvp.InactivityTimeout + time.Second)
+		held := make(chan struct{})
+		release := make(chan struct{})
+		holderDone := make(chan error, 1)
+		go func() {
+			holderDone <- rooms.WithRoomLock(context.Background(), first.Room.ID, func(context.Context) error {
+				close(held)
+				select {
+				case <-release:
+				case <-time.After(500 * time.Millisecond):
+				}
+				return nil
+			})
+		}()
+		<-held
+
+		sweepCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+		defer cancel()
+		if err := svc.SweepInactiveRooms(sweepCtx); err != nil {
+			close(release)
+			<-holderDone
+			t.Fatalf("SweepInactiveRooms failed on busy room: %v", err)
+		}
+
+		if tr, _ := trans.FindTransition(ctx, second.Room.ID); tr.Kind != "timeout" || tr.Pending {
+			close(release)
+			<-holderDone
+			t.Fatalf("free overdue room not swept: %+v", tr)
+		}
+		if locked, err := timers.IsLocked(ctx, timer.CategorySleep, bob.ID); err != nil || !locked {
+			close(release)
+			<-holderDone
+			t.Fatalf("swept member not sleeping: %v %v", locked, err)
+		}
+		if tr, _ := trans.FindTransition(ctx, first.Room.ID); tr.Kind != "create" {
+			close(release)
+			<-holderDone
+			t.Fatalf("busy room changed unexpectedly: %+v", tr)
+		}
+
+		close(release)
+		if err := <-holderDone; err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.SweepInactiveRooms(ctx); err != nil {
+			t.Fatalf("recovery sweep failed: %v", err)
+		}
+		if tr, _ := trans.FindTransition(ctx, first.Room.ID); tr.Kind != "timeout" || tr.Pending {
+			t.Fatalf("previously busy room not recovered: %+v", tr)
+		}
+	})
+
+	t.Run("surfaces unexpected valkey lock error immediately", func(t *testing.T) {
+		ctx := context.Background()
+		storageErr := errors.New("valkey connection refused")
+		baseClient := newTestValkeyClient()
+		faultClient := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(c context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+			args := cmd.Commands()
+			if args[0] == "SET" && strings.HasPrefix(args[1], pvp.DefaultRoomLockKeyPrefix) && len(args) > 3 && args[3] == "NX" {
+				if strings.HasSuffix(args[1], "room-err") {
+					return valkeytest.MakeErrorResult(storageErr)
+				}
+			}
+			return baseClient.Do(c, cmd)
+		}))
+
+		rooms, err := pvp.NewValkeyRoomRepository(faultClient)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lockCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+		defer cancel()
+		err = rooms.WithRoomLock(lockCtx, "room-err", func(context.Context) error { return nil })
+		if !errors.Is(err, storageErr) {
+			t.Fatalf("WithRoomLock returned %v, want %v", err, storageErr)
+		}
+
+		// Also verify SweepInactiveRooms surfaces unexpected lock storage errors.
+		t0 := time.Now().UTC().Truncate(time.Second)
+		now := t0
+		chars := newMockCharRepo()
+		alice := createTestCharacter("char-err", "Alice", 500)
+		chars.add(alice)
+		trans := pvp.NewMemoryTransitionRepository()
+		timers := timer.NewService(nil)
+		var failLocks atomic.Bool
+		sweepClient := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(c context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+			args := cmd.Commands()
+			if failLocks.Load() && args[0] == "SET" && strings.HasPrefix(args[1], pvp.DefaultRoomLockKeyPrefix) && len(args) > 3 && args[3] == "NX" {
+				return valkeytest.MakeErrorResult(storageErr)
+			}
+			return baseClient.Do(c, cmd)
+		}))
+		valkeyRooms, err := pvp.NewValkeyRoomRepository(sweepClient)
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc, err := pvp.NewService(valkeyRooms, chars,
+			pvp.WithTransitionRepository(trans),
+			pvp.WithTimerService(timers),
+			pvp.WithClock(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "ErrRoom", Bet: 100}); err != nil {
+			t.Fatal(err)
+		}
+		now = t0.Add(pvp.InactivityTimeout + time.Second)
+		failLocks.Store(true)
+		if err := svc.SweepInactiveRooms(ctx); !errors.Is(err, storageErr) {
+			t.Fatalf("SweepInactiveRooms returned %v, want %v", err, storageErr)
+		}
+	})
 }
