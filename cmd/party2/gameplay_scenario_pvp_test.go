@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"testing"
 
+	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
 
@@ -15,7 +16,7 @@ import (
 // (vs_player.cgi:94–216). Lobby creation, join and colors stay REST routes.
 func TestGameplayScenario_PvPMatch(t *testing.T) {
 	a := newScenarioApp(t)
-	_, leaderName, leaderToken, leader := a.registerAccount(true)
+	leaderPlayer, leaderName, leaderToken, leader := a.registerAccount(true)
 	rivalToken, rival := a.register()
 	ctx := context.Background()
 	// The leader fells the rival in one blow; the rival is the stronger
@@ -70,6 +71,20 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if started.Context.Scene.Title != "arena(2先勝) 1回戦目" || run.PvP == nil || run.PvP.RoomName != "arena" || run.PvP.TargetWins != 2 || run.PvP.Wins == nil || len(run.PvP.Wins) != 0 {
 		t.Fatalf("match header: %q / %+v", started.Context.Scene.Title, run.PvP)
 	}
+	for _, deletion := range []struct{ token, path, body string }{
+		{leaderToken, "/players/me", `{"password":"scenario-pass-1"}`},
+		{rivalToken, "/characters/" + rival, ""},
+	} {
+		var rejected apihttp.StructuredErrorResponse
+		a.call(deletion.token, http.MethodDelete, deletion.path, deletion.body, http.StatusConflict, &rejected)
+		if rejected.Error.Code != "RUN_BUSY" {
+			t.Fatalf("delete %s error: %+v", deletion.path, rejected.Error)
+		}
+	}
+	a.assertRowCount(`SELECT COUNT(*) FROM players WHERE id = ?`, leaderPlayer, 1)
+	a.assertRowCount(`SELECT COUNT(*) FROM characters WHERE id = ?`, leader, 1)
+	a.assertRowCount(`SELECT COUNT(*) FROM characters WHERE id = ?`, rival, 1)
+	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE run_id = ?`, runID, 2)
 	// Both colors stand, so a later かいし changes nothing (vs_player.cgi:158–161).
 	if undecided := a.runCommand(rivalToken, rival, a.runContext(rivalToken, rival), "run_operation", map[string]any{"command_id": "undecided", "operation": "start"}, http.StatusUnprocessableEntity); undecided.Error.Code != "PVP_NOT_DECIDED" || undecided.Context.Scene.Data.Run.Version != started.Result.Version {
 		t.Fatalf("undecided かいし: %+v", undecided)
@@ -175,4 +190,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 			t.Fatalf("%s money=%d err=%v; want 900", id, money, err)
 		}
 	}
+	a.call(rivalToken, http.MethodDelete, "/characters/"+rival, "", http.StatusOK, nil)
+	a.assertRowCount(`SELECT COUNT(*) FROM characters WHERE id = ?`, rival, 0)
+	// The leader's account cleanup deletes the account and its character after exit.
 }

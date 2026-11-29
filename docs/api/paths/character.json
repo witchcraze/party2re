@@ -425,43 +425,22 @@
           "description": "Bad Request"
         },
         "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Unauthorized"
         },
         "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Forbidden"
         },
         "404": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Character not found"
         },
+        "409": {
+          "$ref": "#/components/responses/RunBusy"
+        },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         }
       },

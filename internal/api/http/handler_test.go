@@ -18,6 +18,7 @@ import (
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/pagination"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/shop"
 )
 
@@ -1075,4 +1076,46 @@ func TestCharacterDeletionEndpoints(t *testing.T) {
 			t.Errorf("expected deleted character char-mine, got %s", deletedCharID)
 		}
 	})
+}
+
+func TestDeletionRunConflict(t *testing.T) {
+	busy := errors.Join(errors.New("private storage context"), runhost.ErrBusy)
+	playerSvc := &stubPlayerService{
+		authenticateFn: func(context.Context, string) (coreplayer.Player, error) {
+			return coreplayer.Player{ID: "owner"}, nil
+		},
+		deleteAccountFn: func(context.Context, string, string) error { return busy },
+	}
+	charSvc := &stubCharacterService{
+		getFn: func(_ context.Context, id string) (corecharacter.Character, error) {
+			return corecharacter.Character{ID: id, PlayerID: "owner"}, nil
+		},
+		deleteFn: func(context.Context, string, string) error { return busy },
+	}
+	h := newTestHandler(t, playerSvc, charSvc, &stubAdventureService{}, &stubShopService{}, apihttp.WithAdminAPIKey("test-admin"))
+	router := h.Router()
+	for _, tc := range []struct {
+		path     string
+		adminKey string
+	}{
+		{path: "/players/me"},
+		{path: "/players/owner"},
+		{path: "/players/other", adminKey: "test-admin"},
+		{path: "/characters/hero"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)
+			req.Header.Set("Authorization", "Bearer valid-session")
+			if tc.adminKey != "" {
+				req.Header.Set("X-Admin-Key", tc.adminKey)
+			}
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			var response apihttp.StructuredErrorResponse
+			if w.Code != http.StatusConflict || json.Unmarshal(w.Body.Bytes(), &response) != nil || response.Error.Code != "RUN_BUSY" ||
+				response.Error.Message == "" || strings.Contains(response.Error.Message, "private storage context") {
+				t.Fatalf("delete conflict: %d %s", w.Code, w.Body.String())
+			}
+		})
+	}
 }
