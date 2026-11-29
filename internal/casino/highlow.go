@@ -119,6 +119,9 @@ func (s *Service) StartHighLow(ctx context.Context, roomID string, leaderID stri
 				members[i].Card = drawnCard
 				members[i].Action = ""
 				members[i].UpdatedAt = now
+				if members[i].CharacterID == leaderID {
+					members[i].LastActionAt = now
+				}
 			}
 
 			room.Round = 1
@@ -224,6 +227,7 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 			now := time.Now().UTC()
 			member.Action = string(action)
 			member.UpdatedAt = now
+			member.LastActionAt = now
 			for i := range members {
 				if members[i].CharacterID == characterID {
 					members[i] = *member

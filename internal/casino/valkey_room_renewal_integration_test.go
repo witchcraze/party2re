@@ -98,7 +98,7 @@ func cleanupTestDB(t *testing.T, client valkeygo.Client) {
 // 1. Seed a room/member with an older active-index score (> 30m ago); pot=50.
 // 2. UpdateRoom with UpdatedAt=now and pot=123; inject active-index ZADD failure.
 // 3. UpdateRoom propagates the error; payload SET is preserved in Valkey.
-// 4. Stale index is pruned by ListRooms, but room payload is preserved by locked expiry recheck.
+// 4. ListRooms leaves the index untouched, and the sweep rechecks the live roster under lock.
 // 5. Healthy contrast: working UpdateRoom restores lobby discovery.
 func TestValkeyRoomRenewal_RealValkeyIndexFailureAndPartialEffect(t *testing.T) {
 	rawClient := openIsolatedTestValkey(t, 14)
@@ -197,9 +197,7 @@ func TestValkeyRoomRenewal_RealValkeyIndexFailureAndPartialEffect(t *testing.T) 
 		t.Fatalf("expected stale index score %v, got %v (err=%v)", float64(oldTime.Unix()), staleScore, err)
 	}
 
-	// 3. Restore writes and call real CasinoService.ListRooms:
-	// PurgeIdleRooms preserves the renewed room because room.UpdatedAt > cutoff.
-	// ListActiveRooms prunes the stale index because its score <= cutoff.
+	// 3. Observation filters the stale index entry and leaves it for the sweep.
 	faultClient.failZadd.Store(false)
 
 	lobbyRooms, err := svc.ListRooms(ctx)
@@ -207,7 +205,14 @@ func TestValkeyRoomRenewal_RealValkeyIndexFailureAndPartialEffect(t *testing.T) 
 		t.Fatalf("ListRooms failed: %v", err)
 	}
 	if len(lobbyRooms) != 0 {
-		t.Fatalf("expected room to be pruned from lobby due to stale index, got %d rooms: %+v", len(lobbyRooms), lobbyRooms)
+		t.Fatalf("expected stale index entry to be hidden, got %+v", lobbyRooms)
+	}
+	score, err = rawClient.Do(ctx, rawClient.B().Zscore().Key(casino.DefaultRoomsActiveIndexKey).Member(roomID).Build()).AsFloat64()
+	if err != nil || score != staleScore {
+		t.Fatalf("ListRooms changed the index: score=%v err=%v", score, err)
+	}
+	if err := svc.PurgeIdleRooms(ctx); err != nil {
+		t.Fatal(err)
 	}
 
 	// But GetRoom still returns the preserved renewed payload:

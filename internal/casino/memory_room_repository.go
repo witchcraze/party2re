@@ -72,7 +72,7 @@ func (m *MemoryRoomRepository) GetRoom(_ context.Context, roomID string) (*Room,
 	defer m.mu.RUnlock()
 
 	r, ok := m.rooms[roomID]
-	if !ok {
+	if !ok || (!r.UpdatedAt.IsZero() && r.UpdatedAt.Before(time.Now().Add(-IdleRoomTimeout))) {
 		return nil, ErrRoomNotFound
 	}
 	cpy := r
@@ -83,8 +83,9 @@ func (m *MemoryRoomRepository) GetRoomByName(_ context.Context, name string) (*R
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
+	cutoff := time.Now().Add(-IdleRoomTimeout)
 	for _, r := range m.rooms {
-		if r.Name == name && r.Status != RoomStatusDisbanded {
+		if r.Name == name && r.Status != RoomStatusDisbanded && !r.UpdatedAt.Before(cutoff) {
 			cpy := r
 			return &cpy, nil
 		}
@@ -101,8 +102,9 @@ func (m *MemoryRoomRepository) ListActiveRooms(_ context.Context) ([]RoomDetail,
 	defer m.mu.RUnlock()
 
 	var list []RoomDetail
+	cutoff := time.Now().Add(-IdleRoomTimeout)
 	for _, r := range m.rooms {
-		if r.Status != RoomStatusDisbanded {
+		if r.Status != RoomStatusDisbanded && !r.UpdatedAt.Before(cutoff) {
 			memsMap := m.members[r.ID]
 			var mems []RoomMember
 			for _, mem := range memsMap {
@@ -146,24 +148,31 @@ func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, roomID string) erro
 	return nil
 }
 
-func (m *MemoryRoomRepository) PurgeIdleRooms(_ context.Context, cutoff time.Time) (int, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+func (m *MemoryRoomRepository) ListIdleRoomIDs(_ context.Context, cutoff time.Time) ([]string, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 
-	count := 0
+	var ids []string
 	for id, r := range m.rooms {
-		if r.UpdatedAt.Before(cutoff) {
-			delete(m.rooms, id)
-			delete(m.members, id)
-			for charID, rID := range m.charRooms {
-				if rID == id {
-					delete(m.charRooms, charID)
-				}
-			}
-			count++
+		if r.Status != RoomStatusDisbanded && r.UpdatedAt.Before(cutoff) {
+			ids = append(ids, id)
 		}
 	}
-	return count, nil
+	return ids, nil
+}
+
+func (m *MemoryRoomRepository) GetRoomForPurge(_ context.Context, roomID string) (*RoomDetail, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	room, ok := m.rooms[roomID]
+	if !ok {
+		return nil, ErrRoomNotFound
+	}
+	detail := &RoomDetail{Room: room}
+	for _, member := range m.members[roomID] {
+		detail.Members = append(detail.Members, member)
+	}
+	return detail, nil
 }
 
 func (m *MemoryRoomRepository) AddMember(_ context.Context, member RoomMember) error {

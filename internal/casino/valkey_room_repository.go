@@ -15,7 +15,8 @@ const (
 	DefaultRoomKeyPrefix       = "party2:casino:room:"
 	DefaultRoomsActiveIndexKey = "party2:casino:rooms:active"
 	DefaultCharacterKeyPrefix  = "party2:casino:character:"
-	DefaultLobbyTTL            = 1800 * time.Second // 30 minutes (party2/lib/casino.cgi:38)
+	DefaultLobbyTTL            = IdleRoomTimeout
+	roomRosterTTL              = IdleRoomTimeout + idleRoomSleepDuration
 )
 
 var (
@@ -59,7 +60,7 @@ func NewValkeyRoomRepository(client valkey.Client, opts ...ValkeyRoomRepositoryO
 	return repo, nil
 }
 
-// CreateRoom registers a new room and its leader in Valkey with 1800s sliding TTL.
+// CreateRoom indexes the room before publishing a roster that will need a sweep.
 func (v *ValkeyRoomRepository) CreateRoom(ctx context.Context, room Room, leaderMember RoomMember) error {
 	return v.withAdmissionLock(ctx, room.ID, leaderMember.CharacterID, func(lockedCtx context.Context) error {
 		now := time.Now().UTC()
@@ -91,17 +92,16 @@ func (v *ValkeyRoomRepository) CreateRoom(ctx context.Context, room Room, leader
 			return err
 		}
 
-		roomKey := DefaultRoomKeyPrefix + room.ID
-		setCmd := v.client.B().Set().Key(roomKey).Value(string(data)).Ex(DefaultLobbyTTL).Build()
-		if err := v.client.Do(lockedCtx, setCmd).Error(); err != nil {
-			return err
-		}
-
-		var syncErr error
 		zaddCmd := v.client.B().Zadd().Key(DefaultRoomsActiveIndexKey).ScoreMember().
 			ScoreMember(float64(room.UpdatedAt.Unix()), room.ID).Build()
 		if err := v.client.Do(lockedCtx, zaddCmd).Error(); err != nil {
-			syncErr = errors.Join(syncErr, &SecondarySyncError{Err: err})
+			return err
+		}
+
+		roomKey := DefaultRoomKeyPrefix + room.ID
+		setCmd := v.client.B().Set().Key(roomKey).Value(string(data)).Ex(roomRosterTTL).Build()
+		if err := v.client.Do(lockedCtx, setCmd).Error(); err != nil {
+			return err
 		}
 
 		if err := v.claimAdmittedMemberMapping(lockedCtx, room.ID, leaderMember.CharacterID, expectedPrevRoomID); err != nil {
@@ -110,9 +110,9 @@ func (v *ValkeyRoomRepository) CreateRoom(ctx context.Context, room Room, leader
 				zremErr := v.client.Do(lockedCtx, v.client.B().Zrem().Key(DefaultRoomsActiveIndexKey).Member(room.ID).Build()).Error()
 				return errors.Join(ErrAlreadyInRoom, delErr, zremErr)
 			}
-			syncErr = errors.Join(syncErr, &SecondarySyncError{Err: err})
+			return &SecondarySyncError{Err: err}
 		}
-		return syncErr
+		return nil
 	})
 }
 
@@ -156,7 +156,7 @@ func (v *ValkeyRoomRepository) saveRoomDetail(ctx context.Context, dto *valkeyRo
 }
 
 func (v *ValkeyRoomRepository) saveRoomDetailExcluding(ctx context.Context, dto *valkeyRoomDetailDTO, skipCharacterID string) error {
-	return v.saveRoomDetailWithTTL(ctx, dto, skipCharacterID, DefaultLobbyTTL)
+	return v.saveRoomDetailWithTTL(ctx, dto, skipCharacterID, roomRosterTTL)
 }
 
 func (v *ValkeyRoomRepository) saveRoomDetailWithTTL(ctx context.Context, dto *valkeyRoomDetailDTO, skipCharacterID string, ttl time.Duration) error {
@@ -210,6 +210,9 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, roomID string) (*Roo
 	dto, err := v.getRoomDetail(ctx, roomID)
 	if err != nil {
 		return nil, err
+	}
+	if dto.Room.UpdatedAt.Before(time.Now().Add(-IdleRoomTimeout)) {
+		return nil, ErrRoomNotFound
 	}
 	return &dto.Room, nil
 }

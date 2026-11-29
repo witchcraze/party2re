@@ -2,7 +2,7 @@
 
 ## Rooms
 
-Legacy expiry puts participants to sleep ([#2635](https://github.com/witchcraze/party2re/issues/2635)). [Casino room logs](../architecture/place-log.md#casino-rooms) own speech and idle renewal. [Transient run state](../architecture/transient-run-state.md#casino-financial-and-departure-publication) owns financial publication and client recovery.
+Idle-room removal sleeps the participants. The hour runs from each participant's last action, since the legacy penalty write preserves their saved timestamp (`party2/lib/casino.cgi:178–190`, `party2/lib/sleep.cgi:19`). [Home](home.md#observation-visibility-and-navigation) owns explicit Wake. [Casino room logs](../architecture/place-log.md#casino-rooms) own speech and idle renewal.
 
 ### Observation and visibility
 

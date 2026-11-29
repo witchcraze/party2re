@@ -105,9 +105,11 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) err
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(members, func(m RoomMember) bool { return m.CharacterID == characterID }) {
+		index := slices.IndexFunc(members, func(m RoomMember) bool { return m.CharacterID == characterID })
+		if index < 0 {
 			return ErrMemberNotFound
 		}
+		members[index].LastActionAt = now
 		room.UpdatedAt = now
 		return s.roomRepo.UpdateRoomDetail(lockedCtx, RoomDetail{Room: *room, Members: members})
 	})

@@ -75,7 +75,7 @@ func TestValkeyRoomRepository_CreateRoom(t *testing.T) {
 
 	cmds := client.RecordedCommandStrings()
 	if len(cmds) != 8 {
-		t.Fatalf("expected 8 commands (room/character locks, GET char, SET room, ZADD index, claim, character/room unlocks), got %d: %v", len(cmds), cmds)
+		t.Fatalf("expected 8 commands (room/character locks, GET char, ZADD index, SET room, claim, character/room unlocks), got %d: %v", len(cmds), cmds)
 	}
 
 	// 1. Acquire room lock
@@ -93,22 +93,21 @@ func TestValkeyRoomRepository_CreateRoom(t *testing.T) {
 		t.Errorf("unexpected GET char command: %v", cmds[2])
 	}
 
-	// 3. SET room key
-	if cmds[3][0] != "SET" || cmds[3][1] != casino.DefaultRoomKeyPrefix+room.ID {
-		t.Errorf("unexpected SET room command: %v", cmds[3])
+	// Index a newly created room before publishing its roster for the sweep.
+	if cmds[3][0] != "ZADD" || cmds[3][1] != casino.DefaultRoomsActiveIndexKey || cmds[3][3] != room.ID {
+		t.Errorf("unexpected ZADD command: %v", cmds[3])
+	}
+
+	if cmds[4][0] != "SET" || cmds[4][1] != casino.DefaultRoomKeyPrefix+room.ID {
+		t.Errorf("unexpected SET room command: %v", cmds[4])
 	}
 	// Verify JSON contains password hash
 	var data map[string]any
-	if err := json.Unmarshal([]byte(cmds[3][2]), &data); err != nil {
+	if err := json.Unmarshal([]byte(cmds[4][2]), &data); err != nil {
 		t.Fatalf("invalid json payload: %v", err)
 	}
 	if data["password_hash"] != "secret-sha256-hash" {
 		t.Errorf("expected password_hash in stored json, got: %v", data["password_hash"])
-	}
-
-	// 4. ZADD to active rooms index
-	if cmds[4][0] != "ZADD" || cmds[4][1] != casino.DefaultRoomsActiveIndexKey || cmds[4][3] != room.ID {
-		t.Errorf("unexpected ZADD command: %v", cmds[4])
 	}
 
 	// 5. Atomic claim character to room mapping
@@ -305,9 +304,10 @@ func TestValkeyRoomRepository_ListActiveRoomsAndGetByName(t *testing.T) {
 	ctx := context.Background()
 
 	room1 := casino.Room{
-		ID:     "room-active-1",
-		Name:   "ActiveRoomAlpha",
-		Status: casino.RoomStatusWaiting,
+		ID:        "room-active-1",
+		Name:      "ActiveRoomAlpha",
+		Status:    casino.RoomStatusWaiting,
+		UpdatedAt: time.Now(),
 	}
 	room2 := casino.Room{
 		ID:     "room-active-2",
@@ -325,7 +325,7 @@ func TestValkeyRoomRepository_ListActiveRoomsAndGetByName(t *testing.T) {
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		cmdStr := cmd.Commands()
 		switch cmdStr[0] {
-		case "ZREVRANGE":
+		case "ZREVRANGEBYSCORE":
 			return valkeytest.MakeStringSliceResult([]string{"room-active-1", "room-active-2", "room-stale"})
 		case "GET":
 			switch cmdStr[1] {
@@ -462,7 +462,7 @@ func TestValkeyRoomRepository_MemberLifecycle(t *testing.T) {
 	}
 }
 
-func TestValkeyRoomRepository_PurgeIdleRooms(t *testing.T) {
+func TestValkeyRoomRepository_PurgeMissingRoomIndex(t *testing.T) {
 	ctx := context.Background()
 
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
@@ -477,12 +477,21 @@ func TestValkeyRoomRepository_PurgeIdleRooms(t *testing.T) {
 	}))
 
 	repo, _ := casino.NewValkeyRoomRepository(client)
-	count, err := repo.PurgeIdleRooms(ctx, time.Now().UTC().Add(-30*time.Minute))
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo))
 	if err != nil {
-		t.Fatalf("unexpected PurgeIdleRooms error: %v", err)
+		t.Fatal(err)
 	}
-	if count != 2 {
-		t.Errorf("expected 2 purged rooms, got %d", count)
+	if err := svc.PurgeIdleRooms(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var removed []string
+	for _, cmd := range client.RecordedCommandStrings() {
+		if cmd[0] == "ZREM" {
+			removed = append(removed, cmd[2])
+		}
+	}
+	if len(removed) != 2 || removed[0] != "idle-1" || removed[1] != "idle-2" {
+		t.Errorf("wrong expired index removals: %v", removed)
 	}
 }
 

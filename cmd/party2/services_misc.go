@@ -293,6 +293,9 @@ func newMiscServices(
 		casino.WithDepotRepository(econ.depotRepo),
 		casino.WithCharacterRepository(core.charRepo),
 		casino.WithRoomRepository(casinoRoomRepo),
+		casino.WithIdleRoomSleep(func(ctx context.Context, characterID string, until time.Time) error {
+			return sleepIdleCasinoCharacter(ctx, soc.timer, characterID, until)
+		}),
 		casino.WithBlessingProvider(casino.BlessingProviderFunc(func(ctx context.Context, characterID string) (bool, error) {
 			b, err := chapelRepo.GetBlessing(ctx, characterID)
 			if err != nil {

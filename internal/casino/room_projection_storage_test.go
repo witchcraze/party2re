@@ -17,7 +17,7 @@ import (
 func TestProjectionStorageFailures(t *testing.T) {
 	ctx := context.Background()
 	failure := errors.New("store unavailable")
-	for _, stage := range []string{"prune", "list", "room", "missing-prune", "expiry-index", "expiry-read", "delete-character", "delete-room", "delete-index"} {
+	for _, stage := range []string{"list", "room", "expiry-index", "expiry-read", "delete-character", "delete-room", "delete-index"} {
 		t.Run(stage, func(t *testing.T) {
 			raw, err := json.Marshal(casino.RoomDetail{Room: casino.Room{ID: "room", UpdatedAt: time.Now().Add(-time.Hour)}, Members: []casino.RoomMember{{CharacterID: "member"}}})
 			if err != nil {
@@ -25,16 +25,13 @@ func TestProjectionStorageFailures(t *testing.T) {
 			}
 			client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 				args := cmd.Commands()
-				if (stage == "prune" && args[0] == "ZREMRANGEBYSCORE") || (stage == "list" && args[0] == "ZREVRANGE") || (stage == "room" && args[0] == "GET") || (stage == "missing-prune" && args[0] == "ZREM") || (stage == "expiry-index" && args[0] == "ZRANGEBYSCORE") || (stage == "expiry-read" && args[0] == "GET") || (stage == "delete-character" && (args[0] == "EVAL" || args[0] == "EVALSHA") && len(args) == 5 && args[3] == casino.DefaultCharacterKeyPrefix+"member") || (stage == "delete-room" && args[0] == "DEL" && args[1] == casino.DefaultRoomKeyPrefix+"room") || (stage == "delete-index" && args[0] == "ZREM") {
+				if (stage == "list" && args[0] == "ZREVRANGEBYSCORE") || (stage == "room" && args[0] == "GET") || (stage == "expiry-index" && args[0] == "ZRANGEBYSCORE") || (stage == "expiry-read" && args[0] == "GET") || (stage == "delete-character" && (args[0] == "EVAL" || args[0] == "EVALSHA") && len(args) == 5 && args[3] == casino.DefaultCharacterKeyPrefix+"member") || (stage == "delete-room" && args[0] == "DEL" && args[1] == casino.DefaultRoomKeyPrefix+"room") || (stage == "delete-index" && args[0] == "ZREM") {
 					return valkeytest.MakeErrorResult(failure)
 				}
 				switch args[0] {
-				case "ZREVRANGE", "ZRANGEBYSCORE":
+				case "ZREVRANGEBYSCORE", "ZRANGEBYSCORE":
 					return valkeytest.MakeStringSliceResult([]string{"room"})
 				case "GET":
-					if stage == "missing-prune" {
-						return valkeytest.MakeNilResult()
-					}
 					if len(args) > 1 && args[1] == casino.DefaultCharacterKeyPrefix+"member" {
 						return valkeytest.MakeStringResult("room")
 					}
@@ -47,10 +44,14 @@ func TestProjectionStorageFailures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if stage == "prune" || stage == "list" || stage == "room" || stage == "missing-prune" {
+			if stage == "list" || stage == "room" {
 				_, err = repo.ListActiveRooms(ctx)
 			} else {
-				_, err = repo.PurgeIdleRooms(ctx, time.Now().Add(-casino.IdleRoomTimeout))
+				svc, serviceErr := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo))
+				if serviceErr != nil {
+					t.Fatal(serviceErr)
+				}
+				err = svc.PurgeIdleRooms(ctx)
 			}
 			if !errors.Is(err, failure) {
 				t.Fatalf("required error lost: %v", err)
@@ -85,10 +86,14 @@ func TestExpiryRechecksActivityUnderLock(t *testing.T) {
 	if err := repo.CreateRoom(ctx, room, member); err != nil {
 		t.Fatal(err)
 	}
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo))
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	errs := testutil.RunRace(
-		func() error { _, err := repo.PurgeIdleRooms(ctx, time.Now().Add(-casino.IdleRoomTimeout)); return err },
+		func() error { return svc.PurgeIdleRooms(ctx) },
 		func() error {
 			defer close(renewed)
 			select {

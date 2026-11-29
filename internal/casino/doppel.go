@@ -101,6 +101,9 @@ func (s *Service) StartDoppel(ctx context.Context, roomID string, leaderID strin
 				members[i].Card = -1
 				members[i].Action = ""
 				members[i].UpdatedAt = now
+				if members[i].CharacterID == leaderID {
+					members[i].LastActionAt = now
+				}
 			}
 
 			room.Round = 1
@@ -192,6 +195,7 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 			member.Card = markIndex
 			member.Action = string(AuthenticDoppelMarks[markIndex])
 			member.UpdatedAt = now
+			member.LastActionAt = now
 			leaderCard := -1
 			for i := range members {
 				if members[i].CharacterID == characterID {

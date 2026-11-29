@@ -524,46 +524,68 @@ func TestCasinoService_SpinSlot_AuthenticMechanics(t *testing.T) {
 }
 
 func TestCasinoService_PurgeIdleRooms(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	roomRepo := newMockMemoryRoomRepo()
-	casinoRepo := newMockPrizeCasinoRepo()
-
 	now := time.Now().UTC()
-	// Active room updated 5 minutes ago
-	activeRoom := casino.Room{
-		ID:        "room-active",
-		Name:      "ActiveRoom",
-		GameType:  casino.GameTypeIndian,
-		Status:    casino.RoomStatusWaiting,
-		UpdatedAt: now.Add(-5 * time.Minute),
+	active := casino.Room{ID: "active", Status: casino.RoomStatusWaiting, UpdatedAt: now.Add(-time.Minute)}
+	if err := roomRepo.CreateRoom(ctx, active, casino.RoomMember{RoomID: active.ID, CharacterID: "active-leader", JoinedAt: now}); err != nil {
+		t.Fatal(err)
 	}
-	_ = roomRepo.CreateRoom(ctx, activeRoom, casino.RoomMember{RoomID: "room-active", CharacterID: "c1"})
-
-	// Idle room updated 35 minutes ago (> 30 min / 1800s)
-	idleRoom := casino.Room{
-		ID:        "room-idle",
-		Name:      "IdleRoom",
-		GameType:  casino.GameTypeHighLow,
-		Status:    casino.RoomStatusWaiting,
-		UpdatedAt: now.Add(-35 * time.Minute),
+	idle := casino.Room{ID: "idle", Status: casino.RoomStatusInProgress, UpdatedAt: now.Add(-35 * time.Minute)}
+	if err := roomRepo.CreateRoom(ctx, idle, casino.RoomMember{RoomID: idle.ID, CharacterID: "leader", JoinedAt: now.Add(-2 * time.Hour), LastActionAt: idle.UpdatedAt}); err != nil {
+		t.Fatal(err)
 	}
-	_ = roomRepo.CreateRoom(ctx, idleRoom, casino.RoomMember{RoomID: "room-idle", CharacterID: "c2"})
+	for _, member := range []casino.RoomMember{
+		{RoomID: idle.ID, CharacterID: "peer", JoinedAt: now.Add(-45 * time.Minute), UpdatedAt: idle.UpdatedAt},
+		{RoomID: idle.ID, CharacterID: "past", LastActionAt: now.Add(-time.Hour)},
+		{RoomID: idle.ID, CharacterID: "spectator", IsSpectator: true, LastActionAt: idle.UpdatedAt},
+	} {
+		if err := roomRepo.AddMember(ctx, member); err != nil {
+			t.Fatal(err)
+		}
+	}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
+	reject := true
+	failure := errors.New("sleep storage unavailable")
+	deadlines := map[string]time.Time{}
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(roomRepo), casino.WithIdleRoomSleep(func(_ context.Context, actor string, until time.Time) error {
+		if reject && actor == "leader" {
+			return failure
+		}
+		deadlines[actor] = until
+		return nil
+	}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	// ListRooms automatically purges idle room
 	rooms, err := svc.ListRooms(ctx)
-	if err != nil {
-		t.Fatalf("ListRooms failed: %v", err)
+	if err != nil || len(rooms) != 1 || rooms[0].ID != active.ID {
+		t.Fatalf("public rooms=%+v err=%v, want the active room", rooms, err)
 	}
-
-	if len(rooms) != 1 {
-		t.Fatalf("expected 1 active room, got %d", len(rooms))
+	if roomID, err := roomRepo.GetCharacterRoom(ctx, "leader"); err != nil || roomID != idle.ID || len(deadlines) != 0 {
+		t.Fatalf("observation touched room/sleep: room=%s err=%v deadlines=%v", roomID, err, deadlines)
 	}
-	if rooms[0].ID != "room-active" {
-		t.Errorf("room ID = %q, want room-active", rooms[0].ID)
+	if err := casino.PurgeIdleRoomsAtForTest(svc, ctx, now); !errors.Is(err, failure) {
+		t.Fatalf("sleep failure lost: %v", err)
+	}
+	if detail, err := roomRepo.GetRoomForPurge(ctx, idle.ID); err != nil || len(detail.Members) != 4 {
+		t.Fatalf("failed sleep lost roster: %+v %v", detail, err)
+	}
+	reject = false
+	if err := casino.PurgeIdleRoomsAtForTest(svc, ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	if len(deadlines) != 2 || !deadlines["leader"].Equal(now.Add(25*time.Minute)) || !deadlines["peer"].Equal(now.Add(15*time.Minute)) {
+		t.Fatalf("wrong sleep deadlines: %v", deadlines)
+	}
+	for _, actor := range []string{"leader", "peer", "past", "spectator"} {
+		if _, err := roomRepo.GetCharacterRoom(ctx, actor); !errors.Is(err, casino.ErrRoomNotFound) {
+			t.Errorf("%s retained room mapping: %v", actor, err)
+		}
+	}
+	clear(deadlines)
+	if err := casino.PurgeIdleRoomsAtForTest(svc, ctx, now); err != nil || len(deadlines) != 0 {
+		t.Fatalf("completed purge was repeated: %v, deadlines=%v", err, deadlines)
 	}
 }

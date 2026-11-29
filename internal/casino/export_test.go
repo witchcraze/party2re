@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+var PurgeIdleRoomsAtForTest = (*Service).purgeIdleRooms
+
 // RoomSnapshotForTest exposes the trusted command snapshot to existing game fixtures.
 // Production callers can only observe rooms through the authenticated GetRoomView.
 func RoomSnapshotForTest(s *Service, ctx context.Context, roomID, characterID string) (*RoomDetail, error) {

@@ -119,8 +119,8 @@ type failingProjectionRepo struct {
 	failure error
 }
 
-func (r failingProjectionRepo) PurgeIdleRooms(context.Context, time.Time) (int, error) {
-	return 0, r.failure
+func (r failingProjectionRepo) ListIdleRoomIDs(context.Context, time.Time) ([]string, error) {
+	return nil, r.failure
 }
 
 func TestRoomProjectionExpiryFailure(t *testing.T) {
@@ -129,7 +129,10 @@ func TestRoomProjectionExpiryFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.ListRooms(context.Background()); !errors.Is(err, failure) {
+	if _, err := svc.ListRooms(context.Background()); err != nil {
+		t.Fatalf("lobby called the expiry sweep: %v", err)
+	}
+	if err := svc.PurgeIdleRooms(context.Background()); !errors.Is(err, failure) {
 		t.Fatalf("expiry error lost: %v", err)
 	}
 }

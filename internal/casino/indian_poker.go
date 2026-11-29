@@ -93,6 +93,9 @@ func (s *Service) StartIndianPoker(ctx context.Context, roomID string, leaderID 
 				members[i].Card = drawnCard
 				members[i].Action = ""
 				members[i].UpdatedAt = now
+				if members[i].CharacterID == leaderID {
+					members[i].LastActionAt = now
+				}
 			}
 
 			room.Round = 1
@@ -179,6 +182,7 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 
 			member.Action = string(effectiveAction)
 			member.UpdatedAt = time.Now().UTC()
+			member.LastActionAt = member.UpdatedAt
 
 			// Stage all member changes until the complete action can be published.
 			members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)

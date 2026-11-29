@@ -421,6 +421,10 @@ func TestDepartureRecovery_LostValkeyAndExpiry(t *testing.T) {
 				if !errors.Is(err, casino.ErrRoomNotFound) {
 					t.Fatalf("expired room revived: %+v %v", saved, err)
 				}
+				roster, err := f.rooms.GetRoomForPurge(ctx, f.roomID)
+				if err != nil || len(roster.Members) != 1 || roster.Members[0].CharacterID != peer.ID {
+					t.Fatalf("expired departure lost the remaining roster: %+v %v", roster, err)
+				}
 				for _, actor := range f.actors {
 					if _, err := f.rooms.GetCharacterRoom(ctx, actor); !errors.Is(err, casino.ErrRoomNotFound) {
 						t.Fatalf("expired mapping restored: %v", err)
@@ -435,7 +439,7 @@ func TestDepartureRecovery_LostValkeyAndExpiry(t *testing.T) {
 					t.Fatalf("lost mapping not restored: %+v %v", view, err)
 				}
 				ttl, err := raw.Do(ctx, raw.B().Pttl().Key(casino.DefaultRoomKeyPrefix+f.roomID).Build()).ToInt64()
-				if err != nil || ttl > time.Until(d.Detail.Room.UpdatedAt.Add(casino.DefaultLobbyTTL)).Milliseconds()+100 {
+				if err != nil || ttl > time.Until(d.Detail.Room.UpdatedAt.Add(casino.IdleRoomTimeout+time.Hour)).Milliseconds()+100 {
 					t.Fatalf("recovery extended deadline: ttl=%d %v", ttl, err)
 				}
 			}

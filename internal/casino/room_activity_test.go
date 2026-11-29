@@ -146,6 +146,11 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 	if err != nil || len(members) != cfg.Workers+1 {
 		t.Fatalf("members after race: %d %v", len(members), err)
 	}
+	for _, member := range members {
+		if (member.CharacterID == "leader") != member.LastActionAt.After(old) {
+			t.Errorf("speech changed the wrong member's action time: %+v", member)
+		}
+	}
 	if got, err := repo.GetRoom(ctx, "room"); err != nil || !got.UpdatedAt.After(old) {
 		t.Fatalf("room not renewed: %+v %v", got, err)
 	}

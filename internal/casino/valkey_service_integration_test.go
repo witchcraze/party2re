@@ -111,15 +111,18 @@ func newInMemoryValkeyClient() valkey.Client {
 				delete(zsets[key], member)
 			}
 			return valkeytest.MakeOKResult()
-		case "ZREVRANGE":
+		case "ZREVRANGEBYSCORE":
 			key := args[1]
+			minimum, _ := strconv.ParseFloat(args[3], 64)
 			type item struct {
 				m string
 				s float64
 			}
 			var list []item
 			for m, s := range zsets[key] {
-				list = append(list, item{m, s})
+				if s >= minimum {
+					list = append(list, item{m, s})
+				}
 			}
 			sort.Slice(list, func(i, j int) bool { return list[i].s > list[j].s })
 			var res []string
@@ -137,15 +140,6 @@ func newInMemoryValkeyClient() valkey.Client {
 				}
 			}
 			return valkeytest.MakeStringSliceResult(res)
-		case "ZREMRANGEBYSCORE":
-			key := args[1]
-			maxScore, _ := strconv.ParseFloat(args[3], 64)
-			for m, s := range zsets[key] {
-				if s <= maxScore {
-					delete(zsets[key], m)
-				}
-			}
-			return valkeytest.MakeOKResult()
 		default:
 			return valkeytest.MakeOKResult()
 		}
