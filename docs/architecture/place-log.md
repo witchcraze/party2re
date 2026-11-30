@@ -27,7 +27,7 @@ configuration `0713fcc^:party2/config.cgi`.
 | Members | `lib/system.cgi:470-520,960-975` | Each request refreshes the place's member list. An entry expires after `$limit_member_time` = 300 s. Moving or logging out removes it. |
 
 Logs exist per place: fixed facilities and towns, each home and store, each guild, and
-each quest or casino room. Battle and quest-room logs stay with their own features.
+each quest or casino room. Quest rooms keep their log with the run ([quest rooms](#quest-rooms)).
 
 ## Contract
 
@@ -124,6 +124,24 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 - **Lifetime**: legacy measures room idleness by the log's mtime (`casino.cgi:124-129`), so speech renews the room's idle lifetime like a room command. The renewal is checked first: a room that ended or a speaker no longer admitted gets `404` and no row. The log becomes unreadable with the room, because only admitted members observe it.
 - **Members**: rooms keep no member list (`_casino.cgi` replaces `read_member`); the roster is the room view. The activity scene's `scene.members` is `[]`, room commands refresh no member list, and room entry leaves the lobby's list, as legacy `leave_member` does.
 
+### Quest rooms
+
+**Decision (#2870, 2026-11-30):** every room on the [run host](transient-run-state.md#run-host-durable-command-boundary-1325) keeps its log in the run's SQL state, and rows hold presentation-neutral facts that HTTP renders. All legacy battle room modes share this log (`_battle.cgi:20`).
+
+- **Storage (departure from the Valkey place log)**
+  - The newest 30 rows, private rows included, are written in the [command transaction](transient-run-state.md#one-command-one-bounded-sql-transaction), as legacy writes the log in the same request. They live and are disposed with the run, with no TTL.
+  - The log follows its room's authority, as casino rooms keep theirs in Valkey: rows land in commit order under the run lock, Replay freezes its [comment window](../design/replay.md#capture-and-display-projection) inside the same transaction, and a room comment already renews the run's activity in SQL. The run row is rewritten by every command, so this adds no insert, unlike the rejected rolling table.
+  - A failed write aborts the command like any other run state write.
+- **Rows** (`system.cgi:660–677`)
+  - An accepted operation, one without `$mes`, writes the actor row and then, when legacy sets `$npc_com`, the NPC row, which is therefore the newest. Rejections, retries, GETs, idle cleanup and the last participant's exit write nothing; that exit points the log at the quest lobby but also sets `$mes` (`_battle.cgi:762,1330–1335`).
+  - The actor row holds the speaker's name and colour as written, the time, the submitted operation and targets, the actor's narration and an optional private recipient. The NPC row holds the responding NPC's name (`_npc_action.cgi:98,143`) or the default `＠`, always in `$npc_color` `#FF69B4`, with the response narration or a room event: treasure results (`_npc_action.cgi:60–82`), leader change (`_battle.cgi:1340–1343`) and PvP round results (`vs_player.cgi:119–215`). A recipient makes both rows private.
+- **Narration**
+  - Facts record what the operation actually did, in execution order, during the transaction; they are never derived from post-commit state or turn logs.
+  - HTTP renders the legacy look at observation. Facts carry name snapshots, so rendering shows the names as written. Legacy message text may be transcribed (rule 00 §1); operation and item names use the [display labels](https://github.com/witchcraze/party2re/issues/2792) and catalog names under rule 00 §3.
+  - Results legacy writes to the room log are not actor-only: battle inspection (`_skill.cgi:1822`) and PvP round results replace their current receipt and notice stand-ins.
+- **Observation**: the run scene exposes the viewer-filtered log like `scene.place_log`.
+- **Gaps**: storage and the actor, NPC and room-event rows ([#3152](https://github.com/witchcraze/party2re/issues/3152)); narration of shared mechanics ([#3153](https://github.com/witchcraze/party2re/issues/3153)), job skills ([#3154](https://github.com/witchcraze/party2re/issues/3154)) and tools, books and gems ([#3155](https://github.com/witchcraze/party2re/issues/3155)). Room comments and whispers write through this log under [#948](https://github.com/witchcraze/party2re/issues/948).
+
 ## Alternatives rejected
 
 - **MariaDB rolling table**
@@ -134,3 +152,7 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
   - Leaving rendering to clients makes every client repeat the formatting rules.
 - **Per-facility talk and inspect transport**
   - About 35 facilities would each repeat the same command.
+- **Quest rooms in the Valkey place log**
+  - Appends after commit can land out of commit order, and Replay's comment window would depend on a store outside the command transaction.
+- **Quest-room narration rendered to text in the command**
+  - Domain results would carry display text (rule 03 §5), and every effect site would format strings.

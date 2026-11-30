@@ -15,7 +15,6 @@ These are source-inspected requirements, not a claim of full CGI execution or co
 - **Actions have an interval.** `read_member` assigns the room's speed to `act_time` (`lib/_battle.cgi:450–468`); an action is rejected when elapsed time since that actor's previous action is below that interval (`641–644`). The accepted path updates actor timing and persists shared state (`1169–1178`). This is not a round barrier, not an animation delay, and a due deadline does not execute an action.
 - **NPC responses are bounded by the submitted operation.** The eligible action path invokes `npc_turn` unless suppressed (`lib/_battle.cgi:1169–1171`); `lib/_npc_action.cgi:89–155` selects at most one living, interval-ready enemy and rotates its order. Advancing and treasure-room operations disable the response (`lib/vs_monster.cgi:37–53`). GETs never execute combat; there is no background auto-combat or agility-sorted party round.
 - **Treasure and exit are individual operations.** `しらべる` selects a chest and checks the actor's allowance/item rules (`lib/_npc_action.cgi:5–85`); entering the treasure room does not open chests. `にげる` distinguishes a participant from a spectator, removes that actor and applies participant exit effects (`lib/_battle.cgi:1184–1278`). Participants leave at different times; one exit is not a party-wide finish.
-- **Scene capture follows actual submissions.** `party.cgi:20–27` records an eligible operation, including commentary, using the pre-operation location. Rejected operations and refreshes do not record. Content, visibility and copy rules belong to [Replay](replay.md).
 
 The state between operations must be enough to resume the same encounter: roster and roles, living/fallen participants, resources, statuses/effects and lifetimes, chosen encounter, field state, consumed items, actor/NPC timing, progression and earned-reward/exit facts. Persisting only HP/MP and re-resolving the floor loses these facts; Party lobbies and adventure audit rows cannot resume combat.
 
@@ -68,7 +67,7 @@ Room activity and actor battle eligibility are separate clocks. `party.cgi:21–
 | --- | --- | --- |
 | Accepted combat, including incapacitated action or accepted no-effect callback | Yes | `_battle.cgi:686–728,761–762,1174–1178` |
 | Accepted advance, treasure claim, formation change, between-encounter recovery/transformation/call, stock-level processing | Yes | Each returns through the `party.cgi` comment write; a callback `$mes` means rejected |
-| Accepted exit with the room remaining | Yes | `_battle.cgi:1330–1345`: last-participant disposal redirects the log to the quest area |
+| Accepted exit with the room remaining | Yes | `_battle.cgi:1330–1345`: last-participant disposal sets `$mes`, so it writes no log |
 | Plain comment, unknown legacy text, public or private whisper | Yes, including permitted spectator/fallen submissions | Unknown action returns before the interval check (`640`); whisper checks interval then returns before the combat tail (`641–649`). Plain comments do not inherit combat cooldown |
 | Banned skill silently ignored | Yes, as a comment; no actor combat timestamp | `_battle.cgi:667–675` returns without `$mes` |
 | Successful floor-0 kick | Yes | `_skill.cgi:796–837` also writes a quest-area notice without redirecting the room log |
