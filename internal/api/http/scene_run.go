@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -30,6 +31,8 @@ type RunSceneData struct {
 	Operations []RunOperationView   `json:"operations"`
 	Recipient  RunRecipientResponse `json:"recipient"`
 	PvP        *PvPMatchView        `json:"pvp,omitempty"`
+
+	challengeStageName string
 }
 
 type PvPMatchView struct {
@@ -111,8 +114,11 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		ReadyAt: obs.ReadyAt.UTC(), IdleAt: obs.IdleAt.UTC(), ServerTime: obs.Now.UTC(),
 		Actors: []RunActorView{}, Boxes: []RunBoxView{}, Operations: []RunOperationView{},
 		Recipient: runRecipient(obs.Recipient)}
-	if match, ok := obs.Room.(pvp.MatchObservation); ok {
-		data.PvP = pvpMatchView(match)
+	switch room := obs.Room.(type) {
+	case pvp.MatchObservation:
+		data.PvP = pvpMatchView(room)
+	case challenge.StageObservation:
+		data.challengeStageName = room.StageName
 	}
 	for _, a := range obs.Actors {
 		data.Actors = append(data.Actors, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})

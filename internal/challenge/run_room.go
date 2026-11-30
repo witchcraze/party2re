@@ -18,6 +18,13 @@ import (
 // consults inside its command transaction.
 type stageRoom struct{ s *RunService }
 
+// StageObservation identifies the catalog stage of an enrolled Challenge room.
+type StageObservation struct{ StageName string }
+
+func (room stageRoom) observe(r *Run, _ string) any {
+	return StageObservation{StageName: room.s.cfg.Tiers[r.Admission.StageID].Name}
+}
+
 // Prepare checks the room name and fixes the stage; Challenge has no season
 // or mode selection.
 func (room stageRoom) Prepare(a *runhost.Admission) error {

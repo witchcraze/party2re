@@ -16,20 +16,15 @@ import (
 )
 
 func TestGatewayReplaysSoloStart(t *testing.T) {
-	for _, tc := range []struct{ action, stage string }{
-		{"adventure_start", "stage-00"},
-		{"challenge_start", "1"},
+	for _, tc := range []struct{ action, stage, initialTitle, advancedTitle string }{
+		{"adventure_start", "stage-00", "冒険", "冒険"},
+		{"challenge_start", "0", "最弱逆襲 Lv.0", "最弱逆襲 Lv.1"},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			a := newScenarioApp(t)
 			token, actor := a.register()
 			foreignToken, foreign := a.register()
 			ctx := context.Background()
-			if tc.action == "challenge_start" {
-				if _, err := a.db.ExecContext(ctx, `UPDATE characters SET job_level = 1 WHERE id = ?`, actor); err != nil {
-					t.Fatal(err)
-				}
-			}
 			quest := a.enter(token, actor, a.context(token, actor), "quest")
 			params := map[string]any{"command_id": "start", "name": "solo-quest", "stage_id": tc.stage, "speed": 3}
 			first := a.offered(token, actor, quest, tc.action, params, http.StatusOK)
@@ -78,6 +73,16 @@ func TestGatewayReplaysSoloStart(t *testing.T) {
 			observed := a.runContext(token, actor)
 			if run := observed.Scene.Data.Run; run == nil || run.Version != 1 || run.Round != 0 || len(run.Actors) != 1 || run.Actors[0].ID != actor {
 				t.Fatalf("retries changed enrollment: %+v", run)
+			}
+			if observed.Scene.Title != tc.initialTitle {
+				t.Fatalf("enrolled title = %q, want %q", observed.Scene.Title, tc.initialTitle)
+			}
+			advanced := a.runCommand(token, actor, observed, "run_operation", map[string]any{"command_id": "advance", "operation": "advance"}, http.StatusOK)
+			a.expireRunInterval(advanced.Result.RunID, actor)
+			a.resetRateLimits(token)
+			observed = a.runContext(token, actor)
+			if run := observed.Scene.Data.Run; run == nil || run.Version != advanced.Result.Version || run.Round != 1 || observed.Scene.Title != tc.advancedTitle {
+				t.Fatalf("advanced title = %q, want %q at round 1 and version %d, run = %+v", observed.Scene.Title, tc.advancedTitle, advanced.Result.Version, run)
 			}
 			a.runCommand(token, actor, observed, "run_exit", map[string]any{"command_id": "exit"}, http.StatusOK)
 			exited = true
