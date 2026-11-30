@@ -133,7 +133,8 @@ func (s *LifetimeState) callbackPowerBounds(c *DamageContext, t *LifetimeActor, 
 		a.ItemDefinitionIDs = slices.DeleteFunc(slices.Clone(items), func(id string) bool { return id == "item-144" })
 		defer func() { a.ItemDefinitionIDs = items }()
 	}
-	low, high := math.Inf(1), 0.0
+	// Negative wound power still lands with the roll's 1–2 floor.
+	low, high := math.Inf(1), math.Inf(-1)
 	values := []float64{e.Payload.Number, upper}
 	threshold := 300.0
 	if t.Temporary == TemporaryDouble {

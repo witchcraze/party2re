@@ -78,28 +78,33 @@ func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetE
 }
 
 // carryDamage keeps the lowest positive HP any branch reaches (0 when none
-// survives), the highest tension and helper count (item239 grows with it), and
-// item185's activation only when every branch reaches it. Each value is
-// reachable on its own; together they may over-approximate.
+// survives), the highest tension and helper count (item239 grows with it), a
+// one-hit defense spent in any branch (e.g. by interception), and item185's
+// activation only when every branch reaches it. Each value is reachable on its
+// own; together they may over-approximate.
 func (p *LifetimeState) carryDamage(context *DamageContext, states []damageContinuation) {
 	if len(states) == 0 {
 		return
 	}
 	for i := range p.Actors {
 		a := &p.Actors[i]
-		low, tension, alive := a.HP, 0.0, false
+		low, tension, alive, spent := a.HP, 0.0, false, false
 		for _, state := range states {
 			if b := state.State.actor(a.ID); b != nil {
 				if b.HP > 0 {
 					alive, low = true, min(low, b.HP)
 				}
 				tension = max(tension, b.Tension)
+				spent = spent || b.Temporary != TemporaryOneHitDefense
 			}
 		}
 		if !alive {
 			low = 0
 		}
 		a.HP, a.Tension = low, tension
+		if spent && a.Temporary == TemporaryOneHitDefense {
+			a.Temporary = ""
+		}
 	}
 	item185 := true
 	for _, state := range states {

@@ -419,3 +419,39 @@ func TestDanceItem190DirectRollReachesDefeat(t *testing.T) {
 		}
 	}
 }
+
+// Wound-based power can be negative (`_skill.cgi:3445`); the roll still deals
+// its 1–2 floor (`_skill.cgi:8891`), so an HP-1 target can fall.
+func TestNegativePowerHitStillReachesDefeat(t *testing.T) {
+	failure := errors.New("rewards rejected")
+	e := TargetEffect{TargetID: "enemy", Category: CategoryPhysical, Payload: CallbackPayload{Number: -50}, Arguments: []string{"1"}}
+	s, c := damageFixture()
+	c.GuaranteedHit = true
+	s.actor("enemy").HP = 1
+	c.Defeat = rejectingDefeat(c.TargetContext, failure)
+	if err := s.ValidateDamage(&c, e, &targetRNG{t: t}); !errors.Is(err, failure) {
+		t.Fatal(err)
+	}
+	c.Defeat = nil
+	before := reloadLifetime(t, s)
+	if _, err := s.ApplyDamage(&c, e, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
+		t.Fatal(err, s, c)
+	}
+}
+
+// The first enemy's interception spends the actor's one-hit defense, so the
+// second enemy's reflected hit can kill the HP-1 actor.
+func TestInterceptionSpentDefenseCarriesToLaterHits(t *testing.T) {
+	s, c := damageFixture()
+	self := s.actor("self")
+	self.HP, self.Temporary = 1, TemporaryOneHitDefense
+	first := s.actor(c.EnemyIDs[0])
+	first.HP, first.Extended, first.ExtendedTurns = 1000, ExtendedInterception, 2
+	second := s.actor(c.EnemyIDs[1])
+	second.HP, second.Temporary = 1000, TemporaryReflectMagic
+	before := reloadLifetime(t, s)
+	_, err := s.ApplyAreaDamage(&c, 100, CategoryMagic, true, &targetRNG{t: t})
+	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.AreaDamageCalls != 0 {
+		t.Fatal(err, s, c)
+	}
+}
