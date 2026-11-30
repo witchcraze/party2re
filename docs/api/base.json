@@ -848,6 +848,31 @@
         ],
         "type": "object"
       },
+      "MaintenanceError": {
+        "properties": {
+          "code": {
+            "const": "MAINTENANCE_MODE",
+            "type": "string"
+          },
+          "error": {
+            "description": "Operator maintenance message, or a default notice.",
+            "type": "string"
+          },
+          "estimated_end_time": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "error",
+          "code",
+          "estimated_end_time"
+        ],
+        "type": "object"
+      },
       "MaintenanceStatus": {
         "properties": {
           "enabled": {
@@ -18957,6 +18982,26 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Service Unavailable - maintenance mode is active. Administrator-key requests bypass it.",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before retrying.",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/MaintenanceError"
             }
           }
         }

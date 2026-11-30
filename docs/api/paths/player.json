@@ -69,6 +69,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Forbidden"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -78,6 +81,9 @@
             }
           },
           "description": "Internal server error"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -194,6 +200,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Unsupported Media Type"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -203,6 +212,9 @@
             }
           },
           "description": "Internal server error"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -293,6 +305,9 @@
           },
           "description": "Token not found"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -302,6 +317,9 @@
             }
           },
           "description": "Internal server error"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -374,9 +392,15 @@
           "$ref": "#/components/responses/Error",
           "description": "Unsupported Media Type"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -460,9 +484,15 @@
           "$ref": "#/components/responses/Error",
           "description": "Unsupported Media Type"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [

@@ -13,6 +13,9 @@
           },
           "description": "Successful operation"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -20,6 +23,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [],
@@ -43,6 +49,9 @@
           },
           "description": "Successful operation"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -50,6 +59,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [],
@@ -92,6 +104,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Not Found"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -99,6 +114,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [],
@@ -141,6 +159,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Not Found"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -148,6 +169,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [],

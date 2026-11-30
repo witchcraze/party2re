@@ -72,6 +72,26 @@
           }
         },
         "description": "Deletion was blocked by unfinished run work. The error code is RUN_BUSY."
+      },
+      "ServiceUnavailable": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/MaintenanceError"
+            }
+          }
+        },
+        "description": "Service Unavailable - maintenance mode is active. Administrator-key requests bypass it.",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before retrying.",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -12687,6 +12707,31 @@
         ],
         "type": "object"
       },
+      "MaintenanceError": {
+        "properties": {
+          "code": {
+            "const": "MAINTENANCE_MODE",
+            "type": "string"
+          },
+          "error": {
+            "description": "Operator maintenance message, or a default notice.",
+            "type": "string"
+          },
+          "estimated_end_time": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "error",
+          "code",
+          "estimated_end_time"
+        ],
+        "type": "object"
+      },
       "MaintenanceStatus": {
         "properties": {
           "enabled": {
@@ -19001,6 +19046,9 @@
             },
             "description": "Feature activity remains; nothing was cleared"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19014,6 +19062,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -19085,6 +19136,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19098,6 +19152,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -19163,6 +19220,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19176,6 +19236,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -19239,6 +19302,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19252,6 +19318,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -19317,6 +19386,9 @@
             },
             "description": "Invalid admin credentials or admin operations disabled"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19326,6 +19398,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -19404,6 +19479,9 @@
             },
             "description": "Player not found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19413,6 +19491,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -19560,6 +19641,9 @@
             },
             "description": "Adventure service rejections: ADVENTURE_STAGE_NOT_FOUND, ADVENTURE_STAGE_NOT_AVAILABLE, ADVENTURE_UNCONSCIOUS, ADVENTURE_EXHAUSTED, ADVENTURE_DAILY_LIMIT. Rescue rejects empty/blank reason with RESCUE_INVALID_REASON. Preserves the mapped code and refreshes when possible; current catalog exclusion instead returns 409 ACTION_UNAVAILABLE."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19586,6 +19670,9 @@
               }
             },
             "description": "Known unconnected ID or unconfigured dependency: ACTION_NOT_IMPLEMENTED; no execution/context."
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -19659,6 +19746,9 @@
             },
             "description": "Character not found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19678,6 +19768,9 @@
               }
             },
             "description": "Player context service or selected scene adapter not configured; no partial observation"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -19711,6 +19804,9 @@
             },
             "description": "Hall of fame entries list"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19724,6 +19820,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -19779,6 +19878,9 @@
             },
             "description": "Not found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19792,6 +19894,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -19831,6 +19936,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19844,6 +19952,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -19950,6 +20061,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -19959,6 +20073,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20028,9 +20145,15 @@
           "409": {
             "$ref": "#/components/responses/RunBusy"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20089,6 +20212,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20098,6 +20224,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20170,6 +20299,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20183,6 +20315,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20280,6 +20415,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20293,6 +20431,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20365,6 +20506,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20378,6 +20522,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20459,6 +20606,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20472,6 +20622,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20553,6 +20706,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20566,6 +20722,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20647,6 +20806,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20660,6 +20822,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20763,6 +20928,9 @@
             "$ref": "#/components/responses/Error",
             "description": "The acting character has fallen; only escape remains"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20776,6 +20944,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -20897,6 +21068,9 @@
             },
             "description": "Party is not ready, a member is busy, the leader's once quota is already used, or an entry condition is unmet"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -20910,6 +21084,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21012,6 +21189,9 @@
             "$ref": "#/components/responses/Error",
             "description": "An active expedition exists or the once quota is already used"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -21025,6 +21205,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21102,9 +21285,15 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21181,6 +21370,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -21188,6 +21380,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21280,6 +21475,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -21287,6 +21485,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21372,6 +21573,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -21379,6 +21583,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21450,6 +21657,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -21457,6 +21667,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21539,9 +21752,15 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21635,6 +21854,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal Server Error"
@@ -21642,6 +21864,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21689,9 +21914,15 @@
             "$ref": "#/components/responses/Error",
             "description": "Character not found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -21764,6 +21995,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -21771,6 +22005,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21856,6 +22093,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -21863,6 +22103,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -21948,6 +22191,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -21955,6 +22201,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -22074,6 +22323,9 @@
             },
             "description": "Character not found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -22087,6 +22339,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -22246,6 +22501,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Character not found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal Server Error"
@@ -22253,6 +22511,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Trajectory is not configured"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22283,6 +22544,9 @@
             },
             "description": "Current contest entries retrieved successfully"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22290,6 +22554,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22332,6 +22599,9 @@
             },
             "description": "Contest legends retrieved successfully"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22339,6 +22609,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22388,6 +22661,9 @@
             },
             "description": "Past contest results retrieved successfully"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22395,6 +22671,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22464,6 +22743,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22471,6 +22753,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -22499,6 +22784,9 @@
             },
             "description": "Contest venue overview retrieved successfully"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22506,6 +22794,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22530,6 +22821,9 @@
             },
             "description": "Event Plaza status retrieved successfully"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -22543,6 +22837,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22567,6 +22864,9 @@
             },
             "description": "List of available traveling merchant goods"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -22580,6 +22880,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22668,6 +22971,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -22681,6 +22987,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -22782,6 +23091,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -22795,6 +23107,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -22823,6 +23138,9 @@
             },
             "description": "Ranked guild list"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22830,6 +23148,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22853,6 +23174,9 @@
             },
             "description": "Successful operation"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22860,6 +23184,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22883,6 +23210,9 @@
             },
             "description": "Successful operation"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22890,6 +23220,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22932,6 +23265,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22939,6 +23275,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -22981,6 +23320,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -22988,6 +23330,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -23010,6 +23355,9 @@
               }
             },
             "description": "Service is healthy"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
           }
         },
         "security": [],
@@ -23095,6 +23443,9 @@
             },
             "description": "Home character not found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23108,6 +23459,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -23142,6 +23496,9 @@
             },
             "description": "List of Hall of Fame categories with inductee counts"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23155,6 +23512,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -23199,6 +23559,9 @@
             },
             "description": "Bad request - invalid category"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23212,6 +23575,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -23234,6 +23600,9 @@
               }
             },
             "description": "System maintenance status retrieved"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
             "content": {
@@ -23268,9 +23637,15 @@
             },
             "description": "Naming Hall dialogue retrieved successfully"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -23324,6 +23699,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23337,6 +23715,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -23413,6 +23794,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unprocessable Content"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23426,6 +23810,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -23478,6 +23865,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23491,6 +23881,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -23564,6 +23957,9 @@
             },
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23577,6 +23973,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -23627,6 +24026,9 @@
             },
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23640,6 +24042,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -23697,6 +24102,9 @@
             },
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23710,6 +24118,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -23775,6 +24186,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23788,6 +24202,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -23853,6 +24270,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23866,6 +24286,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -23892,6 +24315,9 @@
               }
             },
             "description": "OpenAPI 3.1 JSON specification"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
           }
         },
         "security": [],
@@ -23971,6 +24397,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Forbidden"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23980,6 +24409,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -24096,6 +24528,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24105,6 +24540,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -24195,6 +24633,9 @@
             },
             "description": "Token not found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24204,6 +24645,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -24287,6 +24731,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24355,9 +24802,15 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -24441,9 +24894,15 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -24471,6 +24930,9 @@
             },
             "description": "Successful operation"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -24478,6 +24940,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24520,6 +24985,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Not Found"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
@@ -24527,6 +24995,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24580,6 +25051,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24593,6 +25067,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24646,6 +25123,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24659,6 +25139,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24712,6 +25195,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24725,6 +25211,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24778,6 +25267,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24791,6 +25283,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24824,6 +25319,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24837,6 +25335,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24890,6 +25391,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24903,6 +25407,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -24956,6 +25463,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -24969,6 +25479,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -25033,6 +25546,9 @@
             "$ref": "#/components/responses/Error",
             "description": "Unsupported Media Type"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -25046,6 +25562,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -25103,6 +25622,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -25116,6 +25638,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -25185,6 +25710,9 @@
             },
             "description": "Bad request - invalid input or JSON syntax"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -25198,6 +25726,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -25274,6 +25805,9 @@
             },
             "description": "Bad request"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -25287,6 +25821,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],
@@ -25369,6 +25906,9 @@
             },
             "description": "Replay absent, unclassified, unsupported public payload, or viewer does not own the personal archive recipient"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -25382,6 +25922,9 @@
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -25423,9 +25966,15 @@
             },
             "description": "Unauthorized"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [
@@ -25507,6 +26056,9 @@
               }
             },
             "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "security": [],

@@ -58,6 +58,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Not Found"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -71,6 +74,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -152,6 +158,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Unprocessable Content"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -165,6 +174,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -246,6 +258,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Unprocessable Content"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -259,6 +274,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -340,6 +358,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Unprocessable Content"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -353,6 +374,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -456,6 +480,9 @@
           "$ref": "#/components/responses/Error",
           "description": "The acting character has fallen; only escape remains"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -469,6 +496,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -590,6 +620,9 @@
           },
           "description": "Party is not ready, a member is busy, the leader's once quota is already used, or an entry condition is unmet"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -603,6 +636,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -705,6 +741,9 @@
           "$ref": "#/components/responses/Error",
           "description": "An active expedition exists or the once quota is already used"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -718,6 +757,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [

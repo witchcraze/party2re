@@ -7,13 +7,14 @@ import (
 	"mime"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	gamehttp "github.com/witchcraze/party2re/internal/api/http"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/maintenance"
 	"github.com/witchcraze/party2re/internal/ratelimit"
 )
 
@@ -284,92 +285,84 @@ func TestOpenAPIPayloadMinLengthCountsCharacters(t *testing.T) {
 	}
 }
 
-func TestOpenAPIAuthRateLimit429Contract(t *testing.T) {
-	var root map[string]any
+type denyAllLimiter struct{}
+
+func (denyAllLimiter) Allow(context.Context, string, int64, time.Duration) (ratelimit.Result, error) {
+	return ratelimit.Result{Limit: 1, ResetAfter: 30 * time.Second}, nil
+}
+
+// TestOpenAPIMiddlewareResponses derives each operation's 429/503 declaration from the middleware's actual behavior.
+func TestOpenAPIMiddlewareResponses(t *testing.T) {
+	var root struct {
+		Paths      map[string]map[string]struct{ Responses map[string]map[string]any }
+		Components struct {
+			Schemas   map[string]any
+			Responses map[string]map[string]any
+		}
+	}
 	decoder := json.NewDecoder(strings.NewReader(string(gamehttp.OpenAPISpec())))
 	decoder.UseNumber()
 	if err := decoder.Decode(&root); err != nil {
 		t.Fatal(err)
 	}
-	components := root["components"].(map[string]any)
-	schemas := components["schemas"].(map[string]any)
-	responses := components["responses"].(map[string]any)
-	paths := root["paths"].(map[string]any)
+	pathParam := regexp.MustCompile(`\{[^}]+\}`)
 
-	limiter := ratelimit.NewMemoryLimiter()
-	h, err := gamehttp.NewHandler(
-		&stubPlayerService{
-			registerFn: func(_ context.Context, username, _ string) (coreplayer.Player, error) {
-				return coreplayer.Player{ID: "p1", Username: username}, nil
-			},
-			loginFn: func(_ context.Context, _, _ string) (coreplayer.Session, error) {
-				return coreplayer.Session{ID: "s1", PlayerID: "p1"}, nil
-			},
-		},
-		&stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
-		gamehttp.WithRateLimiter(limiter, gamehttp.RateLimitConfig{
-			PublicLimit:  1,
-			PublicWindow: time.Minute,
-		}),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	router := h.Router()
-	body := `{"username":"alice","password":"password123"}`
+	for _, tc := range []struct {
+		status   int
+		response string
+		option   gamehttp.Option
+	}{
+		{http.StatusTooManyRequests, "RateLimitExceeded", gamehttp.WithRateLimiter(denyAllLimiter{}, gamehttp.RateLimitConfig{
+			PublicLimit: 1, PublicWindow: time.Minute, GeneralLimit: 1, GeneralWindow: time.Minute,
+		})},
+		{http.StatusServiceUnavailable, "ServiceUnavailable", gamehttp.WithMaintenance(&stubMaintenanceService{
+			status: maintenance.Status{Enabled: true}, isEnable: true,
+		})},
+	} {
+		t.Run(tc.response, func(t *testing.T) {
+			h, err := gamehttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, tc.option)
+			if err != nil {
+				t.Fatal(err)
+			}
+			router := h.Router()
+			shared := root.Components.Responses[tc.response]
+			status := strconv.Itoa(tc.status)
+			for path, operations := range root.Paths {
+				for method, operation := range operations {
+					label := strings.ToUpper(method) + " " + path
+					req := httptest.NewRequest(strings.ToUpper(method), pathParam.ReplaceAllString(path, "x"), nil)
+					req.Header.Set("Authorization", "Bearer contract-session")
+					rec := httptest.NewRecorder()
+					router.ServeHTTP(rec, req)
 
-	for _, path := range []string{"/players", "/sessions"} {
-		t.Run("POST "+path, func(t *testing.T) {
-			for i := range 2 {
-				req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
-				req.Header.Set("Content-Type", "application/json")
-				req.RemoteAddr = "203.0.113.10:12345"
-				rec := httptest.NewRecorder()
-				router.ServeHTTP(rec, req)
-				if i == 0 {
-					if rec.Code != http.StatusCreated {
-						t.Fatalf("first request status = %d, want 201", rec.Code)
+					declared, ok := operation.Responses[status]
+					if (rec.Code == tc.status) != ok {
+						t.Errorf("%s: middleware returned %d, OpenAPI declares %s: %t", label, rec.Code, status, ok)
+						continue
 					}
-					continue
-				}
-				if rec.Code != http.StatusTooManyRequests {
-					t.Fatalf("second request status = %d, want 429: %s", rec.Code, rec.Body.String())
-				}
-
-				op := paths[path].(map[string]any)["post"].(map[string]any)
-				rawResp, ok := op["responses"].(map[string]any)["429"].(map[string]any)
-				if !ok {
-					t.Fatalf("POST %s missing 429 OpenAPI response", path)
-				}
-				ref, ok := rawResp["$ref"].(string)
-				if !ok {
-					t.Fatalf("POST %s 429 response should use a shared $ref, got %v", path, rawResp)
-				}
-				resp := responses[strings.TrimPrefix(ref, "#/components/responses/")].(map[string]any)
-
-				schema := resp["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
-				var payload any
-				dec := json.NewDecoder(rec.Body)
-				dec.UseNumber()
-				if err := dec.Decode(&payload); err != nil {
-					t.Fatal(err)
-				}
-				if err := checkOpenAPIPayload(schemas, schema, payload); err != nil {
-					t.Fatalf("429 body mismatch: %v", err)
-				}
-
-				declaredHeaders, _ := resp["headers"].(map[string]any)
-				for _, name := range []string{"Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"} {
-					hdrSpec, ok := declaredHeaders[name].(map[string]any)
 					if !ok {
-						t.Fatalf("OpenAPI 429 response missing header %s", name)
+						continue
 					}
-					val := rec.Header().Get(name)
-					if val == "" {
-						t.Fatalf("response missing header %s", name)
+					if declared["$ref"] != "#/components/responses/"+tc.response {
+						t.Errorf("%s %s: reference #/components/responses/%s, got %v", label, status, tc.response, declared)
+						continue
 					}
-					if err := checkOpenAPIPayload(schemas, hdrSpec["schema"].(map[string]any), json.Number(val)); err != nil {
-						t.Fatalf("header %s=%q violates OpenAPI schema: %v", name, val, err)
+					schema := shared["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+					var payload any
+					body := json.NewDecoder(rec.Body)
+					body.UseNumber()
+					if err := body.Decode(&payload); err != nil {
+						t.Fatalf("%s: %v", label, err)
+					}
+					if err := checkOpenAPIPayload(root.Components.Schemas, schema, payload); err != nil {
+						t.Errorf("%s %s body: %v", label, status, err)
+					}
+					for name, raw := range shared["headers"].(map[string]any) {
+						value := rec.Header().Get(name)
+						headerSchema := raw.(map[string]any)["schema"].(map[string]any)
+						if err := checkOpenAPIPayload(root.Components.Schemas, headerSchema, json.Number(value)); value == "" || err != nil {
+							t.Errorf("%s %s header %s=%q: %v", label, status, name, value, err)
+						}
 					}
 				}
 			}

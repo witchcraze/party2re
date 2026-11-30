@@ -114,6 +114,11 @@ func TestScaffoldAndBundle(t *testing.T) {
 	if !ok || len(responses) < 5 {
 		t.Errorf("expected standard responses, got %v", postMap["responses"])
 	}
+	for status, ref := range map[string]string{"429": "RateLimitExceeded", "503": "ServiceUnavailable"} {
+		if got, _ := responses[status].(map[string]interface{})["$ref"].(string); got != "#/components/responses/"+ref {
+			t.Errorf("expected middleware response %s to reference %s, got %v", status, ref, responses[status])
+		}
+	}
 
 	// Test bundling
 	bundled, pathCount, routeCount, err := bundleOpenAPISpec(basePath, pathsDir)

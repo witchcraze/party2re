@@ -12,6 +12,9 @@
             }
           },
           "description": "Service is healthy"
+        },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
         }
       },
       "security": [],
@@ -34,6 +37,9 @@
             }
           },
           "description": "System maintenance status retrieved"
+        },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
           "content": {
@@ -66,6 +72,9 @@
             }
           },
           "description": "OpenAPI 3.1 JSON specification"
+        },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
         }
       },
       "security": [],
