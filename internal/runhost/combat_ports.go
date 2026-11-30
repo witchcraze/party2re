@@ -53,7 +53,11 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 	if requester != nil {
 		gender = requester.Gender
 	}
-	enemyTeam := ""
+	var summons Summons
+	if room.Summons != nil {
+		summons = room.Summons()
+	}
+	enemyTeam := summons.EnemyTeamID
 	for _, id := range slices.Concat(d.EnemyIDs, d.MemberOnlyIDs) {
 		if a := findActor(state.Actors, id); a != nil && (actor == nil || a.TeamID != actor.TeamID) {
 			enemyTeam = a.TeamID
@@ -66,10 +70,6 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 	}
 	burn := actor != nil && requester != nil && actor.LateBreathSongBurn(state.Fields.Current(), requester.Gender)
 	reset := &p.defeat.EquipmentResetContext
-	var summons Summons
-	if room.Summons != nil {
-		summons = room.Summons()
-	}
 	roster := &corebattle.RosterContext{
 		DamageContext: d, RequesterItemID: held, EnemyTeamID: enemyTeam,
 		EnemyPool: summons.EnemyPool, AppearancePositions: summons.AppearancePositions,

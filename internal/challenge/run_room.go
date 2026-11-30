@@ -130,7 +130,11 @@ func (stageRoom) Responds(r *Run) bool { return !hasBoxes(r) }
 
 func hasBoxes(r *Run) bool { return slices.ContainsFunc(r.Boxes, runhost.TreasureBox.IsUnopened) }
 
-// Combat keeps the host's non-vs_monster branches; $win is the stage record.
-func (stageRoom) Combat(_ context.Context, r *Run, _ string, _ *corebattle.EquipmentResetContext, _ bool) (runhost.RoomCombat, error) {
-	return runhost.RoomCombat{Win: r.Record > 0}, nil
+// Combat binds summons only while the room's saved $win is zero.
+func (room stageRoom) Combat(_ context.Context, r *Run, _ string, _ *corebattle.EquipmentResetContext, _ bool) (runhost.RoomCombat, error) {
+	if r.Record > 0 {
+		return runhost.RoomCombat{Win: true}, nil
+	}
+	pool := room.s.summons[r.Admission.StageID]
+	return runhost.RoomCombat{Summons: func() runhost.Summons { return pool }}, nil
 }

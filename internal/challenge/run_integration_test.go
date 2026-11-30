@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -34,6 +35,10 @@ type zeroRNG struct{}
 func (zeroRNG) Intn(int) int     { return 0 }
 func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
+
+type summonRNG struct{ zeroRNG }
+
+func (summonRNG) Float64() float64 { return .4 }
 
 type runPenalty struct{}
 
@@ -79,8 +84,13 @@ func weakTier(tier string) map[string]challenge.ChallengeTier {
 
 func newRunFixture(t *testing.T, count int) *runFixture {
 	t.Helper()
+	return newRunFixtureAtStage(t, database.OpenTestDB(t), count, fmt.Sprintf("-%d", time.Now().UnixNano()))
+}
+
+func newRunFixtureAtStage(t *testing.T, db *sql.DB, count int, stage string) *runFixture {
+	t.Helper()
 	ctx := context.Background()
-	f := &runFixture{db: database.OpenTestDB(t), clock: &runClock{}, tier: fmt.Sprintf("-%d", time.Now().UnixNano())}
+	f := &runFixture{db: db, clock: &runClock{}, tier: stage}
 	f.clock.nanos.Store(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC).UnixNano())
 	var err error
 	if f.chars, err = database.NewCharacterRepository(f.db); err != nil {
@@ -220,6 +230,112 @@ func (f *runFixture) character(t *testing.T, i int) corecharacter.Character {
 		t.Fatal(err)
 	}
 	return c
+}
+
+func TestRunChallengeHarpsUseAdventureStage(t *testing.T) {
+	for _, tc := range []struct {
+		name, stage, family, suffix string
+		empty                       bool
+		record                      int
+		stats                       [6]int
+	}{
+		{name: "weighted with occupied suffix", stage: "0", family: "ordinary-00-monster-38", suffix: "O", stats: [6]int{6, 0, 10, 0, 8, 0}},
+		{name: "uniform in empty encounter", stage: "3", family: "ordinary-03-monster-82", suffix: "P", empty: true, stats: [6]int{38, 40, 19, 76, 19, 0}},
+		{name: "record suppresses summon", stage: "0", record: 4, empty: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := database.CreateTestDatabase(t,
+				"players", "characters", "inventory_items", "equipment_slots", "character_custom_skills", "character_depots", "depot_items",
+				"character_jobs", "character_job_history", "character_job_masteries",
+				"runs", "run_enrollments", "run_recipients", "run_receipts", "challenge_hall_of_fame")
+			f := newRunFixtureAtStage(t, db, 1, tc.stage)
+			ctx := context.Background()
+			c := f.actors[0]
+			if _, err := f.db.ExecContext(ctx, `UPDATE characters SET job_level = 5 WHERE id = ?`, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.db.ExecContext(ctx, `DELETE FROM equipment_slots WHERE character_id = ? AND slot = 'accessory'`, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.db.ExecContext(ctx, `UPDATE inventory_items SET definition_id = 'item-078' WHERE character_id = ? AND definition_id = 'item-105'`, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			raiseRecord := func() {
+				t.Helper()
+				if raised, err := f.repo.RaiseHallOfFame(ctx, challenge.HallOfFameEntry{TierID: tc.stage, HighestRound: 4, PartyName: "rival", ClearedAt: f.clock.Now()}); err != nil || !raised {
+					t.Fatalf("set world record: raised=%t err=%v", raised, err)
+				}
+			}
+			if tc.record != 0 {
+				raiseRecord()
+			}
+			entry, err := f.svc.EnterSolo(ctx, c.PlayerID, c.ID, "enter", "trial", f.tier, 3)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.record == 0 {
+				raiseRecord()
+			}
+			runID := entry.Command.RunID
+			f.send(t, runID, 0, "advance", "")
+			f.clock.add(3 * time.Second)
+			f.stage(t, runID, func(r *challenge.Run) {
+				if tc.empty {
+					r.DiscardEncounter()
+				} else {
+					foe := r.Enemies[0]
+					r.Actor(foe).RosterIdentity = tc.family + "-P"
+					r.LastActions[foe] = f.clock.Now()
+				}
+			})
+			f.cfg.RNG = summonRNG{}
+			f.restart(t)
+			before := f.run(t, runID)
+			obs, err := f.svc.ObserveRun(ctx, c.PlayerID, c.ID)
+			if err != nil || obs == nil || !slices.ContainsFunc(obs.Choices, func(choice runhost.OperationChoice) bool {
+				return choice.Action == "tool" && choice.Submittable
+			}) {
+				t.Fatalf("harp not offered: %+v, err=%v", obs, err)
+			}
+			if !reflect.DeepEqual(before, f.run(t, runID)) {
+				t.Fatal("harp discovery changed the run")
+			}
+			cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: "harp", Version: before.Version, Action: "tool"}
+			receipt, err := f.svc.Command(ctx, cmd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if replay, err := f.svc.Command(ctx, cmd); err != nil || !reflect.DeepEqual(replay, receipt) {
+				t.Fatalf("harp retry: %+v, err=%v", replay, err)
+			}
+			got := f.run(t, runID)
+			if got.Round != before.Round || got.Record != tc.record || got.Version != before.Version+1 {
+				t.Fatalf("harp changed round or record: round=%d record=%d version=%d", got.Round, got.Record, got.Version)
+			}
+			var remaining int
+			if err := f.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM inventory_items WHERE character_id = ? AND definition_id = 'item-078'`, c.ID).Scan(&remaining); err != nil || remaining != 0 {
+				t.Fatalf("harp after use: count=%d err=%v", remaining, err)
+			}
+			if tc.record != 0 {
+				if len(got.Enemies) != len(before.Enemies) {
+					t.Fatalf("summoned under nonzero record: %v", got.Enemies)
+				}
+				return
+			}
+			var summoned *corebattle.LifetimeActor
+			for _, id := range got.Enemies {
+				if !slices.Contains(before.Enemies, id) {
+					summoned = got.Actor(id)
+				}
+			}
+			if len(got.Enemies) != len(before.Enemies)+1 || summoned == nil || summoned.TeamID != "enemies" || summoned.RosterIdentity != tc.family+"-"+tc.suffix {
+				t.Fatalf("wrong summoned enemy: %+v; enemies=%v", summoned, got.Enemies)
+			}
+			if stats := [6]int{summoned.MaxHP, summoned.MaxMP, summoned.Attack, summoned.Defense, summoned.Agility, summoned.CMP}; stats != tc.stats {
+				t.Fatalf("summoned stats = %v, want %v", stats, tc.stats)
+			}
+		})
+	}
 }
 
 func TestRunWavesWithExplicitCommands(t *testing.T) {

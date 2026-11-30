@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strings"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
@@ -17,21 +16,7 @@ var (
 	ErrMonsterNotFound = errors.New("monster definition not found")
 )
 
-type Monster struct {
-	ID                string                    `json:"id"`
-	Name              string                    `json:"name"`
-	EncounterIdentity string                    `json:"encounter_identity,omitempty"`
-	HP                int                       `json:"hp"`
-	MP                int                       `json:"mp"`
-	Attack            int                       `json:"attack"`
-	Defense           int                       `json:"defense"`
-	Agility           int                       `json:"agility"`
-	CMP               int                       `json:"cmp,omitempty"`
-	ExperienceReward  int                       `json:"exp_reward"`
-	GoldReward        int                       `json:"gold_reward"`
-	DropItemIDs       []string                  `json:"drop_item_ids,omitempty"`
-	Combat            *corebattle.LifetimeActor `json:"combat,omitempty"`
-}
+type Monster = stagedata.Monster
 
 func NewMonster(id, name string, hp, mp, attack, defense, agility, expReward, goldReward int, dropItemIDs []string) (Monster, error) {
 	return NewMonsterWithCMP(id, name, hp, mp, attack, defense, agility, 0, expReward, goldReward, dropItemIDs)
@@ -118,8 +103,5 @@ func InitialMonsterCatalog() (*MonsterCatalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, m := range ordinary {
-		list = append(list, Monster(m))
-	}
-	return NewMonsterCatalog(list)
+	return NewMonsterCatalog(append(list, ordinary...))
 }
