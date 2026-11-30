@@ -344,7 +344,7 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 				}
 				if rejection {
 					assertGatewayError(t, got, "DOMAIN_REJECTED")
-				} else if string(got["success"]) != "true" || !strings.Contains(string(got["result"]), `"receipt":"kept"`) {
+				} else if string(got["success"]) != "true" || string(got["action"]) != `"bank_deposit"` || !strings.Contains(string(got["result"]), `"receipt":"kept"`) {
 					t.Fatalf("lost success: %s", got)
 				}
 				if failure == "" {
