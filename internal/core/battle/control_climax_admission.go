@@ -270,7 +270,6 @@ func (s *LifetimeState) validateClimax(c *ControlClimaxContext, rng random.Gener
 		if !canContinue || a.HP <= 0 {
 			continue
 		}
-		child.DamageCalls++
 		// The original target regains its temporary only on the living branch.
 		for _, alive := range []bool{true, false} {
 			q, tail := p.callbackCopy(), child

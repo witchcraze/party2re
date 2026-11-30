@@ -39,9 +39,7 @@ func (s *LifetimeState) validateAreaDamageStatus(c *DamageContext, power float64
 		a.Status = ""
 	}
 	child.AreaDamageCalls++
-	if counted {
-		child.DamageCalls++
-	}
+	// The shared admission counts each hit, blocked ones included.
 	for _, target := range child.EnemyIDs {
 		e.TargetID = target
 		converted, _, err := a.ConvertEnemyCategory(child.TargetContext, e)
