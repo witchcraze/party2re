@@ -285,12 +285,6 @@ handover.
 - **Room seams.** The host's `しらべる` covers only shared `shiraberu`'s non-map
   branch. Dungeon needs its map branch, whose allowance compares map symbols
   ([allowance](../design/dungeon.md#treasure-inspection-and-delivery)).
-- **Cutover order.** The room library with participant departure
-  ([#2888](https://github.com/witchcraze/party2re/issues/2888)) comes first. Map0
-  treasure inspection (#2119) and the map-specific combat facts (#1865) build on it.
-  The Gateway cutover ([#2890](https://github.com/witchcraze/party2re/issues/2890))
-  then deletes the Valkey engine, the defeat-credit receipts and the
-  `dungeon_expedition_history` claim.
 
 ## Crash Recovery
 

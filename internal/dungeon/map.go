@@ -33,15 +33,6 @@ func hasScopeGoggles(itemIDs []string) bool {
 
 // viewMap projects one owned snapshot; bonuses belong to the viewing actor.
 func (s *Service) viewMap(ctx context.Context, characterID string, exp *ActiveExpedition, floor Floor) (MapView, error) {
-	if floor.Width <= 0 || floor.Height <= 0 || len(floor.Grid) != floor.Height || exp.PosX < 0 || exp.PosX >= floor.Width || exp.PosY < 0 || exp.PosY >= floor.Height {
-		return MapView{}, fmt.Errorf("invalid dungeon map geometry")
-	}
-	for _, row := range floor.Grid {
-		if len(row) != floor.Width {
-			return MapView{}, fmt.Errorf("invalid dungeon map row")
-		}
-	}
-
 	hasScoutJob := false
 	scoutReason := ""
 	hasGoggles := false
@@ -92,6 +83,27 @@ func (s *Service) viewMap(ctx context.Context, characterID string, exp *ActiveEx
 		}
 	}
 
+	return projectMap(exp, floor, mapBonus{scout: hasScoutJob, goggles: hasGoggles, scoutReason: scoutReason, goggleReason: goggleReason})
+}
+
+// mapBonus is one viewer's @ちず radius sources and their display reasons.
+type mapBonus struct {
+	scout, goggles            bool
+	scoutReason, goggleReason string
+}
+
+// projectMap renders the viewer's window around the party (vs_dungeon.cgi:114–127).
+func projectMap(exp *ActiveExpedition, floor Floor, b mapBonus) (MapView, error) {
+	if floor.Width <= 0 || floor.Height <= 0 || len(floor.Grid) != floor.Height || exp.PosX < 0 || exp.PosX >= floor.Width || exp.PosY < 0 || exp.PosY >= floor.Height {
+		return MapView{}, fmt.Errorf("invalid dungeon map geometry")
+	}
+	for _, row := range floor.Grid {
+		if len(row) != floor.Width {
+			return MapView{}, fmt.Errorf("invalid dungeon map row")
+		}
+	}
+
+	hasScoutJob, hasGoggles, scoutReason, goggleReason := b.scout, b.goggles, b.scoutReason, b.goggleReason
 	radius := 1
 	if hasScoutJob {
 		radius++

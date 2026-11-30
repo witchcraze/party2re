@@ -112,7 +112,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		Kind: runKind, MaxMembers: MaxMembers, Store: cfg.Store, Characters: cfg.Characters, Inventories: cfg.Inventories,
 		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: matchLobby{s: s}, Penalty: cfg.Penalty,
 		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
-		ObserveRoom: func(r *Run) any {
+		ObserveRoom: func(r *Run, _ string) any {
 			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, LastResult: r.LastResult}
 		},
 		Blessings: cfg.Blessings, JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,

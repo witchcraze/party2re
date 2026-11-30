@@ -219,6 +219,7 @@ func monsterIDs(ms []dungeon.DungeonMonster) []string {
 type zeroRNG struct{}
 
 func (zeroRNG) Intn(int) int     { return 0 }
+func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
 
 // listAt lists the maps a quota-free leader of jobLevel may start.

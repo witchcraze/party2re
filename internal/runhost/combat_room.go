@@ -49,6 +49,9 @@ type RoomCombat struct {
 	// stored invocation of them (_data.cgi:1060–1130,1249,1623–1632).
 	Tools        map[string]corebattle.CallbackDefinition
 	StoredTravel *corebattle.StoredToolTravel
+	// ToolEffects replace a shared tool's own effect by definition ID for every
+	// use, held or job50's stored; they change only the battle state.
+	ToolEffects map[string]corebattle.CallbackDefinition
 	// Summons reads the roster callbacks' room inputs when ports are built.
 	Summons func() Summons
 	// Habitat names defeat facts, Scale is the room's reward modifier before
@@ -77,6 +80,9 @@ type Summons struct {
 	EnemyPool           []corebattle.LifetimeActor
 	AppearancePositions []int
 	Hard                bool
+	// Blocked makes enemy summons do nothing, as $win does, without $win's
+	// defeat branches (vs_dungeon stages 13 and 17, _skill.cgi:9835–9838).
+	Blocked bool
 	// EXPool/EXXPool, ReloadDraws, RebuildPool and StageLoaded feed
 	// request-scoped stage-file reloads in enemy summon and job407.
 	EXPool, EXXPool []corebattle.LifetimeActor

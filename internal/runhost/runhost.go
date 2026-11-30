@@ -344,8 +344,9 @@ type Config[R any] struct {
 	CheckEntry  func(context.Context, string) error
 	ExitEffects func(context.Context, string) error
 	Room        Room[R]
-	// ObserveRoom projects mode-specific public facts from the owned snapshot.
-	ObserveRoom func(*R) any
+	// ObserveRoom projects mode-specific facts from the owned snapshot for the
+	// observing actor.
+	ObserveRoom func(r *R, actor string) any
 	// CombatRoom is Room's part of explicit combat; nil keeps the host defaults.
 	CombatRoom CombatRoom[R]
 	// SystemRoom enables Open, Join and retained empty runs; nil disables them.

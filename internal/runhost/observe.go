@@ -81,6 +81,10 @@ func (s *Service[R, P]) setupCombat(ctx context.Context, run *R, actor string, r
 	var base skill.BattleDefinitions
 	base.RegisterPlayerCallbacks(su.contexts, len(frame.PartyIDs))
 	base.RegisterGemCallbacks(su.contexts, &su.ports.damage)
+	// Job50's stored child reads base's catalog, so effect overrides go there.
+	for id, effect := range su.room.ToolEffects {
+		base.Invocations.Entries[toolEntry(id)] = effect
+	}
 	su.defs = withHeldTravel(r, base, su.room.Tools)
 	su.callback = corebattle.CallbackContext{TargetContext: frame, Damage: &su.ports.damage, Status: su.ports.status, Defeat: su.ports.defeat, Inspection: inspection, Assets: assets}
 	return su, nil
@@ -132,7 +136,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 		Now:      now,
 	}
 	if s.cfg.ObserveRoom != nil {
-		obs.Room = s.cfg.ObserveRoom(run)
+		obs.Room = s.cfg.ObserveRoom(run, actor)
 	}
 	for _, a := range r.Battle.Actors {
 		obs.Actors = append(obs.Actors, ObservedActor{

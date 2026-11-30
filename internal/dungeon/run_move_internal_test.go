@@ -1,0 +1,214 @@
+package dungeon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/runhost"
+)
+
+type zeroDraws struct{}
+
+func (zeroDraws) Intn(int) int     { return 0 }
+func (zeroDraws) IntN(int) int     { return 0 }
+func (zeroDraws) Float64() float64 { return 0 }
+
+type fixedClock struct{}
+
+func (fixedClock) Now() time.Time { return time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC) }
+
+// rosterChars serves bare character records for the reset's requester level.
+type rosterChars struct{}
+
+func (rosterChars) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
+	return corecharacter.Character{ID: id, Level: 1}, nil
+}
+func (c rosterChars) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	return c.FindByID(ctx, id)
+}
+func (rosterChars) Update(context.Context, corecharacter.Character) error { return nil }
+
+func adapterService(d Dungeon) *RunService {
+	return &RunService{cfg: RunConfig{Characters: rosterChars{}, RNG: zeroDraws{}, Clock: fixedClock{}}, dungeons: map[string]Dungeon{d.ID: d}}
+}
+
+// adapterRun places members (HP, max HP) at (x, y) of d's first floor after the first advance.
+func adapterRun(d Dungeon, x, y int, hp ...[2]int) *Run {
+	r := &Run{State: runhost.State{ID: "run", Round: 1, Admission: runhost.Admission{StageID: d.ID}}, MapVariant: 1, PosX: x, PosY: y, RoundLimit: d.RoundLimit}
+	for i, v := range hp {
+		id := string(rune('a' + i))
+		r.Roster = append(r.Roster, id)
+		r.Battle.Actors = append(r.Battle.Actors, corebattle.LifetimeActor{
+			Participant: corebattle.Participant{ID: id, Name: id, TeamID: "allies", HP: v[0], MaxHP: v[1], MP: 5, MaxMP: 10, Gear: &corebattle.BattleGearStats{}},
+			Jobs:        corebattle.BattleJobs{JobID: "starter", OldJobID: "starter"}, Tension: 1, Hit: 95,
+		})
+	}
+	r.LeaderID = r.Roster[0]
+	return r
+}
+
+// eventFloors is a corridor west to east: S, trap T, mist M, chest C, stairs D;
+// stairs lead to a second floor with limit 7.
+func eventFloors() Dungeon {
+	pool := EncounterPool{Monsters: []DungeonMonster{{ID: "m", Name: "M", HP: 10, Attack: 1}}}
+	first := gridFloor(Floor{Pools: []EncounterPool{pool}, Exits: map[byte]FloorExit{'D': {Variants: []int{2}}}, events: map[byte]mapEvent{
+		'T': {action: trapEvent{base: 50}}, 'M': {action: mistEvent{status: corebattle.StatusConfusion}}, 'C': {action: treasureEvent{}},
+	}}, []string{"STMCD"})
+	second := gridFloor(Floor{FloorNumber: 2, RoundLimit: 7}, []string{"SSSSS"})
+	return Dungeon{ID: "events", Name: "Events", RoundLimit: 20, Variants: []Floor{first, second}}
+}
+
+// A trap hits all of @partys, fallen members included, and clamps at zero.
+func TestRunMoveTrapHitsWholeParty(t *testing.T) {
+	d := eventFloors()
+	r := adapterRun(d, 0, 0, [2]int{100, 100}, [2]int{30, 100}, [2]int{0, 100})
+	if err := adapterService(d).move(context.Background(), r, "a", DirectionEast); err != nil {
+		t.Fatal(err)
+	}
+	// int(50 × 0.9) under the zero draw.
+	if got := []int{r.Actor("a").HP, r.Actor("b").HP, r.Actor("c").HP}; !slices.Equal(got, []int{55, 0, 0}) || r.Round != 2 || r.PosX != 1 {
+		t.Fatal(got, r.Round, r.PosX)
+	}
+}
+
+// Mist confuses the living members and spawns its group into explicit combat.
+func TestRunMoveMistSpawnsWithoutCombat(t *testing.T) {
+	d := eventFloors()
+	r := adapterRun(d, 1, 0, [2]int{100, 100}, [2]int{0, 100})
+	s := adapterService(d)
+	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Enemies) != 1 || r.Actor(r.Enemies[0]).HP <= 0 || r.Actor(r.Enemies[0]).TeamID != "enemies" {
+		t.Fatal("encounter", r.Enemies)
+	}
+	if r.Actor("a").Status != corebattle.StatusConfusion || r.Actor("b").Status != "" {
+		t.Fatal("ally status", r.Actor("a").Status, r.Actor("b").Status)
+	}
+	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
+		t.Fatal(err)
+	}
+	if err := s.move(context.Background(), r, "b", DirectionEast); !errors.Is(err, ErrActorFallen) {
+		t.Fatal(err)
+	}
+}
+
+// Chests, one per living member, block movement and NPC responses; stairs
+// keep the coordinate and round under the destination's limit.
+func TestRunMoveChestsBlockAndStairsChangeFloor(t *testing.T) {
+	d := eventFloors()
+	r := adapterRun(d, 2, 0, [2]int{100, 100}, [2]int{100, 100}, [2]int{0, 100})
+	s := adapterService(d)
+	room := mapRoom{s: s}
+	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+		t.Fatal(err)
+	}
+	if r.Chests != 2 || room.Responds(r) || room.Choices(r, "a") != nil {
+		t.Fatal("chests", r.Chests)
+	}
+	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
+		t.Fatal(err)
+	}
+	r.Chests = 0
+	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+		t.Fatal(err)
+	}
+	if r.MapVariant != 2 || r.RoundLimit != 7 || r.PosX != 4 || r.Round != 3 {
+		t.Fatal("floor change", r.MapVariant, r.RoundLimit, r.PosX, r.Round)
+	}
+	if err := s.move(context.Background(), r, "a", DirectionNorth); !errors.Is(err, ErrImpassableWall) {
+		t.Fatal(err)
+	}
+}
+
+// すすむ is the leader's only command at round 0; then the moves are offered.
+func TestRunChoicesFollowTheRound(t *testing.T) {
+	d := eventFloors()
+	r := adapterRun(d, 0, 0, [2]int{100, 100}, [2]int{100, 100})
+	r.Round = 0
+	s := adapterService(d)
+	room := mapRoom{s: s}
+	if c := room.Choices(r, "a"); len(c) != 1 || c[0].Action != actionAdvance {
+		t.Fatal(c)
+	}
+	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrNotStarted) {
+		t.Fatal(err)
+	}
+	if err := s.advance(context.Background(), r, "b"); !errors.Is(err, ErrLeaderOnly) {
+		t.Fatal(err)
+	}
+	if err := s.advance(context.Background(), r, "a"); err != nil || r.Round != 1 {
+		t.Fatal(err, r.Round)
+	}
+	var sources []string
+	for _, c := range room.Choices(r, "a") {
+		sources = append(sources, c.Source)
+	}
+	if !slices.Equal(sources, []string{"にし", "きた", "みなみ", "ひがし"}) {
+		t.Fatal(sources)
+	}
+	r.Round = r.RoundLimit
+	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrMovementExhausted) {
+		t.Fatal(err)
+	}
+}
+
+// さいくつ digs at the active site without spending a round; a depleted site
+// accepts the command with no change.
+func TestRunMineDepletesTheSite(t *testing.T) {
+	d := nativeMap16()
+	r := adapterRun(d, d.Variants[0].StartX, d.Variants[0].StartY, [2]int{100, 100})
+	r.MapState = json.RawMessage(`{"site":"B"}`)
+	s := adapterService(d)
+	if !s.canMine(r) || !slices.ContainsFunc(mapRoom{s: s}.Choices(r, "a"), func(c runhost.Choice) bool { return c.Action == actionMine }) {
+		t.Fatal("mining not offered")
+	}
+	// Zero draws find nothing, then deplete the site (1.cgi:56–77).
+	if err := s.mine(context.Background(), r, "a"); err != nil {
+		t.Fatal(err)
+	}
+	st, err := decodeMap16(r.MapState)
+	if err != nil || !st.depleted("B") || r.Round != 1 || len(r.Enemies) != 0 {
+		t.Fatal(st, err, r.Round)
+	}
+	before := string(r.MapState)
+	if err := s.mine(context.Background(), r, "a"); err != nil || string(r.MapState) != before {
+		t.Fatal("depleted site changed", err)
+	}
+}
+
+// _add_enemy's vs_dungeon pool: stages 13 and 17 summon nothing, stages up to
+// 12 their own stage file, 16 by floor, and untranscribed files gate.
+func TestSummonPool(t *testing.T) {
+	for _, c := range []struct {
+		dungeon       Dungeon
+		variant       int
+		blocked, none bool
+	}{
+		{nativeMap0(), 1, false, false},
+		{nativeMap12(), 1, false, false},
+		{nativeMap13(), 1, true, true},
+		{nativeMap17(), 1, true, true},
+		{nativeMap14(), 1, false, false},
+		{nativeMap15(), 1, false, true},
+		{nativeMap16(), 3, false, false},
+		{nativeMap16(), 4, false, true},
+	} {
+		pool, blocked := summonPool(c.dungeon, c.variant)
+		if blocked != c.blocked || (len(pool.Monsters) == 0) != c.none {
+			t.Errorf("%s/%d: blocked %v, %d monsters", c.dungeon.ID, c.variant, blocked, len(pool.Monsters))
+		}
+	}
+	if pool, _ := summonPool(nativeMap16(), 3); pool.Monsters[0].ID != nm16MainPool.Monsters[0].ID {
+		t.Error("map16 __2 does not fall through to _data.cgi")
+	}
+	if pool, _ := summonPool(nativeMap0(), 1); pool.Monsters[0].ID != stagePool(0).Monsters[0].ID {
+		t.Error("map0 does not summon from stage 0")
+	}
+}
