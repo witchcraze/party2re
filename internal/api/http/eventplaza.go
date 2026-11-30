@@ -16,7 +16,7 @@ type EventPlazaService interface {
 	RecordPresence(ctx context.Context, characterID string) error
 	GetPlazaStatus(ctx context.Context) (eventplaza.PlazaStatus, error)
 	ListAvailableBazaarItems(ctx context.Context) ([]eventplaza.BazaarItem, int, error)
-	PurchaseBazaarItem(ctx context.Context, characterID string, itemID string, quantity int) (eventplaza.BazaarPurchaseResult, error)
+	PurchaseBazaarItem(ctx context.Context, characterID string, itemID string) (eventplaza.BazaarPurchaseResult, error)
 }
 
 // WithEventPlaza configures the EventPlazaService for the HTTP handler.
@@ -39,7 +39,6 @@ type getBazaarItemsResponse struct {
 type purchaseBazaarItemRequest struct {
 	CharacterID string `json:"character_id"`
 	ItemID      string `json:"item_id"`
-	Quantity    int    `json:"quantity"`
 }
 
 type purchaseBazaarItemResponse struct {
@@ -121,11 +120,7 @@ func (h *Handler) handlePostEventPlazaMerchantPurchase(w http.ResponseWriter, r 
 	withAuthenticatedActionCharacterAndJSON(h, w, r, func(req *purchaseBazaarItemRequest) string {
 		return req.CharacterID
 	}, func(_ coreplayer.Player, char corecharacter.Character, req purchaseBazaarItemRequest) {
-		if req.Quantity <= 0 {
-			req.Quantity = 1
-		}
-
-		result, err := h.eventplaza.PurchaseBazaarItem(r.Context(), char.ID, req.ItemID, req.Quantity)
+		result, err := h.eventplaza.PurchaseBazaarItem(r.Context(), char.ID, req.ItemID)
 		if err != nil {
 			switch {
 			case errors.Is(err, eventplaza.ErrCharacterNotFound):
@@ -142,10 +137,6 @@ func (h *Handler) handlePostEventPlazaMerchantPurchase(w http.ResponseWriter, r 
 				writeError(w, http.StatusConflict, err)
 			case errors.Is(err, eventplaza.ErrDepotNotConfigured):
 				writeError(w, http.StatusInternalServerError, err)
-			case errors.Is(err, eventplaza.ErrInvalidQuantity):
-				writeError(w, http.StatusBadRequest, err)
-			case errors.Is(err, eventplaza.ErrPriceOverflow):
-				writeError(w, http.StatusBadRequest, err)
 			default:
 				writeError(w, http.StatusInternalServerError, err)
 			}

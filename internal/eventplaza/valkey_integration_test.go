@@ -104,7 +104,7 @@ func TestRealValkeyConcurrentCrowdAndObservation(t *testing.T) {
 	}
 	for _, err := range testutil.RunRace(
 		func() error { _, err := tracker.Observe(ctx, now); return err },
-		func() error { return tracker.RecordPresence(ctx, "hero", now) },
+		func() error { _, err := tracker.Visit(ctx, "hero", now); return err },
 	) {
 		if err != nil {
 			t.Fatal(err)

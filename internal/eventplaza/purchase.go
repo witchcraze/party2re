@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -16,29 +15,21 @@ import (
 type BazaarPurchaseResult struct {
 	CharacterID         string     `json:"character_id"`
 	Item                BazaarItem `json:"item"`
-	Quantity            int        `json:"quantity"`
 	TotalPrice          int        `json:"total_price"`
 	RemainingGold       int        `json:"remaining_gold"`
 	InventoryInstanceID string     `json:"inventory_instance_id"`
 	TransferredToDepot  bool       `json:"transferred_to_depot"`
 }
 
+// PurchaseBazaarItem records the request's visit, then sells one item from the tier selected before that refresh.
 func (s *Service) PurchaseBazaarItem(
 	ctx context.Context,
 	characterID string,
 	itemID string,
-	quantity int,
 ) (BazaarPurchaseResult, error) {
-	if strings.TrimSpace(characterID) == "" {
-		return BazaarPurchaseResult{}, ErrCharacterNotFound
-	}
-	if quantity <= 0 || quantity > MaxPurchaseQuantity {
-		return BazaarPurchaseResult{}, ErrInvalidQuantity
-	}
-
-	participants, err := s.observeParticipants(ctx)
+	participants, err := s.visit(ctx, characterID)
 	if err != nil {
-		return BazaarPurchaseResult{}, fmt.Errorf("failed to count active participants: %w", err)
+		return BazaarPurchaseResult{}, err
 	}
 
 	currentTier, _, _ := CalculateMerchantTier(participants.Stored)
@@ -73,11 +64,6 @@ func (s *Service) PurchaseBazaarItem(
 		}
 	}
 
-	totalCost, err := economy.SafeMultiply(targetItem.Price, quantity)
-	if err != nil {
-		return BazaarPurchaseResult{}, ErrPriceOverflow
-	}
-
 	var result BazaarPurchaseResult
 
 	operation := func(txCtx context.Context) error {
@@ -89,7 +75,7 @@ func (s *Service) PurchaseBazaarItem(
 			return err
 		}
 
-		if char.Money < totalCost {
+		if char.Money < targetItem.Price {
 			return ErrInsufficientGold
 		}
 
@@ -98,23 +84,15 @@ func (s *Service) PurchaseBazaarItem(
 			return err
 		}
 
-		occupied := inv.IsFull(targetItem.ItemDefinitionID)
-
-		if !occupied && quantity == 1 {
+		if !inv.IsFull(targetItem.ItemDefinitionID) {
 			res, err := s.economy.Exchange(txCtx, economy.ExchangeRequest{
 				CharacterID:       characterID,
-				DeductGold:        totalCost,
+				DeductGold:        targetItem.Price,
 				GrantDefinitionID: targetItem.ItemDefinitionID,
 				GrantQuantity:     1,
 			})
 			if err != nil {
-				if errors.Is(err, economy.ErrInsufficientGold) {
-					return ErrInsufficientGold
-				}
-				if errors.Is(err, economy.ErrCharacterNotFound) {
-					return ErrCharacterNotFound
-				}
-				return err
+				return purchaseExchangeError(err)
 			}
 
 			if s.recorder != nil {
@@ -129,17 +107,12 @@ func (s *Service) PurchaseBazaarItem(
 				}
 			}
 
-			//lint:ignore error-swallow best-effort presence refresh must not veto the purchase
-			_ = s.presenceTracker.RecordPresence(txCtx, char.Name, s.clock.Now())
-
 			result = BazaarPurchaseResult{
 				CharacterID:         characterID,
 				Item:                *targetItem,
-				Quantity:            1,
-				TotalPrice:          totalCost,
+				TotalPrice:          targetItem.Price,
 				RemainingGold:       res.Character.Money,
 				InventoryInstanceID: res.GrantedItem.ID,
-				TransferredToDepot:  false,
 			}
 			return nil
 		}
@@ -160,7 +133,7 @@ func (s *Service) PurchaseBazaarItem(
 		}
 		dep.RefreshCapacity(char.JobLevel, char.OverDepot)
 
-		inst, err := coreitem.NewInstance(targetItem.ItemDefinitionID, quantity)
+		inst, err := coreitem.NewInstance(targetItem.ItemDefinitionID, 1)
 		if err != nil {
 			return err
 		}
@@ -169,30 +142,20 @@ func (s *Service) PurchaseBazaarItem(
 
 		res, err := s.economy.Exchange(txCtx, economy.ExchangeRequest{
 			CharacterID: characterID,
-			DeductGold:  totalCost,
+			DeductGold:  targetItem.Price,
 		})
 		if err != nil {
-			if errors.Is(err, economy.ErrInsufficientGold) {
-				return ErrInsufficientGold
-			}
-			if errors.Is(err, economy.ErrCharacterNotFound) {
-				return ErrCharacterNotFound
-			}
-			return err
+			return purchaseExchangeError(err)
 		}
 
 		if err := s.depotRepo.Save(txCtx, dep); err != nil {
 			return err
 		}
 
-		//lint:ignore error-swallow best-effort presence refresh must not veto the purchase
-		_ = s.presenceTracker.RecordPresence(txCtx, char.Name, s.clock.Now())
-
 		result = BazaarPurchaseResult{
 			CharacterID:         characterID,
 			Item:                *targetItem,
-			Quantity:            quantity,
-			TotalPrice:          totalCost,
+			TotalPrice:          targetItem.Price,
 			RemainingGold:       res.Character.Money,
 			InventoryInstanceID: inst.ID,
 			TransferredToDepot:  true,
@@ -211,4 +174,14 @@ func (s *Service) PurchaseBazaarItem(
 	}
 
 	return result, nil
+}
+
+func purchaseExchangeError(err error) error {
+	switch {
+	case errors.Is(err, economy.ErrInsufficientGold):
+		return ErrInsufficientGold
+	case errors.Is(err, economy.ErrCharacterNotFound):
+		return ErrCharacterNotFound
+	}
+	return err
 }

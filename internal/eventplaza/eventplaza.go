@@ -22,8 +22,6 @@ const (
 	Tier1Threshold = 10
 	Tier2Threshold = 20
 	Tier3Threshold = 30
-
-	MaxPurchaseQuantity = 99
 )
 
 var (
@@ -34,8 +32,6 @@ var (
 	ErrItemTierLocked     = errors.New("bazaar item requires higher town population merchant tier")
 	ErrItemUnavailable    = errors.New("item is currently unavailable (active helper quest)")
 	ErrDepotNotConfigured = errors.New("depot repository not configured")
-	ErrInvalidQuantity    = errors.New("invalid purchase quantity")
-	ErrPriceOverflow      = economy.ErrGoldOverflow
 	ErrMerchantNotPresent = errors.New("traveling merchant is not present in event plaza")
 )
 
@@ -60,7 +56,7 @@ type PlazaStatus struct {
 }
 
 type PresenceTracker interface {
-	RecordPresence(ctx context.Context, displayName string, at time.Time) error
+	Visit(ctx context.Context, displayName string, now time.Time) (PresenceSnapshot, error)
 	AppendCrowd(ctx context.Context, crowd []Presence) error
 	Observe(ctx context.Context, now time.Time) (PresenceSnapshot, error)
 }
@@ -239,16 +235,29 @@ func CalculateMerchantTier(participants int) (tier int, tierName string, nextThr
 	return 0, "Traveling Merchant On Journey (行商人巡回中)", Tier1Threshold
 }
 
-func (s *Service) RecordPresence(ctx context.Context, characterID string) error {
+// visit is the legacy request visit: snapshot, merchant, cleanup, then visitor refresh.
+func (s *Service) visit(ctx context.Context, characterID string) (PresenceSnapshot, error) {
 	characterID = strings.TrimSpace(characterID)
 	if characterID == "" {
-		return ErrCharacterNotFound
+		return PresenceSnapshot{}, ErrCharacterNotFound
 	}
 	char, err := s.characterRepo.FindByID(ctx, characterID)
 	if err != nil {
-		return err
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			return PresenceSnapshot{}, ErrCharacterNotFound
+		}
+		return PresenceSnapshot{}, err
 	}
-	return s.presenceTracker.RecordPresence(ctx, char.Name, s.clock.Now())
+	snapshot, err := s.presenceTracker.Visit(ctx, char.Name, s.clock.Now())
+	if err != nil {
+		return PresenceSnapshot{}, fmt.Errorf("failed to record plaza visit: %w", err)
+	}
+	return snapshot, nil
+}
+
+func (s *Service) RecordPresence(ctx context.Context, characterID string) error {
+	_, err := s.visit(ctx, characterID)
+	return err
 }
 
 func (s *Service) GetPlazaStatus(ctx context.Context) (PlazaStatus, error) {

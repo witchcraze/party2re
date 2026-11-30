@@ -19,7 +19,7 @@ type mockEventPlazaService struct {
 	recordPresenceFn           func(ctx context.Context, characterID string) error
 	getPlazaStatusFn           func(ctx context.Context) (eventplaza.PlazaStatus, error)
 	listAvailableBazaarItemsFn func(ctx context.Context) ([]eventplaza.BazaarItem, int, error)
-	purchaseBazaarItemFn       func(ctx context.Context, characterID string, itemID string, quantity int) (eventplaza.BazaarPurchaseResult, error)
+	purchaseBazaarItemFn       func(ctx context.Context, characterID string, itemID string) (eventplaza.BazaarPurchaseResult, error)
 }
 
 func (m *mockEventPlazaService) RecordPresence(ctx context.Context, characterID string) error {
@@ -43,9 +43,9 @@ func (m *mockEventPlazaService) ListAvailableBazaarItems(ctx context.Context) ([
 	return []eventplaza.BazaarItem{}, 0, nil
 }
 
-func (m *mockEventPlazaService) PurchaseBazaarItem(ctx context.Context, characterID string, itemID string, quantity int) (eventplaza.BazaarPurchaseResult, error) {
+func (m *mockEventPlazaService) PurchaseBazaarItem(ctx context.Context, characterID string, itemID string) (eventplaza.BazaarPurchaseResult, error) {
 	if m.purchaseBazaarItemFn != nil {
-		return m.purchaseBazaarItemFn(ctx, characterID, itemID, quantity)
+		return m.purchaseBazaarItemFn(ctx, characterID, itemID)
 	}
 	return eventplaza.BazaarPurchaseResult{}, nil
 }
@@ -171,7 +171,7 @@ func TestHandleGetEventPlazaMerchantItems(t *testing.T) {
 
 func TestHandlePostEventPlazaMerchantPurchase(t *testing.T) {
 	mockSvc := &mockEventPlazaService{
-		purchaseBazaarItemFn: func(ctx context.Context, characterID string, itemID string, quantity int) (eventplaza.BazaarPurchaseResult, error) {
+		purchaseBazaarItemFn: func(ctx context.Context, characterID string, itemID string) (eventplaza.BazaarPurchaseResult, error) {
 			if itemID == "locked_item" {
 				return eventplaza.BazaarPurchaseResult{}, eventplaza.ErrItemTierLocked
 			}
@@ -180,7 +180,6 @@ func TestHandlePostEventPlazaMerchantPurchase(t *testing.T) {
 			}
 			return eventplaza.BazaarPurchaseResult{
 				CharacterID:         characterID,
-				Quantity:            quantity,
 				TotalPrice:          4800,
 				RemainingGold:       5000,
 				InventoryInstanceID: "inst-123",
@@ -198,7 +197,6 @@ func TestHandlePostEventPlazaMerchantPurchase(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{
 		"character_id": "char-1",
 		"item_id":      "item-072",
-		"quantity":     2,
 	})
 	req := httptest.NewRequest(http.MethodPost, "/eventplaza/merchant/purchase", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -214,7 +212,6 @@ func TestHandlePostEventPlazaMerchantPurchase(t *testing.T) {
 	lockedBody, _ := json.Marshal(map[string]any{
 		"character_id": "char-1",
 		"item_id":      "locked_item",
-		"quantity":     1,
 	})
 	reqLocked := httptest.NewRequest(http.MethodPost, "/eventplaza/merchant/purchase", bytes.NewReader(lockedBody))
 	reqLocked.Header.Set("Content-Type", "application/json")
@@ -230,7 +227,6 @@ func TestHandlePostEventPlazaMerchantPurchase(t *testing.T) {
 	helperBody, _ := json.Marshal(map[string]any{
 		"character_id": "char-1",
 		"item_id":      "helper_item",
-		"quantity":     1,
 	})
 	reqHelper := httptest.NewRequest(http.MethodPost, "/eventplaza/merchant/purchase", bytes.NewReader(helperBody))
 	reqHelper.Header.Set("Content-Type", "application/json")
@@ -284,7 +280,6 @@ func TestEventPlaza_MerchantPurchase_Unauthenticated_Returns401(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{
 		"character_id": "char-1",
 		"item_id":      "item-072",
-		"quantity":     1,
 	})
 	req := httptest.NewRequest(http.MethodPost, "/eventplaza/merchant/purchase", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -306,7 +301,6 @@ func TestEventPlaza_MerchantPurchase_ForbiddenCharacter_Returns403(t *testing.T)
 	body, _ := json.Marshal(map[string]any{
 		"character_id": "char-2", // belongs to other-player
 		"item_id":      "item-072",
-		"quantity":     1,
 	})
 	req := httptest.NewRequest(http.MethodPost, "/eventplaza/merchant/purchase", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")

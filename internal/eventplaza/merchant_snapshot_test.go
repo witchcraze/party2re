@@ -55,7 +55,7 @@ func TestMerchantMixedPopulationCatalogBoundaries(t *testing.T) {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			store := newMockSortedSetStore()
 			tracker := NewValkeyPresenceTracker(store.Client())
-			if err := tracker.RecordPresence(ctx, "hero", now); err != nil {
+			if err := tracker.AppendCrowd(ctx, []Presence{{"hero", now}}); err != nil {
 				t.Fatal(err)
 			}
 			crowd := make([]Presence, 0, count-1)
@@ -94,7 +94,7 @@ func TestCatalogAndPurchaseUseExpiredStoredSnapshot(t *testing.T) {
 			store := newMockSortedSetStore()
 			tracker := NewValkeyPresenceTracker(store.Client())
 			for i := 0; i < 10; i++ {
-				if err := tracker.RecordPresence(ctx, fmt.Sprint(i), now.Add(-6*time.Minute)); err != nil {
+				if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprint(i), now.Add(-6 * time.Minute)}}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -119,14 +119,14 @@ func TestCatalogAndPurchaseUseExpiredStoredSnapshot(t *testing.T) {
 					t.Fatalf("cleaned catalog=%+v tier=%d err=%v", items, tier, err)
 				}
 			} else {
-				result, err := svc.PurchaseBazaarItem(ctx, char.ID, "item-072", 1)
+				result, err := svc.PurchaseBazaarItem(ctx, char.ID, "item-072")
 				if err != nil {
 					t.Fatal(err)
 				}
 				if result.TotalPrice != 2400 || result.RemainingGold != 47600 {
 					t.Fatalf("purchase lost pricing: %+v", result)
 				}
-				if _, err := svc.PurchaseBazaarItem(ctx, char.ID, "item-072", 1); !errors.Is(err, ErrMerchantNotPresent) {
+				if _, err := svc.PurchaseBazaarItem(ctx, char.ID, "item-072"); !errors.Is(err, ErrMerchantNotPresent) {
 					t.Fatalf("cleaned purchase guard=%v", err)
 				}
 				if characters.characters[char.ID].Money != 47600 {

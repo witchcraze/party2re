@@ -107,7 +107,7 @@ func TestMerchantSnapshotBeforeCleanup(t *testing.T) {
 			store := newMockSortedSetStore()
 			tracker := NewValkeyPresenceTracker(store.Client())
 			for i := 0; i < count; i++ {
-				if err := tracker.RecordPresence(ctx, fmt.Sprint(i), now.Add(-PresenceWindow-time.Second)); err != nil {
+				if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprint(i), now.Add(-PresenceWindow - time.Second)}}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -204,7 +204,7 @@ func TestValkeyPresenceTrackerErrorsAndRetries(t *testing.T) {
 			store := newMockSortedSetStore()
 			store.fail = command
 			tracker := NewValkeyPresenceTracker(store.Client())
-			if err := tracker.RecordPresence(context.Background(), "hero", time.Now()); err == nil {
+			if _, err := tracker.Visit(context.Background(), "hero", time.Now()); err == nil {
 				t.Fatal("store error suppressed")
 			}
 		})
@@ -212,7 +212,7 @@ func TestValkeyPresenceTrackerErrorsAndRetries(t *testing.T) {
 	store := newMockSortedSetStore()
 	store.aborts = 16
 	tracker := NewValkeyPresenceTracker(store.Client())
-	if err := tracker.RecordPresence(context.Background(), "hero", time.Now()); err != nil {
+	if _, err := tracker.Visit(context.Background(), "hero", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if len(store.members) != 1 {
@@ -231,7 +231,7 @@ func TestValkeyPresenceTrackerMigratesExistingMembers(t *testing.T) {
 	store.members["hero"] = float64(now.Unix())
 	store.members["banquet:old:npc:0"] = float64(now.Add(time.Hour).Unix())
 	tracker := NewValkeyPresenceTracker(store.Client())
-	if err := tracker.RecordPresence(context.Background(), "hero", now); err != nil {
+	if _, err := tracker.Visit(context.Background(), "hero", now); err != nil {
 		t.Fatal(err)
 	}
 	snapshot, err := tracker.Observe(context.Background(), now)
@@ -259,7 +259,7 @@ func TestValkeyPresenceTrackerClosesSocketWhenUnwatchFails(t *testing.T) {
 	}))
 	client.CloseFn = func() { closed = true }
 	tracker := NewValkeyPresenceTracker(client)
-	if err := tracker.RecordPresence(context.Background(), "Hero", time.Now()); err != nil {
+	if _, err := tracker.Visit(context.Background(), "Hero", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if !closed {

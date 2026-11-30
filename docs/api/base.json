@@ -335,37 +335,6 @@
         ],
         "type": "object"
       },
-      "BazaarPurchaseResult": {
-        "properties": {
-          "character_id": {
-            "type": "string"
-          },
-          "inventory_instance_id": {
-            "type": "string"
-          },
-          "item": {
-            "$ref": "#/components/schemas/BazaarItem"
-          },
-          "quantity": {
-            "type": "integer"
-          },
-          "remaining_gold": {
-            "type": "integer"
-          },
-          "total_price": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "character_id",
-          "item",
-          "quantity",
-          "total_price",
-          "remaining_gold",
-          "inventory_instance_id"
-        ],
-        "type": "object"
-      },
       "BlackMarketPrize": {
         "properties": {
           "cost": {
@@ -1114,10 +1083,6 @@
           },
           "item_id": {
             "type": "string"
-          },
-          "quantity": {
-            "default": 1,
-            "type": "integer"
           }
         },
         "required": [
@@ -14278,9 +14243,6 @@
           "npc_message": {
             "type": "string"
           },
-          "quantity": {
-            "type": "integer"
-          },
           "remaining_gold": {
             "type": "integer"
           },
@@ -14294,7 +14256,6 @@
         "required": [
           "character_id",
           "item",
-          "quantity",
           "total_price",
           "remaining_gold",
           "inventory_instance_id",

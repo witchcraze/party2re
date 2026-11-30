@@ -138,9 +138,9 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		listAvailableBazaarItemsFn: func(context.Context) ([]eventplaza.BazaarItem, int, error) {
 			return []eventplaza.BazaarItem{item}, 1, nil
 		},
-		purchaseBazaarItemFn: func(context.Context, string, string, int) (eventplaza.BazaarPurchaseResult, error) {
+		purchaseBazaarItemFn: func(context.Context, string, string) (eventplaza.BazaarPurchaseResult, error) {
 			return eventplaza.BazaarPurchaseResult{
-				CharacterID: char.ID, Item: item, Quantity: 1, TotalPrice: item.Price, InventoryInstanceID: "inventory-1",
+				CharacterID: char.ID, Item: item, TotalPrice: item.Price, InventoryInstanceID: "inventory-1",
 			}, nil
 		},
 	}
