@@ -3,6 +3,7 @@ package timer
 import (
 	"context"
 	_ "embed"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,6 +35,58 @@ func WithClaim(ctx context.Context, claimCategory, claimToken string) context.Co
 		category: strings.TrimSpace(claimCategory),
 		token:    strings.TrimSpace(claimToken),
 	})
+}
+
+func (s *service) setLockWithClaim(ctx context.Context, claim claimSpec, key, targetID string, duration time.Duration, until time.Time) error {
+	if claim.token == "" {
+		return ErrEmptyToken
+	}
+	claimKey, err := timerKey(claim.category, targetID)
+	if err != nil {
+		return err
+	}
+	value := "1"
+	if !until.IsZero() {
+		value = strconv.FormatInt(until.Add(time.Millisecond-time.Nanosecond).UnixMilli(), 10)
+	}
+	if s.client != nil {
+		var secs int64
+		if duration > 0 {
+			secs = max(1, int64(duration.Seconds()))
+		}
+		args := []string{claim.token, strconv.FormatInt(secs, 10)}
+		if !until.IsZero() {
+			args = append(args, value)
+		}
+		result := setWithClaimScript.Exec(ctx, s.client, []string{claimKey, key}, args)
+		if valkey.IsValkeyNil(result.Error()) {
+			return ErrClaimLost
+		}
+		written, err := result.AsInt64()
+		if err != nil {
+			return err
+		}
+		if written != 1 {
+			return ErrClaimLost
+		}
+		return nil
+	}
+
+	s.memMu.Lock()
+	defer s.memMu.Unlock()
+	now := time.Now()
+	if claimEntry := s.memory[claimKey]; !claimEntry.active(now) || claimEntry.value != claim.token {
+		return ErrClaimLost
+	}
+	if current := s.memory[key]; !until.IsZero() && current.active(now) && wakeDeadline(current.value).After(until) {
+		return nil
+	}
+	var expiresAt time.Time
+	if duration > 0 {
+		expiresAt = now.Add(duration)
+	}
+	s.memory[key] = memTimerEntry{expiresAt: expiresAt, value: value}
+	return nil
 }
 
 func (s *service) ReleaseLockWithClaim(ctx context.Context, category, targetID, claimCategory, claimToken string) (bool, error) {

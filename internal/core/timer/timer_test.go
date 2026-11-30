@@ -222,8 +222,13 @@ func TestValkeyTimer_LockLifecycle(t *testing.T) {
 			return valkeytest.MakeOKResult()
 		case "EXISTS":
 			return valkeytest.MakeIntResult(1)
-		case "TTL":
-			return valkeytest.MakeIntResult(60)
+		case "PTTL":
+			if cmd.Commands()[1] != expectedKey {
+				t.Fatalf("unexpected PTTL command: %v", cmd.Commands())
+			}
+			return valkeytest.MakeIntResult(60000)
+		case "GET":
+			return valkeytest.MakeNilResult()
 		case "DEL":
 			return valkeytest.MakeOKResult()
 		default:
@@ -253,17 +258,11 @@ func TestValkeyTimer_LockLifecycle(t *testing.T) {
 	if err != nil || !locked {
 		t.Fatalf("expected locked=true, got %v, err=%v", locked, err)
 	}
-	if len(lastCmd) < 2 || lastCmd[0] != "EXISTS" || lastCmd[1] != expectedKey {
-		t.Fatalf("unexpected EXISTS command: %v", lastCmd)
-	}
 
 	// 4. GetRemainingLock -> 60s
 	rem, err := svc.GetRemainingLock(ctx, CategorySleep, charID)
 	if err != nil || rem != 60*time.Second {
 		t.Fatalf("expected 60s remaining, got %v, err=%v", rem, err)
-	}
-	if len(lastCmd) < 2 || lastCmd[0] != "TTL" || lastCmd[1] != expectedKey {
-		t.Fatalf("unexpected TTL command: %v", lastCmd)
 	}
 
 	// 5. ReleaseLock
@@ -284,7 +283,7 @@ func TestValkeyTimer_LockEdgeCases(t *testing.T) {
 		return valkeytest.MakeIntResult(0)
 	}))
 	svc := NewService(mockNotLocked)
-	locked, err := svc.IsLocked(ctx, CategorySleep, charID)
+	locked, err := svc.IsLocked(ctx, CategoryHouse, charID)
 	if err != nil || locked {
 		t.Fatalf("expected locked=false, got %v, err=%v", locked, err)
 	}
@@ -294,17 +293,20 @@ func TestValkeyTimer_LockEdgeCases(t *testing.T) {
 		return valkeytest.MakeIntResult(-2)
 	}))
 	svc = NewService(mockTTLLessThanZero)
-	rem, err := svc.GetRemainingLock(ctx, CategorySleep, charID)
+	rem, err := svc.GetRemainingLock(ctx, CategoryHouse, charID)
 	if err != nil || rem != 0 {
 		t.Fatalf("expected rem=0 for expired/missing key, got %v, err=%v", rem, err)
 	}
 
 	// Test GetRemainingLock ttl == 0
-	mockTTLZero := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
+	mockTTLZero := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		if cmd.Commands()[0] != "TTL" {
+			t.Fatalf("unexpected house timer command: %v", cmd.Commands())
+		}
 		return valkeytest.MakeIntResult(0)
 	}))
 	svc = NewService(mockTTLZero)
-	rem, err = svc.GetRemainingLock(ctx, CategorySleep, charID)
+	rem, err = svc.GetRemainingLock(ctx, CategoryHouse, charID)
 	if err != nil || rem != 0 {
 		t.Fatalf("expected rem=0 for ttl=0, got %v, err=%v", rem, err)
 	}

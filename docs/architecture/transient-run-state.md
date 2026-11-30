@@ -117,15 +117,12 @@ recovery to commands and surface it as `ErrDepartureRecovery`.
 Multi-instance room lease fencing remains tracked in
 [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
-**Casino inactivity** runs in the scheduled worker. Lobby and character-context
-reads leave the roster and index alone. The worker rechecks idleness under the
-room lock and completes any pending departure before using the remaining roster.
-An idle departure snapshot can supply the roster within the safety TTL without
-restoring admission. Sleep writes use absolute deadlines and preserve longer
-existing timers. Under the Home Wake claim, the pending-Wake marker is written
-before the timed lock, so timed sleep always leaves an explicit Wake to complete.
-A failed write leaves the roster for retry. Individual sleep writes can become
-visible before the sweep completes.
+**Casino inactivity** belongs to the scheduled worker. An idle departure
+snapshot can supply a roster without restoring admission. Each publication
+records the earliest valid Wake time under the Home Wake claim, so Home can
+enforce the deadline even if the timed lock fails to publish. A longer sleep
+still takes precedence. A failed sweep retains the roster for retry while
+published penalties remain in effect.
 
 <a id="gvg-round-retry-identity-target"></a>
 

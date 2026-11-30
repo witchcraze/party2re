@@ -33,8 +33,7 @@ func sleepIdleCasinoCharacter(ctx context.Context, timers timer.Service, charact
 	if !until.After(time.Now()) {
 		return nil
 	}
-	// Keep Wake pending even if extending sleep succeeds in Valkey but returns an error.
-	if err := timers.SetLock(timer.WithClaim(ctx, timer.CategoryWaking, token), timer.CategoryAsleep, characterID, 365*24*time.Hour); err != nil {
+	if err := timers.SetWakeDeadline(timer.WithClaim(ctx, timer.CategoryWaking, token), characterID, until); err != nil {
 		return err
 	}
 	return timers.ExtendLockUntil(ctx, timer.CategorySleep, characterID, until)

@@ -96,15 +96,15 @@ func TestQuery_ReadStateAndAvailability(t *testing.T) {
 			if !reflect.DeepEqual(got.AvailableActions, tc.wantActions) {
 				t.Fatalf("actions=%v, want %v", got.AvailableActions, tc.wantActions)
 			}
-			if !reflect.DeepEqual(readers.calls, []string{"character", "actions", "sleep", "asleep"}) {
-				t.Fatalf("state must be read once: %v", readers.calls)
+			if !reflect.DeepEqual(readers.calls, []string{"character", "actions", "asleep", "sleep"}) {
+				t.Fatalf("expected each read once, with the Wake marker before the deadline: %v", readers.calls)
 			}
 		})
 	}
 }
 
 func TestQuery_PropagatesReadErrors(t *testing.T) {
-	stages := []string{"character", "actions", "sleep", "asleep"}
+	stages := []string{"character", "actions", "asleep", "sleep"}
 	for i, stage := range stages {
 		t.Run(stage, func(t *testing.T) {
 			ctx := context.Background()
