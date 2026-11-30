@@ -61,6 +61,9 @@ func checkOpenAPIPayload(schemas map[string]any, schema map[string]any, value an
 	if !allowed {
 		return fmt.Errorf("got %s, want %v", kind, schema["type"])
 	}
+	if expected, ok := schema["const"]; ok && !reflect.DeepEqual(expected, value) {
+		return fmt.Errorf("value %v, want const %v", value, expected)
+	}
 	if choices, ok := schema["enum"].([]any); ok {
 		found := false
 		for _, choice := range choices {

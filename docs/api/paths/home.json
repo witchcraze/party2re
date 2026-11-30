@@ -75,6 +75,9 @@
           },
           "description": "Home character not found"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -88,6 +91,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [

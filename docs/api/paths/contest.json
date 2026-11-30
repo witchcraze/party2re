@@ -79,6 +79,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Unsupported Media Type"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal Server Error"
@@ -86,6 +89,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -120,6 +126,9 @@
           },
           "description": "Current contest entries retrieved successfully"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -127,6 +136,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [],
@@ -169,6 +181,9 @@
           },
           "description": "Contest legends retrieved successfully"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -176,6 +191,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [],
@@ -225,6 +243,9 @@
           },
           "description": "Past contest results retrieved successfully"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -232,6 +253,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [],
@@ -301,6 +325,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Unsupported Media Type"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -308,6 +335,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -336,6 +366,9 @@
           },
           "description": "Contest venue overview retrieved successfully"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "$ref": "#/components/responses/Error",
           "description": "Internal server error"
@@ -343,6 +376,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [],

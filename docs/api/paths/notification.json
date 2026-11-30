@@ -63,6 +63,9 @@
           },
           "description": "Forbidden - player does not own requested character or lacks permission"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -76,6 +79,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -126,6 +132,9 @@
           },
           "description": "Forbidden - player does not own requested character or lacks permission"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -139,6 +148,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -196,6 +208,9 @@
           },
           "description": "Forbidden - player does not own requested character or lacks permission"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -209,6 +224,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -274,6 +292,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Not Found"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -287,6 +308,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [
@@ -352,6 +376,9 @@
           "$ref": "#/components/responses/Error",
           "description": "Not Found"
         },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
         "500": {
           "content": {
             "application/json": {
@@ -365,6 +392,9 @@
         "501": {
           "$ref": "#/components/responses/Error",
           "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
       "security": [

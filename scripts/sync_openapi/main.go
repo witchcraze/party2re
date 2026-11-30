@@ -448,8 +448,14 @@ func generateBoilerplateOperation(route Route, module string) map[string]interfa
 		"403": map[string]interface{}{
 			"description": "Forbidden",
 		},
+		"429": map[string]interface{}{
+			"$ref": "#/components/responses/RateLimitExceeded",
+		},
 		"500": map[string]interface{}{
 			"description": "Internal server error",
+		},
+		"503": map[string]interface{}{
+			"$ref": "#/components/responses/ServiceUnavailable",
 		},
 	}
 
