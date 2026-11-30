@@ -91,6 +91,10 @@ type memTimerEntry struct {
 	value     string
 }
 
+func (e memTimerEntry) active(now time.Time) bool {
+	return e.value != "" && (e.expiresAt.IsZero() || now.Before(e.expiresAt))
+}
+
 type service struct {
 	client valkey.Client
 	memMu  sync.RWMutex
@@ -127,50 +131,7 @@ func (s *service) SetLock(ctx context.Context, category, targetID string, durati
 		return err
 	}
 	if claim, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
-		if claim.token == "" {
-			return ErrEmptyToken
-		}
-		claimK, err := timerKey(claim.category, targetID)
-		if err != nil {
-			return err
-		}
-		if s.client != nil {
-			var secs int64
-			if duration > 0 {
-				secs = int64(duration.Seconds())
-				if secs < 1 {
-					secs = 1
-				}
-			}
-			res := setWithClaimScript.Exec(ctx, s.client, []string{claimK, k}, []string{claim.token, strconv.FormatInt(secs, 10)})
-			if res.Error() != nil {
-				if valkey.IsValkeyNil(res.Error()) {
-					return ErrClaimLost
-				}
-				return res.Error()
-			}
-			n, err := res.AsInt64()
-			if err != nil {
-				return err
-			}
-			if n != 1 {
-				return ErrClaimLost
-			}
-			return nil
-		}
-
-		s.memMu.Lock()
-		defer s.memMu.Unlock()
-		exp, exists := s.memory[claimK]
-		if !exists || (!exp.expiresAt.IsZero() && time.Now().After(exp.expiresAt)) || exp.value != claim.token {
-			return ErrClaimLost
-		}
-		var expTime time.Time
-		if duration > 0 {
-			expTime = time.Now().Add(duration)
-		}
-		s.memory[k] = memTimerEntry{expiresAt: expTime, value: "1"}
-		return nil
+		return s.setLockWithClaim(ctx, claim, k, targetID, duration, time.Time{})
 	}
 	if s.client != nil {
 		if duration <= 0 {
@@ -292,6 +253,10 @@ func (s *service) IsLocked(ctx context.Context, category, targetID string) (bool
 	if err != nil {
 		return false, err
 	}
+	if strings.TrimSpace(category) == CategorySleep {
+		_, locked, err := s.sleepLockState(ctx, k, targetID)
+		return locked, err
+	}
 	if s.client != nil {
 		cmd := s.client.B().Exists().Key(k).Build()
 		count, err := s.client.Do(ctx, cmd).AsInt64()
@@ -317,6 +282,10 @@ func (s *service) GetRemainingLock(ctx context.Context, category, targetID strin
 	k, err := timerKey(category, targetID)
 	if err != nil {
 		return 0, err
+	}
+	if strings.TrimSpace(category) == CategorySleep {
+		remaining, _, err := s.sleepLockState(ctx, k, targetID)
+		return remaining, err
 	}
 	if s.client != nil {
 		cmd := s.client.B().Ttl().Key(k).Build()

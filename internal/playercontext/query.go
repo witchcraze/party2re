@@ -82,10 +82,7 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 	actions = slices.DeleteFunc(slices.Clone(actions), func(a scheduling.ScheduledAction) bool {
 		return a.State != scheduling.StatePending && a.State != scheduling.StateProcessing
 	})
-	remaining, err := s.timers.GetRemainingLock(ctx, timer.CategorySleep, charID)
-	if err != nil {
-		return Result{}, fmt.Errorf("load context sleep timer: %w", err)
-	}
+	// Read pending Wake before its deadline so a concurrent publication cannot show Wake early.
 	asleep := char.PendingWake
 	if !asleep && s.timers != nil {
 		locked, err := s.timers.IsLocked(ctx, timer.CategoryAsleep, charID)
@@ -93,6 +90,10 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 			return Result{}, fmt.Errorf("load context wake recovery: %w", err)
 		}
 		asleep = locked
+	}
+	remaining, err := s.timers.GetRemainingLock(ctx, timer.CategorySleep, charID)
+	if err != nil {
+		return Result{}, fmt.Errorf("load context sleep timer: %w", err)
 	}
 	var wait time.Duration
 	if s.waitWriter != nil {
