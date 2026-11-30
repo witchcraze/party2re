@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -713,5 +714,41 @@ func TestRunStoredDwarfBreadOnlyConsumes(t *testing.T) {
 	}
 	if mp := f.run(t, runID).Actor(c.ID).MP; mp >= 10 || len(stored.Items) != 0 {
 		t.Fatal("stored dwarf bread", mp, stored.Items)
+	}
+}
+
+// A summon on map15 draws from _data.cgi through the room command path
+// (_skill.cgi:9832–9861): zero draws pick appearance slot 0, PR-4, scaled
+// for a solo party by 1 + (1 − 2) × 0.05.
+func TestRunMap15SummonDrawsFromDataFile(t *testing.T) {
+	f := newRunFixture(t, 1)
+	ctx := context.Background()
+	map15 := testDungeon()
+	map15.ID = dungeon.NativeMap15ID
+	f.cfg.Dungeons = []dungeon.Dungeon{map15}
+	f.restart(t)
+	c := f.actors[0]
+	if _, err := f.cfg.JobAssetRunner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: c.ID, Grant: economy.ResourceGrant{ItemDefinitionID: "item-078", ItemQuantity: 1}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := f.svc.Enroll(ctx, c.PlayerID, "map15-"+c.ID, runhost.Admission{ActorID: c.ID, Name: "delve", StageID: map15.ID, Speed: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := entry.Command.RunID
+	f.send(t, runID, 0, "advance", "")
+	f.send(t, runID, 0, "north", "")
+	f.send(t, runID, 0, "tool", "")
+	var summoned []string
+	for _, a := range f.run(t, runID).Battle.Actors {
+		if strings.HasPrefix(a.RosterIdentity, "nm15-summon-private-") {
+			summoned = append(summoned, a.Name)
+			if a.HP != 142 { // int(150 × 0.95)
+				t.Fatal("summon scaling", a.HP)
+			}
+		}
+	}
+	if len(summoned) == 0 || summoned[0] != "PR-4 I" {
+		t.Fatal("summoned", summoned)
 	}
 }

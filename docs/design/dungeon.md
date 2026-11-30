@@ -131,12 +131,12 @@ Not yet implemented ([#2119](https://github.com/witchcraze/party2re/issues/2119)
 ### Enemy summons
 
 **Finding:** `_add_enemy` (`_skill.cgi:9832–9861`) does nothing on stages 13 and
-17. Stages 14–16 summon from their map's data file; map16's `__2` falls through
-to `_data.cgi` although its own events load `__data.cgi`. Every other stage
+17. Stages 14–16 summon from their `_data.cgi`, except map16's `_1` and `__1`
+(`__data.cgi`, `___data.cgi`), even where a floor's own events load another file:
+map15's main floor, `_1` and `_2` and map16's `__2` use `__data.cgi`. Every other stage
 summons from the Adventure stage file of its own number, not from the map's
-encounter pools. Summons stay gated where that file is not transcribed: map15's
-`_data.cgi` monsters ([#3157](https://github.com/witchcraze/party2re/issues/3157))
-and map16's `___data.cgi` ([#2943](https://github.com/witchcraze/party2re/issues/2943)).
+encounter pools. Summons on map16's `__1` stay gated until its `___data.cgi` is
+transcribed ([#2943](https://github.com/witchcraze/party2re/issues/2943)).
 
 ## Map events and restoration units
 

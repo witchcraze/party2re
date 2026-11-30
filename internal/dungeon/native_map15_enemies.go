@@ -48,6 +48,32 @@ var nm15Pool = EncounterPool{
 	Appears: []int{0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4},
 }
 
+// nm15SummonPool is _data.cgi's @monsters with @appears, which _add_enemy
+// summons from on every map15 floor (lib/_skill.cgi:9832–9861).
+var nm15SummonPool = EncounterPool{
+	Monsters: []DungeonMonster{
+		nm15Summon("private", "PR-4", 150, 150, 120, 46, 54, 20, 140, nm15Jobs("job-30", 999, "", 0), ""),
+		nm15Summon("roughneck", "RA-28", 300, 290, 110, 150, 98, 120, 680, nm15Jobs("job-81", 999, "job-50", 999), corebattle.TemporaryNullMagic),
+		nm15Summon("sky-slaughter", "SK-51", 260, 380, 50, 300, 122, 36, 300, nm15Jobs("job-502", 999, "job-52", 999), ""),
+		nm15Summon("assailant", "PO-45", 330, 280, 210, 130, 100, 100, 421, nm15Jobs("job-24", 999, "job-01", 999), ""),
+		nm15Summon("goost", "GA-67", 200, 420, 340, 310, 128, 77, 555, nm15Jobs("job-85", 999, "job-20", 999), corebattle.TemporaryReduceAttack),
+		nm15Summon("cyber-armor", "CB-40", 360, 300, 350, 90, 176, 124, 511, nm15Jobs("job-501", 0, "", 0), corebattle.TemporaryReflectAttack),
+		nm15Summon("grand-hazard", "GN-2000", 480, 400, 410, 200, 340, 340, 2000, nm15Jobs("job-501", 999, "", 0), corebattle.TemporaryReflectAttack),
+		nm15Summon("inferno", "IF-31", 380, 300, 240, 160, 300, 100, 400, nm15Jobs("job-54", 999, "job-84", 999), ""),
+		nm15Summon("blaze", "BZ-13", 380, 300, 240, 160, 300, 100, 400, nm15Jobs("job-54", 999, "job-47", 999), ""),
+	},
+	Appears: []int{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 6, 7, 8},
+}
+
+// nm15Summon is one _data.cgi monster; each holds item 208.
+func nm15Summon(id, name string, hp, at, df, ag, exp, gold, mp int, jobs corebattle.BattleJobs, tmp corebattle.TemporaryEffect) DungeonMonster {
+	return nm15Enemy("nm15-summon-"+id, name, hp, at, df, ag, exp, gold, corebattle.LifetimeActor{
+		Participant: corebattle.Participant{MP: mp, ItemDefinitionIDs: []string{"item-208"}},
+		Jobs:        jobs,
+		Temporary:   tmp,
+	})
+}
+
 // nm15Letter names one of identical roster members by its source suffix.
 func nm15Letter(m DungeonMonster, letter string) DungeonMonster {
 	m.ID, m.Name = m.ID+"-"+strings.ToLower(letter), m.Name+letter

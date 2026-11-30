@@ -196,7 +196,8 @@ func TestSummonPool(t *testing.T) {
 		{nativeMap13(), 1, true, true},
 		{nativeMap17(), 1, true, true},
 		{nativeMap14(), 1, false, false},
-		{nativeMap15(), 1, false, true},
+		{nativeMap15(), 1, false, false},
+		{nativeMap15(), 4, false, false},
 		{nativeMap16(), 3, false, false},
 		{nativeMap16(), 4, false, true},
 	} {
@@ -208,7 +209,42 @@ func TestSummonPool(t *testing.T) {
 	if pool, _ := summonPool(nativeMap16(), 3); pool.Monsters[0].ID != nm16MainPool.Monsters[0].ID {
 		t.Error("map16 __2 does not fall through to _data.cgi")
 	}
+	if pool, _ := summonPool(nativeMap15(), 2); pool.Monsters[0].ID == nm15Pool.Monsters[0].ID {
+		t.Error("map15 summons from __data.cgi instead of _data.cgi")
+	}
 	if pool, _ := summonPool(nativeMap0(), 1); pool.Monsters[0].ID != stagePool(0).Monsters[0].ID {
 		t.Error("map0 does not summon from stage 0")
+	}
+}
+
+// map15's summon pool is _data.cgi's @monsters and @appears (map/15/_data.cgi:70–231).
+func TestMap15SummonPoolVectors(t *testing.T) {
+	pool, _ := summonPool(nativeMap15(), 1)
+	if want := []int{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 6, 7, 8}; !slices.Equal(pool.Appears, want) || len(pool.Monsters) != 9 {
+		t.Fatal(pool.Appears, len(pool.Monsters))
+	}
+	for i, want := range []struct {
+		name                          string
+		hp, at, df, ag, exp, gold, mp int
+		job, old                      string
+		sp, oldSP                     int
+		tmp                           corebattle.TemporaryEffect
+	}{
+		{"PR-4", 150, 150, 120, 46, 54, 20, 140, "job-30", "starter", 999, 0, ""},
+		{"RA-28", 300, 290, 110, 150, 98, 120, 680, "job-81", "job-50", 999, 999, corebattle.TemporaryNullMagic},
+		{"SK-51", 260, 380, 50, 300, 122, 36, 300, "job-502", "job-52", 999, 999, ""},
+		{"PO-45", 330, 280, 210, 130, 100, 100, 421, "job-24", "job-01", 999, 999, ""},
+		{"GA-67", 200, 420, 340, 310, 128, 77, 555, "job-85", "job-20", 999, 999, corebattle.TemporaryReduceAttack},
+		{"CB-40", 360, 300, 350, 90, 176, 124, 511, "job-501", "starter", 0, 0, corebattle.TemporaryReflectAttack},
+		{"GN-2000", 480, 400, 410, 200, 340, 340, 2000, "job-501", "starter", 999, 0, corebattle.TemporaryReflectAttack},
+		{"IF-31", 380, 300, 240, 160, 300, 100, 400, "job-54", "job-84", 999, 999, ""},
+		{"BZ-13", 380, 300, 240, 160, 300, 100, 400, "job-54", "job-47", 999, 999, ""},
+	} {
+		a := pool.Monsters[i].payload()
+		got := []int{a.HP, a.Attack, a.Defense, a.Agility, a.ExperienceReward, a.GoldReward, a.MP, a.Jobs.SP, a.Jobs.OldSP}
+		if a.Name != want.name || !slices.Equal(got, []int{want.hp, want.at, want.df, want.ag, want.exp, want.gold, want.mp, want.sp, want.oldSP}) ||
+			a.Jobs.JobID != want.job || a.Jobs.OldJobID != want.old || a.Temporary != want.tmp || !slices.Equal(a.ItemDefinitionIDs, []string{"item-208"}) || a.CrystalReward != 0 {
+			t.Errorf("#%d %s: %+v %v %+v %q", i, a.Name, got, a.Jobs, a.ItemDefinitionIDs, a.Temporary)
+		}
 	}
 }
