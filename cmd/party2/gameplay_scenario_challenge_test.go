@@ -157,10 +157,14 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	if started.Result.Round != 0 || run == nil || run.RunID != runID || len(run.Actors) != 2 || !submittable(started.Context, "advance") {
 		t.Fatalf("lobby start resolved more than enrollment: %+v / %+v", started.Result, run)
 	}
+	if title := started.Context.Scene.Title; title != "怒羊牧場 Lv.0" {
+		t.Fatalf("enrolled leader title = %q, want 怒羊牧場 Lv.0", title)
+	}
 	// Observation and refresh never advance the run.
 	for range 2 {
-		if again := a.runContext(memberToken, member); again.Scene.Data.Run == nil || again.Scene.Data.Run.Version != started.Result.Version {
-			t.Fatalf("GET changed the run: %+v", again.Scene.Data.Run)
+		got := a.runContext(memberToken, member)
+		if run := got.Scene.Data.Run; run == nil || run.Version != started.Result.Version || run.Round != 0 || got.Scene.Title != "怒羊牧場 Lv.0" {
+			t.Fatalf("enrolled member title = %q, want 怒羊牧場 Lv.0 at version %d, run = %+v", got.Scene.Title, started.Result.Version, run)
 		}
 	}
 	// Only the leader takes the first すすむ (vs_challenge.cgi:38–40).
@@ -179,7 +183,14 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 		}
 		return out
 	}
-	advance(leaderToken, leader, "wave-1", 1)
+	first := advance(leaderToken, leader, "wave-1", 1)
+	if title := first.Context.Scene.Title; title != "怒羊牧場 Lv.1" {
+		t.Fatalf("advanced leader title = %q, want 怒羊牧場 Lv.1", title)
+	}
+	got := a.runContext(memberToken, member)
+	if run := got.Scene.Data.Run; run == nil || run.Version != first.Result.Version || run.Round != 1 || got.Scene.Title != "怒羊牧場 Lv.1" {
+		t.Fatalf("advanced member title = %q, want 怒羊牧場 Lv.1 at version %d, run = %+v", got.Scene.Title, first.Result.Version, run)
+	}
 	a.weakenWave(runID)
 	a.clearWave(runID, both)
 	// The record (0 on a fresh stage) is beaten on the next すすむ.

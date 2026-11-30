@@ -32,9 +32,13 @@ var activitySceneTitles = map[string]string{
 }
 
 func activitySceneTitle(kind string, data ActivitySceneData) string {
-	if kind == "adventure" && data.Run != nil && data.Run.PvP != nil {
-		match := data.Run.PvP
-		return fmt.Sprintf("%s(%d先勝) %d回戦目", match.RoomName, match.TargetWins, data.Run.Round)
+	if kind == "adventure" && data.Run != nil {
+		if match := data.Run.PvP; match != nil {
+			return fmt.Sprintf("%s(%d先勝) %d回戦目", match.RoomName, match.TargetWins, data.Run.Round)
+		}
+		if name := data.Run.challengeStageName; name != "" {
+			return fmt.Sprintf("%s Lv.%d", name, data.Run.Round)
+		}
 	}
 	if kind == "dungeon" && data.Dungeon != nil && data.Dungeon.FloorName != "" {
 		return data.Dungeon.FloorName
