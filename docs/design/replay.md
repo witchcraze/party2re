@@ -161,7 +161,7 @@ Only the following display fields enter a versioned structured scene:
 | Ordered member slots | Captured display name/color and clean-room appearance/effect keys. Hide a defeated member when its color differs from the capturing actor's, or it is a substitute; retain same-color fallen real members (`_battle.cgi:423`) |
 | HP display | Mask HP and max HP independently above 999, and preserve the displayed integer HP percentage. Hidden numeric values must be absent from the scene, not merely hidden by the client |
 | State display | Visible state/temporary/extended-state labels, displayed extended duration, and tension only when the original state display does not supersede it (`425–436`) |
-| Comment window | At most three newest non-whisper room entries in their displayed newest-first order: captured speaker, color, text and displayed date. Include real operation/NPC text where written; exclude addresses and private recipients/body |
+| Comment window | At most three newest non-whisper rows of the [quest-room log](../architecture/place-log.md#quest-rooms) after the operation's own rows, newest first: captured speaker, color, text and displayed date. Exclude addresses and private recipients/body |
 
 Escape text and resolve presentation keys through native allowed assets; never
 store/render arbitrary HTML, CSS or source asset URLs. Exclude raw HP behind masks,
