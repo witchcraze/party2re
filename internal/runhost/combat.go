@@ -228,7 +228,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 			frame.MemberOnlyIDs = append(frame.MemberOnlyIDs, a.ID)
 		}
 	}
-	ports := newRunPorts(frame, level, seals, r.Battle.Fields.Current(), rewards, true)
+	ports := newRunPorts(frame, level, seals, r.Battle.Fields.Current(), rewards, true, s.cfg.RNG)
 	ports.damage.GuaranteedHit = guaranteedHit
 	op := corebattle.NPCOperation{Damage: ports.damage, Defeat: ports.defeat, Field: corebattle.NamedFieldContext{DamageContext: ports.damage, Death: ports.defeat}, Assets: assets, ArithmeticDivisor: divisor}
 	saved := cloneBattle(r.Battle)

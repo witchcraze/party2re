@@ -140,7 +140,7 @@ func (s *Service) shareDefeats(ctx context.Context, exp *ActiveExpedition, reque
 // Dungeon never sets legacy $win, so a strong kill counts as a monster kill.
 func (s *Service) defeatFact(k *killerFacts, target corebattle.Participant, m DungeonMonster, habitat string, strength int, strong bool) battle.ExplicitDefeat {
 	dragonSet := k.gear != nil && k.gear.WeaponID == "weapon-36" && k.gear.ArmorID == "armor-39"
-	// The capture-status bonus needs explicit combat (#1865); the auto-resolved battle never captures.
+	// The batch resolver has no capture status; the run host's explicit combat applies the bonus.
 	chance := battle.CalculateTamePar(strong, k.jobID, k.held == "item-077", battle.IsMonsterBlessing(k.wish), dragonSet, false)
 	return battle.ExplicitDefeat{
 		Monster: battle.DefeatedMonsterRecord{

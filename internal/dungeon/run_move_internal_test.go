@@ -58,7 +58,7 @@ func adapterRun(d Dungeon, x, y int, hp ...[2]int) *Run {
 func eventFloors() Dungeon {
 	pool := EncounterPool{Monsters: []DungeonMonster{{ID: "m", Name: "M", HP: 10, Attack: 1}}}
 	first := gridFloor(Floor{Pools: []EncounterPool{pool}, Exits: map[byte]FloorExit{'D': {Variants: []int{2}}}, events: map[byte]mapEvent{
-		'T': {action: trapEvent{base: 50}}, 'M': {action: mistEvent{status: corebattle.StatusConfusion}}, 'C': {action: treasureEvent{}},
+		'T': {action: trapEvent{base: 50}}, 'M': {action: partyStatus{corebattle.StatusConfusion, mistEvent{}}}, 'C': {action: treasureEvent{}},
 	}}, []string{"STMCD"})
 	second := gridFloor(Floor{FloorNumber: 2, RoundLimit: 7}, []string{"SSSSS"})
 	return Dungeon{ID: "events", Name: "Events", RoundLimit: 20, Variants: []Floor{first, second}}
@@ -77,7 +77,8 @@ func TestRunMoveTrapHitsWholeParty(t *testing.T) {
 	}
 }
 
-// Mist confuses the living members and spawns its group into explicit combat.
+// Mist confuses all of @partys, fallen members included, and spawns its
+// group into explicit combat (map/3/1.cgi:27).
 func TestRunMoveMistSpawnsWithoutCombat(t *testing.T) {
 	d := eventFloors()
 	r := adapterRun(d, 1, 0, [2]int{100, 100}, [2]int{0, 100})
@@ -88,7 +89,7 @@ func TestRunMoveMistSpawnsWithoutCombat(t *testing.T) {
 	if len(r.Enemies) != 1 || r.Actor(r.Enemies[0]).HP <= 0 || r.Actor(r.Enemies[0]).TeamID != "enemies" {
 		t.Fatal("encounter", r.Enemies)
 	}
-	if r.Actor("a").Status != corebattle.StatusConfusion || r.Actor("b").Status != "" {
+	if r.Actor("a").Status != corebattle.StatusConfusion || r.Actor("b").Status != corebattle.StatusConfusion {
 		t.Fatal("ally status", r.Actor("a").Status, r.Actor("b").Status)
 	}
 	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
@@ -96,6 +97,30 @@ func TestRunMoveMistSpawnsWithoutCombat(t *testing.T) {
 	}
 	if err := s.move(context.Background(), r, "b", DirectionEast); !errors.Is(err, ErrActorFallen) {
 		t.Fatal(err)
+	}
+}
+
+// Map9's treasure and map10's stairs set the party's seal on all of @partys,
+// fallen members included, without an encounter; it lasts until the next
+// move's reset (map/9/1.cgi event_2, map/10/1.cgi event_F).
+func TestRunMoveEventStatusWithoutEncounter(t *testing.T) {
+	for _, c := range []struct {
+		d      Dungeon
+		x, y   int
+		dir    Direction
+		status corebattle.StatusEffect
+	}{
+		{nativeMap9(), 2, 1, DirectionEast, corebattle.StatusMagicSeal},
+		{nativeMap10(), 1, 1, DirectionNorth, corebattle.StatusPhysicalSeal},
+	} {
+		r := adapterRun(c.d, c.x, c.y, [2]int{100, 100}, [2]int{0, 100})
+		r.MapVariant = 1
+		if err := adapterService(c.d).move(context.Background(), r, "a", c.dir); err != nil {
+			t.Fatal(c.d.ID, err)
+		}
+		if len(r.Enemies) != 0 || r.Actor("a").Status != c.status || r.Actor("b").Status != c.status {
+			t.Fatal(c.d.ID, r.Enemies, r.Actor("a").Status, r.Actor("b").Status)
+		}
 	}
 }
 

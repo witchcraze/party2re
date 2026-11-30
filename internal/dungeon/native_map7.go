@@ -21,7 +21,7 @@ func nativeMap7Events(trapBase int) map[byte]mapEvent {
 	return map[byte]mapEvent{
 		'K': {action: keyEvent{}, flag: "DK"},
 		'D': {action: doorEvent{jobs: []string{"job-04", "job-25"}}, flag: "DK"},
-		'T': {action: mistEvent{status: corebattle.StatusParalyze}},
+		'T': {action: partyStatus{corebattle.StatusParalyze, mistEvent{}}},
 		't': {action: trapEvent{base: trapBase}},
 		'A': {action: bossEvent{}, perSymbol: true},
 		'b': {action: bossEvent{}, perSymbol: true},

@@ -20,11 +20,14 @@ type runPorts struct {
 	requesterID string
 }
 
-func newRunPorts(frame corebattle.TargetContext, level *int, seals *corebattle.WeaponSealTable, field string, rewards *corebattle.DefeatRewards, npc bool) runPorts {
+// field is the operation's field at load; a player's kill under fortress heals
+// the defeated member's side (_battle.cgi:282).
+func newRunPorts(frame corebattle.TargetContext, level *int, seals *corebattle.WeaponSealTable, field string, rewards *corebattle.DefeatRewards, npc bool, rng random.Generator) runPorts {
 	defeat := &corebattle.DefeatContext{
 		EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: frame, RequesterLevel: level, Seals: seals},
 		Rewards:               rewards,
 		FieldAtLoad:           field,
+		Fortress:              corebattle.FortressDefeat(rng),
 	}
 	effect := corebattle.EffectContext{TargetContext: frame, RequesterLevel: level, ActorNPC: npc}
 	return runPorts{

@@ -114,7 +114,7 @@ func (ev shipSiteEvent) apply(n *nativeStep) error {
 	if n.rng.Float64() >= 0.5 {
 		roster = nm14ChestGroup
 	}
-	n.fightRoster(roster, n.key, "")
+	n.fightRoster(roster, n.key)
 	return nil
 }
 

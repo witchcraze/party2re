@@ -45,9 +45,8 @@ func (f *nativeFixture) consume(t *testing.T, id string, keys ...string) {
 }
 
 func map17StateOf(t *testing.T, exp dungeon.ActiveExpedition) (st struct {
-	Under  int    `json:"under"`
-	Raised bool   `json:"raised"`
-	Field  string `json:"field"`
+	Under  int  `json:"under"`
+	Raised bool `json:"raised"`
 }) {
 	t.Helper()
 	if len(exp.MapState) > 0 {
@@ -163,7 +162,7 @@ func sealingGate(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
 		t.Fatalf("b: event %s err=%v", res.EventType, err)
 	}
 	sealed := f.reload(t, id)
-	if st := map17StateOf(t, sealed); st.Field != "den" || !slices.Contains(sealed.ConsumedEvents, "b") || sealed.PosY != 13 {
+	if !slices.Contains(sealed.ConsumedEvents, "b") || sealed.PosY != 13 {
 		t.Fatalf("b state %s consumed %v y %d", sealed.MapState, sealed.ConsumedEvents, sealed.PosY)
 	}
 	f.rejectStaleMap14Step(t, id, before, sealed)

@@ -181,19 +181,19 @@ var nm10Bosses = [3][]DungeonMonster{
 	},
 }
 
-// Every event seals the party's attacks before its once guard, so a sealed
-// party meets every encounter here. F also seals; native has no encounter to
-// carry that to.
+// Every event, the stairs F included, seals the party's attacks before its
+// once guard.
 func nativeMap10Events() map[byte]mapEvent {
-	seal := corebattle.StatusPhysicalSeal
+	seal := func(ev nativeEvent) nativeEvent { return partyStatus{corebattle.StatusPhysicalSeal, ev} }
 	return map[byte]mapEvent{
-		'0': {action: spawnEvent{status: seal}},
-		'A': {action: bossEvent{status: seal}, perSymbol: true},
-		'B': {action: bossEvent{status: seal}, perSymbol: true},
-		'C': {action: bossEvent{status: seal}, perSymbol: true},
-		'2': {action: treasureEvent{}, perSymbol: true},
-		'3': {action: treasureEvent{}, perSymbol: true},
-		'4': {action: treasureEvent{}, perSymbol: true},
+		'0': {action: seal(spawnEvent{})},
+		'F': {action: seal(passageEvent{})},
+		'A': {action: seal(bossEvent{}), perSymbol: true},
+		'B': {action: seal(bossEvent{}), perSymbol: true},
+		'C': {action: seal(bossEvent{}), perSymbol: true},
+		'2': {action: seal(treasureEvent{}), perSymbol: true},
+		'3': {action: seal(treasureEvent{}), perSymbol: true},
+		'4': {action: seal(treasureEvent{}), perSymbol: true},
 	}
 }
 

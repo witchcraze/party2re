@@ -108,27 +108,38 @@ type hiddenEvent struct{ key byte }
 
 func (hiddenEvent) apply(*nativeStep) error { return nil }
 
-type spawnEvent struct{ status corebattle.StatusEffect }
+type spawnEvent struct{}
 
-func (ev spawnEvent) apply(n *nativeStep) error {
+func (spawnEvent) apply(n *nativeStep) error {
 	if 2*n.rng.Float64() <= 1 {
 		if pool := n.encounterPool(); len(pool.Monsters) > 0 {
-			n.fightGroup(pool, "", ev.status)
+			n.fightGroup(pool, "")
 		}
 	}
 	return nil
 }
 
-type mistEvent struct{ status corebattle.StatusEffect }
+// mistEvent always spawns (event_T's _add_monster); its status is a partyStatus.
+type mistEvent struct{}
 
-func (ev mistEvent) apply(n *nativeStep) error {
-	n.fightGroup(n.encounterPool(), "", ev.status)
+func (mistEvent) apply(n *nativeStep) error {
+	n.fightGroup(n.encounterPool(), "")
 	return nil
 }
 
-type bossEvent struct {
+// partyStatus sets the party's status before its event runs, spawn or not.
+type partyStatus struct {
 	status corebattle.StatusEffect
-	pools  []EncounterPool
+	nativeEvent
+}
+
+func (ev partyStatus) apply(n *nativeStep) error {
+	n.status = ev.status
+	return ev.nativeEvent.apply(n)
+}
+
+type bossEvent struct {
+	pools []EncounterPool
 }
 
 func (ev bossEvent) apply(n *nativeStep) error {
@@ -136,7 +147,7 @@ func (ev bossEvent) apply(n *nativeStep) error {
 		return nil
 	}
 	if roster, ok := n.floor.Bosses[n.cell]; ok {
-		n.fightRoster(roster, n.key, ev.status)
+		n.fightRoster(roster, n.key)
 		return nil
 	}
 	var pool EncounterPool
@@ -146,7 +157,7 @@ func (ev bossEvent) apply(n *nativeStep) error {
 		pool = n.encounterPool()
 	}
 	if len(pool.Bosses) > 0 {
-		n.fightRoster(pool.Bosses, n.key, ev.status)
+		n.fightRoster(pool.Bosses, n.key)
 	}
 	return nil
 }
@@ -275,7 +286,7 @@ func (o monsterOutcome) apply(n *nativeStep) error {
 	if len(o.monsters) == 0 {
 		pool = n.encounterPool()
 	}
-	n.fightGroup(pool, n.key, "")
+	n.fightGroup(pool, n.key)
 	return nil
 }
 
@@ -288,7 +299,7 @@ func (o bossOutcome) apply(n *nativeStep) error {
 	if len(roster) == 0 {
 		roster = n.encounterPool().Bosses
 	}
-	n.fightRoster(roster, n.key, "")
+	n.fightRoster(roster, n.key)
 	return nil
 }
 

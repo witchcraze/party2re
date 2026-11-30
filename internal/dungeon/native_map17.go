@@ -24,8 +24,6 @@ type map17State struct {
 	Under int `json:"under,omitempty"`
 	// Raised records that the switch walls (9) stand.
 	Raised bool `json:"raised,omitempty"`
-	// shortcut: the batch resolver has no named fields; explicit combat (#1865) applies it.
-	Field string `json:"field,omitempty"`
 }
 
 func decodeMap17(raw json.RawMessage) (map17State, error) {
@@ -64,7 +62,7 @@ func (nm17Spawn) apply(n *nativeStep) error {
 	if slices.Contains(n.exp.ConsumedEvents, "b") {
 		pool = nm17Inner
 	}
-	n.fightGroup(pool, "", "")
+	n.fightGroup(pool, "")
 	return nil
 }
 
@@ -115,16 +113,10 @@ func (nm17Gate) wallShown(exp *ActiveExpedition) (bool, error) {
 type nm17Seal struct{}
 
 func (nm17Seal) apply(n *nativeStep) error {
-	if n.consumed {
-		return nil
+	if !n.consumed {
+		n.defaultField = "den"
+		n.step.EventKey = n.key
 	}
-	st, err := decodeMap17(n.exp.MapState)
-	if err != nil {
-		return err
-	}
-	st.Field = "den"
-	n.step.EventKey = n.key
-	n.step.MapState = st.encode()
 	return nil
 }
 
@@ -216,7 +208,7 @@ func (ev nm17Ambush) apply(n *nativeStep) error {
 	if ev.odds*n.rng.Float64() < 1 {
 		partyTrap(&n.step, n.exp, n.leader.ID, 100, n.rng)
 	}
-	n.fightRoster([]DungeonMonster{ev.boss}, "", "")
+	n.fightRoster([]DungeonMonster{ev.boss}, "")
 	return nil
 }
 
@@ -268,7 +260,7 @@ func (nm17Ascent) apply(n *nativeStep) error {
 	}
 	n.step.MapVariant = 5
 	n.step.RoundLimit = n.dungeon.limitOf(n.dungeon.Variants[4])
-	n.fightRoster([]DungeonMonster{nm17Necro}, "", "")
+	n.fightRoster([]DungeonMonster{nm17Necro}, "")
 	return nil
 }
 

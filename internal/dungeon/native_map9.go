@@ -100,20 +100,19 @@ var nm9Boss = []DungeonMonster{
 	},
 }
 
-// Every event seals the party's magic before its once guard, so a sealed
-// party meets every encounter here. B and C load one of stages 8–12
-// (int(rand(5) + 8)) for their boss; A uses _data.cgi's.
+// Every event seals the party's magic before its once guard. B and C load
+// one of stages 8–12 (int(rand(5) + 8)) for their boss; A uses _data.cgi's.
 func nativeMap9Events() map[byte]mapEvent {
-	seal := corebattle.StatusMagicSeal
+	seal := func(ev nativeEvent) nativeEvent { return partyStatus{corebattle.StatusMagicSeal, ev} }
 	stageBosses := stagePools(8, 12)
 	return map[byte]mapEvent{
-		'0': {action: spawnEvent{status: seal}},
-		'A': {action: bossEvent{status: seal}, perSymbol: true},
-		'B': {action: bossEvent{status: seal, pools: stageBosses}, perSymbol: true},
-		'C': {action: bossEvent{status: seal, pools: stageBosses}, perSymbol: true},
-		'2': {action: treasureEvent{}, perSymbol: true},
-		'3': {action: treasureEvent{}, perSymbol: true},
-		'4': {action: treasureEvent{}, perSymbol: true},
+		'0': {action: seal(spawnEvent{})},
+		'A': {action: seal(bossEvent{}), perSymbol: true},
+		'B': {action: seal(bossEvent{pools: stageBosses}), perSymbol: true},
+		'C': {action: seal(bossEvent{pools: stageBosses}), perSymbol: true},
+		'2': {action: seal(treasureEvent{}), perSymbol: true},
+		'3': {action: seal(treasureEvent{}), perSymbol: true},
+		'4': {action: seal(treasureEvent{}), perSymbol: true},
 	}
 }
 

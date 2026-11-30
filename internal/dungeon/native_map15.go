@@ -25,8 +25,6 @@ type map15State struct {
 	Killed string `json:"killed,omitempty"`
 	// SouthOpen records that _2's walls opened.
 	SouthOpen bool `json:"south_open,omitempty"`
-	// shortcut: the batch resolver has no named fields; explicit combat (#1865) applies it.
-	Field string `json:"field,omitempty"`
 }
 
 func (st map15State) drew(outcome int) bool { return slices.Contains(st.Outcomes, outcome) }
@@ -147,12 +145,7 @@ func (ev fortressBoss) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	st, err := decodeMap15(n.exp.MapState)
-	if err != nil {
-		return err
-	}
-	st.Field = "fortress"
-	n.step.MapState = st.encode()
+	n.defaultField = "fortress"
 	return fixedBoss(ev.roster...).apply(n)
 }
 
