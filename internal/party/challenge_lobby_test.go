@@ -11,8 +11,9 @@ import (
 var errStageGate = errors.New("stage gate")
 
 type fakeChallengeStages struct {
-	gate  error
-	calls []string
+	gate      error
+	recordErr error
+	calls     []string
 }
 
 func (f *fakeChallengeStages) FindChallengeStage(id string) (ChallengeStage, error) {
@@ -29,6 +30,10 @@ func (f *fakeChallengeStages) AdmitChallengeMember(id string, c corecharacter.Ch
 	}
 	f.calls = append(f.calls, id+"/"+c.ID+"/"+role)
 	return f.gate
+}
+
+func (f *fakeChallengeStages) ChallengeRecord(context.Context, string) (int, error) {
+	return 0, f.recordErr
 }
 
 func TestChallengeLobbyFixesStageFactsAndGatesMembers(t *testing.T) {
@@ -107,5 +112,19 @@ func TestChallengeLobbyNeedsTheStageCatalog(t *testing.T) {
 	}
 	if _, err := svc.CreateParty(context.Background(), "lead", CreatePartyRequest{Name: "Trial", Kind: "arena", StageID: "forest", Speed: 3}); !errors.Is(err, ErrStageNotFound) {
 		t.Fatalf("unknown kind: %v", err)
+	}
+}
+
+func TestChallengeLobbyRecordReadFailureLeavesNoLobby(t *testing.T) {
+	readErr := errors.New("record unavailable")
+	svc, repo, chars, _ := setupTestService(t, WithChallengeStages(&fakeChallengeStages{recordErr: readErr}))
+	chars.chars["lead"] = corecharacter.Character{ID: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 200}}
+	ctx := context.Background()
+	_, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Trial", Kind: KindChallenge, StageID: "3", Speed: 3})
+	if !errors.Is(err, readErr) || len(repo.parties) != 0 {
+		t.Fatalf("lobby publication after failed record read: parties=%v err=%v", repo.parties, err)
+	}
+	if _, _, err := svc.GetActiveParty(ctx, "lead"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("leader membership after failed record read: %v", err)
 	}
 }

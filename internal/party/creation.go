@@ -118,10 +118,16 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 				return err
 			}
 		}
+		var challengeRecord *int
 		if req.Kind == KindChallenge {
 			if err := s.challengeStages.AdmitChallengeMember(stage.ID, leaderChar, true); err != nil {
 				return err
 			}
+			record, err := s.challengeStages.ChallengeRecord(txCtx, stage.ID)
+			if err != nil {
+				return err
+			}
+			challengeRecord = &record
 		}
 
 		battleActor, err := s.buildBattleActor(txCtx, leaderChar.ID)
@@ -157,6 +163,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			Status:            StatusRecruiting,
 			CreatedAt:         now,
 			UpdatedAt:         now,
+			challengeRecord:   challengeRecord,
 		}
 		createdMember = Member{
 			PartyID:       partyID,

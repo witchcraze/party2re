@@ -96,6 +96,8 @@ type Admission struct {
 	// shown on the public quest list.
 	MaxMembers int    `json:"max_members,omitempty"`
 	NeedJoin   string `json:"need_join,omitempty"`
+	// ChallengeRecord distinguishes a saved zero from lobbies created before record capture.
+	ChallengeRecord *int `json:"challenge_record,omitempty"`
 }
 
 type Earnings struct {

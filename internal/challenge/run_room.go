@@ -84,16 +84,16 @@ func (tier ChallengeTier) Admit(c corecharacter.Character, creator bool) error {
 	return nil
 }
 
-// Open reads the world record the room must beat (get_max_round, quest.cgi:732).
+// Open starts with the record captured at room creation (quest.cgi:732–740).
 func (room stageRoom) Open(ctx context.Context, r *Run) (func(context.Context) error, error) {
-	hof, err := room.s.cfg.HallOfFame.GetHallOfFame(ctx, r.Admission.StageID)
-	if err != nil {
-		return nil, err
+	if record := r.Admission.ChallengeRecord; record != nil {
+		r.Record = *record
+		return nil, nil
 	}
-	if hof != nil {
-		r.Record = hof.HighestRound
-	}
-	return nil, nil
+	// Solo rooms and pre-upgrade lobbies capture the record at enrollment.
+	var err error
+	r.Record, err = ReadStageRecord(ctx, room.s.cfg.HallOfFame, r.Admission.StageID)
+	return nil, err
 }
 
 func (stageRoom) Actions() []string { return []string{"advance"} }
