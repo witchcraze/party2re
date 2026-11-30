@@ -9028,6 +9028,11 @@
           "success": {
             "const": true
           },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The requested ActionID; its allOf condition selects the result schema."
+          },
           "result": {},
           "context": {
             "oneOf": [
@@ -9045,10 +9050,55 @@
         },
         "required": [
           "success",
+          "action",
           "result",
           "context"
         ],
         "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "player_inspect"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PlayerInspection"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "rescue_request"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RescueRescueRecord"
+                }
+              }
+            }
+          }
+        ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only."
       },
       "CharacterActionFailure": {
@@ -15638,7 +15688,7 @@
         "additionalProperties": false
       },
       "RescueRescueRecord": {
-        "description": "Gateway rescue_request result in CharacterActionSuccess.result: id, character_id, reason, penalty_seconds and created_at, including idle/no-op results. A failed context refresh preserves the result; recover with GET only.",
+        "description": "The character's existing rescue record, also returned for idle/no-op requests.",
         "properties": {
           "character_id": {
             "type": "string"

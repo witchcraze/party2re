@@ -2,6 +2,7 @@ package playercontext_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -115,20 +116,29 @@ func resolveSchema(spec *openAPISpec, s openAPISchema) (openAPISchema, error) {
 	return s, nil
 }
 
+// actionDiscriminator returns the ActionID a Gateway allOf condition selects.
+func actionDiscriminator(spec *openAPISpec, condition openAPISchema) (string, error) {
+	if condition.If == nil {
+		return "", errors.New("malformed action discriminator")
+	}
+	selector, err := resolveSchema(spec, *condition.If)
+	if err != nil {
+		return "", err
+	}
+	var id string
+	if selector.Type != "object" || len(selector.Properties) != 1 || len(selector.Required) != 1 || selector.Required[0] != "action" || json.Unmarshal(selector.Properties["action"].Const, &id) != nil || !actionIDPattern.MatchString(id) {
+		return "", errors.New("malformed action discriminator")
+	}
+	return id, nil
+}
+
 // gatewayParams selects one documented action condition, never the shared envelope.
 func gatewayParams(act playercontext.ActionDefinition, spec *openAPISpec, envelope openAPISchema) (openAPISchema, error) {
 	var matches []openAPISchema
 	for i, condition := range envelope.AllOf {
-		if condition.If == nil {
-			return openAPISchema{}, fmt.Errorf("condition %d: malformed action discriminator", i)
-		}
-		selector, err := resolveSchema(spec, *condition.If)
+		id, err := actionDiscriminator(spec, condition)
 		if err != nil {
-			return openAPISchema{}, err
-		}
-		var id string
-		if selector.Type != "object" || len(selector.Properties) != 1 || len(selector.Required) != 1 || selector.Required[0] != "action" || json.Unmarshal(selector.Properties["action"].Const, &id) != nil || !actionIDPattern.MatchString(id) {
-			return openAPISchema{}, fmt.Errorf("condition %d: malformed action discriminator", i)
+			return openAPISchema{}, fmt.Errorf("condition %d: %w", i, err)
 		}
 		if id == act.ID {
 			matches = append(matches, condition)

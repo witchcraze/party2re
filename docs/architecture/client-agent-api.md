@@ -554,16 +554,17 @@ unconnected commands or unconfigured services return `501
 ACTION_NOT_IMPLEMENTED`. These failures perform no command and expose no
 context.
 
-Catalog entries migrated to `executeCharacterAction` validate against their own
-`CharacterActionRequest.allOf` condition in OpenAPI, selected by
-`if.properties.action.const` with `action` required. Each ActionID must have
-exactly one condition whose `then.properties.params` resolves to a strict object
-schema without actor identity inputs. Its required fields must match the catalog;
-`then` requires the params envelope exactly when those fields are nonempty.
-Home sleep permits optional `target_home_id`; Home wake and Depot expansion
-permit only omitted params or an empty object.
-The catalog drift check rejects missing, duplicate, malformed or unresolved
-contracts even for no-input commands.
+Each `executeCharacterAction` command has exactly one `CharacterActionRequest.allOf`
+condition for its params and one `CharacterActionSuccess.allOf` condition for its
+result, both selected by `if.properties.action.const`. Params are strict objects
+without actor identity inputs, with the catalog's required fields; results
+reference a named schema. Successful responses echo `action`, so standard JSON
+Schema tooling selects the result schema without vendor extensions (approved in
+[#2838](https://github.com/witchcraze/party2re/issues/2838)). The
+[request](../../internal/playercontext/catalog_lint_test.go) and
+[result](../../internal/playercontext/catalog_result_lint_test.go) drift checks
+enforce this; a command whose result schema is not yet written is described in
+the operation's 200 description.
 Unmigrated entries retain their REST-operation checks. Removing a replaced REST
 operation therefore does not remove its migrated command's validation; route
 retirement still requires the tracked replacement verification.
@@ -593,7 +594,7 @@ Feature commands send explicit targets: instance IDs from the observation, recip
 
 `result` preserves the existing operation's structured result and transport-owned
 presentation. A non-null `context` uses exactly the shared `PlayerContextResponse`
-defined in section 2, including all four slots and non-null arrays. Refresh is an uncached
+defined in section 2. Refresh is an uncached
 read after execution, not part of the mutation transaction. Recheck ownership
 before returning context; failed reads, enrichment or ownership checks never
 return partial observations.

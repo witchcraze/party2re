@@ -67,14 +67,11 @@ func TestOpenAPIRescueRetirementKeepsGateway(t *testing.T) {
 			t.Errorf("required route missing: %s %s", route.method, route.path)
 		}
 	}
-	var result struct {
-		Required    []string
-		Description string
-	}
+	var result struct{ Required []string }
 	if err := json.Unmarshal(spec.Components.Schemas["RescueRescueRecord"], &result); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(result.Required, []string{"id", "character_id", "reason", "penalty_seconds", "created_at"}) || !strings.Contains(result.Description, "rescue_request") {
+	if !reflect.DeepEqual(result.Required, []string{"id", "character_id", "reason", "penalty_seconds", "created_at"}) {
 		t.Fatalf("missing Gateway RescueRecord contract: %+v", result)
 	}
 }

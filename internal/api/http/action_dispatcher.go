@@ -119,6 +119,7 @@ type actionFailureResponse struct {
 
 type actionSuccessResponse struct {
 	Success      bool                   `json:"success"`
+	Action       string                 `json:"action"` // selects the result schema in CharacterActionSuccess
 	Result       any                    `json:"result"`
 	Context      *PlayerContextResponse `json:"context"`
 	ContextError *ErrorDetail           `json:"context_error,omitempty"`
@@ -222,7 +223,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			if result != nil {
-				h.writeActionSuccess(w, r, player.ID, char.ID, result)
+				h.writeActionSuccess(w, r, player.ID, char.ID, req.Action, result)
 				return
 			}
 		}
@@ -312,7 +313,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				h.appendNPCLog(r.Context(), current, row, name, reply, "")
 			}
 		}
-		h.writeActionSuccess(w, r, player.ID, char.ID, result)
+		h.writeActionSuccess(w, r, player.ID, char.ID, req.Action, result)
 	})
 }
 
@@ -336,9 +337,9 @@ func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, p
 	writeJSON(w, status, actionRejectionResponse{actionFailureResponse: actionFailureResponse{Error: detail}, Context: observation, ContextError: refreshError})
 }
 
-func (h *Handler) writeActionSuccess(w http.ResponseWriter, r *http.Request, playerID, charID string, result any) {
+func (h *Handler) writeActionSuccess(w http.ResponseWriter, r *http.Request, playerID, charID, action string, result any) {
 	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID)
-	writeJSON(w, http.StatusOK, actionSuccessResponse{Success: true, Result: result, Context: observation, ContextError: refreshError})
+	writeJSON(w, http.StatusOK, actionSuccessResponse{Success: true, Action: action, Result: result, Context: observation, ContextError: refreshError})
 }
 
 func (h *Handler) refreshActionContext(ctx context.Context, playerID, charID string) (*PlayerContextResponse, *ErrorDetail) {
