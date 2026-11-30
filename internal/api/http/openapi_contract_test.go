@@ -285,6 +285,16 @@ func TestOpenAPIPayloadMinLengthCountsCharacters(t *testing.T) {
 	}
 }
 
+func TestOpenAPIPayloadConst(t *testing.T) {
+	schema := map[string]any{"type": "string", "const": "MAINTENANCE_MODE"}
+	if err := checkOpenAPIPayload(nil, schema, "MAINTENANCE_MODE"); err != nil {
+		t.Errorf("matching const rejected: %v", err)
+	}
+	if checkOpenAPIPayload(nil, schema, "RATE_LIMITED") == nil {
+		t.Error("schema accepted a value other than its const")
+	}
+}
+
 type denyAllLimiter struct{}
 
 func (denyAllLimiter) Allow(context.Context, string, int64, time.Duration) (ratelimit.Result, error) {
@@ -310,12 +320,13 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 	for _, tc := range []struct {
 		status   int
 		response string
+		headers  []string
 		option   gamehttp.Option
 	}{
-		{http.StatusTooManyRequests, "RateLimitExceeded", gamehttp.WithRateLimiter(denyAllLimiter{}, gamehttp.RateLimitConfig{
+		{http.StatusTooManyRequests, "RateLimitExceeded", []string{"Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"}, gamehttp.WithRateLimiter(denyAllLimiter{}, gamehttp.RateLimitConfig{
 			PublicLimit: 1, PublicWindow: time.Minute, GeneralLimit: 1, GeneralWindow: time.Minute,
 		})},
-		{http.StatusServiceUnavailable, "ServiceUnavailable", gamehttp.WithMaintenance(&stubMaintenanceService{
+		{http.StatusServiceUnavailable, "ServiceUnavailable", []string{"Retry-After"}, gamehttp.WithMaintenance(&stubMaintenanceService{
 			status: maintenance.Status{Enabled: true}, isEnable: true,
 		})},
 	} {
@@ -327,6 +338,12 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 			router := h.Router()
 			shared := root.Components.Responses[tc.response]
 			status := strconv.Itoa(tc.status)
+			declaredHeaders, _ := shared["headers"].(map[string]any)
+			for _, name := range tc.headers {
+				if header, _ := declaredHeaders[name].(map[string]any); header["required"] != true {
+					t.Errorf("%s must declare required header %s", tc.response, name)
+				}
+			}
 			for path, operations := range root.Paths {
 				for method, operation := range operations {
 					label := strings.ToUpper(method) + " " + path
@@ -357,7 +374,7 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 					if err := checkOpenAPIPayload(root.Components.Schemas, schema, payload); err != nil {
 						t.Errorf("%s %s body: %v", label, status, err)
 					}
-					for name, raw := range shared["headers"].(map[string]any) {
+					for name, raw := range declaredHeaders {
 						value := rec.Header().Get(name)
 						headerSchema := raw.(map[string]any)["schema"].(map[string]any)
 						if err := checkOpenAPIPayload(root.Components.Schemas, headerSchema, json.Number(value)); value == "" || err != nil {
