@@ -28,6 +28,9 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 	if cmbt.normal != nil {
 		soc.worker.RegisterReconciler("normal_run_idle_sweep", cmbt.normal.SweepIdle)
 	}
+	if cmbt.challenge != nil {
+		soc.worker.RegisterReconciler("challenge_run_idle_sweep", cmbt.challenge.SweepIdle)
+	}
 	if cmbt.boss != nil {
 		soc.worker.RegisterReconciler("boss_run_idle_sweep", cmbt.boss.SweepIdle)
 	}
