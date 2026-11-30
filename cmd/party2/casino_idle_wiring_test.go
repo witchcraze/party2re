@@ -113,12 +113,12 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	}
 }
 
-type casinoIdleTimerFault struct {
+type valkeyCommandFault struct {
 	valkeygo.Client
 	before func(context.Context, []string) error
 }
 
-func (c *casinoIdleTimerFault) Do(ctx context.Context, cmd valkeygo.Completed) valkeygo.ValkeyResult {
+func (c *valkeyCommandFault) Do(ctx context.Context, cmd valkeygo.Completed) valkeygo.ValkeyResult {
 	if c.before != nil {
 		if err := c.before(ctx, cmd.Commands()); err != nil {
 			return valkeygo.NewErrorResult(err)
@@ -128,7 +128,7 @@ func (c *casinoIdleTimerFault) Do(ctx context.Context, cmd valkeygo.Completed) v
 }
 
 func TestCasinoIdleSleepKeepsWakeOnPartialTimerFailure(t *testing.T) {
-	client := &casinoIdleTimerFault{Client: testutil.OpenValkey(t)}
+	client := &valkeyCommandFault{Client: testutil.OpenValkey(t)}
 	f := newHookWiringFixture(t, client)
 	ctx, actor := t.Context(), f.char.ID
 	sleepKey := timer.PrefixTimer + timer.CategorySleep + ":" + actor
