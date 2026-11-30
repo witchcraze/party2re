@@ -340,11 +340,8 @@ func TestNativeMap15_FinalFloor(t *testing.T) {
 	north(dungeon.EventMove) // (2,3)
 	f.setVitality(t, "final", "final", 1_000_000, 900)
 	boss := north(dungeon.EventBoss)
-	var st struct {
-		Field string `json:"field"`
-	}
-	if err := json.Unmarshal(boss.MapState, &st); err != nil || st.Field != "fortress" || !slices.Equal(monsterIDs(boss.Encounter.Monsters), []string{"nm15-triangle-shield-a", "nm15-core", "nm15-triangle-shield-b"}) {
-		t.Fatalf("X state %s encounter %+v err=%v", boss.MapState, boss.Encounter, err)
+	if !slices.Equal(monsterIDs(boss.Encounter.Monsters), []string{"nm15-triangle-shield-a", "nm15-core", "nm15-triangle-shield-b"}) {
+		t.Fatalf("X encounter %+v", boss.Encounter)
 	}
 	boss.Encounter = nil
 	if err := f.store.SaveActiveExpedition(ctx, boss); err != nil {
@@ -477,7 +474,7 @@ func southBranch(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
 	}
 	step(dungeon.DirectionNorth, nil, dungeon.EventMove)
 	y := step(dungeon.DirectionWest, nil, dungeon.EventBoss)
-	if flags(y) != (map15TestState{Killed: "k", SouthOpen: true, Field: "fortress"}) || !slices.Equal(monsterIDs(y.Encounter.Monsters), []string{"nm15-triangle-shield-2-a", "nm15-devil-panzer", "nm15-triangle-shield-2-b"}) {
+	if flags(y) != (map15TestState{Killed: "k", SouthOpen: true}) || !slices.Equal(monsterIDs(y.Encounter.Monsters), []string{"nm15-triangle-shield-2-a", "nm15-devil-panzer", "nm15-triangle-shield-2-b"}) {
 		t.Fatalf("Y: flags %+v encounter %+v", flags(y), y.Encounter)
 	}
 	clear(y)
@@ -513,7 +510,6 @@ func TestNativeMap15_FirstCrossBossDraws(t *testing.T) {
 type map15TestState struct {
 	Killed    string `json:"killed"`
 	SouthOpen bool   `json:"south_open"`
-	Field     string `json:"field"`
 }
 
 func map15StateOf(t *testing.T, exp dungeon.ActiveExpedition) map15TestState {
@@ -636,9 +632,8 @@ func legacyFlagSnapshots(t *testing.T, store dungeon.ActiveExpeditionStore, id s
 		t.Fatalf("Y move %+v err=%v", res, err)
 	}
 	afterY := f.reload(t, id)
-	if strings.Contains(string(afterY.MapState), `"flags"`) ||
-		map15StateOf(t, afterY) != (map15TestState{Killed: "j", SouthOpen: true, Field: "fortress"}) ||
-		!slices.Equal(map15OutcomesOf(t, afterY), []int{4, 2, 7, 5}) {
+	// Y installs its field in the run's battle, so the snapshot stays as read.
+	if string(afterY.MapState) != string(beforeY.MapState) {
 		t.Fatalf("Y state %s", afterY.MapState)
 	}
 	f.rejectStaleMap14Step(t, id, beforeY, afterY)
@@ -681,7 +676,7 @@ func legacyFlagSnapshots(t *testing.T, store dungeon.ActiveExpeditionStore, id s
 	}
 	afterK := f.reload(t, id)
 	if strings.Contains(string(afterK.MapState), `"flags"`) ||
-		map15StateOf(t, afterK) != (map15TestState{Killed: "k", SouthOpen: true, Field: "fortress"}) {
+		map15StateOf(t, afterK) != (map15TestState{Killed: "k", SouthOpen: true}) {
 		t.Fatalf("K state %s", afterK.MapState)
 	}
 	f.rejectStaleMap14Step(t, id, beforeK, afterK)

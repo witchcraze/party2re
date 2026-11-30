@@ -176,17 +176,17 @@ func (nm16Field) apply(n *nativeStep) error {
 		}
 		left := slices.DeleteFunc(slices.Clone(nm16Kinds), func(k string) bool { return slices.Contains(st.Kinds, k) })
 		if len(left) == 0 {
-			n.fightGroup(n.encounterPool(), "", "")
+			n.fightGroup(n.encounterPool(), "")
 			return nil
 		}
 		kind := left[n.rng.Intn(len(left))]
 		st.Kinds = append(st.Kinds, kind)
 		st.save(n)
-		n.fightRoster([]DungeonMonster{nm16GemBosses[kind]}, "", "")
+		n.fightRoster([]DungeonMonster{nm16GemBosses[kind]}, "")
 		return nil
 	}
 	if 3*n.rng.Float64() < 1 {
-		n.fightGroup(n.encounterPool(), "", "")
+		n.fightGroup(n.encounterPool(), "")
 	}
 	return nil
 }
@@ -222,7 +222,7 @@ func (nm16Herald) apply(n *nativeStep) error {
 		st.save(n)
 		roster = []DungeonMonster{nm16GemBosses[kind]}
 	}
-	n.fightRoster(roster, n.key, "")
+	n.fightRoster(roster, n.key)
 	return nil
 }
 
@@ -241,7 +241,7 @@ func (m nm16Mine) apply(n *nativeStep) error {
 	switch {
 	case 6*n.rng.Float64() < 1:
 	case 4*n.rng.Float64() < 1:
-		n.fightGroup(EncounterPool{Monsters: []DungeonMonster{m.crystal}}, "", "")
+		n.fightGroup(EncounterPool{Monsters: []DungeonMonster{m.crystal}}, "")
 		odds = 3
 	default:
 		// shortcut: contents, the wish-4 chest and the allowance clear (_reset_event) land with #2944.

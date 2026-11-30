@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
@@ -90,26 +91,34 @@ type nativeStep struct {
 	step          StepParams
 	battle        *nativeBattle
 	recovery      bool
+	// status is set on every @partys member, fallen included, whether or not
+	// the event spawns (map/9 and map/10 event subs, map3/5/7 event_T); the
+	// next move's reset_status_all clears it.
+	status corebattle.StatusEffect
+	// defaultField is the run's default field the event installs (defaultField.cgi).
+	defaultField string
 }
 
 type nativeBattle struct {
 	enemies []DungeonMonster
 	kind    TileEventType
 	key     string
-	status  string
+	// specialField applies the special boss field after the group spawns
+	// (createExBossField, _battle.cgi:1476–1532).
+	specialField bool
 }
 
 // partySize is legacy @partys: the whole roster, fallen members included.
 func (n *nativeStep) partySize() int { return max(1, len(n.exp.Members)) }
 
 // fightGroup spawns an ordinary group from pool (add_monster).
-func (n *nativeStep) fightGroup(pool EncounterPool, key, status string) {
-	n.battle = &nativeBattle{enemies: pool.group(n.partySize(), n.rng), kind: EventBattle, key: key, status: status}
+func (n *nativeStep) fightGroup(pool EncounterPool, key string) {
+	n.battle = &nativeBattle{enemies: pool.group(n.partySize(), n.rng), kind: EventBattle, key: key}
 }
 
 // fightRoster spawns every member of a boss roster (add_boss).
-func (n *nativeStep) fightRoster(roster []DungeonMonster, key, status string) {
-	n.battle = &nativeBattle{enemies: spawnRoster(roster, n.partySize(), n.rng), kind: EventBoss, key: key, status: status}
+func (n *nativeStep) fightRoster(roster []DungeonMonster, key string) {
+	n.battle = &nativeBattle{enemies: spawnRoster(roster, n.partySize(), n.rng), kind: EventBoss, key: key}
 }
 
 // moveNative applies one admitted native step: the pre-move revival pass runs
@@ -155,7 +164,7 @@ func (s *Service) finishNative(ctx context.Context, n *nativeStep, revived map[s
 	}
 	if battle := n.battle; battle != nil {
 		revived = preCombatDamage(exp, n.step, revived)
-		return s.resolveMonsterCombat(ctx, exp, leader, battle.enemies, battle.kind, x, y, battle.key, battle.status, revived, n.step, damages)
+		return s.resolveMonsterCombat(ctx, exp, leader, battle.enemies, battle.kind, x, y, battle.key, n.status, revived, n.step, damages)
 	}
 	addHPDeltas(&n.step, leader.ID, revived)
 

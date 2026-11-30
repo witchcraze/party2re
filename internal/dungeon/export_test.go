@@ -1,6 +1,11 @@
 package dungeon
 
-import corebattle "github.com/witchcraze/party2re/internal/core/battle"
+import (
+	"maps"
+	"slices"
+
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+)
 
 // NativeMap6 exposes the unlisted map6 definition to tests until #2417 lists it.
 var NativeMap6 = nativeMap6
@@ -28,3 +33,30 @@ func (m DungeonMonster) WithCombatForTest(a corebattle.LifetimeActor) DungeonMon
 }
 
 var SummonPool = summonPool
+
+// specialBossForTest is a once boss event that applies the special boss field
+// after its roster spawns, as map13's main boss will (#1960).
+type specialBossForTest struct{}
+
+func (specialBossForTest) apply(n *nativeStep) error {
+	if !n.consumed {
+		n.fightRoster(n.encounterPool().Bosses, n.key)
+		n.battle.specialField = true
+	}
+	return nil
+}
+
+// WithSpecialBossForTest binds cell on every floor of d to specialBossForTest.
+func WithSpecialBossForTest(d Dungeon, cell byte) Dungeon {
+	variants := slices.Clone(d.Variants)
+	for i, f := range variants {
+		events := maps.Clone(f.events)
+		if events == nil {
+			events = map[byte]mapEvent{}
+		}
+		events[cell] = mapEvent{action: specialBossForTest{}}
+		variants[i].events = events
+	}
+	d.Variants = variants
+	return d
+}

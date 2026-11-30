@@ -20,7 +20,7 @@ var nativeMap5Grids = [][]string{
 var nativeMap5Events = map[byte]mapEvent{
 	'I': {action: hiddenEvent{key: 'L'}},
 	'L': {action: bossEvent{}, perSymbol: true, keepMark: true},
-	'T': {action: mistEvent{status: corebattle.StatusDeadlyPoison}},
+	'T': {action: partyStatus{corebattle.StatusDeadlyPoison, mistEvent{}}},
 	't': {action: trapEvent{base: 80}},
 	'H': {action: remedyEvent{}, perSymbol: true},
 	'2': {action: treasureEvent{}, perSymbol: true},

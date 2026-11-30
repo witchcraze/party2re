@@ -113,7 +113,7 @@ Not yet implemented ([#2119](https://github.com/witchcraze/party2re/issues/2119)
   open them, and job 78's chest retry, which adds a Dungeon treasure
   (`_skill.cgi:6201–6212`), has no chest to target. Chests are also attackable
   enemies, and some skills reveal contents; a destroyed chest is empty. Native has
-  neither path until [#1865](https://github.com/witchcraze/party2re/issues/1865),
+  neither path until [#3180](https://github.com/witchcraze/party2re/issues/3180),
   so chests nobody may open, such as a solo job 78's extras, leave only exit.
 
 ### Defeat rewards
@@ -145,9 +145,8 @@ map without a section has none beyond its code and tests; unrestored maps are
 tracked by their own Issues. Numeric and letter identifiers here are evidence
 pointers, not native enums.
 
-Every restored map shares these gaps: map-owned combat facts
-([#1865](https://github.com/witchcraze/party2re/issues/1865)), chest
-contents and inspection ([treasure contract](#treasure-inspection-and-delivery);
+Every restored map shares these gaps: chest contents and inspection
+([treasure contract](#treasure-inspection-and-delivery);
 per-map sources: [#2428](https://github.com/witchcraze/party2re/issues/2428),
 map15 [#2451](https://github.com/witchcraze/party2re/issues/2451),
 map16 [#2944](https://github.com/witchcraze/party2re/issues/2944),
@@ -266,18 +265,6 @@ are relative to `party2/map/14/` at the legacy revision above.
   (`1.cgi:55–75`, `_P.cgi:22–30`, `_K.cgi:22–36`, `_T.cgi:23–62`).
 - Site `k` is always eligible because the allocation list omits it even though
   it has a treasure event (`_T.cgi:33,46,54`).
-
-### Map15 fortress branches
-
-Decision [#1776](https://github.com/witchcraze/party2re/issues/1776): reproduce the
-original without departures. File references are relative to `party2/map/15/` at
-the legacy revision above.
-
-- **The final bosses install `fortress` as the run's default field** before the
-  group spawns. It applies to every later battle without a temporary field
-  (`__1.cgi:28`, `_2.cgi:30`, `_battle.cgi:1568–1610,1786–1791`). Native records
-  it in the run state; the batch resolver has no named fields, so battles apply it
-  only with explicit combat ([#1865](https://github.com/witchcraze/party2re/issues/1865)).
 
 ### Map16 crystal mine and sealed floors
 

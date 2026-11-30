@@ -206,8 +206,9 @@ func (s *RunService) nativeStep(r *Run, d Dungeon, floor Floor, actor corecharac
 }
 
 // applyStep saves one dispatched event into the run: header, flags, map
-// state, the party's HP/MP changes, a treasure's chests and an encounter's
-// enemies. Combat is never resolved here.
+// state, the party's HP/MP and status changes, the run's default field, a
+// treasure's chests and an encounter's enemies with the special boss field.
+// Combat is never resolved here.
 func (s *RunService) applyStep(r *Run, n *nativeStep) error {
 	st := n.step
 	if st.MapVariant != 0 {
@@ -242,15 +243,25 @@ func (s *RunService) applyStep(r *Run, n *nativeStep) error {
 			}
 		}
 	}
-	if b := n.battle; b != nil {
-		if b.status != "" {
-			for i := range r.Battle.Actors {
-				if a := &r.Battle.Actors[i]; !slices.Contains(r.Enemies, a.ID) && a.HP > 0 {
-					a.Status = b.status
-				}
+	if n.status != "" {
+		for i := range r.Battle.Actors {
+			if a := &r.Battle.Actors[i]; !slices.Contains(r.Enemies, a.ID) {
+				a.Status = n.status
 			}
 		}
+	}
+	if n.defaultField != "" {
+		r.Battle.Fields.Default = n.defaultField
+	}
+	if b := n.battle; b != nil {
 		r.spawn(b.enemies)
+		if b.specialField {
+			reset, err := r.ResetContext(n.actor.ID, &n.actor.Level)
+			if err != nil {
+				return err
+			}
+			return r.Battle.ApplySpecialBossField(&reset, s.cfg.RNG)
+		}
 	}
 	return nil
 }
