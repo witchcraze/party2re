@@ -75,7 +75,7 @@
   },
   "/eventplaza/merchant/purchase": {
     "post": {
-      "description": "Selects the merchant catalog from stored presence records before merchant insertion and display cleanup, then validates the purchase with concurrency-safe asset transaction locking. Re-evaluates the tier for this request rather than reusing a previous status or catalog response.",
+      "description": "Records this request's plaza visit like POST /eventplaza/presence, then sells one item from the catalog selected by that visit's pre-refresh snapshot. The visit stands whatever the purchase outcome; a failed visit rejects the request before any charge.",
       "operationId": "purchaseEventPlazaMerchantItem",
       "requestBody": {
         "content": {
@@ -180,7 +180,7 @@
   },
   "/eventplaza/presence": {
     "post": {
-      "description": "Registers or refreshes character presence in the Event Plaza for real-time concurrency tracking.",
+      "description": "Records a plaza visit: snapshots the stored count for merchant selection, adds merchant presence when selected, cleans expired/duplicate records, then refreshes this character's presence.",
       "operationId": "recordEventPlazaPresence",
       "requestBody": {
         "content": {

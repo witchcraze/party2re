@@ -105,7 +105,7 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 		{"contest_save_photo", http.MethodPost, "/characters/char-1/photos", `{"title":"Photo","location":"Field","image_url":"https://example.com/p.jpg"}`},
 		// Event Plaza
 		{"eventplaza_presence", http.MethodPost, "/eventplaza/presence", `{"character_id":"char-1"}`},
-		{"eventplaza_merchant_purchase", http.MethodPost, "/eventplaza/merchant/purchase", `{"character_id":"char-1","item_id":"item-1","quantity":1}`},
+		{"eventplaza_merchant_purchase", http.MethodPost, "/eventplaza/merchant/purchase", `{"character_id":"char-1","item_id":"item-1"}`},
 		// Guild
 		{"guild_create", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"guild_create","params":{"name":"Guild"}}`},
 		// Home

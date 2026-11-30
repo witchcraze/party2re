@@ -196,7 +196,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 		}
 		ctx := context.Background()
 		for i := 1; i <= 15; i++ {
-			if err := tracker.RecordPresence(ctx, fmt.Sprintf("adventurer:%02d", i), clock.now); err != nil {
+			if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprintf("adventurer:%02d", i), clock.now}}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -253,7 +253,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 		}
 		ctx := context.Background()
 		for i := 1; i <= 15; i++ {
-			if err := tracker.RecordPresence(ctx, fmt.Sprintf("adventurer:%02d", i), clock.now); err != nil {
+			if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprintf("adventurer:%02d", i), clock.now}}); err != nil {
 				t.Fatal(err)
 			}
 		}

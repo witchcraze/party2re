@@ -49,9 +49,9 @@ type retirementPresenceTracker struct {
 	lastSeen atomic.Int64
 }
 
-func (p *retirementPresenceTracker) RecordPresence(_ context.Context, _ string, at time.Time) error {
+func (p *retirementPresenceTracker) Visit(_ context.Context, _ string, at time.Time) (eventplaza.PresenceSnapshot, error) {
 	p.lastSeen.Store(at.UnixNano())
-	return nil
+	return eventplaza.PresenceSnapshot{}, nil
 }
 
 func TestEventPlazaRetiredToastConcurrentRequestsPreserveAssets(t *testing.T) {
@@ -86,7 +86,7 @@ func TestEventPlazaRetiredToastConcurrentRequestsPreserveAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	marker := time.Now().UTC().Truncate(time.Second).Add(-time.Minute)
-	if err := tracker.RecordPresence(ctx, actor.Name, marker); err != nil {
+	if _, err := tracker.Visit(ctx, actor.Name, marker); err != nil {
 		t.Fatal(err)
 	}
 	banquetIDs := []string{id.New(), id.New()}

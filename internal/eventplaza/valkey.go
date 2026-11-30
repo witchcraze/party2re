@@ -29,17 +29,18 @@ func NewValkeyPresenceTracker(client valkey.Client) *ValkeyPresenceTracker {
 	return &ValkeyPresenceTracker{client: client, key: ValkeyPresenceKey, retryLimit: defaultPresenceRetryLimit}
 }
 
-func (t *ValkeyPresenceTracker) RecordPresence(ctx context.Context, displayName string, at time.Time) error {
-	_, err := t.update(ctx, func(rows []Presence) ([]Presence, PresenceSnapshot) {
+// Visit observes the plaza like Observe, then refreshes the visitor in the same write.
+func (t *ValkeyPresenceTracker) Visit(ctx context.Context, displayName string, now time.Time) (PresenceSnapshot, error) {
+	return t.update(ctx, func(rows []Presence) ([]Presence, PresenceSnapshot) {
+		rows, snapshot := observeCrowd(rows, now)
 		for i := range rows {
 			if rows[i].Name == displayName {
-				rows[i].Marker = at
-				return rows, PresenceSnapshot{}
+				rows[i].Marker = now
+				return rows, snapshot
 			}
 		}
-		return append(rows, Presence{Name: displayName, Marker: at}), PresenceSnapshot{}
+		return append(rows, Presence{Name: displayName, Marker: now}), snapshot
 	})
-	return err
 }
 
 func (t *ValkeyPresenceTracker) AppendCrowd(ctx context.Context, crowd []Presence) error {

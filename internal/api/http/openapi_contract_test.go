@@ -91,7 +91,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /contest/venue", "", "", "", 200},
 		{"GET /eventplaza", "", "", "", 200},
 		{"GET /eventplaza/merchant/items", "", "", "", 200},
-		{"POST /eventplaza/merchant/purchase", "", "player", `{"character_id":"c1","item_id":"item-1","quantity":1}`, 200},
+		{"POST /eventplaza/merchant/purchase", "", "player", `{"character_id":"c1","item_id":"item-1"}`, 200},
 		{"POST /eventplaza/presence", "", "player", `{"character_id":"c1"}`, 200},
 		{"GET /guilds", "", "", "", 200},
 		{"GET /gvg/rooms", "", "", "", 200},

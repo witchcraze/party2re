@@ -24,11 +24,11 @@ func TestEventPlazaPurchaseDialogue(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			result := eventplaza.BazaarPurchaseResult{
 				CharacterID: "char-1", Item: eventplaza.BazaarItem{Name: "魔法の粉"},
-				Quantity: 1, TotalPrice: 6000, RemainingGold: 44000,
+				TotalPrice: 6000, RemainingGold: 44000,
 				InventoryInstanceID: "instance-1", TransferredToDepot: tc.depot,
 			}
 			svc := &mockEventPlazaService{
-				purchaseBazaarItemFn: func(context.Context, string, string, int) (eventplaza.BazaarPurchaseResult, error) {
+				purchaseBazaarItemFn: func(context.Context, string, string) (eventplaza.BazaarPurchaseResult, error) {
 					return result, nil
 				},
 			}
@@ -36,7 +36,7 @@ func TestEventPlazaPurchaseDialogue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req := httptest.NewRequest(http.MethodPost, "/eventplaza/merchant/purchase", strings.NewReader(`{"character_id":"char-1","item_id":"item-081","quantity":1}`))
+			req := httptest.NewRequest(http.MethodPost, "/eventplaza/merchant/purchase", strings.NewReader(`{"character_id":"char-1","item_id":"item-081"}`))
 			req.Header.Set("Authorization", "Bearer valid-session")
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
