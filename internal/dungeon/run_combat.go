@@ -62,8 +62,7 @@ func summonPool(d Dungeon, variant int) (pool EncounterPool, blocked bool) {
 		}
 		return nm16MainPool, false
 	case NativeMap15ID:
-		// shortcut: _data.cgi's @monsters are untranscribed, so summons stay gated until #3157.
-		return EncounterPool{}, false
+		return nm15SummonPool, false
 	}
 	n, err := strconv.Atoi(strings.TrimPrefix(d.ID, "native-map-"))
 	if err != nil || n < 0 || n > 12 {
