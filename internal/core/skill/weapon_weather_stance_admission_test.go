@@ -57,6 +57,7 @@ func TestWeaponWeatherStanceRejectsMissingDescendantsBeforeMutation(t *testing.T
 			ids := []string{"job-24-entry-0"}
 			switch bad {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "status":
 				ids[0], s.Actors[1].Gear = "job-28-entry-1", nil

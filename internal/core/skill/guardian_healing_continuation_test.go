@@ -69,6 +69,7 @@ func TestGuardianBarrierMakesLaterDamageReachable(t *testing.T) {
 	// The exact barrier transition replaces immunity on living party members.
 	// Reflection now reaches that caster, requiring its defeat owner up front.
 	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
+	s.Actors[0].HP = 1
 	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-17-entry-2"}, {Kind: "entry", EntryID: "job-18-entry-7"}}
 	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)

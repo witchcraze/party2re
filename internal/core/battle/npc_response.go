@@ -92,7 +92,7 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	}
 	if frame.Defeat != nil {
 		frame.Defeat.TargetContext = frame.TargetContext
-		frame.Damage.Defeat = boundDefeat(frame.Defeat)
+		frame.Damage.Defeat = frame.Defeat
 	}
 	result, err := work.applyNPCResponse(&op.Field, &frame, prepare, rng)
 	if err != nil {
@@ -157,7 +157,7 @@ func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *Callba
 		if frame.Damage != nil {
 			c.DamageContext = *frame.Damage
 		}
-		c.Defeat = boundDefeat(frame.Defeat)
+		c.Defeat = frame.Defeat
 		c.TargetContext = frame.TargetContext
 		mergeNPCEffects(&c.EffectContext, &s.npcResponse.effects)
 		if c.Defeat != nil {

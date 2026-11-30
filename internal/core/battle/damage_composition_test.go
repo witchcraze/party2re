@@ -147,9 +147,17 @@ func TestDamageGemConcreteFormulasAndTails(t *testing.T) {
 }
 
 func TestDamageWholeProducerAdmissionAndNoEffect(t *testing.T) {
-	for _, id := range []int{1, 6, 13, 26, 72, 73, 101, 102} {
+	// Drain's power is a fifth of the target's HP, so it cannot kill and needs
+	// no defeat owner.
+	s, c := damageFixture()
+	s.actor("self").Status = StatusMagicSeal
+	if err := s.ValidateDamageGem(26, &c, "enemy", &targetRNG{t: t}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int{1, 6, 13, 72, 73, 101, 102} {
 		s, c := damageFixture()
 		s.actor("self").Status = StatusMagicSeal
+		lethalHP(&s)
 		before := reloadLifetime(t, s)
 		rng := &targetRNG{t: t}
 		admission := s.ValidateDamageGem(id, &c, "enemy", rng)
@@ -161,11 +169,12 @@ func TestDamageWholeProducerAdmissionAndNoEffect(t *testing.T) {
 	}
 	// Repeated confusion can consume a block and later reach that target again;
 	// admission precedes the first block and area pre-evaluation randomness.
-	s, c := damageFixture()
+	s, c = damageFixture()
 	s.actor("self").Status = StatusConfusion
 	for i := range s.Actors {
 		s.Actors[i].Temporary = TemporaryOneHitDefense
 	}
+	lethalHP(&s)
 	before := reloadLifetime(t, s)
 	_, err := s.ApplyAreaDamage(&c, 100, CategoryMagic, true, &targetRNG{t: t})
 	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.AreaDamageCalls != 0 {
@@ -200,6 +209,7 @@ func TestDamageProducerAdmissionUsesExactCoefficientBeforeConversion(t *testing.
 		s, c := damageFixture()
 		s.actor("self").Attack = 1
 		s.actor("self").Abilities = []string{"seal_kotowari"}
+		lethalHP(&s)
 		before := reloadLifetime(t, s)
 		admission := s.ValidateDamageGem(id, &c, "enemy", &targetRNG{t: t})
 		_, err := s.ApplyDamageGem(id, &c, "enemy", &targetRNG{t: t})

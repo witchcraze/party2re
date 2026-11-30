@@ -62,6 +62,16 @@ func TestArithmeticRegistrationKeepsBatchAndIndirectClosuresGated(t *testing.T) 
 	}
 }
 
+// lethalHP makes every landed hit on another living actor lethal, so a missing
+// defeat owner rejects.
+func lethalHP(s *corebattle.LifetimeState, actorID string) {
+	for i := range s.Actors {
+		if a := &s.Actors[i]; a.ID != actorID && a.HP > 0 {
+			a.HP = 1
+		}
+	}
+}
+
 type noArithmeticDraws struct{ t *testing.T }
 
 func (r noArithmeticDraws) Float64() float64 { r.t.Fatal("admission consumed RNG"); return 0 }

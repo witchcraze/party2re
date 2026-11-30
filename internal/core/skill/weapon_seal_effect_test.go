@@ -77,7 +77,7 @@ func TestWeaponSealNoEffectAndUnsupportedTails(t *testing.T) {
 		setup  func(*corebattle.LifetimeState, *corebattle.DamageContext)
 		reject bool
 	}{
-		{"missing defeat", func(_ *corebattle.LifetimeState, c *corebattle.DamageContext) { c.Defeat = nil }, true},
+		{"missing defeat", func(s *corebattle.LifetimeState, c *corebattle.DamageContext) { c.Defeat = nil; lethalHP(s, c.ActorID) }, true},
 		{"unsupported tool provenance", func(_ *corebattle.LifetimeState, c *corebattle.DamageContext) { c.ToolCategory.Source = "unknown" }, true},
 		{"blocked before tails", func(s *corebattle.LifetimeState, c *corebattle.DamageContext) {
 			c.Defeat = nil
@@ -88,6 +88,7 @@ func TestWeaponSealNoEffectAndUnsupportedTails(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := weaponSealFixture(7)
 			tc.setup(&s, &c)
+			hp1, hp2 := s.Actors[1].HP, s.Actors[2].HP
 			var d BattleDefinitions
 			d.RegisterWeaponSeals(&c)
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
@@ -100,7 +101,7 @@ func TestWeaponSealNoEffectAndUnsupportedTails(t *testing.T) {
 			} else if err != nil || c.DamageCalls != 2 || c.AreaDamageCalls != 1 || s.Actors[1].Temporary != "" || s.Actors[2].Temporary != "" {
 				t.Fatal(err, s, c)
 			}
-			if s.Actors[0].MP != 100 || s.Actors[1].HP != 1000 || s.Actors[2].HP != 1000 {
+			if s.Actors[0].MP != 100 || s.Actors[1].HP != hp1 || s.Actors[2].HP != hp2 {
 				t.Fatal(s)
 			}
 		})

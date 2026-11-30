@@ -1,7 +1,6 @@
 package battle
 
 import (
-	"math"
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -94,11 +93,7 @@ func (s *LifetimeState) validateFrenzyTail(c *PlayerTailContext, rng random.Gene
 		if target.Gear == nil {
 			return ErrUnsupportedEffect
 		}
-		maximum := rollDamage(power, toolDefense(&target), false, target.BaseStats.Defense, resetBoundary(math.Nextafter(1, 0)))
-		if (power*.5-toolDefense(&target))*.9 < 1 {
-			maximum = max(2, maximum)
-		}
-		if target.HP <= maximum {
+		if target.HP <= toolDamageCeiling(&target, power, false) {
 			if c.DefeatContext == nil {
 				return ErrUnsupportedEffect
 			}

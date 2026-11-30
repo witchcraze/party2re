@@ -66,7 +66,7 @@ func (s *LifetimeState) ValidateNamedField(c *NamedFieldContext, id string, rng 
 				nested := child.DamageContext
 				nested.TargetContext = possessionContext(child.TargetContext, target)
 				nested.ActorNPC = p.actor(target).NPC
-				nested.Defeat = boundDefeat(child.Death)
+				nested.Defeat = child.Death
 				if err := p.validateGraveStrikes(&nested, child.Death, rng); err != nil {
 					return err
 				}

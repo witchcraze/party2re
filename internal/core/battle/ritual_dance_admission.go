@@ -114,10 +114,18 @@ func (s *LifetimeState) validateGroupDance(c *RitualDanceContext, supplied bool,
 			if err := q.validateDamageRecipients(&c.DamageContext, candidates); err != nil {
 				return err
 			}
+			// Recipients gate the mixed reset alternatives; lethal hits are
+			// projected on the reset and fallen extremes.
+			if err := q.ValidateDamage(&c.DamageContext, e, rng); err != nil {
+				return err
+			}
 			for fallen := range mayReset {
 				p := q.callbackCopy()
 				p.actor(fallen).HP = 0
 				if err := p.validateDamageRecipients(&c.DamageContext, candidates); err != nil {
+					return err
+				}
+				if err := p.ValidateDamage(&c.DamageContext, e, rng); err != nil {
 					return err
 				}
 			}

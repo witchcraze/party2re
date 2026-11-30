@@ -67,6 +67,7 @@ func TestCounterResetRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			ids := []string{"job-35-entry-6"}
 			switch bad {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "death":
 				ids[0], c.StatusDefeat = "job-35-entry-2", nil

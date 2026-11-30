@@ -90,6 +90,7 @@ func TestDamageDirectNormalAndResolvedDefense(t *testing.T) {
 func TestDamageAdmissionBeforeDraws(t *testing.T) {
 	s, c := damageFixture()
 	s.actor("self").Status = StatusMagicSeal
+	lethalHP(&s)
 	before := reloadLifetime(t, s)
 	rng := &targetRNG{t: t}
 	e := TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Number: 50}, Arguments: []string{"1"}}

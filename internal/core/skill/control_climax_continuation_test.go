@@ -156,16 +156,17 @@ func TestControlPossessionRestoresActorOnErrorAndAlias(t *testing.T) {
 	s, c, d := controlFixture()
 	s.Actors[1].HP = 1
 	s.Actors[1].NPC = true
-	// The NPC actor skips rewards; the enemy's equipment reset lacks the requester level.
+	// The NPC actor skips rewards; the enemy's equipment reset lacks the
+	// requester level, so the lethal hit rejects before possession runs.
 	attack := 10
 	s.Actors[1].Gear.WeaponID, s.Actors[1].Gear.WeaponAttack = "weapon-69", &attack
 	c.Defeat = nativeDefeatContext(c.TargetContext)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-	ops, err := d.InvocationAction(&s, &f, []string{"job-53-entry-5"}, noArithmeticDraws{t})
-	if err != nil {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-53-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, .5, 0, 0}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-53-entry-5"}}
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	if c.ActorID != "self" || c.ActorNPC || f.ActorID != "self" || len(c.Arguments) != 0 || !reflect.DeepEqual(f.Arguments, []string{"enemy", "tail"}) {

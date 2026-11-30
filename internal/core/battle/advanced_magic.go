@@ -31,7 +31,7 @@ func (s *LifetimeState) ApplyAdvancedMagic(c *AdvancedMagicContext, id string, r
 	}
 	if id == "job-15-entry-0" || id == "job-19-entry-8" {
 		previousDefeat := c.Defeat
-		c.Defeat = boundDefeat(c.Status.Defeat)
+		c.Defeat = c.Status.Defeat
 		defer func() { c.Defeat = previousDefeat }()
 	}
 	defer s.ownTargetResources(&c.EffectContext)()

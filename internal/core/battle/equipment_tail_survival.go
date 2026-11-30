@@ -25,12 +25,12 @@ func (s *LifetimeState) equipment208Nonlethal(c *EquipmentTailContext, count int
 		p.Actors[i].ConsumeOneHitDefense()
 	}
 	damage := c.DamageContext
-	damage.Defeat = boundDefeat(c.Defeat)
+	damage.Defeat = c.Defeat
 	totals := make(map[string]int)
 	for hit := range count {
 		damage.DamageCalls = c.DamageCalls + hit
 		e := dualAgilityEffect("", float64(a.Attack)*.1, CategoryUntyped, true)
-		if err := p.ValidateDamage(&damage, e, rng); err != nil {
+		if err := p.validateDamageInput(&damage, e, rng); err != nil {
 			return false, err
 		}
 		converted, _, err := a.ConvertEnemyCategory(c.TargetContext, e)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestAreaAllOneHitDefensesAreAccepted(t *testing.T) {
@@ -114,15 +115,25 @@ func TestAreaRevisitedDefenseRequiresTailAdmission(t *testing.T) {
 	}
 }
 
+// lethalHP makes every landed hit lethal, so a missing defeat owner rejects.
+func lethalHP(s *LifetimeState) {
+	for i := range s.Actors {
+		if s.Actors[i].HP > 0 {
+			s.Actors[i].HP = 1
+		}
+	}
+}
+
 func TestAreaDefenseConsumptionUsesPerHitPower(t *testing.T) {
 	for _, diamond := range []bool{false, true} {
 		s, c := damageFixture()
 		s.actor("self").Abilities = []string{"seal_kotowari"}
 		s.actor("self").Temporary = TemporaryOneHitDefense
+		s.actor("dead_enemy").HP = 100
 		if diamond {
 			s.actor("self").ItemDefinitionIDs = []string{"item-144"}
+			lethalHP(&s)
 		}
-		s.actor("dead_enemy").HP = 100
 		for _, id := range c.EnemyIDs {
 			s.actor(id).Temporary = TemporaryReflectMagic
 		}
@@ -146,6 +157,7 @@ func TestAreaEnhancementCannotHideRevisitedDefense(t *testing.T) {
 	s.actor("self").ItemDefinitionIDs = []string{"item-143"}
 	s.actor("self").Temporary = TemporaryOneHitDefense
 	s.actor("dead_enemy").HP = 100
+	lethalHP(&s)
 	for _, id := range c.EnemyIDs {
 		s.actor(id).Temporary = TemporaryReflectMagic
 	}
@@ -160,7 +172,7 @@ func TestRandomMultiHitDefenseIsValidatedBeforeCountDraw(t *testing.T) {
 	for _, source := range []int{6, 7, 8, 9} {
 		s, c := damageFixture()
 		for _, id := range c.EnemyIDs {
-			s.actor(id).HP = 100
+			s.actor(id).HP = 1
 			s.actor(id).Temporary = TemporaryOneHitDefense
 		}
 		before := reloadLifetime(t, s)
@@ -247,6 +259,7 @@ func TestPossibleConfusionOrBossReselectionStillRejectsBeforeEffects(t *testing.
 		if mode == "cure then activation" {
 			s.actor("self").Status = StatusPhysicalSeal
 		}
+		lethalHP(&s)
 		before := reloadLifetime(t, s)
 		rng := &targetRNG{t: t}
 		var err error
@@ -297,9 +310,12 @@ func TestNormalAttackDefenseRespectsRoleAndRepeatGates(t *testing.T) {
 		if kind == "seal10" {
 			s.actor("self").Abilities = []string{"seal_shinsoku"}
 		}
+		accepted := kind == "single" || kind == "npc147"
+		if !accepted {
+			lethalHP(&s)
+		}
 		before := reloadLifetime(t, s)
 		rng := &targetRNG{t: t}
-		accepted := kind == "single" || kind == "npc147"
 		if accepted {
 			rng.draws = []float64{.5}
 			if kind == "npc147" {
@@ -322,6 +338,7 @@ func TestConfusedNormalAttackStillSelectsEnemyBeforeHelper(t *testing.T) {
 	s, c := damageFixture()
 	s.actor("self").Status = StatusConfusion
 	s.actor("self").Temporary = TemporaryOneHitDefense
+	lethalHP(&s)
 	before := reloadLifetime(t, s)
 	_, err := s.ApplyNormalAttack(&c, "self", &targetRNG{t: t})
 	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
@@ -352,5 +369,53 @@ func TestNormal147FallenTargetCannotAddAnotherHit(t *testing.T) {
 			t.Fatal(double, r, err, s, c)
 		}
 		rng.done()
+	}
+}
+
+// Each hit carries one projection instead of its branches, so many repeated
+// areas stay linear while later hits still see the cumulative damage.
+func TestRepeatedAreaAdmissionCarriesOneProjection(t *testing.T) {
+	s, c := damageFixture()
+	admitDamage(&c)
+	s.actor("enemy").HP, s.actor("dead_enemy").HP = 1000, 1000
+	e := TargetEffect{Category: CategoryMagic, Payload: CallbackPayload{Number: 5}, Arguments: []string{"1"}}
+	done := make(chan error, 1)
+	p, context := s.callbackCopy(), c
+	go func() {
+		for range 64 {
+			if err := p.admitAreaDamage(&context, e, &targetRNG{t: t}); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	select {
+	case err := <-done:
+		// Each nonlethal hit deals 4–6; the carry keeps the lowest reachable HP.
+		if err != nil || p.actor("enemy").HP != 1000-64*6 || context.AreaDamageCalls != 64 {
+			t.Fatal(err, p.actor("enemy").HP, context.AreaDamageCalls)
+		}
+	case <-time.After(5 * time.Second): // dead-man bound for exponential branching
+		t.Fatal("repeated area admission did not finish")
+	}
+}
+
+// Only item190's one-in-six direct roll lets this dance kill: direct 150 power
+// deals 135–180 to the 100 HP enemy, the ordinary roll 150×0.5−45 deals 27–36.
+func TestDanceItem190DirectRollReachesDefeat(t *testing.T) {
+	failure := errors.New("rewards rejected")
+	for _, item190 := range []bool{false, true} {
+		s, c := damageFixture()
+		c.Defeat = rejectingDefeat(c.TargetContext, failure)
+		e := TargetEffect{TargetID: "enemy", Category: CategoryDance, Payload: CallbackPayload{Number: 150}}
+		if item190 {
+			s.actor("self").ItemDefinitionIDs = []string{"item-190"}
+			e.Payload.Number = 100 // item190 raises dance power by half.
+		}
+		err := s.ValidateDamage(&c, e, &targetRNG{t: t})
+		if item190 != errors.Is(err, failure) || !item190 && err != nil {
+			t.Fatal(item190, err)
+		}
 	}
 }

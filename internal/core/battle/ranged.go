@@ -170,7 +170,7 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 	if chance != 0 {
 		c.AdditionalEffect = true
 		previousDefeat := c.Defeat
-		c.Defeat = boundDefeat(c.Status.Defeat)
+		c.Defeat = c.Status.Defeat
 		defer func() { c.Defeat = previousDefeat }()
 	}
 	r, err := s.ApplyDamage(&c.DamageContext, rangedDamage(a, id, c.shift()), rng)
