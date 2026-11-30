@@ -25,42 +25,93 @@ func (s *LifetimeState) validateDamageSequence(c *DamageContext, effects []Targe
 // consumed defenses and activation facts without changing the submitted state.
 func (projected *LifetimeState) admitDamageSequence(context *DamageContext, effects []TargetEffect, rng random.Generator) error {
 	for _, e := range effects {
-		if err := projected.ValidateDamage(context, e, rng); err != nil {
+		if err := projected.admitDamageHit(context, e, e.Payload.Number, rng); err != nil {
 			return err
 		}
-		a := projected.actor(context.ActorID)
-		converted, _, err := a.ConvertEnemyCategory(context.TargetContext, e)
-		if err != nil {
-			return err
-		}
-		var blocked []string
-		activate := false
-		for _, candidate := range projected.damageCandidates(context, converted) {
-			if candidate.Payload.Number == 0 {
-				continue
-			}
-			t := projected.actor(candidate.TargetID)
-			if t.HP <= 0 {
-				t = a
-			}
-			if t.Temporary == TemporaryOneHitDefense {
-				blocked = append(blocked, t.ID)
-				continue
-			}
-			if damageHasPower(a, t, candidate) && hasItem(t.ItemDefinitionIDs, "item-195") {
-				activate = true
-			}
-		}
-		// Candidate alternatives belong to one invocation, not repeated hits.
-		for _, id := range blocked {
-			projected.actor(id).Temporary = ""
-		}
-		if len(context.EnemyIDs) > 0 && a.categorySealed(converted.Category) {
-			a.Status = ""
-		}
-		context.Item195Activated = context.Item195Activated || activate
 	}
 	return nil
+}
+
+// admitDamageHit checks the hit's defeat/reset descendants with the shared
+// projection and records it on the lightweight sequence. Instead of carrying
+// branches, the projection keeps each actor's lowest reachable HP and highest
+// tension, so later hits see cumulative damage at linear cost. e carries the
+// lowest raw power and upper its ceiling.
+func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetEffect, upper float64, rng random.Generator) error {
+	states, err := projected.projectCallbackDamage(context, context.Defeat, e, upper, true, rng)
+	if err != nil {
+		return err
+	}
+	a := projected.actor(context.ActorID)
+	converted, _, err := a.ConvertEnemyCategory(context.TargetContext, e)
+	if err != nil {
+		return err
+	}
+	var blocked []string
+	activate := false
+	for _, candidate := range projected.damageCandidates(context, converted) {
+		if candidate.Payload.Number == 0 {
+			continue
+		}
+		t := projected.actor(candidate.TargetID)
+		if t.HP <= 0 {
+			t = a
+		}
+		if t.Temporary == TemporaryOneHitDefense {
+			blocked = append(blocked, t.ID)
+			continue
+		}
+		if damageHasPower(a, t, candidate) && hasItem(t.ItemDefinitionIDs, "item-195") {
+			activate = true
+		}
+	}
+	// Candidate alternatives belong to one invocation, not repeated hits.
+	for _, id := range blocked {
+		projected.actor(id).Temporary = ""
+	}
+	if len(context.EnemyIDs) > 0 && a.categorySealed(converted.Category) {
+		a.Status = ""
+	}
+	context.Item195Activated = context.Item195Activated || activate
+	projected.carryDamage(context, states)
+	return nil
+}
+
+// carryDamage keeps the lowest positive HP any branch reaches (0 when none
+// survives), the highest tension and helper count (item239 grows with it), a
+// one-hit defense spent in any branch (e.g. by interception), and item185's
+// activation only when every branch reaches it. Each value is reachable on its
+// own; together they may over-approximate.
+func (p *LifetimeState) carryDamage(context *DamageContext, states []damageContinuation) {
+	if len(states) == 0 {
+		return
+	}
+	for i := range p.Actors {
+		a := &p.Actors[i]
+		low, tension, alive, spent := a.HP, 0.0, false, false
+		for _, state := range states {
+			if b := state.State.actor(a.ID); b != nil {
+				if b.HP > 0 {
+					alive, low = true, min(low, b.HP)
+				}
+				tension = max(tension, b.Tension)
+				spent = spent || b.Temporary != TemporaryOneHitDefense
+			}
+		}
+		if !alive {
+			low = 0
+		}
+		a.HP, a.Tension = low, tension
+		if spent && a.Temporary == TemporaryOneHitDefense {
+			a.Temporary = ""
+		}
+	}
+	item185 := true
+	for _, state := range states {
+		context.DamageCalls = max(context.DamageCalls, state.Context.DamageCalls)
+		item185 = item185 && state.Context.Item185Activated
+	}
+	context.Item185Activated = context.Item185Activated || item185
 }
 
 func (s *LifetimeState) validateRepeatedDamage(c *DamageContext, e TargetEffect, hits int, rng random.Generator) error {
@@ -87,10 +138,19 @@ func (s *LifetimeState) validateAreaDamage(c *DamageContext, e TargetEffect, rng
 	return projected.admitAreaDamage(&context, e, rng)
 }
 
-// admitAreaDamage records one area helper on the caller's projection, so
-// repeated areas share consumed defenses and activation facts.
+// admitAreaDamage records one area helper's enemy hits in source order on the
+// caller's projection, so repeated areas share consumed defenses and activation
+// facts. The helper stops once the actor falls.
 func (projected *LifetimeState) admitAreaDamage(context *DamageContext, e TargetEffect, rng random.Generator) error {
-	return projected.admitDamageSequence(context, projected.areaDamageEffects(context, e), rng)
+	for _, hit := range projected.areaDamageEffects(context, e) {
+		if projected.actor(context.ActorID).HP <= 0 {
+			return nil
+		}
+		if err := projected.admitDamageHit(context, hit, hit.Payload.Number, rng); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // areaDamageEffects records the area helper's entry facts on the projection

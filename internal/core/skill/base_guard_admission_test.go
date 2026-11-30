@@ -55,6 +55,7 @@ func TestBaseGuardMissingDescendantsRejectWholeAction(t *testing.T) {
 			id := "job-2-entry-6"
 			switch bad {
 			case "second-hit":
+				lethalHP(&s, c.ActorID)
 				s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
 				c.Defeat = nil
 			case "damage":

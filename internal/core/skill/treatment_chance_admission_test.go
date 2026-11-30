@@ -53,6 +53,7 @@ func TestTreatmentChanceMissingDescendantsRejectWholeAction(t *testing.T) {
 	for _, id := range []string{"job-46-entry-0", "job-46-entry-1", "job-46-entry-3", "job-46-entry-5"} {
 		s, c, d := chanceFixture()
 		c.Status.Defeat = nil
+		lethalHP(&s, c.ActorID)
 		before := s.Actors[0].Participant
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
 		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
@@ -65,6 +66,7 @@ func TestTreatmentChanceMissingDescendantsRejectWholeAction(t *testing.T) {
 	// An unsupported unchosen triple still rejects before any symbol is drawn.
 	s, c, d := chanceFixture()
 	c.Defeat = nil
+	lethalHP(&s, c.ActorID)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	if _, err := d.InvocationAction(&s, &f, []string{"job-46-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)

@@ -27,8 +27,6 @@ type DefeatContext struct {
 	// Fortress belongs to the field owner; the load snapshot and current anti
 	// predicate are checked here only after the source reward reachability guard.
 	Fortress *DefeatRewards
-	// unsupported marks an owner bound without a defeat context; see boundDefeat.
-	unsupported bool
 }
 
 type DefeatResult struct {
@@ -39,9 +37,6 @@ type DefeatResult struct {
 func (s *LifetimeState) ValidateDefeat(c *DefeatContext, targetID string, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
-	}
-	if c.unsupported {
-		return ErrUnsupportedEffect
 	}
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err

@@ -52,6 +52,7 @@ func TestHybridBreathRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			ids := []string{"job-40-entry-2"}
 			switch bad {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "buff":
 				ids[0] = "job-39-entry-1"

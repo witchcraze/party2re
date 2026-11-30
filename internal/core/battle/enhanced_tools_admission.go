@@ -32,7 +32,7 @@ func (s *LifetimeState) validateEnhancedTool(c *JobAssetContext, rng random.Gene
 	p, child := s.callbackCopy(), *c
 	child.ActorNPC = a.NPC
 	if child.DefeatContext != nil {
-		child.DamageContext.Defeat = boundDefeat(child.DefeatContext)
+		child.DamageContext.Defeat = child.DefeatContext
 	}
 	argument := p.numericMember(number)
 	self := controlEffect(argument, 1, CategoryUntyped)

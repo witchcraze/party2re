@@ -9,7 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-func TestNormalAttackRetainsFirstHitWhenFollowupOwnerFails(t *testing.T) {
+func TestNormalAttackRejectsReachableFollowupDefeatBeforeFirstHit(t *testing.T) {
 	s, c := damageFixture()
 	c.GuaranteedHit = true
 	s.actor("enemy").HP = 100
@@ -18,10 +18,11 @@ func TestNormalAttackRetainsFirstHitWhenFollowupOwnerFails(t *testing.T) {
 	s.actor("self").ItemDefinitionIDs = []string{"item-147"}
 	failure := errors.New("defeat owner failed")
 	c.Defeat = rejectingDefeat(c.TargetContext, failure)
-	rng := &targetRNG{t: t, draws: []float64{.5, 0, 0, 0}}
+	before := reloadLifetime(t, s)
+	rng := &targetRNG{t: t}
 	hits, err := s.ApplyNormalAttack(&c, "enemy", rng)
-	if !errors.Is(err, failure) || len(hits) != 1 || hits[0].Amount != 67 {
-		t.Fatal(hits, err)
+	if !errors.Is(err, failure) || len(hits) != 0 || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
+		t.Fatal(hits, err, s, c)
 	}
 	rng.done()
 }

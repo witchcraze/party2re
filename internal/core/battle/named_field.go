@@ -186,7 +186,7 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			}()
 			c.TargetContext = possessionContext(original, r.TargetID)
 			c.ActorNPC = s.actor(r.TargetID).NPC
-			c.DamageContext.Defeat = boundDefeat(c.Death)
+			c.DamageContext.Defeat = c.Death
 			for range 2 {
 				if _, err := s.applyNormalStrike(&c.DamageContext, "", rng); err != nil {
 					return err
@@ -210,7 +210,7 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			}
 		}
 		damage := c.DamageContext
-		damage.Defeat = boundDefeat(c.Death)
+		damage.Defeat = c.Death
 		if _, err := s.ApplyAreaDamage(&damage, 300, CategoryBreath, true, rng); err != nil {
 			return err
 		}

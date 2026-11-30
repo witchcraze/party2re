@@ -66,6 +66,7 @@ func TestTreatmentMischiefMissingDescendantsRejectBeforeEarlierHeal(t *testing.T
 			id, args := "job-51-entry-4", []string{"self"}
 			switch bad {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "death":
 				id, c.Status.Defeat = "job-51-entry-6", nil

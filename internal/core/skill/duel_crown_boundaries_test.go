@@ -181,6 +181,7 @@ func TestDuelCrownWholeActionAdmissionAndRestoration(t *testing.T) {
 	for _, id := range []string{"job-74-entry-2", "job-74-entry-3", "job-74-entry-5"} {
 		s, c, d := duelFixture()
 		c.Defeat = nil
+		lethalHP(&s, c.ActorID)
 		s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
 		if id == "job-74-entry-3" {
 			s.Actors[1].Temporary = ""

@@ -58,6 +58,7 @@ func TestBeastCloneMissingDescendantsRejectBeforeMutation(t *testing.T) {
 			ids := []string{"job-10-entry-0"}
 			switch bad {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "second-hit":
 				ids[0] = "job-12-entry-7"

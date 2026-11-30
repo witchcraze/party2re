@@ -100,7 +100,7 @@ func (s *LifetimeState) ValidateJobEncounter(c *JobEncounterContext, id string, 
 		}
 		p, child := s.callbackCopy(), *c
 		if child.DefeatContext != nil {
-			child.DamageContext.Defeat = boundDefeat(child.DefeatContext)
+			child.DamageContext.Defeat = child.DefeatContext
 		}
 		_, err := p.projectCallbackDamage(&child.DamageContext, child.DefeatContext, dualAgilityEffect(c.Cursor.ActorID, 50, CategoryBreath, true), 50, false, rng)
 		return err
@@ -168,7 +168,7 @@ func (s *LifetimeState) ApplyJobEncounter(c *JobEncounterContext, id string, rng
 		}
 		oldDefeat := c.Defeat
 		if c.DefeatContext != nil {
-			c.DamageContext.Defeat = boundDefeat(c.DefeatContext)
+			c.DamageContext.Defeat = c.DefeatContext
 		}
 		defer func() { c.Defeat = oldDefeat }()
 		r, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.Cursor.ActorID, 50, CategoryBreath, true), rng)

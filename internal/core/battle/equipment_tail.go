@@ -155,7 +155,7 @@ func (s *LifetimeState) equipmentTailHit(c *EquipmentTailContext, power float64,
 		c.Defeat.Cursor = c.Cursor
 	}
 	damage := c.DamageContext
-	damage.Defeat = boundDefeat(c.Defeat)
+	damage.Defeat = c.Defeat
 	damage.targetResources = func(r TargetResolution) { applyStatusResources(s, r) }
 	_, err := s.ApplyDamage(&damage, dualAgilityEffect("", power, CategoryUntyped, true), rng)
 	damage.targetResources = c.targetResources // the status-only hook stays local

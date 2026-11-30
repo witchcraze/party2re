@@ -23,6 +23,7 @@ func TestNPCOrderedWholeEntryAdmissionIsInert(t *testing.T) {
 			s, c, d := npcOrderedFixture()
 			switch row.name {
 			case "missing-damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "requester-tail":
 				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}

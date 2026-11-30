@@ -83,12 +83,12 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 		}
 	case "npc-job-406-position-1":
 		p := s.callbackCopy()
-		damage.Defeat = boundDefeat(f.Defeat)
-		return p.admitNPC405Area(&damage, f.Defeat, dualAgilityEffect("", float64(a.Defense), CategoryPhysical, false), rng)
+		damage.Defeat = f.Defeat
+		return p.admitAreaDamage(&damage, dualAgilityEffect("", float64(a.Defense), CategoryPhysical, false), rng)
 	case "npc-job-406-position-2":
 		damage.AdditionalEffect = true
 		p := s.callbackCopy()
-		damage.Defeat = boundDefeat(f.Defeat)
+		damage.Defeat = f.Defeat
 		for range 6 {
 			if p.actor(f.ActorID).HP <= 0 {
 				return nil
@@ -102,7 +102,7 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 				spread = max(spread, npc406Spread(&p, target))
 			}
 			// An unspecified hit covers every pick's re-resolution.
-			if err := p.admitNPC405Hit(&damage, f.Defeat, dualAgilityEffect("", 5, CategoryPhysical, true), 5+spread, rng); err != nil {
+			if err := p.admitDamageHit(&damage, dualAgilityEffect("", 5, CategoryPhysical, true), 5+spread, rng); err != nil {
 				return err
 			}
 			for _, target := range targets {
@@ -121,7 +121,7 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 	damage := f.Damage
 	damage.TargetContext = f.TargetContext
 	previous := *damage
-	damage.Defeat = boundDefeat(f.Defeat)
+	damage.Defeat = f.Defeat
 	defer s.ownTargetResources(&damage.EffectContext)()
 	defer func() {
 		damage.Defeat = previous.Defeat

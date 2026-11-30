@@ -175,7 +175,7 @@ func (s *LifetimeState) ApplyPlayerTail(c *PlayerTailContext, id string, rng ran
 			c.DefeatContext.Cursor = c.Cursor
 		}
 		damage := c.DamageContext
-		damage.Defeat = boundDefeat(c.DefeatContext)
+		damage.Defeat = c.DefeatContext
 		_, err := s.ApplyToolDamage(&damage, s.randomMember(rng), float64(a.Attack), false, false, rng)
 		c.End = damage.End
 		if c.DefeatContext != nil {
@@ -207,7 +207,7 @@ func (s *LifetimeState) applyResetTail(c *PlayerTailContext, rng random.Generato
 	}()
 	if difference > 0 {
 		damage := c.DamageContext
-		damage.Defeat = boundDefeat(c.DefeatContext)
+		damage.Defeat = c.DefeatContext
 		damage.targetResources = func(r TargetResolution) { applyStatusResources(s, r) }
 		_, err := s.ApplyDamage(&damage, dualAgilityEffect("", float64(difference)*.5, CategoryUntyped, true), rng)
 		damage.targetResources = c.targetResources // the status-only hook stays local

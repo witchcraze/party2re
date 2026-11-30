@@ -69,7 +69,7 @@ func TestControlClimaxCasterDeathAdmission(t *testing.T) {
 }
 
 func TestControlClimaxLivingAlternativesRemainGated(t *testing.T) {
-	for _, name := range []string{"other-target", "confused-target-alternatives", "pre-hit-reset", "pharaoh", "retained-revival-tension", "random-damage-can-survive"} {
+	for _, name := range []string{"other-target", "confused-target-alternatives", "pharaoh", "retained-revival-tension", "random-damage-can-survive"} {
 		t.Run(name, func(t *testing.T) {
 			s, c, d := controlFixture()
 			a := &s.Actors[0]
@@ -83,8 +83,6 @@ func TestControlClimaxLivingAlternativesRemainGated(t *testing.T) {
 				args[0] = "enemy"
 			case "confused-target-alternatives":
 				args[0] = "enemy"
-			case "pre-hit-reset":
-				a.Extended = corebattle.ExtendedPurification
 			case "pharaoh":
 				a.Abilities = append(a.Abilities, "pharaoh")
 			case "retained-revival-tension":
@@ -100,8 +98,18 @@ func TestControlClimaxLivingAlternativesRemainGated(t *testing.T) {
 			}
 		})
 	}
-	// The selected self target loses its revival temporary before the hit.
+	// A pre-hit reset that cannot save the caster leaves the tail unreachable.
 	s, c, d := controlFixture()
+	a := &s.Actors[0]
+	a.HP, a.Attack, a.Defense, a.Agility, a.BaseStats.Agility = 1, 50, 60, 100, 100
+	a.Status, a.Extended = corebattle.StatusConfusion, corebattle.ExtendedPurification
+	a.ItemDefinitionIDs = []string{"item-201"}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
+	if _, err := d.InvocationAction(&s, &f, []string{"job-70-entry-4"}, noArithmeticDraws{t}); err != nil {
+		t.Fatal(err)
+	}
+	// The selected self target loses its revival temporary before the hit.
+	s, c, d = controlFixture()
 	s.Actors[0].HP, s.Actors[0].Status, s.Actors[0].Temporary = 1, corebattle.StatusConfusion, corebattle.TemporaryRevival
 	s.Actors[0].Agility, s.Actors[0].BaseStats.Agility = 200, 200
 	s.Actors[0].ItemDefinitionIDs = []string{"item-201"}

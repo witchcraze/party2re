@@ -97,7 +97,7 @@ func (s *LifetimeState) validateExtensionBody(c *EquippedExtensionContext, id st
 	case "extension-201":
 		target := child.shift()
 		damage := child.DamageContext
-		damage.Defeat = boundDefeat(c.Death)
+		damage.Defeat = c.Death
 		if err := p.ValidateExtension201(&damage, target, rng); err != nil || a.Agility <= a.BaseStats.Agility {
 			return err
 		}
@@ -227,7 +227,7 @@ func (s *LifetimeState) mirrorRecipient(a *LifetimeActor, target string) string 
 // shared cursor both ways, so a nested item159 reset reaches later cursor reads.
 func bindDamageDefeat(c *DamageContext, defeat *DefeatContext) func() {
 	previous, shared := c.Defeat, c.shareCursor
-	c.Defeat, c.shareCursor = boundDefeat(defeat), true
+	c.Defeat, c.shareCursor = defeat, true
 	return func() { c.Defeat, c.shareCursor = previous, shared }
 }
 

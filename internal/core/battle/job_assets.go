@@ -70,7 +70,7 @@ func (s *LifetimeState) ApplyJobAssets(c *JobAssetContext, id string, rng random
 	// Match admission: without a DefeatContext the supplied Defeat stays bound.
 	if c.DefeatContext != nil {
 		previousDefeat := c.Defeat
-		c.Defeat = boundDefeat(c.DefeatContext)
+		c.Defeat = c.DefeatContext
 		defer func() { c.Defeat = previousDefeat }()
 	}
 	if id == "job-78-entry-0" {

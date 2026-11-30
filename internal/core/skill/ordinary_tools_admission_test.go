@@ -15,7 +15,10 @@ func TestOrdinaryToolWholeAdmissionIsInert(t *testing.T) {
 		id    string
 		setup func(*corebattle.LifetimeState, *corebattle.OrdinaryToolContext)
 	}{
-		{"tool-41", func(s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext) { c.Defeat = nil }},
+		{"tool-41", func(s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext) {
+			c.Defeat = nil
+			lethalHP(s, c.ActorID)
+		}},
 		{"tool-42", func(s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext) {
 			other := s.Actors[1]
 			other.ID = "other"

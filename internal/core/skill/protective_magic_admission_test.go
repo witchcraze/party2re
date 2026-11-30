@@ -54,6 +54,7 @@ func TestProtectiveMagicRejectsCompleteAction(t *testing.T) {
 			ids := []string{"job-34-entry-6"}
 			switch bad {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "group-second-helper":
 				// The first helper redirects to a confused caster; the second

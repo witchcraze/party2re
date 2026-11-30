@@ -23,6 +23,7 @@ func TestNPC97WholeEntryRejectionIsInert(t *testing.T) {
 			s, c, d := npc97Fixture()
 			switch row.name {
 			case "missing-defeat":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "missing-reset":
 				c.EquipmentReset = nil

@@ -3,7 +3,7 @@ package battle
 import "github.com/witchcraze/party2re/internal/core/random"
 
 // DamageContext carries only this operation's facts. Defeat owns the defeat and
-// equipment reset of damaged targets; nil retains the whole-effect gate.
+// equipment reset of damaged targets; nil admits only hits that reach neither.
 type DamageContext struct {
 	EffectContext
 	End                    EndProcessing
@@ -45,9 +45,16 @@ func damageFlags(e TargetEffect) (direct, normal bool) {
 	return
 }
 
-// ValidateDamage is inert. Catalog/outer composition owners must additionally
+// ValidateDamage admits one hit, including the defeat continuation of each
+// recipient it can kill. Catalog/outer composition owners must additionally
 // admit every slot and indirect callback before costs or any preceding effect.
 func (s *LifetimeState) ValidateDamage(c *DamageContext, e TargetEffect, rng random.Generator) error {
+	return s.validateDamageSequence(c, []TargetEffect{e}, rng)
+}
+
+// validateDamageInput checks the hit's arguments and recipients only; lethal
+// continuations belong to the caller's projection.
+func (s *LifetimeState) validateDamageInput(c *DamageContext, e TargetEffect, rng random.Generator) error {
 	if c == nil {
 		return ErrInvalidRequest
 	}
@@ -103,14 +110,14 @@ func (s *LifetimeState) validateDamageRecipients(c *DamageContext, candidates []
 		if err := c.ToolCategory.validate(); err != nil {
 			return err
 		}
-		if c.Defeat == nil || t.Gear == nil || a.Gear == nil || a.Agility < 0 || t.Agility < 0 {
+		if t.Gear == nil || a.Gear == nil || a.Agility < 0 || t.Agility < 0 {
 			return ErrUnsupportedEffect
 		}
 	}
 	if cosmicTail && s.Fields.Current() == "cosmic" && c.DamageCalls > 0 && c.AreaDamageCalls == 0 {
 		// The second magic helper independently resolves an unspecified enemy.
 		for _, candidate := range s.damageCandidates(c, controlEffect("", 1, CategoryMagic)) {
-			if s.actor(candidate.TargetID).Gear == nil || c.Defeat == nil {
+			if s.actor(candidate.TargetID).Gear == nil {
 				return ErrUnsupportedEffect
 			}
 		}
@@ -126,7 +133,12 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 		mergeNPCEffects(&c.EffectContext, &f.effects)
 		defer mergeNPCEffects(&f.effects, &c.EffectContext)
 	}
-	if err := s.ValidateDamage(c, e, rng); err != nil {
+	validate := s.validateDamageInput
+	if c != nil && c.Defeat == nil {
+		// Without a defeat owner, a lethal hit rejects before any mutation.
+		validate = s.ValidateDamage
+	}
+	if err := validate(c, e, rng); err != nil {
 		return r, err
 	}
 	target, err := s.ResolveEnemyTarget(c.TargetContext, e, rng)

@@ -61,6 +61,7 @@ func TestMachineFamiliarRejectsCompleteClosureBeforeEffects(t *testing.T) {
 			ids := []string{"job-82-entry-5"}
 			switch bad {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "song205":
 				ids[0] = "job-81-entry-4"

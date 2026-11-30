@@ -29,14 +29,14 @@ func (s *LifetimeState) ValidateNPCJob407(c *RosterContext, id string, rng rando
 	}
 	p, child := s.callbackCopy(), *c
 	damage := child.DamageContext
-	damage.Defeat = boundDefeat(child.Death)
+	damage.Defeat = child.Death
 	switch id {
 	case "npc-job-407-position-0", "npc-job-407-position-1":
 		return p.validateNPC407Roster(&child, rng)
 	case "npc-job-407-position-2":
 		// Up to three hits; the shared projection stops once the actor falls.
 		for range 3 {
-			if err := p.admitNPC405Area(&damage, child.Death, dualAgilityEffect("", 180, CategoryBreath, true), rng); err != nil {
+			if err := p.admitAreaDamage(&damage, dualAgilityEffect("", 180, CategoryBreath, true), rng); err != nil {
 				return err
 			}
 		}
@@ -61,7 +61,7 @@ func (s *LifetimeState) ApplyNPCJob407(c *RosterContext, id string, rng random.G
 		return err
 	}
 	previous := c.Defeat
-	c.Defeat = boundDefeat(c.Death)
+	c.Defeat = c.Death
 	defer s.ownTargetResources(&c.EffectContext)()
 	defer func() { c.Defeat = previous }()
 	switch id {

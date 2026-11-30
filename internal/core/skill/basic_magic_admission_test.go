@@ -56,6 +56,7 @@ func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			ids, target := []string{"job-6-entry-5"}, "enemy"
 			switch row {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "status-gear":
 				ids[0], s.Actors[1].Gear = "job-6-entry-6", nil

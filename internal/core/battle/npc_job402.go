@@ -37,7 +37,7 @@ func (s *LifetimeState) ApplyNPCJob402(c *NPCJob402Context, id string, rng rando
 		return err
 	}
 	previous := c.Defeat
-	c.Defeat = boundDefeat(c.Death)
+	c.Defeat = c.Death
 	defer s.ownTargetResources(&c.EffectContext)()
 	defer func() { c.Defeat = previous }()
 	switch id {

@@ -39,6 +39,7 @@ func TestNPC98WholeEntryRejectionIsInert(t *testing.T) {
 			case "requester-tension":
 				s.Actors[0].Tension = 3
 			case "missing-defeat":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "later-hit":
 				s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"

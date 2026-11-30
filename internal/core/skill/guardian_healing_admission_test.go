@@ -47,6 +47,7 @@ func TestGuardianAdmissionIsInertAndRejectsCompleteAction(t *testing.T) {
 			ids := []string{"job-18-entry-7"}
 			switch reason {
 			case "defeat":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "revived-target-gear":
 				s.Actors[0].Status, s.Actors[2].Gear = corebattle.StatusConfusion, nil

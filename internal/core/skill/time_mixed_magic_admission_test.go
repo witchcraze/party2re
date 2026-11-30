@@ -57,6 +57,7 @@ func TestTimeMixedMagicMissingDescendantsRejectBeforeMutation(t *testing.T) {
 			ids, target := []string{"job-30-entry-8"}, "missing"
 			switch row {
 			case "damage":
+				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "defeat":
 				ids[0], c.Defeat = "job-31-entry-1", nil
@@ -67,6 +68,7 @@ func TestTimeMixedMagicMissingDescendantsRejectBeforeMutation(t *testing.T) {
 				ids[0] = "job-31-entry-3"
 				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}
 			case "later-hit":
+				lethalHP(&s, c.ActorID)
 				s.Actors[1].Temporary, c.Defeat = corebattle.TemporaryOneHitDefense, nil
 			case "activation":
 				s.Actors[1].ItemDefinitionIDs = []string{"item-195"}

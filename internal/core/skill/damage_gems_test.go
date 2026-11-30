@@ -107,6 +107,7 @@ func TestDamageGemUnsupportedLaterSlotAndDelegationAreInert(t *testing.T) {
 	s.Actors[0].Jobs.JobID = "job-1"
 	d.Invocations.JobTables = map[int]corebattle.CallbackTable{1: {Variants: [][]corebattle.CallbackEntry{{{ID: "gem_kamikaze_sky", Name: "sacrifice"}}}}}
 	defeat := c.Defeat
+	lethalHP(&s, c.ActorID)
 	before, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)

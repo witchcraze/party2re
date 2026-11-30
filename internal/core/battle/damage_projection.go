@@ -28,16 +28,12 @@ func appendDamageContinuation(states []damageContinuation, s LifetimeState, c Da
 func (s *LifetimeState) projectCallbackDamage(c *DamageContext, defeat *DefeatContext, e TargetEffect, upper float64, followed bool, rng random.Generator) ([]damageContinuation, error) {
 	damage := *c
 	// Lethal hits validate defeat below; nonlethal ones need no owner.
-	damage.Defeat = boundDefeat(defeat)
-	if err := s.ValidateDamage(&damage, e, rng); err != nil {
+	if err := s.validateDamageInput(&damage, e, rng); err != nil {
 		return nil, err
 	}
 	converted, debit, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
 	if err != nil {
 		return nil, err
-	}
-	if converted.Category != CategoryUntyped && converted.Category != CategoryMagic && converted.Category != CategoryPhysical && converted.Category != CategoryBreath {
-		return nil, ErrUnsupportedEffect
 	}
 	projected := s.callbackCopy()
 	projected.actor(c.ActorID).MP = max(0, projected.actor(c.ActorID).MP-debit)
@@ -137,7 +133,8 @@ func (s *LifetimeState) callbackPowerBounds(c *DamageContext, t *LifetimeActor, 
 		a.ItemDefinitionIDs = slices.DeleteFunc(slices.Clone(items), func(id string) bool { return id == "item-144" })
 		defer func() { a.ItemDefinitionIDs = items }()
 	}
-	low, high := math.Inf(1), 0.0
+	// Negative wound power still lands with the roll's 1–2 floor.
+	low, high := math.Inf(1), math.Inf(-1)
 	values := []float64{e.Payload.Number, upper}
 	threshold := 300.0
 	if t.Temporary == TemporaryDouble {
@@ -198,6 +195,9 @@ func (s *LifetimeState) projectCallbackHit(defeat *DefeatContext, damage DamageC
 		if hasItem(t.ItemDefinitionIDs, "item-162") {
 			flags = []bool{false}
 		}
+	}
+	if e.Category == CategoryDance && !direct && hasItem(a.ItemDefinitionIDs, "item-190") {
+		flags = append(flags, true) // item190's one-in-six direct dance.
 	}
 	if !hasItem(a.ItemDefinitionIDs, "item-149") {
 		low, high = low*a.Tension, high*a.Tension
@@ -281,17 +281,8 @@ func (s *LifetimeState) projectCallbackHit(defeat *DefeatContext, damage DamageC
 	return results, nil
 }
 
-// boundDefeat binds an owner's optional defeat context. A missing one passes the
-// lightweight recipient gate and rejects when a defeat or reset is reached.
-func boundDefeat(d *DefeatContext) *DefeatContext {
-	if d == nil {
-		return &DefeatContext{unsupported: true}
-	}
-	return d
-}
-
 func (s *LifetimeState) applyDamageDefeat(c *DamageContext, id string, rng random.Generator) error {
-	if c.Defeat == nil || c.Defeat.unsupported {
+	if c.Defeat == nil {
 		return ErrUnsupportedEffect
 	}
 	defer c.bindDefeat()()
@@ -305,7 +296,7 @@ func (s *LifetimeState) applyDamageDefeat(c *DamageContext, id string, rng rando
 }
 
 func (s *LifetimeState) applyDamageReset(c *DamageContext, id string, rng random.Generator) error {
-	if c.Defeat == nil || c.Defeat.unsupported {
+	if c.Defeat == nil {
 		return ErrUnsupportedEffect
 	}
 	defer c.bindDefeat()()
