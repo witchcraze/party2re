@@ -191,6 +191,9 @@ func (s *statefulValkeyAdapter) toMockClient() valkey.Client {
 			key := cmdStrs[1]
 			val, ok := s.actions[key]
 			if !ok {
+				val, ok = s.locks[key]
+			}
+			if !ok {
 				return valkeytest.MakeNilResult()
 			}
 			return valkeytest.MakeStringResult(val)
@@ -267,8 +270,11 @@ func (s *statefulValkeyAdapter) toMockClient() valkey.Client {
 			}
 			return valkeytest.MakeIntResult(0)
 
-		case "TTL":
-			return valkeytest.MakeIntResult(600)
+		case "PTTL":
+			if _, ok := s.locks[cmdStrs[1]]; ok {
+				return valkeytest.MakeIntResult(600000)
+			}
+			return valkeytest.MakeIntResult(-2)
 		}
 
 		return valkeytest.MakeOKResult()
@@ -461,9 +467,8 @@ func TestEmergencyRescue_WithRealSchedulingCleaner_FailureAndRecovery(t *testing
 	if len(rescueRepo.saved) != 1 || !rescueRepo.saved[0].AppliedAt.IsZero() {
 		t.Fatalf("expected one unconfirmed rescue record after cancellation failure, got %+v", rescueRepo.saved)
 	}
-	locked, _ := timerSvc.IsLocked(ctx, timer.CategorySleep, "hero-1")
-	if locked {
-		t.Fatalf("expected sleep timer not locked after cancellation failure")
+	if locked, err := timerSvc.IsLocked(ctx, timer.CategorySleep, "hero-1"); err != nil || locked {
+		t.Fatalf("sleep locked=%t, err=%v after cancellation failure", locked, err)
 	}
 
 	// 4. Healthy cancellation after error resolved
