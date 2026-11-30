@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/challenge"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -423,23 +425,90 @@ func TestRunAdmissionGates(t *testing.T) {
 	}
 }
 
-// A concurrent lower record never overwrites a higher one (update_record's recheck).
 func TestRaiseHallOfFameKeepsTheHigherRound(t *testing.T) {
+	dsn := os.Getenv("PARTY2_DB_DSN")
+	if dsn == "" {
+		t.Skip("PARTY2_DB_DSN is not configured")
+	}
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, foundRows := range []bool{false, true} {
+		t.Run(fmt.Sprintf("clientFoundRows=%t", foundRows), func(t *testing.T) {
+			cfg.ClientFoundRows = foundRows
+			t.Setenv("PARTY2_DB_DSN", cfg.FormatDSN())
+			t.Run("sequence", testHallOfFameRaises)
+			t.Run("competing-raises", testHallOfFameContention)
+		})
+	}
+}
+
+func testHallOfFameRaises(t *testing.T) {
 	f := newRunFixture(t, 0)
 	ctx := context.Background()
+	rollback := errors.New("rollback run")
+	err := database.RunInTx(ctx, f.db, func(ctx context.Context) error {
+		wrote, err := f.repo.RaiseHallOfFame(ctx, challenge.HallOfFameEntry{TierID: f.tier, HighestRound: 5, PartyName: "rolled back", ClearedAt: f.clock.Now()})
+		if err != nil || !wrote {
+			return fmt.Errorf("raise before rollback: wrote=%t err=%v", wrote, err)
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatal(err)
+	}
+	if hof, err := f.repo.GetHallOfFame(ctx, f.tier); err != nil || hof != nil {
+		t.Fatalf("record after rollback: %+v, %v", hof, err)
+	}
+	wantName := ""
 	for _, step := range []struct {
 		round  int
 		name   string
 		raised bool
 		want   int
-	}{{3, "first", true, 3}, {2, "lower", false, 3}, {3, "equal", false, 3}, {4, "higher", true, 4}} {
+	}{{0, "first", true, 0}, {3, "higher", true, 3}, {2, "lower", false, 3}, {3, "equal", false, 3}} {
 		raised, err := f.repo.RaiseHallOfFame(ctx, challenge.HallOfFameEntry{TierID: f.tier, HighestRound: step.round, PartyName: step.name, ClearedAt: f.clock.Now()})
 		if err != nil || raised != step.raised {
 			t.Fatal(step.name, raised, err)
 		}
+		if step.raised {
+			wantName = step.name
+		}
 		hof, err := f.repo.GetHallOfFame(ctx, f.tier)
-		if err != nil || hof.HighestRound != step.want || (step.raised && hof.PartyName != step.name) {
+		if err != nil || hof == nil || hof.HighestRound != step.want || hof.PartyName != wantName {
 			t.Fatal(step.name, hof, err)
 		}
+	}
+}
+
+func testHallOfFameContention(t *testing.T) {
+	f := newRunFixture(t, 0)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	winners := [3]atomic.Pointer[challenge.HallOfFameEntry]{}
+	res := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
+		round := 1 + (worker+op)%len(winners)
+		entry := challenge.HallOfFameEntry{
+			TierID: f.tier, HighestRound: round, PartyName: fmt.Sprintf("party-%d-%d", worker, op),
+			PartyColor: fmt.Sprintf("#%06x", worker), ClearedAt: f.clock.Now().Add(time.Duration(op) * time.Second),
+			Members: []challenge.HallOfFameMember{{CharacterName: fmt.Sprintf("member-%d", worker)}},
+		}
+		raised, err := f.repo.RaiseHallOfFame(ctx, entry)
+		if err != nil {
+			return err
+		}
+		if raised && !winners[round-1].CompareAndSwap(nil, &entry) {
+			return fmt.Errorf("more than one successful raise to round %d", round)
+		}
+		return nil
+	})
+	if res.Failures != 0 {
+		t.Fatalf("competing raises: %+v", res)
+	}
+	got, err := f.repo.GetHallOfFame(ctx, f.tier)
+	want := winners[len(winners)-1].Load()
+	if err != nil || want == nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("highest record = %+v, want %+v; err=%v", got, want, err)
 	}
 }
