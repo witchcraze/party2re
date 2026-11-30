@@ -2,7 +2,10 @@
 
 Dungeon behavior is defined by legacy `lib/vs_dungeon.cgi` and the selected
 `map/<dungeon>/<map>.cgi`, including its event subroutines. Map symbols alone
-do not describe every event. Current Go is in `internal/dungeon`.
+do not describe every event. Current Go is in `internal/dungeon`. References
+are relative to `party2/` at legacy revision
+`ff97fc549932a146cc945d7edf71b44c868a840e`; the inspected files are unchanged at
+checkout revision `3bebb8872f521410396aa090818d573173224ea1`.
 
 ## Blocking chests
 
@@ -33,8 +36,9 @@ script engine, legacy runtime or a second run store.
 ### Native schema and transition boundary
 
 Semantic requirements, not fixed Go types; each map adds only the facts it
-needs. Step atomicity, revision checks, pending encounters, Escape and
-settlement are owned by the [run buffer contract](../architecture/transient-run-state.md#candidate-d-in-progress-run-buffers).
+needs. Command atomicity, receipts, explicit combat, personal exit and idle
+cleanup belong to the [run host](../architecture/transient-run-state.md#dungeon-on-the-run-host-2121);
+a map event changes the room's state and never resolves a battle.
 
 - **Map definition.** Keep movement eligibility, visible appearance and event
   behavior separate: a displayed wall may be traversable, and `D` does not
@@ -49,10 +53,8 @@ settlement are owned by the [run buffer contract](../architecture/transient-run-
   with Escape and required combat/inspection continuations. Legacy never ends a
   quest because every ally fell (`_trap_d` sets HP to 0 without ending it).
 
-For map0, initialize the round to 1 as part of accepted start, representing the
-leader's initial advance through the existing Start use case. Do not add a new
-public advance command solely to reproduce two legacy requests. The advance
-dispatches nothing, so map0's limit of 20 permits only 19 moves
+A room opens at round 0. Only the leader's first `すすむ` advances it to round
+1, and it dispatches nothing, so map0's limit of 20 permits only 19 moves
 (`vs_dungeon.cgi:57–103`).
 
 **Floor changes.** The selected map, round, position and flags are one saved
@@ -74,25 +76,7 @@ position displays the party marker. There is no source-backed permanent reveal
 flag (`map/0/1.cgi:14–16`, `vs_dungeon.cgi:114–129`); map5's `I` is
 [revealed by its lever](#map5-lever-temple).
 
-Native maps reuse the existing routes ([Dungeon OpenAPI](../api/paths/dungeon.json)); map16 mining adds the only map-owned command. Participant combat and individual exit come with the [run-host room library](../architecture/transient-run-state.md#dungeon-on-the-run-host-2121), not as incidental changes in a map implementation.
-
-### Legacy action reconciliation
-
-These are all Dungeon additions to the shared battle action dispatch, plus entry
-and exit. General battle skills remain with the shared battle owner. References
-are relative to `party2/` at legacy revision
-`ff97fc549932a146cc945d7edf71b44c868a840e`; the inspected files are unchanged at
-checkout revision `3bebb8872f521410396aa090818d573173224ea1`.
-
-| Legacy action / call path | Native replacement and scope |
-|---|---|
-| `ダンジョン` → `quest.dungeon` / `get_dungeon_data` (`quest.cgi:198,623–703`); join selects `vs_dungeon` (`1051–1053`) | Existing solo/party start; preserve consented roster admission |
-| `すすむ` → `susumu` (`vs_dungeon.cgi:33–36,57–67`) | Superseded by atomic start, which initializes round 1 and keeps leader admission |
-| `にし`/`きた`/`みなみ`/`ひがし` (`39–43,70–73`) | Any living member moves in that direction; map-owned dispatch follows admission |
-| `ちず` → `chizu` (`39,44,114–129`) | Character context observation, actor-only visibility |
-| Treasure `しらべる` → `shiraberu(target)` (`45–48`) | Participant inspection under the [treasure contract](#treasure-inspection-and-delivery). Map0 [#2119](https://github.com/witchcraze/party2re/issues/2119), map3 [#2374](https://github.com/witchcraze/party2re/issues/2374). |
-| `add_battle_action2` → map16 `さいくつ` (`map/16/1.cgi:37–77`, `_1.cgi:78–118`, `__1.cgi:36–59`) | Any living member's `mineDungeonSite` at an active site. Open: the `__1` site ([#2943](https://github.com/witchcraze/party2re/issues/2943)) |
-| Shared `にげる` → `nigeru` (`_battle.cgi:1184–1222,1459–1473`) | Leader Escape settles every member as `nigeru`, at the saved round. The menu never offers calm mode (commented out, `quest.cgi:41,46,319`), so its fatigue halving does not apply. Open: per-character departure ([#2888](https://github.com/witchcraze/party2re/issues/2888)); whole-party Escape is not equivalent |
+Map16 mining is the only map-owned command.
 
 ### Treasure inspection and delivery
 
@@ -124,28 +108,35 @@ Not yet implemented ([#2119](https://github.com/witchcraze/party2re/issues/2119)
   Collection (`add_collection`). An empty chest (pool entry `0`) still spends the
   allowance and any item 215. Delivered items survive the later Escape;
   exit never awards unopened chests.
-- **Gap.** Chests are also attackable enemies, and some skills reveal contents.
-  A destroyed chest is empty. Native has neither path until [#1865](https://github.com/witchcraze/party2re/issues/1865),
-  so chests nobody may open, such as a solo job 78's extras, leave only Escape.
+- **Gap.** Until #2119 the room keeps chests as movement blockers outside the
+  run host's boxes, whose `しらべる` applies the non-map allowance; nobody can
+  open them, and job 78's chest retry, which adds a Dungeon treasure
+  (`_skill.cgi:6201–6212`), has no chest to target. Chests are also attackable
+  enemies, and some skills reveal contents; a destroyed chest is empty. Native has
+  neither path until [#1865](https://github.com/witchcraze/party2re/issues/1865),
+  so chests nobody may open, such as a solo job 78's extras, leave only exit.
 
 ### Defeat rewards
 
-**Decision (#1957).** Every defeat a native battle reaches runs the shared
-`defeat` routine (`_battle.cgi:140–277`): the enemy's earnings, after the
-killer's modifiers, go to each member alive at that defeat. The killer's share
-commits at once. Legacy applies everyone else's share from stock at that
-member's next action while alive (`get_stock`, `_battle.cgi:912`), or at
-`nigeru`. Native battles resolve within one request, so the killer need not be
-the requester; the requester's share therefore commits at once as well. Credits
-use the [credit boundary](../architecture/transient-run-state.md#dungeon-defeat-credits).
+**Decision (#1957).** Every defeat runs the shared `defeat` routine
+(`_battle.cgi:140–277`) in the run host's explicit combat, with the
+[shared earnings, stock and levelling rule](adventure.md#earnings-and-inactivity-evidence).
 
 - **Finding:** Dungeon never sets `$win`; the quest header's field stays 0
   (`quest.cgi:639`). A strong kill therefore always counts as a monster kill
   (`kill_m`), and recruitment always rolls.
 - **Finding:** `is_strong` compares against `%m`, the killer's record, whose
   stats exclude equipment (`depot.cgi:87` adds the weapon separately).
-- The captured-target recruitment bonus (`_battle.cgi:94,239`) needs explicit
-  combat ([#1865](https://github.com/witchcraze/party2re/issues/1865)).
+
+### Enemy summons
+
+**Finding:** `_add_enemy` (`_skill.cgi:9832–9861`) does nothing on stages 13 and
+17. Stages 14–16 summon from their map's data file; map16's `__2` falls through
+to `_data.cgi` although its own events load `__data.cgi`. Every other stage
+summons from the Adventure stage file of its own number, not from the map's
+encounter pools. Summons stay gated where that file is not transcribed: map15's
+`_data.cgi` monsters ([#3157](https://github.com/witchcraze/party2re/issues/3157))
+and map16's `___data.cgi` ([#2943](https://github.com/witchcraze/party2re/issues/2943)).
 
 ## Map events and restoration units
 
@@ -154,8 +145,8 @@ map without a section has none beyond its code and tests; unrestored maps are
 tracked by their own Issues. Numeric and letter identifiers here are evidence
 pointers, not native enums.
 
-Every restored map shares these gaps: applying enemy accuracy, job skills and
-temporary effects in explicit combat ([#1865](https://github.com/witchcraze/party2re/issues/1865)), chest
+Every restored map shares these gaps: map-owned combat facts
+([#1865](https://github.com/witchcraze/party2re/issues/1865)), chest
 contents and inspection ([treasure contract](#treasure-inspection-and-delivery);
 per-map sources: [#2428](https://github.com/witchcraze/party2re/issues/2428),
 map15 [#2451](https://github.com/witchcraze/party2re/issues/2451),
@@ -293,7 +284,8 @@ the legacy revision above.
 Decision [#1777](https://github.com/witchcraze/party2re/issues/1777): reproduce the
 original without departures. The weekday is read in JST from the accepted
 step's time, as for the treasure orb. File references are relative to `party2/map/16/` at the legacy
-revision above.
+revision above. The `__1` site and the `__2`/`__1` events are open
+([#2943](https://github.com/witchcraze/party2re/issues/2943)).
 
 - **Mining also works on `9`.** It follows the site flag, not the position, and
   `9` is entered only from `H`, whose flag stays set (`__1.cgi:26–28,36–45`).

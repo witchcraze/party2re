@@ -132,7 +132,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 		Now:      now,
 	}
 	if s.cfg.ObserveRoom != nil {
-		obs.Room = s.cfg.ObserveRoom(run)
+		obs.Room = s.cfg.ObserveRoom(run, actor)
 	}
 	for _, a := range r.Battle.Actors {
 		obs.Actors = append(obs.Actors, ObservedActor{

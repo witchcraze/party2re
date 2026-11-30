@@ -77,6 +77,9 @@ type Summons struct {
 	EnemyPool           []corebattle.LifetimeActor
 	AppearancePositions []int
 	Hard                bool
+	// Blocked makes enemy summons do nothing, as $win does, without $win's
+	// defeat branches (vs_dungeon stages 13 and 17, _skill.cgi:9835–9838).
+	Blocked bool
 	// EXPool/EXXPool, ReloadDraws, RebuildPool and StageLoaded feed
 	// request-scoped stage-file reloads in enemy summon and job407.
 	EXPool, EXXPool []corebattle.LifetimeActor
