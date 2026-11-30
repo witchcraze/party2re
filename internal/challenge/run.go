@@ -74,7 +74,8 @@ type RunConfig struct {
 // stageRoom supplies the vs_challenge rules.
 type RunService struct {
 	*runhost.Service[Run, *Run]
-	cfg RunConfig
+	cfg     RunConfig
+	summons map[string]runhost.Summons
 }
 
 func NewRunService(cfg RunConfig) (*RunService, error) {
@@ -90,7 +91,11 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	if cfg.RNG == nil {
 		cfg.RNG = random.Default()
 	}
-	s := &RunService{cfg: cfg}
+	summons, err := challengeSummonPools()
+	if err != nil {
+		return nil, err
+	}
+	s := &RunService{cfg: cfg, summons: summons}
 	room := stageRoom{s: s}
 	host, err := runhost.NewService[Run](runhost.Config[Run]{
 		Kind: runKind, Store: cfg.Store, Characters: cfg.Characters, Inventories: cfg.Inventories,

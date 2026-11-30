@@ -134,7 +134,7 @@ func (s *RunService) spawn(ctx context.Context, r *Run, actorID, team string) er
 		}
 		a.BaseStats.Attack, a.BaseStats.Defense, a.BaseStats.Agility = a.Attack, a.Defense, a.Agility
 		a.ExperienceReward, a.GoldReward = m.ExperienceReward, m.GoldReward
-		a.NPC, a.TeamID = true, "enemies"
+		a.NPC, a.TeamID = true, enemyTeamID
 		if a.Hit == 0 {
 			a.Hit = 95
 		}

@@ -12,10 +12,6 @@ Endurance challenges (`vs_challenge.cgi`, `challenge.cgi`, stages 0–8) are con
 - **Challenge's `$win` is the room's record.** A nonzero value sends strong kills to the PvP counter and disables capture and enemy summons (`_battle.cgi:232–241`; `_skill.cgi:9835`). Beating the room's own record changes `$win` only if the room also beats the world record (`vs_challenge.cgi:73–93`).
 - **Stage 5's `$stage > 20` branch is unreachable.** `$stage` is the Challenge number, so the `じばく` table never loads (`challenge/5.cgi:24–65`).
 
-### Known gaps
-
-- While the room's record is zero, an enemy summon loads the same-numbered Adventure stage file (`_skill.cgi:9861`). The run host rejects that summon ([#2724](https://github.com/witchcraze/party2re/issues/2724)).
-
 ## Individual Exit
 
 `にげる` is the shared `nigeru` (`_battle.cgi:1184–1222`). Legacy has no wipe handler: a fallen member can only leave or be revived (`_battle.cgi:640–656`), so an all-fallen room stays until each member leaves or idle cleanup runs, and every departure pays the exit fatigue and accessory bonus for the current round.
