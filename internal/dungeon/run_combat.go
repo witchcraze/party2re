@@ -24,7 +24,7 @@ func (room mapRoom) Combat(_ context.Context, r *Run, _ string, _ *corebattle.Eq
 		enemies[i] = m.payload()
 	}
 	return runhost.RoomCombat{
-		Tools: map[string]corebattle.CallbackDefinition{itemDwarfBread: dwarfBread},
+		ToolEffects: map[string]corebattle.CallbackDefinition{itemDwarfBread: dwarfBread},
 		Summons: func() runhost.Summons {
 			return runhost.Summons{EnemyPool: enemies, AppearancePositions: pool.Appears, Blocked: blocked}
 		},
@@ -33,8 +33,8 @@ func (room mapRoom) Combat(_ context.Context, r *Run, _ string, _ *corebattle.Eq
 }
 
 // itemDwarfBread (item 101) shows the map instead of restoring MP in a
-// Dungeon (_data.cgi:1301–1309). The display is narration (#948), so its use
-// only consumes the item.
+// Dungeon (_data.cgi:1301–1309), held or stored (exe_alacarte). The display
+// is narration (#948), so its use only consumes the item.
 const itemDwarfBread = "item-101"
 
 var dwarfBread = corebattle.CallbackDefinition{

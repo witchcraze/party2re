@@ -13,9 +13,11 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
@@ -78,6 +80,7 @@ type runFixture struct {
 	db     *sql.DB
 	chars  *database.CharacterRepository
 	store  *failingStore
+	depots *database.DepotRepository
 	clock  *runClock
 	cfg    dungeon.RunConfig
 	svc    *dungeon.RunService
@@ -99,6 +102,9 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 		t.Fatal(err)
 	}
 	f.store = &failingStore{Store: store}
+	if f.depots, err = database.NewDepotRepository(f.db); err != nil {
+		t.Fatal(err)
+	}
 	invs, err := database.NewInventoryRepository(f.db)
 	if err != nil {
 		t.Fatal(err)
@@ -143,6 +149,7 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 		Dungeons:       []dungeon.Dungeon{testDungeon()},
 		ExitEffects:    func(context.Context, string) error { f.exits.Add(1); return nil },
 		JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
+		JobAssetHelpers: func(context.Context) ([]int, error) { return []int{}, nil },
 	}
 	f.restart(t)
 	return f
@@ -660,5 +667,51 @@ func TestRunOnceMapClaimsLeaderQuota(t *testing.T) {
 	f.send(t, runID, 0, "exit", "")
 	if _, err := f.svc.Enroll(ctx, c.PlayerID, "again-"+c.ID, runhost.Admission{ActorID: c.ID, Name: "delve", StageID: testDungeonID, Speed: 3}); !errors.Is(err, dungeon.ErrOnceQuotaUsed) {
 		t.Fatal(err)
+	}
+}
+
+// stage saves a direct edit of the run, as a crash-free prior command would.
+func (f *runFixture) stage(t *testing.T, runID string, edit func(*dungeon.Run)) {
+	t.Helper()
+	r := f.run(t, runID)
+	edit(r)
+	if err := f.store.WithRunForUpdate(context.Background(), runID, false, func(ctx context.Context) error {
+		version := r.Version
+		r.Version++
+		return f.store.SaveRun(ctx, *r, version)
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Job 50's アイテムアラカルト runs a stored tool's own effect (exe_alacarte,
+// _skill.cgi:3612–3627), so a stored item 101 also only shows the map.
+func TestRunStoredDwarfBreadOnlyConsumes(t *testing.T) {
+	f := newRunFixture(t, 1)
+	ctx := context.Background()
+	c := f.actors[0]
+	if err := f.depots.Save(ctx, depot.Depot{CharacterID: c.ID, Capacity: depot.MinDepotCapacity, Items: []item.Instance{{ID: id.New(), DefinitionID: "item-101", Quantity: 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	runID := f.enterSolo(t)
+	f.send(t, runID, 0, "advance", "")
+	f.send(t, runID, 0, "north", "")
+	f.stage(t, runID, func(r *dungeon.Run) {
+		a := r.Actor(c.ID)
+		// Item 158 opens the extended entry; MP 10 of 100 leaves room for a heal.
+		a.Jobs.JobID, a.Jobs.SP, a.MP, a.MaxMP = "job-50", 250, 10, 100
+		a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-158")
+	})
+	f.clock.add(3 * time.Second)
+	cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: id.New(), Version: f.run(t, runID).Version, Action: "job-50-entry-7", TargetID: "item-101", Input: c.ID}
+	if _, err := f.svc.Command(ctx, cmd); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := f.depots.FindByCharacterID(ctx, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mp := f.run(t, runID).Actor(c.ID).MP; mp >= 10 || len(stored.Items) != 0 {
+		t.Fatal("stored dwarf bread", mp, stored.Items)
 	}
 }
