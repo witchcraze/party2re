@@ -14,10 +14,13 @@ import (
 )
 
 // challengeLobbyStages adapts the Challenge stage catalog to Party's Challenge rooms.
-type challengeLobbyStages map[string]challenge.ChallengeTier
+type challengeLobbyStages struct {
+	tiers map[string]challenge.ChallengeTier
+	hof   challenge.HallOfFame
+}
 
 func (s challengeLobbyStages) FindChallengeStage(id string) (party.ChallengeStage, error) {
-	t, ok := s[id]
+	t, ok := s.tiers[id]
 	if !ok {
 		return party.ChallengeStage{}, party.ErrStageNotFound
 	}
@@ -25,23 +28,23 @@ func (s challengeLobbyStages) FindChallengeStage(id string) (party.ChallengeStag
 }
 
 func (s challengeLobbyStages) AdmitChallengeMember(id string, c corecharacter.Character, creator bool) error {
-	t, ok := s[id]
+	t, ok := s.tiers[id]
 	if !ok {
 		return party.ErrStageNotFound
 	}
 	return t.Admit(c, creator)
 }
 
+func (s challengeLobbyStages) ChallengeRecord(ctx context.Context, stageID string) (int, error) {
+	return challenge.ReadStageRecord(ctx, s.hof, stageID)
+}
+
 // newChallengeRuns composes the Challenge room library on the shared run host:
 // the Challenge repository keeps the hall of fame, and lobby starts hand off a
 // Challenge room's roster.
-func newChallengeRuns(db *sql.DB, core *coreServices, econ *econServices, builder *battle.Service, lobby runhost.Lobby, penalty runhost.Penalty,
+func newChallengeRuns(db *sql.DB, hof challenge.HallOfFame, core *coreServices, econ *econServices, builder *battle.Service, lobby runhost.Lobby, penalty runhost.Penalty,
 	checkEntry func(context.Context, string) error, helpers func(context.Context) ([]int, error), tiers map[string]challenge.ChallengeTier) (*challenge.RunService, error) {
 	store, err := database.NewRunRepository[challenge.Run](db)
-	if err != nil {
-		return nil, err
-	}
-	hof, err := database.NewChallengeRepository(db)
 	if err != nil {
 		return nil, err
 	}

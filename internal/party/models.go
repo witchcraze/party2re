@@ -83,6 +83,7 @@ type Party struct {
 	UpdatedAt         time.Time `json:"updated_at"`
 	idleAt            int64
 	sleepUntil        int64
+	challengeRecord   *int
 }
 
 type Member struct {

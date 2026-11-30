@@ -15,16 +15,18 @@ type LobbyState struct {
 
 type storedParty struct {
 	Party
-	PasswordHash string `json:"password_hash,omitempty"`
+	PasswordHash    string `json:"password_hash,omitempty"`
+	ChallengeRecord *int   `json:"challenge_record,omitempty"`
 }
 
 func newStoredParty(p Party) storedParty {
-	return storedParty{Party: p, PasswordHash: p.PasswordHash}
+	return storedParty{Party: p, PasswordHash: p.PasswordHash, ChallengeRecord: p.challengeRecord}
 }
 
 func (sp storedParty) toParty() Party {
 	p := sp.Party
 	p.PasswordHash = sp.PasswordHash
+	p.challengeRecord = sp.ChallengeRecord
 	return p
 }
 

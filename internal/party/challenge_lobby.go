@@ -1,6 +1,7 @@
 package party
 
 import (
+	"context"
 	"errors"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -20,11 +21,11 @@ type ChallengeStage struct {
 	NeedJoin   string
 }
 
-// ChallengeStages supplies Challenge stage facts and their creator and joiner
-// gates, adapted from the Challenge catalog at the composition root.
+// ChallengeStages supplies the Challenge stage facts needed by a lobby.
 type ChallengeStages interface {
 	FindChallengeStage(stageID string) (ChallengeStage, error)
 	AdmitChallengeMember(stageID string, c corecharacter.Character, creator bool) error
+	ChallengeRecord(ctx context.Context, stageID string) (int, error)
 }
 
 // WithChallengeStages enables Challenge rooms.

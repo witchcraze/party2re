@@ -7,6 +7,11 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/witchcraze/party2re/internal/challenge"
+	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/party"
 )
 
 // A Challenge room (quest.cgi challenge) is a stage-fixed lobby: only the
@@ -76,6 +81,135 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 	list := a.command(thirdToken, third, "scene_back", map[string]any{}, http.StatusOK).Context.Scene.Data.Parties
 	if i := slices.IndexFunc(list, func(p questPartyRow) bool { return p.Name == "trial" }); runs != 0 || i < 0 || len(list[i].MemberNames) != 2 {
 		t.Fatalf("rejected start changed state: runs=%d rooms=%+v", runs, list)
+	}
+}
+
+func TestGameplayScenario_ChallengeLobbyRecord(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		prior, want int
+		legacy      bool
+		solo        bool
+	}{
+		{name: "zero", want: 0},
+		{name: "nonzero", prior: 2, want: 2},
+		{name: "pre-upgrade", want: 4, legacy: true},
+		{name: "solo", want: 4, solo: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newIsolatedScenarioApp(t)
+			ctx := context.Background()
+			hof, err := database.NewChallengeRepository(a.db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raise := func(round int) {
+				t.Helper()
+				if raised, err := hof.RaiseHallOfFame(ctx, challenge.HallOfFameEntry{TierID: "0", HighestRound: round, PartyName: "rival", ClearedAt: time.Now()}); err != nil || !raised {
+					t.Fatalf("raise record to %d: %v, %v", round, raised, err)
+				}
+			}
+			if tc.prior != 0 {
+				raise(tc.prior)
+			}
+			token, actor := a.register()
+			quest := a.enter(token, actor, a.context(token, actor), "quest")
+			params := map[string]any{"name": "trial", "stage_id": "0", "speed": 3}
+			if !tc.solo {
+				a.offered(token, actor, quest, "challenge_create", params, http.StatusOK)
+				if tc.legacy {
+					partyID := a.runContext(token, actor).Scene.Data.Activities[0].ID
+					key := party.DefaultLobbyKeyPrefix + partyID
+					var lobby map[string]json.RawMessage
+					if err := a.valkey.Do(ctx, a.valkey.B().Get().Key(key).Build()).DecodeJSON(&lobby); err != nil {
+						t.Fatal(err)
+					}
+					var storedParty map[string]json.RawMessage
+					if err := json.Unmarshal(lobby["party"], &storedParty); err != nil {
+						t.Fatal(err)
+					}
+					delete(storedParty, "challenge_record")
+					storedPartyJSON, err := json.Marshal(storedParty)
+					if err != nil {
+						t.Fatal(err)
+					}
+					lobby["party"] = storedPartyJSON
+					raw, err := json.Marshal(lobby)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := a.valkey.Do(ctx, a.valkey.B().Set().Key(key).Value(string(raw)).Keepttl().Build()).Error(); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			raise(4)
+			a.restart()
+			a.elapseActionWait(actor)
+			var start runOutcome
+			if tc.solo {
+				params["command_id"] = "solo"
+				start = a.runCommand(token, actor, a.runContext(token, actor), "challenge_start", params, http.StatusOK)
+			} else {
+				start = a.runCommand(token, actor, a.runContext(token, actor), "challenge_party_start", nil, http.StatusOK)
+			}
+			runID := start.Result.RunID
+			defer func() {
+				a.resetRateLimits(token)
+				a.elapseActionWait(actor)
+				a.expireRunInterval(runID, actor)
+				a.runCommand(token, actor, a.runContext(token, actor), "run_exit", map[string]any{"command_id": "exit"}, http.StatusOK)
+			}()
+			a.assertChallengeRecord(runID, tc.want)
+			if tc.legacy || tc.solo {
+				return
+			}
+
+			a.expireRunInterval(runID, actor)
+			a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{"command_id": "advance", "operation": "advance"}, http.StatusOK)
+			a.weakenWave(runID)
+			a.editRun(runID, func(state map[string]any) {
+				for _, raw := range state["battle"].(map[string]any)["actors"].([]any) {
+					if foe := raw.(map[string]any); foe["npc"] == true {
+						foe["MaxHP"], foe["Icon"] = 10000, "upload/test"
+					}
+				}
+			})
+			a.clearWave(runID, map[string]string{actor: token})
+			var monsterKills, pvpWins int
+			if err := a.db.QueryRowContext(ctx, `SELECT monster_kills, pvp_wins FROM characters WHERE id = ?`, actor).Scan(&monsterKills, &pvpWins); err != nil {
+				t.Fatal(err)
+			}
+			if tc.want == 0 && (monsterKills == 0 || pvpWins != 0) || tc.want != 0 && (pvpWins == 0 || monsterKills != 0) {
+				t.Fatalf("strong kill with room record %d: monster_kills=%d, pvp_wins=%d", tc.want, monsterKills, pvpWins)
+			}
+			if tc.want == 0 {
+				// Beating the room's record without beating the world record leaves both as they were.
+				a.expireRunInterval(runID, actor)
+				a.resetRateLimits(token)
+				a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{"command_id": "advance-again", "operation": "advance"}, http.StatusOK)
+				a.assertChallengeRecord(runID, 0)
+				entry, err := hof.GetHallOfFame(ctx, "0")
+				if err != nil || entry == nil || entry.HighestRound != 4 {
+					t.Fatalf("world record after a lower clear: %+v, %v", entry, err)
+				}
+			}
+		})
+	}
+}
+
+func (a *scenarioApp) assertChallengeRecord(runID string, want int) {
+	a.t.Helper()
+	store, err := database.NewRunRepository[challenge.Run](a.db)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	run, err := store.FindRun(context.Background(), runID)
+	if err != nil || run == nil {
+		a.t.Fatalf("load run %s: found=%t err=%v", runID, run != nil, err)
+	}
+	if run.Record != want {
+		a.t.Fatalf("run %s record = %d, want %d", runID, run.Record, want)
 	}
 }
 
@@ -195,6 +329,7 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	a.clearWave(runID, both)
 	// The record (0 on a fresh stage) is beaten on the next すすむ.
 	advance(memberToken, member, "wave-2", 2)
+	a.assertChallengeRecord(runID, 1)
 	var hof struct {
 		HighestRound int    `json:"highest_round"`
 		PartyName    string `json:"party_name"`

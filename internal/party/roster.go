@@ -140,17 +140,18 @@ func AdmissionFromRoster(actor string, p Party, members []Member) runhost.Admiss
 		}
 	}
 	return runhost.Admission{
-		Generation:   "party:" + p.ID,
-		PartyID:      p.ID,
-		ActorID:      actor,
-		CharacterIDs: ids,
-		Actors:       actors,
-		StageID:      p.StageID,
-		Season:       p.Season,
-		Mode:         p.Mode,
-		Speed:        p.Speed,
-		Name:         p.Name,
-		MaxMembers:   p.MaxMembers,
-		NeedJoin:     p.NeedJoin,
+		Generation:      "party:" + p.ID,
+		PartyID:         p.ID,
+		ActorID:         actor,
+		CharacterIDs:    ids,
+		Actors:          actors,
+		StageID:         p.StageID,
+		Season:          p.Season,
+		Mode:            p.Mode,
+		Speed:           p.Speed,
+		Name:            p.Name,
+		MaxMembers:      p.MaxMembers,
+		NeedJoin:        p.NeedJoin,
+		ChallengeRecord: p.challengeRecord,
 	}
 }

@@ -333,11 +333,13 @@ Save the final roster after resolving the
 [old-enemy response](../design/adventure.md#combat-travel-and-encounter-replacement).
 
 Party admission takes its existing lobby lock, then serializes roster validation
-and the SQL handoff on the admission's durable run identity. Each member's
-private battle-row snapshot is captured in the Valkey lobby on create or join
-and handed off through the immutable admission record, never through public
-lobby responses. Roster writers use that same SQL boundary, including when the
-Valkey lease expires. Enrollment freezes round 0 without combat. SQL ownership
+and the SQL handoff on the admission's durable run identity. The immutable
+admission carries private battle rows captured on create or join and the Challenge
+stage record captured before lobby publication, including zero. Those facts stay
+out of public lobby responses. Solo Challenge starts and pre-upgrade lobbies
+with no saved record capture the current record at enrollment. Roster writers use
+the same SQL boundary, including when the Valkey lease expires. Enrollment
+freezes round 0 without combat. SQL ownership
 survives lobby cleanup failure, expiry and restart; retry finds the same admission
 before consulting the lobby. Cleanup removes only that lobby's reverse mappings
 and occurs after commit. No lobby lock is retained between requests or acquired

@@ -36,6 +36,15 @@ type HallOfFame interface {
 	RaiseHallOfFame(ctx context.Context, entry HallOfFameEntry) (bool, error)
 }
 
+// ReadStageRecord returns zero until the stage has a Hall of Fame entry.
+func ReadStageRecord(ctx context.Context, hof HallOfFame, stageID string) (int, error) {
+	entry, err := hof.GetHallOfFame(ctx, stageID)
+	if err != nil || entry == nil {
+		return 0, err
+	}
+	return entry.HighestRound, nil
+}
+
 type RunConfig struct {
 	Store       runhost.Store[Run]
 	Characters  runhost.Characters

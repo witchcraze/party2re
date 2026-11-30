@@ -9,12 +9,12 @@ Endurance challenges (`vs_challenge.cgi`, `challenge.cgi`, stages 0–8) are con
 ## Rules
 
 - **The treasure threshold is redrawn every wave, and only the advancing member's flag counts.** `$tresure_round` is drawn when the stage file loads, which `set_monster` does on each `すすむ`, so its range is not a fixed floor per run; the roll then reads only the advancing member's taken-treasure flag, so a member without it can still find boxes after another has opened one (`challenge/0.cgi:8`; `vs_challenge.cgi:60–64`).
-- **`$win` is the stage's world record.** Shared routines read `$win` as the arena's match count, but Challenge stores the record there at creation and raises it in `update_record` (`quest.cgi:732–740`; `vs_challenge.cgi:47,86`). So once a stage has any record, a strong kill counts as a PvP win, nothing is captured (`_battle.cgi:232–241`) and enemy summons do nothing (`_skill.cgi:9835`).
+- **Challenge's `$win` is the room's record.** A nonzero value sends strong kills to the PvP counter and disables capture and enemy summons (`_battle.cgi:232–241`; `_skill.cgi:9835`). Beating the room's own record changes `$win` only if the room also beats the world record (`vs_challenge.cgi:73–93`).
 - **Stage 5's `$stage > 20` branch is unreachable.** `$stage` is the Challenge number, so the `じばく` table never loads (`challenge/5.cgi:24–65`).
 
 ### Known gaps
 
-- While a stage has no record, an enemy summon loads the Adventure stage file with the same number (`_skill.cgi:9861`); the run host rejects that summon instead ([#2724](https://github.com/witchcraze/party2re/issues/2724)).
+- While the room's record is zero, an enemy summon loads the same-numbered Adventure stage file (`_skill.cgi:9861`). The run host rejects that summon ([#2724](https://github.com/witchcraze/party2re/issues/2724)).
 
 ## Individual Exit
 
