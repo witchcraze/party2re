@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/blackmarket"
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -85,6 +86,10 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 				return false, nil
 			}
 			return err == nil, err
+		}},
+		// ＠けんがく: run_spectate confines the actor to a room it may watch.
+		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, SubjectAvailable: func(ctx context.Context, actor, target string) (bool, error) {
+			return http.SpectatedRoomAvailable(ctx, cmbt.runHosts(), cmbt.party, actor, target)
 		}},
 		{ID: "casino", Parent: "town", SubjectKind: "room", Pageable: true, SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
 			rooms, err := misc.casino.ListRooms(ctx)

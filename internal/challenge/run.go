@@ -112,12 +112,6 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	return s, nil
 }
 
-// EnterSolo enrolls actor alone in stageID's room named name without creating
-// an encounter (quest.cgi challenge). The caller retains key on retries.
-func (s *RunService) EnterSolo(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error) {
-	return s.Enroll(ctx, player, key, runhost.Admission{ActorID: actor, Name: name, StageID: stageID, Speed: speed})
-}
-
 // ListTiers lists the stage catalog in legacy order.
 func (s *RunService) ListTiers() []ChallengeTier {
 	list := make([]ChallengeTier, 0, len(stageOrder))

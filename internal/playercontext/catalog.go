@@ -122,6 +122,15 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 	},
 	{
+		// ＠けんがく (quest.cgi:1109–1156): watch a room without joining it.
+		ID:             "run_spectate",
+		Label:          "けんがく",
+		Category:       "adventure",
+		OperationID:    "executeCharacterAction",
+		RequiredParams: []string{"room_id"},
+		RequiredGates:  GateSleepCheck | GateCooldownCheck | GateLocationCheck,
+	},
+	{
 		ID:             "challenge_start",
 		Label:          "チャレンジに挑戦する",
 		Category:       "adventure",

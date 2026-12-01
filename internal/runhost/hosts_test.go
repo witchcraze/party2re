@@ -41,6 +41,44 @@ func (h *routedHost) OwnsRun(_ context.Context, runID string) (bool, error) {
 	return h.runs[runID], nil
 }
 
+func (h *routedHost) AdmitSpectator(_ context.Context, roomID, password string) error {
+	if !h.runs[roomID] {
+		return runhost.ErrNotFound
+	}
+	if password != "pw" {
+		return runhost.ErrInvalidPassword
+	}
+	return nil
+}
+
+func (h *routedHost) SpectateRoom(_ context.Context, _, roomID string) (*runhost.Spectation, error) {
+	if !h.runs[roomID] {
+		return nil, nil
+	}
+	return &runhost.Spectation{RunID: roomID}, nil
+}
+
+// Spectating asks each kind's host in turn; the host holding the room decides.
+func TestHostsRouteSpectatingByRoom(t *testing.T) {
+	ctx := context.Background()
+	hosts := runhost.Hosts{&routedHost{runs: map[string]bool{"n": true}}, &routedHost{runs: map[string]bool{"p": true}}}
+	if err := hosts.AdmitSpectator(ctx, "p", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	if err := hosts.AdmitSpectator(ctx, "p", "bad"); !errors.Is(err, runhost.ErrInvalidPassword) {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if err := hosts.AdmitSpectator(ctx, "gone", "pw"); !errors.Is(err, runhost.ErrNotFound) {
+		t.Fatalf("missing room: %v", err)
+	}
+	if view, err := hosts.SpectateRoom(ctx, "viewer", "p"); err != nil || view == nil || view.RunID != "p" {
+		t.Fatalf("spectate p: %+v %v", view, err)
+	}
+	if view, err := hosts.SpectateRoom(ctx, "viewer", "gone"); err != nil || view != nil {
+		t.Fatalf("spectate gone: %+v %v", view, err)
+	}
+}
+
 // Commands reach the host owning the run's kind; a run no host owns (disposed
 // or unrouted) falls back to the first host, which replays or rejects it.
 func TestHostsRouteByRunKind(t *testing.T) {

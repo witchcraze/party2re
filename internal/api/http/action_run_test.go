@@ -81,8 +81,13 @@ func (s *runStub) RecoverTimeout(context.Context, string, string, string) error 
 	return s.err
 }
 
-func (s *runStub) EnterSolo(_ context.Context, player, actor, key, name, stage, mode string, speed int) (runhost.Receipt, error) {
-	s.enters = append(s.enters, fmt.Sprintf("%s/%s/%s/%s/%s/%s/%d", player, actor, key, name, stage, mode, speed))
+func (s *runStub) Enroll(_ context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error) {
+	actor := a.ActorID
+	call := fmt.Sprintf("%s/%s/%s/%s/%s/%s/%d", player, actor, key, a.Name, a.StageID, a.Mode, a.Speed)
+	if !a.AllowSpectators || a.Password != "" {
+		call += fmt.Sprintf("/visitors=%t/%s", a.AllowSpectators, a.Password)
+	}
+	s.enters = append(s.enters, call)
 	if s.err != nil {
 		return runhost.Receipt{}, s.err
 	}
@@ -165,6 +170,12 @@ func TestRunGatewaySoloStartEnrollsFloorZero(t *testing.T) {
 	if r := decodeRunReceipt(t, got); status != 200 || r.RunID != "run" || r.Version != 1 || r.Round != 0 || !slices.Equal(f.runs.enters, []string{"owner/hero/k1/solo-quest/stage-01/normal/18"}) {
 		t.Fatalf("start: %d %s %v", status, got, f.runs.enters)
 	}
+	// 見学可 defaults to allowed; the solo room keeps its own password.
+	f.runs.enters = nil
+	if status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k4","allow_spectators":false,"password":"pw"}`); status != 200 || !slices.Equal(f.runs.enters, []string{"owner/hero/k4/solo-quest/stage-01/normal/18/visitors=false/pw"}) {
+		t.Fatalf("closed solo start: %d %s %v", status, got, f.runs.enters)
+	}
+	f.runs.enters = nil
 	for _, params := range []string{`{"stage_id":"stage-01","speed":18,"command_id":"k"}`, `{"name":null,"stage_id":"stage-01","speed":18,"command_id":"k"}`,
 		`{"name":"solo-quest","stage_id":"stage-01","speed":18}`, `{"name":"solo-quest","stage_id":"stage-01","command_id":"k"}`, `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":null}`,
 		`{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k","mode":"try"}`, `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k","character_id":"other"}`, `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":""}`} {

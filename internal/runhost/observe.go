@@ -138,19 +138,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if s.cfg.ObserveRoom != nil {
 		obs.Room = s.cfg.ObserveRoom(run, actor)
 	}
-	for _, a := range r.Battle.Actors {
-		obs.Actors = append(obs.Actors, ObservedActor{
-			ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP,
-			NPC: a.NPC, Enemy: slices.Contains(r.Enemies, a.ID), Leader: a.ID == r.LeaderID,
-		})
-	}
-	for _, b := range r.Boxes {
-		box := ObservedBox{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, Defeated: b.Defeated}
-		if b.OpenedBy != "" {
-			box.ItemName = b.ItemName
-		}
-		obs.Boxes = append(obs.Boxes, box)
-	}
+	obs.Actors, obs.Boxes = observedActors(r), observedBoxes(r)
 	if r.TimedOut {
 		return obs, nil
 	}
@@ -180,6 +168,29 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 			c.Kind == OperationRoom && !c.Gated && slices.Contains(s.cfg.Room.Actions(), c.Action)
 	}
 	return obs, nil
+}
+
+func observedActors(r *State) []ObservedActor {
+	var actors []ObservedActor
+	for _, a := range r.Battle.Actors {
+		actors = append(actors, ObservedActor{
+			ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP,
+			NPC: a.NPC, Enemy: slices.Contains(r.Enemies, a.ID), Leader: a.ID == r.LeaderID,
+		})
+	}
+	return actors
+}
+
+func observedBoxes(r *State) []ObservedBox {
+	var boxes []ObservedBox
+	for _, b := range r.Boxes {
+		box := ObservedBox{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, Defeated: b.Defeated}
+		if b.OpenedBy != "" {
+			box.ItemName = b.ItemName
+		}
+		boxes = append(boxes, box)
+	}
+	return boxes
 }
 
 // chestAdmitted reports whether しらべる admits some unopened box. Untargeted

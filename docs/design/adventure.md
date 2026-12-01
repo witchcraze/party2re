@@ -18,7 +18,7 @@ These are source-inspected requirements, not a claim of full CGI execution or co
 
 The state between operations must be enough to resume the same encounter: roster and roles, living/fallen participants, resources, statuses/effects and lifetimes, chosen encounter, field state, consumed items, actor/NPC timing, progression and earned-reward/exit facts. Persisting only HP/MP and re-resolving the floor loses these facts; Party lobbies and adventure audit rows cannot resume combat.
 
-Open: comments, whispers (`ささやき`), manual screenshots (`すくしょ`) and spectating (`けんがく`) have no native normal-adventure command contract yet (#948). Private whispers and manual screenshots are not automatic Replay payloads.
+Open: comments, whispers (`ささやき`) and manual screenshots (`すくしょ`) have no native normal-adventure command contract yet (#948). Private whispers and manual screenshots are not automatic Replay payloads.
 
 ## Resumable normal-run transitions
 

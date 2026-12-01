@@ -2,8 +2,6 @@ package party
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -11,16 +9,8 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
-
-func hashPassword(pass string) string {
-	pass = strings.TrimSpace(pass)
-	if pass == "" {
-		return ""
-	}
-	sum := sha256.Sum256([]byte(pass))
-	return hex.EncodeToString(sum[:])
-}
 
 // CreateParty creates a new party with the creator as leader.
 func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req CreatePartyRequest) (PartyDetail, error) {
@@ -141,7 +131,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 
 		now := s.now()
 		partyID := id.New()
-		passHash := hashPassword(req.Password)
+		passHash := runhost.HashPassword(req.Password)
 
 		chosenSeason := ""
 		if len(stage.Seasons) > 0 {
@@ -160,6 +150,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			Speed:             speed,
 			MaxMembers:        maxMembers,
 			NeedJoin:          strings.TrimSpace(req.NeedJoin),
+			AllowSpectators:   req.AllowSpectators,
 			Status:            StatusRecruiting,
 			CreatedAt:         now,
 			UpdatedAt:         now,

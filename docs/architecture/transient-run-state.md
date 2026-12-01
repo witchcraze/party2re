@@ -329,8 +329,10 @@ Save the final roster after resolving the
 Party admission takes its existing lobby lock, then serializes roster validation
 and the SQL handoff on the admission's durable run identity. The immutable
 admission carries private battle rows captured on create or join and the Challenge
-stage record captured before lobby publication, including zero. Those facts stay
-out of public lobby responses. Solo Challenge starts and pre-upgrade lobbies
+stage record captured before lobby publication, including zero. It also freezes
+the room's visitor flag and password verifier, so spectating outlives the lobby;
+the verifier is no part of the enrollment command identity. These facts stay out
+of public responses. Solo Challenge starts and pre-upgrade lobbies
 with no saved record capture the current record at enrollment. Roster writers use
 the same SQL boundary, including when the Valkey lease expires. Enrollment
 freezes round 0 without combat. SQL ownership

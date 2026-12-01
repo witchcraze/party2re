@@ -269,7 +269,7 @@ func TestRunChallengeHarpsUseAdventureStage(t *testing.T) {
 			if tc.record != 0 {
 				raiseRecord()
 			}
-			entry, err := f.svc.EnterSolo(ctx, c.PlayerID, c.ID, "enter", "trial", f.tier, 3)
+			entry, err := f.svc.Enroll(ctx, c.PlayerID, "enter", runhost.Admission{ActorID: c.ID, Name: "trial", StageID: f.tier, Speed: 3})
 			if err != nil {
 				t.Fatal(err)
 			}

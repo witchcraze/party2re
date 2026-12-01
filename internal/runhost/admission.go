@@ -36,6 +36,7 @@ func (s *Service[R, P]) Enroll(ctx context.Context, player, key string, a Admiss
 	if !validSoloKey(key) {
 		return Receipt{}, ErrConflict
 	}
+	a.PasswordHash, a.Password = HashPassword(a.Password), ""
 	return s.enter(ctx, player, soloAdmission(a, key))
 }
 
@@ -261,6 +262,8 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 }
 
 func (s *Service[R, P]) enrollmentCommand(player string, a Admission) (Command, error) {
+	// The verifier is no input identity: a replay carries no password to compare.
+	a.PasswordHash = ""
 	input, err := json.Marshal(a)
 	if err != nil {
 		return Command{}, err

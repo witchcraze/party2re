@@ -19,6 +19,7 @@
     "party_create",
     "challenge_create",
     "party_join",
+    "run_spectate",
     "challenge_start",
     "dungeon_start",
     "pvp_room_create",

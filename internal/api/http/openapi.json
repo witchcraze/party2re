@@ -2823,6 +2823,11 @@
                 "params": {
                   "additionalProperties": false,
                   "properties": {
+                    "allow_spectators": {
+                      "default": true,
+                      "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed.",
+                      "type": "boolean"
+                    },
                     "command_id": {
                       "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome.",
                       "maxLength": 128,
@@ -2831,6 +2836,10 @@
                     },
                     "name": {
                       "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
+                      "type": "string"
+                    },
+                    "password": {
+                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
                       "type": "string"
                     },
                     "speed": {
@@ -2878,6 +2887,11 @@
                 "params": {
                   "additionalProperties": false,
                   "properties": {
+                    "allow_spectators": {
+                      "default": true,
+                      "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed.",
+                      "type": "boolean"
+                    },
                     "max_members": {
                       "maximum": 4,
                       "minimum": 1,
@@ -2953,6 +2967,11 @@
                 "params": {
                   "additionalProperties": false,
                   "properties": {
+                    "allow_spectators": {
+                      "default": true,
+                      "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed.",
+                      "type": "boolean"
+                    },
                     "name": {
                       "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
                       "type": "string"
@@ -3006,6 +3025,11 @@
                 "params": {
                   "additionalProperties": false,
                   "properties": {
+                    "allow_spectators": {
+                      "default": true,
+                      "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed.",
+                      "type": "boolean"
+                    },
                     "command_id": {
                       "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome.",
                       "maxLength": 128,
@@ -3014,6 +3038,10 @@
                     },
                     "name": {
                       "description": "Challenge name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
+                      "type": "string"
+                    },
+                    "password": {
+                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
                       "type": "string"
                     },
                     "speed": {
@@ -3072,6 +3100,44 @@
                   },
                   "required": [
                     "party_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "run_spectate"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "password": {
+                      "type": "string"
+                    },
+                    "room_id": {
+                      "description": "A quest row's room_id: a run's room_id or a waiting lobby's id.",
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "room_id"
                   ],
                   "type": "object"
                 }
@@ -8238,6 +8304,27 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "run_spectate"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunSpectateResult"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -13366,6 +13453,10 @@
       "PartySummary": {
         "additionalProperties": false,
         "properties": {
+          "allow_spectators": {
+            "description": "見学可: a full lobby allowing spectators admits run_spectate (quest.cgi:150–163).",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -13434,7 +13525,8 @@
           "max_members",
           "has_password",
           "status",
-          "created_at"
+          "created_at",
+          "allow_spectators"
         ],
         "type": "object"
       },
@@ -14365,6 +14457,10 @@
       "QuestParty": {
         "additionalProperties": false,
         "properties": {
+          "allow_spectators": {
+            "description": "見学可: a full lobby allowing spectators admits run_spectate (quest.cgi:150–163).",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -14435,6 +14531,7 @@
           "current_members",
           "max_members",
           "has_password",
+          "allow_spectators",
           "status",
           "created_at",
           "select_params"
@@ -14456,8 +14553,16 @@
       },
       "QuestRun": {
         "additionalProperties": false,
-        "description": "An in-progress normal run's public quest-list row.",
+        "description": "An in-progress normal run's public quest-list row. A row allowing spectators admits run_spectate.",
         "properties": {
+          "allow_spectators": {
+            "description": "見学可; when false the row shows 見学× (quest.cgi:150–163).",
+            "type": "boolean"
+          },
+          "has_password": {
+            "description": "run_spectate needs the room password.",
+            "type": "boolean"
+          },
           "leader_name": {
             "type": "string"
           },
@@ -14480,6 +14585,10 @@
           "need_join": {
             "type": "string"
           },
+          "room_id": {
+            "description": "run_spectate's room_id: the lobby ID of a lobby-started run, else the run ID.",
+            "type": "string"
+          },
           "round": {
             "type": "integer"
           },
@@ -14494,6 +14603,7 @@
           }
         },
         "required": [
+          "room_id",
           "name",
           "speed",
           "stage_id",
@@ -14501,13 +14611,15 @@
           "round",
           "leader_name",
           "member_names",
-          "max_members"
+          "max_members",
+          "allow_spectators",
+          "has_password"
         ],
         "type": "object"
       },
       "QuestSceneData": {
         "additionalProperties": false,
-        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress normal runs and recruiting PvP/GvG rooms. Only Party lobbies offer a command here. Reading admits no one.",
+        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress normal runs and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one.",
         "properties": {
           "arenas": {
             "description": "Recruiting PvP (闘技場) rooms; listed on the first page only.",
@@ -15131,6 +15243,80 @@
         ],
         "type": "object"
       },
+      "RunActorView": {
+        "additionalProperties": false,
+        "properties": {
+          "enemy": {
+            "type": "boolean"
+          },
+          "hp": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "leader": {
+            "type": "boolean"
+          },
+          "max_hp": {
+            "type": "integer"
+          },
+          "max_mp": {
+            "type": "integer"
+          },
+          "mp": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "npc": {
+            "type": "boolean"
+          },
+          "team_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "team_id",
+          "hp",
+          "max_hp",
+          "mp",
+          "max_mp",
+          "npc",
+          "enemy",
+          "leader"
+        ],
+        "type": "object"
+      },
+      "RunBoxView": {
+        "additionalProperties": false,
+        "properties": {
+          "defeated": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opened_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "defeated"
+        ],
+        "type": "object"
+      },
       "RunEarnings": {
         "additionalProperties": false,
         "properties": {
@@ -15151,87 +15337,54 @@
         ],
         "type": "object"
       },
+      "RunOperationView": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "battle",
+              "room",
+              "comment",
+              "whisper",
+              "screenshot"
+            ],
+            "type": "string"
+          },
+          "mp_cost": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "submittable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "operation",
+          "name",
+          "kind",
+          "mp_cost",
+          "submittable"
+        ],
+        "type": "object"
+      },
       "RunSceneData": {
         "additionalProperties": false,
         "description": "The actor's owned run observation. Other members expose only battle facts; the recipient ledger is the actor's own.",
         "properties": {
           "actors": {
             "items": {
-              "additionalProperties": false,
-              "properties": {
-                "enemy": {
-                  "type": "boolean"
-                },
-                "hp": {
-                  "type": "integer"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "leader": {
-                  "type": "boolean"
-                },
-                "max_hp": {
-                  "type": "integer"
-                },
-                "max_mp": {
-                  "type": "integer"
-                },
-                "mp": {
-                  "type": "integer"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "npc": {
-                  "type": "boolean"
-                },
-                "team_id": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "team_id",
-                "hp",
-                "max_hp",
-                "mp",
-                "max_mp",
-                "npc",
-                "enemy",
-                "leader"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/RunActorView"
             },
             "type": "array"
           },
           "boxes": {
             "items": {
-              "additionalProperties": false,
-              "properties": {
-                "defeated": {
-                  "type": "boolean"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "item_name": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "opened_by": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "defeated"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/RunBoxView"
             },
             "type": "array"
           },
@@ -15245,39 +15398,7 @@
           },
           "operations": {
             "items": {
-              "additionalProperties": false,
-              "properties": {
-                "kind": {
-                  "enum": [
-                    "battle",
-                    "room",
-                    "comment",
-                    "whisper",
-                    "screenshot"
-                  ],
-                  "type": "string"
-                },
-                "mp_cost": {
-                  "type": "integer"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "operation": {
-                  "type": "string"
-                },
-                "submittable": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "operation",
-                "name",
-                "kind",
-                "mp_cost",
-                "submittable"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/RunOperationView"
             },
             "type": "array"
           },
@@ -15375,6 +15496,23 @@
           "boxes",
           "operations",
           "recipient"
+        ],
+        "type": "object"
+      },
+      "RunSpectateResult": {
+        "additionalProperties": false,
+        "description": "＠けんがく (quest.cgi:1109–1156): the actor now stands in the spectate scene. Neither the run nor the lobby changed.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/NavigationSelection"
+          }
+        },
+        "required": [
+          "message",
+          "selection"
         ],
         "type": "object"
       },
@@ -15935,6 +16073,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/GuildAssociationSceneData"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SpectateSceneData"
                     }
                   ]
                 }
@@ -16450,6 +16591,36 @@
               "properties": {
                 "data": {
                   "$ref": "#/components/schemas/QuestSelectedSceneData"
+                },
+                "support": {
+                  "properties": {
+                    "observation": {
+                      "const": "details"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "subject"
+                },
+                "location_id": {
+                  "const": "spectate"
+                }
+              },
+              "required": [
+                "location_id",
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/SpectateSceneData"
                 },
                 "support": {
                   "properties": {
@@ -18235,6 +18406,86 @@
           "material2_name",
           "material2_definition_id",
           "success_rate"
+        ],
+        "type": "object"
+      },
+      "SpectateSceneData": {
+        "additionalProperties": false,
+        "description": "A spectated quest room (＠けんがく): the run once it started, else the waiting lobby. Navigation offers only scene_back while the room stands; reading changes nothing.",
+        "properties": {
+          "lobby": {
+            "$ref": "#/components/schemas/PartySummary"
+          },
+          "name": {
+            "type": "string"
+          },
+          "operations": {
+            "description": "The spectator's ささやき, にげる and すくしょ (_skill.cgi:22–31); none is a run command. にげる is scene_back.",
+            "items": {
+              "$ref": "#/components/schemas/RunOperationView"
+            },
+            "type": "array"
+          },
+          "parent": {
+            "const": "quest"
+          },
+          "room_id": {
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/SpectatedRunView"
+          }
+        },
+        "required": [
+          "parent",
+          "room_id",
+          "name",
+          "operations"
+        ],
+        "type": "object"
+      },
+      "SpectatedRunView": {
+        "additionalProperties": false,
+        "description": "What every room member sees; no ledger, action timing or member operations.",
+        "properties": {
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/RunActorView"
+            },
+            "type": "array"
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/RunBoxView"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "speed": {
+            "type": "integer"
+          },
+          "stage_id": {
+            "type": "string"
+          },
+          "stage_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "stage_id",
+          "round",
+          "speed",
+          "actors",
+          "boxes"
         ],
         "type": "object"
       },

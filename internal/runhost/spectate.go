@@ -1,0 +1,129 @@
+package runhost
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
+	"slices"
+	"strings"
+)
+
+var (
+	ErrSpectatorsNotAllowed = errors.New("room does not allow spectators")
+	ErrInvalidPassword      = errors.New("invalid room password")
+)
+
+// HashPassword is the room password verifier Party lobbies and solo starts
+// share; an empty password means none.
+func HashPassword(pass string) string {
+	pass = strings.TrimSpace(pass)
+	if pass == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(pass))
+	return hex.EncodeToString(sum[:])
+}
+
+// PasswordMatches reports whether input passes a room's verifier.
+func PasswordMatches(hash, input string) bool {
+	return hash == "" || subtle.ConstantTimeCompare([]byte(hash), []byte(HashPassword(input))) == 1
+}
+
+// Spectation is a non-member's read-only view of a run (legacy ＠けんがく):
+// what every member sees, never ledgers or action timing. Its choices are the
+// spectator's ささやき, にげる and すくしょ (_skill.cgi:22–31), none of them a
+// run command.
+type Spectation struct {
+	RunID, Name, StageID, Mode string
+	Round, Speed               int
+	Actors                     []ObservedActor
+	Boxes                      []ObservedBox
+	Choices                    []OperationChoice
+	Room                       any
+}
+
+// roomRun finds roomID's live run of this kind: a solo run by its own ID, a
+// lobby's run by the lobby ID its identity derives from.
+func (s *Service[R, P]) roomRun(ctx context.Context, roomID string) (*R, error) {
+	if roomID == "" {
+		return nil, nil
+	}
+	for _, id := range []string{roomID, s.ID("party:" + roomID)} {
+		run, err := s.cfg.Store.FindRun(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if run != nil && P(run).Host().Kind == s.cfg.Kind && len(P(run).Host().Roster) > 0 {
+			return run, nil
+		}
+	}
+	return nil, nil
+}
+
+// AdmitSpectator checks roomID's visitor flag and password (quest.cgi:1109–1156).
+// It writes nothing: spectating is the spectator's own location.
+func (s *Service[R, P]) AdmitSpectator(ctx context.Context, roomID, password string) error {
+	run, err := s.roomRun(ctx, roomID)
+	if err != nil {
+		return err
+	}
+	if run == nil {
+		return ErrNotFound
+	}
+	a := P(run).Host().Admission
+	if !a.AllowSpectators {
+		return ErrSpectatorsNotAllowed
+	}
+	if !PasswordMatches(a.PasswordHash, password) {
+		return ErrInvalidPassword
+	}
+	return nil
+}
+
+// SpectateRoom reads roomID's run for spectator without a lock or change; nil
+// means no live run of this kind that allows spectators.
+func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error) {
+	run, err := s.roomRun(ctx, roomID)
+	if err != nil || run == nil {
+		return nil, err
+	}
+	r := P(run).Host()
+	// A member observes its own run instead.
+	if !r.Admission.AllowSpectators || slices.Contains(r.Roster, spectator) {
+		return nil, nil
+	}
+	a := r.Admission
+	view := &Spectation{RunID: r.ID, Name: a.Name, StageID: a.StageID, Mode: a.Mode, Round: r.Round, Speed: a.Speed,
+		Actors: observedActors(r), Boxes: observedBoxes(r), Choices: []OperationChoice{}}
+	if s.cfg.ObserveRoom != nil {
+		view.Room = s.cfg.ObserveRoom(run, "")
+	}
+	if !r.TimedOut {
+		if view.Choices, err = r.DiscoverOperations(Command{ActorID: spectator}, OperationContext{}, nil); err != nil {
+			return nil, err
+		}
+	}
+	return view, nil
+}
+
+// AdmitSpectator asks every kind's host; the first that holds roomID decides.
+func (h Hosts) AdmitSpectator(ctx context.Context, roomID, password string) error {
+	for _, host := range h {
+		if err := host.AdmitSpectator(ctx, roomID, password); !errors.Is(err, ErrNotFound) {
+			return err
+		}
+	}
+	return ErrNotFound
+}
+
+func (h Hosts) SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error) {
+	for _, host := range h {
+		view, err := host.SpectateRoom(ctx, spectator, roomID)
+		if err != nil || view != nil {
+			return view, err
+		}
+	}
+	return nil, nil
+}

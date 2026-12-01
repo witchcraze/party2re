@@ -13,6 +13,8 @@ type RoomStore interface {
 // QuestRoom is a live run's public quest-list row (quest.cgi quest_html): no
 // battle, earnings or recipient facts.
 type QuestRoom struct {
+	// RoomID is the lobby ID of a lobby-started run, else the run ID.
+	RoomID     string `json:"room_id"`
 	Name       string `json:"name"`
 	Speed      int    `json:"speed"`
 	StageID    string `json:"stage_id"`
@@ -24,6 +26,9 @@ type QuestRoom struct {
 	// exit promotes Roster[0]), then join order.
 	MemberNames []string `json:"member_names"`
 	MaxMembers  int      `json:"max_members"`
+	// AllowSpectators and HasPassword decide the row's ＠けんがく (quest.cgi:150–163).
+	AllowSpectators bool `json:"allow_spectators"`
+	HasPassword     bool `json:"has_password"`
 }
 
 // ListQuestRooms lists this kind's live runs, newest first. System rooms (vs_king)
@@ -46,7 +51,12 @@ func (s *Service[R, P]) ListQuestRooms(ctx context.Context) ([]QuestRoom, error)
 			members = append(members, names[id])
 		}
 		a := r.Admission
+		roomID := a.PartyID
+		if roomID == "" {
+			roomID = r.ID
+		}
 		rooms = append(rooms, QuestRoom{
+			RoomID: roomID, AllowSpectators: a.AllowSpectators, HasPassword: a.PasswordHash != "",
 			Name: a.Name, Speed: a.Speed, StageID: a.StageID, Mode: a.Mode, NeedJoin: a.NeedJoin, Round: r.Round,
 			LeaderName: names[r.LeaderID], MemberNames: members, MaxMembers: a.MaxMembers,
 		})

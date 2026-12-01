@@ -162,10 +162,10 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 }
 
 // questFacility is 冒険に出る (config.cgi @places, lib/quest.cgi): solo and
-// Party quests and Challenge rooms are created here, and waiting lobbies are
-// joined from its list.
+// Party quests and Challenge rooms are created here, waiting lobbies are
+// joined from its list, and rooms allowing visitors are spectated.
 var questFacility = facility{
-	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start"},
+	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "run_spectate"},
 	subjectCommands: []string{"party_join"},
 	bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
 		return map[string]map[string]any{"party_join": {"party_id": n.Subject.ID}}
