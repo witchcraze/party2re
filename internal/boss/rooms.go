@@ -26,10 +26,14 @@ func (s *RunService) OpenSealingRooms(ctx context.Context, partyName string, uns
 	var errs []error
 	for _, stage := range s.stages {
 		roster, leader := stageRoster(stage, unsealers)
-		a := runhost.Admission{StageID: stage.ID, Name: stage.Name, Speed: stage.Speed}
+		// make_vs_king writes 見学可 and no password (vs_monster.cgi:176).
+		a := runhost.Admission{StageID: stage.ID, Name: stage.Name, Speed: stage.Speed, AllowSpectators: true}
 		if _, err := s.Open(ctx, slot(stage.ID), a, func(r *Run) {
 			// make_vs_king writes round 1: the room is a running battle from the start.
 			r.Round, r.Leader, r.Battle.Actors = 1, leader, roster
+			if a := r.Actor(leader); a != nil {
+				r.LeaderName = a.Name
+			}
 			// vs_king doubles created field durations (_battle.cgi:1615).
 			r.Battle.Fields.DoubleTurns = true
 			for _, e := range roster {
@@ -66,6 +70,30 @@ func (s *RunService) Rooms(ctx context.Context) ([]Run, error) {
 		}
 	}
 	return rooms, nil
+}
+
+// QuestRoom is a sealing room's quest-list row (quest.cgi:149–153): the
+// stage's capacity and join condition, led by its boss. Joinable rooms
+// offer ＠さんか; full or sealed ones offer ＠けんがく.
+type QuestRoom struct {
+	runhost.QuestRoom
+	Joinable bool
+}
+
+// QuestRooms lists the live sealing rooms' rows in stage order without changing them.
+func (s *RunService) QuestRooms(ctx context.Context) ([]QuestRoom, error) {
+	rooms, err := s.Rooms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]QuestRoom, 0, len(rooms))
+	for _, r := range rooms {
+		stage := s.byID[r.Admission.StageID]
+		row := r.QuestRoom()
+		row.LeaderName, row.MaxMembers, row.NeedJoin = r.LeaderName, stage.MaxMembers, stage.NeedJoin
+		out = append(out, QuestRoom{QuestRoom: row, Joinable: r.Round < sealedRound && len(r.Roster) < stage.MaxMembers})
+	}
+	return out, nil
 }
 
 // stageRoster is a room's initial enemies and the leader boss among them:

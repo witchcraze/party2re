@@ -150,8 +150,14 @@ func (p runParams) command(player, actor, action, target string) runhost.Command
 	return runhost.Command{PlayerID: player, ActorID: actor, RunID: p.RunID, ID: p.CommandID, Version: p.Version, Action: action, TargetID: target}
 }
 
+// validInRunCommand checks a run command's identity; join carries no
+// version because its actor is not yet a member.
 func validInRunCommand(cmd runhost.Command) bool {
-	return cmd.RunID != "" && strings.TrimSpace(cmd.ID) != "" && len(cmd.ID) <= 128 && cmd.Version >= 1
+	versioned := cmd.Version >= 1
+	if cmd.Action == "join" {
+		versioned = cmd.Version == 0
+	}
+	return cmd.RunID != "" && strings.TrimSpace(cmd.ID) != "" && len(cmd.ID) <= 128 && versioned
 }
 
 func registerInRunCommand[P any](h *Handler, id string, build func(string, string, P) (runhost.Command, bool)) {
@@ -281,6 +287,9 @@ func runRejection(err error) (int, ErrorDetail) {
 		return status, detail
 	}
 	if status, detail := challengeRunRejection(err); status != 0 {
+		return status, detail
+	}
+	if status, detail := sealingRunRejection(err); status != 0 {
 		return status, detail
 	}
 	conflict := func(code, message string) (int, ErrorDetail) {

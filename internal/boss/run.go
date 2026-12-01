@@ -25,10 +25,12 @@ var (
 )
 
 // Run is the sealing room's snapshot: the host state plus the leader boss,
-// whose defeat lets the last exit delete the room.
+// whose defeat lets the last exit delete the room, and its name, which the
+// quest list keeps showing after the defeat.
 type Run struct {
 	runhost.State
-	Leader string `json:"leader"`
+	Leader     string `json:"leader"`
+	LeaderName string `json:"leader_name"`
 }
 
 func (r *Run) Host() *runhost.State { return &r.State }

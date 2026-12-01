@@ -121,15 +121,10 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		RequiredParams: []string{"party_id"},
 		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 	},
-	{
-		// ＠けんがく (quest.cgi:1109–1156): watch a room without joining it.
-		ID:             "run_spectate",
-		Label:          "けんがく",
-		Category:       "adventure",
-		OperationID:    "executeCharacterAction",
-		RequiredParams: []string{"room_id"},
-		RequiredGates:  GateSleepCheck | GateCooldownCheck | GateLocationCheck,
-	},
+	// ＠さんか into a sealing room's running battle (quest.cgi add_member, type 6).
+	{ID: "sealing_join", Label: "封印戦にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	// ＠けんがく (quest.cgi:1109–1156): watch a room without joining it.
+	{ID: "run_spectate", Label: "けんがく", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{
 		ID:             "challenge_start",
 		Label:          "チャレンジに挑戦する",

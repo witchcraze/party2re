@@ -42,24 +42,29 @@ func (s *Service[R, P]) ListQuestRooms(ctx context.Context) ([]QuestRoom, error)
 	slices.SortStableFunc(runs, func(a, b State) int { return b.StartedAt.Compare(a.StartedAt) })
 	rooms := make([]QuestRoom, 0, len(runs))
 	for _, r := range runs {
-		names := make(map[string]string, len(r.Battle.Actors))
-		for _, a := range r.Battle.Actors {
-			names[a.ID] = a.Name
-		}
-		members := make([]string, 0, len(r.Roster))
-		for _, id := range r.Roster {
-			members = append(members, names[id])
-		}
-		a := r.Admission
-		roomID := a.PartyID
-		if roomID == "" {
-			roomID = r.ID
-		}
-		rooms = append(rooms, QuestRoom{
-			RoomID: roomID, AllowSpectators: a.AllowSpectators, HasPassword: a.PasswordHash != "",
-			Name: a.Name, Speed: a.Speed, StageID: a.StageID, Mode: a.Mode, NeedJoin: a.NeedJoin, Round: r.Round,
-			LeaderName: names[r.LeaderID], MemberNames: members, MaxMembers: a.MaxMembers,
-		})
+		rooms = append(rooms, r.QuestRoom())
 	}
 	return rooms, nil
+}
+
+// QuestRoom is the run's public quest-list row.
+func (r *State) QuestRoom() QuestRoom {
+	names := make(map[string]string, len(r.Battle.Actors))
+	for _, a := range r.Battle.Actors {
+		names[a.ID] = a.Name
+	}
+	members := make([]string, 0, len(r.Roster))
+	for _, id := range r.Roster {
+		members = append(members, names[id])
+	}
+	a := r.Admission
+	roomID := a.PartyID
+	if roomID == "" {
+		roomID = r.ID
+	}
+	return QuestRoom{
+		RoomID: roomID, AllowSpectators: a.AllowSpectators, HasPassword: a.PasswordHash != "",
+		Name: a.Name, Speed: a.Speed, StageID: a.StageID, Mode: a.Mode, NeedJoin: a.NeedJoin, Round: r.Round,
+		LeaderName: names[r.LeaderID], MemberNames: members, MaxMembers: a.MaxMembers,
+	}
 }

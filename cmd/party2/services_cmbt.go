@@ -61,6 +61,9 @@ func (c *cmbtServices) runHosts() runhost.Hosts {
 	if c.challenge != nil {
 		hosts = append(hosts, c.challenge)
 	}
+	if c.boss != nil {
+		hosts = append(hosts, c.boss)
+	}
 	return hosts
 }
 

@@ -22,8 +22,6 @@ Keys use `party2:<namespace>:<entity>[:<identifier>]`; identifiers can contain
 UUID punctuation and hash tags. Production namespaces are registered in
 [the Valkey linter](../../internal/architecture/valkey_lint_test.go) under
 `validProdNamespaces`. Tests can use `party2:test:`.
-The historical `party2:boss:` namespace remains registered in the linter but
-does not imply a live shared-HP boss store.
 
 Multi-key scripts require a common Hash Tag for a clustered deployment.
 Dungeon uses `{char:<id>}`. Existing Party lobby and Home Wake claim scripts
@@ -72,8 +70,7 @@ for Cluster.
 Dungeon additionally uses the hash-tagged state/reward keys in
 [transient-run-state.md](transient-run-state.md), with 7200s sliding lifetimes.
 `party2:ranking:refresh` is a scheduled **action type**, not a separately stored
-Valkey key. The withdrawn Candidate E `party2:boss:` keys and `boss_damage`
-script are documented only in [the historical note](transient-boss-hp.md).
+Valkey key.
 
 ## Scheduled work lifecycle
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -253,5 +254,62 @@ func TestQuestCreateJoinRejections(t *testing.T) {
 				t.Fatalf("status %d calls %v %s", status, lobbies.calls, raw)
 			}
 		})
+	}
+}
+
+type sealingRoomStub struct {
+	rooms []boss.QuestRoom
+	err   error
+	joins []string
+}
+
+func (s *sealingRoomStub) Join(_ context.Context, player, actor, runID, key string) (runhost.Receipt, error) {
+	s.joins = append(s.joins, runID+"/"+key)
+	if s.err != nil {
+		return runhost.Receipt{}, s.err
+	}
+	return runhost.Receipt{Command: runhost.Command{PlayerID: player, ActorID: actor, RunID: runID, ID: key, Action: "join"}, Version: 2, Round: 1}, nil
+}
+
+func (s *sealingRoomStub) QuestRooms(context.Context) ([]boss.QuestRoom, error) { return s.rooms, nil }
+
+// quest.cgi:149–153: an open sealing room offers ＠さんか, a full or sealed
+// one ＠けんがく; sealing_join is offered only while some room is joinable.
+func TestQuestSceneListsSealingRooms(t *testing.T) {
+	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+	open := boss.QuestRoom{QuestRoom: runhost.QuestRoom{RoomID: "open", Name: "@A@", Round: 1, MemberNames: []string{}, MaxMembers: 6, AllowSpectators: true}, Joinable: true}
+	full := boss.QuestRoom{QuestRoom: runhost.QuestRoom{RoomID: "full", Name: "@B@", Round: 1, MemberNames: []string{"x", "y"}, MaxMembers: 2, AllowSpectators: true}}
+	rooms := &sealingRoomStub{rooms: []boss.QuestRoom{open, full}}
+	h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithRunHosts(&runStub{t: t}), WithSealingRooms(rooms))
+	store.selection = quest
+	status, obs := navigationGET(t, h.Router())
+	data := decodeSceneData[QuestSceneData](t, obs)
+	want := []QuestSealingRoom{{QuestRoom: open.QuestRoom, JoinParams: &QuestSealingJoinParams{RunID: "open"}}, {QuestRoom: full.QuestRoom, SpectateParams: &QuestSpectateParams{RoomID: "full"}}}
+	if status != 200 || !reflect.DeepEqual(data.SealingRooms, want) || !slices.Contains(actionIDs(obs.AvailableActions), "sealing_join") {
+		t.Fatalf("sealing rows: %d %+v %v", status, data.SealingRooms, actionIDs(obs.AvailableActions))
+	}
+	if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"sealing_join","params":{"run_id":"open","command_id":"j"}}`, nil); status != 200 || !slices.Equal(rooms.joins, []string{"open/j"}) || strings.Contains(string(raw["result"]), "inspections") {
+		t.Fatalf("join: %d %s %v", status, raw, rooms.joins)
+	}
+
+	rooms.rooms = []boss.QuestRoom{full}
+	if _, obs = navigationGET(t, h.Router()); slices.Contains(actionIDs(obs.AvailableActions), "sealing_join") {
+		t.Fatalf("no joinable room still offers sealing_join: %v", actionIDs(obs.AvailableActions))
+	}
+	rooms.rooms = []boss.QuestRoom{open}
+	for _, tc := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{boss.ErrSealed, 422, "クエスト途中から参加することはできません"},
+		{boss.ErrNeedJoinNotMet, 422, "参加条件を満たしていません"},
+		{runhost.ErrRoomFull, 422, "RUN_ROSTER_INVALID"},
+		{runhost.ErrNotFound, 404, "RUN_NOT_FOUND"},
+	} {
+		rooms.err = tc.err
+		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"sealing_join","params":{"run_id":"open","command_id":"k"}}`, nil); status != tc.status || !strings.Contains(string(raw["error"]), tc.code) {
+			t.Fatalf("%v: %d %s", tc.err, status, raw)
+		}
 	}
 }

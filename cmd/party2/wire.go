@@ -316,6 +316,7 @@ func newHTTPHandler(
 		http.WithQuestRuns(cmbt.normal),
 		http.WithNormalRuns(cmbt.normal),
 		http.WithRunHosts(cmbt.runHosts()),
+		http.WithSealingRooms(cmbt.boss),
 		http.WithSpectating(cmbt.runHosts(), cmbt.party),
 		http.WithPvPRuns(cmbt.pvpRuns),
 		http.WithAltar(misc.altar),

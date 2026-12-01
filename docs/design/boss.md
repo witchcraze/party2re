@@ -17,9 +17,7 @@ The trigger is every stage19 ordinary floor-11 treasure creation ([Adventure](ad
 
 - A stage never has two rooms: `make_vs_king` skips a stage whose quest directory exists (`vs_monster.cgi:168`), and an idle room is deleted only when the room list is read (`quest.cgi:86–90`). An idle but unlisted room therefore blocks its stage's reopening until a listing deletes it; natively the scheduled idle sweep stands in for the listing ([Adventure](adventure.md#earnings-and-inactivity-evidence)).
 - The last exit deletes the room only when its leader boss is defeated, before or after sealing (`_battle.cgi:1331`). `＠にげる` writes the room log (`party.cgi:25`), so every exit, the last included, restarts the 30-minute idle clock of a room that survives.
-- The room's enemy state belongs to that room. It is not the withdrawn shared world-boss HP ([transient-boss-hp.md](../architecture/transient-boss-hp.md)).
 
 **Current gaps:**
 
-- Joining, room commands, observations and the listing (join for an open room, watch-only for a full or sealed one, `quest.cgi:149–153`) have no transport yet (#2783).
 - The king2 and king5 leaders carry NPC jobs 101 and 96, which have no callback table, so those rooms reject commands once the leader responds (#2789).
