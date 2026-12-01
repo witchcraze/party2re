@@ -182,7 +182,7 @@ func (f *normalFixture) restart(t *testing.T) {
 func (f *normalFixture) enter(t *testing.T, mode string) runhost.Receipt {
 	t.Helper()
 	c := f.actors[0]
-	r, err := f.svc.EnterSolo(context.Background(), c.PlayerID, c.ID, "start", "solo-quest", adventure.StarterAdventure, mode, 3)
+	r, err := f.svc.Enroll(context.Background(), c.PlayerID, "start", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: adventure.StarterAdventure, Mode: mode, Speed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestNormalRunListQuestRooms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := runhost.QuestRoom{Name: "solo-quest", Speed: 3, StageID: adventure.StarterAdventure, Mode: "normal", LeaderName: c.Name, MemberNames: []string{c.Name}, MaxMembers: 1}
+	want := runhost.QuestRoom{RoomID: entry.Command.RunID, Name: "solo-quest", Speed: 3, StageID: adventure.StarterAdventure, Mode: "normal", LeaderName: c.Name, MemberNames: []string{c.Name}, MaxMembers: 1}
 	found := 0
 	for _, room := range rooms {
 		if reflect.DeepEqual(room.MemberNames, []string{c.Name}) {
@@ -249,7 +249,7 @@ func TestNormalRunAdmissionReceiptRestart(t *testing.T) {
 		t.Fatal("admission retry changed receipt")
 	}
 	c := f.actors[0]
-	if _, err := f.svc.EnterSolo(context.Background(), c.PlayerID, c.ID, "new-key", "solo-quest", adventure.StarterAdventure, "normal", 3); !errors.Is(err, runhost.ErrBusy) {
+	if _, err := f.svc.Enroll(context.Background(), c.PlayerID, "new-key", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
 		t.Fatal(err)
 	}
 	if _, err := f.svc.GetActorRun(context.Background(), "another-player", c.ID); !errors.Is(err, runhost.ErrForbidden) {

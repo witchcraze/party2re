@@ -22,9 +22,9 @@ type stubChallengeService struct {
 	listHallOfFameFn func(context.Context) ([]challenge.HallOfFameEntry, error)
 }
 
-func (s *stubChallengeService) EnterSolo(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error) {
+func (s *stubChallengeService) Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error) {
 	if s.enterSoloFn != nil {
-		return s.enterSoloFn(ctx, player, actor, key, name, stageID, speed)
+		return s.enterSoloFn(ctx, player, a.ActorID, key, a.Name, a.StageID, a.Speed)
 	}
 	return runhost.Receipt{}, nil
 }

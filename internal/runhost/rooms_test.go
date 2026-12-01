@@ -26,10 +26,10 @@ func roomActor(id, name string) corebattle.LifetimeActor {
 
 func TestListQuestRoomsPublicRows(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	older := State{Admission: Admission{Name: "Old", Speed: 18, StageID: "stage-00", MaxMembers: 1}, LeaderID: "a", Roster: []string{"a"}, StartedAt: t0,
+	older := State{ID: "solo-run", Admission: Admission{Name: "Old", Speed: 18, StageID: "stage-00", MaxMembers: 1, AllowSpectators: true}, LeaderID: "a", Roster: []string{"a"}, StartedAt: t0,
 		Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{roomActor("a", "Ann")}}}
 	// The original leader left: exit promoted Roster[0], and an enemy is not a member.
-	newer := State{Admission: Admission{Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", MaxMembers: 4}, LeaderID: "c", Roster: []string{"c", "b"}, Round: 3, StartedAt: t0.Add(time.Minute),
+	newer := State{ID: "party-run", Admission: Admission{PartyID: "lobby", PasswordHash: HashPassword("pw"), Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", MaxMembers: 4}, LeaderID: "c", Roster: []string{"c", "b"}, Round: 3, StartedAt: t0.Add(time.Minute),
 		Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{roomActor("b", "Bob"), roomActor("c", "Cid"), roomActor("@m", "スライム")}}}
 	store := &roomRunStore{runs: []State{
 		older, newer,
@@ -39,8 +39,8 @@ func TestListQuestRoomsPublicRows(t *testing.T) {
 	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store}}
 	got, err := s.ListQuestRooms(context.Background())
 	want := []QuestRoom{
-		{Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", Round: 3, LeaderName: "Cid", MemberNames: []string{"Cid", "Bob"}, MaxMembers: 4},
-		{Name: "Old", Speed: 18, StageID: "stage-00", LeaderName: "Ann", MemberNames: []string{"Ann"}, MaxMembers: 1},
+		{RoomID: "lobby", HasPassword: true, Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", Round: 3, LeaderName: "Cid", MemberNames: []string{"Cid", "Bob"}, MaxMembers: 4},
+		{RoomID: "solo-run", AllowSpectators: true, Name: "Old", Speed: 18, StageID: "stage-00", LeaderName: "Ann", MemberNames: []string{"Ann"}, MaxMembers: 1},
 	}
 	if err != nil || store.kind != "normal" || !reflect.DeepEqual(got, want) {
 		t.Fatalf("kind %q err %v\n got %+v\nwant %+v", store.kind, err, got, want)

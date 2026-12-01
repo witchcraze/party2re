@@ -37,6 +37,9 @@ func (s *partyLobbyStub) CreateParty(_ context.Context, leader string, req party
 	if req.Kind != "" {
 		call += "/" + req.Kind
 	}
+	if !req.AllowSpectators {
+		call += "/no-visitors"
+	}
 	s.calls = append(s.calls, call)
 	return party.PartyDetail{Party: party.Party{ID: "new"}}, s.err
 }

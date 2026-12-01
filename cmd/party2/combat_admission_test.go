@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/witchcraze/party2re/internal/challenge"
 	"os"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/challenge"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -166,7 +167,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 				t.Fatalf("member escaped leader: %v", err)
 			}
 			// The Challenge run host's entry check sees the Dungeon enrollment.
-			if _, err := combat.challenge.EnterSolo(ctx, member.PlayerID, member.ID, "busy", "busy", "0", 3); !errors.Is(err, dungeon.ErrActiveExpeditionExists) {
+			if _, err := combat.challenge.Enroll(ctx, member.PlayerID, "busy", runhost.Admission{ActorID: member.ID, Name: "busy", StageID: "0", Speed: 3}); !errors.Is(err, dungeon.ErrActiveExpeditionExists) {
 				t.Fatalf("busy member accepted: %v", err)
 			}
 			if err := ds.DeleteActiveExpedition(ctx, leader.ID, run.ID); err != nil {
@@ -189,7 +190,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 			return err
 		},
 		func() error {
-			_, err := combat.challenge.EnterSolo(ctx, member.PlayerID, member.ID, "race", "race", "0", 3)
+			_, err := combat.challenge.Enroll(ctx, member.PlayerID, "race", runhost.Admission{ActorID: member.ID, Name: "race", StageID: "0", Speed: 3})
 			return err
 		},
 	)
@@ -217,7 +218,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := combat.party.LeaveParty(ctx, lobby.Party.ID, member.ID); err != nil {
 			t.Fatal(err)
 		}
-		entry, err := combat.normal.EnterSolo(ctx, member.PlayerID, member.ID, "normal-owned", "normal-owned-run", adventure.StarterAdventure, "normal", 3)
+		entry, err := combat.normal.Enroll(ctx, member.PlayerID, "normal-owned", runhost.Admission{ActorID: member.ID, Name: "normal-owned-run", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -227,7 +228,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := combat.dungeon.StartExpedition(ctx, member.ID, dungeon.NativeMap0ID); !errors.Is(err, party.ErrMemberBusy) {
 			t.Fatal("Dungeon bypassed enrollment", err)
 		}
-		if _, err := combat.challenge.EnterSolo(ctx, member.PlayerID, member.ID, "busy", "busy", "0", 3); !errors.Is(err, runhost.ErrBusy) {
+		if _, err := combat.challenge.Enroll(ctx, member.PlayerID, "busy", runhost.Admission{ActorID: member.ID, Name: "busy", StageID: "0", Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatal("Challenge bypassed enrollment", err)
 		}
 		called := false
@@ -274,7 +275,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := db.ExecContext(ctx, `UPDATE characters SET experience = 0 WHERE id = ?`, member.ID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := combat.challenge.EnterSolo(ctx, member.PlayerID, member.ID, "gates", "gates", "0", 3); err != nil {
+		if _, err := combat.challenge.Enroll(ctx, member.PlayerID, "gates", runhost.Admission{ActorID: member.ID, Name: "gates", StageID: "0", Speed: 3}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := soc.home.Sleep(ctx, member.ID, ""); !errors.Is(err, party.ErrMemberBusy) {
@@ -283,7 +284,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := combat.dungeon.StartExpedition(ctx, member.ID, dungeon.NativeMap0ID); !errors.Is(err, party.ErrMemberBusy) {
 			t.Fatal("Dungeon bypassed Challenge enrollment", err)
 		}
-		if _, err := combat.normal.EnterSolo(ctx, member.PlayerID, member.ID, "normal-busy", "normal-busy", adventure.StarterAdventure, "normal", 3); !errors.Is(err, runhost.ErrBusy) {
+		if _, err := combat.normal.Enroll(ctx, member.PlayerID, "normal-busy", runhost.Admission{ActorID: member.ID, Name: "normal-busy", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatal("normal run bypassed Challenge enrollment", err)
 		}
 		if _, err := combat.pvp.CreateRoom(ctx, member.ID, pvp.CreateRoomRequest{Name: "busy", Bet: pvp.MinBet}); !errors.Is(err, runhost.ErrBusy) {
@@ -384,14 +385,14 @@ func TestCombatAdmissionProduction_Stage26OncePerWake(t *testing.T) {
 	if _, err := combat.party.CreateParty(ctx, leader.ID, stage26); !errors.Is(err, adventure.ErrDailyOnceAlreadyUsed) {
 		t.Fatalf("leader re-created stage-26 party: %v", err)
 	}
-	if _, err := combat.normal.EnterSolo(ctx, leader.PlayerID, leader.ID, "s26-blocked", "solo-quest", "stage-26", "normal", 3); !errors.Is(err, adventure.ErrDailyOnceAlreadyUsed) {
+	if _, err := combat.normal.Enroll(ctx, leader.PlayerID, "s26-blocked", runhost.Admission{ActorID: leader.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3}); !errors.Is(err, adventure.ErrDailyOnceAlreadyUsed) {
 		t.Fatalf("leader entered stage-26 solo: %v", err)
 	}
 	// Waking at Home releases the quota.
 	if err := soc.timer.ReleaseLock(ctx, timer.CategoryDungeonOnce, leader.ID); err != nil {
 		t.Fatal(err)
 	}
-	entry, err := combat.normal.EnterSolo(ctx, leader.PlayerID, leader.ID, "s26-after-wake", "solo-quest", "stage-26", "normal", 3)
+	entry, err := combat.normal.Enroll(ctx, leader.PlayerID, "s26-after-wake", runhost.Admission{ActorID: leader.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3})
 	if err != nil {
 		t.Fatalf("leader rejected after wake: %v", err)
 	}
@@ -412,7 +413,7 @@ func TestCombatAdmissionProduction_Stage26ConcurrentSoloAndParty(t *testing.T) {
 		key, name := fmt.Sprintf("s26-race-%d", i), fmt.Sprintf("Race%d", i)
 		fns = append(fns,
 			func() error {
-				entry, err := combat.normal.EnterSolo(ctx, c.PlayerID, c.ID, key, "solo-quest", "stage-26", "normal", 3)
+				entry, err := combat.normal.Enroll(ctx, c.PlayerID, key, runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3})
 				if err == nil {
 					mu.Lock()
 					entries = append(entries, entry)

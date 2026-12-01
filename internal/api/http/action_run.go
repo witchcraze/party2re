@@ -28,7 +28,7 @@ type RunService interface {
 // NormalRunService adds normal-adventure enrollment to the run port.
 type NormalRunService interface {
 	RunService
-	EnterSolo(ctx context.Context, player, actor, key, name, stageID, mode string, speed int) (runhost.Receipt, error)
+	Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
 	ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
@@ -57,10 +57,19 @@ type runChestParams struct {
 }
 
 type soloStartParams struct {
-	Name      string `json:"name"`
-	StageID   string `json:"stage_id"`
-	Speed     int    `json:"speed"`
-	CommandID string `json:"command_id"`
+	Name            string `json:"name"`
+	StageID         string `json:"stage_id"`
+	Speed           int    `json:"speed"`
+	CommandID       string `json:"command_id"`
+	Password        string `json:"password"`
+	AllowSpectators *bool  `json:"allow_spectators"`
+}
+
+// admission is the solo room's admission; a one-member room keeps the form's
+// password and 見学可, which gate only spectating.
+func (p soloStartParams) admission(actor, mode string) runhost.Admission {
+	return runhost.Admission{ActorID: actor, Name: p.Name, StageID: p.StageID, Mode: mode, Speed: p.Speed,
+		AllowSpectators: allowsVisitors(p.AllowSpectators), Password: p.Password}
 }
 
 type partyStartParams struct {
@@ -103,7 +112,7 @@ func WithNormalRuns(runs NormalRunService) Option {
 			if p.CommandID == "" {
 				return nil, errInvalidRunParams
 			}
-			receipt, err := runs.EnterSolo(ctx, player, actor, p.CommandID, p.Name, p.StageID, adventure.CrawlModeNormal, p.Speed)
+			receipt, err := runs.Enroll(ctx, player, p.CommandID, p.admission(actor, adventure.CrawlModeNormal))
 			return toRunReceipt(receipt), err
 		}, soloStartReplay(runs.ReplaySolo, adventure.CrawlModeNormal))
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
@@ -224,9 +233,7 @@ func soloStartReplay(replay func(context.Context, string, string, runhost.Admiss
 		if err := json.Unmarshal(raw, &p); err != nil {
 			return nil, err
 		}
-		receipt, err := replay(ctx, player, p.CommandID, runhost.Admission{
-			ActorID: actor, Name: p.Name, StageID: p.StageID, Mode: mode, Speed: p.Speed,
-		})
+		receipt, err := replay(ctx, player, p.CommandID, p.admission(actor, mode))
 		if err != nil || receipt == nil {
 			return nil, err
 		}

@@ -102,6 +102,11 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":2,"need_join":"hp_100_o","password":"pw"}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"create/hero/Q/stage-00/3/2/hp_100_o/pw"}) {
 		t.Fatalf("create: %d %s %v", status, raw, lobbies.calls)
 	}
+	// 見学可 is checked by default (quest.cgi:357).
+	lobbies.calls = nil
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":2,"allow_spectators":false}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"create/hero/Q/stage-00/3/2///no-visitors"}) {
+		t.Fatalf("closed create: %d %s %v", status, raw, lobbies.calls)
+	}
 
 	// Selecting a lobby is not joining; party_join is bound to the selection.
 	lobbies.calls = nil

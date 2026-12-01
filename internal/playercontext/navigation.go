@@ -66,6 +66,10 @@ type SceneDefinition struct {
 	// entry from the parent keeps that subject, back returns to it, and the
 	// scene has no selection of its own. It adopts the parent's subject adapters.
 	InheritsSubject bool
+	// Confined is a place a feature command enters on a verified subject
+	// (legacy ＠けんがく) and back alone leaves for Parent: while its subject is
+	// available, no other navigation is offered or admitted.
+	Confined bool
 	// CanEnter is a read-only qualification check with propagated errors; nil permits entry.
 	CanEnter         func(context.Context, character.Character) (bool, error)
 	SubjectAvailable func(ctx context.Context, actorID, targetID string) (bool, error)
@@ -122,6 +126,9 @@ func WithNavigation(store NavigationRepository, definitions ...SceneDefinition) 
 			s.scenes[d.ID] = d
 		}
 		for id, d := range s.scenes {
+			if d.Confined && (d.SubjectKind == "" || d.InheritsSubject || d.Pageable || d.CursorPageable || d.ParentOnly || d.OwnedParentOnly) {
+				panic("invalid confined scene: " + id)
+			}
 			if !d.InheritsSubject {
 				continue
 			}
@@ -169,6 +176,9 @@ func (s *Service) AdmitSceneActions(sceneID string, actions, subjectActions, own
 // scene admits. Discovery and execution both apply it through LocationGate.
 func (s *Service) sceneActions(o *NavigationObservation) []string {
 	d, ok := s.scenes[o.Selection.Destination]
+	if d.Confined && !o.Unavailable {
+		return append([]string{"scene_back"}, d.Actions...)
+	}
 	actions := []string{"scene_enter"}
 	if ok && d.ID != LocationTown {
 		actions = append(actions, "scene_back")
@@ -201,6 +211,9 @@ func (s *Service) Enterable(ctx context.Context, r Result, destination string) e
 	if !ok {
 		return ErrInvalidSelection
 	}
+	if d.Confined || s.confined(r) {
+		return ErrSceneAccessDenied
+	}
 	if (d.ParentOnly || d.OwnedParentOnly) && (r.Navigation == nil || r.Navigation.Unavailable || r.Navigation.Selection.Destination != d.Parent) {
 		return ErrSceneAccessDenied
 	}
@@ -208,6 +221,37 @@ func (s *Service) Enterable(ctx context.Context, r Result, destination string) e
 		return ErrSceneAccessDenied
 	}
 	return qualify(ctx, d, r.Snapshot.Character)
+}
+
+// confined reports whether the observed actor stands in a confined scene.
+func (s *Service) confined(r Result) bool {
+	return r.Navigation != nil && !r.Navigation.Unavailable && s.scenes[r.Navigation.Selection.Destination].Confined
+}
+
+// Confine moves the actor from a confined scene's parent into it on subject.
+// The calling feature command has verified admission; the scene's subject
+// adapter rechecks availability.
+func (s *Service) Confine(ctx context.Context, playerID, actorID, destination string, subject Subject) (Selection, error) {
+	return s.navigate(ctx, playerID, actorID, func(r Result) (Selection, error) {
+		d, ok := s.scenes[destination]
+		if !ok || !d.Confined || subject.Kind != d.SubjectKind || !navigationID.MatchString(subject.ID) {
+			return Selection{}, ErrInvalidSelection
+		}
+		if r.Navigation.Unavailable || r.Navigation.Selection.Destination != d.Parent {
+			return Selection{}, ErrSceneAccessDenied
+		}
+		if err := qualify(ctx, d, r.Snapshot.Character); err != nil {
+			return Selection{}, err
+		}
+		available, err := d.SubjectAvailable(ctx, actorID, subject.ID)
+		if err != nil {
+			return Selection{}, err
+		}
+		if !available {
+			return Selection{}, ErrSelectionNotFound
+		}
+		return Selection{Destination: destination, Subject: subject}, nil
+	})
 }
 
 // ByCharacter adapts a pure character predicate to SceneDefinition.CanEnter.
@@ -357,6 +401,9 @@ func (s *Service) Select(ctx context.Context, playerID, actorID string, subject 
 	return s.navigate(ctx, playerID, actorID, func(r Result) (Selection, error) {
 		n := r.Navigation.Selection
 		d, ok := s.scenes[n.Destination]
+		if d.Confined {
+			return Selection{}, ErrInvalidSelection
+		}
 		if err := qualify(ctx, d, r.Snapshot.Character); err != nil {
 			return Selection{}, err
 		}
@@ -397,6 +444,9 @@ func (s *Service) Back(ctx context.Context, playerID, actorID string) (Selection
 	return s.navigate(ctx, playerID, actorID, func(r Result) (Selection, error) {
 		n := r.Navigation.Selection
 		d, ok := s.scenes[n.Destination]
+		if d.Confined {
+			return Selection{Destination: d.Parent}, nil
+		}
 		if n.Subject != (Subject{}) && d.InheritsSubject {
 			return Selection{Destination: d.Parent, Subject: n.Subject}, nil
 		}

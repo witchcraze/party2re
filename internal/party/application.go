@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/pagination"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type Service struct {
@@ -156,10 +157,8 @@ func (s *Service) joinWaitingLobby(txCtx context.Context, p Party, characterID, 
 		return nil, ErrPartyFull
 	}
 
-	if p.PasswordHash != "" {
-		if hashPassword(password) != p.PasswordHash {
-			return nil, ErrInvalidPassword
-		}
+	if !runhost.PasswordMatches(p.PasswordHash, password) {
+		return nil, ErrInvalidPassword
 	}
 
 	char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)

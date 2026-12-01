@@ -10,9 +10,13 @@ import (
 
 func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
 	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
-	destinations := []string{}
+	destinations, enterable := []string{}, []string{}
 	for _, d := range pc.SceneDefinitions() {
 		destinations = append(destinations, d.ID)
+		// A confined scene is entered only by its feature command (run_spectate).
+		if !d.Confined {
+			enterable = append(enterable, d.ID)
+		}
 		if d.ID == "depot" && (d.Parent != "town" || !d.Pageable || d.CursorPageable || d.SubjectKind != "") {
 			t.Fatalf("Depot must use the shared owned facility offset list: %+v", d)
 		}
@@ -55,8 +59,8 @@ func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
 					got = append(got, value.(string))
 				}
 				slices.Sort(got)
-				if !slices.Equal(got, destinations) {
-					t.Errorf("navigation schema excludes registered destinations or invents them: %v; registry=%v", got, destinations)
+				if !slices.Equal(got, enterable) {
+					t.Errorf("navigation schema excludes registered destinations or invents them: %v; registry=%v", got, enterable)
 				}
 				checked++
 			}

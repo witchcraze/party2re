@@ -35,23 +35,28 @@ func WithParty(p PartyService) Option {
 	}
 }
 
-// ＠パーティー form fields (quest.cgi:347–358); 見学可 belongs to #2728.
+// ＠パーティー form fields (quest.cgi:347–358).
 type partyCreateParams struct {
-	Name       string `json:"name"`
-	StageID    string `json:"stage_id"`
-	Speed      int    `json:"speed"`
-	MaxMembers int    `json:"max_members"`
-	NeedJoin   string `json:"need_join"`
-	Password   string `json:"password"`
+	Name            string `json:"name"`
+	StageID         string `json:"stage_id"`
+	Speed           int    `json:"speed"`
+	MaxMembers      int    `json:"max_members"`
+	NeedJoin        string `json:"need_join"`
+	Password        string `json:"password"`
+	AllowSpectators *bool  `json:"allow_spectators"`
 }
 
 // ＠チャレンジ form fields (quest.cgi:418–429); the stage fixes the cap and join condition.
 type challengeCreateParams struct {
-	Name     string `json:"name"`
-	StageID  string `json:"stage_id"`
-	Speed    int    `json:"speed"`
-	Password string `json:"password"`
+	Name            string `json:"name"`
+	StageID         string `json:"stage_id"`
+	Speed           int    `json:"speed"`
+	Password        string `json:"password"`
+	AllowSpectators *bool  `json:"allow_spectators"`
 }
+
+// allowsVisitors reads a form's 見学可 checkbox, checked by default (quest.cgi:357).
+func allowsVisitors(v *bool) bool { return v == nil || *v }
 
 type partyJoinParams struct {
 	PartyID  string `json:"party_id"`
@@ -86,7 +91,7 @@ func partyCreateCommand(service PartyService) Option {
 	}
 	return withActionCommand("party_create", func(ctx context.Context, actor string, p partyCreateParams) (any, error) {
 		return service.CreateParty(ctx, actor, party.CreatePartyRequest{
-			Name: p.Name, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password,
+			Name: p.Name, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
 	}, partyLobbyRejection)
 }
@@ -97,7 +102,7 @@ func challengeCreateCommand(service PartyService) Option {
 	}
 	return withActionCommand("challenge_create", func(ctx context.Context, actor string, p challengeCreateParams) (any, error) {
 		return service.CreateParty(ctx, actor, party.CreatePartyRequest{
-			Name: p.Name, Kind: party.KindChallenge, StageID: p.StageID, Speed: p.Speed, Password: p.Password,
+			Name: p.Name, Kind: party.KindChallenge, StageID: p.StageID, Speed: p.Speed, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
 	}, challengeCreateRejection)
 }

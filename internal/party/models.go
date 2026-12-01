@@ -78,6 +78,7 @@ type Party struct {
 	Speed             int       `json:"speed"`
 	MaxMembers        int       `json:"max_members"`
 	NeedJoin          string    `json:"need_join,omitempty"`
+	AllowSpectators   bool      `json:"allow_spectators"`
 	Status            string    `json:"status"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
@@ -117,6 +118,7 @@ type PartySummary struct {
 	CurrentMembers    int       `json:"current_members"`
 	MaxMembers        int       `json:"max_members"`
 	HasPassword       bool      `json:"has_password"`
+	AllowSpectators   bool      `json:"allow_spectators"`
 	NeedJoin          string    `json:"need_join,omitempty"`
 	Status            string    `json:"status"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -131,6 +133,8 @@ type CreatePartyRequest struct {
 	Speed      int    `json:"speed,omitempty"`
 	MaxMembers int    `json:"max_members,omitempty"`
 	NeedJoin   string `json:"need_join,omitempty"`
+	// AllowSpectators is the room's 見学可 (quest.cgi:357).
+	AllowSpectators bool `json:"allow_spectators"`
 }
 
 func newSummary(p Party, joinOrder []Member) PartySummary {
@@ -158,6 +162,7 @@ func newSummary(p Party, joinOrder []Member) PartySummary {
 		CurrentMembers:    len(joinOrder),
 		MaxMembers:        p.MaxMembers,
 		HasPassword:       p.PasswordHash != "",
+		AllowSpectators:   p.AllowSpectators,
 		NeedJoin:          p.NeedJoin,
 		Status:            p.Status,
 		CreatedAt:         p.CreatedAt,

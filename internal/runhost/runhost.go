@@ -96,6 +96,12 @@ type Admission struct {
 	// shown on the public quest list.
 	MaxMembers int    `json:"max_members,omitempty"`
 	NeedJoin   string `json:"need_join,omitempty"`
+	// AllowSpectators and PasswordHash are the room's legacy $is_visit and
+	// $p_pass, frozen so spectating outlives the lobby. Password is a solo
+	// start's input, which Enroll replaces with its PasswordHash.
+	AllowSpectators bool   `json:"allow_spectators,omitempty"`
+	PasswordHash    string `json:"password_hash,omitempty"`
+	Password        string `json:"-"`
 	// ChallengeRecord distinguishes a saved zero from lobbies created before record capture.
 	ChallengeRecord *int `json:"challenge_record,omitempty"`
 }

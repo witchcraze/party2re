@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // Gateway scene data is not served by a REST route the response contract test
@@ -35,6 +36,10 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 			Parties: []gamehttp.QuestParty{{PartySummary: row, SelectParams: subject}, {PartySummary: challenge, SelectParams: subject}},
 			Runs:    []gamehttp.QuestRun{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: gamehttp.ScenePage{Mode: "offset", Limit: 20}}},
 		"selected": {"QuestSelectedSceneData", gamehttp.QuestSelectedSceneData{Parent: "town", Party: challenge, JoinParams: gamehttp.QuestPartyParams{PartyID: "p"}}},
+		"spectated run": {"SpectateSceneData", gamehttp.SpectateSceneData{Parent: "quest", RoomID: "r", Name: "Q", Operations: []gamehttp.RunOperationView{{Operation: "exit", Name: "にげる", Kind: "room"}},
+			Run: &gamehttp.SpectatedRunView{RunID: "r", StageID: "1", StageName: "S", Round: 2, Speed: 3, Actors: []gamehttp.RunActorView{{ID: "a", Name: "A"}}, Boxes: []gamehttp.RunBoxView{}}}},
+		"spectated lobby": {"SpectateSceneData", gamehttp.SpectateSceneData{Parent: "quest", RoomID: "p", Name: "Q", Operations: []gamehttp.RunOperationView{}, Lobby: &row}},
+		"run row":         {"QuestRun", gamehttp.QuestRun{QuestRoom: runhost.QuestRoom{RoomID: "r", Name: "Q", Speed: 3, StageID: "1", Round: 1, LeaderName: "L", MemberNames: []string{"L"}, MaxMembers: 1, AllowSpectators: true, HasPassword: true}, StageName: "S"}},
 	} {
 		raw, err := json.Marshal(tc.value)
 		if err != nil {

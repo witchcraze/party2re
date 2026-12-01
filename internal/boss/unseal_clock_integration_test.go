@@ -207,7 +207,7 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 
 	// 2. Normal Run stage-19 floor-11 treasure: rollback, commit with MaoCount, replay/chest/exit non-trigger
 	heroNormal := newHero("Norm")
-	entry, err := normalSvc.EnterSolo(ctx, heroNormal.PlayerID, heroNormal.ID, id.New(), "SoloUnseal", "stage-19", adventure.CrawlModeNormal, 3)
+	entry, err := normalSvc.Enroll(ctx, heroNormal.PlayerID, id.New(), runhost.Admission{ActorID: heroNormal.ID, Name: "SoloUnseal", StageID: "stage-19", Mode: adventure.CrawlModeNormal, Speed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}

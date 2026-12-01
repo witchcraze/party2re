@@ -152,6 +152,8 @@ func AdmissionFromRoster(actor string, p Party, members []Member) runhost.Admiss
 		Name:            p.Name,
 		MaxMembers:      p.MaxMembers,
 		NeedJoin:        p.NeedJoin,
+		AllowSpectators: p.AllowSpectators,
+		PasswordHash:    p.PasswordHash,
 		ChallengeRecord: p.challengeRecord,
 	}
 }

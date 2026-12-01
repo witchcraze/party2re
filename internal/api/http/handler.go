@@ -161,16 +161,19 @@ type Handler struct {
 	questStages    QuestStageLister
 	questRuns      QuestRunLister
 	runs           RunService
-	altar          AltarService
-	bank           BankService
-	blacksmith     BlacksmithService
-	replay         ReplayService
-	maintenance    MaintenanceService
-	limiter        RateLimiter
-	rateLimitCfg   RateLimitConfig
-	allowedOrigins map[string]struct{}
-	trustedProxies []netip.Prefix
-	adminAPIKey    string
+	// spectatedRuns and spectatedLobbies serve ＠けんがく (WithSpectating).
+	spectatedRuns    RoomSpectating
+	spectatedLobbies LobbySpectating
+	altar            AltarService
+	bank             BankService
+	blacksmith       BlacksmithService
+	replay           ReplayService
+	maintenance      MaintenanceService
+	limiter          RateLimiter
+	rateLimitCfg     RateLimitConfig
+	allowedOrigins   map[string]struct{}
+	trustedProxies   []netip.Prefix
+	adminAPIKey      string
 }
 
 // Option configures optional parameters for the Handler.

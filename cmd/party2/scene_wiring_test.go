@@ -127,7 +127,8 @@ func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testin
 	// to qualified characters, so the scenario does not force them.
 	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
 	for _, d := range pc.SceneDefinitions() {
-		if d.ID != "town" && d.CanEnter == nil && !entered[d.ID] {
+		// A confined scene is entered by its feature command, not offered.
+		if d.ID != "town" && d.CanEnter == nil && !d.Confined && !entered[d.ID] {
 			t.Errorf("registered destination %s was never offered", d.ID)
 		}
 	}
