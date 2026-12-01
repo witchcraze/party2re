@@ -144,7 +144,7 @@ func (s *LifetimeState) validateNamedBurnArea(c *NamedFieldContext, rng random.G
 }
 
 func (s *LifetimeState) validateGraveStrikes(c *DamageContext, defeat *DefeatContext, rng random.Generator) error {
-	if err := s.validateNormalStrikes(c, "", 2, rng); err != nil {
+	if err := s.validateNormalStrikes(c, rng, "", ""); err != nil {
 		return err
 	}
 	states := []damageContinuation{{State: s.callbackCopy(), Context: *c}}

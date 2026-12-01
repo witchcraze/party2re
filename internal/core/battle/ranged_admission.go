@@ -67,10 +67,9 @@ func (s *LifetimeState) ValidateRanged(c *RangedContext, id string, rng random.G
 	case "job-11-entry-3", "job-54-entry-4":
 		return p.validateAreaDamage(&child.DamageContext, rangedDamage(a, id, ""), rng)
 	case "job-11-entry-7", "job-54-entry-5":
-		if a.HP <= 0 {
-			return nil
-		}
-		return p.validateRepeatedDamage(&child.DamageContext, rangedDamage(a, id, ""), 4, rng)
+		return p.validateRepeatedActorDamage(&child.DamageContext, 4, func(_ int, actor *LifetimeActor) TargetEffect {
+			return rangedDamage(actor, id, "")
+		}, rng)
 	}
 	e := rangedDamage(a, id, child.shift())
 	symbol, chance, death := rangedTail(id)

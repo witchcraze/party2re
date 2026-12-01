@@ -26,6 +26,15 @@ func (s *LifetimeState) ValidateMartial(c *MartialContext, id string, rng random
 	}
 	a := p.actor(c.ActorID)
 	switch id {
+	case "job-4-entry-7":
+		return p.validateRepeatedActorDamage(&child.DamageContext, 5, func(_ int, actor *LifetimeActor) TargetEffect {
+			return martialDamage(actor, id, "")
+		}, rng)
+	case "job-23-entry-3":
+		targets := [2]string{child.shift(), child.shift()}
+		return p.validateRepeatedActorDamage(&child.DamageContext, len(targets), func(hit int, actor *LifetimeActor) TargetEffect {
+			return martialDamage(actor, id, targets[hit])
+		}, rng)
 	case "job-4-entry-0", "job-25-entry-0", "job-25-entry-5":
 		power, direct := float64(a.Attack)*.75, false
 		if id == "job-25-entry-0" {
@@ -60,20 +69,8 @@ func (s *LifetimeState) ValidateMartial(c *MartialContext, id string, rng random
 	case "job-25-entry-1":
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.ActorID, 100, CategoryPhysical), rng)
 	}
-	count := 1
-	if id == "job-4-entry-7" {
-		count = 5 // Admit the largest count before drawing the actual3..5.
-	} else if id == "job-23-entry-3" {
-		count = 2
-	}
-	if count > 1 && a.HP <= 0 {
-		return nil
-	}
-	var effects []TargetEffect
-	for range count {
-		effects = append(effects, martialDamage(&child, a, id))
-	}
 	// The drain's returned positive amount heals the known actor with the same
 	// physical category; it adds no context beyond a reachable damage helper.
-	return p.admitDamageSequence(&child.DamageContext, effects, rng)
+	hit := martialDamage(a, id, child.shift())
+	return p.admitDamageHit(&child.DamageContext, hit, hit.Payload.Number, rng)
 }

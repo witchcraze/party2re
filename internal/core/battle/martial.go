@@ -136,7 +136,11 @@ func (s *LifetimeState) ApplyMartial(c *MartialContext, id string, rng random.Ge
 		if (id == "job-4-entry-7" || id == "job-23-entry-3") && a.HP <= 0 {
 			break
 		}
-		e := martialDamage(c, a, id)
+		target := ""
+		if id != "job-4-entry-7" {
+			target = c.shift()
+		}
+		e := martialDamage(a, id, target)
 		r, err := s.ApplyDamage(&c.DamageContext, e, rng)
 		if err != nil {
 			return err
@@ -154,14 +158,11 @@ func (s *LifetimeState) ApplyMartial(c *MartialContext, id string, rng random.Ge
 	return nil
 }
 
-func martialDamage(c *MartialContext, a *LifetimeActor, id string) TargetEffect {
-	e := dualAgilityEffect("", float64(a.Attack)*1.2, CategoryPhysical, false)
-	if id == "job-4-entry-7" {
-		e.Payload.Number = float64(a.Attack) * .8
-		return e
-	}
-	e.TargetID = c.shift()
+func martialDamage(a *LifetimeActor, id, target string) TargetEffect {
+	e := dualAgilityEffect(target, float64(a.Attack)*1.2, CategoryPhysical, false)
 	switch id {
+	case "job-4-entry-7":
+		e.Payload.Number = float64(a.Attack) * .8
 	case "job-4-entry-6":
 		e.Payload.Number = float64(a.Attack) * 1.5
 	case "job-23-entry-0":

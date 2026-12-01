@@ -358,7 +358,7 @@ func TestNormal147FallenTargetCannotAddAnotherHit(t *testing.T) {
 			for i := range s.Actors {
 				s.Actors[i].Temporary = TemporaryOneHitDefense
 			}
-			rng.draws = append(rng.draws, .5, .1, 0, 0)
+			rng.draws = append(rng.draws, .9, .5, .1, 0, 0)
 		}
 		r, err := s.ApplyNormalAttack(&c, "dead_enemy", rng)
 		wantHits, wantCalls := 1, 0

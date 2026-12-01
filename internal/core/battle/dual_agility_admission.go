@@ -33,11 +33,12 @@ func (s *LifetimeState) ValidateDualAgility(c *DualAgilityContext, id string, rn
 	case "job-77-entry-0":
 		child.ToolCategory = ToolCategoryContext{Source: "job77", SavedAttack: float64(a.Attack)}
 		a.Attack = int(float64(a.Attack) * .75)
-		return p.validateNormalStrikes(&child.DamageContext, child.shift(), 2, rng)
+		target := child.shift()
+		return p.validateNormalStrikes(&child.DamageContext, rng, target, target)
 	case "job-83-entry-0":
 		a.Agility *= 5
 		a.Hit += 5
-		return p.validateNormalStrikes(&child.DamageContext, child.shift(), 1, rng)
+		return p.validateNormalStrikes(&child.DamageContext, rng, child.shift())
 	case "job-83-entry-2":
 		if child.Status == nil {
 			return ErrUnsupportedEffect

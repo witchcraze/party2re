@@ -30,7 +30,7 @@ func (s *LifetimeState) ValidateBaseGuard(c *BaseGuardContext, id string, rng ra
 	}
 	switch id {
 	case "job-0-entry-0", "job-0-entry-1", "job-0-entry-2":
-		return p.validateNormalStrikes(&child.DamageContext, child.shift(), 1, rng)
+		return p.validateNormalStrikes(&child.DamageContext, rng, child.shift())
 	case "job-0-entry-3":
 		_, err := p.gemTensionCeiling(&child.EffectContext, a, 1)
 		return err
@@ -56,7 +56,14 @@ func (s *LifetimeState) ValidateBaseGuard(c *BaseGuardContext, id string, rng ra
 		}
 		return nil
 	}
-	e, area := p.baseGuardDamage(&child, id, child.shift())
+	target := child.shift()
+	if id == "job-2-entry-6" {
+		return p.validateRepeatedActorDamage(&child.DamageContext, 2, func(_ int, actor *LifetimeActor) TargetEffect {
+			hit, _ := p.baseGuardDamage(actor, id, target)
+			return hit
+		}, rng)
+	}
+	e, area := p.baseGuardDamage(a, id, target)
 	if area {
 		return p.validateAreaDamage(&child.DamageContext, e, rng)
 	}
@@ -73,12 +80,6 @@ func (s *LifetimeState) ValidateBaseGuard(c *BaseGuardContext, id string, rng ra
 			}
 		}
 		return nil
-	}
-	if id == "job-2-entry-6" {
-		if a.HP <= 0 {
-			return nil
-		}
-		return p.validateRepeatedDamage(&child.DamageContext, e, 2, rng)
 	}
 	if id == "job-1-entry-1" {
 		child.AdditionalEffect = true

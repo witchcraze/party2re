@@ -107,15 +107,15 @@ func (projected *LifetimeState) admitDamageHitWith(context *DamageContext, effec
 }
 
 type damageSurvivalKey struct {
-	attack, defense int
-	status          string
-	temporary       TemporaryEffect
-	extended        ExtendedEffect
-	extendedTurns   int
-	pharaohRevivals int
-	item193         bool
-	cursed          bool
-	item161         bool
+	attack, defense, agility int
+	status                   string
+	temporary                TemporaryEffect
+	extended                 ExtendedEffect
+	extendedTurns            int
+	pharaohRevivals          int
+	item193                  bool
+	cursed                   bool
+	item161                  bool
 }
 
 type damageSurvival struct {
@@ -150,6 +150,7 @@ func damageSurvivalKeyOf(b *LifetimeActor, spentOneHit bool) damageSurvivalKey {
 	return damageSurvivalKey{
 		attack:          b.Attack,
 		defense:         b.Defense,
+		agility:         b.Agility,
 		status:          b.Status,
 		temporary:       temp,
 		extended:        b.Extended,
@@ -282,18 +283,24 @@ func (s *LifetimeState) validateRepeatedDamage(c *DamageContext, e TargetEffect,
 
 // validateRepeatedActorDamage re-evaluates each hit from the carried actor
 // state (including revival alternatives) and stops once the actor falls.
-func (s *LifetimeState) validateRepeatedActorDamage(c *DamageContext, hits int, effectOf func(*LifetimeActor) TargetEffect, rng random.Generator) error {
+func (s *LifetimeState) validateRepeatedActorDamage(c *DamageContext, hits int, effectOf func(int, *LifetimeActor) TargetEffect, rng random.Generator) error {
+	return s.validateActorDamageSequence(c, hits, func(hit int, a *LifetimeActor) (TargetEffect, float64) {
+		e := effectOf(hit, a)
+		return e, e.Payload.Number
+	}, rng)
+}
+
+func (s *LifetimeState) validateActorDamageSequence(c *DamageContext, hits int, effectOf func(int, *LifetimeActor) (TargetEffect, float64), rng random.Generator) error {
 	projected, context, err := s.startDamageAdmission(c, rng)
 	if err != nil {
 		return err
 	}
-	for range hits {
+	for hit := range hits {
 		if projected.actor(context.ActorID).HP <= 0 {
 			return nil
 		}
 		if err := projected.admitDamageHitWith(&context, func(state *LifetimeState) (TargetEffect, float64) {
-			e := effectOf(state.actor(context.ActorID))
-			return e, e.Payload.Number
+			return effectOf(hit, state.actor(context.ActorID))
 		}, rng); err != nil {
 			return err
 		}

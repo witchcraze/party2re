@@ -77,21 +77,17 @@ func (s *LifetimeState) ValidateTimeMixedMagic(c *TimeMixedMagicContext, id stri
 			t.Temporary = TemporaryReduceAttack
 			return p.validateTimePartyHealing(&child, 250, rng)
 		}
-		if a.HP <= 0 {
-			return nil
-		}
-		var effects []TargetEffect
-		priorPower := false
-		for _, power := range []int{a.Attack, a.Defense, a.Agility} {
+		stats := [...]BattleStat{StatAttack, StatDefense, StatAgility}
+		priorPower := [...]bool{false, a.Attack != 0, a.Attack != 0 || a.Defense != 0}
+		return p.validateRepeatedActorDamage(&child.DamageContext, len(stats), func(hit int, actor *LifetimeActor) TargetEffect {
+			power := *actor.currentStat(stats[hit])
 			// An earlier reset/defeat may replace a later zero stat. The damage
 			// port certifies those transitions; retain a positive descendant gate.
-			if priorPower {
-				power = max(1, power)
+			if priorPower[hit] && power == 0 {
+				power = 1
 			}
-			effects = append(effects, dualAgilityEffect("", float64(power), CategoryMagic, true))
-			priorPower = priorPower || power != 0
-		}
-		return p.validateDamageSequence(&child.DamageContext, effects, rng)
+			return dualAgilityEffect("", float64(power), CategoryMagic, true)
+		}, rng)
 	}
 	count, power, target := 1, 0.0, ""
 	switch id {
