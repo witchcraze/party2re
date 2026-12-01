@@ -206,8 +206,9 @@ func (s *RunService) nativeStep(r *Run, d Dungeon, floor Floor, actor corecharac
 }
 
 // applyStep saves one dispatched event into the run: header, flags, map
-// state, the party's HP/MP and status changes, the run's default field, a
-// treasure's chests and an encounter's enemies with the special boss field.
+// state, the party's HP/MP and status changes, the actor's wallet, the run's
+// default field, a treasure's chests and an encounter's enemies with the
+// special boss field.
 // Combat is never resolved here.
 func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error {
 	st := n.step
@@ -241,6 +242,16 @@ func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error
 			t = *n.treasure
 		}
 		if err := s.placeTreasure(ctx, r, n.actor.ID, t, len(enc.Chests)); err != nil {
+			return err
+		}
+	}
+	if n.wallet != 0 {
+		c, err := s.cfg.Characters.FindByID(ctx, n.actor.ID)
+		if err != nil {
+			return err
+		}
+		c.AdjustMoney(n.wallet)
+		if err := s.cfg.Characters.Update(ctx, c); err != nil {
 			return err
 		}
 	}

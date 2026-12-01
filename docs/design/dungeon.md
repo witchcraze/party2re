@@ -73,8 +73,8 @@ future routes or the full private event-state map. GET/refresh performs no event
 dispatch, RNG draw, reward delivery or exploration mutation. For map0, `I` is
 displayed as a wall when in view, including after traversal; being the current
 position displays the party marker. There is no source-backed permanent reveal
-flag (`map/0/1.cgi:14–16`, `vs_dungeon.cgi:114–129`); map5's `I` is
-[revealed by its lever](#map5-lever-temple).
+flag (`map/0/1.cgi:14–16`, `vs_dungeon.cgi:114–129`); map5's lever reveals its
+`I` (`map/5/1.cgi:18–20`).
 
 Map16 mining is the only map-owned command.
 
@@ -136,76 +136,6 @@ map15 [#2451](https://github.com/witchcraze/party2re/issues/2451),
 map16 [#2944](https://github.com/witchcraze/party2re/issues/2944),
 map17 [#2455](https://github.com/witchcraze/party2re/issues/2455)).
 
-### Map1 implementation
-
-Non-obvious findings:
-
-- **Locked-door reversal is not always horizontal.** Legacy `event_D` undoes the
-  entry with `++$px` in variants 1, 2 and 5 but `--$py` in 3, 4, 6 and 7. Every
-  locked door has exactly one open neighbour, so native returns the party to the
-  cell it came from. The round is spent, unlike a wall hit.
-- **Flags are per symbol.** Several variants repeat `K` or `3` under one flag,
-  so the second cell does nothing. Native keys `K`, `D`, `2` and `3` by symbol.
-- **Only the actor qualifies.** `D` opens for the acting character's job 9
-  (`$m{job}`) or the picked-up key; another member's job does not count. The key
-  is never consumed.
-
-### Map2 implementation
-
-Non-obvious findings:
-
-- **Pitfalls can exceed the limit.** A floor-2 or floor-3 pitfall drops to a floor
-  with a lower limit. A run past round 30 or 40 lands with its round above the new
-  limit, so only Escape remains; the round is shown as is (e.g. 35/30).
-- **Pitfalls can land in a wall.** The floor-2 pitfalls drop to the same coordinate
-  on a random first floor, which is a wall in `1.cgi` (from `_2`/`_4`) and `3.cgi`
-  (from `_1`/`_3`). Movement checks only the target, so the party walks out.
-  A `___3` pitfall lands on `__1`'s own pitfall without triggering it.
-- **`_4` is reachable only by falling.** The first floor's stairs draw `_1`–`_3`;
-  only the third floor's pitfall draws `_1`–`_4`.
-- **Dead event.** The second floor defines `event_2` but has no `2` cell.
-
-### Map4 attrition maze
-
-Non-obvious findings:
-
-- **Only the mover pays.** `event_0` replaces the base spawn with an HP charge on
-  the actor (`1.cgi:24`), so a party spreads the cost by moving in turn.
-- **`H` recovers one random member, not the party.** The call passes no target:
-  `&{'event_'…}` without parentheses forwards `_susumu`'s arguments, so the
-  "target" is the direction name (`vs_dungeon.cgi:75,101`). `_check_party` treats
-  it as unspecified: a uniform roster member, fallen included, with a fallen pick
-  healing the actor instead (`_skill.cgi:9635–9638`). The pre-move reset has
-  already cleared statuses and tension, and one flag covers every `H` cell.
-
-### Map5 lever temple
-
-Non-obvious findings in `map/5/`:
-
-- **The lever changes only the view.** `I` is never impassable; the `L` flag
-  only switches its display from wall to passage (`1.cgi:18–20`). `★` stays
-  after the pull, and `B` and treasure have no marker, unlike map4.
-- **`H` revives.** It sets every `@partys` member, fallen included, to full HP
-  and MP (`1.cgi:26–37`). Only the acting character's job 43 qualifies; another
-  entry sets no flag, so a later job-43 entry still succeeds.
-- **The `T` poison lasts one battle.** It precedes the encounter, and the next
-  step's `reset_status_all` clears it (`vs_dungeon.cgi:93`), as with map3's mist.
-
-Narration also owns the repeated-lever lines, the only `L` draws.
-
-### Map6 choice corridor
-
-Map6 stays unlisted and start-rejected until its gold outcomes land ([#2417](https://github.com/witchcraze/party2re/issues/2417)).
-
-**Finding.** Gold pickup and loss change the mover's own wallet at once, outside
-run stock, and `write_user` caps it at 999999 (`system.cgi:71`). The intended
-floor `$m{money}-=0 if $m{money} < 0` is a no-op (`1.cgi:40`, `5.cgi:44`).
-
-**Decision (#1767).** Reproduce it: each accepted event changes the mover's
-wallet immediately and exactly once, possibly below zero, as for
-[item 237](home.md#4-remote-depot--inventory-item-usage-つかう). Deferring it to
-settlement would drop it whenever a run idles out.
-
 ### Map13 channel puzzle and routes
 
 Decision [#1774](https://github.com/witchcraze/party2re/issues/1774). File references
@@ -222,19 +152,6 @@ are relative to `party2/map/13/` at the legacy revision above.
   which always routes to EX (`_1.cgi:47–87`).
 - **The EX boss installs the phantom default field before its group** and the
   special boss field after it. Both last for the run (`_EX.cgi:39–46`).
-
-### Map14 sunken routes
-
-Decision [#1775](https://github.com/witchcraze/party2re/issues/1775). File references
-are relative to `party2/map/14/` at the legacy revision above.
-
-- Two returns put the party inside a main-floor wall. The party can walk out
-  from `_P` at (5,9) or `_T` at (6,9) (`1.cgi:16`, `_P.cgi:18`, `_T.cgi:18`).
-- The legacy flags share a single string and use regex checks. Checks on
-  different floors avoid collisions with each other and the initial `S`
-  (`1.cgi:55–75`, `_P.cgi:22–30`, `_K.cgi:22–36`, `_T.cgi:23–62`).
-- Site `k` is always eligible because the allocation list omits it even though
-  it has a treasure event (`_T.cgi:33,46,54`).
 
 ### Map16 crystal mine and sealed floors
 
@@ -253,21 +170,3 @@ revision above. The `__1` site and the `__2`/`__1` events are open
 - **`Z` installs `sealed` before its group and the special boss field after it.**
   Both last for the run, as with map13's EX boss (`__1.cgi:29`). The `z`
   transition has already installed `sealed` (`__2.cgi:41`).
-
-### Map17 tomb switches and secret room
-
-Decision [#1778](https://github.com/witchcraze/party2re/issues/1778): reproduce the
-original without departures. File references are relative to `party2/map/17/` at
-the legacy revision above.
-
-- **Passing `b` splits the run.** It is the only way into the inner area, and
-  `B` then turns the party back. No route leads back to the band or its stairs,
-  so `j`/`k` count for the secret room only if visited first. `b` also switches
-  every later pool, boss group and chest from `__data.cgi` to `___data.cgi`
-  (`1.cgi:117–133,172–177`). `_data.cgi` is never loaded; the summon skill
-  returns early for stage 17 (`lib/_skill.cgi:9835–9842`).
-- **Much of the map is unreachable.** The outer ring's stairs lead only to
-  underground pockets without a band stair, so `h`, `i`, `H`, `I`, the bottom
-  `v` corridor and the outer `9` cells are never entered. `R` never cuts the
-  band: each band `9` has a parallel lane. Switches `3`–`5`, `A`/`a`/`C` and
-  `P` have no cell.

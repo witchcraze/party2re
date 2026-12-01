@@ -330,9 +330,14 @@ func (o healOutcome) apply(n *nativeStep) error {
 	return nil
 }
 
+// goldOutcome is map6's pickup (+1) or loss (-1) of int(rand(2000)) gold,
+// drawn after the outcome, on the mover's own wallet outside run stock
+// (map/6/1.cgi:39–40, 5.cgi:44). The loss's floor `$m{money}-=0` is a no-op,
+// so the wallet may go negative (#1767). It commits with the move, never at
+// exit: an idle-cleaned room would drop it.
 type goldOutcome int
 
-func (goldOutcome) apply(*nativeStep) error {
-	// shortcut: the wallet change lands with #2417; map6 stays unlisted until then.
+func (o goldOutcome) apply(n *nativeStep) error {
+	n.wallet = int(o) * n.rng.Intn(2000)
 	return nil
 }

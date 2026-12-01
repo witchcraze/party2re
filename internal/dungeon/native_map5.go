@@ -5,7 +5,8 @@ import corebattle "github.com/witchcraze/party2re/internal/core/battle"
 // NativeMap5ID is the lever temple (legacy map/5, four initial variants).
 const NativeMap5ID = "native-map-5"
 
-// jobRemedy (legacy job 43) deciphers the H table for the acting character only.
+// jobRemedy (legacy job 43) deciphers the H table for the acting character
+// only; another entry spends nothing.
 const jobRemedy = "job-43"
 
 // nativeMap5Grids transcribe map/5/1.cgi–4.cgi with their legacy symbols.
@@ -16,7 +17,9 @@ var nativeMap5Grids = [][]string{
 	{"30000t00000", "01111111110", "01S00001000", "L101110001T", "0101000I000", "0t0101141T1", "01010H11111", "0101t110II1", "0T0000001B2"},
 }
 
-// The lever is a once-only boss whose flag also reveals every I.
+// The lever is a once-only boss whose flag also shows every I as a passage;
+// I is never impassable (1.cgi:18–20). Repeated-lever lines are narration
+// (#948), the only L draws.
 var nativeMap5Events = map[byte]mapEvent{
 	'I': {action: hiddenEvent{key: 'L'}},
 	'L': {action: bossEvent{}, perSymbol: true, keepMark: true},

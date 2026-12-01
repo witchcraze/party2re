@@ -3,7 +3,6 @@ package dungeon
 import corebattle "github.com/witchcraze/party2re/internal/core/battle"
 
 // nativeMap6ID is the choice corridor (legacy map/6, five initial variants).
-// It stays out of DefaultDungeonCatalog until its gold outcomes land (#2417).
 const nativeMap6ID = "native-map-6"
 
 // nativeMap6Grids transcribe map/6/1.cgi–5.cgi with their legacy symbols.

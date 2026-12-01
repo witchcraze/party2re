@@ -2,7 +2,6 @@ package dungeon_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -24,27 +23,8 @@ func map6Hero(id string, hp int) corecharacter.Character {
 	return c
 }
 
-func newMap6Fixture(t *testing.T, store dungeon.ActiveExpeditionStore, hero corecharacter.Character) *nativeFixture {
-	t.Helper()
-	catalog := append(dungeon.DefaultDungeonCatalog(), dungeon.NativeMap6())
-	return newNativeFixtureOn(t, store, hero, dungeon.WithCustomDungeons(catalog))
-}
-
-// Map6 stays unlisted and start-rejected until its gold outcomes land (#2417).
-func TestNativeMap6_UnlistedUntilGold(t *testing.T) {
-	for _, d := range dungeon.DefaultDungeonCatalog() {
-		if d.ID == dungeon.NativeMap6ID {
-			t.Fatal("map6 listed before its gold outcomes")
-		}
-	}
-	f := newNativeFixture(t, map6Hero("unlisted", 500))
-	if _, err := f.svc.StartExpedition(context.Background(), "unlisted", dungeon.NativeMap6ID); !errors.Is(err, dungeon.ErrDungeonNotFound) {
-		t.Fatalf("start err=%v", err)
-	}
-}
-
 func TestNativeMap6_Layouts(t *testing.T) {
-	d := dungeon.NativeMap6()
+	d := mapDef(t, dungeon.NativeMap6ID)
 	if d.RoundLimit != 30 || d.LeaderJobLevel != 13 || len(d.Variants) != 5 {
 		t.Fatalf("map6 %+v", d)
 	}
@@ -104,8 +84,8 @@ func TestNativeMap6_ChoiceOutcomesAtBoundaries(t *testing.T) {
 	}{
 		{1, 'A', 3, "monster:nm6-silver-drop", "monster:nm6-slime"},
 		{1, 'B', 7, "monster:nm6-silver-king", "monster:nm6-king-slime"},
-		{1, 'C', 2, "trap", "none"}, // gold pickup: #2417
-		{1, 'D', 2, "heal", "none"}, // gold loss: #2417
+		{1, 'C', 2, "trap", "none"}, // gold pickup: the run host applies it
+		{1, 'D', 2, "heal", "none"}, // gold loss: the run host applies it
 		{1, 'E', 3, "boss:stage", "monster:stage"},
 		{1, 'F', 3, "rock", "none"},
 		{2, 'A', 5, "treasure", "boss:nm6-man-eater,nm6-mimic,nm6-pandora"},
@@ -123,7 +103,7 @@ func TestNativeMap6_ChoiceOutcomesAtBoundaries(t *testing.T) {
 		{5, 'C', 3, "heal", "rock"},
 		{5, 'D', 3, "trap", "heal"},
 		{5, 'E', 5, "treasure", "boss:nm6-man-eater,nm6-mimic,nm6-pandora"},
-		{5, 'F', 3, "none", "none"}, // gold pickup / loss: #2417
+		{5, 'F', 3, "none", "none"}, // gold pickup / loss: the run host applies it
 	} {
 		for side, want := range []string{tc.first, tc.second} {
 			draw := 0.0
@@ -145,7 +125,7 @@ func TestNativeMap6_ChoiceOutcomesAtBoundaries(t *testing.T) {
 func map6Outcome(t *testing.T, variant int, cell byte, draw float64) string {
 	t.Helper()
 	ctx := context.Background()
-	f := newMap6Fixture(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("out", 500))
+	f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("out", 500))
 	at := map6Approach[cell]
 	f.placeNative(t, dungeon.NativeMap6ID, "out", variant, at[0], at[1], 2)
 	f.setVitality(t, "out", "out", 300, 0)
@@ -204,7 +184,7 @@ func TestNativeMap6_PairOnceAcrossReload(t *testing.T) {
 
 func pairOnce(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
 	ctx := context.Background()
-	f := newMap6Fixture(t, store, map6Hero(id, 500))
+	f := newNativeFixtureOn(t, store, map6Hero(id, 500))
 	f.placeNative(t, dungeon.NativeMap6ID, id, 1, 2, 13, 2)
 	f.rng.floats = []float64{0} // F: falling rock
 	if _, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil {
@@ -245,7 +225,7 @@ func TestNativeMap6_TrapAndHealTargetsWithFractionalBase(t *testing.T) {
 		{"heal", 'D', []float64{0, 0.0099}, 302, 0}, // base 0.99: 1 for the actor, 1 for the fallen ally's share
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newMap6Fixture(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("lead", 500))
+			f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("lead", 500))
 			f.chars.chars["ally"] = map6Hero("ally", 500)
 			at := map6Approach[tc.cell]
 			f.startNativeParty(t, dungeon.NativeMap6ID, 1, at[0], at[1])
@@ -267,7 +247,7 @@ func TestNativeMap6_TrapAndHealTargetsWithFractionalBase(t *testing.T) {
 func TestNativeMap6_SagesInEveryVariant(t *testing.T) {
 	ctx := context.Background()
 	for v := 1; v <= 5; v++ {
-		f := newMap6Fixture(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("sage", 500_000))
+		f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("sage", 500_000))
 		f.placeNative(t, dungeon.NativeMap6ID, "sage", v, 1, 2, 2)
 		res, err := f.svc.Move(ctx, "sage", dungeon.DirectionNorth)
 		if err != nil || res.EventType != dungeon.EventBoss || len(res.Monsters) == 0 || !slices.Contains(monsterIDs(res.Monsters), "nm6-sage-1") {
@@ -283,7 +263,7 @@ func TestNativeMap6_HiddenRouteRevealedOnEntry(t *testing.T) {
 		variant int
 		x       int
 	}{{3, 2}, {4, 0}} {
-		f := newMap6Fixture(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("hide", 500))
+		f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("hide", 500))
 		f.placeNative(t, dungeon.NativeMap6ID, "hide", tc.variant, 1, 8, 2)
 		view := func() []string {
 			v, err := f.svc.ObserveExpedition(ctx, "hide")

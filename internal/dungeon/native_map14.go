@@ -24,7 +24,7 @@ const map14Points = "ABCDE"
 
 const (
 	map14ShipVariant = 4
-	// _allot_tre omits k, which is always eligible.
+	// _allot_tre omits k, which is always eligible (_T.cgi:33,46,54).
 	map14DisablableSites = "cdefghijlno"
 )
 
@@ -334,7 +334,9 @@ var nm14Pools = [3]EncounterPool{
 
 // nativeMap14 has round limit 200 on every floor and the leader job level 30
 // of @ex_dungeon. Points route to a destination; R returns to the main floor
-// at the same coordinate; 9 is narration only.
+// at the same coordinate, which for _P (5,9) and _T (6,9) is a wall the party
+// walks out of; 9 is narration only. Legacy's one flag string never collides
+// across floors or with S, so separate keys match it (1.cgi:55–75).
 func nativeMap14() Dungeon {
 	back := map[byte]FloorExit{'R': {Variants: []int{1}}}
 	ship := Floor{FloorNumber: 2, Name: "宝船", Pools: nm14Pools[:1], Exits: back, Marks: map[byte]string{'R': "★"}, events: map[byte]mapEvent{}}

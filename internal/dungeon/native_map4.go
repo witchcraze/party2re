@@ -19,7 +19,7 @@ var nativeMap4Grids = [][]string{
 	{"SM000010Bb2", "11011010113", "00010010014", "01110111011", "00010001000", "11011101110", "00000001H10", "01111111010", "01000001010", "00010100000"},
 }
 
-// Passages charge the mover instead of spawning, and every H shares one flag.
+// Passages charge the mover instead of spawning (1.cgi:24), and every H shares one flag.
 var nativeMap4Events = map[byte]mapEvent{
 	'0': {action: attritionEvent{}},
 	'M': {action: messageEvent{}, perSymbol: true},
@@ -59,7 +59,8 @@ func attritionLoss(exp *ActiveExpedition, actor *corecharacter.Character) int {
 
 // recoverOne is map4 event_H. Its call forwards the direction name as the
 // target, which _check_party treats as unspecified: a uniform roster member,
-// fallen ones redirected to the actor. Half the time HP, otherwise MP, base 40.
+// fallen ones redirected to the actor (vs_dungeon.cgi:75,101;
+// _skill.cgi:9635–9638). Half the time HP, otherwise MP, base 40.
 func recoverOne(exp *ActiveExpedition, actor *corecharacter.Character, rng RandomSource) (hp, mp map[string]int, err error) {
 	healHP := rng.Float64() < .5
 	return rosterHeal(exp, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
