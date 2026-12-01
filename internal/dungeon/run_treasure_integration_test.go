@@ -43,21 +43,27 @@ func (c *collectionLog) of(id string) []string {
 	return c.items[id]
 }
 
-// enterMap0Treasure starts a party run on map0 (under the lobby's stage ID),
-// moves onto its chest and stages the contents: a tool, a weapon, a tool.
-func enterMap0Treasure(t *testing.T, count int) (*runFixture, string, *collectionLog) {
+// enterTreasure starts a party run on mapID (under the lobby's stage ID),
+// moves from (x, y) of variant onto a chest and stages the contents: a tool,
+// a weapon, a tool.
+func enterTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir string) (*runFixture, string, *collectionLog) {
 	t.Helper()
 	f := newRunFixture(t, count)
-	d := mapDef(t, dungeon.NativeMap0ID)
+	d := mapDef(t, mapID)
 	d.ID = testDungeonID
 	f.cfg.Dungeons = []dungeon.Dungeon{d}
 	log := &collectionLog{}
 	f.cfg.Settler.(*battle.Service).SetCollectionRecorder(log)
 	f.restart(t)
+	leader := f.character(t, 0)
+	leader.JobLevel = d.LeaderJobLevel
+	if err := f.chars.Update(context.Background(), leader); err != nil {
+		t.Fatal(err)
+	}
 	runID := f.enterParty(t)
 	f.send(t, runID, 0, "advance", "")
-	f.stage(t, runID, func(r *dungeon.Run) { r.MapVariant, r.PosX, r.PosY = 1, 3, 0 })
-	f.send(t, runID, 0, "east", "")
+	f.stage(t, runID, func(r *dungeon.Run) { r.MapVariant, r.PosX, r.PosY = variant, x, y })
+	f.send(t, runID, 0, dir, "")
 	r := f.run(t, runID)
 	if len(r.Boxes) != count {
 		t.Fatal("chests", r.Boxes)
@@ -101,7 +107,7 @@ func (f *runFixture) handItems(t *testing.T, i int) []string {
 // empty hand with Collection registration, a weapon goes to the Depot, a
 // second opening needs item 215, and movement resumes after the last chest.
 func TestRunMap0TreasureDeliversOnce(t *testing.T) {
-	f, runID, log := enterMap0Treasure(t, 2)
+	f, runID, log := enterTreasure(t, 2, dungeon.NativeMap0ID, 1, 3, 0, "east")
 	ctx := context.Background()
 
 	// A failed registration rolls back the item, the receipt and the opening.
@@ -170,7 +176,7 @@ func TestRunMap0TreasureClaimsConserveDeliveries(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f, runID, _ := enterMap0Treasure(t, 2)
+			f, runID, _ := enterTreasure(t, 2, dungeon.NativeMap0ID, 1, 3, 0, "east")
 			f.clock.add(3 * time.Second)
 			version := f.run(t, runID).Version
 			stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
@@ -208,4 +214,41 @@ func TestRunMap0TreasureClaimsConserveDeliveries(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Map3's two sites keep their own symbols: contents staged at generation are
+// what reload delivers, a second chest at site 2 needs item 215, and site 3
+// gives both openers a fresh allowance and frees movement once emptied.
+func TestRunMap3TreasureSitesKeepSeparateAllowances(t *testing.T) {
+	f, runID, _ := enterTreasure(t, 2, dungeon.NativeMap3ID, 1, 7, 6, "west") // site 2 at (6,6)
+	if r := f.run(t, runID); r.Boxes[0].AllowanceKey != "2" || r.Boxes[1].AllowanceKey != "2" {
+		t.Fatal("site 2 keys", r.Boxes)
+	}
+	f.restart(t)
+	f.send(t, runID, 0, "chest", "box-1")
+	if got := f.handItems(t, 0); !reflect.DeepEqual(got, []string{"item-001"}) {
+		t.Fatal("reloaded contents", got)
+	}
+	f.clock.add(3 * time.Second)
+	if _, err := f.command(t, runID, 0, "chest", "box-3"); !errors.Is(err, runhost.ErrTreasureLimitReached) {
+		t.Fatal("second chest at site 2", err)
+	}
+	depot := f.depotItems(t, 1)
+	f.send(t, runID, 1, "chest", "box-2")
+
+	f.stage(t, runID, func(r *dungeon.Run) { r.Boxes[2].Defeated, r.PosX, r.PosY = true, 1, 2 })
+	f.send(t, runID, 0, "east", "") // site 3 at (2,2)
+	r := f.run(t, runID)
+	if len(r.Boxes) != 2 || r.Boxes[0].AllowanceKey != "3" || r.Boxes[1].AllowanceKey != "3" {
+		t.Fatal("site 3 chests", r.Boxes)
+	}
+	f.send(t, runID, 0, "chest", "box-1")
+	f.send(t, runID, 1, "chest", "box-2")
+	if r := f.run(t, runID); r.Recipients[f.actors[0].ID].TreasureKey != "3" || r.Recipients[f.actors[1].ID].TreasureKey != "3" {
+		t.Fatal("site 3 allowance", r.Recipients)
+	}
+	if f.depotItems(t, 1) <= depot {
+		t.Fatal("site 2 weapon not delivered")
+	}
+	f.send(t, runID, 0, "west", "")
 }

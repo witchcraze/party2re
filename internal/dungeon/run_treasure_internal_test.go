@@ -3,6 +3,7 @@ package dungeon
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -135,5 +136,35 @@ func TestRunTreasureRetryReplacesChests(t *testing.T) {
 	}
 	if len(r.Boxes) != 2 || slices.ContainsFunc(r.Boxes, func(b runhost.TreasureBox) bool { return !b.IsUnopened() || b.AllowanceKey != "2" }) {
 		t.Fatal(r.Boxes)
+	}
+}
+
+// Both map3 sites draw one of stages 5–8 per generating step (map/3/1.cgi:32),
+// keyed by their own symbol.
+func TestRunMap3TreasureDrawsEachStage(t *testing.T) {
+	d := nativeMap3()
+	want := stageTreasures(5, 8)
+	contents := []int{0, 0, 1, 0} // name, orb, armor kind, first armor
+	for _, sym := range []string{"2", "3"} {
+		src := d.Variants[0].events[sym[0]].action.(treasureEvent).source()
+		if src.key != sym || !reflect.DeepEqual(src.pools, want) {
+			t.Fatalf("site %s source %q with %d pools", sym, src.key, len(src.pools))
+		}
+		seen := map[string]bool{}
+		for i := range want {
+			s, r := adapterService(d), adapterRun(d, 0, 0, [2]int{100, 100})
+			s.cfg.RNG = &seqDraws{ints: append([]int{i}, contents...)}
+			if err := s.placeTreasure(context.Background(), r, "a", src, 1); err != nil {
+				t.Fatal(err)
+			}
+			exp := runhost.GenerateTreasureBoxes(1, want[i], fixedClock{}.Now(), (&seqDraws{ints: slices.Clone(contents)}).Intn)
+			if r.Boxes[0].ItemID != exp[0].ItemID || r.Boxes[0].AllowanceKey != sym {
+				t.Fatalf("site %s stage %d: %+v, want item %q", sym, i+5, r.Boxes[0], exp[0].ItemID)
+			}
+			seen[exp[0].ItemID] = true
+		}
+		if len(seen) != len(want) {
+			t.Fatalf("draws do not tell the stages apart: %v", seen)
+		}
 	}
 }
