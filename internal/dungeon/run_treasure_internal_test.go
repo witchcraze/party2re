@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -15,8 +16,11 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// seqDraws replays ints, then draws zero.
-type seqDraws struct{ ints []int }
+// seqDraws replays ints and floats, then draws zero.
+type seqDraws struct {
+	ints   []int
+	floats []float64
+}
 
 func (d *seqDraws) Intn(n int) int {
 	if len(d.ints) == 0 {
@@ -26,8 +30,15 @@ func (d *seqDraws) Intn(n int) int {
 	d.ints = d.ints[1:]
 	return v % n
 }
-func (d *seqDraws) IntN(n int) int   { return d.Intn(n) }
-func (d *seqDraws) Float64() float64 { return 0 }
+func (d *seqDraws) IntN(n int) int { return d.Intn(n) }
+func (d *seqDraws) Float64() float64 {
+	if len(d.floats) == 0 {
+		return 0
+	}
+	v := d.floats[0]
+	d.floats = d.floats[1:]
+	return v
+}
 
 type blessing string
 
@@ -153,7 +164,9 @@ type treasureSite struct {
 	stages     [2]int
 	owned      [2]string
 	eventStage bool
+	retryOwned [2]string // the owned table a later request loads instead
 	state      string
+	consumed   []string
 }
 
 var treasureSites = []treasureSite{
@@ -174,6 +187,14 @@ var treasureSites = []treasureSite{
 	{name: "map14 _P", d: nativeMap14(), variant: 2, cell: 'a', owned: [2]string{"weapon-18", "item-263"}},
 	{name: "map14 _K", d: nativeMap14(), variant: 3, cell: 't', owned: [2]string{"weapon-22", "item-264"}},
 	{name: "map14 _T", d: nativeMap14(), variant: 4, cell: 'k', owned: [2]string{"weapon-16", "item-263"}},
+	{name: "map15 _1", d: nativeMap15(), variant: 2, cell: 'a', owned: [2]string{"weapon-24", "item-264"}},
+	{name: "map15 _2", d: nativeMap15(), variant: 3, cell: 'z', owned: [2]string{"weapon-18", "item-107"}, retryOwned: [2]string{"weapon-24", "item-264"}},
+	{name: "map15 _2 live", d: nativeMap15(), variant: 3, cell: 'k', owned: [2]string{"weapon-18", "item-107"}, retryOwned: [2]string{"weapon-24", "item-264"}},
+	{name: "map15 __1 w", d: nativeMap15(), variant: 4, cell: 'w', owned: [2]string{"weapon-24", "item-265"}},
+	{name: "map15 __1 v", d: nativeMap15(), variant: 4, cell: 'v', owned: [2]string{"weapon-24", "item-265"}},
+	{name: "map17 pair", d: nativeMap17(), variant: 2, cell: 'j', owned: [2]string{"weapon-13", "item-252"}},
+	{name: "map17 __1", d: nativeMap17(), variant: 5, cell: 'E', owned: [2]string{"weapon-30", "item-265"}},
+	{name: "map17 __1 vault", d: nativeMap17(), variant: 5, cell: 'M', owned: [2]string{"weapon-30", "item-265"}, consumed: []string{"j", "k"}},
 }
 
 // run places a fresh party of one on the site's cell.
@@ -187,6 +208,7 @@ func (c treasureSite) run(t *testing.T) (*RunService, *Run, int, int) {
 			if c.state != "" {
 				r.MapState = json.RawMessage(c.state)
 			}
+			r.ConsumedEvents = c.consumed
 			return s, r, x, y
 		}
 	}
@@ -243,7 +265,8 @@ func TestRunMapTreasureSourcesReachEveryStage(t *testing.T) {
 
 // Job 78's retry loads the cell's source through any wrapping event. Maps 11
 // and 12 load their stage inside the event, so the retry's request has only
-// the weekday orb (map/11/1.cgi:34–36, _npc_action.cgi:543–549).
+// the weekday orb (map/11/1.cgi:34–36, _npc_action.cgi:543–549); map15's _2
+// has the floor's __data.cgi table (_2.cgi:41,59–65).
 func TestRunTreasureRetryLoadsTheCellSource(t *testing.T) {
 	for _, c := range treasureSites {
 		t.Run(c.name, func(t *testing.T) {
@@ -257,8 +280,12 @@ func TestRunTreasureRetryLoadsTheCellSource(t *testing.T) {
 			}
 			ev, _ := c.d.Variants[c.variant-1].event(c.cell).action.(treasureHolder).treasure()
 			want := ev.draw(c.cell, &seqDraws{ints: []int{c.stages[1] - c.stages[0]}}).pools
-			if c.eventStage {
+			switch {
+			case c.eventStage:
 				want = &runhost.TreasurePools{}
+			case c.retryOwned[0] != "":
+				want = ev.retry(c.cell, &seqDraws{}).pools
+				treasureSite{name: c.name, owned: c.retryOwned}.checkPools(t, want, 0)
 			}
 			c.checkPoolsOrOrb(t, *want, r.Boxes[0].ItemID)
 		})
@@ -303,4 +330,108 @@ func TestLegacyTreasuresNotation(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatal(got)
 	}
+}
+
+// Map-owned tables of maps 15 and 17 draw both ends of each category, and a
+// repeated tool is drawn once per entry (map/15/__data.cgi:2–6, _data.cgi:2–6,
+// _2.cgi:59–65; map/17/__data.cgi:2–6, ___data.cgi:2–6).
+func TestMapOwnedTreasureTablesDrawEveryEnd(t *testing.T) {
+	monday := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC) // the orb takes no draw
+	draw := func(pools runhost.TreasurePools, kind, i int) string {
+		return runhost.GenerateTreasureBoxes(1, pools, monday, (&seqDraws{ints: []int{0, kind, i}}).Intn)[0].ItemID
+	}
+	for _, c := range []struct {
+		name    string
+		pools   runhost.TreasurePools
+		ends    [3][2]string
+		weights map[string]int
+	}{
+		{"map15 __data", nm15DataTreasures[0], [3][2]string{{"weapon-24", "weapon-37"}, {"armor-26", "armor-38"}, {"item-087", "item-264"}}, nil},
+		{"map15 _2", nm15SouthTreasure.pools[0], [3][2]string{{"weapon-18", "weapon-37"}, {"armor-18", "armor-38"}, {"item-004", "item-107"}}, map[string]int{"item-040": 2, "item-038": 1, "item-057": 1}},
+		{"map15 _data", nm15FinalTreasure.pools[0], [3][2]string{{"weapon-24", "weapon-37"}, {"armor-26", "armor-38"}, {"item-104", "item-265"}}, nil},
+		{"map17 __data", nm17OuterTreasure.pools[0], [3][2]string{{"weapon-13", "weapon-35"}, {"armor-16", "armor-38"}, {"item-260", "item-252"}}, nil},
+		{"map17 ___data", nm17RoomTreasure.pools[0], [3][2]string{{"weapon-30", "weapon-35"}, {"armor-35", "armor-38"}, {"item-260", "item-265"}}, map[string]int{"item-258": 4, "item-259": 4, "item-260": 2, "item-261": 2, "item-249": 1}},
+	} {
+		for k, list := range [][]string{c.pools.Weapons, c.pools.Armors, c.pools.Items} {
+			kind := []int{0, 1, 3}[k] // 1 + rand(4): weapon, armor, tool
+			if got := [2]string{draw(c.pools, kind, 0), draw(c.pools, kind, len(list)-1)}; got != c.ends[k] {
+				t.Errorf("%s kind %d: ends %v want %v", c.name, k, got, c.ends[k])
+			}
+		}
+		counts := map[string]int{}
+		for i := range len(c.pools.Items) {
+			counts[draw(c.pools, 3, i)]++
+		}
+		for id, want := range c.weights {
+			if counts[id] != want {
+				t.Errorf("%s: %s drawn %d of %d, want %d", c.name, id, counts[id], len(c.pools.Items), want)
+			}
+		}
+	}
+}
+
+// __1's z holds @fixed_treasures' item 265 in every chest, fallen members
+// included, keyed by its symbol; an unbound fixed treasure stays unopenable.
+// Job 78's retry there is an ordinary _add_treasure from _data.cgi
+// (_npc_action.cgi:555–598, _skill.cgi:6201–6212).
+func TestNativeMap15FixedTreasureHoldsItem265(t *testing.T) {
+	c := treasureSite{name: "map15 __1 z", d: nativeMap15()}
+	s := adapterService(c.d)
+	s.cfg.Blessings = blessing("DROP")
+	var r *Run
+	place := func(ev nativeEvent, item, key string) {
+		t.Helper()
+		r = adapterRun(c.d, 2, 1, [2]int{100, 100}, [2]int{0, 100}) // z at (2,1)
+		r.MapVariant = 4
+		n := s.nativeStep(r, c.d, c.d.Variants[3], corecharacter.Character{ID: "a", JobID: treasureJob}, 2, 1)
+		if err := ev.apply(n); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.applyStep(context.Background(), r, n); err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Boxes) != 2 || slices.ContainsFunc(r.Boxes, func(b runhost.TreasureBox) bool {
+			return b.ItemID != item || !b.Fixed || b.AllowanceKey != key || !slices.ContainsFunc(fixedBoxNames, func(name string) bool { return strings.HasPrefix(b.Name, name) })
+		}) {
+			t.Fatal("fixed chests", r.Boxes)
+		}
+	}
+	place(fixedTreasureEvent{}, "", "")
+	if r.openable() {
+		t.Fatal("unbound fixed chests open")
+	}
+	place(c.d.Variants[3].event('z').action, "item-265", "z")
+	if err := s.treasureRetry(context.Background(), r, "a").Apply("job-78-entry-6"); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Boxes) == 0 || r.Boxes[0].Fixed || r.Boxes[0].AllowanceKey != "z" {
+		t.Fatal("retry chests", r.Boxes)
+	}
+	c.checkPoolsOrOrb(t, nm15FinalTreasure.pools[0], r.Boxes[0].ItemID)
+}
+
+// Map17's switch drops a treasure from __data.cgi on its last branch, and job
+// 78's retry there reloads that table (1.cgi:77–98).
+func TestNativeMap17SwitchTreasureDrawsOuterTable(t *testing.T) {
+	c := treasureSite{name: "map17 switch", d: nativeMap17(), variant: 1, cell: '7', owned: [2]string{"weapon-13", "item-252"}}
+	s, r, x, y := c.run(t)
+	n := s.nativeStep(r, c.d, c.d.Variants[0], corecharacter.Character{ID: "a"}, x, y)
+	n.rng = &seqDraws{floats: []float64{0.5, 0.5, 0.5}} // past nothing, raise and warp
+	if err := n.floor.event(n.cell).action.apply(n); err != nil {
+		t.Fatal(err)
+	}
+	if n.treasure == nil {
+		t.Fatal("unbound")
+	}
+	c.checkPools(t, n.treasure.pools, 0)
+	if err := s.applyStep(context.Background(), r, n); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Boxes) != 1 || r.Boxes[0].AllowanceKey != "7" || r.Boxes[0].ItemID == "" {
+		t.Fatal("switch chest", r.Boxes)
+	}
+	if err := s.treasureRetry(context.Background(), r, "a").Apply("job-78-entry-6"); err != nil {
+		t.Fatal(err)
+	}
+	c.checkPoolsOrOrb(t, nm17OuterTreasure.pools[0], r.Boxes[0].ItemID)
 }

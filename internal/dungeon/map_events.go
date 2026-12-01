@@ -203,13 +203,14 @@ func (ev doorEvent) apply(n *nativeStep) error {
 // treasureEvent is _add_treasure from pools, the @treasures tables one of which
 // the request loads; without pools the map's source is unbound. The allowance
 // key is the cell's legacy symbol (shiraberu's $maps[$py][$px]) unless symbol
-// renames it. eventStage marks a stage load made inside the event
-// (map/11/1.cgi:34–36): any other request, such as job 78's retry, loads no
-// table, so its chests draw only the weekday orb (_npc_action.cgi:543–549).
+// renames it. When the event loads its own table, loaded is the one any other
+// request, such as job 78's retry, has instead: none for map/11/1.cgi:34–36,
+// whose retry chests draw only the weekday orb (_npc_action.cgi:543–549), and
+// the floor's for map/15/_2.cgi:59–65.
 type treasureEvent struct {
-	symbol     string
-	pools      []runhost.TreasurePools
-	eventStage bool
+	symbol string
+	pools  []runhost.TreasurePools
+	loaded []runhost.TreasurePools
 }
 
 func (ev treasureEvent) treasure() (treasureEvent, bool) { return ev, true }
@@ -236,8 +237,8 @@ func (ev treasureEvent) draw(cell byte, rng RandomSource) *nativeTreasure {
 
 // retry is the source a later request loads for this cell.
 func (ev treasureEvent) retry(cell byte, rng RandomSource) *nativeTreasure {
-	if ev.eventStage {
-		return &nativeTreasure{key: ev.key(cell), pools: &runhost.TreasurePools{}}
+	if ev.loaded != nil {
+		ev.pools = ev.loaded
 	}
 	return ev.draw(cell, rng)
 }
@@ -247,6 +248,30 @@ func (ev treasureEvent) apply(n *nativeStep) error {
 		n.step.EventKey = n.key
 		n.treasure = ev.draw(n.cell, n.rng)
 		n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
+	}
+	return nil
+}
+
+// fixedTreasureEvent is add_fixed_treasure: one chest of item per allied
+// player, fallen included, with no job-78 bonus (_npc_action.cgi:555–598);
+// without item the map's source is unbound. Job 78's retry is an ordinary
+// _add_treasure from the floor's table.
+type fixedTreasureEvent struct {
+	item  string
+	retry treasureEvent
+}
+
+func (ev fixedTreasureEvent) treasure() (treasureEvent, bool) { return ev.retry, true }
+
+func (ev fixedTreasureEvent) apply(n *nativeStep) error {
+	if n.consumed {
+		return nil
+	}
+	n.step.EventKey = n.key
+	n.step.Encounter = &ActiveEncounter{EventType: EventTreasure, X: n.step.NewX, Y: n.step.NewY, Chests: make([]TreasureChest, max(1, len(n.exp.Members)))}
+	n.treasure = &nativeTreasure{fixed: true}
+	if ev.item != "" {
+		n.treasure.key, n.treasure.item = string(n.cell), ev.item
 	}
 	return nil
 }

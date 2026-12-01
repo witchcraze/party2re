@@ -1,6 +1,9 @@
 package dungeon
 
-import corebattle "github.com/witchcraze/party2re/internal/core/battle"
+import (
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/runhost"
+)
 
 // NativeMap11ID is the boss corridor (legacy map/11, one layout).
 const NativeMap11ID = "native-map-11"
@@ -81,7 +84,7 @@ var nm11BossA = []DungeonMonster{
 // from..to itself. H is map5's remedy table: only an acting job 43 spends the
 // flag.
 func nativeMap11Events(from, to int) map[byte]mapEvent {
-	treasure := treasureEvent{pools: stageTreasures(from, to), eventStage: true}
+	treasure := treasureEvent{pools: stageTreasures(from, to), loaded: []runhost.TreasurePools{{}}}
 	return map[byte]mapEvent{
 		'A': {action: bossEvent{}, perSymbol: true},
 		'B': {action: bossEvent{}, perSymbol: true},

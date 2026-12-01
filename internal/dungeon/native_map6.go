@@ -140,7 +140,7 @@ func fixedBoss(roster ...DungeonMonster) bossOutcome { return bossOutcome{roster
 var (
 	stageBoss    = bossOutcome{}
 	stageMonster = monsterOutcome{}
-	treasure     = treasureEvent{pools: stageTreasures(7, 11)}
+	nm6Treasure  = treasureEvent{pools: stageTreasures(7, 11)}
 	rock         = trapEvent{base: 120}
 	trap200      = trapEvent{base: 200, random: true}
 	heal100      = healOutcome{base: 100}
@@ -167,7 +167,7 @@ var nativeMap6Choices = [5]map[byte]mapEvent{
 		'F': pair("EF", 3, rock, nil),
 	},
 	{
-		'A': pair("AB", 5, treasure, fixedBoss(nm6Chests...)),
+		'A': pair("AB", 5, nm6Treasure, fixedBoss(nm6Chests...)),
 		'B': pair("AB", 3, stageBoss, stageMonster),
 		'C': pair("CD", 0, stageBoss, nil),
 		'D': pair("CD", 3, stageMonster, rock),
@@ -176,14 +176,14 @@ var nativeMap6Choices = [5]map[byte]mapEvent{
 	},
 	{
 		'A': pair("AB", 0, stageBoss, nil),
-		'B': pair("AB", 6, treasure, fixedBoss(nm6Chests...)),
+		'B': pair("AB", 6, nm6Treasure, fixedBoss(nm6Chests...)),
 		'D': pair("CD", 0, nil, nil),
 		'E': pair("EF", 2, stageBoss, stageMonster),
 		'F': pair("EF", 2, rock, nil),
 	},
 	{
 		'A': pair("AB", 0, stageBoss, nil),
-		'B': pair("AB", 6, treasure, fixedBoss(nm6Chests...)),
+		'B': pair("AB", 6, nm6Treasure, fixedBoss(nm6Chests...)),
 		'C': pair("CD", 0, nil, nil),
 		'E': pair("EF", 2, stageBoss, stageMonster),
 		'F': pair("EF", 2, rock, nil),
@@ -193,7 +193,7 @@ var nativeMap6Choices = [5]map[byte]mapEvent{
 		'B': pair("AB", 7, fixedMonster(nm6SilverKing), fixedMonster(nm6KingSlime)),
 		'C': pair("CD", 3, heal100, rock),
 		'D': pair("CD", 3, trap200, heal100),
-		'E': pair("EF", 5, treasure, fixedBoss(nm6Chests...)),
+		'E': pair("EF", 5, nm6Treasure, fixedBoss(nm6Chests...)),
 		'F': pair("EF", 3, goldGain, goldLoss),
 	},
 }
@@ -206,8 +206,8 @@ func nativeMap6() Dungeon {
 	for i, rows := range nativeMap6Grids {
 		events := map[byte]mapEvent{
 			'X': {action: bossEvent{}, perSymbol: true},
-			'2': {action: treasure, perSymbol: true},
-			'3': {action: treasure, perSymbol: true},
+			'2': {action: nm6Treasure, perSymbol: true},
+			'3': {action: nm6Treasure, perSymbol: true},
 			'5': {action: messageEvent{}, perSymbol: true},
 			'6': {action: messageEvent{}, perSymbol: true},
 			'7': {action: messageEvent{}, perSymbol: true},

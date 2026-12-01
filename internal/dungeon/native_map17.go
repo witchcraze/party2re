@@ -160,11 +160,24 @@ func (ev nm17Switch) apply(n *nativeStep) error {
 	case 2*n.rng.Float64() < 1:
 		n.step.NewX, n.step.NewY = ev.x, ev.y
 	default:
+		n.treasure = nm17OuterTreasure.draw(n.cell, n.rng)
 		n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
 	}
 	n.step.MapState = st.encode()
 	return nil
 }
+
+func (nm17Switch) treasure() (treasureEvent, bool) { return nm17OuterTreasure, true }
+
+var (
+	// nm17OuterTreasure is __data.cgi's @treasures. The main and underground
+	// floors load it until b is passed, ___data.cgi's after (1.cgi:172–177,
+	// _1.cgi:102–106), but none of their treasures is reachable after b.
+	nm17OuterTreasure = treasureEvent{pools: legacyTreasures("13,18,23,24,30,33,35", "16,19,22,25,26,35,37,38", "260,261,16..32,37..40,72..75,105,106,150,168,199,251,252")}
+	// nm17RoomTreasure is ___data.cgi's @treasures, which __1 loads; it
+	// repeats 258–261.
+	nm17RoomTreasure = treasureEvent{pools: legacyTreasures("30,33,35", "35,37,38", "260,261,260,261,258,259,258,259,258,259,258,259,249,216,206,199,194,168,118,119,116,103..107,87,28,29,40,23,265")}
+)
 
 // onceEvent fires its event only while the cell's once-key is unspent.
 type onceEvent struct{ nativeEvent }
@@ -188,10 +201,12 @@ func (ev nm17Pair) apply(n *nativeStep) error {
 		return nil
 	}
 	if 2*n.rng.Float64() < 1 || slices.Contains(n.exp.ConsumedEvents, ev.partner) {
-		return treasure.apply(n)
+		return nm17OuterTreasure.apply(n)
 	}
 	return fixedBoss(ev.boss).apply(n)
 }
+
+func (nm17Pair) treasure() (treasureEvent, bool) { return nm17OuterTreasure, true }
 
 // nm17Ambush is v (every entry) or, once the key is held, x: _trap_d(100)
 // when rand(odds) < 1, then the boss (_1.cgi:52,54).
@@ -276,8 +291,10 @@ func (ev nm17Vault) apply(n *nativeStep) error {
 	if n.consumed || nm17Visits(n.exp) < ev.open {
 		return nil
 	}
-	return treasure.apply(n)
+	return nm17RoomTreasure.apply(n)
 }
+
+func (nm17Vault) treasure() (treasureEvent, bool) { return nm17RoomTreasure, true }
 
 // nm17Underground binds the three underground floors' shared events.
 var nm17Underground = map[byte]mapEvent{
@@ -303,7 +320,6 @@ var nm17Underground = map[byte]mapEvent{
 // the secret room only if visited first. The outer stairs reach only pockets
 // without a band stair: h, i, H, I, the bottom v corridor and the outer 9
 // cells are never entered, and switches 3–5, A/a/C and P have no cell.
-// shortcut: chests hold no contents until #2455.
 func nativeMap17() Dungeon {
 	passage := mapEvent{action: passageEvent{}}
 	main := Floor{
@@ -333,8 +349,8 @@ func nativeMap17() Dungeon {
 		Exits:       map[byte]FloorExit{'U': {Variants: []int{1}}},
 		Marks:       map[byte]string{'D': "宝", 'E': "宝", 'F': "宝", 'G': "宝", 'L': "宝", 'M': "宝", 'Q': "宝", 'O': "宝", 'N': "☆", 'U': "凹"},
 		events: map[byte]mapEvent{
-			'0': passage, 'D': {action: fixedTreasureEvent{}, perSymbol: true},
-			'E': {action: treasure, perSymbol: true}, 'F': {action: treasure, perSymbol: true}, 'G': {action: treasure, perSymbol: true},
+			'0': passage, 'D': {action: fixedTreasureEvent{item: "item-265", retry: nm17RoomTreasure}, perSymbol: true}, // @fixed_treasures
+			'E': {action: nm17RoomTreasure, perSymbol: true}, 'F': {action: nm17RoomTreasure, perSymbol: true}, 'G': {action: nm17RoomTreasure, perSymbol: true},
 			'L': {action: nm17Vault{open: 1, show: 1}, perSymbol: true}, 'M': {action: nm17Vault{open: 2, show: 1}, perSymbol: true},
 			'Q': {action: nm17Vault{open: 3, show: 2}, perSymbol: true}, 'O': {action: nm17Vault{open: 4, show: 2}, perSymbol: true},
 			'N': {action: nm17Rest{base: 300}, perSymbol: true},
