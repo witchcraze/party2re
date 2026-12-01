@@ -48,7 +48,7 @@ func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetE
 		alternate := *projected
 		alternate.Actors = slices.Clone(projected.Actors)
 		for _, path := range paths[1:] {
-			alternate.Actors[i].HP, alternate.Actors[i].Temporary = path.hp, path.temporary
+			alternate.Actors[i] = path.actor.Clone()
 			next, err := alternate.projectCallbackDamage(context, context.Defeat, e, upper, true, rng)
 			if err != nil {
 				return err
@@ -91,24 +91,110 @@ func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetE
 	return nil
 }
 
+type damageSurvivalKey struct {
+	attack, defense int
+	status          string
+	temporary       TemporaryEffect
+	extended        ExtendedEffect
+	extendedTurns   int
+	pharaohRevivals int
+	item193         bool
+	cursed          bool
+	item161         bool
+}
+
 type damageSurvival struct {
-	hp        int
-	temporary TemporaryEffect
+	key   damageSurvivalKey
+	actor LifetimeActor
+}
+
+func pharaohRevivals(mp, maxMP int, abilities []string) int {
+	if !hasAbility(abilities, "pharaoh") {
+		return 0
+	}
+	count := 0
+	for float64(mp) > float64(maxMP)*.25 {
+		if mp <= 1 {
+			return -1
+		}
+		mp -= mp / 2
+		count++
+	}
+	return count
+}
+
+func damageSurvivalKeyOf(b *LifetimeActor, spentOneHit bool) damageSurvivalKey {
+	temp := b.Temporary
+	if spentOneHit && temp == TemporaryOneHitDefense {
+		temp = ""
+	}
+	turns := 0
+	if b.Extended == ExtendedInterception {
+		turns = b.ExtendedTurns
+	}
+	return damageSurvivalKey{
+		attack:          b.Attack,
+		defense:         b.Defense,
+		status:          b.Status,
+		temporary:       temp,
+		extended:        b.Extended,
+		extendedTurns:   turns,
+		pharaohRevivals: pharaohRevivals(b.MP, b.MaxMP, b.Abilities),
+		item193:         hasItem(b.ItemDefinitionIDs, "item-193"),
+		cursed:          hasAbility(b.Abilities, "cursed"),
+		item161:         hasItem(b.ItemDefinitionIDs, "item-161") && b.Tension >= 8,
+	}
+}
+
+func revivalLayers(a *LifetimeActor) int {
+	layers := 0
+	if a.Temporary == TemporaryRevival {
+		layers++
+	}
+	switch p := pharaohRevivals(a.MP, a.MaxMP, a.Abilities); {
+	case p < 0:
+		layers += 1000
+	default:
+		layers += p
+	}
+	if (hasItem(a.ItemDefinitionIDs, "item-161") && a.Tension >= 8) || hasItem(a.ItemDefinitionIDs, "item-193") {
+		layers++
+	}
+	if hasItem(a.ItemDefinitionIDs, "item-260") && !hasAbility(a.Abilities, "cursed") {
+		layers++
+	}
+	return layers
+}
+
+func compareDamageSurvival(x, y damageSurvival) int {
+	if xl, yl := revivalLayers(&x.actor), revivalLayers(&y.actor); xl != yl {
+		return xl - yl
+	}
+	if (x.key.status == "") != (y.key.status == "") {
+		if x.key.status == "" {
+			return -1
+		}
+		return 1
+	}
+	if x.key.defense != y.key.defense {
+		return x.key.defense - y.key.defense
+	}
+	return x.actor.HP - y.actor.HP
 }
 
 func (c *DamageContext) carriedRevivalPaths(a *LifetimeActor) []damageSurvival {
 	paths := c.revivalPaths[a.ID]
-	// An intervening effect can explicitly change HP or clear the temporary.
-	if len(paths) > 0 && paths[0] == (damageSurvival{a.HP, a.Temporary}) {
+	// An intervening effect can explicitly change carried stats, resources, or status.
+	if len(paths) > 0 && a.HP == paths[0].actor.HP && a.MP == paths[0].actor.MP && a.MaxHP == paths[0].actor.MaxHP && a.MaxMP == paths[0].actor.MaxMP && a.Tension == paths[0].actor.Tension && damageSurvivalKeyOf(a, false) == paths[0].key {
 		return paths
 	}
 	return nil
 }
 
-// carryDamage keeps low surviving HP, high tension and helper count, spent
-// one-hit defenses, and item185 activation guaranteed by every branch.
-// Revival HP stays paired with its temporary effect. Later hits check each
-// actor's alternatives independently against the other actors' carried facts.
+// carryDamage merges per-actor survival paths by non-HP state (defense,
+// temporary, status, and remaining automatic-revival resources), keeping low
+// HP/MP and high tension within each class so later hits evaluate post-reset
+// stats and depleted revivals without combinatorial explosion.
 func (p *LifetimeState) carryDamage(context *DamageContext, states []damageContinuation) {
 	if len(states) == 0 {
 		return
@@ -116,47 +202,49 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 	var revivalPaths map[string][]damageSurvival
 	for i := range p.Actors {
 		a := &p.Actors[i]
-		trackRevival := a.Temporary == TemporaryRevival || len(context.carriedRevivalPaths(a)) > 0
-		var survival []damageSurvival
-		low, tension, alive, spent := a.HP, 0.0, false, false
+		tension, alive, spent := 0.0, false, false
 		for _, state := range states {
 			if b := state.State.actor(a.ID); b != nil {
 				if b.HP > 0 {
-					alive, low = true, min(low, b.HP)
-					if trackRevival {
-						j := slices.IndexFunc(survival, func(path damageSurvival) bool { return path.temporary == b.Temporary })
-						if j < 0 {
-							survival = append(survival, damageSurvival{b.HP, b.Temporary})
-						} else {
-							survival[j].hp = min(survival[j].hp, b.HP)
-						}
-					}
+					alive = true
 				}
 				tension = max(tension, b.Tension)
 				spent = spent || b.Temporary != TemporaryOneHitDefense
 			}
 		}
 		if !alive {
-			low = 0
-		}
-		a.HP, a.Tension = low, tension
-		if spent && a.Temporary == TemporaryOneHitDefense {
-			a.Temporary = ""
-		}
-		if len(survival) > 0 {
-			// Use a spent path as the default for nested defeat continuations.
-			if j := slices.IndexFunc(survival, func(path damageSurvival) bool { return path.temporary != TemporaryRevival }); j >= 0 {
-				survival[0], survival[j] = survival[j], survival[0]
+			a.HP, a.Tension = 0, tension
+			if (spent && a.Temporary == TemporaryOneHitDefense) || a.Temporary == TemporaryRevival {
+				a.Temporary = ""
 			}
-			a.HP, a.Temporary = survival[0].hp, survival[0].temporary
-			if len(survival) > 1 {
-				if revivalPaths == nil {
-					revivalPaths = make(map[string][]damageSurvival)
+			continue
+		}
+		var survival []damageSurvival
+		for _, state := range states {
+			b := state.State.actor(a.ID)
+			if b == nil || b.HP <= 0 {
+				continue
+			}
+			key := damageSurvivalKeyOf(b, spent)
+			if j := slices.IndexFunc(survival, func(path damageSurvival) bool { return path.key == key }); j < 0 {
+				cloned := b.Clone()
+				if spent && cloned.Temporary == TemporaryOneHitDefense {
+					cloned.Temporary = ""
 				}
-				revivalPaths[a.ID] = survival
+				survival = append(survival, damageSurvival{key: key, actor: cloned})
+			} else {
+				survival[j].actor.HP = min(survival[j].actor.HP, b.HP)
+				survival[j].actor.MP = min(survival[j].actor.MP, b.MP)
+				survival[j].actor.Tension = max(survival[j].actor.Tension, b.Tension)
 			}
-		} else if trackRevival {
-			a.Temporary = ""
+		}
+		slices.SortStableFunc(survival, compareDamageSurvival)
+		p.Actors[i] = survival[0].actor.Clone()
+		if len(survival) > 1 {
+			if revivalPaths == nil {
+				revivalPaths = make(map[string][]damageSurvival)
+			}
+			revivalPaths[a.ID] = survival
 		}
 	}
 	context.revivalPaths = revivalPaths

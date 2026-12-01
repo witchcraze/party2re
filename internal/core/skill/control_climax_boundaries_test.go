@@ -24,7 +24,7 @@ func TestControlClimaxCasterDeathAdmission(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			s, c, d := controlFixture()
 			a := &s.Actors[0]
-			a.HP, a.Attack, a.Defense, a.Agility, a.BaseStats.Agility = row.hp, 50, 60, 100, 100
+			a.HP, a.Attack, a.BaseStats.Attack, a.Defense, a.Agility, a.BaseStats.Agility = row.hp, 50, 50, 60, 100, 100
 			a.Status = corebattle.StatusConfusion
 			a.ItemDefinitionIDs = []string{"item-201"}
 			if row.revived {
@@ -73,7 +73,7 @@ func TestControlClimaxLivingAlternativesRemainGated(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s, c, d := controlFixture()
 			a := &s.Actors[0]
-			a.HP, a.Attack, a.Defense, a.Agility, a.BaseStats.Agility = 1, 50, 60, 100, 100
+			a.HP, a.Attack, a.BaseStats.Attack, a.Defense, a.Agility, a.BaseStats.Agility = 1, 50, 50, 60, 100, 100
 			a.Status = corebattle.StatusConfusion
 			a.ItemDefinitionIDs = []string{"item-201"}
 			args := []string{"self"}
