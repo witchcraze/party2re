@@ -56,7 +56,7 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 			q, nested := p.callbackCopy(), child
 			nested.TargetContext = possessionContext(child.TargetContext, target)
 			nested.ActorNPC = q.actor(target).NPC
-			if err := q.validateNormalStrikes(&nested.DamageContext, "", 1, rng); err != nil {
+			if err := q.validateNormalStrikes(&nested.DamageContext, rng, ""); err != nil {
 				return err
 			}
 		}

@@ -12,7 +12,7 @@ import (
 func TestNormalAttackRejectsReachableFollowupDefeatBeforeFirstHit(t *testing.T) {
 	s, c := damageFixture()
 	c.GuaranteedHit = true
-	s.actor("enemy").HP = 100
+	s.actor("enemy").HP = 220
 	s.actor("enemy").Defense = 0
 	s.actor("self").Attack = 150
 	s.actor("self").ItemDefinitionIDs = []string{"item-147"}
@@ -67,12 +67,79 @@ func TestNormalAttackSealAndItemAdditionalFacts(t *testing.T) {
 	s.actor("enemy").HP = 1000
 	s.actor("self").Abilities = []string{"seal_shinsoku"}
 	s.actor("self").ItemDefinitionIDs = []string{"item-147"}
-	rng := &targetRNG{t: t, draws: []float64{.5, 0, 0, 0, .5, 0, .9}}
+	rng := &targetRNG{t: t, draws: []float64{.5, 0, 0, 0, 0, .5, 0, .9}}
 	r, err := s.ApplyNormalAttack(&c, "enemy", rng)
 	if err != nil || len(r) != 3 || c.DamageCalls != 3 || r[0].Critical || r[1].Critical || r[2].Critical {
 		t.Fatal(r, err, c)
 	}
 	rng.done()
+}
+
+func TestNormalAttackSealSelectsSecondTargetAfterExplicitFirst(t *testing.T) {
+	s, c := damageFixture()
+	c.GuaranteedHit = true
+	s.actor("self").Abilities = []string{"seal_shinsoku"}
+	s.actor("enemy").HP, s.actor("dead_enemy").HP = 1, 1
+	failure := errors.New("second target's defeat reward was refused")
+	admitDamage(&c)
+	c.Defeat.Rewards.Validate = func(_ *LifetimeState, _ TargetContext, id string) error {
+		if id == "dead_enemy" {
+			return failure
+		}
+		return nil
+	}
+	before := reloadLifetime(t, s)
+	rng := &targetRNG{t: t}
+	hits, err := s.ApplyNormalAttack(&c, "enemy", rng)
+	if !errors.Is(err, failure) || len(hits) != 0 || c.DamageCalls != 0 || !reflect.DeepEqual(s, before) {
+		t.Fatal(hits, err, c)
+	}
+	rng.done()
+
+	admitDamage(&c)
+	rng.draws = []float64{.5, 0, .9, .5, 0}
+	hits, err = s.ApplyNormalAttack(&c, "enemy", rng)
+	if err != nil || len(hits) != 2 || hits[0].TargetID != "enemy" || hits[1].TargetID != "dead_enemy" {
+		t.Fatal(hits, err, c)
+	}
+	rng.done()
+}
+
+func TestNormalFollowupSkipsFallenOriginalTarget(t *testing.T) {
+	s, c := damageFixture()
+	admitDamage(&c)
+	c.GuaranteedHit = true
+	s.actor("self").ItemDefinitionIDs = []string{"item-147"}
+	s.actor("enemy").HP = 1
+	s.actor("enemy").ItemDefinitionIDs = []string{"item-195"}
+	s.actor("ally").Agility = -1
+	rng := &targetRNG{t: t, draws: []float64{.5, 0, 0}}
+	hits, err := s.ApplyNormalAttack(&c, "enemy", rng)
+	if err != nil || len(hits) != 1 || c.DamageCalls != 1 || s.actor("enemy").HP != 0 {
+		t.Fatal(hits, err, c)
+	}
+	rng.done()
+}
+
+func TestNormalAttackRepeatsAfterAttackerFalls(t *testing.T) {
+	for _, repeat := range []string{"seal", "follow-up"} {
+		t.Run(repeat, func(t *testing.T) {
+			s, c := damageFixture()
+			admitDamage(&c)
+			c.GuaranteedHit = true
+			s.actor("self").HP = 1
+			s.actor("enemy").Temporary = TemporaryReflectAttack
+			if repeat == "seal" {
+				s.actor("self").Abilities = []string{"seal_shinsoku"}
+			} else {
+				s.actor("self").ItemDefinitionIDs = []string{"item-147"}
+			}
+			hits, err := s.ApplyNormalAttack(&c, "enemy", fixedFloatRNG{0})
+			if err != nil || len(hits) != 2 || c.DamageCalls != 2 || s.actor("self").HP != 0 {
+				t.Fatal(hits, err, c, s.actor("self"))
+			}
+		})
+	}
 }
 
 func TestStatDamageSharesOperationCounter(t *testing.T) {
@@ -134,7 +201,7 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 		rng.done()
 	})
 
-	t.Run("one-hit defense on detached target admits single and rejects repeat strikes", func(t *testing.T) {
+	t.Run("seal selects a roster target while item147 follows the detached target", func(t *testing.T) {
 		for _, kind := range []string{"single", "seal10", "item147"} {
 			s, c, helper59, detached := setup(t)
 			s.Fields.Default = "cosmic"
@@ -148,14 +215,28 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 			}
 			before, _ := json.Marshal(s)
 			rng := &targetRNG{t: t}
-			if kind == "single" {
+			wantHits := 0
+			switch kind {
+			case "single":
+				wantHits = 1
 				rng.draws = []float64{.5}
+			case "seal10":
+				wantHits = 2
+				rng.draws = []float64{.5, 0, .5}
 			}
 			r, err := s.ApplyRoster(&c, "job-59-attack", detached, rng)
 			after, _ := json.Marshal(s)
-			if kind == "single" {
-				if err != nil || !r.Applied || len(r.Hits) != 1 || r.Hits[0].Applied || c.DamageCalls != 1 || c.ActorID != "player" || s.actor(detached).Temporary != "" {
+			if wantHits > 0 {
+				if err != nil || !r.Applied || len(r.Hits) != wantHits || c.DamageCalls != wantHits || c.ActorID != "player" || s.actor(detached).Temporary != "" {
 					t.Fatal(kind, r, err, c, s.actor(detached))
+				}
+				for _, hit := range r.Hits {
+					if hit.Applied {
+						t.Fatal(kind, hit)
+					}
+				}
+				if kind == "seal10" && s.actor("enemy").Temporary != "" {
+					t.Fatal("the second strike did not consume the roster target's defense")
 				}
 			} else if !errors.Is(err, ErrUnsupportedEffect) || string(after) != string(before) || c.DamageCalls != 0 || c.ActorID != "player" {
 				t.Fatal(kind, r, err, c, s)

@@ -72,7 +72,7 @@ func (s *LifetimeState) ValidateMachineFamiliar(c *MachineFamiliarContext, id st
 		}
 	case "job-82-entry-1":
 		a.Attack = int(float64(a.Attack) * 1.2)
-		return p.validateNormalStrikes(&child.DamageContext, child.shift(), 1, rng)
+		return p.validateNormalStrikes(&child.DamageContext, rng, child.shift())
 	case "job-82-entry-2":
 		e := controlSymbol(child.shift(), "tea", CategoryMagic)
 		if err := p.validatePartyTarget(child.TargetContext, e, rng); err != nil {

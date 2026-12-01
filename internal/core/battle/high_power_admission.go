@@ -69,7 +69,7 @@ func (s *LifetimeState) ValidateHighPower(c *HighPowerContext, id string, rng ra
 			}
 		}
 	case "job-47-entry-4":
-		return p.validateRepeatedActorDamage(&child.DamageContext, 4, func(actor *LifetimeActor) TargetEffect {
+		return p.validateRepeatedActorDamage(&child.DamageContext, 4, func(_ int, actor *LifetimeActor) TargetEffect {
 			return dualAgilityEffect("", float64(actor.Attack), CategoryPhysical, false)
 		}, rng)
 	case "job-47-entry-5":

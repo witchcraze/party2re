@@ -6,8 +6,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-// Admission uses the same fixed coefficients as execution. Multi-hit entries
-// use an upper bound here; execution draws their individual powers below.
 func damageGemBase(a *LifetimeActor, id int) (TargetEffect, bool) {
 	e := TargetEffect{Category: CategoryPhysical}
 	area := false
@@ -18,10 +16,6 @@ func damageGemBase(a *LifetimeActor, id int) (TargetEffect, bool) {
 		e.Payload.Number = float64(a.Attack) * 1.8
 	case 3, 4:
 		e.Payload.Number = float64(a.Attack) * 2.5
-	case 6, 7, 9:
-		e.Payload.Number = float64(a.Attack) * .8
-	case 8:
-		e.Payload.Number = float64(a.Attack) * .9
 	case 10, 11, 12:
 		e.Payload.Number = float64(a.Attack) * map[int]float64{10: .8, 11: 1, 12: 1.6}[id]
 		area = true
@@ -60,6 +54,14 @@ func damageGemHitRange(sourceID int) (base, width int) {
 		base, width = 2, 3
 	}
 	return
+}
+
+func damageGemHitPower(a *LifetimeActor, sourceID int, draw float64) float64 {
+	variation := .2
+	if sourceID == 8 {
+		variation = .3
+	}
+	return float64(a.Attack) * (.6 + draw*variation)
 }
 
 // ValidateDamageGem is shared by explicit discovery and execution. Whole-entry
@@ -103,13 +105,13 @@ func (s *LifetimeState) ValidateDamageGem(sourceID int, c *DamageContext, target
 		return nil
 	}
 	if sourceID >= 6 && sourceID <= 9 {
-		e.TargetID = ""
 		base, width := damageGemHitRange(sourceID)
-		hits := base + width - 1
-		if s.actor(c.ActorID).HP <= 0 {
-			hits = 0
-		}
-		return s.validateRepeatedDamage(c, e, hits, rng)
+		return s.validateActorDamageSequence(c, base+width-1, func(_ int, actor *LifetimeActor) (TargetEffect, float64) {
+			hit, _ := damageGemBase(actor, sourceID)
+			low, high := damageGemHitPower(actor, sourceID, 0), damageGemHitPower(actor, sourceID, 1)
+			hit.Payload.Number = min(low, high)
+			return hit, max(low, high)
+		}, rng)
 	}
 	if area {
 		e.TargetID = ""
@@ -154,12 +156,7 @@ func (s *LifetimeState) ApplyDamageGem(sourceID int, c *DamageContext, targetID 
 			if a.HP <= 0 {
 				break
 			}
-			variation := .2
-			if sourceID == 8 {
-				variation = .3
-				e.Arguments = []string{"1"}
-			}
-			e.TargetID, e.Payload.Number = "", float64(a.Attack)*(.6+rng.Float64()*variation)
+			e.TargetID, e.Payload.Number = "", damageGemHitPower(a, sourceID, rng.Float64())
 			r, err := s.ApplyDamage(c, e, rng)
 			if err != nil {
 				return results, err
@@ -217,39 +214,80 @@ type NormalHit struct {
 
 // ValidateNormalAttack checks every reachable strike without drawing or changing state.
 func (s *LifetimeState) ValidateNormalAttack(c *DamageContext, targetID string, rng random.Generator) error {
-	strikes := 1
-	if s != nil && c != nil && !c.ActorNPC && s.actor(c.ActorID) != nil && hasAbility(s.actor(c.ActorID).Abilities, "seal_shinsoku") {
-		strikes = 2
-	}
-	return s.validateNormalStrikes(c, targetID, strikes, rng)
-}
-
-func (s *LifetimeState) validateNormalStrikes(c *DamageContext, targetID string, strikes int, rng random.Generator) error {
-	if c == nil {
+	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
+	return s.validateNormalStrikes(c, rng, s.normalAttackTargets(c, targetID)...)
+}
+
+func (s *LifetimeState) normalAttackTargets(c *DamageContext, targetID string) []string {
+	if a := s.actor(c.ActorID); a != nil && !c.ActorNPC && hasAbility(a.Abilities, "seal_shinsoku") {
+		// The first kougeki consumes the submitted argument before seal10 calls it again.
+		return []string{targetID, ""}
+	}
+	return []string{targetID}
+}
+
+func (s *LifetimeState) validateNormalStrikes(c *DamageContext, rng random.Generator, targets ...string) error {
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
-	a := s.actor(c.ActorID)
-	initialTargetID := targetID
-	if t := s.actor(initialTargetID); t == nil || t.TeamID == a.TeamID {
-		initialTargetID = ""
+	if len(c.EnemyIDs) == 0 {
+		return nil
 	}
-	hits := strikes
-	if hasItem(s.actor(c.ActorID).ItemDefinitionIDs, "item-147") && !c.ActorNPC {
-		ids := []string{initialTargetID}
-		if initialTargetID == "" {
-			ids = c.EnemyIDs
-		}
-		for _, id := range ids {
-			if s.actor(id).HP > 0 {
-				hits *= 2
-				break
+	states := []damageContinuation{{State: *s, Context: *c}}
+	for strike, targetID := range targets {
+		moreStrikes := strike+1 < len(targets)
+		var next []damageContinuation
+		for _, current := range states {
+			p, context := &current.State, &current.Context
+			a := p.actor(context.ActorID)
+			ids := context.EnemyIDs
+			if t := p.actor(targetID); t != nil && t.TeamID != a.TeamID {
+				ids = []string{targetID}
+			}
+			for _, id := range ids {
+				for _, critical := range []bool{false, true} {
+					hit := normalStrikeEffect(id, a.Attack, critical)
+					continued, err := p.projectCallbackDamage(context, context.Defeat, hit, hit.Payload.Number, true, rng)
+					if err != nil {
+						return err
+					}
+					for _, first := range continued {
+						if moreStrikes {
+							next = appendDamageContinuation(next, first.State, first.Context, "")
+						}
+						// The follow-up uses the originally selected target, even after redirection.
+						actor, target := first.State.actor(context.ActorID), first.State.actor(id)
+						if context.ActorNPC || !hasItem(actor.ItemDefinitionIDs, "item-147") || target.HP <= 0 || target.TeamID == actor.TeamID {
+							continue
+						}
+						follow := controlEffect(id, float64(actor.Attack), CategoryPhysical)
+						after, err := first.State.projectCallbackDamage(&first.Context, context.Defeat, follow, follow.Payload.Number, moreStrikes, rng)
+						if err != nil {
+							return err
+						}
+						if moreStrikes {
+							for _, branch := range after {
+								next = appendDamageContinuation(next, branch.State, branch.Context, "")
+							}
+						}
+					}
+				}
 			}
 		}
+		states = next
 	}
-	return s.validateRepeatedDamage(c, TargetEffect{TargetID: initialTargetID, Category: CategoryPhysical, Payload: CallbackPayload{Number: float64(s.actor(c.ActorID).Attack)}, Arguments: []string{"0", "1"}}, hits, rng)
+	return nil
+}
+
+func normalStrikeEffect(target string, attack int, critical bool) TargetEffect {
+	power, arg := float64(attack), "0"
+	if critical {
+		power *= .75
+		arg = "1"
+	}
+	return TargetEffect{TargetID: target, Category: CategoryPhysical, Payload: CallbackPayload{Number: power}, Arguments: []string{arg, "1"}}
 }
 
 // ApplyNormalAttack preserves both seal10 invocations and item147's additional
@@ -258,16 +296,12 @@ func (s *LifetimeState) ApplyNormalAttack(c *DamageContext, targetID string, rng
 	if err := s.ValidateNormalAttack(c, targetID, rng); err != nil {
 		return nil, err
 	}
-	strikes := 1
-	if !c.ActorNPC && hasAbility(s.actor(c.ActorID).Abilities, "seal_shinsoku") {
-		strikes = 2
-	}
 	if len(c.EnemyIDs) == 0 {
 		return nil, nil
 	}
 	var results []NormalHit
-	for range strikes {
-		hits, err := s.applyNormalStrike(c, targetID, rng)
+	for _, target := range s.normalAttackTargets(c, targetID) {
+		hits, err := s.applyNormalStrike(c, target, rng)
 		results = append(results, hits...)
 		if err != nil {
 			return results, err
@@ -287,20 +321,14 @@ func (s *LifetimeState) applyNormalStrike(c *DamageContext, targetID string, rng
 		}
 		initialTarget := t.ID
 		critical := s.exceedAg(c, a, t, rng)
-		power := float64(a.Attack)
-		arg := "0"
-		if critical {
-			power *= .75
-			arg = "1"
-		}
-		r, err := s.ApplyDamage(c, TargetEffect{TargetID: t.ID, Category: CategoryPhysical, Payload: CallbackPayload{Number: power}, Arguments: []string{arg, "1"}}, rng)
+		r, err := s.ApplyDamage(c, normalStrikeEffect(t.ID, a.Attack, critical), rng)
 		if err != nil {
 			return results, err
 		}
 		results = append(results, NormalHit{EffectApplication: r, Critical: critical})
 		a, t = s.actor(c.ActorID), s.actor(initialTarget)
 		if hasItem(a.ItemDefinitionIDs, "item-147") && a.TeamID != t.TeamID && rng.Float64() < 1.0/3 && !c.ActorNPC && t.HP > 0 {
-			r, err := s.ApplyDamage(c, TargetEffect{TargetID: t.ID, Category: CategoryPhysical, Payload: CallbackPayload{Number: float64(a.Attack)}}, rng)
+			r, err := s.ApplyDamage(c, controlEffect(t.ID, float64(a.Attack), CategoryPhysical), rng)
 			if err != nil {
 				return results, err
 			}

@@ -74,8 +74,7 @@ func baseGuardCover(id string) bool {
 }
 
 // Ratio power inspects the supplied identity before helper fallback/conversion.
-func (s *LifetimeState) baseGuardDamage(c *BaseGuardContext, id, target string) (TargetEffect, bool) {
-	a := s.actor(c.ActorID)
+func (s *LifetimeState) baseGuardDamage(a *LifetimeActor, id, target string) (TargetEffect, bool) {
 	e := dualAgilityEffect(target, float64(a.Attack), CategoryPhysical, false)
 	area := false
 	switch id {
@@ -183,7 +182,7 @@ func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng rando
 		if id == "job-2-entry-6" && s.actor(c.ActorID).HP <= 0 {
 			break
 		}
-		e, area := s.baseGuardDamage(c, id, target)
+		e, area := s.baseGuardDamage(s.actor(c.ActorID), id, target)
 		if id == "job-1-entry-5" || id == "job-1-entry-6" {
 			chance, low := .5, 20.0
 			if id == "job-1-entry-6" {
