@@ -33,6 +33,16 @@ start as leader, and a start the listing would hide is rejected.
 **Decision (#1202).** It extends the existing Dungeon owner and ports, without a
 script engine, legacy runtime or a second run store.
 
+### Per-request stage loads
+
+**Decision (#3196, 2026-12-01).** This is an approved departure from legacy that
+will not be implemented. Legacy map files load one of their stage files on every
+request (`map/4/1.cgi:33–34`, `map/6/_data.cgi:2–3`), including moves with no
+encounter or treasure. Native draws the stage only when an encounter, boss,
+treasure or treasure retry uses it. Players see no difference: each CGI request
+runs in a new process with its own seed, and a request's stage serves only that
+request. Draws are uniform either way.
+
 ### Native schema and transition boundary
 
 Semantic requirements, not fixed Go types; each map adds only the facts it
@@ -84,11 +94,10 @@ Map16 mining is the only map-owned command.
 member opens a chest themselves and receives its item at once, in the run host's
 command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-the-run-host-2121)).
 
-- **Pitfall:** most maps load their `@treasures` stage on every request
-  (`map/0/1.cgi:19–20`), so the treasure step's own request picks the pool.
-  Maps 11 and 12 load it inside the treasure event (`map/11/1.cgi:34–36`), so
-  job 78's retry, a later request, has no table and its chests hold only the
-  weekday orb (`_npc_action.cgi:543–549`).
+- **Finding:** unlike the [per-request stage load](#per-request-stage-loads),
+  maps 11 and 12 load their stage inside the treasure event (`map/11/1.cgi:34–36`).
+  Job 78's retry is a later request, so it has no table and its chests hold only
+  the weekday orb (`_npc_action.cgi:543–549`).
 - **Finding (allowance):** legacy keeps only the map symbol of the actor's last
   opening, reset on joining (`_npc_action.cgi#shiraberu`, `quest.cgi#get_battle_line`).
   Opening at an event with that same symbol needs item 215. This covers a second
