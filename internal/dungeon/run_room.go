@@ -3,6 +3,7 @@ package dungeon
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -131,11 +132,14 @@ func (mapRoom) Record(context.Context, *Run, string, string) error { return nil 
 func (mapRoom) Conditional(*Run) bool { return false }
 
 // Choices are add_battle_action's entries (vs_dungeon.cgi:32–51): すすむ at
-// round 0, then the moves and map16's さいくつ while nothing blocks. ちず is
-// the room observation. Chest inspection belongs to #2119.
+// round 0, しらべる while chests lead the enemies, then the moves and map16's
+// さいくつ while nothing blocks. ちず is the room observation.
 func (room mapRoom) Choices(r *Run, actor string) []runhost.Choice {
 	if r.Round == 0 {
 		return []runhost.Choice{{Action: actionAdvance, Source: "すすむ"}}
+	}
+	if r.openable() {
+		return []runhost.Choice{{Action: "chest", Source: "しらべる"}}
 	}
 	if r.blocked() {
 		return nil
@@ -151,8 +155,10 @@ func (room mapRoom) Choices(r *Run, actor string) []runhost.Choice {
 }
 
 // Responds is false while chests lead the enemies (vs_dungeon.cgi:45–46).
-func (mapRoom) Responds(r *Run) bool { return r.Chests == 0 }
+func (mapRoom) Responds(r *Run) bool {
+	return !slices.ContainsFunc(r.Boxes, runhost.TreasureBox.IsUnopened)
+}
 
 // blocked reports a living enemy or unopened chest, which rejects movement
 // (vs_dungeon.cgi:77–80).
-func (r *Run) blocked() bool { return r.Chests > 0 || r.LivingEnemies() }
+func (r *Run) blocked() bool { return r.LivingEnemies() }

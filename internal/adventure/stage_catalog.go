@@ -106,14 +106,11 @@ func (s Stage) SelectSeason(rng func(n int) int) Stage {
 }
 
 type stageJSON struct {
-	ID              string              `json:"id"`
-	Name            string              `json:"name"`
-	MonsterIDs      []string            `json:"monster_ids"`
-	BossIDs         []string            `json:"boss_ids,omitempty"`
-	TreasureWeapons []string            `json:"treasure_weapons,omitempty"`
-	TreasureArmors  []string            `json:"treasure_armors,omitempty"`
-	TreasureItems   []string            `json:"treasure_items,omitempty"`
-	Seasons         []SeasonalStageData `json:"seasons,omitempty"`
+	ID         string              `json:"id"`
+	Name       string              `json:"name"`
+	MonsterIDs []string            `json:"monster_ids"`
+	BossIDs    []string            `json:"boss_ids,omitempty"`
+	Seasons    []SeasonalStageData `json:"seasons,omitempty"`
 	StageTraits
 }
 
@@ -357,6 +354,10 @@ func InitialStageCatalog() (*StageCatalog, error) {
 	if err != nil {
 		return nil, err
 	}
+	treasures, err := stagedata.Treasures()
+	if err != nil {
+		return nil, err
+	}
 	var rawList []stageJSON
 	if err := json.Unmarshal(stagesCatalogData, &rawList); err != nil {
 		return nil, fmt.Errorf("decode stage catalog: %w", err)
@@ -367,18 +368,20 @@ func InitialStageCatalog() (*StageCatalog, error) {
 		if err != nil {
 			return nil, fmt.Errorf("invalid stage %s: %w", raw.ID, err)
 		}
-		stage.TreasureWeapons = raw.TreasureWeapons
-		stage.TreasureArmors = raw.TreasureArmors
-		stage.TreasureItems = raw.TreasureItems
+		t := treasures[stage.ID]
+		stage.TreasureWeapons, stage.TreasureArmors, stage.TreasureItems = t.Weapons, t.Armors, t.Items
 		stage.Seasons = raw.Seasons
 		stage.StageTraits = raw.StageTraits
 		if encounter, ok := encounters[stage.ID]; ok {
 			stage.Ordinary = &encounter
 		}
 		for i := range stage.Seasons {
-			if encounter, ok := encounters[stage.ID+"-"+stage.Seasons[i].Season]; ok {
+			key := stage.ID + "-" + stage.Seasons[i].Season
+			if encounter, ok := encounters[key]; ok {
 				stage.Seasons[i].Ordinary = &encounter
 			}
+			t := treasures[key]
+			stage.Seasons[i].TreasureWeapons, stage.Seasons[i].TreasureArmors, stage.Seasons[i].TreasureItems = t.Weapons, t.Armors, t.Items
 		}
 		stages = append(stages, stage)
 	}

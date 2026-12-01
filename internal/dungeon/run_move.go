@@ -74,7 +74,7 @@ func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direc
 	if err := floor.event(n.cell).action.apply(n); err != nil {
 		return err
 	}
-	return s.applyStep(r, n)
+	return s.applyStep(ctx, r, n)
 }
 
 // bumpWall runs the floor's wall event (event_1) without spending a round or
@@ -114,7 +114,7 @@ func (s *RunService) mine(ctx context.Context, r *Run, actorID string) error {
 	if err := floor.mine.apply(n); err != nil {
 		return err
 	}
-	return s.applyStep(r, n)
+	return s.applyStep(ctx, r, n)
 }
 
 // canMine reports that the map16 site under the party is active; depletion
@@ -209,7 +209,7 @@ func (s *RunService) nativeStep(r *Run, d Dungeon, floor Floor, actor corecharac
 // state, the party's HP/MP and status changes, the run's default field, a
 // treasure's chests and an encounter's enemies with the special boss field.
 // Combat is never resolved here.
-func (s *RunService) applyStep(r *Run, n *nativeStep) error {
+func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error {
 	st := n.step
 	if st.MapVariant != 0 {
 		r.MapVariant, r.RoundLimit = st.MapVariant, st.RoundLimit
@@ -235,12 +235,13 @@ func (s *RunService) applyStep(r *Run, n *nativeStep) error {
 			a.MP = min(max(a.MP+d, 0), max(a.MaxMP, a.MP))
 		}
 	}
-	if enc := st.Encounter; enc != nil {
-		r.Chests = 0
-		for _, c := range enc.Chests {
-			if !c.Opened {
-				r.Chests++
-			}
+	if enc := st.Encounter; enc != nil && enc.EventType == EventTreasure {
+		t := nativeTreasure{}
+		if n.treasure != nil {
+			t = *n.treasure
+		}
+		if err := s.placeTreasure(ctx, r, n.actor.ID, t, len(enc.Chests)); err != nil {
+			return err
 		}
 	}
 	if n.status != "" {

@@ -15,15 +15,18 @@ import (
 const ItemTreasurePocket = "item-215"
 
 type TreasureBox struct {
-	ID          string                    `json:"id"`
-	Name        string                    `json:"name"`
-	OpenedBy    string                    `json:"opened_by,omitempty"`
-	Defeated    bool                      `json:"defeated,omitempty"`
-	ItemID      string                    `json:"item_id,omitempty"`
-	ItemName    string                    `json:"item_name,omitempty"`
-	DeliveredTo string                    `json:"delivered_to,omitempty"` // "inventory" or "depot"
-	Fixed       bool                      `json:"fixed,omitempty"`        // EX fixed-item chest (over_lv); never uses the ordinary allowance
-	Combat      *corebattle.LifetimeActor `json:"combat,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	OpenedBy    string `json:"opened_by,omitempty"`
+	Defeated    bool   `json:"defeated,omitempty"`
+	ItemID      string `json:"item_id,omitempty"`
+	ItemName    string `json:"item_name,omitempty"`
+	DeliveredTo string `json:"delivered_to,omitempty"` // "inventory" or "depot"
+	Fixed       bool   `json:"fixed,omitempty"`        // EX fixed-item chest (over_lv); never uses the ordinary allowance
+	// AllowanceKey is a map event's legacy symbol: shiraberu's map branch, which
+	// precedes the fixed check, limits one opening per actor per key.
+	AllowanceKey string                    `json:"allowance_key,omitempty"`
+	Combat       *corebattle.LifetimeActor `json:"combat,omitempty"`
 }
 
 func (b TreasureBox) IsUnopened() bool {
@@ -68,8 +71,9 @@ func (r *State) HasBox(id string) bool {
 }
 
 // ClaimChest is shiraberu (_npc_action.cgi:6): one box per member, more only
-// by consuming a Treasure Pocket from inventories; a fixed EX chest ignores
-// the allowance.
+// by consuming a Treasure Pocket from inventories. A map box's allowance is
+// the actor's last opened key (the event flag); otherwise a fixed EX chest
+// ignores the allowance and an ordinary one counts openings.
 func (r *State) ClaimChest(ctx context.Context, inventories Inventories, actorID, boxID string) (*TreasureBox, map[string][]corebattle.ConsumedItem, error) {
 	if len(r.Boxes) == 0 {
 		return nil, nil, ErrInvalidAction
@@ -82,38 +86,50 @@ func (r *State) ClaimChest(ctx context.Context, inventories Inventories, actorID
 	if i < 0 || !r.Boxes[i].IsUnopened() {
 		return nil, nil, ErrNoUnopenedTreasure
 	}
+	box := &r.Boxes[i]
 	consumed := map[string][]corebattle.ConsumedItem{}
-	if r.Boxes[i].Fixed {
-		r.Boxes[i].OpenedBy = actorID
-		r.Boxes[i].Combat = nil
-		return &r.Boxes[i], consumed, nil
-	}
 	p := r.Recipients[actorID]
-	if p.Inspected > 0 {
-		if inventories == nil {
-			return nil, nil, ErrUnavailable
-		}
-		inv, err := inventories.FindByCharacterID(ctx, actorID)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, item := range inv.Items {
-			if item.DefinitionID == ItemTreasurePocket && item.Quantity > 0 {
-				entry := corebattle.ConsumedItem{ID: item.DefinitionID, InstanceID: item.ID, Quantity: 1}
-				consumed[actorID] = []corebattle.ConsumedItem{entry}
-				RemoveHeldItem(&a.Participant, entry)
-				break
+	switch {
+	case box.AllowanceKey != "":
+		if p.TreasureKey == box.AllowanceKey {
+			if err := r.consumePocket(ctx, inventories, a, consumed); err != nil {
+				return nil, nil, err
 			}
 		}
-		if len(consumed[actorID]) == 0 {
-			return nil, nil, ErrTreasureLimitReached
+		p.TreasureKey = box.AllowanceKey
+	case box.Fixed:
+	default:
+		if p.Inspected > 0 {
+			if err := r.consumePocket(ctx, inventories, a, consumed); err != nil {
+				return nil, nil, err
+			}
+		}
+		p.Inspected++
+	}
+	r.Recipients[actorID] = p
+	box.OpenedBy = actorID
+	box.Combat = nil
+	return box, consumed, nil
+}
+
+// consumePocket spends the actor's held Treasure Pocket for one more opening.
+func (r *State) consumePocket(ctx context.Context, inventories Inventories, a *corebattle.LifetimeActor, consumed map[string][]corebattle.ConsumedItem) error {
+	if inventories == nil {
+		return ErrUnavailable
+	}
+	inv, err := inventories.FindByCharacterID(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	for _, item := range inv.Items {
+		if item.DefinitionID == ItemTreasurePocket && item.Quantity > 0 {
+			entry := corebattle.ConsumedItem{ID: item.DefinitionID, InstanceID: item.ID, Quantity: 1}
+			consumed[a.ID] = []corebattle.ConsumedItem{entry}
+			RemoveHeldItem(&a.Participant, entry)
+			return nil
 		}
 	}
-	p.Inspected++
-	r.Recipients[actorID] = p
-	r.Boxes[i].OpenedBy = actorID
-	r.Boxes[i].Combat = nil
-	return &r.Boxes[i], consumed, nil
+	return ErrTreasureLimitReached
 }
 
 // RemoveHeldItem drops the consumed instance(s) from the owner's carried

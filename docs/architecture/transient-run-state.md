@@ -279,9 +279,6 @@ handover.
   the response. Receipts stay with the disposed admission, so late recovery still
   finds them; their retirement is a host-wide rule
   ([#2891](https://github.com/witchcraze/party2re/issues/2891)).
-- **Room seams.** The host's `しらべる` covers only shared `shiraberu`'s non-map
-  branch. Dungeon needs its map branch, whose allowance compares map symbols
-  ([allowance](../design/dungeon.md#treasure-inspection-and-delivery)).
 
 ## Crash Recovery
 

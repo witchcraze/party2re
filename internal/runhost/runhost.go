@@ -107,11 +107,13 @@ type Earnings struct {
 }
 
 type Recipient struct {
-	PlayerID     string    `json:"player_id"`
-	Pending      Earnings  `json:"pending"`
-	Conditional  Earnings  `json:"conditional"`
-	Applied      Earnings  `json:"applied"`
-	Inspected    int       `json:"inspected"`
+	PlayerID    string   `json:"player_id"`
+	Pending     Earnings `json:"pending"`
+	Conditional Earnings `json:"conditional"`
+	Applied     Earnings `json:"applied"`
+	Inspected   int      `json:"inspected"`
+	// TreasureKey is the allowance key of the recipient's last map-box opening.
+	TreasureKey  string    `json:"treasure_key,omitempty"`
 	Disposition  string    `json:"disposition"`
 	PenaltyUntil time.Time `json:"penalty_until"`
 	TimerPending bool      `json:"timer_pending"`

@@ -126,6 +126,7 @@ func wireHooks(
 		}
 		if misc.collection != nil {
 			cmbt.battle.SetMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: misc.collection})
+			cmbt.battle.SetCollectionRecorder(misc.collection)
 		}
 	}
 	if misc.helper != nil {

@@ -166,6 +166,7 @@ func (fixedTreasureEvent) apply(n *nativeStep) error {
 	}
 	n.step.EventKey = n.key
 	n.step.Encounter = &ActiveEncounter{EventType: EventTreasure, X: n.step.NewX, Y: n.step.NewY, Chests: make([]TreasureChest, max(1, len(n.exp.Members)))}
+	n.treasure = &nativeTreasure{fixed: true}
 	return nil
 }
 

@@ -35,9 +35,6 @@ type Run struct {
 	RoundLimit     int             `json:"round_limit"`
 	ConsumedEvents []string        `json:"consumed_events,omitempty"`
 	MapState       json.RawMessage `json:"map_state,omitempty"`
-	// Chests are the current treasure's unopened chests. They block movement
-	// until #2119 makes them host boxes with contents and the map allowance.
-	Chests int `json:"chests,omitempty"`
 }
 
 func (r *Run) Host() *runhost.State { return &r.State }

@@ -1,5 +1,5 @@
 // Package stagedata embeds the legacy stage transcription (party2/stage/<n>.cgi)
-// shared by every feature that draws stage enemies.
+// shared by every feature that draws stage enemies or treasure.
 package stagedata
 
 import (
@@ -84,6 +84,26 @@ var monsterData []byte
 
 //go:embed stages.json
 var stageData []byte
+
+//go:embed treasures.json
+var treasureData []byte
+
+// Treasure is a stage file's @treasures weapon, armor and tool tables; an
+// empty entry ("") is an empty chest.
+type Treasure struct {
+	Weapons []string `json:"weapons,omitempty"`
+	Armors  []string `json:"armors,omitempty"`
+	Items   []string `json:"items,omitempty"`
+}
+
+// Treasures decodes a fresh copy of every @treasures table, keyed like Stages.
+func Treasures() (map[string]Treasure, error) {
+	var t map[string]Treasure
+	if err := json.Unmarshal(treasureData, &t); err != nil {
+		return nil, fmt.Errorf("decode stage treasures: %w", err)
+	}
+	return t, nil
+}
 
 // Monsters decodes a fresh copy of every stage entry.
 func Monsters() ([]Monster, error) {

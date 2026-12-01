@@ -83,38 +83,21 @@ Map16 mining is the only map-owned command.
 **Decision (#1762, 2026-11-13).** Players get what the original gave them: each
 member opens a chest themselves and receives its item at once, in the run host's
 command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-the-run-host-2121)).
-Not yet implemented ([#2119](https://github.com/witchcraze/party2re/issues/2119)).
 
-- **Creation.** The treasure step creates one chest per living roster member. An
-  acting job 78 adds `1 + rand(2)`; an acting Chapel blessing 4 adds one with
-  probability 1/5. Contents are drawn at creation by the shared Adventure chest
-  generator from the map's stage pool and stay hidden. Reload and retries never
-  redraw them. **Pitfall:** map0 picks stage 0 or 1 with equal odds on every
-  request (`map/0/1.cgi:19–20`), so the treasure step's own request picks the pool.
-- **Inspection.** Any living participant, not only the leader, opens one chosen
-  unopened chest of the current treasure. A dead actor, a missing or opened chest,
-  or no treasure rejects without change. Chests never respond.
-- **Allowance.** **Finding:** legacy keeps only the map symbol of the actor's last
+- **Pitfall:** map0 picks stage 0 or 1 with equal odds on every request
+  (`map/0/1.cgi:19–20`), so the treasure step's own request picks the pool.
+- **Finding (allowance):** legacy keeps only the map symbol of the actor's last
   opening, reset on joining (`_npc_action.cgi#shiraberu`, `quest.cgi#get_battle_line`).
-  Opening at an event with that same symbol needs item 215 in the tool hand,
-  consumed before delivery. This covers a second chest at the same event, and also
-  a later floor's event with the same symbol unless the actor opened at another
-  symbol in between. Native treasure events therefore carry an allowance key that
-  is equal exactly where the legacy symbols are equal; map0's single event gives
-  one chest per actor per run. **Finding:** the Dungeon check precedes the
+  Opening at an event with that same symbol needs item 215. This covers a second
+  chest at the same event, and also a later floor's event with the same symbol
+  unless the actor opened at another symbol in between, so native treasure events
+  carry their legacy symbol as the allowance key. The Dungeon check precedes the
   fixed-chest check, so fixed chests (map13 EX, map16) share this allowance.
-- **Delivery.** Immediate, under the [Depot treasure rule](depot.md#delivery-capacity-by-caller).
-  A tool entering the empty hand also registers the actor's equipped items in the
-  Collection (`add_collection`). An empty chest (pool entry `0`) still spends the
-  allowance and any item 215. Delivered items survive the later Escape;
-  exit never awards unopened chests.
-- **Gap.** Until #2119 the room keeps chests as movement blockers outside the
-  run host's boxes, whose `しらべる` applies the non-map allowance; nobody can
-  open them, and job 78's chest retry, which adds a Dungeon treasure
-  (`_skill.cgi:6201–6212`), has no chest to target. Chests are also attackable
-  enemies, and some skills reveal contents; a destroyed chest is empty. Native has
-  neither path until [#3180](https://github.com/witchcraze/party2re/issues/3180),
-  so chests nobody may open, such as a solo job 78's extras, leave only exit.
+- **Gap.** Chests are attackable enemies, as in legacy, but content-revealing
+  skills and event seals on chest attacks await
+  [#3180](https://github.com/witchcraze/party2re/issues/3180). A map whose chest
+  source is not bound yet ([shared gaps](#map-events-and-restoration-units)) has
+  chests nobody may open; destroying them is the only way on.
 
 ### Defeat rewards
 
@@ -145,8 +128,8 @@ map without a section has none beyond its code and tests; unrestored maps are
 tracked by their own Issues. Numeric and letter identifiers here are evidence
 pointers, not native enums.
 
-Every restored map shares these gaps: chest contents and inspection
-([treasure contract](#treasure-inspection-and-delivery);
+Every restored map but map0 shares these gaps: chest contents, without which
+its chests cannot be opened ([treasure contract](#treasure-inspection-and-delivery);
 per-map sources: [#2428](https://github.com/witchcraze/party2re/issues/2428),
 map15 [#2451](https://github.com/witchcraze/party2re/issues/2451),
 map16 [#2944](https://github.com/witchcraze/party2re/issues/2944),

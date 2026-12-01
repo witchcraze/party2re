@@ -83,24 +83,25 @@ type BattleEngine interface {
 
 // Service orchestrates battle participation mapping and post-battle state application.
 type Service struct {
-	charRepo          CharacterRepository
-	invRepo           InventoryRepository
-	equipRepo         EquipmentRepository
-	depotRepo         DepotRepository
-	jobProvider       job.DefinitionProvider
-	skillProvider     SkillProvider
-	battleDefinitions skill.BattleDefinitions
-	customSkills      CustomSkillRepository
-	jobHistory        JobHistoryRepository
-	txRunner          economy.TransactionRunner
-	txProvider        TransactionProvider
-	engine            BattleEngine
-	rng               corecharacter.RandomSource
-	monsterTamer      MonsterTamer
-	blessingProvider  BlessingProvider
-	monsterRecorder   MonsterDefeatRecorder
-	unsealClock       UnsealClockWriter
-	nowFunc           func() time.Time
+	charRepo           CharacterRepository
+	invRepo            InventoryRepository
+	equipRepo          EquipmentRepository
+	depotRepo          DepotRepository
+	jobProvider        job.DefinitionProvider
+	skillProvider      SkillProvider
+	battleDefinitions  skill.BattleDefinitions
+	customSkills       CustomSkillRepository
+	jobHistory         JobHistoryRepository
+	txRunner           economy.TransactionRunner
+	txProvider         TransactionProvider
+	engine             BattleEngine
+	rng                corecharacter.RandomSource
+	monsterTamer       MonsterTamer
+	blessingProvider   BlessingProvider
+	monsterRecorder    MonsterDefeatRecorder
+	collectionRecorder CollectionRecorder
+	unsealClock        UnsealClockWriter
+	nowFunc            func() time.Time
 }
 
 // Option configures Service dependencies.
@@ -238,6 +239,16 @@ func (s *Service) SetMonsterTamer(tamer MonsterTamer) {
 // SetBlessingProvider sets the BlessingProvider dependency.
 func (s *Service) SetBlessingProvider(provider BlessingProvider) {
 	s.blessingProvider = provider
+}
+
+// CollectionRecorder registers held hand items in the item collection.
+type CollectionRecorder interface {
+	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
+}
+
+// SetCollectionRecorder sets the CollectionRecorder dependency.
+func (s *Service) SetCollectionRecorder(recorder CollectionRecorder) {
+	s.collectionRecorder = recorder
 }
 
 // SetMonsterDefeatRecorder sets the MonsterDefeatRecorder dependency.

@@ -162,6 +162,9 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 		if err := s.recordUnsealClock(tc.Context, req); err != nil {
 			return err
 		}
+		if err := s.recordHeldCollection(tc.Context, tc.Inventory, resp.InventoryDrops[charID]); err != nil {
+			return err
+		}
 
 		if req.BattleResult.Outcome == corebattle.OutcomeWin && len(req.DefeatedEnemies) > 0 {
 			tames, err := s.processMonsterTaming(tc.Context, tc.Character, tc.Inventory, equip, req.DefeatedEnemies)
@@ -329,6 +332,11 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 		}
 		if err := s.recordUnsealClock(txCtx, req); err != nil {
 			return err
+		}
+		for _, id := range sortedIDs {
+			if err := s.recordHeldCollection(txCtx, invs[id], resp.InventoryDrops[id]); err != nil {
+				return err
+			}
 		}
 
 		if req.BattleResult.Outcome == corebattle.OutcomeWin && len(req.DefeatedEnemies) > 0 {
