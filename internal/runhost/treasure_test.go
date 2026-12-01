@@ -1,6 +1,7 @@
 package runhost
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -9,6 +10,8 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
+	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
 )
@@ -274,5 +277,50 @@ func TestNormalRunMixedEnemyAndTreasureInspectionPreservesEnemyReward(t *testing
 	}
 	if got := tools.Inspection["enemy-1"]; got.DefinitionID != "weapon-01" || got.Empty {
 		t.Fatalf("ordinary enemy inspection entry overwritten: %+v", got)
+	}
+}
+
+// pocketInventories holds one Treasure Pocket for every character.
+type pocketInventories struct{ Inventories }
+
+func (pocketInventories) FindByCharacterID(_ context.Context, id string) (coreinventory.Inventory, error) {
+	return coreinventory.Inventory{CharacterID: id, Items: []item.Instance{{ID: "pocket-" + id, DefinitionID: ItemTreasurePocket, Quantity: 1}}}, nil
+}
+
+// A map box's allowance is the key of the actor's last opening in the run
+// (_npc_action.cgi:15–26): a repeat needs item 215, a different key between
+// two equal ones does not, and an empty chest still spends it.
+func TestClaimChestMapAllowanceFollowsLastOpenedKey(t *testing.T) {
+	ctx := t.Context()
+	r, _ := treasureCombatRun(t)
+	r.Boxes = []TreasureBox{
+		{ID: "box-1", Name: "A", AllowanceKey: "2"},
+		{ID: "box-2", Name: "B", ItemID: "item-001", AllowanceKey: "2"},
+		{ID: "box-3", Name: "C", ItemID: "item-001", AllowanceKey: "3", Fixed: true},
+		{ID: "box-4", Name: "D", ItemID: "item-001", AllowanceKey: "2"},
+	}
+	if box, consumed, err := r.ClaimChest(ctx, nil, "a", "box-1"); err != nil || box.OpenedBy != "a" || len(consumed["a"]) != 0 || r.Recipients["a"].TreasureKey != "2" {
+		t.Fatal("first opening", box, consumed, err)
+	}
+	before, _ := json.Marshal(r)
+	if _, _, err := r.ClaimChest(ctx, nil, "a", "box-2"); !errors.Is(err, ErrUnavailable) {
+		t.Fatal("repeat without inventories", err)
+	}
+	if after, _ := json.Marshal(r); string(after) != string(before) {
+		t.Fatal("rejected claim changed the run")
+	}
+	box, consumed, err := r.ClaimChest(ctx, pocketInventories{}, "a", "box-2")
+	if err != nil || box.OpenedBy != "a" || len(consumed["a"]) != 1 || consumed["a"][0].InstanceID != "pocket-a" {
+		t.Fatal("repeat with item 215", box, consumed, err)
+	}
+	// A fixed map chest uses the same branch; its different key needs no item.
+	if _, consumed, err := r.ClaimChest(ctx, nil, "a", "box-3"); err != nil || len(consumed["a"]) != 0 || r.Recipients["a"].TreasureKey != "3" {
+		t.Fatal("different key", consumed, err)
+	}
+	if _, consumed, err := r.ClaimChest(ctx, nil, "a", "box-4"); err != nil || len(consumed["a"]) != 0 {
+		t.Fatal("key 2 after key 3", consumed, err)
+	}
+	if r.Recipients["a"].Inspected != 0 {
+		t.Fatal("map openings spent the ordinary allowance", r.Recipients["a"].Inspected)
 	}
 }

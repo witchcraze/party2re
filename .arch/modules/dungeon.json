@@ -44,7 +44,7 @@
       "source_ref": "internal/dungeon/run_room.go#mapRoom.Act",
       "transaction_type": "Delegated",
       "lock_sequence": [],
-      "note": "すすむ, moves and map16 mining under runhost Command, which already holds the run and the sorted roster character locks: dispatches the map event into the locked run (header, flags, HP/MP, chests, spawned enemies) and resolves no combat; the host's Settler and receipt follow in the same transaction."
+      "note": "すすむ, moves and map16 mining under runhost Command, which already holds the run and the sorted roster character locks: dispatches the map event into the locked run (header, flags, HP/MP, a treasure's host boxes with hidden contents, spawned enemies) and resolves no combat; the host's Settler and receipt follow in the same transaction."
     }
   ]
 }

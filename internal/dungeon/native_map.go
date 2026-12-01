@@ -26,7 +26,7 @@ func nativeMap0() Dungeon {
 		{"C0000", "11B11", "00000", "01111", "00S00"},
 	}
 	variants := variantFloors(Floor{Pools: stagePools(0, 1),
-		events: map[byte]mapEvent{'H': {action: hiddenEvent{}}, 'C': {action: treasureEvent{}}}}, grids)
+		events: map[byte]mapEvent{'H': {action: hiddenEvent{}}, 'C': {action: treasureEvent{symbol: "2", pools: stageTreasures(0, 1)}}}}, grids)
 	return Dungeon{
 		ID:          NativeMap0ID,
 		Name:        "地下迷路",
@@ -97,6 +97,8 @@ type nativeStep struct {
 	status corebattle.StatusEffect
 	// defaultField is the run's default field the event installs (defaultField.cgi).
 	defaultField string
+	// treasure is a treasure event's chest source; nil leaves the chests unbound.
+	treasure *nativeTreasure
 }
 
 type nativeBattle struct {
@@ -311,9 +313,8 @@ func (p EncounterPool) group(party int, rng RandomSource) []DungeonMonster {
 	return out
 }
 
-// treasureEncounter creates unopened chests like add_treasure: one per living
-// member, plus 1–2 when the mover is job 78. Contents and inspection
-// belong to #1762; the chests only block movement until opened.
+// treasureEncounter counts _add_treasure's chests: one per living member, plus
+// 1–2 when the mover is job 78. The run host's boxes carry their contents.
 func treasureEncounter(exp *ActiveExpedition, actorJob string, rng RandomSource, x, y int) *ActiveEncounter {
 	count := 0
 	for _, m := range exp.Members {
@@ -324,7 +325,7 @@ func treasureEncounter(exp *ActiveExpedition, actorJob string, rng RandomSource,
 	if len(exp.Members) == 0 && exp.CurrentHP > 0 {
 		count = 1
 	}
-	if j := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(actorJob)), "job-"); j == "78" {
+	if actorJob == treasureJob {
 		count += 1 + rng.Intn(2)
 	}
 	if count <= 0 {

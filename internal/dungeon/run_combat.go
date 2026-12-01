@@ -13,7 +13,7 @@ import (
 // Combat binds the vs_dungeon branches of the shared battle routines. Dungeon
 // never sets $win, so defeats keep their monster-kill branches; NPCs answer
 // with こうげき (vs_dungeon.cgi:13–16), the host default.
-func (room mapRoom) Combat(_ context.Context, r *Run, _ string, _ *corebattle.EquipmentResetContext, _ bool) (runhost.RoomCombat, error) {
+func (room mapRoom) Combat(ctx context.Context, r *Run, actor string, _ *corebattle.EquipmentResetContext, _ bool) (runhost.RoomCombat, error) {
 	d, _, err := room.s.floor(r)
 	if err != nil {
 		return runhost.RoomCombat{}, err
@@ -24,6 +24,7 @@ func (room mapRoom) Combat(_ context.Context, r *Run, _ string, _ *corebattle.Eq
 		enemies[i] = m.payload()
 	}
 	return runhost.RoomCombat{
+		JobRoom:     room.s.treasureRetry(ctx, r, actor),
 		ToolEffects: map[string]corebattle.CallbackDefinition{itemDwarfBread: dwarfBread},
 		Summons: func() runhost.Summons {
 			return runhost.Summons{EnemyPool: enemies, AppearancePositions: pool.Appears, Blocked: blocked}

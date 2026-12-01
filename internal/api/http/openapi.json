@@ -10090,9 +10090,6 @@
               }
             ]
           },
-          "chests_opened": {
-            "type": "integer"
-          },
           "combat_outcome": {
             "enum": [
               "win",

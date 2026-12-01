@@ -208,7 +208,6 @@ type ExpeditionStepResult struct {
 	DamageTaken   int                `json:"damage_taken,omitempty"`
 	MemberDamages map[string]int     `json:"member_damages,omitempty"`
 	GoldFound     int                `json:"gold_found,omitempty"`
-	ChestsOpened  int                `json:"chests_opened,omitempty"`
 	ExpEarned     int                `json:"exp_earned,omitempty"`
 	IsFinished    bool               `json:"is_finished"`
 }

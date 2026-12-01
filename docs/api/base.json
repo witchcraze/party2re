@@ -13978,9 +13978,6 @@
               }
             ]
           },
-          "chests_opened": {
-            "type": "integer"
-          },
           "damage_taken": {
             "type": "integer"
           },

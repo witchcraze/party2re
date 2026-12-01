@@ -112,6 +112,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			renew := true
 			switch cmd.Action {
 			case "chest":
+				if err := s.offered(run, cmd); err != nil {
+					return err
+				}
 				var err error
 				box, effects.Consumed, err = r.ClaimChest(ctx, s.cfg.Inventories, cmd.ActorID, cmd.TargetID)
 				if err != nil {
@@ -262,4 +265,23 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		err = s.RecoverTimeout(ctx, cmd.PlayerID, cmd.ActorID, cmd.RunID)
 	}
 	return result, err
+}
+
+// offered rejects a command the room's add_battle_action does not list for the
+// actor, which legacy's dispatcher refuses (_battle.cgi:640), and applies the
+// choice's target check.
+func (s *Service[R, P]) offered(run *R, cmd Command) error {
+	if s.cfg.CombatRoom == nil {
+		return nil
+	}
+	for _, c := range s.cfg.CombatRoom.Choices(run, cmd.ActorID) {
+		if c.Action != cmd.Action {
+			continue
+		}
+		if c.Check != nil {
+			return c.Check(cmd.TargetID)
+		}
+		return nil
+	}
+	return ErrInvalidAction
 }

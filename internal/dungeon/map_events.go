@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // Each floor binds its own symbols, with unbound symbols falling back to
@@ -191,12 +192,26 @@ func (ev doorEvent) apply(n *nativeStep) error {
 	return nil
 }
 
-type treasureEvent struct{}
+// treasureEvent is _add_treasure. symbol is the event's legacy map symbol,
+// the allowance key; pools are the @treasures tables one of which the
+// request loads. Without pools the map's source is unbound (#2428).
+type treasureEvent struct {
+	symbol string
+	pools  []runhost.TreasurePools
+}
 
-func (treasureEvent) apply(n *nativeStep) error {
+func (ev treasureEvent) source() nativeTreasure {
+	return nativeTreasure{key: ev.symbol, pools: ev.pools}
+}
+
+func (ev treasureEvent) apply(n *nativeStep) error {
 	if !n.consumed {
 		n.step.EventKey = n.key
 		n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
+		if len(ev.pools) > 0 {
+			t := ev.source()
+			n.treasure = &t
+		}
 	}
 	return nil
 }

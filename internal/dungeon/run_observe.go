@@ -11,8 +11,6 @@ type RoomObservation struct {
 	FloorName  string `json:"floor_name"`
 	// Map is nil when the saved layout cannot be projected.
 	Map *MapView `json:"map"`
-	// Chests counts the current treasure's unopened chests.
-	Chests int `json:"chests,omitempty"`
 	// ChannelTarget is shared by every member, as the legacy party log was.
 	ChannelTarget *ChannelTarget `json:"channel_target,omitempty"`
 }
@@ -20,7 +18,7 @@ type RoomObservation struct {
 // observe projects r for actor. The ちず radius uses the actor's own job and
 // carried items (vs_dungeon.cgi:43,116); another member cannot lend it.
 func (room mapRoom) observe(r *Run, actor string) any {
-	obs := RoomObservation{DungeonID: r.Admission.StageID, Round: r.Round, RoundLimit: r.RoundLimit, Chests: r.Chests}
+	obs := RoomObservation{DungeonID: r.Admission.StageID, Round: r.Round, RoundLimit: r.RoundLimit}
 	d, floor, err := room.s.floor(r)
 	if err != nil {
 		return obs

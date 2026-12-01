@@ -134,13 +134,15 @@ func TestRunMoveChestsBlockAndStairsChangeFloor(t *testing.T) {
 	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
-	if r.Chests != 2 || room.Responds(r) || room.Choices(r, "a") != nil {
-		t.Fatal("chests", r.Chests)
+	// map events' sources are unbound here, so the chests cannot be opened.
+	if len(r.Boxes) != 2 || room.Responds(r) || room.Choices(r, "a") != nil {
+		t.Fatal("chests", r.Boxes)
 	}
 	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
 		t.Fatal(err)
 	}
-	r.Chests = 0
+	// Destroyed chests no longer block (#3180).
+	r.Boxes[0].Defeated, r.Boxes[1].Defeated = true, true
 	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}

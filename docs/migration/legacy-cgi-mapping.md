@@ -245,7 +245,7 @@ The script-level pointers below remain navigation for the parent cluster. **Reco
 
 | Script / Directory | Contents | Target Implementation in Go | Migration Status |
 | :--- | :--- | :--- | :---: |
-| `party2/stage/0.cgi` .. `27.cgi` | 28の通常冒険ステージ構成・敵出現テーブル | `internal/adventure/data/stages.json`<br/>[design/adventure.md](../design/adventure.md#stage-admission-and-clean-room-enemy-data) | Compliant |
+| `party2/stage/0.cgi` .. `27.cgi` | 28の通常冒険ステージ構成・敵出現テーブル・宝テーブル | `internal/stagedata/` (敵・`@treasures`), `internal/adventure/data/stages.json` (名称・特性)<br/>[design/adventure.md](../design/adventure.md#stage-admission-and-clean-room-enemy-data) | Compliant |
 | `party2/stage/king1.cgi` .. `king99.cgi` | 10体の封印魔王ステージ構成・耐性テーブル | `internal/boss/catalog.go`<br/>[design/boss.md](../design/boss.md) | Compliant |
 | `party2/challenge/0.cgi` .. `8.cgi` | 9段階の連戦チャレンジステージ構成 | `internal/challenge/data/challenge_tiers.json`<br/>[design/challenge.md](../design/challenge.md) | Compliant |
 | `party2/map/0` .. `17` | ダンジョンマップ・イベント | `internal/dungeon/catalog.go`, `internal/dungeon/native_map*.go`<br/>[native contract](../design/dungeon.md#native-map-contract) | Per map: [restoration units](../design/dungeon.md#map-events-and-restoration-units) |
