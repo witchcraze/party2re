@@ -128,25 +128,13 @@ map without a section has none beyond its code and tests; unrestored maps are
 tracked by their own Issues. Numeric and letter identifiers here are evidence
 pointers, not native enums.
 
-Every restored map but map0 shares these gaps: chest contents, without which
-its chests cannot be opened ([treasure contract](#treasure-inspection-and-delivery);
+Narration belongs to the Dungeon log ([#948](https://github.com/witchcraze/party2re/issues/948)).
+Restored maps other than map0 and map3 lack chest contents, without which their
+chests cannot be opened ([treasure contract](#treasure-inspection-and-delivery);
 per-map sources: [#2428](https://github.com/witchcraze/party2re/issues/2428),
 map15 [#2451](https://github.com/witchcraze/party2re/issues/2451),
 map16 [#2944](https://github.com/witchcraze/party2re/issues/2944),
-map17 [#2455](https://github.com/witchcraze/party2re/issues/2455))
-and narration, owned by the Dungeon log ([#948](https://github.com/witchcraze/party2re/issues/948)).
-
-### Map3 implementation
-
-Variants 5–8 define `event_I` at line 21, but their grids have no hidden
-passage cell.
-
-Some warp destinations are themselves event cells. Variant 5's `C` and `E`
-target their own cells (`map/3/5.cgi:23–25`). Variant 1's `F` lands on the
-treasure at `(6,6)` without opening it (`map/3/1.cgi:12,25`). The dispatcher
-evaluates the entered cell once before drawing the map (`vs_dungeon.cgi:96–101`).
-
-Chest contents come from stages 5–8 ([#2374](https://github.com/witchcraze/party2re/issues/2374)).
+map17 [#2455](https://github.com/witchcraze/party2re/issues/2455)).
 
 ### Map1 implementation
 
