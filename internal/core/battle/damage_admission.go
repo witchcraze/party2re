@@ -33,14 +33,28 @@ func (projected *LifetimeState) admitDamageSequence(context *DamageContext, effe
 }
 
 // admitDamageHit checks the hit's defeat/reset descendants with the shared
-// projection and records it on the lightweight sequence. Instead of carrying
-// branches, the projection keeps each actor's lowest reachable HP and highest
-// tension, so later hits see cumulative damage at linear cost. e carries the
-// lowest raw power and upper its ceiling.
+// projection and carries per-actor bounds forward. e carries the lowest raw
+// power and upper its ceiling.
 func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetEffect, upper float64, rng random.Generator) error {
 	states, err := projected.projectCallbackDamage(context, context.Defeat, e, upper, true, rng)
 	if err != nil {
 		return err
+	}
+	for i := range projected.Actors {
+		paths := context.carriedRevivalPaths(&projected.Actors[i])
+		if len(paths) == 0 {
+			continue
+		}
+		alternate := *projected
+		alternate.Actors = slices.Clone(projected.Actors)
+		for _, path := range paths[1:] {
+			alternate.Actors[i].HP, alternate.Actors[i].Temporary = path.hp, path.temporary
+			next, err := alternate.projectCallbackDamage(context, context.Defeat, e, upper, true, rng)
+			if err != nil {
+				return err
+			}
+			states = append(states, next...)
+		}
 	}
 	a := projected.actor(context.ActorID)
 	converted, _, err := a.ConvertEnemyCategory(context.TargetContext, e)
@@ -77,22 +91,46 @@ func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetE
 	return nil
 }
 
-// carryDamage keeps the lowest positive HP any branch reaches (0 when none
-// survives), the highest tension and helper count (item239 grows with it), a
-// one-hit defense spent in any branch (e.g. by interception), and item185's
-// activation only when every branch reaches it. Each value is reachable on its
-// own; together they may over-approximate.
+type damageSurvival struct {
+	hp        int
+	temporary TemporaryEffect
+}
+
+func (c *DamageContext) carriedRevivalPaths(a *LifetimeActor) []damageSurvival {
+	paths := c.revivalPaths[a.ID]
+	// An intervening effect can explicitly change HP or clear the temporary.
+	if len(paths) > 0 && paths[0] == (damageSurvival{a.HP, a.Temporary}) {
+		return paths
+	}
+	return nil
+}
+
+// carryDamage keeps low surviving HP, high tension and helper count, spent
+// one-hit defenses, and item185 activation guaranteed by every branch.
+// Revival HP stays paired with its temporary effect. Later hits check each
+// actor's alternatives independently against the other actors' carried facts.
 func (p *LifetimeState) carryDamage(context *DamageContext, states []damageContinuation) {
 	if len(states) == 0 {
 		return
 	}
+	var revivalPaths map[string][]damageSurvival
 	for i := range p.Actors {
 		a := &p.Actors[i]
+		trackRevival := a.Temporary == TemporaryRevival || len(context.carriedRevivalPaths(a)) > 0
+		var survival []damageSurvival
 		low, tension, alive, spent := a.HP, 0.0, false, false
 		for _, state := range states {
 			if b := state.State.actor(a.ID); b != nil {
 				if b.HP > 0 {
 					alive, low = true, min(low, b.HP)
+					if trackRevival {
+						j := slices.IndexFunc(survival, func(path damageSurvival) bool { return path.temporary == b.Temporary })
+						if j < 0 {
+							survival = append(survival, damageSurvival{b.HP, b.Temporary})
+						} else {
+							survival[j].hp = min(survival[j].hp, b.HP)
+						}
+					}
 				}
 				tension = max(tension, b.Tension)
 				spent = spent || b.Temporary != TemporaryOneHitDefense
@@ -105,10 +143,27 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 		if spent && a.Temporary == TemporaryOneHitDefense {
 			a.Temporary = ""
 		}
+		if len(survival) > 0 {
+			// Use a spent path as the default for nested defeat continuations.
+			if j := slices.IndexFunc(survival, func(path damageSurvival) bool { return path.temporary != TemporaryRevival }); j >= 0 {
+				survival[0], survival[j] = survival[j], survival[0]
+			}
+			a.HP, a.Temporary = survival[0].hp, survival[0].temporary
+			if len(survival) > 1 {
+				if revivalPaths == nil {
+					revivalPaths = make(map[string][]damageSurvival)
+				}
+				revivalPaths[a.ID] = survival
+			}
+		} else if trackRevival {
+			a.Temporary = ""
+		}
 	}
+	context.revivalPaths = revivalPaths
 	item185 := true
 	for _, state := range states {
 		context.DamageCalls = max(context.DamageCalls, state.Context.DamageCalls)
+		context.Item195Activated = context.Item195Activated || state.Context.Item195Activated
 		item185 = item185 && state.Context.Item185Activated
 	}
 	context.Item185Activated = context.Item185Activated || item185

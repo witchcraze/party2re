@@ -16,6 +16,8 @@ type DamageContext struct {
 	// shareCursor carries Cursor through Defeat both ways, so a nested item159
 	// reset reaches later cursor reads.
 	shareCursor bool
+	// revivalPaths is set only on the private context owned by damage admission.
+	revivalPaths map[string][]damageSurvival
 }
 
 // ToolCategoryContext records the only checked package-category producers.
