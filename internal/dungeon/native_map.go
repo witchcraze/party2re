@@ -99,6 +99,9 @@ type nativeStep struct {
 	defaultField string
 	// treasure is a treasure event's chest source; nil leaves the chests unbound.
 	treasure *nativeTreasure
+	// wallet is the actor's signed gold change, applied in the command
+	// transaction; the Valkey engine drops it (#2890).
+	wallet int
 }
 
 type nativeBattle struct {

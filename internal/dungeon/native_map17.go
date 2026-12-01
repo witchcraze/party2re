@@ -299,6 +299,10 @@ var nm17Underground = map[byte]mapEvent{
 
 // nativeMap17 has the leader job level 40 of @ex_dungeon and limit 200 on
 // every floor. Variants 2–4 are the underground floors, 5 the secret room.
+// Passing b is the only way inward and nothing leads back, so j/k count for
+// the secret room only if visited first. The outer stairs reach only pockets
+// without a band stair: h, i, H, I, the bottom v corridor and the outer 9
+// cells are never entered, and switches 3–5, A/a/C and P have no cell.
 // shortcut: chests hold no contents until #2455.
 func nativeMap17() Dungeon {
 	passage := mapEvent{action: passageEvent{}}

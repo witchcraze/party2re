@@ -16,7 +16,8 @@ var nativeMap1Grids = [][]string{
 	{"000030000", "011111110", "010000000", "0001S1111", "011111000", "000000010", "01D101000", "01011101H", "K10B21K13"},
 }
 
-// jobLockpick (legacy job 9) opens a locked door for the acting character only.
+// jobLockpick (legacy job 9) opens a locked door for the acting character only;
+// the picked-up key opens it for anyone and is never consumed.
 const jobLockpick = "job-09"
 
 // Variants repeat K and 3 under one legacy flag, so they key by symbol.

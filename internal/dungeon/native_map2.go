@@ -7,6 +7,12 @@ const NativeMap2ID = "native-map-2"
 // initial floors (1.cgi–3.cgi), 4–7 the second floor (_1–_4), 8 the third
 // (__1) and 9–11 the treasure vault (___1–___3). F leaves the floor and T is a
 // pitfall back down; Q is a passage without encounters.
+//
+// A pitfall keeps the coordinate and the round. A floor-2 pitfall can land in
+// a 1.cgi or 3.cgi wall the party walks out of, ___3's lands on __1's pitfall
+// without triggering it, and a run past the lower floor's limit can only
+// escape. Only the third floor's pitfall reaches _4; the second floor's
+// event_2 has no cell.
 var nativeMap2Floors = [11][5]string{
 	{"F70", "710", "000", "110", "S00"},
 	{"F70", "710", "010", "010", "0S0"},

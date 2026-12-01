@@ -282,13 +282,18 @@ func (c *Character) AddMoney(amount int) error {
 	return nil
 }
 
+// AdjustMoney applies a signed change capped at MaxMoney but not floored, so a
+// loss may leave the wallet negative (write_user's cap, system.cgi:71).
+func (c *Character) AdjustMoney(delta int) {
+	c.Money = min(c.Money+delta, MaxMoney)
+}
+
 // ConvertExperienceToMoney sets Experience to expCap and credits
-// trunc((Experience-expCap)*rate) gold, returning that signed amount. Gold is
-// capped at MaxMoney but not floored, so a negative difference may leave it
-// negative (legacy item 237, _data.cgi:1994).
+// trunc((Experience-expCap)*rate) gold through AdjustMoney, returning that
+// signed amount (legacy item 237, _data.cgi:1994).
 func (c *Character) ConvertExperienceToMoney(expCap int, rate float64) int {
 	gain := int(float64(c.Experience-expCap) * rate) // Perl int(): truncates toward zero
-	c.Money = min(c.Money+gain, MaxMoney)
+	c.AdjustMoney(gain)
 	c.Experience = expCap
 	return gain
 }
