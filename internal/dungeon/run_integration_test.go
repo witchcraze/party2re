@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
-	"strings"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -721,34 +721,45 @@ func TestRunStoredDwarfBreadOnlyConsumes(t *testing.T) {
 // (_skill.cgi:9832–9861): zero draws pick appearance slot 0, PR-4, scaled
 // for a solo party by 1 + (1 − 2) × 0.05.
 func TestRunMap15SummonDrawsFromDataFile(t *testing.T) {
-	f := newRunFixture(t, 1)
-	ctx := context.Background()
-	map15 := testDungeon()
-	map15.ID = dungeon.NativeMap15ID
-	f.cfg.Dungeons = []dungeon.Dungeon{map15}
-	f.restart(t)
-	c := f.actors[0]
-	if _, err := f.cfg.JobAssetRunner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: c.ID, Grant: economy.ResourceGrant{ItemDefinitionID: "item-078", ItemQuantity: 1}}, nil); err != nil {
-		t.Fatal(err)
-	}
-	entry, err := f.svc.Enroll(ctx, c.PlayerID, "map15-"+c.ID, runhost.Admission{ActorID: c.ID, Name: "delve", StageID: map15.ID, Speed: 3})
-	if err != nil {
-		t.Fatal(err)
-	}
-	runID := entry.Command.RunID
-	f.send(t, runID, 0, "advance", "")
-	f.send(t, runID, 0, "north", "")
-	f.send(t, runID, 0, "tool", "")
-	var summoned []string
-	for _, a := range f.run(t, runID).Battle.Actors {
-		if strings.HasPrefix(a.RosterIdentity, "nm15-summon-private-") {
-			summoned = append(summoned, a.Name)
-			if a.HP != 142 { // int(150 × 0.95)
-				t.Fatal("summon scaling", a.HP)
+	for _, tc := range []struct {
+		name      string
+		encounter bool
+	}{{"empty room", false}, {"existing enemy", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunFixture(t, 1)
+			c := f.actors[0]
+			if _, err := f.cfg.JobAssetRunner.ExecuteTransaction(context.Background(), economy.TransactionRequest{CharacterID: c.ID, Grant: economy.ResourceGrant{ItemDefinitionID: "item-078", ItemQuantity: 1}}, nil); err != nil {
+				t.Fatal(err)
 			}
-		}
-	}
-	if len(summoned) == 0 || summoned[0] != "PR-4 I" {
-		t.Fatal("summoned", summoned)
+			runID := f.enterMap(t, mapDef(t, dungeon.NativeMap15ID))
+			wantTeam := "enemies"
+			if tc.encounter {
+				f.send(t, runID, 0, "north", "")
+			}
+			f.restart(t)
+			before := f.run(t, runID)
+			if tc.encounter {
+				wantTeam = enemyAt(t, before, 0).TeamID
+			} else if len(before.Enemies) != 0 {
+				t.Fatal("expected empty room before tool", before.Enemies)
+			}
+			f.send(t, runID, 0, "tool", "")
+			f.restart(t)
+			after := f.run(t, runID)
+			if after.Version != before.Version+1 || len(after.Enemies) != len(before.Enemies)+1 {
+				t.Fatalf("after tool: version %d, enemies %v", after.Version, after.Enemies)
+			}
+			if held := after.Actor(c.ID).HeldToolID; held != nil && *held != "" {
+				t.Fatalf("still holding %q after tool", *held)
+			}
+			index := slices.IndexFunc(after.Enemies, func(id string) bool { return !slices.Contains(before.Enemies, id) })
+			if index == -1 {
+				t.Fatal("no new enemy", after.Enemies)
+			}
+			a := enemyAt(t, after, index)
+			if a.Name != "PR-4 I" || a.HP != 142 || a.TeamID != wantTeam {
+				t.Fatalf("summoned %s with HP %d on team %q, want PR-4 I with HP 142 on team %q", a.Name, a.HP, a.TeamID, wantTeam)
+			}
+		})
 	}
 }
