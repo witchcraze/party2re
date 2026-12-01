@@ -25,8 +25,8 @@ var nativeMap1Events = map[byte]mapEvent{
 	'H': {action: hiddenEvent{}},
 	'K': {action: keyEvent{}, perSymbol: true},
 	'D': {action: doorEvent{key: 'K', jobs: []string{jobLockpick}}, perSymbol: true},
-	'2': {action: treasureEvent{}, perSymbol: true},
-	'3': {action: treasureEvent{}, perSymbol: true},
+	'2': {action: treasureEvent{pools: stageTreasures(2, 2)}, perSymbol: true},
+	'3': {action: treasureEvent{pools: stageTreasures(2, 2)}, perSymbol: true},
 }
 
 // nativeMap1 has round limit 50 and the menu threshold for dungeon 1 (job level 3).

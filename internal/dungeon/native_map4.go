@@ -25,9 +25,9 @@ var nativeMap4Events = map[byte]mapEvent{
 	'M': {action: messageEvent{}, perSymbol: true},
 	'H': {action: recoveryEvent{}, perSymbol: true},
 	'b': {action: bossEvent{}},
-	'2': {action: treasureEvent{}, perSymbol: true},
-	'3': {action: treasureEvent{}, perSymbol: true},
-	'4': {action: treasureEvent{}, perSymbol: true},
+	'2': {action: treasureEvent{pools: stageTreasures(4, 8)}, perSymbol: true},
+	'3': {action: treasureEvent{pools: stageTreasures(4, 8)}, perSymbol: true},
+	'4': {action: treasureEvent{pools: stageTreasures(4, 8)}, perSymbol: true},
 }
 
 // nativeMap4 has round limit 70 and the menu threshold for dungeon 4 (job level 9).

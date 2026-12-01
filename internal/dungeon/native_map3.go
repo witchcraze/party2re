@@ -35,8 +35,8 @@ var nativeMap3Warps = [8]map[byte][2]int{
 var nativeMap3Events = map[byte]mapEvent{
 	'b': {action: bossEvent{}},
 	'M': {action: partyStatus{corebattle.StatusConfusion, mistEvent{}}},
-	'2': {action: treasureEvent{symbol: "2", pools: stageTreasures(5, 8)}, perSymbol: true},
-	'3': {action: treasureEvent{symbol: "3", pools: stageTreasures(5, 8)}, perSymbol: true},
+	'2': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
+	'3': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
 }
 
 // nativeMap3 has round limit 60 and the menu threshold for dungeon 3 (job level 7).

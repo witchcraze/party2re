@@ -95,7 +95,27 @@ func (ev routeEvent) apply(n *nativeStep) error {
 	return nil
 }
 
+// shipSiteEvent is a _T treasure site: half the time a chest from _data.cgi,
+// otherwise a mimic fight (_T.cgi:38–51).
 type shipSiteEvent struct{}
+
+// Each destination loads its own @treasures (_P.cgi:33, _K.cgi:35, _T.cgi:51).
+var (
+	nm14PirateTreasure = treasureEvent{pools: legacyTreasures( // _dataP.cgi
+		"18..23",
+		"24..26",
+		"83,160,161,164,165,187,191,191,191,192,192,193,193,193,193,197,197,199,215,263")}
+	nm14CanyonTreasure = treasureEvent{pools: legacyTreasures( // _dataK.cgi
+		"22..23",
+		"25..26",
+		"160,161,164,165,187,191,192,192,193,197,199,199,199,215,264")}
+	nm14ShipTreasure = treasureEvent{pools: legacyTreasures( // _data.cgi
+		"16..21",
+		"21..24",
+		"83,83,160,161,164,165,187,191,192,193,193,197,199,199,199,215,263")}
+)
+
+func (shipSiteEvent) treasure() (treasureEvent, bool) { return nm14ShipTreasure, true }
 
 func (shipSiteEvent) visible(exp *ActiveExpedition, cell byte) (bool, error) {
 	st, err := decodeRouteState(exp.MapState)
@@ -108,7 +128,7 @@ func (ev shipSiteEvent) apply(n *nativeStep) error {
 		return err
 	}
 	if n.rng.Float64() < 0.5 {
-		return treasureEvent{}.apply(n)
+		return nm14ShipTreasure.apply(n)
 	}
 	roster := []DungeonMonster{nm14Mimic}
 	if n.rng.Float64() >= 0.5 {
@@ -349,9 +369,9 @@ func nativeMap14() Dungeon {
 		{Pools: nm14Pools[:1], Marks: map[byte]string{'A': "★", 'B': "★", 'C': "★", 'D': "★", 'E': "★"},
 			events: map[byte]mapEvent{'A': {action: routeEvent{}}, 'B': {action: routeEvent{}}, 'C': {action: routeEvent{}}, 'D': {action: routeEvent{}}, 'E': {action: routeEvent{}}}},
 		{FloorNumber: 2, Name: "海賊船", Pools: nm14Pools[1:2], Exits: back, Marks: map[byte]string{'P': "◎", 'R': "★", 'a': "宝", 'b': "宝"},
-			events: map[byte]mapEvent{'P': {action: bossEvent{}, perSymbol: true}, 'a': {action: treasureEvent{}, perSymbol: true}, 'b': {action: treasureEvent{}, perSymbol: true}}},
+			events: map[byte]mapEvent{'P': {action: bossEvent{}, perSymbol: true}, 'a': {action: nm14PirateTreasure, perSymbol: true}, 'b': {action: nm14PirateTreasure, perSymbol: true}}},
 		{FloorNumber: 2, Name: "深海峡谷最深部", Pools: nm14Pools[2:3], Exits: back, Marks: map[byte]string{'K': "◎", 'R': "★", 't': "宝", 'u': "宝", 'v': "宝"},
-			events: map[byte]mapEvent{'K': {action: bossEvent{}, perSymbol: true}, 't': {action: treasureEvent{}, perSymbol: true}, 'u': {action: treasureEvent{}, perSymbol: true}, 'v': {action: treasureEvent{}, perSymbol: true}}},
+			events: map[byte]mapEvent{'K': {action: bossEvent{}, perSymbol: true}, 't': {action: nm14CanyonTreasure, perSymbol: true}, 'u': {action: nm14CanyonTreasure, perSymbol: true}, 'v': {action: nm14CanyonTreasure, perSymbol: true}}},
 		ship,
 	}
 	variants := make([]Floor, len(floors))

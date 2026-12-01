@@ -50,10 +50,12 @@ func nativeMap2() Dungeon {
 			Marks: map[byte]string{'2': "宝", '3': "宝", '4': "宝"},
 			Exits: map[byte]FloorExit{'T': {Variants: []int{8}, Trap: 40}}},
 	}
-	// Flags carry across floors, so the repeated 7 and the vault treasures key by symbol.
+	// Flags carry across floors, so the repeated 7 and the vault treasures key
+	// by symbol. Only the vault has treasure cells; it loads stages 3–6.
+	vault := treasureEvent{pools: stageTreasures(3, 6)}
 	events := map[byte]mapEvent{
 		'7': {action: bossEvent{}, perSymbol: true}, '8': {action: bossEvent{}, perSymbol: true},
-		'2': {action: treasureEvent{}, perSymbol: true}, '3': {action: treasureEvent{}, perSymbol: true}, '4': {action: treasureEvent{}, perSymbol: true},
+		'2': {action: vault, perSymbol: true}, '3': {action: vault, perSymbol: true}, '4': {action: vault, perSymbol: true},
 	}
 	variants := make([]Floor, len(nativeMap2Floors))
 	for i, rows := range nativeMap2Floors {

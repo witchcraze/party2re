@@ -25,9 +25,9 @@ func nativeMap7Events(trapBase int) map[byte]mapEvent {
 		't': {action: trapEvent{base: trapBase}},
 		'A': {action: bossEvent{}, perSymbol: true},
 		'b': {action: bossEvent{}, perSymbol: true},
-		'2': {action: treasureEvent{}, perSymbol: true},
-		'3': {action: treasureEvent{}, perSymbol: true},
-		'4': {action: treasureEvent{}, perSymbol: true},
+		'2': {action: treasureEvent{pools: stageTreasures(8, 11)}, perSymbol: true},
+		'3': {action: treasureEvent{pools: stageTreasures(8, 11)}, perSymbol: true},
+		'4': {action: treasureEvent{pools: stageTreasures(8, 11)}, perSymbol: true},
 	}
 }
 

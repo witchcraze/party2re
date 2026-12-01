@@ -300,8 +300,15 @@ func (map13MainBoss) apply(n *nativeStep) error {
 
 // map13Treasure is available only while open holds for the frozen channels.
 // An unavailable cell is a passage that sets no flag and shows no treasure
-// (_1.cgi:28–34,47–87).
+// (_1.cgi:28–34,47–87). Chests draw from _data.cgi (_1.cgi:105).
 type map13Treasure struct{ open func(map13State) bool }
+
+var nm13Treasure = treasureEvent{pools: legacyTreasures(
+	"30,34,35",
+	"35,37,38",
+	"87,87,104,104,107,107,126,126,126,183,183,185,185,195,195,204,249,266")}
+
+func (map13Treasure) treasure() (treasureEvent, bool) { return nm13Treasure, true }
 
 func (ev map13Treasure) visible(exp *ActiveExpedition, _ byte) (bool, error) {
 	st, err := decodeMap13(exp.MapState)
@@ -312,7 +319,7 @@ func (ev map13Treasure) apply(n *nativeStep) error {
 	if ok, err := ev.visible(n.exp, n.cell); !ok {
 		return err
 	}
-	return treasure.apply(n)
+	return nm13Treasure.apply(n)
 }
 
 func map13Lit(cell byte) map13Treasure {
