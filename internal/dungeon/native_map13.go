@@ -4,16 +4,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/bits"
+	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
 // nativeMap13ID is the channel puzzle (legacy map/13). It stays unlisted and
-// start-rejected until its destination events land (#1774).
+// start-rejected until its EX destination events land (#1961).
 const nativeMap13ID = "native-map-13"
 
-// nativeMap13Floors transcribe map/13/1.cgi, _1.cgi and _EX.cgi. Destination
-// event cells are passages until their event units land.
+// nativeMap13Floors transcribe map/13/1.cgi, _1.cgi and _EX.cgi. EX event
+// cells are passages until their unit lands.
 var nativeMap13Floors = [3][]string{
 	{"111111111", "111101111", "11R000W11", "110000011", "1000C0001", "110000011", "11B0A0Y11", "1111S1111", "111111111"},
 	{"1111h1111", "111feg111", "111cdb111", "1111V1111", "1111Q1111", "1111Z1111", "111101111", "111111111", "111111111"},
@@ -170,8 +171,8 @@ func map13Disclosure(exp *ActiveExpedition) (*ChannelTarget, error) {
 	return out, nil
 }
 
-// nm13Pools are _data.cgi (main floor and _1) and _data_EX.cgi. Their boss
-// rosters belong to the destination event units.
+// nm13Pools are _data.cgi (main floor and _1) and _data_EX.cgi. The normal
+// route's boss rosters are map-owned below.
 var nm13Pools = [2]EncounterPool{
 	{
 		Monsters: []DungeonMonster{
@@ -241,6 +242,137 @@ var nm13Envoy = DungeonMonster{ID: "nm13-phantom-envoy", Name: "幻魔のつか�
 	}),
 }
 
+// map13Level is L, the non-digit flags at request start (_1.cgi:21–25): 3 + k
+// from the main floor plus every destination event consumed, the run's only
+// once flags.
+func map13Level(exp *ActiveExpedition) (int, error) {
+	st, err := decodeMap13(exp.MapState)
+	return 3 + bits.OnesCount8(st.Channels) + len(exp.ConsumedEvents), err
+}
+
+// map13AltBoss is Z: once, the first single boss iff rand(10) > L − 1, else
+// the second, with no special field (_1.cgi:89–94).
+type map13AltBoss struct{}
+
+func (map13AltBoss) apply(n *nativeStep) error {
+	if n.consumed {
+		return nil
+	}
+	l, err := map13Level(n.exp)
+	if err != nil {
+		return err
+	}
+	boss := nm13Chick
+	if 10*n.rng.Float64() > float64(l-1) {
+		boss = nm13Angel
+	}
+	n.fightRoster([]DungeonMonster{boss}, n.key)
+	return nil
+}
+
+// map13Recovery is Q: once, HP then MP with independent bases (rand(20) + 25) × L
+// (_1.cgi:96–102).
+type map13Recovery struct{}
+
+func (map13Recovery) apply(n *nativeStep) error {
+	if n.consumed {
+		return nil
+	}
+	l, err := map13Level(n.exp)
+	if err != nil {
+		return err
+	}
+	return n.recoverParty(func() float64 { return (20*n.rng.Float64() + 25) * float64(l) })
+}
+
+// map13MainBoss is V: once, the boss group, then the special boss field for
+// the rest of the run (_1.cgi:39–45).
+type map13MainBoss struct{}
+
+func (map13MainBoss) apply(n *nativeStep) error {
+	if n.consumed {
+		return nil
+	}
+	n.fightRoster(nm13Bosses, n.key)
+	n.battle.specialField = true
+	return nil
+}
+
+// map13Treasure is available only while open holds for the frozen channels.
+// An unavailable cell is a passage that sets no flag and shows no treasure
+// (_1.cgi:28–34,47–87).
+type map13Treasure struct{ open func(map13State) bool }
+
+func (ev map13Treasure) visible(exp *ActiveExpedition, _ byte) (bool, error) {
+	st, err := decodeMap13(exp.MapState)
+	return err == nil && ev.open(st), err
+}
+
+func (ev map13Treasure) apply(n *nativeStep) error {
+	if ok, err := ev.visible(n.exp, n.cell); !ok {
+		return err
+	}
+	return treasure.apply(n)
+}
+
+func map13Lit(cell byte) map13Treasure {
+	return map13Treasure{func(st map13State) bool { return st.Channels&map13Bit(cell) != 0 }}
+}
+
+func map13MoreThan(k int) map13Treasure {
+	return map13Treasure{func(st map13State) bool { return bits.OnesCount8(st.Channels) > k }}
+}
+
+// nm13Bosses is _data.cgi's @bosses, which V spawns. A repeated ite key keeps
+// its last value in the Perl hash.
+var nm13Bosses = func() []DungeonMonster {
+	phantom := func(letter, oldJob, item string) DungeonMonster {
+		return DungeonMonster{ID: "nm13-phantom-" + strings.ToLower(letter), Name: "エクキュイス@ファントム" + letter,
+			HP: 5500, Attack: 444, Defense: 280, Agility: 200, ExpReward: 1111, GoldReward: 111,
+			combat: enemyCombat(corebattle.LifetimeActor{
+				Participant:   corebattle.Participant{MP: 10000, ItemDefinitionIDs: []string{item}},
+				Jobs:          corebattle.BattleJobs{JobID: "job-400", OldJobID: oldJob, OldSP: 999},
+				Hit:           444,
+				CrystalReward: 5,
+				Temporary:     corebattle.TemporaryDeflect,
+			}),
+		}
+	}
+	lord := DungeonMonster{ID: "nm13-exquis", Name: "エクキュイス", HP: 18000, Attack: 544, Defense: 344, Agility: 244, ExpReward: 4444, GoldReward: 444,
+		combat: enemyCombat(corebattle.LifetimeActor{
+			Participant:   corebattle.Participant{MP: 44444, MaxMP: 99999, ItemDefinitionIDs: []string{"item-204"}},
+			Jobs:          corebattle.BattleJobs{JobID: "job-400", SP: 999},
+			Hit:           444,
+			CrystalReward: 18,
+			Temporary:     corebattle.TemporaryNullAttack,
+		}),
+	}
+	return []DungeonMonster{phantom("A", "job-24", "item-192"), lord, phantom("B", "job-58", "item-206")}
+}()
+
+// nm13Angel and nm13Chick are Z's get_monster_data1 and get_monster_data2
+// (_1.cgi:116–168). 極悪 has no handler; it stays inert as on stage 25.
+var (
+	nm13Angel = DungeonMonster{ID: "nm13-phantom-angel", Name: "幻天使", HP: 4400, Attack: 400, Defense: 400, Agility: 450, ExpReward: 555, GoldReward: 150,
+		combat: enemyCombat(corebattle.LifetimeActor{
+			Participant:   corebattle.Participant{MP: 20000, ItemDefinitionIDs: []string{"item-159"}},
+			Jobs:          corebattle.BattleJobs{JobID: "job-55", SP: 999, OldJobID: "job-27", OldSP: 999},
+			CrystalReward: 5,
+			Temporary:     corebattle.TemporaryNullMagic,
+		}),
+	}
+	nm13Chick = DungeonMonster{ID: "nm13-evil-king-chick", Name: "フルメタルゴクアクキングデスピヨコ", HP: 1280, Attack: 200, Defense: 1500, Agility: 10, ExpReward: 5000, GoldReward: 1,
+		combat: enemyCombat(corebattle.LifetimeActor{
+			Participant:   corebattle.Participant{MP: 10000, CMP: 100},
+			Jobs:          corebattle.BattleJobs{JobID: "job-45", SP: 9999, OldJobID: "job-71", OldSP: 10},
+			CrystalReward: 5,
+			Temporary:     corebattle.TemporaryEffect("evil"),
+			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/13/_1.cgi:144", CustomName: "custom-gem_call_summon-gem_order_finisher-gem_order_finisher",
+				Gems: [3]string{"gem_call_summon", "gem_order_finisher", "gem_order_finisher"}, GemCosts: [3]int{15, 20, 20}},
+		}),
+	}
+)
+
 // nativeMap13 has round limit 80 on every floor and the leader job level 80
 // of @ex_dungeon. The main floor overrides base B, so it has no boss or
 // treasure; its passages spawn from _data.cgi.
@@ -250,7 +382,17 @@ func nativeMap13() Dungeon {
 	for _, c := range map13Channels {
 		main.events[c.cell] = mapEvent{action: map13Channel{}}
 	}
-	floors := [3]Floor{main, {FloorNumber: 2, Pools: nm13Pools[:1]}, {FloorNumber: 2, Pools: nm13Pools[1:]}}
+	normal := Floor{FloorNumber: 2, Pools: nm13Pools[:1],
+		Marks: map[byte]string{'Z': "◎", 'Q': "○", 'V': "◎", 'b': "宝", 'c': "宝", 'd': "宝", 'e': "宝", 'f': "宝", 'g': "宝", 'h': "宝"},
+		events: map[byte]mapEvent{
+			'Z': {action: map13AltBoss{}, perSymbol: true}, 'Q': {action: map13Recovery{}, perSymbol: true},
+			'V': {action: map13MainBoss{}, perSymbol: true},
+			'b': {action: map13Lit('B'), perSymbol: true}, 'c': {action: map13Lit('R'), perSymbol: true},
+			'd': {action: map13Lit('W'), perSymbol: true}, 'e': {action: map13Lit('Y'), perSymbol: true},
+			'f': {action: map13MoreThan(1), perSymbol: true}, 'g': {action: map13MoreThan(2), perSymbol: true},
+			'h': {action: map13MoreThan(3), perSymbol: true},
+		}}
+	floors := [3]Floor{main, normal, {FloorNumber: 2, Pools: nm13Pools[1:]}}
 	variants := make([]Floor, len(floors))
 	for i, f := range floors {
 		variants[i] = gridFloor(f, nativeMap13Floors[i])
