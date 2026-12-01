@@ -52,7 +52,7 @@ and enriches its facts with profile avatar and job catalog presentation. Its
 `PlayerContextResponse` DTO and reusable OpenAPI schema are also the required
 context contract for the command gateway.
 
-The four top-level fields are `character` (owned snapshot), `scene` (registered kind, selected location, optional subject, typed data, connection/eligibility support and HTTP-owned presentation), `ongoing_actions` (every unfinished scheduled action plus an observed sleep/wake recovery timer; `is_ready` means the deadline arrived, not that work settled) and `available_actions` (connected, scene-appropriate eligible commands with strict `params_schema` and optional `params_template`). Collections are never null. Field shapes are owned by [OpenAPI](../api/openapi.json).
+The [OpenAPI schema](../api/openapi.json) defines the observation and command context.
 
 ### Invariants
 
@@ -80,17 +80,15 @@ The four top-level fields are `character` (owned snapshot), `scene` (registered 
 
 ### Public presence and message boundary
 
-The planned anonymous `GET /api/v1/presence` returns `observed_at`,
-`online_count` and `characters` from one SQL observation/cleanup transaction.
-Legacy expired/duplicate snapshot pruning is its sole write effect; it never
-advances game activity, entry or sampling clocks. Each character contains
-only `id`, `name`, `color`, `guild_id`, `guild_name`, `icon_url`, `aura_effect` and
-`login_message`; absent guild/icon uses empty strings and absent aura uses zero.
-Apply the [sampled presence and text safety contract](../design/player-and-character.md#212-public-presence-and-login-message)
-before constructing this DTO. Exclude Player IDs/usernames, IP/host, credentials,
-precise activity timestamps, private profile data, wallet/inventory and timers.
-Never expose or reuse the owned context DTO as a public response. Required read
-or unsafe stored-data failures return an error, not partial rows or a false zero.
+The planned anonymous `GET /api/v1/presence` returns the count and the
+[whitelisted public character snapshots](https://github.com/witchcraze/party2re/issues/1804)
+from one SQL observation/cleanup transaction. Expired and duplicate snapshot
+pruning is its sole write effect. The [presence design](../design/player-and-character.md#212-public-presence-and-login-message)
+owns recording clocks and text safety. The public response excludes account
+identifiers, credentials, network data, precise activity times and private
+character state. It uses a dedicated public projection, with empty strings for
+absent guild or icon data and zero for an absent aura. Required read or unsafe
+stored-data failures fail the whole response.
 
 The authenticated `player_inspect` command exposes another character's coarse
 whereabouts through a viewer-independent read port, separate from owned context.
@@ -99,25 +97,13 @@ Online activity takes precedence over saved scene selection and reveals only
 Offline targets have no location. This read never admits, renews or recovers an
 activity, and never exposes activity IDs, phases, members or selected products.
 
-The owned Gateway commands are `presence_enter` (game entry, optional string
-`login_message`, planned) and `presence_refresh` (saved screen refresh, empty
-params). `presence_refresh` is registered and currently only refreshes the
-[place member list](place-log.md#members); its sample effect is planned.
-Omitted message preserves it; `""` clears it; null/non-string/invalid text returns
-400 without changing message or clocks. Standard authentication/ownership wrappers
-and service ownership checks apply equally to session and PAT calls: 401 for
-missing/invalid auth, 403 for another owner's character or a banned account, 404
-for a missing character. These observational game commands remain available
-during sleep/death/unfinished work and perform no recovery or settlement. Entry
-publishes immediately; refresh only samples when due. Other gameplay saves reuse
-the same recorder. Post-command GET refresh never records another activity event.
-Preserve known command results on context refresh failure and use GET-only
-recovery; do not automatically replay POST. Public clients use escaped text
-bindings and safe image URLs, never message HTML or executable avatar markup.
-
-The rest are approved implementation targets, not registered routes/actions.
-Their modular OpenAPI schemas are added with runtime implementation. Browser UI
-and external widget delivery remain separately scoped consumers.
+`presence_refresh` currently refreshes the [place member list](place-log.md#members).
+[Presence delivery](https://github.com/witchcraze/party2re/issues/1804) adds the
+due sample and `presence_enter` using the same recorder as gameplay saves.
+Both session and PAT calls require ownership. The commands remain available
+during sleep, death and unfinished work, without performing recovery or settlement.
+Context reads never record activity. Public clients use escaped text bindings
+and safe image URLs.
 
 ### External share and embed boundary
 
@@ -166,14 +152,6 @@ Apply anonymous rate limiting, `Cache-Control: no-store` and no automatic pollin
 do not expand API CORS origins for iframe navigation. No auth-dependent rendering,
 tracking cookies or private URL parameters. Source pages stop serving removed
 identities; copies already cached by social platforms cannot be recalled.
-
-Both routes remain unregistered until their implementation issues deliver them;
-add transport specifications with that code, not placeholder OpenAPI operations.
-Required implementation tests cover anonymous field whitelists, session/PAT
-non-enrichment, ban/delete/missing identities, boundary clocks and GET inactivity,
-Home member order/0–3 cap/visitor filtering and independent phrase selection,
-stored-text/URL injection, metadata escaping/canonical host, error/header scope,
-and a browser smoke check for iframe isolation and script-free previews.
 
 ### Approved navigation and progressive observation contract
 
@@ -227,32 +205,23 @@ cooldown or implicit feature mutation. The one exception is a recorded god visit
 it decides the observed scene, and leaving that scene clears it ([God](../design/god.md#visit)).
 Recovery and active-session restrictions still apply: browsing cannot bypass sleep or abandon a run.
 
-Registered destinations, their parents, subject kinds and paging are defined by
-the production registry (`newPlayerContext` in `cmd/party2/playercontext.go`).
-The OpenAPI `scene_enter` destination enum lists them, and each context's
-offered `scene_enter` schema narrows that enum to the destinations the actor may
-enter from the observed scene; Enter applies the same rule. Legacy `＠いどう` is
-a base action of every place (`lib/system.cgi:9–24`), so every scene outside an
-activity offers `scene_enter`. Facility destinations have `town` as parent
+The offered `scene_enter` schema narrows the [OpenAPI](../api/openapi.json)
+destinations to those the actor may enter from the observed scene. Execution
+rechecks the same rule. Legacy `＠いどう` is a base action of every place
+(`lib/system.cgi:9–24`), so every scene outside an activity offers
+`scene_enter`. Facility destinations have `town` as parent
 unless registered otherwise. A `ParentOnly` destination is entered only from its
 parent: the [Black Market](../design/black-market.md#access) from the Oracle shop
 and the [secret shop](../design/shops.md#7-secret-shop) from the item shop.
-Shop subjects use `target_kind:item` and IDs validated by
-the owned actor's existing Shop catalog, including its eligibility filters.
-Home registers `target_kind:home` with a character ID validated by the public
-Home service. Entering `home` observes the actor; selecting another ID observes
-that target without changing the actor/viewer. Home sub-scenes have `home` as
-their parent; the owner-only ones are `OwnedParentOnly`, entered only from the
-actor's own Home (no subject or an owned one), and always read the owned actor
-without a target input. An `InheritsSubject` destination
-is a view of its parent's selected subject: entry from the parent keeps that
-subject, back returns to the parent with it, and it offers no `scene_select`
-([Home](../design/home.md#observation-visibility-and-navigation)). Other subject
-kinds remain adapter-owned.
-SecretShop registers `target_kind:item` with its public status catalog IDs.
-A destination may register a pure `SceneDefinition.CanEnter` character predicate,
-such as SecretShop's JobLevel ≥7 qualification. Town and the `scene_enter` input
-schema omit disallowed destinations without reading their catalogs.
+The feature owner validates selected subjects against its public read contract.
+Entering `home` observes the actor. Selecting someone else's Home changes the
+target while preserving the actor and viewer. Owner-only Home sub-scenes require
+entry from one's own Home. A destination that inherits its parent's subject keeps
+it on entry and back and offers no subject selection.
+[Home](../design/home.md#observation-visibility-and-navigation) and
+[Shops](../design/shops.md#10-shop-scenes-and-commands) own feature-specific visibility.
+Town and the `scene_enter` input schema omit destinations the character cannot
+enter without reading their catalogs.
 Enter rechecks qualification against the owned query snapshot and returns
 `403 SCENE_ACCESS_DENIED` before a navigation
 write. A saved disallowed selection becomes `selection_unavailable` without a
@@ -261,16 +230,10 @@ remain eligible. Feature execution still rechecks qualification independently.
 `scene_back` clears a selected subject to its facility list (an inherited subject
 returns to the parent instead); otherwise it selects the registered parent. Enter/select reset subject/page descendants.
 
-Page input requires `destination` and exactly one of `offset` (0–1,000,000) or
-`cursor`, with optional `limit` (default 20, maximum 100). It applies only to a
-registered pageable list without a selected subject and must match the saved
-destination. Only Home inbox/outbox accept cursors: an empty string starts their
-existing keyset reader, while later pages reuse its timestamp/ID tokens. Tokens
-are URL-safe base64 strings bounded to 512 characters; existing service cursor
-decoding and ordering are retained. Offset pages retain totals; cursor pages
-return the service next token without inventing a total or a cross-page snapshot.
-Mixed/unknown fields and null values are rejected. All other pageable lists are
-offset-only. Back never accepts a caller-supplied parent.
+Paging applies to a pageable list without a selected subject and must match the
+saved destination. Home inbox/outbox use the owning service's keyset cursors.
+Other lists use offsets. Cursor pages expose the service's next token without
+inventing totals or a cross-page snapshot.
 
 GET and command refresh share the HTTP selected-scene composer, which produces `town`, `facility`, `subject` or `selection_unavailable` variants. Each facility scene projects only its owner's facts, with field shapes in OpenAPI and rules in the facility's design document ([Home](../design/home.md#observation-visibility-and-navigation), [Shops](../design/shops.md#10-shop-scenes-and-commands), [Bank](../design/bank.md#observation-and-retained-routes), [Chapel](../design/chapel.md), [Depot](../design/depot.md#gateway-observation-and-retained-operations), [SecretShop](../design/shops.md#7-secret-shop), [Store](../design/store.md#town-scenes-and-commands)). Facility rules shared by every scene, stated once here:
 
@@ -279,13 +242,6 @@ GET and command refresh share the HTTP selected-scene composer, which produces `
 - Actual activity overrides ordinary selection before any facility read.
 - Known command and navigation outcomes survive a failed refresh and recover through GET only, without another selection write.
 - Offset pages keep the order each feature defines (its design document owns the order and tie-breaker) and promise no cross-page snapshot. A displayed quote or catalog entry is not a reservation or an affordability guarantee.
-
-Town's primary collection is `data.destinations`, ordered by destination ID,
-with explicit `enter_params`, observation support and offset page/next inputs.
-Pages contain at most 100 rows, identifiers at most 128 characters, and
-presentation fields use per-variant OpenAPI bounds. Rows contain no images;
-the actor's existing avatar bounds are unchanged. `scene.support.actions`
-separates `connected` from `entry_eligible`; execution still revalidates.
 
 The composer uses registered facility command IDs, subjects and parents rather
 than catalog categories. Offered actions copy their embedded OpenAPI command
@@ -338,7 +294,7 @@ reconcile as follows; facility-specific gameplay/actions retain their owners.
 
 | Legacy action / dispatch | Replacement or deferred owner |
 | --- | --- |
-| `いどう` → `idou`, registered `@places` → saved `$m{lib}` | Gateway `scene_enter` → `playercontext.Service.Enter`; the initial closed registry covers the destinations above. Remaining facilities belong to #948 and #950. |
+| `いどう` → `idou`, registered `@places` → saved `$m{lib}` | Gateway `scene_enter` → `playercontext.Service.Enter`. [OpenAPI](../api/openapi.json) lists registered destinations. Remaining facilities belong to #948 and #950. |
 | `まち` → `machi`, registered `@towns` → saved `$m{lib}` | The hub plus the four town scenes `town1`..`town4` through `scene_enter` / `scene_back`; town stores follow [Store](../design/store.md#town-scenes-and-commands) and town houses [Home](../design/home.md#1-town-house-estate). |
 | `ほーむ` → `homu`, `$m{home}` target/fallback | Own `home` through `scene_enter` and public Home targets through `scene_select` → Home.GetHomeView. Query authenticates the actor; unavailable targets remain explicit. An unavailable target is explicitly retained instead of adopting the legacy fallback. |
 | Reload dispatch: sleep before `$m{lib}`, default `park` | The town hub is that park: `交流広場` with `@町娘`, the same place and log as `＠いどう>交流広場`. Shared GET/refresh derives owned activity/recovery before ordinary selection. Expired sleep requires explicit Wake; conflicting activities remain explicit. The selector never ends an activity. |
@@ -383,10 +339,9 @@ Public DTOs whitelist fields instead of serializing raw Character/HomeView/room
 state. Casino lobby, room masking and admission rules are owned by the
 [Casino design](../design/casino.md#observation-and-visibility); selecting a room never admits.
 
-Select one primary pageable collection per scene. Reuse limit 20 by default and
-maximum 100, with keyset cursors where the owning service supports them and
-offset paging otherwise. Expose the mode and next-page inputs. Reject malformed,
-mixed or cross-scene/target/filter paging; include an ID tie-breaker in ordering.
+Select one primary pageable collection per scene. Expose the mode and
+next-page inputs. Reject malformed, mixed or cross-scene/target/filter paging
+and include an ID tie-breaker in ordering.
 No cross-page snapshot consistency is promised. Lists/details use bounded typed
 fields and existing media bounds; never repeat large inline image blobs per row,
 silently truncate records, or load every facility into one observation. Per-variant field/payload bounds are part of
@@ -542,42 +497,20 @@ as `character_id` or `player_id` inside `params`; operation-specific target IDs
 such as `target_home_id` remain valid. Use the standard ownership wrapper and
 propagate the request context to every service/read call.
 
-`params` is a JSON object when present. It may be omitted for commands with no
-required inputs. Missing/null required values, incorrect types, unknown or
-duplicate (case-insensitive) fields, actor overrides, malformed UTF-8 and
-strings with control, zero-width, bidi-override or excessive combining
-characters (after stripping CR/LF and legacy `decode_pt` combining marks) return
-`400 INVALID_ACTION_PARAMS` without executing a command. Preserve strict JSON decoding, the 64 KiB limit and
-existing transport errors for authentication, ownership, content type and
-malformed envelopes. Unknown actions return `404 ACTION_NOT_FOUND`; known but
-unconnected commands or unconfigured services return `501
-ACTION_NOT_IMPLEMENTED`. These failures perform no command and expose no
-context.
+[OpenAPI](../api/openapi.json) owns command inputs and results. Invalid action
+parameters return `400 INVALID_ACTION_PARAMS` before dispatch. Unknown actions
+return `404 ACTION_NOT_FOUND`. Unconnected commands or unconfigured services
+return `501 ACTION_NOT_IMPLEMENTED`. These failures omit context.
+Successful responses echo `action` so JSON Schema tooling can select the result
+schema, as approved in [#2838](https://github.com/witchcraze/party2re/issues/2838).
 
-Each `executeCharacterAction` command has exactly one `CharacterActionRequest.allOf`
-condition for its params and one `CharacterActionSuccess.allOf` condition for its
-result, both selected by `if.properties.action.const`. Params are strict objects
-without actor identity inputs, with the catalog's required fields; results
-reference a named schema. Successful responses echo `action`, so standard JSON
-Schema tooling selects the result schema without vendor extensions (approved in
-[#2838](https://github.com/witchcraze/party2re/issues/2838)). The
-[request](../../internal/playercontext/catalog_lint_test.go) and
-[result](../../internal/playercontext/catalog_result_lint_test.go) drift checks
-enforce this; a command whose result schema is not yet written is described in
-the operation's 200 description.
-Unmigrated entries retain their REST-operation checks. Removing a replaced REST
-operation therefore does not remove its migrated command's validation; route
-retirement still requires the tracked replacement verification.
-
-Re-read current [entry eligibility](#entry-and-continuation) before execution;
-reject an ineligible entry or a selection-fixed input with another value with
+The Gateway rechecks current [entry eligibility](#entry-and-continuation) for
+fresh commands. Ineligible entries and mismatched selection inputs return
 `409 ACTION_UNAVAILABLE`. The legacy [action wait](place-log.md#action-wait)
 rejects gated commands with `409 ACTION_WAIT`; `character.action_wait_ms` reports
-the remaining time. Committed run starts and in-run commands still recover under
-[normal-run commands and recovery](#normal-run-commands-and-recovery).
-Scheduled/timer read errors stop
-execution with `500 ACTION_PREFLIGHT_FAILED`, without execution or context. An earlier
-`available_actions` list is never execution authorization.
+the remaining time. Preflight read errors stop execution with
+`500 ACTION_PREFLIGHT_FAILED` and omit context. An earlier `available_actions`
+list is never execution authorization.
 Preserve the shared Sleep/CanWake guard for ordinary commands and explicit
 Wake/Rescue exceptions. During an active sleep duration, an explicit Wake request
 reaches the service and returns its recognized early-wake rejection without
@@ -612,10 +545,14 @@ Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands kee
 
 The `run_*` commands and `adventure` activity route to the owning [run host](transient-run-state.md#run-host-durable-command-boundary-1325). The [OpenAPI schema](../api/openapi.json) owns their inputs and results.
 
-- Recover a committed run start or `run_*` command—even during an action wait or after personal exit—by resending its exact original input, leaving the current wait intact:
-  - Solo starts use `command_id`; lobby starts use `party_id` (`room_id` for `pvp_start`) and finish the [original lobby's handoff](transient-run-state.md#authority-and-ownership).
-  - In-run commands (`run_operation`, `run_chest`, `run_exit`, `run_recover`) bind `run_id`, observed `version` and `command_id`; `run_recover` also finishes any pending penalty projection before returning its cleanup receipt, or resumes penalty projection on a new request while recovery is pending.
-  - Input changes under a committed identity return `RUN_CONFLICT`; foreign actors cannot recover another actor's receipt, and fresh identities obey normal gates. Unfinished mandatory effects keep entry blocked, and stale versions require fresh observation.
+- Resend the exact original input to recover an owned, committed run start or
+  `run_*` receipt. The Gateway checks for that receipt before current-context
+  preflight, including during an action wait or after personal exit. It returns
+  the original result with the usual context refresh and leaves any wait intact.
+  Lobby starts still finish the [original lobby's handoff](transient-run-state.md#authority-and-ownership).
+  Cleanup receipts still require [pending penalty projection](transient-run-state.md#individual-settlement-and-recovery)
+  to finish. A fresh `run_recover` request can also resume pending projection.
+  Changed input under a committed identity returns `RUN_CONFLICT`.
 - Mode-specific projections in the `run` observation are shared with enrolled room members; recipient ledgers stay actor-owned. Targets identify encounter entities only, and only submittable operations become command inputs.
 
 ### Outcome responses
@@ -646,10 +583,6 @@ explicit and follow the command's receipt contract, as in
    All gateway calls verify character ownership (`char.PlayerID == player.ID`) using `withAuthenticatedCharacter`.
 2. **Domain Service Decoupling**:
    Transport handlers and the Action Dispatcher contain no business rules; they decode parameters, invoke application services, and format responses.
-3. **Context refresh failure**:
-   Preserve the command outcome and report refresh failure separately under
-   section 3. Clients re-read context; the dispatcher never retries a mutation
-   to repair a failed observation.
 
 ---
 
