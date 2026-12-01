@@ -3989,6 +3989,48 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "sealing_join"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "run_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sealing room row's join_params.run_id."
+                    },
+                    "command_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                    }
+                  },
+                  "required": [
+                    "run_id",
+                    "command_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "run_spectate"
                 }
               },
@@ -9204,6 +9246,27 @@
               "properties": {
                 "result": {
                   "$ref": "#/components/schemas/RunSpectateResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "sealing_join"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunJoinResult"
                 }
               }
             }
@@ -18652,32 +18715,7 @@
             }
           },
           "recipient": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "pending": {
-                "$ref": "#/components/schemas/RunEarnings"
-              },
-              "conditional": {
-                "$ref": "#/components/schemas/RunEarnings"
-              },
-              "applied": {
-                "$ref": "#/components/schemas/RunEarnings"
-              },
-              "inspected": {
-                "type": "integer"
-              },
-              "penalty_until": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "pending",
-              "conditional",
-              "applied",
-              "inspected"
-            ]
+            "$ref": "#/components/schemas/RunRecipient"
           }
         },
         "required": [
@@ -18842,6 +18880,12 @@
             },
             "description": "In-progress normal runs, newest first; listed on the first page only."
           },
+          "sealing_rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestSealingRoom"
+            }
+          },
           "arenas": {
             "type": "array",
             "items": {
@@ -18866,11 +18910,12 @@
           "challenge_stages",
           "parties",
           "runs",
+          "sealing_rooms",
           "arenas",
           "guild_battles",
           "page"
         ],
-        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress normal runs and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one."
+        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress normal runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one."
       },
       "QuestSelectedSceneData": {
         "type": "object",
@@ -19163,6 +19208,159 @@
           "kind",
           "mp_cost",
           "submittable"
+        ]
+      },
+      "RunRecipient": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pending": {
+            "$ref": "#/components/schemas/RunEarnings"
+          },
+          "conditional": {
+            "$ref": "#/components/schemas/RunEarnings"
+          },
+          "applied": {
+            "$ref": "#/components/schemas/RunEarnings"
+          },
+          "inspected": {
+            "type": "integer"
+          },
+          "penalty_until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "pending",
+          "conditional",
+          "applied",
+          "inspected"
+        ],
+        "description": "The actor's own earnings ledger; never another member's."
+      },
+      "RunJoinResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The run version after the join; run commands take it as version."
+          },
+          "round": {
+            "type": "integer"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/RunRecipient"
+          }
+        },
+        "required": [
+          "run_id",
+          "command_id",
+          "version",
+          "round",
+          "recipient"
+        ],
+        "description": "＠さんか into a sealing room's running battle (quest.cgi add_member, type 6). The actor is now a member and plays with the run commands."
+      },
+      "QuestSealingRoom": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A live sealing room's quest-list row (quest.cgi:149–153), in stage order. A joinable room carries join_params for sealing_join; a full or sealed one carries spectate_params for run_spectate.",
+        "properties": {
+          "room_id": {
+            "type": "string",
+            "description": "The room's run ID."
+          },
+          "name": {
+            "type": "string"
+          },
+          "speed": {
+            "type": "integer"
+          },
+          "stage_id": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "need_join": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "leader_name": {
+            "type": "string",
+            "description": "The room's leader boss."
+          },
+          "member_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Joined players in join order."
+          },
+          "max_members": {
+            "type": "integer",
+            "description": "The stage's player capacity."
+          },
+          "allow_spectators": {
+            "type": "boolean",
+            "description": "見学可; when false the row shows 見学× (quest.cgi:150–163)."
+          },
+          "has_password": {
+            "type": "boolean",
+            "description": "run_spectate needs the room password."
+          },
+          "join_params": {
+            "$ref": "#/components/schemas/QuestSealingJoinParams"
+          },
+          "spectate_params": {
+            "$ref": "#/components/schemas/QuestSpectateParams"
+          }
+        },
+        "required": [
+          "room_id",
+          "name",
+          "speed",
+          "stage_id",
+          "round",
+          "leader_name",
+          "member_names",
+          "max_members",
+          "allow_spectators",
+          "has_password"
+        ]
+      },
+      "QuestSealingJoinParams": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ]
+      },
+      "QuestSpectateParams": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "room_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id"
         ]
       }
     },

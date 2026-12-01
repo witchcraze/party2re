@@ -302,6 +302,10 @@ func TestSystemRunJoinRejectionsIntegration(t *testing.T) {
 	ctx := context.Background()
 	first := f.open(t, "test:"+id.New())
 	other := f.open(t, "test:"+id.New())
+	foreign := f.open(t, "test:"+id.New())
+	if _, err := f.db.ExecContext(ctx, `UPDATE runs SET state_json = JSON_SET(state_json, '$.kind', 'other-kind') WHERE run_id = ?`, foreign); err != nil {
+		t.Fatal(err)
+	}
 	a, b, tired, fallen, asleep := f.character(t), f.character(t), f.character(t), f.character(t), f.character(t)
 	if _, err := f.svc.Join(ctx, a.PlayerID, a.ID, first, "a"); err != nil {
 		t.Fatal(err)
@@ -327,6 +331,7 @@ func TestSystemRunJoinRejectionsIntegration(t *testing.T) {
 		{"unconscious", fallen, other, runhost.ErrCharacterUnconscious},
 		{"pending wake", asleep, other, runhost.ErrBusy},
 		{"missing run", b, id.New(), runhost.ErrNotFound},
+		{"another kind's run", b, foreign, runhost.ErrNotFound},
 	} {
 		before := f.tired(t, tc.c.ID)
 		if _, err := f.svc.Join(ctx, tc.c.PlayerID, tc.c.ID, tc.run, "reject-"+tc.name); !errors.Is(err, tc.want) {

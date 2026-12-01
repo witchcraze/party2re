@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -46,22 +47,39 @@ type QuestRun struct {
 	StageName string `json:"stage_name"`
 }
 
+// QuestSealingRoom is a live sealing room's public row: join_params while
+// it is joinable (＠さんか), else spectate_params (＠けんがく, quest.cgi:149–153).
+type QuestSealingRoom struct {
+	runhost.QuestRoom
+	JoinParams     *QuestSealingJoinParams `json:"join_params,omitempty"`
+	SpectateParams *QuestSpectateParams    `json:"spectate_params,omitempty"`
+}
+
+type QuestSealingJoinParams struct {
+	RunID string `json:"run_id"`
+}
+
+type QuestSpectateParams struct {
+	RoomID string `json:"room_id"`
+}
+
 type QuestParty struct {
 	party.PartySummary
 	SelectParams playercontext.Subject `json:"select_params"`
 }
 
 // QuestSceneData is the quest place (quest.cgi): creatable stages, waiting
-// Party lobbies, in-progress normal runs and PvP/GvG waiting rooms.
+// Party lobbies, in-progress normal runs, sealing rooms and PvP/GvG waiting rooms.
 type QuestSceneData struct {
-	Parent          string            `json:"parent"`
-	Stages          []QuestStage      `json:"stages"`
-	ChallengeStages []QuestStage      `json:"challenge_stages"`
-	Parties         []QuestParty      `json:"parties"`
-	Runs            []QuestRun        `json:"runs"`
-	Arenas          []pvp.RoomSummary `json:"arenas"`
-	GuildBattles    []gvg.RoomSummary `json:"guild_battles"`
-	Page            ScenePage         `json:"page"`
+	Parent          string             `json:"parent"`
+	Stages          []QuestStage       `json:"stages"`
+	ChallengeStages []QuestStage       `json:"challenge_stages"`
+	Parties         []QuestParty       `json:"parties"`
+	Runs            []QuestRun         `json:"runs"`
+	SealingRooms    []QuestSealingRoom `json:"sealing_rooms"`
+	Arenas          []pvp.RoomSummary  `json:"arenas"`
+	GuildBattles    []gvg.RoomSummary  `json:"guild_battles"`
+	Page            ScenePage          `json:"page"`
 }
 
 type QuestPartyParams struct {
@@ -118,7 +136,7 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 			challengeStages = append(challengeStages, QuestStage{ID: t.ID, Name: t.Name})
 		}
 	}
-	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, Parties: rows, Runs: []QuestRun{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
+	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
 	// Only Party lobbies page; the other rooms are few and listed on the first page.
 	if n.Offset == 0 {
 		if err := h.questOtherRooms(ctx, &data); err != nil {
@@ -129,8 +147,23 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 }
 
 // questOtherRooms adds the room kinds other than Party lobbies (quest.cgi:80–170).
-// Their entry is not a Gateway command yet, so the scene offers none for them.
+// Only sealing rooms take a Gateway entry command from this list.
 func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) error {
+	if h.sealingRooms != nil {
+		rooms, err := h.sealingRooms.QuestRooms(ctx)
+		if err != nil {
+			return err
+		}
+		for _, room := range rooms {
+			row := QuestSealingRoom{QuestRoom: room.QuestRoom}
+			if room.Joinable {
+				row.JoinParams = &QuestSealingJoinParams{RunID: room.RoomID}
+			} else {
+				row.SpectateParams = &QuestSpectateParams{RoomID: room.RoomID}
+			}
+			data.SealingRooms = append(data.SealingRooms, row)
+		}
+	}
 	if h.questRuns != nil {
 		rooms, err := h.questRuns.ListQuestRooms(ctx)
 		if err != nil {
@@ -165,7 +198,7 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 // Party quests and Challenge rooms are created here, waiting lobbies are
 // joined from its list, and rooms allowing visitors are spectated.
 var questFacility = facility{
-	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "run_spectate"},
+	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "run_spectate", "sealing_join"},
 	subjectCommands: []string{"party_join"},
 	bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
 		return map[string]map[string]any{"party_join": {"party_id": n.Subject.ID}}
@@ -174,7 +207,11 @@ var questFacility = facility{
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		switch data := data.(type) {
 		case QuestSceneData:
-			return scenePresentation{next: data.Page.Next}
+			presentation := scenePresentation{next: data.Page.Next}
+			if !slices.ContainsFunc(data.SealingRooms, func(r QuestSealingRoom) bool { return r.JoinParams != nil }) {
+				presentation.hide = []string{"sealing_join"}
+			}
+			return presentation
 		case QuestSelectedSceneData:
 			presentation := scenePresentation{title: &data.Party.Name}
 			if data.Party.CurrentMembers >= data.Party.MaxMembers {

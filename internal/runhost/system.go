@@ -102,7 +102,11 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 			return ErrNotFound
 		}
 		r := P(run).Host()
-		if r.Encoding != 1 || r.Kind != s.cfg.Kind || r.TimedOut {
+		// Another kind's run is no room of this kind to join.
+		if r.Kind != s.cfg.Kind {
+			return ErrNotFound
+		}
+		if r.Encoding != 1 || r.TimedOut {
 			return ErrRecovery
 		}
 		if slices.Contains(r.Roster, actor) {

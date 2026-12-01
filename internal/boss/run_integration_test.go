@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -255,6 +256,7 @@ func TestSealingRoomOperationLoop(t *testing.T) {
 	if got := f.character(t, a.ID).Tired; got != a.Tired+20 {
 		t.Fatalf("join tired = %d, want %d", got, a.Tired+20)
 	}
+	f.assertQuestRow(t, runID, 1, true, a.Name)
 	before := f.room(t).Version
 	if _, err := f.svc.GetActorRun(ctx, a.PlayerID, a.ID); err != nil {
 		t.Fatal(err)
@@ -285,6 +287,8 @@ func TestSealingRoomOperationLoop(t *testing.T) {
 	if _, err := f.command(a, runID, "seal", ""); !errors.Is(err, boss.ErrSealed) {
 		t.Fatalf("second seal = %v", err)
 	}
+	// The defeated leader boss still names the room.
+	f.assertQuestRow(t, runID, 2, false, a.Name)
 	if _, err := f.svc.Join(ctx, late.PlayerID, late.ID, runID, id.New()); !errors.Is(err, boss.ErrSealed) {
 		t.Fatalf("join after sealing = %v", err)
 	}
@@ -298,6 +302,33 @@ func TestSealingRoomOperationLoop(t *testing.T) {
 	if f.room(t) != nil {
 		t.Fatal("the last exit after sealing must delete the room")
 	}
+}
+
+// assertQuestRow checks the room's quest-list row (quest.cgi:149–153).
+func (f *sealFixture) assertQuestRow(t *testing.T, runID string, round int, joinable bool, members ...string) {
+	t.Helper()
+	rows, err := f.svc.QuestRooms(context.Background())
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("quest rows = %+v, %v", rows, err)
+	}
+	row := rows[0]
+	members = append([]string{}, members...)
+	want := runhost.QuestRoom{RoomID: runID, Name: f.stage.Name, Speed: f.stage.Speed, StageID: f.stage.ID, NeedJoin: f.stage.NeedJoin, Round: round,
+		LeaderName: f.stage.LeaderName, MemberNames: members, MaxMembers: f.stage.MaxMembers, AllowSpectators: true}
+	if !reflect.DeepEqual(row.QuestRoom, want) || row.Joinable != joinable {
+		t.Fatalf("quest row = %+v, want %+v joinable=%t", row, want, joinable)
+	}
+}
+
+// A full room offers ＠けんがく instead of ＠さんか.
+func TestSealingRoomFullRow(t *testing.T) {
+	f := newStageFixture(t, random.Default(), boss.BossStage{Name: "@狭間@", LeaderName: "王", Speed: 12, MaxMembers: 1, NeedJoin: "hp_100_o",
+		Bosses: []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Icon: "mon/190.gif"}}})
+	runID := f.open(t)
+	a := f.hero(t)
+	f.assertQuestRow(t, runID, 1, true)
+	f.join(t, a, runID)
+	f.assertQuestRow(t, runID, 1, false, a.Name)
 }
 
 func TestSealingRoomLastExitKeepsLivingLeader(t *testing.T) {
