@@ -84,8 +84,11 @@ Map16 mining is the only map-owned command.
 member opens a chest themselves and receives its item at once, in the run host's
 command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-the-run-host-2121)).
 
-- **Pitfall:** map0 picks stage 0 or 1 with equal odds on every request
+- **Pitfall:** most maps load their `@treasures` stage on every request
   (`map/0/1.cgi:19–20`), so the treasure step's own request picks the pool.
+  Maps 11 and 12 load it inside the treasure event (`map/11/1.cgi:34–36`), so
+  job 78's retry, a later request, has no table and its chests hold only the
+  weekday orb (`_npc_action.cgi:543–549`).
 - **Finding (allowance):** legacy keeps only the map symbol of the actor's last
   opening, reset on joining (`_npc_action.cgi#shiraberu`, `quest.cgi#get_battle_line`).
   Opening at an event with that same symbol needs item 215. This covers a second
@@ -129,9 +132,8 @@ tracked by their own Issues. Numeric and letter identifiers here are evidence
 pointers, not native enums.
 
 Narration belongs to the Dungeon log ([#948](https://github.com/witchcraze/party2re/issues/948)).
-Restored maps other than map0 and map3 lack chest contents, without which their
-chests cannot be opened ([treasure contract](#treasure-inspection-and-delivery);
-per-map sources: [#2428](https://github.com/witchcraze/party2re/issues/2428),
+Maps 15–17 lack chest contents, without which their chests cannot be opened
+([treasure contract](#treasure-inspection-and-delivery);
 map15 [#2451](https://github.com/witchcraze/party2re/issues/2451),
 map16 [#2944](https://github.com/witchcraze/party2re/issues/2944),
 map17 [#2455](https://github.com/witchcraze/party2re/issues/2455)).

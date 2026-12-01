@@ -26,9 +26,9 @@ var nativeMap5Events = map[byte]mapEvent{
 	'T': {action: partyStatus{corebattle.StatusDeadlyPoison, mistEvent{}}},
 	't': {action: trapEvent{base: 80}},
 	'H': {action: remedyEvent{}, perSymbol: true},
-	'2': {action: treasureEvent{}, perSymbol: true},
-	'3': {action: treasureEvent{}, perSymbol: true},
-	'4': {action: treasureEvent{}, perSymbol: true},
+	'2': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
+	'3': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
+	'4': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
 }
 
 // nativeMap5 has round limit 60 and the menu threshold for dungeon 5 (job level 11).

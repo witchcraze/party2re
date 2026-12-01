@@ -3,7 +3,9 @@ package dungeon_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -43,10 +46,22 @@ func (c *collectionLog) of(id string) []string {
 	return c.items[id]
 }
 
-// enterTreasure starts a party run on mapID (under the lobby's stage ID),
-// moves from (x, y) of variant onto a chest and stages the contents: a tool,
-// a weapon, a tool.
+// enterTreasure is reachTreasure with staged contents: a tool, a weapon, a tool.
 func enterTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir string) (*runFixture, string, *collectionLog) {
+	t.Helper()
+	f, runID, log := reachTreasure(t, count, mapID, variant, x, y, dir)
+	f.stage(t, runID, func(r *dungeon.Run) {
+		r.Boxes = append(r.Boxes, r.Boxes[0])
+		for i, item := range []string{"item-001", "weapon-01", "item-002"}[:len(r.Boxes)] {
+			r.Boxes[i].ID, r.Boxes[i].ItemID = "box-"+string(rune('1'+i)), item
+		}
+	})
+	return f, runID, log
+}
+
+// reachTreasure starts a party run on mapID (under the lobby's stage ID) and
+// moves from (x, y) of variant onto a chest.
+func reachTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir string) (*runFixture, string, *collectionLog) {
 	t.Helper()
 	f := newRunFixture(t, count)
 	d := mapDef(t, mapID)
@@ -68,12 +83,6 @@ func enterTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir
 	if len(r.Boxes) != count {
 		t.Fatal("chests", r.Boxes)
 	}
-	f.stage(t, runID, func(r *dungeon.Run) {
-		r.Boxes = append(r.Boxes, r.Boxes[0])
-		for i, item := range []string{"item-001", "weapon-01", "item-002"}[:len(r.Boxes)] {
-			r.Boxes[i].ID, r.Boxes[i].ItemID = "box-"+string(rune('1'+i)), item
-		}
-	})
 	return f, runID, log
 }
 
@@ -251,4 +260,31 @@ func TestRunMap3TreasureSitesKeepSeparateAllowances(t *testing.T) {
 		t.Fatal("site 2 weapon not delivered")
 	}
 	f.send(t, runID, 0, "west", "")
+}
+
+// Map11 draws its chests from a stage its treasure event loads; the contents
+// generated on entry are what reload keeps and the opener receives.
+func TestRunMap11TreasureKeepsGeneratedContents(t *testing.T) {
+	f, runID, _ := reachTreasure(t, 1, dungeon.NativeMap11ID, 1, 1, 1, "north") // 3 at (1,0)
+	box := f.run(t, runID).Boxes[0]
+	tables, err := stagedata.Treasures()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inStages := false
+	for n := 13; n <= 21; n++ {
+		tb := tables[fmt.Sprintf("stage-%02d", n)]
+		inStages = inStages || slices.Contains(slices.Concat(tb.Weapons, tb.Armors, tb.Items), box.ItemID)
+	}
+	if box.AllowanceKey != "3" || !inStages && (box.ItemID < "item-060" || box.ItemID > "item-065") {
+		t.Fatal("generated chest", box)
+	}
+	f.restart(t)
+	if got := f.run(t, runID).Boxes[0]; got.ID != box.ID || got.ItemID != box.ItemID || got.Name != box.Name {
+		t.Fatal("reloaded chest", got, box)
+	}
+	f.send(t, runID, 0, "chest", box.ID)
+	if got := f.run(t, runID).Boxes[0]; got.OpenedBy != f.actors[0].ID || box.ItemID != "" && got.DeliveredTo == "" {
+		t.Fatal("opened chest", got)
+	}
 }

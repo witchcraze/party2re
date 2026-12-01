@@ -3,6 +3,9 @@ package dungeon
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
+
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
@@ -31,13 +34,42 @@ func stageTreasures(from, to int) []runhost.TreasurePools {
 	return out
 }
 
-// nativeTreasure is a treasure event's chest source. key is the event's legacy
-// map symbol; without pools the map's source is not bound yet, so its chests
-// hold nothing and cannot be opened (#2428).
+// legacyTreasures is a map-owned @treasures table, transcribed in legacy
+// notation: comma-separated weapon, armor and tool numbers or from..to ranges.
+func legacyTreasures(weapons, armors, items string) []runhost.TreasurePools {
+	ids := func(format, list string) []string {
+		var out []string
+		for _, part := range strings.Split(list, ",") {
+			from, to, isRange := strings.Cut(part, "..")
+			if !isRange {
+				to = from
+			}
+			a, errA := strconv.Atoi(from)
+			b, errB := strconv.Atoi(to)
+			if errA != nil || errB != nil || a > b {
+				panic("dungeon: bad treasure list " + list)
+			}
+			for n := a; n <= b; n++ {
+				out = append(out, fmt.Sprintf(format, n))
+			}
+		}
+		return out
+	}
+	return []runhost.TreasurePools{{Weapons: ids("weapon-%02d", weapons), Armors: ids("armor-%02d", armors), Items: ids("item-%03d", items)}}
+}
+
+// nativeTreasure is a treasure event's chest source: the allowance key and the
+// @treasures table the request loaded. Without pools the map's source is not
+// bound yet, so its chests hold nothing and cannot be opened.
 type nativeTreasure struct {
 	key   string
-	pools []runhost.TreasurePools
+	pools *runhost.TreasurePools
 	fixed bool
+}
+
+// treasureHolder is an event one of whose outcomes is a treasure.
+type treasureHolder interface {
+	treasure() (treasureEvent, bool)
 }
 
 // placeTreasure replaces the room's boxes with count chests of t, adding the
@@ -54,9 +86,8 @@ func (s *RunService) placeTreasure(ctx context.Context, r *Run, actorID string, 
 			count++
 		}
 	}
-	if len(t.pools) > 0 {
-		pools := t.pools[rng(len(t.pools))]
-		r.Boxes = runhost.GenerateTreasureBoxes(count, pools, s.cfg.Clock.Now(), rng)
+	if t.pools != nil {
+		r.Boxes = runhost.GenerateTreasureBoxes(count, *t.pools, s.cfg.Clock.Now(), rng)
 		for i := range r.Boxes {
 			r.Boxes[i].AllowanceKey = t.key
 		}
@@ -84,36 +115,43 @@ func (r *Run) openable() bool {
 }
 
 // treasureRetry is job 78's トレハンのいじ in a Dungeon: a successful retry
-// replaces the chests with a fresh _add_treasure from the current event's
-// source (_skill.cgi:6201–6212). Unbound sources stay gated.
+// replaces the chests with a fresh _add_treasure from the @treasures table its
+// request loads for the current cell (_skill.cgi:6201–6212). Unbound sources
+// stay gated.
 func (s *RunService) treasureRetry(ctx context.Context, r *Run, actorID string) runhost.JobRoom {
 	room := runhost.JobRoom{}
-	source := func() (nativeTreasure, error) {
+	source := func() (treasureEvent, byte, error) {
 		_, floor, err := s.floor(r)
 		if err != nil {
-			return nativeTreasure{}, err
+			return treasureEvent{}, 0, err
 		}
-		ev, ok := floor.event(floor.Grid[r.PosY][r.PosX]).action.(treasureEvent)
+		cell := floor.Grid[r.PosY][r.PosX]
+		h, ok := floor.event(cell).action.(treasureHolder)
+		if !ok {
+			return treasureEvent{}, 0, corebattle.ErrUnsupportedEffect
+		}
+		ev, ok := h.treasure()
 		if !ok || len(ev.pools) == 0 {
-			return nativeTreasure{}, corebattle.ErrUnsupportedEffect
+			return treasureEvent{}, 0, corebattle.ErrUnsupportedEffect
 		}
-		return ev.source(), nil
+		return ev, cell, nil
 	}
 	room.Validate = func(id string) error {
 		if id != "job-78-entry-6" {
 			return corebattle.ErrUnsupportedEffect
 		}
-		_, err := source()
+		_, _, err := source()
 		return err
 	}
 	room.Apply = func(id string) error {
 		if err := room.Validate(id); err != nil {
 			return err
 		}
-		t, err := source()
+		ev, cell, err := source()
 		if err != nil {
 			return err
 		}
+		t := ev.retry(cell, s.cfg.RNG)
 		actor, err := s.cfg.Characters.FindByID(ctx, actorID)
 		if err != nil {
 			return err
@@ -122,7 +160,7 @@ func (s *RunService) treasureRetry(ctx context.Context, r *Run, actorID string) 
 		if enc := treasureEncounter(r.exploration(), actor.JobID, s.cfg.RNG, r.PosX, r.PosY); enc != nil {
 			count = len(enc.Chests)
 		}
-		return s.placeTreasure(ctx, r, actorID, t, count)
+		return s.placeTreasure(ctx, r, actorID, *t, count)
 	}
 	return room
 }

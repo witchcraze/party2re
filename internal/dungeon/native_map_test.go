@@ -302,7 +302,7 @@ func TestNativeMap0_TreasureCountFollowsLivingRosterAndJob78(t *testing.T) {
 	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
 		t.Fatal(err)
 	}
-	f.rng.ints = []int{1} // job 78: 1 + rand(2) = 2 extra
+	f.rng.ints = []int{0, 1} // the request's stage, then job 78: 1 + rand(2) = 2 extra
 	res, err := f.svc.Move(ctx, "hunter", dungeon.DirectionEast)
 	if err != nil {
 		t.Fatal(err)

@@ -105,14 +105,18 @@ var nm9Boss = []DungeonMonster{
 func nativeMap9Events() map[byte]mapEvent {
 	seal := func(ev nativeEvent) nativeEvent { return partyStatus{corebattle.StatusMagicSeal, ev} }
 	stageBosses := stagePools(8, 12)
+	treasure := treasureEvent{pools: legacyTreasures( // _data.cgi
+		"18..28,33..37",
+		"18..31,36..38",
+		"4..6,13,28,29,37,38,40,40,57,60..65,87,104..107")}
 	return map[byte]mapEvent{
 		'0': {action: seal(spawnEvent{})},
 		'A': {action: seal(bossEvent{}), perSymbol: true},
 		'B': {action: seal(bossEvent{pools: stageBosses}), perSymbol: true},
 		'C': {action: seal(bossEvent{pools: stageBosses}), perSymbol: true},
-		'2': {action: seal(treasureEvent{}), perSymbol: true},
-		'3': {action: seal(treasureEvent{}), perSymbol: true},
-		'4': {action: seal(treasureEvent{}), perSymbol: true},
+		'2': {action: seal(treasure), perSymbol: true},
+		'3': {action: seal(treasure), perSymbol: true},
+		'4': {action: seal(treasure), perSymbol: true},
 	}
 }
 

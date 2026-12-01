@@ -140,7 +140,7 @@ func fixedBoss(roster ...DungeonMonster) bossOutcome { return bossOutcome{roster
 var (
 	stageBoss    = bossOutcome{}
 	stageMonster = monsterOutcome{}
-	treasure     = treasureEvent{}
+	treasure     = treasureEvent{pools: stageTreasures(7, 11)}
 	rock         = trapEvent{base: 120}
 	trap200      = trapEvent{base: 200, random: true}
 	heal100      = healOutcome{base: 100}
@@ -206,8 +206,8 @@ func nativeMap6() Dungeon {
 	for i, rows := range nativeMap6Grids {
 		events := map[byte]mapEvent{
 			'X': {action: bossEvent{}, perSymbol: true},
-			'2': {action: treasureEvent{}, perSymbol: true},
-			'3': {action: treasureEvent{}, perSymbol: true},
+			'2': {action: treasure, perSymbol: true},
+			'3': {action: treasure, perSymbol: true},
 			'5': {action: messageEvent{}, perSymbol: true},
 			'6': {action: messageEvent{}, perSymbol: true},
 			'7': {action: messageEvent{}, perSymbol: true},

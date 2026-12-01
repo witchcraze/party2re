@@ -134,6 +134,14 @@ type partyStatus struct {
 	nativeEvent
 }
 
+func (ev partyStatus) treasure() (treasureEvent, bool) {
+	h, ok := ev.nativeEvent.(treasureHolder)
+	if !ok {
+		return treasureEvent{}, false
+	}
+	return h.treasure()
+}
+
 func (ev partyStatus) apply(n *nativeStep) error {
 	n.status = ev.status
 	return ev.nativeEvent.apply(n)
@@ -192,26 +200,53 @@ func (ev doorEvent) apply(n *nativeStep) error {
 	return nil
 }
 
-// treasureEvent is _add_treasure. symbol is the event's legacy map symbol,
-// the allowance key; pools are the @treasures tables one of which the
-// request loads. Without pools the map's source is unbound (#2428).
+// treasureEvent is _add_treasure from pools, the @treasures tables one of which
+// the request loads; without pools the map's source is unbound. The allowance
+// key is the cell's legacy symbol (shiraberu's $maps[$py][$px]) unless symbol
+// renames it. eventStage marks a stage load made inside the event
+// (map/11/1.cgi:34–36): any other request, such as job 78's retry, loads no
+// table, so its chests draw only the weekday orb (_npc_action.cgi:543–549).
 type treasureEvent struct {
-	symbol string
-	pools  []runhost.TreasurePools
+	symbol     string
+	pools      []runhost.TreasurePools
+	eventStage bool
 }
 
-func (ev treasureEvent) source() nativeTreasure {
-	return nativeTreasure{key: ev.symbol, pools: ev.pools}
+func (ev treasureEvent) treasure() (treasureEvent, bool) { return ev, true }
+
+func (ev treasureEvent) key(cell byte) string {
+	if ev.symbol != "" {
+		return ev.symbol
+	}
+	return string(cell)
+}
+
+// draw is the request's stage load, made before the chest count and job 78's
+// extra draw.
+func (ev treasureEvent) draw(cell byte, rng RandomSource) *nativeTreasure {
+	if len(ev.pools) == 0 {
+		return nil
+	}
+	i := 0
+	if len(ev.pools) > 1 {
+		i = rng.Intn(len(ev.pools))
+	}
+	return &nativeTreasure{key: ev.key(cell), pools: &ev.pools[i]}
+}
+
+// retry is the source a later request loads for this cell.
+func (ev treasureEvent) retry(cell byte, rng RandomSource) *nativeTreasure {
+	if ev.eventStage {
+		return &nativeTreasure{key: ev.key(cell), pools: &runhost.TreasurePools{}}
+	}
+	return ev.draw(cell, rng)
 }
 
 func (ev treasureEvent) apply(n *nativeStep) error {
 	if !n.consumed {
 		n.step.EventKey = n.key
+		n.treasure = ev.draw(n.cell, n.rng)
 		n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
-		if len(ev.pools) > 0 {
-			t := ev.source()
-			n.treasure = &t
-		}
 	}
 	return nil
 }
@@ -275,6 +310,15 @@ func (remedyEvent) apply(n *nativeStep) error {
 type choiceEvent struct {
 	odds     int
 	outcomes [2]nativeEvent
+}
+
+func (ev choiceEvent) treasure() (treasureEvent, bool) {
+	for _, o := range ev.outcomes {
+		if h, ok := o.(treasureHolder); ok {
+			return h.treasure()
+		}
+	}
+	return treasureEvent{}, false
 }
 
 func (ev choiceEvent) apply(n *nativeStep) error {
