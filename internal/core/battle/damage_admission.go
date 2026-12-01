@@ -6,18 +6,25 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-// Admission follows helper invocation order on a private projection. Only
-// defenses reachable in an earlier invocation can be consumed on a later one.
-func (s *LifetimeState) validateDamageSequence(c *DamageContext, effects []TargetEffect, rng random.Generator) error {
+func (s *LifetimeState) startDamageAdmission(c *DamageContext, rng random.Generator) (LifetimeState, DamageContext, error) {
 	if c == nil {
-		return ErrInvalidRequest
+		return LifetimeState{}, DamageContext{}, ErrInvalidRequest
 	}
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
+		return LifetimeState{}, DamageContext{}, err
 	}
 	projected := *s
 	projected.Actors = slices.Clone(s.Actors)
-	context := *c
+	return projected, *c, nil
+}
+
+// Admission follows helper invocation order on a private projection. Only
+// defenses reachable in an earlier invocation can be consumed on a later one.
+func (s *LifetimeState) validateDamageSequence(c *DamageContext, effects []TargetEffect, rng random.Generator) error {
+	projected, context, err := s.startDamageAdmission(c, rng)
+	if err != nil {
+		return err
+	}
 	return projected.admitDamageSequence(&context, effects, rng)
 }
 
@@ -36,6 +43,13 @@ func (projected *LifetimeState) admitDamageSequence(context *DamageContext, effe
 // projection and carries per-actor bounds forward. e carries the lowest raw
 // power and upper its ceiling.
 func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetEffect, upper float64, rng random.Generator) error {
+	return projected.admitDamageHitWith(context, func(*LifetimeState) (TargetEffect, float64) {
+		return e, upper
+	}, rng)
+}
+
+func (projected *LifetimeState) admitDamageHitWith(context *DamageContext, effectOf func(*LifetimeState) (TargetEffect, float64), rng random.Generator) error {
+	e, upper := effectOf(projected)
 	states, err := projected.projectCallbackDamage(context, context.Defeat, e, upper, true, rng)
 	if err != nil {
 		return err
@@ -49,7 +63,8 @@ func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetE
 		alternate.Actors = slices.Clone(projected.Actors)
 		for _, path := range paths[1:] {
 			alternate.Actors[i] = path.actor.Clone()
-			next, err := alternate.projectCallbackDamage(context, context.Defeat, e, upper, true, rng)
+			altEffect, altUpper := effectOf(&alternate)
+			next, err := alternate.projectCallbackDamage(context, context.Defeat, altEffect, altUpper, true, rng)
 			if err != nil {
 				return err
 			}
@@ -263,6 +278,27 @@ func (s *LifetimeState) validateRepeatedDamage(c *DamageContext, e TargetEffect,
 		effects[i] = e
 	}
 	return s.validateDamageSequence(c, effects, rng)
+}
+
+// validateRepeatedActorDamage re-evaluates each hit from the carried actor
+// state (including revival alternatives) and stops once the actor falls.
+func (s *LifetimeState) validateRepeatedActorDamage(c *DamageContext, hits int, effectOf func(*LifetimeActor) TargetEffect, rng random.Generator) error {
+	projected, context, err := s.startDamageAdmission(c, rng)
+	if err != nil {
+		return err
+	}
+	for range hits {
+		if projected.actor(context.ActorID).HP <= 0 {
+			return nil
+		}
+		if err := projected.admitDamageHitWith(&context, func(state *LifetimeState) (TargetEffect, float64) {
+			e := effectOf(state.actor(context.ActorID))
+			return e, e.Payload.Number
+		}, rng); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *LifetimeState) validateAreaDamage(c *DamageContext, e TargetEffect, rng random.Generator) error {
