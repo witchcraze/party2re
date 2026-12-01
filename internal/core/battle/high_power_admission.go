@@ -69,11 +69,9 @@ func (s *LifetimeState) ValidateHighPower(c *HighPowerContext, id string, rng ra
 			}
 		}
 	case "job-47-entry-4":
-		if a.HP <= 0 {
-			return nil
-		}
-		e.TargetID, e.Payload.Number = "", float64(a.Attack)
-		return p.validateRepeatedDamage(&child.DamageContext, e, 4, rng)
+		return p.validateRepeatedActorDamage(&child.DamageContext, 4, func(actor *LifetimeActor) TargetEffect {
+			return dualAgilityEffect("", float64(actor.Attack), CategoryPhysical, false)
+		}, rng)
 	case "job-47-entry-5":
 		return nil
 	case "job-48-entry-0", "job-48-entry-1":
