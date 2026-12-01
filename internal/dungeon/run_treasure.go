@@ -59,12 +59,14 @@ func legacyTreasures(weapons, armors, items string) []runhost.TreasurePools {
 }
 
 // nativeTreasure is a treasure event's chest source: the allowance key and the
-// @treasures table the request loaded. Without pools the map's source is not
-// bound yet, so its chests hold nothing and cannot be opened.
+// @treasures table the request loaded, or for add_fixed_treasure (fixed) the
+// item every chest holds. Without a key the map's source is not bound yet, so
+// its chests hold nothing and cannot be opened.
 type nativeTreasure struct {
 	key   string
 	pools *runhost.TreasurePools
 	fixed bool
+	item  string
 }
 
 // treasureHolder is an event one of whose outcomes is a treasure.
@@ -86,20 +88,22 @@ func (s *RunService) placeTreasure(ctx context.Context, r *Run, actorID string, 
 			count++
 		}
 	}
-	if t.pools != nil {
-		r.Boxes = runhost.GenerateTreasureBoxes(count, *t.pools, s.cfg.Clock.Now(), rng)
+	switch {
+	case t.fixed:
+		r.Boxes = make([]runhost.TreasureBox, count)
 		for i := range r.Boxes {
-			r.Boxes[i].AllowanceKey = t.key
+			r.Boxes[i] = runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: runhost.BoxName(fixedBoxNames[rng(len(fixedBoxNames))], i), ItemID: t.item, Fixed: true}
 		}
-		return nil
+	case t.pools != nil:
+		r.Boxes = runhost.GenerateTreasureBoxes(count, *t.pools, s.cfg.Clock.Now(), rng)
+	default:
+		r.Boxes = make([]runhost.TreasureBox, count)
+		for i := range r.Boxes {
+			r.Boxes[i] = runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: runhost.BoxName(runhost.OrdinaryBoxNames[rng(len(runhost.OrdinaryBoxNames))], i)}
+		}
 	}
-	names := runhost.OrdinaryBoxNames
-	if t.fixed {
-		names = fixedBoxNames
-	}
-	r.Boxes = make([]runhost.TreasureBox, count)
 	for i := range r.Boxes {
-		r.Boxes[i] = runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: runhost.BoxName(names[rng(len(names))], i), Fixed: t.fixed}
+		r.Boxes[i].AllowanceKey = t.key
 	}
 	return nil
 }

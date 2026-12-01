@@ -155,21 +155,6 @@ func (ev fortressBoss) apply(n *nativeStep) error {
 	return fixedBoss(ev.roster...).apply(n)
 }
 
-// fixedTreasureEvent is add_fixed_treasure: one chest per allied player,
-// fallen included, with no job-78 bonus (_npc_action.cgi:555–598).
-// shortcut: chests hold no contents until #2451 binds map15's sources (here item 265).
-type fixedTreasureEvent struct{}
-
-func (fixedTreasureEvent) apply(n *nativeStep) error {
-	if n.consumed {
-		return nil
-	}
-	n.step.EventKey = n.key
-	n.step.Encounter = &ActiveEncounter{EventType: EventTreasure, X: n.step.NewX, Y: n.step.NewY, Chests: make([]TreasureChest, max(1, len(n.exp.Members)))}
-	n.treasure = &nativeTreasure{fixed: true}
-	return nil
-}
-
 // crossBossEvent is _2's J and K (_2.cgi:28–29,43–57): the first of the two
 // kills j or k, the walls open by draw or once both fired, then one of four
 // groups spawns.
@@ -209,7 +194,7 @@ func (ev crossBossEvent) apply(n *nativeStep) error {
 }
 
 // liveTreasure is a _2 treasure that the first boss may have killed.
-type liveTreasure struct{}
+type liveTreasure struct{ treasureEvent }
 
 func (liveTreasure) visible(exp *ActiveExpedition, cell byte) (bool, error) {
 	st, err := decodeMap15(exp.MapState)
@@ -221,8 +206,18 @@ func (ev liveTreasure) apply(n *nativeStep) error {
 	if err != nil || !live {
 		return err
 	}
-	return treasure.apply(n)
+	return ev.treasureEvent.apply(n)
 }
+
+var (
+	// nm15DataTreasures is __data.cgi's @treasures, which _1 and _2 load.
+	nm15DataTreasures = legacyTreasures("24..28,33..37", "26..31,36..38", "87,104..107,150,161,188,183,264")
+	// nm15SouthTreasure is _2's get_treasures_data, replacing the table its
+	// events loaded (_2.cgi:59–65); it lists item 40 twice.
+	nm15SouthTreasure = treasureEvent{pools: legacyTreasures("18..28,33..37", "18..31,36..38", "4..6,13,28,29,37,38,40,40,57,60..65,87,104..107"), loaded: nm15DataTreasures}
+	// nm15FinalTreasure is _data.cgi's @treasures, which __1 loads.
+	nm15FinalTreasure = treasureEvent{pools: legacyTreasures("24..28,33..37", "26..31,36..38", "104..107,150,161,188,183,208,249,265")}
+)
 
 // nm15MainPool is the main floor's A–C outcomes (1.cgi:33–56).
 var nm15MainPool = exclusiveEvent{order: []int{2, 3, 4}, outcomes: map[int]nativeEvent{
@@ -251,20 +246,19 @@ func nativeMap15() Dungeon {
 			Exits: map[byte]FloorExit{'3': {Variants: []int{4}}},
 			Marks: map[byte]string{'D': "◎", 'E': "◎", 'F': "◎", 'a': "宝", 'd': "■", '3': "凸"},
 			events: map[byte]mapEvent{'D': {action: nm15NorthPool, perSymbol: true}, 'E': {action: nm15NorthPool, perSymbol: true}, 'F': {action: nm15NorthPool, perSymbol: true},
-				'a': {action: treasure, perSymbol: true}, 'd': {action: gateEvent{open: func(st map15State) bool { return st.drew(5) }}}}},
-		// shortcut: chests hold no contents until #2451 binds map15's sources, _2's own pool included.
+				'a': {action: treasureEvent{pools: nm15DataTreasures}, perSymbol: true}, 'd': {action: gateEvent{open: func(st map15State) bool { return st.drew(5) }}}}},
 		// _2 and __1 share the z flag safely: the branches never meet.
 		{FloorNumber: 2, Pools: pool, RoundLimit: 50,
 			Marks: map[byte]string{'J': "◎", 'K': "◎", 'Y': "◎", 'z': "宝", 'j': "宝", 'k': "宝", 'd': "■"},
 			events: map[byte]mapEvent{'J': {action: crossBossEvent{groups: nm15SouthGroups}, perSymbol: true}, 'K': {action: crossBossEvent{groups: nm15SouthGroups}, perSymbol: true},
 				'Y': {action: fortressBoss{roster: nm15Panzer}, perSymbol: true}, 'd': {action: gateEvent{open: func(st map15State) bool { return st.SouthOpen }}},
-				'z': {action: treasure, perSymbol: true}, 'j': {action: liveTreasure{}, perSymbol: true}, 'k': {action: liveTreasure{}, perSymbol: true}}},
+				'z': {action: nm15SouthTreasure, perSymbol: true}, 'j': {action: liveTreasure{nm15SouthTreasure}, perSymbol: true}, 'k': {action: liveTreasure{nm15SouthTreasure}, perSymbol: true}}},
 		// __1's passages spawn nothing (event_0 is empty).
 		{FloorNumber: 3, RoundLimit: 90,
 			Marks: map[byte]string{'w': "宝", 'z': "宝", 'v': "宝", 'G': "○", 'X': "◎"},
 			events: map[byte]mapEvent{'0': {action: passageEvent{}}, 'G': {action: recoveryOutcome{base: 300}, perSymbol: true},
-				'X': {action: fortressBoss{roster: nm15Core}, perSymbol: true}, 'z': {action: fixedTreasureEvent{}, perSymbol: true},
-				'w': {action: treasure, perSymbol: true}, 'v': {action: treasure, perSymbol: true}}},
+				'X': {action: fortressBoss{roster: nm15Core}, perSymbol: true}, 'z': {action: fixedTreasureEvent{item: "item-265", retry: nm15FinalTreasure}, perSymbol: true}, // @fixed_treasures
+				'w': {action: nm15FinalTreasure, perSymbol: true}, 'v': {action: nm15FinalTreasure, perSymbol: true}}},
 	}
 	variants := make([]Floor, len(floors))
 	for i, f := range floors {

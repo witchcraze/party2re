@@ -95,21 +95,23 @@ member opens a chest themselves and receives its item at once, in the run host's
 command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-the-run-host-2121)).
 
 - **Finding:** unlike the [per-request stage load](#per-request-stage-loads),
-  maps 11 and 12 load their stage inside the treasure event (`map/11/1.cgi:34–36`).
-  Job 78's retry is a later request, so it has no table and its chests hold only
-  the weekday orb (`_npc_action.cgi:543–549`).
+  some treasure events load their table themselves: maps 11 and 12 their stage
+  (`map/11/1.cgi:34–36`), map15's `_2` its own list (`map/15/_2.cgi:59–65`).
+  Job 78's retry is a later request with the floor's table: none on maps 11 and
+  12, whose retry chests hold only the weekday orb (`_npc_action.cgi:543–549`),
+  and `__data.cgi`'s on `_2`.
 - **Finding (allowance):** legacy keeps only the map symbol of the actor's last
   opening, reset on joining (`_npc_action.cgi#shiraberu`, `quest.cgi#get_battle_line`).
   Opening at an event with that same symbol needs item 215. This covers a second
   chest at the same event, and also a later floor's event with the same symbol
   unless the actor opened at another symbol in between, so native treasure events
   carry their legacy symbol as the allowance key. The Dungeon check precedes the
-  fixed-chest check, so fixed chests (map13 EX, map16) share this allowance.
+  fixed-chest check, so fixed chests share this allowance.
 - **Gap.** Chests are attackable enemies, as in legacy, but content-revealing
   skills and event seals on chest attacks await
-  [#3180](https://github.com/witchcraze/party2re/issues/3180). A map whose chest
-  source is not bound yet ([shared gaps](#map-events-and-restoration-units)) has
-  chests nobody may open; destroying them is the only way on.
+  [#3180](https://github.com/witchcraze/party2re/issues/3180). Map16's chest
+  sources are not bound yet ([#2944](https://github.com/witchcraze/party2re/issues/2944)),
+  so nobody may open its chests; destroying them is the only way on.
 
 ### Defeat rewards
 
@@ -138,11 +140,6 @@ tracked by their own Issues. Numeric and letter identifiers here are evidence
 pointers, not native enums.
 
 Narration belongs to the Dungeon log ([#948](https://github.com/witchcraze/party2re/issues/948)).
-Maps 15–17 lack chest contents, without which their chests cannot be opened
-([treasure contract](#treasure-inspection-and-delivery);
-map15 [#2451](https://github.com/witchcraze/party2re/issues/2451),
-map16 [#2944](https://github.com/witchcraze/party2re/issues/2944),
-map17 [#2455](https://github.com/witchcraze/party2re/issues/2455)).
 
 ### Map13 channel puzzle and routes
 

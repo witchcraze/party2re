@@ -288,3 +288,37 @@ func TestRunMap11TreasureKeepsGeneratedContents(t *testing.T) {
 		t.Fatal("opened chest", got)
 	}
 }
+
+// The fixed treasures of map15's __1 z and map17's __1 D hold item 265 from
+// generation: reload keeps it, the opener receives it as a tool once, and the
+// chest cannot be opened again.
+func TestRunFixedTreasureDeliversItem265Once(t *testing.T) {
+	for _, c := range []struct {
+		mapID         string
+		variant, x, y int
+		dir, key      string
+	}{
+		{dungeon.NativeMap15ID, 4, 2, 2, "north", "z"}, // z at (2,1)
+		{dungeon.NativeMap17ID, 5, 9, 8, "west", "D"},  // D at (8,8)
+	} {
+		t.Run(c.mapID, func(t *testing.T) {
+			f, runID, _ := reachTreasure(t, 1, c.mapID, c.variant, c.x, c.y, c.dir)
+			f.restart(t)
+			box := f.run(t, runID).Boxes[0]
+			if box.ItemID != "item-265" || !box.Fixed || box.AllowanceKey != c.key {
+				t.Fatal("reloaded chest", box)
+			}
+			f.send(t, runID, 0, "chest", box.ID)
+			if got := f.handItems(t, 0); !reflect.DeepEqual(got, []string{"item-265"}) {
+				t.Fatal("delivered", got)
+			}
+			f.clock.add(3 * time.Second)
+			if _, err := f.command(t, runID, 0, "chest", box.ID); !errors.Is(err, runhost.ErrInvalidAction) {
+				t.Fatal("second opening", err)
+			}
+			if got := f.handItems(t, 0); len(got) != 1 {
+				t.Fatal("delivered twice", got)
+			}
+		})
+	}
+}
