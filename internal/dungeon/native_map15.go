@@ -123,11 +123,17 @@ func (o recoveryOutcome) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	hp, err := partyHeal(n.exp, n.actor, o.base, n.rng)
+	return n.recoverParty(func() float64 { return o.base })
+}
+
+// recoverParty spends the event on _heals then _mp_hs with element none,
+// evaluating base just before each routine, as a drawn argument is (map13 Q).
+func (n *nativeStep) recoverParty(base func() float64) error {
+	hp, err := partyHeal(n.exp, n.actor, base(), n.rng)
 	if err != nil {
 		return err
 	}
-	mp, err := partyMPHeal(n.exp, n.actor, o.base, n.rng)
+	mp, err := partyMPHeal(n.exp, n.actor, base(), n.rng)
 	if err != nil {
 		return err
 	}

@@ -2,6 +2,7 @@ package dungeon_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -249,20 +250,22 @@ func TestRunNPCRespondsFromSavedJobSkills(t *testing.T) {
 	}
 }
 
-// An encounter that applies the special boss field caps the party's maxima and
-// baselines, then resets them (createExBossField, _battle.cgi:1476–1532). The
-// marker and caps survive a reload and later encounters' resets.
-func TestRunSpecialBossFieldPersistsAcrossEncounters(t *testing.T) {
+// Map13's V spawns its three bosses, then the special boss field caps the
+// party's maxima and baselines and resets their statuses (_1.cgi:39–45,
+// createExBossField, _battle.cgi:1476–1532). The marker and caps survive a
+// reload and a later encounter's reset.
+func TestRunMap13MainBossAppliesSpecialBossField(t *testing.T) {
 	f := newRunFixture(t, 1)
 	hero := f.actors[0].ID
-	runID := f.enterMap(t, dungeon.WithSpecialBossForTest(testDungeon(), 'B'))
-	f.send(t, runID, 0, "north", "")
-	f.send(t, runID, 0, "attack", f.enemy(t, runID))
+	runID := f.enterMap(t, dungeon.NativeMap13())
 	f.stage(t, runID, func(r *dungeon.Run) {
+		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 2, 80, 4, 4
+		r.ConsumedEvents = []string{"Z", "Q"}
 		a := r.Actor(hero)
 		a.HP, a.MaxHP, a.MP, a.MaxMP = 3000, 3000, 2000, 2000
 		a.BaseStats = corebattle.BattleBaseStats{Attack: 400, Defense: 400, Agility: 400}
 		a.Attack, a.Defense, a.Agility = 400, 400, 400
+		a.Status = corebattle.StatusPoison
 	})
 	f.send(t, runID, 0, "north", "")
 	capped := func(when string) {
@@ -270,15 +273,27 @@ func TestRunSpecialBossFieldPersistsAcrossEncounters(t *testing.T) {
 		r := f.run(t, runID)
 		a := r.Actor(hero)
 		base := corebattle.BattleBaseStats{Attack: 255, Defense: 255, Agility: 255}
-		if !r.Battle.SpecialBossField || a.MaxHP != 999 || a.MaxMP != 999 || a.BaseStats != base || a.Attack > 255 || a.Defense > 255 || a.Agility > 255 {
-			t.Fatalf("%s: marker %v max %d/%d base %+v stats %d/%d/%d", when, r.Battle.SpecialBossField, a.MaxHP, a.MaxMP, a.BaseStats, a.Attack, a.Defense, a.Agility)
+		if !r.Battle.SpecialBossField || a.MaxHP != 999 || a.MaxMP != 999 || a.BaseStats != base || a.Attack > 255 || a.Defense > 255 || a.Agility > 255 || a.Status != "" {
+			t.Fatalf("%s: marker %v max %d/%d base %+v stats %d/%d/%d status %q", when, r.Battle.SpecialBossField, a.MaxHP, a.MaxMP, a.BaseStats, a.Attack, a.Defense, a.Agility, a.Status)
 		}
+	}
+	r := f.run(t, runID)
+	var names []string
+	for i := range r.Enemies {
+		names = append(names, enemyAt(t, r, i).Name)
+	}
+	if !slices.Equal(names, []string{"エクキュイス@ファントムA", "エクキュイス", "エクキュイス@ファントムB"}) || !slices.Contains(r.ConsumedEvents, "V") {
+		t.Fatal("main boss", names, r.ConsumedEvents)
 	}
 	capped("activation")
 	f.restart(t)
 	capped("reload")
-	f.send(t, runID, 0, "attack", f.enemy(t, runID))
-	f.send(t, runID, 0, "south", "") // a new encounter after the move's reset
+	f.stage(t, runID, func(r *dungeon.Run) {
+		r.DiscardEncounter()
+		r.PosX, r.PosY = 4, 5 // the spent Z
+	})
+	f.reseed(t, zeroRNG{})
+	f.send(t, runID, 0, "south", "") // a passage group after the move's reset
 	if r := f.run(t, runID); len(r.Enemies) != 1 {
 		t.Fatal("later encounter", r.Enemies)
 	}
