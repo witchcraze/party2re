@@ -107,8 +107,9 @@ func (s *runStub) ReplaySolo(context.Context, string, string, runhost.Admission)
 
 type runGatewayFixture struct {
 	*gatewayFixture
-	runs  *runStub
-	facts []playercontext.Activity
+	runs        *runStub
+	facts       []playercontext.Activity
+	activityErr error
 }
 
 func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
@@ -131,7 +132,9 @@ func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
 }
 
 func (f *runGatewayFixture) router() http.Handler {
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewService(nil), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.facts, nil }))
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewService(nil), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+		return f.facts, f.activityErr
+	}))
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		f.t.Fatal(err)
@@ -366,6 +369,38 @@ func TestRunGatewayPartyStartAndTames(t *testing.T) {
 	status, got := f.post(f.router(), "run_operation", `{"run_id":"run","version":3,"command_id":"c1","operation":"attack"}`)
 	if r := decodeRunReceipt(t, got); status != 200 || len(r.Tames) != 1 || r.Tames[0].Message == "" || r.Tames[0].MonsterID != "monster-002" {
 		t.Fatalf("taming outcome lost: %d %s", status, got)
+	}
+}
+
+func TestRunGatewayReceiptReplayWithUnavailableActivity(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	router := f.router()
+	body := `{"run_id":"run","version":3,"command_id":"op","operation":"attack","target_id":"foe"}`
+	status, committed := f.post(router, "run_operation", body)
+	if status != http.StatusOK || len(f.runs.commands) != 1 {
+		t.Fatalf("commit: %d %s (commands=%d)", status, committed, len(f.runs.commands))
+	}
+	status, healthy := f.post(router, "run_operation", body)
+	if status != http.StatusOK || string(healthy["result"]) != string(committed["result"]) || len(healthy["context"]) == 0 || string(healthy["context"]) == "null" || healthy["context_error"] != nil {
+		t.Fatalf("healthy replay: %d %s", status, healthy)
+	}
+
+	f.activityErr = errors.New("activity store unavailable")
+	status, replayed := f.post(router, "run_operation", body)
+	if status != http.StatusOK || string(replayed["result"]) != string(committed["result"]) || string(replayed["context"]) != "null" {
+		t.Fatalf("replay with unavailable activity: %d %s", status, replayed)
+	}
+	var detail ErrorDetail
+	if err := json.Unmarshal(replayed["context_error"], &detail); err != nil || detail.Code != "CONTEXT_REFRESH_FAILED" {
+		t.Fatalf("refresh error: %s (%v)", replayed["context_error"], err)
+	}
+	status, fresh := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"new","operation":"attack","target_id":"foe"}`)
+	if status != http.StatusInternalServerError || fresh["result"] != nil || fresh["context"] != nil {
+		t.Fatalf("fresh command with unavailable activity: %d %s", status, fresh)
+	}
+	assertGatewayError(t, fresh, "ACTION_PREFLIGHT_FAILED")
+	if len(f.runs.commands) != 1 {
+		t.Fatalf("executed %d commands, want one", len(f.runs.commands))
 	}
 }
 

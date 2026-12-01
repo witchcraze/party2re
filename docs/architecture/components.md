@@ -58,12 +58,11 @@ Provides boundary interfaces for gold, small medals, casino coins, and crystal c
 
 ### PlayerContext
 
-**Responsibility:** Evaluates and projects current action-entry eligibility for active characters.
-Maintains the static Action Catalog (`internal/playercontext/catalog.go`) defining top-level player actions, required parameters, and six precondition gates. `playercontext.Service.Query(ctx, charID)` reads Character, unfinished ScheduledActions and existing Sleep/Asleep timers through consumer-defined interfaces, returning the shared domain snapshot and available ActionIDs. The pure pipeline runs Dead → Fatigue → Sleep → Cooldown → Currency → Location with short-circuit exclusion. Rescue is exempt, and wake requires elapsed sleep plus pending recovery. Currency eligibility checks positive wallet gold, with exact request-specific prerequisites validated by execution services. No result cache or HTTP knowledge is included. Automatically verifies static schema drift against `docs/api/openapi.json` (`internal/playercontext/catalog_lint_test.go`). SSOT: [`action-preconditions.md`](../design/action-preconditions.md).
-
-The HTTP adapter (`internal/api/http/context_handler.go`) verifies ownership, maps the query snapshot to the shared `PlayerContextResponse` transport DTO, and enriches profile avatars and job names. Its versioned GET route returns character, scene, all scheduled/sleep recovery observations and eligible action metadata. Presentation stays in HTTP; current scene/asset limitations are tracked in GitHub Issues.
-
-The common command boundary (`internal/api/http/action_dispatcher.go`) registers versioned `POST /api/v1/characters/{id}/actions`, with strict typed parameter decoding, authenticated actor selection, current query eligibility and the shared Sleep/CanWake guard (explicit Wake/Rescue exceptions). Its package-local registration seam connects catalog IDs to direct service calls and known rejection mappings during Handler construction. HTTP owns result/error formatting and post-command composition of the shared observation DTO, rechecking query/profile ownership. Existing services retain game rules and persistence. SSOT: [Client/Agent command contract](client-agent-api.md#3-command-pillar-post-apiv1charactersidactions); current coverage gaps are tracked in GitHub Issues.
+PlayerContext composes uncached facts for the owned character and evaluates
+current [action eligibility](../design/action-preconditions.md).
+The HTTP [Action Gateway](client-agent-api.md) authenticates callers, composes
+observations and dispatches commands to feature services. Feature services own
+game rules and persistence.
 
 ### Game Time / Scheduling
 

@@ -168,6 +168,21 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionFailure(w, http.StatusBadRequest, "INVALID_ACTION_PARAMS", "Invalid action parameters.")
 			return
 		}
+		if command.replay != nil {
+			result, err := command.replay(r.Context(), player.ID, char.ID, params)
+			if err != nil {
+				if status, detail := command.reject(err); status >= 400 && status < 500 {
+					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
+					return
+				}
+				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.")
+				return
+			}
+			if result != nil {
+				h.writeActionSuccess(w, r, player.ID, char.ID, req.Action, result)
+				return
+			}
+		}
 		if h.casino != nil {
 			if err := h.casino.RecoverCharacterDeparture(r.Context(), char.ID); err != nil {
 				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.")
@@ -211,21 +226,6 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		if err := h.refreshPlaceMember(r.Context(), current); err != nil {
 			writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to refresh the place member list.")
 			return
-		}
-		if command.replay != nil {
-			result, err := command.replay(r.Context(), player.ID, char.ID, params)
-			if err != nil {
-				if status, detail := command.reject(err); status >= 400 && status < 500 {
-					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
-					return
-				}
-				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.")
-				return
-			}
-			if result != nil {
-				h.writeActionSuccess(w, r, player.ID, char.ID, req.Action, result)
-				return
-			}
 		}
 		def, _ := actionDefinition(req.Action)
 		// Legacy rejects every registered action while $m{wt} runs (lib/system.cgi:641-644).
