@@ -10,6 +10,8 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
+const enemyTeamID = "enemies"
+
 // Combat binds the vs_dungeon branches of the shared battle routines. Dungeon
 // never sets $win, so defeats keep their monster-kill branches; NPCs answer
 // with こうげき (vs_dungeon.cgi:13–16), the host default.
@@ -27,7 +29,7 @@ func (room mapRoom) Combat(ctx context.Context, r *Run, actor string, _ *corebat
 		JobRoom:     room.s.treasureRetry(ctx, r, actor),
 		ToolEffects: map[string]corebattle.CallbackDefinition{itemDwarfBread: dwarfBread},
 		Summons: func() runhost.Summons {
-			return runhost.Summons{EnemyPool: enemies, AppearancePositions: pool.Appears, Blocked: blocked}
+			return runhost.Summons{EnemyPool: enemies, AppearancePositions: pool.Appears, Blocked: blocked, EnemyTeamID: enemyTeamID}
 		},
 		Habitat: func() string { return d.Name },
 	}, nil

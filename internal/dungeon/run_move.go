@@ -287,7 +287,7 @@ func (r *Run) spawn(enemies []DungeonMonster) {
 			a.EncounterIdentity += string(rune('A' + i))
 		}
 		a.BaseStats.Attack, a.BaseStats.Defense, a.BaseStats.Agility = a.Attack, a.Defense, a.Agility
-		a.TeamID = "enemies"
+		a.TeamID = enemyTeamID
 		r.Battle.Actors = append(r.Battle.Actors, a)
 		r.Enemies = append(r.Enemies, a.ID)
 	}
