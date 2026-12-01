@@ -160,30 +160,52 @@ func TestRunMap0TreasureDeliversOnce(t *testing.T) {
 // Competing claims on one chest and one actor racing two chests grant at
 // most one delivery each.
 func TestRunMap0TreasureClaimsConserveDeliveries(t *testing.T) {
-	f, runID, _ := enterMap0Treasure(t, 2)
-	f.clock.add(3 * time.Second)
-	version := f.run(t, runID).Version
-	stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
-		c := f.actors[(worker+op)%2]
-		box := []string{"box-1", "box-3"}[(worker*3+op)%2]
-		_, err := f.svc.Command(context.Background(), runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: box + "-" + c.ID, Version: version, Action: "chest", TargetID: box})
-		if errors.Is(err, runhost.ErrConflict) || errors.Is(err, runhost.ErrCooldown) || errors.Is(err, runhost.ErrNoUnopenedTreasure) {
-			return nil
-		}
-		return err
-	})
-	if stats.Failures != 0 {
-		t.Fatal(stats)
-	}
-	r := f.run(t, runID)
-	opened := 0
-	for _, b := range r.Boxes {
-		if b.OpenedBy != "" {
-			opened++
-		}
-	}
-	held := len(f.handItems(t, 0)) + len(f.handItems(t, 1))
-	if r.Version != version+1 || opened != 1 || held != 1 {
-		t.Fatal("claims", r.Version-version, opened, held)
+	for _, tc := range []struct {
+		name string
+		pick func(worker, op int) (actor int, box string)
+	}{
+		{"members race one chest", func(worker, op int) (int, string) { return (worker + op) % 2, "box-1" }},
+		{"one member races two chests", func(worker, op int) (int, string) {
+			return 0, []string{"box-1", "box-3"}[(worker+op)%2]
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, runID, _ := enterMap0Treasure(t, 2)
+			f.clock.add(3 * time.Second)
+			version := f.run(t, runID).Version
+			stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
+				i, box := tc.pick(worker, op)
+				c := f.actors[i]
+				_, err := f.svc.Command(context.Background(), runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: box + "-" + c.ID, Version: version, Action: "chest", TargetID: box})
+				if errors.Is(err, runhost.ErrConflict) || errors.Is(err, runhost.ErrCooldown) || errors.Is(err, runhost.ErrNoUnopenedTreasure) {
+					return nil
+				}
+				return err
+			})
+			if stats.Failures != 0 {
+				t.Fatal(stats)
+			}
+			r := f.run(t, runID)
+			var opened []runhost.TreasureBox
+			for _, b := range r.Boxes {
+				if b.OpenedBy != "" {
+					opened = append(opened, b)
+				}
+			}
+			if r.Version != version+1 || len(opened) != 1 {
+				t.Fatal("claims", r.Version-version, opened)
+			}
+			// The opener holds exactly the opened chest's tool; nobody else gained one.
+			for i, c := range f.actors {
+				var want []string
+				key := ""
+				if c.ID == opened[0].OpenedBy {
+					want, key = []string{opened[0].ItemID}, "2"
+				}
+				if got := f.handItems(t, i); !reflect.DeepEqual(got, want) || r.Recipients[c.ID].TreasureKey != key {
+					t.Fatal("assets", c.ID, got, want, r.Recipients[c.ID].TreasureKey)
+				}
+			}
+		})
 	}
 }
