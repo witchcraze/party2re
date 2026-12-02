@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/valkey-io/valkey-go"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -333,8 +335,8 @@ func TestValkeySessionRepository_WrongTypeRecovery(t *testing.T) {
 	client := testutil.OpenValkey(t)
 
 	ctx := context.Background()
-	testSessionPrefix := "party2:test:session:"
-	testPlayerPrefix := "party2:test:player:sessions:"
+	testSessionPrefix := "party2:test:session:" + id.New() + ":"
+	testPlayerPrefix := "party2:test:player:sessions:" + id.New() + ":"
 	playerID := "p-wrongtype-test"
 	playerKey := testPlayerPrefix + playerID
 
@@ -349,8 +351,17 @@ func TestValkeySessionRepository_WrongTypeRecovery(t *testing.T) {
 		}
 	}()
 
-	// 1. Manually create an old Set key holding a legacy token
-	if err := client.Do(ctx, client.B().Sadd().Key(playerKey).Member("old-legacy-token").Build()).Error(); err != nil {
+	legacyToken := "old-legacy-token"
+	legacyKey := testSessionPrefix + legacyToken
+	if err := client.Do(ctx, client.B().Set().Key(legacyKey).Value(playerID).ExSeconds(3600).Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := client.Do(ctx, client.B().Del().Key(legacyKey).Build()).Error(); err != nil {
+			t.Errorf("cleanup legacy session: %v", err)
+		}
+	})
+	if err := client.Do(ctx, client.B().Sadd().Key(playerKey).Member(legacyToken).Build()).Error(); err != nil {
 		t.Fatalf("SADD legacy set failed: %v", err)
 	}
 
@@ -378,5 +389,116 @@ func TestValkeySessionRepository_WrongTypeRecovery(t *testing.T) {
 	// 3. DeleteByPlayerID cleanly removes keys
 	if err := repo.DeleteByPlayerID(ctx, playerID); err != nil {
 		t.Fatalf("DeleteByPlayerID failed: %v", err)
+	}
+	for _, token := range []string{legacyToken, sess.ID} {
+		if _, err := repo.FindByID(ctx, token); !errors.Is(err, coreplayer.ErrInvalidSession) {
+			t.Fatalf("session %q survived bulk deletion: %v", token, err)
+		}
+	}
+}
+
+func TestValkeySessionRepository_SaveKeepsLongerIndexExpiry(t *testing.T) {
+	client := testutil.OpenValkey(t)
+	ctx := context.Background()
+	playerPrefix := "party2:test:player:sessions:" + id.New() + ":"
+	sessionPrefix := "party2:test:session:" + id.New() + ":"
+	const playerID = "player"
+	repo := player.NewValkeySessionRepository(client, player.WithSessionKeyPrefix(sessionPrefix), player.WithPlayerSessionsKeyPrefix(playerPrefix))
+	t.Cleanup(func() {
+		if err := repo.DeleteByPlayerID(ctx, playerID); err != nil {
+			t.Errorf("cleanup sessions: %v", err)
+		}
+	})
+
+	now := time.Now()
+	longSession := coreplayer.Session{ID: "long", PlayerID: playerID, ExpiresAt: now.Add(time.Hour)}
+	shortSession := coreplayer.Session{ID: "short", PlayerID: playerID, ExpiresAt: now.Add(time.Minute)}
+	if err := repo.Save(ctx, longSession); err != nil {
+		t.Fatal(err)
+	}
+	// An earlier save could have succeeded despite failing to set the index TTL.
+	if err := client.Do(ctx, client.B().Persist().Key(playerPrefix+playerID).Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Save(ctx, shortSession); err != nil {
+		t.Fatal(err)
+	}
+	longExpiry, err := client.Do(ctx, client.B().Pexpiretime().Key(sessionPrefix+longSession.ID).Build()).AsInt64()
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexExpiry, err := client.Do(ctx, client.B().Pexpiretime().Key(playerPrefix+playerID).Build()).AsInt64()
+	if err != nil || indexExpiry < longExpiry {
+		t.Fatalf("index expires at %d before long token expiry at %d: %v", indexExpiry, longExpiry, err)
+	}
+}
+
+type sessionIndexReadHook struct {
+	valkey.Client
+	afterRead func()
+}
+
+func (c sessionIndexReadHook) Dedicated(fn func(valkey.DedicatedClient) error) error {
+	return c.Client.Dedicated(func(client valkey.DedicatedClient) error {
+		return fn(sessionIndexReadConnection{DedicatedClient: client, afterRead: c.afterRead})
+	})
+}
+
+type sessionIndexReadConnection struct {
+	valkey.DedicatedClient
+	afterRead func()
+}
+
+func (c sessionIndexReadConnection) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+	isRead := cmd.Commands()[0] == "ZRANGE"
+	result := c.DedicatedClient.Do(ctx, cmd)
+	if isRead && result.Error() == nil {
+		c.afterRead()
+	}
+	return result
+}
+
+func TestValkeySessionRepository_DeleteRetriesAfterConcurrentSave(t *testing.T) {
+	client := testutil.OpenValkey(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	const playerID = "player"
+	opts := []player.ValkeySessionOption{
+		player.WithSessionKeyPrefix("party2:test:session:" + id.New() + ":"),
+		player.WithPlayerSessionsKeyPrefix("party2:test:player:sessions:" + id.New() + ":"),
+	}
+	repo := player.NewValkeySessionRepository(client, opts...)
+	t.Cleanup(func() {
+		if err := repo.DeleteByPlayerID(context.Background(), playerID); err != nil {
+			t.Errorf("cleanup sessions: %v", err)
+		}
+	})
+	expiry := time.Now().Add(time.Hour)
+	first := coreplayer.Session{ID: "first", PlayerID: playerID, ExpiresAt: expiry}
+	second := coreplayer.Session{ID: "second", PlayerID: playerID, ExpiresAt: expiry}
+	if err := repo.Save(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	reads := 0
+	var concurrentSaveErr error
+	cleanup := player.NewValkeySessionRepository(sessionIndexReadHook{Client: client, afterRead: func() {
+		reads++
+		if reads == 1 {
+			concurrentSaveErr = repo.Save(ctx, second)
+		}
+	}}, opts...)
+	if err := cleanup.DeleteByPlayerID(ctx, playerID); err != nil {
+		t.Fatal(err)
+	}
+	if concurrentSaveErr != nil {
+		t.Fatalf("concurrent Save: %v", concurrentSaveErr)
+	}
+	if reads != 2 {
+		t.Fatalf("read index %d times, want a retry after the concurrent save", reads)
+	}
+	for _, session := range []coreplayer.Session{first, second} {
+		if _, err := repo.FindByID(ctx, session.ID); !errors.Is(err, coreplayer.ErrInvalidSession) {
+			t.Fatalf("session %q survived cleanup: %v", session.ID, err)
+		}
 	}
 }

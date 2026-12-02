@@ -15,7 +15,7 @@ const (
 	// DefaultSessionKeyPrefix is the default Valkey key prefix for player sessions.
 	DefaultSessionKeyPrefix = "party2:session:"
 
-	// DefaultPlayerSessionsKeyPrefix is the default Valkey key prefix for tracking player session IDs in a set.
+	// DefaultPlayerSessionsKeyPrefix is the default Valkey key prefix for the player session index.
 	DefaultPlayerSessionsKeyPrefix = "party2:player:sessions:"
 )
 
@@ -31,7 +31,7 @@ func WithSessionKeyPrefix(prefix string) ValkeySessionOption {
 	}
 }
 
-// WithPlayerSessionsKeyPrefix overrides the default player session set key prefix.
+// WithPlayerSessionsKeyPrefix overrides the default player session index key prefix.
 func WithPlayerSessionsKeyPrefix(prefix string) ValkeySessionOption {
 	return func(r *ValkeySessionRepository) {
 		if prefix != "" {
@@ -65,12 +65,14 @@ func NewValkeySessionRepository(client valkey.Client, opts ...ValkeySessionOptio
 	return r
 }
 
-// purgeExpiredZSet lazily purges expired session tokens from the player's Sorted Set index.
+func expiredSessionMembers(b valkey.Builder, playerKey string, now time.Time) valkey.Completed {
+	// Unix-second scores still include sessions that expire later in this second.
+	return b.Zremrangebyscore().Key(playerKey).Min("-inf").Max(fmt.Sprintf("(%d", now.Unix())).Build()
+}
+
 func (r *ValkeySessionRepository) purgeExpiredZSet(ctx context.Context, playerKey string, now time.Time) {
-	if strings.TrimSpace(playerKey) == "" {
-		return
-	}
-	cmd := r.client.B().Zremrangebyscore().Key(playerKey).Min("-inf").Max(fmt.Sprintf("%d", now.Unix())).Build()
+	cmd := expiredSessionMembers(r.client.B(), playerKey, now)
+	//lint:ignore error-swallow pruning is opportunistic and session validity uses the token's expiry
 	_ = r.client.Do(ctx, cmd).Error()
 }
 
@@ -81,14 +83,11 @@ func (r *ValkeySessionRepository) Save(ctx context.Context, session coreplayer.S
 	}
 
 	now := time.Now().UTC()
-	ttl := time.Until(session.ExpiresAt)
+	ttl := session.ExpiresAt.Sub(now)
 	if ttl <= 0 {
 		ttl = SessionDuration
 	}
-	ttlSeconds := int64(ttl.Seconds())
-	if ttlSeconds <= 0 {
-		ttlSeconds = 1
-	}
+	ttlSeconds := max(int64(ttl/time.Second), 1)
 
 	data, err := json.Marshal(session)
 	if err != nil {
@@ -98,25 +97,47 @@ func (r *ValkeySessionRepository) Save(ctx context.Context, session coreplayer.S
 	sessionKey := r.sessionKey(session.ID)
 	playerKey := r.playerSessionsKey(session.PlayerID)
 
-	setCmd := r.client.B().Set().Key(sessionKey).Value(string(data)).ExSeconds(ttlSeconds).Build()
-	if err := r.client.Do(ctx, setCmd).Error(); err != nil {
+	err = r.updateSessionIndex(ctx, playerKey, func(client valkey.DedicatedClient) ([]valkey.Completed, error) {
+		b := client.B()
+		latest, err := client.Do(ctx, b.Zrange().Key(playerKey).Min("0").Max("0").Rev().Withscores().Build()).AsZScores()
+		indexTTL := ttlSeconds
+		var commands []valkey.Completed
+		if err != nil && strings.HasPrefix(err.Error(), "WRONGTYPE") {
+			keyType, err := client.Do(ctx, b.Type().Key(playerKey).Build()).ToString()
+			if err != nil {
+				return nil, fmt.Errorf("read session index type: %w", err)
+			}
+			if keyType != "set" && keyType != "none" && keyType != "zset" {
+				return nil, fmt.Errorf("unexpected session index type %q", keyType)
+			}
+			if keyType == "set" {
+				legacyTTL, err := client.Do(ctx, b.Ttl().Key(playerKey).Build()).AsInt64()
+				if err != nil {
+					return nil, fmt.Errorf("read legacy session index expiry: %w", err)
+				}
+				if legacyTTL < 0 {
+					legacyTTL = int64(SessionDuration / time.Second)
+				}
+				// Legacy members have no individual scores. Keep them through the old index's lifetime.
+				indexTTL = max(indexTTL, legacyTTL+1)
+				commands = append(commands, b.Zunionstore().Destination(playerKey).Numkeys(1).Key(playerKey).Weights(now.Unix()+legacyTTL+1).Build())
+			}
+		} else if err != nil {
+			return nil, fmt.Errorf("read session index expiry: %w", err)
+		} else if len(latest) > 0 {
+			indexTTL = max(indexTTL, int64(latest[0].Score)-now.Unix()+1)
+		}
+		return append(commands,
+			expiredSessionMembers(b, playerKey, now),
+			b.Zadd().Key(playerKey).ScoreMember().ScoreMember(float64(session.ExpiresAt.Unix()), session.ID).Build(),
+			b.Set().Key(sessionKey).Value(string(data)).ExSeconds(ttlSeconds).Build(),
+			b.Expire().Key(playerKey).Seconds(indexTTL).Build(),
+		), nil
+	})
+	if err != nil {
+		// A partial or unconfirmed EXEC may have stored an unissued token. Its native TTL removes it.
 		return fmt.Errorf("save session to valkey: %w", err)
 	}
-
-	score := float64(session.ExpiresAt.Unix())
-	zaddCmd := r.client.B().Zadd().Key(playerKey).ScoreMember().ScoreMember(score, session.ID).Build()
-	if err := r.client.Do(ctx, zaddCmd).Error(); err != nil && strings.Contains(err.Error(), "WRONGTYPE") {
-		// Upgrade legacy Set key to Sorted Set
-		_ = r.client.Do(ctx, r.client.B().Del().Key(playerKey).Build()).Error()
-		_ = r.client.Do(ctx, r.client.B().Zadd().Key(playerKey).ScoreMember().ScoreMember(score, session.ID).Build()).Error()
-	}
-
-	// Lazily purge expired sessions from player's ZSET
-	r.purgeExpiredZSet(ctx, playerKey, now)
-
-	expireCmd := r.client.B().Expire().Key(playerKey).Seconds(ttlSeconds).Build()
-	_ = r.client.Do(ctx, expireCmd).Error()
-
 	return nil
 }
 
@@ -191,6 +212,7 @@ func (r *ValkeySessionRepository) Revoke(ctx context.Context, id string, now tim
 
 	if playerID != "" {
 		playerKey := r.playerSessionsKey(playerID)
+		//lint:ignore error-swallow the credential is already revoked and lazy pruning still removes stale references
 		_ = r.client.Do(ctx, r.client.B().Zrem().Key(playerKey).Member(id).Build()).Error()
 		r.purgeExpiredZSet(ctx, playerKey, now)
 	}
@@ -206,23 +228,79 @@ func (r *ValkeySessionRepository) DeleteByPlayerID(ctx context.Context, playerID
 	}
 
 	playerKey := r.playerSessionsKey(playerID)
-	members, err := r.client.Do(ctx, r.client.B().Zrange().Key(playerKey).Min("0").Max("-1").Build()).AsStrSlice()
-	if err != nil && strings.Contains(err.Error(), "WRONGTYPE") {
-		// Fallback in case old Set key exists
-		members, err = r.client.Do(ctx, r.client.B().Smembers().Key(playerKey).Build()).AsStrSlice()
-	}
-	if err == nil && len(members) > 0 {
+	err := r.updateSessionIndex(ctx, playerKey, func(client valkey.DedicatedClient) ([]valkey.Completed, error) {
+		b := client.B()
+		members, err := client.Do(ctx, b.Zrange().Key(playerKey).Min("0").Max("-1").Build()).AsStrSlice()
+		if err != nil && strings.HasPrefix(err.Error(), "WRONGTYPE") {
+			members, err = client.Do(ctx, b.Smembers().Key(playerKey).Build()).AsStrSlice()
+		}
+		if valkey.IsValkeyNil(err) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read session index: %w", err)
+		}
+		if len(members) == 0 {
+			return nil, nil
+		}
+		// Delete the index only in the same command that deletes its tokens.
 		keys := make([]string, 0, len(members)+1)
-		for _, m := range members {
-			keys = append(keys, r.sessionKey(m))
+		for _, member := range members {
+			keys = append(keys, r.sessionKey(member))
 		}
 		keys = append(keys, playerKey)
-		_ = r.client.Do(ctx, r.client.B().Del().Key(keys...).Build()).Error()
-	} else {
-		_ = r.client.Do(ctx, r.client.B().Del().Key(playerKey).Build()).Error()
+		return []valkey.Completed{b.Del().Key(keys...).Build()}, nil
+	})
+	if err != nil {
+		return fmt.Errorf("delete player sessions from valkey: %w", err)
 	}
-
 	return nil
+}
+
+// updateSessionIndex retries when the player index changes between the read and EXEC.
+func (r *ValkeySessionRepository) updateSessionIndex(ctx context.Context, playerKey string, prepare func(valkey.DedicatedClient) ([]valkey.Completed, error)) error {
+	return r.client.Dedicated(func(client valkey.DedicatedClient) error {
+		b := client.B()
+		for range 8 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := client.Do(ctx, b.Watch().Key(playerKey).Build()).Error(); err != nil {
+				client.Close()
+				return err
+			}
+			commands, err := prepare(client)
+			if err != nil || len(commands) == 0 {
+				if unwatchErr := client.Do(ctx, b.Unwatch().Build()).Error(); unwatchErr != nil {
+					client.Close()
+				}
+				return err
+			}
+			transaction := append([]valkey.Completed{b.Multi().Build()}, commands...)
+			results := client.DoMulti(ctx, append(transaction, b.Exec().Build())...)
+			for _, result := range results[:len(results)-1] {
+				if err := result.Error(); err != nil {
+					client.Close()
+					return err
+				}
+			}
+			committed, err := results[len(results)-1].ToArray()
+			if valkey.IsValkeyNil(err) {
+				continue
+			}
+			if err != nil {
+				client.Close()
+				return err
+			}
+			for _, result := range committed {
+				if err := result.Error(); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		return fmt.Errorf("session index changed concurrently; retry operation")
+	})
 }
 
 func (r *ValkeySessionRepository) sessionKey(id string) string {
