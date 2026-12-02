@@ -217,17 +217,7 @@ func (f *casinoSceneFixture) readActivities(ctx context.Context, owner, actor st
 	if err != nil {
 		return nil, err
 	}
-	a := playercontext.Activity{Kind: "casino", ID: v.Room.ID, Role: c.Role, Phase: string(v.Room.Status), Round: v.Room.Round, Actions: []string{"casino_room_leave", "place_say"}, Pace: time.Duration(v.Room.Speed) * time.Second}
-	if v.Room.Round == 0 && c.Role != "spectator" {
-		a.Actions = append(a.Actions, "casino_room_invite")
-	}
-	if c.CanStart {
-		a.Actions = append(a.Actions, "casino_room_start", "casino_room_kick")
-	}
-	if len(c.Actions) > 0 {
-		a.Actions = append(a.Actions, "casino_room_action")
-	}
-	return []playercontext.Activity{a}, nil
+	return []playercontext.Activity{CasinoRoomActivity(v, c)}, nil
 }
 
 func (f *casinoSceneFixture) room(id string, game casino.GameType, actor bool) {

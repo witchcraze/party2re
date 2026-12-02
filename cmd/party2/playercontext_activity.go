@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -225,20 +226,7 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 		if err != nil {
 			return nil, err
 		}
-		// Room commands wait the room speed ($act_time = $speed, _casino.cgi:57,114).
-		// Plain speech goes to the room log; rooms register no ＠ささやき (_casino.cgi:10-33).
-		a := playercontext.Activity{Kind: "casino", ID: view.Room.ID, Phase: string(view.Room.Status), Round: view.Room.Round, Role: controls.Role, Actions: []string{"casino_room_leave", "place_say"}, Pace: time.Duration(view.Room.Speed) * time.Second}
-		if controls.CanStart {
-			a.Actions = append(a.Actions, "casino_room_start", "casino_room_kick")
-		}
-		// Members, not spectators, may invite before the game (_casino.cgi:11-27).
-		if view.Room.Round == 0 && controls.Role != "spectator" {
-			a.Actions = append(a.Actions, "casino_room_invite")
-		}
-		if len(controls.Actions) > 0 {
-			a.Actions = append(a.Actions, "casino_room_action")
-		}
-		facts = append(facts, a)
+		facts = append(facts, http.CasinoRoomActivity(view, controls))
 	}
 	return facts, nil
 }
