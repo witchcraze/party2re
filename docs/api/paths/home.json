@@ -1,7 +1,6 @@
 {
   "/homes/{id}": {
     "get": {
-      "description": "Without visitor_id, returns only whitelisted public fields. A supplied visitor_id requires its owner session and is verified again by Home; it cannot authorize private fields by itself. Anonymous reads are supported. Supplying visitor_id requires Bearer authentication and visitor character ownership.",
       "operationId": "getHomeView",
       "parameters": [
         {
@@ -12,16 +11,6 @@
           "schema": {
             "type": "string"
           }
-        },
-        {
-          "description": "Authenticated viewer character. Omit for anonymous public projection.",
-          "in": "query",
-          "name": "visitor_id",
-          "required": false,
-          "schema": {
-            "maxLength": 128,
-            "type": "string"
-          }
         }
       ],
       "responses": {
@@ -29,41 +18,34 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/HomeView"
+                "additionalProperties": false,
+                "properties": {
+                  "home": {
+                    "$ref": "#/components/schemas/HomeSettings"
+                  },
+                  "is_owner": {
+                    "const": false
+                  },
+                  "owner": {
+                    "$ref": "#/components/schemas/HomeOwner"
+                  },
+                  "resident_pets": {
+                    "items": {
+                      "$ref": "#/components/schemas/HomePet"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "owner",
+                  "home",
+                  "is_owner"
+                ],
+                "type": "object"
               }
             }
           },
-          "description": "Home view data"
-        },
-        "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
-          "description": "Bad request - invalid input or JSON syntax"
-        },
-        "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
-          "description": "Viewer session required"
-        },
-        "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
-          "description": "Viewer is not owned"
+          "description": "Public Home view"
         },
         "404": {
           "content": {
@@ -96,13 +78,8 @@
           "$ref": "#/components/responses/ServiceUnavailable"
         }
       },
-      "security": [
-        {},
-        {
-          "BearerAuth": []
-        }
-      ],
-      "summary": "Get public or authenticated owned home view",
+      "security": [],
+      "summary": "Get the public Home view",
       "tags": [
         "Homes"
       ]

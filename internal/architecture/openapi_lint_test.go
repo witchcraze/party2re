@@ -297,8 +297,8 @@ func TestOpenAPISecurityMatchesHandlers(t *testing.T) {
 		if scheme != "" {
 			want = append(want, map[string]any{scheme: []any{}})
 		}
-		// These handlers also have an explicit anonymous read path.
-		if route.HandlerName == "handleGetHomeView" || route.HandlerName == "handleGetReplay" {
+		// Replay also has an explicit anonymous read path.
+		if route.HandlerName == "handleGetReplay" {
 			want = append([]any{map[string]any{}}, want...)
 		}
 		op := spec.Paths[route.Path][strings.ToLower(route.Method)].(map[string]any)
