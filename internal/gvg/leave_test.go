@@ -62,6 +62,12 @@ func newMockExitClaimRepo() *mockExitClaimRepo {
 	return &mockExitClaimRepo{claims: make(map[string]gvg.ExitClaimState)}
 }
 
+func (r *mockExitClaimRepo) FindRoomExitClaim(_ context.Context, roomID, charID, joinID string) (gvg.ExitClaimState, error) {
+	claim, found := r.claims[roomID+":"+charID+":"+joinID]
+	claim.AlreadyClaimed = found
+	return claim, nil
+}
+
 func (r *mockExitClaimRepo) ClaimRoomExitForUpdate(_ context.Context, roomID, charID, joinID string) (gvg.ExitClaimState, error) {
 	key := roomID + ":" + charID + ":" + joinID
 	if st, ok := r.claims[key]; ok {
@@ -147,6 +153,106 @@ func setupTwoGuildRoom(t *testing.T, targetWins int, engine gvg.BattleEngine, op
 		t.Fatal(err)
 	}
 	return svc, roomRepo, chars, standings, detail.Room.ID
+}
+
+func TestRecruitingMutationsRecoverCommittedDeparture(t *testing.T) {
+	for _, tc := range []struct {
+		name, leader string
+		members, gp  int
+	}{
+		{"join", "c2", 2, 1},
+		{"start", "c2", 2, 2},
+		{"leave", "c3", 1, 0},
+		{"last member", "", 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			claims := newMockExitClaimRepo()
+			svc, rooms, _, _, roomID := setupTwoGuildRoom(t, 1, &mockBattleEngine{},
+				gvg.WithPostBattleSettler(&stubPostBattleSettler{}), gvg.WithExitClaimRepository(claims))
+			if tc.name == "join" || tc.name == "last member" {
+				if _, err := svc.LeaveRoom(ctx, "c3", roomID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.name == "last member" {
+				if _, err := svc.LeaveRoom(ctx, "c2", roomID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			detail, err := rooms.GetRoom(ctx, roomID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := claims.ClaimRoomExitForUpdate(ctx, roomID, "c1", detail.Members[0].JoinID); err != nil {
+				t.Fatal(err)
+			}
+
+			switch tc.name {
+			case "join", "last member":
+				_, err = svc.JoinRoom(ctx, "c3", roomID, "")
+			case "start":
+				_, err = svc.StartMatch(ctx, "c2", roomID)
+			case "leave":
+				_, err = svc.LeaveRoom(ctx, "c2", roomID)
+			}
+			if _, mapErr := rooms.GetCharacterRoom(ctx, "c1"); !errors.Is(mapErr, gvg.ErrRoomNotFound) {
+				t.Fatalf("departed leader still mapped: %v", mapErr)
+			}
+			if tc.members == 0 {
+				if !errors.Is(err, gvg.ErrRoomNotFound) {
+					t.Fatalf("join after the last departure = %v", err)
+				}
+				if _, err := rooms.GetRoom(ctx, roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
+					t.Fatalf("room survived the last departure: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Starting the room also checks that the previous claim for c3 cannot remove the new join.
+			if tc.name == "join" {
+				if _, err := svc.StartMatch(ctx, "c2", roomID); err != nil {
+					t.Fatalf("earlier claim affected the later join: %v", err)
+				}
+			}
+			actual, err := rooms.GetRoom(ctx, roomID)
+			if err != nil || actual.Room.LeaderCharacterID != tc.leader || len(actual.Members) != tc.members || actual.Room.PrizePool != tc.gp {
+				t.Fatalf("room after recovery: %+v err=%v", actual, err)
+			}
+		})
+	}
+}
+
+func TestAdvanceRoundRecoversAnUnpublishedRoundWithACommittedDeparture(t *testing.T) {
+	ctx := t.Context()
+	claims := newMockExitClaimRepo()
+	engine := &mockBattleEngine{outcome: corebattle.OutcomeWin}
+	svc, rooms, _, _, roomID := setupTwoGuildRoom(t, 3, engine,
+		gvg.WithPostBattleSettler(&stubPostBattleSettler{}), gvg.WithExitClaimRepository(claims))
+	beforeRound, err := svc.StartMatch(ctx, "c1", roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AdvanceRound(ctx, "c1", roomID, 1); err != nil {
+		t.Fatal(err)
+	}
+	// Earlier versions could commit a round with an already-settled member and leave both publications pending.
+	if err := rooms.SaveRoom(ctx, beforeRound.Room, beforeRound.Members); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := claims.ClaimRoomExitForUpdate(ctx, roomID, "c1", beforeRound.Members[0].JoinID); err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := svc.AdvanceRound(ctx, "c2", roomID, 1)
+	if err != nil || replayed.Round != 2 || engine.calls != 1 {
+		t.Fatalf("replay: round=%d calls=%d err=%v", replayed.Round, engine.calls, err)
+	}
+	detail, err := rooms.GetRoom(ctx, roomID)
+	if err != nil || detail.Room.Round != 2 || detail.Room.LeaderCharacterID != "c2" || len(detail.Members) != 2 {
+		t.Fatalf("recovered room: %+v err=%v", detail, err)
+	}
 }
 
 func TestLeaveRoom_PreStartLeaderHandoverAndUnclampedGP(t *testing.T) {

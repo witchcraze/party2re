@@ -2,10 +2,24 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 
 	"github.com/witchcraze/party2re/internal/gvg"
 )
+
+// FindRoomExitClaim reads the committed settlement for this exact room enrollment.
+func (r *GvGRepository) FindRoomExitClaim(ctx context.Context, roomID, characterID, joinID string) (gvg.ExitClaimState, error) {
+	var claim gvg.ExitClaimState
+	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT delivery_done FROM gvg_exit_claims WHERE room_id = ? AND character_id = ? AND join_id = ?
+	`, roomID, characterID, joinID).Scan(&claim.DeliveryDone)
+	if errors.Is(err, sql.ErrNoRows) {
+		return claim, nil
+	}
+	claim.AlreadyClaimed = err == nil
+	return claim, err
+}
 
 // ClaimRoomExitForUpdate locks and records a character's per-join GvG exit claim within the active transaction.
 // Transaction: joins ambient RunInTx

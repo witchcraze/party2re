@@ -65,6 +65,7 @@ type ExitClaimState struct {
 
 // ExitClaimRepository records durable per-join GvG exit claims for retry safety.
 type ExitClaimRepository interface {
+	FindRoomExitClaim(ctx context.Context, roomID, characterID, joinID string) (ExitClaimState, error)
 	ClaimRoomExitForUpdate(ctx context.Context, roomID, characterID, joinID string) (ExitClaimState, error)
 	MarkExitDeliveryDone(ctx context.Context, roomID, characterID, joinID string) error
 }
@@ -338,6 +339,12 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 
 		if detail.Room.Status != StatusRecruiting {
 			return ErrRoomNotRecruiting
+		}
+		if err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
+			return err
+		}
+		if len(detail.Members) == 0 {
+			return ErrRoomNotFound
 		}
 		if len(detail.Members) >= detail.Room.MaxMembers {
 			return ErrRoomFull

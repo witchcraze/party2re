@@ -18,6 +18,14 @@ func (s *Service) StartMatch(ctx context.Context, leaderID string, roomID string
 		if err != nil {
 			return err
 		}
+		if detail.Room.Status == StatusRecruiting && detail.Room.Round == 0 {
+			if err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
+				return err
+			}
+			if len(detail.Members) == 0 {
+				return ErrRoomNotFound
+			}
+		}
 		if detail.Room.LeaderCharacterID != leaderID {
 			return ErrNotRoomLeader
 		}
@@ -66,26 +74,40 @@ func (s *Service) AdvanceRound(ctx context.Context, leaderID string, roomID stri
 		if err != nil {
 			return err
 		}
-		if detail.Room.LeaderCharacterID != leaderID {
-			return ErrNotRoomLeader
-		}
 		committed, found, err := s.standings.FindRoundTransition(lockedCtx, roomID)
 		if err != nil {
 			return err
 		}
+		pending := found && hasPendingRoundPublication(detail, committed)
+		if pending {
+			// Restore the earlier committed roster before applying its departures.
+			if expectedRound != committed.ResolvedRound &&
+				(committed.Result.MatchCompleted || expectedRound != committed.Detail.Room.Round) {
+				if detail.Room.LeaderCharacterID != leaderID {
+					return ErrNotRoomLeader
+				}
+				return ErrRoundMismatch
+			}
+			if _, member := findMember(detail.Members, leaderID); !member {
+				return ErrNotRoomLeader
+			}
+			if err := s.repo.SaveRoom(lockedCtx, committed.Detail.Room, committed.Detail.Members); err != nil {
+				return err
+			}
+			detail = committed.Detail
+		}
+		if err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
+			return err
+		}
+		if len(detail.Members) == 0 {
+			return ErrRoomNotFound
+		}
+		if detail.Room.LeaderCharacterID != leaderID {
+			return ErrNotRoomLeader
+		}
 		if found {
 			if expectedRound < committed.ResolvedRound {
 				return ErrRoundMismatch
-			}
-			pending := hasPendingRoundPublication(detail, committed)
-			if pending {
-				if expectedRound != committed.ResolvedRound &&
-					(committed.Result.MatchCompleted || expectedRound != committed.Detail.Room.Round) {
-					return ErrRoundMismatch
-				}
-				if err := s.repo.SaveRoom(lockedCtx, committed.Detail.Room, committed.Detail.Members); err != nil {
-					return err
-				}
 			}
 			if expectedRound == committed.ResolvedRound {
 				result = committed.Result

@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/tavern"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 type testDetRNG struct{ gen random.Generator }
@@ -545,7 +546,11 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, gid := range []string{g1.ID, g3.ID} {
+	g4, c4, err := database.CreateTestGuildWithLeader(ctx, db, fmt.Sprintf("GvGRec4_%s", id.New()[:8]), 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, gid := range []string{g1.ID, g3.ID, g4.ID} {
 		if _, err := db.ExecContext(ctx, "UPDATE guilds SET color = '#FF3333' WHERE id = ?", gid); err != nil {
 			t.Fatal(err)
 		}
@@ -561,14 +566,16 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 				RemainingHP: map[string]int{c1.ID: 25, c2.ID: 15},
 				RemainingMP: map[string]int{c1.ID: 6, c2.ID: 3},
 			},
+			{RemainingHP: map[string]int{c2.ID: 20, c4.ID: 0}},
 		},
 	}
+	claimRepo := &faultExitClaimRepo{ExitClaimRepository: gvgRepo}
 	svc, err := gvg.NewService(
 		roomRepo, gvgRepo, guildRepo, charRepo, engine,
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
-		gvg.WithExitClaimRepository(gvgRepo),
+		gvg.WithExitClaimRepository(claimRepo),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -581,7 +588,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 			if err := baseRooms.DeleteRoom(cleanupCtx, rid); err != nil {
 				t.Errorf("cleanup DeleteRoom %s: %v", rid, err)
 			}
-			for _, cid := range []string{c1.ID, c2.ID, c3.ID} {
+			for _, cid := range []string{c1.ID, c2.ID, c3.ID, c4.ID} {
 				if err := baseRooms.DeleteCharacterRoom(cleanupCtx, cid, rid); err != nil {
 					t.Errorf("cleanup DeleteCharacterRoom (%s, %s): %v", cid, rid, err)
 				}
@@ -625,6 +632,9 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	}
 	roomIDs = append(roomIDs, room2.Room.ID)
 
+	if _, err := svc.JoinRoom(ctx, c4.ID, room1.Room.ID, ""); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.StartMatch(ctx, c1.ID, room1.Room.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -636,6 +646,12 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	roomRepo.failSave.Store(true)
 	if _, err := svc.LeaveRoom(ctx, c1.ID, room1.Room.ID); !errors.Is(err, roomRepo.saveErr) {
 		t.Fatalf("c1 LeaveRoom expected SaveRoom failure, got %v", err)
+	}
+	if _, err := svc.AdvanceRound(ctx, c1.ID, room1.Room.ID, 2); !errors.Is(err, roomRepo.saveErr) {
+		t.Fatalf("AdvanceRound expected departure publication failure, got %v", err)
+	}
+	if calls := engine.calls.Load(); calls != 1 {
+		t.Fatalf("battle ran before departure was published: got %d calls, want 1", calls)
 	}
 	roomRepo.failSave.Store(false)
 
@@ -650,34 +666,67 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		t.Fatalf("CreateRoom during partial leave = %v, want ErrAlreadyInRoom", err)
 	}
 
-	// Retry c1 LeaveRoom, injecting a DeleteCharacterRoom failure after SaveRoom succeeds.
-	roomRepo.failDeleteChar.Store(true)
-	if _, err := svc.LeaveRoom(ctx, c1.ID, room1.Room.ID); !errors.Is(err, roomRepo.deleteCharRoomErr) {
-		t.Fatalf("c1 LeaveRoom expected DeleteCharacterRoom failure, got %v", err)
+	claimReadErr := errors.New("exit claim lookup failed")
+	claimRepo.findErr = claimReadErr
+	if _, err := svc.AdvanceRound(ctx, c1.ID, room1.Room.ID, 2); !errors.Is(err, claimReadErr) {
+		t.Fatalf("AdvanceRound expected exit claim lookup failure, got %v", err)
 	}
-	roomRepo.failDeleteChar.Store(false)
+	claimRepo.findErr = nil
+	transition, found, err := gvgRepo.FindRoundTransition(ctx, room1.Room.ID)
+	if err != nil || !found || transition.ResolvedRound != 1 || engine.calls.Load() != 1 {
+		t.Fatalf("failed recovery advanced the round: round=%d found=%v calls=%d err=%v", transition.ResolvedRound, found, engine.calls.Load(), err)
+	}
+
+	// The departure is still unpublished. Old and new leader requests race to recover it.
+	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, _ int) error {
+		if worker%2 == 0 {
+			if _, err := svc.AdvanceRound(ctx, c1.ID, room1.Room.ID, 2); !errors.Is(err, gvg.ErrNotRoomLeader) {
+				return fmt.Errorf("old leader advance: %v, want ErrNotRoomLeader", err)
+			}
+			return nil
+		}
+		result, err := svc.AdvanceRound(ctx, c2.ID, room1.Room.ID, 2)
+		if err != nil || result.Round != 3 {
+			return fmt.Errorf("new leader advance: resulting round=%d, err=%v", result.Round, err)
+		}
+		return nil
+	})
+	if stress.Successes != stress.TotalOps || len(engine.requests) != 2 {
+		t.Fatalf("departure recovery stress: %+v, battle calls=%d", stress, len(engine.requests))
+	}
+	secondBattle := engine.requests[1]
+	if len(secondBattle.Allies) != 1 || secondBattle.Allies[0].ID != c2.ID || len(secondBattle.Enemies) != 1 || secondBattle.Enemies[0].ID != c4.ID {
+		t.Fatalf("round 2 selected a stale roster: %+v", secondBattle)
+	}
+	transition, found, err = gvgRepo.FindRoundTransition(ctx, room1.Room.ID)
+	if err != nil || !found || transition.ResolvedRound != 2 || len(transition.Detail.Members) != 2 ||
+		transition.Detail.Members[0].CharacterID != c2.ID || transition.Detail.Members[1].CharacterID != c4.ID {
+		t.Fatalf("round 2 SQL roster: %+v found=%v err=%v", transition, found, err)
+	}
+	for guildID, want := range map[string]int64{g1.ID: 0, g2.ID: gvg.RoundWinGP, g4.ID: 0} {
+		g, _, err := guildRepo.GetGuild(ctx, guildID)
+		if err != nil || g.Points != want {
+			t.Fatalf("guild %s: GP=%d want=%d err=%v", guildID, g.Points, want, err)
+		}
+	}
 
 	afterSave, err := svc.GetRoom(ctx, room1.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(afterSave.Members) != 1 || afterSave.Members[0].CharacterID != c2.ID || afterSave.Room.LeaderCharacterID != c2.ID {
+	if len(afterSave.Members) != 2 || !afterSave.Members[0].IsLeader || afterSave.Room.LeaderCharacterID != c2.ID {
 		t.Fatalf("room1 leader transfer / removal mismatch: %+v", afterSave)
 	}
 
-	// Retry c1 LeaveRoom after roster removal -> clears mapping without repeating exit effects.
-	if _, err := svc.LeaveRoom(ctx, c1.ID, room1.Room.ID); err != nil {
-		t.Fatalf("c1 LeaveRoom mapping retry failed: %v", err)
-	}
 	if _, err := baseRooms.GetCharacterRoom(ctx, c1.ID); !errors.Is(err, gvg.ErrRoomNotFound) {
-		t.Fatalf("c1 mapping should be deleted after retry, got %v", err)
+		t.Fatalf("c1 mapping should be deleted after recovery, got %v", err)
 	}
 	updatedC1, err := charRepo.FindByID(ctx, c1.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updatedC1.Tired != 7 {
-		t.Fatalf("c1 Tired = %d, want 7 (round 2 exit applied once)", updatedC1.Tired)
+	if updatedC1.Tired != 7 || updatedC1.Stats.MP != 6 {
+		t.Fatalf("c1 after round 2: fatigue=%d MP=%d, want 7 and 6 from a single exit", updatedC1.Tired, updatedC1.Stats.MP)
 	}
 
 	// c1 joins room2; a stale LeaveRoom or DeleteCharacterRoom for room1 must not delete room2's mapping.
@@ -695,6 +744,9 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	}
 
 	// 3. Last member c2 leaves room1: fail DeleteRoom first, then fail DeleteCharacterRoom after DeleteRoom.
+	if _, err := svc.LeaveRoom(ctx, c4.ID, room1.Room.ID); err != nil {
+		t.Fatal(err)
+	}
 	roomRepo.failDeleteRoom.Store(true)
 	if _, err := svc.LeaveRoom(ctx, c2.ID, room1.Room.ID); !errors.Is(err, roomRepo.deleteRoomErr) {
 		t.Fatalf("c2 LeaveRoom expected DeleteRoom failure, got %v", err)
@@ -724,8 +776,8 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updatedC2.Tired != 7 {
-		t.Fatalf("c2 Tired = %d, want 7 (round 2 exit applied once)", updatedC2.Tired)
+	if updatedC2.Tired != 10 {
+		t.Fatalf("c2 Tired = %d, want 10 (round 3 exit applied once)", updatedC2.Tired)
 	}
 	if _, err := svc.JoinRoom(ctx, c2.ID, room2.Room.ID, ""); err != nil {
 		t.Fatalf("c2 JoinRoom(room2) failed: %v", err)
@@ -740,8 +792,16 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 
 type faultExitClaimRepo struct {
 	gvg.ExitClaimRepository
+	findErr      error
 	failMarkDone atomic.Bool
 	markDoneErr  error
+}
+
+func (r *faultExitClaimRepo) FindRoomExitClaim(ctx context.Context, roomID, characterID, joinID string) (gvg.ExitClaimState, error) {
+	if r.findErr != nil {
+		return gvg.ExitClaimState{}, r.findErr
+	}
+	return r.ExitClaimRepository.FindRoomExitClaim(ctx, roomID, characterID, joinID)
 }
 
 func (r *faultExitClaimRepo) MarkExitDeliveryDone(ctx context.Context, roomID, characterID, joinID string) error {
@@ -769,6 +829,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	}
 	roomRepo := &faultIntegrationRoomRepo{
 		RoomRepository:    baseRooms,
+		saveErr:           errors.New("valkey save failure"),
 		deleteCharRoomErr: errors.New("valkey delete character room failure"),
 	}
 	gvgRepo, err := database.NewGvGRepository(db)
@@ -1003,10 +1064,16 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		t.Fatalf("expected 0 exit claims after rollback, got %d", claimCount)
 	}
 
-	// Retry c1 with Valkey DeleteCharacterRoom failure, then final retry -> single charge, heal, and meal increment.
+	// The retry commits delivery but leaves the roster stale. An advance must recover it
+	// before proceeding, and a failing reverse-mapping write still aborts the advance.
+	roomRepo.failSave.Store(true)
+	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); !errors.Is(err, roomRepo.saveErr) {
+		t.Fatalf("c1 LeaveRoom expected roster publication failure, got %v", err)
+	}
+	roomRepo.failSave.Store(false)
 	roomRepo.failDeleteChar.Store(true)
-	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); !errors.Is(err, roomRepo.deleteCharRoomErr) {
-		t.Fatalf("c1 LeaveRoom expected Valkey failure, got %v", err)
+	if _, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID, 1); !errors.Is(err, roomRepo.deleteCharRoomErr) {
+		t.Fatalf("AdvanceRound expected reverse-mapping failure, got %v", err)
 	}
 	roomRepo.failDeleteChar.Store(false)
 	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); err != nil {
