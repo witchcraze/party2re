@@ -65,9 +65,17 @@ func (s *Service) CaptureScreenshot(
 		return Photo{}, ErrCharacterNotFound
 	}
 	normalized := normalizeCapture(capture)
+	willPublish := !IsNGScreenshot(normalized)
 
 	var saved Photo
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
+		// Rank 0 shared feed lock precedes Rank 2 character lock per lock hierarchy rules.
+		if willPublish {
+			if err := s.contests.LockScreenshotFeedForUpdate(txCtx); err != nil {
+				return err
+			}
+		}
+
 		if _, err := s.characters.FindByIDForUpdate(txCtx, characterID); err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
 				return ErrCharacterNotFound
@@ -95,7 +103,7 @@ func (s *Service) CaptureScreenshot(
 			return err
 		}
 
-		if !IsNGScreenshot(normalized) {
+		if willPublish {
 			feedEntry := ScreenshotFeedEntry{
 				ID:        id.New(),
 				Capture:   normalized,

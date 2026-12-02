@@ -25,7 +25,7 @@ import (
 
 func contestIntegrationDB(t *testing.T) (*sql.DB, *database.ContestRepository, *database.CharacterRepository, database.TransactionProvider) {
 	t.Helper()
-	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_photos", "screenshot_feed", "contest_rounds", "contest_entries", "contest_votes", "contest_legends"}...)
+	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_photos", "screenshot_feed", "screenshot_feed_lock", "contest_rounds", "contest_entries", "contest_votes", "contest_legends"}...)
 	contestRepo, err := database.NewContestRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -1527,5 +1527,69 @@ func TestCaptureScreenshot_DatabaseConcurrencyAndFeedCap(t *testing.T) {
 	}
 	if feed.Total != contest.MaxScreenshotFeedEntries || feed.Items[0].Capture.Title != fmt.Sprintf("Feed-%d", contest.MaxScreenshotFeedEntries-1) {
 		t.Fatalf("expected feed capped at %d newest-first, got total=%d first=%+v", contest.MaxScreenshotFeedEntries, feed.Total, feed.Items[0])
+	}
+}
+
+func TestCaptureScreenshot_MultiCharacterFeedCapConcurrency_DatabaseIntegration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+
+	svc, err := contest.NewService(
+		charRepo,
+		contestRepo,
+		contest.WithTransactionProvider(txProvider),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Pre-fill just below the 999 cap so every concurrent capture crosses the pruning threshold.
+	const prefill = contest.MaxScreenshotFeedEntries - 4
+	for i := 0; i < prefill; i++ {
+		if err := contestRepo.AppendScreenshotFeed(ctx, contest.ScreenshotFeedEntry{
+			ID:      id.New(),
+			Capture: contest.ScreenshotCapture{Title: fmt.Sprintf("Seed-%d", i)},
+		}, contest.MaxScreenshotFeedEntries); err != nil {
+			t.Fatalf("seed feed %d failed: %v", i, err)
+		}
+	}
+
+	cfg := testutil.GetStressConfig()
+	chars := make([]corecharacter.Character, cfg.Workers)
+	for i := range chars {
+		c, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("MultiSnap-%d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		chars[i] = c
+	}
+
+	res := testutil.RunConcurrentStressTest(t, cfg, func(worker, op int) error {
+		_, err := svc.CaptureScreenshot(ctx, chars[worker].ID, contest.ScreenshotCapture{
+			Title: fmt.Sprintf("Multi-%d-%d", worker, op),
+		})
+		return err
+	})
+	if res.Deadlocks > 0 || res.Failures > 0 || res.Successes != res.TotalOps {
+		t.Fatalf("unexpected concurrency result: %+v", res)
+	}
+
+	for i, c := range chars {
+		photos, err := svc.ListPhotos(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(photos) != cfg.OpsPerWorker {
+			t.Fatalf("character %d expected %d photos, got %d", i, cfg.OpsPerWorker, len(photos))
+		}
+	}
+
+	feed, err := svc.ListScreenshotFeed(ctx, 1, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if feed.Total != contest.MaxScreenshotFeedEntries {
+		t.Fatalf("expected public feed capped at %d after multi-character concurrent captures, got %d", contest.MaxScreenshotFeedEntries, feed.Total)
 	}
 }

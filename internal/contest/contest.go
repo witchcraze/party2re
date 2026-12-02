@@ -281,6 +281,7 @@ type ContestLegendRepository interface {
 
 // ScreenshotFeedRepository defines public screenshot feed persistence.
 type ScreenshotFeedRepository interface {
+	LockScreenshotFeedForUpdate(ctx context.Context) error
 	AppendScreenshotFeed(ctx context.Context, entry ScreenshotFeedEntry, maxEntries int) error
 	ListScreenshotFeed(ctx context.Context, limit, offset int) ([]ScreenshotFeedEntry, int, error)
 }

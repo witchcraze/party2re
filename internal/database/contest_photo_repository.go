@@ -148,6 +148,27 @@ func (r *ContestRepository) scanPhoto(row interface{ Scan(...any) error }) (cont
 
 // Public Screenshot Feed
 
+// LockScreenshotFeedForUpdate acquires an exclusive Rank-0 lock on screenshot_feed_lock
+// so concurrent captures across different characters serialize before inserting and pruning.
+func (r *ContestRepository) LockScreenshotFeedForUpdate(ctx context.Context) error {
+	exec := ExecutorFromContext(ctx, r.db)
+	var lockID int
+	err := exec.QueryRowContext(ctx, `SELECT id FROM screenshot_feed_lock WHERE id = 1 FOR UPDATE`).Scan(&lockID)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if _, err := exec.ExecContext(ctx, `
+		INSERT INTO screenshot_feed_lock (id) VALUES (1)
+		ON DUPLICATE KEY UPDATE id = id
+	`); err != nil {
+		return err
+	}
+	return exec.QueryRowContext(ctx, `SELECT id FROM screenshot_feed_lock WHERE id = 1 FOR UPDATE`).Scan(&lockID)
+}
+
 func (r *ContestRepository) AppendScreenshotFeed(ctx context.Context, entry contest.ScreenshotFeedEntry, maxEntries int) error {
 	if entry.ID == "" {
 		entry.ID = id.New()
@@ -159,29 +180,40 @@ func (r *ContestRepository) AppendScreenshotFeed(ctx context.Context, entry cont
 	if err != nil {
 		return err
 	}
-	exec := ExecutorFromContext(ctx, r.db)
-	if _, err := exec.ExecContext(ctx, `
-		INSERT INTO screenshot_feed (id, capture_json, created_at)
-		VALUES (?, ?, ?)
-	`, entry.ID, captureJSON, entry.CreatedAt); err != nil {
-		return err
-	}
-	if maxEntries > 0 {
-		if _, err := exec.ExecContext(ctx, `
-			DELETE FROM screenshot_feed
-			WHERE seq <= (
-				SELECT cutoff FROM (
-					SELECT seq AS cutoff
-					FROM screenshot_feed
-					ORDER BY seq DESC
-					LIMIT 1 OFFSET ?
-				) AS t
-			)
-		`, maxEntries); err != nil {
+	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
+		if err := r.LockScreenshotFeedForUpdate(txCtx); err != nil {
 			return err
 		}
-	}
-	return nil
+		exec := ExecutorFromContext(txCtx, r.db)
+		if _, err := exec.ExecContext(txCtx, `
+			INSERT INTO screenshot_feed (id, capture_json, created_at)
+			VALUES (?, ?, ?)
+		`, entry.ID, captureJSON, entry.CreatedAt); err != nil {
+			return err
+		}
+		if maxEntries > 0 {
+			var cutoff uint64
+			err := exec.QueryRowContext(txCtx, `
+				SELECT seq
+				FROM screenshot_feed
+				ORDER BY seq DESC
+				LIMIT 1 OFFSET ?
+			`, maxEntries).Scan(&cutoff)
+			if err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return nil
+				}
+				return err
+			}
+			if _, err := exec.ExecContext(txCtx, `
+				DELETE FROM screenshot_feed
+				WHERE seq <= ?
+			`, cutoff); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (r *ContestRepository) ListScreenshotFeed(ctx context.Context, limit, offset int) ([]contest.ScreenshotFeedEntry, int, error) {

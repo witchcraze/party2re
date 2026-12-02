@@ -169,6 +169,10 @@ func (m *mockContestRepo) DeletePhoto(ctx context.Context, id string) error {
 	return nil
 }
 
+func (m *mockContestRepo) LockScreenshotFeedForUpdate(context.Context) error {
+	return nil
+}
+
 func (m *mockContestRepo) AppendScreenshotFeed(_ context.Context, entry contest.ScreenshotFeedEntry, maxEntries int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
