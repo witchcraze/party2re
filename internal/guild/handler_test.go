@@ -2,6 +2,9 @@ package guild_test
 
 import (
 	"context"
+	"errors"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,23 +13,46 @@ import (
 )
 
 type mockScheduler struct {
-	scheduledActions []struct {
-		ID         string
-		ActionType string
-		ActorID    string
-		Params     map[string]string
-		ExecuteAt  time.Time
-	}
+	scheduledActions []core_scheduling.ScheduledAction
+	requeuedActions  []core_scheduling.ScheduledAction
+	scheduleErr      error
+	findErr          error
+	requeueErr       error
 }
 
-func (m *mockScheduler) ScheduleWithID(ctx context.Context, id, actionType, actorID string, params map[string]string, executeAt time.Time) error {
-	m.scheduledActions = append(m.scheduledActions, struct {
-		ID         string
-		ActionType string
-		ActorID    string
-		Params     map[string]string
-		ExecuteAt  time.Time
-	}{id, actionType, actorID, params, executeAt})
+func (m *mockScheduler) ScheduleWithID(_ context.Context, id, actionType, actorID string, params map[string]string, executeAt time.Time) error {
+	if m.scheduleErr != nil {
+		return m.scheduleErr
+	}
+	m.scheduledActions = append(m.scheduledActions, core_scheduling.ScheduledAction{
+		ID:         id,
+		ActionType: actionType,
+		ActorID:    actorID,
+		Params:     params,
+		ExecuteAt:  executeAt,
+		State:      core_scheduling.StatePending,
+	})
+	return nil
+}
+
+func (m *mockScheduler) FindPendingByActorID(_ context.Context, actorID string) ([]core_scheduling.ScheduledAction, error) {
+	if m.findErr != nil {
+		return nil, m.findErr
+	}
+	var out []core_scheduling.ScheduledAction
+	for _, a := range m.scheduledActions {
+		if a.ActorID == actorID && (a.State == core_scheduling.StatePending || a.State == core_scheduling.StateProcessing) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+func (m *mockScheduler) RequeuePending(_ context.Context, action core_scheduling.ScheduledAction) error {
+	if m.requeueErr != nil {
+		return m.requeueErr
+	}
+	m.requeuedActions = append(m.requeuedActions, action)
 	return nil
 }
 
@@ -132,5 +158,238 @@ func TestPointDecayHandler(t *testing.T) {
 	nextAction := sched.scheduledActions[0]
 	if nextAction.ActionType != guild.ActionTypeGuildPointDecay {
 		t.Errorf("expected action type %q, got %q", guild.ActionTypeGuildPointDecay, nextAction.ActionType)
+	}
+}
+
+func TestGuildHandlers_RecoverAfterEnqueueFailureWithoutRepeatingSQL(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 2, 15, 0, 5, 0, time.UTC) // 2026-12-03 00:00:05 JST
+	wantNext := guild.NextMidnightJST(now)
+	enqueueErr := errors.New("valkey unavailable")
+
+	t.Run("point decay", func(t *testing.T) {
+		decayCalls := 0
+		repo := &mockGuildRepo{
+			decayGuildPointsFn: func(context.Context, float64) error {
+				decayCalls++
+				return nil
+			},
+		}
+		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		sched := &mockScheduler{scheduleErr: enqueueErr}
+		handler := guild.NewPointDecayHandler(svc, guild.WithPointDecayScheduler(sched))
+
+		err = handler.Handle(ctx, core_scheduling.ScheduledAction{
+			ID:         "decay-run-1",
+			ActionType: guild.ActionTypeGuildPointDecay,
+		})
+		if !errors.Is(err, enqueueErr) {
+			t.Fatalf("Handle error = %v, want %v", err, enqueueErr)
+		}
+		if decayCalls != 1 {
+			t.Fatalf("decayCalls after Handle = %d, want 1", decayCalls)
+		}
+		if len(sched.scheduledActions) != 0 {
+			t.Fatalf("expected 0 reservations after failed enqueue, got %+v", sched.scheduledActions)
+		}
+
+		sched.scheduleErr = nil
+		for i := 0; i < 3; i++ {
+			if err := handler.Reconcile(ctx); err != nil {
+				t.Fatalf("Reconcile #%d error = %v", i+1, err)
+			}
+		}
+		if decayCalls != 1 {
+			t.Fatalf("Reconcile reapplied DecayGuildPoints: decayCalls = %d, want 1", decayCalls)
+		}
+		if len(sched.scheduledActions) != 1 {
+			t.Fatalf("expected 1 restored reservation, got %+v", sched.scheduledActions)
+		}
+		got := sched.scheduledActions[0]
+		if got.ActionType != guild.ActionTypeGuildPointDecay || got.ActorID != guild.PointDecayActorID || !got.ExecuteAt.Equal(wantNext) {
+			t.Fatalf("unexpected restored reservation: %+v", got)
+		}
+		if !strings.HasPrefix(got.ID, guild.DailyPointDecayActionID(wantNext)+":") {
+			t.Fatalf("restored reservation ID = %q, want prefix %q", got.ID, guild.DailyPointDecayActionID(wantNext)+":")
+		}
+		if len(sched.requeuedActions) != 2 {
+			t.Fatalf("expected 2 RequeuePending checks on repeated recovery, got %d", len(sched.requeuedActions))
+		}
+	})
+
+	t.Run("inactivity check", func(t *testing.T) {
+		listCalls := 0
+		disbandCalls := 0
+		repo := &mockGuildRepo{
+			listInactiveGuildsFn: func(context.Context, time.Time, int) ([]guild.Guild, error) {
+				listCalls++
+				return []guild.Guild{{ID: "dead-1"}}, nil
+			},
+			getGuildForUpdateFn: func(context.Context, string) (guild.Guild, []guild.Member, error) {
+				return guild.Guild{ID: "dead-1", LastActiveAt: now.Add(-guild.InactivityDisbandDuration - time.Hour)}, nil, nil
+			},
+			disbandGuildFn: func(context.Context, string) error {
+				disbandCalls++
+				return nil
+			},
+		}
+		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		sched := &mockScheduler{scheduleErr: enqueueErr}
+		handler := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched))
+
+		err = handler.Handle(ctx, core_scheduling.ScheduledAction{
+			ID:         "inactivity-run-1",
+			ActionType: guild.ActionTypeGuildInactivityCheck,
+		})
+		if !errors.Is(err, enqueueErr) {
+			t.Fatalf("Handle error = %v, want %v", err, enqueueErr)
+		}
+		if listCalls != 1 || disbandCalls != 1 {
+			t.Fatalf("listCalls=%d disbandCalls=%d, want 1/1", listCalls, disbandCalls)
+		}
+
+		sched.scheduleErr = nil
+		for i := 0; i < 3; i++ {
+			if err := handler.Reconcile(ctx); err != nil {
+				t.Fatalf("Reconcile #%d error = %v", i+1, err)
+			}
+		}
+		if listCalls != 1 || disbandCalls != 1 {
+			t.Fatalf("Reconcile reapplied inactivity check: listCalls=%d disbandCalls=%d", listCalls, disbandCalls)
+		}
+		if len(sched.scheduledActions) != 1 {
+			t.Fatalf("expected 1 restored reservation, got %+v", sched.scheduledActions)
+		}
+		got := sched.scheduledActions[0]
+		if got.ActionType != guild.ActionTypeGuildInactivityCheck || got.ActorID != guild.InactivityCheckActorID || !got.ExecuteAt.Equal(wantNext) {
+			t.Fatalf("unexpected restored reservation: %+v", got)
+		}
+		if !strings.HasPrefix(got.ID, guild.DailyInactivityCheckActionID(wantNext)+":") {
+			t.Fatalf("restored reservation ID = %q, want prefix %q", got.ID, guild.DailyInactivityCheckActionID(wantNext)+":")
+		}
+		if len(sched.requeuedActions) != 2 {
+			t.Fatalf("expected 2 RequeuePending checks on repeated recovery, got %d", len(sched.requeuedActions))
+		}
+	})
+}
+
+func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC) // 19:00 JST
+	next := guild.NextMidnightJST(now)
+
+	sqlCalls := 0
+	repo := &mockGuildRepo{
+		decayGuildPointsFn: func(context.Context, float64) error {
+			sqlCalls++
+			return nil
+		},
+		listInactiveGuildsFn: func(context.Context, time.Time, int) ([]guild.Guild, error) {
+			sqlCalls++
+			return nil, nil
+		},
+	}
+	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("preserves processing reservation for next run", func(t *testing.T) {
+		processing := core_scheduling.ScheduledAction{
+			ID:         guild.DailyPointDecayActionID(next),
+			ActionType: guild.ActionTypeGuildPointDecay,
+			ActorID:    guild.PointDecayActorID,
+			ExecuteAt:  next,
+			State:      core_scheduling.StateProcessing,
+		}
+		sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{processing}}
+		handler := guild.NewPointDecayHandler(svc, guild.WithPointDecayScheduler(sched))
+
+		if err := handler.Reconcile(ctx); err != nil {
+			t.Fatalf("Reconcile error = %v", err)
+		}
+		if len(sched.scheduledActions) != 1 || !reflect.DeepEqual(sched.scheduledActions[0], processing) {
+			t.Fatalf("processing reservation modified: %+v", sched.scheduledActions)
+		}
+		if len(sched.requeuedActions) != 0 {
+			t.Fatalf("expected no RequeuePending for Processing action, got %+v", sched.requeuedActions)
+		}
+	})
+
+	t.Run("preserves uncertain past processing action and schedules next with fresh ID", func(t *testing.T) {
+		past := next.Add(-24 * time.Hour)
+		uncertain := core_scheduling.ScheduledAction{
+			ID:         guild.DailyInactivityCheckActionID(next), // deliberately colliding prefix if un-nonced
+			ActionType: guild.ActionTypeGuildInactivityCheck,
+			ActorID:    guild.InactivityCheckActorID,
+			ExecuteAt:  past,
+			State:      core_scheduling.StateProcessing,
+		}
+		sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{uncertain}}
+		handler := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched))
+
+		if err := handler.Reconcile(ctx); err != nil {
+			t.Fatalf("Reconcile error = %v", err)
+		}
+		if len(sched.scheduledActions) != 2 || !reflect.DeepEqual(sched.scheduledActions[0], uncertain) {
+			t.Fatalf("uncertain Processing action overwritten or missing next: %+v", sched.scheduledActions)
+		}
+		if sched.scheduledActions[1].ID == uncertain.ID || !sched.scheduledActions[1].ExecuteAt.Equal(next) {
+			t.Fatalf("unexpected next reservation: %+v", sched.scheduledActions[1])
+		}
+	})
+
+	t.Run("preserves legacy system actor pending reservation", func(t *testing.T) {
+		legacyPending := core_scheduling.ScheduledAction{
+			ID:         guild.DailyPointDecayActionID(next),
+			ActionType: guild.ActionTypeGuildPointDecay,
+			ActorID:    "system",
+			ExecuteAt:  next,
+			State:      core_scheduling.StatePending,
+		}
+		sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{legacyPending}}
+		handler := guild.NewPointDecayHandler(svc, guild.WithPointDecayScheduler(sched))
+
+		if err := handler.Reconcile(ctx); err != nil {
+			t.Fatalf("Reconcile error = %v", err)
+		}
+		if len(sched.scheduledActions) != 1 || len(sched.requeuedActions) != 1 || sched.requeuedActions[0].ID != legacyPending.ID {
+			t.Fatalf("legacy pending reservation not preserved/requeued: scheduled=%+v requeued=%+v", sched.scheduledActions, sched.requeuedActions)
+		}
+	})
+
+	t.Run("propagates find and requeue errors", func(t *testing.T) {
+		findErr := errors.New("valkey smembers failed")
+		if err := guild.NewPointDecayHandler(svc, guild.WithPointDecayScheduler(&mockScheduler{findErr: findErr})).Reconcile(ctx); !errors.Is(err, findErr) {
+			t.Fatalf("find error = %v, want %v", err, findErr)
+		}
+
+		requeueErr := errors.New("valkey zadd failed")
+		pending := core_scheduling.ScheduledAction{
+			ID:         guild.DailyInactivityCheckActionID(next) + ":1",
+			ActionType: guild.ActionTypeGuildInactivityCheck,
+			ActorID:    guild.InactivityCheckActorID,
+			ExecuteAt:  next,
+			State:      core_scheduling.StatePending,
+		}
+		sched := &mockScheduler{
+			scheduledActions: []core_scheduling.ScheduledAction{pending},
+			requeueErr:       requeueErr,
+		}
+		if err := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched)).Reconcile(ctx); !errors.Is(err, requeueErr) {
+			t.Fatalf("requeue error = %v, want %v", err, requeueErr)
+		}
+	})
+
+	if sqlCalls != 0 {
+		t.Fatalf("expected 0 SQL calls during reconciliation, got %d", sqlCalls)
 	}
 }
