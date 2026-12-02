@@ -33,8 +33,8 @@ for Cluster.
 | Key Pattern / Template | Storage Tier | Data Type | Expiration Policy (TTL) | Value / Serialization Format | Owner Module | Mutating Operations & Invalidation Hooks |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `party2:playercontext:navigation:<character_id>` | Valkey Master | `String` | 7 days (`604800s`), renewed only by successful navigation writes | JSON (`Selection`: registered destination, typed subject, bounded offset/limit or Home mailbox cursor); no actor override or feature activity | `internal/playercontext` | `Load` (GET only), `Save` (one atomic SET EX 604800). Missing/expired selection defaults to town without writing. |
-| `party2:session:<token>` | Valkey Master | `String` | 7 days (`604800s`), sliding or fixed | JSON (`PlayerSession`: `token`, `player_id`, `created_at`, `expires_at`) | `internal/player` | `CreateSession` (SET EX), `GetSession` (GET), `DeleteSession` (DEL), `DeleteSessionsByPlayerID` (bulk DEL). |
-| `party2:player:sessions:<player_id>` | Valkey Master | `Sorted Set (ZSet)` | 7 days (`604800s`), refreshed on login | Member: session token, Score: `ExpiresAt.Unix()` (`float64`) | `internal/player` | `Save` (ZADD + EXPIRE + lazy ZREMRANGEBYSCORE), `FindByID` (lazy ZREMRANGEBYSCORE), `Revoke` (ZREM + lazy ZREMRANGEBYSCORE), `DeleteByPlayerID` (ZRANGE -> DEL tokens + DEL key). Automatic expiration score tracking eliminates stale token accumulation. |
+| `party2:session:<token>` | Valkey Master | String | Fixed at login, normally 7 days | Session JSON | `internal/player` | Removed on logout or account-wide cleanup. |
+| `party2:player:sessions:<player_id>` | Valkey Master | Sorted set | Retained through the longest indexed token lifetime | Tokens scored by expiry | `internal/player` | Discovers sessions for account-wide cleanup. |
 | `party2:maintenance:status` | SQL-backed projection | `String` | None (Persistent / Admin managed) | JSON (`Status`: `enabled`, `message`, `estimated_end_time`, `updated_at`) | `internal/maintenance` | `SetStatus` (SET without TTL), `GetStatus` (GET with in-memory sync), admin endpoints (`POST/PUT /admin/maintenance`). Backed by `system_maintenance` MariaDB table. |
 | `party2:scheduled:pending` | Valkey Master | Sorted set | No TTL | Action IDs scored by execution time | `internal/scheduling` | [Scheduled work lifecycle](#scheduled-work-lifecycle). |
 | `party2:scheduled:action:<id>` | Valkey Master | String | No TTL while unfinished. Normally retained 24 hours after completion or failure. Cancellation deletes it. | Scheduled action payload | `internal/scheduling` | |
@@ -129,9 +129,8 @@ Do not confuse these expiration indices with `party2:scheduled:pending`, whose
 score is **execution time**, or with the unfinished-action actor Set. Purging
 overdue scheduled work as if it expired would lose pending actions.
 
-`WRONGTYPE` migration handling is owner-specific: the session adapter can
-replace a legacy Set index and revoke its indexed tokens. This is not permission
-to blindly delete arbitrary financial/session state on any type error.
+Account-wide session cleanup can read legacy Set indices (`WRONGTYPE` fallback).
+Saving a new session converts a legacy index and preserves existing members.
 
 Casino room persistence, secondary-sync boundaries (`party2:casino:rooms:active`
 and `party2:casino:character:<character_id>`) and SQL-first departure recovery

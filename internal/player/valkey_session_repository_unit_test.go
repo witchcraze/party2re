@@ -4,7 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -72,13 +73,22 @@ func TestValkeySessionRepository_Save_Validations(t *testing.T) {
 	}
 }
 
+func sessionSaveResult(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+	switch cmd.Commands()[0] {
+	case "ZRANGE":
+		return valkeytest.MakeStringSliceResult(nil)
+	case "EXEC":
+		return valkeytest.MakeIntSliceResult([]int64{0, 1, 1, 1})
+	default:
+		return valkeytest.MakeOKResult()
+	}
+}
+
 func TestValkeySessionRepository_Save_MockClient(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 
-	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeOKResult()
-	}))
+	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(sessionSaveResult))
 	repo := NewValkeySessionRepository(client)
 	sess := coreplayer.Session{
 		ID:        "tok-success",
@@ -91,21 +101,13 @@ func TestValkeySessionRepository_Save_MockClient(t *testing.T) {
 		t.Fatalf("Save failed: %v", err)
 	}
 
-	cmds := client.RecordedCommandStrings()
-	if len(cmds) != 4 {
-		t.Fatalf("expected 4 commands (SET, ZADD, ZREMRANGEBYSCORE, EXPIRE), got %d: %v", len(cmds), cmds)
+	var commands []string
+	for _, command := range client.RecordedCommandStrings() {
+		commands = append(commands, command[0])
 	}
-	if cmds[0][0] != "SET" || cmds[0][1] != DefaultSessionKeyPrefix+"tok-success" {
-		t.Errorf("unexpected SET command: %v", cmds[0])
-	}
-	if cmds[1][0] != "ZADD" || cmds[1][1] != DefaultPlayerSessionsKeyPrefix+"player-success" {
-		t.Errorf("unexpected ZADD command: %v", cmds[1])
-	}
-	if cmds[2][0] != "ZREMRANGEBYSCORE" || cmds[2][1] != DefaultPlayerSessionsKeyPrefix+"player-success" {
-		t.Errorf("unexpected ZREMRANGEBYSCORE command: %v", cmds[2])
-	}
-	if cmds[3][0] != "EXPIRE" || cmds[3][1] != DefaultPlayerSessionsKeyPrefix+"player-success" {
-		t.Errorf("unexpected EXPIRE command: %v", cmds[3])
+	want := []string{"WATCH", "ZRANGE", "MULTI", "ZREMRANGEBYSCORE", "ZADD", "SET", "EXPIRE", "EXEC"}
+	if !slices.Equal(commands, want) {
+		t.Fatalf("Save commands = %v, want %v", commands, want)
 	}
 }
 
@@ -113,70 +115,99 @@ func TestValkeySessionRepository_Save_TTLEdgeCases(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 
-	// Case A: ttl <= 0 -> resets to SessionDuration (604800s)
-	clExp := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeOKResult()
-	}))
-	repoExp := NewValkeySessionRepository(clExp)
-	if err := repoExp.Save(ctx, coreplayer.Session{ID: "tok-past", PlayerID: "p-past", ExpiresAt: now.Add(-time.Hour)}); err != nil {
-		t.Fatalf("Save(expired) failed: %v", err)
-	}
-	cmdsExp := clExp.RecordedCommandStrings()
-	if len(cmdsExp) > 0 && (cmdsExp[0][3] != "EX" || cmdsExp[0][4] != "604800") {
-		t.Errorf("expected EX 604800 for expired session fallback, got %v", cmdsExp[0])
-	}
-
-	// Case B: sub-second ttl -> clamped to 1s
-	clShort := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeOKResult()
-	}))
-	repoShort := NewValkeySessionRepository(clShort)
-	if err := repoShort.Save(ctx, coreplayer.Session{ID: "tok-short", PlayerID: "p-short", ExpiresAt: now.Add(200 * time.Millisecond)}); err != nil {
-		t.Fatalf("Save(short) failed: %v", err)
-	}
-	cmdsShort := clShort.RecordedCommandStrings()
-	if len(cmdsShort) > 0 && (cmdsShort[0][3] != "EX" || cmdsShort[0][4] != "1") {
-		t.Errorf("expected EX 1 for sub-second TTL, got %v", cmdsShort[0])
+	for _, tc := range []struct {
+		name     string
+		lifetime time.Duration
+		want     string
+	}{
+		{"expired", -time.Hour, "604800"},
+		{"subsecond", 900 * time.Millisecond, "1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := valkeytest.NewMockClient(valkeytest.WithDoHandler(sessionSaveResult))
+			repo := NewValkeySessionRepository(client)
+			if err := repo.Save(ctx, coreplayer.Session{ID: "token", PlayerID: "player", ExpiresAt: now.Add(tc.lifetime)}); err != nil {
+				t.Fatal(err)
+			}
+			for _, command := range client.RecordedCommandStrings() {
+				if command[0] == "SET" && slices.Equal(command[3:], []string{"EX", tc.want}) {
+					return
+				}
+			}
+			t.Fatalf("Save did not set token TTL to %s seconds", tc.want)
+		})
 	}
 }
 
-func TestValkeySessionRepository_Save_ErrorsAndWrongTypeRecovery(t *testing.T) {
+func TestValkeySessionRepository_SavePreservesLegacyExpiryOnRetry(t *testing.T) {
+	now := time.Now()
+	legacyExpiry := now.Add(time.Hour).Unix()
+	attempts := 0
+	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		switch cmd.Commands()[0] {
+		case "ZRANGE":
+			return valkeytest.MakeErrorResult(errors.New("WRONGTYPE"))
+		case "TYPE":
+			return valkeytest.MakeStringResult("set")
+		case "TTL":
+			// Model ten seconds of elapsed server time before the retried read.
+			return valkeytest.MakeIntResult(3600 - 10*int64(attempts))
+		case "EXPIRETIME":
+			return valkeytest.MakeIntResult(legacyExpiry)
+		case "EXEC":
+			attempts++
+			if attempts == 1 {
+				return valkeytest.MakeNilResult()
+			}
+			return valkeytest.MakeIntSliceResult([]int64{1, 0, 1, 1, 1})
+		}
+		return sessionSaveResult(ctx, cmd)
+	}))
+	session := coreplayer.Session{ID: "token", PlayerID: "player", ExpiresAt: now.Add(time.Minute)}
+	if err := NewValkeySessionRepository(client).Save(context.Background(), session); err != nil {
+		t.Fatal(err)
+	}
+	var weights []string
+	for _, command := range client.RecordedCommandStrings() {
+		if command[0] == "ZUNIONSTORE" {
+			weights = append(weights, command[len(command)-1])
+		}
+	}
+	want := strconv.FormatInt(legacyExpiry, 10)
+	if !slices.Equal(weights, []string{want, want}) {
+		t.Fatalf("legacy member scores across attempts = %v, want %s for both", weights, want)
+	}
+}
+
+func TestValkeySessionRepository_Save_ValkeyFailure(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	sess := coreplayer.Session{ID: "tok-err", PlayerID: "player-err", ExpiresAt: now.Add(time.Hour)}
 
-	// 1. SET error
-	clSetErr := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeErrorResult(errors.New("connection reset"))
-	}))
-	if err := NewValkeySessionRepository(clSetErr).Save(ctx, sess); err == nil || !strings.Contains(err.Error(), "save session to valkey") {
-		t.Fatalf("expected 'save session to valkey' error, got %v", err)
-	}
-
-	// 2. WRONGTYPE on ZADD triggers DEL and retry ZADD
-	zaddCount := 0
-	clWrongType := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		c := cmd.Commands()
-		if len(c) > 0 && c[0] == "ZADD" {
-			zaddCount++
-			if zaddCount == 1 {
-				return valkeytest.MakeErrorResult(errors.New("WRONGTYPE Operation against a key holding the wrong kind of value"))
+	storeErr := errors.New("connection reset")
+	for _, failingCommand := range []string{"WATCH", "ZRANGE", "TYPE", "EXPIRETIME", "ZUNIONSTORE", "ZADD", "EXPIRE", "SET", "EXEC"} {
+		t.Run(failingCommand, func(t *testing.T) {
+			client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+				command := cmd.Commands()[0]
+				if command == failingCommand {
+					return valkeytest.MakeErrorResult(storeErr)
+				}
+				switch command {
+				case "ZRANGE":
+					if failingCommand == "TYPE" || failingCommand == "EXPIRETIME" || failingCommand == "ZUNIONSTORE" {
+						return valkeytest.MakeErrorResult(errors.New("WRONGTYPE"))
+					}
+				case "TYPE":
+					return valkeytest.MakeStringResult("set")
+				case "EXPIRETIME":
+					return valkeytest.MakeIntResult(now.Add(time.Hour).Unix())
+				}
+				return sessionSaveResult(ctx, cmd)
+			}))
+			if err := NewValkeySessionRepository(client).Save(ctx, sess); !errors.Is(err, storeErr) {
+				t.Fatalf("Save error = %v, want %v", err, storeErr)
 			}
-		}
-		return valkeytest.MakeOKResult()
-	}))
-	if err := NewValkeySessionRepository(clWrongType).Save(ctx, sess); err != nil {
-		t.Fatalf("expected successful WRONGTYPE recovery, got %v", err)
-	}
-
-	var hasDel bool
-	for _, c := range clWrongType.RecordedCommandStrings() {
-		if len(c) > 0 && c[0] == "DEL" && c[1] == DefaultPlayerSessionsKeyPrefix+"player-err" {
-			hasDel = true
-		}
-	}
-	if !hasDel || zaddCount != 2 {
-		t.Errorf("expected DEL and retry ZADD on WRONGTYPE, hasDel=%v, zaddCount=%d", hasDel, zaddCount)
+		})
 	}
 }
 
@@ -306,10 +337,14 @@ func TestValkeySessionRepository_DeleteByPlayerID_MockClient(t *testing.T) {
 
 	// 1. Normal flow: ZRANGE returns 2 members
 	clNormal := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		if c := cmd.Commands(); len(c) > 0 && c[0] == "ZRANGE" {
+		switch cmd.Commands()[0] {
+		case "ZRANGE":
 			return valkeytest.MakeStringSliceResult([]string{"tok-a", "tok-b"})
+		case "EXEC":
+			return valkeytest.MakeIntSliceResult([]int64{3})
+		default:
+			return valkeytest.MakeOKResult()
 		}
-		return valkeytest.MakeOKResult()
 	}))
 	if err := NewValkeySessionRepository(clNormal).DeleteByPlayerID(ctx, "target-p1"); err != nil {
 		t.Fatalf("DeleteByPlayerID failed: %v", err)
@@ -325,34 +360,87 @@ func TestValkeySessionRepository_DeleteByPlayerID_MockClient(t *testing.T) {
 	if err := NewValkeySessionRepository(clEmpty).DeleteByPlayerID(ctx, "target-empty"); err != nil {
 		t.Fatalf("DeleteByPlayerID(empty) failed: %v", err)
 	}
+	for _, command := range clEmpty.RecordedCommandStrings() {
+		if command[0] == "DEL" {
+			t.Fatal("missing index must not trigger deletion")
+		}
+	}
 
 	// 3. WRONGTYPE recovery with SMEMBERS fallback
 	clWrong := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		if c := cmd.Commands(); len(c) > 0 {
-			if c[0] == "ZRANGE" {
-				return valkeytest.MakeErrorResult(errors.New("WRONGTYPE Operation against a key holding the wrong kind of value"))
-			}
-			if c[0] == "SMEMBERS" {
-				return valkeytest.MakeStringSliceResult([]string{"legacy-tok"})
-			}
+		switch cmd.Commands()[0] {
+		case "ZRANGE":
+			return valkeytest.MakeErrorResult(errors.New("WRONGTYPE Operation against a key holding the wrong kind of value"))
+		case "SMEMBERS":
+			return valkeytest.MakeStringSliceResult([]string{"legacy-tok"})
+		case "EXEC":
+			return valkeytest.MakeIntSliceResult([]int64{2})
+		default:
+			return valkeytest.MakeOKResult()
 		}
-		return valkeytest.MakeOKResult()
 	}))
 	if err := NewValkeySessionRepository(clWrong).DeleteByPlayerID(ctx, "target-legacy"); err != nil {
 		t.Fatalf("DeleteByPlayerID(wrongtype) failed: %v", err)
 	}
 }
 
-func TestValkeySessionRepository_PurgeExpiredZSet_EdgeCases(t *testing.T) {
+func TestValkeySessionRepository_DeleteByPlayerID_ValkeyFailure(t *testing.T) {
 	ctx := context.Background()
-	now := time.Now().UTC()
+	storeErr := errors.New("connection reset")
+	for _, failingCommand := range []string{"ZRANGE", "SMEMBERS", "DEL"} {
+		t.Run(failingCommand, func(t *testing.T) {
+			fail := true
+			client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+				command := cmd.Commands()[0]
+				if fail && command == failingCommand {
+					return valkeytest.MakeErrorResult(storeErr)
+				}
+				switch command {
+				case "ZRANGE":
+					if failingCommand == "SMEMBERS" {
+						return valkeytest.MakeErrorResult(errors.New("WRONGTYPE"))
+					}
+					return valkeytest.MakeStringSliceResult([]string{"token"})
+				case "SMEMBERS":
+					return valkeytest.MakeStringSliceResult([]string{"token"})
+				case "EXEC":
+					return valkeytest.MakeIntSliceResult([]int64{2})
+				default:
+					return valkeytest.MakeOKResult()
+				}
+			}))
+			repo := NewValkeySessionRepository(client)
+			if err := repo.DeleteByPlayerID(ctx, "player"); !errors.Is(err, storeErr) {
+				t.Fatalf("DeleteByPlayerID error = %v, want %v", err, storeErr)
+			}
+			for _, command := range client.RecordedCommandStrings() {
+				if command[0] == "DEL" && failingCommand != "DEL" {
+					t.Fatalf("read failure attempted to delete %v", command[1:])
+				}
+			}
+			fail = false
+			beforeRetry := len(client.RecordedCommandStrings())
+			if err := repo.DeleteByPlayerID(ctx, "player"); err != nil {
+				t.Fatalf("retry DeleteByPlayerID: %v", err)
+			}
+			for _, command := range client.RecordedCommandStrings()[beforeRetry:] {
+				if command[0] == "DEL" && len(command) == 3 && command[1] == repo.sessionKey("token") && command[2] == repo.playerSessionsKey("player") {
+					return
+				}
+			}
+			t.Fatal("retry did not delete the token and index together")
+		})
+	}
+}
 
-	// PlayerKey is empty: safe no-op
-	cl := valkeytest.NewMockClient()
-	repo := NewValkeySessionRepository(cl)
-	repo.purgeExpiredZSet(ctx, "", now)
-	repo.purgeExpiredZSet(ctx, "   \t", now)
-	if len(cl.RecordedCommandStrings()) != 0 {
-		t.Errorf("expected no commands executed for empty playerKey, got %v", cl.RecordedCommandStrings())
+func TestValkeySessionRepository_PurgeKeepsCurrentSecond(t *testing.T) {
+	client := valkeytest.NewMockClient()
+	repo := NewValkeySessionRepository(client)
+	playerKey := repo.playerSessionsKey("player")
+	repo.purgeExpiredZSet(context.Background(), playerKey, time.Unix(42, 250*int64(time.Millisecond)))
+	commands := client.RecordedCommandStrings()
+	want := []string{"ZREMRANGEBYSCORE", playerKey, "-inf", "(42"}
+	if len(commands) != 1 || !slices.Equal(commands[0], want) {
+		t.Fatalf("purge commands = %v, want %v", commands, want)
 	}
 }
