@@ -1,6 +1,7 @@
 package dungeon_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,13 +9,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/dungeon"
-	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 func map3Hero(id string, hp, attack, defense int) corecharacter.Character {
@@ -113,7 +112,6 @@ func TestNativeMapNamesMatchAdventureCatalog(t *testing.T) {
 // Every warp of every variant relocates exactly to its binding, spends one
 // round, draws nothing and dispatches no event at the landing cell.
 func TestNativeMap3_EveryWarpBinding(t *testing.T) {
-	ctx := context.Background()
 	// Coordinates are (x, y), ordered by legacy event A, C, D, E, F, G.
 	want := [8][6][2]int{
 		{{5, 4}, {4, 5}, {2, 6}, {8, 0}, {6, 6}, {2, 2}},
@@ -138,15 +136,12 @@ func TestNativeMap3_EveryWarpBinding(t *testing.T) {
 			from, dir := approach(fl, cells[0])
 			f := newNativeFixture(t, map3Hero("warp", 5000, 900, 900))
 			f.placeNative(t, dungeon.NativeMap3ID, "warp", vi+1, from[0], from[1], 10)
-			res, err := f.svc.Move(ctx, "warp", dir)
-			if err != nil {
+			if err := f.move("warp", dir); err != nil {
 				t.Fatalf("variant %d warp %c: %v", vi+1, sym, err)
 			}
-			exp := f.reload(t, "warp")
-			if exp.PosX != to[0] || exp.PosY != to[1] || exp.Round != 11 || exp.Encounter != nil || len(exp.ConsumedEvents) != 0 ||
-				res.EventType != dungeon.EventMove || f.rng.calls() != 0 {
-				t.Fatalf("variant %d warp %c -> %v: got (%d,%d) turns=%d enc=%v consumed=%v rng=%d",
-					vi+1, sym, to, exp.PosX, exp.PosY, exp.Round, exp.Encounter, exp.ConsumedEvents, f.rng.calls())
+			if r := f.run; r.PosX != to[0] || r.PosY != to[1] || r.Round != 11 || len(r.Enemies) != 0 || len(r.Boxes) != 0 || len(r.ConsumedEvents) != 0 || f.rng.calls() != 0 {
+				t.Fatalf("variant %d warp %c -> %v: got (%d,%d) turns=%d consumed=%v rng=%d",
+					vi+1, sym, to, r.PosX, r.PosY, r.Round, r.ConsumedEvents, f.rng.calls())
 			}
 		}
 	}
@@ -154,181 +149,146 @@ func TestNativeMap3_EveryWarpBinding(t *testing.T) {
 
 // Variant 1 warp F lands on treasure 2 at (6,6).
 func TestNativeMap3_WarpLandingLeavesEventUntriggered(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map3Hero("land", 5000, 900, 900))
 	f.placeNative(t, dungeon.NativeMap3ID, "land", 1, 1, 0, 5)
-	if _, err := f.svc.Move(ctx, "land", dungeon.DirectionWest); err != nil {
-		t.Fatal(err)
+	f.moveOK(t, dungeon.DirectionWest)
+	if f.run.PosX != 6 || f.run.PosY != 6 || len(f.run.Boxes) != 0 {
+		t.Fatalf("landing %+v", f.run)
 	}
-	if exp := f.reload(t, "land"); exp.PosX != 6 || exp.PosY != 6 || exp.Encounter != nil {
-		t.Fatalf("landing %+v", exp)
-	}
-	if _, err := f.svc.Move(ctx, "land", dungeon.DirectionEast); err != nil {
-		t.Fatal(err)
-	}
-	res, err := f.svc.Move(ctx, "land", dungeon.DirectionWest)
-	if err != nil || res.EventType != dungeon.EventTreasure || !slices.Equal(res.Expedition.ConsumedEvents, []string{"2"}) {
-		t.Fatalf("re-entry %+v err=%v", res, err)
+	f.rng.floats = []float64{0.99}
+	f.moveOK(t, dungeon.DirectionEast)
+	f.moveOK(t, dungeon.DirectionWest)
+	if len(f.run.Boxes) == 0 || !slices.Equal(f.run.ConsumedEvents, []string{"2"}) {
+		t.Fatalf("re-entry %+v", f.run)
 	}
 }
 
-func confusedTurns(res dungeon.ExpeditionStepResult, id string) int {
-	n := 0
-	for _, l := range res.BattleResult.Logs {
-		if l.ActorID == id && l.Kind == "confused" {
-			n++
+// partyConfused reports confusion on every member's battle row.
+func (f *nativeFixture) partyConfused() bool {
+	for _, id := range f.run.Roster {
+		if a := f.run.Actor(id); a == nil || a.Status != corebattle.StatusConfusion {
+			return false
 		}
 	}
-	return n
+	return true
 }
 
 // Mist confuses the party for the ensuing battle (drawn from the drawn pool),
-// the status survives reload into the continuation, and it repeats per entry.
+// the status survives reload, and it repeats per entry.
 func TestNativeMap3_MistConfusesTheEnsuingBattle(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map3Hero("mist", 1_000_000, 1, 1_000_000))
 	f.placeNative(t, dungeon.NativeMap3ID, "mist", 1, 0, 6, 8) // west of T at (1,6)
 	// pool a, Appears[26] = monster index 8
 	f.rng.ints = []int{0, 26}
-	res, err := f.svc.Move(ctx, "mist", dungeon.DirectionEast)
-	if err != nil {
+	f.moveOK(t, dungeon.DirectionEast)
+	if got := f.spawned(); len(got) == 0 || got[0] != "ミミックA" || !f.partyConfused() || f.run.Round != 9 || len(f.run.ConsumedEvents) != 0 {
+		t.Fatalf("mist encounter %v %+v", got, f.run)
+	}
+	var reloaded dungeon.Run
+	if err := json.Unmarshal(f.snapshot(t), &reloaded); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Monsters) == 0 || res.Monsters[0].Name != "ミミックA" || res.BattleResult == nil || res.BattleResult.Outcome != corebattle.OutcomeDraw {
-		t.Fatalf("mist encounter %+v", res)
-	}
-	if confusedTurns(res, "mist") == 0 {
-		t.Fatal("confusion did not reach the ensuing battle")
-	}
-	exp := f.reload(t, "mist")
-	if exp.Encounter == nil || exp.Encounter.Statuses["mist"] != string(corebattle.StatusConfusion) || exp.Round != 9 || len(exp.ConsumedEvents) != 0 {
-		t.Fatalf("pending mist encounter %+v", exp)
-	}
-	res, err = f.svc.Fight(ctx, "mist")
-	if err != nil || confusedTurns(res, "mist") == 0 || res.Expedition.Round != 9 {
-		t.Fatalf("resumed battle lost confusion: %+v err=%v", res, err)
+	if a := reloaded.Actor("mist"); a == nil || a.Status != corebattle.StatusConfusion {
+		t.Fatalf("confusion lost on reload %+v", a)
 	}
 
-	// A fresh party clears the mist and re-enters: it fires again.
+	// The party clears the mist and re-enters: it fires again.
 	g := newNativeFixture(t, map3Hero("again", 5000, 900, 900))
 	g.placeNative(t, dungeon.NativeMap3ID, "again", 1, 0, 6, 8)
 	for range 2 {
-		if res, err := g.svc.Move(ctx, "again", dungeon.DirectionEast); err != nil || res.EventType != dungeon.EventBattle || confusedTurns(res, "again") == 0 {
-			t.Fatalf("mist entry %+v err=%v", res, err)
+		g.moveOK(t, dungeon.DirectionEast)
+		if len(g.spawned()) == 0 || !g.partyConfused() {
+			t.Fatalf("mist entry %+v", g.run)
 		}
-		if _, err := g.svc.Move(ctx, "again", dungeon.DirectionWest); err != nil {
-			t.Fatal(err)
-		}
+		g.defeatEnemies()
+		g.rng.floats = []float64{0.99}
+		g.moveOK(t, dungeon.DirectionWest)
 	}
-	if exp := g.reload(t, "again"); len(exp.ConsumedEvents) != 0 {
-		t.Fatalf("mist must not be once-only: %v", exp.ConsumedEvents)
+	if len(g.run.ConsumedEvents) != 0 {
+		t.Fatalf("mist must not be once-only: %v", g.run.ConsumedEvents)
 	}
 }
 
 // An ordinary passage encounter carries no confusion.
 func TestNativeMap3_PassageEncounterUsesPoolWithoutConfusion(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map3Hero("walk", 5000, 900, 900))
 	f.placeNative(t, dungeon.NativeMap3ID, "walk", 1, 1, 0, 3)
 	f.rng.floats, f.rng.ints = []float64{0.5}, []int{2, 10} // spawn; pool c is uniform
-	res, err := f.svc.Move(ctx, "walk", dungeon.DirectionEast)
-	if err != nil || len(res.Monsters) == 0 || res.Monsters[0].Name != "炎の戦士A" || confusedTurns(res, "walk") != 0 {
-		t.Fatalf("passage %+v err=%v", res, err)
+	f.moveOK(t, dungeon.DirectionEast)
+	if got := f.spawned(); len(got) == 0 || got[0] != "炎の戦士A" || f.member(t, "walk").Status == corebattle.StatusConfusion {
+		t.Fatalf("passage %v %+v", got, f.run)
 	}
 }
 
 // Both bosses trigger once each, from the pool drawn by the triggering move.
 func TestNativeMap3_TwoBossesEachTriggerOnce(t *testing.T) {
-	ctx := context.Background()
-	hero := map3Hero("boss", 1_000_000, 100_000, 100_000)
-	hero.Stats.Agility = 10_000 // scripted 0.99 rolls must still land on agile bosses
-	f := newNativeFixture(t, hero)
+	f := newNativeFixture(t, map3Hero("boss", 1_000_000, 100_000, 100_000))
 	f.placeNative(t, dungeon.NativeMap3ID, "boss", 1, 1, 8, 4) // east of B at (0,8)
 	f.rng.ints = []int{3}
-	res, err := f.svc.Move(ctx, "boss", dungeon.DirectionWest)
-	if err != nil || res.EventType != dungeon.EventBoss || res.Monsters[0].Name != "ベヒーモス" {
-		t.Fatalf("first boss %+v err=%v", res, err)
+	f.moveOK(t, dungeon.DirectionWest)
+	if got := f.spawned(); len(got) == 0 || got[0] != "ベヒーモス" {
+		t.Fatalf("first boss %v", got)
 	}
-	if _, err := f.svc.Move(ctx, "boss", dungeon.DirectionEast); err != nil {
-		t.Fatal(err)
+	f.defeatEnemies()
+	f.rng.floats = []float64{0.99, 0.99}
+	f.moveOK(t, dungeon.DirectionEast)
+	f.moveOK(t, dungeon.DirectionWest)
+	if len(f.spawned()) != 0 {
+		t.Fatalf("boss revisit %+v", f.run)
 	}
-	if res, err = f.svc.Move(ctx, "boss", dungeon.DirectionWest); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("boss revisit %+v err=%v", res, err)
-	}
-	exp := f.reload(t, "boss")
-	exp.PosX, exp.PosY = 7, 2 // east of b at (6,2)
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
+	f.moveTo(7, 2) // east of b at (6,2)
 	f.rng.ints = []int{0}
-	if res, err = f.svc.Move(ctx, "boss", dungeon.DirectionWest); err != nil || res.EventType != dungeon.EventBoss || !slices.Equal(monsterIDs(res.Monsters), []string{"ordinary-05-boss-10", "ordinary-05-boss-28", "ordinary-05-boss-42"}) { // 闇の魔術士 and escorts
-		t.Fatalf("second boss %+v err=%v", res, err)
+	f.moveOK(t, dungeon.DirectionWest)
+	if got := f.spawnedIDs(); !slices.Equal(got, []string{"ordinary-05-boss-10", "ordinary-05-boss-28", "ordinary-05-boss-42"}) { // 闇の魔術士 and escorts
+		t.Fatalf("second boss %v", got)
 	}
-	if _, err := f.svc.Move(ctx, "boss", dungeon.DirectionEast); err != nil {
-		t.Fatal(err)
-	}
-	if res, err = f.svc.Move(ctx, "boss", dungeon.DirectionWest); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("second boss revisit %+v err=%v", res, err)
-	}
-	if exp := f.reload(t, "boss"); !slices.Equal(exp.ConsumedEvents, []string{"B:0:8", "b:6:2"}) || exp.Status != dungeon.StatusExploring {
-		t.Fatalf("boss state %+v", exp)
+	f.defeatEnemies()
+	f.rng.floats = []float64{0.99, 0.99}
+	f.moveOK(t, dungeon.DirectionEast)
+	f.moveOK(t, dungeon.DirectionWest)
+	if len(f.spawned()) != 0 || !slices.Equal(f.run.ConsumedEvents, []string{"B:0:8", "b:6:2"}) {
+		t.Fatalf("boss state %+v", f.run)
 	}
 }
 
 func TestNativeMap3_TreasuresAreIndependentOnceTriggers(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map3Hero("chest", 5000, 900, 900))
 	f.placeNative(t, dungeon.NativeMap3ID, "chest", 1, 7, 6, 4) // east of 2 at (6,6)
-	res, err := f.svc.Move(ctx, "chest", dungeon.DirectionWest)
-	if err != nil || res.EventType != dungeon.EventTreasure {
-		t.Fatalf("chest %+v err=%v", res, err)
+	f.moveOK(t, dungeon.DirectionWest)
+	if len(f.run.Boxes) == 0 {
+		t.Fatalf("chest %+v", f.run)
 	}
-	exp := f.reload(t, "chest")
-	exp.Encounter = nil       // stands in for opening every chest (#2119)
-	exp.PosX, exp.PosY = 1, 2 // west of 3 at (2,2)
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
+	f.openBoxes()
+	f.moveTo(1, 2) // west of 3 at (2,2)
+	f.moveOK(t, dungeon.DirectionEast)
+	if len(f.run.Boxes) == 0 || !slices.Equal(f.run.ConsumedEvents, []string{"2", "3"}) {
+		t.Fatalf("second chest %+v", f.run)
 	}
-	if res, err = f.svc.Move(ctx, "chest", dungeon.DirectionEast); err != nil || res.EventType != dungeon.EventTreasure {
-		t.Fatalf("second chest %+v err=%v", res, err)
-	}
-	if exp := f.reload(t, "chest"); !slices.Equal(exp.ConsumedEvents, []string{"2", "3"}) {
-		t.Fatalf("treasure keys %v", exp.ConsumedEvents)
-	}
-	exp = f.reload(t, "chest")
-	exp.Encounter = nil
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.Move(ctx, "chest", dungeon.DirectionWest); err != nil {
-		t.Fatal(err)
-	}
-	if res, err = f.svc.Move(ctx, "chest", dungeon.DirectionEast); err != nil || res.EventType != dungeon.EventMove || res.Expedition.Encounter != nil {
-		t.Fatalf("treasure revisit %+v err=%v", res, err)
+	f.openBoxes()
+	f.rng.floats = []float64{0.99, 0.99}
+	f.moveOK(t, dungeon.DirectionWest)
+	f.moveOK(t, dungeon.DirectionEast)
+	if len(f.run.Boxes) != 0 || len(f.run.Enemies) != 0 {
+		t.Fatalf("treasure revisit %+v", f.run)
 	}
 }
 
 func TestNativeMap3_RoundLimitRejectsWarpWithoutChange(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map3Hero("limit", 5000, 900, 900))
 	f.placeNative(t, dungeon.NativeMap3ID, "limit", 1, 1, 0, 59)
-	if _, err := f.svc.Move(ctx, "limit", dungeon.DirectionWest); err != nil {
+	if err := f.move("limit", dungeon.DirectionWest); err != nil {
 		t.Fatalf("round 59 -> 60 warp: %v", err)
 	}
-	exp := f.reload(t, "limit")
-	if exp.Round != 60 || exp.PosX != 6 || exp.PosY != 6 || exp.Status != dungeon.StatusExploring {
-		t.Fatalf("at limit %+v", exp)
+	if f.run.Round != 60 || f.run.PosX != 6 || f.run.PosY != 6 {
+		t.Fatalf("at limit %+v", f.run)
 	}
-	exp.PosX, exp.PosY = 1, 0
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
-	before := f.reload(t, "limit")
-	if _, err := f.svc.Move(ctx, "limit", dungeon.DirectionWest); !errors.Is(err, dungeon.ErrMovementExhausted) {
+	f.moveTo(1, 0)
+	before := f.snapshot(t)
+	if err := f.move("limit", dungeon.DirectionWest); !errors.Is(err, dungeon.ErrMovementExhausted) {
 		t.Fatalf("limit warp err=%v", err)
 	}
-	if after := f.reload(t, "limit"); after.Revision != before.Revision || after.PosX != 1 || f.rng.calls() != 0 {
-		t.Fatalf("rejected warp changed state %+v rng=%d", after, f.rng.calls())
+	if !bytes.Equal(before, f.snapshot(t)) || f.rng.calls() != 0 {
+		t.Fatalf("rejected warp changed state %+v rng=%d", f.run, f.rng.calls())
 	}
 }
 
@@ -337,13 +297,23 @@ func TestNativeMap3_LeaderJobLevelAdmission(t *testing.T) {
 	low := map3Hero("low", 5000, 900, 900)
 	low.JobLevel = 6
 	f := newNativeFixture(t, low)
-	if _, err := f.svc.StartExpedition(ctx, "low", dungeon.NativeMap3ID); !errors.Is(err, dungeon.ErrJobLevelRequired) {
+	f.chars.chars["lead"] = map3Hero("lead", 5000, 900, 900)
+	admit := func(mapID string, roster ...string) error {
+		t.Helper()
+		if err := f.openRaw(mapID, roster...); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range roster {
+			if err := f.room.AdmitMemberForTest(ctx, f.run, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := admit(dungeon.NativeMap3ID, "low"); !errors.Is(err, dungeon.ErrJobLevelRequired) {
 		t.Fatalf("job level 6 err=%v", err)
 	}
-	if run, _ := f.store.GetActiveExpedition(ctx, "low"); run != nil {
-		t.Fatal("rejected start published a run")
-	}
-	if _, err := f.svc.StartExpedition(ctx, "low", dungeon.NativeMap0ID); err != nil {
+	if err := admit(dungeon.NativeMap0ID, "low"); err != nil {
 		t.Fatalf("map0 is open to every job level: %v", err)
 	}
 	ids := func(ds []dungeon.Dungeon) (out []string) {
@@ -352,92 +322,36 @@ func TestNativeMap3_LeaderJobLevelAdmission(t *testing.T) {
 		}
 		return out
 	}
-	if got := ids(listAt(t, f.svc, 2)); !slices.Equal(got, []string{dungeon.NativeMap0ID}) {
+	if got := ids(listAt(t, 2)); !slices.Equal(got, []string{dungeon.NativeMap0ID}) {
 		t.Fatalf("job level 2 listing %v", got)
 	}
-	if got := ids(listAt(t, f.svc, 4)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID}) {
+	if got := ids(listAt(t, 4)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID}) {
 		t.Fatalf("job level 4 listing %v", got)
 	}
-	if got := ids(listAt(t, f.svc, 6)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap2ID}) {
+	if got := ids(listAt(t, 6)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap2ID}) {
 		t.Fatalf("job level 6 listing %v", got)
 	}
-	if got := ids(listAt(t, f.svc, 7)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap2ID, dungeon.NativeMap3ID}) {
+	if got := ids(listAt(t, 7)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap2ID, dungeon.NativeMap3ID}) {
 		t.Fatalf("job level 7 listing %v", got)
 	}
 
 	// The leader is gated; a low-level joiner is not.
-	g := newNativeFixture(t, map3Hero("lead", 5000, 900, 900))
-	g.chars.chars["low"] = low
-	if _, err := g.svc.StartPartyExpedition(ctx, "lead", []string{"lead", "low"}, dungeon.NativeMap3ID, "p"); err != nil {
+	if err := admit(dungeon.NativeMap3ID, "lead", "low"); err != nil {
 		t.Fatalf("party with low joiner: %v", err)
 	}
-	h := newNativeFixture(t, low)
-	h.chars.chars["lead"] = map3Hero("lead", 5000, 900, 900)
-	if _, err := h.svc.StartPartyExpedition(ctx, "low", []string{"low", "lead"}, dungeon.NativeMap3ID, "p"); !errors.Is(err, dungeon.ErrJobLevelRequired) {
+	if err := admit(dungeon.NativeMap3ID, "low", "lead"); !errors.Is(err, dungeon.ErrJobLevelRequired) {
 		t.Fatalf("low leader err=%v", err)
 	}
 }
 
-// The confused continuation survives reload, and a stale competitor cannot overwrite it.
-func TestNativeMap3_ConfusedContinuationStoreContract(t *testing.T) {
-	run := func(t *testing.T, store dungeon.ActiveExpeditionStore, charID string) {
-		ctx := context.Background()
-		exp := sampleExpedition("map3-"+charID, charID, dungeon.NativeMap3ID)
-		exp.MapVariant, exp.Round, exp.RoundLimit = 5, 30, 60
-		if err := store.SaveActiveExpedition(ctx, exp); err != nil {
-			t.Fatal(err)
-		}
-		got, err := store.GetActiveExpedition(ctx, charID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		rev := got.Revision
-		enemy := corebattle.MustNewParticipant("nm3-b-02", 50, 1, 1)
-		enemy.TeamID = "enemies"
-		enc := &dungeon.ActiveEncounter{EventType: dungeon.EventBattle, X: 0, Y: 7, Monsters: []dungeon.DungeonMonster{{ID: "nm3-b-02", HP: 50}}, Enemies: []corebattle.Participant{enemy},
-			Statuses: map[string]string{charID: string(corebattle.StatusConfusion)}}
-		step := func(rev int, x int) error {
-			_, err := store.Step(ctx, charID, dungeon.StepParams{ExpectedExpeditionID: exp.ID, ExpectedRevision: &rev, Combat: true,
-				NewX: x, NewY: 7, RoundDelta: 1, Encounter: enc, Now: time.Now().UTC()})
-			return err
-		}
-		if err := step(rev, 0); err != nil {
-			t.Fatal(err)
-		}
-		if err := step(rev, 1); !errors.Is(err, dungeon.ErrExpeditionStateChanged) && !errors.Is(err, dungeon.ErrCombatActive) {
-			t.Fatalf("stale step err=%v", err)
-		}
-		got, err = store.GetActiveExpedition(ctx, charID)
-		if err != nil || got.PosX != 0 || got.Round != 31 || got.MapVariant != 5 || got.Encounter == nil ||
-			got.Encounter.Statuses[charID] != string(corebattle.StatusConfusion) {
-			t.Fatalf("reload %+v err=%v", got, err)
-		}
-	}
-	t.Run("memory", func(t *testing.T) { run(t, dungeon.NewMemoryExpeditionRepository(), "map3-mem") })
-	t.Run("valkey", func(t *testing.T) {
-		client := testutil.OpenValkey(t)
-		charID := "map3-vk-" + time.Now().Format("150405.000000")
-		defer cleanupDungeonValkey(t, client, charID)
-		store, err := dungeon.NewValkeyExpeditionRepository(client)
-		if err != nil {
-			t.Fatal(err)
-		}
-		run(t, store, charID)
-	})
-}
-
 // Observation shows warps, mist, bosses and chests as plain passage and mutates nothing.
 func TestNativeMap3_ObservationMasksEvents(t *testing.T) {
-	ctx := context.Background()
 	hero := map3Hero("look", 5000, 900, 900)
 	hero.JobID = "job-09"
 	f := newNativeFixture(t, hero)
 	f.placeNative(t, dungeon.NativeMap3ID, "look", 1, 7, 6, 3) // within scouting range of treasure 2, mist T and warp G
-	before := f.reload(t, "look")
-	view, err := f.svc.ObserveExpedition(ctx, "look")
-	if err != nil {
-		t.Fatal(err)
-	}
+	before := f.snapshot(t)
+	view := f.observe("look")
 	b, err := json.Marshal(view)
 	if err != nil {
 		t.Fatal(err)
@@ -450,7 +364,7 @@ func TestNativeMap3_ObservationMasksEvents(t *testing.T) {
 	if tiles := view.Map.Tiles; tiles[2][1] != "□" || tiles[3][1] != "□" || tiles[4][3] != "□" || tiles[2][2] != "●" {
 		t.Fatalf("event cells must look like passage: %v", tiles)
 	}
-	if after := f.reload(t, "look"); after.Revision != before.Revision || f.rng.calls() != 0 {
+	if !bytes.Equal(before, f.snapshot(t)) || f.rng.calls() != 0 {
 		t.Fatal("observation mutated the run or drew RNG")
 	}
 }

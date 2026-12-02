@@ -1,7 +1,6 @@
 package dungeon_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -37,13 +36,12 @@ func TestNativeMap4_AttritionBoundaries(t *testing.T) {
 		t.Run(fmt.Sprint(tc.maxHP), func(t *testing.T) {
 			f := newNativeFixture(t, map4Hero("walker", tc.maxHP))
 			f.placeNative(t, dungeon.NativeMap4ID, "walker", 1, 2, 0, 2)
-			res, err := f.svc.Move(context.Background(), "walker", dungeon.DirectionEast)
-			if err != nil || res.EventType != dungeon.EventMove || res.Expedition.Encounter != nil || f.rng.calls() != 0 {
-				t.Fatalf("passage %+v err=%v rng=%d", res, err, f.rng.calls())
+			f.moveOK(t, dungeon.DirectionEast)
+			if len(f.run.Enemies) != 0 || len(f.run.Boxes) != 0 || f.rng.calls() != 0 {
+				t.Fatalf("passage %+v rng=%d", f.run, f.rng.calls())
 			}
-			exp := f.reload(t, "walker")
-			if got := memberOf(t, exp, "walker").CurrentHP; got != tc.maxHP-tc.loss || exp.CurrentHP != got || res.MemberDamages["walker"] != tc.loss {
-				t.Fatalf("HP %d run %d damages %v, want loss %d", got, exp.CurrentHP, res.MemberDamages, tc.loss)
+			if got := f.member(t, "walker").HP; got != tc.maxHP-tc.loss {
+				t.Fatalf("HP %d, want loss %d", got, tc.loss)
 			}
 		})
 	}
@@ -51,60 +49,49 @@ func TestNativeMap4_AttritionBoundaries(t *testing.T) {
 
 // Non-passage cells cost nothing; M is a once-only message.
 func TestNativeMap4_MessageCostsNothing(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map4Hero("reader", 500))
 	f.placeNative(t, dungeon.NativeMap4ID, "reader", 1, 2, 0, 2)
 	for range 2 {
-		if _, err := f.svc.Move(ctx, "reader", dungeon.DirectionWest); err != nil {
-			t.Fatal(err)
-		}
-		f.moveTo(t, "reader", 2, 0)
+		f.moveOK(t, dungeon.DirectionWest)
+		f.moveTo(2, 0)
 	}
-	exp := f.reload(t, "reader")
-	if memberOf(t, exp, "reader").CurrentHP != 500 || !slices.Equal(exp.ConsumedEvents, []string{"M"}) || f.rng.calls() != 0 {
-		t.Fatalf("message %+v", exp)
+	if f.member(t, "reader").HP != 500 || !slices.Equal(f.run.ConsumedEvents, []string{"M"}) || f.rng.calls() != 0 {
+		t.Fatalf("message %+v", f.run)
 	}
 }
 
 // Only the mover pays; a fallen mover stops while the living ally continues,
-// and an all-fallen party keeps the run with only Escape.
+// and an all-fallen party keeps the room.
 func TestNativeMap4_ActorOnlyDeathAndContinuation(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map4Hero("lead", 100))
 	f.chars.chars["ally"] = map4Hero("ally", 100)
 	f.startNativeParty(t, dungeon.NativeMap4ID, 1, 2, 0)
-	f.setVitality(t, "lead", "lead", 1, 0)
-	if _, err := f.svc.Move(ctx, "lead", dungeon.DirectionEast); err != nil {
-		t.Fatal(err)
+	f.setVitality(t, "lead", 1, 0)
+	f.moveOK(t, dungeon.DirectionEast)
+	if f.member(t, "lead").HP != 0 || f.member(t, "ally").HP != 100 {
+		t.Fatalf("after fall %+v", f.run.Battle.Actors)
 	}
-	exp := f.reload(t, "lead")
-	if memberOf(t, exp, "lead").CurrentHP != 0 || memberOf(t, exp, "ally").CurrentHP != 100 || exp.Status != dungeon.StatusExploring {
-		t.Fatalf("after fall %+v", exp.Members)
-	}
-	if _, err := f.svc.Move(ctx, "lead", dungeon.DirectionEast); !errors.Is(err, dungeon.ErrActorFallen) {
+	if err := f.move("lead", dungeon.DirectionEast); !errors.Is(err, dungeon.ErrActorFallen) {
 		t.Fatalf("fallen mover err=%v", err)
 	}
-	if _, err := f.svc.Move(ctx, "ally", dungeon.DirectionEast); err != nil {
+	if err := f.move("ally", dungeon.DirectionEast); err != nil {
 		t.Fatal(err)
 	}
-	if exp = f.reload(t, "lead"); memberOf(t, exp, "ally").CurrentHP != 98 || memberOf(t, exp, "lead").CurrentHP != 0 {
-		t.Fatalf("ally move %+v", exp.Members)
+	if f.member(t, "ally").HP != 98 || f.member(t, "lead").HP != 0 {
+		t.Fatalf("ally move %+v", f.run.Battle.Actors)
 	}
-	f.setVitality(t, "lead", "ally", 1, 0)
-	if _, err := f.svc.Move(ctx, "ally", dungeon.DirectionWest); err != nil {
+	f.setVitality(t, "ally", 1, 0)
+	if err := f.move("ally", dungeon.DirectionWest); err != nil {
 		t.Fatal(err)
 	}
-	if exp = f.reload(t, "lead"); exp.Status != dungeon.StatusExploring {
-		t.Fatalf("all fallen ended the run %+v", exp)
-	} else if c := exp.Controls("lead"); c.CanMove || c.CanFight || !c.CanEscape {
-		t.Fatalf("all-fallen controls %+v", c)
+	if f.member(t, "ally").HP != 0 || len(f.moves("lead")) != 4 {
+		t.Fatalf("all fallen %+v", f.run.Battle.Actors)
 	}
 }
 
 // H: rand(2) < 1 heals HP base 40, else MP base 40 +1, on a uniform roster
 // member; one flag covers every H cell (variant 4 has two).
 func TestNativeMap4_RecoveryBranchesAndOnce(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		name           string
 		branch         float64
@@ -113,27 +100,19 @@ func TestNativeMap4_RecoveryBranchesAndOnce(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newNativeFixture(t, map4Hero("healer", 500))
 			f.placeNative(t, dungeon.NativeMap4ID, "healer", 4, 4, 4, 2)
-			f.setVitality(t, "healer", "healer", 100, 10)
-			exp := f.reload(t, "healer")
-			exp.Members[0].MaxMP = 200
-			if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-				t.Fatal(err)
-			}
+			f.setVitality(t, "healer", 100, 10)
+			f.member(t, "healer").MaxMP = 200
 			// Branch, roster pick, then the amount roll at its 0.9 floor.
 			f.rng.floats = []float64{tc.branch, 0, 0}
-			if _, err := f.svc.Move(ctx, "healer", dungeon.DirectionEast); err != nil {
-				t.Fatal(err)
-			}
-			m := memberOf(t, f.reload(t, "healer"), "healer")
-			if m.CurrentHP != tc.wantHP || m.CurrentMP != tc.wantMP {
-				t.Fatalf("HP %d MP %d, want %d/%d", m.CurrentHP, m.CurrentMP, tc.wantHP, tc.wantMP)
+			f.moveOK(t, dungeon.DirectionEast)
+			m := *f.member(t, "healer")
+			if m.HP != tc.wantHP || m.MP != tc.wantMP {
+				t.Fatalf("HP %d MP %d, want %d/%d", m.HP, m.MP, tc.wantHP, tc.wantMP)
 			}
 			// The second H cell (7,7) does nothing and draws nothing.
-			f.moveTo(t, "healer", 7, 6)
-			if _, err := f.svc.Move(ctx, "healer", dungeon.DirectionSouth); err != nil {
-				t.Fatal(err)
-			}
-			if again := memberOf(t, f.reload(t, "healer"), "healer"); again.CurrentHP != m.CurrentHP || again.CurrentMP != m.CurrentMP || f.rng.calls() != 0 {
+			f.moveTo(7, 6)
+			f.moveOK(t, dungeon.DirectionSouth)
+			if again := f.member(t, "healer"); again.HP != m.HP || again.MP != m.MP || f.rng.calls() != 0 {
 				t.Fatalf("second H applied: %+v rng=%d", again, f.rng.calls())
 			}
 		})
@@ -142,35 +121,32 @@ func TestNativeMap4_RecoveryBranchesAndOnce(t *testing.T) {
 
 // A fallen pick heals the actor instead (_skill.cgi:9635–9638).
 func TestNativeMap4_RecoveryRedirectsFallenPickToActor(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map4Hero("lead", 500))
 	f.chars.chars["ally"] = map4Hero("ally", 500)
 	f.startNativeParty(t, dungeon.NativeMap4ID, 4, 4, 4)
-	f.setVitality(t, "lead", "lead", 100, 0)
-	f.setVitality(t, "lead", "ally", 0, 0)
+	f.setVitality(t, "lead", 100, 0)
+	f.setVitality(t, "ally", 0, 0)
 	f.rng.floats = []float64{0, 0.75, 0} // HP branch, pick the fallen ally
-	if _, err := f.svc.Move(ctx, "lead", dungeon.DirectionEast); err != nil {
-		t.Fatal(err)
-	}
-	exp := f.reload(t, "lead")
-	if memberOf(t, exp, "lead").CurrentHP != 136 || memberOf(t, exp, "ally").CurrentHP != 0 || exp.CurrentHP != 136 {
-		t.Fatalf("redirect %+v", exp.Members)
+	f.moveOK(t, dungeon.DirectionEast)
+	if f.member(t, "lead").HP != 136 || f.member(t, "ally").HP != 0 {
+		t.Fatalf("redirect %+v", f.run.Battle.Actors)
 	}
 }
 
 // B (base event) and b (map event) are independent once-only bosses.
 func TestNativeMap4_BossesAreIndependentAndOnce(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map4Hero("hunter", 50000))
 	f.placeNative(t, dungeon.NativeMap4ID, "hunter", 1, 7, 0, 2)
-	for _, dir := range []dungeon.Direction{dungeon.DirectionEast, dungeon.DirectionEast} {
-		res, err := f.svc.Move(ctx, "hunter", dir)
-		if err != nil || res.EventType != dungeon.EventBoss {
-			t.Fatalf("boss %+v err=%v", res, err)
+	for range 2 {
+		f.moveOK(t, dungeon.DirectionEast)
+		if len(f.spawned()) == 0 {
+			t.Fatalf("boss %+v", f.run)
 		}
+		f.defeatEnemies()
 	}
-	f.moveTo(t, "hunter", 8, 0)
-	if res, err := f.svc.Move(ctx, "hunter", dungeon.DirectionEast); err != nil || res.EventType == dungeon.EventBoss {
-		t.Fatalf("B revisit %+v err=%v", res, err)
+	f.moveTo(8, 0)
+	f.moveOK(t, dungeon.DirectionEast)
+	if len(f.spawned()) != 0 {
+		t.Fatalf("B revisit %+v", f.run)
 	}
 }

@@ -2,11 +2,16 @@ package dungeon_test
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // mapDef returns a listed native map.
@@ -49,101 +54,246 @@ func (r *scriptedRNG) Float64() float64 {
 	return v
 }
 
+func (r *scriptedRNG) IntN(n int) int { return r.Intn(n) }
+
 func (r *scriptedRNG) calls() int { return r.intCalls + r.floatCalls }
 
+// roomChars is the character port the room reads: the mover's level and wallet.
+type roomChars struct {
+	chars map[string]corecharacter.Character
+}
+
+func (m *roomChars) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
+	c, ok := m.chars[id]
+	if !ok {
+		return corecharacter.Character{}, dungeon.ErrCharacterNotFound
+	}
+	return c, nil
+}
+
+func (m *roomChars) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	return m.FindByID(ctx, id)
+}
+
+func (m *roomChars) Update(_ context.Context, c corecharacter.Character) error {
+	m.chars[c.ID] = c
+	return nil
+}
+
+// nativeFixture applies the room library's map commands to one run, as the
+// run host's command transaction would; combat stays with the host.
 type nativeFixture struct {
-	svc   *dungeon.Service
-	store dungeon.ActiveExpeditionStore
-	repo  *mockDungeonRepo
-	chars *mockCharRepo
+	room  *dungeon.RunService
+	run   *dungeon.Run
+	chars *roomChars
 	rng   *scriptedRNG
+	// items are the members' carried item definitions, copied onto their actors.
+	items map[string][]string
+	cfg   dungeon.RunConfig
 }
 
-func newNativeFixture(t *testing.T, hero corecharacter.Character) *nativeFixture {
-	t.Helper()
-	return newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), hero)
-}
-
-func newNativeFixtureOn(t *testing.T, store dungeon.ActiveExpeditionStore, hero corecharacter.Character, opts ...dungeon.Option) *nativeFixture {
+func newNativeFixture(t *testing.T, hero corecharacter.Character, opts ...func(*dungeon.RunConfig)) *nativeFixture {
 	t.Helper()
 	f := &nativeFixture{
-		store: store,
-		repo:  newMockDungeonRepo(),
-		chars: &mockCharRepo{chars: map[string]corecharacter.Character{hero.ID: hero}},
+		chars: &roomChars{chars: map[string]corecharacter.Character{hero.ID: hero}},
 		rng:   &scriptedRNG{},
+		items: map[string][]string{},
 	}
-	opts = append([]dungeon.Option{dungeon.WithActiveExpeditionStore(f.store), dungeon.WithRNG(f.rng),
-		dungeon.WithInventoryProvider(&mockInventoryRepo{}), dungeon.WithAdmission(approvedRoster{})}, opts...)
-	svc, err := dungeon.NewService(f.repo, f.chars, corebattle.Engine{}, opts...)
-	if err != nil {
-		t.Fatal(err)
+	f.cfg = dungeon.RunConfig{Characters: f.chars, RNG: f.rng, Clock: fixtureClock{}}
+	for _, o := range opts {
+		o(&f.cfg)
 	}
-	f.svc = svc
+	f.room = dungeon.RoomForTest(f.cfg)
 	return f
 }
 
-func (f *nativeFixture) reload(t *testing.T, id string) dungeon.ActiveExpedition {
-	t.Helper()
-	exp, err := f.svc.GetActiveExpedition(context.Background(), id)
-	if err != nil || exp == nil {
-		t.Fatalf("reload: %v %v", exp, err)
+type fixtureClock struct{}
+
+func (fixtureClock) Now() time.Time { return time.Date(2026, 3, 1, 3, 0, 0, 0, time.UTC) }
+
+// clockAt is a room clock stopped at a time.
+type clockAt time.Time
+
+func (c clockAt) Now() time.Time { return time.Time(c) }
+
+// actorOf is a member's battle row as the host builds it: saved vitality,
+// job and carried items.
+func actorOf(c corecharacter.Character, items []string) corebattle.LifetimeActor {
+	return corebattle.LifetimeActor{
+		Participant: corebattle.Participant{
+			ID: c.ID, Name: c.Name, TeamID: "allies", HP: c.Stats.HP, MaxHP: c.Stats.MaxHP, MP: c.Stats.MP, MaxMP: c.Stats.MaxMP,
+			Attack: c.Stats.Attack, Defense: c.Stats.Defense, Agility: c.Stats.Agility, Gear: &corebattle.BattleGearStats{},
+			ItemDefinitionIDs: slices.Clone(items),
+		},
+		Jobs:    corebattle.BattleJobs{JobID: c.JobID, OldJobID: c.JobID},
+		Tension: 1, Hit: 95,
 	}
-	return *exp
 }
 
+// openRaw opens mapID's room with members in roster order (the first
+// leads) on the scripted draws, and leaves the run at round 0.
+func (f *nativeFixture) openRaw(mapID string, members ...string) error {
+	r := &dungeon.Run{State: runhost.State{ID: "run", Admission: runhost.Admission{Name: "room", StageID: mapID, ActorID: members[0]}}}
+	for _, id := range members {
+		r.Roster = append(r.Roster, id)
+		r.Battle.Actors = append(r.Battle.Actors, actorOf(f.chars.chars[id], f.items[id]))
+	}
+	r.LeaderID = members[0]
+	if err := f.room.OpenForTest(context.Background(), r); err != nil {
+		return err
+	}
+	f.run = r
+	return nil
+}
+
+// open is openRaw drawing variant for the layout.
+func (f *nativeFixture) open(t *testing.T, mapID string, variant int, members ...string) error {
+	t.Helper()
+	f.rng.ints = append([]int{variant - 1}, f.rng.ints...)
+	if err := f.openRaw(mapID, members...); err != nil {
+		return err
+	}
+	if f.run.MapVariant != variant {
+		t.Fatalf("variant %d, want %d", f.run.MapVariant, variant)
+	}
+	return nil
+}
+
+// placeNative opens mapID for id alone on variant, then sets the position
+// and round as if the party had walked there.
 func (f *nativeFixture) placeNative(t *testing.T, mapID string, id string, variant, x, y, round int) {
 	t.Helper()
-	f.rng.ints = []int{variant - 1}
-	if _, err := f.svc.StartExpedition(context.Background(), id, mapID); err != nil {
+	if err := f.open(t, mapID, variant, id); err != nil {
 		t.Fatal(err)
 	}
-	exp := f.reload(t, id)
-	if exp.MapVariant != variant {
-		t.Fatalf("variant %d, want %d", exp.MapVariant, variant)
-	}
-	exp.PosX, exp.PosY, exp.Round = x, y, round
-	if err := f.store.SaveActiveExpedition(context.Background(), exp); err != nil {
-		t.Fatal(err)
-	}
-	f.rng.ints, f.rng.intCalls, f.rng.floatCalls = nil, 0, 0
+	f.run.PosX, f.run.PosY, f.run.Round = x, y, round
+	f.rng.ints, f.rng.floats, f.rng.intCalls, f.rng.floatCalls = nil, nil, 0, 0
 }
 
-func (f *nativeFixture) moveTo(t *testing.T, id string, x, y int) {
+// startNativeParty opens lead and ally on variant after the first advance, then moves them.
+func (f *nativeFixture) startNativeParty(t *testing.T, mapID string, variant, x, y int) {
 	t.Helper()
-	exp := f.reload(t, id)
-	exp.PosX, exp.PosY = x, y
-	if err := f.store.SaveActiveExpedition(context.Background(), exp); err != nil {
+	if err := f.open(t, mapID, variant, "lead", "ally"); err != nil {
 		t.Fatal(err)
 	}
+	f.run.PosX, f.run.PosY, f.run.Round = x, y, 1
+	f.rng.ints, f.rng.floats, f.rng.intCalls, f.rng.floatCalls = nil, nil, 0, 0
+}
+
+func (f *nativeFixture) moveTo(x, y int) {
+	f.run.PosX, f.run.PosY = x, y
 	f.rng.intCalls, f.rng.floatCalls = 0, 0
 }
 
-// setVitality overwrites one member's saved HP/MP.
-func (f *nativeFixture) setVitality(t *testing.T, lead, member string, hp, mp int) {
+// move applies actor's move to the run.
+func (f *nativeFixture) move(actor string, dir dungeon.Direction) error {
+	return f.room.MoveForTest(context.Background(), f.run, actor, dir)
+}
+
+// moveOK applies the run leader's move and fails the test on rejection.
+func (f *nativeFixture) moveOK(t *testing.T, dir dungeon.Direction) {
 	t.Helper()
-	exp := f.reload(t, lead)
-	for i := range exp.Members {
-		if exp.Members[i].CharacterID == member {
-			exp.Members[i].CurrentHP, exp.Members[i].CurrentMP = hp, mp
-			if member == lead {
-				exp.CurrentHP = hp
-			}
-		}
-	}
-	if err := f.store.SaveActiveExpedition(context.Background(), exp); err != nil {
-		t.Fatal(err)
+	if err := f.move(f.run.LeaderID, dir); err != nil {
+		t.Fatalf("move %s: %v", dir, err)
 	}
 }
 
-func memberOf(t *testing.T, exp dungeon.ActiveExpedition, id string) dungeon.ExpeditionMember {
+func (f *nativeFixture) mine(actor string) error {
+	return f.room.MineForTest(context.Background(), f.run, actor)
+}
+
+func (f *nativeFixture) observe(actor string) dungeon.RoomObservation {
+	return f.room.ObserveForTest(f.run, actor)
+}
+
+// snapshot is a deep copy of the run for unchanged-state assertions.
+func (f *nativeFixture) snapshot(t *testing.T) []byte {
 	t.Helper()
-	for _, m := range exp.Members {
-		if m.CharacterID == id {
-			return m
+	b, err := json.Marshal(f.run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// member is the battle row of id.
+func (f *nativeFixture) member(t *testing.T, id string) *corebattle.LifetimeActor {
+	t.Helper()
+	a := f.run.Actor(id)
+	if a == nil {
+		t.Fatalf("member %s missing", id)
+	}
+	return a
+}
+
+// setVitality overwrites one member's HP/MP.
+func (f *nativeFixture) setVitality(t *testing.T, member string, hp, mp int) {
+	t.Helper()
+	a := f.member(t, member)
+	a.HP, a.MP = hp, mp
+}
+
+// spawned lists the living enemies' names in spawn order.
+func (f *nativeFixture) spawned() []string {
+	var names []string
+	for _, id := range f.run.Enemies {
+		if a := f.run.Actor(id); a != nil && a.HP > 0 {
+			names = append(names, a.Name)
 		}
 	}
-	t.Fatalf("member %s missing", id)
-	return dungeon.ExpeditionMember{}
+	return names
+}
+
+// spawnedIDs lists the living enemies' source identities in spawn order:
+// each EncounterIdentity without the spawn-order letter the room appends.
+func (f *nativeFixture) spawnedIDs() []string {
+	var ids []string
+	for i, id := range f.run.Enemies {
+		if a := f.run.Actor(id); a != nil && a.HP > 0 {
+			ids = append(ids, strings.TrimSuffix(a.EncounterIdentity, string(rune('A'+i))))
+		}
+	}
+	return ids
+}
+
+// defeatEnemies fells every enemy, as the host's combat would, so the party may move on.
+func (f *nativeFixture) defeatEnemies() {
+	for _, id := range f.run.Enemies {
+		if a := f.run.Actor(id); a != nil {
+			a.HP = 0
+		}
+	}
+}
+
+// consume marks once-events as spent and clears any encounter.
+func (f *nativeFixture) consume(keys ...string) {
+	f.run.ConsumedEvents = append(f.run.ConsumedEvents, keys...)
+	f.clearEncounter()
+	f.rng.intCalls, f.rng.floatCalls = 0, 0
+}
+
+// clearEncounter removes the enemies and chests, as their resolution would.
+func (f *nativeFixture) clearEncounter() {
+	f.run.Battle.Actors = slices.DeleteFunc(f.run.Battle.Actors, func(a corebattle.LifetimeActor) bool { return slices.Contains(f.run.Enemies, a.ID) })
+	f.run.Enemies, f.run.Boxes = nil, nil
+}
+
+// setFloor moves the run to variant at (x, y).
+func (f *nativeFixture) setFloor(variant, x, y int) {
+	f.run.MapVariant, f.run.PosX, f.run.PosY = variant, x, y
+	f.rng.intCalls, f.rng.floatCalls = 0, 0
+}
+
+// withMaps adds unlisted maps to the room's catalog.
+func withMaps(maps ...dungeon.Dungeon) func(*dungeon.RunConfig) {
+	return func(c *dungeon.RunConfig) { c.Dungeons = append(dungeon.DefaultDungeonCatalog(), maps...) }
+}
+
+// openBoxes marks every chest opened.
+func (f *nativeFixture) openBoxes() {
+	for i := range f.run.Boxes {
+		f.run.Boxes[i].OpenedBy = f.run.LeaderID
+	}
 }
 
 func cellOf(fl dungeon.Floor, sym byte) [][2]int {
@@ -194,17 +344,6 @@ func reachable(fl dungeon.Floor, open bool) map[[2]int]bool {
 	return seen
 }
 
-// startNativeParty starts lead and ally on the given variant, then moves them.
-func (f *nativeFixture) startNativeParty(t *testing.T, mapID string, variant, x, y int) {
-	t.Helper()
-	f.rng.ints = []int{variant - 1}
-	if _, err := f.svc.StartPartyExpedition(context.Background(), "lead", []string{"lead", "ally"}, mapID, "p"); err != nil {
-		t.Fatal(err)
-	}
-	f.moveTo(t, "lead", x, y)
-	f.rng.ints, f.rng.intCalls, f.rng.floatCalls = nil, 0, 0
-}
-
 // monsterIDs lists a spawned group's source IDs in spawn order.
 func monsterIDs(ms []dungeon.DungeonMonster) []string {
 	ids := make([]string, len(ms))
@@ -222,12 +361,35 @@ func (zeroRNG) Intn(int) int     { return 0 }
 func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
 
-// listAt lists the maps a quota-free leader of jobLevel may start.
-func listAt(t *testing.T, svc *dungeon.Service, jobLevel int) []dungeon.Dungeon {
+// listAt lists the maps a leader of jobLevel may start (LeaderJobLevel).
+func listAt(t *testing.T, jobLevel int) []dungeon.Dungeon {
 	t.Helper()
-	ds, err := svc.ListDungeons(context.Background(), corecharacter.Character{ID: "viewer", JobLevel: jobLevel})
-	if err != nil {
-		t.Fatal(err)
+	var out []dungeon.Dungeon
+	for _, d := range dungeon.DefaultDungeonCatalog() {
+		if jobLevel >= d.LeaderJobLevel {
+			out = append(out, d)
+		}
 	}
-	return ds
+	return out
+}
+
+// createTestChar is a character at full HP with 40 agility and 500 gold.
+func createTestChar(id string, level, hp, attack, defense int) corecharacter.Character {
+	return corecharacter.Character{
+		ID:    id,
+		Name:  "Hero_" + id,
+		Level: level,
+		Stats: corecharacter.Stats{
+			HP:      hp,
+			MaxHP:   hp,
+			Attack:  attack,
+			Defense: defense,
+			Agility: 40,
+		},
+		Money: 500,
+	}
+}
+
+func strongHero(id string) corecharacter.Character {
+	return createTestChar(id, 30, 5000, 900, 900)
 }

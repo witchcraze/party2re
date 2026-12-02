@@ -1,17 +1,15 @@
 package dungeon_test
 
 import (
-	"context"
+	"bytes"
 	"errors"
 	"fmt"
 	"slices"
 	"testing"
-	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/dungeon"
-	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 // Variant 1 (map/7/1.cgi), x across, y down:
@@ -57,60 +55,32 @@ func TestNativeMap7_LayoutsHideTheLastTreasureBehindTheRock(t *testing.T) {
 // K is any mover's switch; it opens D through the shared flag once, and both
 // marks disappear (map/7/1.cgi:20–21,30).
 func TestNativeMap7_SwitchOpensTheRock(t *testing.T) {
-	t.Run("memory", func(t *testing.T) {
-		switchOpensRock(t, dungeon.NewMemoryExpeditionRepository(), "switch")
-	})
-	t.Run("valkey", func(t *testing.T) {
-		client := testutil.OpenValkey(t)
-		id := "map7-vk-" + time.Now().Format("150405.000000")
-		defer cleanupDungeonValkey(t, client, id)
-		store, err := dungeon.NewValkeyExpeditionRepository(client)
-		if err != nil {
-			t.Fatal(err)
-		}
-		switchOpensRock(t, store, id)
-	})
-}
-
-func switchOpensRock(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-	ctx := context.Background()
-	f := newNativeFixtureOn(t, store, map7Hero(id, "job-01", 5000, 900))
+	f := newNativeFixture(t, map7Hero("switch", "job-01", 5000, 900))
 	south := func(x, y int) string { // the tile south of (x, y)
-		f.moveTo(t, id, x, y)
-		v, err := f.svc.ObserveExpedition(ctx, id)
-		if err != nil || v.Map == nil {
-			t.Fatalf("observe %+v err=%v", v, err)
+		f.moveTo(x, y)
+		v := f.observe("switch")
+		if v.Map == nil {
+			t.Fatalf("observe %+v", v)
 		}
 		return v.Map.Tiles[2][1]
 	}
-	f.placeNative(t, dungeon.NativeMap7ID, id, 1, 4, 9, 1)
+	f.placeNative(t, dungeon.NativeMap7ID, "switch", 1, 4, 9, 1)
 	if k, d := south(4, 9), south(0, 7); k != "★" || d != "岩" {
 		t.Fatalf("marks before the switch %q %q", k, d)
 	}
-	f.moveTo(t, id, 4, 9)
-	stale := f.reload(t, id)
 	for range 2 {
-		f.moveTo(t, id, 4, 9) // north of K is the boss b
-		if res, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil || res.EventType != dungeon.EventMove || f.rng.calls() != 0 {
-			t.Fatalf("switch %+v err=%v rng=%d", res, err, f.rng.calls())
+		f.moveTo(4, 9) // north of K is the boss b
+		f.moveOK(t, dungeon.DirectionSouth)
+		if len(f.run.Enemies) != 0 || f.rng.calls() != 0 || !slices.Equal(f.run.ConsumedEvents, []string{"DK"}) {
+			t.Fatalf("switch %+v rng=%d", f.run, f.rng.calls())
 		}
-		if exp := f.reload(t, id); !slices.Equal(exp.ConsumedEvents, []string{"DK"}) {
-			t.Fatalf("switch flag %v", exp.ConsumedEvents)
-		}
-	}
-	rev := stale.Revision
-	if _, err := store.Step(ctx, id, dungeon.StepParams{ExpectedExpeditionID: stale.ID, ExpectedRevision: &rev,
-		NewX: 4, NewY: 10, RoundDelta: 1, EventKey: "DK", Now: time.Now().UTC()}); !errors.Is(err, dungeon.ErrExpeditionStateChanged) {
-		t.Fatalf("stale switch err=%v", err)
 	}
 	if k, d := south(4, 9), south(0, 7); k != "□" || d != "□" {
 		t.Fatalf("marks after the switch %q %q", k, d)
 	}
-	if _, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil {
-		t.Fatal(err)
-	}
-	if exp := f.reload(t, id); exp.PosX != 0 || exp.PosY != 8 || !slices.Equal(exp.ConsumedEvents, []string{"DK"}) {
-		t.Fatalf("open rock %+v", exp)
+	f.moveOK(t, dungeon.DirectionSouth)
+	if f.run.PosX != 0 || f.run.PosY != 8 || !slices.Equal(f.run.ConsumedEvents, []string{"DK"}) {
+		t.Fatalf("open rock %+v", f.run)
 	}
 }
 
@@ -118,16 +88,14 @@ func switchOpensRock(t *testing.T, store dungeon.ActiveExpeditionStore, id strin
 func TestNativeMap7_Variant6SwitchIsUnmarked(t *testing.T) {
 	f := newNativeFixture(t, map7Hero("v6", "job-01", 5000, 900))
 	f.placeNative(t, dungeon.NativeMap7ID, "v6", 6, 1, 1, 1)
-	v, err := f.svc.ObserveExpedition(context.Background(), "v6")
-	if err != nil || v.Map == nil || v.Map.Tiles[0][0] != "□" {
-		t.Fatalf("variant 6 view %+v err=%v", v.Map, err)
+	if v := f.observe("v6"); v.Map == nil || v.Map.Tiles[0][0] != "□" {
+		t.Fatalf("variant 6 view %+v", v.Map)
 	}
 }
 
 // A denied entry spends the round and returns to the only approach: --$py in
 // variants 1, 5 and 6, ++$py in 2–4. A wall hit spends nothing.
 func TestNativeMap7_DeniedRockSpendsTheRoundAndReturns(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		variant, x, y int
 		dir           dungeon.Direction
@@ -135,21 +103,19 @@ func TestNativeMap7_DeniedRockSpendsTheRoundAndReturns(t *testing.T) {
 		t.Run(fmt.Sprint(tc.variant), func(t *testing.T) {
 			f := newNativeFixture(t, map7Hero("denied", "job-01", 5000, 900))
 			f.placeNative(t, dungeon.NativeMap7ID, "denied", tc.variant, tc.x, tc.y, 10)
-			if res, err := f.svc.Move(ctx, "denied", tc.dir); err != nil || res.EventType != dungeon.EventMove {
-				t.Fatalf("denied %+v err=%v", res, err)
-			}
-			exp := f.reload(t, "denied")
-			if exp.PosX != tc.x || exp.PosY != tc.y || exp.Round != 11 || len(exp.ConsumedEvents) != 0 || f.rng.calls() != 0 {
-				t.Fatalf("denied state %+v rng=%d", exp, f.rng.calls())
+			f.moveOK(t, tc.dir)
+			if r := f.run; len(r.Enemies) != 0 || r.PosX != tc.x || r.PosY != tc.y || r.Round != 11 || len(r.ConsumedEvents) != 0 || f.rng.calls() != 0 {
+				t.Fatalf("denied state %+v rng=%d", r, f.rng.calls())
 			}
 			if tc.variant != 1 {
 				return
 			}
-			if _, err := f.svc.Move(ctx, "denied", dungeon.DirectionWest); !errors.Is(err, dungeon.ErrImpassableWall) {
+			before := f.snapshot(t)
+			if err := f.move("denied", dungeon.DirectionWest); !errors.Is(err, dungeon.ErrImpassableWall) {
 				t.Fatalf("wall err=%v", err)
 			}
-			if after := f.reload(t, "denied"); after.Revision != exp.Revision || after.Round != 11 {
-				t.Fatalf("wall changed %+v", after)
+			if !bytes.Equal(before, f.snapshot(t)) {
+				t.Fatalf("wall changed %+v", f.run)
 			}
 		})
 	}
@@ -158,75 +124,61 @@ func TestNativeMap7_DeniedRockSpendsTheRoundAndReturns(t *testing.T) {
 // Only the acting character's job 4 or 25 breaks the rock; another member's
 // job does not count, and the switch then does nothing.
 func TestNativeMap7_OnlyTheActingJob4Or25BreaksTheRock(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map7Hero("lead", "job-01", 5000, 900))
 	f.chars.chars["ally"] = map7Hero("ally", "job-04", 5000, 900)
 	f.startNativeParty(t, dungeon.NativeMap7ID, 1, 0, 7)
-	if _, err := f.svc.Move(ctx, "lead", dungeon.DirectionSouth); err != nil {
+	f.moveOK(t, dungeon.DirectionSouth)
+	if f.run.PosY != 7 || len(f.run.ConsumedEvents) != 0 {
+		t.Fatalf("ally job 4 opened the rock for the actor %+v", f.run)
+	}
+	if err := f.move("ally", dungeon.DirectionSouth); err != nil {
 		t.Fatal(err)
 	}
-	if exp := f.reload(t, "lead"); exp.PosY != 7 || len(exp.ConsumedEvents) != 0 {
-		t.Fatalf("ally job 4 opened the rock for the actor %+v", exp)
+	if f.run.PosY != 8 || !slices.Equal(f.run.ConsumedEvents, []string{"DK"}) {
+		t.Fatalf("acting job 4 %+v", f.run)
 	}
-	if _, err := f.svc.Move(ctx, "ally", dungeon.DirectionSouth); err != nil {
-		t.Fatal(err)
-	}
-	if exp := f.reload(t, "lead"); exp.PosY != 8 || !slices.Equal(exp.ConsumedEvents, []string{"DK"}) {
-		t.Fatalf("acting job 4 %+v", exp)
-	}
-	f.moveTo(t, "lead", 4, 9)
-	if _, err := f.svc.Move(ctx, "lead", dungeon.DirectionSouth); err != nil || f.rng.calls() != 0 {
+	f.moveTo(4, 9)
+	if err := f.move("lead", dungeon.DirectionSouth); err != nil || f.rng.calls() != 0 {
 		t.Fatalf("switch after the rock err=%v rng=%d", err, f.rng.calls())
 	}
-	if exp := f.reload(t, "lead"); !slices.Equal(exp.ConsumedEvents, []string{"DK"}) {
-		t.Fatalf("switch after the rock %v", exp.ConsumedEvents)
+	if !slices.Equal(f.run.ConsumedEvents, []string{"DK"}) {
+		t.Fatalf("switch after the rock %v", f.run.ConsumedEvents)
 	}
 
 	g := newNativeFixture(t, map7Hero("j25", "job-25", 5000, 900))
 	g.placeNative(t, dungeon.NativeMap7ID, "j25", 2, 4, 3, 1)
-	if _, err := g.svc.Move(ctx, "j25", dungeon.DirectionNorth); err != nil {
-		t.Fatal(err)
-	}
-	if exp := g.reload(t, "j25"); exp.PosY != 2 || !slices.Equal(exp.ConsumedEvents, []string{"DK"}) {
-		t.Fatalf("acting job 25 %+v", exp)
+	g.moveOK(t, dungeon.DirectionNorth)
+	if g.run.PosY != 2 || !slices.Equal(g.run.ConsumedEvents, []string{"DK"}) {
+		t.Fatalf("acting job 25 %+v", g.run)
 	}
 }
 
-// The limit applies to a denied entry like any step and forces no wipeout.
+// The limit applies to a denied entry like any step.
 func TestNativeMap7_DeniedRockAtRoundLimit(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map7Hero("limit", "job-01", 5000, 900))
 	f.placeNative(t, dungeon.NativeMap7ID, "limit", 1, 0, 7, 59)
-	if _, err := f.svc.Move(ctx, "limit", dungeon.DirectionSouth); err != nil {
-		t.Fatal(err)
-	}
-	before := f.reload(t, "limit")
-	if _, err := f.svc.Move(ctx, "limit", dungeon.DirectionNorth); !errors.Is(err, dungeon.ErrMovementExhausted) {
+	f.moveOK(t, dungeon.DirectionSouth)
+	before := f.snapshot(t)
+	if err := f.move("limit", dungeon.DirectionNorth); !errors.Is(err, dungeon.ErrMovementExhausted) {
 		t.Fatalf("limit err=%v", err)
 	}
-	if after := f.reload(t, "limit"); after.Revision != before.Revision || after.Round != 60 || after.Status != dungeon.StatusExploring || !after.Controls("limit").CanEscape {
-		t.Fatalf("rejected move changed state %+v", after)
+	if !bytes.Equal(before, f.snapshot(t)) || f.run.Round != 60 {
+		t.Fatalf("rejected move changed state %+v", f.run)
 	}
 }
 
 // T paralyses the party, then an encounter follows on every entry (event_T).
 func TestNativeMap7_ParalysisPrecedesEncounter(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, map7Hero("gas", "job-01", 1_000_000, 1))
 	f.placeNative(t, dungeon.NativeMap7ID, "gas", 1, 1, 1, 1) // east of T at (0,1)
-	res, err := f.svc.Move(ctx, "gas", dungeon.DirectionWest)
-	if err != nil || res.EventType != dungeon.EventBattle || len(res.Monsters) == 0 {
-		t.Fatalf("gas %+v err=%v", res, err)
-	}
-	exp := f.reload(t, "gas")
-	if exp.Encounter == nil || exp.Encounter.Statuses["gas"] != string(corebattle.StatusParalyze) || len(exp.ConsumedEvents) != 0 {
-		t.Fatalf("pending gas encounter %+v", exp)
+	f.moveOK(t, dungeon.DirectionWest)
+	if len(f.spawned()) == 0 || f.member(t, "gas").Status != corebattle.StatusParalyze || len(f.run.ConsumedEvents) != 0 {
+		t.Fatalf("gas encounter %+v", f.run)
 	}
 }
 
 // t hits every member with _trap_d(150), or 140 in variant 3.
 func TestNativeMap7_HeatTrapHitsEveryMember(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		variant, x, y, want int
 	}{{1, 3, 9, 500 - 135}, {3, 1, 1, 500 - 126}} {
@@ -235,12 +187,9 @@ func TestNativeMap7_HeatTrapHitsEveryMember(t *testing.T) {
 			f.chars.chars["ally"] = map7Hero("ally", "job-01", 500, 900)
 			f.startNativeParty(t, dungeon.NativeMap7ID, tc.variant, tc.x, tc.y)
 			f.rng.floats = []float64{0, 0}
-			if _, err := f.svc.Move(ctx, "lead", dungeon.DirectionWest); err != nil {
-				t.Fatal(err)
-			}
-			exp := f.reload(t, "lead")
-			if memberOf(t, exp, "lead").CurrentHP != tc.want || memberOf(t, exp, "ally").CurrentHP != tc.want || len(exp.ConsumedEvents) != 0 {
-				t.Fatalf("trap %+v %v", exp.Members, exp.ConsumedEvents)
+			f.moveOK(t, dungeon.DirectionWest)
+			if f.member(t, "lead").HP != tc.want || f.member(t, "ally").HP != tc.want || len(f.run.ConsumedEvents) != 0 {
+				t.Fatalf("trap %+v %v", f.run.Battle.Actors, f.run.ConsumedEvents)
 			}
 		})
 	}
@@ -249,7 +198,6 @@ func TestNativeMap7_HeatTrapHitsEveryMember(t *testing.T) {
 // Each event draws one of stages 8–11, and the fixed group replaces its boss
 // one time in three (_data.cgi).
 func TestNativeMap7_BossDrawsTheFixedGroupOneInThree(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		pool  int
 		fixed bool
@@ -258,9 +206,9 @@ func TestNativeMap7_BossDrawsTheFixedGroupOneInThree(t *testing.T) {
 			f := newNativeFixture(t, map7Hero("boss", "job-01", 1_000_000, 1))
 			f.placeNative(t, dungeon.NativeMap7ID, "boss", 1, 4, 2, 1) // south of A at (4,1)
 			f.rng.ints = []int{tc.pool}
-			res, err := f.svc.Move(ctx, "boss", dungeon.DirectionNorth)
-			if err != nil || res.EventType != dungeon.EventBoss || len(res.Monsters) == 0 || slices.Contains(monsterIDs(res.Monsters), "nm7-ifrit") != tc.fixed {
-				t.Fatalf("boss %+v err=%v", res.Monsters, err)
+			f.moveOK(t, dungeon.DirectionNorth)
+			if ids := f.spawnedIDs(); len(ids) == 0 || slices.Contains(ids, "nm7-ifrit") != tc.fixed {
+				t.Fatalf("boss %v", ids)
 			}
 		})
 	}
@@ -269,33 +217,32 @@ func TestNativeMap7_BossDrawsTheFixedGroupOneInThree(t *testing.T) {
 // A, b, B and each treasure symbol fire once per run; re-entry after the
 // encounter is cleared draws nothing.
 func TestNativeMap7_BossesAndTreasureFireOnce(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		name          string
 		variant, x, y int
 		dir           dungeon.Direction
-		want          dungeon.TileEventType
+		treasure      bool
 	}{
-		{"A", 1, 4, 2, dungeon.DirectionNorth, dungeon.EventBoss},
-		{"b", 1, 3, 9, dungeon.DirectionEast, dungeon.EventBoss},
-		{"B", 1, 1, 1, dungeon.DirectionEast, dungeon.EventBoss},
-		{"4", 1, 0, 9, dungeon.DirectionSouth, dungeon.EventTreasure},
-		{"2", 3, 4, 4, dungeon.DirectionSouth, dungeon.EventTreasure},
-		{"3", 2, 0, 9, dungeon.DirectionSouth, dungeon.EventTreasure},
+		{"A", 1, 4, 2, dungeon.DirectionNorth, false},
+		{"b", 1, 3, 9, dungeon.DirectionEast, false},
+		{"B", 1, 1, 1, dungeon.DirectionEast, false},
+		{"4", 1, 0, 9, dungeon.DirectionSouth, true},
+		{"2", 3, 4, 4, dungeon.DirectionSouth, true},
+		{"3", 2, 0, 9, dungeon.DirectionSouth, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newNativeFixture(t, map7Hero("once", "job-01", 1_000_000, 1))
 			f.placeNative(t, dungeon.NativeMap7ID, "once", tc.variant, tc.x, tc.y, 1)
-			if res, err := f.svc.Move(ctx, "once", tc.dir); err != nil || res.EventType != tc.want {
-				t.Fatalf("first %+v err=%v", res, err)
+			f.moveOK(t, tc.dir)
+			if tc.treasure != (len(f.run.Boxes) != 0) || tc.treasure == (len(f.spawned()) != 0) {
+				t.Fatalf("first %+v", f.run)
 			}
-			exp := f.reload(t, "once")
-			exp.Encounter, exp.PosX, exp.PosY = nil, tc.x, tc.y
-			if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-				t.Fatal(err)
-			}
-			if res, err := f.svc.Move(ctx, "once", tc.dir); err != nil || res.EventType != dungeon.EventMove || len(res.Monsters) != 0 {
-				t.Fatalf("repeat %+v err=%v", res, err)
+			f.defeatEnemies()
+			f.openBoxes()
+			f.moveTo(tc.x, tc.y)
+			f.moveOK(t, tc.dir)
+			if len(f.spawned()) != 0 || len(f.run.Boxes) != 0 {
+				t.Fatalf("repeat %+v", f.run)
 			}
 		})
 	}
