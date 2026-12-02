@@ -31,11 +31,13 @@ var (
 )
 
 const (
-	MaxPhotosPerCharacter = 20
-	MinEntriesForContest  = 5
-	ContestCycleDays      = 10
-	MaxTitleLength        = 40
-	MaxCommentLength      = 100
+	MaxPhotosPerCharacter    = 20
+	MaxScreenshotLogLines    = 3
+	MaxScreenshotFeedEntries = 999
+	MinEntriesForContest     = 5
+	ContestCycleDays         = 10
+	MaxTitleLength           = 40
+	MaxCommentLength         = 100
 
 	StatusPreparing = "preparing"
 	StatusActive    = "active"
@@ -44,17 +46,48 @@ const (
 	ContestSettlementActorID = "contest:settlement"
 )
 
-// Photo represents a saved screenshot / captured moment for a character.
+// ScreenshotMember is a public member snapshot inside a captured screenshot.
+// Character IDs stay server-side.
+type ScreenshotMember struct {
+	Kind       string `json:"kind"`
+	Name       string `json:"name"`
+	Color      string `json:"color"`
+	IconURL    string `json:"icon_url"`
+	AuraEffect int    `json:"aura_effect"`
+}
+
+// ScreenshotLogEntry is a public log row inside a captured screenshot.
+// Whispers and character IDs are never captured.
+type ScreenshotLogEntry struct {
+	OccurredAt  time.Time `json:"occurred_at"`
+	SpeakerKind string    `json:"speaker_kind"`
+	Name        string    `json:"name"`
+	Color       string    `json:"color"`
+	Text        string    `json:"text"`
+}
+
+// ScreenshotCapture holds the server-captured state of a place (legacy sukusho).
+type ScreenshotCapture struct {
+	Title   string               `json:"title"`
+	Members []ScreenshotMember   `json:"members"`
+	Logs    []ScreenshotLogEntry `json:"logs"`
+}
+
+// Photo represents a saved server-captured screenshot for a character.
 type Photo struct {
-	ID          string    `json:"id"`
-	CharacterID string    `json:"character_id"`
-	Title       string    `json:"title"`
-	Location    string    `json:"location"`
-	ImageURL    string    `json:"image_url"`
-	Caption     string    `json:"caption"`
-	Metadata    string    `json:"metadata,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          string            `json:"id"`
+	CharacterID string            `json:"character_id"`
+	Capture     ScreenshotCapture `json:"capture"`
+	CreatedAt   time.Time         `json:"created_at"`
+	UpdatedAt   time.Time         `json:"updated_at"`
+}
+
+// ScreenshotFeedEntry is one entry in the public recent-screenshot feed (screen_shot.cgi).
+// Character IDs are never stored or exposed here.
+type ScreenshotFeedEntry struct {
+	ID        string            `json:"id"`
+	Capture   ScreenshotCapture `json:"capture"`
+	CreatedAt time.Time         `json:"created_at"`
 }
 
 // AlreadyEnteredError reports the character's existing entry in the preparing round.
@@ -75,21 +108,20 @@ type ContestRound struct {
 
 // ContestEntry represents a photo submitted into a contest round.
 type ContestEntry struct {
-	ID            string    `json:"id"`
-	Round         int       `json:"round"`
-	CharacterID   string    `json:"character_id"`
-	CharacterName string    `json:"character_name"`
-	GuildID       string    `json:"-"` // guild captured at entry; GP at settlement go to this ID
-	GuildName     string    `json:"guild_name,omitempty"`
-	Title         string    `json:"title"`
-	PhotoID       string    `json:"photo_id"`
-	ImageURL      string    `json:"image_url"`
-	Caption       string    `json:"caption"`
-	Votes         int       `json:"votes"`
-	Ranking       int       `json:"ranking"`
-	Comments      []string  `json:"comments,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            string            `json:"id"`
+	Round         int               `json:"round"`
+	CharacterID   string            `json:"character_id"`
+	CharacterName string            `json:"character_name"`
+	GuildID       string            `json:"-"` // guild captured at entry; GP at settlement go to this ID
+	GuildName     string            `json:"guild_name,omitempty"`
+	Title         string            `json:"title"`
+	PhotoID       string            `json:"photo_id"`
+	Capture       ScreenshotCapture `json:"capture"`
+	Votes         int               `json:"votes"`
+	Ranking       int               `json:"ranking"`
+	Comments      []string          `json:"comments,omitempty"`
+	CreatedAt     time.Time         `json:"created_at"`
+	UpdatedAt     time.Time         `json:"updated_at"`
 }
 
 // ContestVote records a character's vote for an entry in a contest round.
@@ -105,16 +137,15 @@ type ContestVote struct {
 
 // ContestLegend represents a 1st-place winning entry permanently archived in the Hall of Fame.
 type ContestLegend struct {
-	Round         int       `json:"round"`
-	EntryID       string    `json:"entry_id"`
-	Title         string    `json:"title"`
-	CharacterID   string    `json:"character_id"`
-	CharacterName string    `json:"character_name"`
-	GuildName     string    `json:"guild_name,omitempty"`
-	Votes         int       `json:"votes"`
-	ImageURL      string    `json:"image_url"`
-	Caption       string    `json:"caption"`
-	SettledAt     time.Time `json:"settled_at"`
+	Round         int               `json:"round"`
+	EntryID       string            `json:"entry_id"`
+	Title         string            `json:"title"`
+	CharacterID   string            `json:"character_id"`
+	CharacterName string            `json:"character_name"`
+	GuildName     string            `json:"guild_name,omitempty"`
+	Votes         int               `json:"votes"`
+	Capture       ScreenshotCapture `json:"capture"`
+	SettledAt     time.Time         `json:"settled_at"`
 }
 
 // ContestOverview summarizes the state of the active, preparing, and past contest rounds.
@@ -248,10 +279,17 @@ type ContestLegendRepository interface {
 	ListLegends(ctx context.Context, limit, offset int) ([]ContestLegend, int, error)
 }
 
+// ScreenshotFeedRepository defines public screenshot feed persistence.
+type ScreenshotFeedRepository interface {
+	AppendScreenshotFeed(ctx context.Context, entry ScreenshotFeedEntry, maxEntries int) error
+	ListScreenshotFeed(ctx context.Context, limit, offset int) ([]ScreenshotFeedEntry, int, error)
+}
+
 // ContestRepository is a composite interface providing full database storage operations
-// for photo contest by embedding focused sub-interfaces (Photo, Round, Entry, Vote, Legend).
+// for photo contest by embedding focused sub-interfaces (Photo, ScreenshotFeed, Round, Entry, Vote, Legend).
 type ContestRepository interface {
 	PhotoRepository
+	ScreenshotFeedRepository
 	ContestRoundRepository
 	ContestEntryRepository
 	ContestVoteRepository

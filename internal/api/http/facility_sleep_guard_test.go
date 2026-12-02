@@ -13,9 +13,17 @@ import (
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
 )
+
+type noopPlaceLog struct{}
+
+func (noopPlaceLog) Read(context.Context, placelog.Place, string) ([]placelog.Entry, error) {
+	return nil, nil
+}
+func (noopPlaceLog) Append(context.Context, placelog.Place, ...placelog.Entry) error { return nil }
 
 func setupFacilitySleepGuardTest(t *testing.T, sleepStatus home.SleepStatus) http.Handler {
 	return setupFacilitySleepGuardTestWithError(t, sleepStatus, nil)
@@ -66,6 +74,7 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		apihttp.WithJob(&stubJobService{}),
 		apihttp.WithDepot(&stubDepotService{}),
 		apihttp.WithContest(&stubContestService{}),
+		apihttp.WithPlaceLog(noopPlaceLog{}),
 		apihttp.WithEventPlaza(&mockEventPlazaService{}),
 		apihttp.WithGuild(&stubGuildService{}),
 		apihttp.WithBlackMarket(&stubBlackMarketService{}),
@@ -101,8 +110,8 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 		{"depot_expand", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_expand"}`},
 		{"depot_send_money", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_money","params":{"recipient_character_id":"char-2","amount":100}}`},
 		{"depot_send_item", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_item","params":{"recipient_character_id":"char-2","item_id":"item-1"}}`},
-		// Contest
-		{"contest_save_photo", http.MethodPost, "/characters/char-1/photos", `{"title":"Photo","location":"Field","image_url":"https://example.com/p.jpg"}`},
+		// Contest / Screenshot
+		{"place_screenshot", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"place_screenshot"}`},
 		// Event Plaza
 		{"eventplaza_presence", http.MethodPost, "/eventplaza/presence", `{"character_id":"char-1"}`},
 		{"eventplaza_merchant_purchase", http.MethodPost, "/eventplaza/merchant/purchase", `{"character_id":"char-1","item_id":"item-1"}`},

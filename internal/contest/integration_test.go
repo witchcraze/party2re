@@ -25,7 +25,7 @@ import (
 
 func contestIntegrationDB(t *testing.T) (*sql.DB, *database.ContestRepository, *database.CharacterRepository, database.TransactionProvider) {
 	t.Helper()
-	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_photos", "contest_rounds", "contest_entries", "contest_votes", "contest_legends"}...)
+	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_photos", "screenshot_feed", "contest_rounds", "contest_entries", "contest_votes", "contest_legends"}...)
 	contestRepo, err := database.NewContestRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -285,9 +285,9 @@ func TestContestSettlement_SchedulingFailureAndReconciliation_DatabaseIntegratio
 		t.Fatalf("CreateTestCharacter failed: %v", err)
 	}
 
-	photo, err := svc.SavePhoto(ctx, char.ID, "GrandLandscape", "Forest", "http://example.com/forest.jpg", "Majestic tree", "")
+	photo, err := svc.CaptureScreenshot(ctx, char.ID, contest.ScreenshotCapture{Title: "Forest"})
 	if err != nil {
-		t.Fatalf("SavePhoto failed: %v", err)
+		t.Fatalf("CaptureScreenshot failed: %v", err)
 	}
 
 	// -------------------------------------------------------------
@@ -1456,4 +1456,76 @@ func (s *cleanupSpyTB) Helper() {}
 
 func (s *cleanupSpyTB) Errorf(format string, args ...any) {
 	s.errs = append(s.errs, fmt.Sprintf(format, args...))
+}
+
+func TestCaptureScreenshot_DatabaseConcurrencyAndFeedCap(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+
+	char, err := database.CreateTestCharacter(ctx, db, "SnapHero")
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := contest.NewService(
+		charRepo,
+		contestRepo,
+		contest.WithTransactionProvider(txProvider),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Pre-fill 15 photos so concurrent workers contend across the 20-photo cap.
+	for i := 0; i < 15; i++ {
+		if _, err := svc.CaptureScreenshot(ctx, char.ID, contest.ScreenshotCapture{Title: fmt.Sprintf("Initial-%d", i)}); err != nil {
+			t.Fatalf("prefill %d failed: %v", i, err)
+		}
+	}
+
+	cfg := testutil.GetStressConfig()
+	res := testutil.RunConcurrentStressTest(t, cfg, func(worker, op int) error {
+		_, err := svc.CaptureScreenshot(ctx, char.ID, contest.ScreenshotCapture{
+			Title: fmt.Sprintf("Race-%d-%d", worker, op),
+		})
+		if errors.Is(err, contest.ErrMaxPhotosReached) {
+			return nil
+		}
+		return err
+	})
+	if res.Deadlocks > 0 || res.Failures > 0 {
+		t.Fatalf("unexpected concurrency failures: %+v", res)
+	}
+
+	photos, err := svc.ListPhotos(ctx, char.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(photos) != contest.MaxPhotosPerCharacter {
+		t.Fatalf("expected exactly %d photos after concurrent capture, got %d", contest.MaxPhotosPerCharacter, len(photos))
+	}
+	feed, err := svc.ListScreenshotFeed(ctx, 100, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if feed.Total != contest.MaxPhotosPerCharacter {
+		t.Fatalf("expected %d public feed entries matching accepted captures, got %d", contest.MaxPhotosPerCharacter, feed.Total)
+	}
+
+	// Verify 999-entry cap in MariaDB when exceeding MaxScreenshotFeedEntries.
+	for i := 0; i < contest.MaxScreenshotFeedEntries; i++ {
+		if err := contestRepo.AppendScreenshotFeed(ctx, contest.ScreenshotFeedEntry{
+			ID:      id.New(),
+			Capture: contest.ScreenshotCapture{Title: fmt.Sprintf("Feed-%d", i)},
+		}, contest.MaxScreenshotFeedEntries); err != nil {
+			t.Fatalf("append feed %d failed: %v", i, err)
+		}
+	}
+	feed, err = svc.ListScreenshotFeed(ctx, 10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if feed.Total != contest.MaxScreenshotFeedEntries || feed.Items[0].Capture.Title != fmt.Sprintf("Feed-%d", contest.MaxScreenshotFeedEntries-1) {
+		t.Fatalf("expected feed capped at %d newest-first, got total=%d first=%+v", contest.MaxScreenshotFeedEntries, feed.Total, feed.Items[0])
+	}
 }

@@ -49,7 +49,6 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		"POST /characters/{id}/gvg/rooms/{room_id}/advance": "GvG Gateway cutover (#948, #2754)",
 		"POST /characters/{id}/gvg/rooms/{room_id}/join":    "GvG Gateway migration (#948)",
 		"POST /characters/{id}/gvg/rooms/{room_id}/start":   "GvG Gateway cutover (#948, #2754)",
-		"POST /characters/{id}/photos":                      "Server-side screenshot replacement (#949, #2638)",
 		"POST /characters/{id}/pvp/rooms":                   "PvP Gateway migration (#948)",
 		"POST /characters/{id}/pvp/rooms/{room_id}/join":    "PvP Gateway migration (#948)",
 		"POST /characters/{id}/pvp/rooms/{room_id}/team":    "PvP Gateway migration (#948)",
@@ -137,6 +136,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /replays/recent", "/replays/recent?cursor=", "", "", 200},
 		{"GET /replays/{id}", "/replays/replay-1", "player", "", 200},
 		{"GET /replays/{id}", "/replays/historical", "player", "", 200},
+		{"GET /screenshots", "", "", "", 200},
 		{"DELETE /sessions", "", "player", "", 204},
 		{"POST /sessions", "", "", credentials, 201},
 	} {

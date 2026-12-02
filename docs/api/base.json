@@ -929,6 +929,35 @@
         ],
         "type": "object"
       },
+      "PageScreenshotFeedEntry": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenshotFeedEntry"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "description": "Page size limit",
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Offset from beginning of result set",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Total number of records matching the query",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      },
       "PageContestLegend": {
         "properties": {
           "items": {
@@ -3678,6 +3707,31 @@
               "required": [
                 "params"
               ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "place_screenshot"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false,
+                  "required": []
+                }
+              }
             }
           },
           {
@@ -9192,6 +9246,27 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "place_screenshot"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ScreenshotResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "player_inspect"
                 }
               },
@@ -11309,8 +11384,8 @@
       },
       "ContestLegend": {
         "properties": {
-          "caption": {
-            "type": "string"
+          "capture": {
+            "$ref": "#/components/schemas/ScreenshotCapture"
           },
           "character_id": {
             "type": "string"
@@ -11322,9 +11397,6 @@
             "type": "string"
           },
           "guild_name": {
-            "type": "string"
-          },
-          "image_url": {
             "type": "string"
           },
           "round": {
@@ -11348,8 +11420,7 @@
           "character_id",
           "character_name",
           "votes",
-          "image_url",
-          "caption",
+          "capture",
           "settled_at"
         ],
         "type": "object"
@@ -13777,10 +13848,131 @@
         "type": "object",
         "additionalProperties": false
       },
+      "ScreenshotMember": {
+        "properties": {
+          "aura_effect": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "string"
+          },
+          "icon_url": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "color",
+          "icon_url",
+          "aura_effect"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "ScreenshotLogEntry": {
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "speaker_kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_at",
+          "speaker_kind",
+          "name",
+          "color",
+          "text"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "ScreenshotCapture": {
+        "properties": {
+          "logs": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenshotLogEntry"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenshotMember"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "members",
+          "logs"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "ScreenshotFeedEntry": {
+        "properties": {
+          "capture": {
+            "$ref": "#/components/schemas/ScreenshotCapture"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "capture",
+          "created_at"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "ScreenshotResult": {
+        "description": "Gateway place_screenshot result in CharacterActionSuccess.result.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/ContestPhoto"
+          }
+        },
+        "required": [
+          "photo",
+          "message"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
       "ContestPhoto": {
         "properties": {
-          "caption": {
-            "type": "string"
+          "capture": {
+            "$ref": "#/components/schemas/ScreenshotCapture"
           },
           "character_id": {
             "type": "string"
@@ -13792,18 +13984,6 @@
           "id": {
             "type": "string"
           },
-          "image_url": {
-            "type": "string"
-          },
-          "location": {
-            "type": "string"
-          },
-          "metadata": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
@@ -13812,10 +13992,7 @@
         "required": [
           "id",
           "character_id",
-          "title",
-          "location",
-          "image_url",
-          "caption",
+          "capture",
           "created_at",
           "updated_at"
         ],
@@ -13824,8 +14001,8 @@
       },
       "ContestContestEntry": {
         "properties": {
-          "caption": {
-            "type": "string"
+          "capture": {
+            "$ref": "#/components/schemas/ScreenshotCapture"
           },
           "character_id": {
             "type": "string"
@@ -13850,9 +14027,6 @@
             "type": "string"
           },
           "id": {
-            "type": "string"
-          },
-          "image_url": {
             "type": "string"
           },
           "photo_id": {
@@ -13882,8 +14056,7 @@
           "character_name",
           "title",
           "photo_id",
-          "image_url",
-          "caption",
+          "capture",
           "votes",
           "ranking",
           "created_at",

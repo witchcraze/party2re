@@ -1,110 +1,4 @@
 {
-  "/characters/{id}/photos": {
-    "post": {
-      "description": "Saves a new photo snapshot into the character's gallery (enforces max 20 capacity).",
-      "operationId": "saveCharacterPhoto",
-      "parameters": [
-        {
-          "description": "Character ID",
-          "in": "path",
-          "name": "id",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "requestBody": {
-        "content": {
-          "application/json": {
-            "schema": {
-              "properties": {
-                "caption": {
-                  "type": "string"
-                },
-                "image_url": {
-                  "type": "string"
-                },
-                "location": {
-                  "type": "string"
-                },
-                "metadata": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "title"
-              ],
-              "type": "object"
-            }
-          }
-        },
-        "required": true
-      },
-      "responses": {
-        "201": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ContestPhoto"
-              }
-            }
-          },
-          "description": "Photo saved successfully"
-        },
-        "400": {
-          "$ref": "#/components/responses/Error",
-          "description": "Invalid title or capacity reached"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error",
-          "description": "Unauthorized"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error",
-          "description": "Forbidden"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error",
-          "description": "Character not found"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error",
-          "description": "Conflict"
-        },
-        "415": {
-          "$ref": "#/components/responses/Error",
-          "description": "Unsupported Media Type"
-        },
-        "429": {
-          "$ref": "#/components/responses/RateLimitExceeded"
-        },
-        "500": {
-          "$ref": "#/components/responses/Error",
-          "description": "Internal Server Error"
-        },
-        "501": {
-          "$ref": "#/components/responses/Error",
-          "description": "Not Implemented"
-        },
-        "503": {
-          "$ref": "#/components/responses/ServiceUnavailable"
-        }
-      },
-      "security": [
-        {
-          "BearerAuth": []
-        }
-      ],
-      "summary": "Capture and save a new photo / screenshot",
-      "tags": [
-        "Contest"
-      ]
-    }
-  },
   "/contest/current": {
     "get": {
       "description": "Returns all photo submissions and current vote totals in the active contest round.",
@@ -383,6 +277,61 @@
       },
       "security": [],
       "summary": "Get the public Photo Contest venue overview",
+      "tags": [
+        "Contest"
+      ]
+    }
+  },
+  "/screenshots": {
+    "get": {
+      "description": "Public page (legacy screen_shot.cgi and index.cgi latest entry): returns recent server-captured screenshots (bounded to 999 entries) without character IDs.",
+      "operationId": "listScreenshots",
+      "parameters": [
+        {
+          "description": "Max entries to return (default 20, max 100)",
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Offset from beginning (default 0)",
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageScreenshotFeedEntry"
+              }
+            }
+          },
+          "description": "Public screenshot feed retrieved successfully"
+        },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
+        "500": {
+          "$ref": "#/components/responses/Error",
+          "description": "Internal server error"
+        },
+        "501": {
+          "$ref": "#/components/responses/Error",
+          "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
+        }
+      },
+      "security": [],
+      "summary": "List recent public screenshots",
       "tags": [
         "Contest"
       ]

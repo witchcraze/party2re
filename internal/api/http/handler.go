@@ -272,6 +272,7 @@ func NewHandler(
 	}
 	h.registerSpeech()
 	h.registerPresenceRefresh()
+	h.registerScreenshot()
 	return h, nil
 }
 
@@ -396,7 +397,7 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /contest/past", h.handleGetContestPast)
 	mux.HandleFunc("GET /contest/legends", h.handleGetContestLegends)
 	mux.HandleFunc("POST /contest/settle", h.handleSettleContest)
-	mux.HandleFunc("POST /characters/{id}/photos", h.handleSaveCharacterPhoto)
+	mux.HandleFunc("GET /screenshots", h.handleListScreenshots)
 
 	// Multiplayer Party System (quest.cgi, party.cgi)
 

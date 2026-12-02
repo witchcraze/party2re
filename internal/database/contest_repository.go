@@ -21,106 +21,6 @@ func NewContestRepository(db *sql.DB) (*ContestRepository, error) {
 	return &ContestRepository{db: db}, nil
 }
 
-// Photos
-
-func (r *ContestRepository) SavePhoto(ctx context.Context, p contest.Photo) error {
-	if p.ID == "" {
-		p.ID = id.New()
-	}
-	now := time.Now().UTC()
-	if p.CreatedAt.IsZero() {
-		p.CreatedAt = now
-	}
-	if p.UpdatedAt.IsZero() {
-		p.UpdatedAt = now
-	}
-
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		INSERT INTO character_photos (id, character_id, title, location, image_url, caption, metadata, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON DUPLICATE KEY UPDATE
-			title = VALUES(title),
-			location = VALUES(location),
-			image_url = VALUES(image_url),
-			caption = VALUES(caption),
-			metadata = VALUES(metadata),
-			updated_at = VALUES(updated_at)
-	`, p.ID, p.CharacterID, p.Title, p.Location, p.ImageURL, p.Caption, p.Metadata, p.CreatedAt, p.UpdatedAt)
-	return err
-}
-
-func (r *ContestRepository) FindPhotoByID(ctx context.Context, id string) (contest.Photo, error) {
-	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, character_id, title, location, image_url, caption, COALESCE(metadata, ''), created_at, updated_at
-		FROM character_photos
-		WHERE id = ?
-	`, id)
-	return r.scanPhoto(row)
-}
-
-func (r *ContestRepository) FindPhotoByIDForUpdate(ctx context.Context, id string) (contest.Photo, error) {
-	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, character_id, title, location, image_url, caption, COALESCE(metadata, ''), created_at, updated_at
-		FROM character_photos
-		WHERE id = ?
-		FOR UPDATE
-	`, id)
-	return r.scanPhoto(row)
-}
-
-func (r *ContestRepository) ListPhotosByCharacterID(ctx context.Context, characterID string) ([]contest.Photo, error) {
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT id, character_id, title, location, image_url, caption, COALESCE(metadata, ''), created_at, updated_at
-		FROM character_photos
-		WHERE character_id = ?
-		ORDER BY created_at DESC, id ASC
-	`, characterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var photos []contest.Photo
-	for rows.Next() {
-		var p contest.Photo
-		if err := rows.Scan(&p.ID, &p.CharacterID, &p.Title, &p.Location, &p.ImageURL, &p.Caption, &p.Metadata, &p.CreatedAt, &p.UpdatedAt); err != nil {
-			return nil, err
-		}
-		photos = append(photos, p)
-	}
-	return photos, rows.Err()
-}
-
-func (r *ContestRepository) CountPhotosByCharacterID(ctx context.Context, characterID string) (int, error) {
-	var count int
-	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT COUNT(*)
-		FROM character_photos
-		WHERE character_id = ?
-	`, characterID).Scan(&count)
-	return count, err
-}
-
-func (r *ContestRepository) DeletePhoto(ctx context.Context, id string) error {
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		DELETE FROM character_photos
-		WHERE id = ?
-	`, id)
-	return err
-}
-
-func (r *ContestRepository) scanPhoto(row interface{ Scan(...any) error }) (contest.Photo, error) {
-	var p contest.Photo
-	err := row.Scan(&p.ID, &p.CharacterID, &p.Title, &p.Location, &p.ImageURL, &p.Caption, &p.Metadata, &p.CreatedAt, &p.UpdatedAt)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return contest.Photo{}, contest.ErrPhotoNotFound
-		}
-		return contest.Photo{}, err
-	}
-	return p, nil
-}
-
 // Rounds
 
 func (r *ContestRepository) GetRoundByNumber(ctx context.Context, round int) (contest.ContestRound, error) {
@@ -245,28 +145,31 @@ func (r *ContestRepository) SaveEntry(ctx context.Context, e contest.ContestEntr
 	if e.UpdatedAt.IsZero() {
 		e.UpdatedAt = now
 	}
+	captureJSON, err := marshalCapture(e.Capture)
+	if err != nil {
+		return err
+	}
 
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		INSERT INTO contest_entries (id, round, character_id, character_name, guild_id, guild_name, title, photo_id, image_url, caption, votes, ranking, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err = ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO contest_entries (id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
 			character_name = VALUES(character_name),
 			guild_id = VALUES(guild_id),
 			guild_name = VALUES(guild_name),
 			title = VALUES(title),
 			photo_id = VALUES(photo_id),
-			image_url = VALUES(image_url),
-			caption = VALUES(caption),
+			capture_json = VALUES(capture_json),
 			votes = VALUES(votes),
 			ranking = VALUES(ranking),
 			updated_at = VALUES(updated_at)
-	`, e.ID, e.Round, e.CharacterID, e.CharacterName, e.GuildID, e.GuildName, e.Title, e.PhotoID, e.ImageURL, e.Caption, e.Votes, e.Ranking, e.CreatedAt, e.UpdatedAt)
+	`, e.ID, e.Round, e.CharacterID, e.CharacterName, e.GuildID, e.GuildName, e.Title, e.PhotoID, captureJSON, e.Votes, e.Ranking, e.CreatedAt, e.UpdatedAt)
 	return err
 }
 
 func (r *ContestRepository) FindEntryByID(ctx context.Context, id string) (contest.ContestEntry, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, image_url, caption, votes, ranking, created_at, updated_at
+		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at
 		FROM contest_entries
 		WHERE id = ?
 	`, id)
@@ -275,7 +178,7 @@ func (r *ContestRepository) FindEntryByID(ctx context.Context, id string) (conte
 
 func (r *ContestRepository) FindEntryByIDForUpdate(ctx context.Context, id string) (contest.ContestEntry, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, image_url, caption, votes, ranking, created_at, updated_at
+		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at
 		FROM contest_entries
 		WHERE id = ?
 		FOR UPDATE
@@ -285,7 +188,7 @@ func (r *ContestRepository) FindEntryByIDForUpdate(ctx context.Context, id strin
 
 func (r *ContestRepository) FindEntryByRoundAndCharacter(ctx context.Context, round int, characterID string) (contest.ContestEntry, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, image_url, caption, votes, ranking, created_at, updated_at
+		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at
 		FROM contest_entries
 		WHERE round = ? AND character_id = ?
 	`, round, characterID)
@@ -294,7 +197,7 @@ func (r *ContestRepository) FindEntryByRoundAndCharacter(ctx context.Context, ro
 
 func (r *ContestRepository) FindEntryByRoundAndTitle(ctx context.Context, round int, title string) (contest.ContestEntry, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, image_url, caption, votes, ranking, created_at, updated_at
+		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at
 		FROM contest_entries
 		WHERE round = ? AND title = ?
 	`, round, title)
@@ -303,7 +206,7 @@ func (r *ContestRepository) FindEntryByRoundAndTitle(ctx context.Context, round 
 
 func (r *ContestRepository) ListEntriesByRound(ctx context.Context, round int) ([]contest.ContestEntry, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, image_url, caption, votes, ranking, created_at, updated_at
+		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at
 		FROM contest_entries
 		WHERE round = ?
 		ORDER BY votes DESC, created_at ASC, id ASC
@@ -315,8 +218,8 @@ func (r *ContestRepository) ListEntriesByRound(ctx context.Context, round int) (
 
 	var entries []contest.ContestEntry
 	for rows.Next() {
-		var e contest.ContestEntry
-		if err := rows.Scan(&e.ID, &e.Round, &e.CharacterID, &e.CharacterName, &e.GuildID, &e.GuildName, &e.Title, &e.PhotoID, &e.ImageURL, &e.Caption, &e.Votes, &e.Ranking, &e.CreatedAt, &e.UpdatedAt); err != nil {
+		e, err := r.scanEntry(rows)
+		if err != nil {
 			return nil, err
 		}
 		entries = append(entries, e)
@@ -336,11 +239,16 @@ func (r *ContestRepository) CountEntriesByRound(ctx context.Context, round int) 
 
 func (r *ContestRepository) scanEntry(row interface{ Scan(...any) error }) (contest.ContestEntry, error) {
 	var e contest.ContestEntry
-	err := row.Scan(&e.ID, &e.Round, &e.CharacterID, &e.CharacterName, &e.GuildID, &e.GuildName, &e.Title, &e.PhotoID, &e.ImageURL, &e.Caption, &e.Votes, &e.Ranking, &e.CreatedAt, &e.UpdatedAt)
+	var captureRaw sql.NullString
+	err := row.Scan(&e.ID, &e.Round, &e.CharacterID, &e.CharacterName, &e.GuildID, &e.GuildName, &e.Title, &e.PhotoID, &captureRaw, &e.Votes, &e.Ranking, &e.CreatedAt, &e.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return contest.ContestEntry{}, contest.ErrEntryNotFound
 		}
+		return contest.ContestEntry{}, err
+	}
+	e.Capture, err = unmarshalCapture(captureRaw)
+	if err != nil {
 		return contest.ContestEntry{}, err
 	}
 	return e, nil
@@ -439,10 +347,14 @@ func (r *ContestRepository) SaveLegend(ctx context.Context, l contest.ContestLeg
 	if l.SettledAt.IsZero() {
 		l.SettledAt = now
 	}
+	captureJSON, err := marshalCapture(l.Capture)
+	if err != nil {
+		return err
+	}
 
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		INSERT INTO contest_legends (round, entry_id, title, character_id, character_name, guild_name, votes, image_url, caption, settled_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err = ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO contest_legends (round, entry_id, title, character_id, character_name, guild_name, votes, capture_json, settled_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
 			entry_id = VALUES(entry_id),
 			title = VALUES(title),
@@ -450,10 +362,9 @@ func (r *ContestRepository) SaveLegend(ctx context.Context, l contest.ContestLeg
 			character_name = VALUES(character_name),
 			guild_name = VALUES(guild_name),
 			votes = VALUES(votes),
-			image_url = VALUES(image_url),
-			caption = VALUES(caption),
+			capture_json = VALUES(capture_json),
 			settled_at = VALUES(settled_at)
-	`, l.Round, l.EntryID, l.Title, l.CharacterID, l.CharacterName, l.GuildName, l.Votes, l.ImageURL, l.Caption, l.SettledAt)
+	`, l.Round, l.EntryID, l.Title, l.CharacterID, l.CharacterName, l.GuildName, l.Votes, captureJSON, l.SettledAt)
 	return err
 }
 
@@ -468,7 +379,7 @@ func (r *ContestRepository) ListLegends(ctx context.Context, limit, offset int) 
 	}
 
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT round, entry_id, title, character_id, character_name, guild_name, votes, image_url, caption, settled_at
+		SELECT round, entry_id, title, character_id, character_name, guild_name, votes, capture_json, settled_at
 		FROM contest_legends
 		ORDER BY round DESC
 		LIMIT ? OFFSET ?
@@ -481,7 +392,12 @@ func (r *ContestRepository) ListLegends(ctx context.Context, limit, offset int) 
 	var legends []contest.ContestLegend
 	for rows.Next() {
 		var l contest.ContestLegend
-		if err := rows.Scan(&l.Round, &l.EntryID, &l.Title, &l.CharacterID, &l.CharacterName, &l.GuildName, &l.Votes, &l.ImageURL, &l.Caption, &l.SettledAt); err != nil {
+		var captureRaw sql.NullString
+		if err := rows.Scan(&l.Round, &l.EntryID, &l.Title, &l.CharacterID, &l.CharacterName, &l.GuildName, &l.Votes, &captureRaw, &l.SettledAt); err != nil {
+			return nil, 0, err
+		}
+		l.Capture, err = unmarshalCapture(captureRaw)
+		if err != nil {
 			return nil, 0, err
 		}
 		legends = append(legends, l)

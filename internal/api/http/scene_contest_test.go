@@ -8,10 +8,12 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pagination"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -22,6 +24,8 @@ type contestFixture struct {
 	overviewErr error
 	photos      []contest.Photo
 	photosErr   error
+	captureErr  error
+	captured    []contest.ScreenshotCapture
 	entries     []contest.ContestEntry
 	entryErr    error
 }
@@ -29,8 +33,18 @@ type contestFixture struct {
 func (f *contestFixture) GetOverview(context.Context) (contest.ContestOverview, error) {
 	return f.overview, f.overviewErr
 }
-func (f *contestFixture) SavePhoto(context.Context, string, string, string, string, string, string) (contest.Photo, error) {
-	return contest.Photo{}, nil
+func (f *contestFixture) CaptureScreenshot(ctx context.Context, actor string, capture contest.ScreenshotCapture) (contest.Photo, error) {
+	if _, err := f.execute(ctx, actor, 0); err != nil {
+		return contest.Photo{}, err
+	}
+	if f.captureErr != nil {
+		return contest.Photo{}, f.captureErr
+	}
+	f.captured = append(f.captured, capture)
+	return contest.Photo{ID: "p-shot", CharacterID: actor, Capture: capture}, nil
+}
+func (f *contestFixture) ListScreenshotFeed(context.Context, int, int) (pagination.Page[contest.ScreenshotFeedEntry], error) {
+	return pagination.NewPage([]contest.ScreenshotFeedEntry{}, 0, 20, 0), nil
 }
 func (f *contestFixture) ListPhotos(context.Context, string) ([]contest.Photo, error) {
 	return f.photos, f.photosErr
@@ -69,7 +83,8 @@ func (f *contestFixture) router(t *testing.T, destination string, options ...Opt
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewService(nil), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
-		playercontext.SceneDefinition{ID: "contest", Parent: "town"}))
+		playercontext.SceneDefinition{ID: "contest", Parent: "town"}, playercontext.SceneDefinition{ID: "home", Parent: "town"},
+		playercontext.SceneDefinition{ID: "home_inbox", Parent: "home"}))
 	service := f.service
 	if service == nil {
 		service = f
@@ -85,7 +100,7 @@ func (f *contestFixture) router(t *testing.T, destination string, options ...Opt
 func newContestFixture(t *testing.T) *contestFixture {
 	return &contestFixture{gatewayFixture: newGatewayFixture(t),
 		overview: contest.ContestOverview{ActiveRound: &contest.ContestRound{Round: 3, Status: contest.StatusActive}, MinEntries: 5},
-		photos:   []contest.Photo{{ID: "p-new", Title: "新"}, {ID: "p-old", Title: "旧"}},
+		photos:   []contest.Photo{{ID: "p-new", Capture: contest.ScreenshotCapture{Title: "新"}}, {ID: "p-old", Capture: contest.ScreenshotCapture{Title: "旧"}}},
 		entries:  []contest.ContestEntry{{ID: "e9", Round: 3, Title: "夕焼け"}}}
 }
 
@@ -98,7 +113,7 @@ func TestContestSceneObservesRoundAndPhotos(t *testing.T) {
 		data.Parent != "town" || data.ActiveRound == nil || data.ActiveRound.Round != 3 || len(data.Photos) != 2 {
 		t.Fatalf("contest: %d %+v", status, data)
 	}
-	for _, action := range []string{"contest_enter", "contest_vote", "contest_photo_delete", "npc_talk", "npc_inspect", "place_say", "scene_back"} {
+	for _, action := range []string{"contest_enter", "contest_vote", "contest_photo_delete", "npc_talk", "npc_inspect", "place_say", "place_screenshot", "scene_back"} {
 		if !offered(observation, action) {
 			t.Fatalf("missing choice %s", action)
 		}
@@ -188,5 +203,62 @@ func TestContestCommandsRequireTheHall(t *testing.T) {
 		if status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("contest_vote", `{"entry_id":"e9"}`), nil); status != 409 || f.executions != 0 {
 			t.Fatalf("vote from %s: %d %s", scene, status, got)
 		}
+	}
+}
+
+func TestPlaceScreenshotCapturesServerPlaceAndRejectsInvalidScenes(t *testing.T) {
+	f := newContestFixture(t)
+	f.char.Name = "Hero"
+	f.char.Color = "#FFFFFF"
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{
+		{Kind: placelog.KindFacility, ID: "contest"}: {
+			{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Color: "#FFFFFF", Text: "secret", RecipientCharacterID: "bob"},
+			{OccurredAt: now.Add(-time.Second), SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Color: "#FFFFFF", Text: "public 1"},
+			{OccurredAt: now.Add(-2 * time.Second), SpeakerKind: placelog.SpeakerNPC, Name: "@ワコール", Color: "#FF69B4", Text: "public 2"},
+			{OccurredAt: now.Add(-3 * time.Second), SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "bob", Name: "Bob", Color: "#33CCFF", Text: "public 3"},
+			{OccurredAt: now.Add(-4 * time.Second), SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "bob", Name: "Bob", Color: "#33CCFF", Text: "public 4"},
+		},
+	}}
+	members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{
+		{Kind: placelog.KindFacility, ID: "contest"}: {
+			{CharacterID: "hero", Name: "Hero", Color: "#FFFFFF", IconURL: "icon.png", AuraEffect: 2},
+		},
+	}}
+	_, router := f.router(t, "contest", WithPlaceLog(log), WithPlaceMembers(members))
+
+	// Rejects client-supplied content parameters.
+	if status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_screenshot","params":{"title":"fake"}}`, nil); status != 400 {
+		t.Fatalf("expected 400 on extra params, got %d %s", status, got)
+	}
+
+	// Captures title, ordered members (NPC first), and last 3 non-whisper log rows.
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_screenshot"}`, nil)
+	if status != 200 {
+		t.Fatalf("place_screenshot: %d %s", status, raw)
+	}
+	res := tavernResult[ScreenshotResult](t, raw)
+	if res.Message != "スクリーンショットをとりました" || res.Photo.Capture.Title != "フォトコン会場" ||
+		len(res.Photo.Capture.Members) != 2 || res.Photo.Capture.Members[0].Name != "@ワコール" || res.Photo.Capture.Members[1].Name != "Hero" ||
+		len(res.Photo.Capture.Logs) != 3 || res.Photo.Capture.Logs[0].Text != "public 1" || res.Photo.Capture.Logs[2].Text != "public 3" {
+		t.Fatalf("unexpected screenshot result: %+v", res)
+	}
+
+	// Rejects at 20 stored photos with legacy message.
+	f.captureErr = contest.ErrMaxPhotosReached
+	status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_screenshot"}`, nil)
+	assertGatewayError(t, got, "CONTEST_REFUSED")
+	if status != 409 || !strings.Contains(string(got["error"]), "＠けす") {
+		t.Fatalf("expected 409 cap refusal, got %d %s", status, got)
+	}
+
+	// Not offered or executable in scenes without a place log (e.g. home_inbox).
+	f.captureErr = nil
+	_, inboxRouter := f.router(t, "home_inbox", WithPlaceLog(log), WithPlaceMembers(members), WithHome(nil))
+	if _, obs := navigationGET(t, inboxRouter); offered(obs, "place_screenshot") {
+		t.Fatalf("place_screenshot should not be offered in home_inbox")
+	}
+	if status, _ := gatewayRequest(t, inboxRouter, "hero", "session", "application/json", `{"action":"place_screenshot"}`, nil); status != 409 {
+		t.Fatalf("expected 409 in home_inbox, got %d", status)
 	}
 }
