@@ -344,7 +344,7 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 		return nil, err
 	}
 
-	// 10. Dispatch post-commit asynchronous events
+	// 10. Dispatch asynchronous events. An ambient transaction may still be open.
 	if s.dispatcher != nil && len(committedEvents) > 0 {
 		for _, evt := range committedEvents {
 			s.dispatcher.PublishAsync(ctx, evt)

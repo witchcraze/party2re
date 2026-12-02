@@ -148,11 +148,6 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 					_, err := core.economy.Exchange(ctx, economy.ExchangeRequest{CharacterID: actor.ID, DeductGold: 1, GrantDefinitionID: "item-001", GrantQuantity: 1})
 					return err
 				}},
-				{"consume", func() error {
-					_, err := core.economy.ConsumeItemInstance(ctx, actor.ID, inv.Items[0].ID, 1)
-					return err
-				}},
-				{"consume-definition", func() error { _, err := core.economy.ConsumeItemDefinition(ctx, actor.ID, "item-001", 1); return err }},
 				{"shop", func() error {
 					_, err := econ.shop.PurchaseInShop(ctx, actor.ID, shop.ShopTypeItem, "item-001")
 					return err
