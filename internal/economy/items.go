@@ -48,7 +48,7 @@ func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (*ExchangeR
 		// 1. Lock Character first (Deterministic lock order: characters -> inventory_items)
 		char, err := s.findCharacter(txCtx, req.CharacterID)
 		if err != nil {
-			return ErrCharacterNotFound
+			return characterLookupError(err)
 		}
 
 		if err := s.checkMutation(txCtx, req.CharacterID); err != nil {

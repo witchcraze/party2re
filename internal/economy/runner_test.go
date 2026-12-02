@@ -387,3 +387,188 @@ func TestRun_GenericHelper(t *testing.T) {
 		t.Errorf("expected 60 money, got %d", txRes.Character.Money)
 	}
 }
+
+func TestExecuteTransaction_NegativeStaticGrantRejected(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		grant   economy.ResourceGrant
+		wantErr error
+	}{
+		{
+			name:    "negative gold only",
+			grant:   economy.ResourceGrant{Gold: -1},
+			wantErr: economy.ErrInvalidAmount,
+		},
+		{
+			name:    "negative small medals only",
+			grant:   economy.ResourceGrant{SmallMedals: -1},
+			wantErr: economy.ErrInvalidAmount,
+		},
+		{
+			name:    "negative item quantity only",
+			grant:   economy.ResourceGrant{ItemQuantity: -1},
+			wantErr: economy.ErrInvalidQuantity,
+		},
+		{
+			name:    "negative item quantity with definition ID",
+			grant:   economy.ResourceGrant{ItemDefinitionID: "item-001", ItemQuantity: -1},
+			wantErr: economy.ErrInvalidQuantity,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			charRepo := newMockCharRepo()
+			invRepo := newTrackingInvRepo()
+			svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
+
+			charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 10, SmallMedals: 3}
+			inv, _ := coreinventory.New("char-1")
+			existing, _ := coreitem.NewInstance("item-001", 1)
+			_ = inv.Add(existing)
+			invRepo.invs["char-1"] = inv
+
+			_, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
+				CharacterID: "char-1",
+				Cost:        economy.ResourceCost{Gold: 1},
+				Grant:       tt.grant,
+			}, nil)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("expected %v, got %v", tt.wantErr, err)
+			}
+
+			savedChar, _ := charRepo.FindByID(context.Background(), "char-1")
+			if savedChar.Money != 10 || savedChar.SmallMedals != 3 {
+				t.Fatalf("expected balance unchanged (10 gold, 3 medals), got %d gold, %d medals", savedChar.Money, savedChar.SmallMedals)
+			}
+			if charRepo.updateHits != 0 || invRepo.saveHits != 0 {
+				t.Fatalf("expected 0 writes on invalid grant, got updateHits=%d saveHits=%d", charRepo.updateHits, invRepo.saveHits)
+			}
+		})
+	}
+
+	t.Run("zero-value static grant retains existing behavior", func(t *testing.T) {
+		t.Parallel()
+
+		charRepo := newMockCharRepo()
+		invRepo := newTrackingInvRepo()
+		svc, _ := economy.NewService(charRepo, invRepo)
+		charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 10}
+
+		res, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
+			CharacterID: "char-1",
+			Cost:        economy.ResourceCost{Gold: 1},
+		}, nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if res.Character.Money != 9 {
+			t.Fatalf("expected 9 gold, got %d", res.Character.Money)
+		}
+	})
+
+	t.Run("negative callback grant still rejected", func(t *testing.T) {
+		t.Parallel()
+
+		charRepo := newMockCharRepo()
+		invRepo := newTrackingInvRepo()
+		svc, _ := economy.NewService(charRepo, invRepo)
+		charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 10}
+
+		_, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
+			CharacterID: "char-1",
+			Cost:        economy.ResourceCost{Gold: 1},
+		}, func(tc *economy.TxContext) error {
+			tc.AddGrant(economy.ResourceGrant{ItemQuantity: -1})
+			return nil
+		})
+		if !errors.Is(err, economy.ErrInvalidQuantity) {
+			t.Fatalf("expected ErrInvalidQuantity, got %v", err)
+		}
+		if charRepo.updateHits != 0 {
+			t.Fatalf("expected 0 Update calls, got %d", charRepo.updateHits)
+		}
+	})
+}
+
+func TestExecuteTransaction_DefinitionCostAcrossMultipleRows(t *testing.T) {
+	t.Parallel()
+
+	t.Run("debits full quantity across multiple rows and preserves unrelated items", func(t *testing.T) {
+		t.Parallel()
+
+		charRepo := newMockCharRepo()
+		invRepo := newTrackingInvRepo()
+		svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
+
+		charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 100}
+		inv, _ := coreinventory.New("char-1")
+		first, _ := coreitem.NewInstance("item-001", 1)
+		second, _ := coreitem.NewInstance("item-001", 1)
+		other, _ := coreitem.NewInstance("item-002", 1)
+		inv.Items = []coreitem.Instance{first, second, other}
+		invRepo.invs["char-1"] = inv
+
+		res, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
+			CharacterID: "char-1",
+			Cost: economy.ResourceCost{
+				ItemDefinitionID:  "item-001",
+				ItemDefinitionQty: 2,
+			},
+		}, nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if res.Inventory.Quantity("item-001") != 0 {
+			t.Fatalf("expected 0 item-001 in result, got %d", res.Inventory.Quantity("item-001"))
+		}
+		if res.Inventory.Quantity("item-002") != 1 {
+			t.Fatalf("expected 1 item-002 in result, got %d", res.Inventory.Quantity("item-002"))
+		}
+
+		savedInv, err := invRepo.FindByCharacterID(context.Background(), "char-1")
+		if err != nil {
+			t.Fatalf("FindByCharacterID failed: %v", err)
+		}
+		if savedInv.Quantity("item-001") != 0 {
+			t.Fatalf("expected 0 item-001 saved, got %d", savedInv.Quantity("item-001"))
+		}
+		if savedInv.Quantity("item-002") != 1 {
+			t.Fatalf("expected 1 item-002 saved, got %d", savedInv.Quantity("item-002"))
+		}
+	})
+
+	t.Run("insufficient definition quantity leaves inventory unchanged", func(t *testing.T) {
+		t.Parallel()
+
+		charRepo := newMockCharRepo()
+		invRepo := newTrackingInvRepo()
+		svc, _ := economy.NewService(charRepo, invRepo)
+
+		charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 100}
+		inv, _ := coreinventory.New("char-1")
+		first, _ := coreitem.NewInstance("item-001", 1)
+		other, _ := coreitem.NewInstance("item-002", 1)
+		_ = inv.Add(first)
+		_ = inv.Add(other)
+		invRepo.invs["char-1"] = inv
+
+		_, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
+			CharacterID: "char-1",
+			Cost: economy.ResourceCost{
+				ItemDefinitionID:  "item-001",
+				ItemDefinitionQty: 2,
+			},
+		}, nil)
+		if !errors.Is(err, economy.ErrInsufficientItemQuantity) {
+			t.Fatalf("expected ErrInsufficientItemQuantity, got %v", err)
+		}
+		if charRepo.updateHits != 0 || invRepo.saveHits != 0 {
+			t.Fatalf("expected 0 writes on insufficient items, got updateHits=%d saveHits=%d", charRepo.updateHits, invRepo.saveHits)
+		}
+	})
+}

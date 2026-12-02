@@ -28,11 +28,11 @@ func (s *Service) TransferGold(ctx context.Context, fromCharacterID, toCharacter
 	err = s.runInTx(ctx, func(txCtx context.Context) error {
 		c1, err := s.characters.FindByIDForUpdate(txCtx, firstID)
 		if err != nil {
-			return ErrCharacterNotFound
+			return characterLookupError(err)
 		}
 		c2, err := s.characters.FindByIDForUpdate(txCtx, secondID)
 		if err != nil {
-			return ErrCharacterNotFound
+			return characterLookupError(err)
 		}
 
 		if err := s.checkMutation(txCtx, fromCharacterID); err != nil {

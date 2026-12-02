@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -141,6 +142,16 @@ type TransactionRunner interface {
 	ExecuteTransaction(ctx context.Context, req TransactionRequest, fn TransactionCallback) (*TransactionResult, error)
 }
 
+func validateGrant(g ResourceGrant) error {
+	if g.Gold < 0 || g.SmallMedals < 0 {
+		return ErrInvalidAmount
+	}
+	if g.ItemQuantity < 0 {
+		return ErrInvalidQuantity
+	}
+	return nil
+}
+
 // ExecuteTransaction executes a cross-domain transaction enforcing deterministic row-lock order (Rank 2 -> Rank 3).
 func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest, fn TransactionCallback) (*TransactionResult, error) {
 	charID := strings.TrimSpace(req.CharacterID)
@@ -155,10 +166,7 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 		// 1. Lock Character first (Rank 2: Deterministic lock order)
 		char, err := s.characters.FindByIDForUpdate(txCtx, charID)
 		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return ErrCharacterNotFound
-			}
-			return err
+			return characterLookupError(err)
 		}
 		if err := s.checkMutation(txCtx, charID); err != nil {
 			return err
@@ -180,6 +188,9 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 		}
 		if cost.ItemInstanceQty < 0 || cost.ItemDefinitionQty < 0 {
 			return ErrInvalidQuantity
+		}
+		if err := validateGrant(req.Grant); err != nil {
+			return err
 		}
 
 		// 4. Validate and deduct currency costs
@@ -236,18 +247,23 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 					return ErrInsufficientItemQuantity
 				}
 				remaining := cost.ItemDefinitionQty
-				for _, inst := range inv.Items {
+				for _, inst := range slices.Clone(inv.Items) {
 					if inst.DefinitionID == cost.ItemDefinitionID && inst.Quantity > 0 {
 						toTake := inst.Quantity
 						if toTake > remaining {
 							toTake = remaining
 						}
-						_ = inv.Consume(inst.ID, toTake)
+						if err := inv.Consume(inst.ID, toTake); err != nil {
+							return err
+						}
 						remaining -= toTake
 						if remaining <= 0 {
 							break
 						}
 					}
+				}
+				if remaining > 0 {
+					return ErrInsufficientItemQuantity
 				}
 			}
 		}
@@ -267,18 +283,13 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 
 		// 7. Apply resource grants
 		allGrants := make([]ResourceGrant, 0, 1+len(tc.grants))
-		if req.Grant.Gold > 0 || req.Grant.SmallMedals > 0 || (req.Grant.ItemDefinitionID != "" && req.Grant.ItemQuantity > 0) {
-			allGrants = append(allGrants, req.Grant)
-		}
+		allGrants = append(allGrants, req.Grant)
 		allGrants = append(allGrants, tc.grants...)
 
 		var lastGrantedItem *coreitem.Instance
 		for _, g := range allGrants {
-			if g.Gold < 0 || g.SmallMedals < 0 {
-				return ErrInvalidAmount
-			}
-			if g.ItemQuantity < 0 {
-				return ErrInvalidQuantity
+			if err := validateGrant(g); err != nil {
+				return err
 			}
 			if g.Gold > 0 {
 				if err := tc.Character.AddMoney(g.Gold); err != nil {

@@ -109,3 +109,59 @@ func TestFindInventory_DatabaseReadErrorPropagation(t *testing.T) {
 		}
 	})
 }
+
+func TestExchange_CharacterReadErrorPropagation(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	dbErr := errors.New("simulated character lock read failure")
+
+	t.Run("missing character returns ErrCharacterNotFound without writes", func(t *testing.T) {
+		t.Parallel()
+		charRepo := newMockCharRepo()
+		invRepo := newTrackingInvRepo()
+		svc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
+		if err != nil {
+			t.Fatalf("NewService failed: %v", err)
+		}
+
+		_, err = svc.Exchange(ctx, economy.ExchangeRequest{
+			CharacterID:       "missing-char",
+			AddGold:           1,
+			GrantDefinitionID: "item-001",
+			GrantQuantity:     1,
+		})
+		if !errors.Is(err, economy.ErrCharacterNotFound) {
+			t.Fatalf("expected ErrCharacterNotFound, got %v", err)
+		}
+		if charRepo.updateHits != 0 || invRepo.saveHits != 0 {
+			t.Fatalf("expected 0 writes, got updateHits=%d saveHits=%d", charRepo.updateHits, invRepo.saveHits)
+		}
+	})
+
+	t.Run("non-not-found read error propagates without writes", func(t *testing.T) {
+		t.Parallel()
+		charRepo := newMockCharRepo()
+		charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 100}
+		charRepo.readErr = dbErr
+		invRepo := newTrackingInvRepo()
+		svc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
+		if err != nil {
+			t.Fatalf("NewService failed: %v", err)
+		}
+
+		_, err = svc.Exchange(ctx, economy.ExchangeRequest{
+			CharacterID: "char-1",
+			AddGold:     1,
+		})
+		if !errors.Is(err, dbErr) {
+			t.Fatalf("expected error %v, got %v", dbErr, err)
+		}
+		if errors.Is(err, economy.ErrCharacterNotFound) {
+			t.Fatalf("expected read error not to be masked as ErrCharacterNotFound, got %v", err)
+		}
+		if charRepo.updateHits != 0 || invRepo.saveHits != 0 {
+			t.Fatalf("expected 0 writes, got updateHits=%d saveHits=%d", charRepo.updateHits, invRepo.saveHits)
+		}
+	})
+}

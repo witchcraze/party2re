@@ -134,6 +134,13 @@ func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) erro
 	return WithRollbackScope(context.WithValue(ctx, txContextKey{}, struct{}{}), fn)
 }
 
+func characterLookupError(err error) error {
+	if errors.Is(err, corecharacter.ErrNotFound) {
+		return ErrCharacterNotFound
+	}
+	return err
+}
+
 func (s *Service) findCharacter(ctx context.Context, characterID string) (corecharacter.Character, error) {
 	if s.txProvider != nil {
 		return s.characters.FindByIDForUpdate(ctx, characterID)
@@ -161,7 +168,7 @@ func (s *Service) DeductGold(ctx context.Context, characterID string, amount int
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
-			return ErrCharacterNotFound
+			return characterLookupError(err)
 		}
 		if err := s.checkMutation(txCtx, characterID); err != nil {
 			return err
@@ -202,7 +209,7 @@ func (s *Service) AddGold(ctx context.Context, characterID string, amount int) (
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
-			return ErrCharacterNotFound
+			return characterLookupError(err)
 		}
 		if amount == 0 {
 			result = char
@@ -236,7 +243,7 @@ func (s *Service) DeductSmallMedals(ctx context.Context, characterID string, amo
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
-			return ErrCharacterNotFound
+			return characterLookupError(err)
 		}
 		if err := s.checkMutation(txCtx, characterID); err != nil {
 			return err
@@ -277,7 +284,7 @@ func (s *Service) AddSmallMedals(ctx context.Context, characterID string, amount
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
-			return ErrCharacterNotFound
+			return characterLookupError(err)
 		}
 		if amount == 0 {
 			result = char

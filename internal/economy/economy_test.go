@@ -13,8 +13,10 @@ import (
 )
 
 type mockCharRepo struct {
-	chars map[string]corecharacter.Character
-	err   error
+	chars      map[string]corecharacter.Character
+	err        error
+	readErr    error
+	updateHits int
 }
 
 func newMockCharRepo() *mockCharRepo {
@@ -22,6 +24,9 @@ func newMockCharRepo() *mockCharRepo {
 }
 
 func (m *mockCharRepo) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
+	if m.readErr != nil {
+		return corecharacter.Character{}, m.readErr
+	}
 	if m.err != nil {
 		return corecharacter.Character{}, m.err
 	}
@@ -37,6 +42,7 @@ func (m *mockCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corech
 }
 
 func (m *mockCharRepo) Update(ctx context.Context, c corecharacter.Character) error {
+	m.updateHits++
 	if m.err != nil {
 		return m.err
 	}
@@ -399,4 +405,89 @@ func TestExchange(t *testing.T) {
 			t.Errorf("expected 0 item-001 remaining, got %d", res.Inventory.Quantity("item-001"))
 		}
 	})
+}
+
+func TestCurrencyAndTransfer_CharacterReadErrorPropagation(t *testing.T) {
+	t.Parallel()
+
+	dbErr := errors.New("simulated database lock failure")
+	ctx := context.Background()
+
+	tests := []struct {
+		name string
+		call func(svc *economy.Service) error
+	}{
+		{
+			name: "DeductGold",
+			call: func(svc *economy.Service) error {
+				_, err := svc.DeductGold(ctx, "char-1", 10)
+				return err
+			},
+		},
+		{
+			name: "AddGold",
+			call: func(svc *economy.Service) error {
+				_, err := svc.AddGold(ctx, "char-1", 10)
+				return err
+			},
+		},
+		{
+			name: "DeductSmallMedals",
+			call: func(svc *economy.Service) error {
+				_, err := svc.DeductSmallMedals(ctx, "char-1", 1)
+				return err
+			},
+		},
+		{
+			name: "AddSmallMedals",
+			call: func(svc *economy.Service) error {
+				_, err := svc.AddSmallMedals(ctx, "char-1", 1)
+				return err
+			},
+		},
+		{
+			name: "TransferGold",
+			call: func(svc *economy.Service) error {
+				_, _, err := svc.TransferGold(ctx, "char-1", "char-2", 10)
+				return err
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name+" missing character returns ErrCharacterNotFound", func(t *testing.T) {
+			t.Parallel()
+			charRepo := newMockCharRepo()
+			charRepo.chars["char-2"] = corecharacter.Character{ID: "char-2", Money: 100}
+			svc, _ := economy.NewService(charRepo, newMockInvRepo(), economy.WithTransactionProvider(&mockTxProvider{}))
+
+			err := tt.call(svc)
+			if !errors.Is(err, economy.ErrCharacterNotFound) {
+				t.Fatalf("expected ErrCharacterNotFound, got %v", err)
+			}
+			if charRepo.updateHits != 0 {
+				t.Fatalf("expected 0 Update calls, got %d", charRepo.updateHits)
+			}
+		})
+
+		t.Run(tt.name+" propagates non-not-found read error", func(t *testing.T) {
+			t.Parallel()
+			charRepo := newMockCharRepo()
+			charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 100, SmallMedals: 5}
+			charRepo.chars["char-2"] = corecharacter.Character{ID: "char-2", Money: 100}
+			charRepo.readErr = dbErr
+			svc, _ := economy.NewService(charRepo, newMockInvRepo(), economy.WithTransactionProvider(&mockTxProvider{}))
+
+			err := tt.call(svc)
+			if !errors.Is(err, dbErr) {
+				t.Fatalf("expected error %v, got %v", dbErr, err)
+			}
+			if errors.Is(err, economy.ErrCharacterNotFound) {
+				t.Fatalf("expected read error not to be masked as ErrCharacterNotFound, got %v", err)
+			}
+			if charRepo.updateHits != 0 {
+				t.Fatalf("expected 0 Update calls, got %d", charRepo.updateHits)
+			}
+		})
+	}
 }
