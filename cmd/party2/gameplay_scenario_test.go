@@ -233,6 +233,7 @@ type scenarioContext struct {
 	} `json:"character"`
 	Scene struct {
 		LocationID string `json:"location_id"`
+		Title      string `json:"title"`
 		Data       struct {
 			Destinations []struct {
 				ID          string          `json:"id"`

@@ -35,6 +35,9 @@ type Run struct {
 
 func (r *Run) Host() *runhost.State { return &r.State }
 
+// RoomObservation identifies the named sealing room in the run snapshot.
+type RoomObservation struct{ Name string }
+
 type NewsPublisher interface {
 	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
 }
@@ -114,6 +117,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room, SystemRoom: room,
 		Blessings: cfg.Blessings, JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
 		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment,
+		ObserveRoom: func(r *Run, _ string) any { return RoomObservation{Name: r.Admission.Name} },
 	})
 	if err != nil {
 		return nil, err

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
@@ -33,6 +34,7 @@ type RunSceneData struct {
 	PvP        *PvPMatchView        `json:"pvp,omitempty"`
 
 	challengeStageName string
+	sealingRoomName    string
 }
 
 type PvPMatchView struct {
@@ -119,6 +121,8 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		data.PvP = pvpMatchView(room)
 	case challenge.StageObservation:
 		data.challengeStageName = room.StageName
+	case boss.RoomObservation:
+		data.sealingRoomName = room.Name
 	}
 	for _, a := range obs.Actors {
 		data.Actors = append(data.Actors, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})

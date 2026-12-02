@@ -39,6 +39,9 @@ func activitySceneTitle(kind string, data ActivitySceneData) string {
 		if name := data.Run.challengeStageName; name != "" {
 			return fmt.Sprintf("%s Lv.%d", name, data.Run.Round)
 		}
+		if name := data.Run.sealingRoomName; name != "" {
+			return name
+		}
 	}
 	if kind == "dungeon" && data.Dungeon != nil && data.Dungeon.FloorName != "" {
 		return data.Dungeon.FloorName
