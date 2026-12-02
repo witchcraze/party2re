@@ -28,8 +28,12 @@ func TestListQuestRoomsPublicRows(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	older := State{ID: "solo-run", Admission: Admission{Name: "Old", Speed: 18, StageID: "stage-00", MaxMembers: 1, AllowSpectators: true}, LeaderID: "a", Roster: []string{"a"}, StartedAt: t0,
 		Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{roomActor("a", "Ann")}}}
+	pwHash, err := HashPassword("pw")
+	if err != nil {
+		t.Fatal(err)
+	}
 	// The original leader left: exit promoted Roster[0], and an enemy is not a member.
-	newer := State{ID: "party-run", Admission: Admission{PartyID: "lobby", PasswordHash: HashPassword("pw"), Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", MaxMembers: 4}, LeaderID: "c", Roster: []string{"c", "b"}, Round: 3, StartedAt: t0.Add(time.Minute),
+	newer := State{ID: "party-run", Admission: Admission{PartyID: "lobby", PasswordHash: pwHash, Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", MaxMembers: 4}, LeaderID: "c", Roster: []string{"c", "b"}, Round: 3, StartedAt: t0.Add(time.Minute),
 		Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{roomActor("b", "Bob"), roomActor("c", "Cid"), roomActor("@m", "スライム")}}}
 	store := &roomRunStore{runs: []State{
 		older, newer,

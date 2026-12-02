@@ -2,8 +2,6 @@ package http
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,11 +11,13 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -220,6 +220,10 @@ func (f *casinoSceneFixture) readActivities(ctx context.Context, owner, actor st
 	return []playercontext.Activity{CasinoRoomActivity(v, c)}, nil
 }
 
+var testCasinoSecretHash = sync.OnceValues(func() (string, error) {
+	return coreplayer.HashPassword("secret")
+})
+
 func (f *casinoSceneFixture) room(id string, game casino.GameType, actor bool) {
 	f.t.Helper()
 	ctx := context.Background()
@@ -227,8 +231,11 @@ func (f *casinoSceneFixture) room(id string, game casino.GameType, actor bool) {
 	if actor {
 		leader = "hero"
 	}
-	hash := sha256.Sum256([]byte("secret"))
-	r := casino.Room{ID: id, Name: id, GameType: game, Status: casino.RoomStatusWaiting, LeaderCharacterID: leader, Rate: 10, MaxPlayers: 8, Speed: casino.SpeedNormal, HasPassword: true, PasswordHash: hex.EncodeToString(hash[:]), AllowSpectators: true, UpdatedAt: time.Now()}
+	hash, err := testCasinoSecretHash()
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	r := casino.Room{ID: id, Name: id, GameType: game, Status: casino.RoomStatusWaiting, LeaderCharacterID: leader, Rate: 10, MaxPlayers: 8, Speed: casino.SpeedNormal, HasPassword: true, PasswordHash: hash, AllowSpectators: true, UpdatedAt: time.Now()}
 	if err := f.rooms.CreateRoom(ctx, r, casino.RoomMember{RoomID: id, CharacterID: leader, Card: 2}); err != nil {
 		f.t.Fatal(err)
 	}

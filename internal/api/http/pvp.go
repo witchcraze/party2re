@@ -92,7 +92,8 @@ func (h *Handler) handleCreatePvPRoom(w http.ResponseWriter, r *http.Request) {
 		room, err := h.pvp.CreateRoom(r.Context(), char.ID, domainReq)
 		if err != nil {
 			if errors.Is(err, pvp.ErrInvalidRoomName) || errors.Is(err, pvp.ErrInvalidMaxMembers) ||
-				errors.Is(err, pvp.ErrInvalidTargetWins) || errors.Is(err, pvp.ErrInvalidBet) {
+				errors.Is(err, pvp.ErrInvalidTargetWins) || errors.Is(err, pvp.ErrInvalidBet) ||
+				errors.Is(err, coreplayer.ErrPasswordTooLong) {
 				writeError(w, http.StatusBadRequest, err)
 				return
 			}

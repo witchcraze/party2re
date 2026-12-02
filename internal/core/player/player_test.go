@@ -138,11 +138,40 @@ func TestPlayerBan(t *testing.T) {
 	}
 }
 
+func TestHashAndVerifyPassword(t *testing.T) {
+	if _, err := HashPassword(""); !errors.Is(err, ErrInvalidPassword) {
+		t.Fatalf("empty HashPassword = %v, want ErrInvalidPassword", err)
+	}
+	max72 := strings.Repeat("a", 72)
+	h, err := HashPassword(max72)
+	if err != nil {
+		t.Fatalf("72-byte HashPassword: %v", err)
+	}
+	if ok, err := VerifyPassword(max72, h); err != nil || !ok {
+		t.Fatalf("VerifyPassword(72 bytes) = (%v, %v), want (true, nil)", ok, err)
+	}
+	tooLong := strings.Repeat("a", 73)
+	if _, err := HashPassword(tooLong); !errors.Is(err, ErrPasswordTooLong) {
+		t.Fatalf("73-byte HashPassword = %v, want ErrPasswordTooLong", err)
+	}
+	if ok, err := VerifyPassword(tooLong, h); err != nil || ok {
+		t.Fatalf("VerifyPassword(73 bytes) = (%v, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := VerifyPassword("wrong", h); err != nil || ok {
+		t.Fatalf("VerifyPassword(wrong) = (%v, %v), want (false, nil)", ok, err)
+	}
+	// Legacy SHA-256 hex or malformed verifier must fail closed and report ErrAuthentication.
+	legacySHA256 := strings.Repeat("a", 64)
+	if ok, err := VerifyPassword("anything", legacySHA256); !errors.Is(err, ErrAuthentication) || ok {
+		t.Fatalf("VerifyPassword(legacy sha256) = (%v, %v), want (false, ErrAuthentication)", ok, err)
+	}
+}
+
 func BenchmarkHashPassword(b *testing.B) {
 	for i := 0; i < b.N; i++ {
-		_, err := hashPassword("my-secret-password-12345")
+		_, err := HashPassword("my-secret-password-12345")
 		if err != nil {
-			b.Fatalf("hashPassword failed: %v", err)
+			b.Fatalf("HashPassword failed: %v", err)
 		}
 	}
 }

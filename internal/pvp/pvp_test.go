@@ -2,6 +2,7 @@ package pvp_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -367,5 +369,84 @@ func TestColosseum_SelectTeam(t *testing.T) {
 	got, err := svc.SelectTeam(ctx, c2.ID, detail.Room.ID, pvp.ColorBlue)
 	if err != nil || got.Members[1].TeamColor != pvp.ColorBlue {
 		t.Fatalf("SelectTeam = %+v, %v", got.Members, err)
+	}
+}
+
+func TestColosseum_PasswordVerifierContract(t *testing.T) {
+	ctx := context.Background()
+	svc, charRepo, roomRepo := setupService()
+
+	c1 := createTestCharacter("char-1", "Alice", 500)
+	c2 := createTestCharacter("char-2", "Bob", 500)
+	c3 := createTestCharacter("char-3", "Carol", 500)
+	charRepo.add(c1)
+	charRepo.add(c2)
+	charRepo.add(c3)
+
+	// CR/LF-only password normalizes to unprotected room.
+	openRoom, err := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{
+		Name: "OpenPvP", Bet: 50, MaxMembers: 4, TargetWins: 1, Password: "\r\n",
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom(open): %v", err)
+	}
+	if openRoom.Room.PasswordHash != "" {
+		t.Fatalf("expected empty PasswordHash, got %q", openRoom.Room.PasswordHash)
+	}
+	if _, err := svc.LeaveRoom(ctx, c1.ID, openRoom.Room.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Over-length password propagates error without deducting bet or creating room.
+	if _, err := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{
+		Name: "LongPwPvP", Bet: 50, MaxMembers: 4, TargetWins: 1, Password: strings.Repeat("a", 73),
+	}); !errors.Is(err, coreplayer.ErrPasswordTooLong) {
+		t.Fatalf("CreateRoom(>72 bytes) = %v, want ErrPasswordTooLong", err)
+	}
+	if got, _ := charRepo.FindByID(ctx, c1.ID); got.Money != 500 {
+		t.Fatalf("bet deducted despite password error: money=%d", got.Money)
+	}
+
+	// Protected room uses bcrypt cost 12, preserves spaces (StripLegacyText only), and hides verifier in public JSON.
+	created, err := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{
+		Name: "SecretPvP", Bet: 50, MaxMembers: 4, TargetWins: 1, Password: " pw\r\n ",
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom(protected): %v", err)
+	}
+	if !strings.HasPrefix(created.Room.PasswordHash, "$2a$12$") && !strings.HasPrefix(created.Room.PasswordHash, "$2b$12$") {
+		t.Fatalf("expected bcrypt cost 12 hash, got %q", created.Room.PasswordHash)
+	}
+	raw, err := json.Marshal(created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "password_hash") || strings.Contains(string(raw), created.Room.PasswordHash) {
+		t.Fatalf("public JSON exposed verifier: %s", raw)
+	}
+
+	// Trimmed or blank input fails; exact spaced input succeeds.
+	for _, bad := range []string{"", "pw", "wrong", strings.Repeat("a", 73)} {
+		if _, err := svc.JoinRoom(ctx, c2.ID, created.Room.ID, bad); !errors.Is(err, pvp.ErrInvalidPassword) {
+			t.Fatalf("JoinRoom(%q) = %v, want ErrInvalidPassword", bad, err)
+		}
+	}
+	joined, err := svc.JoinRoom(ctx, c2.ID, created.Room.ID, " pw ")
+	if err != nil {
+		t.Fatalf("JoinRoom(exact spaced): %v", err)
+	}
+
+	// Non-bcrypt stored verifier fails closed for new joiners while preserving room and bet refund on LeaveRoom.
+	roomSnapshot := joined.Room
+	roomSnapshot.PasswordHash = strings.Repeat("a", 64)
+	if err := roomRepo.SaveRoom(ctx, roomSnapshot, joined.Members); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinRoom(ctx, c3.ID, created.Room.ID, ""); !errors.Is(err, pvp.ErrInvalidPassword) {
+		t.Fatalf("JoinRoom(legacy verifier) = %v, want ErrInvalidPassword", err)
+	}
+	leaveRes, err := svc.LeaveRoom(ctx, c1.ID, created.Room.ID)
+	if err != nil || leaveRes.RefundedBet != 50 {
+		t.Fatalf("LeaveRoom with legacy verifier = (%+v, %v), want refund 50", leaveRes, err)
 	}
 }

@@ -2,14 +2,13 @@ package casino
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -210,19 +209,19 @@ type RoomRepository interface {
 	DeparturePublisher
 }
 
-func hashPassword(pass string) string {
+func hashPassword(pass string) (string, error) {
 	if pass == "" {
-		return ""
+		return "", nil
 	}
-	h := sha256.Sum256([]byte(pass))
-	return hex.EncodeToString(h[:])
+	return coreplayer.HashPassword(pass)
 }
 
 func verifyPassword(pass, hash string) bool {
-	if hash == "" {
-		return true
+	if hash == "" || pass == "" {
+		return false
 	}
-	return hashPassword(pass) == hash
+	ok, err := coreplayer.VerifyPassword(pass, hash)
+	return err == nil && ok
 }
 
 // CreateRoom creates a new casino multiplayer room and adds creator as leader (party2/lib/casino.cgi:335-377).
@@ -255,6 +254,11 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 		if !ValidRates[req.Rate] {
 			return nil, ErrInvalidRate
 		}
+	}
+
+	passwordHash, err := hashPassword(req.Password)
+	if err != nil {
+		return nil, err
 	}
 
 	var detail *RoomDetail
@@ -292,7 +296,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 			Speed:             req.Speed,
 			MaxPlayers:        req.MaxPlayers,
 			Rate:              req.Rate,
-			PasswordHash:      hashPassword(req.Password),
+			PasswordHash:      passwordHash,
 			HasPassword:       req.Password != "",
 			AllowSpectators:   req.AllowSpectators,
 			Status:            RoomStatusWaiting,

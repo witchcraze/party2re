@@ -2,33 +2,41 @@ package runhost
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
+
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
 var (
 	ErrSpectatorsNotAllowed = errors.New("room does not allow spectators")
 	ErrInvalidPassword      = errors.New("invalid room password")
+	ErrPasswordTooLong      = coreplayer.ErrPasswordTooLong
 )
 
 // HashPassword is the room password verifier Party lobbies and solo starts
 // share; an empty password means none.
-func HashPassword(pass string) string {
+func HashPassword(pass string) (string, error) {
 	pass = strings.TrimSpace(pass)
 	if pass == "" {
-		return ""
+		return "", nil
 	}
-	sum := sha256.Sum256([]byte(pass))
-	return hex.EncodeToString(sum[:])
+	return coreplayer.HashPassword(pass)
 }
 
 // PasswordMatches reports whether input passes a room's verifier.
+// Non-empty non-bcrypt verifiers fail closed and are never treated as passwordless.
 func PasswordMatches(hash, input string) bool {
-	return hash == "" || subtle.ConstantTimeCompare([]byte(hash), []byte(HashPassword(input))) == 1
+	if hash == "" {
+		return true
+	}
+	input = strings.TrimSpace(input)
+	if input == "" {
+		return false
+	}
+	ok, err := coreplayer.VerifyPassword(input, hash)
+	return err == nil && ok
 }
 
 // Spectation is a non-member's read-only view of a run (legacy ＠けんがく):

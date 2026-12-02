@@ -225,6 +225,22 @@ func TestColosseumPvPEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("POST /characters/{id}/pvp/rooms - password too long 400", func(t *testing.T) {
+		stubPvP.createRoomFn = func(_ context.Context, _ string, _ pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
+			return pvp.RoomDetail{}, coreplayer.ErrPasswordTooLong
+		}
+		defer func() { stubPvP.createRoomFn = nil }()
+
+		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms", `{"name":"Grand Arena","bet":100,"password":"long"}`)
+		req.Header.Set("Authorization", "Bearer valid-token")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 BadRequest, got %d", rec.Code)
+		}
+	})
+
 	t.Run("POST /characters/{id}/pvp/rooms - insufficient funds 422", func(t *testing.T) {
 		stubPvP.createRoomFn = func(_ context.Context, _ string, _ pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
 			return pvp.RoomDetail{}, pvp.ErrInsufficientBetFunds

@@ -41,7 +41,8 @@ func TestNormalRunSpectatingFromLobbyIntoRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	runID := entry.Command.RunID
-	if adm, err := f.store.FindAdmission(ctx, runID); err != nil || !adm.AllowSpectators || adm.PasswordHash != runhost.HashPassword("pw") {
+	adm, err := f.store.FindAdmission(ctx, runID)
+	if err != nil || adm == nil || !adm.AllowSpectators || adm.PasswordHash == "" || adm.PasswordHash == "pw" || !runhost.PasswordMatches(adm.PasswordHash, "pw") {
 		t.Fatalf("frozen admission: %+v %v", adm, err)
 	}
 	// The started run answers for the lobby's room ID.
@@ -115,8 +116,12 @@ func TestNormalRunSoloRoomPassword(t *testing.T) {
 	if err := f.svc.AdmitSpectator(ctx, entry.Command.RunID, "pw"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(entry.Command.Input, runhost.HashPassword("pw")) {
+	if strings.Contains(entry.Command.Input, "password_hash") || strings.Contains(entry.Command.Input, `"pw"`) {
 		t.Fatal("verifier stored in the command identity")
+	}
+	adm, err := f.store.FindAdmission(ctx, entry.Command.RunID)
+	if err != nil || adm == nil || adm.PasswordHash == "" || strings.Contains(entry.Command.Input, adm.PasswordHash) {
+		t.Fatalf("verifier leaked into command identity: adm=%+v err=%v", adm, err)
 	}
 	again, err := f.svc.ReplaySolo(ctx, c.PlayerID, "solo-pw", start)
 	if err != nil || again == nil || !reflect.DeepEqual(*again, entry) {

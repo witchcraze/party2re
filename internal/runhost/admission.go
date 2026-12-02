@@ -36,7 +36,11 @@ func (s *Service[R, P]) Enroll(ctx context.Context, player, key string, a Admiss
 	if !validSoloKey(key) {
 		return Receipt{}, ErrConflict
 	}
-	a.PasswordHash, a.Password = HashPassword(a.Password), ""
+	hash, err := HashPassword(a.Password)
+	if err != nil {
+		return Receipt{}, err
+	}
+	a.PasswordHash, a.Password = hash, ""
 	return s.enter(ctx, player, soloAdmission(a, key))
 }
 

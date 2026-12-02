@@ -14,7 +14,10 @@ import (
 
 // spectatedRunStub holds one run room "run-1" with password "pw" and one
 // room "closed" without 見学可.
-type spectatedRunStub struct{ reads int }
+type spectatedRunStub struct {
+	reads  int
+	pwHash string
+}
 
 func (s *spectatedRunStub) AdmitSpectator(_ context.Context, roomID, password string) error {
 	switch {
@@ -22,7 +25,7 @@ func (s *spectatedRunStub) AdmitSpectator(_ context.Context, roomID, password st
 		return runhost.ErrSpectatorsNotAllowed
 	case roomID != "run-1":
 		return runhost.ErrNotFound
-	case !runhost.PasswordMatches(runhost.HashPassword("pw"), password):
+	case !runhost.PasswordMatches(s.pwHash, password):
 		return runhost.ErrInvalidPassword
 	}
 	return nil
@@ -55,8 +58,12 @@ func (spectatedLobbyStub) SpectateLobby(_ context.Context, lobbyID string) (*par
 }
 
 func TestSpectateEntersConfinedRoomScene(t *testing.T) {
+	pwHash, err := runhost.HashPassword("pw")
+	if err != nil {
+		t.Fatal(err)
+	}
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-	runs, lobbies := &spectatedRunStub{}, spectatedLobbyStub{}
+	runs, lobbies := &spectatedRunStub{pwHash: pwHash}, spectatedLobbyStub{}
 	service := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,

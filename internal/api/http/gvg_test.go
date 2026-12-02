@@ -222,6 +222,22 @@ func TestGvGEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("POST /characters/{id}/gvg/rooms - password too long 400", func(t *testing.T) {
+		stubGvG.createRoomFn = func(_ context.Context, _ string, _ gvg.CreateRoomRequest) (gvg.RoomDetail, error) {
+			return gvg.RoomDetail{}, coreplayer.ErrPasswordTooLong
+		}
+		defer func() { stubGvG.createRoomFn = nil }()
+
+		req := jsonRequest(t, http.MethodPost, "/characters/c1/gvg/rooms", `{"name":"ClanWar","password":"long"}`)
+		req.Header.Set("Authorization", "Bearer valid-token")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 BadRequest, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("POST /characters/{id}/gvg/rooms - friendly guild rejected", func(t *testing.T) {
 		stubGvG.createRoomFn = func(_ context.Context, _ string, _ gvg.CreateRoomRequest) (gvg.RoomDetail, error) {
 			return gvg.RoomDetail{}, gvg.ErrFriendlyGuildCannotBattle

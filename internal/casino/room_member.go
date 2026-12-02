@@ -29,7 +29,7 @@ func (s *Service) JoinRoom(ctx context.Context, roomID string, characterID strin
 			if room.Status == RoomStatusDisbanded {
 				return ErrRoomNotFound
 			}
-			if room.HasPassword && !verifyPassword(password, room.PasswordHash) {
+			if (room.HasPassword || room.PasswordHash != "") && !verifyPassword(password, room.PasswordHash) {
 				return ErrInvalidPassword
 			}
 
@@ -112,7 +112,7 @@ func (s *Service) SpectateRoom(ctx context.Context, roomID string, characterID s
 			if !room.AllowSpectators {
 				return ErrSpectatorsNotAllowed
 			}
-			if room.HasPassword && !verifyPassword(password, room.PasswordHash) {
+			if (room.HasPassword || room.PasswordHash != "") && !verifyPassword(password, room.PasswordHash) {
 				return ErrInvalidPassword
 			}
 

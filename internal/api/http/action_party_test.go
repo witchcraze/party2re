@@ -559,3 +559,10 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 		t.Fatalf("failed AddMember left reverse lookup: %v", err)
 	}
 }
+
+func TestPartyPasswordTooLongRejection(t *testing.T) {
+	status, detail := partyLobbyRejection(runhost.ErrPasswordTooLong)
+	if status != http.StatusBadRequest || detail.Code != "INVALID_ACTION_PARAMS" {
+		t.Fatalf("partyLobbyRejection(ErrPasswordTooLong) = (%d, %+v), want (400, INVALID_ACTION_PARAMS)", status, detail)
+	}
+}

@@ -88,7 +88,7 @@ func (h *Handler) handleCreateGvGRoom(w http.ResponseWriter, r *http.Request) {
 		room, err := h.gvg.CreateRoom(r.Context(), char.ID, domainReq)
 		if err != nil {
 			if errors.Is(err, gvg.ErrInvalidRoomName) || errors.Is(err, gvg.ErrInvalidMaxMembers) ||
-				errors.Is(err, gvg.ErrInvalidTargetWins) {
+				errors.Is(err, gvg.ErrInvalidTargetWins) || errors.Is(err, coreplayer.ErrPasswordTooLong) {
 				writeError(w, http.StatusBadRequest, err)
 				return
 			}
