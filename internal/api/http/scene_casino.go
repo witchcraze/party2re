@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -89,6 +90,32 @@ func (h *Handler) casinoSceneData(ctx context.Context, r playercontext.Result) (
 		rows = append(rows, CasinoLobbyRoom{RoomSummary: room, SelectParams: playercontext.Subject{Kind: "room", ID: room.ID}})
 	}
 	return CasinoLobbySceneData{Parent: "town", Menu: menu, Rooms: rows, Page: page, WindowLimit: 100}, nil
+}
+
+// CasinoRoomActivity maps an admitted room view and its controls to Gateway activity facts.
+func CasinoRoomActivity(view *casino.RoomView, controls casino.RoomControls) playercontext.Activity {
+	activity := playercontext.Activity{
+		Kind:  "casino",
+		ID:    view.Room.ID,
+		Phase: string(view.Room.Status),
+		Round: view.Room.Round,
+		Role:  controls.Role,
+		// Rooms register no ＠ささやき (_casino.cgi:10–33).
+		Actions: []string{"casino_room_leave", "place_say"},
+		// Room commands use the room speed as their wait (_casino.cgi:57,114).
+		Pace: time.Duration(view.Room.Speed) * time.Second,
+	}
+	if controls.CanStart {
+		activity.Actions = append(activity.Actions, "casino_room_start", "casino_room_kick")
+	}
+	// The invitation is a pregame command for participants (_casino.cgi:11–27).
+	if view.Room.Round == 0 && controls.Role != "spectator" {
+		activity.Actions = append(activity.Actions, "casino_room_invite")
+	}
+	if len(controls.Actions) > 0 {
+		activity.Actions = append(activity.Actions, "casino_room_action")
+	}
+	return activity
 }
 
 func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.Result, fact playercontext.Activity) (*CasinoRoomSceneData, error) {
