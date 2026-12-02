@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -63,33 +62,17 @@ func (h *Handler) handleGetHomeView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	homeCharID := r.PathValue("id")
-	visitorCharID := r.URL.Query().Get("visitor_id")
-
-	read := func(visitor, player string) {
-		view, err := h.homes.GetHomeView(r.Context(), homeCharID, visitor, player)
-		if err != nil {
-			if errors.Is(err, home.ErrForbidden) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, home.ErrCharacterNotFound) || errors.Is(err, corecharacter.ErrNotFound) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
+	view, err := h.homes.GetHomeView(r.Context(), r.PathValue("id"), "", "")
+	if err != nil {
+		if errors.Is(err, home.ErrCharacterNotFound) || errors.Is(err, corecharacter.ErrNotFound) {
+			writeError(w, http.StatusNotFound, err)
 			return
 		}
-
-		writeJSON(w, http.StatusOK, view)
-	}
-	if visitorCharID == "" {
-		read("", "")
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	h.withAuthenticatedCharacter(w, r, visitorCharID, func(player coreplayer.Player, visitor corecharacter.Character) {
-		read(visitor.ID, player.ID)
-	})
+
+	writeJSON(w, http.StatusOK, view)
 }
 
 func isTextValidationError(err error) bool {

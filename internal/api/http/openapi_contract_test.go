@@ -100,6 +100,8 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /gvg/standings/{guild_id}", "/gvg/standings/g1", "", "", 200},
 		{"GET /health", "", "", "", 200},
 		{"GET /homes/{id}", "", "", "", 200},
+		{"GET /homes/{id}", "/homes/c1?visitor_id=c1", "", "", 200},
+		{"GET /homes/{id}", "/homes/char-not-found", "", "", 404},
 		{"GET /legends", "", "", "", 200},
 		{"GET /legends/{category}", "/legends/comp_job", "", "", 200},
 		{"GET /maintenance", "", "", "", 200},

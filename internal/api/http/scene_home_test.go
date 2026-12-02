@@ -251,13 +251,17 @@ func TestHomeScenesPublicOwnedTargetsAndRecovery(t *testing.T) {
 	}
 }
 
-func TestHomeRESTVisitorSpoofing(t *testing.T) {
+func TestHomeRESTAlwaysReturnsPublicView(t *testing.T) {
 	f, _, router := homeSceneRouter(t)
+	var publicBody string
 	for _, tc := range []struct {
 		path, token string
-		status      int
 	}{
-		{"/homes/other", "", 200}, {"/homes/other?visitor_id=other", "", 401}, {"/homes/other?visitor_id=other", "session", 403}, {"/homes/hero?visitor_id=hero", "session", 200},
+		{"/homes/hero", ""},
+		{"/homes/hero", "session"},
+		{"/homes/hero?visitor_id=hero", ""},
+		{"/homes/hero?visitor_id=hero", "session"},
+		{"/homes/hero?visitor_id=other", "session"},
 	} {
 		r := httptest.NewRequest("GET", tc.path, nil)
 		if tc.token != "" {
@@ -265,20 +269,26 @@ func TestHomeRESTVisitorSpoofing(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, r)
-		if w.Code != tc.status {
-			t.Fatalf("%s: %d %s", tc.path, w.Code, w.Body.String())
+		if w.Code != http.StatusOK {
+			t.Errorf("%s (authenticated=%t): %d %s", tc.path, tc.token != "", w.Code, w.Body.String())
+			continue
 		}
-		if tc.path == "/homes/other" && (strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "player_id")) {
-			t.Fatal("public leaked")
+		body := w.Body.String()
+		if publicBody == "" {
+			publicBody = body
+		}
+		if body != publicBody || strings.Contains(body, `"private"`) || strings.Contains(body, `"player_id"`) || !strings.Contains(body, `"is_owner":false`) {
+			t.Errorf("%s (authenticated=%t): expected the anonymous Home view, got %s", tc.path, tc.token != "", body)
 		}
 	}
-	f.repo.readErr = home.ErrForbidden
-	r := httptest.NewRequest("GET", "/homes/hero?visitor_id=hero", nil)
-	r.Header.Set("Authorization", "Bearer session")
+	if f.repo.privateReads != 0 {
+		t.Errorf("public Home read made %d private reads", f.repo.privateReads)
+	}
+	r := httptest.NewRequest("GET", "/homes/missing", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, r)
-	if w.Code != 403 {
-		t.Fatalf("service authorization: %d %s", w.Code, w.Body.String())
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("missing home: %d %s", w.Code, w.Body.String())
 	}
 }
 
