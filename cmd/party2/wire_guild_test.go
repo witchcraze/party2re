@@ -34,7 +34,9 @@ func (r *wireGuildRepoStub) DecayGuildPoints(context.Context, float64) error {
 type threadSafeGuildSchedRepo struct {
 	mu          sync.Mutex
 	actions     []core_scheduling.ScheduledAction
+	dueAt       time.Time
 	onSched     chan string
+	onRequeue   chan string
 	scheduleErr func(core_scheduling.ScheduledAction) error
 }
 
@@ -72,9 +74,13 @@ func (m *threadSafeGuildSchedRepo) Schedule(_ context.Context, a core_scheduling
 func (m *threadSafeGuildSchedRepo) FetchDue(_ context.Context, upTo time.Time, limit int) ([]core_scheduling.ScheduledAction, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	effectiveUpTo := upTo
+	if !m.dueAt.IsZero() {
+		effectiveUpTo = m.dueAt
+	}
 	var due []core_scheduling.ScheduledAction
 	for _, a := range m.actions {
-		if a.State == core_scheduling.StatePending && !a.ExecuteAt.After(upTo) {
+		if a.State == core_scheduling.StatePending && !a.ExecuteAt.After(effectiveUpTo) {
 			due = append(due, a)
 			if len(due) >= limit {
 				break
@@ -96,7 +102,13 @@ func (m *threadSafeGuildSchedRepo) FindPendingByActorID(_ context.Context, actor
 	return out, nil
 }
 
-func (m *threadSafeGuildSchedRepo) RequeuePending(context.Context, core_scheduling.ScheduledAction) error {
+func (m *threadSafeGuildSchedRepo) RequeuePending(_ context.Context, a core_scheduling.ScheduledAction) error {
+	if m.onRequeue != nil {
+		select {
+		case m.onRequeue <- a.ActorID:
+		default:
+		}
+	}
 	return nil
 }
 
@@ -192,18 +204,24 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 
 func TestGuildPeriodicReconciliationWired(t *testing.T) {
 	now := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
+	wantNext := guild.NextMidnightJST(now)
 	repo := &wireGuildRepoStub{}
 	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	onSched := make(chan string, 8)
-	queue := &threadSafeGuildSchedRepo{onSched: onSched}
+	onSched := make(chan string, 16)
+	onRequeue := make(chan string, 32)
+	queue := &threadSafeGuildSchedRepo{
+		dueAt:     now, // Keep worker FetchDue anchored to simulated clock rather than wall-clock time.Now().
+		onSched:   onSched,
+		onRequeue: onRequeue,
+	}
 	soc := &socServices{
 		guild:  svc,
 		sched:  scheduling.NewService(queue),
-		worker: scheduling.NewWorker(queue, time.Millisecond, logging.Nop()),
+		worker: scheduling.NewWorker(queue, 5*time.Millisecond, logging.Nop()),
 	}
 	soc.registerWorkerHandlers(nil, nil, nil)
 
@@ -215,15 +233,18 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 	}()
 
 	gotActors := map[string]bool{}
+	requeued := map[string]int{}
 	deadline := time.After(5 * time.Second)
-	for len(gotActors) < 2 {
+	for len(gotActors) < 2 || requeued[guild.InactivityCheckActorID] < 2 || requeued[guild.PointDecayActorID] < 2 {
 		select {
 		case actor := <-onSched:
 			gotActors[actor] = true
+		case actor := <-onRequeue:
+			requeued[actor]++
 		case <-deadline:
 			cancel()
 			<-done
-			t.Fatalf("guild reconcilers not wired to worker: gotActors=%v", gotActors)
+			t.Fatalf("guild reconcilers not wired or steady-state ticks stalled: gotActors=%v requeued=%v", gotActors, requeued)
 		}
 	}
 	cancel()
@@ -234,8 +255,8 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 	}
 	for _, actor := range []string{guild.InactivityCheckActorID, guild.PointDecayActorID} {
 		pending, err := queue.FindPendingByActorID(context.Background(), actor)
-		if err != nil || len(pending) != 1 {
-			t.Fatalf("pending for %s = %+v, err = %v", actor, pending, err)
+		if err != nil || len(pending) != 1 || !pending[0].ExecuteAt.Equal(wantNext) {
+			t.Fatalf("pending for %s = %+v, err = %v, want 1 reservation at %v", actor, pending, err, wantNext)
 		}
 	}
 	if repo.listInactiveCalls.Load() != 0 || repo.decayCalls.Load() != 0 {
@@ -244,7 +265,8 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 }
 
 func TestGuildWorker_RecoversPostDecayEnqueueFailureWithoutDuplicateDecay(t *testing.T) {
-	now := time.Date(2026, 11, 26, 15, 0, 5, 0, time.UTC) // 2026-11-27 00:00:05 JST (in the past so FetchDue dispatches it)
+	now := time.Date(2026, 11, 26, 15, 0, 5, 0, time.UTC) // 2026-11-27 00:00:05 JST
+	wantNext := guild.NextMidnightJST(now)
 	repo := &wireGuildRepoStub{}
 	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
 	if err != nil {
@@ -252,9 +274,12 @@ func TestGuildWorker_RecoversPostDecayEnqueueFailureWithoutDuplicateDecay(t *tes
 	}
 
 	var failOnce atomic.Bool
-	onSched := make(chan string, 8)
+	onSched := make(chan string, 16)
+	onRequeue := make(chan string, 32)
 	queue := &threadSafeGuildSchedRepo{
-		onSched: onSched,
+		dueAt:     now, // Keep worker FetchDue anchored to simulated clock so restored NextMidnightJST(now) stays future-dated.
+		onSched:   onSched,
+		onRequeue: onRequeue,
 		scheduleErr: func(a core_scheduling.ScheduledAction) error {
 			if a.ActionType == guild.ActionTypeGuildPointDecay && failOnce.CompareAndSwap(true, false) {
 				return errors.New("transient valkey error")
@@ -282,7 +307,7 @@ func TestGuildWorker_RecoversPostDecayEnqueueFailureWithoutDuplicateDecay(t *tes
 	soc := &socServices{
 		guild:  svc,
 		sched:  scheduling.NewService(queue),
-		worker: scheduling.NewWorker(queue, time.Millisecond, logging.Nop()),
+		worker: scheduling.NewWorker(queue, 5*time.Millisecond, logging.Nop()),
 	}
 	soc.registerWorkerHandlers(nil, nil, nil)
 
@@ -294,17 +319,22 @@ func TestGuildWorker_RecoversPostDecayEnqueueFailureWithoutDuplicateDecay(t *tes
 	}()
 
 	restored := false
+	requeued := 0
 	deadline := time.After(5 * time.Second)
-	for !restored {
+	for !restored || requeued < 2 {
 		select {
 		case actor := <-onSched:
 			if actor == guild.PointDecayActorID {
 				restored = true
 			}
+		case actor := <-onRequeue:
+			if actor == guild.PointDecayActorID && restored {
+				requeued++
+			}
 		case <-deadline:
 			cancel()
 			<-done
-			t.Fatal("timed out waiting for worker reconciler to restore point-decay reservation")
+			t.Fatalf("timed out waiting for worker reconciler recovery/steady-state ticks: restored=%v requeued=%d", restored, requeued)
 		}
 	}
 	cancel()
@@ -314,7 +344,7 @@ func TestGuildWorker_RecoversPostDecayEnqueueFailureWithoutDuplicateDecay(t *tes
 		t.Fatalf("decayCalls = %d, want 1", got)
 	}
 	pending, err := queue.FindPendingByActorID(context.Background(), guild.PointDecayActorID)
-	if err != nil || len(pending) != 1 || !pending[0].ExecuteAt.Equal(guild.NextMidnightJST(now)) {
-		t.Fatalf("pending = %+v, err = %v, want 1 reservation for %v", pending, err, guild.NextMidnightJST(now))
+	if err != nil || len(pending) != 1 || !pending[0].ExecuteAt.Equal(wantNext) {
+		t.Fatalf("pending = %+v, err = %v, want 1 reservation for %v", pending, err, wantNext)
 	}
 }
