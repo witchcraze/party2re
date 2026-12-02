@@ -13,7 +13,6 @@
     "internal/gemstore/types.go#CharacterRepository",
     "internal/bank/bank.go#Repository",
     "internal/pvp/service.go#CharacterRepository",
-    "internal/dungeon/dungeon.go#CharacterRepository",
     "internal/runhost/runhost.go#Characters",
     "internal/customskill/custom_skill.go#CharacterProvider",
     "internal/character/presence.go#PresenceRepository"
@@ -153,13 +152,6 @@
       "purpose": "Lock character"
     },
     {
-      "module": "combat admission",
-      "caller_method": "cmd/party2/combat_admission.go#combatAdmission.withMembers",
-      "lock_mode": "SELECT ... FOR UPDATE (FindByIDForUpdate)",
-      "lock_order": 2,
-      "purpose": "Serialize Dungeon/Challenge solo and Party starts with character IDs sorted; checks activity before publishing the admitted run"
-    },
-    {
       "module": "pvp",
       "caller_method": "internal/pvp/settlement.go#Service.deductBet",
       "lock_mode": "SELECT ... FOR UPDATE (ascending ID for multiple characters)",
@@ -179,20 +171,6 @@
       "lock_mode": "SELECT ... FOR UPDATE (ascending ID via FindByIDForUpdate before guild locks)",
       "lock_order": 2,
       "purpose": "Increment characters.pvp_wins (kill_p) for stronger-opponent GvG round defeats after gvg_match_transitions(0) and before guilds(7)/gvg_standings(8)"
-    },
-    {
-      "module": "dungeon",
-      "caller_method": "internal/database/dungeon_repository.go#DungeonRepository.FinalizeExpedition",
-      "lock_mode": "SELECT ... FOR UPDATE (ascending character IDs via FindByIDForUpdate; shared battle adapter)",
-      "lock_order": 2,
-      "purpose": "Lock all participating expedition member characters in ascending ID order before claiming expedition history by run ID, persisting post-battle vitality/consumed items, and applying rewards"
-    },
-    {
-      "module": "dungeon",
-      "caller_method": "internal/database/dungeon_defeat_credits.go#DungeonRepository.SettleDefeatCredits",
-      "lock_mode": "SELECT ... FOR UPDATE (ascending credited character IDs via FindByIDForUpdate; shared battle adapter)",
-      "lock_order": 2,
-      "purpose": "Lock credited characters before inserting run/credit receipts and applying in-run defeat credits (EXP, gold, crystals, kill counter, recruitment) once"
     },
     {
       "module": "runhost",

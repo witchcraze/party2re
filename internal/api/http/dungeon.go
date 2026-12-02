@@ -8,55 +8,41 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// DungeonService defines dungeon explorations operations exposed over HTTP.
+// DungeonService is the Dungeon run host's entry port and the ＠ダンジョン
+// map list; once entered, the room is played through the run commands.
 type DungeonService interface {
+	Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
+	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
+	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
+	ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 	ListDungeons(ctx context.Context, viewer corecharacter.Character) ([]dungeon.Dungeon, error)
-	StartExpedition(ctx context.Context, characterID string, dungeonID string) (*dungeon.ActiveExpedition, error)
-	StartPartyExpedition(ctx context.Context, leaderID string, memberIDs []string, dungeonID string, partyID string) (*dungeon.ActiveExpedition, error)
-	Move(ctx context.Context, characterID string, dir dungeon.Direction) (dungeon.ExpeditionStepResult, error)
-	Fight(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error)
-	Mine(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error)
-	Escape(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error)
-	ObserveExpedition(ctx context.Context, characterID string) (*dungeon.ExpeditionObservation, error)
 }
 
-// WithDungeon configures the dungeon service for the Handler.
+// WithDungeon connects Dungeon entry (solo and from a Dungeon lobby) and the
+// map list. Run commands go through WithRunHosts, which must route the
+// Dungeon kind.
 func WithDungeon(d DungeonService) Option {
 	return func(h *Handler) {
 		h.dungeons = d
+		registerRunCommand(h, "dungeon_start", func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
+			if p.CommandID == "" {
+				return nil, errInvalidRunParams
+			}
+			receipt, err := d.Enroll(ctx, player, p.CommandID, p.admission(actor, ""))
+			return toRunReceipt(receipt), err
+		}, soloStartReplay(d.ReplaySolo, ""))
+		registerRunCommand(h, "dungeon_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
+			receipt, err := d.EnterParty(ctx, player, actor, p.PartyID)
+			return toRunReceipt(receipt), err
+		}, partyStartReplay(d.ReplayParty, "party_id"))
 	}
-}
-
-// -------------------------------------------------------------------
-// Dungeon Handlers & DTOs
-// -------------------------------------------------------------------
-
-type startDungeonRequest struct {
-	DungeonID string `json:"dungeon_id"`
-}
-
-type startPartyDungeonRequest struct {
-	DungeonID string   `json:"dungeon_id"`
-	MemberIDs []string `json:"member_ids"`
-	PartyID   string   `json:"party_id"`
-}
-
-type moveDungeonRequest struct {
-	Direction string `json:"direction"` // "north", "south", "east", "west"
 }
 
 type dungeonListResponse struct {
 	Dungeons []dungeon.Dungeon `json:"dungeons"`
-}
-
-type startDungeonResponse struct {
-	Expedition *dungeon.ActiveExpedition `json:"expedition"`
-}
-
-type dungeonStepResponse struct {
-	Result dungeonStepResultResponse `json:"result"`
 }
 
 func (h *Handler) handleListDungeons(w http.ResponseWriter, r *http.Request) {
@@ -64,9 +50,7 @@ func (h *Handler) handleListDungeons(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotImplemented, errors.New("dungeon service not configured"))
 		return
 	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
+	h.withAuthenticatedCharacter(w, r, r.PathValue("id"), func(_ coreplayer.Player, char corecharacter.Character) {
 		ds, err := h.dungeons.ListDungeons(r.Context(), char)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err)
@@ -76,156 +60,32 @@ func (h *Handler) handleListDungeons(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) handleStartDungeon(w http.ResponseWriter, r *http.Request) {
-	if h.dungeons == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("dungeon service not configured"))
-		return
+// dungeonRunRejection maps the Dungeon room's entry and command errors with
+// the legacy messages (quest.cgi:536–541, vs_dungeon.cgi:57–90).
+func dungeonRunRejection(err error) (int, ErrorDetail) {
+	unprocessable := func(code, message string) (int, ErrorDetail) {
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: code, Message: message}
 	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req startDungeonRequest
-		if !decodeJSON(w, r, &req) {
-			return
-		}
-
-		if req.DungeonID == "" {
-			writeError(w, http.StatusBadRequest, errors.New("dungeon_id is required"))
-			return
-		}
-
-		exp, err := h.dungeons.StartExpedition(r.Context(), char.ID, req.DungeonID)
-		if err != nil {
-			if writeCombatAdmissionError(w, err) {
-				return
-			}
-			if errors.Is(err, dungeon.ErrDungeonNotFound) || errors.Is(err, dungeon.ErrCharacterNotFound) {
-				writeError(w, http.StatusBadRequest, err)
-				return
-			}
-			if errors.Is(err, dungeon.ErrJobLevelRequired) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, dungeon.ErrActiveExpeditionExists) || errors.Is(err, dungeon.ErrOnceQuotaUsed) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, startDungeonResponse{
-			Expedition: exp,
-		})
-	})
-}
-
-func (h *Handler) handleStartPartyDungeon(w http.ResponseWriter, r *http.Request) {
-	if h.dungeons == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("dungeon service not configured"))
-		return
+	switch {
+	case errors.Is(err, dungeon.ErrInvalidQuestName):
+		return http.StatusBadRequest, ErrorDetail{Code: "DUNGEON_INVALID_NAME", Message: "Room name must be 1 to 50 characters without whitespace or prohibited characters."}
+	case errors.Is(err, dungeon.ErrDungeonNotFound), errors.Is(err, dungeon.ErrJobLevelRequired):
+		return unprocessable("DUNGEON_STAGE_UNAVAILABLE", "冒険場所が異常です")
+	case errors.Is(err, dungeon.ErrOnceQuotaUsed):
+		return unprocessable("DUNGEON_ONCE_USED", "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます")
+	case errors.Is(err, dungeon.ErrLeaderOnly):
+		return http.StatusForbidden, ErrorDetail{Code: "RUN_FORBIDDEN", Message: "一番始めの ＠すすむ をすることができるのはリーダーのみです"}
+	case errors.Is(err, dungeon.ErrActorFallen):
+		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
+	case errors.Is(err, dungeon.ErrCombatActive):
+		return unprocessable("RUN_OPERATION_UNAVAILABLE", "※敵を全て倒すまで、先に進むことはできません")
+	case errors.Is(err, dungeon.ErrMovementExhausted):
+		return unprocessable("DUNGEON_ROUND_LIMIT", "※行動限界値を超えました。これ以上は動けません。＠にげるで解散してください")
+	case errors.Is(err, dungeon.ErrImpassableWall):
+		return unprocessable("DUNGEON_WALL", "壁にぶつかった！")
+	case errors.Is(err, dungeon.ErrNotStarted), errors.Is(err, dungeon.ErrAlreadyAdvanced), errors.Is(err, dungeon.ErrNoMiningSite):
+		return unprocessable("RUN_OPERATION_UNAVAILABLE", "That operation is not available now.")
+	default:
+		return 0, ErrorDetail{}
 	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req startPartyDungeonRequest
-		if !decodeJSON(w, r, &req) {
-			return
-		}
-
-		if req.DungeonID == "" {
-			writeError(w, http.StatusBadRequest, errors.New("dungeon_id is required"))
-			return
-		}
-
-		exp, err := h.dungeons.StartPartyExpedition(r.Context(), char.ID, req.MemberIDs, req.DungeonID, req.PartyID)
-		if err != nil {
-			if writeCombatAdmissionError(w, err) {
-				return
-			}
-			if errors.Is(err, dungeon.ErrDungeonNotFound) || errors.Is(err, dungeon.ErrCharacterNotFound) {
-				writeError(w, http.StatusBadRequest, err)
-				return
-			}
-			if errors.Is(err, dungeon.ErrJobLevelRequired) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, dungeon.ErrActiveExpeditionExists) || errors.Is(err, dungeon.ErrTooManyPartyMembers) || errors.Is(err, dungeon.ErrOnceQuotaUsed) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, startDungeonResponse{
-			Expedition: exp,
-		})
-	})
-}
-
-func (h *Handler) handleMoveDungeon(w http.ResponseWriter, r *http.Request) {
-	if h.dungeons == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("dungeon service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req moveDungeonRequest
-		if !decodeJSON(w, r, &req) {
-			return
-		}
-
-		dir := dungeon.Direction(req.Direction)
-		res, err := h.dungeons.Move(r.Context(), char.ID, dir)
-		if err != nil {
-			if writeCombatAdmissionError(w, err) {
-				return
-			}
-			if errors.Is(err, dungeon.ErrNoActiveExpedition) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			if errors.Is(err, dungeon.ErrInvalidDirection) || errors.Is(err, dungeon.ErrImpassableWall) {
-				writeError(w, http.StatusBadRequest, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, dungeonStepResponse{
-			Result: toDungeonStepResult(res),
-		})
-	})
-}
-
-func (h *Handler) handleEscapeDungeon(w http.ResponseWriter, r *http.Request) {
-	if h.dungeons == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("dungeon service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		res, err := h.dungeons.Escape(r.Context(), char.ID)
-		if err != nil {
-			if writeCombatAdmissionError(w, err) {
-				return
-			}
-			if errors.Is(err, dungeon.ErrNoActiveExpedition) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, dungeonStepResponse{
-			Result: toDungeonStepResult(res),
-		})
-	})
 }

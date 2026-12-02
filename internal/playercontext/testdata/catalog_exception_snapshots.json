@@ -22,6 +22,7 @@
     "sealing_join",
     "run_spectate",
     "challenge_start",
+    "dungeon_create",
     "dungeon_start",
     "pvp_room_create",
     "home_sleep",

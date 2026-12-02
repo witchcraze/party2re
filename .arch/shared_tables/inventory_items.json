@@ -6,8 +6,7 @@
   "consumer_interfaces": [
     "internal/shop/shop.go#InventoryRepository",
     "internal/blacksmith/blacksmith.go#InventoryRepository",
-    "internal/blackmarket/blackmarket.go#InventoryRepository",
-    "internal/dungeon/dungeon.go#InventoryProvider"
+    "internal/blackmarket/blackmarket.go#InventoryRepository"
   ],
   "callers": [
     {
@@ -37,13 +36,6 @@
       "lock_mode": "SELECT ... FOR UPDATE (FindByCharacterIDForUpdate)",
       "lock_order": 3,
       "purpose": "Lock inventory to verify ownership and deduct sacrificed rare item"
-    },
-    {
-      "module": "dungeon",
-      "caller_method": "internal/database/dungeon_repository.go#DungeonRepository.FinalizeExpedition",
-      "lock_mode": "SELECT ... FOR UPDATE (FindByCharacterIDForUpdate)",
-      "lock_order": 3,
-      "purpose": "Lock each member's inventory via shared post-battle settlement to clear consumed items"
     }
   ]
 }

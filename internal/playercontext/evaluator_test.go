@@ -128,7 +128,7 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 		})
 	}
 	healthy := Evaluate(healthySnapshot())
-	if len(healthy) != 129 || slices.Contains(healthy, "home_wake") {
+	if len(healthy) != 130 || slices.Contains(healthy, "home_wake") {
 		t.Fatalf("healthy catalog: %v", healthy)
 	}
 	zeroGold := healthySnapshot()
@@ -156,7 +156,7 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 			t.Errorf("exhausted character lost %s", action)
 		}
 	}
-	for _, action := range []string{"adventure_start", "dungeon_start", "casino_slot"} {
+	for _, action := range []string{"adventure_start", "dungeon_create", "dungeon_start", "casino_slot"} {
 		if slices.Contains(got, action) {
 			t.Errorf("exhausted character can %s", action)
 		}
@@ -211,7 +211,7 @@ func TestEvaluate_DeadNonCombatActions(t *testing.T) {
 
 func TestEvaluate_LivingVsDeadCombatContrast(t *testing.T) {
 	combatActions := []string{
-		"adventure_start", "challenge_start", "dungeon_start", "pvp_room_create",
+		"adventure_start", "challenge_start", "dungeon_create", "dungeon_start", "pvp_room_create",
 	}
 	sampleNonCombatActions := []string{
 		"bank_withdraw", "bank_deposit", "shop_purchase", "shop_sell",

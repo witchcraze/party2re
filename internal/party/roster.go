@@ -16,15 +16,9 @@ func (s *Service) SetMemberActivityCheck(check func(context.Context, string) err
 	s.activityCheck = check
 }
 
-// WithRoster validates the live lobby roster and serializes its handoff.
-// The callback receives the stored roster, with the leader first.
-func (s *Service) WithRoster(ctx context.Context, actor, partyID string, claimed []string, start func(context.Context, string, []string) error) error {
-	return s.withRosterDetail(ctx, actor, partyID, claimed, func(ctx context.Context, detail PartyDetail, ids []string) error {
-		return start(ctx, detail.Party.ID, ids)
-	})
-}
-
-func (s *Service) withRosterDetail(ctx context.Context, actor, partyID string, claimed []string, start func(context.Context, PartyDetail, []string) error) error {
+// withRosterDetail validates the live lobby roster under the handoff lock;
+// the callback receives the stored roster with the leader first.
+func (s *Service) withRosterDetail(ctx context.Context, actor, partyID string, start func(context.Context, PartyDetail, []string) error) error {
 	if partyID == "" {
 		p, _, err := s.GetActiveParty(ctx, actor)
 		if err != nil {
@@ -60,17 +54,6 @@ func (s *Service) withRosterDetail(ctx context.Context, actor, partyID string, c
 		if !seen[actor] || len(ids) > MaxPartyMembers {
 			return ErrCharacterNotInParty
 		}
-		if len(claimed) > 0 {
-			if len(claimed) != len(ids) {
-				return ErrCharacterNotInParty
-			}
-			for _, id := range claimed {
-				if !seen[id] {
-					return ErrCharacterNotInParty
-				}
-				delete(seen, id)
-			}
-		}
 		return start(ctx, detail, ids)
 	})
 }
@@ -102,7 +85,7 @@ func (s *Service) withWaitingLobby(ctx context.Context, partyID string, fn func(
 func (s *Service) WithLobbyRoster(ctx context.Context, kind, actor, partyID string, start func(context.Context, Party, []Member) error) error {
 	return s.repo.WithPartyAdventureLock(ctx, partyID, func(ctx context.Context) error {
 		return s.withWaitingLobby(ctx, partyID, func(ctx context.Context) error {
-			return s.withRosterDetail(ctx, actor, partyID, nil, func(ctx context.Context, detail PartyDetail, ids []string) error {
+			return s.withRosterDetail(ctx, actor, partyID, func(ctx context.Context, detail PartyDetail, ids []string) error {
 				if detail.Party.Kind != kind {
 					return ErrLobbyKind
 				}

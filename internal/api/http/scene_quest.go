@@ -74,6 +74,7 @@ type QuestSceneData struct {
 	Parent          string             `json:"parent"`
 	Stages          []QuestStage       `json:"stages"`
 	ChallengeStages []QuestStage       `json:"challenge_stages"`
+	DungeonStages   []QuestStage       `json:"dungeon_stages"`
 	Parties         []QuestParty       `json:"parties"`
 	Runs            []QuestRun         `json:"runs"`
 	SealingRooms    []QuestSealingRoom `json:"sealing_rooms"`
@@ -136,7 +137,19 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 			challengeStages = append(challengeStages, QuestStage{ID: t.ID, Name: t.Name})
 		}
 	}
-	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
+	// The ＠ダンジョン form appears from job level 1 (quest.cgi:362) and lists the
+	// maps the actor may lead (quest.cgi:236–251).
+	dungeonStages := []QuestStage{}
+	if h.dungeons != nil && r.Snapshot.Character.JobLevel > 0 {
+		maps, err := h.dungeons.ListDungeons(ctx, r.Snapshot.Character)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range maps {
+			dungeonStages = append(dungeonStages, QuestStage{ID: d.ID, Name: d.Name})
+		}
+	}
+	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
 	// Only Party lobbies page; the other rooms are few and listed on the first page.
 	if n.Offset == 0 {
 		if err := h.questOtherRooms(ctx, &data); err != nil {
@@ -198,7 +211,7 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 // Party quests and Challenge rooms are created here, waiting lobbies are
 // joined from its list, and rooms allowing visitors are spectated.
 var questFacility = facility{
-	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "run_spectate", "sealing_join"},
+	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "dungeon_create", "dungeon_start", "run_spectate", "sealing_join"},
 	subjectCommands: []string{"party_join"},
 	bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
 		return map[string]map[string]any{"party_join": {"party_id": n.Subject.ID}}
@@ -209,7 +222,10 @@ var questFacility = facility{
 		case QuestSceneData:
 			presentation := scenePresentation{next: data.Page.Next}
 			if !slices.ContainsFunc(data.SealingRooms, func(r QuestSealingRoom) bool { return r.JoinParams != nil }) {
-				presentation.hide = []string{"sealing_join"}
+				presentation.hide = append(presentation.hide, "sealing_join")
+			}
+			if len(data.DungeonStages) == 0 {
+				presentation.hide = append(presentation.hide, "dungeon_create", "dungeon_start")
 			}
 			return presentation
 		case QuestSelectedSceneData:

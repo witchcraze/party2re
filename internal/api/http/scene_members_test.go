@@ -11,7 +11,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/bank"
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -148,12 +147,9 @@ func TestMovingLeavesThePlace(t *testing.T) {
 
 func TestActivitySceneOffersPresenceRefreshAndEmptyMembers(t *testing.T) {
 	f := newGatewayFixture(t)
-	facts := []playercontext.Activity{{Kind: "dungeon", ID: "run", Role: "member", Phase: "in_progress", Actions: []string{}}}
+	facts := []playercontext.Activity{{Kind: "gvg", ID: "run", Role: "member", Phase: "in_progress", Actions: []string{}}}
 	pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
-	router := f.router("rescue_request", timer.NewService(nil), WithPlayerContext(pc), WithPlaceMembers(&fakePlaceMembers{}),
-		WithDungeon(&dungeonSceneFixture{observeExpeditionFn: func(context.Context, string) (*dungeon.ExpeditionObservation, error) {
-			return &dungeon.ExpeditionObservation{ID: "run", Status: "in_progress", Directions: []dungeon.Direction{}}, nil
-		}}))
+	router := f.router("rescue_request", timer.NewService(nil), WithPlayerContext(pc), WithPlaceMembers(&fakePlaceMembers{}))
 	status, obs := navigationGET(t, router)
 	if status != 200 || obs.Scene.Kind != "activity" || obs.Scene.Members == nil || len(obs.Scene.Members) != 0 {
 		t.Fatalf("activity scene: %d kind=%q members=%v", status, obs.Scene.Kind, obs.Scene.Members)

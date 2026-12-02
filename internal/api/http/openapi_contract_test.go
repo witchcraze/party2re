@@ -39,12 +39,6 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 	skipped := map[string]string{
 		"POST /api/v1/characters/{id}/actions":              "Gateway coverage is tracked by #3090",
 		"GET /api/v1/characters/{id}/context":               "Gateway coverage is tracked by #3090",
-		"POST /characters/{id}/dungeons/escape":             "Dungeon run-host cutover (#948, #2890)",
-		"POST /characters/{id}/dungeons/fight":              "Dungeon run-host cutover (#948, #2890)",
-		"POST /characters/{id}/dungeons/mine":               "Dungeon run-host cutover (#948, #2890)",
-		"POST /characters/{id}/dungeons/move":               "Dungeon run-host cutover (#948, #2890)",
-		"POST /characters/{id}/dungeons/party-start":        "Dungeon run-host cutover (#948, #2890)",
-		"POST /characters/{id}/dungeons/start":              "Dungeon run-host cutover (#948, #2890)",
 		"POST /characters/{id}/gvg/rooms":                   "GvG Gateway migration (#948)",
 		"POST /characters/{id}/gvg/rooms/{room_id}/advance": "GvG Gateway cutover (#948, #2754)",
 		"POST /characters/{id}/gvg/rooms/{room_id}/join":    "GvG Gateway migration (#948)",

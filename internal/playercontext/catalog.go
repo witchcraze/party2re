@@ -133,14 +133,10 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		RequiredParams: []string{"name", "stage_id", "speed", "command_id"},
 		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 	},
-	{
-		ID:             "dungeon_start",
-		Label:          "ダンジョン探索",
-		Category:       "adventure",
-		OperationID:    "startDungeonExpedition",
-		RequiredParams: []string{"dungeon_id"},
-		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
-	},
+	// ＠ダンジョン (quest.cgi dungeon, type 2): a room waiting for members, or one
+	// entered alone.
+	{ID: "dungeon_create", Label: "ダンジョンをつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "max_members"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "dungeon_start", Label: "ダンジョンを探索する", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{
 		ID:             "pvp_room_create",
 		Label:          "対戦部屋作成",

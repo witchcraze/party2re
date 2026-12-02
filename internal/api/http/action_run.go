@@ -292,6 +292,9 @@ func runRejection(err error) (int, ErrorDetail) {
 	if status, detail := sealingRunRejection(err); status != 0 {
 		return status, detail
 	}
+	if status, detail := dungeonRunRejection(err); status != 0 {
+		return status, detail
+	}
 	conflict := func(code, message string) (int, ErrorDetail) {
 		return http.StatusConflict, ErrorDetail{Code: code, Message: message}
 	}

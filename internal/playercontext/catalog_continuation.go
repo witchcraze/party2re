@@ -5,6 +5,7 @@ package playercontext
 var continuationCatalog = []ActionDefinition{
 	{ID: "party_start", Label: "冒険を始める", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"party_id"}, ActivityKind: "party", WaitExempt: WaitActivityPacing},
 	{ID: "challenge_party_start", Label: "チャレンジを始める", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"party_id"}, ActivityKind: "party", WaitExempt: WaitActivityPacing},
+	{ID: "dungeon_party_start", Label: "ダンジョンへ向かう", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"party_id"}, ActivityKind: "party", WaitExempt: WaitActivityPacing},
 	{ID: "party_leave", Label: "パーティーを離れる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"party_id"}, ActivityKind: "party", WaitExempt: WaitActivityPacing, Recovery: true},
 	{ID: "party_kick", Label: "パーティーのメンバーを外す", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"party_id", "target_character_id"}, ActivityKind: "party", WaitExempt: WaitActivityPacing},
 	{ID: "pvp_team", Label: "チームを選ぶ", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id", "team_color"}, ActivityKind: "pvp", WaitExempt: WaitActivityPacing},
@@ -16,10 +17,6 @@ var continuationCatalog = []ActionDefinition{
 	{ID: "gvg_start", Label: "ギルド戦を始める", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, ActivityKind: "gvg", WaitExempt: WaitActivityPacing},
 	{ID: "gvg_advance", Label: "ギルド戦を進める", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id", "expected_round"}, ActivityKind: "gvg", WaitExempt: WaitActivityPacing},
 	{ID: "gvg_leave", Label: "ギルド戦部屋を離れる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, ActivityKind: "gvg", WaitExempt: WaitActivityPacing, Recovery: true},
-	{ID: "dungeon_move", Label: "探索を進める", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"direction"}, ActivityKind: "dungeon", WaitExempt: WaitActivityPacing},
-	{ID: "dungeon_mine", Label: "採掘する", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{}, ActivityKind: "dungeon", WaitExempt: WaitActivityPacing},
-	{ID: "dungeon_fight", Label: "探索の戦闘を続ける", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{}, ActivityKind: "dungeon", WaitExempt: WaitActivityPacing},
-	{ID: "dungeon_escape", Label: "探索から脱出する", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{}, ActivityKind: "dungeon", WaitExempt: WaitActivityPacing, Recovery: true},
 	// Run commands are mode-neutral; their eligibility comes from the run's owned observation.
 	{ID: "run_operation", Label: "行動する", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id", "version", "command_id", "operation"}, ActivityKind: "adventure", WaitExempt: WaitActivityPacing},
 	{ID: "run_chest", Label: "宝箱をしらべる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id", "version", "command_id", "box_id"}, ActivityKind: "adventure", WaitExempt: WaitActivityPacing},

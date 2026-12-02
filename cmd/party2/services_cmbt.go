@@ -36,7 +36,7 @@ type cmbtServices struct {
 	pvpRuns     *pvp.RunService
 	gvg         *gvg.Service
 	boss        *boss.RunService
-	dungeon     *dungeon.Service
+	dungeon     *dungeon.RunService
 	replay      *replay.Service
 	challenge   *challenge.RunService
 	customSkill *customskill.Service
@@ -63,6 +63,9 @@ func (c *cmbtServices) runHosts() runhost.Hosts {
 	}
 	if c.boss != nil {
 		hosts = append(hosts, c.boss)
+	}
+	if c.dungeon != nil {
+		hosts = append(hosts, c.dungeon)
 	}
 	return hosts
 }
@@ -172,28 +175,6 @@ func newCmbtServices(
 		return nil, err
 	}
 
-	dungeonRepo, err := database.NewDungeonRepository(db)
-	if err != nil {
-		return nil, err
-	}
-	dungeonRepo.SetPostBattleSettler(battleAdapter)
-	valkeyExpeditionStore, err := dungeon.NewValkeyExpeditionRepository(valkeyClient)
-	if err != nil {
-		return nil, err
-	}
-	dungeonService, err := dungeon.NewService(
-		dungeonRepo,
-		core.charRepo,
-		battleEngine,
-		dungeon.WithActiveExpeditionStore(valkeyExpeditionStore),
-		dungeon.WithInventoryProvider(core.invRepo),
-		dungeon.WithParticipantBuilder(battleAdapter),
-		dungeon.WithOnceQuota(soc.timer),
-	)
-	if err != nil {
-		return nil, err
-	}
-
 	replayRepo, err := database.NewReplayRepository(db)
 	if err != nil {
 		return nil, err
@@ -239,6 +220,7 @@ func newCmbtServices(
 		return nil, err
 	}
 	partyRepo := party.NewValkeyRepository(valkeyClient)
+	dungeonStages := &dungeonLobbyStages{}
 	partyService, err := party.NewService(
 		partyRepo,
 		core.charRepo,
@@ -252,6 +234,7 @@ func newCmbtServices(
 		party.WithTimerService(soc.timer),
 		party.WithIdleSweep(partyRepo, soc.timer),
 		party.WithChallengeStages(challengeLobbyStages{tiers: challengeTiers, hof: challengeHOF}),
+		party.WithDungeonStages(dungeonStages),
 	)
 	if err != nil {
 		return nil, err
@@ -272,7 +255,7 @@ func newCmbtServices(
 
 	// entryBusy is every entry gate but the PvP lobby, which the first かいし hands off.
 	var entryBusy func(context.Context, string) error
-	admission := combatAdmission{party: partyService, characters: core.charRepo, tx: core.txProvider,
+	admission := combatAdmission{
 		busy: func(ctx context.Context, actor string) error {
 			if err := entryBusy(ctx, actor); err != nil {
 				return err
@@ -288,13 +271,6 @@ func newCmbtServices(
 		},
 	}
 	entryBusy = func(ctx context.Context, actor string) error {
-		exp, err := dungeonService.GetActiveExpedition(ctx, actor)
-		if err != nil {
-			return err
-		}
-		if exp != nil {
-			return dungeon.ErrActiveExpeditionExists
-		}
 		sleep, err := soc.home.GetSleepStatus(ctx, actor)
 		if err != nil {
 			return err
@@ -346,6 +322,9 @@ func newCmbtServices(
 		p, err := partyRepo.GetParty(ctx, partyID)
 		if err == nil && p.Kind == party.KindChallenge {
 			return challengeRuns.WithWaitingLobby(ctx, partyID, fn)
+		}
+		if err == nil && p.Kind == party.KindDungeon {
+			return dungeonStages.runs.WithWaitingLobby(ctx, partyID, fn)
 		}
 		if err != nil && !errors.Is(err, party.ErrNotFound) {
 			return err
@@ -401,7 +380,6 @@ func newCmbtServices(
 		pending = pending || pvpPending
 		return until, pending, nil
 	})
-	dungeonService.ConfigureAdmission(admission)
 	bossStore, err := database.NewRunRepository[boss.Run](db)
 	if err != nil {
 		return nil, err
@@ -443,13 +421,13 @@ func newCmbtServices(
 	}
 	pvpService.SetEntryCheck(runEntry)
 	gvgService.SetEntryCheck(runEntry)
-	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error {
-		err := admission.busy(ctx, actor)
-		if errors.Is(err, dungeon.ErrActiveExpeditionExists) {
-			return errors.Join(party.ErrMemberBusy, err)
-		}
-		return err
-	})
+	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) })
+	dungeonRuns, err := newDungeonRuns(db, core, econ, battleAdapter, lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon},
+		normalPenaltyAdapter{timers: soc.timer}, soc.timer, func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }, helperToolNumbers(helperRepo))
+	if err != nil {
+		return nil, err
+	}
+	dungeonStages.runs = dungeonRuns
 
 	return &cmbtServices{
 		gems:        customSkillGemCatalog{catalog: gemCatalog},
@@ -457,7 +435,7 @@ func newCmbtServices(
 		pvpRuns:     pvpRuns,
 		gvg:         gvgService,
 		boss:        bossService,
-		dungeon:     dungeonService,
+		dungeon:     dungeonRuns,
 		replay:      replayService,
 		challenge:   challengeRuns,
 		customSkill: customSkillService,

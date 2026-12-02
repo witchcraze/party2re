@@ -9,7 +9,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/casino"
-	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -29,9 +28,6 @@ type gvgActivityReader interface {
 	GetCharacterRoom(context.Context, string) (gvg.RoomDetail, error)
 	PendingDepartureRoom(context.Context, string) (string, error)
 }
-type dungeonActivityReader interface {
-	GetActiveExpedition(context.Context, string) (*dungeon.ActiveExpedition, error)
-}
 type casinoActivityReader interface {
 	GetCharacterRoomView(context.Context, string, string) (*casino.RoomView, error)
 	HasCharacterRoom(context.Context, string) (bool, error)
@@ -46,15 +42,14 @@ type contextActivityReaders struct {
 	runs interface {
 		ObserveRun(context.Context, string, string) (*runhost.Observation, error)
 	}
-	party   partyActivityReader
-	pvp     pvpActivityReader
-	gvg     gvgActivityReader
-	dungeon dungeonActivityReader
-	casino  casinoActivityReader
+	party  partyActivityReader
+	pvp    pvpActivityReader
+	gvg    gvgActivityReader
+	casino casinoActivityReader
 }
 
 func newContextActivityReaders(cmbt *cmbtServices, misc *miscServices) contextActivityReaders {
-	return contextActivityReaders{party: cmbt.party, pvp: cmbt.pvp, gvg: cmbt.gvg, dungeon: cmbt.dungeon, casino: misc.casino, normal: cmbt.normal, runs: cmbt.runHosts()}
+	return contextActivityReaders{party: cmbt.party, pvp: cmbt.pvp, gvg: cmbt.gvg, casino: misc.casino, normal: cmbt.normal, runs: cmbt.runHosts()}
 }
 
 // ActivityKinds adapts the context observation to rescue's activity port.
@@ -99,8 +94,11 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 		}
 		if p.Status == party.StatusRecruiting && a.Role == "leader" {
 			start := "party_start"
-			if p.Kind == party.KindChallenge {
+			switch p.Kind {
+			case party.KindChallenge:
 				start = "challenge_party_start"
+			case party.KindDungeon:
+				start = "dungeon_party_start"
 			}
 			a.Actions = append(a.Actions, start, "party_kick")
 		}
@@ -184,34 +182,6 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 		if roomID != "" {
 			facts = append(facts, playercontext.Activity{Kind: "gvg", ID: roomID, Phase: "recovery_pending", Role: "member", Actions: []string{"gvg_leave"}})
 		}
-	}
-	exp, err := r.dungeon.GetActiveExpedition(ctx, actor)
-	if err != nil {
-		return nil, fmt.Errorf("dungeon activity: %w", err)
-	}
-	if exp != nil {
-		if !exp.ContainsCharacter(actor) {
-			return nil, errors.New("dungeon activity ownership mismatch")
-		}
-		a := playercontext.Activity{Kind: "dungeon", ID: exp.ID, Revision: exp.Revision, PartyID: exp.PartyID, Phase: string(exp.Status), Role: "actor", Actions: []string{}}
-		if exp.CharacterID != actor {
-			a.Role = "member"
-		}
-		controls := exp.Controls(actor)
-		if controls.CanMove {
-			a.Actions = append(a.Actions, "dungeon_move")
-		}
-		if controls.CanMine {
-			a.Actions = append(a.Actions, "dungeon_mine")
-		}
-		if controls.CanFight {
-			a.Actions = append(a.Actions, "dungeon_fight")
-		}
-		if controls.CanEscape {
-			a.Actions = append(a.Actions, "dungeon_escape")
-		}
-		// Terminal buffers still require their owner to finish settlement.
-		facts = append(facts, a)
 	}
 	view, err := r.casino.GetCharacterRoomView(ctx, owner, actor)
 	if err != nil {

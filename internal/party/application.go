@@ -27,6 +27,7 @@ type Service struct {
 	actionWait           ActionWaitWriter
 	tavernExit           TavernExitSettler
 	challengeStages      ChallengeStages
+	dungeonStages        DungeonStages
 	clock                func() time.Time
 	rng                  func(n int) int
 }

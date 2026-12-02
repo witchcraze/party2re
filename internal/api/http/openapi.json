@@ -186,9 +186,6 @@
           "casino": {
             "$ref": "#/components/schemas/CasinoRoomSceneData"
           },
-          "dungeon": {
-            "$ref": "#/components/schemas/DungeonExpeditionObservation"
-          },
           "run": {
             "$ref": "#/components/schemas/RunSceneData"
           }
@@ -3102,6 +3099,152 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "dungeon_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "allow_spectators": {
+                      "default": true,
+                      "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed.",
+                      "type": "boolean"
+                    },
+                    "max_members": {
+                      "maximum": 4,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
+                      "type": "string"
+                    },
+                    "need_join": {
+                      "description": "Join condition (quest.cgi 参加条件); omit for none.",
+                      "enum": [
+                        "joblv_3_u",
+                        "joblv_3_o",
+                        "joblv_10_o",
+                        "hp_100_u",
+                        "hp_100_o",
+                        "hp_200_u",
+                        "hp_200_o",
+                        "hp_300_u",
+                        "hp_300_o",
+                        "hp_400_u",
+                        "hp_400_o"
+                      ],
+                      "type": "string"
+                    },
+                    "password": {
+                      "description": "合言葉; omit for none.",
+                      "type": "string"
+                    },
+                    "speed": {
+                      "description": "Per-actor action interval in seconds.",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "type": "integer"
+                    },
+                    "stage_id": {
+                      "description": "Dungeon map ID from the quest scene's dungeon_stages; the creator must meet its leader job level.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "stage_id",
+                    "speed",
+                    "max_members"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "dungeon_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "allow_spectators": {
+                      "default": true,
+                      "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed.",
+                      "type": "boolean"
+                    },
+                    "command_id": {
+                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome.",
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
+                      "type": "string"
+                    },
+                    "password": {
+                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
+                      "type": "string"
+                    },
+                    "speed": {
+                      "description": "Per-actor action interval in seconds.",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "type": "integer"
+                    },
+                    "stage_id": {
+                      "description": "Dungeon map ID from the quest scene's dungeon_stages.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "stage_id",
+                    "speed",
+                    "command_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "party_join"
                 }
               },
@@ -4038,6 +4181,39 @@
               "properties": {
                 "action": {
                   "const": "challenge_party_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "party_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "party_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "dungeon_party_start"
                 }
               },
               "required": [
@@ -8434,6 +8610,69 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "dungeon_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PartyLobby"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "dungeon_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "dungeon_party_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -9816,246 +10055,6 @@
         ],
         "type": "object"
       },
-      "DungeonActiveEncounter": {
-        "description": "Pending enemy group and destination, retained across unresolved battles. monsters[i] is the rolled source of enemies[i]; defeated members stay until victory, and the encounter blocks movement while any enemy lives. A treasure encounter has null monsters and enemies and one chest per generated chest; it blocks movement until every chest is opened.",
-        "properties": {
-          "chests": {
-            "description": "Native pending treasure chests; contents and inspection are not modeled yet.",
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "opened": {
-                  "type": "boolean"
-                }
-              },
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "cmp": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "description": "Remaining per-participant CMP, including explicit zero.",
-            "type": "object"
-          },
-          "enemies": {
-            "items": {
-              "additionalProperties": true,
-              "description": "Shared battle participant; field names follow corebattle.Participant.",
-              "properties": {
-                "HP": {
-                  "type": "integer"
-                },
-                "ID": {
-                  "type": "string"
-                },
-                "MP": {
-                  "type": "integer"
-                },
-                "MaxHP": {
-                  "type": "integer"
-                },
-                "MaxMP": {
-                  "type": "integer"
-                },
-                "Status": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "ID",
-                "HP",
-                "MP"
-              ],
-              "type": "object"
-            },
-            "maxItems": 8,
-            "minItems": 1,
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "event_type": {
-            "enum": [
-              "battle",
-              "boss",
-              "treasure"
-            ],
-            "type": "string"
-          },
-          "field": {
-            "description": "Remaining elemental field and anti-field duration between battle batches.",
-            "properties": {
-              "anti_field_turn": {
-                "type": "integer"
-              },
-              "element": {
-                "type": "string"
-              },
-              "remaining_turn": {
-                "type": "integer"
-              }
-            },
-            "type": "object"
-          },
-          "monsters": {
-            "items": {
-              "$ref": "#/components/schemas/DungeonMonster"
-            },
-            "maxItems": 8,
-            "minItems": 1,
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "statuses": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Encounter-only participant statuses; an empty string represents a cleared ailment.",
-            "type": "object"
-          },
-          "x": {
-            "type": "integer"
-          },
-          "y": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "monster",
-          "enemies",
-          "event_type",
-          "x",
-          "y"
-        ],
-        "type": "object"
-      },
-      "DungeonActiveExpedition": {
-        "additionalProperties": false,
-        "properties": {
-          "accumulated_exp": {
-            "description": "Defeat EXP the leader has earned in this run, whether credited or still in stock.",
-            "type": "integer"
-          },
-          "accumulated_gold": {
-            "description": "Defeat gold the leader has earned in this run, whether credited or still in stock.",
-            "type": "integer"
-          },
-          "character_id": {
-            "type": "string"
-          },
-          "consumed_events": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "current_hp": {
-            "type": "integer"
-          },
-          "dungeon_id": {
-            "type": "string"
-          },
-          "encounter": {
-            "$ref": "#/components/schemas/DungeonActiveEncounter"
-          },
-          "id": {
-            "type": "string"
-          },
-          "members": {
-            "items": {
-              "$ref": "#/components/schemas/DungeonExpeditionMember"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "party_id": {
-            "type": "string"
-          },
-          "party_name": {
-            "type": "string"
-          },
-          "pos_x": {
-            "type": "integer"
-          },
-          "pos_y": {
-            "type": "integer"
-          },
-          "revision": {
-            "description": "Revision used by the service for atomic step validation.",
-            "type": "integer"
-          },
-          "round": {
-            "description": "Current shared round; it carries over floor changes.",
-            "type": "integer"
-          },
-          "round_limit": {
-            "description": "The current floor's round limit; a pitfall can leave round above it.",
-            "type": "integer"
-          },
-          "started_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "character_id",
-          "dungeon_id",
-          "pos_x",
-          "pos_y",
-          "current_hp",
-          "round",
-          "round_limit",
-          "accumulated_exp",
-          "accumulated_gold",
-          "status",
-          "started_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "DungeonContinuationControls": {
-        "additionalProperties": false,
-        "properties": {
-          "can_escape": {
-            "type": "boolean"
-          },
-          "can_fight": {
-            "type": "boolean"
-          },
-          "can_mine": {
-            "description": "Mining is available at an active map16 site; depletion is never disclosed.",
-            "type": "boolean"
-          },
-          "can_move": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "can_move",
-          "can_fight",
-          "can_escape",
-          "can_mine"
-        ],
-        "type": "object"
-      },
       "DungeonDungeon": {
         "additionalProperties": false,
         "properties": {
@@ -10078,242 +10077,6 @@
           "name",
           "description",
           "round_limit"
-        ],
-        "type": "object"
-      },
-      "DungeonExpeditionMember": {
-        "additionalProperties": false,
-        "properties": {
-          "accumulated_crystals": {
-            "description": "Stock: defeat crystals awaiting this member's next action while alive, or Escape.",
-            "type": "integer"
-          },
-          "accumulated_exp": {
-            "description": "Stock: defeat EXP awaiting this member's next action while alive, or Escape.",
-            "type": "integer"
-          },
-          "accumulated_gold": {
-            "description": "Stock: defeat gold awaiting this member's next action while alive, or Escape.",
-            "type": "integer"
-          },
-          "character_id": {
-            "type": "string"
-          },
-          "current_hp": {
-            "type": "integer"
-          },
-          "current_mp": {
-            "type": "integer"
-          },
-          "item_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "job_id": {
-            "type": "string"
-          },
-          "level": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "character_id",
-          "name",
-          "job_id",
-          "level",
-          "current_hp",
-          "max_hp",
-          "current_mp",
-          "max_mp"
-        ],
-        "type": "object"
-      },
-      "DungeonExpeditionObservation": {
-        "additionalProperties": false,
-        "description": "Owned single-run projection. Actor-only scouting; member roles have no leader controls. Terminal buffers have a null map and settlement retry eligibility. All four directions are listed while movement is allowed (walls reject on use), so hidden passages stay undisclosed. No private roster inventory, layout identity, event flags or provisional rewards.",
-        "properties": {
-          "channel_target": {
-            "additionalProperties": false,
-            "description": "Map13 main floor only: the channel combination the altar last disclosed, shared by every member. Absent before any disclosure; a later reroll's target stays hidden.",
-            "properties": {
-              "channels": {
-                "items": {
-                  "enum": [
-                    "blue",
-                    "yellow",
-                    "red",
-                    "white"
-                  ],
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "rerolled_since": {
-                "description": "A reroll changed the target after this disclosure.",
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "channels",
-              "rerolled_since"
-            ],
-            "type": "object"
-          },
-          "controls": {
-            "$ref": "#/components/schemas/DungeonContinuationControls"
-          },
-          "directions": {
-            "items": {
-              "enum": [
-                "north",
-                "south",
-                "east",
-                "west"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "dungeon_id": {
-            "type": "string"
-          },
-          "floor": {
-            "description": "Floor number of the current layout (1 on single-floor or entry layouts; branches and deeper floors increment from 1).",
-            "type": "integer"
-          },
-          "floor_name": {
-            "description": "Display title of the current floor (legacy $d_name, defaulting to the dungeon name).",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "leader_id": {
-            "type": "string"
-          },
-          "map": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DungeonMapView"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "party_id": {
-            "type": "string"
-          },
-          "revision": {
-            "type": "integer"
-          },
-          "round": {
-            "description": "Current shared round (1 after start).",
-            "type": "integer"
-          },
-          "round_limit": {
-            "description": "The current floor's limit; movement rejects once round reaches it, and a pitfall can leave round above it.",
-            "type": "integer"
-          },
-          "status": {
-            "enum": [
-              "exploring",
-              "escaped",
-              "wiped_out"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "leader_id",
-          "dungeon_id",
-          "revision",
-          "status",
-          "map",
-          "directions",
-          "controls"
-        ],
-        "type": "object"
-      },
-      "DungeonExpeditionStepResult": {
-        "additionalProperties": false,
-        "properties": {
-          "battle_result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BattleResult"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "combat_outcome": {
-            "enum": [
-              "win",
-              "defeat",
-              "draw"
-            ],
-            "type": "string"
-          },
-          "damage_taken": {
-            "type": "integer"
-          },
-          "event_type": {
-            "type": "string"
-          },
-          "exp_earned": {
-            "type": "integer"
-          },
-          "expedition": {
-            "$ref": "#/components/schemas/DungeonActiveExpedition"
-          },
-          "gold_found": {
-            "type": "integer"
-          },
-          "is_finished": {
-            "type": "boolean"
-          },
-          "member_damages": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "monsters": {
-            "description": "Spawned group sources in spawn order; ordinary members carry their A..H name suffix.",
-            "items": {
-              "$ref": "#/components/schemas/DungeonMonster"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "expedition",
-          "event_type",
-          "message",
-          "is_finished"
         ],
         "type": "object"
       },
@@ -10413,18 +10176,6 @@
           "agility",
           "exp_reward",
           "gold_reward"
-        ],
-        "type": "object"
-      },
-      "DungeonStepResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "result": {
-            "$ref": "#/components/schemas/DungeonExpeditionStepResult"
-          }
-        },
-        "required": [
-          "result"
         ],
         "type": "object"
       },
@@ -13565,6 +13316,83 @@
         ],
         "type": "object"
       },
+      "PartyLobby": {
+        "additionalProperties": false,
+        "description": "The created waiting room and its roster, leader first.",
+        "properties": {
+          "members": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "character_id": {
+                  "type": "string"
+                },
+                "character_name": {
+                  "type": "string"
+                },
+                "hp": {
+                  "type": "integer"
+                },
+                "is_leader": {
+                  "type": "boolean"
+                },
+                "job_id": {
+                  "type": "string"
+                },
+                "level": {
+                  "type": "integer"
+                },
+                "max_hp": {
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "party": {
+            "additionalProperties": true,
+            "properties": {
+              "allow_spectators": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "leader_character_id": {
+                "type": "string"
+              },
+              "max_members": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "need_join": {
+                "type": "string"
+              },
+              "speed": {
+                "type": "integer"
+              },
+              "stage_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "party",
+          "members"
+        ],
+        "type": "object"
+      },
       "PartySummary": {
         "additionalProperties": false,
         "properties": {
@@ -14750,6 +14578,13 @@
             },
             "type": "array"
           },
+          "dungeon_stages": {
+            "description": "Maps the ＠ダンジョン form offers (job level 1 and up): those whose leader job level the actor meets; dungeon_create and dungeon_start apply the map's gate.",
+            "items": {
+              "$ref": "#/components/schemas/QuestStage"
+            },
+            "type": "array"
+          },
           "guild_battles": {
             "description": "Recruiting GvG rooms; listed on the first page only.",
             "items": {
@@ -14799,7 +14634,8 @@
           "sealing_rooms",
           "arenas",
           "guild_battles",
-          "page"
+          "page",
+          "dungeon_stages"
         ],
         "type": "object"
       },
@@ -15618,6 +15454,85 @@
         ],
         "type": "object"
       },
+      "RunReceipt": {
+        "additionalProperties": false,
+        "description": "The actor's committed run command receipt; it never carries other members' ledgers.",
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/RunBoxView"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "inspections": {
+            "items": {
+              "additionalProperties": true,
+              "description": "An inspection this command revealed to the actor.",
+              "properties": {
+                "target_id": {
+                  "type": "string"
+                },
+                "target_name": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "monster_tames": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "box_full": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "monster_id": {
+                  "type": "string"
+                },
+                "monster_name": {
+                  "type": "string"
+                },
+                "success": {
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/RunRecipient"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "version": {
+            "description": "The run version after the command; the next run command takes it as version.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "command_id",
+          "version",
+          "round",
+          "disposition",
+          "recipient",
+          "inspections",
+          "monster_tames"
+        ],
+        "type": "object"
+      },
       "RunRecipient": {
         "additionalProperties": false,
         "description": "The actor's own earnings ledger; never another member's.",
@@ -15662,6 +15577,52 @@
               "$ref": "#/components/schemas/RunBoxView"
             },
             "type": "array"
+          },
+          "dungeon": {
+            "additionalProperties": true,
+            "description": "A Dungeon room's view for the actor: its own ちず (map) and the shared channel target.",
+            "properties": {
+              "dungeon_id": {
+                "type": "string"
+              },
+              "floor": {
+                "type": "integer"
+              },
+              "floor_name": {
+                "type": "string"
+              },
+              "map": {
+                "additionalProperties": true,
+                "properties": {
+                  "formatted": {
+                    "type": "string"
+                  },
+                  "radius": {
+                    "type": "integer"
+                  },
+                  "tiles": {
+                    "items": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "round": {
+                "type": "integer"
+              },
+              "round_limit": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
           },
           "idle_at": {
             "description": "When the room becomes due for idle cleanup.",
@@ -18860,25 +18821,6 @@
         ],
         "type": "object"
       },
-      "StartDungeonResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "expedition": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DungeonActiveExpedition"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "expedition"
-        ],
-        "type": "object"
-      },
       "Store": {
         "additionalProperties": false,
         "properties": {
@@ -21152,689 +21094,6 @@
           }
         ],
         "summary": "List available dungeon overviews",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/dungeons/escape": {
-      "post": {
-        "description": "Freeze the observed expedition revision before SQL settlement; concurrent combat changes reject with 409. A terminal buffer retries its original escape or carried-over wiped_out outcome, preserving run-ID idempotency and SQL-first cleanup.",
-        "operationId": "escapeDungeonExpedition",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DungeonStepResponse"
-                }
-              }
-            },
-            "description": "Dungeon escape result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - player does not own requested character or lacks permission"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Expedition changed or another command froze the observed run"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Escape from active dungeon expedition",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/dungeons/fight": {
-      "post": {
-        "description": "Leader-only continuation using saved enemy HP/MP, participant status/CMP and elemental field state through the existing battle resolver. A frozen terminal buffer retries SQL settlement instead of combat. Returns 409 when no hostile encounter is active (pending treasure is not combat) or a concurrent command changes or freezes the run.",
-        "operationId": "fightDungeonEncounter",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DungeonStepResponse"
-                }
-              }
-            },
-            "description": "Dungeon fight result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - player does not own requested character or lacks permission"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "No active encounter or expedition state changed"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Continue the active dungeon encounter",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/dungeons/mine": {
-      "post": {
-        "description": "Map16 mining (さいくつ): any living member mines at the party's active site while no living enemy or unopened chest remains. It spends no round and works past the round limit. The outcome is nothing (event_type mine_empty), a crystal-rock battle, or party treasure; each may deplete the site, which is never disclosed until a later attempt returns mine_depleted without changing the run. Returns 409 when no site is active, an enemy or unopened chest remains, or the run changed.",
-        "operationId": "mineDungeonSite",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DungeonStepResponse"
-                }
-              }
-            },
-            "description": "Dungeon mining result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - player does not own requested character or lacks permission"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "No active mining site, encounter pending or expedition state changed"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Mine at the active map16 site",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/dungeons/move": {
-      "post": {
-        "description": "Any living member of the run may move; the mover is the acting character for the destination's map event. Rejects movement in all directions while an active enemy or an unopened treasure chest remains, without consuming rounds or tile events. Continue combat with fightDungeonEncounter or escape; native treasure inspection is not connected yet. Native maps reject movement at the current floor's round limit with 409 while the run stays active for escape; walls and bounds spend no round, while a locked door spends the round and leaves the party in place. Stairs and pitfalls switch the floor at the same position and round; a pitfall can leave the round above the new floor's limit. member_damages reports HP lost to the step's map event, such as a party trap or a map4 passage.",
-        "operationId": "moveDungeonExpedition",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "direction": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "direction"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DungeonStepResponse"
-                }
-              }
-            },
-            "description": "Dungeon step result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - player does not own requested character or lacks permission"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Active enemies or unopened chests block movement, the native round limit is reached, or expedition state changed"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "The acting character has fallen; only escape remains"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Move in dungeon expedition",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/dungeons/party-start": {
-      "post": {
-        "description": "Starts from the authenticated leader’s saved, ready Party roster. member_ids is optional; when supplied it must contain every saved member exactly once. Cross-account participants are allowed through their own lobby consent. Every member must be idle; living nonleaders may observe and move their enrolled run, but only the leader fights or ends it.",
-        "operationId": "startPartyDungeonExpedition",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "dungeon_id": {
-                    "type": "string"
-                  },
-                  "member_ids": {
-                    "description": "Optional assertion of the complete saved Party roster; arbitrary, duplicate or omitted members are rejected.",
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array",
-                    "uniqueItems": true
-                  },
-                  "party_id": {
-                    "description": "Saved Party lobby ID; omitted IDs resolve the leader’s current lobby.",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "dungeon_id"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StartDungeonResponse"
-                }
-              }
-            },
-            "description": "Started party expedition"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Only the saved party leader may start the run, and the leader's job level must meet the dungeon's threshold; other members are not gated"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Party is not ready, a member is busy, the leader's once quota is already used, or an entry condition is unmet"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error. For the start outcome sentinel (the start failed after publication and could not be confirmed) the run is preserved: observe the active run before retrying and never replay the start."
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Start a party 2D dungeon exploration expedition",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/dungeons/start": {
-      "post": {
-        "operationId": "startDungeonExpedition",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "dungeon_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "dungeon_id"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StartDungeonResponse"
-                }
-              }
-            },
-            "description": "Active dungeon expedition state"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - player does not own requested character, or the character's job level is below the dungeon's leader threshold"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "An active expedition exists or the once quota is already used"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error. For the start outcome sentinel (the start failed after publication and could not be confirmed) the run is preserved: observe the active run before retrying and never replay the start."
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Start dungeon exploration expedition",
         "tags": [
           "Combat"
         ]

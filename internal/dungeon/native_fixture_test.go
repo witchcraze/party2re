@@ -3,6 +3,7 @@ package dungeon_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -66,7 +67,7 @@ type roomChars struct {
 func (m *roomChars) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
 	c, ok := m.chars[id]
 	if !ok {
-		return corecharacter.Character{}, dungeon.ErrCharacterNotFound
+		return corecharacter.Character{}, errors.New("character not found")
 	}
 	return c, nil
 }

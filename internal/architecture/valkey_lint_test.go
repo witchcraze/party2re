@@ -24,7 +24,6 @@ var validProdNamespaces = []string{
 	"party2:ratelimit:",
 	"party2:ranking:",
 	"party2:party:",
-	"party2:dungeon:",
 	"party2:timer:",
 	"party2:daily:",
 	"party2:pvp:",
@@ -476,7 +475,6 @@ func TestValkeyKeyspaceDocCoversTTLScoredZSetPattern(t *testing.T) {
 		"TTL-Scored Sorted Set with Lazy Purging",
 		"ZREMRANGEBYSCORE",
 		"WRONGTYPE",
-		"Candidate D: In-Progress Run Buffers",
 	}
 
 	for _, term := range requiredTerms {
@@ -501,8 +499,6 @@ func TestTransientRunStateDocCoversLuaAndPersistenceBoundaries(t *testing.T) {
 	}
 
 	requiredTerms := []string{
-		"Candidate D",
-		"dungeon_step",
 		"Two-Phase Settlement",
 		"Crash Recovery",
 	}

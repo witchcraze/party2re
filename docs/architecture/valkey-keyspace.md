@@ -137,19 +137,6 @@ Casino room persistence, secondary-sync boundaries (`party2:casino:rooms:active`
 and `party2:casino:character:<character_id>`) and SQL-first departure recovery
 belong to [transient run state](transient-run-state.md#casino-financial-and-departure-publication).
 
-## Candidate D: In-Progress Run Buffers
-
-Dungeon provisional rewards use Valkey Hashes (including JSON item
-arrays) with a 7200-second sliding lifetime; see
-[transient run state](transient-run-state.md#candidate-d-in-progress-run-buffers)
-for start, settlement and recovery boundaries. Matchmaking/invitation patterns
-need an actual feature requirement before adding keys.
-
-Dungeon additionally owns `party2:dungeon:{char:<member_id>}:member` (String, JSON
-leader/run pair, **no TTL** so a follower reference does not expire while only
-the leader's buffer is renewed; natural expiry or a failed start can leave at
-most one inert reference).
-
 ## Mechanical verification
 
 Run the Valkey lints in `internal/architecture` after editing the keyspace.
