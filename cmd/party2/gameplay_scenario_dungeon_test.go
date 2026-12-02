@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -85,10 +86,10 @@ func (a *scenarioApp) moveDungeon(token, actor, runID, key, dir string, want int
 	return a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{"command_id": key, "operation": dir}, want)
 }
 
-var errRaceLost = errors.New("racing command lost")
+var errRaceLost = errors.New("racing command lost with RUN_CONFLICT")
 
-// post issues a POST and returns its status without asserting it, for races.
-func (a *scenarioApp) post(token, path, body string) int {
+// post issues a POST and returns its status and error code without asserting them, for races.
+func (a *scenarioApp) post(token, path, body string) (int, string) {
 	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	if a.remoteAddr != "" {
 		r.RemoteAddr = a.remoteAddr
@@ -97,7 +98,14 @@ func (a *scenarioApp) post(token, path, body string) int {
 	r.Header.Set("Authorization", "Bearer "+token)
 	w := httptest.NewRecorder()
 	a.router.ServeHTTP(w, r)
-	return w.Code
+	var out struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	//lint:ignore error-swallow a non-JSON body leaves the code empty, which the caller reports
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return w.Code, out.Error.Code
 }
 
 func (a *scenarioApp) money(actor string) int64 {
@@ -215,10 +223,11 @@ func TestGameplayScenario_DungeonRun(t *testing.T) {
 	}
 }
 
-// Map6 F (variant 5) is a gold pickup or loss either way; it changes only the
-// mover's wallet in the move's transaction (map/6/5.cgi). Two members racing
-// the same observed version commit one move, and an exact replay leaves the
-// wallets and version as committed.
+// Map6 F (variant 5) is a gold pickup or loss either way, applied to the
+// mover's wallet in the move's transaction (map/6/5.cgi). Through the Gateway,
+// two members racing the same observed version commit one move, the other
+// member's wallet never changes, and an exact replay leaves the wallets and
+// version as committed.
 func TestGameplayScenario_DungeonMap6Gold(t *testing.T) {
 	a := newScenarioApp(t)
 	leaderToken, leader := a.register()
@@ -242,24 +251,33 @@ func TestGameplayScenario_DungeonMap6Gold(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if a.post(both[actor], "/api/v1/characters/"+actor+"/actions", string(body)) != http.StatusOK {
+		switch status, code := a.post(both[actor], "/api/v1/characters/"+actor+"/actions", string(body)); {
+		case status == http.StatusOK:
+			return nil
+		case status == http.StatusConflict && code == "RUN_CONFLICT":
 			return errRaceLost
+		default:
+			return fmt.Errorf("racing move: status %d code %q", status, code)
 		}
-		return nil
 	}
 	first, second := testutil.RunRace2(func() error { return move(leader) }, func() error { return move(member) })
-	if (first == nil) == (second == nil) {
+	if (first == nil) == (second == nil) || first != nil && !errors.Is(first, errRaceLost) || second != nil && !errors.Is(second, errRaceLost) {
 		t.Fatalf("racing moves: %v / %v", first, second)
 	}
 	mover, other := leader, member
 	if first != nil {
 		mover, other = member, leader
 	}
+	// The amount is int(rand(2000)) and may be 0; TestRunMap6GoldChangesMoverWallet
+	// fixes the draw and checks it. Here only the mover's wallet may change.
 	changed := a.money(mover)
-	if changed == wallets[mover] || a.money(other) != wallets[other] {
-		t.Fatalf("wallets: mover %d→%d, other %d→%d", wallets[mover], changed, wallets[other], a.money(other))
+	if a.money(other) != wallets[other] {
+		t.Fatalf("other member's wallet %d→%d", wallets[other], a.money(other))
 	}
 	committed := a.runContext(both[mover], mover).Scene.Data.Run.Version
+	if committed != version+1 {
+		t.Fatalf("racing moves committed version %d, want %d", committed, version+1)
+	}
 	a.resetRateLimits(both[mover])
 	a.command(both[mover], mover, "run_operation", map[string]any{"run_id": runID, "version": version, "command_id": "f-" + mover[:8], "operation": "south"}, http.StatusOK)
 	if a.money(mover) != changed || a.money(other) != wallets[other] || a.runContext(both[mover], mover).Scene.Data.Run.Version != committed {
