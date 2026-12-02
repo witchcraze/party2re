@@ -32,43 +32,76 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 		if err != nil {
 			return err
 		}
+		// The caller's exit uses the same claim transaction so it can return a newly settled delivery.
+		if err := s.recoverCommittedDepartures(lockedCtx, &detail, charID); err != nil {
+			return err
+		}
 
 		departing, found := findMember(detail.Members, charID)
 		if !found {
 			return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, ErrCharacterNotInRoom)
 		}
 
-		round := detail.Room.Round
-		isPreStart := detail.Room.Status == StatusRecruiting && round == 0
-		isLeader := departing.IsLeader || detail.Room.LeaderCharacterID == charID
-		hasRemaining := removeMemberAndTransferLeader(&detail, charID, isLeader)
-		if hasRemaining && isPreStart {
-			// Legacy _battle.cgi:1238 & system.cgi:1357 deduct 2 GP with no floor.
-			detail.Room.PrizePool -= LeavePrizeGP
-		}
-		detail.Room.UpdatedAt = time.Now().UTC()
-
-		delivery, err := s.applyExitSideEffects(lockedCtx, roomID, charID, round, departing)
+		delivery, err := s.applyExitSideEffects(lockedCtx, roomID, charID, detail.Room.Round, departing)
 		if err != nil {
 			return err
 		}
 		result.Delivery = delivery
 
-		if !hasRemaining {
-			if err := s.repo.DeleteRoom(lockedCtx, roomID); err != nil {
-				return err
-			}
-		} else {
-			if err := s.repo.SaveRoom(lockedCtx, detail.Room, detail.Members); err != nil {
-				return err
-			}
-		}
-		return s.repo.DeleteCharacterRoom(lockedCtx, charID, roomID)
+		return s.publishDeparture(lockedCtx, &detail, departing)
 	})
 	if err != nil {
 		return LeaveResult{}, err
 	}
 	return result, nil
+}
+
+// recoverCommittedDepartures runs under the room lock before the next mutation uses the roster.
+func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDetail, leavingID string) error {
+	if s.exitClaims == nil {
+		return nil
+	}
+	roomID := detail.Room.ID
+	for _, member := range detail.Members {
+		if member.CharacterID == leavingID {
+			continue
+		}
+		claim, err := s.exitClaims.FindRoomExitClaim(ctx, roomID, member.CharacterID, memberJoinKey(member))
+		if err != nil {
+			return err
+		}
+		if !claim.AlreadyClaimed {
+			continue
+		}
+		if !claim.DeliveryDone && s.postExitHook != nil {
+			// Older claims can have committed settlement before delivery was made atomic with it.
+			if _, err := s.applyExitSideEffects(ctx, roomID, member.CharacterID, detail.Room.Round, member); err != nil {
+				return err
+			}
+		}
+		if err := s.publishDeparture(ctx, detail, member); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) publishDeparture(ctx context.Context, detail *RoomDetail, departing GvGMember) error {
+	charID, roomID := departing.CharacterID, detail.Room.ID
+	isLeader := departing.IsLeader || detail.Room.LeaderCharacterID == charID
+	if removeMemberAndTransferLeader(detail, charID, isLeader) {
+		if detail.Room.Status == StatusRecruiting && detail.Room.Round == 0 {
+			// Legacy _battle.cgi:1238 & system.cgi:1357 deduct 2 GP with no floor.
+			detail.Room.PrizePool -= LeavePrizeGP
+		}
+		detail.Room.UpdatedAt = time.Now().UTC()
+		if err := s.repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
+			return err
+		}
+	} else if err := s.repo.DeleteRoom(ctx, roomID); err != nil {
+		return err
+	}
+	return s.repo.DeleteCharacterRoom(ctx, charID, roomID)
 }
 
 func (s *Service) cleanupPendingCharacterRoom(ctx context.Context, charID, roomID string, notPendingErr error) error {

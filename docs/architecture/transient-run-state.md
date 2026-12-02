@@ -69,35 +69,24 @@ remain unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574)
 
 ### GvG reward publication
 
-`StandingRepository.CommitRoundTransition` commits spendable GP, cumulative
-`gvg_standings`, `characters.pvp_wins`, final settlement, and the latest room
-snapshot/outcome in one SQL transaction (locking per
-[`.arch/modules/gvg.json`](../../.arch/modules/gvg.json)), rejecting further
-claims after match completion. `gvg_match_transitions` retains only the latest
-committed transition per room with no automatic expiry; it cannot retroactively
-identify rewards from before this guard, and reward rules live in
-[the GvG design](../design/gvg.md).
+SQL commits rewards and the latest round outcome together before publishing to
+Valkey. `gvg_match_transitions` retains the latest committed transition per
+room without automatic expiry. See the [transaction and lock boundaries](../../.arch/modules/gvg.json)
+and the [Valkey room index](valkey-keyspace.md#current-key-inventory).
 
-Valkey publication runs after SQL commit. `ValkeyRoomRepository.SaveRoom` updates
-the active index before writing the 30-minute room key so index rejection cannot
-advance the room and listing prunes by age rather than erasing a missing body
-still being published.
+Under the room lock, recover an unpublished round before using its roster for
+departure or a round retry. Before the next room mutation selects members or
+checks leadership, reconcile committed departures against the live roster's
+exact join identities in `gvg_exit_claims`. Publish the removal, leader transfer
+and any pre-start prize adjustment without settling the exit or delivering a
+meal twice. A read or publication failure aborts the requested mutation.
+[Round retries](#gvg-round-retry-identity-target) return the stored outcome while
+preserving later departures. A missing or expired Valkey room stays gone.
 
-Under the room lock, both `AdvanceRound` and `LeaveRoom` check
-`gvg_match_transitions` before mutating state. When Valkey is behind (older
-`Round`, or `in_progress` against a completed transition), they publish the
-committed room snapshot first; if publication recovery fails, they abort before
-combat or any SQL exit claim/settlement against stale state. Once `LeaveRoom`
-commits its per-join `gvg_exit_claims` transaction (post-battle settlement,
-Tavern fullness/delivery, and delivery completion) and updates or deletes the
-Valkey room, a later `AdvanceRound` replay sees Valkey is current and returns
-the saved `RoundResolution` without restoring departed members or prior
-leadership. Failed Valkey cleanup keeps `party2:gvg:character:<id>` to block new
-admission while SQL exit retries stay idempotent, and `DeleteCharacterRoom`
-removes the mapping only if it still names that room. The character context
-exposes `gvg_leave` as `recovery_pending` while the mapping names a room that is
-gone or no longer lists the character, and that retry removes it. Neither operation
-reconstructs a missing/expired Valkey room from `gvg_match_transitions`.
+The reverse mapping blocks new admission until departure publication completes.
+Cleanup deletes it only while it names the departed room. If Valkey has already
+removed the roster entry or room but the mapping remains, character context
+offers `gvg_leave` as `recovery_pending` to finish cleanup.
 
 ### Casino financial and departure publication
 

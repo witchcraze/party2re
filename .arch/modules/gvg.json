@@ -1,7 +1,7 @@
 {
   "module": "gvg",
   "tier": 2,
-  "description": "Live guild battle rooms; service delegates spendable guild GP, ranking counters and final settlement to the SQL repository before publishing room state to Valkey.",
+  "description": "Live guild battle rooms. SQL owns round rewards and per-join exit claims. The service reconciles committed departures under the Valkey room lock before selecting a roster or leader for a mutation.",
   "package": "internal/gvg",
   "dependencies": [
     {
@@ -76,7 +76,7 @@
           "table": "characters / inventory_items / equipment_slots / character_depots / depot_items / tavern_character_status",
           "tier": 2,
           "mode": "delegated via PostBattleSettler.ApplyPostBattleResult and postExitHook",
-          "note": "Battle settlement reuses the ambient RunInTx transaction (tier 2 character -> tier 3 inventory/equipment -> conditional tier 5 depot); postExitHook (ResetFullness and ClaimDelivery, locking tier 2 character before tier 8 tavern_character_status) and MarkExitDeliveryDone commit in the same RunInTx transaction before LeaveRoom Valkey cleanup."
+          "note": "Battle settlement reuses the ambient RunInTx transaction (tier 2 character -> tier 3 inventory/equipment -> conditional tier 5 depot); postExitHook (ResetFullness and ClaimDelivery, locking tier 2 character before tier 8 tavern_character_status) and MarkExitDeliveryDone commit before Valkey departure publication. The room-lock recovery reads matching claims without row locks and reuses this transaction only for unfinished legacy delivery."
         }
       ]
     }
