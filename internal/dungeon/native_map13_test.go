@@ -1,7 +1,7 @@
 package dungeon_test
 
 import (
-	"context"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"math"
@@ -23,13 +23,14 @@ func map13Hero(id string) corecharacter.Character {
 	return c
 }
 
-func newMap13Fixture(t *testing.T, store dungeon.ActiveExpeditionStore, id string) *nativeFixture {
+// newMap13Fixture opens the unlisted map13 for id at its start after the first advance.
+func newMap13Fixture(t *testing.T, id string) *nativeFixture {
 	t.Helper()
-	catalog := append(dungeon.DefaultDungeonCatalog(), dungeon.NativeMap13())
-	f := newNativeFixtureOn(t, store, map13Hero(id), dungeon.WithCustomDungeons(catalog))
-	if _, err := f.svc.StartExpedition(context.Background(), id, dungeon.NativeMap13ID); err != nil {
+	f := newNativeFixture(t, map13Hero(id), withMaps(dungeon.NativeMap13()))
+	if err := f.open(t, dungeon.NativeMap13ID, 1, id); err != nil {
 		t.Fatal(err)
 	}
+	f.run.Round = 1
 	f.rng.ints, f.rng.floats, f.rng.intCalls, f.rng.floatCalls = nil, nil, 0, 0
 	return f
 }
@@ -42,24 +43,23 @@ type map13StateView struct {
 	Rerolled  bool `json:"rerolled"`
 }
 
-func map13StateOf(t *testing.T, exp dungeon.ActiveExpedition) (st map13StateView) {
+func (f *nativeFixture) map13State(t *testing.T) (st map13StateView) {
 	t.Helper()
-	if len(exp.MapState) > 0 {
-		if err := json.Unmarshal(exp.MapState, &st); err != nil {
+	if len(f.run.MapState) > 0 {
+		if err := json.Unmarshal(f.run.MapState, &st); err != nil {
 			t.Fatal(err)
 		}
 	}
 	return st
 }
 
-// enter moves from the approach cell into a main-floor event cell.
-func (f *nativeFixture) enterMap13(t *testing.T, id string, from [2]int, dir dungeon.Direction) dungeon.ActiveExpedition {
+// enterMap13 moves the leader from the approach cell into a main-floor event cell.
+func (f *nativeFixture) enterMap13(t *testing.T, from [2]int, dir dungeon.Direction) {
 	t.Helper()
-	f.moveTo(t, id, from[0], from[1])
-	if res, err := f.svc.Move(context.Background(), id, dir); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("enter from %v: event %s err=%v", from, res.EventType, err)
+	f.moveTo(from[0], from[1])
+	if err := f.move(f.run.LeaderID, dir); err != nil || len(f.run.Enemies) != 0 || len(f.run.Boxes) != 0 {
+		t.Fatalf("enter from %v: %+v err=%v", from, f.run, err)
 	}
-	return f.reload(t, id)
 }
 
 var (
@@ -75,11 +75,8 @@ func TestNativeMap13_UnlistedAndLayouts(t *testing.T) {
 		}
 	}
 	f := newNativeFixture(t, map13Hero("unlisted"))
-	if _, err := f.svc.StartExpedition(context.Background(), "unlisted", dungeon.NativeMap13ID); !errors.Is(err, dungeon.ErrDungeonNotFound) {
-		t.Fatalf("start err=%v", err)
-	}
-	if exp, err := f.svc.GetActiveExpedition(context.Background(), "unlisted"); err != nil || exp != nil {
-		t.Fatalf("rejected start created %+v err=%v", exp, err)
+	if err := f.openRaw(dungeon.NativeMap13ID, "unlisted"); !errors.Is(err, dungeon.ErrDungeonNotFound) {
+		t.Fatalf("open err=%v", err)
 	}
 
 	d := dungeon.NativeMap13()
@@ -113,22 +110,21 @@ func TestNativeMap13_UnlistedAndLayouts(t *testing.T) {
 // Channels toggle with no draw and no once flag; observation shows the
 // active ones by color and draws nothing.
 func TestNativeMap13_ChannelsToggle(t *testing.T) {
-	ctx := context.Background()
-	f := newMap13Fixture(t, memStore(), "toggle")
+	f := newMap13Fixture(t, "toggle")
 	tile := func() string {
 		t.Helper()
-		v, err := f.svc.ObserveExpedition(ctx, "toggle")
-		if err != nil || v.Map == nil || v.ChannelTarget != nil {
-			t.Fatalf("observe %+v err=%v", v, err)
+		v := f.observe("toggle")
+		if v.Map == nil || v.ChannelTarget != nil {
+			t.Fatalf("observe %+v", v)
 		}
 		return v.Map.Tiles[1][0] // B west of (3,6)
 	}
 	for i, want := range []int{8, 0, 8} {
-		exp := f.enterMap13(t, "toggle", map13FromB, dungeon.DirectionWest)
-		if st := map13StateOf(t, exp); st.Channels != want || len(exp.ConsumedEvents) != 0 || f.rng.calls() != 0 {
-			t.Fatalf("entry %d: state %+v, flags %v, draws %d", i+1, st, exp.ConsumedEvents, f.rng.calls())
+		f.enterMap13(t, map13FromB, dungeon.DirectionWest)
+		if st := f.map13State(t); st.Channels != want || len(f.run.ConsumedEvents) != 0 || f.rng.calls() != 0 {
+			t.Fatalf("entry %d: state %+v, flags %v, draws %d", i+1, st, f.run.ConsumedEvents, f.rng.calls())
 		}
-		f.moveTo(t, "toggle", map13FromB[0], map13FromB[1])
+		f.moveTo(map13FromB[0], map13FromB[1])
 		wantTile := "☆"
 		if want != 0 {
 			wantTile = "青"
@@ -137,18 +133,15 @@ func TestNativeMap13_ChannelsToggle(t *testing.T) {
 			t.Fatalf("entry %d: B shows %q, draws %d", i+1, got, f.rng.calls())
 		}
 	}
-	f.moveTo(t, "toggle", 4, 5)
-	v, err := f.svc.ObserveExpedition(ctx, "toggle")
-	if err != nil || v.Map.Tiles[0][1] != "灰" || v.Map.Tiles[2][1] != "★" {
-		t.Fatalf("reroll/altar marks %v err=%v", v.Map.Tiles, err)
+	f.moveTo(4, 5)
+	if v := f.observe("toggle"); v.Map.Tiles[0][1] != "灰" || v.Map.Tiles[2][1] != "★" {
+		t.Fatalf("reroll/altar marks %v", v.Map.Tiles)
 	}
 }
 
-func memStore() dungeon.ActiveExpeditionStore { return dungeon.NewMemoryExpeditionRepository() }
-
 func newMap13Party(t *testing.T, x, y int) *nativeFixture {
 	t.Helper()
-	f := newNativeFixtureOn(t, memStore(), map13Hero("lead"), dungeon.WithCustomDungeons(append(dungeon.DefaultDungeonCatalog(), dungeon.NativeMap13())))
+	f := newNativeFixture(t, map13Hero("lead"), withMaps(dungeon.NativeMap13()))
 	f.chars.chars["ally"] = map13Hero("ally")
 	f.startNativeParty(t, dungeon.NativeMap13ID, 1, x, y)
 	return f
@@ -157,70 +150,69 @@ func newMap13Party(t *testing.T, x, y int) *nativeFixture {
 // The first altar visit draws at both bounds and discloses on mismatch; later
 // visits never redraw; a reroll always redraws and flags a disclosed target.
 func TestNativeMap13_AltarAndReroll(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		draw, target int
 	}{{0, 1}, {14, 15}} {
-		f := newMap13Fixture(t, memStore(), "altar")
+		f := newMap13Fixture(t, "altar")
 		f.rng.ints = []int{tc.draw}
-		exp := f.enterMap13(t, "altar", map13FromAltar, dungeon.DirectionNorth)
-		if st := map13StateOf(t, exp); st != (map13StateView{Target: tc.target, Activated: true, Disclosed: tc.target}) || exp.MapVariant != 1 || f.rng.intCalls != 1 {
-			t.Fatalf("draw %d: state %+v variant %d draws %d", tc.draw, st, exp.MapVariant, f.rng.intCalls)
+		f.enterMap13(t, map13FromAltar, dungeon.DirectionNorth)
+		if st := f.map13State(t); st != (map13StateView{Target: tc.target, Activated: true, Disclosed: tc.target}) || f.run.MapVariant != 1 || f.rng.intCalls != 1 {
+			t.Fatalf("draw %d: state %+v variant %d draws %d", tc.draw, st, f.run.MapVariant, f.rng.intCalls)
 		}
 		f.rng.ints, f.rng.intCalls = []int{3}, 0
-		if exp = f.enterMap13(t, "altar", map13FromAltar, dungeon.DirectionNorth); map13StateOf(t, exp).Target != tc.target || f.rng.intCalls != 0 {
-			t.Fatalf("revisit redrew: %+v", map13StateOf(t, exp))
+		if f.enterMap13(t, map13FromAltar, dungeon.DirectionNorth); f.map13State(t).Target != tc.target || f.rng.intCalls != 0 {
+			t.Fatalf("revisit redrew: %+v", f.map13State(t))
 		}
 	}
 
 	// A reroll before activation is superseded by the altar's first draw.
-	f := newMap13Fixture(t, memStore(), "reroll")
+	f := newMap13Fixture(t, "reroll")
 	f.rng.ints = []int{4}
-	exp := f.enterMap13(t, "reroll", map13FromC, dungeon.DirectionEast)
-	if st := map13StateOf(t, exp); st != (map13StateView{Target: 5}) || f.rng.intCalls != 1 || len(exp.ConsumedEvents) != 0 {
+	f.enterMap13(t, map13FromC, dungeon.DirectionEast)
+	if st := f.map13State(t); st != (map13StateView{Target: 5}) || f.rng.intCalls != 1 || len(f.run.ConsumedEvents) != 0 {
 		t.Fatalf("pre-activation reroll %+v", st)
 	}
-	if v, err := f.svc.ObserveExpedition(ctx, "reroll"); err != nil || v.ChannelTarget != nil {
-		t.Fatalf("undisclosed target observed: %+v err=%v", v.ChannelTarget, err)
+	if v := f.observe("reroll"); v.ChannelTarget != nil {
+		t.Fatalf("undisclosed target observed: %+v", v.ChannelTarget)
 	}
 	f.rng.ints, f.rng.intCalls = []int{9}, 0
-	exp = f.enterMap13(t, "reroll", map13FromAltar, dungeon.DirectionNorth)
-	if st := map13StateOf(t, exp); st != (map13StateView{Target: 10, Activated: true, Disclosed: 10}) {
+	f.enterMap13(t, map13FromAltar, dungeon.DirectionNorth)
+	if st := f.map13State(t); st != (map13StateView{Target: 10, Activated: true, Disclosed: 10}) {
 		t.Fatalf("altar after reroll %+v", st)
 	}
 	f.rng.ints = []int{1}
-	exp = f.enterMap13(t, "reroll", map13FromC, dungeon.DirectionEast)
-	if st := map13StateOf(t, exp); st != (map13StateView{Target: 2, Activated: true, Disclosed: 10, Rerolled: true}) {
+	f.enterMap13(t, map13FromC, dungeon.DirectionEast)
+	if st := f.map13State(t); st != (map13StateView{Target: 2, Activated: true, Disclosed: 10, Rerolled: true}) {
 		t.Fatalf("post-disclosure reroll %+v", st)
 	}
 	f.rng.ints = nil
-	exp = f.enterMap13(t, "reroll", map13FromAltar, dungeon.DirectionNorth)
-	if st := map13StateOf(t, exp); st != (map13StateView{Target: 2, Activated: true, Disclosed: 2}) {
+	f.enterMap13(t, map13FromAltar, dungeon.DirectionNorth)
+	if st := f.map13State(t); st != (map13StateView{Target: 2, Activated: true, Disclosed: 2}) {
 		t.Fatalf("second disclosure %+v", st)
 	}
 }
 
 // Every member observes the same disclosure, and observation never mutates.
 func TestNativeMap13_DisclosureSharedByMembers(t *testing.T) {
-	ctx := context.Background()
 	f := newMap13Party(t, map13FromAltar[0], map13FromAltar[1])
 	f.rng.ints = []int{9} // B+R: 1010
-	f.enterMap13(t, "lead", map13FromAltar, dungeon.DirectionNorth)
+	f.enterMap13(t, map13FromAltar, dungeon.DirectionNorth)
 	f.rng.ints = []int{0}
-	before := f.enterMap13(t, "lead", map13FromC, dungeon.DirectionEast)
+	f.enterMap13(t, map13FromC, dungeon.DirectionEast)
+	before := f.snapshot(t)
 	f.rng.intCalls, f.rng.floatCalls = 0, 0
 	for _, id := range []string{"lead", "ally"} {
-		v, err := f.svc.ObserveExpedition(ctx, id)
-		if err != nil || v.ChannelTarget == nil || !slices.Equal(v.ChannelTarget.Channels, []string{"blue", "red"}) || !v.ChannelTarget.RerolledSince {
-			t.Fatalf("%s observes %+v err=%v", id, v.ChannelTarget, err)
+		v := f.observe(id)
+		if v.ChannelTarget == nil || !slices.Equal(v.ChannelTarget.Channels, []string{"blue", "red"}) || !v.ChannelTarget.RerolledSince {
+			t.Fatalf("%s observes %+v", id, v.ChannelTarget)
 		}
 		raw, _ := json.Marshal(v)
 		if strings.Contains(string(raw), "white") {
 			t.Fatalf("%s observation leaks the rerolled target: %s", id, raw)
 		}
 	}
-	if after := f.reload(t, "lead"); after.Revision != before.Revision || f.rng.calls() != 0 {
-		t.Fatalf("observation mutated: revision %d→%d, draws %d", before.Revision, after.Revision, f.rng.calls())
+	if !bytes.Equal(before, f.snapshot(t)) || f.rng.calls() != 0 {
+		t.Fatalf("observation mutated the run or drew %d", f.rng.calls())
 	}
 }
 
@@ -262,48 +254,37 @@ func TestNativeMap13_RouteBoundaries(t *testing.T) {
 }
 
 // A match transfers at the altar coordinate, spending its round under the
-// same limit; stale competing steps never replace the accepted route.
+// same limit.
 func TestNativeMap13_TransferCarry(t *testing.T) {
-	testMap14Stores(t, func(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-		f := newMap13Fixture(t, store, id)
-		f.enterMap13(t, id, map13FromB, dungeon.DirectionWest) // B on: target 8 is draw 7
-		exp := f.reload(t, id)
-		exp.Round = 78
-		if err := store.SaveActiveExpedition(context.Background(), exp); err != nil {
-			t.Fatal(err)
-		}
-		f.moveTo(t, id, map13FromAltar[0], map13FromAltar[1])
-		before := f.reload(t, id)
-		f.rng.ints = []int{7}
-		after := f.enterMap13(t, id, map13FromAltar, dungeon.DirectionNorth)
-		if after.MapVariant != 2 || after.PosX != 4 || after.PosY != 6 || after.Round != 79 || after.RoundLimit != 80 || f.rng.calls() != 1 {
-			t.Fatalf("transfer %+v, draws %d", after, f.rng.calls())
-		}
-		if st := map13StateOf(t, after); st != (map13StateView{Channels: 8, Target: 8, Activated: true}) {
-			t.Fatalf("transferred state %+v", st)
-		}
-		if v, err := f.svc.ObserveExpedition(context.Background(), id); err != nil || v.Floor != 2 || v.FloorName != "幻魔の広間" || v.ChannelTarget != nil {
-			t.Fatalf("destination view %+v err=%v", v, err)
-		}
-		f.rejectStaleMap14Step(t, id, before, after)
+	f := newMap13Fixture(t, "carry")
+	f.enterMap13(t, map13FromB, dungeon.DirectionWest) // B on: target 8 is draw 7
+	f.run.Round = 78
+	f.rng.ints = []int{7}
+	f.enterMap13(t, map13FromAltar, dungeon.DirectionNorth)
+	if r := f.run; r.MapVariant != 2 || r.PosX != 4 || r.PosY != 6 || r.Round != 79 || r.RoundLimit != 80 || f.rng.calls() != 1 {
+		t.Fatalf("transfer %+v, draws %d", r, f.rng.calls())
+	}
+	if st := f.map13State(t); st != (map13StateView{Channels: 8, Target: 8, Activated: true}) {
+		t.Fatalf("transferred state %+v", st)
+	}
+	if v := f.observe("carry"); v.Floor != 2 || v.FloorName != "幻魔の広間" || v.ChannelTarget != nil {
+		t.Fatalf("destination view %+v", v)
+	}
 
-		// A spent Z is a passage that draws nothing.
-		f.consume(t, id, "Z")
-		if res, err := f.svc.Move(context.Background(), id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove || f.rng.calls() != 0 {
-			t.Fatalf("Z cell: %+v draws %d err=%v", res.EventType, f.rng.calls(), err)
-		}
-		exhausted := f.reload(t, id)
-		if exhausted.Round != 80 || !slices.Equal(exhausted.ConsumedEvents, []string{"Z"}) {
-			t.Fatalf("round %d flags %v", exhausted.Round, exhausted.ConsumedEvents)
-		}
-		f.rng.intCalls, f.rng.floatCalls = 0, 0
-		if _, err := f.svc.Move(context.Background(), id, dungeon.DirectionSouth); !errors.Is(err, dungeon.ErrMovementExhausted) || f.rng.calls() != 0 {
-			t.Fatalf("round 80 move err=%v draws %d", err, f.rng.calls())
-		}
-		if got := f.reload(t, id); got.Revision != exhausted.Revision || !got.Controls(id).CanEscape {
-			t.Fatalf("exhausted run changed or lost Escape: %+v", got)
-		}
-	})
+	// A spent Z is a passage that draws nothing.
+	f.consume("Z")
+	f.moveOK(t, dungeon.DirectionNorth)
+	if len(f.run.Enemies) != 0 || f.rng.calls() != 0 || f.run.Round != 80 || !slices.Equal(f.run.ConsumedEvents, []string{"Z"}) {
+		t.Fatalf("Z cell %+v draws %d", f.run, f.rng.calls())
+	}
+	f.rng.intCalls, f.rng.floatCalls = 0, 0
+	before := f.snapshot(t)
+	if err := f.move("carry", dungeon.DirectionSouth); !errors.Is(err, dungeon.ErrMovementExhausted) || f.rng.calls() != 0 {
+		t.Fatalf("round 80 move err=%v draws %d", err, f.rng.calls())
+	}
+	if !bytes.Equal(before, f.snapshot(t)) {
+		t.Fatalf("exhausted run changed: %+v", f.run)
+	}
 }
 
 // A two-member match draws the route: 5r ≤ k is EX.
@@ -313,11 +294,10 @@ func TestNativeMap13_PartyMatchDrawsRoute(t *testing.T) {
 		want int
 	}{{0.2, 3}, {math.Nextafter(0.2, 1), 2}} {
 		f := newMap13Party(t, map13FromB[0], map13FromB[1])
-		f.enterMap13(t, "lead", map13FromB, dungeon.DirectionWest)
-		f.moveTo(t, "lead", map13FromAltar[0], map13FromAltar[1])
+		f.enterMap13(t, map13FromB, dungeon.DirectionWest)
 		f.rng.ints, f.rng.floats = []int{7}, []float64{tc.r}
-		if exp := f.enterMap13(t, "lead", map13FromAltar, dungeon.DirectionNorth); exp.MapVariant != tc.want || f.rng.intCalls != 1 || f.rng.floatCalls != 1 {
-			t.Fatalf("r=%v: variant %d, draws %d/%d", tc.r, exp.MapVariant, f.rng.intCalls, f.rng.floatCalls)
+		if f.enterMap13(t, map13FromAltar, dungeon.DirectionNorth); f.run.MapVariant != tc.want || f.rng.intCalls != 1 || f.rng.floatCalls != 1 {
+			t.Fatalf("r=%v: variant %d, draws %d/%d", tc.r, f.run.MapVariant, f.rng.intCalls, f.rng.floatCalls)
 		}
 	}
 }
@@ -325,82 +305,64 @@ func TestNativeMap13_PartyMatchDrawsRoute(t *testing.T) {
 // Passages spawn from each floor's pool: _data.cgi's weights on the main
 // floor and _data_EX.cgi's single monster on EX.
 func TestNativeMap13_PassagePools(t *testing.T) {
-	ctx := context.Background()
-	f := newMap13Fixture(t, memStore(), "pool")
-	f.moveTo(t, "pool", 4, 5)
+	f := newMap13Fixture(t, "pool")
+	f.moveTo(4, 5)
 	f.rng.floats, f.rng.ints = []float64{0.5, 0}, []int{20}
-	res, err := f.svc.Move(ctx, "pool", dungeon.DirectionWest)
-	if err != nil || res.EventType != dungeon.EventBattle || !slices.Equal(monsterIDs(res.Monsters), []string{"nm13-crocter"}) {
-		t.Fatalf("main passage %+v err=%v", res.Monsters, err)
+	f.moveOK(t, dungeon.DirectionWest)
+	if ids := f.spawnedIDs(); !slices.Equal(ids, []string{"nm13-crocter"}) {
+		t.Fatalf("main passage %v", ids)
 	}
-	f.setFloor(t, "pool", 3, 4, 6)
-	exp := f.reload(t, "pool")
-	exp.Encounter = nil
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
+	f.clearEncounter()
+	f.setFloor(3, 4, 6)
 	f.rng.floats, f.rng.ints = []float64{0.5, 0}, nil
-	res, err = f.svc.Move(ctx, "pool", dungeon.DirectionNorth)
-	if err != nil || res.EventType != dungeon.EventBattle || !slices.Equal(monsterIDs(res.Monsters), []string{"nm13-phantom-envoy"}) {
-		t.Fatalf("EX passage %+v err=%v", res.Monsters, err)
+	f.moveOK(t, dungeon.DirectionNorth)
+	if ids := f.spawnedIDs(); !slices.Equal(ids, []string{"nm13-phantom-envoy"}) {
+		t.Fatalf("EX passage %v", ids)
 	}
 }
 
 // Normal destination (map/13/_1.cgi): Z (4,5), Q (4,4), V (4,3); treasures
 // d (4,2), c (3,2), b (5,2), e (4,1), f (3,1), g (5,1), h (4,0).
 // arriveMap13 puts the run on the normal destination with channels frozen.
-func (f *nativeFixture) arriveMap13(t *testing.T, id string, channels uint8, x, y int, consumed ...string) {
+func (f *nativeFixture) arriveMap13(t *testing.T, channels uint8, x, y int, consumed ...string) {
 	t.Helper()
-	exp := f.reload(t, id)
 	raw, err := json.Marshal(map13StateView{Channels: int(channels), Target: int(channels), Activated: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	exp.MapVariant, exp.RoundLimit, exp.PosX, exp.PosY, exp.MapState = 2, 80, x, y, raw
-	exp.ConsumedEvents, exp.Encounter = consumed, nil
-	if err := f.store.SaveActiveExpedition(context.Background(), exp); err != nil {
-		t.Fatal(err)
-	}
+	f.clearEncounter()
+	f.run.MapVariant, f.run.RoundLimit, f.run.PosX, f.run.PosY, f.run.MapState = 2, 80, x, y, raw
+	f.run.ConsumedEvents = consumed
 	f.rng.ints, f.rng.floats, f.rng.intCalls, f.rng.floatCalls = nil, nil, 0, 0
 }
 
 // map13Mask is W, W+R, W+R+Y for k = 1..3.
 var map13Mask = [4]uint8{0, 1, 3, 7}
 
-func TestNativeMap13_AlternateBoss(t *testing.T) {
-	testMap14Stores(t, alternateBoss)
-}
-
 // Z spawns the first boss iff rand(10) > L − 1 with L = 3 + k, so
-// P = (8 − k)/10, once; a stale step or reload never redraws it.
-func alternateBoss(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-	ctx := context.Background()
+// P = (8 − k)/10, once; a spent Z never redraws it.
+func TestNativeMap13_AlternateBoss(t *testing.T) {
 	for k := 1; k <= 3; k++ {
 		at := float64(2+k) / 10
 		for _, tc := range []struct {
 			r    float64
 			want string
 		}{{at, "nm13-evil-king-chick"}, {math.Nextafter(at, 1), "nm13-phantom-angel"}} {
-			f := newMap13Fixture(t, store, id)
-			f.arriveMap13(t, id, map13Mask[k], 4, 6)
-			before := f.reload(t, id)
+			f := newMap13Fixture(t, "alt")
+			f.arriveMap13(t, map13Mask[k], 4, 6)
 			f.rng.floats = []float64{tc.r}
-			res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth)
-			if err != nil || res.EventType != dungeon.EventBoss || !slices.Equal(monsterIDs(res.Monsters), []string{tc.want}) {
-				t.Fatalf("k=%d r=%v: event %s monsters %v err=%v", k, tc.r, res.EventType, monsterIDs(res.Monsters), err)
+			f.moveOK(t, dungeon.DirectionNorth)
+			if ids := f.spawnedIDs(); !slices.Equal(ids, []string{tc.want}) {
+				t.Fatalf("k=%d r=%v: monsters %v", k, tc.r, ids)
 			}
-			after := f.reload(t, id)
-			if !slices.Equal(after.ConsumedEvents, []string{"Z"}) {
-				t.Fatalf("k=%d: consumed %v", k, after.ConsumedEvents)
+			if !slices.Equal(f.run.ConsumedEvents, []string{"Z"}) {
+				t.Fatalf("k=%d: consumed %v", k, f.run.ConsumedEvents)
 			}
-			f.rejectStaleMap14Step(t, id, before, after)
-			f.consume(t, id)
-			f.moveTo(t, id, 4, 6)
-			if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove || f.rng.calls() != 0 {
-				t.Fatalf("k=%d: spent Z event %s draws %d err=%v", k, res.EventType, f.rng.calls(), err)
-			}
-			if _, err := f.svc.Escape(ctx, id); err != nil {
-				t.Fatal(err)
+			f.consume()
+			f.moveTo(4, 6)
+			f.moveOK(t, dungeon.DirectionNorth)
+			if len(f.run.Enemies) != 0 || f.rng.calls() != 0 {
+				t.Fatalf("k=%d: spent Z %+v draws %d", k, f.run, f.rng.calls())
 			}
 		}
 	}
@@ -409,25 +371,24 @@ func alternateBoss(t *testing.T, store dungeon.ActiveExpeditionStore, id string)
 // Q heals HP then MP, each from its own (rand(20) + 25) × L draw with L = 4 + k
 // after Z. A fallen member gets nothing; its share goes to the actor. Once only.
 func TestNativeMap13_Recovery(t *testing.T) {
-	ctx := context.Background()
 	for _, r := range []float64{0, math.Nextafter(1, 0)} {
 		f := newMap13Party(t, 4, 5)
-		f.arriveMap13(t, "lead", map13Mask[2], 4, 5, "Z")
-		f.setVitality(t, "lead", "lead", 1, 0)
-		f.setVitality(t, "lead", "ally", 0, 0)
+		f.arriveMap13(t, map13Mask[2], 4, 5, "Z")
+		f.setVitality(t, "lead", 1, 0)
+		f.setVitality(t, "ally", 0, 0)
 		f.rng.floats = slices.Repeat([]float64{r}, 8)
-		if res, err := f.svc.Move(ctx, "lead", dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove {
-			t.Fatalf("r=%v: event %s err=%v", r, res.EventType, err)
+		f.moveOK(t, dungeon.DirectionNorth)
+		if len(f.run.Enemies) != 0 {
+			t.Fatalf("r=%v: %+v", r, f.run)
 		}
 		base := (20*r + 25) * 6
 		heal := int(base * (0.9 + 0.3*r))
-		exp := f.reload(t, "lead")
-		lead, ally := memberOf(t, exp, "lead"), memberOf(t, exp, "ally")
-		if lead.CurrentHP != 1+2*heal || lead.CurrentMP != 2*(heal+1) || ally.CurrentHP != 0 || ally.CurrentMP != 0 || !slices.Equal(exp.ConsumedEvents, []string{"Z", "Q"}) {
-			t.Fatalf("r=%v: lead %d/%d ally %d/%d (heal %d) consumed %v", r, lead.CurrentHP, lead.CurrentMP, ally.CurrentHP, ally.CurrentMP, heal, exp.ConsumedEvents)
+		lead, ally := *f.member(t, "lead"), *f.member(t, "ally")
+		if lead.HP != 1+2*heal || lead.MP != 2*(heal+1) || ally.HP != 0 || ally.MP != 0 || !slices.Equal(f.run.ConsumedEvents, []string{"Z", "Q"}) {
+			t.Fatalf("r=%v: lead %d/%d ally %d/%d (heal %d) consumed %v", r, lead.HP, lead.MP, ally.HP, ally.MP, heal, f.run.ConsumedEvents)
 		}
-		f.moveTo(t, "lead", 4, 5)
-		if _, err := f.svc.Move(ctx, "lead", dungeon.DirectionNorth); err != nil || f.rng.calls() != 0 || memberOf(t, f.reload(t, "lead"), "lead").CurrentHP != lead.CurrentHP {
+		f.moveTo(4, 5)
+		if err := f.move("lead", dungeon.DirectionNorth); err != nil || f.rng.calls() != 0 || f.member(t, "lead").HP != lead.HP {
 			t.Fatalf("r=%v: spent Q healed again (draws %d) err=%v", r, f.rng.calls(), err)
 		}
 	}
@@ -437,7 +398,6 @@ func TestNativeMap13_Recovery(t *testing.T) {
 // (h, unreachable: k = 4 always routes to EX). An unavailable cell is a
 // passage with no flag or mark; an available one shows 宝 and opens once.
 func TestNativeMap13_TreasureGating(t *testing.T) {
-	ctx := context.Background()
 	cells := []struct {
 		sym       byte
 		from      [2]int
@@ -454,18 +414,11 @@ func TestNativeMap13_TreasureGating(t *testing.T) {
 	}
 	// Each channel alone, k = 2 and 3, and the EX-only k = 4 for h's gate.
 	for _, mask := range []uint8{1, 2, 4, 8, 3, 13, 15} {
-		f := newMap13Fixture(t, memStore(), "chest")
-		f.arriveMap13(t, "chest", mask, 4, 1, "Z", "Q", "V")
-		view, err := f.svc.ObserveExpedition(ctx, "chest")
-		if err != nil {
-			t.Fatal(err)
-		}
-		tiles := view.Map.Tiles // centred on e (4,1)
-		f.moveTo(t, "chest", 4, 2)
-		center, err := f.svc.ObserveExpedition(ctx, "chest")
-		if err != nil {
-			t.Fatal(err)
-		}
+		f := newMap13Fixture(t, "chest")
+		f.arriveMap13(t, mask, 4, 1, "Z", "Q", "V")
+		tiles := f.observe("chest").Map.Tiles // centred on e (4,1)
+		f.moveTo(4, 2)
+		center := f.observe("chest")
 		shown := map[byte]string{'h': tiles[0][1], 'f': tiles[1][0], 'g': tiles[1][2], 'c': tiles[2][0], 'd': tiles[2][1], 'b': tiles[2][2], 'e': center.Map.Tiles[0][1]}
 		for _, c := range cells {
 			want, tile := c.available(mask), "□"
@@ -476,17 +429,13 @@ func TestNativeMap13_TreasureGating(t *testing.T) {
 				t.Fatalf("mask %04b: %c shows %q, want %q", mask, c.sym, shown[c.sym], tile)
 			}
 			for entry := range 2 {
-				f.moveTo(t, "chest", c.from[0], c.from[1])
-				res, err := f.svc.Move(ctx, "chest", c.dir)
-				event := dungeon.EventMove
-				if want && entry == 0 {
-					event = dungeon.EventTreasure
+				f.moveTo(c.from[0], c.from[1])
+				err := f.move("chest", c.dir)
+				treasure := want && entry == 0
+				if err != nil || (len(f.run.Boxes) != 0) != treasure || slices.Contains(f.run.ConsumedEvents, string(c.sym)) != want {
+					t.Fatalf("mask %04b entry %d: %c boxes %d consumed %v err=%v", mask, entry, c.sym, len(f.run.Boxes), f.run.ConsumedEvents, err)
 				}
-				exp := f.reload(t, "chest")
-				if err != nil || res.EventType != event || slices.Contains(exp.ConsumedEvents, string(c.sym)) != want {
-					t.Fatalf("mask %04b entry %d: %c event %s consumed %v err=%v", mask, entry, c.sym, res.EventType, exp.ConsumedEvents, err)
-				}
-				f.consume(t, "chest")
+				f.consume()
 			}
 		}
 	}
@@ -494,19 +443,15 @@ func TestNativeMap13_TreasureGating(t *testing.T) {
 
 // Z, Q and V show their marks only until spent.
 func TestNativeMap13_DestinationMarks(t *testing.T) {
-	ctx := context.Background()
-	f := newMap13Fixture(t, memStore(), "marks")
+	f := newMap13Fixture(t, "marks")
 	tiles := func(consumed ...string) []string {
 		t.Helper()
-		f.arriveMap13(t, "marks", 1, 4, 4, consumed...)
-		v, err := f.svc.ObserveExpedition(ctx, "marks")
-		if err != nil {
-			t.Fatal(err)
-		}
-		f.moveTo(t, "marks", 4, 5)
-		q, err := f.svc.ObserveExpedition(ctx, "marks")
-		if err != nil || f.rng.calls() != 0 {
-			t.Fatalf("observe err=%v draws %d", err, f.rng.calls())
+		f.arriveMap13(t, 1, 4, 4, consumed...)
+		v := f.observe("marks")
+		f.moveTo(4, 5)
+		q := f.observe("marks")
+		if f.rng.calls() != 0 {
+			t.Fatalf("observe draws %d", f.rng.calls())
 		}
 		return []string{v.Map.Tiles[0][1], q.Map.Tiles[0][1], v.Map.Tiles[2][1]}
 	}

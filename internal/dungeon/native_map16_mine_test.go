@@ -1,144 +1,121 @@
 package dungeon_test
 
 import (
-	"context"
+	"bytes"
 	"errors"
 	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // placeAtSite stands the party on main-floor site B (6,8) with the site active.
-func (f *nativeFixture) placeAtSite(t *testing.T, id string, round int, depleted ...string) {
+func (f *nativeFixture) placeAtSite(t *testing.T, round int, depleted ...string) {
 	t.Helper()
-	f.setFloor(t, id, 1, 6, 8)
-	f.setMap16State(t, id, map16State{Site: "B", Depleted: depleted}, round)
+	f.setFloor(1, 6, 8)
+	f.setMap16State(t, map16State{Site: "B", Depleted: depleted}, round)
+}
+
+// canMine reports さいくつ among actor's choices.
+func (f *nativeFixture) canMine(actor string) bool {
+	return slices.ContainsFunc(f.room.ChoicesForTest(f.run, actor), func(c runhost.Choice) bool { return c.Action == "mine" })
 }
 
 // Mining needs a living member at an active site with no living enemy or
 // unopened chest.
 func TestNativeMap16_MineEligibility(t *testing.T) {
-	ctx := context.Background()
-	f := newMap16Fixture(t, dungeon.NewMemoryExpeditionRepository(), "elig", map16Monday)
-	if _, err := f.svc.Mine(ctx, "elig"); !errors.Is(err, dungeon.ErrNoMiningSite) {
+	f := newMap16Fixture(t, "elig", map16Monday)
+	if err := f.mine("elig"); !errors.Is(err, dungeon.ErrNoMiningSite) {
 		t.Fatalf("no site: %v", err)
 	}
-	if exp := f.reload(t, "elig"); exp.Controls("elig").CanMine {
-		t.Fatal("CanMine without a site")
+	if f.canMine("elig") {
+		t.Fatal("さいくつ offered without a site")
 	}
-	f.placeAtSite(t, "elig", 5)
-	if exp := f.reload(t, "elig"); !exp.Controls("elig").CanMine {
-		t.Fatal("CanMine false at an active site")
+	f.placeAtSite(t, 5)
+	if !f.canMine("elig") {
+		t.Fatal("さいくつ not offered at an active site")
 	}
 	f.rng.floats = []float64{0.3, 0.2, 0, 0, 0, 0, 0, 0, 0, 0.99} // a crystal-rock group that stays
-	if res, err := f.svc.Mine(ctx, "elig"); err != nil || res.EventType != dungeon.EventBattle {
-		t.Fatalf("mine: %s err=%v", res.EventType, err)
+	if err := f.mine("elig"); err != nil || len(f.spawned()) == 0 {
+		t.Fatalf("mine: %+v err=%v", f.run, err)
 	}
-	if _, err := f.svc.Mine(ctx, "elig"); !errors.Is(err, dungeon.ErrCombatActive) {
+	if err := f.mine("elig"); !errors.Is(err, dungeon.ErrCombatActive) {
 		t.Fatalf("living enemy: %v", err)
 	}
-	if f.reload(t, "elig").Controls("elig").CanMine {
-		t.Fatal("CanMine with a living enemy")
+	if f.canMine("elig") {
+		t.Fatal("さいくつ offered with a living enemy")
 	}
-	f.consume(t, "elig")
+	f.consume()
 	f.rng.floats = []float64{0.3, 0.3, 0.99} // treasure, site kept
-	if res, err := f.svc.Mine(ctx, "elig"); err != nil || res.EventType != dungeon.EventTreasure {
-		t.Fatalf("treasure: %s err=%v", res.EventType, err)
+	if err := f.mine("elig"); err != nil || len(f.run.Boxes) == 0 {
+		t.Fatalf("treasure: %+v err=%v", f.run, err)
 	}
-	if _, err := f.svc.Mine(ctx, "elig"); !errors.Is(err, dungeon.ErrCombatActive) {
+	if err := f.mine("elig"); !errors.Is(err, dungeon.ErrCombatActive) {
 		t.Fatalf("unopened chest: %v", err)
 	}
-	f.consume(t, "elig")
-	f.setVitality(t, "elig", "elig", 0, 0)
-	if _, err := f.svc.Mine(ctx, "elig"); !errors.Is(err, dungeon.ErrActorFallen) {
+	f.consume()
+	f.setVitality(t, "elig", 0, 0)
+	if err := f.mine("elig"); !errors.Is(err, dungeon.ErrActorFallen) {
 		t.Fatalf("fallen actor: %v", err)
 	}
-	if _, err := f.svc.Escape(ctx, "elig"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.Mine(ctx, "elig"); !errors.Is(err, dungeon.ErrNoActiveExpedition) {
-		t.Fatalf("no run: %v", err)
-	}
 	// Another map has no mining at all.
-	g := newMap17Fixture(t, dungeon.NewMemoryExpeditionRepository(), "other")
-	if _, err := g.svc.Mine(ctx, "other"); !errors.Is(err, dungeon.ErrNoMiningSite) {
+	g := newMap17Fixture(t, "other")
+	if err := g.mine("other"); !errors.Is(err, dungeon.ErrNoMiningSite) {
 		t.Fatalf("map17: %v", err)
 	}
 }
 
-// Each branch and its depletion boundary; mining spends no round, works past
-// the limit and keeps the outcome across reload.
+// Each branch and its depletion boundary; mining spends no round and works
+// past the limit.
 func TestNativeMap16_MineOutcomes(t *testing.T) {
-	testMap14Stores(t, mineOutcomes)
-}
-
-func mineOutcomes(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-	ctx := context.Background()
 	group := []float64{0, 0, 0, 0, 0, 0, 0} // one member: size, then six rolls
 	withGroup := func(head []float64, deplete float64) []float64 {
 		return append(append(slices.Clone(head), group...), deplete)
 	}
 	for _, tc := range []struct {
-		name     string
-		floats   []float64
-		event    dungeon.TileEventType
-		depleted bool
+		name           string
+		floats         []float64
+		monster, chest bool
+		depleted       bool
 	}{
-		{"nothing depletes", []float64{0.1666, 0.2499}, dungeon.EventMineEmpty, true},
-		{"nothing stays", []float64{0.1666, 0.25}, dungeon.EventMineEmpty, false},
-		{"monster depletes", withGroup([]float64{0.1667, 0.2499}, 0.3333), dungeon.EventBattle, true},
-		{"monster stays", withGroup([]float64{0.1667, 0.2499}, 0.3334), dungeon.EventBattle, false},
-		{"treasure depletes", []float64{0.1667, 0.25, 0.4999}, dungeon.EventTreasure, true},
-		{"treasure stays", []float64{0.1667, 0.25, 0.5}, dungeon.EventTreasure, false},
+		{"nothing depletes", []float64{0.1666, 0.2499}, false, false, true},
+		{"nothing stays", []float64{0.1666, 0.25}, false, false, false},
+		{"monster depletes", withGroup([]float64{0.1667, 0.2499}, 0.3333), true, false, true},
+		{"monster stays", withGroup([]float64{0.1667, 0.2499}, 0.3334), true, false, false},
+		{"treasure depletes", []float64{0.1667, 0.25, 0.4999}, false, true, true},
+		{"treasure stays", []float64{0.1667, 0.25, 0.5}, false, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newMap16Fixture(t, store, id, map16Monday)
-			defer func() { _, _ = f.svc.Escape(ctx, id) }()
-			f.placeAtSite(t, id, 150) // at the limit, where moves are rejected
-			before := f.reload(t, id)
+			f := newMap16Fixture(t, "out", map16Monday)
+			f.placeAtSite(t, 150) // at the limit, where moves are rejected
 			f.rng.floats = tc.floats
-			res, err := f.svc.Mine(ctx, id)
-			if err != nil {
+			if err := f.mine("out"); err != nil {
 				t.Fatal(err)
 			}
-			after := f.reload(t, id)
-			st := map16StateOf(t, after)
-			if res.EventType != tc.event || st.Site != "B" || slices.Contains(st.Depleted, "B") != tc.depleted ||
-				after.Round != 150 || after.PosX != 6 || after.PosY != 8 || after.Revision != before.Revision+1 {
-				t.Fatalf("event %s state %s round %d at (%d,%d) rev %d→%d", res.EventType, after.MapState, after.Round, after.PosX, after.PosY, before.Revision, after.Revision)
+			st := f.map16State(t)
+			if st.Site != "B" || slices.Contains(st.Depleted, "B") != tc.depleted || f.run.Round != 150 || f.run.PosX != 6 || f.run.PosY != 8 {
+				t.Fatalf("state %s round %d at (%d,%d)", f.run.MapState, f.run.Round, f.run.PosX, f.run.PosY)
 			}
-			switch tc.event {
-			case dungeon.EventBattle:
-				if after.Encounter == nil || monsterIDs(after.Encounter.Monsters)[0] != "nm16-crystal-rock" {
-					t.Fatalf("monster: %+v", after.Encounter)
-				}
-			case dungeon.EventTreasure:
-				if after.Encounter == nil || after.Encounter.EventType != dungeon.EventTreasure || len(after.Encounter.Chests) != 1 {
-					t.Fatalf("treasure: %+v", after.Encounter)
-				}
-			default:
-				if after.Encounter != nil {
-					t.Fatalf("nothing created %+v", after.Encounter)
-				}
+			if ids := f.spawnedIDs(); tc.monster != (len(ids) != 0) || tc.monster && ids[0] != "nm16-crystal-rock" {
+				t.Fatalf("monster: %v", ids)
 			}
-			f.rejectStaleMap14Step(t, id, before, after)
+			if tc.chest != (len(f.run.Boxes) == 1) || !tc.chest && len(f.run.Boxes) != 0 {
+				t.Fatalf("treasure: %+v", f.run.Boxes)
+			}
 		})
 	}
 }
 
 // A depleted site accepts mining with no draw and no change.
 func TestNativeMap16_MineDepletedSite(t *testing.T) {
-	ctx := context.Background()
-	f := newMap16Fixture(t, dungeon.NewMemoryExpeditionRepository(), "dry", map16Monday)
-	f.placeAtSite(t, "dry", 3, "B")
-	before := f.reload(t, "dry")
-	res, err := f.svc.Mine(ctx, "dry")
-	after := f.reload(t, "dry")
-	if err != nil || res.EventType != dungeon.EventMineDepleted || f.rng.calls() != 0 || after.Revision != before.Revision || string(after.MapState) != string(before.MapState) {
-		t.Fatalf("depleted: %s draws %d rev %d→%d err=%v", res.EventType, f.rng.calls(), before.Revision, after.Revision, err)
+	f := newMap16Fixture(t, "dry", map16Monday)
+	f.placeAtSite(t, 3, "B")
+	before := f.snapshot(t)
+	if err := f.mine("dry"); err != nil || f.rng.calls() != 0 || !bytes.Equal(before, f.snapshot(t)) {
+		t.Fatalf("depleted: draws %d %+v err=%v", f.rng.calls(), f.run, err)
 	}
-	if !after.Controls("dry").CanMine {
+	if !f.canMine("dry") {
 		t.Fatal("availability disclosed the depletion")
 	}
 }
@@ -146,36 +123,23 @@ func TestNativeMap16_MineDepletedSite(t *testing.T) {
 // Opened chests from an earlier treasure do not block mining, and mining
 // skips the pre-move reset (item 188's revival).
 func TestNativeMap16_MineAfterOpenedChestsWithoutReset(t *testing.T) {
-	ctx := context.Background()
-	catalog := append(dungeon.DefaultDungeonCatalog(), dungeon.NativeMap16())
-	f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map16Hero("lead"), dungeon.WithCustomDungeons(catalog))
+	f := newNativeFixture(t, map16Hero("lead"), withMaps(dungeon.NativeMap16()))
 	f.chars.chars["ally"] = map16Hero("ally")
+	f.items["lead"] = []string{"item-188"}
 	f.startNativeParty(t, dungeon.NativeMap16ID, 1, 6, 8)
-	f.setMap16State(t, "lead", map16State{Site: "B"}, 4)
-	exp := f.reload(t, "lead")
-	exp.Encounter = &dungeon.ActiveEncounter{EventType: dungeon.EventTreasure, X: 6, Y: 8, Chests: []dungeon.TreasureChest{{Opened: true}}}
-	for i := range exp.Members {
-		if exp.Members[i].CharacterID == "lead" {
-			exp.Members[i].ItemIDs = []string{"item-188"}
-		} else {
-			exp.Members[i].CurrentHP = 0
-		}
-	}
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
+	f.setMap16State(t, map16State{Site: "B"}, 4)
+	f.run.Boxes = []runhost.TreasureBox{{ID: "box-1", OpenedBy: "lead"}}
+	f.setVitality(t, "ally", 0, 0)
 	f.rng.floats, f.rng.intCalls, f.rng.floatCalls = []float64{0.1666, 0.25}, 0, 0
-	res, err := f.svc.Mine(ctx, "lead")
-	if err != nil || res.EventType != dungeon.EventMineEmpty || f.rng.calls() != 2 {
-		t.Fatalf("mine: %s draws %d err=%v", res.EventType, f.rng.calls(), err)
+	if err := f.mine("lead"); err != nil || f.rng.calls() != 2 {
+		t.Fatalf("mine: draws %d err=%v", f.rng.calls(), err)
 	}
-	after := f.reload(t, "lead")
-	if after.Encounter != nil || memberOf(t, after, "ally").CurrentHP != 0 {
-		t.Fatalf("encounter %+v, ally HP %d", after.Encounter, memberOf(t, after, "ally").CurrentHP)
+	if len(f.run.Enemies) != 0 || f.member(t, "ally").HP != 0 {
+		t.Fatalf("enemies %v, ally HP %d", f.run.Enemies, f.member(t, "ally").HP)
 	}
 	// The same roster revives on a move, so the check above is not vacuous.
 	f.rng.floats = []float64{0, 0.99}
-	if moved := f.move16(t, "lead", dungeon.DirectionNorth); memberOf(t, moved, "ally").CurrentHP == 0 {
+	if f.moveOK(t, dungeon.DirectionNorth); f.member(t, "ally").HP == 0 {
 		t.Fatal("item 188 did not revive on a move either")
 	}
 }

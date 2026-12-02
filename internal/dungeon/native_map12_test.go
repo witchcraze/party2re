@@ -1,15 +1,13 @@
 package dungeon_test
 
 import (
-	"context"
+	"bytes"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/dungeon"
-	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 // map/12/1.cgi has map11's layout: bosses at (1, 3·k) for A..F, H flanking B..F.
@@ -35,52 +33,36 @@ func TestNativeMap12_Catalog(t *testing.T) {
 
 // Each boss fires once with its own binding; re-entry draws nothing.
 func TestNativeMap12_BossBindingsFireOnce(t *testing.T) {
-	ctx := context.Background()
 	fl := mapDef(t, dungeon.NativeMap12ID).Variants[0]
 	for i, sym := range "ABCDEF" {
 		t.Run(string(sym), func(t *testing.T) {
 			y := 3 * (i + 1)
 			f := newNativeFixture(t, map11Hero("boss", "job-01"))
 			f.placeNative(t, dungeon.NativeMap12ID, "boss", 1, 1, y+1, 1)
-			res, err := f.svc.Move(ctx, "boss", dungeon.DirectionNorth)
-			if err != nil || res.EventType != dungeon.EventBoss || len(res.Monsters) == 0 || !slices.Equal(monsterIDs(res.Monsters), monsterIDs(fl.Bosses[byte(sym)])) {
-				t.Fatalf("boss %+v err=%v", res.Monsters, err)
+			f.moveOK(t, dungeon.DirectionNorth)
+			if ids := f.spawnedIDs(); !slices.Equal(ids, monsterIDs(fl.Bosses[byte(sym)])) {
+				t.Fatalf("boss %v", ids)
 			}
-			exp := f.reload(t, "boss")
-			if !slices.Equal(exp.ConsumedEvents, []string{string(sym)}) {
-				t.Fatalf("flags %v", exp.ConsumedEvents)
+			if !slices.Equal(f.run.ConsumedEvents, []string{string(sym)}) {
+				t.Fatalf("flags %v", f.run.ConsumedEvents)
 			}
-			exp.Encounter, exp.PosY = nil, y+1
-			if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-				t.Fatal(err)
-			}
+			f.defeatEnemies()
+			f.run.PosY = y + 1
 			f.rng.intCalls, f.rng.floatCalls = 0, 0
-			if res, err := f.svc.Move(ctx, "boss", dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove || f.rng.calls() != 0 {
-				t.Fatalf("repeat %+v err=%v rng=%d", res, err, f.rng.calls())
+			f.moveOK(t, dungeon.DirectionNorth)
+			if len(f.spawned()) != 0 || f.rng.calls() != 0 {
+				t.Fatalf("repeat %+v rng=%d", f.run, f.rng.calls())
 			}
 		})
 	}
 }
 
 func TestNativeMap12_RemedyTable(t *testing.T) {
-	t.Run("memory", func(t *testing.T) {
-		remedyTable(t, dungeon.NewMemoryExpeditionRepository(), dungeon.NativeMap12ID, "lead")
-	})
-	t.Run("valkey", func(t *testing.T) {
-		client := testutil.OpenValkey(t)
-		id := "map12-vk-" + time.Now().Format("150405.000000")
-		defer cleanupDungeonValkey(t, client, id, id+"-medic")
-		store, err := dungeon.NewValkeyExpeditionRepository(client)
-		if err != nil {
-			t.Fatal(err)
-		}
-		remedyTable(t, store, dungeon.NativeMap12ID, id)
-	})
+	remedyTable(t, dungeon.NativeMap12ID)
 }
 
 // Treasure 2/3/4 fire once per symbol.
 func TestNativeMap12_TreasureOnce(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		sym  string
 		x, y int
@@ -89,16 +71,15 @@ func TestNativeMap12_TreasureOnce(t *testing.T) {
 		t.Run(tc.sym, func(t *testing.T) {
 			f := newNativeFixture(t, map11Hero("chest", "job-01"))
 			f.placeNative(t, dungeon.NativeMap12ID, "chest", 1, tc.x, tc.y, 1)
-			if res, err := f.svc.Move(ctx, "chest", tc.dir); err != nil || res.EventType != dungeon.EventTreasure {
-				t.Fatalf("first %+v err=%v", res, err)
+			f.moveOK(t, tc.dir)
+			if len(f.run.Boxes) == 0 {
+				t.Fatalf("first %+v", f.run)
 			}
-			exp := f.reload(t, "chest")
-			exp.Encounter, exp.PosX, exp.PosY = nil, tc.x, tc.y
-			if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-				t.Fatal(err)
-			}
-			if res, err := f.svc.Move(ctx, "chest", tc.dir); err != nil || res.EventType != dungeon.EventMove {
-				t.Fatalf("repeat %+v err=%v", res, err)
+			f.openBoxes()
+			f.moveTo(tc.x, tc.y)
+			f.moveOK(t, tc.dir)
+			if len(f.run.Boxes) != 0 || !slices.Equal(f.run.ConsumedEvents, []string{tc.sym}) {
+				t.Fatalf("repeat %+v", f.run)
 			}
 		})
 	}
@@ -107,11 +88,11 @@ func TestNativeMap12_TreasureOnce(t *testing.T) {
 func TestNativeMap12_RoundLimit(t *testing.T) {
 	f := newNativeFixture(t, map11Hero("limit", "job-01"))
 	f.placeNative(t, dungeon.NativeMap12ID, "limit", 1, 1, 20, 30)
-	before := f.reload(t, "limit")
-	if _, err := f.svc.Move(context.Background(), "limit", dungeon.DirectionNorth); !errors.Is(err, dungeon.ErrMovementExhausted) || f.rng.calls() != 0 {
+	before := f.snapshot(t)
+	if err := f.move("limit", dungeon.DirectionNorth); !errors.Is(err, dungeon.ErrMovementExhausted) || f.rng.calls() != 0 {
 		t.Fatalf("limit err=%v rng=%d", err, f.rng.calls())
 	}
-	if after := f.reload(t, "limit"); after.Revision != before.Revision || !after.Controls("limit").CanEscape {
-		t.Fatalf("rejected move changed state %+v", after)
+	if !bytes.Equal(before, f.snapshot(t)) {
+		t.Fatalf("rejected move changed state %+v", f.run)
 	}
 }

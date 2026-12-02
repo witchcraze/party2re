@@ -136,22 +136,6 @@ func (m *mockCharRepo) FindByID(ctx context.Context, id string) (corecharacter.C
 	return c, nil
 }
 
-func createTestChar(id string, level, hp, attack, defense int) corecharacter.Character {
-	return corecharacter.Character{
-		ID:    id,
-		Name:  "Hero_" + id,
-		Level: level,
-		Stats: corecharacter.Stats{
-			HP:      hp,
-			MaxHP:   hp,
-			Attack:  attack,
-			Defense: defense,
-			Agility: 40,
-		},
-		Money: 500,
-	}
-}
-
 func TestStartExpedition_SuccessAndGuards(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockDungeonRepo()

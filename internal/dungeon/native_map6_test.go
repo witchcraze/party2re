@@ -1,16 +1,13 @@
 package dungeon_test
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/dungeon"
-	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 // Variant 1 (map/6/1.cgi); 2 and 5 have 203 on top, 3 has 11D and 4 C11 on row 9:
@@ -82,27 +79,27 @@ func TestNativeMap6_ChoiceOutcomesAtBoundaries(t *testing.T) {
 		odds          float64
 		first, second string
 	}{
-		{1, 'A', 3, "monster:nm6-silver-drop", "monster:nm6-slime"},
-		{1, 'B', 7, "monster:nm6-silver-king", "monster:nm6-king-slime"},
+		{1, 'A', 3, "nm6-silver-drop", "nm6-slime"},
+		{1, 'B', 7, "nm6-silver-king", "nm6-king-slime"},
 		{1, 'C', 2, "trap", "none"}, // gold pickup: the run host applies it
 		{1, 'D', 2, "heal", "none"}, // gold loss: the run host applies it
 		{1, 'E', 3, "boss:stage", "monster:stage"},
 		{1, 'F', 3, "rock", "none"},
-		{2, 'A', 5, "treasure", "boss:nm6-man-eater,nm6-mimic,nm6-pandora"},
+		{2, 'A', 5, "treasure", "nm6-man-eater,nm6-mimic,nm6-pandora"},
 		{2, 'B', 3, "boss:stage", "monster:stage"},
 		{2, 'C', 0, "boss:stage", "boss:stage"},
 		{2, 'D', 3, "monster:stage", "rock"},
-		{2, 'E', 0, "boss:nm6-pup-a,nm6-cerberus,nm6-pup-b", "boss:nm6-pup-a,nm6-cerberus,nm6-pup-b"},
-		{2, 'F', 0, "boss:nm6-cub-a,nm6-shadow-panther,nm6-cub-b", "boss:nm6-cub-a,nm6-shadow-panther,nm6-cub-b"},
+		{2, 'E', 0, "nm6-pup-a,nm6-cerberus,nm6-pup-b", "nm6-pup-a,nm6-cerberus,nm6-pup-b"},
+		{2, 'F', 0, "nm6-cub-a,nm6-shadow-panther,nm6-cub-b", "nm6-cub-a,nm6-shadow-panther,nm6-cub-b"},
 		{3, 'A', 0, "boss:stage", "boss:stage"},
-		{3, 'B', 6, "treasure", "boss:nm6-man-eater,nm6-mimic,nm6-pandora"},
+		{3, 'B', 6, "treasure", "nm6-man-eater,nm6-mimic,nm6-pandora"},
 		{3, 'D', 0, "none", "none"},
 		{3, 'E', 2, "boss:stage", "monster:stage"},
 		{3, 'F', 2, "rock", "none"},
 		{4, 'C', 0, "none", "none"},
 		{5, 'C', 3, "heal", "rock"},
 		{5, 'D', 3, "trap", "heal"},
-		{5, 'E', 5, "treasure", "boss:nm6-man-eater,nm6-mimic,nm6-pandora"},
+		{5, 'E', 5, "treasure", "nm6-man-eater,nm6-mimic,nm6-pandora"},
 		{5, 'F', 3, "none", "none"}, // gold pickup / loss: the run host applies it
 	} {
 		for side, want := range []string{tc.first, tc.second} {
@@ -121,37 +118,35 @@ func TestNativeMap6_ChoiceOutcomesAtBoundaries(t *testing.T) {
 	}
 }
 
-// map6Outcome enters one choice cell at 300/500 HP and classifies its effect.
+// map6Outcome enters one choice cell at 300/500 HP and classifies its effect:
+// a stage group by add_boss (boss:stage) or add_monster (monster:stage), a
+// map group by its sources, a treasure, or the HP change.
 func map6Outcome(t *testing.T, variant int, cell byte, draw float64) string {
 	t.Helper()
-	ctx := context.Background()
-	f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("out", 500))
+	f := newNativeFixture(t, map6Hero("out", 500))
 	at := map6Approach[cell]
 	f.placeNative(t, dungeon.NativeMap6ID, "out", variant, at[0], at[1], 2)
-	f.setVitality(t, "out", "out", 300, 0)
+	f.setVitality(t, "out", 300, 0)
 	f.rng.floats = []float64{draw, 0.5}
-	res, err := f.svc.Move(ctx, "out", dungeon.DirectionSouth)
-	if err != nil {
+	if err := f.move("out", dungeon.DirectionSouth); err != nil {
 		t.Fatalf("variant %d %c: %v", variant, cell, err)
 	}
-	exp := f.reload(t, "out")
-	if !slices.ContainsFunc(exp.ConsumedEvents, func(k string) bool { return strings.ContainsRune(k, rune(cell)) }) {
-		t.Fatalf("variant %d %c flag missing: %v", variant, cell, exp.ConsumedEvents)
+	if !slices.ContainsFunc(f.run.ConsumedEvents, func(k string) bool { return strings.ContainsRune(k, rune(cell)) }) {
+		t.Fatalf("variant %d %c flag missing: %v", variant, cell, f.run.ConsumedEvents)
 	}
-	if len(res.Monsters) != 0 {
-		kind := "monster"
-		if res.EventType == dungeon.EventBoss {
-			kind = "boss"
+	if ids := f.spawnedIDs(); len(ids) != 0 {
+		if !strings.HasPrefix(ids[0], "nm6-") {
+			if slices.ContainsFunc(ids, func(id string) bool { return strings.Contains(id, "-boss-") }) {
+				return "boss:stage"
+			}
+			return "monster:stage"
 		}
-		if !strings.HasPrefix(res.Monsters[0].ID, "nm6-") {
-			return kind + ":stage"
-		}
-		return kind + ":" + strings.Join(slices.Compact(monsterIDs(res.Monsters)), ",") // an ordinary group repeats its one source
+		return strings.Join(slices.Compact(ids), ",") // an ordinary group repeats its one source
 	}
-	if res.EventType == dungeon.EventTreasure {
+	if len(f.run.Boxes) != 0 {
 		return "treasure"
 	}
-	switch hp := memberOf(t, exp, "out").CurrentHP; hp {
+	switch hp := f.member(t, "out").HP; hp {
 	case 300:
 		return "none"
 	case 300 - 119: // int(100 × 1.197): base rand(200) = 100
@@ -165,33 +160,14 @@ func map6Outcome(t *testing.T, variant int, cell byte, draw float64) string {
 	}
 }
 
-// A pair runs once: the other side, a re-entry and a reload draw nothing.
-func TestNativeMap6_PairOnceAcrossReload(t *testing.T) {
-	t.Run("memory", func(t *testing.T) {
-		pairOnce(t, dungeon.NewMemoryExpeditionRepository(), "pair")
-	})
-	t.Run("valkey", func(t *testing.T) {
-		client := testutil.OpenValkey(t)
-		id := "pair-vk-" + time.Now().Format("150405.000000")
-		defer cleanupDungeonValkey(t, client, id)
-		store, err := dungeon.NewValkeyExpeditionRepository(client)
-		if err != nil {
-			t.Fatal(err)
-		}
-		pairOnce(t, store, id)
-	})
-}
-
-func pairOnce(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-	ctx := context.Background()
-	f := newNativeFixtureOn(t, store, map6Hero(id, 500))
-	f.placeNative(t, dungeon.NativeMap6ID, id, 1, 2, 13, 2)
+// A pair runs once: the other side and a re-entry draw nothing.
+func TestNativeMap6_PairOnce(t *testing.T) {
+	f := newNativeFixture(t, map6Hero("pair", 500))
+	f.placeNative(t, dungeon.NativeMap6ID, "pair", 1, 2, 13, 2)
 	f.rng.floats = []float64{0} // F: falling rock
-	if _, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil {
-		t.Fatal(err)
-	}
-	if exp := f.reload(t, id); !slices.Equal(exp.ConsumedEvents, []string{"EF"}) || memberOf(t, exp, id).CurrentHP != 500-143 {
-		t.Fatalf("F %v %+v", exp.ConsumedEvents, exp.Members)
+	f.moveOK(t, dungeon.DirectionSouth)
+	if !slices.Equal(f.run.ConsumedEvents, []string{"EF"}) || f.member(t, "pair").HP != 500-143 {
+		t.Fatalf("F %v %+v", f.run.ConsumedEvents, f.run.Battle.Actors)
 	}
 	// Passages draw their base spawn (0.99: none); the other side and F itself draw nothing.
 	for _, step := range []struct {
@@ -200,13 +176,13 @@ func pairOnce(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
 	}{{dungeon.DirectionNorth, false}, {dungeon.DirectionWest, false}, {dungeon.DirectionWest, false}, {dungeon.DirectionSouth, true},
 		{dungeon.DirectionNorth, false}, {dungeon.DirectionEast, false}, {dungeon.DirectionEast, false}, {dungeon.DirectionSouth, true}} {
 		f.rng.intCalls, f.rng.floatCalls = 0, 0
-		res, err := f.svc.Move(ctx, id, step.d)
-		if err != nil || len(res.Monsters) != 0 || res.EventType != dungeon.EventMove || step.event && f.rng.calls() != 0 {
-			t.Fatalf("after F, %s: %+v err=%v rng=%d", step.d, res, err, f.rng.calls())
+		f.rng.floats = []float64{0.99}
+		if err := f.move("pair", step.d); err != nil || len(f.run.Enemies) != 0 || len(f.run.Boxes) != 0 || step.event && f.rng.calls() != 0 {
+			t.Fatalf("after F, %s: %+v err=%v rng=%d", step.d, f.run, err, f.rng.calls())
 		}
 	}
-	if exp := f.reload(t, id); !slices.Equal(exp.ConsumedEvents, []string{"EF"}) || exp.PosX != 2 || exp.PosY != 14 {
-		t.Fatalf("E/F replay %+v", exp)
+	if !slices.Equal(f.run.ConsumedEvents, []string{"EF"}) || f.run.PosX != 2 || f.run.PosY != 14 {
+		t.Fatalf("E/F replay %+v", f.run)
 	}
 }
 
@@ -214,7 +190,6 @@ func pairOnce(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
 // actor (_check_party, _skill.cgi:9638). Both truncate only after the
 // multiplier, so a base below 1 still moves 1 HP.
 func TestNativeMap6_TrapAndHealTargetsWithFractionalBase(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		name             string
 		cell             byte
@@ -225,19 +200,16 @@ func TestNativeMap6_TrapAndHealTargetsWithFractionalBase(t *testing.T) {
 		{"heal", 'D', []float64{0, 0.0099}, 302, 0}, // base 0.99: 1 for the actor, 1 for the fallen ally's share
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("lead", 500))
+			f := newNativeFixture(t, map6Hero("lead", 500))
 			f.chars.chars["ally"] = map6Hero("ally", 500)
 			at := map6Approach[tc.cell]
 			f.startNativeParty(t, dungeon.NativeMap6ID, 1, at[0], at[1])
-			f.setVitality(t, "lead", "lead", 300, 0)
-			f.setVitality(t, "lead", "ally", 0, 0)
+			f.setVitality(t, "lead", 300, 0)
+			f.setVitality(t, "ally", 0, 0)
 			f.rng.floats = tc.floats
-			if _, err := f.svc.Move(ctx, "lead", dungeon.DirectionSouth); err != nil {
-				t.Fatal(err)
-			}
-			exp := f.reload(t, "lead")
-			if memberOf(t, exp, "lead").CurrentHP != tc.wantLead || memberOf(t, exp, "ally").CurrentHP != tc.wantAl {
-				t.Fatalf("%+v", exp.Members)
+			f.moveOK(t, dungeon.DirectionSouth)
+			if f.member(t, "lead").HP != tc.wantLead || f.member(t, "ally").HP != tc.wantAl {
+				t.Fatalf("%+v", f.run.Battle.Actors)
 			}
 		})
 	}
@@ -245,42 +217,40 @@ func TestNativeMap6_TrapAndHealTargetsWithFractionalBase(t *testing.T) {
 
 // X is the _data.cgi sage group in every variant, once per run.
 func TestNativeMap6_SagesInEveryVariant(t *testing.T) {
-	ctx := context.Background()
 	for v := 1; v <= 5; v++ {
-		f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("sage", 500_000))
+		f := newNativeFixture(t, map6Hero("sage", 500_000))
 		f.placeNative(t, dungeon.NativeMap6ID, "sage", v, 1, 2, 2)
-		res, err := f.svc.Move(ctx, "sage", dungeon.DirectionNorth)
-		if err != nil || res.EventType != dungeon.EventBoss || len(res.Monsters) == 0 || !slices.Contains(monsterIDs(res.Monsters), "nm6-sage-1") {
-			t.Fatalf("variant %d X %+v err=%v", v, res, err)
+		f.moveOK(t, dungeon.DirectionNorth)
+		if !slices.Contains(f.spawnedIDs(), "nm6-sage-1") {
+			t.Fatalf("variant %d X %v", v, f.spawnedIDs())
 		}
 	}
 }
 
 // Variants 3/4 show their only route on row 9 as a wall until it is entered.
 func TestNativeMap6_HiddenRouteRevealedOnEntry(t *testing.T) {
-	ctx := context.Background()
 	for _, tc := range []struct {
 		variant int
 		x       int
 	}{{3, 2}, {4, 0}} {
-		f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), map6Hero("hide", 500))
+		f := newNativeFixture(t, map6Hero("hide", 500))
 		f.placeNative(t, dungeon.NativeMap6ID, "hide", tc.variant, 1, 8, 2)
 		view := func() []string {
-			v, err := f.svc.ObserveExpedition(ctx, "hide")
-			if err != nil || v.Map == nil {
-				t.Fatalf("observe %+v err=%v", v, err)
+			v := f.observe("hide")
+			if v.Map == nil {
+				t.Fatalf("observe %+v", v)
 			}
 			return v.Map.Tiles[2]
 		}
 		if row := view(); !slices.Equal(row, []string{"■", "■", "■"}) {
 			t.Fatalf("variant %d before %v", tc.variant, row)
 		}
-		f.moveTo(t, "hide", tc.x, 10)
-		res, err := f.svc.Move(ctx, "hide", dungeon.DirectionNorth)
-		if err != nil || res.EventType != dungeon.EventMove || f.rng.calls() != 0 {
-			t.Fatalf("variant %d entry %+v err=%v rng=%d", tc.variant, res, err, f.rng.calls())
+		f.moveTo(tc.x, 10)
+		f.moveOK(t, dungeon.DirectionNorth)
+		if len(f.run.Enemies) != 0 || f.rng.calls() != 0 {
+			t.Fatalf("variant %d entry %+v rng=%d", tc.variant, f.run, f.rng.calls())
 		}
-		f.moveTo(t, "hide", 1, 8)
+		f.moveTo(1, 8)
 		if row := view(); row[tc.x] != "□" || row[1] != "■" {
 			t.Fatalf("variant %d after %v", tc.variant, row)
 		}

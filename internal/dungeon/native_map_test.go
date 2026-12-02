@@ -1,43 +1,41 @@
 package dungeon_test
 
 import (
-	"context"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/dungeon"
 )
 
-// place starts on variant 1 and then rewrites position and round; variant 1:
+// place opens map0 variant 1 for id and then sets position and round:
 //
 //	00002
 //	11B11
 //	00000
 //	I1110
 //	00S00
-func (f *nativeFixture) place(t *testing.T, id string, x, y, round int) dungeon.ActiveExpedition {
+func (f *nativeFixture) place(t *testing.T, id string, x, y, round int) {
 	t.Helper()
-	ctx := context.Background()
-	if _, err := f.svc.StartExpedition(ctx, id, dungeon.NativeMap0ID); err != nil {
-		t.Fatal(err)
-	}
-	exp := f.reload(t, id)
-	exp.PosX, exp.PosY, exp.Round = x, y, round
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
-	f.rng.intCalls, f.rng.floatCalls = 0, 0
-	return exp
+	f.placeNative(t, dungeon.NativeMap0ID, id, 1, x, y, round)
 }
 
-func strongHero(id string) corecharacter.Character {
-	return createTestChar(id, 30, 5000, 900, 900)
+// moves lists the direction choices offered to actor.
+func (f *nativeFixture) moves(actor string) []string {
+	var out []string
+	for _, c := range f.room.ChoicesForTest(f.run, actor) {
+		switch dungeon.Direction(c.Action) {
+		case dungeon.DirectionNorth, dungeon.DirectionSouth, dungeon.DirectionEast, dungeon.DirectionWest:
+			out = append(out, c.Action)
+		}
+	}
+	return out
 }
+
+var allDirections = []dungeon.Direction{dungeon.DirectionNorth, dungeon.DirectionSouth, dungeon.DirectionEast, dungeon.DirectionWest}
 
 func TestNativeMap0_LayoutsMatchLegacy(t *testing.T) {
 	// Raw map/0/1.cgi–6.cgi grids, in variant order.
@@ -76,72 +74,57 @@ func TestNativeMap0_LayoutsMatchLegacy(t *testing.T) {
 	}
 }
 
-func TestNativeMap0_StartSelectsSavedVariantAtRoundOne(t *testing.T) {
-	ctx := context.Background()
+func TestNativeMap0_OpenSelectsVariantAtRoundZero(t *testing.T) {
 	f := newNativeFixture(t, strongHero("start"))
-	f.rng.ints = []int{3}
-	exp, err := f.svc.StartExpedition(ctx, "start", dungeon.NativeMap0ID)
-	if err != nil {
+	if err := f.open(t, dungeon.NativeMap0ID, 4, "start"); err != nil {
 		t.Fatal(err)
 	}
 	v4 := mapDef(t, dungeon.NativeMap0ID).Variants[3]
-	got := f.reload(t, "start")
-	if exp.MapVariant != 4 || got.MapVariant != 4 || got.PosX != v4.StartX || got.PosY != v4.StartY || len(got.ConsumedEvents) != 0 || got.Encounter != nil {
-		t.Fatalf("start state %+v", got)
+	if r := f.run; r.PosX != v4.StartX || r.PosY != v4.StartY || r.Round != 0 || r.RoundLimit != 20 || len(r.ConsumedEvents) != 0 || len(r.Enemies) != 0 {
+		t.Fatalf("open state %+v", r)
 	}
-	view, err := f.svc.ObserveExpedition(ctx, "start")
-	if err != nil {
+	if err := f.room.AdvanceForTest(t.Context(), f.run, "start"); err != nil {
 		t.Fatal(err)
 	}
-	if view.Round != 1 || view.RoundLimit != 20 || !view.Controls.CanMove || len(view.Directions) != 4 {
-		t.Fatalf("observation %+v", view)
+	before := f.snapshot(t)
+	if obs := f.observe("start"); obs.Round != 1 || obs.RoundLimit != 20 || len(f.moves("start")) != 4 {
+		t.Fatalf("observation %+v moves %v", obs, f.moves("start"))
 	}
-	if again := f.reload(t, "start"); again.MapVariant != 4 || again.Revision != got.Revision {
-		t.Fatalf("observation changed the run: %+v", again)
+	if !bytes.Equal(before, f.snapshot(t)) {
+		t.Fatal("observation changed the run")
 	}
 }
 
 func TestNativeMap0_RoundLimitAndWalls(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, strongHero("limit"))
 	f.place(t, "limit", 3, 0, 19)
 
 	// A wall/bound spends no round and draws nothing.
-	before := f.reload(t, "limit")
-	if _, err := f.svc.Move(ctx, "limit", dungeon.DirectionSouth); !errors.Is(err, dungeon.ErrImpassableWall) {
+	before := f.snapshot(t)
+	if err := f.move("limit", dungeon.DirectionSouth); !errors.Is(err, dungeon.ErrImpassableWall) {
 		t.Fatalf("wall move err=%v", err)
 	}
-	if after := f.reload(t, "limit"); after.Round != before.Round || after.Revision != before.Revision || f.rng.calls() != 0 {
-		t.Fatalf("wall changed state %+v rng=%d", after, f.rng.calls())
+	if !bytes.Equal(before, f.snapshot(t)) || f.rng.calls() != 0 {
+		t.Fatalf("wall changed state %+v rng=%d", f.run, f.rng.calls())
 	}
 
 	// Round 19 → 20 dispatches the destination (the treasure trigger).
-	res, err := f.svc.Move(ctx, "limit", dungeon.DirectionEast)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.EventType != dungeon.EventTreasure || res.Expedition.Round != 20 || res.Expedition.Status != dungeon.StatusExploring {
-		t.Fatalf("round 20 step %+v", res)
+	f.moveOK(t, dungeon.DirectionEast)
+	if len(f.run.Boxes) != 1 || f.run.Round != 20 {
+		t.Fatalf("round 20 step %+v", f.run)
 	}
 
 	// Release the chest so only the limit applies, then every move rejects unchanged.
-	exp := f.reload(t, "limit")
-	exp.Encounter.Chests[0].Opened = true
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
+	f.openBoxes()
 	f.rng.intCalls, f.rng.floatCalls = 0, 0
-	for _, dir := range []dungeon.Direction{dungeon.DirectionNorth, dungeon.DirectionSouth, dungeon.DirectionEast, dungeon.DirectionWest} {
-		if _, err := f.svc.Move(ctx, "limit", dir); !errors.Is(err, dungeon.ErrMovementExhausted) {
+	before = f.snapshot(t)
+	for _, dir := range allDirections {
+		if err := f.move("limit", dir); !errors.Is(err, dungeon.ErrMovementExhausted) {
 			t.Fatalf("%s at limit err=%v", dir, err)
 		}
 	}
-	after := f.reload(t, "limit")
-	if after.Revision != exp.Revision || after.PosX != 4 || after.PosY != 0 || len(after.ConsumedEvents) != 1 || after.Status != dungeon.StatusExploring || f.rng.calls() != 0 {
-		t.Fatalf("limit rejection changed state %+v rng=%d", after, f.rng.calls())
-	}
-	if after.Controls("limit").CanMove || len(f.repo.histories["limit"]) != 0 {
-		t.Fatal("exhaustion must neither allow movement nor settle")
+	if !bytes.Equal(before, f.snapshot(t)) || f.run.PosX != 4 || f.run.PosY != 0 || len(f.run.ConsumedEvents) != 1 || f.rng.calls() != 0 {
+		t.Fatalf("limit rejection changed state %+v rng=%d", f.run, f.rng.calls())
 	}
 }
 
@@ -160,18 +143,15 @@ func TestNativeMap0_PassageEncounterBoundary(t *testing.T) {
 			f := newNativeFixture(t, strongHero("pass"))
 			f.place(t, "pass", 0, 0, 1)
 			f.rng.floats = []float64{tc.half}
-			res, err := f.svc.Move(context.Background(), "pass", dungeon.DirectionEast)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if spawned := res.EventType == dungeon.EventBattle; spawned != tc.spawn {
-				t.Fatalf("spawned=%v result=%+v", spawned, res)
+			f.moveOK(t, dungeon.DirectionEast)
+			if spawned := len(f.spawned()) > 0; spawned != tc.spawn {
+				t.Fatalf("spawned=%v run=%+v", spawned, f.run)
 			}
 			if !tc.spawn && f.rng.calls() != 1 {
 				t.Fatalf("non-spawn draws=%d", f.rng.calls())
 			}
-			if got := f.reload(t, "pass"); got.PosX != 1 || got.Round != 2 {
-				t.Fatalf("passage step %+v", got)
+			if f.run.PosX != 1 || f.run.Round != 2 {
+				t.Fatalf("passage step %+v", f.run)
 			}
 		})
 	}
@@ -190,194 +170,109 @@ func TestNativeMap0_NonPassageEventsDrawNoPassageRNG(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newNativeFixture(t, strongHero("quiet"))
-			exp := f.place(t, "quiet", tc.x, tc.y, 5)
-			exp.ConsumedEvents = tc.consumed
-			if err := f.store.SaveActiveExpedition(context.Background(), exp); err != nil {
-				t.Fatal(err)
-			}
-			res, err := f.svc.Move(context.Background(), "quiet", tc.dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if res.EventType != dungeon.EventMove || res.Expedition.Encounter != nil || f.rng.calls() != 0 || res.Expedition.Round != 6 {
-				t.Fatalf("result %+v rng=%d", res, f.rng.calls())
+			f.place(t, "quiet", tc.x, tc.y, 5)
+			f.run.ConsumedEvents = tc.consumed
+			f.moveOK(t, tc.dir)
+			if len(f.run.Enemies) != 0 || len(f.run.Boxes) != 0 || f.rng.calls() != 0 || f.run.Round != 6 {
+				t.Fatalf("run %+v rng=%d", f.run, f.rng.calls())
 			}
 		})
 	}
 }
 
 func TestNativeMap0_TreasureBlocksMovementUntilEveryChestIsOpened(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, strongHero("chest"))
-	start := f.place(t, "chest", 3, 0, 3)
+	f.place(t, "chest", 3, 0, 3)
 
-	res, err := f.svc.Move(ctx, "chest", dungeon.DirectionEast)
-	if err != nil {
-		t.Fatal(err)
-	}
-	exp := f.reload(t, "chest")
-	if res.EventType != dungeon.EventTreasure || exp.Encounter == nil || len(exp.Encounter.Chests) != 1 ||
-		exp.AccumulatedGold != start.AccumulatedGold ||
-		len(exp.ConsumedEvents) != 1 || exp.ConsumedEvents[0] != "C:4:0" || exp.Round != 4 {
-		t.Fatalf("treasure trigger %+v", exp)
+	f.moveOK(t, dungeon.DirectionEast)
+	if len(f.run.Boxes) != 1 || !slices.Equal(f.run.ConsumedEvents, []string{"C:4:0"}) || f.run.Round != 4 {
+		t.Fatalf("treasure trigger %+v", f.run)
 	}
 
 	assertBlocked := func(label string) {
 		t.Helper()
-		before := f.reload(t, "chest")
 		f.rng.intCalls, f.rng.floatCalls = 0, 0
-		view, err := f.svc.ObserveExpedition(ctx, "chest")
-		if err != nil {
-			t.Fatal(err)
+		before := f.snapshot(t)
+		if moves := f.moves("chest"); len(moves) != 0 {
+			t.Fatalf("%s: moves %v", label, moves)
 		}
-		if view.Controls.CanMove || view.Controls.CanFight || !view.Controls.CanEscape || len(view.Directions) != 0 {
-			t.Fatalf("%s: controls %+v directions %v", label, view.Controls, view.Directions)
-		}
-		for _, dir := range []dungeon.Direction{dungeon.DirectionNorth, dungeon.DirectionSouth, dungeon.DirectionEast, dungeon.DirectionWest} {
-			if _, err := f.svc.Move(ctx, "chest", dir); !errors.Is(err, dungeon.ErrCombatActive) {
+		for _, dir := range allDirections {
+			if err := f.move("chest", dir); !errors.Is(err, dungeon.ErrCombatActive) {
 				t.Fatalf("%s: %s err=%v", label, dir, err)
 			}
 		}
-		if _, err := f.svc.Fight(ctx, "chest"); !errors.Is(err, dungeon.ErrNoActiveCombat) {
-			t.Fatalf("%s: treasure resolved as combat: %v", label, err)
-		}
-		after := f.reload(t, "chest")
-		if after.Revision != before.Revision || after.PosX != before.PosX || after.Round != before.Round ||
-			len(after.ConsumedEvents) != len(before.ConsumedEvents) || f.rng.calls() != 0 {
-			t.Fatalf("%s: rejection changed state %+v rng=%d", label, after, f.rng.calls())
+		if !bytes.Equal(before, f.snapshot(t)) || f.rng.calls() != 0 {
+			t.Fatalf("%s: rejection changed state %+v rng=%d", label, f.run, f.rng.calls())
 		}
 	}
 	assertBlocked("single chest")
 
 	// Partial opening of several chests still blocks; the last one releases.
-	exp = f.reload(t, "chest")
-	exp.Encounter.Chests = []dungeon.TreasureChest{{Opened: true}, {}}
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
+	f.run.Boxes = append(f.run.Boxes, f.run.Boxes[0])
+	f.run.Boxes[0].OpenedBy = "chest"
 	assertBlocked("partially opened")
-	exp = f.reload(t, "chest")
-	exp.Encounter.Chests[1].Opened = true
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
-	res, err = f.svc.Move(ctx, "chest", dungeon.DirectionWest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Expedition.Encounter != nil || res.Expedition.PosX != 3 || res.Expedition.Round != 5 {
-		t.Fatalf("released move %+v", res.Expedition)
+	f.openBoxes()
+	f.moveOK(t, dungeon.DirectionWest)
+	if len(f.run.Boxes) != 0 || f.run.PosX != 3 || f.run.Round != 5 {
+		t.Fatalf("released move %+v", f.run)
 	}
 
 	// Revisiting never regenerates the treasure.
 	f.rng.floats = []float64{0.99}
-	if res, err = f.svc.Move(ctx, "chest", dungeon.DirectionEast); err != nil || res.Expedition.Encounter != nil || len(res.Expedition.ConsumedEvents) != 1 {
-		t.Fatalf("revisit %+v err=%v", res.Expedition, err)
-	}
-
-	// Escape stays available behind unopened chests and keeps the stock.
-	g := newNativeFixture(t, strongHero("flee"))
-	g.place(t, "flee", 3, 0, 3)
-	if _, err := g.svc.Move(ctx, "flee", dungeon.DirectionEast); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := g.svc.Escape(ctx, "flee"); err != nil || out.Expedition.Status != dungeon.StatusEscaped {
-		t.Fatalf("escape behind chest %+v err=%v", out, err)
+	f.moveOK(t, dungeon.DirectionEast)
+	if len(f.run.Boxes) != 0 || len(f.run.ConsumedEvents) != 1 {
+		t.Fatalf("revisit %+v", f.run)
 	}
 }
 
 func TestNativeMap0_TreasureCountFollowsLivingRosterAndJob78(t *testing.T) {
-	ctx := context.Background()
 	lead := strongHero("hunter")
 	lead.JobID = "job-78"
 	f := newNativeFixture(t, lead)
 	f.chars.chars["mate"] = strongHero("mate")
 	f.chars.chars["fallen"] = strongHero("fallen")
-	if _, err := f.svc.StartPartyExpedition(ctx, "hunter", []string{"hunter", "mate", "fallen"}, dungeon.NativeMap0ID, "p"); err != nil {
+	if err := f.open(t, dungeon.NativeMap0ID, 1, "hunter", "mate", "fallen"); err != nil {
 		t.Fatal(err)
 	}
-	exp := f.reload(t, "hunter")
-	exp.PosX, exp.PosY, exp.MapVariant = 3, 0, 1
-	exp.Members[2].CurrentHP = 0
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
+	f.run.PosX, f.run.PosY, f.run.Round = 3, 0, 1
+	f.member(t, "fallen").HP = 0
 	f.rng.ints = []int{0, 1} // the request's stage, then job 78: 1 + rand(2) = 2 extra
-	res, err := f.svc.Move(ctx, "hunter", dungeon.DirectionEast)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := len(res.Expedition.Encounter.Chests); got != 4 {
+	f.moveOK(t, dungeon.DirectionEast)
+	if got := len(f.run.Boxes); got != 4 {
 		t.Fatalf("chests=%d, want 2 living + 2", got)
-	}
-	if got := len(f.reload(t, "hunter").Encounter.Chests); got != 4 {
-		t.Fatalf("reloaded chests=%d", got)
 	}
 }
 
-func TestNativeMap0_BossTriggersOnceWithoutClearing(t *testing.T) {
-	ctx := context.Background()
+// The boss spawns once on entry, spending the move's round, and blocks moves
+// until the host's combat fells it; a revisit spawns nothing.
+func TestNativeMap0_BossTriggersOnce(t *testing.T) {
 	f := newNativeFixture(t, strongHero("boss"))
 	f.place(t, "boss", 2, 2, 4)
 	boss := mapDef(t, dungeon.NativeMap0ID).Variants[0].Pools[0].Bosses[0]
 
-	res, err := f.svc.Move(ctx, "boss", dungeon.DirectionNorth)
-	if err != nil {
-		t.Fatal(err)
+	f.moveOK(t, dungeon.DirectionNorth)
+	if got := f.spawned(); !slices.Equal(got, []string{boss.Name}) || f.run.PosX != 2 || f.run.PosY != 1 || f.run.Round != 5 ||
+		!slices.Equal(f.run.ConsumedEvents, []string{"B:2:1"}) {
+		t.Fatalf("boss trigger %v %+v", got, f.run)
 	}
-	exp := f.reload(t, "boss")
-	if res.EventType != dungeon.EventBoss || exp.Status != dungeon.StatusExploring || exp.Encounter != nil ||
-		exp.AccumulatedExp != boss.ExpReward || len(exp.ConsumedEvents) != 1 || exp.ConsumedEvents[0] != "B:2:1" {
-		t.Fatalf("boss victory %+v / %+v", res, exp)
+	if moves := f.moves("boss"); len(moves) != 0 {
+		t.Fatalf("boss combat offers moves %v", moves)
 	}
-	if len(f.repo.histories["boss"]) != 0 {
-		t.Fatal("boss victory must not finalize the expedition")
-	}
-	if _, err := f.svc.Move(ctx, "boss", dungeon.DirectionSouth); err != nil {
-		t.Fatal(err)
-	}
-	if res, err = f.svc.Move(ctx, "boss", dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove || res.Expedition.Encounter != nil {
-		t.Fatalf("boss revisit %+v err=%v", res, err)
-	}
-}
-
-func TestNativeMap0_BossDrawResumesWithoutSpendingRounds(t *testing.T) {
-	ctx := context.Background()
-	f := newNativeFixture(t, createTestChar("stall", 30, 1_000_000, 1, 1_000_000))
-	f.place(t, "stall", 2, 2, 4)
-	res, err := f.svc.Move(ctx, "stall", dungeon.DirectionNorth)
-	if err != nil {
-		t.Fatal(err)
-	}
-	exp := f.reload(t, "stall")
-	if res.BattleResult == nil || res.BattleResult.Outcome != corebattle.OutcomeDraw || exp.Encounter == nil || exp.Encounter.EventType != dungeon.EventBoss {
-		t.Fatalf("expected a pending boss draw, got %+v", res)
-	}
-	if exp.PosX != 2 || exp.PosY != 1 || exp.Round != 5 || len(exp.ConsumedEvents) != 1 {
-		t.Fatalf("boss trigger state %+v", exp)
-	}
-	if !exp.Controls("stall").CanFight || exp.Controls("stall").CanMove {
-		t.Fatalf("boss continuation controls %+v", exp.Controls("stall"))
-	}
-	if _, err := f.svc.Fight(ctx, "stall"); err != nil {
-		t.Fatal(err)
-	}
-	if after := f.reload(t, "stall"); after.Round != 5 || after.Status != dungeon.StatusExploring || len(after.ConsumedEvents) != 1 {
-		t.Fatalf("resume changed rounds or cleared: %+v", after)
+	f.defeatEnemies()
+	f.moveOK(t, dungeon.DirectionSouth)
+	f.moveOK(t, dungeon.DirectionNorth)
+	if len(f.run.Enemies) != 0 {
+		t.Fatalf("boss revisit %+v", f.run)
 	}
 }
 
 func TestNativeMap0_HiddenPassageAlwaysLooksLikeAWall(t *testing.T) {
-	ctx := context.Background()
 	f := newNativeFixture(t, strongHero("seek"))
 	f.place(t, "seek", 0, 4, 2)
 	observe := func() [][]string {
 		t.Helper()
-		before := f.reload(t, "seek")
-		view, err := f.svc.ObserveExpedition(ctx, "seek")
-		if err != nil {
-			t.Fatal(err)
-		}
+		before := f.snapshot(t)
+		view := f.observe("seek")
 		b, err := json.Marshal(view)
 		if err != nil {
 			t.Fatal(err)
@@ -387,7 +282,7 @@ func TestNativeMap0_HiddenPassageAlwaysLooksLikeAWall(t *testing.T) {
 				t.Fatalf("observation leaked %q: %s", leak, b)
 			}
 		}
-		if after := f.reload(t, "seek"); after.Revision != before.Revision {
+		if !bytes.Equal(before, f.snapshot(t)) {
 			t.Fatal("observation mutated the run")
 		}
 		return view.Map.Tiles
@@ -396,41 +291,14 @@ func TestNativeMap0_HiddenPassageAlwaysLooksLikeAWall(t *testing.T) {
 	if tiles := observe(); tiles[2][1] != "■" || tiles[0][1] != "■" || tiles[1][1] != "●" {
 		t.Fatalf("before traversal %v", tiles)
 	}
-	if _, err := f.svc.Move(ctx, "seek", dungeon.DirectionNorth); err != nil {
+	if err := f.move("seek", dungeon.DirectionNorth); err != nil {
 		t.Fatalf("hidden passage is traversable: %v", err)
 	}
 	if tiles := observe(); tiles[1][1] != "●" || tiles[0][1] != "□" {
 		t.Fatalf("on hidden passage %v", tiles)
 	}
-	if _, err := f.svc.Move(ctx, "seek", dungeon.DirectionNorth); err != nil {
-		t.Fatal(err)
-	}
+	f.moveOK(t, dungeon.DirectionNorth)
 	if tiles := observe(); tiles[2][1] != "■" {
 		t.Fatalf("after traversal %v", tiles)
-	}
-}
-
-func TestNativeMap0_EscapeAtLimitSettlesStockOnce(t *testing.T) {
-	ctx := context.Background()
-	f := newNativeFixture(t, strongHero("exit"))
-	exp := f.place(t, "exit", 2, 4, 20)
-	exp.AccumulatedGold, exp.AccumulatedExp = 120, 40
-	exp.Members[0].AccumulatedGold, exp.Members[0].AccumulatedExp = 120, 40
-	if err := f.store.SaveActiveExpedition(ctx, exp); err != nil {
-		t.Fatal(err)
-	}
-	if !exp.Controls("exit").CanEscape {
-		t.Fatal("escape must remain available at the limit")
-	}
-	res, err := f.svc.Escape(ctx, "exit")
-	if err != nil || res.Expedition.Status != dungeon.StatusEscaped {
-		t.Fatalf("escape %+v err=%v", res, err)
-	}
-	if _, err := f.svc.Escape(ctx, "exit"); !errors.Is(err, dungeon.ErrNoActiveExpedition) {
-		t.Fatalf("repeated escape err=%v", err)
-	}
-	h := f.repo.histories["exit"]
-	if len(h) != 1 || h[0].Outcome != dungeon.StatusEscaped || h[0].GoldReward != 120 || h[0].ExpReward != 40 || h[0].ExitRound != 20 {
-		t.Fatalf("history %+v", h)
 	}
 }

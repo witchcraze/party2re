@@ -1,7 +1,6 @@
 package dungeon_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -30,38 +29,47 @@ func map15Hero(id string) corecharacter.Character {
 	return c
 }
 
-func newMap15Fixture(t *testing.T, store dungeon.ActiveExpeditionStore, id string) *nativeFixture {
+// newMap15Fixture opens map15 for id at its start after the first advance.
+func newMap15Fixture(t *testing.T, id string) *nativeFixture {
 	t.Helper()
-	f := newNativeFixtureOn(t, store, map15Hero(id))
-	if _, err := f.svc.StartExpedition(context.Background(), id, dungeon.NativeMap15ID); err != nil {
+	f := newNativeFixture(t, map15Hero(id))
+	if err := f.open(t, dungeon.NativeMap15ID, 1, id); err != nil {
 		t.Fatal(err)
 	}
+	f.run.Round = 1
 	f.rng.ints, f.rng.intCalls, f.rng.floatCalls = nil, 0, 0
 	return f
 }
 
 // Map15 is listed for leader job level 50; joiners are not gated.
 func TestNativeMap15_CatalogAndFloorLimits(t *testing.T) {
-	ctx := context.Background()
 	hero := map15Hero("lead")
 	hero.JobLevel = 49
 	f := newNativeFixture(t, hero)
 	for _, level := range []int{49, 50} {
-		listed := slices.ContainsFunc(listAt(t, f.svc, level), func(d dungeon.Dungeon) bool { return d.ID == dungeon.NativeMap15ID })
+		listed := slices.ContainsFunc(listAt(t, level), func(d dungeon.Dungeon) bool { return d.ID == dungeon.NativeMap15ID })
 		if listed != (level == 50) {
 			t.Fatalf("job level %d: listed=%t", level, listed)
 		}
 	}
-	if _, err := f.svc.StartExpedition(ctx, hero.ID, dungeon.NativeMap15ID); !errors.Is(err, dungeon.ErrJobLevelRequired) {
-		t.Fatalf("start at job level 49: %v", err)
+	if err := f.openRaw(dungeon.NativeMap15ID, hero.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.room.AdmitMemberForTest(t.Context(), f.run, hero.ID); !errors.Is(err, dungeon.ErrJobLevelRequired) {
+		t.Fatalf("leader at job level 49: %v", err)
 	}
 	ally := map15Hero("ally")
 	ally.JobLevel = 1
 	f.chars.chars[ally.ID] = ally
 	hero.JobLevel = 50
 	f.chars.chars[hero.ID] = hero
-	if _, err := f.svc.StartPartyExpedition(ctx, hero.ID, []string{hero.ID, ally.ID}, dungeon.NativeMap15ID, "p"); err != nil {
-		t.Fatalf("party start with a level-1 joiner: %v", err)
+	if err := f.openRaw(dungeon.NativeMap15ID, hero.ID, ally.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range f.run.Roster {
+		if err := f.room.AdmitMemberForTest(t.Context(), f.run, id); err != nil {
+			t.Fatalf("party with a level-1 joiner: %v", err)
+		}
 	}
 	d := mapDef(t, dungeon.NativeMap15ID)
 	if d.RoundLimit != 30 || d.LeaderJobLevel != 50 || d.Initial != 1 || len(d.Variants) != 4 {
@@ -82,22 +90,17 @@ func TestNativeMap15_CatalogAndFloorLimits(t *testing.T) {
 	}
 }
 
-func TestNativeMap15_ExclusivePool(t *testing.T) {
-	testMap14Stores(t, exclusivePool)
-}
-
 // A–C draw each of outcomes 2, 3, 4 exactly once; a spent trigger is a plain
-// passage, and nothing redraws after reload.
-func exclusivePool(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-	ctx := context.Background()
-	f := newMap15Fixture(t, store, id)
+// passage that redraws nothing.
+func TestNativeMap15_ExclusivePool(t *testing.T) {
+	f := newMap15Fixture(t, "pool")
 	// From (2,4) the top row of the radius-1 view is y=3 with A in the middle.
 	tiles := func() []string {
 		t.Helper()
-		f.moveTo(t, id, 2, 4)
-		view, err := f.svc.ObserveExpedition(ctx, id)
-		if err != nil || view.Map == nil {
-			t.Fatalf("observe %+v err=%v", view, err)
+		f.moveTo(2, 4)
+		view := f.observe("pool")
+		if view.Map == nil {
+			t.Fatalf("observe %+v", view)
 		}
 		return view.Map.Tiles[0]
 	}
@@ -110,62 +113,49 @@ func exclusivePool(t *testing.T, store dungeon.ActiveExpeditionStore, id string)
 		x        int
 		ints     []int
 		floats   []float64
-		event    dungeon.TileEventType
 		monsters []string // distinct source IDs in spawn order
 		outcome  int
 	}{
-		{'A', 2, []int{2}, nil, dungeon.EventBattle, []string{"nm15-private"}, 4},                                            // last of 234; an ordinary group
-		{'B', 0, []int{0}, []float64{0.5}, dungeon.EventBoss, []string{"nm15-inferno-a", "nm15-blaze", "nm15-inferno-b"}, 2}, // first of 23; second group
-		{'C', 4, nil, nil, dungeon.EventBoss, []string{"nm15-bomb-a", "nm15-bomb-b", "nm15-bomb-c"}, 3},                      // the only one left
+		{'A', 2, []int{2}, nil, []string{"nm15-private"}, 4},                                              // last of 234; an ordinary group
+		{'B', 0, []int{0}, []float64{0.5}, []string{"nm15-inferno-a", "nm15-blaze", "nm15-inferno-b"}, 2}, // first of 23; second group
+		{'C', 4, nil, nil, []string{"nm15-bomb-a", "nm15-bomb-b", "nm15-bomb-c"}, 3},                      // the only one left
 	} {
-		f.moveTo(t, id, tc.x, 4)
-		before := f.reload(t, id)
+		f.moveTo(tc.x, 4)
 		f.rng.ints, f.rng.floats = tc.ints, tc.floats
-		res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth)
-		if err != nil || res.EventType != tc.event {
-			t.Fatalf("%c: event %s err=%v", tc.trigger, res.EventType, err)
-		}
-		after := f.reload(t, id)
+		f.moveOK(t, dungeon.DirectionNorth)
 		drawn = append(drawn, tc.outcome)
-		if st := map15OutcomesOf(t, after); !slices.Equal(st, drawn) {
-			t.Fatalf("%c: map state %s", tc.trigger, after.MapState)
+		if st := f.map15Outcomes(t); !slices.Equal(st, drawn) {
+			t.Fatalf("%c: map state %s", tc.trigger, f.run.MapState)
 		}
-		if enc := after.Encounter; enc == nil || !slices.Equal(slices.Compact(monsterIDs(enc.Monsters)), tc.monsters) || !slices.Contains(after.ConsumedEvents, string(tc.trigger)) {
-			t.Fatalf("%c: encounter %+v flags %v", tc.trigger, enc, after.ConsumedEvents)
+		if ids := slices.Compact(f.spawnedIDs()); !slices.Equal(ids, tc.monsters) || !slices.Contains(f.run.ConsumedEvents, string(tc.trigger)) {
+			t.Fatalf("%c: enemies %v flags %v", tc.trigger, ids, f.run.ConsumedEvents)
 		}
-		f.rejectStaleMap14Step(t, id, before, after)
-		after.Encounter = nil
-		if err := store.SaveActiveExpedition(ctx, after); err != nil {
-			t.Fatal(err)
-		}
-		f.moveTo(t, id, tc.x, 4)
+		after := slices.Clone(f.run.MapState)
+		f.clearEncounter()
+		f.moveTo(tc.x, 4)
 		f.rng.ints, f.rng.floats = nil, nil
-		if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove || f.rng.calls() != 0 {
-			t.Fatalf("%c repeated: event %s draws %d err=%v", tc.trigger, res.EventType, f.rng.calls(), err)
-		}
-		if again := f.reload(t, id); string(again.MapState) != string(after.MapState) {
-			t.Fatalf("%c repeated changed state to %s", tc.trigger, again.MapState)
+		f.moveOK(t, dungeon.DirectionNorth)
+		if len(f.run.Enemies) != 0 || f.rng.calls() != 0 || string(f.run.MapState) != string(after) {
+			t.Fatalf("%c repeated: %+v draws %d", tc.trigger, f.run, f.rng.calls())
 		}
 	}
 	if got := tiles(); got[1] != "□" {
 		t.Fatalf("A after use %q", got[1])
 	}
-	raw, err := json.Marshal(f.reload(t, id))
+	raw, err := json.Marshal(f.observe("pool"))
 	if err != nil || strings.Contains(string(raw), "outcomes") {
-		t.Fatalf("projection leaks map state %s err=%v", raw, err)
+		t.Fatalf("observation leaks map state %s err=%v", raw, err)
 	}
 }
 
 // Outcome 2 picks the first group when rand(2) < 1.
 func TestNativeMap15_FirstGroup(t *testing.T) {
-	f := newMap15Fixture(t, dungeon.NewMemoryExpeditionRepository(), "group")
-	f.moveTo(t, "group", 2, 4)
+	f := newMap15Fixture(t, "group")
+	f.moveTo(2, 4)
 	f.rng.ints, f.rng.floats = []int{0}, []float64{0.49}
-	if res, err := f.svc.Move(context.Background(), "group", dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventBoss {
-		t.Fatalf("event %s err=%v", res.EventType, err)
-	}
-	if enc := f.reload(t, "group").Encounter; enc == nil || !slices.Equal(monsterIDs(enc.Monsters), []string{"nm15-blaze-a", "nm15-inferno", "nm15-blaze-b"}) {
-		t.Fatalf("encounter %+v", enc)
+	f.moveOK(t, dungeon.DirectionNorth)
+	if ids := f.spawnedIDs(); !slices.Equal(ids, []string{"nm15-blaze-a", "nm15-inferno", "nm15-blaze-b"}) {
+		t.Fatalf("enemies %v", ids)
 	}
 }
 
@@ -178,21 +168,18 @@ func TestNativeMap15_Stairs(t *testing.T) {
 		toY     int
 		limit   int
 	}{{1, dungeon.DirectionNorth, 2, 0, 60}, {7, dungeon.DirectionSouth, 3, 8, 50}} {
-		f := newMap15Fixture(t, dungeon.NewMemoryExpeditionRepository(), "stairs")
-		if view, err := f.svc.ObserveExpedition(context.Background(), "stairs"); err != nil || view.Floor != 1 {
-			t.Fatalf("main floor %+v err=%v", view, err)
+		f := newMap15Fixture(t, "stairs")
+		if view := f.observe("stairs"); view.Floor != 1 {
+			t.Fatalf("main floor %+v", view)
 		}
-		f.moveTo(t, "stairs", 2, tc.fromY)
-		before := f.reload(t, "stairs")
-		if res, err := f.svc.Move(context.Background(), "stairs", tc.dir); err != nil || res.EventType != dungeon.EventMove {
-			t.Fatalf("event %s err=%v", res.EventType, err)
+		f.moveTo(2, tc.fromY)
+		round := f.run.Round
+		f.moveOK(t, tc.dir)
+		if r := f.run; len(r.Enemies) != 0 || r.MapVariant != tc.variant || r.PosX != 2 || r.PosY != tc.toY || r.Round != round+1 || r.RoundLimit != tc.limit {
+			t.Fatalf("stairs to %d: %+v", tc.variant, r)
 		}
-		after := f.reload(t, "stairs")
-		if after.MapVariant != tc.variant || after.PosX != 2 || after.PosY != tc.toY || after.Round != before.Round+1 || after.RoundLimit != tc.limit {
-			t.Fatalf("stairs to %d: %+v", tc.variant, after)
-		}
-		if view, err := f.svc.ObserveExpedition(context.Background(), "stairs"); err != nil || view.Floor != 2 || view.FloorName != "機兵の砦" {
-			t.Fatalf("branch floor %+v err=%v", view, err)
+		if view := f.observe("stairs"); view.Floor != 2 || view.FloorName != "機兵の砦" {
+			t.Fatalf("branch floor %+v", view)
 		}
 	}
 }
@@ -217,25 +204,20 @@ func TestNativeMap15_EnemyFields(t *testing.T) {
 //	d0a0d
 //	11311
 func TestNativeMap15_NorthPoolOpensWalls(t *testing.T) {
-	testMap14Stores(t, northPool)
-}
-
-func northPool(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-	ctx := context.Background()
-	f := newMap15Fixture(t, store, id)
-	f.setVitality(t, id, id, 1000, 0)
+	f := newMap15Fixture(t, "north")
+	f.setVitality(t, "north", 1000, 0)
 	wallView := func() string {
 		t.Helper()
-		view, err := f.svc.ObserveExpedition(ctx, id)
-		if err != nil || view.Map == nil {
-			t.Fatalf("observe %+v err=%v", view, err)
+		view := f.observe("north")
+		if view.Map == nil {
+			t.Fatalf("observe %+v", view)
 		}
 		return view.Map.Tiles[2][1] // the cell south of (0,4)
 	}
 	bump := func(open bool) {
 		t.Helper()
-		f.setFloor(t, id, 2, 0, 4)
-		before := f.reload(t, id)
+		f.setFloor(2, 0, 4)
+		round, flags := f.run.Round, slices.Clone(f.run.ConsumedEvents)
 		want := "■"
 		if open {
 			want = "□"
@@ -243,14 +225,13 @@ func northPool(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
 		if got := wallView(); got != want {
 			t.Fatalf("wall shows %q, want %q", got, want)
 		}
-		res, err := f.svc.Move(ctx, id, dungeon.DirectionSouth)
-		after := f.reload(t, id)
-		wantY, wantRound := 4, before.Round
+		err := f.move("north", dungeon.DirectionSouth)
+		wantY, wantRound := 4, round
 		if open {
-			wantY, wantRound = 5, before.Round+1
+			wantY, wantRound = 5, round+1
 		}
-		if err != nil || res.EventType != dungeon.EventMove || after.PosY != wantY || after.Round != wantRound || f.rng.calls() != 0 || !slices.Equal(after.ConsumedEvents, before.ConsumedEvents) {
-			t.Fatalf("open=%t: event %s, y %d round %d/%d, draws %d, flags %v err=%v", open, res.EventType, after.PosY, after.Round, before.Round, f.rng.calls(), after.ConsumedEvents, err)
+		if err != nil || len(f.run.Enemies) != 0 || f.run.PosY != wantY || f.run.Round != wantRound || f.rng.calls() != 0 || !slices.Equal(f.run.ConsumedEvents, flags) {
+			t.Fatalf("open=%t: y %d round %d/%d, draws %d, flags %v err=%v", open, f.run.PosY, f.run.Round, round, f.rng.calls(), f.run.ConsumedEvents, err)
 		}
 	}
 	bump(false)
@@ -259,141 +240,119 @@ func northPool(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
 		trigger  byte
 		x        int
 		ints     []int
-		event    dungeon.TileEventType
 		monsters []string
 		outcome  int
 	}{
-		{'D', 2, []int{2}, dungeon.EventMove, nil, 7}, // last of 567: recovery
-		{'E', 0, []int{0}, dungeon.EventBoss, []string{"nm15-cyber-armor-a", "nm15-grand-hazard", "nm15-cyber-armor-b"}, 5},   // first of 56: the boss opens the walls
-		{'F', 4, nil, dungeon.EventBoss, []string{"nm15-shielded-bomb-a", "nm15-shielded-bomb-b", "nm15-shielded-bomb-c"}, 6}, // the only one left
+		{'D', 2, []int{2}, nil, 7}, // last of 567: recovery
+		{'E', 0, []int{0}, []string{"nm15-cyber-armor-a", "nm15-grand-hazard", "nm15-cyber-armor-b"}, 5},   // first of 56: the boss opens the walls
+		{'F', 4, nil, []string{"nm15-shielded-bomb-a", "nm15-shielded-bomb-b", "nm15-shielded-bomb-c"}, 6}, // the only one left
 	} {
 		if !slices.Contains(drawn, 5) {
 			bump(false)
 		}
-		f.setFloor(t, id, 2, tc.x, 2)
-		before := f.reload(t, id)
+		f.setFloor(2, tc.x, 2)
 		f.rng.ints = tc.ints
-		res, err := f.svc.Move(ctx, id, dungeon.DirectionSouth)
-		if err != nil || res.EventType != tc.event {
-			t.Fatalf("%c: event %s err=%v", tc.trigger, res.EventType, err)
-		}
-		after := f.reload(t, id)
+		f.moveOK(t, dungeon.DirectionSouth)
 		drawn = append(drawn, tc.outcome)
-		if st := map15OutcomesOf(t, after); !slices.Equal(st, drawn) || !slices.Contains(after.ConsumedEvents, string(tc.trigger)) {
-			t.Fatalf("%c: state %s flags %v", tc.trigger, after.MapState, after.ConsumedEvents)
+		if st := f.map15Outcomes(t); !slices.Equal(st, drawn) || !slices.Contains(f.run.ConsumedEvents, string(tc.trigger)) {
+			t.Fatalf("%c: state %s flags %v", tc.trigger, f.run.MapState, f.run.ConsumedEvents)
 		}
 		if tc.monsters == nil {
-			hero := memberOf(t, after, id)
-			if hero.CurrentHP <= 1000 || hero.CurrentMP <= 0 || hero.CurrentHP > 1000+121 || hero.CurrentMP > 121 {
-				t.Fatalf("recovery 100 gave HP %d MP %d", hero.CurrentHP, hero.CurrentMP)
+			hero := f.member(t, "north")
+			if len(f.run.Enemies) != 0 || hero.HP <= 1000 || hero.MP <= 0 || hero.HP > 1000+121 || hero.MP > 121 {
+				t.Fatalf("recovery 100 gave HP %d MP %d", hero.HP, hero.MP)
 			}
-		} else if after.Encounter == nil || !slices.Equal(monsterIDs(after.Encounter.Monsters), tc.monsters) {
-			t.Fatalf("%c: encounter %+v", tc.trigger, after.Encounter)
+		} else if ids := f.spawnedIDs(); !slices.Equal(ids, tc.monsters) {
+			t.Fatalf("%c: enemies %v", tc.trigger, ids)
 		}
-		f.rejectStaleMap14Step(t, id, before, after)
-		after.Encounter = nil
-		if err := store.SaveActiveExpedition(ctx, after); err != nil {
-			t.Fatal(err)
-		}
-		f.setVitality(t, id, id, 1_000_000, 900) // survive the next fight
+		f.clearEncounter()
+		f.setVitality(t, "north", 1_000_000, 900)
 	}
 	bump(true)
-	f.setFloor(t, id, 2, 2, 5)
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("stairs event %s err=%v", res.EventType, err)
+	f.setFloor(2, 2, 5)
+	f.moveOK(t, dungeon.DirectionSouth)
+	if r := f.run; len(r.Enemies) != 0 || r.MapVariant != 4 || r.PosX != 2 || r.PosY != 6 || r.RoundLimit != 90 {
+		t.Fatalf("stairs to __1: %+v", r)
 	}
-	if exp := f.reload(t, id); exp.MapVariant != 4 || exp.PosX != 2 || exp.PosY != 6 || exp.RoundLimit != 90 {
-		t.Fatalf("stairs to __1: %+v", exp)
-	}
-	if view, err := f.svc.ObserveExpedition(ctx, id); err != nil || view.Floor != 3 || view.FloorName != "機兵の砦" {
-		t.Fatalf("final floor %+v err=%v", view, err)
+	if view := f.observe("north"); view.Floor != 3 || view.FloorName != "機兵の砦" {
+		t.Fatalf("final floor %+v", view)
 	}
 }
 
 // __1 (map/15/__1.cgi): w (1,1), z (2,1), v (3,1), X (2,2), G (2,4), landing (2,6).
 func TestNativeMap15_FinalFloor(t *testing.T) {
-	ctx := context.Background()
-	f := newMap15Fixture(t, dungeon.NewMemoryExpeditionRepository(), "final")
-	f.setFloor(t, "final", 4, 2, 6)
-	f.setVitality(t, "final", "final", 1000, 0)
-	north := func(want dungeon.TileEventType) dungeon.ActiveExpedition {
+	f := newMap15Fixture(t, "final")
+	f.setFloor(4, 2, 6)
+	f.setVitality(t, "final", 1000, 0)
+	north := func() {
 		t.Helper()
-		if res, err := f.svc.Move(ctx, "final", dungeon.DirectionNorth); err != nil || res.EventType != want {
-			t.Fatalf("event %s want %s err=%v", res.EventType, want, err)
-		}
-		return f.reload(t, "final")
+		f.moveOK(t, dungeon.DirectionNorth)
 	}
 	f.rng.floats = []float64{0} // would spawn on an ordinary passage
-	if north(dungeon.EventMove); f.rng.floatCalls != 0 {
+	if north(); len(f.run.Enemies) != 0 || f.rng.floatCalls != 0 {
 		t.Fatal("__1 passage rolled a spawn")
 	}
 	f.rng.floats = nil
-	healed := memberOf(t, north(dungeon.EventMove), "final") // G
-	if healed.CurrentHP <= 1000+270 || healed.CurrentMP <= 270 {
-		t.Fatalf("recovery 300 gave HP %d MP %d", healed.CurrentHP, healed.CurrentMP)
+	north() // G
+	if healed := f.member(t, "final"); healed.HP <= 1000+270 || healed.MP <= 270 {
+		t.Fatalf("recovery 300 gave HP %d MP %d", healed.HP, healed.MP)
 	}
-	f.setVitality(t, "final", "final", 1000, 0)
-	f.setFloor(t, "final", 4, 2, 5)
-	if again := memberOf(t, north(dungeon.EventMove), "final"); again.CurrentHP != 1000 {
-		t.Fatalf("G healed twice: HP %d", again.CurrentHP)
+	f.setVitality(t, "final", 1000, 0)
+	f.setFloor(4, 2, 5)
+	if north(); f.member(t, "final").HP != 1000 {
+		t.Fatalf("G healed twice: HP %d", f.member(t, "final").HP)
 	}
-	north(dungeon.EventMove) // (2,3)
-	f.setVitality(t, "final", "final", 1_000_000, 900)
-	boss := north(dungeon.EventBoss)
-	if !slices.Equal(monsterIDs(boss.Encounter.Monsters), []string{"nm15-triangle-shield-a", "nm15-core", "nm15-triangle-shield-b"}) {
-		t.Fatalf("X encounter %+v", boss.Encounter)
+	north() // (2,3)
+	f.setVitality(t, "final", 1_000_000, 900)
+	north()
+	if ids := f.spawnedIDs(); !slices.Equal(ids, []string{"nm15-triangle-shield-a", "nm15-core", "nm15-triangle-shield-b"}) {
+		t.Fatalf("X enemies %v", ids)
 	}
-	boss.Encounter = nil
-	if err := f.store.SaveActiveExpedition(ctx, boss); err != nil {
-		t.Fatal(err)
+	bossState := slices.Clone(f.run.MapState)
+	f.clearEncounter()
+	north()
+	if len(f.run.Boxes) != 1 || string(f.run.MapState) != string(bossState) {
+		t.Fatalf("z chests %+v state %s", f.run.Boxes, f.run.MapState)
 	}
-	chest := north(dungeon.EventTreasure)
-	if len(chest.Encounter.Chests) != 1 || string(chest.MapState) != string(boss.MapState) {
-		t.Fatalf("z chests %+v state %s", chest.Encounter, chest.MapState)
-	}
-	chest.Encounter = nil
-	if err := f.store.SaveActiveExpedition(ctx, chest); err != nil {
-		t.Fatal(err)
-	}
-	if res, err := f.svc.Move(ctx, "final", dungeon.DirectionWest); err != nil || res.EventType != dungeon.EventTreasure { // w
-		t.Fatalf("w event %s err=%v", res.EventType, err)
+	f.clearEncounter()
+	if f.moveOK(t, dungeon.DirectionWest); len(f.run.Boxes) == 0 { // w
+		t.Fatalf("w %+v", f.run)
 	}
 }
 
 // The fixed treasure counts every player, fallen included, and ignores job 78.
 func TestNativeMap15_FixedTreasureCountsFallen(t *testing.T) {
-	ctx := context.Background()
 	lead := map15Hero("lead")
 	lead.JobID = "job-78"
-	f := newNativeFixtureOn(t, dungeon.NewMemoryExpeditionRepository(), lead)
+	f := newNativeFixture(t, lead)
 	f.chars.chars["ally"] = map15Hero("ally")
 	f.startNativeParty(t, dungeon.NativeMap15ID, 1, 2, 6)
-	f.setFloor(t, "lead", 4, 2, 2)
-	f.setVitality(t, "lead", "ally", 0, 0)
-	if res, err := f.svc.Move(ctx, "lead", dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventTreasure || f.rng.calls() != 0 {
-		t.Fatalf("event %s draws %d err=%v", res.EventType, f.rng.calls(), err)
-	}
-	if enc := f.reload(t, "lead").Encounter; len(enc.Chests) != 2 {
-		t.Fatalf("chests %+v", enc)
+	f.setFloor(4, 2, 2)
+	f.setVitality(t, "ally", 0, 0)
+	f.moveOK(t, dungeon.DirectionNorth)
+	if len(f.run.Boxes) != 2 {
+		t.Fatalf("chests %+v", f.run.Boxes)
 	}
 }
 
 // A closed wall refunds the round, but the pre-move reset has already revived
 // a fallen member through item 188 (vs_dungeon.cgi:93–96, _1.cgi:30–37).
 func TestNativeMap15_ClosedWallStillRunsPreMoveReset(t *testing.T) {
-	ctx := context.Background()
-	chars := map[string]corecharacter.Character{"lead": map15Hero("lead"), "mover": map15Hero("mover")}
-	f := newItem188PartyFixture(t, dungeon.NewMemoryExpeditionRepository(), chars, []string{"mover"})
-	startItem188PartyAt(t, f, dungeon.NativeMap15ID, 1, 2, 6, 5, []string{"lead", "mover"}, []string{"lead"})
-	f.setFloor(t, "lead", 2, 0, 4)
-	before := f.reload(t, "lead")
-	f.rng.floats = []float64{0.49} // the revival roll succeeds
-	if res, err := f.svc.Move(ctx, "mover", dungeon.DirectionSouth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("event %s err=%v", res.EventType, err)
+	f := newNativeFixture(t, map15Hero("lead"))
+	f.chars.chars["mover"] = map15Hero("mover")
+	f.items["mover"] = []string{"item-188"}
+	if err := f.open(t, dungeon.NativeMap15ID, 1, "lead", "mover"); err != nil {
+		t.Fatal(err)
 	}
-	after := f.reload(t, "lead")
-	if after.PosX != 0 || after.PosY != 4 || after.Round != before.Round || memberOf(t, after, "lead").CurrentHP <= 0 {
-		t.Fatalf("closed wall: (%d,%d) round %d/%d, lead HP %d", after.PosX, after.PosY, after.Round, before.Round, memberOf(t, after, "lead").CurrentHP)
+	f.run.Round = 5
+	f.setVitality(t, "lead", 0, 0)
+	f.setFloor(2, 0, 4)
+	f.rng.floats = []float64{0.49} // the revival roll succeeds
+	if err := f.move("mover", dungeon.DirectionSouth); err != nil {
+		t.Fatal(err)
+	}
+	if r := f.run; r.PosX != 0 || r.PosY != 4 || r.Round != 5 || f.member(t, "lead").HP <= 0 {
+		t.Fatalf("closed wall: (%d,%d) round %d, lead HP %d", r.PosX, r.PosY, r.Round, f.member(t, "lead").HP)
 	}
 }
 
@@ -410,76 +369,64 @@ func TestNativeMap15_ClosedWallStillRunsPreMoveReset(t *testing.T) {
 //	1J1K1
 //	10001
 func TestNativeMap15_SouthBranch(t *testing.T) {
-	testMap14Stores(t, southBranch)
-}
-
-func southBranch(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-	ctx := context.Background()
-	f := newMap15Fixture(t, store, id)
-	flags := func(exp dungeon.ActiveExpedition) map15TestState {
+	f := newMap15Fixture(t, "south")
+	clear := func() {
 		t.Helper()
-		return map15StateOf(t, exp)
+		f.clearEncounter()
+		f.setVitality(t, "south", 1_000_000, 900)
 	}
-	clear := func(exp dungeon.ActiveExpedition) {
-		t.Helper()
-		exp.Encounter = nil
-		if err := store.SaveActiveExpedition(ctx, exp); err != nil {
-			t.Fatal(err)
-		}
-		f.setVitality(t, id, id, 1_000_000, 900)
-	}
-	step := func(dir dungeon.Direction, floats []float64, want dungeon.TileEventType) dungeon.ActiveExpedition {
+	step := func(dir dungeon.Direction, floats []float64) {
 		t.Helper()
 		f.rng.floats, f.rng.intCalls, f.rng.floatCalls = floats, 0, 0
-		if res, err := f.svc.Move(ctx, id, dir); err != nil || res.EventType != want {
-			t.Fatalf("event %s want %s err=%v", res.EventType, want, err)
-		}
-		return f.reload(t, id)
+		f.moveOK(t, dir)
 	}
-	f.walkMap14(t, id, "SSW") // Start → stairs 4 → _2 (1,8)
-	before := f.reload(t, id)
-	if before.MapVariant != 3 || before.RoundLimit != 50 {
-		t.Fatalf("not on _2: %+v", before)
+	f.walkMap14(t, "SSW") // Start → stairs 4 → _2 (1,8)
+	if f.run.MapVariant != 3 || f.run.RoundLimit != 50 {
+		t.Fatalf("not on _2: %+v", f.run)
 	}
 	// J first: kill k (0.5), walls stay shut (0.5), group 2 (0.49, 0.5).
-	j := step(dungeon.DirectionNorth, []float64{0.5, 0.5, 0.49, 0.5}, dungeon.EventBoss)
-	if flags(j) != (map15TestState{Killed: "k"}) || !slices.Equal(monsterIDs(j.Encounter.Monsters), []string{"nm15-inferno-2-a", "nm15-blaze-2", "nm15-inferno-2-b"}) {
-		t.Fatalf("J: flags %+v encounter %+v", flags(j), j.Encounter)
+	step(dungeon.DirectionNorth, []float64{0.5, 0.5, 0.49, 0.5})
+	jRound := f.run.Round
+	if f.map15State(t) != (map15TestState{Killed: "k"}) || !slices.Equal(f.spawnedIDs(), []string{"nm15-inferno-2-a", "nm15-blaze-2", "nm15-inferno-2-b"}) {
+		t.Fatalf("J: flags %+v enemies %v", f.map15State(t), f.spawnedIDs())
 	}
-	f.rejectStaleMap14Step(t, id, before, j)
-	clear(j)
-	step(dungeon.DirectionNorth, nil, dungeon.EventMove)
-	clear(step(dungeon.DirectionNorth, nil, dungeon.EventTreasure)) // live j
-	if wall := step(dungeon.DirectionNorth, nil, dungeon.EventMove); wall.PosY != 5 || wall.Round != j.Round+2 {
-		t.Fatalf("closed wall let the party through: %+v", wall)
+	clear()
+	step(dungeon.DirectionNorth, nil)
+	if step(dungeon.DirectionNorth, nil); len(f.run.Boxes) == 0 { // live j
+		t.Fatalf("live j %+v", f.run)
 	}
-	f.setFloor(t, id, 3, 3, 6)
-	view, err := f.svc.ObserveExpedition(ctx, id)
-	if err != nil || view.Map.Tiles[0][1] != "□" || view.Map.Tiles[2][1] != "◎" {
-		t.Fatalf("killed k / unused K view %+v err=%v", view.Map, err)
+	clear()
+	if step(dungeon.DirectionNorth, nil); f.run.PosY != 5 || f.run.Round != jRound+2 {
+		t.Fatalf("closed wall let the party through: %+v", f.run)
+	}
+	f.setFloor(3, 3, 6)
+	if view := f.observe("south"); view.Map.Tiles[0][1] != "□" || view.Map.Tiles[2][1] != "◎" {
+		t.Fatalf("killed k / unused K view %+v", view.Map)
 	}
 	// K second: no kill draw, walls open without a draw, group 4 (0.5, 0.5).
-	f.setFloor(t, id, 3, 3, 8)
-	k := step(dungeon.DirectionNorth, []float64{0.5, 0.5}, dungeon.EventBoss)
-	if flags(k) != (map15TestState{Killed: "k", SouthOpen: true}) || !slices.Equal(monsterIDs(k.Encounter.Monsters), []string{"nm15-sky-slaughter-2"}) {
-		t.Fatalf("K: flags %+v encounter %+v", flags(k), k.Encounter)
+	f.setFloor(3, 3, 8)
+	step(dungeon.DirectionNorth, []float64{0.5, 0.5})
+	if f.map15State(t) != (map15TestState{Killed: "k", SouthOpen: true}) || !slices.Equal(f.spawnedIDs(), []string{"nm15-sky-slaughter-2"}) {
+		t.Fatalf("K: flags %+v enemies %v", f.map15State(t), f.spawnedIDs())
 	}
-	clear(k)
-	step(dungeon.DirectionNorth, nil, dungeon.EventMove)
-	if dead := step(dungeon.DirectionNorth, nil, dungeon.EventMove); dead.Encounter != nil || dead.PosY != 5 {
-		t.Fatalf("killed k fired: %+v", dead)
+	clear()
+	step(dungeon.DirectionNorth, nil)
+	if step(dungeon.DirectionNorth, nil); len(f.run.Boxes) != 0 || f.run.PosY != 5 {
+		t.Fatalf("killed k fired: %+v", f.run)
 	}
-	if open := step(dungeon.DirectionNorth, nil, dungeon.EventMove); open.PosY != 4 {
-		t.Fatalf("open wall blocked: %+v", open)
+	if step(dungeon.DirectionNorth, nil); f.run.PosY != 4 {
+		t.Fatalf("open wall blocked: %+v", f.run)
 	}
-	step(dungeon.DirectionNorth, nil, dungeon.EventMove)
-	y := step(dungeon.DirectionWest, nil, dungeon.EventBoss)
-	if flags(y) != (map15TestState{Killed: "k", SouthOpen: true}) || !slices.Equal(monsterIDs(y.Encounter.Monsters), []string{"nm15-triangle-shield-2-a", "nm15-devil-panzer", "nm15-triangle-shield-2-b"}) {
-		t.Fatalf("Y: flags %+v encounter %+v", flags(y), y.Encounter)
+	step(dungeon.DirectionNorth, nil)
+	step(dungeon.DirectionWest, nil)
+	if f.map15State(t) != (map15TestState{Killed: "k", SouthOpen: true}) || !slices.Equal(f.spawnedIDs(), []string{"nm15-triangle-shield-2-a", "nm15-devil-panzer", "nm15-triangle-shield-2-b"}) {
+		t.Fatalf("Y: flags %+v enemies %v", f.map15State(t), f.spawnedIDs())
 	}
-	clear(y)
-	step(dungeon.DirectionNorth, nil, dungeon.EventMove)
-	step(dungeon.DirectionNorth, nil, dungeon.EventTreasure) // z
+	clear()
+	step(dungeon.DirectionNorth, nil)
+	if step(dungeon.DirectionNorth, nil); len(f.run.Boxes) == 0 { // z
+		t.Fatalf("z %+v", f.run)
+	}
 }
 
 // The first boss event's draws: which treasure dies, whether the walls open,
@@ -493,15 +440,12 @@ func TestNativeMap15_FirstCrossBossDraws(t *testing.T) {
 		{[]float64{0.49, 0.49, 0.49, 0.49}, map15TestState{Killed: "j", SouthOpen: true}, []string{"nm15-gia-hollow-a", "nm15-grand-hazard-2", "nm15-gia-hollow-b"}},
 		{[]float64{0.5, 0.5, 0.5, 0.49}, map15TestState{Killed: "k"}, []string{"nm15-private-a", "nm15-private-b", "nm15-cyber-armor-2-b", "nm15-private-c", "nm15-private-d"}},
 	} {
-		f := newMap15Fixture(t, dungeon.NewMemoryExpeditionRepository(), "cross")
-		f.setFloor(t, "cross", 3, 3, 8)
+		f := newMap15Fixture(t, "cross")
+		f.setFloor(3, 3, 8)
 		f.rng.floats = tc.floats
-		if res, err := f.svc.Move(context.Background(), "cross", dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventBoss {
-			t.Fatalf("event %s err=%v", res.EventType, err)
-		}
-		exp := f.reload(t, "cross")
-		if st := map15StateOf(t, exp); st != tc.state || !slices.Equal(monsterIDs(exp.Encounter.Monsters), tc.monsters) {
-			t.Fatalf("draws %v: state %+v encounter %+v", tc.floats, st, exp.Encounter)
+		f.moveOK(t, dungeon.DirectionNorth)
+		if st := f.map15State(t); st != tc.state || !slices.Equal(f.spawnedIDs(), tc.monsters) {
+			t.Fatalf("draws %v: state %+v enemies %v", tc.floats, st, f.spawnedIDs())
 		}
 	}
 }
@@ -512,186 +456,24 @@ type map15TestState struct {
 	SouthOpen bool   `json:"south_open"`
 }
 
-func map15StateOf(t *testing.T, exp dungeon.ActiveExpedition) map15TestState {
+func (f *nativeFixture) map15State(t *testing.T) map15TestState {
 	t.Helper()
 	var st map15TestState
-	if len(exp.MapState) > 0 {
-		if err := json.Unmarshal(exp.MapState, &st); err != nil {
+	if len(f.run.MapState) > 0 {
+		if err := json.Unmarshal(f.run.MapState, &st); err != nil {
 			t.Fatal(err)
 		}
 	}
 	return st
 }
 
-func map15OutcomesOf(t *testing.T, exp dungeon.ActiveExpedition) []int {
+func (f *nativeFixture) map15Outcomes(t *testing.T) []int {
 	t.Helper()
 	var st struct {
 		Outcomes []int `json:"outcomes"`
 	}
-	if err := json.Unmarshal(exp.MapState, &st); err != nil {
+	if err := json.Unmarshal(f.run.MapState, &st); err != nil {
 		t.Fatal(err)
 	}
 	return st.Outcomes
-}
-
-func TestNativeMap15_LegacyFlagSnapshots(t *testing.T) {
-	testMap14Stores(t, legacyFlagSnapshots)
-}
-
-func legacyFlagSnapshots(t *testing.T, store dungeon.ActiveExpeditionStore, id string) {
-	ctx := context.Background()
-	f := newMap15Fixture(t, store, id)
-	seed := func(variant, x, y, limit int, consumed []string, state string) dungeon.ActiveExpedition {
-		t.Helper()
-		exp := f.reload(t, id)
-		exp.MapVariant, exp.PosX, exp.PosY, exp.RoundLimit = variant, x, y, limit
-		exp.ConsumedEvents = slices.Clone(consumed)
-		exp.MapState = json.RawMessage(state)
-		exp.Encounter = nil
-		if err := store.SaveActiveExpedition(ctx, exp); err != nil {
-			t.Fatal(err)
-		}
-		f.setVitality(t, id, id, 1_000_000, 900)
-		f.rng.ints, f.rng.floats, f.rng.intCalls, f.rng.floatCalls = nil, nil, 0, 0
-		return f.reload(t, id)
-	}
-
-	// North floor _1: outcomes 2 and 5 carried over from flags; d is open, D stays consumed,
-	// E excludes 5 and writes typed JSON, and typed {"outcomes":[2,5]} passes the same gate.
-	northSeed := seed(2, 2, 3, 60, []string{"A", "D"}, `{"flags":"25"}`)
-	view, err := f.svc.ObserveExpedition(ctx, id)
-	if err != nil || view.Map.Tiles[2][1] != "□" {
-		t.Fatalf("open north gate view %+v err=%v", view, err)
-	}
-	if reloaded := f.reload(t, id); string(reloaded.MapState) != string(northSeed.MapState) || reloaded.Revision != northSeed.Revision {
-		t.Fatalf("observe mutated snapshot: %s rev %d", reloaded.MapState, reloaded.Revision)
-	}
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("north gate move %+v err=%v", res, err)
-	}
-	if got := f.reload(t, id); got.PosX != 2 || got.PosY != 4 || got.Round != northSeed.Round+1 {
-		t.Fatalf("north gate did not advance: %+v", got)
-	}
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove || f.rng.calls() != 0 {
-		t.Fatalf("consumed D re-triggered: %+v draws %d err=%v", res, f.rng.calls(), err)
-	}
-	f.setFloor(t, id, 2, 0, 2)
-	beforeNorthWrite := f.reload(t, id)
-	f.rng.ints = []int{1} // remaining _1 outcomes are [6, 7]; index 1 picks 7
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("E move %+v err=%v", res, err)
-	}
-	afterNorthWrite := f.reload(t, id)
-	if strings.Contains(string(afterNorthWrite.MapState), `"flags"`) || !slices.Equal(map15OutcomesOf(t, afterNorthWrite), []int{2, 5, 7}) {
-		t.Fatalf("E did not write migrated typed state: %s", afterNorthWrite.MapState)
-	}
-	f.rejectStaleMap14Step(t, id, beforeNorthWrite, afterNorthWrite)
-	f.setFloor(t, id, 2, 4, 2)
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil || res.EventType != dungeon.EventBoss {
-		t.Fatalf("F move %+v err=%v", res, err)
-	}
-	if got := f.reload(t, id); got.Encounter == nil || !slices.Contains(monsterIDs(got.Encounter.Monsters), "nm15-shielded-bomb-a") || !slices.Equal(map15OutcomesOf(t, got), []int{2, 5, 7, 6}) {
-		t.Fatalf("F after migrated state: encounter %+v state %s", got.Encounter, got.MapState)
-	}
-
-	// Typed positive contrast on the same north gate.
-	typedSeed := seed(2, 2, 3, 60, []string{"A", "D"}, `{"outcomes":[2,5]}`)
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionSouth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("typed north gate move %+v err=%v", res, err)
-	}
-	if got := f.reload(t, id); got.PosX != 2 || got.PosY != 4 || got.Round != typedSeed.Round+1 {
-		t.Fatalf("typed north gate did not advance: %+v", got)
-	}
-
-	// South floor _2: killed j, open wall 9, and non-ascending outcomes 4,2,7,5;
-	// j stays inert, d lets the party pass, Y writes field alongside migrated facts,
-	// and main floor C draws the only remaining outcome 3 while preserving order.
-	seed(3, 1, 6, 50, []string{"J"}, `{"flags":"4275j9"}`)
-	if view, err := f.svc.ObserveExpedition(ctx, id); err != nil || view.Map.Tiles[0][1] != "□" {
-		t.Fatalf("killed j view %+v err=%v", view, err)
-	}
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("killed j move %+v err=%v", res, err)
-	}
-	if got := f.reload(t, id); got.Encounter != nil || got.PosY != 5 {
-		t.Fatalf("killed j fired: %+v", got)
-	}
-	if view, err := f.svc.ObserveExpedition(ctx, id); err != nil || view.Map.Tiles[0][1] != "□" {
-		t.Fatalf("open south gate view %+v err=%v", view, err)
-	}
-	beforeGate := f.reload(t, id)
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("open south gate move %+v err=%v", res, err)
-	}
-	if got := f.reload(t, id); got.PosY != 4 || got.Round != beforeGate.Round+1 {
-		t.Fatalf("open south gate blocked: %+v", got)
-	}
-	f.setFloor(t, id, 3, 3, 3)
-	beforeY := f.reload(t, id)
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionWest); err != nil || res.EventType != dungeon.EventBoss {
-		t.Fatalf("Y move %+v err=%v", res, err)
-	}
-	afterY := f.reload(t, id)
-	// Y installs its field in the run's battle, so the snapshot stays as read.
-	if string(afterY.MapState) != string(beforeY.MapState) {
-		t.Fatalf("Y state %s", afterY.MapState)
-	}
-	f.rejectStaleMap14Step(t, id, beforeY, afterY)
-	afterY.Encounter = nil
-	if err := store.SaveActiveExpedition(ctx, afterY); err != nil {
-		t.Fatal(err)
-	}
-	f.setFloor(t, id, 1, 4, 4)
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventBoss {
-		t.Fatalf("main C move %+v err=%v", res, err)
-	}
-	if got := f.reload(t, id); got.Encounter == nil || !slices.Contains(monsterIDs(got.Encounter.Monsters), "nm15-bomb-a") || !slices.Equal(map15OutcomesOf(t, got), []int{4, 2, 7, 5, 3}) {
-		t.Fatalf("main C after migrated state: encounter %+v state %s", got.Encounter, got.MapState)
-	}
-
-	// South floor _2 alternate: killed k, closed wall (no 9), and saved field;
-	// k stays inert, d stays closed until K fires, then typed JSON opens d while preserving k and field.
-	seed(3, 3, 6, 50, []string{"J"}, `{"flags":"k","field":"fortress"}`)
-	if view, err := f.svc.ObserveExpedition(ctx, id); err != nil || view.Map.Tiles[0][1] != "□" {
-		t.Fatalf("killed k view %+v err=%v", view, err)
-	}
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("killed k move %+v err=%v", res, err)
-	}
-	beforeClosed := f.reload(t, id)
-	if view, err := f.svc.ObserveExpedition(ctx, id); err != nil || view.Map.Tiles[0][1] != "■" {
-		t.Fatalf("closed south gate view %+v err=%v", view, err)
-	}
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("closed south gate move %+v err=%v", res, err)
-	}
-	if got := f.reload(t, id); got.PosY != 5 || got.Round != beforeClosed.Round {
-		t.Fatalf("closed south gate let party through: %+v", got)
-	}
-	f.setFloor(t, id, 3, 3, 8)
-	beforeK := f.reload(t, id)
-	f.rng.floats = []float64{0.5, 0.5}
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventBoss {
-		t.Fatalf("K move %+v err=%v", res, err)
-	}
-	afterK := f.reload(t, id)
-	if strings.Contains(string(afterK.MapState), `"flags"`) ||
-		map15StateOf(t, afterK) != (map15TestState{Killed: "k", SouthOpen: true}) {
-		t.Fatalf("K state %s", afterK.MapState)
-	}
-	f.rejectStaleMap14Step(t, id, beforeK, afterK)
-	afterK.Encounter = nil
-	if err := store.SaveActiveExpedition(ctx, afterK); err != nil {
-		t.Fatal(err)
-	}
-	f.setFloor(t, id, 3, 3, 5)
-	if view, err := f.svc.ObserveExpedition(ctx, id); err != nil || view.Map.Tiles[0][1] != "□" {
-		t.Fatalf("reloaded open south gate view %+v err=%v", view, err)
-	}
-	if res, err := f.svc.Move(ctx, id, dungeon.DirectionNorth); err != nil || res.EventType != dungeon.EventMove {
-		t.Fatalf("reloaded open south gate move %+v err=%v", res, err)
-	}
-	if got := f.reload(t, id); got.PosY != 4 || got.Round != afterK.Round+1 {
-		t.Fatalf("reloaded open south gate blocked: %+v", got)
-	}
 }

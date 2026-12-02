@@ -1,7 +1,10 @@
 package dungeon
 
 import (
+	"context"
+
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 const NativeMap6ID = nativeMap6ID
@@ -27,3 +30,50 @@ func (m DungeonMonster) WithCombatForTest(a corebattle.LifetimeActor) DungeonMon
 }
 
 var SummonPool = summonPool
+
+// RoomForTest is the room library without a host: its map commands apply
+// directly to a Run, as the host's command transaction would.
+func RoomForTest(cfg RunConfig) *RunService {
+	if cfg.Dungeons == nil {
+		cfg.Dungeons = DefaultDungeonCatalog()
+	}
+	s := &RunService{cfg: cfg, dungeons: make(map[string]Dungeon, len(cfg.Dungeons))}
+	for _, d := range cfg.Dungeons {
+		s.dungeons[d.ID] = d
+	}
+	return s
+}
+
+// OpenForTest runs the room's opening draws on r (Admission.StageID and ActorID set).
+func (s *RunService) OpenForTest(ctx context.Context, r *Run) error {
+	if err := (mapRoom{s: s}).Prepare(&r.Admission); err != nil {
+		return err
+	}
+	_, err := mapRoom{s: s}.Open(ctx, r)
+	return err
+}
+
+func (s *RunService) AdvanceForTest(ctx context.Context, r *Run, actor string) error {
+	return s.advance(ctx, r, actor)
+}
+
+func (s *RunService) MoveForTest(ctx context.Context, r *Run, actor string, dir Direction) error {
+	return s.move(ctx, r, actor, dir)
+}
+
+func (s *RunService) MineForTest(ctx context.Context, r *Run, actor string) error {
+	return s.mine(ctx, r, actor)
+}
+
+func (s *RunService) ObserveForTest(r *Run, actor string) RoomObservation {
+	return mapRoom{s: s}.observe(r, actor).(RoomObservation)
+}
+
+func (s *RunService) ChoicesForTest(r *Run, actor string) []runhost.Choice {
+	return mapRoom{s: s}.Choices(r, actor)
+}
+
+// AdmitMemberForTest is the room's enrollment gate for id.
+func (s *RunService) AdmitMemberForTest(ctx context.Context, r *Run, id string) error {
+	return mapRoom{s: s}.AdmitMember(ctx, r, id)
+}
