@@ -376,6 +376,11 @@ func TestPvPFinancialPublicationIntegration(t *testing.T) {
 						if _, err := f.service.JoinRoom(context.Background(), f.member.ID, f.room.Room.ID, "wrong"); kind == "create" && !errors.Is(err, pvp.ErrInvalidPassword) {
 							t.Fatalf("recovery lost password: %v", err)
 						}
+						if kind == "create" {
+							if _, err := f.service.JoinRoom(context.Background(), f.member.ID, f.room.Room.ID, "secret"); err != nil {
+								t.Fatalf("recovery broke valid password join: %v", err)
+							}
+						}
 					}
 				})
 			}

@@ -302,7 +302,7 @@ func runRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, runhost.ErrRecovery):
 		// Unknown commits join ErrRecovery; never present them as rejections.
 		return 0, ErrorDetail{}
-	case errors.Is(err, errInvalidRunParams):
+	case errors.Is(err, errInvalidRunParams), errors.Is(err, runhost.ErrPasswordTooLong):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	case errors.Is(err, runhost.ErrConflict):
 		return conflict("RUN_CONFLICT", "The run changed or the command identity was reused with other input. Observe again.")

@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/placelog"
 )
 
@@ -255,6 +256,7 @@ func casinoActionRejection(err error) (int, ErrorDetail) {
 		casino.ErrHighLowCallUnavailable:   {http.StatusBadRequest, "CASINO_INVALID_INPUT"},
 		casino.ErrInvalidDoppelMark:        {http.StatusBadRequest, "CASINO_INVALID_INPUT"},
 		casino.ErrInvalidDoppelMarkIndex:   {http.StatusBadRequest, "CASINO_INVALID_INPUT"},
+		coreplayer.ErrPasswordTooLong:      {http.StatusBadRequest, "CASINO_INVALID_INPUT"},
 	} {
 		if errors.Is(err, target) {
 			return r.status, ErrorDetail{Code: r.code, Message: err.Error()}

@@ -13,6 +13,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -788,5 +789,85 @@ func TestJoinRoom_GuildMemberLimit(t *testing.T) {
 	_, errFull := svc.JoinRoom(ctx, "c_g2_5", roomID, "")
 	if !errors.Is(errFull, gvg.ErrRoomFull) {
 		t.Fatalf("expected ErrRoomFull when room has 8 members, got %v", errFull)
+	}
+}
+
+func TestGvG_PasswordVerifierContract(t *testing.T) {
+	ctx := context.Background()
+	roomRepo := gvg.NewMemoryRoomRepository()
+	standingRepo := newMockStandingRepo()
+	guildRepo := newMockGuildRepo()
+	charRepo := newMockCharRepo()
+
+	charRepo.characters["c1"] = createTestCharacter("c1", "Leader", 100, 0)
+	charRepo.characters["c2"] = createTestCharacter("c2", "Joiner", 100, 0)
+	charRepo.characters["c3"] = createTestCharacter("c3", "Third", 100, 0)
+	guildRepo.guilds["g1"] = guild.Guild{ID: "g1", Name: "Red", Color: "#FF3333"}
+	guildRepo.guilds["g2"] = guild.Guild{ID: "g2", Name: "Blue", Color: "#33CCFF"}
+	guildRepo.charGuilds["c1"] = "g1"
+	guildRepo.charGuilds["c2"] = "g2"
+	guildRepo.charGuilds["c3"] = "g2"
+
+	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo, &mockBattleEngine{outcome: corebattle.OutcomeWin})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Whitespace + CR/LF-only password yields unprotected room.
+	openRoom, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "OpenGvG", Password: "\r\n  ", MaxMembers: 4, TargetWins: 1})
+	if err != nil {
+		t.Fatalf("CreateRoom(blank): %v", err)
+	}
+	if openRoom.Room.PasswordHash != "" {
+		t.Fatalf("expected empty PasswordHash, got %q", openRoom.Room.PasswordHash)
+	}
+	if _, err := svc.LeaveRoom(ctx, "c1", openRoom.Room.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Over-length password propagates ErrPasswordTooLong without saving room.
+	if _, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "LongGvG", Password: strings.Repeat("a", 73), MaxMembers: 4, TargetWins: 1}); !errors.Is(err, coreplayer.ErrPasswordTooLong) {
+		t.Fatalf("CreateRoom(>72 bytes) = %v, want ErrPasswordTooLong", err)
+	}
+	if _, err := svc.GetCharacterRoom(ctx, "c1"); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("expected no active room on error, got %v", err)
+	}
+
+	// Protected room trims whitespace after StripLegacyText, stores bcrypt cost 12, and hides verifier in JSON.
+	created, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "SecretGvG", Password: "\r\n  secret  ", MaxMembers: 4, TargetWins: 1})
+	if err != nil {
+		t.Fatalf("CreateRoom(protected): %v", err)
+	}
+	if !strings.HasPrefix(created.Room.PasswordHash, "$2a$12$") && !strings.HasPrefix(created.Room.PasswordHash, "$2b$12$") {
+		t.Fatalf("expected bcrypt cost 12 hash, got %q", created.Room.PasswordHash)
+	}
+	raw, err := json.Marshal(created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "password_hash") || strings.Contains(string(raw), created.Room.PasswordHash) {
+		t.Fatalf("public JSON exposed verifier: %s", raw)
+	}
+	for _, bad := range []string{"", "wrong", strings.Repeat("a", 73)} {
+		if _, err := svc.JoinRoom(ctx, "c2", created.Room.ID, bad); !errors.Is(err, gvg.ErrInvalidPassword) {
+			t.Fatalf("JoinRoom(%q) = %v, want ErrInvalidPassword", bad, err)
+		}
+	}
+	if _, err := svc.JoinRoom(ctx, "c2", created.Room.ID, " secret\n"); err != nil {
+		t.Fatalf("JoinRoom(trimmed): %v", err)
+	}
+
+	// Non-bcrypt stored verifier fails closed and reports HasPassword=true.
+	r := created.Room
+	r.PasswordHash = strings.Repeat("a", 64)
+	if err := roomRepo.SaveRoom(ctx, r, created.Members); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinRoom(ctx, "c3", r.ID, ""); !errors.Is(err, gvg.ErrInvalidPassword) {
+		t.Fatalf("JoinRoom(legacy verifier) = %v, want ErrInvalidPassword", err)
+	}
+	list, err := svc.ListRooms(ctx)
+	if err != nil || len(list) != 1 || !list[0].HasPassword {
+		t.Fatalf("ListRooms(legacy verifier) = %+v, err=%v", list, err)
 	}
 }

@@ -2,6 +2,7 @@ package casino_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sort"
 	"strconv"
@@ -402,5 +403,65 @@ func TestValkeyService_ConcurrentJoinsRespectMaxPlayers(t *testing.T) {
 	}
 	if len(detail.Members) != 3 {
 		t.Errorf("expected room member count 3, got %d", len(detail.Members))
+	}
+}
+
+func TestValkeyService_PasswordVerifierRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	client := newInMemoryValkeyClient()
+	repo1, err := casino.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo2, err := casino.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	casinoRepo := newMockPrizeCasinoRepo()
+	_, _ = casinoRepo.AdjustCoins(ctx, "leader", 1000)
+	_, _ = casinoRepo.AdjustCoins(ctx, "joiner", 1000)
+
+	svc1, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc2, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo2))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := svc1.CreateRoom(ctx, "leader", casino.CreateRoomRequest{
+		Name: "PwRoom", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Password: "secret", AllowSpectators: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stdstrings.HasPrefix(created.Room.PasswordHash, "$2a$12$") && !stdstrings.HasPrefix(created.Room.PasswordHash, "$2b$12$") {
+		t.Fatalf("expected bcrypt cost 12 hash, got %q", created.Room.PasswordHash)
+	}
+
+	if _, err := svc2.JoinRoom(ctx, created.Room.ID, "joiner", "wrong", 0); !errors.Is(err, casino.ErrInvalidPassword) {
+		t.Fatalf("JoinRoom(wrong) = %v, want ErrInvalidPassword", err)
+	}
+	if _, err := svc2.SpectateRoom(ctx, created.Room.ID, "spec", "wrong"); !errors.Is(err, casino.ErrInvalidPassword) {
+		t.Fatalf("SpectateRoom(wrong) = %v, want ErrInvalidPassword", err)
+	}
+	if _, err := svc2.SpectateRoom(ctx, created.Room.ID, "spec", "secret"); err != nil {
+		t.Fatalf("SpectateRoom(secret): %v", err)
+	}
+	joined, err := svc2.JoinRoom(ctx, created.Room.ID, "joiner", "secret", 0)
+	if err != nil {
+		t.Fatalf("JoinRoom(secret): %v", err)
+	}
+	raw, err := json.Marshal(joined)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stdstrings.Contains(string(raw), "password_hash") || stdstrings.Contains(string(raw), created.Room.PasswordHash) {
+		t.Fatalf("public JSON exposed verifier: %s", raw)
+	}
+	rooms, err := svc2.ListRooms(ctx)
+	if err != nil || len(rooms) != 1 || !rooms[0].HasPassword {
+		t.Fatalf("ListRooms = %+v, err=%v", rooms, err)
 	}
 }

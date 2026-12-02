@@ -253,7 +253,7 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 			t.Fatalf("%s: status=%d commands=%d", params, status, len(f.runs.commands))
 		}
 	}
-	for err, want := range map[error]string{runhost.ErrConflict: "RUN_CONFLICT", runhost.ErrCooldown: "RUN_COOLDOWN", runhost.ErrForbidden: "RUN_FORBIDDEN", runhost.ErrUnavailable: "RUN_OPERATION_UNAVAILABLE"} {
+	for err, want := range map[error]string{runhost.ErrConflict: "RUN_CONFLICT", runhost.ErrCooldown: "RUN_COOLDOWN", runhost.ErrForbidden: "RUN_FORBIDDEN", runhost.ErrUnavailable: "RUN_OPERATION_UNAVAILABLE", runhost.ErrPasswordTooLong: "INVALID_ACTION_PARAMS"} {
 		f.runs.err = err
 		status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"c3","operation":"attack"}`)
 		if status < 400 || status >= 500 || string(got["context"]) == "null" {

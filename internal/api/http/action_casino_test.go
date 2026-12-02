@@ -1100,3 +1100,10 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		}
 	})
 }
+
+func TestCasinoPasswordTooLongRejection(t *testing.T) {
+	status, detail := casinoActionRejection(coreplayer.ErrPasswordTooLong)
+	if status != http.StatusBadRequest || detail.Code != "CASINO_INVALID_INPUT" {
+		t.Fatalf("casinoActionRejection(ErrPasswordTooLong) = (%d, %+v), want (400, CASINO_INVALID_INPUT)", status, detail)
+	}
+}

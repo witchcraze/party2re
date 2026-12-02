@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type mockPartyRepository struct {
@@ -1063,4 +1064,75 @@ func (m *mockTavernExitSettler) ResetFullness(_ context.Context, characterID str
 func (m *mockTavernExitSettler) SettleDelivery(_ context.Context, characterID string) (*DeliveryOutcome, error) {
 	m.settleCalls = append(m.settleCalls, characterID)
 	return m.outcome, m.settleErr
+}
+
+func TestPartyPasswordVerifierContract(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, charRepo, _ := setupTestService(t)
+	charRepo.chars["leader"] = corecharacter.Character{ID: "leader", Name: "Hero1", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
+	charRepo.chars["joiner"] = corecharacter.Character{ID: "joiner", Name: "Hero2", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
+
+	// Whitespace-only password yields unprotected party.
+	open, err := svc.CreateParty(ctx, "leader", CreatePartyRequest{Name: "OpenParty", StageID: "forest", Speed: 18, MaxMembers: 4, Password: "   "})
+	if err != nil {
+		t.Fatalf("CreateParty(blank): %v", err)
+	}
+	if open.Party.PasswordHash != "" || newSummary(open.Party, open.Members).HasPassword {
+		t.Fatalf("expected unprotected party, got hash=%q", open.Party.PasswordHash)
+	}
+	_ = repo.DeleteParty(ctx, open.Party.ID)
+	delete(repo.memberParty, "leader")
+
+	// Over-length password propagates ErrPasswordTooLong without creating party.
+	if _, err := svc.CreateParty(ctx, "leader", CreatePartyRequest{Name: "TooLong", StageID: "forest", Speed: 18, MaxMembers: 4, Password: strings.Repeat("a", 73)}); !errors.Is(err, runhost.ErrPasswordTooLong) {
+		t.Fatalf("CreateParty(>72 bytes) = %v, want ErrPasswordTooLong", err)
+	}
+	if len(repo.parties) != 0 {
+		t.Fatalf("expected no party persisted on error, got %d", len(repo.parties))
+	}
+
+	// Protected party stores bcrypt cost 12 hash, trims spaces, and omits verifier from public JSON.
+	created, err := svc.CreateParty(ctx, "leader", CreatePartyRequest{Name: "SecretParty", StageID: "forest", Speed: 18, MaxMembers: 4, Password: " pw ", AllowSpectators: true})
+	if err != nil {
+		t.Fatalf("CreateParty(protected): %v", err)
+	}
+	if !strings.HasPrefix(created.Party.PasswordHash, "$2a$12$") && !strings.HasPrefix(created.Party.PasswordHash, "$2b$12$") {
+		t.Fatalf("expected bcrypt cost 12 hash, got %q", created.Party.PasswordHash)
+	}
+	raw, err := json.Marshal(created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "password_hash") || strings.Contains(string(raw), created.Party.PasswordHash) {
+		t.Fatalf("public JSON exposed verifier: %s", raw)
+	}
+	if _, err := svc.JoinParty(ctx, created.Party.ID, "joiner", "bad"); !errors.Is(err, ErrInvalidPassword) {
+		t.Fatalf("JoinParty(bad) = %v, want ErrInvalidPassword", err)
+	}
+	if err := svc.AdmitSpectator(ctx, created.Party.ID, "bad"); !errors.Is(err, ErrInvalidPassword) {
+		t.Fatalf("AdmitSpectator(bad) = %v, want ErrInvalidPassword", err)
+	}
+	if err := svc.AdmitSpectator(ctx, created.Party.ID, "pw"); err != nil {
+		t.Fatalf("AdmitSpectator(pw): %v", err)
+	}
+	if _, err := svc.JoinParty(ctx, created.Party.ID, "joiner", "pw"); err != nil {
+		t.Fatalf("JoinParty(pw): %v", err)
+	}
+
+	// Legacy SHA-256 / malformed verifier never acts as passwordless.
+	p := created.Party
+	p.PasswordHash = strings.Repeat("a", 64)
+	if err := repo.UpdateParty(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if !newSummary(p, created.Members).HasPassword {
+		t.Fatal("legacy verifier must report HasPassword=true")
+	}
+	if err := svc.AdmitSpectator(ctx, p.ID, ""); !errors.Is(err, ErrInvalidPassword) {
+		t.Fatalf("AdmitSpectator(legacy, empty) = %v, want ErrInvalidPassword", err)
+	}
+	charRepo.chars["third"] = corecharacter.Character{ID: "third", Name: "Hero3", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
+	if _, err := svc.JoinParty(ctx, p.ID, "third", ""); !errors.Is(err, ErrInvalidPassword) {
+		t.Fatalf("JoinParty(legacy, empty) = %v, want ErrInvalidPassword", err)
+	}
 }

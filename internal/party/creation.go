@@ -51,6 +51,10 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	if maxMembers < MinPartyMembers || maxMembers > MaxPartyMembers {
 		return PartyDetail{}, ErrInvalidMaxMembers
 	}
+	passHash, err := runhost.HashPassword(req.Password)
+	if err != nil {
+		return PartyDetail{}, err
+	}
 
 	var createdParty Party
 	var createdMember Member
@@ -67,7 +71,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		}
 	}()
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.runInTx(ctx, func(txCtx context.Context) error {
 		leaderChar, err := s.charRepo.FindByIDForUpdate(txCtx, leaderCharID)
 		if err != nil {
 			return err
@@ -131,7 +135,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 
 		now := s.now()
 		partyID := id.New()
-		passHash := runhost.HashPassword(req.Password)
 
 		chosenSeason := ""
 		if len(stage.Seasons) > 0 {

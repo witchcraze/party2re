@@ -2,8 +2,6 @@ package gvg
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -161,14 +159,6 @@ func NewService(
 	return s, nil
 }
 
-func hashPassword(pw string) string {
-	if pw == "" {
-		return ""
-	}
-	h := sha256.Sum256([]byte(pw))
-	return hex.EncodeToString(h[:])
-}
-
 func (s *Service) roomApplicant(ctx context.Context, charID string) (corecharacter.Character, guild.Guild, error) {
 	char, err := s.characters.FindByID(ctx, charID)
 	if errors.Is(err, corecharacter.ErrNotFound) {
@@ -254,6 +244,10 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 	if corecharacter.ValidateNeedJoin(req.NeedJoin, char) != nil {
 		return RoomDetail{}, ErrNeedJoinNotMet
 	}
+	passwordHash, err := hashPassword(req.Password)
+	if err != nil {
+		return RoomDetail{}, err
+	}
 
 	roomID := id.New()
 	now := time.Now().UTC()
@@ -268,7 +262,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		MaxMembers:        maxMembers,
 		TargetWins:        targetWins,
 		PrizePool:         InitialPrizeGP, // Leader seeds initial 2 GP
-		PasswordHash:      hashPassword(strings.TrimSpace(validation.StripLegacyText(req.Password))),
+		PasswordHash:      passwordHash,
 		NeedJoin:          req.NeedJoin,
 		Status:            StatusRecruiting,
 		Round:             0,
@@ -349,7 +343,7 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 		if len(detail.Members) >= detail.Room.MaxMembers {
 			return ErrRoomFull
 		}
-		if detail.Room.PasswordHash != "" && detail.Room.PasswordHash != hashPassword(strings.TrimSpace(validation.StripLegacyText(password))) {
+		if !passwordMatches(detail.Room.PasswordHash, password) {
 			return ErrInvalidPassword
 		}
 		if corecharacter.ValidateNeedJoin(detail.Room.NeedJoin, char) != nil {

@@ -2,12 +2,14 @@ package casino_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
 func newMockMemoryRoomRepo() *casino.MemoryRoomRepository {
@@ -589,5 +591,77 @@ func TestCasinoKickResultAndReplay(t *testing.T) {
 	}
 	if replay != (casino.KickResult{}) {
 		t.Fatalf("expected empty KickResult on replay, got %+v", replay)
+	}
+}
+
+func TestCasino_PasswordVerifierContract(t *testing.T) {
+	ctx := context.Background()
+	casinoRepo := newMockPrizeCasinoRepo()
+	roomRepo := casino.NewMemoryRoomRepository()
+	casinoRepo.accounts["leader"] = casino.Account{CharacterID: "leader", Coins: 500}
+	casinoRepo.accounts["joiner"] = casino.Account{CharacterID: "joiner", Coins: 500}
+
+	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Over-length password propagates ErrPasswordTooLong without creating room.
+	if _, err := svc.CreateRoom(ctx, "leader", casino.CreateRoomRequest{
+		Name: "LongPw", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Password: strings.Repeat("a", 73),
+	}); !errors.Is(err, coreplayer.ErrPasswordTooLong) {
+		t.Fatalf("CreateRoom(>72 bytes) = %v, want ErrPasswordTooLong", err)
+	}
+	if list, err := svc.ListRooms(ctx); err != nil || len(list) != 0 {
+		t.Fatalf("expected no room created on error, got %+v err=%v", list, err)
+	}
+
+	// Protected room keeps whitespace verbatim, stores bcrypt cost 12, and hides verifier in public JSON.
+	created, err := svc.CreateRoom(ctx, "leader", casino.CreateRoomRequest{
+		Name: "SecretCasino", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Password: " pw ", AllowSpectators: true,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom(protected): %v", err)
+	}
+	if !strings.HasPrefix(created.Room.PasswordHash, "$2a$12$") && !strings.HasPrefix(created.Room.PasswordHash, "$2b$12$") {
+		t.Fatalf("expected bcrypt cost 12 hash, got %q", created.Room.PasswordHash)
+	}
+	raw, err := json.Marshal(created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "password_hash") || strings.Contains(string(raw), created.Room.PasswordHash) {
+		t.Fatalf("public JSON exposed verifier: %s", raw)
+	}
+
+	for _, bad := range []string{"", "pw", "wrong", strings.Repeat("a", 73)} {
+		if _, err := svc.JoinRoom(ctx, created.Room.ID, "joiner", bad, 0); !errors.Is(err, casino.ErrInvalidPassword) {
+			t.Fatalf("JoinRoom(%q) = %v, want ErrInvalidPassword", bad, err)
+		}
+		if _, err := svc.SpectateRoom(ctx, created.Room.ID, "spectator", bad); !errors.Is(err, casino.ErrInvalidPassword) {
+			t.Fatalf("SpectateRoom(%q) = %v, want ErrInvalidPassword", bad, err)
+		}
+	}
+	if _, err := svc.SpectateRoom(ctx, created.Room.ID, "spectator", " pw "); err != nil {
+		t.Fatalf("SpectateRoom(exact spaced): %v", err)
+	}
+	if _, err := svc.JoinRoom(ctx, created.Room.ID, "joiner", " pw ", 0); err != nil {
+		t.Fatalf("JoinRoom(exact spaced): %v", err)
+	}
+
+	// Legacy SHA-256 and HasPassword=true with empty PasswordHash both fail closed.
+	for _, brokenHash := range []string{strings.Repeat("a", 64), ""} {
+		r := created.Room
+		r.HasPassword = true
+		r.PasswordHash = brokenHash
+		if err := roomRepo.UpdateRoom(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.JoinRoom(ctx, r.ID, "outsider", "", 0); !errors.Is(err, casino.ErrInvalidPassword) {
+			t.Fatalf("JoinRoom(broken hash=%q) = %v, want ErrInvalidPassword", brokenHash, err)
+		}
+		if _, err := svc.SpectateRoom(ctx, r.ID, "outsider-spec", ""); !errors.Is(err, casino.ErrInvalidPassword) {
+			t.Fatalf("SpectateRoom(broken hash=%q) = %v, want ErrInvalidPassword", brokenHash, err)
+		}
 	}
 }

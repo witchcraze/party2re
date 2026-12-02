@@ -16,6 +16,7 @@ const bcryptCost = 12
 var (
 	ErrInvalidPlayer            = errors.New("player is invalid")
 	ErrInvalidPassword          = errors.New("password is invalid")
+	ErrPasswordTooLong          = errors.New("password exceeds maximum length")
 	ErrInvalidSession           = errors.New("session is invalid")
 	ErrAuthentication           = errors.New("authentication failed")
 	ErrPlayerBanned             = errors.New("player account is banned")
@@ -49,7 +50,7 @@ func New(username, password string, now time.Time) (Player, error) {
 	if password == "" {
 		return Player{}, ErrInvalidPassword
 	}
-	hash, err := hashPassword(password)
+	hash, err := HashPassword(password)
 	if err != nil {
 		return Player{}, err
 	}
@@ -81,8 +82,8 @@ func (p Player) Authenticate(password string) bool {
 	if password == "" || p.PasswordHash == "" {
 		return false
 	}
-	hash, err := verifyPassword(password, p.PasswordHash)
-	return err == nil && hash
+	ok, err := VerifyPassword(password, p.PasswordHash)
+	return err == nil && ok
 }
 
 func NewSession(playerID string, now time.Time, duration time.Duration) (Session, error) {
@@ -101,15 +102,27 @@ func (s Session) Active(now time.Time) bool {
 	return s.ID != "" && s.PlayerID != "" && s.RevokedAt == nil && now.Before(s.ExpiresAt)
 }
 
-func hashPassword(password string) (string, error) {
+// HashPassword hashes a non-empty password using bcrypt at production cost.
+func HashPassword(password string) (string, error) {
+	if password == "" {
+		return "", ErrInvalidPassword
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
+	if errors.Is(err, bcrypt.ErrPasswordTooLong) {
+		return "", ErrPasswordTooLong
+	}
 	if err != nil {
 		return "", fmt.Errorf("hash password: %w", err)
 	}
 	return string(hash), nil
 }
 
-func verifyPassword(password, encoded string) (bool, error) {
+// VerifyPassword reports whether password matches the bcrypt hash in encoded.
+// Over-length passwords return (false, nil); malformed or legacy hashes return (false, ErrAuthentication).
+func VerifyPassword(password, encoded string) (bool, error) {
+	if password == "" || encoded == "" || len(password) > 72 {
+		return false, nil
+	}
 	err := bcrypt.CompareHashAndPassword([]byte(encoded), []byte(password))
 	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
 		return false, nil
