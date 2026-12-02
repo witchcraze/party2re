@@ -1,0 +1,87 @@
+package party
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+)
+
+type fakeDungeonStages struct {
+	gate  error
+	calls []string
+}
+
+func (f *fakeDungeonStages) DungeonStageName(id string) (string, error) {
+	if id != "native-map-3" {
+		return "", ErrStageNotFound
+	}
+	return "幻影の迷宮", nil
+}
+
+func (f *fakeDungeonStages) AdmitDungeonLeader(id string, c corecharacter.Character) (string, error) {
+	f.calls = append(f.calls, id+"/"+c.ID)
+	if f.gate != nil {
+		return "", f.gate
+	}
+	return f.DungeonStageName(id)
+}
+
+// The ＠ダンジョン form chooses the map, cap and join condition; only the
+// creator passes the map gate (quest.cgi:532–541 vs add_member), and only a
+// Dungeon start takes the roster.
+func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
+	stages := &fakeDungeonStages{}
+	svc, repo, chars, _ := setupTestService(t, WithDungeonStages(stages))
+	for _, id := range []string{"lead", "ally", "third"} {
+		chars.chars[id] = corecharacter.Character{ID: id, Name: id, Stats: corecharacter.Stats{HP: 10, MaxHP: 200}}
+	}
+	ctx := context.Background()
+	if _, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-99", Speed: 3}); !errors.Is(err, ErrStageNotFound) {
+		t.Fatalf("unknown map: %v", err)
+	}
+	stages.gate = errStageGate
+	if _, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3}); !errors.Is(err, errStageGate) || len(repo.parties) != 0 {
+		t.Fatalf("creator gate: %v %v", err, repo.parties)
+	}
+	stages.gate = nil
+	detail, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3, MaxMembers: 2, NeedJoin: "hp_100_o", Mode: "hard"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := detail.Party
+	if p.Kind != KindDungeon || p.StageID != "native-map-3" || p.MaxMembers != 2 || p.NeedJoin != "hp_100_o" || p.Mode != "" || p.Season != "" {
+		t.Fatalf("lobby = %+v", p)
+	}
+	if summary, err := svc.GetPartySummary(ctx, p.ID); err != nil || summary.Kind != KindDungeon || summary.StageName != "幻影の迷宮" {
+		t.Fatalf("summary = %+v, %v", summary, err)
+	}
+	stages.gate = errStageGate // a joiner is never gated by the map
+	if _, err := svc.JoinParty(ctx, p.ID, "ally", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinParty(ctx, p.ID, "third", ""); !errors.Is(err, ErrPartyFull) {
+		t.Fatalf("cap: %v", err)
+	}
+	if len(stages.calls) != 2 {
+		t.Fatalf("gate calls = %v, want the creator's two attempts", stages.calls)
+	}
+	called := false
+	for _, kind := range []string{"", KindChallenge} {
+		if err := svc.WithLobbyRoster(ctx, kind, "lead", p.ID, func(context.Context, Party, []Member) error { called = true; return nil }); !errors.Is(err, ErrLobbyKind) || called {
+			t.Fatalf("%q start of a Dungeon lobby: %v called=%v", kind, err, called)
+		}
+	}
+	if err := svc.WithLobbyRoster(ctx, KindDungeon, "lead", p.ID, func(context.Context, Party, []Member) error { called = true; return nil }); err != nil || !called {
+		t.Fatalf("Dungeon roster: %v called=%v", err, called)
+	}
+}
+
+func TestDungeonLobbyNeedsTheMapCatalog(t *testing.T) {
+	svc, _, chars, _ := setupTestService(t)
+	chars.chars["lead"] = corecharacter.Character{ID: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
+	if _, err := svc.CreateParty(context.Background(), "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3}); !errors.Is(err, ErrStageNotFound) {
+		t.Fatalf("without catalog: %v", err)
+	}
+}

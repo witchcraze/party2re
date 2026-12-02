@@ -7,6 +7,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/challenge"
+	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -29,13 +30,15 @@ func WithParty(p PartyService) Option {
 		h.parties = p
 		partyCreateCommand(p)(h)
 		challengeCreateCommand(p)(h)
+		dungeonCreateCommand(p)(h)
 		partyJoinCommand(p)(h)
 		partyLeaveCommand(p)(h)
 		partyKickCommand(p)(h)
 	}
 }
 
-// ＠パーティー form fields (quest.cgi:347–358).
+// ＠パーティー form fields (quest.cgi:347–358); ＠ダンジョン has the same fields
+// (quest.cgi:365–377) with the Dungeon map as stage_id.
 type partyCreateParams struct {
 	Name            string `json:"name"`
 	StageID         string `json:"stage_id"`
@@ -105,6 +108,25 @@ func challengeCreateCommand(service PartyService) Option {
 			Name: p.Name, Kind: party.KindChallenge, StageID: p.StageID, Speed: p.Speed, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
 	}, challengeCreateRejection)
+}
+
+func dungeonCreateCommand(service PartyService) Option {
+	if service == nil {
+		return withActionCommand[partyCreateParams]("dungeon_create", nil, nil)
+	}
+	return withActionCommand("dungeon_create", func(ctx context.Context, actor string, p partyCreateParams) (any, error) {
+		return service.CreateParty(ctx, actor, party.CreatePartyRequest{
+			Name: p.Name, Kind: party.KindDungeon, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
+		})
+	}, dungeonCreateRejection)
+}
+
+// dungeonCreateRejection words the map gate as the form does (quest.cgi:536–541).
+func dungeonCreateRejection(err error) (int, ErrorDetail) {
+	if errors.Is(err, dungeon.ErrDungeonNotFound) || errors.Is(err, dungeon.ErrJobLevelRequired) {
+		return dungeonRunRejection(err)
+	}
+	return partyLobbyRejection(err)
 }
 
 // challengeCreateRejection words the stocked level-up as a challenge (quest.cgi:713).

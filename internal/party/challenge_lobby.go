@@ -42,6 +42,13 @@ func (s *Service) findChallengeStage(id string) (ChallengeStage, error) {
 
 // stageName is the listed stage name of a lobby of kind.
 func (s *Service) stageName(kind, id string) string {
+	if kind == KindDungeon {
+		name, err := s.dungeonStageName(id)
+		if err != nil {
+			return ""
+		}
+		return name
+	}
 	if kind == KindChallenge {
 		st, err := s.findChallengeStage(id)
 		if err != nil {

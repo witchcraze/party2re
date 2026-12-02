@@ -13,16 +13,11 @@ import (
 func TestRosterConsent(t *testing.T) {
 	for _, tc := range []struct {
 		name, actor, partyID string
-		claimed              []string
 		want                 error
 	}{
-		{"stored roster", "leader", "p", nil, nil},
-		{"explicit stored roster", "leader", "p", []string{"member", "leader"}, nil},
-		{"fake party", "leader", "fake", nil, ErrNotFound},
-		{"nonleader", "member", "p", nil, ErrNotPartyLeader},
-		{"unrelated", "leader", "p", []string{"leader", "outsider"}, ErrCharacterNotInParty},
-		{"duplicate", "leader", "p", []string{"leader", "leader"}, ErrCharacterNotInParty},
-		{"subset", "leader", "p", []string{"leader"}, ErrCharacterNotInParty},
+		{"stored roster", "leader", "p", nil},
+		{"fake party", "leader", "fake", ErrNotFound},
+		{"nonleader", "member", "p", ErrNotPartyLeader},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			svc, repo, _, _ := setupTestService(t)
@@ -32,16 +27,13 @@ func TestRosterConsent(t *testing.T) {
 				"member": {PartyID: "p", CharacterID: "member"},
 			}
 			called := false
-			err := svc.WithRoster(context.Background(), tc.actor, tc.partyID, tc.claimed, func(ctx context.Context, partyID string, ids []string) error {
+			err := svc.WithLobbyRoster(context.Background(), "", tc.actor, tc.partyID, func(ctx context.Context, p Party, members []Member) error {
 				called = true
-				if partyID != "p" || len(ids) != 2 || ids[0] != "leader" || ids[1] != "member" {
-					t.Fatalf("unexpected roster %s %v", partyID, ids)
+				if p.ID != "p" || len(members) != 2 || members[0].CharacterID != "leader" || members[1].CharacterID != "member" {
+					t.Fatalf("unexpected roster %s %v", p.ID, members)
 				}
 				if !isPartyAdventureLocked(ctx, "p") {
 					t.Fatal("handoff not locked")
-				}
-				if _, err := svc.KickMember(context.Background(), "p", "leader", "member"); !errors.Is(err, ErrPartyNotRecruiting) {
-					t.Fatal(err)
 				}
 				return nil
 			})
@@ -67,7 +59,7 @@ func TestRosterRejectsCorruptMembership(t *testing.T) {
 		svc, repo, _, _ := setupTestService(t)
 		repo.parties["p"] = Party{ID: "p", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		svc.repo = corruptRoster{Repository: repo, members: members}
-		err := svc.WithRoster(context.Background(), "leader", "p", nil, func(context.Context, string, []string) error { t.Fatal("corrupt roster reached start"); return nil })
+		err := svc.WithLobbyRoster(context.Background(), "", "leader", "p", func(context.Context, Party, []Member) error { t.Fatal("corrupt roster reached start"); return nil })
 		if !errors.Is(err, ErrCharacterNotInParty) {
 			t.Fatalf("corrupt roster accepted: %v", err)
 		}

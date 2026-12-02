@@ -2,52 +2,10 @@ package http
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/witchcraze/party2re/internal/battle"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
 )
-
-type dungeonStepResultResponse struct {
-	dungeon.ExpeditionStepResult
-	BattleResult *battleResultResponse `json:"battle_result,omitempty"`
-	Message      string                `json:"message"`
-}
-
-func toDungeonStepResult(result dungeon.ExpeditionStepResult) dungeonStepResultResponse {
-	response := dungeonStepResultResponse{ExpeditionStepResult: result}
-	if result.BattleResult != nil {
-		value := toBattleResult(*result.BattleResult)
-		response.BattleResult = &value
-	}
-	switch {
-	case result.EventType == dungeon.EventEscape:
-		response.Message = "探索を中断し、戦利品を持って無事に脱出した！"
-	case len(result.Monsters) > 0:
-		names := make([]string, len(result.Monsters))
-		for i, m := range result.Monsters {
-			names[i] = m.Name
-		}
-		name := strings.Join(names, "、")
-		switch result.CombatOutcome {
-		case corebattle.OutcomeWin:
-			response.Message = fmt.Sprintf("%s との戦闘に勝利した！ (EXP: +%d, G: +%d)", name, result.ExpEarned, result.GoldFound)
-		case corebattle.OutcomeDefeat:
-			response.Message = fmt.Sprintf("%s との戦いに敗れ、全滅してしまった…", name)
-		case corebattle.OutcomeDraw:
-			response.Message = fmt.Sprintf("%s との戦いは時間切れで決着がつかなかった… (引き分け)", name)
-		}
-	case result.EventType == dungeon.EventWipeout:
-		response.Message = "探索に失敗した…"
-	case result.EventType == dungeon.EventMineEmpty:
-		response.Message = "目ぼしいものは掘り出せなかった…"
-	case result.EventType == dungeon.EventMineDepleted:
-		response.Message = "もう掘り出せるものがなさそうだ…"
-	}
-	return response
-}
 
 type gvgRoundResponse struct {
 	gvg.RoundResolution

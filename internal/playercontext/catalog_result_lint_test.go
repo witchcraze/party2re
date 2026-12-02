@@ -13,8 +13,7 @@ import (
 // in the executeCharacterAction 200 description. It may only shrink: new
 // commands ship with a CharacterActionSuccess result condition.
 var resultPending = []string{
-	"adventure_start", "challenge_create", "challenge_party_start", "challenge_start", "dungeon_escape", "dungeon_fight",
-	"dungeon_mine", "dungeon_move", "gvg_advance", "gvg_leave", "gvg_start", "party_create",
+	"adventure_start", "challenge_create", "challenge_party_start", "challenge_start", "gvg_advance", "gvg_leave", "gvg_start", "party_create",
 	"party_join", "party_kick", "party_leave", "party_start", "pvp_invite", "pvp_kick",
 	"pvp_leave", "pvp_start", "pvp_team", "run_chest", "run_exit", "run_operation",
 	"run_recover",

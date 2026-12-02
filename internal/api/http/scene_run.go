@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/challenge"
+	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -32,6 +33,8 @@ type RunSceneData struct {
 	Operations []RunOperationView   `json:"operations"`
 	Recipient  RunRecipientResponse `json:"recipient"`
 	PvP        *PvPMatchView        `json:"pvp,omitempty"`
+	// Dungeon is the actor's room view: its own ちず, the floor and the round limit.
+	Dungeon *dungeon.RoomObservation `json:"dungeon,omitempty"`
 
 	challengeStageName string
 	sealingRoomName    string
@@ -123,6 +126,8 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		data.challengeStageName = room.StageName
 	case boss.RoomObservation:
 		data.sealingRoomName = room.Name
+	case dungeon.RoomObservation:
+		data.Dungeon = &room
 	}
 	for _, a := range obs.Actors {
 		data.Actors = append(data.Actors, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})

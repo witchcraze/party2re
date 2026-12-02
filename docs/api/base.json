@@ -4006,6 +4006,152 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "dungeon_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                    },
+                    "stage_id": {
+                      "type": "string",
+                      "description": "Dungeon map ID from the quest scene's dungeon_stages; the creator must meet its leader job level."
+                    },
+                    "speed": {
+                      "type": "integer",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "description": "Per-actor action interval in seconds."
+                    },
+                    "max_members": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4
+                    },
+                    "need_join": {
+                      "type": "string",
+                      "enum": [
+                        "joblv_3_u",
+                        "joblv_3_o",
+                        "joblv_10_o",
+                        "hp_100_u",
+                        "hp_100_o",
+                        "hp_200_u",
+                        "hp_200_o",
+                        "hp_300_u",
+                        "hp_300_o",
+                        "hp_400_u",
+                        "hp_400_o"
+                      ],
+                      "description": "Join condition (quest.cgi 参加条件); omit for none."
+                    },
+                    "password": {
+                      "type": "string",
+                      "description": "合言葉; omit for none."
+                    },
+                    "allow_spectators": {
+                      "type": "boolean",
+                      "default": true,
+                      "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "stage_id",
+                    "speed",
+                    "max_members"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "dungeon_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                    },
+                    "stage_id": {
+                      "type": "string",
+                      "description": "Dungeon map ID from the quest scene's dungeon_stages."
+                    },
+                    "speed": {
+                      "type": "integer",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "description": "Per-actor action interval in seconds."
+                    },
+                    "command_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                    },
+                    "allow_spectators": {
+                      "type": "boolean",
+                      "default": true,
+                      "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed."
+                    },
+                    "password": {
+                      "type": "string",
+                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "stage_id",
+                    "speed",
+                    "command_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "party_join"
                 }
               },
@@ -4942,6 +5088,39 @@
               "properties": {
                 "action": {
                   "const": "challenge_party_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "party_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "party_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "dungeon_party_start"
                 }
               },
               "required": [
@@ -9345,6 +9524,69 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "dungeon_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PartyLobby"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "dungeon_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "dungeon_party_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only."
@@ -10752,9 +10994,6 @@
           },
           "casino": {
             "$ref": "#/components/schemas/CasinoRoomSceneData"
-          },
-          "dungeon": {
-            "$ref": "#/components/schemas/DungeonExpeditionObservation"
           },
           "run": {
             "$ref": "#/components/schemas/RunSceneData"
@@ -14315,243 +14554,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "DungeonStepResponse": {
-        "properties": {
-          "result": {
-            "$ref": "#/components/schemas/DungeonExpeditionStepResult"
-          }
-        },
-        "required": [
-          "result"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "DungeonExpeditionStepResult": {
-        "properties": {
-          "battle_result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BattleResult"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "damage_taken": {
-            "type": "integer"
-          },
-          "event_type": {
-            "type": "string"
-          },
-          "exp_earned": {
-            "type": "integer"
-          },
-          "expedition": {
-            "$ref": "#/components/schemas/DungeonActiveExpedition"
-          },
-          "gold_found": {
-            "type": "integer"
-          },
-          "is_finished": {
-            "type": "boolean"
-          },
-          "member_damages": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "combat_outcome": {
-            "type": "string",
-            "enum": [
-              "win",
-              "defeat",
-              "draw"
-            ]
-          },
-          "monsters": {
-            "type": "array",
-            "description": "Spawned group sources in spawn order; ordinary members carry their A..H name suffix.",
-            "items": {
-              "$ref": "#/components/schemas/DungeonMonster"
-            }
-          }
-        },
-        "required": [
-          "expedition",
-          "event_type",
-          "message",
-          "is_finished"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "DungeonActiveExpedition": {
-        "properties": {
-          "accumulated_exp": {
-            "type": "integer",
-            "description": "Defeat EXP the leader has earned in this run, whether credited or still in stock."
-          },
-          "accumulated_gold": {
-            "type": "integer",
-            "description": "Defeat gold the leader has earned in this run, whether credited or still in stock."
-          },
-          "character_id": {
-            "type": "string"
-          },
-          "consumed_events": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "current_hp": {
-            "type": "integer"
-          },
-          "dungeon_id": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "members": {
-            "items": {
-              "$ref": "#/components/schemas/DungeonExpeditionMember"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "party_id": {
-            "type": "string"
-          },
-          "party_name": {
-            "type": "string"
-          },
-          "pos_x": {
-            "type": "integer"
-          },
-          "pos_y": {
-            "type": "integer"
-          },
-          "started_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "round": {
-            "type": "integer",
-            "description": "Current shared round; it carries over floor changes."
-          },
-          "round_limit": {
-            "type": "integer",
-            "description": "The current floor's round limit; a pitfall can leave round above it."
-          },
-          "updated_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "revision": {
-            "type": "integer",
-            "description": "Revision used by the service for atomic step validation."
-          },
-          "encounter": {
-            "$ref": "#/components/schemas/DungeonActiveEncounter"
-          }
-        },
-        "required": [
-          "id",
-          "character_id",
-          "dungeon_id",
-          "pos_x",
-          "pos_y",
-          "current_hp",
-          "round",
-          "round_limit",
-          "accumulated_exp",
-          "accumulated_gold",
-          "status",
-          "started_at",
-          "updated_at"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "DungeonExpeditionMember": {
-        "properties": {
-          "accumulated_exp": {
-            "type": "integer",
-            "description": "Stock: defeat EXP awaiting this member's next action while alive, or Escape."
-          },
-          "accumulated_gold": {
-            "type": "integer",
-            "description": "Stock: defeat gold awaiting this member's next action while alive, or Escape."
-          },
-          "accumulated_crystals": {
-            "type": "integer",
-            "description": "Stock: defeat crystals awaiting this member's next action while alive, or Escape."
-          },
-          "character_id": {
-            "type": "string"
-          },
-          "current_hp": {
-            "type": "integer"
-          },
-          "current_mp": {
-            "type": "integer"
-          },
-          "item_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "job_id": {
-            "type": "string"
-          },
-          "level": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "character_id",
-          "name",
-          "job_id",
-          "level",
-          "current_hp",
-          "max_hp",
-          "current_mp",
-          "max_mp"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
       "DungeonMapView": {
         "properties": {
           "bonus_reason": {
@@ -14589,25 +14591,6 @@
           "tiles",
           "formatted",
           "scouting_bonus_active"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "StartDungeonResponse": {
-        "properties": {
-          "expedition": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DungeonActiveExpedition"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "expedition"
         ],
         "type": "object",
         "additionalProperties": false
@@ -16280,124 +16263,6 @@
           "paths"
         ]
       },
-      "DungeonActiveEncounter": {
-        "type": "object",
-        "description": "Pending enemy group and destination, retained across unresolved battles. monsters[i] is the rolled source of enemies[i]; defeated members stay until victory, and the encounter blocks movement while any enemy lives. A treasure encounter has null monsters and enemies and one chest per generated chest; it blocks movement until every chest is opened.",
-        "properties": {
-          "monsters": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "minItems": 1,
-            "maxItems": 8,
-            "items": {
-              "$ref": "#/components/schemas/DungeonMonster"
-            }
-          },
-          "enemies": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "minItems": 1,
-            "maxItems": 8,
-            "items": {
-              "type": "object",
-              "description": "Shared battle participant; field names follow corebattle.Participant.",
-              "properties": {
-                "ID": {
-                  "type": "string"
-                },
-                "HP": {
-                  "type": "integer"
-                },
-                "MP": {
-                  "type": "integer"
-                },
-                "MaxHP": {
-                  "type": "integer"
-                },
-                "MaxMP": {
-                  "type": "integer"
-                },
-                "Status": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "ID",
-                "HP",
-                "MP"
-              ],
-              "additionalProperties": true
-            }
-          },
-          "event_type": {
-            "type": "string",
-            "enum": [
-              "battle",
-              "boss",
-              "treasure"
-            ]
-          },
-          "chests": {
-            "type": "array",
-            "description": "Native pending treasure chests; contents and inspection are not modeled yet.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "opened": {
-                  "type": "boolean"
-                }
-              }
-            }
-          },
-          "x": {
-            "type": "integer"
-          },
-          "y": {
-            "type": "integer"
-          },
-          "statuses": {
-            "type": "object",
-            "description": "Encounter-only participant statuses; an empty string represents a cleared ailment.",
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "cmp": {
-            "type": "object",
-            "description": "Remaining per-participant CMP, including explicit zero.",
-            "additionalProperties": {
-              "type": "integer"
-            }
-          },
-          "field": {
-            "type": "object",
-            "description": "Remaining elemental field and anti-field duration between battle batches.",
-            "properties": {
-              "element": {
-                "type": "string"
-              },
-              "remaining_turn": {
-                "type": "integer"
-              },
-              "anti_field_turn": {
-                "type": "integer"
-              }
-            }
-          }
-        },
-        "required": [
-          "monster",
-          "enemies",
-          "event_type",
-          "x",
-          "y"
-        ]
-      },
       "ChapelSceneData": {
         "type": "object",
         "additionalProperties": false,
@@ -16419,139 +16284,6 @@
           "blessing",
           "status"
         ]
-      },
-      "DungeonContinuationControls": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "can_move": {
-            "type": "boolean"
-          },
-          "can_fight": {
-            "type": "boolean"
-          },
-          "can_escape": {
-            "type": "boolean"
-          },
-          "can_mine": {
-            "type": "boolean",
-            "description": "Mining is available at an active map16 site; depletion is never disclosed."
-          }
-        },
-        "required": [
-          "can_move",
-          "can_fight",
-          "can_escape",
-          "can_mine"
-        ]
-      },
-      "DungeonExpeditionObservation": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "leader_id": {
-            "type": "string"
-          },
-          "party_id": {
-            "type": "string"
-          },
-          "dungeon_id": {
-            "type": "string"
-          },
-          "revision": {
-            "type": "integer"
-          },
-          "round": {
-            "type": "integer",
-            "description": "Current shared round (1 after start)."
-          },
-          "round_limit": {
-            "type": "integer",
-            "description": "The current floor's limit; movement rejects once round reaches it, and a pitfall can leave round above it."
-          },
-          "floor": {
-            "type": "integer",
-            "description": "Floor number of the current layout (1 on single-floor or entry layouts; branches and deeper floors increment from 1)."
-          },
-          "floor_name": {
-            "type": "string",
-            "description": "Display title of the current floor (legacy $d_name, defaulting to the dungeon name)."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "exploring",
-              "escaped",
-              "wiped_out"
-            ]
-          },
-          "map": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DungeonMapView"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "directions": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "north",
-                "south",
-                "east",
-                "west"
-              ]
-            }
-          },
-          "controls": {
-            "$ref": "#/components/schemas/DungeonContinuationControls"
-          },
-          "channel_target": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Map13 main floor only: the channel combination the altar last disclosed, shared by every member. Absent before any disclosure; a later reroll's target stays hidden.",
-            "properties": {
-              "channels": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "blue",
-                    "yellow",
-                    "red",
-                    "white"
-                  ]
-                }
-              },
-              "rerolled_since": {
-                "type": "boolean",
-                "description": "A reroll changed the target after this disclosure."
-              }
-            },
-            "required": [
-              "channels",
-              "rerolled_since"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "leader_id",
-          "dungeon_id",
-          "revision",
-          "status",
-          "map",
-          "directions",
-          "controls"
-        ],
-        "description": "Owned single-run projection. Actor-only scouting; member roles have no leader controls. Terminal buffers have a null map and settlement retry eligibility. All four directions are listed while movement is allowed (walls reject on use), so hidden passages stay undisclosed. No private roster inventory, layout identity, event flags or provisional rewards."
       },
       "BlackMarketSacrificeCandidate": {
         "type": "object",
@@ -18889,6 +18621,52 @@
           },
           "recipient": {
             "$ref": "#/components/schemas/RunRecipient"
+          },
+          "dungeon": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "A Dungeon room's view for the actor: its own ちず (map) and the shared channel target.",
+            "properties": {
+              "dungeon_id": {
+                "type": "string"
+              },
+              "round": {
+                "type": "integer"
+              },
+              "round_limit": {
+                "type": "integer"
+              },
+              "floor": {
+                "type": "integer"
+              },
+              "floor_name": {
+                "type": "string"
+              },
+              "map": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true,
+                "properties": {
+                  "radius": {
+                    "type": "integer"
+                  },
+                  "tiles": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "formatted": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         },
         "required": [
@@ -19075,6 +18853,13 @@
           },
           "page": {
             "$ref": "#/components/schemas/ScenePage"
+          },
+          "dungeon_stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestStage"
+            },
+            "description": "Maps the ＠ダンジョン form offers (job level 1 and up): those whose leader job level the actor meets; dungeon_create and dungeon_start apply the map's gate."
           }
         },
         "required": [
@@ -19086,7 +18871,8 @@
           "sealing_rooms",
           "arenas",
           "guild_battles",
-          "page"
+          "page",
+          "dungeon_stages"
         ],
         "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress normal runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one."
       },
@@ -19534,6 +19320,162 @@
         },
         "required": [
           "room_id"
+        ]
+      },
+      "RunReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The actor's committed run command receipt; it never carries other members' ledgers.",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The run version after the command; the next run command takes it as version."
+          },
+          "round": {
+            "type": "integer"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "box": {
+            "$ref": "#/components/schemas/RunBoxView"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/RunRecipient"
+          },
+          "inspections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "target_id": {
+                  "type": "string"
+                },
+                "target_name": {
+                  "type": "string"
+                }
+              },
+              "description": "An inspection this command revealed to the actor."
+            }
+          },
+          "monster_tames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "monster_id": {
+                  "type": "string"
+                },
+                "monster_name": {
+                  "type": "string"
+                },
+                "success": {
+                  "type": "boolean"
+                },
+                "box_full": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "run_id",
+          "command_id",
+          "version",
+          "round",
+          "disposition",
+          "recipient",
+          "inspections",
+          "monster_tames"
+        ]
+      },
+      "PartyLobby": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The created waiting room and its roster, leader first.",
+        "properties": {
+          "party": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "leader_character_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "stage_id": {
+                "type": "string"
+              },
+              "speed": {
+                "type": "integer"
+              },
+              "max_members": {
+                "type": "integer"
+              },
+              "need_join": {
+                "type": "string"
+              },
+              "allow_spectators": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "character_id": {
+                  "type": "string"
+                },
+                "character_name": {
+                  "type": "string"
+                },
+                "job_id": {
+                  "type": "string"
+                },
+                "level": {
+                  "type": "integer"
+                },
+                "hp": {
+                  "type": "integer"
+                },
+                "max_hp": {
+                  "type": "integer"
+                },
+                "is_leader": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "party",
+          "members"
         ]
       }
     },

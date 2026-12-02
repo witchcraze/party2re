@@ -120,9 +120,6 @@ func wireHooks(
 		}
 		if misc.chapel != nil {
 			cmbt.battle.SetBlessingProvider(chapelBlessingAdapter{misc.chapel})
-			if cmbt.dungeon != nil {
-				cmbt.dungeon.SetBlessingProvider(chapelBlessingAdapter{misc.chapel})
-			}
 		}
 		if misc.collection != nil {
 			cmbt.battle.SetMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: misc.collection})
@@ -149,6 +146,9 @@ func wireHooks(
 		}
 		if cmbt.pvpRuns != nil {
 			cmbt.pvpRuns.SetExitEffects(misc.tavern.ResetFullness)
+		}
+		if cmbt.dungeon != nil {
+			cmbt.dungeon.SetExitEffects(misc.tavern.ResetFullness)
 		}
 		if cmbt.party != nil {
 			cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})
@@ -183,6 +183,9 @@ func wireHooks(
 		}
 		if cmbt.challenge != nil {
 			cmbt.challenge.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
+		}
+		if cmbt.dungeon != nil {
+			cmbt.dungeon.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
 		}
 	}
 	if econ.alchemy != nil {

@@ -5,17 +5,15 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
 // ActivitySceneData retains owned facts and authorized feature projections;
 // private game facts remain masked by the owning service.
 type ActivitySceneData struct {
-	Activities []playercontext.Activity       `json:"activities"`
-	Casino     *CasinoRoomSceneData           `json:"casino,omitempty"`
-	Dungeon    *dungeon.ExpeditionObservation `json:"dungeon,omitempty"`
-	Run        *RunSceneData                  `json:"run,omitempty"`
+	Activities []playercontext.Activity `json:"activities"`
+	Casino     *CasinoRoomSceneData     `json:"casino,omitempty"`
+	Run        *RunSceneData            `json:"run,omitempty"`
 }
 
 var activitySceneTitles = map[string]string{
@@ -25,7 +23,6 @@ var activitySceneTitles = map[string]string{
 	"adventure":         "冒険",
 	"pvp":               "対戦部屋",
 	"gvg":               "ギルド戦",
-	"dungeon":           "ダンジョン探索",
 	"challenge":         "試練",
 	"casino":            "カジノ",
 	"activity_conflict": "活動の状態を確認してください",
@@ -42,9 +39,10 @@ func activitySceneTitle(kind string, data ActivitySceneData) string {
 		if name := data.Run.sealingRoomName; name != "" {
 			return name
 		}
-	}
-	if kind == "dungeon" && data.Dungeon != nil && data.Dungeon.FloorName != "" {
-		return data.Dungeon.FloorName
+		// get_header_data's title (vs_dungeon.cgi:30–35).
+		if d := data.Run.Dungeon; d != nil && d.FloorName != "" {
+			return fmt.Sprintf("%s 限界ターン %d/%d", d.FloorName, d.Round, d.RoundLimit)
+		}
 	}
 	return activitySceneTitles[kind]
 }
@@ -60,8 +58,6 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		switch facts[i].Kind {
 		case "casino":
 			data.Casino, err = h.casinoActivityData(ctx, result, facts[i])
-		case "dungeon":
-			data.Dungeon, err = h.dungeonActivityData(ctx, result, facts[i])
 		case "adventure":
 			data.Run, err = h.runActivityData(ctx, result)
 		}

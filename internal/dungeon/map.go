@@ -1,7 +1,6 @@
 package dungeon
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -29,61 +28,6 @@ func isScoutingJob(jobID string) bool {
 // hasScopeGoggles: item 197 in the tool hand; the inventory is the three hands.
 func hasScopeGoggles(itemIDs []string) bool {
 	return slices.Contains(itemIDs, "item-197")
-}
-
-// viewMap projects one owned snapshot; bonuses belong to the viewing actor.
-func (s *Service) viewMap(ctx context.Context, characterID string, exp *ActiveExpedition, floor Floor) (MapView, error) {
-	hasScoutJob := false
-	scoutReason := ""
-	hasGoggles := false
-	goggleReason := ""
-	actorFound := false
-	needsInventory := true
-
-	// Saved inventory belongs to this run; another member cannot lend visibility.
-	for _, m := range exp.Members {
-		if m.CharacterID != characterID {
-			continue
-		}
-		actorFound = true
-		hasScoutJob = isScoutingJob(m.JobID)
-		hasGoggles = hasScopeGoggles(m.ItemIDs)
-		needsInventory = !m.HasInventorySnapshot()
-		scoutReason = "Scouting Job (" + m.JobID + "): " + m.Name
-		goggleReason = "Item 197 (Scope Goggles): " + m.Name
-	}
-	if len(exp.Members) > 0 && !actorFound {
-		return MapView{}, ErrExpeditionStateChanged
-	}
-
-	// Older solo buffers have no roster; their required sources must still succeed.
-	if len(exp.Members) == 0 {
-		char, err := s.characterRepo.FindByID(ctx, characterID)
-		if err != nil {
-			return MapView{}, err
-		}
-		hasScoutJob = isScoutingJob(char.JobID)
-		scoutReason = "Scouting Job (" + char.JobID + "): " + char.Name
-		goggleReason = "Item 197 (Scope Goggles): " + char.Name
-	}
-	// Empty item_ids also encodes older runs whose inventory was never read.
-	if needsInventory {
-		if s.invRepo == nil {
-			return MapView{}, fmt.Errorf("dungeon inventory reader not configured")
-		}
-		inv, err := s.invRepo.FindByCharacterID(ctx, characterID)
-		if err != nil {
-			return MapView{}, err
-		}
-		for _, it := range inv.Items {
-			if it.Quantity > 0 && hasScopeGoggles([]string{it.DefinitionID}) {
-				hasGoggles = true
-				break
-			}
-		}
-	}
-
-	return projectMap(exp, floor, mapBonus{scout: hasScoutJob, goggles: hasGoggles, scoutReason: scoutReason, goggleReason: goggleReason})
 }
 
 // mapBonus is one viewer's @ちず radius sources and their display reasons.

@@ -26,7 +26,7 @@ start as leader, and a start the listing would hide is rejected.
 
 ## Retired synthetic catalog
 
-**Decision (#1958).** The synthetic `dungeon-01`–`dungeon-03` catalog had no legacy counterpart and was removed, together with its per-character record table. `dungeon_expedition_history` keeps old catalog rows because it is the settlement claim; history reads never resolve `dungeon_id` against the catalog.
+**Decision (#1958).** The synthetic `dungeon-01`–`dungeon-03` catalog had no legacy counterpart and was removed, together with its per-character record table.
 
 ## Native map contract
 

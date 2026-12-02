@@ -17,7 +17,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -94,9 +93,7 @@ func depotSceneRouter(t *testing.T, options ...func(*playercontext.Service)) (*d
 	for _, option := range options {
 		option(pc)
 	}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithPlayerContext(pc), WithDungeon(&dungeonSceneFixture{observeExpeditionFn: func(context.Context, string) (*dungeon.ExpeditionObservation, error) {
-		return &dungeon.ExpeditionObservation{ID: "active", LeaderID: "leader", Status: "in_progress", Directions: []dungeon.Direction{}}, nil
-	}}), func(h *Handler) { h.homes = f.gatewayFixture })
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +237,7 @@ func TestDepotSceneNavigationRefreshFailureAndGETRecovery(t *testing.T) {
 }
 
 func TestDepotSceneActualActivitySkipsDepotReads(t *testing.T) {
-	for _, kind := range []string{"sleep", "work", "party", "dungeon", "conflict"} {
+	for _, kind := range []string{"sleep", "work", "party", "gvg", "conflict"} {
 		t.Run(kind, func(t *testing.T) {
 			activities := []playercontext.Activity{}
 			f, store, router := depotSceneRouter(t, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return activities, nil }))
@@ -252,10 +249,10 @@ func TestDepotSceneActualActivitySkipsDepotReads(t *testing.T) {
 				}
 			case "work":
 				f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(time.Hour)}}
-			case "party", "dungeon":
+			case "party", "gvg":
 				activities = []playercontext.Activity{{Kind: kind, ID: "active", Role: "member", Phase: "in_progress", Actions: []string{}}}
 			case "conflict":
-				activities = []playercontext.Activity{{Kind: "party", ID: "room", Role: "member", Actions: []string{}}, {Kind: "dungeon", ID: "active", Role: "member", Phase: "in_progress", Actions: []string{}}}
+				activities = []playercontext.Activity{{Kind: "party", ID: "room", Role: "member", Actions: []string{}}, {Kind: "gvg", ID: "active", Role: "member", Phase: "in_progress", Actions: []string{}}}
 			}
 			wantKind := "activity"
 			if kind == "conflict" {

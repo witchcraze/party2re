@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/challenge"
-
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -24,14 +22,6 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
-
-func retireDungeon(ctx context.Context, store dungeon.ActiveExpeditionStore, actor string) error {
-	run, err := store.GetActiveExpedition(ctx, actor)
-	if err != nil || run == nil || run.CharacterID != actor {
-		return err
-	}
-	return store.DeleteActiveExpedition(ctx, actor, run.ID)
-}
 
 type noopMonsterTamer struct{}
 
@@ -62,8 +52,8 @@ func TestCombatAdmissionProduction(t *testing.T) {
 	}
 	// Map0 moves settle defeat credits under production RNG without wireHooks.
 	combat.battle.SetMonsterTamer(noopMonsterTamer{})
-	chars := make([]corecharacter.Character, 2)
-	for i := range chars {
+	newRosterChar := func(t *testing.T) corecharacter.Character {
+		t.Helper()
 		char, err := database.CreateTestCharacterWithFunds(ctx, db, "Roster_"+id.New()[:8], 1000)
 		if err != nil {
 			t.Fatal(err)
@@ -74,7 +64,6 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if err := core.charRepo.Update(ctx, char); err != nil {
 			t.Fatal(err)
 		}
-		chars[i] = char
 		t.Cleanup(func() {
 			if err := core.charRepo.Delete(ctx, char.ID); err != nil {
 				t.Error(err)
@@ -83,7 +72,9 @@ func TestCombatAdmissionProduction(t *testing.T) {
 				t.Error(err)
 			}
 		})
+		return char
 	}
+	chars := []corecharacter.Character{newRosterChar(t), newRosterChar(t)}
 	leader, member := chars[0], chars[1]
 	if leader.PlayerID == member.PlayerID {
 		t.Fatal("fixture must exercise cross-account consent")
@@ -103,116 +94,81 @@ func TestCombatAdmissionProduction(t *testing.T) {
 	if _, err := combat.party.JoinParty(ctx, lobby.Party.ID, member.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	ds, err := dungeon.NewValkeyExpeditionRepository(client)
-	if err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() {
 		for _, char := range chars {
-			if err := retireDungeon(ctx, ds, char.ID); err != nil {
-				t.Error(err)
-			}
-			if err := exitChallenge(ctx, combat.challenge, char); err != nil {
+			if err := exitRun(ctx, combat.challenge, char); err != nil {
 				t.Error(err)
 			}
 		}
 	})
 	// This fixture constructs combat services without the later Tavern wiring.
 	combat.challenge.SetExitEffects(func(context.Context, string) error { return nil })
-	{
-		t.Run("dungeon", func(t *testing.T) {
-			t.Cleanup(func() {
-				if err := soc.timer.ReleaseLock(ctx, timer.CategorySleep, member.ID); err != nil {
-					t.Error(err)
-				}
-				for _, char := range chars {
-					if err := retireDungeon(ctx, ds, char.ID); err != nil {
-						t.Error(err)
-					}
-				}
-			})
-			start := func(actor string, ids []string) error {
-				_, err := combat.dungeon.StartPartyExpedition(ctx, actor, ids, dungeon.NativeMap0ID, lobby.Party.ID)
-				return err
-			}
-			if err := start(member.ID, nil); !errors.Is(err, party.ErrNotPartyLeader) {
-				t.Fatalf("nonleader accepted: %v", err)
-			}
-			for _, claimed := range [][]string{{leader.ID, leader.ID}, {leader.ID, id.New()}} {
-				if err := start(leader.ID, claimed); !errors.Is(err, party.ErrCharacterNotInParty) {
-					t.Fatalf("bad roster accepted: %v", err)
-				}
-			}
-			if err := soc.timer.SetLock(ctx, timer.CategorySleep, member.ID, time.Minute); err != nil {
-				t.Fatal(err)
-			}
-			if err := start(leader.ID, nil); !errors.Is(err, party.ErrMemberBusy) {
-				t.Fatalf("sleeping member accepted: %v", err)
-			}
-			if err := soc.timer.ReleaseLock(ctx, timer.CategorySleep, member.ID); err != nil {
-				t.Fatal(err)
-			}
-			if err := start(leader.ID, nil); err != nil {
-				t.Fatalf("consented cross-account party rejected: %v", err)
-			}
-			run, err := combat.dungeon.GetActiveExpedition(ctx, member.ID)
-			if err != nil || run == nil || run.CharacterID != leader.ID || len(run.Members) != 2 {
-				t.Fatalf("member discovery: %+v %v", run, err)
-			}
-			// Any living member moves the shared run; Escape stays with the leader.
-			if _, err := combat.dungeon.Move(ctx, member.ID, dungeon.DirectionEast); err != nil {
-				t.Fatalf("member move rejected: %v", err)
-			}
-			if _, err := combat.dungeon.Escape(ctx, member.ID); !errors.Is(err, dungeon.ErrForbidden) {
-				t.Fatalf("member escaped leader: %v", err)
-			}
-			// The Challenge run host's entry check sees the Dungeon enrollment.
-			if _, err := combat.challenge.Enroll(ctx, member.PlayerID, "busy", runhost.Admission{ActorID: member.ID, Name: "busy", StageID: "0", Speed: 3}); !errors.Is(err, dungeon.ErrActiveExpeditionExists) {
-				t.Fatalf("busy member accepted: %v", err)
-			}
-			if err := ds.DeleteActiveExpedition(ctx, leader.ID, run.ID); err != nil {
-				t.Fatal(err)
-			}
-		})
-	}
-	// A solo start and the other owner's party start share one character lock.
-	// Earlier moves may have committed defeat credits, so the baseline is taken here.
-	baseline := make([]corecharacter.Character, len(chars))
-	for i, c := range chars {
-		var err error
-		if baseline[i], err = core.charRepo.FindByID(ctx, c.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	first, second := testutil.RunRace2(
-		func() error {
-			_, err := combat.dungeon.StartPartyExpedition(ctx, leader.ID, nil, dungeon.NativeMap0ID, lobby.Party.ID)
-			return err
-		},
-		func() error {
-			_, err := combat.challenge.Enroll(ctx, member.PlayerID, "race", runhost.Admission{ActorID: member.ID, Name: "race", StageID: "0", Speed: 3})
-			return err
-		},
-	)
-	if (first == nil) == (second == nil) || testutil.IsDeadlockError(first) || testutil.IsDeadlockError(second) {
-		t.Fatalf("starts did not exclude each other: %v / %v", first, second)
-	}
-	for _, before := range baseline {
-		after, err := core.charRepo.FindByID(ctx, before.ID)
+	combat.dungeon.SetExitEffects(func(context.Context, string) error { return nil })
+	// A Dungeon lobby hands its consented cross-account roster to the run host.
+	t.Run("dungeon", func(t *testing.T) {
+		lead, mate := newRosterChar(t), newRosterChar(t)
+		lob, err := combat.party.CreateParty(ctx, lead.ID, party.CreatePartyRequest{Kind: party.KindDungeon, Speed: 18, Name: "Delve", StageID: dungeon.NativeMap0ID, MaxMembers: 4})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if after.Money != before.Money || after.Experience != before.Experience || after.Stats.HP != before.Stats.HP {
-			t.Fatalf("admission changed assets: %+v", after)
+		if _, err := combat.party.JoinParty(ctx, lob.Party.ID, mate.ID, ""); err != nil {
+			t.Fatal(err)
 		}
-	}
-	t.Run("normal run owns live state", func(t *testing.T) {
-		for _, c := range chars {
-			if err := retireDungeon(ctx, ds, c.ID); err != nil {
-				t.Fatal(err)
+		t.Cleanup(func() {
+			if err := soc.timer.ReleaseLock(ctx, timer.CategorySleep, mate.ID); err != nil {
+				t.Error(err)
 			}
-			if err := exitChallenge(ctx, combat.challenge, c); err != nil {
-				t.Fatal(err)
+			for _, c := range []corecharacter.Character{mate, lead} {
+				if err := exitRun(ctx, combat.dungeon, c); err != nil {
+					t.Error(err)
+				}
+				if _, err := combat.party.LeaveParty(ctx, lob.Party.ID, c.ID); err != nil && !errors.Is(err, party.ErrCharacterNotInParty) && !errors.Is(err, party.ErrNotFound) {
+					t.Error(err)
+				}
+			}
+		})
+		enter := func(c corecharacter.Character) error {
+			_, err := combat.dungeon.EnterParty(ctx, c.PlayerID, c.ID, lob.Party.ID)
+			return err
+		}
+		if err := enter(mate); !errors.Is(err, party.ErrNotPartyLeader) {
+			t.Fatalf("nonleader accepted: %v", err)
+		}
+		// An Adventure start never takes a Dungeon roster.
+		if _, err := combat.normal.EnterParty(ctx, lead.PlayerID, lead.ID, lob.Party.ID); !errors.Is(err, party.ErrLobbyKind) {
+			t.Fatalf("Adventure start of a Dungeon lobby: %v", err)
+		}
+		if err := soc.timer.SetLock(ctx, timer.CategorySleep, mate.ID, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		if err := enter(lead); !errors.Is(err, party.ErrMemberBusy) {
+			t.Fatalf("sleeping member accepted: %v", err)
+		}
+		if err := soc.timer.ReleaseLock(ctx, timer.CategorySleep, mate.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := enter(lead); err != nil {
+			t.Fatalf("consented cross-account party rejected: %v", err)
+		}
+		obs, err := combat.dungeon.ObserveRun(ctx, mate.PlayerID, mate.ID)
+		if err != nil || obs == nil || obs.LeaderID != lead.ID || obs.PartyID != lob.Party.ID {
+			t.Fatalf("member discovery: %+v %v", obs, err)
+		}
+		// Every other entry sees the Dungeon enrollment on the shared host.
+		if _, err := combat.challenge.Enroll(ctx, mate.PlayerID, "busy", runhost.Admission{ActorID: mate.ID, Name: "busy", StageID: "0", Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
+			t.Fatalf("busy member accepted: %v", err)
+		}
+		if _, err := soc.home.Sleep(ctx, mate.ID, ""); !errors.Is(err, party.ErrMemberBusy) {
+			t.Fatal("sleep bypassed Dungeon enrollment", err)
+		}
+	})
+	t.Run("normal run owns live state", func(t *testing.T) {
+		combat.normal.SetExitEffects(func(context.Context, string) error { return nil })
+		for _, c := range chars {
+			for _, host := range []runExiter{combat.normal, combat.challenge} {
+				if err := exitRun(ctx, host, c); err != nil {
+					t.Fatal(err)
+				}
 			}
 		}
 		if _, err := combat.party.LeaveParty(ctx, lobby.Party.ID, member.ID); err != nil {
@@ -225,7 +181,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := soc.home.Sleep(ctx, member.ID, ""); !errors.Is(err, party.ErrMemberBusy) {
 			t.Fatal("sleep bypassed enrollment", err)
 		}
-		if _, err := combat.dungeon.StartExpedition(ctx, member.ID, dungeon.NativeMap0ID); !errors.Is(err, party.ErrMemberBusy) {
+		if _, err := combat.dungeon.Enroll(ctx, member.PlayerID, "dungeon-busy", runhost.Admission{ActorID: member.ID, Name: "busy", StageID: dungeon.NativeMap0ID, Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatal("Dungeon bypassed enrollment", err)
 		}
 		if _, err := combat.challenge.Enroll(ctx, member.PlayerID, "busy", runhost.Admission{ActorID: member.ID, Name: "busy", StageID: "0", Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
@@ -281,7 +237,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := soc.home.Sleep(ctx, member.ID, ""); !errors.Is(err, party.ErrMemberBusy) {
 			t.Fatal("sleep bypassed Challenge enrollment", err)
 		}
-		if _, err := combat.dungeon.StartExpedition(ctx, member.ID, dungeon.NativeMap0ID); !errors.Is(err, party.ErrMemberBusy) {
+		if _, err := combat.dungeon.Enroll(ctx, member.PlayerID, "dungeon-busy", runhost.Admission{ActorID: member.ID, Name: "busy", StageID: dungeon.NativeMap0ID, Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatal("Dungeon bypassed Challenge enrollment", err)
 		}
 		if _, err := combat.normal.Enroll(ctx, member.PlayerID, "normal-busy", runhost.Admission{ActorID: member.ID, Name: "normal-busy", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
@@ -290,7 +246,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := combat.pvp.CreateRoom(ctx, member.ID, pvp.CreateRoomRequest{Name: "busy", Bet: pvp.MinBet}); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatal("PvP lobby bypassed Challenge enrollment", err)
 		}
-		if err := exitChallenge(ctx, combat.challenge, member); err != nil {
+		if err := exitRun(ctx, combat.challenge, member); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -459,8 +415,14 @@ func TestCombatAdmissionProduction_Stage26ConcurrentSoloAndParty(t *testing.T) {
 	}
 }
 
-// exitChallenge leaves c's Challenge run, if any, through the run host.
-func exitChallenge(ctx context.Context, svc *challenge.RunService, c corecharacter.Character) error {
+// runExiter is a run host's observation and command port.
+type runExiter interface {
+	ObserveRun(ctx context.Context, player, actor string) (*runhost.Observation, error)
+	Command(context.Context, runhost.Command) (runhost.Receipt, error)
+}
+
+// exitRun exits c's run on svc, if any.
+func exitRun(ctx context.Context, svc runExiter, c corecharacter.Character) error {
 	obs, err := svc.ObserveRun(ctx, c.PlayerID, c.ID)
 	if err != nil || obs == nil {
 		return err

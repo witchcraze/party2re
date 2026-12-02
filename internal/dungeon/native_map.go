@@ -1,10 +1,8 @@
 package dungeon
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -66,19 +64,6 @@ func variantFloors(tmpl Floor, grids [][]string) []Floor {
 
 var errInvalidFloor = errors.New("invalid floor index")
 
-// activeFloor resolves the layout saved on a run.
-func (s *Service) activeFloor(exp *ActiveExpedition) (Dungeon, Floor, error) {
-	d, ok := s.dungeonMap[exp.DungeonID]
-	if !ok {
-		return Dungeon{}, Floor{}, ErrDungeonNotFound
-	}
-	idx := exp.MapVariant - 1
-	if idx < 0 || idx >= len(d.Variants) {
-		return d, Floor{}, errInvalidFloor
-	}
-	return d, d.Variants[idx], nil
-}
-
 type nativeStep struct {
 	exp           *ActiveExpedition
 	leader, actor *corecharacter.Character
@@ -126,130 +111,6 @@ func (n *nativeStep) fightRoster(roster []DungeonMonster, key string) {
 	n.battle = &nativeBattle{enemies: spawnRoster(roster, n.partySize(), n.rng), kind: EventBoss, key: key}
 }
 
-// moveNative applies one admitted native step: the pre-move revival pass runs
-// before the destination's map event is dispatched (legacy vs_dungeon.cgi _susumu).
-func (s *Service) moveNative(ctx context.Context, exp *ActiveExpedition, leader, actor *corecharacter.Character, d Dungeon, floor Floor, x, y int) (ExpeditionStepResult, error) {
-	// Only an encounter without living members reaches here; the step drops it.
-	clearing := exp.Encounter != nil
-	exp.Encounter = nil
-	revived, err := reviveOnMove(exp, s.rng)
-	if err != nil {
-		return ExpeditionStepResult{}, err
-	}
-	cell := floor.Grid[y][x]
-	ev := floor.event(cell)
-	key := ev.stateKey(cell, x, y)
-	n := nativeStep{
-		exp: exp, leader: leader, actor: actor, dungeon: d, floor: floor, cell: cell, rng: s.rng,
-		key: key, consumed: slices.Contains(exp.ConsumedEvents, key),
-		step: StepParams{
-			ExpectedExpeditionID: exp.ID,
-			ExpectedRevision:     &exp.Revision,
-			Combat:               clearing,
-			NewX:                 x,
-			NewY:                 y,
-			RoundDelta:           1,
-			StockDrain:           actor.ID,
-			Now:                  s.now().UTC(),
-		},
-	}
-	if err := ev.action.apply(&n); err != nil {
-		return ExpeditionStepResult{}, err
-	}
-	return s.finishNative(ctx, &n, revived, x, y)
-}
-
-// finishNative resolves a step's battle at (x, y) or commits the step,
-// reporting a treasure it created.
-func (s *Service) finishNative(ctx context.Context, n *nativeStep, revived map[string]int, x, y int) (ExpeditionStepResult, error) {
-	exp, leader := n.exp, n.leader
-	var damages map[string]int
-	if !n.recovery {
-		damages = negate(n.step.MemberHPDeltas)
-	}
-	if battle := n.battle; battle != nil {
-		revived = preCombatDamage(exp, n.step, revived)
-		return s.resolveMonsterCombat(ctx, exp, leader, battle.enemies, battle.kind, x, y, battle.key, n.status, revived, n.step, damages)
-	}
-	addHPDeltas(&n.step, leader.ID, revived)
-
-	out, err := s.commitStep(ctx, exp, leader.ID, n.step)
-	if err != nil {
-		return ExpeditionStepResult{}, err
-	}
-	res := ExpeditionStepResult{Expedition: out.Expedition, EventType: EventMove, MemberDamages: damages}
-	if out.Expedition.Encounter != nil {
-		res.EventType = EventTreasure
-	}
-	return res, nil
-}
-
-// reviveOnMove runs reset_status_all's item-188 revival pass on the saved
-// roster before the destination event (vs_dungeon.cgi:93, _battle.cgi:1411–1422).
-func reviveOnMove(exp *ActiveExpedition, rng RandomSource) (map[string]int, error) {
-	state, ids := rosterState(exp)
-	if err := state.ReviveOnAdvance(ids, adaptRandomSource(rng)); err != nil {
-		return nil, err
-	}
-	var hp map[string]int
-	for i := range exp.Members {
-		if d := state.Actors[i].HP - exp.Members[i].CurrentHP; d != 0 {
-			if hp == nil {
-				hp = make(map[string]int)
-			}
-			id := exp.Members[i].CharacterID
-			hp[id] = d
-			exp.Members[i].CurrentHP = state.Actors[i].HP
-			if id == exp.CharacterID {
-				exp.CurrentHP = state.Actors[i].HP
-			}
-		}
-	}
-	return hp, nil
-}
-
-// preCombatDamage applies an event's damage before its fight (map17 v/x
-// traps) to the roster the battle starts from, as reviveOnMove does, and
-// adds the effective change to deltas for the saved step.
-func preCombatDamage(exp *ActiveExpedition, step StepParams, deltas map[string]int) map[string]int {
-	apply := func(id string, cur *int, d int) {
-		hp := max(*cur+d, 0)
-		if hp == *cur {
-			return
-		}
-		if deltas == nil {
-			deltas = make(map[string]int)
-		}
-		deltas[id] += hp - *cur
-		*cur = hp
-	}
-	if len(exp.Members) == 0 {
-		apply(exp.CharacterID, &exp.CurrentHP, step.HPDelta)
-		return deltas
-	}
-	for i := range exp.Members {
-		m := &exp.Members[i]
-		apply(m.CharacterID, &m.CurrentHP, step.MemberHPDeltas[m.CharacterID])
-		if m.CharacterID == exp.CharacterID {
-			exp.CurrentHP = m.CurrentHP
-		}
-	}
-	return deltas
-}
-
-func addHPDeltas(step *StepParams, leaderID string, deltas map[string]int) {
-	if len(deltas) == 0 {
-		return
-	}
-	if step.MemberHPDeltas == nil {
-		step.MemberHPDeltas = make(map[string]int, len(deltas))
-	}
-	for id, d := range deltas {
-		step.MemberHPDeltas[id] += d
-	}
-	step.HPDelta += deltas[leaderID]
-}
-
 // trapRoll is _trap_d's per-member damage: int(base × (0.9 + rand(0.3))).
 // The base may be fractional (map6 rand(200)).
 func trapRoll(base float64, rng RandomSource) int {
@@ -268,17 +129,6 @@ func partyTrap(step *StepParams, exp *ActiveExpedition, leaderID string, base fl
 		step.MemberHPDeltas[m.CharacterID] = -trapRoll(base, rng)
 	}
 	step.HPDelta = step.MemberHPDeltas[leaderID]
-}
-
-func negate(deltas map[string]int) map[string]int {
-	if len(deltas) == 0 {
-		return nil
-	}
-	out := make(map[string]int, len(deltas))
-	for id, v := range deltas {
-		out[id] = -v
-	}
-	return out
 }
 
 // encounterPool draws the content pool for one event; a floor with no or one

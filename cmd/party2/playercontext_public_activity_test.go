@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
-	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/pvp"
@@ -47,14 +46,11 @@ func TestPublicActivityReaders(t *testing.T) {
 		{"gvg room", func(r *contextActivityReaders) {
 			r.gvg = &gvgActivityFixture{room: gvg.RoomDetail{Room: gvg.GvGRoom{ID: "private", Status: gvg.StatusRecruiting}, Members: []gvg.GvGMember{{CharacterID: "hero"}}}}
 		}, true},
-		{"dungeon", func(r *contextActivityReaders) {
-			r.dungeon = &activityFixtures{exp: &dungeon.ActiveExpedition{ID: "private", CharacterID: "hero"}}
-		}, true},
 		{"casino", func(r *contextActivityReaders) { r.casino = &activityFixtures{casino: &casino.RoomView{}} }, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &activityFixtures{}
-			r := contextActivityReaders{normal: publicNormalActivity{}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, dungeon: f, casino: f}
+			r := contextActivityReaders{normal: publicNormalActivity{}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, casino: f}
 			tc.setup(&r)
 			if active, err := r.publicActivity(context.Background(), "hero"); err != nil || active != tc.active {
 				t.Fatalf("active=%v err=%v", active, err)
@@ -65,10 +61,10 @@ func TestPublicActivityReaders(t *testing.T) {
 
 func TestPublicActivitySourceFailures(t *testing.T) {
 	want := errors.New("required read failed")
-	for _, source := range []string{"normal", "party", "pvp", "pvp claim", "gvg", "dungeon", "casino"} {
+	for _, source := range []string{"normal", "party", "pvp", "pvp claim", "gvg", "casino"} {
 		t.Run(source, func(t *testing.T) {
 			f := &activityFixtures{}
-			r := contextActivityReaders{normal: publicNormalActivity{active: true}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, dungeon: f, casino: f}
+			r := contextActivityReaders{normal: publicNormalActivity{active: true}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, casino: f}
 			switch source {
 			case "normal":
 				r.normal = publicNormalActivity{err: want}
@@ -80,8 +76,6 @@ func TestPublicActivitySourceFailures(t *testing.T) {
 				r.pvp = &pvpActivityFixture{claimErr: want}
 			case "gvg":
 				r.gvg = &gvgActivityFixture{err: want}
-			case "dungeon":
-				r.dungeon = &activityFixtures{err: want}
 			case "casino":
 				r.casino = &activityFixtures{err: want}
 			}

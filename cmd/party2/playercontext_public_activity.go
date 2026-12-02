@@ -54,16 +54,6 @@ func (r contextActivityReaders) publicActivity(ctx context.Context, actor string
 		}
 		active = true
 	}
-	exp, err := r.dungeon.GetActiveExpedition(ctx, actor)
-	if err != nil {
-		return false, fmt.Errorf("public dungeon activity: %w", err)
-	}
-	if exp != nil {
-		if !exp.ContainsCharacter(actor) {
-			return false, errors.New("public dungeon membership mismatch")
-		}
-		active = true
-	}
 	casino, err := r.casino.HasCharacterRoom(ctx, actor)
 	if err != nil {
 		return false, fmt.Errorf("public casino activity: %w", err)

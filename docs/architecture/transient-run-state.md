@@ -1,4 +1,4 @@
-# Transient Run and Session State (Candidates C and D)
+# Transient Run and Session State
 
 The legacy CGI owns turn, timeout, reward, and penalty rules. The storage policy
 is in [the database rules](../../.agents/rules/05-database-and-caching.md).
@@ -147,51 +147,6 @@ Legacy `vs_guild.cgi:31–38,44–154` and `system.cgi:456–469` have no reques
   propagate, and multi-instance lease behavior remains tracked in
   [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
-## Candidate D: In-Progress Run Buffers
-
-Dungeon uses Valkey as the live authority until its cutover to the
-[run host](#dungeon-on-the-run-host-2121), with character-keyed
-state/reward/revealed buffers. The [keyspace owner](valkey-keyspace.md) defines their
-7200-second activity lifetime and member references.
-
-Dungeon's `dungeon_step` atomically updates its existing buffer. An unresolved
-encounter keeps its combat state and original destination in that buffer until
-combat finishes; these facts are not durable character ailments. Moves reject
-while an encounter remains, and the leader resumes through `Service.Fight` or
-escapes. Step revisions reject stale combat results and movement updates.
-Victory clears the encounter; each defeat's earnings are recorded once by
-the step that reached it ([defeat credits](#dungeon-defeat-credits)). Escape is the only
-terminal outcome; an all-fallen party stays in the run until it escapes.
-Before SQL settlement, a revision-checked step freezes
-the escape snapshot, rejecting further battle updates. Concurrent Escapes reuse
-that frozen snapshot rather than their earlier reads. A stale Escape cannot claim
-SQL settlement or delete a newer battle result. If SQL fails or post-commit
-cleanup is lost, Fight/Escape retries the frozen outcome without re-running combat.
-SQL's run-ID claim remains the durable idempotency boundary, and live cleanup
-remains owner/run-qualified and occurs only after SQL succeeds.
-
-Cooperative entry resolves the saved roster through Party's public
-`WithRoster` handoff, under its existing lobby lock, which lobby membership
-writers share. Optional `member_ids` asserts the complete roster;
-it cannot add, omit or duplicate participants. Consent belongs to each joining
-character, including characters owned by different accounts. The composition
-root then locks every participating Character in ascending ID order in a SQL
-transaction shared by solo and party Dungeon starts. It checks all
-members for existing run buffers, sleep/pending wake, unfinished scheduled work,
-PvP/GvG admission, unconsciousness and exhaustion before starting.
-The ordinary Party adventure start reuses that activity check so it cannot
-bypass an existing Dungeon enrollment.
-
-Dungeon retains its canonical leader buffer; members move through the member index, and escape stays leader-only.
-GET never repairs state.
-
-### Start outcome and publication
-
-Dungeon retains the approved start reconciliation: an admission error after
-publication is resolved from the owned run buffer outside the failed transaction;
-unreadable evidence returns `ErrStartOutcomeUnknown` without deleting it. Its
-publication precedes commit and does not exclude a still-in-flight server commit.
-
 ## Two-Phase Settlement
 
 Valkey holds provisional rewards during a run. On clear, exit, cashout, or
@@ -203,46 +158,13 @@ distributed two-phase commit across MariaDB and Valkey**.
 History and run/session identifiers must protect retries from duplicate grants.
 Do not assert that an endpoint is exactly-once solely because it uses `RunInTx`.
 Inspect the owning finalizer, durable idempotency guard, and failure tests when
-changing this boundary. Durable records include `dungeon_expedition_history`.
-
-### Dungeon finalization
-
-`DungeonRepository.FinalizeExpedition` claims settlement once per run by inserting
-`dungeon_expedition_history` keyed by the run ID. The same transaction settles
-every member's vitality, consumption, Escape exit effects, remaining stock
-and meal flag through the shared post-battle settlement. Unreadable
-member or run state aborts settlement before the run is frozen or deleted. A
-duplicate claim (`ErrExpeditionAlreadyFinished`) is idempotent completion, so
-post-commit cleanup can retry without granting twice.
-
-Every cleanup, in Valkey and in the SQL fallback row alike, is qualified by both
-owner and run ID; a missing or replaced run is a successful no-op, and member
-references are released only while they still name that run. Delayed
-finalization or cleanup retries therefore cannot remove a later run or its
-unsettled rewards. SQL commit and Valkey cleanup remain separate boundaries.
-
-### Dungeon defeat credits
-
-Defeat earnings that legacy writes to a character during the run
-([gameplay](../design/dungeon.md#defeat-rewards)) cannot wait for Escape. The
-revision-checked step that resolves a battle appends them to the run's pending
-credits, each with an ID unique in the run, and moves the acting member's stock
-into them. Other shares stay in member stock. After the step, one SQL
-transaction locks the credited characters (Rank 2), inserts a receipt per run
-and credit ID and applies only unreceipted credits through the shared
-post-battle settlement; the credits are then acknowledged out of the run by
-ID. A failure leaves them pending: every later Dungeon mutation, Escape
-included, settles them first, and the receipt prevents a second grant. Escape
-settles them before freezing, so the settlement claim deletes the run's
-receipts, and a stale credit for a claimed run is ignored. The battle outcome
-stays single-sourced in Valkey; a party wipe never reverts a committed credit.
+changing this boundary.
 
 ### Dungeon on the run host (#2121)
 
 **Decision (user-approved 2026-11-27).** Dungeon moves to the
 [run host](#run-host-durable-command-boundary-1325) as a room library, as Challenge
-did under #1866; the sections above describe the Valkey engine until its cutover
-deletes them. Legacy runs Dungeon as the `vs_dungeon` room mode over the shared
+did under #1866, and the Valkey engine was deleted with its cutover (#2890). Legacy runs Dungeon as the `vs_dungeon` room mode over the shared
 battle routines (`quest.cgi:655,1052`), and the host already owns what Dungeon's
 planned changes need: a run identity independent of the leader, personal exit with
 leader handover, actor receipts, explicit combat with intervals, and kill rewards
@@ -257,9 +179,7 @@ handover.
   0.7 ms per Valkey `Move` and 14–20 ms per host command. Commands are player-paced;
   no SQL bottleneck has been measured at that rate.
 - **Recovery.** A failed command rolls back state, assets and receipt together, so
-  no accepted command waits for settlement. The current engine's failure mode, an
-  accepted step whose credit settlement failed and was then lost with the expired
-  run, has no counterpart. Idle rooms follow the host's legacy 30-minute cleanup,
+  no accepted command waits for settlement. Idle rooms follow the host's legacy 30-minute cleanup,
   which `quest.cgi#auto_delete_quest` applies to every quest room, instead of the
   Valkey two-hour expiry; unpaid stock stays in the recipient ledger.
 - **Observation.** A lost acknowledgement is resolved through the owned receipt

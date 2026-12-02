@@ -59,50 +59,37 @@ func (s *stubChallengeService) ListHallOfFame(ctx context.Context) ([]challenge.
 	return []challenge.HallOfFameEntry{}, nil
 }
 
+// stubDungeonService is the Dungeon entry port with a fixed map list.
 type stubDungeonService struct {
-	fightFn           func(context.Context, string) (dungeon.ExpeditionStepResult, error)
-	startExpeditionFn func(ctx context.Context, characterID string, dungeonID string) (*dungeon.ActiveExpedition, error)
-	moveFn            func(ctx context.Context, characterID string, dir dungeon.Direction) (dungeon.ExpeditionStepResult, error)
-	escapeFn          func(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error)
-	mineFn            func(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error)
-
-	startPartyExpeditionFn func(ctx context.Context, leaderID string, memberIDs []string, dungeonID string, partyID string) (*dungeon.ActiveExpedition, error)
-	observeExpeditionFn    func(ctx context.Context, characterID string) (*dungeon.ExpeditionObservation, error)
-	listedJobLevel         int
+	enrollFn       func(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
+	enterPartyFn   func(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
+	listedJobLevel int
 }
 
 func (s *stubDungeonService) ListDungeons(_ context.Context, viewer corecharacter.Character) ([]dungeon.Dungeon, error) {
 	s.listedJobLevel = viewer.JobLevel
 	return []dungeon.Dungeon{{ID: "d1", Name: "Cave"}}, nil
 }
-func (s *stubDungeonService) StartExpedition(ctx context.Context, characterID string, dungeonID string) (*dungeon.ActiveExpedition, error) {
-	if s.startExpeditionFn != nil {
-		return s.startExpeditionFn(ctx, characterID, dungeonID)
+
+func (s *stubDungeonService) Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error) {
+	if s.enrollFn != nil {
+		return s.enrollFn(ctx, player, key, a)
 	}
-	return &dungeon.ActiveExpedition{ID: "exp-1", CharacterID: characterID, DungeonID: dungeonID, Status: dungeon.StatusExploring}, nil
+	return runhost.Receipt{Command: runhost.Command{RunID: "run", ID: key, ActorID: a.ActorID}, Version: 1}, nil
 }
-func (s *stubDungeonService) StartPartyExpedition(ctx context.Context, leaderID string, memberIDs []string, dungeonID string, partyID string) (*dungeon.ActiveExpedition, error) {
-	if s.startPartyExpeditionFn != nil {
-		return s.startPartyExpeditionFn(ctx, leaderID, memberIDs, dungeonID, partyID)
-	}
-	return &dungeon.ActiveExpedition{ID: "exp-party-1", CharacterID: leaderID, DungeonID: dungeonID, PartyID: partyID, Status: dungeon.StatusExploring}, nil
+
+func (s *stubDungeonService) ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error) {
+	return nil, nil
 }
-func (s *stubDungeonService) Move(ctx context.Context, characterID string, dir dungeon.Direction) (dungeon.ExpeditionStepResult, error) {
-	if s.moveFn != nil {
-		return s.moveFn(ctx, characterID, dir)
+
+func (s *stubDungeonService) EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error) {
+	if s.enterPartyFn != nil {
+		return s.enterPartyFn(ctx, player, actor, partyID)
 	}
-	return dungeon.ExpeditionStepResult{EventType: dungeon.EventMove, Expedition: dungeon.ActiveExpedition{Status: dungeon.StatusExploring}}, nil
+	return runhost.Receipt{Command: runhost.Command{RunID: "run", ActorID: actor}, Version: 1}, nil
 }
-func (s *stubDungeonService) Escape(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error) {
-	if s.escapeFn != nil {
-		return s.escapeFn(ctx, characterID)
-	}
-	return dungeon.ExpeditionStepResult{EventType: dungeon.EventEscape, Expedition: dungeon.ActiveExpedition{Status: dungeon.StatusEscaped}}, nil
-}
-func (s *stubDungeonService) ObserveExpedition(ctx context.Context, characterID string) (*dungeon.ExpeditionObservation, error) {
-	if s.observeExpeditionFn != nil {
-		return s.observeExpeditionFn(ctx, characterID)
-	}
+
+func (s *stubDungeonService) ReplayParty(context.Context, string, string, string) (*runhost.Receipt, error) {
 	return nil, nil
 }
 
@@ -209,60 +196,20 @@ func TestCombatEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("POST /characters/{id}/dungeons/start", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/dungeons/start", `{"dungeon_id":"d1"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/dungeons/move", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/dungeons/move", `{"direction":"north"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/dungeons/escape", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/dungeons/escape", "")
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/dungeons/party-start", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/dungeons/party-start", `{"dungeon_id":"d1","member_ids":["c1","c2"],"party_id":"p1"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	t.Run("GET /characters/{id}/dungeons/map", func(t *testing.T) {
-		req, _ := http.NewRequest(http.MethodGet, "/characters/c1/dungeons/map", nil)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("expected retired route 404, got %d", rec.Code)
-		}
-	})
+	// The Gateway's run commands replaced the step routes (#2890).
+	for _, route := range []string{"POST /characters/c1/dungeons/start", "POST /characters/c1/dungeons/party-start", "POST /characters/c1/dungeons/move",
+		"POST /characters/c1/dungeons/fight", "POST /characters/c1/dungeons/mine", "POST /characters/c1/dungeons/escape", "GET /characters/c1/dungeons/map"} {
+		t.Run(route+" retired", func(t *testing.T) {
+			method, path, _ := strings.Cut(route, " ")
+			req := jsonRequest(t, method, path, "{}")
+			req.Header.Set("Authorization", "Bearer valid-token")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+				t.Fatalf("expected retired route, got %d", rec.Code)
+			}
+		})
+	}
 
 	t.Run("GET /challenges/hall-of-fame", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodGet, "/challenges/hall-of-fame", nil)
@@ -296,18 +243,4 @@ func TestCombatEndpoints(t *testing.T) {
 			t.Fatalf("expected 404, got %d", rec.Code)
 		}
 	})
-}
-
-func (s *stubDungeonService) Mine(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error) {
-	if s.mineFn != nil {
-		return s.mineFn(ctx, characterID)
-	}
-	return dungeon.ExpeditionStepResult{EventType: dungeon.EventMineEmpty}, nil
-}
-
-func (s *stubDungeonService) Fight(ctx context.Context, characterID string) (dungeon.ExpeditionStepResult, error) {
-	if s.fightFn != nil {
-		return s.fightFn(ctx, characterID)
-	}
-	return dungeon.ExpeditionStepResult{EventType: dungeon.EventBattle}, nil
 }

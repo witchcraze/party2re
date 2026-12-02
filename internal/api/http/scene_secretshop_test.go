@@ -15,7 +15,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
@@ -78,9 +77,7 @@ func secretShopSceneRouterWith(t *testing.T, handlerOptions []Option, options ..
 	for _, option := range options {
 		option(pc)
 	}
-	h, err := NewHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, emptyItemShop{}, WithSecretShop(reads), WithPlayerContext(pc), WithDungeon(&dungeonSceneFixture{observeExpeditionFn: func(context.Context, string) (*dungeon.ExpeditionObservation, error) {
-		return &dungeon.ExpeditionObservation{ID: "active", LeaderID: "leader", Status: "in_progress", Directions: []dungeon.Direction{}}, nil
-	}}), func(h *Handler) { h.homes = f.gatewayFixture }, func(h *Handler) {
+	h, err := NewHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, emptyItemShop{}, WithSecretShop(reads), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }, func(h *Handler) {
 		for _, option := range handlerOptions {
 			option(h)
 		}
@@ -333,10 +330,10 @@ func TestSecretShopSceneOwnershipContextAndActivityPrecedence(t *testing.T) {
 			t.Fatalf("unauthorized reads: %d %s", w.Code, w.Body.String())
 		}
 	}
-	for _, kind := range []string{"sleep", "work", "party", "dungeon"} {
+	for _, kind := range []string{"sleep", "work", "party", "gvg"} {
 		t.Run(kind, func(t *testing.T) {
 			f, store, reads, router := secretShopSceneRouter(t, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
-				if kind == "party" || kind == "dungeon" {
+				if kind == "party" || kind == "gvg" {
 					return []playercontext.Activity{{Kind: kind, ID: "active", Role: "member", Phase: "in_progress", Actions: []string{}}}, nil
 				}
 				return []playercontext.Activity{}, nil
