@@ -216,9 +216,9 @@ func TestCL07AuditFreshContestStartsFromPreparingEntries(t *testing.T) {
 		charID := fmt.Sprintf("char-%d", i)
 		charRepo.Update(ctx, corecharacter.Character{ID: charID, Name: fmt.Sprintf("Player%d", i)})
 
-		photo, err := svc.SavePhoto(ctx, charID, fmt.Sprintf("MyPhoto%d", i), "town", "http://example.com/p.jpg", "caption", "")
+		photo, err := svc.CaptureScreenshot(ctx, charID, contest.ScreenshotCapture{Title: "town"})
 		if err != nil {
-			t.Fatalf("SavePhoto failed for %s: %v", charID, err)
+			t.Fatalf("CaptureScreenshot failed for %s: %v", charID, err)
 		}
 
 		_, err = svc.EnterContest(ctx, charID, photo.ID, fmt.Sprintf("EntryTitle%d", i))
@@ -365,7 +365,7 @@ func TestPreparingEntriesRetainedWhenUnderQuorum(t *testing.T) {
 		charID := fmt.Sprintf("char-%d", i)
 		charRepo.Update(ctx, corecharacter.Character{ID: charID, Name: fmt.Sprintf("Player%d", i)})
 
-		photo, _ := svc.SavePhoto(ctx, charID, fmt.Sprintf("Photo%d", i), "town", "http://example.com/p.jpg", "caption", "")
+		photo, _ := svc.CaptureScreenshot(ctx, charID, contest.ScreenshotCapture{Title: "town"})
 		_, err := svc.EnterContest(ctx, charID, photo.ID, fmt.Sprintf("Entry%d", i))
 		if err != nil {
 			t.Fatalf("EnterContest failed: %v", err)
@@ -399,7 +399,7 @@ func TestPreparingEntriesRetainedWhenUnderQuorum(t *testing.T) {
 	// 5th character enters Round 1
 	char5ID := "char-5"
 	charRepo.Update(ctx, corecharacter.Character{ID: char5ID, Name: "Player5"})
-	photo5, _ := svc.SavePhoto(ctx, char5ID, "Photo5", "town", "http://example.com/p.jpg", "caption", "")
+	photo5, _ := svc.CaptureScreenshot(ctx, char5ID, contest.ScreenshotCapture{Title: "town"})
 	_, err = svc.EnterContest(ctx, char5ID, photo5.ID, "Entry5")
 	if err != nil {
 		t.Fatalf("EnterContest 5 failed: %v", err)
@@ -562,7 +562,7 @@ func TestSchedulerRegisteredOnEnterContest(t *testing.T) {
 	ctx := context.Background()
 
 	charRepo.Update(ctx, corecharacter.Character{ID: "char-1", Name: "Player1"})
-	photo, _ := svc.SavePhoto(ctx, "char-1", "Photo1", "town", "http://example.com/p.jpg", "caption", "")
+	photo, _ := svc.CaptureScreenshot(ctx, "char-1", contest.ScreenshotCapture{Title: "town"})
 
 	_, err := svc.EnterContest(ctx, "char-1", photo.ID, "Title1")
 	if err != nil {
@@ -1466,9 +1466,9 @@ func TestEnterContest_SchedulingFailure_CommittedEntryReturnedWithErrScheduleFai
 	}
 
 	charRepo.Update(ctx, corecharacter.Character{ID: "char-fail-1", Name: "PlayerFail"})
-	photo, pErr := svc.SavePhoto(ctx, "char-fail-1", "PhotoFail", "town", "http://example.com/p.jpg", "caption", "")
+	photo, pErr := svc.CaptureScreenshot(ctx, "char-fail-1", contest.ScreenshotCapture{Title: "town"})
 	if pErr != nil {
-		t.Fatalf("SavePhoto failed: %v", pErr)
+		t.Fatalf("CaptureScreenshot failed: %v", pErr)
 	}
 
 	entry, err := svc.EnterContest(ctx, "char-fail-1", photo.ID, "TitleFail")
@@ -1638,7 +1638,7 @@ func TestEnterContest_ContextCanceledAfterCommit_ReturnsEntryWithErrScheduleFail
 	photo := contest.Photo{
 		ID:          "photo-cancel",
 		CharacterID: "char-cancel",
-		Title:       "ValidTitle",
+		Capture:     contest.ScreenshotCapture{Title: "ValidTitle"},
 		CreatedAt:   now,
 	}
 	contestRepo.photos[photo.ID] = photo

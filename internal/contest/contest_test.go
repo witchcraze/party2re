@@ -92,6 +92,7 @@ func (m *mockPrizes) snapshot() []string {
 type mockContestRepo struct {
 	mu      sync.Mutex
 	photos  map[string]contest.Photo
+	feed    []contest.ScreenshotFeedEntry
 	rounds  map[int]contest.ContestRound
 	entries map[string]contest.ContestEntry
 	votes   map[string]contest.ContestVote
@@ -166,6 +167,31 @@ func (m *mockContestRepo) DeletePhoto(ctx context.Context, id string) error {
 	defer m.mu.Unlock()
 	delete(m.photos, id)
 	return nil
+}
+
+func (m *mockContestRepo) LockScreenshotFeedForUpdate(context.Context) error {
+	return nil
+}
+
+func (m *mockContestRepo) AppendScreenshotFeed(_ context.Context, entry contest.ScreenshotFeedEntry, maxEntries int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.feed = append([]contest.ScreenshotFeedEntry{entry}, m.feed...)
+	if maxEntries > 0 && len(m.feed) > maxEntries {
+		m.feed = m.feed[:maxEntries]
+	}
+	return nil
+}
+
+func (m *mockContestRepo) ListScreenshotFeed(_ context.Context, limit, offset int) ([]contest.ScreenshotFeedEntry, int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	total := len(m.feed)
+	if offset >= total {
+		return []contest.ScreenshotFeedEntry{}, total, nil
+	}
+	end := min(offset+limit, total)
+	return slices.Clone(m.feed[offset:end]), total, nil
 }
 
 func (m *mockContestRepo) GetRoundByNumber(ctx context.Context, round int) (contest.ContestRound, error) {
@@ -489,21 +515,27 @@ func TestSaveAndListPhotos(t *testing.T) {
 
 	ctx := context.Background()
 
-	// Title validation tests
-	invalidTitles := []string{"", "   ", "Title,with,comma", "Title;semi", "Title\"quote", "Title<tag>", "Title@at", "Title＠fullat"}
-	for _, it := range invalidTitles {
-		_, err := svc.SavePhoto(ctx, char.ID, it, "Town", "http://image.png", "Caption", "")
-		if !errors.Is(err, contest.ErrInvalidTitle) {
-			t.Errorf("expected ErrInvalidTitle for title '%s', got %v", it, err)
-		}
+	capture := contest.ScreenshotCapture{
+		Title: "Forest Stage",
+		Members: []contest.ScreenshotMember{
+			{Kind: "npc", Name: "@妖精", Color: "#FF69B4"},
+			{Kind: "character", Name: char.Name, Color: "#FFFFFF", IconURL: "avatar.png", AuraEffect: 1},
+		},
+		Logs: []contest.ScreenshotLogEntry{
+			{OccurredAt: time.Now().UTC(), SpeakerKind: "character", Name: char.Name, Color: "#FFFFFF", Text: "Sun going down"},
+			{OccurredAt: time.Now().UTC(), SpeakerKind: "character", Name: "Mate", Color: "#33FF33", Text: "Line 2"},
+			{OccurredAt: time.Now().UTC(), SpeakerKind: "npc", Name: "@妖精", Color: "#FF69B4", Text: "Line 3"},
+			{OccurredAt: time.Now().UTC(), SpeakerKind: "character", Name: char.Name, Color: "#FFFFFF", Text: "Line 4 truncated"},
+		},
 	}
 
-	// Successful save
-	photo, err := svc.SavePhoto(ctx, char.ID, "A Beautiful Sunset", "Forest Stage", "http://image.png", "Sun going down", "")
+	// Successful capture keeps structured data and caps logs at 3
+	photo, err := svc.CaptureScreenshot(ctx, char.ID, capture)
 	if err != nil {
-		t.Fatalf("SavePhoto failed: %v", err)
+		t.Fatalf("CaptureScreenshot failed: %v", err)
 	}
-	if photo.ID == "" || photo.CharacterID != char.ID || photo.Title != "A Beautiful Sunset" {
+	if photo.ID == "" || photo.CharacterID != char.ID || photo.Capture.Title != "Forest Stage" ||
+		len(photo.Capture.Members) != 2 || len(photo.Capture.Logs) != 3 || photo.Capture.Logs[0].Text != "Sun going down" {
 		t.Errorf("unexpected photo: %+v", photo)
 	}
 
@@ -516,30 +548,103 @@ func TestSaveAndListPhotos(t *testing.T) {
 		t.Errorf("unexpected photos: %+v", photos)
 	}
 
+	// Public feed includes non-NG capture
+	feedPage, err := svc.ListScreenshotFeed(ctx, 20, 0)
+	if err != nil || feedPage.Total != 1 || len(feedPage.Items) != 1 || feedPage.Items[0].Capture.Title != "Forest Stage" {
+		t.Fatalf("unexpected public feed: %+v, err=%v", feedPage, err)
+	}
+
 	// Capacity limit (max 20)
 	for i := 2; i <= contest.MaxPhotosPerCharacter; i++ {
-		_, err := svc.SavePhoto(ctx, char.ID, fmt.Sprintf("Photo %d", i), "Town", "", "", "")
+		_, err := svc.CaptureScreenshot(ctx, char.ID, contest.ScreenshotCapture{Title: fmt.Sprintf("Place %d", i)})
 		if err != nil {
-			t.Fatalf("failed to save photo %d: %v", i, err)
+			t.Fatalf("failed to capture photo %d: %v", i, err)
 		}
 	}
 
-	// 21st photo should fail
-	_, err = svc.SavePhoto(ctx, char.ID, "Photo 21", "Town", "", "", "")
+	// 21st photo should fail without adding to album or feed
+	_, err = svc.CaptureScreenshot(ctx, char.ID, contest.ScreenshotCapture{Title: "Place 21"})
 	if !errors.Is(err, contest.ErrMaxPhotosReached) {
 		t.Errorf("expected ErrMaxPhotosReached, got %v", err)
 	}
 
-	// Delete photo
+	// Delete photo frees a slot
 	err = svc.DeletePhoto(ctx, char.ID, photo.ID)
 	if err != nil {
 		t.Fatalf("DeletePhoto failed: %v", err)
+	}
+	if _, err := svc.CaptureScreenshot(ctx, char.ID, contest.ScreenshotCapture{Title: "Place 21 After Delete"}); err != nil {
+		t.Fatalf("expected CaptureScreenshot to succeed after DeletePhoto: %v", err)
 	}
 
 	// Non-owner delete
 	err = svc.DeletePhoto(ctx, "char-other", "non-existent")
 	if !errors.Is(err, contest.ErrPhotoNotFound) {
 		t.Errorf("expected ErrPhotoNotFound, got %v", err)
+	}
+}
+
+func TestCaptureScreenshot_NGThresholdAndFeedCap(t *testing.T) {
+	charRepo := newMockCharRepo()
+	contestRepo := newMockContestRepo()
+	char := corecharacter.Character{ID: "char-ng", Name: "死殺呪しねシネ"}
+	_ = charRepo.Update(context.Background(), char)
+
+	svc, err := contest.NewService(charRepo, contestRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	// NG words inside title, members, and speaker names are excluded from NG count;
+	// 4 matches in log texts are allowed onto the public feed.
+	capture4 := contest.ScreenshotCapture{
+		Title:   "死殺呪しねシネ",
+		Members: []contest.ScreenshotMember{{Kind: "character", Name: "死殺呪しねシネ"}},
+		Logs: []contest.ScreenshotLogEntry{
+			{SpeakerKind: "character", Name: "死殺呪しねシネ", Text: "死殺呪しね"},
+		},
+	}
+	if _, err := svc.CaptureScreenshot(ctx, char.ID, capture4); err != nil {
+		t.Fatalf("capture4 failed: %v", err)
+	}
+	feed, err := svc.ListScreenshotFeed(ctx, 20, 0)
+	if err != nil || feed.Total != 1 {
+		t.Fatalf("expected 4 NG matches to publish to feed, got total=%d err=%v", feed.Total, err)
+	}
+
+	// 5 matches across log texts reject from the public feed while keeping the personal album entry.
+	capture5 := contest.ScreenshotCapture{
+		Title: "交流広場",
+		Logs: []contest.ScreenshotLogEntry{
+			{SpeakerKind: "character", Name: "Hero", Text: "死殺呪しね"},
+			{SpeakerKind: "character", Name: "Hero", Text: "コロス"},
+		},
+	}
+	p5, err := svc.CaptureScreenshot(ctx, char.ID, capture5)
+	if err != nil {
+		t.Fatalf("capture5 failed: %v", err)
+	}
+	photos, err := svc.ListPhotos(ctx, char.ID)
+	if err != nil || len(photos) != 2 || !slices.ContainsFunc(photos, func(p contest.Photo) bool { return p.ID == p5.ID }) {
+		t.Fatalf("expected personal album to retain NG photo, got %+v err=%v", photos, err)
+	}
+	feed, err = svc.ListScreenshotFeed(ctx, 20, 0)
+	if err != nil || feed.Total != 1 {
+		t.Fatalf("expected 5 NG matches to be excluded from public feed, got total=%d err=%v", feed.Total, err)
+	}
+
+	// Feed is capped at 999 entries (newest kept).
+	for i := 0; i < contest.MaxScreenshotFeedEntries+5; i++ {
+		otherID := fmt.Sprintf("c-%d", i)
+		_ = charRepo.Update(ctx, corecharacter.Character{ID: otherID, Name: "Other"})
+		if _, err := svc.CaptureScreenshot(ctx, otherID, contest.ScreenshotCapture{Title: fmt.Sprintf("Place %d", i)}); err != nil {
+			t.Fatalf("capture %d failed: %v", i, err)
+		}
+	}
+	feed, err = svc.ListScreenshotFeed(ctx, 10, 0)
+	if err != nil || feed.Total != contest.MaxScreenshotFeedEntries || feed.Items[0].Capture.Title != "Place 1003" {
+		t.Fatalf("expected feed capped at 999 newest first, got total=%d first=%+v err=%v", feed.Total, feed.Items[0], err)
 	}
 }
 
@@ -559,8 +664,8 @@ func TestContestEntryAndConsecutiveRules(t *testing.T) {
 
 	ctx := context.Background()
 
-	photo1, _ := svc.SavePhoto(ctx, char1.ID, "Photo One", "Town", "url1", "caption1", "")
-	photo2, _ := svc.SavePhoto(ctx, char2.ID, "Photo Two", "Town", "url2", "caption2", "")
+	photo1, _ := svc.CaptureScreenshot(ctx, char1.ID, contest.ScreenshotCapture{Title: "Town"})
+	photo2, _ := svc.CaptureScreenshot(ctx, char2.ID, contest.ScreenshotCapture{Title: "Town"})
 
 	// 1. Submit entry for char1 into Round 1 (auto-created preparing round)
 	entry1, err := svc.EnterContest(ctx, char1.ID, photo1.ID, "MyFirstContestEntry")
@@ -606,7 +711,7 @@ func TestContestEntryAndConsecutiveRules(t *testing.T) {
 	contestRepo.SaveRound(ctx, round2)
 
 	// char1 has an entry in active Round 1 -> attempting to enter Round 2 (preparing) should fail!
-	photo1b, _ := svc.SavePhoto(ctx, char1.ID, "Photo 1B", "Town", "url1b", "", "")
+	photo1b, _ := svc.CaptureScreenshot(ctx, char1.ID, contest.ScreenshotCapture{Title: "Town"})
 	_, err = svc.EnterContest(ctx, char1.ID, photo1b.ID, "ConsecutiveAttempt")
 	if !errors.Is(err, contest.ErrConsecutiveEntryDisallowed) {
 		t.Errorf("expected ErrConsecutiveEntryDisallowed, got %v", err)
@@ -631,7 +736,7 @@ func TestVotingRules(t *testing.T) {
 
 	ctx := context.Background()
 
-	photo, _ := svc.SavePhoto(ctx, author.ID, "Cool Shot", "Cave", "url", "", "")
+	photo, _ := svc.CaptureScreenshot(ctx, author.ID, contest.ScreenshotCapture{Title: "Cave"})
 	entry, _ := svc.EnterContest(ctx, author.ID, photo.ID, "EpicBattleScene")
 
 	// 1. Voting when contest is preparing (not active) should fail
@@ -707,10 +812,10 @@ func TestVoting_AuthorVotingPermitted(t *testing.T) {
 
 	ctx := context.Background()
 
-	p1, _ := svc.SavePhoto(ctx, author1.ID, "Photo 1", "Forest", "url1", "", "")
+	p1, _ := svc.CaptureScreenshot(ctx, author1.ID, contest.ScreenshotCapture{Title: "Forest"})
 	e1, _ := svc.EnterContest(ctx, author1.ID, p1.ID, "ForestShot")
 
-	p2, _ := svc.SavePhoto(ctx, author2.ID, "Photo 2", "Cave", "url2", "", "")
+	p2, _ := svc.CaptureScreenshot(ctx, author2.ID, contest.ScreenshotCapture{Title: "Cave"})
 	e2, _ := svc.EnterContest(ctx, author2.ID, p2.ID, "CaveShot")
 
 	// Activate contest
@@ -968,10 +1073,10 @@ func TestMockContestRepository_AdditionalMethods(t *testing.T) {
 	repo := newMockContestRepo()
 
 	// Photo ForUpdate
-	p := contest.Photo{ID: "p1", Title: "Photo 1"}
+	p := contest.Photo{ID: "p1", Capture: contest.ScreenshotCapture{Title: "Photo 1"}}
 	_ = repo.SavePhoto(ctx, p)
 	foundP, err := repo.FindPhotoByIDForUpdate(ctx, "p1")
-	if err != nil || foundP.Title != "Photo 1" {
+	if err != nil || foundP.Capture.Title != "Photo 1" {
 		t.Fatalf("FindPhotoByIDForUpdate failed: %v", err)
 	}
 
@@ -1025,8 +1130,8 @@ func TestContestEntry_CapturesGuildSnapshot(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	photo1, _ := svc.SavePhoto(ctx, charAffiliated.ID, "Photo 1", "Town", "url1", "cap1", "")
-	photo2, _ := svc.SavePhoto(ctx, charUnaffiliated.ID, "Photo 2", "Town", "url2", "cap2", "")
+	photo1, _ := svc.CaptureScreenshot(ctx, charAffiliated.ID, contest.ScreenshotCapture{Title: "Town"})
+	photo2, _ := svc.CaptureScreenshot(ctx, charUnaffiliated.ID, contest.ScreenshotCapture{Title: "Town"})
 
 	// 1. Entry by affiliated character captures guild ID and name
 	entryAff, err := svc.EnterContest(ctx, charAffiliated.ID, photo1.ID, "AffiliatedEntry")
@@ -1311,7 +1416,7 @@ func TestEnterContestMatchesLegacyEntryChecks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		photo, err := svc.SavePhoto(ctx, "char-1", "Photo", "Town", "url", "caption", "")
+		photo, err := svc.CaptureScreenshot(ctx, "char-1", contest.ScreenshotCapture{Title: "Town"})
 		if err != nil {
 			t.Fatal(err)
 		}

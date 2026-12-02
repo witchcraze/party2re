@@ -139,7 +139,7 @@ func (h *Handler) registerScenes(service *playercontext.Service) {
 		if service != nil && service.NavigationConfigured() {
 			var shared []string
 			if f.placeLog {
-				shared = append(shared, "place_say", "place_whisper")
+				shared = append(shared, "place_say", "place_whisper", "place_screenshot")
 			}
 			if f.npc != nil {
 				shared = append(shared, "npc_talk", "npc_inspect")
@@ -216,6 +216,27 @@ func pageDestinations(rows []SceneDestination, n playercontext.Selection) TownSc
 	return TownSceneData{Destinations: append([]SceneDestination{}, rows[start:end]...), Page: page}
 }
 
+type resolvedScene struct {
+	data         any
+	title        string
+	presentation scenePresentation
+}
+
+func (h *Handler) resolveSelectedScene(ctx context.Context, result playercontext.Result, adapter sceneAdapter) (resolvedScene, error) {
+	data, err := adapter.read(ctx, result)
+	if err != nil {
+		return resolvedScene{}, err
+	}
+	resolved := resolvedScene{data: data, title: adapter.title}
+	if adapter.present != nil {
+		resolved.presentation = adapter.present(h, ctx, result, data)
+		if resolved.presentation.title != nil {
+			resolved.title = *resolved.presentation.title
+		}
+	}
+	return resolved, nil
+}
+
 func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext.Result, response *PlayerContextResponse) error {
 	if active, err := h.composeActivityScene(ctx, result, response); active || err != nil {
 		return err
@@ -252,10 +273,10 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 	if slices.Contains(choices, "scene_select") {
 		templates["scene_select"] = map[string]any{"target_kind": adapter.definition.SubjectKind}
 	}
-	var data any
+	var resolved resolvedScene
 	if !unavailable {
 		var err error
-		data, err = adapter.read(ctx, result)
+		resolved, err = h.resolveSelectedScene(ctx, result, adapter)
 		if errors.Is(err, playercontext.ErrSelectionNotFound) {
 			unavailable = true
 			choices = []string{"scene_enter", "scene_back"}
@@ -268,22 +289,18 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 		scene.Kind, scene.Title, scene.Dialogue, scene.Speaker = "selection_unavailable", "選択した対象は利用できません", "戻って対象を選び直してください。", nil
 		scene.Data = SelectionSceneData{Parent: adapter.definition.Parent}
 	} else {
-		scene.Title = adapter.title
+		scene.Title = resolved.title
 		if n.Destination == "town" {
 			scene.Kind = "town"
 		} else {
 			scene.Dialogue = "操作を選んでください。"
 		}
-		scene.Data = data
+		scene.Data = resolved.data
 		if adapter.facility.read != nil && !adapter.controlsOnly {
 			scene.Support.Observation = "details"
 		}
-		var presentation scenePresentation
+		presentation := resolved.presentation
 		if adapter.present != nil {
-			presentation = adapter.present(h, ctx, result, data)
-			if presentation.title != nil {
-				scene.Title = *presentation.title
-			}
 			hide(presentation.hide...)
 			for id, params := range presentation.templates {
 				if templates[id] == nil {

@@ -194,6 +194,8 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "npc_inspect", Label: "しらべる", Category: "npc", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate, LegacyVerb: "しらべる"},
 	{ID: "place_say", Label: "発言する", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"text"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitSpeech},
 	{ID: "place_whisper", Label: "ささやく", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"recipient_name", "text"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitWhisper, LegacyVerb: "ささやき"},
+	// すくしょ sets $mes without logging or starting the wait (lib/system.cgi:165-192,651).
+	{ID: "place_screenshot", Label: "すくしょ", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate},
 	{
 		ID:             "chapel_pray",
 		Label:          "礼拝堂で祈る（祈願）",

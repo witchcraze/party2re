@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -44,6 +45,12 @@ type ContestResult struct {
 	Vote    *contest.ContestVote  `json:"vote,omitempty"`
 	Message string                `json:"message"`
 	Warning string                `json:"warning,omitempty"`
+}
+
+// ScreenshotResult is the Gateway place_screenshot outcome.
+type ScreenshotResult struct {
+	Photo   contest.Photo `json:"photo"`
+	Message string        `json:"message"`
 }
 
 // contestRefusal carries photo.cgi's refusal line for errors whose text needs request facts.
@@ -109,6 +116,95 @@ func (h *Handler) registerContestCommands() {
 	}, contestRejection)(h)
 }
 
+func (h *Handler) registerScreenshot() {
+	if h.playerContext == nil || h.placeLog == nil || h.contest == nil {
+		return
+	}
+	if h.actionCommands == nil {
+		h.actionCommands = make(map[string]actionCommand)
+	}
+	def, _ := playercontext.GetAction("place_screenshot")
+	h.actionCommands["place_screenshot"] = actionCommand{
+		reject: contestRejection,
+		prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
+			var none struct{}
+			if err := decodeActionParams(raw, def.RequiredParams, &none); err != nil {
+				return nil, err
+			}
+			return h.executePlaceScreenshot, nil
+		},
+	}
+}
+
+func (h *Handler) executePlaceScreenshot(ctx context.Context, _ string, actorID string, current playercontext.Result) (any, error) {
+	n := playercontext.Selection{Destination: "town"}
+	unavailable := false
+	if current.Navigation != nil {
+		n, unavailable = current.Navigation.Selection, current.Navigation.Unavailable
+	}
+	if unavailable {
+		return nil, playercontext.ErrSelectionNotFound
+	}
+	adapter, registered := h.sceneAdapters[n.Destination]
+	if !registered || adapter.read == nil || !adapter.placeLog {
+		return nil, playercontext.ErrSceneAccessDenied
+	}
+	resolved, err := h.resolveSelectedScene(ctx, current, adapter)
+	if err != nil {
+		return nil, err
+	}
+	members, err := h.readPlaceMembers(ctx, current, resolved.presentation.members)
+	if err != nil {
+		return nil, err
+	}
+	place, err := h.scenePlace(ctx, current)
+	if err != nil {
+		return nil, err
+	}
+	logRows, err := h.placeLog.Read(ctx, place, "")
+	if err != nil {
+		return nil, err
+	}
+	capture := contest.ScreenshotCapture{
+		Title:   resolved.title,
+		Members: make([]contest.ScreenshotMember, 0, len(members)),
+		Logs:    make([]contest.ScreenshotLogEntry, 0, min(contest.MaxScreenshotLogLines, len(logRows))),
+	}
+	for _, m := range members {
+		capture.Members = append(capture.Members, contest.ScreenshotMember{
+			Kind:       m.Kind,
+			Name:       m.Name,
+			Color:      m.Color,
+			IconURL:    m.IconURL,
+			AuraEffect: m.AuraEffect,
+		})
+	}
+	for i := 0; i < len(logRows) && i < contest.MaxScreenshotLogLines; i++ {
+		row := logRows[i]
+		capture.Logs = append(capture.Logs, contest.ScreenshotLogEntry{
+			OccurredAt:  row.OccurredAt.UTC(),
+			SpeakerKind: string(row.SpeakerKind),
+			Name:        row.Name,
+			Color:       row.Color,
+			Text:        row.Text,
+		})
+	}
+	photo, err := h.contest.CaptureScreenshot(ctx, actorID, capture)
+	if err != nil {
+		if errors.Is(err, contest.ErrMaxPhotosReached) {
+			return nil, contestRefusal{
+				message: "これ以上スクリーンショットを撮ることができません。フォトコン会場で「＠けす」してください",
+				err:     err,
+			}
+		}
+		return nil, err
+	}
+	return ScreenshotResult{
+		Photo:   photo,
+		Message: "スクリーンショットをとりました",
+	}, nil
+}
+
 func entryMessage(e contest.ContestEntry) string {
 	return fmt.Sprintf("第%d回フォトコンテストに『%s』という題名でエントリーしました", e.Round, e.Title)
 }
@@ -172,6 +268,8 @@ func contestRejection(err error) (int, ErrorDetail) {
 		return http.StatusBadRequest, ErrorDetail{Code: "CONTEST_COMMENT_TOO_LONG", Message: "The comment is too long."}
 	case errors.Is(err, contest.ErrCharacterNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
+	case errors.Is(err, playercontext.ErrSelectionNotFound), errors.Is(err, playercontext.ErrSceneAccessDenied):
+		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."}
 	default:
 		return 0, ErrorDetail{}
 	}

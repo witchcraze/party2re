@@ -231,8 +231,7 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 				CharacterName: winner.CharacterName,
 				GuildName:     winner.GuildName,
 				Votes:         winner.Votes,
-				ImageURL:      winner.ImageURL,
-				Caption:       winner.Caption,
+				Capture:       normalizeCapture(winner.Capture),
 				SettledAt:     now,
 			}
 			if err := s.contests.SaveLegend(txCtx, legend); err != nil {

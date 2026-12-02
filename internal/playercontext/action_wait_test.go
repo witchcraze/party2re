@@ -59,6 +59,10 @@ func TestCatalogWaitDispositions(t *testing.T) {
 			if def.WaitExempt != WaitPrivate {
 				t.Errorf("%s: legacy shiraberu answers with a private $mes", def.ID)
 			}
+		case def.ID == "place_screenshot":
+			if def.WaitExempt != WaitPrivate {
+				t.Errorf("%s: sukusho sets $mes without starting the wait (system.cgi:191,651)", def.ID)
+			}
 		case def.ID == "casino_slot":
 			if def.WaitExempt != WaitPrivate {
 				t.Errorf("%s: suroto's tenth of the wait truncates to none (casino.cgi:552-554, system.cgi:159)", def.ID)

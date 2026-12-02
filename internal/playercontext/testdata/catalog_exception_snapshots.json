@@ -39,6 +39,7 @@
     "npc_inspect",
     "place_say",
     "place_whisper",
+    "place_screenshot",
     "chapel_pray",
     "bank_deposit",
     "bank_withdraw",

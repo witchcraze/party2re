@@ -19,17 +19,18 @@ import (
 )
 
 type stubContestService struct {
-	getOverviewFn       func(ctx context.Context) (contest.ContestOverview, error)
-	savePhotoFn         func(ctx context.Context, characterID, title, location, imageURL, caption, metadata string) (contest.Photo, error)
-	listPhotosFn        func(ctx context.Context, characterID string) ([]contest.Photo, error)
-	deletePhotoFn       func(ctx context.Context, characterID, photoID string) error
-	enterContestFn      func(ctx context.Context, characterID, photoID, title string) (contest.ContestEntry, error)
-	voteFn              func(ctx context.Context, voterCharacterID, entryID, comment string) (contest.ContestVote, error)
-	getCurrentEntriesFn func(ctx context.Context) ([]contest.ContestEntry, error)
-	getPastResultsFn    func(ctx context.Context) (*contest.ContestRound, []contest.ContestEntry, error)
-	getLegendsFn        func(ctx context.Context, limit, offset int) (pagination.Page[contest.ContestLegend], error)
-	settleContestFn     func(ctx context.Context, force bool) (contest.SettlementResult, error)
-	reconcileFn         func(ctx context.Context) error
+	getOverviewFn        func(ctx context.Context) (contest.ContestOverview, error)
+	captureScreenshotFn  func(ctx context.Context, characterID string, capture contest.ScreenshotCapture) (contest.Photo, error)
+	listScreenshotFeedFn func(ctx context.Context, limit, offset int) (pagination.Page[contest.ScreenshotFeedEntry], error)
+	listPhotosFn         func(ctx context.Context, characterID string) ([]contest.Photo, error)
+	deletePhotoFn        func(ctx context.Context, characterID, photoID string) error
+	enterContestFn       func(ctx context.Context, characterID, photoID, title string) (contest.ContestEntry, error)
+	voteFn               func(ctx context.Context, voterCharacterID, entryID, comment string) (contest.ContestVote, error)
+	getCurrentEntriesFn  func(ctx context.Context) ([]contest.ContestEntry, error)
+	getPastResultsFn     func(ctx context.Context) (*contest.ContestRound, []contest.ContestEntry, error)
+	getLegendsFn         func(ctx context.Context, limit, offset int) (pagination.Page[contest.ContestLegend], error)
+	settleContestFn      func(ctx context.Context, force bool) (contest.SettlementResult, error)
+	reconcileFn          func(ctx context.Context) error
 }
 
 func (s *stubContestService) GetOverview(ctx context.Context) (contest.ContestOverview, error) {
@@ -39,11 +40,18 @@ func (s *stubContestService) GetOverview(ctx context.Context) (contest.ContestOv
 	return contest.ContestOverview{}, nil
 }
 
-func (s *stubContestService) SavePhoto(ctx context.Context, characterID, title, location, imageURL, caption, metadata string) (contest.Photo, error) {
-	if s.savePhotoFn != nil {
-		return s.savePhotoFn(ctx, characterID, title, location, imageURL, caption, metadata)
+func (s *stubContestService) CaptureScreenshot(ctx context.Context, characterID string, capture contest.ScreenshotCapture) (contest.Photo, error) {
+	if s.captureScreenshotFn != nil {
+		return s.captureScreenshotFn(ctx, characterID, capture)
 	}
-	return contest.Photo{ID: "photo-1", CharacterID: characterID, Title: title}, nil
+	return contest.Photo{ID: "photo-1", CharacterID: characterID, Capture: capture}, nil
+}
+
+func (s *stubContestService) ListScreenshotFeed(ctx context.Context, limit, offset int) (pagination.Page[contest.ScreenshotFeedEntry], error) {
+	if s.listScreenshotFeedFn != nil {
+		return s.listScreenshotFeedFn(ctx, limit, offset)
+	}
+	return pagination.NewPage([]contest.ScreenshotFeedEntry{}, 0, limit, offset), nil
 }
 
 func (s *stubContestService) ListPhotos(ctx context.Context, characterID string) ([]contest.Photo, error) {
@@ -210,10 +218,13 @@ func TestContestCharacterEndpoints(t *testing.T) {
 
 	stub := &stubContestService{
 		listPhotosFn: func(ctx context.Context, characterID string) ([]contest.Photo, error) {
-			return []contest.Photo{{ID: "p1", Title: "Photo 1", CharacterID: characterID}}, nil
+			return []contest.Photo{{ID: "p1", CharacterID: characterID, Capture: contest.ScreenshotCapture{Title: "Photo 1"}}}, nil
 		},
-		savePhotoFn: func(ctx context.Context, characterID, title, location, imageURL, caption, metadata string) (contest.Photo, error) {
-			return contest.Photo{ID: "p-new", CharacterID: characterID, Title: title}, nil
+		captureScreenshotFn: func(ctx context.Context, characterID string, capture contest.ScreenshotCapture) (contest.Photo, error) {
+			return contest.Photo{ID: "p-new", CharacterID: characterID, Capture: capture}, nil
+		},
+		listScreenshotFeedFn: func(ctx context.Context, limit, offset int) (pagination.Page[contest.ScreenshotFeedEntry], error) {
+			return pagination.NewPage([]contest.ScreenshotFeedEntry{{ID: "feed-1", Capture: contest.ScreenshotCapture{Title: "交流広場"}}}, 1, limit, offset), nil
 		},
 		deletePhotoFn: func(ctx context.Context, characterID, photoID string) error {
 			if photoID == "forbidden-photo" {
@@ -248,27 +259,26 @@ func TestContestCharacterEndpoints(t *testing.T) {
 
 	client := &http.Client{}
 
-	// Photo save stays on REST until the screenshot client (#140); it requires a session.
+	// Retired POST /characters/{id}/photos returns 404/405 without reaching CaptureScreenshot.
 	req, _ := http.NewRequest(http.MethodPost, server.URL+"/characters/char-1/photos", bytes.NewReader([]byte(`{"title":"x"}`)))
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401 Unauthorized without session, got %d", resp.StatusCode)
-	}
-
-	// 3. POST /characters/{id}/photos - Save Photo
-	body, _ := json.Marshal(map[string]string{
-		"title":     "New Sunset",
-		"location":  "Beach",
-		"image_url": "http://example.com/sunset.png",
-		"caption":   "Peaceful ocean",
-	})
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters/char-1/photos", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer valid-session")
 	req.Header.Set("Content-Type", "application/json")
-	resp, err = client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusCreated {
-		t.Fatalf("expected 201 Created, got %d", resp.StatusCode)
+	resp, err := client.Do(req)
+	if err != nil || (resp.StatusCode != http.StatusNotFound && resp.StatusCode != http.StatusMethodNotAllowed) {
+		t.Fatalf("expected 404/405 for retired POST /characters/{id}/photos, got %d", resp.StatusCode)
+	}
+
+	// Anonymous GET /screenshots returns the public feed without character IDs.
+	resp, err = client.Get(server.URL + "/screenshots?limit=5&offset=0")
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK from GET /screenshots, got %d (err=%v)", resp.StatusCode, err)
+	}
+	var feedPage pagination.Page[contest.ScreenshotFeedEntry]
+	if err := json.NewDecoder(resp.Body).Decode(&feedPage); err != nil {
+		t.Fatalf("decode GET /screenshots failed: %v", err)
+	}
+	if feedPage.Total != 1 || len(feedPage.Items) != 1 || feedPage.Items[0].Capture.Title != "交流広場" {
+		t.Fatalf("unexpected GET /screenshots payload: %+v", feedPage)
 	}
 
 	// 7. POST /contest/settle - Admin Auth Required

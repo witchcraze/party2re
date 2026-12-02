@@ -8,14 +8,13 @@ import (
 	"net/http"
 
 	"github.com/witchcraze/party2re/internal/contest"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/pagination"
 )
 
 type ContestService interface {
 	GetOverview(ctx context.Context) (contest.ContestOverview, error)
-	SavePhoto(ctx context.Context, characterID, title, location, imageURL, caption, metadata string) (contest.Photo, error)
+	CaptureScreenshot(ctx context.Context, characterID string, capture contest.ScreenshotCapture) (contest.Photo, error)
+	ListScreenshotFeed(ctx context.Context, limit, offset int) (pagination.Page[contest.ScreenshotFeedEntry], error)
 	ListPhotos(ctx context.Context, characterID string) ([]contest.Photo, error)
 	DeletePhoto(ctx context.Context, characterID, photoID string) error
 	EnterContest(ctx context.Context, characterID, photoID, title string) (contest.ContestEntry, error)
@@ -42,14 +41,6 @@ type contestVenueResponse struct {
 	EntryCount     int                    `json:"entry_count"`
 	MinEntries     int                    `json:"min_entries"`
 	IsPostponed    bool                   `json:"is_postponed"`
-}
-
-type savePhotoRequest struct {
-	Title    string `json:"title"`
-	Location string `json:"location"`
-	ImageURL string `json:"image_url"`
-	Caption  string `json:"caption"`
-	Metadata string `json:"metadata"`
 }
 
 type settleContestRequest struct {
@@ -198,34 +189,18 @@ func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, newSettleContestResponse(result, ""))
 }
 
-func (h *Handler) handleSaveCharacterPhoto(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) handleListScreenshots(w http.ResponseWriter, r *http.Request) {
 	if h.contest == nil {
 		writeError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
 		return
 	}
 
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req savePhotoRequest
-		if !decodeJSON(w, r, &req) {
-			return
-		}
+	params := pagination.ParseRequest(r)
+	feed, err := h.contest.ListScreenshotFeed(r.Context(), params.Limit, params.Offset)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
 
-		photo, err := h.contest.SavePhoto(r.Context(), char.ID, req.Title, req.Location, req.ImageURL, req.Caption, req.Metadata)
-		if err != nil {
-			switch {
-			case errors.Is(err, contest.ErrInvalidTitle),
-				errors.Is(err, contest.ErrTitleTooLong),
-				errors.Is(err, contest.ErrMaxPhotosReached):
-				writeError(w, http.StatusBadRequest, err)
-			case errors.Is(err, contest.ErrCharacterNotFound):
-				writeError(w, http.StatusNotFound, err)
-			default:
-				writeError(w, http.StatusInternalServerError, err)
-			}
-			return
-		}
-
-		writeJSON(w, http.StatusCreated, photo)
-	})
+	writeJSON(w, http.StatusOK, feed)
 }

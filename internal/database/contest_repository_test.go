@@ -40,14 +40,19 @@ func TestContestRepository_Database(t *testing.T) {
 
 	// 1. Photo CRUD
 	photoID := id.New()
+	capture := contest.ScreenshotCapture{
+		Title: "Mountain Stage 3",
+		Members: []contest.ScreenshotMember{
+			{Kind: "character", Name: char.Name, Color: "#FFFFFF", IconURL: "https://example.com/icon.png", AuraEffect: 2},
+		},
+		Logs: []contest.ScreenshotLogEntry{
+			{OccurredAt: now, SpeakerKind: "character", Name: char.Name, Color: "#FFFFFF", Text: "A lovely vista"},
+		},
+	}
 	photo := contest.Photo{
 		ID:          photoID,
 		CharacterID: char.ID,
-		Title:       "Scenic Mountain Peak",
-		Location:    "Mountain Stage 3",
-		ImageURL:    "http://example.com/photo.png",
-		Caption:     "A lovely vista",
-		Metadata:    `{"filter":"sepia"}`,
+		Capture:     capture,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
@@ -60,7 +65,7 @@ func TestContestRepository_Database(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindPhotoByID failed: %v", err)
 	}
-	if foundPhoto.Title != photo.Title || foundPhoto.CharacterID != char.ID {
+	if foundPhoto.Capture.Title != capture.Title || foundPhoto.CharacterID != char.ID || len(foundPhoto.Capture.Members) != 1 || len(foundPhoto.Capture.Logs) != 1 {
 		t.Errorf("unexpected foundPhoto: %+v", foundPhoto)
 	}
 
@@ -68,8 +73,21 @@ func TestContestRepository_Database(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindPhotoByIDForUpdate failed: %v", err)
 	}
-	if foundPhotoForUpdate.Title != photo.Title {
+	if foundPhotoForUpdate.Capture.Title != capture.Title {
 		t.Errorf("unexpected foundPhotoForUpdate: %+v", foundPhotoForUpdate)
+	}
+
+	// 1b. Public Screenshot Feed
+	if err := repo.AppendScreenshotFeed(ctx, contest.ScreenshotFeedEntry{
+		ID:        id.New(),
+		Capture:   capture,
+		CreatedAt: now,
+	}, contest.MaxScreenshotFeedEntries); err != nil {
+		t.Fatalf("AppendScreenshotFeed failed: %v", err)
+	}
+	feed, feedTotal, err := repo.ListScreenshotFeed(ctx, 10, 0)
+	if err != nil || feedTotal < 1 || len(feed) == 0 || feed[0].Capture.Title != capture.Title {
+		t.Fatalf("ListScreenshotFeed failed: err=%v total=%d len=%d feed=%+v", err, feedTotal, len(feed), feed)
 	}
 
 	photos, err := repo.ListPhotosByCharacterID(ctx, char.ID)
@@ -124,8 +142,7 @@ func TestContestRepository_Database(t *testing.T) {
 		GuildName:     "DBTestGuild",
 		Title:         "Epic Sunrise Over Peaks",
 		PhotoID:       photoID,
-		ImageURL:      photo.ImageURL,
-		Caption:       photo.Caption,
+		Capture:       photo.Capture,
 		Votes:         0,
 		CreatedAt:     now,
 		UpdatedAt:     now,
@@ -220,8 +237,7 @@ func TestContestRepository_Database(t *testing.T) {
 		CharacterID:   char.ID,
 		CharacterName: char.Name,
 		Votes:         1,
-		ImageURL:      entry.ImageURL,
-		Caption:       entry.Caption,
+		Capture:       entry.Capture,
 		SettledAt:     now,
 	}
 

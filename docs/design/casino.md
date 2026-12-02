@@ -10,7 +10,7 @@ The anonymous lobby exposes public summaries of active rooms. Room detail requir
 
 ### Scoped legacy dispatch reconciliation
 
-The `インディアン`/`ハイロウ`/`ドッペル` dispatch entries select the game type for `casino_room_create` (`party2/lib/casino.cgi:102–104,299–333`). The [Gateway mapping](../architecture/client-agent-api.md#entry-and-continuation) covers in-room commands. In-room `すくしょ` awaits server-side capture ([#2638](https://github.com/witchcraze/party2re/issues/2638)).
+The `インディアン`/`ハイロウ`/`ドッペル` dispatch entries select the game type for `casino_room_create` (`party2/lib/casino.cgi:102–104,299–333`).
 
 ## Game rules
 

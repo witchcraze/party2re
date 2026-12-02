@@ -101,14 +101,22 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		getArmorCollectionFn:  gearCollection,
 	}
 
-	entry := contest.ContestEntry{ID: "entry-1", Round: 1, CharacterID: char.ID, CharacterName: char.Name, Title: "Photo", PhotoID: "photo-1", Ranking: 1}
-	legend := contest.ContestLegend{Round: entry.Round, EntryID: entry.ID, Title: entry.Title, CharacterID: char.ID, CharacterName: char.Name, SettledAt: now}
+	capture := contest.ScreenshotCapture{
+		Title:   "交流広場",
+		Members: []contest.ScreenshotMember{{Kind: "character", Name: char.Name, Color: "#FFFFFF"}},
+		Logs:    []contest.ScreenshotLogEntry{{OccurredAt: now, SpeakerKind: "character", Name: char.Name, Color: "#FFFFFF", Text: "Hello"}},
+	}
+	entry := contest.ContestEntry{ID: "entry-1", Round: 1, CharacterID: char.ID, CharacterName: char.Name, Title: "Photo", PhotoID: "photo-1", Capture: capture, Ranking: 1}
+	legend := contest.ContestLegend{Round: entry.Round, EntryID: entry.ID, Title: entry.Title, CharacterID: char.ID, CharacterName: char.Name, Capture: capture, SettledAt: now}
 	contests := &stubContestService{
 		getOverviewFn: func(context.Context) (contest.ContestOverview, error) {
 			return contest.ContestOverview{
 				ActiveRound:   &contest.ContestRound{Round: 2, Status: "active", StartTime: now, EndTime: expires},
 				ActiveEntries: []contest.ContestEntry{entry}, EntryCount: 1, MinEntries: 3,
 			}, nil
+		},
+		listScreenshotFeedFn: func(_ context.Context, limit, offset int) (pagination.Page[contest.ScreenshotFeedEntry], error) {
+			return pagination.NewPage([]contest.ScreenshotFeedEntry{{ID: "shot-1", Capture: capture, CreatedAt: now}}, 1, limit, offset), nil
 		},
 		getCurrentEntriesFn: func(context.Context) ([]contest.ContestEntry, error) {
 			return []contest.ContestEntry{entry}, nil
