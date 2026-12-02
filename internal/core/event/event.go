@@ -47,7 +47,7 @@ func (d *Dispatcher) SubscribeSync(eventName string, handler Handler) {
 	d.syncHandlers[eventName] = append(d.syncHandlers[eventName], handler)
 }
 
-// SubscribeAsync registers an asynchronous handler executed post-commit in a separate goroutine.
+// SubscribeAsync registers a handler that PublishAsync runs in a separate goroutine.
 func (d *Dispatcher) SubscribeAsync(eventName string, handler Handler) {
 	if handler == nil || eventName == "" {
 		return

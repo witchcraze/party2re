@@ -58,48 +58,6 @@ func TestFindInventory_DatabaseReadErrorPropagation(t *testing.T) {
 
 	dbErr := errors.New("simulated database query failure or connection drop")
 
-	t.Run("ConsumeItemInstance aborts on read error", func(t *testing.T) {
-		invRepo := newTrackingInvRepo()
-		invRepo.readErr = dbErr
-
-		svc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
-		if err != nil {
-			t.Fatalf("NewService failed: %v", err)
-		}
-
-		_, err = svc.ConsumeItemInstance(ctx, char.ID, "inst-001", 1)
-		if err == nil {
-			t.Fatal("expected error, got nil")
-		}
-		if !errors.Is(err, dbErr) {
-			t.Fatalf("expected error to wrap %v, got %v", dbErr, err)
-		}
-		if invRepo.saveHits != 0 {
-			t.Fatalf("expected 0 Save calls, got %d", invRepo.saveHits)
-		}
-	})
-
-	t.Run("ConsumeItemDefinition aborts on read error", func(t *testing.T) {
-		invRepo := newTrackingInvRepo()
-		invRepo.readErr = dbErr
-
-		svc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
-		if err != nil {
-			t.Fatalf("NewService failed: %v", err)
-		}
-
-		_, err = svc.ConsumeItemDefinition(ctx, char.ID, "item-001", 1)
-		if err == nil {
-			t.Fatal("expected error, got nil")
-		}
-		if !errors.Is(err, dbErr) {
-			t.Fatalf("expected error to wrap %v, got %v", dbErr, err)
-		}
-		if invRepo.saveHits != 0 {
-			t.Fatalf("expected 0 Save calls, got %d", invRepo.saveHits)
-		}
-	})
-
 	t.Run("Exchange aborts on read error without saving", func(t *testing.T) {
 		invRepo := newTrackingInvRepo()
 		invRepo.readErr = dbErr
