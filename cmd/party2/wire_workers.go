@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/contest"
@@ -46,8 +45,12 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 		}
 	}
 	if soc.sched != nil && soc.guild != nil {
-		wireGuildInactivityCheck(soc.sched)
-		wireGuildPointDecay(soc.sched)
+		if err := wireGuildInactivityCheck(soc.sched, soc.guild); err != nil {
+			return err
+		}
+		if err := wireGuildPointDecay(soc.sched, soc.guild); err != nil {
+			return err
+		}
 	}
 	if soc.sched != nil && misc.contest != nil {
 		if err := wireContestSettlement(soc.sched, misc.contest); err != nil {
@@ -68,18 +71,14 @@ func wireContestSettlement(sched *scheduling.Service, contestSvc *contest.Servic
 	return contestSvc.ReconcileSettlementSchedule(context.Background())
 }
 
-// wireGuildInactivityCheck enqueues the daily JST midnight inactivity check if not already scheduled.
-func wireGuildInactivityCheck(sched *scheduling.Service) {
-	ctx := context.Background()
-	next := guild.NextMidnightJST(time.Now())
-	_ = sched.ScheduleWithID(ctx, guild.DailyInactivityCheckActionID(next), guild.ActionTypeGuildInactivityCheck, "system", nil, next)
+// wireGuildInactivityCheck ensures the daily JST midnight inactivity check is scheduled.
+func wireGuildInactivityCheck(sched *scheduling.Service, guildSvc *guild.Service) error {
+	return guild.NewInactivityCheckHandler(guildSvc, guild.WithScheduler(sched)).Reconcile(context.Background())
 }
 
-// wireGuildPointDecay enqueues the daily JST midnight guild point decay if not already scheduled.
-func wireGuildPointDecay(sched *scheduling.Service) {
-	ctx := context.Background()
-	next := guild.NextMidnightJST(time.Now())
-	_ = sched.ScheduleWithID(ctx, guild.DailyPointDecayActionID(next), guild.ActionTypeGuildPointDecay, "system", nil, next)
+// wireGuildPointDecay ensures the daily JST midnight guild point decay is scheduled.
+func wireGuildPointDecay(sched *scheduling.Service, guildSvc *guild.Service) error {
+	return guild.NewPointDecayHandler(guildSvc, guild.WithPointDecayScheduler(sched)).Reconcile(context.Background())
 }
 
 // wireTakarakujiDrawing enqueues the recurring Takarakuji drawing action if not already scheduled.
@@ -114,8 +113,13 @@ func (s *socServices) registerWorkerHandlers(chapelService *chapel.Service, lott
 			s.worker.RegisterReconciler(lottery.ActionTypeTakarakujiDraw, draw.Reconcile)
 		}
 		if s.guild != nil {
-			s.worker.RegisterHandler(guild.ActionTypeGuildInactivityCheck, guild.NewInactivityCheckHandler(s.guild, guild.WithScheduler(s.sched)))
-			s.worker.RegisterHandler(guild.ActionTypeGuildPointDecay, guild.NewPointDecayHandler(s.guild, guild.WithPointDecayScheduler(s.sched)))
+			inactivity := guild.NewInactivityCheckHandler(s.guild, guild.WithScheduler(s.sched))
+			s.worker.RegisterHandler(guild.ActionTypeGuildInactivityCheck, inactivity)
+			s.worker.RegisterReconciler(guild.ActionTypeGuildInactivityCheck, inactivity.Reconcile)
+
+			decay := guild.NewPointDecayHandler(s.guild, guild.WithPointDecayScheduler(s.sched))
+			s.worker.RegisterHandler(guild.ActionTypeGuildPointDecay, decay)
+			s.worker.RegisterReconciler(guild.ActionTypeGuildPointDecay, decay.Reconcile)
 		}
 		if contestService != nil {
 			handler := contest.NewContestSettlementHandler(contestService, contest.WithScheduler(s.sched))
