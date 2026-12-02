@@ -111,16 +111,16 @@ func (r *ValkeySessionRepository) Save(ctx context.Context, session coreplayer.S
 				return nil, fmt.Errorf("unexpected session index type %q", keyType)
 			}
 			if keyType == "set" {
-				legacyTTL, err := client.Do(ctx, b.Ttl().Key(playerKey).Build()).AsInt64()
+				legacyExpiry, err := client.Do(ctx, b.Expiretime().Key(playerKey).Build()).AsInt64()
 				if err != nil {
 					return nil, fmt.Errorf("read legacy session index expiry: %w", err)
 				}
-				if legacyTTL < 0 {
-					legacyTTL = int64(SessionDuration / time.Second)
+				if legacyExpiry < 0 {
+					legacyExpiry = now.Add(SessionDuration).Unix()
 				}
 				// Legacy members have no individual scores. Keep them through the old index's lifetime.
-				indexTTL = max(indexTTL, legacyTTL+1)
-				commands = append(commands, b.Zunionstore().Destination(playerKey).Numkeys(1).Key(playerKey).Weights(now.Unix()+legacyTTL+1).Build())
+				indexTTL = max(indexTTL, legacyExpiry-now.Unix()+1)
+				commands = append(commands, b.Zunionstore().Destination(playerKey).Numkeys(1).Key(playerKey).Weights(legacyExpiry).Build())
 			}
 		} else if err != nil {
 			return nil, fmt.Errorf("read session index expiry: %w", err)

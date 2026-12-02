@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -138,13 +139,53 @@ func TestValkeySessionRepository_Save_TTLEdgeCases(t *testing.T) {
 	}
 }
 
+func TestValkeySessionRepository_SavePreservesLegacyExpiryOnRetry(t *testing.T) {
+	now := time.Now()
+	legacyExpiry := now.Add(time.Hour).Unix()
+	attempts := 0
+	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		switch cmd.Commands()[0] {
+		case "ZRANGE":
+			return valkeytest.MakeErrorResult(errors.New("WRONGTYPE"))
+		case "TYPE":
+			return valkeytest.MakeStringResult("set")
+		case "TTL":
+			// Model ten seconds of elapsed server time before the retried read.
+			return valkeytest.MakeIntResult(3600 - 10*int64(attempts))
+		case "EXPIRETIME":
+			return valkeytest.MakeIntResult(legacyExpiry)
+		case "EXEC":
+			attempts++
+			if attempts == 1 {
+				return valkeytest.MakeNilResult()
+			}
+			return valkeytest.MakeIntSliceResult([]int64{1, 0, 1, 1, 1})
+		}
+		return sessionSaveResult(ctx, cmd)
+	}))
+	session := coreplayer.Session{ID: "token", PlayerID: "player", ExpiresAt: now.Add(time.Minute)}
+	if err := NewValkeySessionRepository(client).Save(context.Background(), session); err != nil {
+		t.Fatal(err)
+	}
+	var weights []string
+	for _, command := range client.RecordedCommandStrings() {
+		if command[0] == "ZUNIONSTORE" {
+			weights = append(weights, command[len(command)-1])
+		}
+	}
+	want := strconv.FormatInt(legacyExpiry, 10)
+	if !slices.Equal(weights, []string{want, want}) {
+		t.Fatalf("legacy member scores across attempts = %v, want %s for both", weights, want)
+	}
+}
+
 func TestValkeySessionRepository_Save_ValkeyFailure(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	sess := coreplayer.Session{ID: "tok-err", PlayerID: "player-err", ExpiresAt: now.Add(time.Hour)}
 
 	storeErr := errors.New("connection reset")
-	for _, failingCommand := range []string{"WATCH", "ZRANGE", "TYPE", "TTL", "ZUNIONSTORE", "ZADD", "EXPIRE", "SET", "EXEC"} {
+	for _, failingCommand := range []string{"WATCH", "ZRANGE", "TYPE", "EXPIRETIME", "ZUNIONSTORE", "ZADD", "EXPIRE", "SET", "EXEC"} {
 		t.Run(failingCommand, func(t *testing.T) {
 			client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 				command := cmd.Commands()[0]
@@ -153,13 +194,13 @@ func TestValkeySessionRepository_Save_ValkeyFailure(t *testing.T) {
 				}
 				switch command {
 				case "ZRANGE":
-					if failingCommand == "TYPE" || failingCommand == "TTL" || failingCommand == "ZUNIONSTORE" {
+					if failingCommand == "TYPE" || failingCommand == "EXPIRETIME" || failingCommand == "ZUNIONSTORE" {
 						return valkeytest.MakeErrorResult(errors.New("WRONGTYPE"))
 					}
 				case "TYPE":
 					return valkeytest.MakeStringResult("set")
-				case "TTL":
-					return valkeytest.MakeIntResult(3600)
+				case "EXPIRETIME":
+					return valkeytest.MakeIntResult(now.Add(time.Hour).Unix())
 				}
 				return sessionSaveResult(ctx, cmd)
 			}))
