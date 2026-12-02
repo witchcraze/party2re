@@ -29,8 +29,9 @@ type sealingRow struct {
 // sealingObserved is the part of the context a sealing-room journey reads.
 type sealingObserved struct {
 	Scene struct {
-		Kind string `json:"kind"`
-		Data struct {
+		Kind  string `json:"kind"`
+		Title string `json:"title"`
+		Data  struct {
 			SealingRooms []sealingRow `json:"sealing_rooms"`
 			Run          *struct {
 				RunID   string `json:"run_id"`
@@ -126,6 +127,9 @@ func TestGameplayScenario_SealingRoom(t *testing.T) {
 			a.runCommand(heroToken, hero, a.runContext(heroToken, hero), "run_exit", map[string]any{"command_id": "cleanup-exit"}, http.StatusOK)
 		}
 	})
+	if title := joined.Context.Scene.Title; title != room.Name {
+		t.Fatalf("join refresh title = %q, want %q", title, room.Name)
+	}
 	var receipt struct {
 		Version int `json:"version"`
 	}
@@ -135,8 +139,12 @@ func TestGameplayScenario_SealingRoom(t *testing.T) {
 
 	// Owned observation shows the room without advancing it.
 	for range 2 {
-		if o, _ := a.sealingContext(heroToken, hero); o.Scene.Data.Run == nil || o.Scene.Data.Run.Version != receipt.Version || o.Scene.Data.Run.Round != 1 {
-			t.Fatalf("observation changed the room: %+v", o.Scene.Data.Run)
+		o, _ := a.sealingContext(heroToken, hero)
+		if run := o.Scene.Data.Run; run == nil || run.Version != receipt.Version || run.Round != 1 {
+			t.Fatalf("observation changed the room: %+v", run)
+		}
+		if title := o.Scene.Title; title != room.Name {
+			t.Fatalf("joined GET title = %q, want %q", title, room.Name)
 		}
 	}
 	// ＠さんか starts the legacy action wait like any town command.
@@ -167,6 +175,9 @@ func TestGameplayScenario_SealingRoom(t *testing.T) {
 	if sealed.Result.Round != 2 {
 		t.Fatalf("seal receipt: %+v", sealed.Result)
 	}
+	if title := sealed.Context.Scene.Title; title != room.Name {
+		t.Fatalf("seal refresh title = %q, want %q", title, room.Name)
+	}
 
 	// The sealed room lists ＠けんがく only; the watcher's view has no ledger.
 	a.enter(watcherToken, watcher, a.context(watcherToken, watcher), "quest")
@@ -187,6 +198,9 @@ func TestGameplayScenario_SealingRoom(t *testing.T) {
 	treasure, _ := a.sealingContext(heroToken, hero)
 	if run := treasure.Scene.Data.Run; run == nil || run.Version != sealed.Result.Version || len(run.Boxes) == 0 {
 		t.Fatalf("spectating changed the room or no chest: %+v", run)
+	}
+	if title := treasure.Scene.Title; title != room.Name {
+		t.Fatalf("sealed GET title = %q, want %q", title, room.Name)
 	}
 	observed = a.runContext(heroToken, hero)
 	opened := a.runCommand(heroToken, hero, observed, "run_chest", map[string]any{"command_id": "chest", "box_id": treasure.Scene.Data.Run.Boxes[0].ID}, http.StatusOK)
