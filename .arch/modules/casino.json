@@ -37,19 +37,9 @@
   ],
   "transaction_flows": [
     {
-      "flow": "Indian Poker action and settlement",
+      "flow": "Card-game room action and settlement (Indian Poker, HighLow, Doppel)",
       "tx_mode": "RunInTx",
-      "source_ref": "internal/casino/indian_poker.go#Service.PlayIndianPokerAction"
-    },
-    {
-      "flow": "HighLow action and settlement",
-      "tx_mode": "RunInTx",
-      "source_ref": "internal/casino/highlow.go#Service.PlayHighLowAction"
-    },
-    {
-      "flow": "Doppel selection, reselection and settlement",
-      "tx_mode": "RunInTx",
-      "source_ref": "internal/casino/doppel.go#Service.PlayDoppelAction"
+      "source_ref": "internal/casino/room_round.go#Service.runRoomAction"
     },
     {
       "flow": "Departure evidence and fatigue commit; publication follows this boundary",

@@ -2,11 +2,182 @@ package casino
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 	"time"
 )
+
+func (s *Service) startCardGame(ctx context.Context, roomID string, leaderID string, dealDeck bool) (*RoomDetail, error) {
+	if leaderID == "" {
+		return nil, ErrInvalidCharacterID
+	}
+	if s.roomRepo == nil {
+		return nil, errors.New("room repository is required")
+	}
+
+	var detail *RoomDetail
+	err := s.withRoomMutationLock(ctx, roomID, leaderID, func(lockedCtx context.Context) error {
+		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
+			room, err := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
+			if err != nil {
+				return err
+			}
+			if room.LeaderCharacterID != leaderID {
+				return ErrNotLeader
+			}
+			if room.Round > 0 {
+				return ErrGameInProgress
+			}
+
+			members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
+			if err != nil {
+				return err
+			}
+
+			participantCount := 0
+			for _, m := range members {
+				if !m.IsSpectator {
+					participantCount++
+				}
+			}
+			if participantCount < MinPartyCount {
+				return ErrNotEnoughPlayers
+			}
+
+			var cardDeck []int
+			if dealDeck {
+				cardDeck = make([]int, 13)
+				for i := 0; i < 13; i++ {
+					cardDeck[i] = i
+				}
+			}
+
+			now := time.Now().UTC()
+			for i := range members {
+				if members[i].IsSpectator {
+					continue
+				}
+				if dealDeck {
+					n, err := rand.Int(rand.Reader, big.NewInt(int64(len(cardDeck))))
+					if err != nil {
+						return err
+					}
+					idx := int(n.Int64())
+					members[i].Card = cardDeck[idx]
+					cardDeck = append(cardDeck[:idx], cardDeck[idx+1:]...)
+				} else {
+					members[i].Card = -1
+				}
+				members[i].Action = ""
+				members[i].UpdatedAt = now
+				if members[i].CharacterID == leaderID {
+					members[i].LastActionAt = now
+				}
+			}
+
+			room.Round = 1
+			room.Status = RoomStatusInProgress
+			if dealDeck {
+				room.CurrentBet = room.Rate
+				room.MaxBet = room.Rate * 5
+			} else {
+				// Legacy stores the starting participant count in $now_bet for mark bounds (casino_doppel.cgi:76).
+				room.CurrentBet = int64(participantCount)
+				room.MaxBet = room.Rate
+			}
+			room.Pot = 0
+			room.WinnerCharacterID = nil
+			room.UpdatedAt = now
+
+			return s.roomRepo.UpdateRoomDetail(txCtx, RoomDetail{Room: *room, Members: members})
+		})
+		if txErr != nil {
+			return txErr
+		}
+		var err error
+		detail, err = s.getRoomDetail(lockedCtx, roomID, leaderID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return detail, nil
+}
+
+func (s *Service) runRoomAction(
+	ctx context.Context,
+	roomID string,
+	characterID string,
+	apply func(txCtx context.Context, room *Room, member *RoomMember, now time.Time) ([]RoomMember, error),
+) (*RoomDetail, error) {
+	if characterID == "" {
+		return nil, ErrInvalidCharacterID
+	}
+	if s.roomRepo == nil {
+		return nil, errors.New("room repository is required")
+	}
+
+	var detail *RoomDetail
+	var readErr error
+	var secondarySyncErr error
+
+	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
+		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
+			room, err := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
+			if err != nil {
+				return err
+			}
+			if room.Round <= 0 || room.Status != RoomStatusInProgress {
+				return ErrGameNotInRound
+			}
+
+			member, err := s.roomRepo.GetMemberForUpdate(txCtx, roomID, characterID)
+			if err != nil {
+				return err
+			}
+			if member.IsSpectator {
+				return ErrSpectatorCannot
+			}
+
+			now := time.Now().UTC()
+			members, err := apply(txCtx, room, member, now)
+			if err != nil {
+				return err
+			}
+
+			room.UpdatedAt = now
+			if err := s.roomRepo.UpdateRoomDetail(txCtx, RoomDetail{Room: *room, Members: members}); err != nil {
+				if errors.Is(err, ErrSecondarySync) {
+					secondarySyncErr = err
+				} else {
+					return err
+				}
+			}
+			return nil
+		})
+		if txErr != nil {
+			return txErr
+		}
+		if secondarySyncErr != nil {
+			return secondarySyncErr
+		}
+		detail, readErr = s.getRoomDetail(lockedCtx, roomID, characterID)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if readErr != nil {
+		return nil, readErr
+	}
+
+	return detail, nil
+}
 
 type creditWinsFunc func(ctx context.Context, winnerIDs []string) error
 
