@@ -569,8 +569,8 @@ func TestSealingCatalogBossesRespond(t *testing.T) {
 				a := f.hero(t)
 				f.join(t, a, runID)
 				_, err := f.command(a, runID, "defend", "")
-				// shortcut: jobs 96 and 101 have no NPC table yet (#2789); drop this once they do.
-				if b.OldJob == 96 || b.OldJob == 101 {
+				// shortcut: job 96 has no NPC table yet (#3260); drop this once it does.
+				if b.OldJob == 96 {
 					if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 						t.Fatalf("expected the known unsupported NPC job, got %v", err)
 					}
