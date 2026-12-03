@@ -108,6 +108,9 @@ func WithMonster(service MonsterService) Option {
 				return nil, err
 			}
 			inst, err := service.SendMonster(ctx, actor, recipient.ID, p.InstanceID)
+			if errors.Is(err, monster.ErrRecipientNotFound) {
+				return nil, recipientNotFoundError{name: name}
+			}
 			if errors.Is(err, monster.ErrRecipientBoxFull) {
 				return nil, farmRecipientFullError{name: name}
 			}
@@ -155,8 +158,6 @@ func farmRejection(err error) (int, ErrorDetail) {
 		return http.StatusBadRequest, ErrorDetail{Code: "FARM_NAME_TOO_LONG", Message: "モンスター名は８文字までです"}
 	case errors.Is(err, monster.ErrInvalidName):
 		return http.StatusBadRequest, ErrorDetail{Code: "FARM_INVALID_NAME", Message: "Monster name contains whitespace or a forbidden character."}
-	case errors.Is(err, monster.ErrCannotSendToSelf):
-		return http.StatusBadRequest, ErrorDetail{Code: "FARM_SELF_SEND", Message: "Cannot send a monster to yourself."}
 	case errors.Is(err, monster.ErrInvalidLocation):
 		return http.StatusConflict, ErrorDetail{Code: "FARM_WRONG_LOCATION", Message: "That monster is not where this command takes it from."}
 	// Another character's monster is reported as missing, never confirmed.

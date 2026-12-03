@@ -148,6 +148,36 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 	db, charRepo, monRepo, svc := openMonsterTestDB(t)
 	cfg := GetStressConfig()
 
+	t.Run("SendToSelf", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), monsterStressBudget)
+		defer cancel()
+		actor, err := CreateTestCharacter(ctx, db, "SelfGift")
+		if err != nil {
+			t.Fatal(err)
+		}
+		RegisterCharacterCleanup(t, db, actor)
+		inst, err := svc.TameMonster(ctx, actor.ID, "slime", "スラりん")
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, err := monRepo.FindByID(ctx, inst.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		res := RunConcurrentStressTest(t, cfg, func(_, _ int) error {
+			_, err := svc.SendMonster(ctx, actor.ID, actor.ID, inst.ID)
+			return err
+		})
+		if res.Failures != 0 {
+			t.Fatalf("self-gift failures: %+v", res)
+		}
+		box, err := monRepo.ListByCharacterIDAndLocation(ctx, actor.ID, monster.LocationBox)
+		if err != nil || len(box) != 1 || box[0] != before {
+			t.Fatalf("box after self gifts = %+v, %v, want unchanged %+v", box, err, before)
+		}
+	})
+
 	createHighCapChar := func(ctx context.Context, t *testing.T, prefix string) corecharacter.Character {
 		t.Helper()
 		c, err := CreateTestCharacter(ctx, db, prefix)
