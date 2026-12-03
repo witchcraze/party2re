@@ -299,3 +299,76 @@ func TestNPCSummonFrozenReloadContinuation(t *testing.T) {
 		t.Fatal("reload changed continuation")
 	}
 }
+
+// Job101's two positions share one name, so the NPC selector always runs the
+// second (10%) body; each body still keeps its own threshold.
+func TestNPCJob101HatchThresholdsAndSummonFallback(t *testing.T) {
+	want := []corebattle.CallbackEntry{
+		{ID: "npc-job-101-position-0", Name: "stage-summon", MPCost: 50},
+		{ID: "npc-job-101-position-1", Name: "stage-summon", MPCost: 50},
+	}
+	if got := corebattle.NPCJobEntries(101); !reflect.DeepEqual(got, want) {
+		t.Fatal(got)
+	}
+	egg := func(hp int, icon string) (corebattle.LifetimeState, corebattle.RosterContext, BattleDefinitions) {
+		s, c, d := npcJobFixture(true)
+		a := &s.Actors[2]
+		a.Icon, a.HP, a.MaxHP, a.MP, a.MaxMP = icon, hp, 1000, 500, 999
+		a.Attack, a.Defense, a.Agility = 300, 200, 0
+		a.BaseStats = corebattle.BattleBaseStats{Attack: 300, Defense: 200}
+		a.Jobs = corebattle.BattleJobs{JobID: "starter", OldJobID: "job-101"}
+		d.RegisterNPCJobs(&c)
+		return s, c, d
+	}
+	for _, tc := range []struct {
+		id    string
+		hp    int
+		icon  string
+		hatch bool
+	}{
+		{want[0].ID, 199, "mon/710.gif", true},
+		{want[0].ID, 200, "mon/710.gif", false},
+		{want[1].ID, 99, "mon/710.gif", true},
+		{want[1].ID, 100, "mon/710.gif", false},
+		{want[1].ID, 1, "mon/712.gif", false},
+	} {
+		s, c, d := egg(tc.hp, tc.icon)
+		draws := []float64{0, 0}
+		if tc.hatch {
+			draws = nil
+		}
+		applyNPCJob(t, &s, &c, d, tc.id, &npcJobRNG{t: t, draws: draws})
+		// The hatched form must survive the room's save/reload.
+		raw, err := json.Marshal(s.Actors[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var a corebattle.LifetimeActor
+		if err := json.Unmarshal(raw, &a); err != nil {
+			t.Fatal(err)
+		}
+		if !tc.hatch {
+			if len(s.Actors) != 5 || a.Icon != tc.icon || a.HP != tc.hp || a.Jobs.JobID != "starter" {
+				t.Fatal(tc, s.Actors)
+			}
+			continue
+		}
+		hatched := a.Icon == "mon/712.gif" && a.Jobs == corebattle.BattleJobs{JobID: "job-97", OldJobID: "job-101"} && a.HP == 1000 && a.MP == 99 &&
+			a.Attack == 600 && a.Defense == 600 && a.Agility == 600 && a.BaseStats == corebattle.BattleBaseStats{Attack: 600, Defense: 600, Agility: 600}
+		if len(s.Actors) != 4 || !hatched {
+			t.Fatal(tc, a)
+		}
+	}
+	// A hatch needs no summon payload; the summon fallback still does.
+	s, c, d := egg(1, "mon/710.gif")
+	c.EnemyPool = nil
+	d.RegisterNPCJobs(&c)
+	applyNPCJob(t, &s, &c, d, want[1].ID, noArithmeticDraws{t})
+	s, c, d = egg(500, "mon/710.gif")
+	c.EnemyPool = nil
+	d.RegisterNPCJobs(&c)
+	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
+	if _, err := d.InvocationAction(&s, &frame, []string{want[1].ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
+	}
+}

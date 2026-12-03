@@ -11,7 +11,7 @@ Sealing rooms (`vs_king.cgi`, `stage/king1..10.cgi`, `king99.cgi`) are a room li
 - Dejon writes only `lib` and Tired to the removed player (`vs_king.cgi:80–98`): they keep the HP/MP they joined with, their unpaid stock outlives the room, and the exit deletion check does not run, so a room emptied by Dejon survives.
 - The celebration crowd (`_win_vs_king.cgi`) and the opening of rooms after an unseal run only for the request that confirms its own commit; a lost acknowledgement or a receipt replay runs neither. [Event Plaza §3](eventplaza.md#3-victory-celebrations-legacy-contract-and-implementation-gaps) owns the crowd.
 
-## 6. Unseal-to-Sealing-Room Lifecycle
+## Unseal-to-Sealing-Room Lifecycle
 
 The trigger is every stage19 ordinary floor-11 treasure creation ([Adventure](adventure.md#combat-travel-and-encounter-replacement)); MaoCount and the unseal clock commit with that settlement.
 
@@ -20,4 +20,4 @@ The trigger is every stage19 ordinary floor-11 treasure creation ([Adventure](ad
 
 **Current gaps:**
 
-- The king2 and king5 leaders carry NPC jobs 101 and 96, which have no callback table, so those rooms reject commands once the leader responds (#2789).
+- The king5 leader carries NPC job 96, which has no callback table, so that room rejects commands once the leader responds (#3260).
