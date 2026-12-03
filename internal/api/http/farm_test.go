@@ -58,7 +58,7 @@ func (f *farmFixture) router(t *testing.T, destination string, options ...Option
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewService(nil), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "farm", Parent: "town"}))
-	opts := append([]Option{WithMonster(f), WithPlayerContext(pc), WithCharacterNames(fakeCharacterNames{"Bob": "bob"}),
+	opts := append([]Option{WithMonster(f), WithPlayerContext(pc), WithCharacterNames(fakeCharacterNames{"Bob": "bob", f.char.Name: f.char.ID}),
 		func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
@@ -105,9 +105,10 @@ func TestFarmCommandReplies(t *testing.T) {
 		{"farm_rename", `{"instance_id":"m1","custom_name":"スラきち"}`, "rename:m1:スラきち", "スラりんをスラきちと名づけたぞ"},
 		{"farm_deposit", `{"instance_id":"m2"}`, "box:m2", "スラりんを預かっておくぞ"},
 		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, "send:m1:bob", "スラりんをBobのモンスター預かり所に送っておいたぞ"},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, "send:m1:hero", "スラりんを勇者のモンスター預かり所に送っておいたぞ"},
 		{"farm_release", `{"instance_id":"m1"}`, "release:m1", "スラりんを野生に帰しといたぞ"},
 	} {
-		t.Run(tc.action, func(t *testing.T) {
+		t.Run(tc.action+"/"+tc.call, func(t *testing.T) {
 			f := newFarmFixture(t)
 			_, router := f.router(t, "farm")
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
@@ -132,6 +133,8 @@ func TestFarmCommandErrors(t *testing.T) {
 		{"farm_deposit", `{"instance_id":"m1"}`, monster.ErrInvalidLocation, "FARM_WRONG_LOCATION", "", 409},
 		{"farm_deposit", `{"instance_id":"m2"}`, monster.ErrBoxFull, "FARM_BOX_FULL", "預かることはできんぞ", 409},
 		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "Bobのモンスター預かり所がいっぱいです", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "勇者のモンスター預かり所がいっぱいです", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientNotFound, "RECIPIENT_NOT_FOUND", "Bobというプレイヤーは存在しません", 404},
 		{"farm_release", `{"instance_id":"x"}`, monster.ErrForbidden, "FARM_MONSTER_NOT_FOUND", "", 404},
 		{"farm_release", `{"instance_id":"m1"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {

@@ -20,7 +20,6 @@ var (
 	ErrDuplicatePetNameAtHome = errors.New("a pet with the same name already exists in home")
 	ErrInvalidName            = errors.New("monster name contains invalid characters or whitespace")
 	ErrNameTooLong            = errors.New("monster name exceeds maximum length of 8 characters")
-	ErrCannotSendToSelf       = errors.New("cannot send monster to yourself")
 	ErrRecipientNotFound      = errors.New("recipient character not found")
 	ErrRecipientBoxFull       = errors.New("recipient monster box is full")
 	ErrCharacterNotFound      = errors.New("character not found")
@@ -305,26 +304,22 @@ func (s *Service) Rename(ctx context.Context, characterID, instanceID, newName s
 	return updated, former, nil
 }
 
-// SendMonster gifts a monster to another character's storage box and returns it.
+// SendMonster gifts a boxed monster and returns it. A self gift keeps its owner.
 func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID, instanceID string) (MonsterInstance, error) {
 	senderCharID = strings.TrimSpace(senderCharID)
 	recipientCharID = strings.TrimSpace(recipientCharID)
 	if senderCharID == "" || recipientCharID == "" {
 		return MonsterInstance{}, errors.New("sender and recipient IDs cannot be empty")
 	}
-	if senderCharID == recipientCharID {
-		return MonsterInstance{}, ErrCannotSendToSelf
-	}
-
 	var sent MonsterInstance
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		// Acquire character locks in deterministic order
 		firstID, secondID := id.Sort2(senderCharID, recipientCharID)
 
-		firstChar, err := s.characters.FindByIDForUpdate(txCtx, firstID)
+		senderChar, err := s.characters.FindByIDForUpdate(txCtx, firstID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
-				if firstID == recipientCharID {
+				if firstID != senderCharID {
 					return ErrRecipientNotFound
 				}
 				return ErrCharacterNotFound
@@ -332,24 +327,24 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 			return err
 		}
 
-		secondChar, err := s.characters.FindByIDForUpdate(txCtx, secondID)
-		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				if secondID == recipientCharID {
-					return ErrRecipientNotFound
+		if firstID != secondID {
+			secondChar, err := s.characters.FindByIDForUpdate(txCtx, secondID)
+			if err != nil {
+				if errors.Is(err, corecharacter.ErrNotFound) {
+					if secondID == recipientCharID {
+						return ErrRecipientNotFound
+					}
+					return ErrCharacterNotFound
 				}
-				return ErrCharacterNotFound
+				return err
 			}
-			return err
+			if secondID == senderCharID {
+				senderChar = secondChar
+			}
 		}
 
 		if err := s.checkMutation(txCtx, senderCharID); err != nil {
 			return err
-		}
-
-		senderChar := firstChar
-		if firstChar.ID == recipientCharID {
-			senderChar = secondChar
 		}
 
 		inst, err := s.monsters.FindByIDForUpdate(txCtx, instanceID)
@@ -372,11 +367,15 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 			return ErrRecipientBoxFull
 		}
 
-		inst.CharacterID = recipientCharID
-		inst.Location = LocationBox
-		inst.UpdatedAt = time.Now().UTC()
+		if senderCharID != recipientCharID {
+			inst.CharacterID = recipientCharID
+			inst.UpdatedAt = time.Now().UTC()
+			if err := s.monsters.Save(txCtx, inst); err != nil {
+				return err
+			}
+		}
 		sent = inst
-		return s.monsters.Save(txCtx, inst)
+		return nil
 	})
 	if err != nil {
 		return MonsterInstance{}, err

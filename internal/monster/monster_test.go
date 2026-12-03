@@ -493,10 +493,8 @@ func TestMonsterService_SendAndRelease(t *testing.T) {
 		t.Fatalf("TameMonster failed: %v", err)
 	}
 
-	// Cannot send to self
-	_, err = svc.SendMonster(ctx, "c1", "c1", inst.ID)
-	if err != monster.ErrCannotSendToSelf {
-		t.Errorf("expected ErrCannotSendToSelf, got %v", err)
+	if sent, err := svc.SendMonster(ctx, "c1", "c1", inst.ID); err != nil || sent != inst {
+		t.Fatalf("SendMonster to self = %+v, %v, want unchanged %+v", sent, err, inst)
 	}
 
 	// Cannot send to non-existent recipient
@@ -618,6 +616,13 @@ func TestMonsterService_LocationAndOwnershipMatrix(t *testing.T) {
 	if _, err := svc.DepositToBox(ctx, "c1", homePet.ID); !errors.Is(err, monster.ErrBoxFull) {
 		t.Fatalf("DepositToBox on full box: got %v, want %v", err, monster.ErrBoxFull)
 	}
+	boxed, err := monRepo.ListByCharacterIDAndLocation(ctx, "c1", monster.LocationBox)
+	if err != nil || len(boxed) != monster.BaseBoxCapacity {
+		t.Fatalf("full box: got %d monsters, %v", len(boxed), err)
+	}
+	if _, err := svc.SendMonster(ctx, "c1", "c1", boxed[0].ID); !errors.Is(err, monster.ErrRecipientBoxFull) {
+		t.Fatalf("SendMonster to self on full box: got %v, want %v", err, monster.ErrRecipientBoxFull)
+	}
 
 	// Create a boxed monster for c2
 	otherBoxMon, err := svc.TameMonster(ctx, "c2", "goblin", "他箱ゴブ")
@@ -654,6 +659,9 @@ func TestMonsterService_LocationAndOwnershipMatrix(t *testing.T) {
 	}
 	if _, err := svc.SendMonster(ctx, "c1", "c2", otherBoxMon.ID); !errors.Is(err, monster.ErrForbidden) {
 		t.Fatalf("SendMonster unowned box monster: got %v, want %v", err, monster.ErrForbidden)
+	}
+	if _, err := svc.SendMonster(ctx, "c1", "c1", otherBoxMon.ID); !errors.Is(err, monster.ErrForbidden) {
+		t.Fatalf("SendMonster unowned box monster to self: got %v, want %v", err, monster.ErrForbidden)
 	}
 	if _, err := svc.ReleaseMonster(ctx, "c1", otherBoxMon.ID); !errors.Is(err, monster.ErrForbidden) {
 		t.Fatalf("ReleaseMonster unowned box monster: got %v, want %v", err, monster.ErrForbidden)
