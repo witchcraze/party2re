@@ -38,9 +38,7 @@ func (zeroRNG) Intn(int) int     { return 0 }
 func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
 
-// hookedRooms runs beforeSave once before the next room save. As a plain
-// RoomRepository it hides the memory lock's own type, but the reentrant lock
-// still lets the hook act as a holder after a lapsed lease.
+// hookedRooms runs beforeSave before each room save.
 type hookedRooms struct {
 	gvg.RoomRepository
 	beforeSave func(context.Context)
@@ -48,10 +46,24 @@ type hookedRooms struct {
 
 func (h *hookedRooms) SaveRoom(ctx context.Context, room gvg.GvGRoom, members []gvg.GvGMember) error {
 	if hook := h.beforeSave; hook != nil {
-		h.beforeSave = nil
 		hook(ctx)
 	}
 	return h.RoomRepository.SaveRoom(ctx, room, members)
+}
+
+// hookedRuns runs beforeLock before each run lock. The memory room lock is
+// reentrant per context, so a hook given the caller's context acts as a room
+// lock holder after a lapsed lease.
+type hookedRuns struct {
+	runhost.Store[gvg.Run]
+	beforeLock func(context.Context)
+}
+
+func (h *hookedRuns) WithRunForUpdate(ctx context.Context, id string, create bool, fn func(context.Context) error) error {
+	if hook := h.beforeLock; hook != nil {
+		hook(ctx)
+	}
+	return h.Store.WithRunForUpdate(ctx, id, create, fn)
 }
 
 type matchFixture struct {
@@ -62,6 +74,7 @@ type matchFixture struct {
 	rooms  *gvg.MemoryRoomRepository
 	hooks  *hookedRooms
 	store  runhost.Store[gvg.Run]
+	runs   *hookedRuns
 	clock  *runClock
 	lobby  *gvg.Service
 	cfg    gvg.RunConfig
@@ -93,6 +106,7 @@ func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 	if f.store, err = database.NewRunRepository[gvg.Run](f.db); err != nil {
 		t.Fatal(err)
 	}
+	f.runs = &hookedRuns{Store: f.store}
 	invs, err := database.NewInventoryRepository(f.db)
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +191,7 @@ func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 		_ = f.rooms.DeleteRoom(context.Background(), f.roomID)
 	})
 	f.cfg = gvg.RunConfig{
-		Store: f.store, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
+		Store: f.runs, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
 		Lobby: f.lobby, Rewards: f.gvgDB, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
 		ExitEffects: func(context.Context, string) error { return nil },
 	}
@@ -472,22 +486,42 @@ func TestRunLobbyExitAfterAnUnpublishedHandoff(t *testing.T) {
 	}
 }
 
-// A lobby exit whose room lease lapsed after its commit does not bring back a
-// room that a handoff removed meanwhile.
+// A handoff that commits between a lobby exit's commit and its publication,
+// after the exit's room lease lapsed, is never republished, even briefly.
 func TestRunLobbyExitRacingTheHandoffStaysRemoved(t *testing.T) {
 	f := newMatchFixture(t, 1, 0, 1, 1)
 	ctx := context.Background()
 	a, b, c := f.actors[0], f.actors[1].ID, f.actors[2].ID
 	var entry runhost.Receipt
 	var startErr error
+	const armed, running, done = 0, 1, 2
+	state, locks := armed, 0
+	handoff := func(ctx context.Context) {
+		if state == armed {
+			state = running
+			entry, startErr = f.svc.EnterParty(ctx, a.PlayerID, a.ID, f.roomID)
+			state = done
+		}
+	}
+	// The handoff runs once the exit's commit is past: at its second run lock
+	// or its first room save, whichever comes first.
+	f.runs.beforeLock = func(ctx context.Context) {
+		if locks++; locks == 2 {
+			handoff(ctx)
+		}
+	}
 	f.hooks.beforeSave = func(ctx context.Context) {
-		entry, startErr = f.svc.EnterParty(ctx, a.PlayerID, a.ID, f.roomID)
+		if state != running {
+			handoff(ctx)
+			t.Error("the exit republished a handed-off room")
+		}
 	}
 	if _, err := f.lobby.LeaveRoom(ctx, b, f.roomID); err != nil {
 		t.Fatal(err)
 	}
-	if startErr != nil {
-		t.Fatal(startErr)
+	f.runs.beforeLock, f.hooks.beforeSave = nil, nil
+	if startErr != nil || entry.Command.RunID == "" {
+		t.Fatal("handoff did not run between the exit's commit and publication", startErr)
 	}
 	var enrolled []string
 	for _, actor := range f.run(t, entry.Command.RunID).Battle.Actors {
@@ -497,7 +531,7 @@ func TestRunLobbyExitRacingTheHandoffStaysRemoved(t *testing.T) {
 		t.Fatal("handoff enrolled", enrolled)
 	}
 	if _, err := f.rooms.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
-		t.Fatal("the exit republished a handed-off room", err)
+		t.Fatal("handed-off room survived", err)
 	}
 	for _, id := range []string{a.ID, b, c} {
 		if _, err := f.rooms.GetCharacterRoom(ctx, id); !errors.Is(err, gvg.ErrRoomNotFound) {

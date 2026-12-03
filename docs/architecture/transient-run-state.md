@@ -86,8 +86,8 @@ waiting-admission transaction freezes the target wins, pool, colors and
 color-to-guild map into the admission. Joins and lobby exits take the same
 boundary, so a committed handoff never also admits or settles a lobby member,
 even after the room lease expires; an exit commits its settlement before Valkey
-publication, then rechecks the boundary so a handoff committed meanwhile is not
-republished. Room and mapping deletion follow the commit, through the handoff's
+publication, which takes the boundary again so a handoff committed meanwhile is
+not republished. Room and mapping deletion follow the commit, through the handoff's
 cleanup or the next roster write.
 
 Until [#2754](https://github.com/witchcraze/party2re/issues/2754) cuts over, the
