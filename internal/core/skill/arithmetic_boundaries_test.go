@@ -106,13 +106,13 @@ func TestArithmeticRegisteredMagicGuardAndArgumentConsumption(t *testing.T) {
 
 func TestArithmeticRegisteredLookupCapturedIdentityAndOperationDivisor(t *testing.T) {
 	s, c, d := arithmeticRegistryFixture()
-	c.Discovered = []corebattle.ArithmeticEntry{{ID: "unknown", Name: "×重複"}, {ID: "job-72-reflect", Name: "×重複"}}
+	c.Discovered = []corebattle.CallbackEntry{{ID: "unknown", Name: "×重複"}, {ID: "job-72-reflect", Name: "×重複"}}
 	c.SubmittedText = "＠倍数指定＠×重複 "
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 	if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-72-divisor-4"}}, noArithmeticDraws{t}); err != nil || s.Actors[2].Temporary != corebattle.TemporaryReflectMagic || frame.ArithmeticDivisor != 4 || c.Divisor != 0 {
 		t.Fatal(err, s, frame, c)
 	}
-	c.Discovered = append(c.Discovered, corebattle.ArithmeticEntry{ID: "unknown", Name: "×重複"})
+	c.Discovered = append(c.Discovered, corebattle.CallbackEntry{ID: "unknown", Name: "×重複"})
 	if _, err := d.InvocationAction(&s, &frame, []string{"job-72-divisor-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}

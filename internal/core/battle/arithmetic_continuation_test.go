@@ -48,7 +48,7 @@ func TestArithmeticMagicStateAndFailedCast(t *testing.T) {
 
 func TestArithmeticDirectCallbackRetainsCapturedIdentity(t *testing.T) {
 	s, c := arithmeticFixture()
-	c.Discovered = []ArithmeticEntry{{ID: "job-72-reflect", Name: "×重複"}, {ID: "job-72-heal", Name: "×重複"}}
+	c.Discovered = []CallbackEntry{{ID: "job-72-reflect", Name: "×重複"}, {ID: "job-72-heal", Name: "×重複"}}
 	c.SubmittedText = "＠倍数指定＠×重複 "
 	// A first-match delegated or positional random executor passes its captured
 	// ID; the later same-name action must not replace that callback.
@@ -59,7 +59,7 @@ func TestArithmeticDirectCallbackRetainsCapturedIdentity(t *testing.T) {
 		t.Fatal(s, err)
 	}
 	for _, id := range []string{"", "unsupported"} {
-		c.Discovered = append(c.Discovered, ArithmeticEntry{ID: id, Name: "×重複"})
+		c.Discovered = append(c.Discovered, CallbackEntry{ID: id, Name: "×重複"})
 		before := reloadLifetime(t, s)
 		if _, err := s.ApplyArithmetic(&c, "job-72-divisor-4", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
 			t.Fatal(id, err, s)

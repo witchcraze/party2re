@@ -128,7 +128,7 @@ func TestArithmeticFrozenContinuationReloadWithoutReplay(t *testing.T) {
 		input := struct {
 			State      corebattle.LifetimeState
 			Target     corebattle.TargetContext
-			Discovered []corebattle.ArithmeticEntry
+			Discovered []corebattle.CallbackEntry
 			Steps      []struct{ ID, Text string }
 			Next, Draw int
 		}{State: s, Target: c.TargetContext, Discovered: c.Discovered}
