@@ -55,6 +55,7 @@ const (
 	WishLover             = "wish_lover"
 	WishLimitBreakLevel   = "wish_limit_break_level"
 	WishRestoreLevelLimit = "wish_restore_level_limit"
+	WishSecretMaid        = "wish_secret_maid"
 )
 
 // Underworld Wish IDs

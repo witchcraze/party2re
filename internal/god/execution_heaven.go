@@ -154,6 +154,21 @@ func (s *Service) executeHeavenWish(
 			}
 		}
 
+	case WishSecretMaid:
+		wishName = "メイドを雇いたい"
+		desc = "お世話係"
+		if s.homeMembers != nil {
+			err := s.homeMembers.AddMember(ctx, HomeMember{
+				CharacterID: char.ID,
+				IsNPC:       true,
+				Name:        "メイド",
+				Icon:        "chr/026.gif",
+			})
+			if err != nil {
+				return err
+			}
+		}
+
 	case WishCat:
 		wishName = "猫を飼いたい"
 		desc = "自分の家に…"
