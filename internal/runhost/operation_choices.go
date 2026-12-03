@@ -145,20 +145,20 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 			ops.addJob(jobs.JobID, jobs.SP, false)
 			ops.addJob(jobs.OldJobID, jobs.OldSP, true)
 			if jobs.SP != 0 || jobs.OldSP != 0 {
-				ops.addBattle("br", "br", "br", "br")
+				ops.addBattle("br", "br", "br")
 			}
 		}
-		ops.addBattle("attack", "attack", "こうげき", "")
-		ops.addBattle("defend", "defend", "ぼうぎょ", "job-0-entry-4")
-		ops.addBattle("tension", "tension", "てんしょん", "job-0-entry-3")
+		ops.addBattle("attack", "こうげき", "")
+		ops.addBattle("defend", "ぼうぎょ", "job-0-entry-4")
+		ops.addBattle("tension", "てんしょん", "job-0-entry-3")
 		ops.addGear()
 	}
 	if err := ops.addHeldTool(); err != nil {
 		return nil, err
 	}
 	if len(frame.PartyIDs) > 1 {
-		ops.addBattle("front", "front", "まえ", "front")
-		ops.addBattle("back", "back", "うしろ", "back")
+		ops.addBattle("front", "まえ", "front")
+		ops.addBattle("back", "うしろ", "back")
 	}
 	ops.addSpecial("whisper", "ささやき", OperationWhisper)
 	ops.addSpecial("exit", "にげる", OperationRoom)
@@ -190,7 +190,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 	}
 	if p := ctx.Requester; p != nil && !enemies {
 		if exp, err := progression.ExperienceForNextLevelWithMax(p.Level, progression.MaxLevelForCharacter(p)); err == nil && p.Experience >= exp {
-			ops.addBattle(StockLevelAction, StockLevelAction, "すとっく", StockLevelAction)
+			ops.addBattle(StockLevelAction, "すとっく", StockLevelAction)
 		}
 	}
 	// Names are source keys; a repeated key resolves to its last candidate.
@@ -219,11 +219,11 @@ func (o *operations) add(c candidate) {
 }
 
 func (o *operations) addSpecial(action, source string, kind OperationKind) {
-	o.add(candidate{OperationChoice: OperationChoice{Action: action, Name: action, Kind: kind}, key: skill.OperationNameKey(source)})
+	o.add(candidate{OperationChoice: OperationChoice{Action: action, Name: source, Kind: kind}, key: skill.OperationNameKey(source)})
 }
 
-func (o *operations) addBattle(action, name, source, entry string) {
-	c := candidate{OperationChoice: OperationChoice{Action: action, Name: name, Kind: OperationBattle}, key: skill.OperationNameKey(source)}
+func (o *operations) addBattle(action, source, entry string) {
+	c := candidate{OperationChoice: OperationChoice{Action: action, Name: source, Kind: OperationBattle}, key: skill.OperationNameKey(source)}
 	if entry != "" {
 		c.binding.Invocation = corebattle.CallbackInvocation{Kind: "entry", EntryID: entry}
 	}
@@ -238,7 +238,7 @@ func (o *operations) addJob(id string, sp int, previous bool) {
 	if err != nil {
 		// An unavailable table must be visible even while its metadata cannot
 		// be constructed. It is neither an executable choice nor a random pool.
-		o.addBattle(id, id, id, id)
+		o.addBattle(id, id, id)
 		return
 	}
 	for _, entry := range entries {
@@ -284,9 +284,9 @@ func (o *operations) addBinding(binding corebattle.CallbackBinding, sp int) {
 		return
 	}
 	burn := o.ctx.Requester != nil && o.actor.LateBreathSongBurn(o.run.Battle.Fields.Current(), o.ctx.Requester.Gender)
-	key := skill.BindingSourceKey(binding, burn)
+	key, label := skill.BindingSourceKey(binding, burn), skill.BindingLabel(binding, burn)
 	if key == "" {
-		key = "unavailable:" + entry.ID
+		key, label = "unavailable:"+entry.ID, entry.ID
 	}
 	cost := entry.MPCost
 	if slices.Contains(o.actor.ItemDefinitionIDs, "item-249") {
@@ -300,7 +300,7 @@ func (o *operations) addBinding(binding corebattle.CallbackBinding, sp int) {
 		return
 	}
 	c := candidate{
-		OperationChoice: OperationChoice{Action: entry.ID, Name: entry.Name, Kind: OperationBattle, MPCost: cost},
+		OperationChoice: OperationChoice{Action: entry.ID, Name: label, Kind: OperationBattle, MPCost: cost},
 		binding:         binding,
 		key:             key,
 	}
@@ -349,7 +349,7 @@ func (o *operations) addHeldTool() error {
 		return err
 	}
 	key := skill.OperationNameKey("どうぐ")
-	o.addBattle("tool", "tool", "どうぐ", "tool-"+strconv.Itoa(n))
+	o.addBattle("tool", "どうぐ", "tool-"+strconv.Itoa(n))
 	candidate := o.byKey[key]
 	candidate.heldTool = *held
 	o.byKey[key] = candidate
@@ -379,7 +379,7 @@ func (o *operations) addBetweenEncounter() {
 		}
 		table, err := o.ctx.Definitions.PlayerCallbackTable(&o.state, &o.ctx.Callback, id)
 		if err != nil || len(table) < 2 {
-			o.addBattle(id, id, id, id)
+			o.addBattle(id, id, id)
 			continue
 		}
 		entries = append(entries, table[:2]...)

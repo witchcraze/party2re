@@ -19139,10 +19139,12 @@
         "additionalProperties": false,
         "properties": {
           "operation": {
-            "type": "string"
+            "type": "string",
+            "description": "Native operation ID; the command input."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Display label; presentation only."
           },
           "kind": {
             "type": "string",

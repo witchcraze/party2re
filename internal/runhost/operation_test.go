@@ -340,6 +340,29 @@ func TestParseNormalOperationCustomAndUnsupportedAdmissionArePure(t *testing.T) 
 	}
 }
 
+// Names are display labels: fixed actions show their legacy text, catalogued
+// entries their reviewed label; the action stays the native command input.
+func TestDiscoverOperationNamesAreLabels(t *testing.T) {
+	r, ctx := operationFixture()
+	a := r.Actor("a")
+	a.Jobs = corebattle.BattleJobs{JobID: "job-06", SP: 8, OldJobID: "job-01", OldSP: 5}
+	a.ItemDefinitionIDs, a.HeldToolID = []string{"item-172"}, new("item-001")
+	choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, c := range choices {
+		got[c.Action] = c.Name
+	}
+	for action, want := range map[string]string{"attack": "こうげき", "exit": "にげる", "tool": "どうぐ",
+		"job-1-entry-1": "かぶとわり", "job-6-entry-3": "閃熱", "book-172": "中回復"} {
+		if got[action] != want {
+			t.Errorf("%s named %q, want %q", action, got[action], want)
+		}
+	}
+}
+
 func TestDiscoverFallenAndSpectatorOperations(t *testing.T) {
 	r, ctx := operationFixture()
 	a := r.Actor("a")
