@@ -15436,9 +15436,11 @@
             "type": "integer"
           },
           "name": {
+            "description": "Display label; presentation only.",
             "type": "string"
           },
           "operation": {
+            "description": "Native operation ID; the command input.",
             "type": "string"
           },
           "submittable": {

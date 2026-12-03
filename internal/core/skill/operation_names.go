@@ -17,15 +17,16 @@ type OperationGearEntry struct {
 	MP int    `json:"mp"`
 }
 
-// Source-name keys preserve exact equality without publishing original skill
-// names. IDs follow the ordered tables in _skill.cgi; the name-based cost and
+// Source-name keys preserve exact equality with the legacy command names;
+// labels are their reviewed display names (content-data.md naming review).
+// IDs follow the ordered tables in _skill.cgi; the name-based cost and
 // second-submission lists come from _battle.cgi:761–785,1804–1825.
 //
 //go:embed operation_names.json
 var operationNamesJSON []byte
 
 var operationNames = func() (data struct {
-	Names                 map[string]string
+	Names, Labels         map[string]string
 	Gear                  map[string]OperationGearEntry
 	Magician, Second, Bow []string
 	Call                  string
@@ -39,19 +40,37 @@ var operationNames = func() (data struct {
 // OperationNameKey hashes a legacy command name into its source-equality key.
 func OperationNameKey(name string) string {
 	prefix := ""
-	if child, generated := strings.CutPrefix(name, "カラクリウェポン_"); generated {
+	if child, generated := strings.CutPrefix(name, generatedPrefix); generated {
 		prefix, name = "generated:", child
 	}
 	digest := sha256.Sum256([]byte(name))
 	return prefix + hex.EncodeToString(digest[:8])
 }
 
+const generatedPrefix = "カラクリウェポン_"
+
+func catalogID(id string, burnStrike bool) string {
+	if burnStrike && id == "job-84-entry-2" {
+		return id + "-burn"
+	}
+	return id
+}
+
 // EntrySourceKey returns the source-equality key for a native entry ID.
 func EntrySourceKey(id string, burnStrike bool) string {
-	if burnStrike && id == "job-84-entry-2" {
-		id += "-burn"
+	return operationNames.Names[catalogID(id, burnStrike)]
+}
+
+// BindingLabel returns the display label for a constructed callback binding,
+// or "" when the entry is not catalogued.
+func BindingLabel(binding corebattle.CallbackBinding, burnStrike bool) string {
+	if child := binding.Invocation.GeneratedChildID; child != "" {
+		if label := operationNames.Labels[catalogID(child, burnStrike)]; label != "" {
+			return generatedPrefix + label
+		}
+		return ""
 	}
-	return operationNames.Names[id]
+	return operationNames.Labels[catalogID(binding.ID, burnStrike)]
 }
 
 // BindingSourceKey returns the source-equality key for a constructed callback binding.
