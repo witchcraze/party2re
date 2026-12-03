@@ -63,15 +63,15 @@ func (s *Service) StartDoppel(ctx context.Context, roomID string, leaderID strin
 // Transaction: RunInTx for SQL, with a separate staged Valkey publication boundary.
 // Locks: room coordination, atomic account mutations, then winner characters (rank 2).
 func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, characterID string, markIndex int) (*RoomDetail, error) {
-	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember, now time.Time) ([]RoomMember, error) {
+	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
 		// A mid-game entrant (待機中) gets no marks (casino_doppel.cgi:11-12,41-42).
 		if member.Action == "待機中" {
-			return nil, ErrAlreadyActed
+			return nil, time.Time{}, ErrAlreadyActed
 		}
 
 		members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
 		if err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
 
 		// Available marks: 0..min(now_bet, 7); now_bet is fixed in CurrentBet at kaishi
@@ -81,17 +81,18 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 			maxAllowed = len(AuthenticDoppelMarks) - 1
 		}
 		if markIndex < 0 || markIndex > maxAllowed {
-			return nil, ErrInvalidDoppelMarkIndex
+			return nil, time.Time{}, ErrInvalidDoppelMarkIndex
 		}
 
 		// Deduct bet if this is the first selection for this player in this round
 		if member.Card < 0 {
 			if _, err := s.repo.DebitCardBet(txCtx, characterID, room.Rate); err != nil {
-				return nil, err
+				return nil, time.Time{}, err
 			}
 			room.Pot += room.Rate
 		}
 
+		now := time.Now().UTC()
 		member.Card = markIndex
 		member.Action = string(AuthenticDoppelMarks[markIndex])
 		member.UpdatedAt = now
@@ -107,9 +108,9 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 		}
 
 		if err := s.evaluateDoppelRound(txCtx, room, &members, leaderCard, now, s.incrementCasinoWins); err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
-		return members, nil
+		return members, now, nil
 	})
 }
 

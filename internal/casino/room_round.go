@@ -113,7 +113,7 @@ func (s *Service) runRoomAction(
 	ctx context.Context,
 	roomID string,
 	characterID string,
-	apply func(txCtx context.Context, room *Room, member *RoomMember, now time.Time) ([]RoomMember, error),
+	apply func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error),
 ) (*RoomDetail, error) {
 	if characterID == "" {
 		return nil, ErrInvalidCharacterID
@@ -144,13 +144,12 @@ func (s *Service) runRoomAction(
 				return ErrSpectatorCannot
 			}
 
-			now := time.Now().UTC()
-			members, err := apply(txCtx, room, member, now)
+			members, updatedAt, err := apply(txCtx, room, member)
 			if err != nil {
 				return err
 			}
 
-			room.UpdatedAt = now
+			room.UpdatedAt = updatedAt
 			if err := s.roomRepo.UpdateRoomDetail(txCtx, RoomDetail{Room: *room, Members: members}); err != nil {
 				if errors.Is(err, ErrSecondarySync) {
 					secondarySyncErr = err

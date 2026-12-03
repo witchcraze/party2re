@@ -66,24 +66,24 @@ func (s *Service) StartHighLow(ctx context.Context, roomID string, leaderID stri
 // Transaction: RunInTx for SQL, with a separate staged Valkey publication boundary.
 // Locks: room coordination, atomic account mutations, then winner characters (rank 2).
 func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characterID string, action HighLowAction) (*RoomDetail, error) {
-	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember, now time.Time) ([]RoomMember, error) {
+	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
 		// 待機中 (joined mid-game) is a declared action too (casino_highlow.cgi:83-86).
 		if member.Action != "" {
-			return nil, ErrAlreadyActed
+			return nil, time.Time{}, ErrAlreadyActed
 		}
 
 		acc, err := s.repo.GetAccount(txCtx, characterID)
 		if err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
 		if action == HighLowActionCall && !highLowCanCall(room.CurrentBet, room.MaxBet, acc.Coins) {
-			return nil, ErrHighLowCallUnavailable
+			return nil, time.Time{}, ErrHighLowCallUnavailable
 		}
 
 		// Re-fetch all members to validate participant count and rules
 		members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
 		if err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
 
 		var participantCount int
@@ -99,17 +99,18 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 
 		if !action.Valid(participantCount) {
 			if action == HighLowActionLow && participantCount <= 2 {
-				return nil, ErrLowNotAllowedTwo
+				return nil, time.Time{}, ErrLowNotAllowedTwo
 			}
-			return nil, ErrInvalidHighLowAction
+			return nil, time.Time{}, ErrInvalidHighLowAction
 		}
 
 		acc, err = s.repo.DebitCardBet(txCtx, characterID, room.CurrentBet)
 		if err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
 		room.Pot += room.CurrentBet
 
+		now := time.Now().UTC()
 		member.Action = string(action)
 		member.UpdatedAt = now
 		member.LastActionAt = now
@@ -121,9 +122,9 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 		}
 
 		if err := s.evaluateHighLowRound(txCtx, room, &members, acc.Coins, now, s.incrementCasinoWins); err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
-		return members, nil
+		return members, now, nil
 	})
 }
 

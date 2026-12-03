@@ -47,15 +47,15 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 		return nil, ErrInvalidAction
 	}
 
-	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember, now time.Time) ([]RoomMember, error) {
+	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
 		// 待機中 (joined mid-game) is a declared action too (casino_indian.cgi:66-70).
 		if member.Action != "" {
-			return nil, ErrAlreadyActed
+			return nil, time.Time{}, ErrAlreadyActed
 		}
 
 		acc, err := s.repo.GetAccount(txCtx, characterID)
 		if err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
 
 		effectiveAction := action
@@ -66,18 +66,18 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 
 		acc, err = s.repo.DebitCardBet(txCtx, characterID, room.CurrentBet)
 		if err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
 		room.Pot += room.CurrentBet
 
 		member.Action = string(effectiveAction)
-		member.UpdatedAt = now
-		member.LastActionAt = now
+		member.UpdatedAt = time.Now().UTC()
+		member.LastActionAt = member.UpdatedAt
 
 		// Stage all member changes until the complete action can be published.
 		members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
 		if err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
 		for i := range members {
 			if members[i].CharacterID == characterID {
@@ -86,10 +86,11 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 			}
 		}
 
+		now := time.Now().UTC()
 		if err := s.evaluateIndianPokerRound(txCtx, room, &members, acc.Coins, now, s.incrementCasinoWins); err != nil {
-			return nil, err
+			return nil, time.Time{}, err
 		}
-		return members, nil
+		return members, now, nil
 	})
 }
 
