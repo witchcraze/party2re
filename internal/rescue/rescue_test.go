@@ -142,7 +142,7 @@ func TestEmergencyRescueSuccess(t *testing.T) {
 	now := time.Now().UTC()
 	rescueRepo := &stubRescueRepo{}
 	cleaner := &stubActionCleaner{}
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	svc := newTestService(rescueRepo, heroRepo(), cleaner, timerSvc)
 
 	rec, err := svc.EmergencyRescue(ctx, "char-1", " Screen frozen ", now)
@@ -171,7 +171,7 @@ func TestEmergencyRescue_ConsecutiveRescuesDoNotDoublePenalty(t *testing.T) {
 		ID: "rec-0", CharacterID: "char-1", Reason: "First rescue", PenaltySeconds: DefaultPenaltySeconds,
 		CreatedAt: now.Add(-2 * time.Hour), SleepUntil: now.Add(-110 * time.Minute), AppliedAt: now.Add(-2 * time.Hour),
 	}}}
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	svc := newTestService(rescueRepo, heroRepo(), &stubActionCleaner{}, timerSvc)
 
 	rec, err := svc.EmergencyRescue(ctx, "char-1", "Second stuck", now)
@@ -194,7 +194,7 @@ func TestEmergencyRescue_ConsecutiveRescuesDoNotDoublePenalty(t *testing.T) {
 func TestEmergencyRescue_AccumulatesSleepTimerWhenAlreadyLocked(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	if err := timerSvc.SetLock(ctx, timer.CategorySleep, "char-1", 200*time.Second); err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestEmergencyRescue_IdleCharacterReturnsEarlyWithZeroPenalty(t *testing.T) 
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.UTC)
 	rescueRepo := &stubRescueRepo{}
 	cleaner := &stubActionCleaner{stuckCharacters: map[string]bool{}}
-	timerSvc := &faultyTimer{Service: timer.NewService(nil), getErr: errors.New("idle rescue must not read sleep")}
+	timerSvc := &faultyTimer{Service: timer.NewMemoryService(), getErr: errors.New("idle rescue must not read sleep")}
 	svc := newTestService(rescueRepo, heroRepo(), cleaner, timerSvc)
 
 	rec, err := svc.EmergencyRescue(ctx, "char-1", "Accidental click in town", now)
@@ -255,7 +255,7 @@ func TestEmergencyRescue_PartialFailuresResumeWithOnePenalty(t *testing.T) {
 			now := time.Now().UTC()
 			repo := &stubRescueRepo{}
 			cleaner := &stubActionCleaner{}
-			base := timer.NewService(nil)
+			base := timer.NewMemoryService()
 			if err := base.SetLock(ctx, timer.CategorySleep, "char-1", time.Hour); err != nil {
 				t.Fatal(err)
 			}
@@ -307,7 +307,7 @@ func TestEmergencyRescue_ResumeNeverShortensSleep(t *testing.T) {
 		ID: "rec-0", CharacterID: "char-1", Reason: "old", PenaltySeconds: DefaultPenaltySeconds,
 		CreatedAt: now.Add(-5 * time.Minute), SleepUntil: now.Add(5 * time.Minute),
 	}}}
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	if err := timerSvc.SetLock(ctx, timer.CategorySleep, "char-1", time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestService_Unstuck(t *testing.T) {
 		},
 	}
 	cleaner := &stubActionCleaner{}
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	svc := newTestService(rescueRepo, charRepo, cleaner, timerSvc)
 
 	t.Run("success", func(t *testing.T) {
@@ -390,7 +390,7 @@ func TestRescueRejectsRemainingFeatureActivity(t *testing.T) {
 			rescueRepo := &stubRescueRepo{}
 			charRepo := &stubCharRepo{characters: map[string]corecharacter.Character{"char-1": {ID: "char-1", PlayerID: "player-1"}}}
 			cleaner := &stubActionCleaner{stuckCharacters: map[string]bool{}}
-			timerSvc := timer.NewService(nil)
+			timerSvc := timer.NewMemoryService()
 			if err := timerSvc.SetLock(ctx, timer.CategorySleep, "char-1", time.Hour); err != nil {
 				t.Fatal(err)
 			}
@@ -417,7 +417,7 @@ func TestRescueRejectsRemainingFeatureActivity(t *testing.T) {
 
 	t.Run("no activity keeps idle rescue free", func(t *testing.T) {
 		charRepo := &stubCharRepo{characters: map[string]corecharacter.Character{"char-1": {ID: "char-1"}}}
-		svc := newTestService(&stubRescueRepo{}, charRepo, &stubActionCleaner{stuckCharacters: map[string]bool{}}, timer.NewService(nil))
+		svc := newTestService(&stubRescueRepo{}, charRepo, &stubActionCleaner{stuckCharacters: map[string]bool{}}, timer.NewMemoryService())
 		svc.SetActivityReader(&stubActivityReader{kinds: []string{}})
 		rec, err := svc.EmergencyRescue(ctx, "char-1", "stuck", now)
 		if err != nil || rec.PenaltySeconds != 0 {
@@ -432,7 +432,7 @@ func TestEmergencyRescue_ResumeAppliesOwedSleepDuringNewActivity(t *testing.T) {
 	now := time.Now().UTC()
 	repo := &stubRescueRepo{}
 	cleaner := &stubActionCleaner{}
-	base := timer.NewService(nil)
+	base := timer.NewMemoryService()
 	tm := &faultyTimer{Service: base, setErr: errors.New("sleep write failed")}
 	svc := newTestService(repo, heroRepo(), cleaner, tm)
 

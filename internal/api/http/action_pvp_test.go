@@ -96,14 +96,14 @@ func TestPvPRecoveryGateway(t *testing.T) {
 			if err := rooms.DeleteRoom(ctx, room.Room.ID); err != nil {
 				t.Fatal(err)
 			}
-			pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 				claim, err := f.service.GetCharacterClaim(ctx, actor)
 				if err != nil || claim == "" {
 					return nil, err
 				}
 				return []playercontext.Activity{{Kind: "pvp", ID: claim, Phase: "recovery_pending", Actions: []string{"pvp_leave"}}}, nil
 			}))
-			router := f.gatewayFixture.router("rescue_request", timer.NewService(nil), WithPvP(f), WithPlayerContext(pc))
+			router := f.gatewayFixture.router("rescue_request", timer.NewMemoryService(), WithPvP(f), WithPlayerContext(pc))
 			status, observed := navigationGET(t, router)
 			var offered bool
 			for _, action := range observed.AvailableActions {
@@ -163,7 +163,7 @@ func (m *multiCharFixture) Update(_ context.Context, char corecharacter.Characte
 
 func TestPvPLeaveUnconfigured(t *testing.T) {
 	f := newGatewayFixture(t)
-	router := f.router("rescue_request", timer.NewService(nil), WithPvP(nil))
+	router := f.router("rescue_request", timer.NewMemoryService(), WithPvP(nil))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_leave","params":{"room_id":"room"}}`, nil)
 	if status != 501 || f.queryCalls != 0 {
 		t.Fatalf("unconfigured command queried or executed: %d %s", status, raw)
@@ -254,7 +254,7 @@ func TestPvPKickGateway(t *testing.T) {
 	peer.Stats.HP, peer.Stats.MaxHP = 100, 100
 	store := &pvpKickWaitStore{
 		gatewayFixture: gw,
-		Service:        timer.NewService(nil),
+		Service:        timer.NewMemoryService(),
 		chars:          map[string]corecharacter.Character{"hero": gw.char, "peer": peer},
 		waits:          make(map[string]time.Time),
 	}
@@ -369,7 +369,7 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 	if _, err := svc.JoinRoom(ctx, "peer", room.Room.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 		detail, err := svc.GetCharacterRoom(ctx, actor)
 		if err != nil {
 			return nil, nil
@@ -417,7 +417,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	store := &pvpKickLogStore{
 		pvpKickWaitStore: &pvpKickWaitStore{
 			gatewayFixture: gw,
-			Service:        timer.NewService(nil),
+			Service:        timer.NewMemoryService(),
 			chars:          map[string]corecharacter.Character{"hero": gw.char, "peer": peer, "other": other},
 			waits:          make(map[string]time.Time),
 		},

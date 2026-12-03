@@ -190,7 +190,7 @@ func (f *casinoSceneFixture) router(options ...Option) http.Handler {
 		rows, err := f.service.ListRooms(ctx)
 		return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 	}}
-	timers, wait := timer.NewService(nil), playercontext.WithActionWait(nil, 0)
+	timers, wait := timer.NewMemoryService(), playercontext.WithActionWait(nil, 0)
 	if f.waits != nil {
 		timers, wait = *f.waits, playercontext.WithActionWait(*f.waits, playercontext.DefaultActionWait)
 	}
@@ -198,7 +198,7 @@ func (f *casinoSceneFixture) router(options ...Option) http.Handler {
 	f.service.SetActionWait(pc)
 	opts := []Option{WithPlayerContext(pc), WithCasino(f.reads)}
 	opts = append(opts, options...)
-	return f.gatewayFixture.router("rescue_request", timer.NewService(nil), opts...)
+	return f.gatewayFixture.router("rescue_request", timer.NewMemoryService(), opts...)
 }
 
 func (f *casinoSceneFixture) readActivities(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {

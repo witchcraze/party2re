@@ -34,7 +34,7 @@ func inviteCandidates(t *testing.T, raw map[string]json.RawMessage) InviteCandid
 func pvpInviteRouter(t *testing.T, round int) (*fakePlaceLog, *fakePlaceMembers, http.Handler) {
 	t.Helper()
 	f := newBankGatewayFixture(t)
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	actions := []string{"pvp_leave"}
 	if round == 0 {
 		actions = append(actions, "pvp_invite")

@@ -27,7 +27,7 @@ func TestBlackMarketCommandsEcho(t *testing.T) {
 	} {
 		log := &fakePlaceLog{}
 		f := &blackMarketGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-		status, raw := gatewayRequest(t, f.router(t, timer.NewService(nil), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+		status, raw := gatewayRequest(t, f.router(t, timer.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 		assertEcho(t, log, status, raw, tc)
 	}
 }
@@ -41,7 +41,7 @@ func TestFleaMarketCommandsEcho(t *testing.T) {
 	} {
 		log := &fakePlaceLog{}
 		f := &fleaMarketGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-		status, raw := gatewayRequest(t, f.router(t, timer.NewService(nil), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+		status, raw := gatewayRequest(t, f.router(t, timer.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 		assertEcho(t, log, status, raw, tc)
 	}
 }
@@ -58,7 +58,7 @@ func TestGemStoreCommandsEcho(t *testing.T) {
 		log := &fakePlaceLog{}
 		f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 		f.char.Name = "Hero"
-		status, raw := gatewayRequest(t, f.router(t, timer.NewService(nil), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+		status, raw := gatewayRequest(t, f.router(t, timer.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 		assertEcho(t, log, status, raw, tc)
 	}
 }
@@ -73,14 +73,14 @@ func TestBlacksmithCommandsEcho(t *testing.T) {
 	} {
 		log := &fakePlaceLog{}
 		f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-		status, raw := gatewayRequest(t, f.router(t, timer.NewService(nil), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+		status, raw := gatewayRequest(t, f.router(t, timer.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 		assertEcho(t, log, status, raw, tc)
 	}
 	// A held weapon is a logged reply that changes nothing (blacksmith.cgi:206-209).
 	log := &fakePlaceLog{}
 	f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 	f.executionErr = blacksmith.ErrWeaponSlotOccupied
-	status, raw := gatewayRequest(t, f.router(t, timer.NewService(nil), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody("blacksmith_withdraw", `{"slot":3}`), nil)
+	status, raw := gatewayRequest(t, f.router(t, timer.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody("blacksmith_withdraw", `{"slot":3}`), nil)
 	assertEcho(t, log, status, raw, echoCase{"blacksmith_withdraw", "", "＠ひきだす>古剣", "おっと、武器を外してからにしてくれ！"})
 }
 
@@ -88,7 +88,7 @@ func TestSecretShopPurchaseEchoes(t *testing.T) {
 	log := &fakePlaceLog{}
 	f := newSecretShopGatewayFixture(t)
 	f.inv.Items = []coreitem.Instance{{ID: "held", DefinitionID: "item-015", Quantity: 1}}
-	status, raw := f.request(f.router(timer.NewService(nil), WithPlaceLog(log)), `{"item_id":"secret_item_herbal_root"}`)
+	status, raw := f.request(f.router(timer.NewMemoryService(), WithPlaceLog(log)), `{"item_id":"secret_item_herbal_root"}`)
 	def, err := f.catalog.FindByID("item-010")
 	if err != nil {
 		t.Fatal(err)

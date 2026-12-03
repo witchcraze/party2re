@@ -61,7 +61,7 @@ func chapelGatewayRouter(t *testing.T, configured bool) (*chapelGatewayFixture, 
 	f.char.Money = 0
 	f.char.Name = "Hero"
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	var service ChapelService

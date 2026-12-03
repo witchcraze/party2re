@@ -135,7 +135,7 @@ func TestSecretShopGatewayPurchaseAndGETRecovery(t *testing.T) {
 						f.profileErr = errors.New("private profile failure")
 					}
 				}
-				router := f.router(timer.NewService(nil))
+				router := f.router(timer.NewMemoryService())
 				status, got := f.request(router, `{"item_id":"secret_item_herbal_root"}`)
 				if status != 200 || string(got["success"]) != "true" || f.executions != 1 || f.requestedItem != "secret_item_herbal_root" {
 					t.Fatalf("status=%d calls=%d: %s", status, f.executions, got)
@@ -171,7 +171,7 @@ func TestSecretShopGatewayPurchaseAndGETRecovery(t *testing.T) {
 	t.Run("occupied inventory", func(t *testing.T) {
 		f := newSecretShopGatewayFixture(t)
 		f.inv.Items = []item.Instance{{ID: "held", DefinitionID: "item-015", Quantity: 1}}
-		status, got := f.request(f.router(timer.NewService(nil)), `{"item_id":"secret_item_herbal_root"}`)
+		status, got := f.request(f.router(timer.NewMemoryService()), `{"item_id":"secret_item_herbal_root"}`)
 		if status != 200 || f.dep.Quantity("item-010") != 1 || len(f.inv.Items) != 1 || !strings.Contains(string(got["result"]), `"transferred_to_depot":true`) || !strings.Contains(string(got["result"]), "預かり所") {
 			t.Fatalf("occupied delivery: %d %s", status, got)
 		}
@@ -199,7 +199,7 @@ func TestSecretShopGatewayValidationAndRejectionRecovery(t *testing.T) {
 				if failRefresh {
 					f.afterExecute = func() { f.profileErr = errors.New("private profile failure") }
 				}
-				router := f.router(timer.NewService(nil))
+				router := f.router(timer.NewMemoryService())
 				status, got := f.request(router, tc.params)
 				if status != tc.status || f.executions != 1 || f.writes != 0 || f.char.Money != before {
 					t.Fatalf("status=%d writes=%d: %s", status, f.writes, got)
@@ -225,7 +225,7 @@ func TestSecretShopGatewayInvalidParamsAndOwnership(t *testing.T) {
 	for _, params := range []string{"", `null`, `{}`, `[]`, `{"item_id":null}`, `{"item_id":1}`, `{"item_id":"x","quantity":1}`, `{"item_id":"x","character_id":"other"}`, `{"item_id":"x","player_id":"other"}`, `{"item_id":"x","unknown":1}`} {
 		t.Run(params, func(t *testing.T) {
 			f := newSecretShopGatewayFixture(t)
-			status, got := f.request(f.router(timer.NewService(nil)), params)
+			status, got := f.request(f.router(timer.NewMemoryService()), params)
 			if status != 400 || f.executions != 0 || f.queryCalls != 0 || f.writes != 0 {
 				t.Fatalf("status=%d: %s", status, got)
 			}
@@ -237,7 +237,7 @@ func TestSecretShopGatewayInvalidParamsAndOwnership(t *testing.T) {
 		status      int
 	}{{"hero", "", 401}, {"other", "session", 403}, {"missing", "session", 404}} {
 		f := newSecretShopGatewayFixture(t)
-		status, got := gatewayRequest(t, f.router(timer.NewService(nil)), tc.path, tc.token, "application/json", `{"action":"secretshop_purchase","params":{"item_id":"secret_item_herbal_root"}}`, nil)
+		status, got := gatewayRequest(t, f.router(timer.NewMemoryService()), tc.path, tc.token, "application/json", `{"action":"secretshop_purchase","params":{"item_id":"secret_item_herbal_root"}}`, nil)
 		if status != tc.status || f.executions != 0 || f.queryCalls != 0 {
 			t.Fatalf("status=%d: %s", status, got)
 		}
@@ -248,7 +248,7 @@ func TestSecretShopGatewayGuards(t *testing.T) {
 	for _, condition := range []string{"sleep", "wake", "shared sleep", "shared wake", "work", "overdue work", "processing", "query error", "sleep read error", "wake read error", "shared read error", "name read error"} {
 		t.Run(condition, func(t *testing.T) {
 			f := newSecretShopGatewayFixture(t)
-			timers := timer.NewService(nil)
+			timers := timer.NewMemoryService()
 			reader := gatewayTimers{TimerReader: timers}
 			want, code := 409, "ACTION_UNAVAILABLE"
 			switch condition {
@@ -313,7 +313,7 @@ func TestSecretShopGatewayDependencyErrors(t *testing.T) {
 		t.Run(tc.code+tc.err.Error(), func(t *testing.T) {
 			f := newSecretShopGatewayFixture(t)
 			f.executionErr = fmt.Errorf("wrapped: %w", tc.err)
-			status, got := f.request(f.router(timer.NewService(nil)), `{"item_id":"secret_item_herbal_root"}`)
+			status, got := f.request(f.router(timer.NewMemoryService()), `{"item_id":"secret_item_herbal_root"}`)
 			if status != tc.status || f.writes != 0 || f.executions != 1 {
 				t.Fatalf("status=%d: %s", status, got)
 			}
@@ -328,7 +328,7 @@ func TestSecretShopGatewayDependencyErrors(t *testing.T) {
 	t.Run("required helper read", func(t *testing.T) {
 		f := newSecretShopGatewayFixture(t)
 		f.helperErr = errors.New("private helper database")
-		status, got := f.request(f.router(timer.NewService(nil)), `{"item_id":"secret_item_herbal_root"}`)
+		status, got := f.request(f.router(timer.NewMemoryService()), `{"item_id":"secret_item_herbal_root"}`)
 		if status != 500 || f.writes != 0 || f.char.Money != 100000 {
 			t.Fatalf("helper failed open: %d %s", status, got)
 		}
@@ -338,7 +338,7 @@ func TestSecretShopGatewayDependencyErrors(t *testing.T) {
 
 func TestSecretShopGatewayUnconfigured(t *testing.T) {
 	f := newGatewayFixture(t)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(playercontext.NewService(f, f, timer.NewService(nil))), WithSecretShop(nil))
+	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(playercontext.NewService(f, f, timer.NewMemoryService())), WithSecretShop(nil))
 	if err != nil {
 		t.Fatal(err)
 	}

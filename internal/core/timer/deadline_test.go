@@ -13,13 +13,13 @@ import (
 )
 
 func TestAbsoluteLockDeadline(t *testing.T) {
-	s := NewService(nil)
+	s := NewMemoryService()
 	until := time.Now().Add(time.Hour)
 	for range 2 {
 		if err := s.SetLockUntil(context.Background(), CategorySleep, "actor", until); err != nil {
 			t.Fatal(err)
 		}
-		actual := s.(*service).memory[PrefixTimer+CategorySleep+":actor"].expiresAt
+		actual := s.(*memoryService).memory[PrefixTimer+CategorySleep+":actor"].expiresAt
 		if !actual.Equal(until) {
 			t.Fatal("deadline changed", actual)
 		}
@@ -54,7 +54,7 @@ func TestAbsoluteLockDeadlineValkey(t *testing.T) {
 }
 
 func TestWakeDeadlineSurvivesMissingTimedLock(t *testing.T) {
-	s := NewService(nil).(*service)
+	s := NewMemoryService().(*memoryService)
 	ctx := t.Context()
 	claimCtx := WithClaim(ctx, CategoryWaking, "owner")
 	until := time.Now().Add(time.Hour).Truncate(time.Millisecond)

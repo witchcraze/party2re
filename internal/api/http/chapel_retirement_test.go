@@ -50,7 +50,7 @@ func chapelReadRouter(t *testing.T, configured bool) (*gatewayFixture, *chapelRe
 		}
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
-	pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}))
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithChapel(service), WithPlayerContext(pc))
 	if err != nil {

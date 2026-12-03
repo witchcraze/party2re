@@ -31,7 +31,7 @@ func TestExtendAbsoluteDeadline(t *testing.T) {
 		{"expired preserves later", &memTimerEntry{expiresAt: until, value: "1"}, time.Now().Add(-time.Minute), until},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := NewService(nil).(*service)
+			s := NewMemoryService().(*memoryService)
 			key := PrefixTimer + CategorySleep + ":actor"
 			if tc.initial != nil {
 				s.memory[key] = *tc.initial
@@ -52,7 +52,7 @@ func TestExtendAbsoluteDeadline(t *testing.T) {
 			}
 		})
 	}
-	s := NewService(nil)
+	s := NewMemoryService()
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	for _, tc := range []struct {

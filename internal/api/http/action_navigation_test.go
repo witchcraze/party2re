@@ -66,7 +66,7 @@ func (navigationShopService) InspectNPC(context.Context, shop.ShopType, string) 
 
 func navigationRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, available *bool, readErr *error) http.Handler {
 	t.Helper()
-	service := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
+	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "shop_weapon", Parent: "town", SubjectKind: "item", Pageable: true,

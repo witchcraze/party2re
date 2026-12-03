@@ -58,10 +58,10 @@ func TestGvGLeaveGateway(t *testing.T) {
 				}
 				return tc.res, tc.err
 			}}
-			pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusInProgress, Round: 2, Role: "member", Actions: []string{"gvg_leave"}}}, nil
 			}))
-			router := f.router("rescue_request", timer.NewService(nil), WithGvG(stub), WithPlayerContext(pc))
+			router := f.router("rescue_request", timer.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
 			if status != tc.status || calls != tc.calls {
 				t.Fatalf("status %d calls %d: %s", status, calls, raw)
@@ -84,10 +84,10 @@ func TestPvPLeaveResult(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "pvp", ID: "r1", Phase: pvp.StatusRecruiting, Role: "member", Actions: []string{"pvp_leave"}}}, nil
 			}))
-			router := f.router("rescue_request", timer.NewService(nil), WithPvP(pvpLeaveStub{res: tc.res}), WithPlayerContext(pc))
+			router := f.router("rescue_request", timer.NewMemoryService(), WithPvP(pvpLeaveStub{res: tc.res}), WithPlayerContext(pc))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_leave","params":{"room_id":"r1"}}`, nil)
 			if status != 200 {
 				t.Fatalf("status %d %s", status, raw)

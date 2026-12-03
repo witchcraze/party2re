@@ -120,7 +120,7 @@ func TestPlayerContextHTTP_States(t *testing.T) {
 			readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1", Name: "Hero", JobID: "job-01", Level: 15,
 				Money: tc.gold, Tired: tc.tired, Stats: corecharacter.Stats{HP: tc.hp, MaxHP: 100, MP: 20, MaxMP: 30}}}
 			readers.noAvatar = tc.name == "no gold"
-			got := fetchContext(t, contextRouter(t, readers, timer.NewService(nil), nil))
+			got := fetchContext(t, contextRouter(t, readers, timer.NewMemoryService(), nil))
 			wantAvatar := "https://i.imgur.com/AvATest.gif"
 			if readers.noAvatar {
 				wantAvatar = ""
@@ -168,7 +168,7 @@ func TestPlayerContextHTTP_MultipleTimers(t *testing.T) {
 		{ID: "future", ActionType: "activity:training_complete", State: scheduling.StatePending, ExecuteAt: now.Add(time.Hour)},
 		{ID: "overdue", ActionType: "alchemy:complete", State: scheduling.StateProcessing, ExecuteAt: now.Add(-time.Hour)},
 	}}
-	got := fetchContext(t, contextRouter(t, readers, timer.NewService(nil), nil))
+	got := fetchContext(t, contextRouter(t, readers, timer.NewMemoryService(), nil))
 	if len(got.OngoingActions) != 2 {
 		t.Fatalf("dropped timers: %+v", got.OngoingActions)
 	}
@@ -191,7 +191,7 @@ func TestPlayerContextHTTP_MultipleTimers(t *testing.T) {
 func TestPlayerContextHTTP_SleepLifecycle(t *testing.T) {
 	ctx := context.Background()
 	readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}}
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	for _, cat := range []string{timer.CategorySleep, timer.CategoryAsleep} {
 		if err := timers.SetLock(ctx, cat, "hero", time.Hour); err != nil {
 			t.Fatal(err)
@@ -239,7 +239,7 @@ func TestPlayerContextHTTP_AuthAndFailures(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}, err: tc.err}
-			router := contextRouter(t, readers, timer.NewService(nil), tc.profileErr)
+			router := contextRouter(t, readers, timer.NewMemoryService(), tc.profileErr)
 			r := httptest.NewRequest(http.MethodGet, "/api/v1/characters/"+tc.id+"/context", nil)
 			if tc.token != "" {
 				r.Header.Set("Authorization", "Bearer "+tc.token)
@@ -268,8 +268,8 @@ func TestPlayerContextHTTP_TimerFailureAndChangedOwner(t *testing.T) {
 		timers      timer.Service
 		status      int
 	}{
-		{"timer failure", "", failingContextTimer{timer.NewService(nil)}, 500},
-		{"owner changed after auth read", "other-owner", timer.NewService(nil), 403},
+		{"timer failure", "", failingContextTimer{timer.NewMemoryService()}, 500},
+		{"owner changed after auth read", "other-owner", timer.NewMemoryService(), 403},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}, queryOwner: tc.owner}

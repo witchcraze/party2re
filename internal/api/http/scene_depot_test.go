@@ -77,7 +77,7 @@ func (r depotSceneCharacters) FindByID(ctx context.Context, actor string) (corec
 
 func depotSceneRouter(t *testing.T, options ...func(*playercontext.Service)) (*depotSceneFixture, *gatewayNavigationStore, http.Handler) {
 	t.Helper()
-	f := &depotSceneFixture{gatewayFixture: newGatewayFixture(t), timers: timer.NewService(nil),
+	f := &depotSceneFixture{gatewayFixture: newGatewayFixture(t), timers: timer.NewMemoryService(),
 		dep: depot.Depot{CharacterID: "hero", Capacity: 5, Items: []item.Instance{
 			{ID: "z", DefinitionID: "weapon-01", Quantity: 1, EnhancementLevel: 6},
 			{ID: "a", DefinitionID: "item-010", Quantity: 8},
@@ -274,7 +274,7 @@ func TestDepotSceneActualActivitySkipsDepotReads(t *testing.T) {
 func TestDepotSceneUnconfigured(t *testing.T) {
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
-	pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}))
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc))
 	if err != nil {

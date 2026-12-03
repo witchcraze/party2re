@@ -32,25 +32,14 @@ func (s *service) ConsumeDailyQuota(ctx context.Context, action, targetID string
 		secs = 1
 	}
 
-	if s.client != nil {
-		cmd := s.client.B().Set().Key(k).Value("1").Nx().ExSeconds(secs).Build()
-		err := s.client.Do(ctx, cmd).Error()
-		if valkey.IsValkeyNil(err) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		return true, nil
-	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	exp, exists := s.memory[k]
-	if exists && now.Before(exp.expiresAt) {
+	cmd := s.client.B().Set().Key(k).Value("1").Nx().ExSeconds(secs).Build()
+	err = s.client.Do(ctx, cmd).Error()
+	if valkey.IsValkeyNil(err) {
 		return false, nil
 	}
-	s.memory[k] = memTimerEntry{expiresAt: nextMidnight, value: "1"}
+	if err != nil {
+		return false, err
+	}
 	return true, nil
 }
 
@@ -59,22 +48,12 @@ func (s *service) HasUsedDailyQuota(ctx context.Context, action, targetID string
 	if err != nil {
 		return false, err
 	}
-	if s.client != nil {
-		cmd := s.client.B().Exists().Key(k).Build()
-		count, err := s.client.Do(ctx, cmd).AsInt64()
-		if err != nil {
-			return false, err
-		}
-		return count > 0, nil
+	cmd := s.client.B().Exists().Key(k).Build()
+	count, err := s.client.Do(ctx, cmd).AsInt64()
+	if err != nil {
+		return false, err
 	}
-
-	s.memMu.RLock()
-	defer s.memMu.RUnlock()
-	exp, exists := s.memory[k]
-	if !exists || time.Now().After(exp.expiresAt) {
-		return false, nil
-	}
-	return true, nil
+	return count > 0, nil
 }
 
 func (s *service) ResetDailyQuota(ctx context.Context, action, targetID string) error {
@@ -82,23 +61,12 @@ func (s *service) ResetDailyQuota(ctx context.Context, action, targetID string) 
 	if err != nil {
 		return err
 	}
-	if s.client != nil {
-		cmd := s.client.B().Del().Key(k).Build()
-		return s.client.Do(ctx, cmd).Error()
-	}
-
-	s.memMu.Lock()
-	delete(s.memory, k)
-	s.memMu.Unlock()
-	return nil
+	cmd := s.client.B().Del().Key(k).Build()
+	return s.client.Do(ctx, cmd).Error()
 }
 
 func (s *service) ResetDailyQuotaWithClaim(ctx context.Context, action, targetID, claimCategory, claimToken string) (bool, error) {
-	claimToken = strings.TrimSpace(claimToken)
-	if claimToken == "" {
-		return false, ErrEmptyToken
-	}
-	claimK, err := timerKey(claimCategory, targetID)
+	claimK, claimToken, err := lockTokenKey(claimCategory, targetID, claimToken)
 	if err != nil {
 		return false, err
 	}
@@ -107,37 +75,22 @@ func (s *service) ResetDailyQuotaWithClaim(ctx context.Context, action, targetID
 		return false, err
 	}
 
-	if s.client != nil {
-		res := releaseWithClaimScript.Exec(ctx, s.client, []string{claimK, quotaK}, []string{claimToken})
-		if res.Error() != nil {
-			if valkey.IsValkeyNil(res.Error()) {
-				return false, nil
-			}
-			return false, res.Error()
+	res := releaseWithClaimScript.Exec(ctx, s.client, []string{claimK, quotaK}, []string{claimToken})
+	if res.Error() != nil {
+		if valkey.IsValkeyNil(res.Error()) {
+			return false, nil
 		}
-		n, err := res.AsInt64()
-		if err != nil {
-			return false, err
-		}
-		return n == 1, nil
+		return false, res.Error()
 	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	exp, exists := s.memory[claimK]
-	if !exists || (!exp.expiresAt.IsZero() && time.Now().After(exp.expiresAt)) || exp.value != claimToken {
-		return false, nil
+	n, err := res.AsInt64()
+	if err != nil {
+		return false, err
 	}
-	delete(s.memory, quotaK)
-	return true, nil
+	return n == 1, nil
 }
 
 func (s *service) ResetDungeonOnceWithClaim(ctx context.Context, targetID, claimCategory, claimToken string) (bool, error) {
-	claimToken = strings.TrimSpace(claimToken)
-	if claimToken == "" {
-		return false, ErrEmptyToken
-	}
-	claimK, err := timerKey(claimCategory, targetID)
+	claimK, claimToken, err := lockTokenKey(claimCategory, targetID, claimToken)
 	if err != nil {
 		return false, err
 	}
@@ -150,28 +103,16 @@ func (s *service) ResetDungeonOnceWithClaim(ctx context.Context, targetID, claim
 		return false, err
 	}
 
-	if s.client != nil {
-		res := releaseWithClaimScript.Exec(ctx, s.client, []string{claimK, lockK, quotaK}, []string{claimToken})
-		if res.Error() != nil {
-			if valkey.IsValkeyNil(res.Error()) {
-				return false, nil
-			}
-			return false, res.Error()
+	res := releaseWithClaimScript.Exec(ctx, s.client, []string{claimK, lockK, quotaK}, []string{claimToken})
+	if res.Error() != nil {
+		if valkey.IsValkeyNil(res.Error()) {
+			return false, nil
 		}
-		n, err := res.AsInt64()
-		if err != nil {
-			return false, err
-		}
-		return n == 1, nil
+		return false, res.Error()
 	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	exp, exists := s.memory[claimK]
-	if !exists || (!exp.expiresAt.IsZero() && time.Now().After(exp.expiresAt)) || exp.value != claimToken {
-		return false, nil
+	n, err := res.AsInt64()
+	if err != nil {
+		return false, err
 	}
-	delete(s.memory, lockK)
-	delete(s.memory, quotaK)
-	return true, nil
+	return n == 1, nil
 }

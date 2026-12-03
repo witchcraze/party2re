@@ -70,7 +70,7 @@ func depotSaleRouter(t *testing.T) (*depotSaleFixture, *gatewayNavigationStore, 
 	t.Helper()
 	f := &depotSaleFixture{depotExpansionFixture: &depotExpansionFixture{gatewayFixture: newGatewayFixture(t), dep: depot.Depot{CharacterID: "hero", Capacity: 10, ExDepot: 1, Items: []item.Instance{{ID: "survivor", DefinitionID: "weapon-01", Quantity: 2, EnhancementLevel: 6}}}}}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
@@ -321,7 +321,7 @@ func TestDepotItemGatewayGuardsAndDiscovery(t *testing.T) {
 		t.Run(action+"unconfigured", func(t *testing.T) {
 			for _, option := range []Option{WithDepot(nil), func(*Handler) {}} {
 				f := newGatewayFixture(t)
-				h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(f, f, timer.NewService(nil))))
+				h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(f, f, timer.NewMemoryService())))
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -137,7 +137,7 @@ func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
 }
 
 func (f *runGatewayFixture) router() http.Handler {
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewService(nil), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		return f.facts, f.activityErr
 	}))
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
@@ -419,7 +419,7 @@ func TestRunGatewayInRunReceiptReplayDuringActionWait(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{Action: "chest", Name: "chest", Kind: runhost.OperationRoom, Submittable: true})
 	f.facts[0].Actions = append(f.facts[0].Actions, "run_chest", "run_recover")
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	pc := playercontext.NewService(
 		f.gatewayFixture,
 		f.gatewayFixture,

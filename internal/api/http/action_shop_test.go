@@ -229,7 +229,7 @@ func TestShopSynthesizeHTTPUsesCleanRoomNamesOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "shop_accessory"}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewService(nil),
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(),
 		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{
 			ID: "shop_accessory", Parent: "town", SubjectKind: "item", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },

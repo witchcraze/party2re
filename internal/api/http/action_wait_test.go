@@ -14,7 +14,7 @@ import (
 
 func actionWaitRouter(t *testing.T, destination string) (*bankGatewayFixture, timer.Service, http.Handler) {
 	t.Helper()
-	return actionWaitRouterWith(t, destination, timer.NewService(nil), playercontext.DefaultActionWait)
+	return actionWaitRouterWith(t, destination, timer.NewMemoryService(), playercontext.DefaultActionWait)
 }
 
 func actionWaitRouterWith(t *testing.T, destination string, timers timer.Service, wait time.Duration, opts ...Option) (*bankGatewayFixture, timer.Service, http.Handler) {

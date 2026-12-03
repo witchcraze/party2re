@@ -32,7 +32,7 @@ type zeroPresence struct{}
 func (zeroPresence) GetOnlineCount(context.Context) (int, error) { return 0, nil }
 
 func newHomeGatewayFixture(t *testing.T) *homeGatewayFixture {
-	f := &homeGatewayFixture{gatewayFixture: newGatewayFixture(t), timers: timer.NewService(nil)}
+	f := &homeGatewayFixture{gatewayFixture: newGatewayFixture(t), timers: timer.NewMemoryService()}
 	f.char.Name = "Hero"
 	f.char.Stats = corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}
 	f.char.Tired = 80

@@ -157,7 +157,7 @@ func TestDepotSortGatewayGuards(t *testing.T) {
 		})
 	}
 	f := newGatewayFixture(t)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(nil), WithPlayerContext(playercontext.NewService(f, f, timer.NewService(nil))))
+	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(nil), WithPlayerContext(playercontext.NewService(f, f, timer.NewMemoryService())))
 	if err != nil {
 		t.Fatal(err)
 	}

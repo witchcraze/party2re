@@ -128,7 +128,7 @@ func TestTownNextInputsDriveSharedSceneComposition(t *testing.T) {
 
 func TestSceneAdapterFailureAndMissingConnection(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
-	service := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
+	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(service))
 	if err != nil {

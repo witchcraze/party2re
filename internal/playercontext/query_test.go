@@ -133,7 +133,7 @@ func TestQuery_ExistingTimerLifecycle(t *testing.T) {
 	char.ID = "character"
 	char.PlayerID = "owner"
 	readers := &queryReaders{character: char, ctx: ctx}
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	service := NewService(readers, readers, timers)
 	for _, category := range []string{timer.CategorySleep, timer.CategoryAsleep} {
 		if err := timers.SetLock(ctx, category, char.ID, time.Minute); err != nil {

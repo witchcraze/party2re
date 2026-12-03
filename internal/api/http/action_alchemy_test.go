@@ -56,7 +56,7 @@ func TestAlchemyGatewayInputs(t *testing.T) {
 	for _, params := range []string{"", `null`, `[]`, `1`, `{}`, `{"character_id":"other"}`, `{"extra":null}`, `{"recipe_id":null}`, `{"recipe_id":1}`, `{"recipe_id":"x","character_id":"other"}`} {
 		t.Run(params, func(t *testing.T) {
 			f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-			status, got := gatewayRequest(t, f.router(t, timer.NewService(nil)), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", params), nil)
+			status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", params), nil)
 			if status != 400 || f.executions != 0 || f.queryCalls != 0 {
 				t.Fatalf("invalid input executed: %d %s", status, got)
 			}
@@ -78,7 +78,7 @@ func TestAlchemyGatewayOutcomes(t *testing.T) {
 				if refreshFailure {
 					f.afterExecute = func() { f.profileErr = errors.New("private profile failure") }
 				}
-				router := f.router(t, timer.NewService(nil))
+				router := f.router(t, timer.NewMemoryService())
 				status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), f.expectedContext)
 				if status != want || f.executions != 1 || f.target != "recipe-001" {
 					t.Fatalf("lost outcome: %d %s", status, got)
@@ -118,7 +118,7 @@ func TestAlchemyGatewayErrors(t *testing.T) {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			status, got := gatewayRequest(t, f.router(t, timer.NewService(nil)), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
+			status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
 			assertGatewayError(t, got, tc.code)
 			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
@@ -138,7 +138,7 @@ func TestAlchemyGatewayGuardsAndDiscovery(t *testing.T) {
 	for _, condition := range []string{"anonymous", "foreign", "missing", "owner", "query", "sleep", "wake", "unfinished", "sleep read", "location"} {
 		t.Run(condition, func(t *testing.T) {
 			f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-			timers := timer.NewService(nil)
+			timers := timer.NewMemoryService()
 			path, token, want := "hero", "session", 409
 			var options []Option
 			switch condition {
@@ -172,7 +172,7 @@ func TestAlchemyGatewayGuardsAndDiscovery(t *testing.T) {
 		})
 	}
 	f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	status, observation := navigationGET(t, f.router(t, timer.NewService(nil)))
+	status, observation := navigationGET(t, f.router(t, timer.NewMemoryService()))
 	if status != 200 || !slices.ContainsFunc(observation.AvailableActions, func(a ContextAction) bool {
 		return a.Action == "alchemy_synthesize" && a.RequiredParams != nil && len(a.ParamsSchema) > 0
 	}) || f.executions != 0 {
@@ -180,7 +180,7 @@ func TestAlchemyGatewayGuardsAndDiscovery(t *testing.T) {
 	}
 	for _, option := range []Option{WithAlchemy(nil), func(*Handler) {}} {
 		g := newGatewayFixture(t)
-		h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timer.NewService(nil))))
+		h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timer.NewMemoryService())))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -198,7 +198,7 @@ func TestAlchemyGatewayGuardsAndDiscovery(t *testing.T) {
 // never starts the action wait.
 func TestAlchemyRecipesCommand(t *testing.T) {
 	f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	status, got := gatewayRequest(t, f.router(t, timer.NewService(nil)), "hero", "session", "application/json", saleGatewayBody("alchemy_recipes", `{}`), nil)
+	status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("alchemy_recipes", `{}`), nil)
 	if status != 200 || f.executions != 1 || !strings.Contains(string(got["result"]), `"comp_alc_awarded":true`) {
 		t.Fatalf("recipes command: %d %s", status, got)
 	}
@@ -207,14 +207,14 @@ func TestAlchemyRecipesCommand(t *testing.T) {
 		t.Fatalf("recipes definition: %+v", def)
 	}
 	f.executionErr = fmt.Errorf("private wrapped: %w", corecharacter.ErrNotFound)
-	if status, got := gatewayRequest(t, f.router(t, timer.NewService(nil)), "hero", "session", "application/json", saleGatewayBody("alchemy_recipes", `{}`), nil); status != 404 {
+	if status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("alchemy_recipes", `{}`), nil); status != 404 {
 		t.Fatalf("recipes error mapping: %d %s", status, got)
 	}
 }
 
 func TestAlchemyRetiredRoutesAreUnreachable(t *testing.T) {
 	f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	router := f.router(t, timer.NewService(nil))
+	router := f.router(t, timer.NewMemoryService())
 	for _, route := range []struct{ method, path string }{
 		{nethttp.MethodGet, "/characters/hero/alchemy"},
 		{nethttp.MethodPost, "/characters/hero/alchemy/synthesize"},
@@ -249,7 +249,7 @@ func TestAlchemyRefusalsAreLoggedReplies(t *testing.T) {
 			log := &fakePlaceLog{}
 			f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 			f.executionErr = tc.err
-			status, got := gatewayRequest(t, f.router(t, timer.NewService(nil), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
+			status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
 			if status != 200 || len(log.rows) != 2 || log.rows[0].Text != tc.reply || log.rows[1].Text != tc.actor {
 				t.Fatalf("%d %s rows %+v", status, got["error"], log.rows)
 			}
@@ -260,7 +260,7 @@ func TestAlchemyRefusalsAreLoggedReplies(t *testing.T) {
 func TestAlchemySynthesisEchoes(t *testing.T) {
 	log := &fakePlaceLog{}
 	f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	status, got := gatewayRequest(t, f.router(t, timer.NewService(nil), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
+	status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
 	if status != 200 || len(log.rows) != 2 || log.rows[1].Text != "＠れんきん>薬草＠そざい>聖水" ||
 		log.rows[0].Text != "薬草 と 聖水 じゃな！おお、錬金可能なようじゃ！何が出来るか楽しみじゃな！一晩たてば完成するじゃろう。完成する頃にまた来るがよい" {
 		t.Fatalf("%d %s rows %+v", status, got["error"], log.rows)

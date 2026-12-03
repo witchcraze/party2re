@@ -64,7 +64,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	}
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	runs, lobbies := &spectatedRunStub{pwHash: pwHash}, spectatedLobbyStub{}
-	service := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
+	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return false, nil }},

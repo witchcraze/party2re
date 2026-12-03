@@ -84,7 +84,7 @@ func storeSceneRouter(t *testing.T, service *storeSceneService, selection player
 				return service.stores[target].CharacterID == actor, nil
 			}})
 	}
-	pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(nav, scenes...))
+	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(nav, scenes...))
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithStore(service), WithHome(districtHomes{f, service}))
 	if err != nil {
 		t.Fatal(err)
@@ -253,7 +253,7 @@ func TestStoreSceneUnavailableAndRequiredReads(t *testing.T) {
 			var router http.Handler
 			if name == "unconfigured" {
 				f := newGatewayFixture(t)
-				pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(&gatewayNavigationStore{selection: tc.selection},
+				pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(&gatewayNavigationStore{selection: tc.selection},
 					playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "town1", Parent: "town"}))
 				h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), func(h *Handler) { h.homes = f })
 				if err != nil {

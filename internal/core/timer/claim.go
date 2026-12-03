@@ -37,64 +37,43 @@ func WithClaim(ctx context.Context, claimCategory, claimToken string) context.Co
 	})
 }
 
-func (s *service) setLockWithClaim(ctx context.Context, claim claimSpec, key, targetID string, duration time.Duration, until time.Time) error {
-	if claim.token == "" {
-		return ErrEmptyToken
+func deadlineValue(until time.Time) string {
+	if until.IsZero() {
+		return "1"
 	}
-	claimKey, err := timerKey(claim.category, targetID)
+	return strconv.FormatInt(until.Add(time.Millisecond-time.Nanosecond).UnixMilli(), 10)
+}
+
+func (s *service) setLockWithClaim(ctx context.Context, claim claimSpec, key, targetID string, duration time.Duration, until time.Time) error {
+	claimKey, token, err := lockTokenKey(claim.category, targetID, claim.token)
 	if err != nil {
 		return err
 	}
-	value := "1"
+	value := deadlineValue(until)
+	var secs int64
+	if duration > 0 {
+		secs = max(1, int64(duration.Seconds()))
+	}
+	args := []string{token, strconv.FormatInt(secs, 10)}
 	if !until.IsZero() {
-		value = strconv.FormatInt(until.Add(time.Millisecond-time.Nanosecond).UnixMilli(), 10)
+		args = append(args, value)
 	}
-	if s.client != nil {
-		var secs int64
-		if duration > 0 {
-			secs = max(1, int64(duration.Seconds()))
-		}
-		args := []string{claim.token, strconv.FormatInt(secs, 10)}
-		if !until.IsZero() {
-			args = append(args, value)
-		}
-		result := setWithClaimScript.Exec(ctx, s.client, []string{claimKey, key}, args)
-		if valkey.IsValkeyNil(result.Error()) {
-			return ErrClaimLost
-		}
-		written, err := result.AsInt64()
-		if err != nil {
-			return err
-		}
-		if written != 1 {
-			return ErrClaimLost
-		}
-		return nil
-	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	now := time.Now()
-	if claimEntry := s.memory[claimKey]; !claimEntry.active(now) || claimEntry.value != claim.token {
+	result := setWithClaimScript.Exec(ctx, s.client, []string{claimKey, key}, args)
+	if valkey.IsValkeyNil(result.Error()) {
 		return ErrClaimLost
 	}
-	if current := s.memory[key]; !until.IsZero() && current.active(now) && wakeDeadline(current.value).After(until) {
-		return nil
+	written, err := result.AsInt64()
+	if err != nil {
+		return err
 	}
-	var expiresAt time.Time
-	if duration > 0 {
-		expiresAt = now.Add(duration)
+	if written != 1 {
+		return ErrClaimLost
 	}
-	s.memory[key] = memTimerEntry{expiresAt: expiresAt, value: value}
 	return nil
 }
 
 func (s *service) ReleaseLockWithClaim(ctx context.Context, category, targetID, claimCategory, claimToken string) (bool, error) {
-	claimToken = strings.TrimSpace(claimToken)
-	if claimToken == "" {
-		return false, ErrEmptyToken
-	}
-	claimK, err := timerKey(claimCategory, targetID)
+	claimK, claimToken, err := lockTokenKey(claimCategory, targetID, claimToken)
 	if err != nil {
 		return false, err
 	}
@@ -103,68 +82,38 @@ func (s *service) ReleaseLockWithClaim(ctx context.Context, category, targetID, 
 		return false, err
 	}
 
-	if s.client != nil {
-		res := releaseWithClaimScript.Exec(ctx, s.client, []string{claimK, targetK}, []string{claimToken})
-		if res.Error() != nil {
-			if valkey.IsValkeyNil(res.Error()) {
-				return false, nil
-			}
-			return false, res.Error()
+	res := releaseWithClaimScript.Exec(ctx, s.client, []string{claimK, targetK}, []string{claimToken})
+	if res.Error() != nil {
+		if valkey.IsValkeyNil(res.Error()) {
+			return false, nil
 		}
-		n, err := res.AsInt64()
-		if err != nil {
-			return false, err
-		}
-		return n == 1, nil
+		return false, res.Error()
 	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	exp, exists := s.memory[claimK]
-	if !exists || (!exp.expiresAt.IsZero() && time.Now().After(exp.expiresAt)) || exp.value != claimToken {
-		return false, nil
-	}
-	delete(s.memory, targetK)
-	return true, nil
-}
-
-func (s *service) ExecuteWithClaim(ctx context.Context, category, targetID, token string, fn func() error) (bool, error) {
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return false, ErrEmptyToken
-	}
-	k, err := timerKey(category, targetID)
+	n, err := res.AsInt64()
 	if err != nil {
 		return false, err
 	}
-	if s.client != nil {
-		cmd := s.client.B().Get().Key(k).Build()
-		resp := s.client.Do(ctx, cmd)
-		if resp.Error() != nil {
-			if valkey.IsValkeyNil(resp.Error()) {
-				return false, nil
-			}
-			return false, resp.Error()
-		}
-		val, err := resp.ToString()
-		if err != nil {
-			return false, err
-		}
-		if val != token {
+	return n == 1, nil
+}
+
+func (s *service) ExecuteWithClaim(ctx context.Context, category, targetID, token string, fn func() error) (bool, error) {
+	k, token, err := lockTokenKey(category, targetID, token)
+	if err != nil {
+		return false, err
+	}
+	cmd := s.client.B().Get().Key(k).Build()
+	resp := s.client.Do(ctx, cmd)
+	if resp.Error() != nil {
+		if valkey.IsValkeyNil(resp.Error()) {
 			return false, nil
 		}
-		if fn != nil {
-			if err := fn(); err != nil {
-				return false, err
-			}
-		}
-		return true, nil
+		return false, resp.Error()
 	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	exp, exists := s.memory[k]
-	if !exists || (!exp.expiresAt.IsZero() && time.Now().After(exp.expiresAt)) || exp.value != token {
+	val, err := resp.ToString()
+	if err != nil {
+		return false, err
+	}
+	if val != token {
 		return false, nil
 	}
 	if fn != nil {

@@ -16,7 +16,7 @@ func TestOnceQuota_LeaderOnlyAndJoiners(t *testing.T) {
 	ctx := context.Background()
 	quotaMap := mapDef(t, dungeon.NativeMap0ID)
 	quotaMap.ID, quotaMap.Once = "quota-map", true
-	quota := timer.NewService(nil)
+	quota := timer.NewMemoryService()
 	f := newNativeFixture(t, createTestChar("lead", 1, 100, 10, 10), func(c *dungeon.RunConfig) {
 		c.Dungeons, c.Quota = []dungeon.Dungeon{quotaMap}, quota
 	})

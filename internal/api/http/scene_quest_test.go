@@ -57,7 +57,7 @@ func (s questGvGStub) ListRooms(context.Context) ([]gvg.RoomSummary, error) { re
 
 func questRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, lobbies *partyLobbyStub, opts ...Option) (*Handler, playercontext.Selection) {
 	t.Helper()
-	service := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
+	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 			SubjectAvailable: func(_ context.Context, _, target string) (bool, error) {

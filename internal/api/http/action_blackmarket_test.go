@@ -62,7 +62,7 @@ func TestBlackMarketGatewayInputs(t *testing.T) {
 			fmt.Sprintf(`{%q:null}`, input.field), fmt.Sprintf(`{%q:1}`, input.field), fmt.Sprintf(`{%q:"x","character_id":"other"}`, input.field)} {
 			t.Run(input.action+params, func(t *testing.T) {
 				f := &blackMarketGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-				status, got := gatewayRequest(t, f.router(t, timer.NewService(nil)), "hero", "session", "application/json", saleGatewayBody(input.action, params), nil)
+				status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody(input.action, params), nil)
 				if status != 400 || f.executions != 0 || f.queryCalls != 0 {
 					t.Fatalf("invalid input executed: %d %s", status, got)
 				}
@@ -86,7 +86,7 @@ func TestBlackMarketGatewayOutcomes(t *testing.T) {
 					if refreshFailure {
 						f.afterExecute = func() { f.profileErr = errors.New("private profile failure") }
 					}
-					router := f.router(t, timer.NewService(nil))
+					router := f.router(t, timer.NewMemoryService())
 					status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(input.action, input.params), f.expectedContext)
 					if status != want || f.executions != 1 {
 						t.Fatalf("lost outcome: %d %s", status, got)
@@ -147,7 +147,7 @@ func TestBlackMarketGatewayErrors(t *testing.T) {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			f := &blackMarketGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			status, got := gatewayRequest(t, f.router(t, timer.NewService(nil)), "hero", "session", "application/json", saleGatewayBody("blackmarket_trade", `{"prize_id":"p"}`), nil)
+			status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("blackmarket_trade", `{"prize_id":"p"}`), nil)
 			assertGatewayError(t, got, tc.code)
 			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
@@ -168,7 +168,7 @@ func TestBlackMarketGatewayGuardsAndDiscovery(t *testing.T) {
 		for _, condition := range []string{"anonymous", "foreign", "missing", "owner", "query", "sleep", "wake", "unfinished", "sleep read", "location"} {
 			t.Run(input.action+condition, func(t *testing.T) {
 				f := &blackMarketGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-				timers := timer.NewService(nil)
+				timers := timer.NewMemoryService()
 				path, token, want := "hero", "session", 409
 				var options []Option
 				switch condition {
@@ -202,7 +202,7 @@ func TestBlackMarketGatewayGuardsAndDiscovery(t *testing.T) {
 			})
 		}
 		f := &blackMarketGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-		status, observation := navigationGET(t, f.router(t, timer.NewService(nil)))
+		status, observation := navigationGET(t, f.router(t, timer.NewMemoryService()))
 		if status != 200 || !slices.ContainsFunc(observation.AvailableActions, func(a ContextAction) bool {
 			return a.Action == input.action && a.RequiredParams != nil && len(a.ParamsSchema) > 0
 		}) || f.executions != 0 {
@@ -210,7 +210,7 @@ func TestBlackMarketGatewayGuardsAndDiscovery(t *testing.T) {
 		}
 		for _, option := range []Option{WithBlackMarket(nil), func(*Handler) {}} {
 			g := newGatewayFixture(t)
-			h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timer.NewService(nil))))
+			h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timer.NewMemoryService())))
 			if err != nil {
 				t.Fatal(err)
 			}
