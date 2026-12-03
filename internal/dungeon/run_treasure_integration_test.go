@@ -172,6 +172,60 @@ func TestRunMap0TreasureDeliversOnce(t *testing.T) {
 	}
 }
 
+func TestRunMap0ExtraChestReplacesCombatHand(t *testing.T) {
+	f, runID, log := reachTreasure(t, 2, dungeon.NativeMap0ID, 1, 3, 0, "east")
+	c := f.actors[0]
+	f.stage(t, runID, func(r *dungeon.Run) {
+		r.Boxes[0].ItemID, r.Boxes[1].ItemID = runhost.ItemTreasurePocket, "item-001"
+	})
+	assertHand := func(want string) {
+		t.Helper()
+		a := f.run(t, runID).Actor(c.ID)
+		if a.HeldToolID == nil || *a.HeldToolID != want || a.Gear.AccessoryID != want ||
+			!slices.Contains(a.ItemDefinitionIDs, want) || !slices.Equal(f.handItems(t, 0), []string{want}) {
+			t.Fatalf("combat hand or inventory differs from %q: %+v, inventory %v", want, a, f.handItems(t, 0))
+		}
+	}
+	boxes := f.run(t, runID).Boxes
+	if boxes[0].AllowanceKey == "" || boxes[0].AllowanceKey != boxes[1].AllowanceKey {
+		t.Fatal("expected two chests at the same map symbol", boxes)
+	}
+	f.send(t, runID, 0, "chest", boxes[0].ID)
+	assertHand(runhost.ItemTreasurePocket)
+	if got := log.of(c.ID); !slices.Equal(got, []string{runhost.ItemTreasurePocket}) {
+		t.Fatal("first chest collection", got)
+	}
+	before := f.run(t, runID)
+	f.clock.add(3 * time.Second)
+	log.fail = true
+	cmd, err := f.command(t, runID, 0, "chest", boxes[1].ID)
+	log.fail = false
+	if !errors.Is(err, errCollection) || !reflect.DeepEqual(f.run(t, runID), before) {
+		t.Fatal("second chest did not roll back", err)
+	}
+	assertHand(runhost.ItemTreasurePocket)
+	receipt, err := f.svc.Command(t.Context(), cmd)
+	if err != nil || receipt.Box == nil || receipt.Box.DeliveredTo != "inventory" {
+		t.Fatal(receipt, err)
+	}
+	f.restart(t)
+	if again, err := f.svc.Command(t.Context(), cmd); err != nil || !reflect.DeepEqual(again, receipt) {
+		t.Fatal("receipt replay", again, err)
+	}
+	assertHand("item-001")
+	if got := log.of(c.ID); !slices.Equal(got, []string{runhost.ItemTreasurePocket, "item-001"}) {
+		t.Fatal("replacement collection", got)
+	}
+	if slices.Contains(f.run(t, runID).Actor(c.ID).ItemDefinitionIDs, runhost.ItemTreasurePocket) {
+		t.Fatal("spent pocket remains in the combat items")
+	}
+	// The next tool command should see and consume the tool placed into the hand.
+	f.send(t, runID, 0, "tool", c.ID)
+	if a := f.run(t, runID).Actor(c.ID); a.HeldToolID == nil || *a.HeldToolID != "" || len(f.handItems(t, 0)) != 0 {
+		t.Fatal("new tool was not consumed", a.HeldToolID, f.handItems(t, 0))
+	}
+}
+
 // Competing claims on one chest and one actor racing two chests grant at
 // most one delivery each.
 func TestRunMap0TreasureClaimsConserveDeliveries(t *testing.T) {

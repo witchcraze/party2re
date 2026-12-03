@@ -121,38 +121,15 @@ func (r *State) consumePocket(ctx context.Context, inventories Inventories, a *c
 	if err != nil {
 		return err
 	}
-	for _, item := range inv.Items {
-		if item.DefinitionID == ItemTreasurePocket && item.Quantity > 0 {
-			entry := corebattle.ConsumedItem{ID: item.DefinitionID, InstanceID: item.ID, Quantity: 1}
-			consumed[a.ID] = []corebattle.ConsumedItem{entry}
-			RemoveHeldItem(&a.Participant, entry)
-			return nil
-		}
+	held, known := inv.HeldTool()
+	if !known || held.DefinitionID != ItemTreasurePocket {
+		return ErrTreasureLimitReached
 	}
-	return ErrTreasureLimitReached
-}
-
-// RemoveHeldItem drops the consumed instance(s) from the owner's carried
-// combat state. The Dokuro amulet is held as a passive revival ability rather
-// than an ActionItem, so its ability and definition are released with it.
-func RemoveHeldItem(p *corebattle.Participant, e corebattle.ConsumedItem) {
-	for n := 0; n < e.Quantity; n++ {
-		idx := slices.IndexFunc(p.ActionItems, func(it corebattle.ActionItem) bool {
-			return it.ID == e.ID && it.InstanceID == e.InstanceID
-		})
-		if idx < 0 {
-			break
-		}
-		p.ActionItems = slices.Delete(p.ActionItems, idx, idx+1)
-	}
-	if e.ID == battle.ItemDokuroAmulet {
-		p.Abilities = slices.DeleteFunc(p.Abilities, func(a string) bool { return a == "dokuro_amulet" })
-	}
-	for n := 0; n < e.Quantity; n++ {
-		if idx := slices.Index(p.ItemDefinitionIDs, e.ID); idx >= 0 {
-			p.ItemDefinitionIDs = slices.Delete(p.ItemDefinitionIDs, idx, idx+1)
-		}
-	}
+	consumed[a.ID] = []corebattle.ConsumedItem{{ID: held.DefinitionID, InstanceID: held.ID, Quantity: 1}}
+	a.ClearConsumedHeldTool(held.DefinitionID)
+	// The concrete SQL pocket establishes an empty hand even in older snapshots.
+	a.SetHeldTool("")
+	return nil
 }
 
 // UpdateTreasureDeliveries records where the settler delivered each opened box.

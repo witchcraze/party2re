@@ -442,10 +442,17 @@ func TestNormalRunChestReceiptAndSQLRollback(t *testing.T) {
 	if err := f.invs.Save(context.Background(), inv); err != nil {
 		t.Fatal(err)
 	}
-	r, err = f.store.FindRun(context.Background(), runID)
-	if err != nil || len(r.Boxes) < 2 {
-		t.Fatal(r, err)
-	}
+	f.stage(t, runID, func(r *adventure.NormalRun) {
+		if len(r.Boxes) < 2 {
+			t.Fatal(r.Boxes)
+		}
+		a := r.Actor(c.ID)
+		a.HeldToolID = new(runhost.ItemTreasurePocket)
+		a.Gear.AccessoryID = runhost.ItemTreasurePocket
+		a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, runhost.ItemTreasurePocket)
+		r.Boxes[1].ItemID = ""
+	})
+	r = readStockRoom(t, f, runID)
 	f.clock.add(3 * time.Second)
 	cmd.ID, cmd.Version, cmd.TargetID = "second", r.Version, r.Boxes[1].ID
 	f.store.failWrite.Store(true)
@@ -458,6 +465,9 @@ func TestNormalRunChestReceiptAndSQLRollback(t *testing.T) {
 	}
 	if k, ok := inv.Find(key.ID); !ok || k.Quantity != 1 {
 		t.Fatal("rollback lost a key", inv)
+	}
+	if after := readStockRoom(t, f, runID); !reflect.DeepEqual(after, r) {
+		t.Fatal("rollback changed the run")
 	}
 	f.store.failWrite.Store(false)
 	if _, err := f.svc.Command(context.Background(), cmd); err != nil {
@@ -472,5 +482,9 @@ func TestNormalRunChestReceiptAndSQLRollback(t *testing.T) {
 	}
 	if _, ok := inv.Find(key.ID); ok {
 		t.Fatal("additional chest did not consume the key", inv)
+	}
+	a := readStockRoom(t, f, runID).Actor(c.ID)
+	if a.HeldToolID == nil || *a.HeldToolID != "" || a.Gear.AccessoryID != "" || len(a.ItemDefinitionIDs) != 0 {
+		t.Fatalf("empty chest did not clear the combat hand: %+v", a)
 	}
 }

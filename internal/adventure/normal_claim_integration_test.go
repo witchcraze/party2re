@@ -3,16 +3,113 @@ package adventure_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
+	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
+
+func TestNormalRunChestUpdatesSummonHand(t *testing.T) {
+	f := newNormalFixture(t, 1)
+	ctx := t.Context()
+	c := f.actors[0]
+	runID := f.enter(t, "normal").Command.RunID
+	stage, err := f.cfg.Stages.FindByID("stage-24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.stage(t, runID, func(r *adventure.NormalRun) {
+		r.Stage, r.Round = stage, 11
+		r.Boxes = []runhost.TreasureBox{
+			{ID: "guide", Name: "宝箱A", ItemID: "item-165"},
+			{ID: "other", Name: "宝箱B"},
+		}
+		a := r.Actor(c.ID)
+		a.Jobs = corebattle.BattleJobs{JobID: "job-59", SP: 10}
+		a.MP = 100
+	})
+	summonCost := func() int {
+		t.Helper()
+		obs, err := f.svc.ObserveRun(ctx, c.PlayerID, c.ID)
+		if err != nil || obs == nil {
+			t.Fatal(obs, err)
+		}
+		for _, choice := range obs.Choices {
+			if choice.Action == "job-59-summon" {
+				return choice.MPCost
+			}
+		}
+		t.Fatal("summon choice missing", obs.Choices)
+		return -1
+	}
+	if cost := summonCost(); cost <= 0 {
+		t.Fatal("summon starts without a discount", cost)
+	}
+	if receipt := f.send(t, runID, 0, "chest", "guide"); receipt.Box == nil || receipt.Box.DeliveredTo != "inventory" {
+		t.Fatal(receipt)
+	}
+	f.restart(t)
+	a := readStockRoom(t, f, runID).Actor(c.ID)
+	if a.HeldToolID == nil || *a.HeldToolID != "item-165" || a.Gear.AccessoryID != "item-165" || !slices.Contains(a.ItemDefinitionIDs, "item-165") {
+		t.Fatalf("guide missing from combat hand: %+v", a)
+	}
+	if got := heldItems(t, f, 0); len(got) != 1 || got[0].DefinitionID != "item-165" || got[0].Quantity != 1 {
+		t.Fatal("guide missing from inventory", got)
+	}
+	if cost := summonCost(); cost != 0 {
+		t.Fatal("summon did not use the guide", cost)
+	}
+}
+
+func TestNormalRunChestRejectsAmbiguousPocket(t *testing.T) {
+	f := newNormalFixture(t, 1)
+	ctx := t.Context()
+	c := f.actors[0]
+	pocket, err := item.NewInstance(runhost.ItemTreasurePocket, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.invs.Save(ctx, coreinventory.Inventory{CharacterID: c.ID, Items: []item.Instance{pocket}}); err != nil {
+		t.Fatal(err)
+	}
+	runID := f.enter(t, "normal").Command.RunID
+	f.stage(t, runID, func(r *adventure.NormalRun) {
+		r.Round = 11
+		r.Boxes = []runhost.TreasureBox{
+			{ID: "first", Name: "宝箱A", ItemID: "item-001"},
+			{ID: "extra", Name: "宝箱B"},
+		}
+	})
+	if receipt := f.send(t, runID, 0, "chest", "first"); receipt.Box == nil || receipt.Box.DeliveredTo != "depot" {
+		t.Fatal(receipt)
+	}
+	before := readStockRoom(t, f, runID)
+	if before.Actor(c.ID).HeldToolID != nil {
+		t.Fatal("first chest inferred a held tool")
+	}
+	f.clock.add(3 * time.Second)
+	cmd := actorCommand(f, before, 0, "extra", "chest", "extra")
+	if _, err := f.svc.Command(ctx, cmd); !errors.Is(err, runhost.ErrTreasureLimitReached) {
+		t.Fatal("extra chest admitted with an ambiguous hand", err)
+	}
+	if got := readStockRoom(t, f, runID); !reflect.DeepEqual(got, before) {
+		t.Fatal("rejection changed saved run")
+	}
+	if got := heldItems(t, f, 0); !slices.Equal(got, []item.Instance{pocket}) {
+		t.Fatal("rejection changed inventory", got)
+	}
+	if receipt, err := f.store.FindRunReceipt(ctx, runID, cmd.ID); err != nil || receipt != nil {
+		t.Fatal("rejection saved a receipt", receipt, err)
+	}
+}
 
 func TestNormalRunPairedChestClaim(t *testing.T) {
 	f := newNormalFixture(t, 2)

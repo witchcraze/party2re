@@ -194,6 +194,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				boxes := []TreasureBox{*box}
 				UpdateTreasureDeliveries(boxes, response)
 				*box = boxes[0]
+				if drops := response.InventoryDrops[cmd.ActorID]; len(drops) > 0 {
+					r.Actor(cmd.ActorID).SetHeldTool(drops[0].DefinitionID)
+				}
 			}
 			if effects.Settled != nil {
 				if err := effects.Settled(ctx); err != nil {

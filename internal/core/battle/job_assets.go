@@ -122,7 +122,7 @@ func (s *LifetimeState) ApplyJobAssets(c *JobAssetContext, id string, rng random
 					break
 				}
 			}
-			a.setHeldTool(tool)
+			a.SetHeldTool(tool)
 			if !a.NPC {
 				*c.Assets.HeldToolID = tool
 			}
