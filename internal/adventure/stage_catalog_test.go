@@ -90,8 +90,6 @@ func TestRequiredJobLevel_LegacyParity(t *testing.T) {
 		{"stage-12", 10},
 		{"stage-13", 11},
 		{"stage-14", 12},
-		{"stage-15", 14},
-		{"stage-21", 14},
 		{"stage-22", 6},  // legacy stage 22: ワイルドアピアリー
 		{"stage-23", 0},  // legacy stage 23: プニプニ雪原
 		{"stage-24", 50}, // legacy stage 24: 白亜の宮殿
@@ -149,7 +147,7 @@ func TestCanAccessStage(t *testing.T) {
 		t.Errorf("Lv 1, JobLevel 1 should access stage-03, got: %v", err)
 	}
 
-	// Lv 1 with sufficient job level can access every stage (00..27) in season.
+	// Lv 1 with sufficient job level can create every stage outside 15..21 in season.
 	jst := time.FixedZone("JST", 9*60*60)
 	masterLv1 := corecharacter.Character{ID: "c-master-lv1", Level: 1, JobLevel: 50}
 	for _, st := range cat.Stages() {
@@ -160,8 +158,38 @@ func TestCanAccessStage(t *testing.T) {
 		case "stage-27":
 			checkAt = time.Date(2026, 10, 15, 12, 0, 0, 0, jst)
 		}
+		if st.ID >= "stage-15" && st.ID <= "stage-21" {
+			continue
+		}
 		if err := cat.CanAccessStageAt(masterLv1, st.ID, checkAt); err != nil {
 			t.Errorf("Lv 1 JobLevel 50 should access %s in season, got: %v", st.ID, err)
+		}
+	}
+}
+
+// Stages 15..21 are never offered by the legacy creation form (quest.cgi tsukuru
+// lists 0..14, @ex_stage and limited stages); players reach them only by travel.
+func TestTravelOnlyStagesAreNotCreatable(t *testing.T) {
+	cat, err := adventure.InitialStageCatalog()
+	if err != nil {
+		t.Fatalf("InitialStageCatalog() error = %v", err)
+	}
+	for _, jobLevel := range []int{13, 14, 19, 99} {
+		c := corecharacter.Character{ID: "c", Level: 99, JobLevel: jobLevel}
+		listed := map[string]bool{}
+		for _, st := range cat.AvailableStages(c) {
+			listed[st.ID] = true
+		}
+		for n := 14; n <= 22; n++ {
+			id := fmt.Sprintf("stage-%02d", n)
+			err := cat.CanAccessStage(c, id)
+			creatable := n == 14 || n == 22
+			if creatable != (err == nil) || creatable != listed[id] {
+				t.Errorf("JobLevel %d %s: CanAccessStage = %v, listed = %v, want creatable = %v", jobLevel, id, err, listed[id], creatable)
+			}
+			if !creatable && !errors.Is(err, adventure.ErrStageNotAvailable) {
+				t.Errorf("JobLevel %d %s: err = %v, want ErrStageNotAvailable", jobLevel, id, err)
+			}
 		}
 	}
 }

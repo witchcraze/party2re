@@ -11,7 +11,6 @@ documents or focused implementation Issues.
 
 | Finding | Legacy / intended behavior | Current evidence and next review |
 |---|---|---|
-| Adventure admission | `lib/quest.cgi:524–528` uses `stage <= job_lv + 2` with exclusions; selection UI/`get_limited_stages:1213–1220` add special/seasonal gates | `stage_catalog.go` enforces extra Character.Level thresholds, a different job-level mapping, and no seasonal predicate; reconcile creation, discovery, and joining paths |
 | Accessory elixir eligibility | `lib/accessory.cgi:175` requires held item 180 | `internal/shop/synthesis.go` scans all inventory items; reconcile eligibility with the held-item rule. The integer-rate probability comparisons themselves give the same success percentage |
 | Dungeon events and limits | `lib/vs_dungeon.cgi:73–105` dispatches map-owned events; each map file owns `$max_round` | Restored maps and their findings: [Dungeon maps](../design/dungeon.md#map-events-and-restoration-units); other maps have their own Issues |
 | Async events in ambient transactions | Optional effects should follow the actual outer commit when that guarantee is required | `economy/runner.go` publishes after inner `RunInTx` returns; `database/tx.go` reuses an ambient transaction, so no outer-commit guarantee exists |

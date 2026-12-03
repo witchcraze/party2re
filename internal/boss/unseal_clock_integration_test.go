@@ -207,7 +207,7 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 
 	// 2. Normal Run stage-19 floor-11 treasure: rollback, commit with MaoCount, replay/chest/exit non-trigger
 	heroNormal := newHero("Norm")
-	entry, err := normalSvc.Enroll(ctx, heroNormal.PlayerID, id.New(), runhost.Admission{ActorID: heroNormal.ID, Name: "SoloUnseal", StageID: "stage-19", Mode: adventure.CrawlModeNormal, Speed: 3})
+	entry, err := normalSvc.Enroll(ctx, heroNormal.PlayerID, id.New(), runhost.Admission{ActorID: heroNormal.ID, Name: "SoloUnseal", StageID: "stage-14", Mode: adventure.CrawlModeNormal, Speed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,8 +217,12 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		// Stage 19 is travel-only, so the room arrives there as a travel tool would.
+		if r.Stage, err = stages.FindByID("stage-19"); err != nil {
+			return err
+		}
 		r.Round = 10
-		r.EncounterFloor = 10
+		r.EncounterFloor, r.EncounterStageID = 10, r.Stage.ID
 		for i := range r.Battle.Actors {
 			if slices.Contains(r.Enemies, r.Battle.Actors[i].ID) {
 				r.Battle.Actors[i].HP = 0

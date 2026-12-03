@@ -111,9 +111,8 @@ An EX room continues 11→12→13, where 13 is terminal; a room without EX ends 
 
 ## Stage admission and clean-room enemy data
 
-- **Stage admission (#1194, #2833).** Where legacy `quest.cgi` (`tsukuru` / `get_limited_stages`) and `check_create_quest` / `exclude_job_lv_stage` diverged on stages 22, 23, 25 and 27, party2re adopts the selection UI's job-level and JST seasonal rules across both observation and admission, with no character-level gate. Gates apply only to the room's creator (solo start or Party creation); legacy `add_member` and the first `すすむ` never re-check members (`vs_monster.cgi:56–82`).
+- **Stage admission (#1194, #2840).** Where the legacy creation form (`quest.cgi` `tsukuru` / `get_limited_stages`) and `check_create_quest` / `exclude_job_lv_stage` diverged, party2re applies the form's rules to both listing and admission, as players experienced them. This means the form's job-level and JST seasonal rules for stages 22, 23, 25 and 27. Stages 15–21 are never created: the form never lists them and players reach them only by [combat travel](#combat-travel-and-encounter-replacement), although `check_create_quest` accepted them at `stage <= job_lv + 2`. There is no character-level gate. Gates apply only to the room's creator (solo start or Party creation); legacy `add_member` and the first `すすむ` never re-check members (`vs_monster.cgi:56–82`).
 - **Once-daily lock** (stage26, dungeon16; `quest.cgi:594–599` `$m{once}=1`). The quota is consumed at party creation or solo start, only for the creator/leader, and is not restored by leaving or start failure. It clears only on waking at Home.
-- **Stage 26 season fallback.** Explicit ordinary rooms preserve their selected season marker; missing markers default to spring (`stage/26.cgi:16–28`).
 - **Shared enemy data (#2402).** Ordinary stage encounters and Dungeon maps share one legacy transcription with source-position identities (see [Battle](battle.md#normal-adventure-action-and-target-matrix)). Enemy names follow [rule 00 §3](../../.agents/rules/00-migration-constraints.md#3-asset-and-intellectual-property-rules).
 
 ## Records
