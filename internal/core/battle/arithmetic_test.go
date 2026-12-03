@@ -149,7 +149,7 @@ func TestArithmeticSubmissionAndAdmission(t *testing.T) {
 		for _, divisor := range []int{3, 4, 5} {
 			s, c := arithmeticFixture()
 			c.SubmittedText = "＠倍数指定" + separator + "＠×重複" + separator
-			c.Discovered = []ArithmeticEntry{{ID: "unsupported-first", Name: "×重複"}, {ID: "job-72-reflect", Name: "×重複"}}
+			c.Discovered = []CallbackEntry{{ID: "unsupported-first", Name: "×重複"}, {ID: "job-72-reflect", Name: "×重複"}}
 			id := map[int]string{3: "job-72-divisor-3", 4: "job-72-divisor-4", 5: "job-72-divisor-5"}[divisor]
 			if err := s.ValidateArithmetic(&c, id, "", &targetRNG{t: t}); err != nil {
 				t.Fatal(err)
@@ -165,7 +165,7 @@ func TestArithmeticSubmissionAndAdmission(t *testing.T) {
 		id, target := "job-72-divisor-4", ""
 		c.SubmittedText = "＠倍数指定＠×反射 "
 		if invalid == "hidden child" {
-			c.Discovered = append(c.Discovered, ArithmeticEntry{ID: "unsupported-last", Name: "×反射"})
+			c.Discovered = append(c.Discovered, CallbackEntry{ID: "unsupported-last", Name: "×反射"})
 		}
 		if invalid == "defeat hook" {
 			id = "job-72-damage"

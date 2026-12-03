@@ -26,7 +26,7 @@ func (d *BattleDefinitions) RegisterArithmetic(c *corebattle.ArithmeticContext) 
 		}
 		for _, entry := range corebattle.ArithmeticEntries("job-" + strconv.Itoa(job)) {
 			if job != 31 {
-				entries = append(entries, corebattle.CallbackEntry(entry))
+				entries = append(entries, entry)
 			}
 			d.ArithmeticSkills[entry.ID] = true
 			d.Invocations.Entries[entry.ID] = d.ArithmeticInvocation(c, entry.ID)

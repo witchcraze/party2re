@@ -199,10 +199,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 		discovered = append(discovered, corebattle.CallbackEntry{ID: ops.byKey[key].binding.ID, Name: key})
 	}
 	if c := ctx.Arithmetic; c != nil {
-		c.SubmittedText, c.Discovered = cmd.Input+" ", make([]corebattle.ArithmeticEntry, len(discovered))
-		for i, entry := range discovered {
-			c.Discovered[i] = corebattle.ArithmeticEntry(entry)
-		}
+		c.SubmittedText, c.Discovered = cmd.Input+" ", discovered
 	}
 	if c := ctx.Fields; c != nil {
 		c.Discovered, c.CustomName = discovered, ""

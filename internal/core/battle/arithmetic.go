@@ -16,7 +16,7 @@ import (
 type ArithmeticContext struct {
 	TargetContext
 	SubmittedText string
-	Discovered    []ArithmeticEntry
+	Discovered    []CallbackEntry
 	NameKey       func(string) string
 	Divisor       int
 	Defeat        *DefeatContext

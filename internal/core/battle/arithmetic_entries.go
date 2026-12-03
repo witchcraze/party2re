@@ -1,25 +1,17 @@
 package battle
 
-// ArithmeticEntry identifies a concrete callback, never a client-supplied
-// effect payload. Entries describe this owner's subset, not a full job table.
-type ArithmeticEntry struct {
-	ID, Name           string
-	RequiredSP, MPCost int
-	Extended           bool
-}
-
 // ArithmeticEntries retains source order and generic native command names.
 // Eligibility, ordinary costs and complete random pools belong to the caller.
-func ArithmeticEntries(jobID string) []ArithmeticEntry {
+func ArithmeticEntries(jobID string) []CallbackEntry {
 	switch jobID {
 	case "job-31":
-		return []ArithmeticEntry{
+		return []CallbackEntry{
 			{ID: "job-31-gravity", Name: "ＭＰ４圧縮", RequiredSP: 94, MPCost: 24},
 			{ID: "job-31-death", Name: "ＭＰ５終止", RequiredSP: 155, MPCost: 25},
 			{ID: "job-31-reverse", Name: "体力桁反転", RequiredSP: 155, MPCost: 35, Extended: true},
 		}
 	case "job-72":
-		return []ArithmeticEntry{
+		return []CallbackEntry{
 			{ID: "job-72-divisor-5", Name: "ＭＰ５", MPCost: 15},
 			{ID: "job-72-divisor-4", Name: "ＭＰ４", RequiredSP: 100, MPCost: 14},
 			{ID: "job-72-divisor-3", Name: "ＭＰ３", RequiredSP: 150, MPCost: 13},

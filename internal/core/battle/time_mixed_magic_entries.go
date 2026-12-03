@@ -34,9 +34,9 @@ func TimeMixedMagicEntries(job int) []CallbackEntry {
 			{ID: "job-31-entry-1", Name: "death-roulette", RequiredSP: 44, MPCost: 4},
 			{ID: "job-31-entry-2", Name: "missing-hp", RequiredSP: 66, MPCost: 18},
 			{ID: "job-31-entry-3", Name: "party-guard", RequiredSP: 77, MPCost: 34},
-			CallbackEntry(arithmetic[0]),
+			arithmetic[0],
 			{ID: "job-31-entry-5", Name: "party-hp-heal", RequiredSP: 121, MPCost: 36},
-			CallbackEntry(arithmetic[1]), CallbackEntry(arithmetic[2]),
+			arithmetic[1], arithmetic[2],
 		}
 	}
 	return nil
