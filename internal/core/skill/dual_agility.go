@@ -7,12 +7,7 @@ import (
 // RegisterDualAgility binds the complete job77/job83 tables and both captured
 // variants. Consumers rebuild functions from saved facts and the frozen entry ID.
 func (d *BattleDefinitions) RegisterDualAgility(c *corebattle.DualAgilityContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	for _, job := range []int{77, 83} {
 		table := corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{corebattle.DualAgilityEntries(job, false)}}
 		if job == 77 {
@@ -26,10 +21,10 @@ func (d *BattleDefinitions) RegisterDualAgility(c *corebattle.DualAgilityContext
 				return 0
 			}
 		}
-		d.Invocations.JobTables[job] = table
+		inv.JobTables[job] = table
 		for _, entries := range table.Variants {
 			for _, entry := range entries {
-				d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateDualAgility, (*corebattle.LifetimeState).ApplyDualAgility)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateDualAgility, (*corebattle.LifetimeState).ApplyDualAgility)
 			}
 		}
 	}

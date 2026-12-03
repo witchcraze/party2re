@@ -19,15 +19,13 @@ func SummonAppearanceGemEntries() []SummonAppearanceGemEntry {
 // RegisterSummonAppearanceGems binds the existing bodies.
 // Rebuild operation ports from frozen stage/appearance facts after reload.
 func (d *BattleDefinitions) RegisterSummonAppearanceGems(roster *corebattle.RosterContext, appearance *corebattle.TransformationContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	if d.RosterSkills == nil {
 		d.RosterSkills = make(map[string]bool)
 	}
 	d.RosterSkills["gem_summon_sky"] = true
-	d.Invocations.Entries["gem_summon_sky"] = d.RosterInvocation(roster, "gem_summon_sky")
-	d.Invocations.Entries["gem-100-appearance"] = corebattle.CallbackDefinition{
+	inv.Entries["gem_summon_sky"] = d.RosterInvocation(roster, "gem_summon_sky")
+	inv.Entries["gem-100-appearance"] = corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if appearance == nil {
 				return corebattle.ErrUnsupportedEffect

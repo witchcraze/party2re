@@ -13,12 +13,10 @@ func (d *BattleDefinitions) RegisterDefenseGems() {
 	if d.DefenseGems == nil {
 		d.DefenseGems = make(map[string]bool)
 	}
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, e := range corebattle.DefenseGemEntries() {
 		d.DefenseGems[e.ID] = true
-		d.Invocations.Entries[e.ID] = d.DefenseGemInvocation([]string{e.ID})
+		inv.Entries[e.ID] = d.DefenseGemInvocation([]string{e.ID})
 	}
 }
 

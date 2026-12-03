@@ -25,6 +25,16 @@ type BattleDefinitions struct {
 	lateBreathSong       *corebattle.LateBreathSongContext
 }
 
+func (d *BattleDefinitions) invocations() *corebattle.CallbackCatalog {
+	if d.Invocations.Entries == nil {
+		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
+	}
+	if d.Invocations.JobTables == nil {
+		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
+	}
+	return &d.Invocations
+}
+
 func (d BattleDefinitions) JobAction(def Definition) (corebattle.ActionSkill, error) {
 	action, ok := d.JobSkills[def.ID]
 	if !ok {

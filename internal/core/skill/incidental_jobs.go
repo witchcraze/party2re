@@ -7,20 +7,15 @@ import (
 // RegisterIncidentalJobs binds 21 bodies and contributes whole ordered tables.
 // Wallet, inspection and sacrifice definitions retain their existing owners.
 func (d *BattleDefinitions) RegisterIncidentalJobs(c *corebattle.IncidentalJobContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	for job := 7; job <= 9; job++ {
 		entries := corebattle.IncidentalJobEntries(job)
-		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
+		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for pos, entry := range entries {
 			if job == 7 && (pos == 0 || pos == 2 || pos == 4 || pos == 8) || job == 8 && pos == 0 || job == 9 && (pos == 4 || pos == 6) {
 				continue
 			}
-			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateIncidentalJob, (*corebattle.LifetimeState).ApplyIncidentalJob)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateIncidentalJob, (*corebattle.LifetimeState).ApplyIncidentalJob)
 		}
 	}
 }

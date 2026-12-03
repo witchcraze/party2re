@@ -13,12 +13,10 @@ func (d *BattleDefinitions) RegisterRecoveryStatGems(c *corebattle.EffectContext
 	if d.RecoveryStatGems == nil {
 		d.RecoveryStatGems = make(map[string]bool)
 	}
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.RecoveryStatGemEntries() {
 		d.RecoveryStatGems[entry.ID] = true
-		d.Invocations.Entries[entry.ID] = d.RecoveryStatInvocation(c, []string{entry.ID})
+		inv.Entries[entry.ID] = d.RecoveryStatInvocation(c, []string{entry.ID})
 	}
 }
 

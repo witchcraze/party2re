@@ -10,14 +10,12 @@ import (
 // RegisterOrdinaryTools binds whole tool bodies and six shared inspection
 // producers. Full job tables and durable instance discovery remain consumer-owned.
 func (d *BattleDefinitions) RegisterOrdinaryTools(c *corebattle.OrdinaryToolContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.OrdinaryToolEntries() {
-		d.Invocations.Entries[entry.ID] = ordinaryToolInvocation(c, entry.ID, true)
+		inv.Entries[entry.ID] = ordinaryToolInvocation(c, entry.ID, true)
 	}
 	for _, entry := range corebattle.InspectionEntries() {
-		d.Invocations.Entries[entry.ID] = ordinaryToolInvocation(c, entry.ID, false)
+		inv.Entries[entry.ID] = ordinaryToolInvocation(c, entry.ID, false)
 	}
 }
 

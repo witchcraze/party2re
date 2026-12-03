@@ -8,11 +8,9 @@ import (
 // RegisterBooks binds the certified book identities. Rebuild the closures after
 // reload. They are never appended to NPC or job tables.
 func (d *BattleDefinitions) RegisterBooks(c *corebattle.BookContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.BookEntries() {
-		d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateBook, (*corebattle.LifetimeState).ApplyBook)
+		inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateBook, (*corebattle.LifetimeState).ApplyBook)
 	}
 }
 

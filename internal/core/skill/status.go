@@ -11,12 +11,10 @@ func (d *BattleDefinitions) RegisterStatuses(c *corebattle.StatusContext, reset 
 	if d.StatusSkills == nil {
 		d.StatusSkills = map[string]bool{}
 	}
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = map[string]corebattle.CallbackDefinition{}
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.StatusEntries() {
 		d.StatusSkills[entry.ID] = true
-		d.Invocations.Entries[entry.ID] = d.StatusInvocation(c, reset, entry.ID)
+		inv.Entries[entry.ID] = d.StatusInvocation(c, reset, entry.ID)
 	}
 }
 

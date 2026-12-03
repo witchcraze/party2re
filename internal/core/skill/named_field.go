@@ -8,9 +8,7 @@ import (
 // RegisterNamedFields adds the eight complete bodies. Existing owners supply
 // full ordered tables; catalog assembly must not replace them with this subset.
 func (d *BattleDefinitions) RegisterNamedFields(c *corebattle.NamedFieldContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.NamedFieldEntries() {
 		id := entry.ID
 		context := func(f *corebattle.CallbackContext) corebattle.NamedFieldContext {
@@ -22,7 +20,7 @@ func (d *BattleDefinitions) RegisterNamedFields(c *corebattle.NamedFieldContext)
 			child.Catalog = d.Invocations
 			return child
 		}
-		d.Invocations.Entries[id] = corebattle.CallbackDefinition{
+		inv.Entries[id] = corebattle.CallbackDefinition{
 			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 				if c == nil {
 					return corebattle.ErrUnsupportedEffect

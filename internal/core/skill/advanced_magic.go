@@ -7,18 +7,13 @@ import (
 // RegisterAdvancedMagic binds24 bodies and ordered tables, retaining the
 // inspection16.1 and revival16.6 bindings in either registration order.
 func (d *BattleDefinitions) RegisterAdvancedMagic(c *corebattle.AdvancedMagicContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	for _, job := range []int{15, 16, 19} {
 		entries := corebattle.AdvancedMagicEntries(job)
-		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
+		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-16-entry-1" && entry.ID != "job-16-entry-6" {
-				d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateAdvancedMagic, (*corebattle.LifetimeState).ApplyAdvancedMagic)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateAdvancedMagic, (*corebattle.LifetimeState).ApplyAdvancedMagic)
 			}
 		}
 	}

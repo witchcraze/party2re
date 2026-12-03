@@ -12,18 +12,13 @@ func (d *BattleDefinitions) RegisterTransformations(c *corebattle.Transformation
 	if d.TransformationSkills == nil {
 		d.TransformationSkills = make(map[string]bool)
 	}
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	for job, table := range transformationTables(c) {
-		d.Invocations.JobTables[job] = table
+		inv.JobTables[job] = table
 	}
 	for _, id := range []string{"job-36-copy", "job-79-breath", "job-79-speed", "job-82-form", "job-300-tune", "job-300-strike", "job-300-burst", "job-300-form", "book-211-copy"} {
 		d.TransformationSkills[id] = true
-		d.Invocations.Entries[id] = d.TransformationInvocation(c, id)
+		inv.Entries[id] = d.TransformationInvocation(c, id)
 	}
 }
 

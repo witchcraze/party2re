@@ -11,12 +11,10 @@ func (d *BattleDefinitions) RegisterDamageGems(c *corebattle.DamageContext) {
 	if d.DamageGems == nil {
 		d.DamageGems = make(map[string]bool)
 	}
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.DamageGemEntries() {
 		d.DamageGems[entry.ID] = true
-		d.Invocations.Entries[entry.ID] = d.DamageGemInvocation(c, entry.ID)
+		inv.Entries[entry.ID] = d.DamageGemInvocation(c, entry.ID)
 	}
 }
 

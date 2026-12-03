@@ -8,20 +8,15 @@ import (
 // owner's ten bodies. Field and book-asset registrations remain independent.
 func (d *BattleDefinitions) RegisterLateBreathSong(c *corebattle.LateBreathSongContext) {
 	d.lateBreathSong = c
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	for _, job := range []int{84, 85, 86} {
 		entries := corebattle.LateBreathSongEntries(job)
-		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
+		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for pos, entry := range entries {
 			if job == 84 && pos == 4 || job == 86 && pos != 4 {
 				continue
 			}
-			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateLateBreathSong, (*corebattle.LifetimeState).ApplyLateBreathSong)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateLateBreathSong, (*corebattle.LifetimeState).ApplyLateBreathSong)
 		}
 	}
 }

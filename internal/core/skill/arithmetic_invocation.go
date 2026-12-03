@@ -13,12 +13,7 @@ func (d *BattleDefinitions) RegisterArithmetic(c *corebattle.ArithmeticContext) 
 	if d.ArithmeticSkills == nil {
 		d.ArithmeticSkills = make(map[string]bool)
 	}
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	for _, job := range []int{31, 72} {
 		var entries []corebattle.CallbackEntry
 		if job == 31 {
@@ -29,9 +24,9 @@ func (d *BattleDefinitions) RegisterArithmetic(c *corebattle.ArithmeticContext) 
 				entries = append(entries, entry)
 			}
 			d.ArithmeticSkills[entry.ID] = true
-			d.Invocations.Entries[entry.ID] = d.ArithmeticInvocation(c, entry.ID)
+			inv.Entries[entry.ID] = d.ArithmeticInvocation(c, entry.ID)
 		}
-		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
+		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 	}
 }
 

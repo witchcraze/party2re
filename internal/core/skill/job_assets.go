@@ -8,11 +8,9 @@ import (
 // RegisterJobAssets binds only the intrinsic wallet, stored/enhanced-tool, book and
 // scavenging positions. Other table owners retain their bodies and full source order.
 func (d *BattleDefinitions) RegisterJobAssets(c *corebattle.JobAssetContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, id := range []string{"job-7-entry-0", "job-7-entry-2", "job-8-entry-0", "job-28-entry-3", "job-50-entry-7", "job-78-entry-0", "job-78-entry-5", "job-81-entry-2", "job-86-entry-0", "job-86-entry-2", "job-86-entry-3", "job-86-entry-5"} {
-		d.Invocations.Entries[id] = corebattle.CallbackDefinition{
+		inv.Entries[id] = corebattle.CallbackDefinition{
 			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 				if c == nil {
 					return corebattle.ErrUnsupportedEffect
