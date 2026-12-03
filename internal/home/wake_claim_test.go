@@ -588,7 +588,7 @@ func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
 			t.Fatalf("successor claim setup failed: claimed=%v err=%v", claimed, err)
 		}
 		_ = tm.SetLock(ctx, timer.CategoryDungeonOnce, id, time.Hour)
-		if ok, err := tm.ConsumeDailyQuota(ctx, "dungeon_once", id, time.Now().Add(24*time.Hour)); err != nil || !ok {
+		if ok, err := tm.ConsumeDailyQuota(ctx, "dungeon_once", id, timer.NextMidnightJST(time.Now()).Add(12*time.Hour)); err != nil || !ok {
 			t.Fatalf("successor daily quota setup failed: ok=%v err=%v", ok, err)
 		}
 		return nil
@@ -721,7 +721,7 @@ func TestWake_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(
 			t.Fatalf("successor claim: %v", err)
 		}
 		_ = tm.SetLock(ctx, timer.CategoryDungeonOnce, id, time.Hour)
-		if ok, err := tm.ConsumeDailyQuota(ctx, "dungeon_once", id, time.Now().Add(24*time.Hour)); err != nil || !ok {
+		if ok, err := tm.ConsumeDailyQuota(ctx, "dungeon_once", id, timer.NextMidnightJST(time.Now()).Add(12*time.Hour)); err != nil || !ok {
 			t.Fatalf("successor daily quota setup failed: ok=%v err=%v", ok, err)
 		}
 		return nil
