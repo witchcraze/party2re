@@ -8,11 +8,9 @@ import (
 // RegisterResources binds intrinsic bodies only, without a partial job50 table
 // or scalar batch effects. Rebuild operation closures after loading run facts.
 func (d *BattleDefinitions) RegisterResources(c *corebattle.DamageContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.ResourceEntries() {
-		d.Invocations.Entries[entry.ID] = resourceInvocation(c, entry)
+		inv.Entries[entry.ID] = resourceInvocation(c, entry)
 	}
 }
 

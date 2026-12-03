@@ -8,20 +8,15 @@ import (
 // separately owned job29 field or job31 arithmetic bodies. Registration order
 // with RegisterArithmetic does not change identities, bindings or table order.
 func (d *BattleDefinitions) RegisterTimeMixedMagic(c *corebattle.TimeMixedMagicContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	for _, job := range []int{29, 30, 31} {
 		entries := corebattle.TimeMixedMagicEntries(job)
-		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
+		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID == "job-29-entry-7" || job == 31 && (entry.ID == "job-31-gravity" || entry.ID == "job-31-death" || entry.ID == "job-31-reverse") {
 				continue
 			}
-			d.Invocations.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateTimeMixedMagic, (*corebattle.LifetimeState).ApplyTimeMixedMagic)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateTimeMixedMagic, (*corebattle.LifetimeState).ApplyTimeMixedMagic)
 		}
 	}
 }

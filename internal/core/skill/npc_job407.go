@@ -8,17 +8,12 @@ import (
 // RegisterNPCJob407 binds the stage25 EX statue's table to the response's
 // roster context, which carries the stage payloads. Rebuild after reload.
 func (d *BattleDefinitions) RegisterNPCJob407(c *corebattle.RosterContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	entries := corebattle.NPCJobEntries(407)
-	d.Invocations.JobTables[407] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
+	inv.JobTables[407] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 	for _, entry := range entries {
 		id := entry.ID
-		d.Invocations.Entries[id] = corebattle.CallbackDefinition{
+		inv.Entries[id] = corebattle.CallbackDefinition{
 			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 				if c == nil {
 					return corebattle.ErrUnsupportedEffect

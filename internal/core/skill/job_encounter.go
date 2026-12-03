@@ -8,9 +8,7 @@ import (
 // RegisterJobEncounters supplies the four intrinsic room/order bodies. The
 // existing player table assembler retains their source order and SP/MP metadata.
 func (d *BattleDefinitions) RegisterJobEncounters(c *corebattle.JobEncounterContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = map[string]corebattle.CallbackDefinition{}
-	}
+	inv := d.invocations()
 	for _, id := range []string{"job-78-entry-2", "job-78-entry-4", "job-78-entry-6", "job-79-entry-2"} {
 		context := func(f *corebattle.CallbackContext) (corebattle.JobEncounterContext, error) {
 			if c == nil {
@@ -37,7 +35,7 @@ func (d *BattleDefinitions) RegisterJobEncounters(c *corebattle.JobEncounterCont
 			}
 			return nil
 		}
-		d.Invocations.Entries[id] = corebattle.CallbackDefinition{
+		inv.Entries[id] = corebattle.CallbackDefinition{
 			Delegates: delegates,
 			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 				child, err := context(f)

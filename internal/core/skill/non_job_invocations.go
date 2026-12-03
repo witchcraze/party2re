@@ -30,10 +30,8 @@ func NonJobInvocationEntries() []NonJobInvocationEntry {
 // RegisterNonJobInvocations binds the concrete wrappers to the existing engine.
 // Rebuild child catalogs/ports after reload; missing bodies remain admission gates.
 func (d *BattleDefinitions) RegisterNonJobInvocations() {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range NonJobInvocationEntries() {
-		d.Invocations.Entries[entry.ID] = corebattle.CallbackDefinition{Invocation: entry.Invocation}
+		inv.Entries[entry.ID] = corebattle.CallbackDefinition{Invocation: entry.Invocation}
 	}
 }

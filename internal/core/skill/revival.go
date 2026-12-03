@@ -11,12 +11,10 @@ func (d *BattleDefinitions) RegisterRevivals(c *corebattle.RevivalContext) {
 	if d.RevivalSkills == nil {
 		d.RevivalSkills = make(map[string]bool)
 	}
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.RevivalEntries() {
 		d.RevivalSkills[entry.ID] = true
-		d.Invocations.Entries[entry.ID] = d.RevivalInvocation(c, entry.ID)
+		inv.Entries[entry.ID] = d.RevivalInvocation(c, entry.ID)
 	}
 }
 

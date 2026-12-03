@@ -8,18 +8,13 @@ import (
 // RegisterRecoilDarkState contributes ordered tables21/22/38 and eighteen
 // intrinsic bodies. The field owner retains22.5 and its registration.
 func (d *BattleDefinitions) RegisterRecoilDarkState(c *corebattle.RecoilDarkStateContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
-	if d.Invocations.JobTables == nil {
-		d.Invocations.JobTables = make(map[int]corebattle.CallbackTable)
-	}
+	inv := d.invocations()
 	for _, job := range []int{21, 22, 38} {
 		entries := corebattle.RecoilDarkStateEntries(job)
-		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
+		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-22-entry-5" {
-				d.Invocations.Entries[entry.ID] = recoilDarkStateInvocation(c, entry.ID)
+				inv.Entries[entry.ID] = recoilDarkStateInvocation(c, entry.ID)
 			}
 		}
 	}

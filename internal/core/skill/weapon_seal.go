@@ -9,11 +9,9 @@ import (
 // Rebuild these operation-local closures after reload; supply fully admitted
 // reset/defeat descendants in c. This does not append seals to any NPC/job table.
 func (d *BattleDefinitions) RegisterWeaponSeals(c *corebattle.DamageContext) {
-	if d.Invocations.Entries == nil {
-		d.Invocations.Entries = make(map[string]corebattle.CallbackDefinition)
-	}
+	inv := d.invocations()
 	for _, entry := range corebattle.WeaponSealEntries() {
-		d.Invocations.Entries[entry.ID] = corebattle.CallbackDefinition{
+		inv.Entries[entry.ID] = corebattle.CallbackDefinition{
 			Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 				if c == nil {
 					return corebattle.ErrUnsupportedEffect
