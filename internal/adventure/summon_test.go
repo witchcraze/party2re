@@ -1,28 +1,33 @@
 package adventure
 
 import (
-	"errors"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
 func TestSummonPoolUsesCurrentSeasonAndCompleteOrderedPayload(t *testing.T) {
-	stage := Stage{MonsterIDs: []string{"ordinary", "boss"}, BossIDs: []string{"boss"}, Seasons: []SeasonalStageData{{Season: "winter", MonsterIDs: []string{"winter", "boss"}}}}
-	payloads := map[string]corebattle.LifetimeActor{}
+	stage := Stage{Ordinary: &OrdinaryStage{MonsterIDs: []string{"ordinary", "boss"}}, Seasons: []SeasonalStageData{{Season: "winter", Ordinary: &OrdinaryStage{MonsterIDs: []string{"winter", "boss"}}}}}
+	var monsters []Monster
 	for _, id := range []string{"ordinary", "boss", "winter"} {
-		payloads[id] = corebattle.LifetimeActor{Participant: corebattle.Participant{ID: id, CustomSkills: []corebattle.ActionCustomSkill{{CMPCost: 47}}}, Jobs: corebattle.BattleJobs{JobID: "job-2", OldJobID: "job-3", SP: 12, OldSP: 34}}
+		monsters = append(monsters, Monster{ID: id, Name: id, HP: 1, Combat: &corebattle.LifetimeActor{
+			Participant: corebattle.Participant{CustomSkills: []corebattle.ActionCustomSkill{{CMPCost: 47}}},
+			Jobs:        corebattle.BattleJobs{JobID: "job-2", OldJobID: "job-3", SP: 12, OldSP: 34},
+		}})
 	}
-	pool, err := stage.ForSeason("winter").SummonPool(payloads)
-	if err != nil || len(pool) != 2 || pool[0].ID != "winter" || pool[1].ID != "boss" || pool[0].CustomSkills[0].CMPCost != 47 || pool[0].Jobs.OldSP != 34 {
-		t.Fatal(pool, err)
-	}
-	delete(payloads, "boss")
-	if _, err := stage.SummonPool(payloads); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	catalog, err := NewMonsterCatalog(monsters)
+	if err != nil {
 		t.Fatal(err)
 	}
-	payloads["boss"] = payloads["ordinary"]
-	if _, err := stage.SummonPool(payloads); !errors.Is(err, ErrInvalidMonster) {
-		t.Fatal(err)
+	pool := stage.ForSeason("winter").SummonPool(catalog)
+	if len(pool) != 2 || pool[0].ID != "winter" || pool[1].ID != "boss" || len(pool[0].CustomSkills) != 1 || pool[0].CustomSkills[0].CMPCost != 47 || pool[0].Jobs.OldSP != 34 {
+		t.Fatal(pool)
+	}
+	delete(catalog.monsters, "boss")
+	if pool := stage.SummonPool(catalog); len(pool) != 0 {
+		t.Fatalf("incomplete table returned a pool: %v", pool)
+	}
+	if pool := (Stage{MonsterIDs: []string{"ordinary"}}).SummonPool(catalog); len(pool) != 0 {
+		t.Fatalf("missing ordinary table returned a pool: %v", pool)
 	}
 }

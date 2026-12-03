@@ -7,31 +7,25 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-// SummonPool preserves the current (including seasonal) stage table order.
-// The normal-floor filter is inappropriate here: the caller supplies separate
-// source appearance positions, including repeats, to RosterContext. A dynamic
-// stage15 table starts from NormalRun.EncounterPool and rebuilds from the
-// summoner on the first request-scoped stage reload.
-func (s Stage) SummonPool(payloads map[string]corebattle.LifetimeActor) ([]corebattle.LifetimeActor, error) {
-	ids := s.MonsterIDs
-	if s.Ordinary != nil {
-		ids = s.Ordinary.MonsterIDs
+// SummonPool resolves the current stage table in source position order.
+func (s Stage) SummonPool(catalog *MonsterCatalog) []corebattle.LifetimeActor {
+	if s.Ordinary == nil {
+		return nil
 	}
-	if len(ids) == 0 {
-		return nil, corebattle.ErrUnsupportedEffect
-	}
+	return catalog.payloads(s.Ordinary.MonsterIDs)
+}
+
+// payloads rejects incomplete tables so their source positions stay valid.
+func (c *MonsterCatalog) payloads(ids []string) []corebattle.LifetimeActor {
 	pool := make([]corebattle.LifetimeActor, 0, len(ids))
 	for _, id := range ids {
-		a, ok := payloads[id]
-		if !ok {
-			return nil, corebattle.ErrUnsupportedEffect
+		m, err := c.FindByID(id)
+		if err != nil {
+			return nil
 		}
-		if a.ID != id {
-			return nil, ErrInvalidMonster
-		}
-		pool = append(pool, a)
+		pool = append(pool, m.NPCPayload())
 	}
-	return pool, nil
+	return pool
 }
 
 // stage15GeneratedMonsters builds the ten stage15 generated entries from the

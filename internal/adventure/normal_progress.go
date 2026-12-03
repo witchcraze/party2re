@@ -53,7 +53,7 @@ func (s *NormalRunService) advance(ctx context.Context, r *NormalRun, actorID st
 	// Old encounter actors do not survive creation; coordinates remain separate
 	// from encounter provenance, so travel cannot manufacture boss clear credit.
 	r.DiscardEncounter()
-	r.EncounterPool, r.AppearancePositions = nil, nil
+	r.EncounterPool = nil
 	r.markEXOnAdvance(actorID)
 	r.Round++
 	switch r.Round {
@@ -76,7 +76,7 @@ func (s *NormalRunService) createEncounter(ctx context.Context, r *NormalRun, ac
 	if err != nil {
 		return err
 	}
-	r.EncounterPool, r.AppearancePositions = encounter.Pool, encounter.Appears
+	r.EncounterPool = encounter.Pool
 	r.Battle.Actors = append(r.Battle.Actors, encounter.Actors...)
 	for _, a := range encounter.Actors {
 		r.Enemies = append(r.Enemies, a.ID)

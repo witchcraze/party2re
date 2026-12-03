@@ -14,9 +14,8 @@ type OrdinaryStage = stagedata.Stage
 // OrdinaryEncounter retains the complete unrolled summon table as well as the
 // selected opponents. Summons use their own nonrandom scaling, not boss rolls.
 type OrdinaryEncounter struct {
-	Actors  []corebattle.LifetimeActor
-	Pool    []corebattle.LifetimeActor
-	Appears []int
+	Actors []corebattle.LifetimeActor
+	Pool   []corebattle.LifetimeActor
 }
 
 // OrdinarySeason follows room-marker priority. An unmarked room is spring;
@@ -107,7 +106,7 @@ func (s Stage) BuildOrdinaryEncounter(catalog *MonsterCatalog, party []corebattl
 		a.TeamID = "enemies"
 		actors = append(actors, a)
 	}
-	result := OrdinaryEncounter{Actors: actors, Appears: append([]int(nil), table.Appears...)}
+	result := OrdinaryEncounter{Actors: actors}
 	for _, m := range pool {
 		result.Pool = append(result.Pool, m.NPCPayload())
 	}
