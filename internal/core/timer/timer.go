@@ -6,7 +6,6 @@ import (
 	"errors"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/valkey-io/valkey-go"
@@ -86,28 +85,28 @@ type Service interface {
 	DeadlineLockService
 }
 
-type memTimerEntry struct {
-	expiresAt time.Time
-	value     string
-}
-
-func (e memTimerEntry) active(now time.Time) bool {
-	return e.value != "" && (e.expiresAt.IsZero() || now.Before(e.expiresAt))
-}
-
 type service struct {
 	client valkey.Client
-	memMu  sync.RWMutex
-	memory map[string]memTimerEntry
 }
 
-// NewService creates a new timer.Service backed by Valkey if client is provided,
-// or a thread-safe in-memory store for offline/testing use if client is nil.
+// NewService creates a Valkey-backed timer.Service. It panics if client is nil.
 func NewService(client valkey.Client) Service {
-	return &service{
-		client: client,
-		memory: make(map[string]memTimerEntry),
+	if client == nil {
+		panic("timer: Valkey client is required")
 	}
+	return &service{client: client}
+}
+
+func lockTokenKey(category, targetID, token string) (string, string, error) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return "", "", ErrEmptyToken
+	}
+	k, err := timerKey(category, targetID)
+	if err != nil {
+		return "", "", err
+	}
+	return k, token, nil
 }
 
 func timerKey(category, targetID string) (string, error) {
@@ -133,27 +132,16 @@ func (s *service) SetLock(ctx context.Context, category, targetID string, durati
 	if claim, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
 		return s.setLockWithClaim(ctx, claim, k, targetID, duration, time.Time{})
 	}
-	if s.client != nil {
-		if duration <= 0 {
-			cmd := s.client.B().Set().Key(k).Value("1").Build()
-			return s.client.Do(ctx, cmd).Error()
-		}
-		secs := int64(duration.Seconds())
-		if secs < 1 {
-			secs = 1
-		}
-		cmd := s.client.B().Set().Key(k).Value("1").ExSeconds(secs).Build()
+	if duration <= 0 {
+		cmd := s.client.B().Set().Key(k).Value("1").Build()
 		return s.client.Do(ctx, cmd).Error()
 	}
-
-	s.memMu.Lock()
-	var exp time.Time
-	if duration > 0 {
-		exp = time.Now().Add(duration)
+	secs := int64(duration.Seconds())
+	if secs < 1 {
+		secs = 1
 	}
-	s.memory[k] = memTimerEntry{expiresAt: exp, value: "1"}
-	s.memMu.Unlock()
-	return nil
+	cmd := s.client.B().Set().Key(k).Value("1").ExSeconds(secs).Build()
+	return s.client.Do(ctx, cmd).Error()
 }
 
 func (s *service) TryLock(ctx context.Context, category, targetID string, duration time.Duration) (bool, error) {
@@ -161,91 +149,54 @@ func (s *service) TryLock(ctx context.Context, category, targetID string, durati
 }
 
 func (s *service) TryLockWithToken(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error) {
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return false, ErrEmptyToken
-	}
-	k, err := timerKey(category, targetID)
+	k, token, err := lockTokenKey(category, targetID, token)
 	if err != nil {
 		return false, err
 	}
-	if s.client != nil {
-		var cmd valkey.Completed
-		if duration <= 0 {
-			cmd = s.client.B().Set().Key(k).Value(token).Nx().Build()
-		} else {
-			secs := int64(duration.Seconds())
-			if secs < 1 {
-				secs = 1
-			}
-			cmd = s.client.B().Set().Key(k).Value(token).Nx().ExSeconds(secs).Build()
+	var cmd valkey.Completed
+	if duration <= 0 {
+		cmd = s.client.B().Set().Key(k).Value(token).Nx().Build()
+	} else {
+		secs := int64(duration.Seconds())
+		if secs < 1 {
+			secs = 1
 		}
-		err := s.client.Do(ctx, cmd).Error()
-		if valkey.IsValkeyNil(err) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		return true, nil
+		cmd = s.client.B().Set().Key(k).Value(token).Nx().ExSeconds(secs).Build()
 	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	if exp, exists := s.memory[k]; exists && (exp.expiresAt.IsZero() || time.Now().Before(exp.expiresAt)) {
+	err = s.client.Do(ctx, cmd).Error()
+	if valkey.IsValkeyNil(err) {
 		return false, nil
 	}
-	var exp time.Time
-	if duration > 0 {
-		exp = time.Now().Add(duration)
+	if err != nil {
+		return false, err
 	}
-	s.memory[k] = memTimerEntry{expiresAt: exp, value: token}
 	return true, nil
 }
 
 func (s *service) RenewLock(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error) {
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return false, ErrEmptyToken
-	}
-	k, err := timerKey(category, targetID)
+	k, token, err := lockTokenKey(category, targetID, token)
 	if err != nil {
 		return false, err
 	}
-	if s.client != nil {
-		var secs int64
-		if duration > 0 {
-			secs = int64(duration.Seconds())
-			if secs < 1 {
-				secs = 1
-			}
-		}
-		res := renewLockScript.Exec(ctx, s.client, []string{k}, []string{token, strconv.FormatInt(secs, 10)})
-		if res.Error() != nil {
-			if valkey.IsValkeyNil(res.Error()) {
-				return false, nil
-			}
-			return false, res.Error()
-		}
-		n, err := res.AsInt64()
-		if err != nil {
-			return false, err
-		}
-		return n == 1, nil
-	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	exp, exists := s.memory[k]
-	if !exists || (!exp.expiresAt.IsZero() && time.Now().After(exp.expiresAt)) || exp.value != token {
-		return false, nil
-	}
-	var expTime time.Time
+	var secs int64
 	if duration > 0 {
-		expTime = time.Now().Add(duration)
+		secs = int64(duration.Seconds())
+		if secs < 1 {
+			secs = 1
+		}
 	}
-	s.memory[k] = memTimerEntry{expiresAt: expTime, value: token}
-	return true, nil
+	res := renewLockScript.Exec(ctx, s.client, []string{k}, []string{token, strconv.FormatInt(secs, 10)})
+	if res.Error() != nil {
+		if valkey.IsValkeyNil(res.Error()) {
+			return false, nil
+		}
+		return false, res.Error()
+	}
+	n, err := res.AsInt64()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
 }
 
 func (s *service) IsLocked(ctx context.Context, category, targetID string) (bool, error) {
@@ -257,25 +208,12 @@ func (s *service) IsLocked(ctx context.Context, category, targetID string) (bool
 		_, locked, err := s.sleepLockState(ctx, k, targetID)
 		return locked, err
 	}
-	if s.client != nil {
-		cmd := s.client.B().Exists().Key(k).Build()
-		count, err := s.client.Do(ctx, cmd).AsInt64()
-		if err != nil {
-			return false, err
-		}
-		return count > 0, nil
+	cmd := s.client.B().Exists().Key(k).Build()
+	count, err := s.client.Do(ctx, cmd).AsInt64()
+	if err != nil {
+		return false, err
 	}
-
-	s.memMu.RLock()
-	exp, exists := s.memory[k]
-	s.memMu.RUnlock()
-	if !exists {
-		return false, nil
-	}
-	if !exp.expiresAt.IsZero() && time.Now().After(exp.expiresAt) {
-		return false, nil
-	}
-	return true, nil
+	return count > 0, nil
 }
 
 func (s *service) GetRemainingLock(ctx context.Context, category, targetID string) (time.Duration, error) {
@@ -287,29 +225,15 @@ func (s *service) GetRemainingLock(ctx context.Context, category, targetID strin
 		remaining, _, err := s.sleepLockState(ctx, k, targetID)
 		return remaining, err
 	}
-	if s.client != nil {
-		cmd := s.client.B().Ttl().Key(k).Build()
-		ttlSec, err := s.client.Do(ctx, cmd).AsInt64()
-		if err != nil {
-			return 0, err
-		}
-		if ttlSec <= 0 {
-			return 0, nil
-		}
-		return time.Duration(ttlSec) * time.Second, nil
+	cmd := s.client.B().Ttl().Key(k).Build()
+	ttlSec, err := s.client.Do(ctx, cmd).AsInt64()
+	if err != nil {
+		return 0, err
 	}
-
-	s.memMu.RLock()
-	exp, exists := s.memory[k]
-	s.memMu.RUnlock()
-	if !exists || exp.expiresAt.IsZero() {
+	if ttlSec <= 0 {
 		return 0, nil
 	}
-	remaining := exp.expiresAt.Sub(time.Now())
-	if remaining <= 0 {
-		return 0, nil
-	}
-	return remaining, nil
+	return time.Duration(ttlSec) * time.Second, nil
 }
 
 func (s *service) ReleaseLock(ctx context.Context, category, targetID string) error {
@@ -317,47 +241,25 @@ func (s *service) ReleaseLock(ctx context.Context, category, targetID string) er
 	if err != nil {
 		return err
 	}
-	if s.client != nil {
-		cmd := s.client.B().Del().Key(k).Build()
-		return s.client.Do(ctx, cmd).Error()
-	}
-
-	s.memMu.Lock()
-	delete(s.memory, k)
-	s.memMu.Unlock()
-	return nil
+	cmd := s.client.B().Del().Key(k).Build()
+	return s.client.Do(ctx, cmd).Error()
 }
 
 func (s *service) ReleaseLockWithToken(ctx context.Context, category, targetID, token string) (bool, error) {
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return false, ErrEmptyToken
-	}
-	k, err := timerKey(category, targetID)
+	k, token, err := lockTokenKey(category, targetID, token)
 	if err != nil {
 		return false, err
 	}
-	if s.client != nil {
-		res := releaseLockScript.Exec(ctx, s.client, []string{k}, []string{token})
-		if res.Error() != nil {
-			if valkey.IsValkeyNil(res.Error()) {
-				return false, nil
-			}
-			return false, res.Error()
+	res := releaseLockScript.Exec(ctx, s.client, []string{k}, []string{token})
+	if res.Error() != nil {
+		if valkey.IsValkeyNil(res.Error()) {
+			return false, nil
 		}
-		n, err := res.AsInt64()
-		if err != nil {
-			return false, err
-		}
-		return n == 1, nil
+		return false, res.Error()
 	}
-
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	exp, exists := s.memory[k]
-	if !exists || (!exp.expiresAt.IsZero() && time.Now().After(exp.expiresAt)) || exp.value != token {
-		return false, nil
+	n, err := res.AsInt64()
+	if err != nil {
+		return false, err
 	}
-	delete(s.memory, k)
-	return true, nil
+	return n == 1, nil
 }

@@ -16,7 +16,7 @@ func TestWakeEnforcesDurablePenaltyWithoutTimer(t *testing.T) {
 	deadline := now.Add(time.Hour)
 	pending := true
 	chars := &mockCharRepo{chars: map[string]corecharacter.Character{"actor": {ID: "actor", Name: "Actor", PendingWake: true, Stats: corecharacter.Stats{HP: 1, MaxHP: 50, MaxMP: 30}, Tired: 50}}}
-	svc, err := NewService(newMockHomeRepo(), chars, WithTimer(timer.NewService(nil)), WithCharacterUpdater(chars), WithNowFunc(func() time.Time { return now }))
+	svc, err := NewService(newMockHomeRepo(), chars, WithTimer(timer.NewMemoryService()), WithCharacterUpdater(chars), WithNowFunc(func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}

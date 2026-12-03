@@ -46,7 +46,7 @@ func depotSendMoneyRouterWith(t *testing.T, pcOpts []func(*playercontext.Service
 	t.Helper()
 	f := &depotSendMoneyFixture{depotSaleFixture: &depotSaleFixture{depotExpansionFixture: &depotExpansionFixture{gatewayFixture: newGatewayFixture(t), dep: depot.Depot{CharacterID: "hero", Capacity: 10}}}}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, append([]func(*playercontext.Service){playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}, playercontext.SceneDefinition{ID: "auction", Parent: "town"})}, pcOpts...)...)
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
@@ -213,7 +213,7 @@ func TestDepotCommandsEchoIntoThePlaceLog(t *testing.T) {
 // Collecting held gold is a private $mes: no rows and no wait (depot.cgi:211-215, lib/system.cgi:651).
 func TestDepotWithdrawCollectionWritesNoLogAndStartsNoWait(t *testing.T) {
 	log := &fakePlaceLog{}
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	f := depotSendMoneyRouterWith(t, []func(*playercontext.Service){playercontext.WithActionWait(timers, playercontext.DefaultActionWait)}, WithPlaceLog(log))
 	f.collected = []depot.Remittance{{ID: "held", CharacterID: "hero", Amount: 150, Source: depot.RemittanceDepotTransfer, SenderName: "Ann"}}
 	for range 2 {

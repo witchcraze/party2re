@@ -38,7 +38,7 @@ func bankSceneRouter(t *testing.T, opts ...Option) (*bankGatewayFixture, *gatewa
 	f := newBankGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
 	reads := &bankSceneService{BankService: f, service: f.service}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewService(nil), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithBank(reads), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
@@ -175,7 +175,7 @@ func TestBankSceneActualActivitySkipsBankRead(t *testing.T) {
 			f := newBankGatewayFixture(t)
 			store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
 			reads := &bankSceneService{BankService: f, service: f.service, err: errors.New("Bank must not be read")}
-			timers := timer.NewService(nil)
+			timers := timer.NewMemoryService()
 			activities := []playercontext.Activity{}
 			switch kind {
 			case "sleep":

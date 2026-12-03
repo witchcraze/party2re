@@ -40,7 +40,7 @@ func TestChapelGatewayNameReadFailureDoesNotPray(t *testing.T) {
 			f := &chapelGatewayFixture{gatewayFixture: newGatewayFixture(t), blessing: chapel.CharacterBlessing{CharacterID: "hero", ActiveBlessing: chapel.BlessingNone}}
 			f.expectedContext = context.WithValue(context.Background(), struct{}{}, "name read")
 			reader := &chapelNameReader{gatewayFixture: f.gatewayFixture, err: failure.err}
-			pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewService(nil))
+			pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService())
 			h, err := NewHandler(f.gatewayFixture, reader, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithChapel(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 			if err != nil {
 				t.Fatal(err)

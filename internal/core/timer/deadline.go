@@ -21,22 +21,37 @@ type DeadlineLockService interface {
 	SetWakeDeadline(ctx context.Context, targetID string, until time.Time) error
 }
 
-// SetWakeDeadline records a pending Wake together with its earliest recovery time.
-// Sleep checks honor this deadline even when publishing the timed lock fails.
-func (s *service) SetWakeDeadline(ctx context.Context, targetID string, until time.Time) error {
+func wakeDeadlineTarget(ctx context.Context, targetID string, until time.Time) (claimSpec, string, bool, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return claimSpec{}, "", false, err
 	}
 	claim, ok := ctx.Value(claimContextKey{}).(claimSpec)
 	if !ok || claim.category != CategoryWaking {
-		return ErrClaimLost
+		return claimSpec{}, "", false, ErrClaimLost
 	}
 	key, err := timerKey(CategoryAsleep, targetID)
 	if err != nil {
-		return err
+		return claimSpec{}, "", false, err
 	}
-	if !until.After(time.Now()) {
-		return nil
+	return claim, key, until.After(time.Now()), nil
+}
+
+func deadlineKey(ctx context.Context, category, targetID string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if _, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
+		return "", ErrInvalidAction
+	}
+	return timerKey(category, targetID)
+}
+
+// SetWakeDeadline records a pending Wake together with its earliest recovery time.
+// Sleep checks honor this deadline even when publishing the timed lock fails.
+func (s *service) SetWakeDeadline(ctx context.Context, targetID string, until time.Time) error {
+	claim, key, active, err := wakeDeadlineTarget(ctx, targetID, until)
+	if err != nil || !active {
+		return err
 	}
 	return s.setLockWithClaim(ctx, claim, key, targetID, 365*24*time.Hour, until)
 }
@@ -44,52 +59,25 @@ func (s *service) SetWakeDeadline(ctx context.Context, targetID string, until ti
 // ExtendLockUntil publishes an absolute deadline without shortening a concurrent
 // sleep, reviving an expired obligation, or replacing a persistent lock.
 func (s *service) ExtendLockUntil(ctx context.Context, category, targetID string, until time.Time) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if _, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
-		return ErrInvalidAction
-	}
-	k, err := timerKey(category, targetID)
+	k, err := deadlineKey(ctx, category, targetID)
 	if err != nil {
 		return err
 	}
-	if s.client != nil {
-		err := s.client.Do(ctx, s.client.B().Set().Key(k).Value("1").Nx().Pxat(until).Build()).Error()
-		if err != nil && !valkey.IsValkeyNil(err) {
-			return err
-		}
-		return s.client.Do(ctx, s.client.B().Pexpireat().Key(k).MillisecondsTimestamp(until.UnixMilli()).Gt().Build()).Error()
+	err = s.client.Do(ctx, s.client.B().Set().Key(k).Value("1").Nx().Pxat(until).Build()).Error()
+	if err != nil && !valkey.IsValkeyNil(err) {
+		return err
 	}
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	current, exists := s.memory[k]
-	if until.After(time.Now()) && (!exists || (!current.expiresAt.IsZero() && current.expiresAt.Before(until))) {
-		s.memory[k] = memTimerEntry{expiresAt: until, value: "1"}
-	}
-	return nil
+	return s.client.Do(ctx, s.client.B().Pexpireat().Key(k).MillisecondsTimestamp(until.UnixMilli()).Gt().Build()).Error()
 }
 
 // SetLockUntil projects a durable absolute deadline without adding transport or
 // retry latency. Claim-bound callers must use the existing claim operations.
 func (s *service) SetLockUntil(ctx context.Context, category, targetID string, until time.Time) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if _, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
-		return ErrInvalidAction
-	}
-	k, err := timerKey(category, targetID)
+	k, err := deadlineKey(ctx, category, targetID)
 	if err != nil {
 		return err
 	}
-	if s.client != nil {
-		return s.client.Do(ctx, s.client.B().Set().Key(k).Value("1").Pxat(until).Build()).Error()
-	}
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	s.memory[k] = memTimerEntry{expiresAt: until, value: "1"}
-	return nil
+	return s.client.Do(ctx, s.client.B().Set().Key(k).Value("1").Pxat(until).Build()).Error()
 }
 
 // ImposeLockUntil extends an ephemeral lock to at least until and takes
@@ -97,38 +85,13 @@ func (s *service) SetLockUntil(ctx context.Context, category, targetID string, u
 // imposed wait. Persistent locks, longer active waits, and expired deadlines
 // are preserved without modification.
 func (s *service) ImposeLockUntil(ctx context.Context, category, targetID string, until time.Time) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if _, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
-		return ErrInvalidAction
-	}
-	k, err := timerKey(category, targetID)
+	k, err := deadlineKey(ctx, category, targetID)
 	if err != nil {
 		return err
 	}
 	now := time.Now()
-	if s.client != nil {
-		return imposeLockUntilScript.Exec(ctx, s.client, []string{k}, []string{
-			strconv.FormatInt(until.UnixMilli(), 10),
-			strconv.FormatInt(now.UnixMilli(), 10),
-		}).Error()
-	}
-	if !until.After(now) {
-		return nil
-	}
-	s.memMu.Lock()
-	defer s.memMu.Unlock()
-	current, exists := s.memory[k]
-	if exists && current.expiresAt.IsZero() {
-		return nil
-	}
-	if exists && current.expiresAt.After(now) && !current.expiresAt.Before(until) {
-		if current.value != "1" {
-			s.memory[k] = memTimerEntry{expiresAt: current.expiresAt, value: "1"}
-		}
-		return nil
-	}
-	s.memory[k] = memTimerEntry{expiresAt: until, value: "1"}
-	return nil
+	return imposeLockUntilScript.Exec(ctx, s.client, []string{k}, []string{
+		strconv.FormatInt(until.UnixMilli(), 10),
+		strconv.FormatInt(now.UnixMilli(), 10),
+	}).Error()
 }

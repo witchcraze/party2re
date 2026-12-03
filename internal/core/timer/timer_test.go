@@ -28,9 +28,18 @@ func TestNextMidnightJST(t *testing.T) {
 	}
 }
 
+func TestNewService_NilClientPanics(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected nil Valkey client to be rejected")
+		}
+	}()
+	NewService(nil)
+}
+
 func TestMemoryTimer_LockLifecycle(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	charID := "char-123"
 
@@ -91,7 +100,7 @@ func TestMemoryTimer_LockLifecycle(t *testing.T) {
 
 func TestMemoryTimer_DailyQuota(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	charID := "char-456"
 	action := "chapel_pray"
@@ -111,7 +120,7 @@ func TestMemoryTimer_DailyQuota(t *testing.T) {
 
 func TestMemoryTimer_ResetDailyQuota(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 	charID := "char-456"
 	action := "chapel_pray"
 
@@ -135,7 +144,7 @@ func TestMemoryTimer_ResetDailyQuota(t *testing.T) {
 
 func TestTimer_ValidationErrors(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	// SetLock
 	if err := svc.SetLock(ctx, "", "id", time.Second); !errors.Is(err, ErrInvalidCategory) {
@@ -196,7 +205,7 @@ func TestTimer_ValidationErrors(t *testing.T) {
 
 func TestMemoryTimer_GetRemainingLockExpired(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 	charID := "char-mem-exp"
 
 	if err := svc.SetLock(ctx, CategorySleep, charID, -1*time.Second); err != nil {
@@ -447,7 +456,7 @@ func TestTimer_ExecuteWithClaim(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("memory", func(t *testing.T) {
-		svc := NewService(nil)
+		svc := NewMemoryService()
 		locked, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "token-abc", time.Hour)
 		if err != nil || !locked {
 			t.Fatalf("TryLockWithToken: %v", err)

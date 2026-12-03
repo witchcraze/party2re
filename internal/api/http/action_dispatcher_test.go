@@ -233,7 +233,7 @@ func TestActionGatewayAuthenticationAndTransport(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewService(nil)), tc.path, tc.token, tc.ct, tc.body, nil)
+			status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService()), tc.path, tc.token, tc.ct, tc.body, nil)
 			if status != tc.status || f.executions != 0 || f.queryCalls != 0 || f.profileCalls != 0 {
 				t.Fatalf("status=%d calls=%+v response=%s", status, f, got)
 			}
@@ -253,7 +253,7 @@ func TestActionGatewayStrictParams(t *testing.T) {
 				body += `,"params":` + params
 			}
 			body += `}`
-			status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewService(nil)), "hero", "session", "application/json", body, nil)
+			status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService()), "hero", "session", "application/json", body, nil)
 			if status != 400 || f.executions != 0 || f.queryCalls != 0 {
 				t.Fatalf("status=%d response=%s", status, got)
 			}
@@ -281,7 +281,7 @@ func TestActionGatewayTextSafety(t *testing.T) {
 	} {
 		t.Run(tc.reason, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			timers := timer.NewService(nil)
+			timers := timer.NewMemoryService()
 			if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 				t.Fatal(err)
 			}
@@ -310,7 +310,7 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 				if rejection {
 					f.executionErr = gatewayRejected
 				}
-				timers := &gatewayTimers{TimerReader: timer.NewService(nil)}
+				timers := &gatewayTimers{TimerReader: timer.NewMemoryService()}
 				f.afterExecute = func() {
 					// A visible test mutation verifies refresh observes the new state;
 					// the receipt and execution count must survive refresh failures.
@@ -376,7 +376,7 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 func TestActionGatewayUnexpectedExecutionFailure(t *testing.T) {
 	f := newGatewayFixture(t)
 	f.executionErr = errors.New("secret ambiguous mutation")
-	status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewService(nil)), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, nil)
+	status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService()), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, nil)
 	if status != 500 || f.executions != 1 || f.queryCalls != 1 || f.profileCalls != 0 {
 		t.Fatalf("status=%d response=%s", status, got)
 	}
@@ -392,7 +392,7 @@ func TestActionGatewayUnexpectedExecutionFailure(t *testing.T) {
 func TestActionGatewayRequestContext(t *testing.T) {
 	f := newGatewayFixture(t)
 	f.expectedContext = context.WithValue(context.Background(), struct{}{}, "request")
-	status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewService(nil)), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, f.expectedContext)
+	status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService()), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, f.expectedContext)
 	if status != 200 || f.executions != 1 || f.sleepCalls != 1 {
 		t.Fatalf("status=%d response=%s", status, got)
 	}
@@ -414,7 +414,7 @@ func TestActionGatewayUnsupported(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewService(nil), tc.option), "hero", "session", "application/json", `{"action":"`+tc.action+`","params":{"amount":1}}`, nil)
+			status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService(), tc.option), "hero", "session", "application/json", `{"action":"`+tc.action+`","params":{"amount":1}}`, nil)
 			if status != tc.status || f.executions != 0 || f.queryCalls != 0 || f.profileCalls != 0 {
 				t.Fatalf("status=%d response=%s", status, got)
 			}
@@ -426,7 +426,7 @@ func TestActionGatewayUnsupported(t *testing.T) {
 	}
 	// This ticket does not connect any fake or real commands by default.
 	f := newGatewayFixture(t)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(playercontext.NewService(f, f, timer.NewService(nil))))
+	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(playercontext.NewService(f, f, timer.NewMemoryService())))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +441,7 @@ func TestActionGatewayPreflightFailure(t *testing.T) {
 	for _, failure := range []string{"character", "scheduled", "sleep timer", "wake timer", "shared sleep guard", "owner", "cancellation"} {
 		t.Run(failure, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			timers := gatewayTimers{TimerReader: timer.NewService(nil)}
+			timers := gatewayTimers{TimerReader: timer.NewMemoryService()}
 			ctx := context.Background()
 			want := 500
 			switch failure {
@@ -482,7 +482,7 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 		for _, refreshFails := range []bool{false, true} {
 			t.Run(condition+map[bool]string{false: " refresh", true: " failed refresh"}[refreshFails], func(t *testing.T) {
 				f := newGatewayFixture(t)
-				timers := timer.NewService(nil)
+				timers := timer.NewMemoryService()
 				switch condition {
 				case "no gold":
 					f.char.Money = 0
@@ -528,7 +528,7 @@ func TestActionGatewayNoInputAndRecoveryExceptions(t *testing.T) {
 		for _, params := range []string{"", `,"params":{}`} {
 			t.Run(action+params, func(t *testing.T) {
 				f := newGatewayFixture(t)
-				timers := timer.NewService(nil)
+				timers := timer.NewMemoryService()
 				if action == "home_wake" {
 					if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
@@ -557,7 +557,7 @@ func TestActionGatewayNoInputAndRecoveryExceptions(t *testing.T) {
 	}
 	for _, params := range []string{`null`, `[]`, `{"character_id":"other"}`, `{"unknown":1}`} {
 		f := newGatewayFixture(t)
-		status, got := gatewayRequest(t, f.router("home_sleep", timer.NewService(nil)), "hero", "session", "application/json", `{"action":"home_sleep","params":`+params+`}`, nil)
+		status, got := gatewayRequest(t, f.router("home_sleep", timer.NewMemoryService()), "hero", "session", "application/json", `{"action":"home_sleep","params":`+params+`}`, nil)
 		if status != 400 || f.executions != 0 {
 			t.Fatalf("no-input params accepted: %d %s", status, got)
 		}
@@ -565,7 +565,7 @@ func TestActionGatewayNoInputAndRecoveryExceptions(t *testing.T) {
 	}
 	// Premature Wake reaches the service, which owns the recovery check.
 	f := newGatewayFixture(t)
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -587,7 +587,7 @@ func TestActionGatewayServiceValidationAndMappings(t *testing.T) {
 			h.actionCommands["bank_deposit"] = c
 		}
 		// Entry eligibility does not validate the exact requested amount.
-		status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewService(nil), option), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":999999}}`, nil)
+		status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService(), option), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":999999}}`, nil)
 		if status != mappedStatus || f.executions != 1 {
 			t.Fatalf("mapped status=%d response=%s", status, got)
 		}

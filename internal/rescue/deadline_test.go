@@ -21,7 +21,7 @@ func TestEmergencyRescue_PublicationUsesSavedDeadline(t *testing.T) {
 				ID: "receipt", CharacterID: "char-1", Reason: "stuck",
 				CreatedAt: now.Add(-10 * time.Minute), SleepUntil: until, PenaltySeconds: DefaultPenaltySeconds,
 			}}}
-			timers := timer.NewService(nil)
+			timers := timer.NewMemoryService()
 			svc := newTestService(repo, heroRepo(), &stubActionCleaner{stuckCharacters: map[string]bool{}}, timers)
 			if _, err := svc.EmergencyRescue(ctx, "char-1", "retry", now.Add(-5*time.Minute)); err != nil {
 				t.Fatal(err)

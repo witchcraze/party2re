@@ -16,7 +16,7 @@ func TestImposeLockUntil(t *testing.T) {
 	until := time.Now().Add(time.Minute).Truncate(time.Millisecond)
 
 	t.Run("missing creates imposed lock", func(t *testing.T) {
-		s := NewService(nil).(*service)
+		s := NewMemoryService().(*memoryService)
 		if err := s.ImposeLockUntil(ctx, CategoryActionWait, "actor", until); err != nil {
 			t.Fatal(err)
 		}
@@ -27,7 +27,7 @@ func TestImposeLockUntil(t *testing.T) {
 	})
 
 	t.Run("shorter claim token is superseded and release cannot delete imposed wait", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewMemoryService()
 		ok, err := s.TryLockWithToken(ctx, CategoryActionWait, "actor", "claim-token", 18*time.Second)
 		if err != nil || !ok {
 			t.Fatalf("TryLockWithToken: ok=%v err=%v", ok, err)
@@ -45,7 +45,7 @@ func TestImposeLockUntil(t *testing.T) {
 	})
 
 	t.Run("longer active claim preserves expiry while superseding token", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewMemoryService()
 		ok, err := s.TryLockWithToken(ctx, CategoryActionWait, "actor", "long-token", 2*time.Minute)
 		if err != nil || !ok {
 			t.Fatalf("TryLockWithToken: ok=%v err=%v", ok, err)
@@ -63,7 +63,7 @@ func TestImposeLockUntil(t *testing.T) {
 	})
 
 	t.Run("longer imposed wait, persistent lock, and expired deadline are preserved", func(t *testing.T) {
-		s := NewService(nil).(*service)
+		s := NewMemoryService().(*memoryService)
 		longer := until.Add(time.Hour)
 		if err := s.SetLockUntil(ctx, CategoryActionWait, "longer", longer); err != nil {
 			t.Fatal(err)
@@ -108,7 +108,7 @@ func TestImposeLockUntil(t *testing.T) {
 	})
 
 	t.Run("validation and context errors", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewMemoryService()
 		cancelled, cancel := context.WithCancel(ctx)
 		cancel()
 		for _, tc := range []struct {

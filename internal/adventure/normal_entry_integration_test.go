@@ -18,7 +18,7 @@ func TestNormalRunDailyAdmissionRollbackAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.actors[0] = c
-	locks := timer.NewService(nil)
+	locks := timer.NewMemoryService()
 	f.cfg.EntryLocks = locks
 	f.restart(t)
 	for _, badName := range []string{"", "   ", "bad space", "全角　空白", "bad@name", "＠冒険", "bad/name"} {

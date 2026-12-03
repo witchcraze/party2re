@@ -909,7 +909,9 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 				t.Fatalf("successor claim setup failed: %v", err)
 			}
 			_ = timers.SetLock(ctx, timer.CategoryDungeonOnce, id, time.Hour)
-			_, _ = timers.ConsumeDailyQuota(ctx, "dungeon_once", id, time.Now())
+			if ok, err := timers.ConsumeDailyQuota(ctx, "dungeon_once", id, timer.NextMidnightJST(time.Now()).Add(12*time.Hour)); err != nil || !ok {
+				t.Fatalf("successor daily quota setup failed: ok=%v err=%v", ok, err)
+			}
 			return nil
 		}))
 
@@ -981,8 +983,8 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		if err := timers.SetLock(ctx, timer.CategoryDungeonOnce, char.ID, time.Hour); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := timers.ConsumeDailyQuota(ctx, "dungeon_once", char.ID, time.Now()); err != nil {
-			t.Fatal(err)
+		if ok, err := timers.ConsumeDailyQuota(ctx, "dungeon_once", char.ID, timer.NextMidnightJST(time.Now()).Add(12*time.Hour)); err != nil || !ok {
+			t.Fatalf("daily quota setup failed: ok=%v err=%v", ok, err)
 		}
 
 		// Wrap timers in a proxy that skips renewal to simulate keepalive failure

@@ -71,7 +71,7 @@ func createReadyPartyWithStage(
 
 func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	svc, _, charRepo := setupPartyAdventureTestService(t, WithTimerService(timerSvc))
 
 	leader, err := corecharacter.New("LeadChar")
@@ -142,7 +142,7 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 
 func TestPartyCreation_DailyOnceLock_CreationFailureCompensated(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithTimerService(timerSvc))
 
 	leader, err := corecharacter.New("FailChar")
@@ -193,7 +193,7 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 	ctx := context.Background()
 	injectedErr := errors.New("valkey admission storage unavailable")
 	mockTimer := &mockAdmissionTimer{
-		Service:    timer.NewService(nil),
+		Service:    timer.NewMemoryService(),
 		tryLockErr: injectedErr,
 	}
 
@@ -220,7 +220,7 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 
 func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	partySvc, _, partyCharRepo := setupPartyAdventureTestService(t, WithTimerService(timerSvc))
 
 	char, err := corecharacter.New("Racer")
@@ -308,7 +308,7 @@ func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 
 func TestPartyAdmission_TokenMismatchPreventsUnownedLockRelease(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 
 	charID := "char-owner-test"
 	tokenA := "token-owner-A"
@@ -349,7 +349,7 @@ func TestPartyAdmission_TokenMismatchPreventsUnownedLockRelease(t *testing.T) {
 
 func TestPartyAdmission_WakeRaceTokenProtection(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 
 	charID := "char-wake-race"
 	token1 := "token-run-1"

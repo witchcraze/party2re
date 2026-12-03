@@ -28,7 +28,7 @@ func (f fakeCharacterNames) FindByName(_ context.Context, name string) (corechar
 
 func speechRouter(t *testing.T, log PlaceLog) (*bankGatewayFixture, timer.Service, http.Handler) {
 	t.Helper()
-	return actionWaitRouterWith(t, "bank", timer.NewService(nil), playercontext.DefaultActionWait,
+	return actionWaitRouterWith(t, "bank", timer.NewMemoryService(), playercontext.DefaultActionWait,
 		WithPlaceLog(log), WithCharacterNames(fakeCharacterNames{"Bob": "bob"}))
 }
 
@@ -154,7 +154,7 @@ func TestSpeechAppendFailureIsAnUnknownOutcome(t *testing.T) {
 
 func TestSpeechInTownAndRejectedOutsideAQualifiedPlace(t *testing.T) {
 	log := &fakePlaceLog{}
-	_, _, router := actionWaitRouterWith(t, "town", timer.NewService(nil), playercontext.DefaultActionWait, WithPlaceLog(log))
+	_, _, router := actionWaitRouterWith(t, "town", timer.NewMemoryService(), playercontext.DefaultActionWait, WithPlaceLog(log))
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"hi"}}`, nil); status != 200 {
 		t.Fatalf("town speech: %d %s", status, raw["error"])
 	}

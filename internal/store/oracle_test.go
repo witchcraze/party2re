@@ -734,7 +734,7 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 	}
 
 	// 2. With timer: token mismatch preserves costume in MemoryCostumeRepository
-	tm := timer.NewService(nil)
+	tm := timer.NewMemoryService()
 	svcWithTimer := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
 	claimed, err := tm.TryLockWithToken(ctx, "waking", "char-1", "valid-token", time.Hour)
 	if err != nil || !claimed {
@@ -771,7 +771,7 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 	ctx := context.Background()
 
 	t.Run("memory", func(t *testing.T) {
-		tm := timer.NewService(nil)
+		tm := timer.NewMemoryService()
 		costumeRepo := costume.NewMemoryCostumeRepository()
 		svc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
 

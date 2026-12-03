@@ -52,7 +52,7 @@ func blackMarketSceneRouter(t *testing.T, service BlackMarketService, jobLevel i
 	f := newGatewayFixture(t)
 	f.char.JobLevel = jobLevel
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "blackmarket"}}
-	pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "oracle", Parent: "town"},
 		playercontext.SceneDefinition{ID: "blackmarket", Parent: "oracle", Pageable: true, CanEnter: playercontext.ByCharacter(blackmarket.CheckEligibility)}))
 	options := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}

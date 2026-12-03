@@ -164,7 +164,7 @@ func TestSleepAndWake_Lifecycle(t *testing.T) {
 		},
 	}
 
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	fullness := &mockFullnessResetter{}
 	blessing := &mockBlessingCleaner{}
 	online := &mockOnlineCounter{count: 25} // 2x multiplier
@@ -280,7 +280,7 @@ func TestSleep_JobMemoryReversal(t *testing.T) {
 		},
 	}
 
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	mockHomeRepo := newMockHomeRepo()
 	initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
 	jobRepo := &mockJobRepo{state: initialJobState}
@@ -346,7 +346,7 @@ func TestSleep_PersistentJobMemoryRetained(t *testing.T) {
 		},
 	}
 
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	mockHomeRepo := newMockHomeRepo()
 	initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
 	jobRepo := &mockJobRepo{state: initialJobState}
@@ -416,7 +416,7 @@ func TestSleep_VisitingPrivateHome(t *testing.T) {
 		ExpiresAt:   &future,
 	})
 
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	svc, err := NewService(
 		mockHomeRepo,
 		charRepo,
@@ -503,7 +503,7 @@ func TestSleep_JobMemoryRevertUpdateErrorPropagates(t *testing.T) {
 	}
 
 	mockHomeRepo := newMockHomeRepo()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 
 	svc, err := NewService(
 		mockHomeRepo,
@@ -551,7 +551,7 @@ func TestSleep_JobStateRestorerErrorPropagates(t *testing.T) {
 	}
 
 	mockHomeRepo := newMockHomeRepo()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 	jobRestorer := &mockJobStateRestorer{restoreErr: errors.New("job restorer db error")}
 
 	svc, err := NewService(
@@ -607,7 +607,7 @@ func TestSleep_TransactionalJobMemoryReversal(t *testing.T) {
 	chars := map[string]corecharacter.Character{"c1": char}
 	charReader := &mockCharReader{chars: chars}
 	mockHomeRepo := newMockHomeRepo(chars)
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 
 	initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
 	jobRepo := &mockJobRepo{state: initialJobState}
@@ -668,7 +668,7 @@ func TestSleep_TransactionalJobStateRestorerFailureRollback(t *testing.T) {
 	chars := map[string]corecharacter.Character{"c1": char}
 	charReader := &mockCharReader{chars: chars}
 	mockHomeRepo := newMockHomeRepo(chars)
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 
 	failingJobRestorer := &mockJobStateRestorer{restoreErr: errors.New("simulated job restorer failure")}
 	runner := &mockTransactionRunner{chars: chars}
@@ -717,7 +717,7 @@ func TestWake_ResetsCostume(t *testing.T) {
 		},
 	}
 	mockHomeRepo := newMockHomeRepo()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 
 	svc, err := NewService(
 		mockHomeRepo,
@@ -758,7 +758,7 @@ func TestWake_ResetsDailyOnceDungeon(t *testing.T) {
 		},
 	}
 	mockHomeRepo := newMockHomeRepo()
-	timerSvc := timer.NewService(nil)
+	timerSvc := timer.NewMemoryService()
 
 	// Pre-lock CategoryDungeonOnce
 	_ = timerSvc.SetLock(ctx, timer.CategoryDungeonOnce, "c1", 24*time.Hour)

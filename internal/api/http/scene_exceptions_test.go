@@ -19,7 +19,7 @@ func TestSceneExceptionSupport(t *testing.T) {
 	for _, state := range []string{"ordinary", "sleeping", "wakeable", "active", "conflict"} {
 		t.Run(state, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			timers := timer.NewService(nil)
+			timers := timer.NewMemoryService()
 			var facts []playercontext.Activity
 			want := map[string]offer{"player_inspect": {entry: true}, "home_wake": {}, "rescue_request": {entry: true}, "presence_refresh": {entry: true}}
 			if state == "sleeping" || state == "wakeable" {

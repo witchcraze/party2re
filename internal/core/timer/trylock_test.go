@@ -14,7 +14,7 @@ import (
 
 func TestMemoryTimer_TryLock(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	ok, err := svc.TryLock(ctx, CategoryWaking, "c1", time.Minute)
 	if err != nil || !ok {
@@ -37,7 +37,7 @@ func TestMemoryTimer_TryLock(t *testing.T) {
 
 func TestMemoryTimer_TryLockExpiredClaimIsReacquirable(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 	if ok, _ := svc.TryLock(ctx, CategoryWaking, "c1", 10*time.Millisecond); !ok {
 		t.Fatal("expected acquire")
 	}
@@ -48,7 +48,7 @@ func TestMemoryTimer_TryLockExpiredClaimIsReacquirable(t *testing.T) {
 }
 
 func TestMemoryTimer_TryLockValidation(t *testing.T) {
-	svc := NewService(nil)
+	svc := NewMemoryService()
 	if _, err := svc.TryLock(context.Background(), "", "c1", time.Second); !errors.Is(err, ErrInvalidCategory) {
 		t.Fatalf("err = %v, want ErrInvalidCategory", err)
 	}
@@ -93,7 +93,7 @@ func TestValkeyTimer_TryLock(t *testing.T) {
 
 func TestMemoryTimer_TokenLockLifecycle(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	// 1. Acquire with tok1
 	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok1", time.Minute)
@@ -146,7 +146,7 @@ func TestMemoryTimer_TokenLockLifecycle(t *testing.T) {
 
 func TestMemoryTimer_TokenLockExpiredFailsRenewAndRelease(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok1", 10*time.Millisecond)
 	if err != nil || !ok {
@@ -170,7 +170,7 @@ func TestMemoryTimer_TokenLockExpiredFailsRenewAndRelease(t *testing.T) {
 
 func TestMemoryTimer_TokenLockValidation(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	if _, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "", time.Minute); !errors.Is(err, ErrEmptyToken) {
 		t.Fatalf("TryLockWithToken empty token err = %v, want ErrEmptyToken", err)
@@ -204,7 +204,7 @@ func TestValkeyTimer_TryLockWithToken(t *testing.T) {
 
 func TestMemoryTimer_ReleaseLockWithClaim(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	// Setup waking claim and asleep lock
 	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
@@ -236,7 +236,7 @@ func TestMemoryTimer_ReleaseLockWithClaim(t *testing.T) {
 
 func TestMemoryTimer_ResetDungeonOnceWithClaim(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	// Setup claim, dungeon_once lock, and quota
 	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
@@ -278,7 +278,7 @@ func TestMemoryTimer_ResetDungeonOnceWithClaim(t *testing.T) {
 
 func TestMemoryTimer_SetLockWithClaim(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
@@ -332,7 +332,7 @@ func TestValkeyTimer_SetLockWithClaim(t *testing.T) {
 
 func TestMemoryTimer_TryLockNoExpiry(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	// TryLock with duration <= 0 acquires persistent lock without TTL
 	ok, err := svc.TryLock(ctx, CategoryDungeonOnce, "c1", 0)
@@ -385,7 +385,7 @@ func TestValkeyTimer_TryLockNoExpiry(t *testing.T) {
 
 func TestMemoryTimer_RenewLockNoExpiry(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
@@ -447,7 +447,7 @@ func TestMemoryTimer_RenewLockNoExpiry(t *testing.T) {
 
 func TestMemoryTimer_SetLockWithClaimNoExpiry(t *testing.T) {
 	ctx := context.Background()
-	svc := NewService(nil)
+	svc := NewMemoryService()
 
 	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {

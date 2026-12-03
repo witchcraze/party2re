@@ -205,7 +205,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 
 func TestActionWaitExpiresWithTimer(t *testing.T) {
 	ctx := context.Background()
-	timers := timer.NewService(nil)
+	timers := timer.NewMemoryService()
 	s := NewService(waitChars{}, waitActions{}, timers, WithActionWait(timers, 300*time.Millisecond))
 	if _, ok, err := s.ClaimActionWait(ctx, "c", 0); err != nil || !ok {
 		t.Fatal(ok, err)
@@ -250,7 +250,7 @@ func TestConcurrentActionWaitClaimsAdmitOne(t *testing.T) {
 			t.Fatalf("%d concurrent claims won, want 1", wins.Load())
 		}
 	}
-	t.Run("memory", func(t *testing.T) { run(t, timer.NewService(nil)) })
+	t.Run("memory", func(t *testing.T) { run(t, timer.NewMemoryService()) })
 	t.Run("valkey", func(t *testing.T) {
 		client := testutil.OpenValkey(t)
 		run(t, timer.NewService(client))

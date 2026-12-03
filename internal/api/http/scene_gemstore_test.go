@@ -47,7 +47,7 @@ func gemStoreSceneRouter(t *testing.T, service GemStoreService, destination stri
 	t.Helper()
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := playercontext.NewService(f, f, timer.NewService(nil), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "gemstore", Parent: "town"}))
 	options := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}

@@ -70,7 +70,7 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		&stubShopService{},
 		apihttp.WithHome(mockHome),
 		apihttp.WithBank(&stubBankService{}),
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timer.NewService(nil))),
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timer.NewMemoryService())),
 		apihttp.WithJob(&stubJobService{}),
 		apihttp.WithDepot(&stubDepotService{}),
 		apihttp.WithContest(&stubContestService{}),
