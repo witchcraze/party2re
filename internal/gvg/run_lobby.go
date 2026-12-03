@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -77,17 +78,26 @@ func checkFirstKaishi(d RoomDetail, actor string) error {
 	return nil
 }
 
+// recordGuild appends the joiner's guild to guild.cgi (quest.cgi:870–874,1081–1095).
+// A later record of a color wins, even one whose member has since left, so a
+// color reused by another guild can pay that guild (vs_guild.cgi:157–167).
+func (r *GvGRoom) recordGuild(g guild.Guild) {
+	if r.GuildColors == nil {
+		r.GuildColors = map[string]MatchGuild{}
+	}
+	r.GuildColors[g.Color] = MatchGuild{ID: g.ID, Name: g.Name}
+}
+
 // handoffAdmission freezes the room: the actor first, then members in room
-// order, with guild.cgi's color map in join order (quest.cgi:870–874,1081–1095).
+// order, with the room's guild.cgi.
 func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
-	facts := lobbyFacts{TargetWins: d.Room.TargetWins, Pool: d.Room.PrizePool, Colors: map[string]string{}, Guilds: map[string]MatchGuild{}}
+	facts := lobbyFacts{TargetWins: d.Room.TargetWins, Pool: d.Room.PrizePool, Colors: map[string]string{}, Guilds: d.Room.GuildColors}
 	ids := []string{actor}
 	for _, m := range d.Members {
 		if m.CharacterID != actor {
 			ids = append(ids, m.CharacterID)
 		}
 		facts.Colors[m.CharacterID] = m.GuildColor
-		facts.Guilds[m.GuildColor] = MatchGuild{ID: m.GuildID, Name: m.GuildName}
 	}
 	raw, err := json.Marshal(facts)
 	if err != nil {

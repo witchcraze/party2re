@@ -38,12 +38,29 @@ func (zeroRNG) Intn(int) int     { return 0 }
 func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
 
+// hookedRooms runs beforeSave once before the next room save. As a plain
+// RoomRepository it hides the memory lock's own type, but the reentrant lock
+// still lets the hook act as a holder after a lapsed lease.
+type hookedRooms struct {
+	gvg.RoomRepository
+	beforeSave func(context.Context)
+}
+
+func (h *hookedRooms) SaveRoom(ctx context.Context, room gvg.GvGRoom, members []gvg.GvGMember) error {
+	if hook := h.beforeSave; hook != nil {
+		h.beforeSave = nil
+		hook(ctx)
+	}
+	return h.RoomRepository.SaveRoom(ctx, room, members)
+}
+
 type matchFixture struct {
 	db     *sql.DB
 	chars  *database.CharacterRepository
 	gvgDB  *database.GvGRepository
 	guilds *database.GuildRepository
 	rooms  *gvg.MemoryRoomRepository
+	hooks  *hookedRooms
 	store  runhost.Store[gvg.Run]
 	clock  *runClock
 	lobby  *gvg.Service
@@ -106,7 +123,8 @@ func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.lobby, err = gvg.NewService(f.rooms, f.gvgDB, f.guilds, f.chars, &mockBattleEngine{},
+	f.hooks = &hookedRooms{RoomRepository: f.rooms}
+	if f.lobby, err = gvg.NewService(f.hooks, f.gvgDB, f.guilds, f.chars, &mockBattleEngine{},
 		gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter)); err != nil {
 		t.Fatal(err)
 	}
@@ -451,6 +469,77 @@ func TestRunLobbyExitAfterAnUnpublishedHandoff(t *testing.T) {
 	}
 	if _, err := f.rooms.GetCharacterRoom(ctx, b); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatal("handed-off mapping survived", err)
+	}
+}
+
+// A lobby exit whose room lease lapsed after its commit does not bring back a
+// room that a handoff removed meanwhile.
+func TestRunLobbyExitRacingTheHandoffStaysRemoved(t *testing.T) {
+	f := newMatchFixture(t, 1, 0, 1, 1)
+	ctx := context.Background()
+	a, b, c := f.actors[0], f.actors[1].ID, f.actors[2].ID
+	var entry runhost.Receipt
+	var startErr error
+	f.hooks.beforeSave = func(ctx context.Context) {
+		entry, startErr = f.svc.EnterParty(ctx, a.PlayerID, a.ID, f.roomID)
+	}
+	if _, err := f.lobby.LeaveRoom(ctx, b, f.roomID); err != nil {
+		t.Fatal(err)
+	}
+	if startErr != nil {
+		t.Fatal(startErr)
+	}
+	var enrolled []string
+	for _, actor := range f.run(t, entry.Command.RunID).Battle.Actors {
+		enrolled = append(enrolled, actor.ID)
+	}
+	if !reflect.DeepEqual(enrolled, []string{a.ID, c}) {
+		t.Fatal("handoff enrolled", enrolled)
+	}
+	if _, err := f.rooms.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatal("the exit republished a handed-off room", err)
+	}
+	for _, id := range []string{a.ID, b, c} {
+		if _, err := f.rooms.GetCharacterRoom(ctx, id); !errors.Is(err, gvg.ErrRoomNotFound) {
+			t.Fatal("mapping survived", id, err)
+		}
+	}
+}
+
+// guild.cgi keeps a departed joiner's record: after its guild took over a
+// color, the color's remaining member wins for the departed member's guild.
+func TestRunGuildColorKeepsADepartedJoinersGuild(t *testing.T) {
+	f := newMatchFixture(t, 1, 0, 1)
+	ctx := context.Background()
+	reused := f.colors[0]
+	if err := f.guilds.UpdateColor(ctx, f.guildIDs[0], "#"+strings.ToUpper(id.New()[:6])); err != nil {
+		t.Fatal(err)
+	}
+	g, x, err := database.CreateTestGuildWithLeader(ctx, f.db, "GvGRun_"+id.New()[:8], 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	database.RegisterCharacterCleanup(t, f.db, x)
+	t.Cleanup(func() {
+		if _, err := f.db.ExecContext(context.Background(), "DELETE FROM guilds WHERE id = ?", g.ID); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := f.guilds.UpdateColor(ctx, g.ID, reused); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.lobby.JoinRoom(ctx, x.ID, f.roomID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.lobby.LeaveRoom(ctx, x.ID, f.roomID); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := f.start(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.run(t, entry.Command.RunID).Guilds[reused].ID; got != g.ID {
+		t.Fatalf("color %s pays guild %s, want the departed joiner's %s", reused, got, g.ID)
 	}
 }
 

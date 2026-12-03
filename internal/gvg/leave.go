@@ -14,7 +14,7 @@ import (
 // transferring leadership to the first remaining member and disbanding only when empty.
 // SQL exit side-effects commit under the run host's handoff boundary, so a committed
 // first かいし never also settles a lobby exit; Valkey room publication and mapping
-// cleanup follow the commit. The result carries the standing Tavern delivery settled
+// cleanup follow the commit, and a handoff committed meanwhile withdraws them. The result carries the standing Tavern delivery settled
 // by this call; recovery replays carry none.
 func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (LeaveResult, error) {
 	roomID = strings.TrimSpace(roomID)
@@ -65,7 +65,15 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 		case err != nil:
 			return err
 		}
-		return s.publishDeparture(lockedCtx, &detail, departing)
+		if err := s.publishDeparture(lockedCtx, &detail, departing); err != nil {
+			return err
+		}
+		// A lapsed room lease can let a handoff commit and remove the room before
+		// this publication; the boundary then removes the republished room.
+		if err := s.withWaitingLobby(lockedCtx, roomID, func(context.Context) error { return nil }); !errors.Is(err, errHandedOff) {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		return LeaveResult{}, err

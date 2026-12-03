@@ -270,6 +270,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		Status:            StatusRecruiting,
 		Round:             0,
 		GuildScores:       make(map[string]int),
+		GuildColors:       map[string]MatchGuild{g.Color: {ID: g.ID, Name: g.Name}},
 		CreatedAt:         now,
 		UpdatedAt:         now,
 	}
@@ -392,6 +393,7 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 			}
 
 			detail.Members = append(detail.Members, newMember)
+			detail.Room.recordGuild(g)
 			detail.Room.PrizePool += JoinPrizeGP // Joiner adds 1 GP
 			detail.Room.UpdatedAt = now
 
