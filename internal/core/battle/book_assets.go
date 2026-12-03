@@ -121,7 +121,7 @@ func (s *LifetimeState) applyBookAssets(c *JobAssetContext, id string, rng rando
 		// withdrawal in the same operation cannot select it; add one if reachable.
 		assets.StoredTools = slices.Delete(slices.Clone(assets.StoredTools), index, index+1)
 		assets.StoredOutcomes = append(assets.StoredOutcomes, StoredToolOutcome{InstanceID: row.InstanceID, Result: StoredToolExchanged})
-		a.setHeldTool(row.DefinitionID)
+		a.SetHeldTool(row.DefinitionID)
 		*assets.HeldToolID = row.DefinitionID
 		if id == "job-86-entry-0" {
 			return nil
@@ -175,7 +175,7 @@ func (s *LifetimeState) applyBookAssets(c *JobAssetContext, id string, rng rando
 	if *assets.HeldToolID != "" {
 		assets.StoredOutcomes = append(assets.StoredOutcomes, StoredToolOutcome{Result: BookReturned})
 	}
-	a.setHeldTool("")
+	a.SetHeldTool("")
 	*assets.HeldToolID = ""
 	return nil
 }

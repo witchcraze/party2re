@@ -150,7 +150,7 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 			Validate: func(*LifetimeState, *CallbackContext) error { return nil },
 			Execute: func(state *LifetimeState, frame *CallbackContext, _ random.Generator) error {
 				a := state.actor(frame.ActorID)
-				a.setHeldTool("item-170")
+				a.SetHeldTool("item-170")
 				*a.Gear.WeaponAttack = 99
 				state.SkillBans["job-86-entry-3"] = 2
 				state.SkillHistory["self"]["item-170"] = true
@@ -222,7 +222,7 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 	d.Entries["mutate-independent-defeats"] = CallbackDefinition{
 		Validate: func(*LifetimeState, *CallbackContext) error { return nil },
 		Execute: func(state *LifetimeState, frame *CallbackContext, _ random.Generator) error {
-			state.actor(frame.ActorID).setHeldTool("item-170")
+			state.actor(frame.ActorID).SetHeldTool("item-170")
 			frame.Assets.Wallet -= 30
 			frame.Defeat.Cursor = TargetCursor{ActorID: "mutated-defeat"}
 			frame.Status.Defeat.Cursor = TargetCursor{ActorID: "mutated-status-defeat"}

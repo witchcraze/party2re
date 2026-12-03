@@ -19,9 +19,11 @@ type receiptFailure struct {
 	fail bool
 }
 
+var errReceiptWrite = errors.New("receipt write failure")
+
 func (s *receiptFailure) SaveRunReceipt(ctx context.Context, r runhost.Receipt) error {
 	if s.fail {
-		return errors.New("receipt write failure")
+		return errReceiptWrite
 	}
 	return s.Store.SaveRunReceipt(ctx, r)
 }
@@ -82,13 +84,15 @@ func TestRunTreasureWaveIntegration(t *testing.T) {
 		t.Fatal("rejected chest changed the run")
 	}
 
-	key := id.New()
-	if _, err := f.db.ExecContext(ctx, `INSERT INTO inventory_items (id,character_id,definition_id,quantity,enhancement_level) VALUES (?,?,?,1,0)`, key, f.actors[0].ID, runhost.ItemTreasurePocket); err != nil {
+	actorID := f.actors[0].ID
+	if _, err := f.db.ExecContext(ctx, `UPDATE inventory_items SET definition_id = ? WHERE character_id = ? AND definition_id = 'item-105'`, runhost.ItemTreasurePocket, actorID); err != nil {
 		t.Fatal(err)
 	}
+	f.stage(t, runID, func(r *challenge.Run) { r.Actor(actorID).SetHeldTool(runhost.ItemTreasurePocket) })
+	before = *f.run(t, runID)
 	store.fail = true
-	if _, err := f.command(t, runID, 0, "chest", "box-2"); err == nil {
-		t.Fatal("receipt failure accepted")
+	if _, err := f.command(t, runID, 0, "chest", "box-2"); !errors.Is(err, errReceiptWrite) {
+		t.Fatal("expected receipt write failure", err)
 	}
 	if f.owned(t, 0, runhost.ItemTreasurePocket) != 1 || f.owned(t, 0, "item-004") != 1 || !reflect.DeepEqual(before, *f.run(t, runID)) {
 		t.Fatal("failed chest committed")

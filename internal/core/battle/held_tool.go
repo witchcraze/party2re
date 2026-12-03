@@ -18,9 +18,9 @@ func (a *LifetimeActor) ClearConsumedHeldTool(definitionID string) {
 	}
 }
 
-// setHeldTool updates hand identities without reapplying equipment or resetting
+// SetHeldTool updates hand identities without reapplying equipment or resetting
 // current resources/buffs. Missing reset facts remain unknown.
-func (a *LifetimeActor) setHeldTool(id string) {
+func (a *LifetimeActor) SetHeldTool(id string) {
 	previous := ""
 	if a.HeldToolID != nil {
 		previous = *a.HeldToolID
