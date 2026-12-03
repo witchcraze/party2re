@@ -274,14 +274,71 @@ func (o *operations) bind(c candidate, target, input string, legacy bool) (parse
 	return action, nil
 }
 
-func (o *operations) parseEntry(c candidate, target, input string, legacy bool) (parsedAction, error) {
-	if takesSelector(c) {
-		if legacy {
-			input, target = target, ""
-		} else if target != "" {
-			return parsedAction{}, ErrConflict
+type targetResolution uint8
+
+const (
+	targetRaw targetResolution = iota
+	targetParticipant
+	targetParticipantOrItem
+	targetChest
+)
+
+type inputResolution uint8
+
+const (
+	inputParticipant inputResolution = iota + 1
+	inputParticipantUnlessSelectorTool
+)
+
+type entryTargetRule struct {
+	heldSelectorTool     bool
+	target               targetResolution
+	input                inputResolution
+	exclusiveTargetInput bool
+	singleInputArg       bool
+}
+
+func entryTargetRules(c candidate, entry string) entryTargetRule {
+	if toolSelector(c.heldTool) {
+		return entryTargetRule{
+			heldSelectorTool: true,
+			target:           targetRaw,
+			singleInputArg:   true,
 		}
 	}
+	if c.Action == "chest" {
+		return entryTargetRule{target: targetChest}
+	}
+	switch entry {
+	case "job-50-entry-7":
+		return entryTargetRule{
+			target: targetRaw,
+			input:  inputParticipantUnlessSelectorTool,
+		}
+	case "job-86-entry-0", "job-86-entry-3":
+		return entryTargetRule{
+			target:               targetRaw,
+			exclusiveTargetInput: true,
+			singleInputArg:       true,
+		}
+	case "job-86-entry-5":
+		return entryTargetRule{
+			target: targetParticipant,
+			input:  inputParticipant,
+		}
+	case "job-78-entry-1":
+		return entryTargetRule{target: targetParticipantOrItem}
+	case "job-22-entry-5":
+		// job22's darkness keeps its raw `>` text as the continuation command.
+		return entryTargetRule{target: targetRaw}
+	}
+	if c.Kind == OperationBattle || c.Action == "kick" {
+		return entryTargetRule{target: targetParticipant}
+	}
+	return entryTargetRule{target: targetRaw}
+}
+
+func (o *operations) parseEntry(c candidate, target, input string, legacy bool) (parsedAction, error) {
 	entry := c.binding.Invocation.EntryID
 	if entry == "" {
 		entry = c.Action
@@ -289,35 +346,40 @@ func (o *operations) parseEntry(c candidate, target, input string, legacy bool) 
 	if c.custom {
 		entry = "custom"
 	}
-	scoped := c.Kind == OperationBattle || c.Action == "kick"
-	// job22's darkness keeps its raw `>` text as the continuation command.
-	if entry == "job-50-entry-7" || entry == "job-86-entry-0" || entry == "job-86-entry-3" || entry == "job-22-entry-5" || takesSelector(c) {
-		scoped = false
-	}
-	if c.Action == "chest" {
-		target = o.chestTargetID(target, legacy)
-	} else if scoped && target != "" {
-		resolved := o.participantID(target, legacy)
-		if resolved == "" && entry == "job-78-entry-1" {
-			resolved = o.catalogItemID(target, legacy)
-		}
-		if resolved == "" {
+	rule := entryTargetRules(c, entry)
+	if rule.heldSelectorTool {
+		if legacy {
+			input, target = target, ""
+		} else if target != "" {
 			return parsedAction{}, ErrConflict
 		}
-		target = resolved
 	}
-	if input != "" && (entry == "job-86-entry-5" || entry == "job-50-entry-7" && !toolSelector(target)) {
+	switch rule.target {
+	case targetChest:
+		target = o.chestTargetID(target, legacy)
+	case targetParticipant, targetParticipantOrItem:
+		if target != "" {
+			resolved := o.participantID(target, legacy)
+			if resolved == "" && rule.target == targetParticipantOrItem {
+				resolved = o.catalogItemID(target, legacy)
+			}
+			if resolved == "" {
+				return parsedAction{}, ErrConflict
+			}
+			target = resolved
+		}
+	}
+	if input != "" && (rule.input == inputParticipant || rule.input == inputParticipantUnlessSelectorTool && !toolSelector(target)) {
 		input = o.participantID(input, legacy)
 		if input == "" {
 			return parsedAction{}, ErrConflict
 		}
 	}
-	var args []string
-	bookSelector := entry == "job-86-entry-0" || entry == "job-86-entry-3"
-	if bookSelector && input != "" && target != "" {
+	if rule.exclusiveTargetInput && input != "" && target != "" {
 		return parsedAction{}, ErrConflict
 	}
-	if (takesSelector(c) || bookSelector) && input != "" {
+	var args []string
+	if rule.singleInputArg && input != "" {
 		args = []string{input}
 	} else if target != "" || input != "" {
 		args = []string{target}
@@ -409,10 +471,6 @@ func (o *operations) registered(c candidate) bool {
 
 func (o *operations) banned(c candidate) bool {
 	return c.Kind == OperationBattle && o.run.Battle.SkillBans[c.binding.Invocation.EntryID] > 0
-}
-
-func takesSelector(c candidate) bool {
-	return toolSelector(c.heldTool)
 }
 
 func toolSelector(id string) bool {
