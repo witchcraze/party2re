@@ -614,3 +614,164 @@ func TestParseNormalOperationKeepsDarknessContinuationText(t *testing.T) {
 		t.Fatalf("discovered %+v", fields.Discovered)
 	}
 }
+
+func TestParseEntryPerEntryTargetRules(t *testing.T) {
+	noop := corebattle.CallbackDefinition{
+		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
+		Execute:  func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error { return nil },
+	}
+	setup := func(t *testing.T, change func(*State, *corebattle.LifetimeActor)) (*State, OperationContext) {
+		t.Helper()
+		r, ctx := operationFixture()
+		a := r.Actor("a")
+		a.Jobs = corebattle.BattleJobs{JobID: "job-50", SP: 200, OldJobID: "job-86", OldSP: 200}
+		a.MP, a.MaxMP = 200, 200
+		a.ItemDefinitionIDs = []string{"item-158"}
+		for _, id := range []string{"job-50-entry-7", "job-86-entry-0", "job-86-entry-3", "job-86-entry-5", "tool-1", "tool-83"} {
+			ctx.Definitions.Invocations.Entries[id] = noop
+		}
+		if change != nil {
+			change(r, a)
+		}
+		return r, ctx
+	}
+
+	for _, tc := range []struct {
+		name                             string
+		change                           func(*State, *corebattle.LifetimeActor)
+		cmd                              Command
+		wantEntry, wantTarget, wantInput string
+		wantArgs                         []string
+		wantErr                          error
+	}{
+		{
+			name:      "job50 typed stored item and participant input",
+			cmd:       Command{ActorID: "a", Action: "job-50-entry-7", TargetID: "item-001", Input: "b"},
+			wantEntry: "job-50-entry-7", wantTarget: "item-001", wantInput: "b", wantArgs: []string{"item-001", "b"},
+		},
+		{
+			name:    "job50 typed non-selector tool rejects unknown input",
+			cmd:     Command{ActorID: "a", Action: "job-50-entry-7", TargetID: "item-001", Input: "unknown"},
+			wantErr: ErrConflict,
+		},
+		{
+			name:      "job50 typed selector tool keeps raw input",
+			cmd:       Command{ActorID: "a", Action: "job-50-entry-7", TargetID: "item-083", Input: "5"},
+			wantEntry: "job-50-entry-7", wantTarget: "item-083", wantInput: "5", wantArgs: []string{"item-083", "5"},
+		},
+		{
+			name:      "job50 typed empty target with participant input keeps leading empty arg",
+			cmd:       Command{ActorID: "a", Action: "job-50-entry-7", Input: "b"},
+			wantEntry: "job-50-entry-7", wantInput: "b", wantArgs: []string{"", "b"},
+		},
+		{
+			name:      "job50 legacy raw target",
+			cmd:       Command{ActorID: "a", Input: "＠アイテムアラカルト>item-001"},
+			wantEntry: "job-50-entry-7", wantTarget: "item-001", wantArgs: []string{"item-001"},
+		},
+		{
+			name:      "job86.0 typed target",
+			cmd:       Command{ActorID: "a", Action: "job-86-entry-0", TargetID: "item-170"},
+			wantEntry: "job-86-entry-0", wantTarget: "item-170", wantArgs: []string{"item-170"},
+		},
+		{
+			name:      "job86.0 typed input omits empty target from args",
+			cmd:       Command{ActorID: "a", Action: "job-86-entry-0", Input: "item-170"},
+			wantEntry: "job-86-entry-0", wantInput: "item-170", wantArgs: []string{"item-170"},
+		},
+		{
+			name:    "job86.0 typed rejects both target and input",
+			cmd:     Command{ActorID: "a", Action: "job-86-entry-0", TargetID: "item-170", Input: "item-171"},
+			wantErr: ErrConflict,
+		},
+		{
+			name:      "job86.0 legacy raw target",
+			cmd:       Command{ActorID: "a", Input: "＠ナコト>item-170"},
+			wantEntry: "job-86-entry-0", wantTarget: "item-170", wantArgs: []string{"item-170"},
+		},
+		{
+			name:      "job86.3 typed input omits empty target from args",
+			cmd:       Command{ActorID: "a", Action: "job-86-entry-3", Input: "item-170"},
+			wantEntry: "job-86-entry-3", wantInput: "item-170", wantArgs: []string{"item-170"},
+		},
+		{
+			name:    "job86.3 typed rejects both target and input",
+			cmd:     Command{ActorID: "a", Action: "job-86-entry-3", TargetID: "item-170", Input: "item-171"},
+			wantErr: ErrConflict,
+		},
+		{
+			name:      "job86.3 legacy raw target",
+			cmd:       Command{ActorID: "a", Input: "＠ネクノ>item-170"},
+			wantEntry: "job-86-entry-3", wantTarget: "item-170", wantArgs: []string{"item-170"},
+		},
+		{
+			name:      "job86.5 typed resolves target and input participants",
+			cmd:       Command{ActorID: "a", Action: "job-86-entry-5", TargetID: "a", Input: "b"},
+			wantEntry: "job-86-entry-5", wantTarget: "a", wantInput: "b", wantArgs: []string{"a", "b"},
+		},
+		{
+			name:    "job86.5 typed rejects unknown target",
+			cmd:     Command{ActorID: "a", Action: "job-86-entry-5", TargetID: "unknown", Input: "b"},
+			wantErr: ErrConflict,
+		},
+		{
+			name:    "job86.5 typed rejects unknown input",
+			cmd:     Command{ActorID: "a", Action: "job-86-entry-5", TargetID: "a", Input: "unknown"},
+			wantErr: ErrConflict,
+		},
+		{
+			name:      "job86.5 legacy resolves participant target",
+			cmd:       Command{ActorID: "a", Input: "＠ネレス>Bob"},
+			wantEntry: "job-86-entry-5", wantTarget: "b", wantArgs: []string{"b"},
+		},
+		{
+			name:    "job86.5 legacy rejects unknown target",
+			cmd:     Command{ActorID: "a", Input: "＠ネレス>unknown"},
+			wantErr: ErrConflict,
+		},
+		{
+			name:      "selector held tool typed input",
+			change:    func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-083") },
+			cmd:       Command{ActorID: "a", Action: "tool", Input: "5"},
+			wantEntry: "tool-83", wantInput: "5", wantArgs: []string{"5"},
+		},
+		{
+			name:    "selector held tool typed rejects target",
+			change:  func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-083") },
+			cmd:     Command{ActorID: "a", Action: "tool", TargetID: "5"},
+			wantErr: ErrConflict,
+		},
+		{
+			name:      "selector held tool legacy moves target to input",
+			change:    func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-083") },
+			cmd:       Command{ActorID: "a", Input: "＠どうぐ>5"},
+			wantEntry: "tool-83", wantInput: "5", wantArgs: []string{"5"},
+		},
+		{
+			name:      "selector held tool legacy empty target",
+			change:    func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-083") },
+			cmd:       Command{ActorID: "a", Input: "＠どうぐ"},
+			wantEntry: "tool-83",
+		},
+		{
+			name:      "non-selector held tool legacy resolves participant target",
+			change:    func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-001") },
+			cmd:       Command{ActorID: "a", Input: "＠どうぐ>Bob"},
+			wantEntry: "tool-1", wantTarget: "b", wantArgs: []string{"b"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, ctx := setup(t, tc.change)
+			got, err := r.parseOperation(tc.cmd, ctx, nil)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("got err=%v want %v (op=%+v)", err, tc.wantErr, got)
+			}
+			if err != nil {
+				return
+			}
+			if got.First.EntryID != tc.wantEntry || got.First.TargetID != tc.wantTarget || got.First.Input != tc.wantInput || !slices.Equal(got.First.Arguments, tc.wantArgs) {
+				t.Fatalf("got %+v want entry=%q target=%q input=%q args=%v", got.First, tc.wantEntry, tc.wantTarget, tc.wantInput, tc.wantArgs)
+			}
+		})
+	}
+}
