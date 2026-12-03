@@ -19,17 +19,16 @@ const normalRunKind = "normal-adventure"
 // stage, floor-progress and encounter fields only Adventure stages use.
 type NormalRun struct {
 	runhost.State
-	Stage               Stage                      `json:"stage"`
-	RecordSeason        string                     `json:"record_season"`
-	Mode                string                     `json:"mode"`
-	FloorsCleared       int                        `json:"floors_cleared"`
-	StageCleared        bool                       `json:"stage_cleared"`
-	ClearPending        bool                       `json:"clear_pending"`
-	EXUnlocked          bool                       `json:"ex_unlocked"`
-	EncounterFloor      int                        `json:"encounter_floor"`
-	EncounterStageID    string                     `json:"encounter_stage_id"`
-	EncounterPool       []corebattle.LifetimeActor `json:"encounter_pool,omitempty"`
-	AppearancePositions []int                      `json:"appearance_positions,omitempty"`
+	Stage            Stage                      `json:"stage"`
+	RecordSeason     string                     `json:"record_season"`
+	Mode             string                     `json:"mode"`
+	FloorsCleared    int                        `json:"floors_cleared"`
+	StageCleared     bool                       `json:"stage_cleared"`
+	ClearPending     bool                       `json:"clear_pending"`
+	EXUnlocked       bool                       `json:"ex_unlocked"`
+	EncounterFloor   int                        `json:"encounter_floor"`
+	EncounterStageID string                     `json:"encounter_stage_id"`
+	EncounterPool    []corebattle.LifetimeActor `json:"encounter_pool,omitempty"`
 }
 
 func (r *NormalRun) Host() *runhost.State { return &r.State }

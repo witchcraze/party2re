@@ -66,26 +66,27 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 					break
 				}
 			}
-			pool := r.EncounterPool
-			if stageLoaded && len(stagePool) > 0 {
-				pool = stagePool
-			}
 			summons := runhost.Summons{
-				EnemyPool:           pool,
-				AppearancePositions: r.AppearancePositions,
-				Hard:                r.Mode == CrawlModeHard,
-				StageLoaded:         &stageLoaded,
+				Hard:        r.Mode == CrawlModeHard,
+				StageLoaded: &stageLoaded,
 			}
 			if t := r.Stage.Ordinary; t != nil {
-				summons.EXPool, summons.EXXPool = s.payloads(t.EXRoster), s.payloads(t.EXXRoster)
+				summons.AppearancePositions = t.Appears
+				summons.EXPool, summons.EXXPool = s.cfg.Monsters.payloads(t.EXRoster), s.cfg.Monsters.payloads(t.EXXRoster)
 				if len(t.BossRosters) > 1 {
 					summons.ReloadDraws = 1
 				}
 				if t.PartyCopy {
+					summons.EnemyPool = r.EncounterPool
+					if stageLoaded && len(stagePool) > 0 {
+						summons.EnemyPool = stagePool
+					}
 					summons.RebuildPool = func(summoner corebattle.LifetimeActor, rng random.Generator) []corebattle.LifetimeActor {
 						stagePool = stage15SummonPool(summoner, rng)
 						return stagePool
 					}
+				} else {
+					summons.EnemyPool = r.Stage.SummonPool(s.cfg.Monsters)
 				}
 			}
 			return summons
@@ -161,18 +162,4 @@ func combinedTransition(transitions []*combatTravelTransition) combatTravelTrans
 	}
 	t.ResponseSuppressed, t.UnsealDemonKing = false, unseal
 	return t
-}
-
-// payloads resolves stage table IDs; a missing entry leaves the pool empty so
-// its reader rejects instead of using a partial table.
-func (s *NormalRunService) payloads(ids []string) []corebattle.LifetimeActor {
-	pool := make([]corebattle.LifetimeActor, 0, len(ids))
-	for _, id := range ids {
-		m, err := s.cfg.Monsters.FindByID(id)
-		if err != nil {
-			return nil
-		}
-		pool = append(pool, m.NPCPayload())
-	}
-	return pool
 }

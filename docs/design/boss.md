@@ -13,7 +13,7 @@ Sealing rooms (`vs_king.cgi`, `stage/king1..10.cgi`, `king99.cgi`) are a room li
 
 ## Unseal-to-Sealing-Room Lifecycle
 
-The trigger is every stage19 ordinary floor-11 treasure creation ([Adventure](adventure.md#combat-travel-and-encounter-replacement)); MaoCount and the unseal clock commit with that settlement.
+MaoCount and the unseal clock commit with the settlement of the [Adventure unseal event](adventure.md#combat-travel-and-encounter-replacement).
 
 - A stage never has two rooms: `make_vs_king` skips a stage whose quest directory exists (`vs_monster.cgi:168`), and an idle room is deleted only when the room list is read (`quest.cgi:86–90`). An idle but unlisted room therefore blocks its stage's reopening until a listing deletes it; natively the scheduled idle sweep stands in for the listing ([Adventure](adventure.md#earnings-and-inactivity-evidence)).
 - The last exit deletes the room only when its leader boss is defeated, before or after sealing (`_battle.cgi:1331`). `＠にげる` writes the room log (`party.cgi:25`), so every exit, the last included, restarts the 30-minute idle clock of a room that survives.

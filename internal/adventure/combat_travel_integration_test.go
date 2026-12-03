@@ -117,6 +117,104 @@ func TestCombatTravelSQLReceiptRollbackAndTryConversion(t *testing.T) {
 	}
 }
 
+func TestCombatTravelSQLNPCSummonsFromCurrentStage(t *testing.T) {
+	for _, tc := range []struct {
+		name, stage, summon string
+		travel, delayed     bool
+	}{
+		{"without travel", "stage-04", "ordinary-04-monster-95", false, false},
+		{"during travel", "stage-16", "ordinary-16-monster-75", true, false},
+		{"after travel", "stage-16", "ordinary-16-monster-75", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, _ := lowRunCombat(t, 1)
+			rng := &scriptRNG{}
+			f.cfg.RNG = rng
+			f.restart(t)
+			stage, err := f.cfg.Stages.FindByID("stage-04")
+			if err != nil {
+				t.Fatal(err)
+			}
+			monster, err := f.cfg.Monsters.FindByID(tc.summon)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := monster.NPCPayload()
+			pool := make([]corebattle.LifetimeActor, 0, len(stage.Ordinary.MonsterIDs))
+			for _, id := range stage.Ordinary.MonsterIDs {
+				m, err := f.cfg.Monsters.FindByID(id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				pool = append(pool, m.NPCPayload())
+			}
+			if tc.travel {
+				grantHeldTo(t, f, 0, "item-067")
+			}
+			summoner := runEnemy("summoner", 5000)
+			summoner.EncounterIdentity = "ordinary-04-monster-37"
+			summoner.Jobs.JobID, summoner.MP, summoner.MaxMP = "job-95", 50, 50
+			guard := runEnemy("guard", 5000)
+			cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+				r.Stage, r.EncounterStageID = stage, stage.ID
+				r.EncounterPool = pool
+				r.Actor(f.actors[0].ID).CMPNeedCharge = 9
+				if tc.delayed {
+					for _, id := range r.Enemies {
+						r.LastActions[id] = f.clock.Now().Add(time.Second)
+					}
+				}
+			}, summoner, guard)
+			before := readStockRoom(t, f, cmd.RunID)
+			use := combatCommand(cmd, "defend", "defend", "", "")
+			if tc.travel {
+				use = combatCommand(cmd, "travel", "tool", "", "")
+			}
+			// .5 selects weighted position 4 in stage04 and position 0 in stage16.
+			draws := []float64{.5, .5, .99, .5, 0, .5}
+			rng.draws = draws
+			if tc.delayed {
+				rng.draws = draws[:2]
+			}
+			receipt, err := f.svc.Command(t.Context(), use)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.restart(t)
+			r := readStockRoom(t, f, cmd.RunID)
+			if r.Stage.ID != tc.stage || r.EncounterStageID != stage.ID || r.Round != 1 || r.EncounterFloor != 1 {
+				t.Fatalf("unexpected coordinates: stage=%s floor=%d encounter=%s/%d", r.Stage.ID, r.Round, r.EncounterStageID, r.EncounterFloor)
+			}
+			if again, err := f.svc.Command(t.Context(), use); err != nil || !reflect.DeepEqual(again, receipt) {
+				t.Fatalf("tool receipt replay: %+v %v", again, err)
+			}
+			if got := heldItems(t, f, 0); len(got) != 0 || !reflect.DeepEqual(readStockRoom(t, f, cmd.RunID), r) {
+				t.Fatalf("tool or room changed unexpectedly after replay: held=%v", got)
+			}
+			if tc.delayed {
+				if !slices.Equal(r.Enemies, before.Enemies) || !r.LastActions[summoner.ID].Equal(before.LastActions[summoner.ID]) {
+					t.Fatalf("travel ran a response before cooldown ended: %v %v", r.Enemies, r.LastActions)
+				}
+				f.clock.add(3 * time.Second)
+				cmd.Version = r.Version
+				rng.draws = draws
+				r = accepted(t, f, combatCommand(cmd, "respond", "defend", "", ""))
+			}
+			if len(r.Enemies) != 3 || r.Enemies[0] != guard.ID || r.Enemies[2] != summoner.ID ||
+				!r.LastActions[summoner.ID].Equal(f.clock.Now()) || !r.LastActions[guard.ID].Equal(before.LastActions[guard.ID]) {
+				t.Fatalf("summoner did not respond and rotate after guard and summon: enemies=%v actions=%v", r.Enemies, r.LastActions)
+			}
+			a := r.Actor(r.Enemies[1])
+			if a == nil {
+				t.Fatalf("summoned actor %s is missing", r.Enemies[1])
+			}
+			if a.EncounterIdentity != want.EncounterIdentity || a.NPCLoadout == nil || a.NPCLoadout.Source != want.NPCLoadout.Source || a.TeamID != summoner.TeamID {
+				t.Fatalf("wanted %s on %s, got identity=%s team=%s loadout=%+v", tc.summon, summoner.TeamID, a.EncounterIdentity, a.TeamID, a.NPCLoadout)
+			}
+		})
+	}
+}
+
 func TestCombatTravelSQL150GeneratedAndOldResponse(t *testing.T) {
 	for _, ready := range []bool{false, true} {
 		t.Run(map[bool]string{false: "generated", true: "old-response"}[ready], func(t *testing.T) {

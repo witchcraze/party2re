@@ -402,7 +402,6 @@ func TestRunCombatStage25SummonAndJob407ShareStageReload(t *testing.T) {
 		for _, id := range r.Stage.Ordinary.MonsterIDs {
 			r.EncounterPool = append(r.EncounterPool, payload(id, id))
 		}
-		r.AppearancePositions = append([]int(nil), r.Stage.Ordinary.Appears...)
 		a := runActorByID(r, f.actors[0].ID)
 		a.CMPCharge, a.CMPNeedCharge = 0, 9
 		a.HeldToolID = new("item-078")
