@@ -56,188 +56,62 @@ func ParseDoppelMark(s string) (int, error) {
 
 // StartDoppel initializes a Doppelganger round (party2/lib/casino_doppel.cgi:58-80).
 func (s *Service) StartDoppel(ctx context.Context, roomID string, leaderID string) (*RoomDetail, error) {
-	if leaderID == "" {
-		return nil, ErrInvalidCharacterID
-	}
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
-
-	var detail *RoomDetail
-	err := s.withRoomMutationLock(ctx, roomID, leaderID, func(lockedCtx context.Context) error {
-		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
-			room, err := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
-			if err != nil {
-				return err
-			}
-			if room.LeaderCharacterID != leaderID {
-				return ErrNotLeader
-			}
-			if room.Round > 0 {
-				return ErrGameInProgress
-			}
-
-			members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
-			if err != nil {
-				return err
-			}
-
-			var participants []RoomMember
-			for _, m := range members {
-				if !m.IsSpectator {
-					participants = append(participants, m)
-				}
-			}
-
-			if len(participants) < MinPartyCount {
-				return ErrNotEnoughPlayers
-			}
-
-			now := time.Now().UTC()
-			for i := range members {
-				if members[i].IsSpectator {
-					continue
-				}
-				members[i].Card = -1
-				members[i].Action = ""
-				members[i].UpdatedAt = now
-				if members[i].CharacterID == leaderID {
-					members[i].LastActionAt = now
-				}
-			}
-
-			room.Round = 1
-			room.Status = RoomStatusInProgress
-			// Legacy stores the starting participant count in $now_bet for mark bounds (casino_doppel.cgi:76).
-			room.CurrentBet = int64(len(participants))
-			room.MaxBet = room.Rate
-			room.Pot = 0
-			room.WinnerCharacterID = nil
-			room.UpdatedAt = now
-
-			return s.roomRepo.UpdateRoomDetail(txCtx, RoomDetail{Room: *room, Members: members})
-		})
-		if txErr != nil {
-			return txErr
-		}
-		var err error
-		detail, err = s.getRoomDetail(lockedCtx, roomID, leaderID)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return detail, nil
+	return s.startCardGame(ctx, roomID, leaderID, false)
 }
 
 // PlayDoppelAction handles a participant's mark selection, coin deduction, and showdown evaluation (party2/lib/casino_doppel.cgi:41-146).
 // Transaction: RunInTx for SQL, with a separate staged Valkey publication boundary.
 // Locks: room coordination, atomic account mutations, then winner characters (rank 2).
 func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, characterID string, markIndex int) (*RoomDetail, error) {
-	if characterID == "" {
-		return nil, ErrInvalidCharacterID
-	}
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
-
-	var detail *RoomDetail
-	var readErr error
-	var secondarySyncErr error
-
-	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
-		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
-			room, err := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
-			if err != nil {
-				return err
-			}
-			if room.Round <= 0 || room.Status != RoomStatusInProgress {
-				return ErrGameNotInRound
-			}
-
-			member, err := s.roomRepo.GetMemberForUpdate(txCtx, roomID, characterID)
-			if err != nil {
-				return err
-			}
-			if member.IsSpectator {
-				return ErrSpectatorCannot
-			}
-			// A mid-game entrant (待機中) gets no marks (casino_doppel.cgi:11-12,41-42).
-			if member.Action == "待機中" {
-				return ErrAlreadyActed
-			}
-
-			members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
-			if err != nil {
-				return err
-			}
-
-			// Available marks: 0..min(now_bet, 7); now_bet is fixed in CurrentBet at kaishi
-			// (party2/lib/casino_doppel.cgi:13-17, 76), so mid-game joins/leaves keep it unchanged.
-			maxAllowed := int(room.CurrentBet)
-			if maxAllowed > len(AuthenticDoppelMarks)-1 {
-				maxAllowed = len(AuthenticDoppelMarks) - 1
-			}
-			if markIndex < 0 || markIndex > maxAllowed {
-				return ErrInvalidDoppelMarkIndex
-			}
-
-			// Deduct bet if this is the first selection for this player in this round
-			if member.Card < 0 {
-				if _, err := s.repo.DebitCardBet(txCtx, characterID, room.Rate); err != nil {
-					return err
-				}
-				room.Pot += room.Rate
-			}
-
-			now := time.Now().UTC()
-			member.Card = markIndex
-			member.Action = string(AuthenticDoppelMarks[markIndex])
-			member.UpdatedAt = now
-			member.LastActionAt = now
-			leaderCard := -1
-			for i := range members {
-				if members[i].CharacterID == characterID {
-					members[i] = *member
-				}
-				if members[i].CharacterID == room.LeaderCharacterID {
-					leaderCard = members[i].Card
-				}
-			}
-
-			if err := s.evaluateDoppelRound(txCtx, room, &members, leaderCard, now, s.incrementCasinoWins); err != nil {
-				return err
-			}
-
-			room.UpdatedAt = now
-			if err := s.roomRepo.UpdateRoomDetail(txCtx, RoomDetail{Room: *room, Members: members}); err != nil {
-				if errors.Is(err, ErrSecondarySync) {
-					secondarySyncErr = err
-				} else {
-					return err
-				}
-			}
-			return nil
-		})
-		if txErr != nil {
-			return txErr
+	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
+		// A mid-game entrant (待機中) gets no marks (casino_doppel.cgi:11-12,41-42).
+		if member.Action == "待機中" {
+			return nil, time.Time{}, ErrAlreadyActed
 		}
-		if secondarySyncErr != nil {
-			return secondarySyncErr
+
+		members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
+		if err != nil {
+			return nil, time.Time{}, err
 		}
-		detail, readErr = s.getRoomDetail(lockedCtx, roomID, characterID)
-		return nil
+
+		// Available marks: 0..min(now_bet, 7); now_bet is fixed in CurrentBet at kaishi
+		// (party2/lib/casino_doppel.cgi:13-17, 76), so mid-game joins/leaves keep it unchanged.
+		maxAllowed := int(room.CurrentBet)
+		if maxAllowed > len(AuthenticDoppelMarks)-1 {
+			maxAllowed = len(AuthenticDoppelMarks) - 1
+		}
+		if markIndex < 0 || markIndex > maxAllowed {
+			return nil, time.Time{}, ErrInvalidDoppelMarkIndex
+		}
+
+		// Deduct bet if this is the first selection for this player in this round
+		if member.Card < 0 {
+			if _, err := s.repo.DebitCardBet(txCtx, characterID, room.Rate); err != nil {
+				return nil, time.Time{}, err
+			}
+			room.Pot += room.Rate
+		}
+
+		now := time.Now().UTC()
+		member.Card = markIndex
+		member.Action = string(AuthenticDoppelMarks[markIndex])
+		member.UpdatedAt = now
+		member.LastActionAt = now
+		leaderCard := -1
+		for i := range members {
+			if members[i].CharacterID == characterID {
+				members[i] = *member
+			}
+			if members[i].CharacterID == room.LeaderCharacterID {
+				leaderCard = members[i].Card
+			}
+		}
+
+		if err := s.evaluateDoppelRound(txCtx, room, &members, leaderCard, now, s.incrementCasinoWins); err != nil {
+			return nil, time.Time{}, err
+		}
+		return members, now, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	if readErr != nil {
-		return nil, readErr
-	}
-
-	return detail, nil
 }
 
 // evaluateDoppelRound mirrors next_round, is_all_select, and battle (party2/lib/casino_doppel.cgi:85-146).
