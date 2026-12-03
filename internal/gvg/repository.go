@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"maps"
 	"sort"
 	"strconv"
 	"sync"
@@ -101,6 +102,7 @@ func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room GvGRoom, members
 	copy(membersCopy, members)
 
 	roomCopy := room
+	roomCopy.GuildColors = maps.Clone(room.GuildColors)
 	if room.GuildScores != nil {
 		roomCopy.GuildScores = make(map[string]int, len(room.GuildScores))
 		for k, v := range room.GuildScores {
@@ -127,6 +129,7 @@ func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail
 	copy(membersCopy, detail.Members)
 
 	roomCopy := detail.Room
+	roomCopy.GuildColors = maps.Clone(detail.Room.GuildColors)
 	if detail.Room.GuildScores != nil {
 		roomCopy.GuildScores = make(map[string]int, len(detail.Room.GuildScores))
 		for k, v := range detail.Room.GuildScores {
@@ -226,7 +229,8 @@ type ValkeyRoomRepository struct {
 
 type storedRoomDetail struct {
 	RoomDetail
-	PasswordHash string `json:"password_hash,omitempty"`
+	PasswordHash string                `json:"password_hash,omitempty"`
+	GuildColors  map[string]MatchGuild `json:"guild_colors,omitempty"`
 }
 
 // NewValkeyRoomRepository creates a new Valkey-backed room repository.
@@ -249,6 +253,7 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room GvGRoom, membe
 	data, err := json.Marshal(storedRoomDetail{
 		RoomDetail:   RoomDetail{Room: room, Members: members},
 		PasswordHash: room.PasswordHash,
+		GuildColors:  room.GuildColors,
 	})
 	if err != nil {
 		return err
@@ -286,7 +291,7 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, id string) (RoomDeta
 	if err := json.Unmarshal([]byte(str), &detail); err != nil {
 		return RoomDetail{}, err
 	}
-	detail.Room.PasswordHash = detail.PasswordHash
+	detail.Room.PasswordHash, detail.Room.GuildColors = detail.PasswordHash, detail.GuildColors
 	return detail.RoomDetail, nil
 }
 

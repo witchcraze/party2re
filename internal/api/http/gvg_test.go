@@ -206,19 +206,20 @@ func TestGvGEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("POST /characters/{id}/gvg/rooms - invalid room name bad request", func(t *testing.T) {
-		stubGvG.createRoomFn = func(_ context.Context, _ string, _ gvg.CreateRoomRequest) (gvg.RoomDetail, error) {
-			return gvg.RoomDetail{}, gvg.ErrInvalidRoomName
-		}
+	t.Run("POST /characters/{id}/gvg/rooms - invalid room name or speed bad request", func(t *testing.T) {
 		defer func() { stubGvG.createRoomFn = nil }()
+		for _, invalid := range []error{gvg.ErrInvalidRoomName, gvg.ErrInvalidSpeed} {
+			stubGvG.createRoomFn = func(_ context.Context, _ string, _ gvg.CreateRoomRequest) (gvg.RoomDetail, error) {
+				return gvg.RoomDetail{}, invalid
+			}
+			req := jsonRequest(t, http.MethodPost, "/characters/c1/gvg/rooms", `{"name":"bad room"}`)
+			req.Header.Set("Authorization", "Bearer valid-token")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
 
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/gvg/rooms", `{"name":"bad room"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400 BadRequest, got %d: %s", rec.Code, rec.Body.String())
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("%v: expected 400 BadRequest, got %d: %s", invalid, rec.Code, rec.Body.String())
+			}
 		}
 	})
 

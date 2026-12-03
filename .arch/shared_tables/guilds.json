@@ -48,6 +48,13 @@
       "lock_mode": "SELECT FOR UPDATE",
       "lock_order": 7,
       "purpose": "Lock affected guilds in ascending ID order after the room claim and before standing creation; award spendable GP through GuildRepository.AddPoints"
+    },
+    {
+      "module": "gvg",
+      "caller_method": "internal/database/gvg_award_repository.go#GvGRepository.AwardGuilds",
+      "lock_mode": "SELECT FOR UPDATE",
+      "lock_order": 7,
+      "purpose": "Inside the GvG run command transaction, lock each awarded guild in ascending ID order, skip a disbanded guild and add spendable GP through GuildRepository.AddPoints before the winner's medal standing (tier 8)"
     }
   ]
 }

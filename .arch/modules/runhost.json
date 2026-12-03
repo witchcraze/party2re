@@ -108,7 +108,7 @@
           "table": "character_item_collection (Settler) / room history (Room.Record) / room records (Effects.Settled) / run_recipients / run_enrollments / run_receipts",
           "tier": 8,
           "mode": "INSERT / UPDATE / conditional ownership release",
-          "note": "The Settler registers held hand items after a chest tool enters the empty hand; room records run after the Settler; recipient history, disposition and immutable command result commit with state and assets."
+          "note": "The Settler registers held hand items after a chest tool enters the empty hand; room records (Effects.Settled, e.g. GvG guild GP at tier 7) run after the Settler and before the retained-earnings claim; recipient history, disposition and immutable command result commit with state and assets."
         }
       ],
       "note": "One bounded SQL transaction via WithRunForUpdate. Room actions (Room.Act) and treasure inspection reach the action tail; explicit operations run the host executor (player step and at most one NPC response) with the room library's CombatRoom seams. Members a room NPC banished (SystemRoom.Banish) leave after the Settler with a dejon disposition that releases their enrollment. No automatic combat fallback. Cleanup recovery projects a stored absolute timer deadline before releasing pending ownership."

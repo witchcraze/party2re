@@ -40,6 +40,7 @@ var (
 	ErrNotRoomLeader             = errors.New("only room leader can perform this action")
 	ErrInvalidMaxMembers         = errors.New("max members must be between 2 and 8")
 	ErrInvalidTargetWins         = errors.New("target wins must be between 1 and 3")
+	ErrInvalidSpeed              = errors.New("speed must be 3, 18 or 25")
 	ErrInvalidPassword           = errors.New("invalid gvg room password")
 	ErrNeedJoinNotMet            = errors.New("character does not meet room join condition")
 	ErrCharacterUnconscious      = errors.New("character is unconscious (HP <= 0)")
@@ -110,23 +111,25 @@ func (s *GvGStanding) PromoteMedals() {
 
 // GvGRoom represents a real-time multiplayer guild battle room (quest.cgi:type=5, vs_guild.cgi).
 type GvGRoom struct {
-	ID                string         `json:"id"`
-	Name              string         `json:"name"`
-	LeaderCharacterID string         `json:"leader_character_id"`
-	LeaderName        string         `json:"leader_name"`
-	Speed             int            `json:"speed"`
-	Stage             int            `json:"stage"`
-	MaxMembers        int            `json:"max_members"`
-	TargetWins        int            `json:"target_wins"`
-	PrizePool         int            `json:"prize_pool"` // GP accumulated in room
-	PasswordHash      string         `json:"-"`
-	NeedJoin          string         `json:"need_join,omitempty"`
-	Status            string         `json:"status"`
-	Round             int            `json:"round"`
-	GuildScores       map[string]int `json:"guild_scores"` // Keyed by guild ID
-	WinnerGuildID     string         `json:"winner_guild_id,omitempty"`
-	CreatedAt         time.Time      `json:"created_at"`
-	UpdatedAt         time.Time      `json:"updated_at"`
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	LeaderCharacterID string `json:"leader_character_id"`
+	LeaderName        string `json:"leader_name"`
+	Speed             int    `json:"speed"`
+	Stage             int    `json:"stage"`
+	MaxMembers        int    `json:"max_members"`
+	TargetWins        int    `json:"target_wins"`
+	PrizePool         int    `json:"prize_pool"` // GP accumulated in room
+	PasswordHash      string `json:"-"`
+	// GuildColors is guild.cgi: each create and join records its color's guild, and leaving keeps it.
+	GuildColors   map[string]MatchGuild `json:"-"`
+	NeedJoin      string                `json:"need_join,omitempty"`
+	Status        string                `json:"status"`
+	Round         int                   `json:"round"`
+	GuildScores   map[string]int        `json:"guild_scores"` // Keyed by guild ID
+	WinnerGuildID string                `json:"winner_guild_id,omitempty"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
 }
 
 // GvGMember represents a participant in a guild battle room.

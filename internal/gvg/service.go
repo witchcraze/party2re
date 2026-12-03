@@ -1,6 +1,7 @@
 package gvg
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -123,6 +124,8 @@ type Service struct {
 	exitClaims         ExitClaimRepository
 	postExitHook       PostExitHook
 	entryCheck         func(context.Context, string) error
+	// handoff is the run host's waiting-admission boundary for roster writes.
+	handoff func(context.Context, string, func(context.Context) error) error
 }
 
 // SetPostExitHook configures the post-exit hook after service construction.
@@ -235,9 +238,9 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		return RoomDetail{}, ErrInvalidTargetWins
 	}
 
-	speed := req.Speed
-	if speed <= 0 {
-		speed = DefaultSpeed
+	speed := cmp.Or(req.Speed, DefaultSpeed)
+	if speed != 3 && speed != 18 && speed != 25 {
+		return RoomDetail{}, ErrInvalidSpeed // quest.cgi:551
 	}
 
 	req.NeedJoin = validation.StripLegacyText(req.NeedJoin)
@@ -267,6 +270,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		Status:            StatusRecruiting,
 		Round:             0,
 		GuildScores:       make(map[string]int),
+		GuildColors:       map[string]MatchGuild{g.Color: {ID: g.ID, Name: g.Name}},
 		CreatedAt:         now,
 		UpdatedAt:         now,
 	}
@@ -320,87 +324,93 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 	}
 
 	var result RoomDetail
-	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
-		char, g, err := s.roomApplicant(lockedCtx, charID)
-		if err != nil {
-			return err
-		}
-
-		detail, err := s.repo.GetRoom(lockedCtx, roomID)
-		if err != nil {
-			return err
-		}
-
-		if detail.Room.Status != StatusRecruiting {
-			return ErrRoomNotRecruiting
-		}
-		if err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
-			return err
-		}
-		if len(detail.Members) == 0 {
-			return ErrRoomNotFound
-		}
-		if len(detail.Members) >= detail.Room.MaxMembers {
-			return ErrRoomFull
-		}
-		if !passwordMatches(detail.Room.PasswordHash, password) {
-			return ErrInvalidPassword
-		}
-		if corecharacter.ValidateNeedJoin(detail.Room.NeedJoin, char) != nil {
-			return ErrNeedJoinNotMet
-		}
-
-		guildMembers := 0
-		for _, m := range detail.Members {
-			if m.CharacterID == charID {
-				return ErrAlreadyInRoom
+	err := s.withRoomLock(ctx, roomID, func(ctx context.Context) error {
+		return s.withWaitingLobby(ctx, roomID, func(lockedCtx context.Context) error {
+			char, g, err := s.roomApplicant(lockedCtx, charID)
+			if err != nil {
+				return err
 			}
-			if m.GuildID == g.ID {
-				guildMembers++
+
+			detail, err := s.repo.GetRoom(lockedCtx, roomID)
+			if err != nil {
+				return err
 			}
-		}
-		if guildMembers >= MaxGuildMembers {
-			return ErrGuildMemberLimitExceeded
-		}
 
-		now := time.Now().UTC()
-		maxHP, maxMP, err := s.battleMaxima(lockedCtx, char)
-		if err != nil {
-			return err
-		}
-		memberMP := max(0, char.Stats.MP)
-		newMember := GvGMember{
-			RoomID:        roomID,
-			CharacterID:   char.ID,
-			JoinID:        id.New(),
-			CharacterName: char.Name,
-			JobID:         char.JobID,
-			Level:         char.Level,
-			HP:            char.Stats.HP,
-			MaxHP:         maxHP,
-			MP:            &memberMP,
-			MaxMP:         maxMP,
-			GuildID:       g.ID,
-			GuildName:     g.Name,
-			GuildColor:    g.Color,
-			IsLeader:      false,
-			JoinedAt:      now,
-		}
+			if detail.Room.Status != StatusRecruiting {
+				return ErrRoomNotRecruiting
+			}
+			if err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
+				return err
+			}
+			if len(detail.Members) == 0 {
+				return ErrRoomNotFound
+			}
+			if len(detail.Members) >= detail.Room.MaxMembers {
+				return ErrRoomFull
+			}
+			if !passwordMatches(detail.Room.PasswordHash, password) {
+				return ErrInvalidPassword
+			}
+			if corecharacter.ValidateNeedJoin(detail.Room.NeedJoin, char) != nil {
+				return ErrNeedJoinNotMet
+			}
 
-		detail.Members = append(detail.Members, newMember)
-		detail.Room.PrizePool += JoinPrizeGP // Joiner adds 1 GP
-		detail.Room.UpdatedAt = now
+			guildMembers := 0
+			for _, m := range detail.Members {
+				if m.CharacterID == charID {
+					return ErrAlreadyInRoom
+				}
+				if m.GuildID == g.ID {
+					guildMembers++
+				}
+			}
+			if guildMembers >= MaxGuildMembers {
+				return ErrGuildMemberLimitExceeded
+			}
 
-		if err := s.repo.SaveRoom(lockedCtx, detail.Room, detail.Members); err != nil {
-			return fmt.Errorf("save gvg room on join: %w", err)
-		}
-		if err := s.repo.SetCharacterRoom(lockedCtx, char.ID, roomID); err != nil {
-			return fmt.Errorf("set character room on join: %w", err)
-		}
+			now := time.Now().UTC()
+			maxHP, maxMP, err := s.battleMaxima(lockedCtx, char)
+			if err != nil {
+				return err
+			}
+			memberMP := max(0, char.Stats.MP)
+			newMember := GvGMember{
+				RoomID:        roomID,
+				CharacterID:   char.ID,
+				JoinID:        id.New(),
+				CharacterName: char.Name,
+				JobID:         char.JobID,
+				Level:         char.Level,
+				HP:            char.Stats.HP,
+				MaxHP:         maxHP,
+				MP:            &memberMP,
+				MaxMP:         maxMP,
+				GuildID:       g.ID,
+				GuildName:     g.Name,
+				GuildColor:    g.Color,
+				IsLeader:      false,
+				JoinedAt:      now,
+			}
 
-		result = detail
-		return nil
+			detail.Members = append(detail.Members, newMember)
+			detail.Room.recordGuild(g)
+			detail.Room.PrizePool += JoinPrizeGP // Joiner adds 1 GP
+			detail.Room.UpdatedAt = now
+
+			if err := s.repo.SaveRoom(lockedCtx, detail.Room, detail.Members); err != nil {
+				return fmt.Errorf("save gvg room on join: %w", err)
+			}
+			if err := s.repo.SetCharacterRoom(lockedCtx, char.ID, roomID); err != nil {
+				return fmt.Errorf("set character room on join: %w", err)
+			}
+
+			result = detail
+			return nil
+		})
 	})
+	if errors.Is(err, errHandedOff) {
+		return RoomDetail{}, ErrRoomNotRecruiting
+	}
 	return result, err
 }
 

@@ -12,8 +12,11 @@ import (
 
 // LeaveRoom exits a GvG room (@にげる, _battle.cgi:1184-1247,1330-1375) across all phases,
 // transferring leadership to the first remaining member and disbanding only when empty.
-// SQL exit side-effects commit in applyExitSideEffects independently of Valkey room publication and mapping cleanup.
-// The result carries the standing Tavern delivery settled by this call; recovery replays carry none.
+// SQL exit side-effects commit under the run host's handoff boundary, so a committed
+// first かいし never also settles a lobby exit; Valkey room publication and mapping
+// cleanup follow the commit under the same boundary, so a handoff committed
+// meanwhile is not republished. The result carries the standing Tavern delivery settled
+// by this call; recovery replays carry none.
 func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (LeaveResult, error) {
 	roomID = strings.TrimSpace(roomID)
 	if roomID == "" {
@@ -21,34 +24,57 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 	}
 	var result LeaveResult
 	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
-		detail, err := s.repo.GetRoom(lockedCtx, roomID)
-		if err != nil {
+		var detail RoomDetail
+		var departing GvGMember
+		// absent is returned after the commit, which keeps recovered departures' effects.
+		var absent error
+		err := s.withWaitingLobby(lockedCtx, roomID, func(txCtx context.Context) error {
+			var err error
+			detail, err = s.repo.GetRoom(txCtx, roomID)
 			if errors.Is(err, ErrRoomNotFound) {
-				return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, ErrRoomNotFound)
+				absent = err
+				return nil
 			}
+			if err != nil {
+				return err
+			}
+			detail, err = s.recoverPendingRoundTransition(txCtx, roomID, detail)
+			if err != nil {
+				return err
+			}
+			// The caller's exit uses the same claim transaction so it can return a newly settled delivery.
+			if err := s.recoverCommittedDepartures(txCtx, &detail, charID); err != nil {
+				return err
+			}
+			var found bool
+			if departing, found = findMember(detail.Members, charID); !found {
+				absent = ErrCharacterNotInRoom
+				return nil
+			}
+			result.Delivery, err = s.applyExitSideEffects(txCtx, roomID, charID, detail.Room.Round, departing)
+			return err
+		})
+		switch {
+		case err == nil && absent != nil:
+			return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, absent)
+		case errors.Is(err, errHandedOff):
+			// The member left with the match; only its stale mapping remains here.
+			if err := s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, nil); err != nil {
+				return err
+			}
+			return ErrRoomNotFound
+		case err != nil:
 			return err
 		}
-		detail, err = s.recoverPendingRoundTransition(lockedCtx, roomID, detail)
-		if err != nil {
-			return err
+		// Publication takes the boundary again: a handoff committed since this
+		// exit's commit, after a lapsed room lease, is never republished.
+		err = s.withWaitingLobby(lockedCtx, roomID, func(ctx context.Context) error {
+			return s.publishDeparture(ctx, &detail, departing)
+		})
+		if errors.Is(err, errHandedOff) {
+			return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, nil)
 		}
-		// The caller's exit uses the same claim transaction so it can return a newly settled delivery.
-		if err := s.recoverCommittedDepartures(lockedCtx, &detail, charID); err != nil {
-			return err
-		}
-
-		departing, found := findMember(detail.Members, charID)
-		if !found {
-			return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, ErrCharacterNotInRoom)
-		}
-
-		delivery, err := s.applyExitSideEffects(lockedCtx, roomID, charID, detail.Room.Round, departing)
-		if err != nil {
-			return err
-		}
-		result.Delivery = delivery
-
-		return s.publishDeparture(lockedCtx, &detail, departing)
+		return err
 	})
 	if err != nil {
 		return LeaveResult{}, err

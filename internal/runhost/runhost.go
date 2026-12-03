@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -104,6 +105,8 @@ type Admission struct {
 	Password        string `json:"-"`
 	// ChallengeRecord distinguishes a saved zero from lobbies created before record capture.
 	ChallengeRecord *int `json:"challenge_record,omitempty"`
+	// Lobby carries a room library's own lobby facts, which its Open adopts.
+	Lobby json.RawMessage `json:"lobby,omitempty"`
 }
 
 type Earnings struct {
@@ -329,7 +332,9 @@ type Effects struct {
 	UnsealDemonKing bool
 	Defeats         []battle.ExplicitDefeat
 	Inspections     []Inspection
-	// Settled writes the room's own records after settlement (Rank 8).
+	// Settled writes the room's own records after the settler and before the
+	// retained-earnings claim (Rank 8), so a guild write (Rank 7) follows no
+	// Rank 8 lock: room actions settle no tames.
 	Settled func(context.Context) error
 	// Committed runs once after this command's own commit, never on replay
 	// or an unconfirmed commit (best-effort side effects outside SQL).

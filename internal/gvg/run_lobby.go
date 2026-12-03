@@ -1,0 +1,165 @@
+package gvg
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strconv"
+
+	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/runhost"
+)
+
+// errHandedOff reports a round-0 roster write that found the first かいし committed.
+var errHandedOff = errors.New("gvg room was handed to the run host")
+
+// lobbyFacts are the room counters the first かいし freezes into the admission.
+type lobbyFacts struct {
+	TargetWins int                   `json:"target_wins"`
+	Pool       int                   `json:"pool"`
+	Colors     map[string]string     `json:"colors"`
+	Guilds     map[string]MatchGuild `json:"guilds"`
+}
+
+// matchLobby is the run host's lobby port over the round-0 GvG room.
+type matchLobby struct{ s *RunService }
+
+// WithRoster is the first かいし (vs_guild.cgi:46–58). Under the room lock and
+// the run host's waiting-admission transaction it reconciles committed
+// departures, checks the room and starts enrollment. The pool is a counter,
+// not escrow, so the admission carries it and no asset moves.
+// Transaction: WithWaitingLobby. Lock Order: runs(0) -> gvg_exit_claims(0) -> characters(2).
+func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start func(context.Context, runhost.Admission) error) error {
+	lobby := l.s.cfg.Lobby
+	return lobby.withRoomLock(ctx, roomID, func(ctx context.Context) error {
+		err := lobby.withWaitingLobby(ctx, roomID, func(ctx context.Context) error {
+			detail, err := lobby.repo.GetRoom(ctx, roomID)
+			if err != nil {
+				return err
+			}
+			if detail.Room.Status != StatusRecruiting || detail.Room.Round > 0 {
+				return ErrMatchAlreadyStarted
+			}
+			if err := lobby.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
+				return err
+			}
+			if err := checkFirstKaishi(detail, actor); err != nil {
+				return err
+			}
+			a, err := handoffAdmission(detail, actor)
+			if err != nil {
+				return err
+			}
+			return start(ctx, a)
+		})
+		if errors.Is(err, errHandedOff) {
+			return ErrMatchAlreadyStarted
+		}
+		return err
+	})
+}
+
+// checkFirstKaishi applies the first かいし's checks in legacy order: two
+// colors, then the leader. Joining sets every color (vs_guild.cgi:46–58).
+func checkFirstKaishi(d RoomDetail, actor string) error {
+	if _, ok := findMember(d.Members, actor); !ok {
+		return ErrCharacterNotInRoom
+	}
+	colors := map[string]bool{}
+	for _, m := range d.Members {
+		colors[m.GuildColor] = true
+	}
+	if len(colors) <= 1 {
+		return ErrNeedAtLeastTwoGuilds
+	}
+	if d.Room.LeaderCharacterID != actor {
+		return ErrNotRoomLeader
+	}
+	return nil
+}
+
+// recordGuild appends the joiner's guild to guild.cgi (quest.cgi:870–874,1081–1095).
+// A later record of a color wins, even one whose member has since left, so a
+// color reused by another guild can pay that guild (vs_guild.cgi:157–167).
+func (r *GvGRoom) recordGuild(g guild.Guild) {
+	if r.GuildColors == nil {
+		r.GuildColors = map[string]MatchGuild{}
+	}
+	r.GuildColors[g.Color] = MatchGuild{ID: g.ID, Name: g.Name}
+}
+
+// handoffAdmission freezes the room: the actor first, then members in room
+// order, with the room's guild.cgi.
+func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
+	facts := lobbyFacts{TargetWins: d.Room.TargetWins, Pool: d.Room.PrizePool, Colors: map[string]string{}, Guilds: d.Room.GuildColors}
+	ids := []string{actor}
+	for _, m := range d.Members {
+		if m.CharacterID != actor {
+			ids = append(ids, m.CharacterID)
+		}
+		facts.Colors[m.CharacterID] = m.GuildColor
+	}
+	raw, err := json.Marshal(facts)
+	if err != nil {
+		return runhost.Admission{}, err
+	}
+	return runhost.Admission{
+		Generation: "party:" + d.Room.ID, PartyID: d.Room.ID, ActorID: actor, CharacterIDs: ids,
+		StageID: strconv.Itoa(d.Room.Stage), Speed: d.Room.Speed, Name: d.Room.Name, Lobby: raw,
+	}, nil
+}
+
+// CleanupLobby publishes the committed handoff: the room, then its members' mappings.
+func (l matchLobby) CleanupLobby(ctx context.Context, a runhost.Admission) error {
+	lobby := l.s.cfg.Lobby
+	return lobby.withRoomLock(ctx, a.PartyID, func(ctx context.Context) error {
+		return lobby.removeHandedOffRoom(ctx, a.PartyID, a.CharacterIDs)
+	})
+}
+
+// CheckSoloAdmission rejects solo runs: a match always comes from a lobby.
+func (matchLobby) CheckSoloAdmission(context.Context, string) error { return runhost.ErrForbidden }
+
+// withWaitingLobby serializes a round-0 roster write with the one-way SQL
+// handoff, even when the Valkey room lease expires. A committed first かいし
+// is published instead and reported as errHandedOff.
+func (s *Service) withWaitingLobby(ctx context.Context, roomID string, fn func(context.Context) error) error {
+	if s.handoff == nil {
+		return fn(ctx)
+	}
+	ran := false
+	err := s.handoff(ctx, roomID, func(ctx context.Context) error {
+		ran = true
+		return fn(ctx)
+	})
+	if ran || !errors.Is(err, runhost.ErrBusy) {
+		return err
+	}
+	if err := s.removeHandedOffRoom(ctx, roomID, nil); err != nil {
+		return err
+	}
+	return errHandedOff
+}
+
+// removeHandedOffRoom deletes a handed-off room, then the mappings of its
+// members and of ids that still name it.
+func (s *Service) removeHandedOffRoom(ctx context.Context, roomID string, ids []string) error {
+	d, err := s.repo.GetRoom(ctx, roomID)
+	if err != nil && !errors.Is(err, ErrRoomNotFound) {
+		return err
+	}
+	if err == nil {
+		for _, m := range d.Members {
+			ids = append(ids, m.CharacterID)
+		}
+		if err := s.repo.DeleteRoom(ctx, roomID); err != nil {
+			return err
+		}
+	}
+	for _, id := range ids {
+		if err := s.repo.DeleteCharacterRoom(ctx, id, roomID); err != nil {
+			return err
+		}
+	}
+	return nil
+}

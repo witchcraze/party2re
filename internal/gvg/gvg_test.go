@@ -417,6 +417,14 @@ func TestCreateRoom(t *testing.T) {
 		}
 	})
 
+	t.Run("rejects speeds other than 3, 18 and 25 (quest.cgi:551)", func(t *testing.T) {
+		for _, speed := range []int{-1, 7, 12} {
+			if _, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "Speedy", Speed: speed}); !errors.Is(err, gvg.ErrInvalidSpeed) {
+				t.Errorf("CreateRoom(speed %d) = %v, want ErrInvalidSpeed", speed, err)
+			}
+		}
+	})
+
 	t.Run("normalizes valid room name with NFC", func(t *testing.T) {
 		charRepo.characters["c_nfc"] = createTestCharacter("c_nfc", "NFCLdr", 100, 0)
 		guildRepo.charGuilds["c_nfc"] = "g1"
@@ -439,8 +447,8 @@ func TestCreateRoom(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if detail.Room.PrizePool != 2 {
-			t.Errorf("expected initial prize pool 2 GP, got %d", detail.Room.PrizePool)
+		if detail.Room.PrizePool != 2 || detail.Room.Speed != gvg.DefaultSpeed {
+			t.Errorf("expected initial prize pool 2 GP and the default speed, got %d / %d", detail.Room.PrizePool, detail.Room.Speed)
 		}
 		if detail.Room.Status != gvg.StatusRecruiting {
 			t.Errorf("expected status recruiting, got %s", detail.Room.Status)
