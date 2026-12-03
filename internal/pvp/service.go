@@ -1,6 +1,7 @@
 package pvp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -197,8 +198,9 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	if req.TargetWins < MinTargetWins || req.TargetWins > MaxTargetWins {
 		return RoomDetail{}, ErrInvalidTargetWins
 	}
-	if req.Speed == 0 {
-		req.Speed = DefaultSpeed
+	req.Speed = cmp.Or(req.Speed, DefaultSpeed)
+	if req.Speed != 3 && req.Speed != 18 && req.Speed != 25 {
+		return RoomDetail{}, ErrInvalidSpeed // quest.cgi:551
 	}
 	req.NeedJoin = validation.StripLegacyText(req.NeedJoin)
 	if corecharacter.ValidateNeedJoin(req.NeedJoin, char) != nil {

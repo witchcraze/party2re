@@ -1,7 +1,7 @@
 {
   "module": "gvg",
   "tier": 2,
-  "description": "Live guild battle rooms. SQL owns round rewards and per-join exit claims. The service reconciles committed departures under the Valkey room lock before selecting a roster or leader for a mutation.",
+  "description": "Guild battle rooms. The Valkey round-0 lobby reconciles committed departures under the room lock before selecting a roster or leader; its first かいし hands the match to the run host room library, whose commands write guild GP and medals. SQL owns per-join exit claims and the batch engine's round rewards.",
   "package": "internal/gvg",
   "dependencies": [
     {
@@ -33,6 +33,18 @@
       "target_module": "database",
       "relation_type": "contract_interface",
       "source_ref": "internal/gvg/service.go#TransactionProvider"
+    },
+    {
+      "name": "guild_rewards",
+      "target_module": "database",
+      "relation_type": "contract_interface",
+      "source_ref": "internal/gvg/run.go#GuildRewards"
+    },
+    {
+      "name": "run_host",
+      "target_module": "runhost",
+      "relation_type": "contract_interface",
+      "source_ref": "internal/runhost/runhost.go#Room"
     }
   ],
   "transaction_boundaries": [
@@ -77,6 +89,57 @@
           "tier": 2,
           "mode": "delegated via PostBattleSettler.ApplyPostBattleResult and postExitHook",
           "note": "Battle settlement reuses the ambient RunInTx transaction (tier 2 character -> tier 3 inventory/equipment -> conditional tier 5 depot); postExitHook (ResetFullness and ClaimDelivery, locking tier 2 character before tier 8 tavern_character_status) and MarkExitDeliveryDone commit before Valkey departure publication. The room-lock recovery reads matching claims without row locks and reuses this transaction only for unfinished legacy delivery."
+        }
+      ]
+    },
+    {
+      "method": "WithRoster",
+      "source_ref": "internal/gvg/run_lobby.go#matchLobby.WithRoster",
+      "transaction_type": "Delegated",
+      "lock_sequence": [
+        {
+          "table": "runs",
+          "tier": 0,
+          "mode": "SELECT ... FOR UPDATE (via WithWaitingLobby)",
+          "note": "Admission identity of the lobby room; rejects an already committed handoff. Lobby joins and exits take the same boundary, so a committed first かいし never also admits or settles a lobby member."
+        },
+        {
+          "table": "gvg_exit_claims",
+          "tier": 0,
+          "mode": "SELECT (recoverCommittedDepartures)",
+          "note": "Committed departures leave the roster before the checks read it."
+        },
+        {
+          "table": "characters",
+          "tier": 2,
+          "mode": "SELECT ... FOR UPDATE (ascending ID, run host enrollment)",
+          "note": "matchRoom.Open adopts the target wins, pool, colors and color-to-guild map frozen in the admission; no asset moves."
+        },
+        {
+          "table": "run_enrollments / run_receipts",
+          "tier": 8,
+          "mode": "INSERT",
+          "note": "Unique active enrollment and the enrollment receipt."
+        }
+      ],
+      "note": "Runs under the Valkey room lock inside the run host's waiting-admission transaction. Room and mapping deletion follow the commit through CleanupLobby or the next roster write."
+    },
+    {
+      "method": "AwardGuilds",
+      "source_ref": "internal/database/gvg_award_repository.go#GvGRepository.AwardGuilds",
+      "transaction_type": "Delegated",
+      "lock_sequence": [
+        {
+          "table": "guilds",
+          "tier": 7,
+          "mode": "SELECT ... FOR UPDATE (ascending guild ID)",
+          "note": "Runs from the room library's Effects.Settled after the run command's Settler and before its tier-8 retained-earnings claim; a missing guild is skipped."
+        },
+        {
+          "table": "gvg_standings",
+          "tier": 8,
+          "mode": "SELECT ... FOR UPDATE",
+          "note": "The winner's bronze medal with 5-for-1 promotion; no win, loss, draw or victory-point counter."
         }
       ]
     }

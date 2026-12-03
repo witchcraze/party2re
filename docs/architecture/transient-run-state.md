@@ -38,10 +38,10 @@ participation claims and timeout sleep obligations. A unique character claim rol
 competing admission in one transaction, `disbanded` rooms reject further
 transitions, and financial versions reject stale cached snapshots.
 
-Valkey publication runs after SQL commit. Admission (`CreateRoom`/`JoinRoom`)
-discovers unpublished or overdue rooms through the character's SQL claim, and
-subsequent room mutations retry pending publication under the room lock without
-repeating financial effects, combat, or activity extension. Live publication uses
+Valkey publication runs after SQL commit. Creating or joining a room discovers
+unpublished or overdue rooms through the character's SQL claim, and subsequent
+room mutations retry pending publication under the room lock without repeating
+financial effects or activity extension. Live publication uses
 the remaining activity TTL and never resurrects an expired room. When publication
 or recovery observes `now > last_activity_at + 1800s` on a non-disbanded room, it
 does not acknowledge that transition as live; instead it releases any
@@ -67,30 +67,38 @@ finish recovery. Retry after a new join/leave cycle is a new operation because
 the API carries no cross-cycle request ID. Multi-instance room-lease guarantees
 remain unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
-### GvG reward publication
+### GvG lobby publication
 
-SQL commits rewards and the latest round outcome together before publishing to
-Valkey. `gvg_match_transitions` retains the latest committed transition per
-room without automatic expiry. See the [transaction and lock boundaries](../../.arch/modules/gvg.json)
-and the [Valkey room index](valkey-keyspace.md#current-key-inventory).
+GvG keeps round-0 lobbies in Valkey. Before a room mutation selects members or
+checks leadership, it reconciles committed departures under the room lock
+against the live roster's exact join identities in `gvg_exit_claims`, publishing
+the removal, leader transfer and pre-start prize adjustment without settling the
+exit or delivering a meal twice. A read or publication failure aborts the
+mutation, and a missing or expired Valkey room stays gone. The reverse mapping
+blocks new admission until departure publication completes; cleanup deletes it
+only while it names the departed room, and character context offers `gvg_leave`
+as `recovery_pending` for a mapping whose roster entry or room is gone.
 
-Under the room lock, recover an unpublished round before using its roster for
-departure or a round retry. Before the next room mutation selects members or
-checks leadership, reconcile committed departures against the live roster's
-exact join identities in `gvg_exit_claims`. Publish the removal, leader transfer
-and any pre-start prize adjustment without settling the exit or delivering a
-meal twice. A read or publication failure aborts the requested mutation.
-[Round retries](#gvg-round-retry-identity-target) return the stored outcome while
-preserving later departures. A missing or expired Valkey room stays gone.
+The first `かいし` hands the match to the
+[run host](#run-host-durable-command-boundary-1325). The prize pool is a counter
+that no guild paid into, so unlike PvP no SQL lobby transition exists: the
+waiting-admission transaction freezes the target wins, pool, colors and
+color-to-guild map into the admission. Joins and lobby exits take the same
+boundary, so a committed handoff never also admits or settles a lobby member,
+even after the room lease expires; an exit commits its settlement before Valkey
+publication. Room and mapping deletion follow the commit, through the handoff's
+cleanup or the next roster write.
 
-The reverse mapping blocks new admission until departure publication completes.
-Cleanup deletes it only while it names the departed room. If Valkey has already
-removed the roster entry or room but the mapping remains, character context
-offers `gvg_leave` as `recovery_pending` to finish cleanup.
+Until [#2754](https://github.com/witchcraze/party2re/issues/2754) cuts over, the
+batch engine commits each round's rewards with its outcome in
+`gvg_match_transitions` before publishing, and recovers an unpublished round
+under the room lock before reusing its roster.
+[Round retries](#gvg-round-retry-identity-target) return the stored outcome
+while preserving later departures.
 
 ### Casino financial and departure publication
 
-Indian Poker, HighLow and Doppel actions hold the room lock while staging the complete room/member result inside the SQL transaction: required reads, wagers, payouts and wins run before one authoritative Valkey payload `SET` publishes the result, and SQL commits only after that `SET` succeeds. Failures before payload publication roll back SQL and leave the previous room snapshot unchanged. Post-payload synchronization updates `party2:casino:rooms:active` and matching `party2:casino:character:<character_id>` pointers across all members; failures return `SecondarySyncError` / `ErrSecondarySync` (HTTP 500) while letting SQL commit. Admission avoids overwriting a different live room mapping, renewal never resurrects absent mappings, and owned room-view reads resolve stale pointers once live roster admission is gone while unreadable or blank mappings error. Clients observe room and account state before acting rather than replaying unconfirmed commands: Indian Poker and HighLow reject duplicate turns, Doppel allows reselection before settlement without another wager, and settled rooms reject game actions. This game-action boundary handles confirmed failures without crash-proof cross-store settlement or automatic wager replay; unknown `SET` acknowledgements, SQL commit/finalization failures and lost game state still require separate settlement recovery.
+Indian Poker, HighLow and Doppel actions hold the room lock while staging the complete room/member result inside the SQL transaction: required reads, wagers, payouts and wins run before one authoritative Valkey payload `SET` publishes the result, and SQL commits only after that `SET` succeeds. Failures before payload publication roll back SQL and leave the previous room snapshot unchanged. Post-payload synchronization updates `party2:casino:rooms:active` and matching `party2:casino:character:<character_id>` pointers across all members; failures return HTTP 500 while letting SQL commit. Admission avoids overwriting a different live room mapping, renewal never resurrects absent mappings, and owned room-view reads resolve stale pointers once live roster admission is gone while unreadable or blank mappings error. Clients observe room and account state before acting rather than replaying unconfirmed commands: Indian Poker and HighLow reject duplicate turns, Doppel allows reselection before settlement without another wager, and settled rooms reject game actions. This game-action boundary handles confirmed failures without crash-proof cross-store settlement or automatic wager replay; unknown `SET` acknowledgements, SQL commit/finalization failures and lost game state still require separate settlement recovery.
 
 **Departure recovery** commits the full departure outcome and any fatigue or
 kick wait to SQL before publishing room and timer state. The latest receipt per
@@ -203,7 +211,7 @@ parity nor complete cross-store recovery.
 
 The user approved SQL authority and the idle-cleanup timing in #1325
 on 2026-10-11. The [run host](../../internal/runhost/runhost.go) owns enrolled
-runs for every room library; Party and PvP Valkey lobbies own waiting rosters. Legacy runs
+runs for every room library; Party, PvP and GvG Valkey lobbies own waiting rosters. Legacy runs
 every room mode on shared routines (the battle engine, treasure inspection and
 creation, enemy creation, exit and reset in `_battle.cgi`/`_npc_action.cgi`) and
 keys mode differences on `$m{lib}`. The host therefore owns the shared routines,
@@ -218,7 +226,8 @@ library whose round-0 lobby stays in Valkey. Its first `かいし` commits the
 lobby's `host` transition inside the run's waiting-admission transaction (runs,
 then `pvp_room_transitions`, then characters), moving the bet escrow into the
 run. Room deletion and claim release follow the commit, as in
-[PvP financial publication](#pvp-financial-publication). A room without an
+[PvP financial publication](#pvp-financial-publication). GvG hands off the same
+way without escrow ([GvG lobby publication](#gvg-lobby-publication)). A room without an
 encounter sets `Teams`, so each combat frame treats every other color as the
 enemy. Neither this service nor Candidate
 D's loss limitations certify combat effects whose ports remain whole-action gates.
@@ -266,14 +275,12 @@ Production cutover must preserve these checks rather than rely on menu eligibili
 ### One command, one bounded SQL transaction
 
 Commands verify the authenticated actor and immutable input against the retained
-receipt before requiring current membership/version. Under the run lock (Rank 0),
-recheck the receipt, then lock the complete affected character set in ascending
-ID order (Rank 2). Inventory/equipment, jobs, depots and secondary records follow
-ranks 3/4/5/8; adapters must not settle A through Rank 8 before acquiring B.
+receipt before requiring current membership/version. Under the run lock, a command
+rechecks the receipt and locks every affected character before any asset, in the
+[recorded lock order](../../.arch/modules/runhost.json); adapters must not settle
+one character through Rank 8 before locking the next.
 Player actions and NPC responses share the requester's economy transaction
-and one character update for wallet changes and action-tail growth. In a party,
-acquire all inventory locks in character ID order before the requester
-depot. The ambient transaction commits run state, assets, finalized recipient
+and one character update for wallet changes and action-tail growth. The ambient transaction commits run state, assets, finalized recipient
 earnings, chest delivery, history and the receipt together. The receipt keeps
 the command's presentation-neutral inspection facts, so a retry never redraws them. Rejected commands
 change none of them or their clocks. A stored-tool selection message can still

@@ -40,6 +40,7 @@ var (
 	ErrNotRoomLeader             = errors.New("only room leader can perform this action")
 	ErrInvalidMaxMembers         = errors.New("max members must be between 2 and 8")
 	ErrInvalidTargetWins         = errors.New("target wins must be between 1 and 3")
+	ErrInvalidSpeed              = errors.New("speed must be 3, 18 or 25")
 	ErrInvalidPassword           = errors.New("invalid gvg room password")
 	ErrNeedJoinNotMet            = errors.New("character does not meet room join condition")
 	ErrCharacterUnconscious      = errors.New("character is unconscious (HP <= 0)")

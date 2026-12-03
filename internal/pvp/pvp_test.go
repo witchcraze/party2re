@@ -139,6 +139,19 @@ func TestColosseum_CreateRoom(t *testing.T) {
 		t.Errorf("expected normalized room name %q, got %q", "がKa", nfcDetail.Room.Name)
 	}
 
+	// Speeds other than 3, 18 and 25 debit nothing (quest.cgi:551); 0 is the default.
+	for _, speed := range []int{-1, 7, 12} {
+		if _, err := svc.CreateRoom(ctx, hero.ID, pvp.CreateRoomRequest{Name: "Speedy", Bet: 10, Speed: speed}); !errors.Is(err, pvp.ErrInvalidSpeed) {
+			t.Errorf("CreateRoom(speed %d) = %v, want ErrInvalidSpeed", speed, err)
+		}
+	}
+	if nfcDetail.Room.Speed != pvp.DefaultSpeed {
+		t.Errorf("default speed = %d", nfcDetail.Room.Speed)
+	}
+	if after, _ := charRepo.FindByID(ctx, hero.ID); after.Money != 400 {
+		t.Errorf("invalid speed debited the bet: %d", after.Money)
+	}
+
 	// Invalid Bet < 10
 	_, err = svc.CreateRoom(ctx, hero.ID, pvp.CreateRoomRequest{Name: "BadBet", Bet: 5})
 	if !errors.Is(err, pvp.ErrInvalidBet) {

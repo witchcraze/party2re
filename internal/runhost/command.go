@@ -15,7 +15,7 @@ import (
 const StockLevelAction = "stock-level"
 
 // Command serializes one explicit operation; observation never calls it.
-// Transaction: WithRunForUpdate. Lock Order: runs(0) -> all characters(2, sorted) -> settler(3/4/5/8).
+// Transaction: WithRunForUpdate. Lock Order: runs(0) -> all characters(2, sorted) -> settler(3/4/5/8) -> room records (Effects.Settled) -> retained recipients(8).
 func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, error) {
 	if err := s.authorize(ctx, cmd.PlayerID, cmd.ActorID); err != nil {
 		return Receipt{}, err
@@ -195,6 +195,11 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				UpdateTreasureDeliveries(boxes, response)
 				*box = boxes[0]
 			}
+			if effects.Settled != nil {
+				if err := effects.Settled(ctx); err != nil {
+					return err
+				}
+			}
 			if releaseStock {
 				recipient := r.Recipients[cmd.ActorID]
 				recipient.Applied, err = AddEarnings(recipient.Applied, recipient.Pending)
@@ -204,11 +209,6 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				recipient.Pending = Earnings{}
 				r.Recipients[cmd.ActorID] = recipient
 				if err := s.settleRetained(ctx, cmd.ActorID, retained); err != nil {
-					return err
-				}
-			}
-			if effects.Settled != nil {
-				if err := effects.Settled(ctx); err != nil {
 					return err
 				}
 			}

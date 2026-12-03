@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -46,7 +45,7 @@ func (room matchRoom) Open(ctx context.Context, r *Run) (func(context.Context) e
 	}
 	// The leader's first かいし is its action (_battle.cgi:1176).
 	r.LastActions[r.Admission.ActorID] = room.s.cfg.Clock.Now()
-	return nil, room.s.startRound(ctx, r, r.Admission.ActorID)
+	return nil, room.s.StartTeamRound(ctx, &r.State, r.Admission.ActorID)
 }
 
 func (matchRoom) Actions() []string { return []string{"start"} }
@@ -90,68 +89,21 @@ func (s *RunService) kaishi(ctx context.Context, r *Run, actor string) (runhost.
 	if r.Round > 10 {
 		return runhost.Effects{}, RoundLimitError{Round: r.Round}
 	}
-	alive := map[string]bool{}
-	for _, a := range inRoom(r) {
-		if a.HP > 0 {
-			alive[a.TeamID] = true
-		}
-	}
+	alive := r.LivingTeams()
 	switch len(alive) {
 	case 0:
 		r.LastResult = &MatchRoundResult{Round: r.Round, Draw: true}
 	case 1:
-		for color := range alive {
-			r.Wins[color]++
-			if r.Wins[color] >= r.TargetWins {
-				return s.giveBet(r, color), nil
-			}
+		color := alive[0]
+		r.Wins[color]++
+		if r.Wins[color] >= r.TargetWins {
+			return s.giveBet(r, color), nil
 		}
 		r.LastResult = &MatchRoundResult{Round: r.Round}
 	default:
 		return runhost.Effects{}, ErrNotDecided
 	}
-	return runhost.Effects{}, s.startRound(ctx, r, actor)
-}
-
-// startRound is かいし's round start (vs_player.cgi:165–182). The waits it
-// gives other members only drive their countdown display, never the action gate.
-func (s *RunService) startRound(ctx context.Context, r *Run, actor string) error {
-	requester, err := s.cfg.Characters.FindByID(ctx, actor)
-	if err != nil {
-		return err
-	}
-	reset, err := r.ResetContext(actor, &requester.Level)
-	if err != nil {
-		return err
-	}
-	if err := battle.ResetAll(&r.Battle, &reset, s.cfg.RNG); err != nil {
-		return err
-	}
-	r.Battle.Fields.ResetFloor()
-	shuffle(r, s.cfg.RNG.Intn)
-	for i := range r.Battle.Actors {
-		r.Battle.Actors[i].HP = r.Battle.Actors[i].MaxHP
-	}
-	r.Round++
-	return nil
-}
-
-// shuffle orders the room by color, the colors drawn in random order (_battle.cgi:1433–1457).
-func shuffle(r *Run, intn func(int) int) {
-	var colors []string
-	for _, a := range r.Battle.Actors {
-		if !slices.Contains(colors, a.TeamID) {
-			colors = append(colors, a.TeamID)
-		}
-	}
-	rank := map[string]int{}
-	for i := 0; len(colors) > 0; i++ {
-		k := intn(len(colors))
-		rank[colors[k]] = i
-		colors = slices.Delete(colors, k, k+1)
-	}
-	slices.SortStableFunc(r.Battle.Actors, func(a, b corebattle.LifetimeActor) int { return rank[a.TeamID] - rank[b.TeamID] })
-	slices.SortStableFunc(r.Roster, func(a, b string) int { return rank[r.Actor(a).TeamID] - rank[r.Actor(b).TeamID] })
+	return runhost.Effects{}, s.StartTeamRound(ctx, &r.State, actor)
 }
 
 // giveBet pays int(pool / n) to each roster member of the winning color
@@ -159,7 +111,7 @@ func shuffle(r *Run, intn func(int) int) {
 // allied summon dilutes the share without receiving one; the remainder is lost.
 func (s *RunService) giveBet(r *Run, color string) runhost.Effects {
 	var names, winners []string
-	for _, a := range inRoom(r) {
+	for _, a := range r.InRoom() {
 		if a.TeamID != color {
 			continue
 		}
@@ -180,9 +132,4 @@ func (s *RunService) giveBet(r *Run, color string) runhost.Effects {
 		}
 		return nil
 	}}
-}
-
-// inRoom is legacy @members: the actors still in the room's roster arrays.
-func inRoom(r *Run) []corebattle.LifetimeActor {
-	return slices.DeleteFunc(slices.Clone(r.Battle.Actors), func(a corebattle.LifetimeActor) bool { return a.Banished || a.RosterDetached })
 }
