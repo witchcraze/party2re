@@ -513,13 +513,22 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 			t.Fatalf("expected 2 home members, got %d", len(homeMemberRepo.members[char.ID]))
 		}
 
-		// The secret maid wish is unreachable in legacy (god.cgi negau stops before the last entry)
-		_, err = svc.GrantWish(ctx, char.ID, "wish_secret_maid")
-		if !errors.Is(err, god.ErrWishNotFound) {
-			t.Errorf("expected ErrWishNotFound for wish_secret_maid, got %v", err)
-		}
-		if len(homeMemberRepo.members[char.ID]) != 2 {
-			t.Errorf("rejected maid wish must not add a home member, got %+v", homeMemberRepo.members[char.ID])
+		// The maid wish adds another maid on every request (no repeat limit, #2107)
+		for i := 3; i <= 4; i++ {
+			res, err = svc.GrantWish(ctx, char.ID, god.WishSecretMaid)
+			if err != nil {
+				t.Fatalf("maid wish %d: unexpected error: %v", i, err)
+			}
+			members := homeMemberRepo.members[char.ID]
+			if len(members) != i {
+				t.Fatalf("expected %d home members, got %+v", i, members)
+			}
+			if m := members[i-1]; m.Name != "メイド" || m.Icon != "chr/026.gif" || !m.IsNPC {
+				t.Errorf("expected an NPC メイド with chr/026.gif, got %+v", m)
+			}
+			if res.Wish.Name != "メイドを雇いたい" {
+				t.Errorf("expected the maid wish name, got %q", res.Wish.Name)
+			}
 		}
 	})
 

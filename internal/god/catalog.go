@@ -146,7 +146,14 @@ func buildHeavenWishes(char corecharacter.Character, inGuild bool) []Wish {
 		})
 	}
 
-	return wishes
+	// Legacy keeps the maid last but never reaches it; it is listed by an approved departure (#2107).
+	return append(wishes, Wish{
+		ID:          WishSecretMaid,
+		Name:        "メイドを雇いたい",
+		Realm:       RealmHeaven,
+		Description: "お世話係",
+		Available:   true,
+	})
 }
 
 // buildUnderworldWishes constructs the list of underworld wishes.

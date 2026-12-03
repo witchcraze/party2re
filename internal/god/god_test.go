@@ -99,6 +99,7 @@ func TestGod_GetWishes_Heaven(t *testing.T) {
 
 	hasLimitBreak := false
 	hasRestore := false
+	hasMaid := false
 	for _, w := range wishes {
 		if w.ID == "wish_limit_break_level" {
 			hasLimitBreak = true
@@ -106,9 +107,12 @@ func TestGod_GetWishes_Heaven(t *testing.T) {
 		if w.ID == "wish_restore_level_limit" {
 			hasRestore = true
 		}
-		if w.ID == "wish_secret_maid" {
-			t.Error("the secret maid wish is unreachable in legacy and must not be listed")
+		if w.ID == god.WishSecretMaid {
+			hasMaid = true
 		}
+	}
+	if !hasMaid || wishes[len(wishes)-1].ID != god.WishSecretMaid {
+		t.Error("the secret maid wish must be listed last (approved departure, #2107)")
 	}
 	if hasLimitBreak {
 		t.Error("Lv10 character should not see wish_limit_break_level")
@@ -295,11 +299,9 @@ func TestGod_GrantWish_Heaven(t *testing.T) {
 		t.Errorf("expected small medals 25, got %d", resMedals.Character.SmallMedals)
 	}
 
-	// 4. The non-legacy refresh alias and the unreachable secret maid wish are rejected
-	for _, id := range []string{"wish_full_recovery", "wish_secret_maid"} {
-		if _, err := svc.GrantWish(ctx, "char_hero", id); !errors.Is(err, god.ErrWishNotFound) {
-			t.Errorf("expected ErrWishNotFound for %s, got %v", id, err)
-		}
+	// 4. The non-legacy refresh alias is rejected
+	if _, err := svc.GrantWish(ctx, "char_hero", "wish_full_recovery"); !errors.Is(err, god.ErrWishNotFound) {
+		t.Errorf("expected ErrWishNotFound for wish_full_recovery, got %v", err)
 	}
 
 	// 5. Limit break level (fail if < 99)
