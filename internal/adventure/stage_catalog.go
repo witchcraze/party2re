@@ -269,6 +269,8 @@ func (c *StageCatalog) Stages() []Stage {
 // Original Party2 CGI contained divergences between UI stage display and server admission:
 //   - Normal stages 0–14: sub tsukuru:220-223 and check_create_quest:527-528 align at stage <= job_lv + 2
 //     (stages 0–2 require JobLevel 0, stages 3–14 require JobLevel >= stage - 2).
+//   - Stages 15–21: tsukuru never lists them, but check_create_quest admitted them at stage <= job_lv + 2;
+//     party2re rejects them (travelOnlyStage), so they have no job-level threshold here.
 //   - Stage 22: sub tsukuru:208 (@ex_stage) requires JobLevel 6, but check_create_quest bypassed the check
 //     via exclude_job_lv_stage:1265-1274.
 //   - Stage 23: get_limited_stages:1215 requires JobLevel 0 in winter, and was also in exclude_job_lv_stage.
@@ -302,11 +304,15 @@ func RequiredJobLevel(stageID string) int {
 		if num >= 2 && num <= 14 {
 			return num - 2
 		}
-		if num > 14 {
-			return 14
-		}
 		return 0
 	}
+}
+
+// travelOnlyStage reports stages 15–21, which the legacy creation form never
+// lists; players reach them only by travel tools (combat_travel.go).
+func travelOnlyStage(stageID string) bool {
+	num, ok := parseStageNum(stageID)
+	return ok && num >= 15 && num <= 21
 }
 
 // CanAccessStage checks whether a character meets job-level and seasonal criteria for a stage at current time.
@@ -320,7 +326,7 @@ func (c *StageCatalog) CanAccessStageAt(char corecharacter.Character, stageID st
 	if err != nil {
 		return ErrStageNotFound
 	}
-	if !IsStageInSeason(st.ID, t) {
+	if !IsStageInSeason(st.ID, t) || travelOnlyStage(st.ID) {
 		return ErrStageNotAvailable
 	}
 	if char.JobLevel < RequiredJobLevel(st.ID) {
