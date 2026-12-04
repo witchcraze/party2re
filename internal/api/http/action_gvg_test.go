@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
@@ -19,6 +21,55 @@ type gvgLeaveStub struct {
 
 func (s gvgLeaveStub) LeaveRoom(ctx context.Context, charID, roomID string) (gvg.LeaveResult, error) {
 	return s.leave(ctx, charID, roomID)
+}
+
+type gvgKickStub struct {
+	GvGService
+	err error
+}
+
+func (s gvgKickStub) KickMember(_ context.Context, roomID, leaderID, targetID string) (gvg.KickResult, error) {
+	if roomID != "g1" || leaderID != "hero" || targetID != "ally" {
+		return gvg.KickResult{}, errors.New("unexpected kick arguments")
+	}
+	return gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", TargetName: "Ally"}, s.err
+}
+
+func TestGvGKickGateway(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		err     error
+		status  int
+		message string
+	}{
+		{"kick", nil, 200, "Allyをきっくしました"},
+		{"not leader", gvg.ErrNotRoomLeader, 403, "リーダーじゃないのできっくできません"},
+		{"kick self", gvg.ErrCannotKickSelf, 422, "自分をきっくすることはできません"},
+		{"started", gvg.ErrMatchAlreadyStarted, 422, "クエスト中はきっくできません"},
+		{"room gone", gvg.ErrRoomNotFound, 404, "GvG room not found."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newGatewayFixture(t)
+			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "leader", Actions: []string{"gvg_leave", "gvg_kick"}}}, nil
+			}))
+			log := &fakePlaceLog{}
+			router := f.router("rescue_request", timer.NewMemoryService(), WithGvG(gvgKickStub{err: tc.err}), WithPlayerContext(pc), WithPlaceLog(log))
+			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`, nil)
+			body := string(raw["result"]) + string(raw["error"])
+			if status != tc.status || !strings.Contains(body, tc.message) {
+				t.Fatalf("status %d: %s", status, body)
+			}
+			// Only an applied kick notifies the target in the quest log (_skill.cgi:820–828).
+			want := 0
+			if tc.err == nil {
+				want = 1
+			}
+			if len(log.rows) != want || (want == 1 && (log.places[0] != placelog.Place{Kind: placelog.KindFacility, ID: "quest"} || log.rows[0].RecipientCharacterID != "ally" || log.rows[0].Text != "clanwarのリーダーHeroからきっくされました")) {
+				t.Fatalf("kick log %+v at %+v", log.rows, log.places)
+			}
+		})
+	}
 }
 
 type pvpLeaveStub struct {

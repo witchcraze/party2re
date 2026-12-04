@@ -18,6 +18,7 @@ type GvGService interface {
 	ListRooms(ctx context.Context) ([]gvg.RoomSummary, error)
 	JoinRoom(ctx context.Context, charID string, roomID string, password string) (gvg.RoomDetail, error)
 	LeaveRoom(ctx context.Context, charID string, roomID string) (gvg.LeaveResult, error)
+	KickMember(ctx context.Context, roomID, leaderID, targetID string) (gvg.KickResult, error)
 	StartMatch(ctx context.Context, leaderID string, roomID string) (gvg.RoomDetail, error)
 	AdvanceRound(ctx context.Context, leaderID string, roomID string, expectedRound int) (gvg.RoundResolution, error)
 	GetStanding(ctx context.Context, guildID string) (gvg.GvGStanding, error)
@@ -29,6 +30,7 @@ func WithGvG(g GvGService) Option {
 	return func(h *Handler) {
 		h.gvg = g
 		gvgLeaveCommand(g)(h)
+		gvgKickCommand(g)(h)
 	}
 }
 

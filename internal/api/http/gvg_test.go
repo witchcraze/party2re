@@ -114,6 +114,10 @@ func (s *stubGvGService) LeaveRoom(ctx context.Context, charID string, roomID st
 	return gvg.LeaveResult{}, nil
 }
 
+func (s *stubGvGService) KickMember(context.Context, string, string, string) (gvg.KickResult, error) {
+	return gvg.KickResult{}, nil
+}
+
 func (s *stubGvGService) StartMatch(ctx context.Context, leaderID string, roomID string) (gvg.RoomDetail, error) {
 	if s.startMatchFn != nil {
 		return s.startMatchFn(ctx, leaderID, roomID)

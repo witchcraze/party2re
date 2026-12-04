@@ -66,10 +66,23 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 		case err != nil:
 			return err
 		}
-		// Publication takes the boundary again: a handoff committed since this
-		// exit's commit, after a lapsed room lease, is never republished.
+		// Publication takes the boundary again and rereads the lobby: after a
+		// lapsed room lease, a handoff committed since this exit's commit is
+		// never republished, and other writes since then are kept.
 		err = s.withWaitingLobby(lockedCtx, roomID, func(ctx context.Context) error {
-			return s.publishDeparture(ctx, &detail, departing)
+			current, err := s.repo.GetRoom(ctx, roomID)
+			if err != nil && !errors.Is(err, ErrRoomNotFound) {
+				return err
+			}
+			member, found := findMember(current.Members, charID)
+			if err != nil || !found {
+				return s.cleanupPendingCharacterRoom(ctx, charID, roomID, nil)
+			}
+			if memberJoinKey(member) != memberJoinKey(departing) {
+				// Another write published this exit and the character joined again.
+				return nil
+			}
+			return s.publishDeparture(ctx, &current, member)
 		})
 		if errors.Is(err, errHandedOff) {
 			return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, nil)

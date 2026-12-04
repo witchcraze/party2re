@@ -124,6 +124,7 @@ type Service struct {
 	exitClaims         ExitClaimRepository
 	postExitHook       PostExitHook
 	entryCheck         func(context.Context, string) error
+	actionWait         ActionWaitWriter
 	// handoff is the run host's waiting-admission boundary for roster writes.
 	handoff func(context.Context, string, func(context.Context) error) error
 }

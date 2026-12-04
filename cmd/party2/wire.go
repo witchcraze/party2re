@@ -273,6 +273,9 @@ func newHTTPHandler(
 	if cmbt.party != nil {
 		cmbt.party.SetActionWait(pc)
 	}
+	if cmbt.gvg != nil {
+		cmbt.gvg.SetActionWait(pc)
+	}
 	if soc.schedRepo != nil {
 		opts = append(opts, http.WithPlayerContext(pc))
 	}

@@ -25,6 +25,7 @@ const (
 	MaxRounds          = 10
 	DefaultSpeed       = 18
 	DefaultLobbyTTL    = 30 * time.Minute
+	KickActionWait     = 60 * time.Second
 	StatusRecruiting   = "recruiting"
 	StatusInProgress   = "in_progress"
 	StatusCompleted    = "completed"
@@ -38,6 +39,7 @@ var (
 	ErrAlreadyInRoom             = errors.New("character is already in an active gvg room")
 	ErrCharacterNotInRoom        = errors.New("character is not in this gvg room")
 	ErrNotRoomLeader             = errors.New("only room leader can perform this action")
+	ErrCannotKickSelf            = errors.New("leader cannot kick self")
 	ErrInvalidMaxMembers         = errors.New("max members must be between 2 and 8")
 	ErrInvalidTargetWins         = errors.New("target wins must be between 1 and 3")
 	ErrInvalidSpeed              = errors.New("speed must be 3, 18 or 25")
@@ -167,6 +169,13 @@ type DeliveryOutcome struct {
 // LeaveResult records the structured outcome of leaving a room.
 type LeaveResult struct {
 	Delivery *DeliveryOutcome
+}
+
+// KickResult carries the room, leader and kicked-member display names for the kick notices.
+type KickResult struct {
+	RoomName   string
+	LeaderName string
+	TargetName string
 }
 
 // RoomSummary provides concise listing information.

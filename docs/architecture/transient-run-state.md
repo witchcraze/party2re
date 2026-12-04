@@ -96,11 +96,11 @@ The first `かいし` hands the match to the
 [run host](#run-host-durable-command-boundary-1325). The prize pool is a counter
 that no guild paid into, so unlike PvP no SQL lobby transition exists: the
 waiting-admission transaction freezes the target wins, pool, colors and
-color-to-guild map into the admission. Joins and lobby exits take the same
-boundary, so a committed handoff never also admits or settles a lobby member,
-even after the room lease expires; an exit commits its settlement before Valkey
-publication, which takes the boundary again so a handoff committed meanwhile is
-not republished. Room and mapping deletion follow the commit, through the handoff's
+color-to-guild map into the admission. Joins, kicks and lobby exits take the
+same boundary, so a committed handoff never also admits, kicks or settles a lobby
+member, even after the room lease expires; an exit commits its settlement before
+Valkey publication, which takes the boundary again and rereads the room, so a
+handoff committed meanwhile is not republished and other roster writes are kept. Room and mapping deletion follow the commit, through the handoff's
 cleanup or the next roster write.
 
 Until [#2754](https://github.com/witchcraze/party2re/issues/2754) cuts over, the
