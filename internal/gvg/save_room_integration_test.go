@@ -411,11 +411,11 @@ func TestGvGSaveRoomCommandFailureIntegration(t *testing.T) {
 				if ttl, err := f.client.Do(ctx, f.client.B().Ttl().Key(roomKey).Build()).AsInt64(); err != nil || ttl <= 0 || ttl > 60 {
 					t.Errorf("failed save refreshed room TTL: %d %v", ttl, err)
 				}
-				gp, opponentGP, wins := int64(3), int64(0), 0
+				gp, opponentGP, bronze := int64(3), int64(0), 0
 				if target == 1 {
-					gp, opponentGP, wins = 7, 4, 1
+					gp, opponentGP, bronze = 7, 4, 1
 				}
-				f.assertRewards(t, gp, opponentGP, wins, 0)
+				f.assertRewards(t, gp, opponentGP, bronze)
 				saved, found, err := f.standings.FindRoundTransition(ctx, before.Room.ID)
 				if err != nil || !found {
 					t.Fatalf("SQL commit missing: %v %v", found, err)
@@ -441,7 +441,7 @@ func TestGvGSaveRoomCommandFailureIntegration(t *testing.T) {
 				if score, err := f.client.Do(ctx, f.client.B().Zscore().Key(gvg.DefaultRoomsActiveIndexKey).Member(before.Room.ID).Build()).AsFloat64(); err != nil || score != float64(saved.Detail.Room.UpdatedAt.Unix()) {
 					t.Errorf("recovered index: %v %v", score, err)
 				}
-				f.assertRewards(t, gp, opponentGP, wins, 0)
+				f.assertRewards(t, gp, opponentGP, bronze)
 				if target == 2 {
 					result, err = service.AdvanceRound(ctx, before.Room.LeaderCharacterID, before.Room.ID, 2)
 					if err != nil {
@@ -450,7 +450,7 @@ func TestGvGSaveRoomCommandFailureIntegration(t *testing.T) {
 					if battle.calls != 2 || !result.MatchCompleted {
 						t.Fatalf("next round did not complete: calls=%d result=%+v", battle.calls, result)
 					}
-					f.assertRewards(t, 10, 4, 1, 0)
+					f.assertRewards(t, 10, 4, 1)
 				}
 			})
 		}

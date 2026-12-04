@@ -372,7 +372,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("POST /characters/{id}/gvg/rooms/{room_id}/start", h.handleStartGvGMatch)
 	mux.HandleFunc("POST /characters/{id}/gvg/rooms/{room_id}/advance", h.handleAdvanceGvGRound)
 	mux.HandleFunc("GET /gvg/standings/{guild_id}", h.handleGetGvGStanding)
-	mux.HandleFunc("GET /gvg/leaderboard", h.handleGetGvGLeaderboard)
 
 	// Battle Replays
 	mux.HandleFunc("GET /replays/{id}", h.handleGetReplay)

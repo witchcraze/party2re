@@ -22,14 +22,13 @@ import (
 )
 
 type stubGvGService struct {
-	createRoomFn     func(ctx context.Context, creatorCharID string, req gvg.CreateRoomRequest) (gvg.RoomDetail, error)
-	getRoomFn        func(ctx context.Context, roomID string) (gvg.RoomDetail, error)
-	listRoomsFn      func(ctx context.Context) ([]gvg.RoomSummary, error)
-	joinRoomFn       func(ctx context.Context, charID string, roomID string, password string) (gvg.RoomDetail, error)
-	startMatchFn     func(ctx context.Context, leaderID string, roomID string) (gvg.RoomDetail, error)
-	advanceRoundFn   func(ctx context.Context, leaderID string, roomID string, expectedRound int) (gvg.RoundResolution, error)
-	getStandingFn    func(ctx context.Context, guildID string) (gvg.GvGStanding, error)
-	getLeaderboardFn func(ctx context.Context, limit int) ([]gvg.GvGStanding, error)
+	createRoomFn   func(ctx context.Context, creatorCharID string, req gvg.CreateRoomRequest) (gvg.RoomDetail, error)
+	getRoomFn      func(ctx context.Context, roomID string) (gvg.RoomDetail, error)
+	listRoomsFn    func(ctx context.Context) ([]gvg.RoomSummary, error)
+	joinRoomFn     func(ctx context.Context, charID string, roomID string, password string) (gvg.RoomDetail, error)
+	startMatchFn   func(ctx context.Context, leaderID string, roomID string) (gvg.RoomDetail, error)
+	advanceRoundFn func(ctx context.Context, leaderID string, roomID string, expectedRound int) (gvg.RoundResolution, error)
+	getStandingFn  func(ctx context.Context, guildID string) (gvg.GvGStanding, error)
 }
 
 func (s *stubGvGService) CreateRoom(ctx context.Context, creatorCharID string, req gvg.CreateRoomRequest) (gvg.RoomDetail, error) {
@@ -155,20 +154,9 @@ func (s *stubGvGService) GetStanding(ctx context.Context, guildID string) (gvg.G
 		return gvg.GvGStanding{}, gvg.ErrGuildNotFound
 	}
 	return gvg.GvGStanding{
-		GuildID:       guildID,
-		GuildName:     "Crimson",
-		Wins:          5,
-		BronzeMedals:  2,
-		VictoryPoints: 50,
-	}, nil
-}
-
-func (s *stubGvGService) GetLeaderboard(ctx context.Context, limit int) ([]gvg.GvGStanding, error) {
-	if s.getLeaderboardFn != nil {
-		return s.getLeaderboardFn(ctx, limit)
-	}
-	return []gvg.GvGStanding{
-		{GuildID: "g1", GuildName: "Crimson", Wins: 10, VictoryPoints: 100},
+		GuildID:      guildID,
+		GuildName:    "Crimson",
+		BronzeMedals: 2,
 	}, nil
 }
 
@@ -393,15 +381,17 @@ func TestGvGEndpoints(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
 		}
-	})
-
-	t.Run("GET /gvg/leaderboard - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/gvg/leaderboard", nil)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+		var standing map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &standing); err != nil {
+			t.Fatal(err)
+		}
+		if standing["guild_id"] != "g1" || standing["bronze_medals"] != float64(2) {
+			t.Fatalf("unexpected medal response: %v", standing)
+		}
+		for _, field := range []string{"wins", "losses", "draws", "victory_points"} {
+			if _, found := standing[field]; found {
+				t.Errorf("unexpected counter %q in medal response", field)
+			}
 		}
 	})
 }
@@ -461,9 +451,6 @@ type gvgHTTPStandingRepo struct{}
 
 func (gvgHTTPStandingRepo) GetOrCreateStanding(context.Context, string) (gvg.GvGStanding, error) {
 	return gvg.GvGStanding{}, nil
-}
-func (gvgHTTPStandingRepo) GetLeaderboard(context.Context, int) ([]gvg.GvGStanding, error) {
-	return nil, nil
 }
 func (gvgHTTPStandingRepo) FindRoundTransition(context.Context, string) (gvg.RoundTransition, bool, error) {
 	return gvg.RoundTransition{}, false, nil

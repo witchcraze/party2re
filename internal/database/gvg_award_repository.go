@@ -45,24 +45,30 @@ func (r *GvGRepository) AwardGuilds(ctx context.Context, points map[string]int, 
 		if !medal {
 			return nil
 		}
-		if _, err := r.GetOrCreateStanding(ctx, medalGuildID); err != nil {
-			return err
-		}
-		var st gvg.GvGStanding
-		if err := e.QueryRowContext(ctx, `
-			SELECT bronze_medals, silver_medals, gold_medals, orders, trophies, championship_cups, champion_cups
-			FROM gvg_standings WHERE guild_id = ? FOR UPDATE
-		`, medalGuildID).Scan(&st.BronzeMedals, &st.SilverMedals, &st.GoldMedals, &st.Orders, &st.Trophies, &st.ChampionshipCups, &st.ChampionCups); err != nil {
-			return err
-		}
-		st.BronzeMedals++
-		st.PromoteMedals()
-		_, err := e.ExecContext(ctx, `
-			UPDATE gvg_standings
-			SET bronze_medals = ?, silver_medals = ?, gold_medals = ?, orders = ?, trophies = ?,
-			    championship_cups = ?, champion_cups = ?, updated_at = NOW()
-			WHERE guild_id = ?
-		`, st.BronzeMedals, st.SilverMedals, st.GoldMedals, st.Orders, st.Trophies, st.ChampionshipCups, st.ChampionCups, medalGuildID)
-		return err
+		return r.awardWinMedal(ctx, medalGuildID)
 	})
+}
+
+// awardWinMedal runs inside the reward transaction after the guild row is locked.
+func (r *GvGRepository) awardWinMedal(ctx context.Context, guildID string) error {
+	e := ExecutorFromContext(ctx, r.db)
+	if _, err := r.GetOrCreateStanding(ctx, guildID); err != nil {
+		return err
+	}
+	var st gvg.GvGStanding
+	if err := e.QueryRowContext(ctx, `
+		SELECT bronze_medals, silver_medals, gold_medals, orders, trophies, championship_cups, champion_cups
+		FROM gvg_standings WHERE guild_id = ? FOR UPDATE
+	`, guildID).Scan(&st.BronzeMedals, &st.SilverMedals, &st.GoldMedals, &st.Orders, &st.Trophies, &st.ChampionshipCups, &st.ChampionCups); err != nil {
+		return err
+	}
+	st.BronzeMedals++
+	st.PromoteMedals()
+	_, err := e.ExecContext(ctx, `
+		UPDATE gvg_standings
+		SET bronze_medals = ?, silver_medals = ?, gold_medals = ?, orders = ?, trophies = ?,
+		    championship_cups = ?, champion_cups = ?, updated_at = NOW()
+		WHERE guild_id = ?
+	`, st.BronzeMedals, st.SilverMedals, st.GoldMedals, st.Orders, st.Trophies, st.ChampionshipCups, st.ChampionCups, guildID)
+	return err
 }

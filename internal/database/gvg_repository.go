@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 
 	"github.com/witchcraze/party2re/internal/gvg"
 )
@@ -27,7 +26,7 @@ func (r *GvGRepository) GetOrCreateStanding(ctx context.Context, guildID string)
 
 	executor := ExecutorFromContext(ctx, r.db)
 	query := `
-		SELECT s.guild_id, g.name, s.wins, s.losses, s.draws, s.victory_points,
+		SELECT s.guild_id, g.name,
 		       s.bronze_medals, s.silver_medals, s.gold_medals, s.orders, s.trophies,
 		       s.championship_cups, s.champion_cups, s.updated_at
 		FROM gvg_standings s
@@ -35,7 +34,7 @@ func (r *GvGRepository) GetOrCreateStanding(ctx context.Context, guildID string)
 		WHERE s.guild_id = ?
 	`
 	err := executor.QueryRowContext(ctx, query, guildID).Scan(
-		&st.GuildID, &gName, &st.Wins, &st.Losses, &st.Draws, &st.VictoryPoints,
+		&st.GuildID, &gName,
 		&st.BronzeMedals, &st.SilverMedals, &st.GoldMedals, &st.Orders, &st.Trophies,
 		&st.ChampionshipCups, &st.ChampionCups, &st.UpdatedAt,
 	)
@@ -56,10 +55,7 @@ func (r *GvGRepository) GetOrCreateStanding(ctx context.Context, guildID string)
 	}
 
 	insertQuery := `
-		INSERT INTO gvg_standings (
-			guild_id, wins, losses, draws, victory_points,
-			bronze_medals, silver_medals, gold_medals, orders, trophies, championship_cups, champion_cups, updated_at
-		) VALUES (?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NOW())
+		INSERT INTO gvg_standings (guild_id) VALUES (?)
 		ON DUPLICATE KEY UPDATE updated_at = updated_at
 	`
 	if _, err := executor.ExecContext(ctx, insertQuery, guildID); err != nil {
@@ -67,118 +63,4 @@ func (r *GvGRepository) GetOrCreateStanding(ctx context.Context, guildID string)
 	}
 
 	return r.GetOrCreateStanding(ctx, guildID)
-}
-
-func (r *GvGRepository) GetLeaderboard(ctx context.Context, limit int) ([]gvg.GvGStanding, error) {
-	if limit <= 0 {
-		limit = 50
-	}
-	query := `
-		SELECT s.guild_id, g.name, s.wins, s.losses, s.draws, s.victory_points,
-		       s.bronze_medals, s.silver_medals, s.gold_medals, s.orders, s.trophies,
-		       s.championship_cups, s.champion_cups, s.updated_at
-		FROM gvg_standings s
-		JOIN guilds g ON s.guild_id = g.id
-		ORDER BY s.champion_cups DESC, s.championship_cups DESC, s.trophies DESC, s.orders DESC,
-		         s.gold_medals DESC, s.silver_medals DESC, s.bronze_medals DESC, s.victory_points DESC, s.wins DESC
-		LIMIT ?
-	`
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, limit)
-	if err != nil {
-		return nil, fmt.Errorf("get gvg leaderboard: %w", err)
-	}
-	defer rows.Close()
-
-	var list []gvg.GvGStanding
-	for rows.Next() {
-		var st gvg.GvGStanding
-		var gName sql.NullString
-		if err := rows.Scan(
-			&st.GuildID, &gName, &st.Wins, &st.Losses, &st.Draws, &st.VictoryPoints,
-			&st.BronzeMedals, &st.SilverMedals, &st.GoldMedals, &st.Orders, &st.Trophies,
-			&st.ChampionshipCups, &st.ChampionCups, &st.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan gvg leaderboard row: %w", err)
-		}
-		if gName.Valid {
-			st.GuildName = gName.String
-		}
-		list = append(list, st)
-	}
-	return list, nil
-}
-
-func (r *GvGRepository) recordMatchSettlement(ctx context.Context, settlement gvg.MatchSettlement) error {
-	settlement.GuildIDs = append([]string(nil), settlement.GuildIDs...)
-	sort.Strings(settlement.GuildIDs)
-	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
-		executor := ExecutorFromContext(txCtx, r.db)
-
-		for _, gID := range settlement.GuildIDs {
-			if _, err := r.GetOrCreateStanding(txCtx, gID); err != nil {
-				return err
-			}
-		}
-
-		if settlement.IsDraw {
-			for _, gID := range settlement.GuildIDs {
-				_, err := executor.ExecContext(txCtx, `
-					UPDATE gvg_standings
-					SET draws = draws + 1, updated_at = NOW()
-					WHERE guild_id = ?
-				`, gID)
-				if err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-
-		for _, gID := range settlement.GuildIDs {
-			if gID == settlement.WinnerGuildID {
-				var st gvg.GvGStanding
-				err := executor.QueryRowContext(txCtx, `
-					SELECT guild_id, wins, losses, draws, victory_points,
-					       bronze_medals, silver_medals, gold_medals, orders, trophies,
-					       championship_cups, champion_cups, updated_at
-					FROM gvg_standings WHERE guild_id = ? FOR UPDATE
-				`, gID).Scan(
-					&st.GuildID, &st.Wins, &st.Losses, &st.Draws, &st.VictoryPoints,
-					&st.BronzeMedals, &st.SilverMedals, &st.GoldMedals, &st.Orders, &st.Trophies,
-					&st.ChampionshipCups, &st.ChampionCups, &st.UpdatedAt,
-				)
-				if err != nil {
-					return err
-				}
-
-				st.Wins++
-				st.BronzeMedals++
-				st.PromoteMedals()
-
-				_, err = executor.ExecContext(txCtx, `
-					UPDATE gvg_standings
-					SET wins = ?,
-					    bronze_medals = ?, silver_medals = ?, gold_medals = ?, orders = ?, trophies = ?,
-					    championship_cups = ?, champion_cups = ?, updated_at = NOW()
-					WHERE guild_id = ?
-				`, st.Wins,
-					st.BronzeMedals, st.SilverMedals, st.GoldMedals, st.Orders, st.Trophies,
-					st.ChampionshipCups, st.ChampionCups, gID)
-				if err != nil {
-					return err
-				}
-			} else {
-				_, err := executor.ExecContext(txCtx, `
-					UPDATE gvg_standings
-					SET losses = losses + 1, updated_at = NOW()
-					WHERE guild_id = ?
-				`, gID)
-				if err != nil {
-					return err
-				}
-			}
-		}
-
-		return nil
-	})
 }

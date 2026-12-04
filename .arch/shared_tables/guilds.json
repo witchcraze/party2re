@@ -47,7 +47,7 @@
       "caller_method": "internal/database/gvg_transition_repository.go#GvGRepository.CommitRoundTransition",
       "lock_mode": "SELECT FOR UPDATE",
       "lock_order": 7,
-      "purpose": "Lock affected guilds in ascending ID order after the room claim and before standing creation; award spendable GP through GuildRepository.AddPoints"
+      "purpose": "Lock reward recipients in ascending ID order before adding GP and locking the match winner's medal row"
     },
     {
       "module": "gvg",

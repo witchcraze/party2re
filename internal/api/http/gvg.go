@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
@@ -22,7 +21,6 @@ type GvGService interface {
 	StartMatch(ctx context.Context, leaderID string, roomID string) (gvg.RoomDetail, error)
 	AdvanceRound(ctx context.Context, leaderID string, roomID string, expectedRound int) (gvg.RoundResolution, error)
 	GetStanding(ctx context.Context, guildID string) (gvg.GvGStanding, error)
-	GetLeaderboard(ctx context.Context, limit int) ([]gvg.GvGStanding, error)
 }
 
 // WithGvG configures the gvg service for the Handler.
@@ -54,10 +52,6 @@ type gvgJoinRoomRequest struct {
 
 type gvgRoomsResponse struct {
 	Rooms []gvg.RoomSummary `json:"rooms"`
-}
-
-type gvgLeaderboardResponse struct {
-	Standings []gvg.GvGStanding `json:"standings"`
 }
 
 // -------------------------------------------------------------------
@@ -295,29 +289,4 @@ func (h *Handler) handleGetGvGStanding(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, standing)
-}
-
-func (h *Handler) handleGetGvGLeaderboard(w http.ResponseWriter, r *http.Request) {
-	if h.gvg == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("gvg service not configured"))
-		return
-	}
-
-	limit := 50
-	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
-			limit = l
-		}
-	}
-
-	standings, err := h.gvg.GetLeaderboard(r.Context(), limit)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if standings == nil {
-		standings = []gvg.GvGStanding{}
-	}
-
-	writeJSON(w, http.StatusOK, gvgLeaderboardResponse{Standings: standings})
 }

@@ -20,12 +20,10 @@ const (
 	DefaultRoomsIndexKey       = DefaultRoomsActiveIndexKey // Deprecated: alias for backward compatibility
 )
 
-// MatchSettlement describes final guild rewards, standings and medals.
+// MatchSettlement describes final guild GP and the winning medal.
 type MatchSettlement struct {
-	WinnerGuildID string         // Empty if match ended in a draw
+	WinnerGuildID string
 	WinnerPrizeGP int            // Prize pool GP to award to winning guild
-	GuildIDs      []string       // All participating guilds in the match
-	IsDraw        bool           // True if match ended in a draw
 	ParticipantGP map[string]int // 4 GP per participant, only when the match has a winner
 }
 
@@ -40,10 +38,7 @@ type RoundTransition struct {
 
 // GuildRewardGP returns earned GP; a deciding round replaces the intermediate win reward.
 func (t RoundTransition) GuildRewardGP(guildID string) int64 {
-	if t.Settlement != nil && !t.Settlement.IsDraw {
-		if t.Settlement.WinnerGuildID == "" {
-			return 0
-		}
+	if t.Settlement != nil && t.Settlement.WinnerGuildID != "" {
 		gp := int64(t.Settlement.ParticipantGP[guildID])
 		if guildID == t.Settlement.WinnerGuildID {
 			gp += int64(t.Settlement.WinnerPrizeGP)
@@ -56,10 +51,9 @@ func (t RoundTransition) GuildRewardGP(guildID string) int64 {
 	return 0
 }
 
-// StandingRepository persists guild battle rewards, standings and trophy progression.
+// StandingRepository stores round claims and guild medals.
 type StandingRepository interface {
 	GetOrCreateStanding(ctx context.Context, guildID string) (GvGStanding, error)
-	GetLeaderboard(ctx context.Context, limit int) ([]GvGStanding, error)
 	FindRoundTransition(ctx context.Context, roomID string) (RoundTransition, bool, error)
 	CommitRoundTransition(ctx context.Context, roomID string, round int, transition RoundTransition) (RoundTransition, error)
 }

@@ -73,16 +73,14 @@ func (f guildDecayFixture) transition(draw bool) gvg.RoundTransition {
 		Result:        gvg.RoundResolution{Round: 1, WinnerGuildID: a, OverallWinnerGuildID: a, MatchCompleted: true},
 		Settlement: &gvg.MatchSettlement{
 			WinnerGuildID: a, WinnerPrizeGP: 3,
-			GuildIDs: []string{b, a}, ParticipantGP: map[string]int{a: 4, b: 4},
+			ParticipantGP: map[string]int{a: 4, b: 4},
 		},
 	}
 	if draw {
 		transition.ResolvedRound = gvg.MaxRounds
 		transition.Detail.Room.Round, transition.Result.Round = gvg.MaxRounds, gvg.MaxRounds
 		transition.Result.WinnerGuildID, transition.Result.OverallWinnerGuildID = "", ""
-		transition.Settlement.WinnerGuildID = ""
-		transition.Settlement.ParticipantGP = nil
-		transition.Settlement.IsDraw = true
+		transition.Settlement = nil
 	}
 	return transition
 }
@@ -100,17 +98,11 @@ func (f guildDecayFixture) assertSettlement(t *testing.T, transitions ...gvg.Rou
 		t.Fatalf("claims=%d want=%d err=%v", claims, len(transitions), err)
 	}
 	for i, guildID := range f.guildIDs {
-		var gp int64
-		var wins, losses, draws, bronze, otherMedals int
-		err := f.db.QueryRow(`SELECT victory_points, wins, losses, draws, bronze_medals,
-			silver_medals + gold_medals + orders + trophies + championship_cups + champion_cups
-			FROM gvg_standings WHERE guild_id = ?`, guildID).Scan(&gp, &wins, &losses, &draws, &bronze, &otherMedals)
-		wantGP, wantWins, wantLosses, wantBronze := int64(7), 1, 0, 1
-		if i == 1 {
-			wantGP, wantWins, wantLosses, wantBronze = 4, 0, 1, 0
-		}
-		if err != nil || gp != wantGP || wins != wantWins || losses != wantLosses || draws != len(transitions)-1 || bronze != wantBronze || otherMedals != 0 {
-			t.Fatalf("guild %s: GP=%d W/L/D=%d/%d/%d bronze=%d other=%d err=%v", guildID, gp, wins, losses, draws, bronze, otherMedals, err)
+		st, err := f.gvg.GetOrCreateStanding(context.Background(), guildID)
+		wantBronze := 1 - i
+		otherMedals := st.SilverMedals + st.GoldMedals + st.Orders + st.Trophies + st.ChampionshipCups + st.ChampionCups
+		if err != nil || st.BronzeMedals != wantBronze || otherMedals != 0 {
+			t.Fatalf("guild %s: standing=%+v want bronze=%d err=%v", guildID, st, wantBronze, err)
 		}
 	}
 }

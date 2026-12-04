@@ -306,9 +306,12 @@ func TestLeaveRoom_PreStartLeaderHandoverAndUnclampedGP(t *testing.T) {
 	if err != nil || !res.MatchCompleted || res.PrizeGP != -2 {
 		t.Fatalf("AdvanceRound = %+v, err=%v", res, err)
 	}
-	st, err := standings.GetOrCreateStanding(ctx, "g1")
-	if err != nil || st.VictoryPoints != 2 {
-		t.Fatalf("g1 VictoryPoints = %d (err=%v), want 2 (-2 prize + 4 participant)", st.VictoryPoints, err)
+	if len(standings.settlements) != 1 {
+		t.Fatalf("expected one settlement, got %d", len(standings.settlements))
+	}
+	settlement := standings.settlements[0]
+	if settlement.WinnerGuildID != "g1" || settlement.WinnerPrizeGP != -2 || settlement.ParticipantGP["g1"] != 4 {
+		t.Fatalf("unexpected settlement: %+v", settlement)
 	}
 }
 

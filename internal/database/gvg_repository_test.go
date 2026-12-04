@@ -89,16 +89,22 @@ func TestGvGRepository(t *testing.T) {
 		t.Fatalf("create guild B: %v", err)
 	}
 
-	// 3. Test GetOrCreateStanding
-	stA, err := gvgRepo.GetOrCreateStanding(ctx, guildA_ID)
-	if err != nil {
-		t.Fatalf("GetOrCreateStanding guild A: %v", err)
+	assertRewards := func(guildID string, points int64, bronze, silver int) {
+		t.Helper()
+		g, _, err := guildRepo.GetGuild(ctx, guildID)
+		if err != nil || g.Points != points {
+			t.Fatalf("guild %s: points=%d want=%d err=%v", guildID, g.Points, points, err)
+		}
+		st, err := gvgRepo.GetOrCreateStanding(ctx, guildID)
+		if err != nil || st.BronzeMedals != bronze || st.SilverMedals != silver {
+			t.Fatalf("guild %s: standing=%+v want bronze=%d silver=%d err=%v", guildID, st, bronze, silver, err)
+		}
 	}
-	if stA.Wins != 0 || stA.BronzeMedals != 0 || stA.VictoryPoints != 0 {
-		t.Errorf("unexpected initial standing A: %#v", stA)
+	assertRewards(guildA_ID, 0, 0, 0)
+	if _, err := db.ExecContext(ctx, "UPDATE gvg_standings SET bronze_medals = 4 WHERE guild_id = ?", guildA_ID); err != nil {
+		t.Fatal(err)
 	}
 
-	// 4. Commit an intermediate round win.
 	roundRoomID := id.New()
 	if _, err := gvgRepo.CommitRoundTransition(ctx, roundRoomID, 1, gvg.RoundTransition{
 		Detail: gvg.RoomDetail{Room: gvg.GvGRoom{ID: roundRoomID, Round: 2, Status: gvg.StatusInProgress}},
@@ -106,79 +112,34 @@ func TestGvGRepository(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("commit round win: %v", err)
 	}
-	stA_afterRound, err := gvgRepo.GetOrCreateStanding(ctx, guildA_ID)
-	if err != nil {
-		t.Fatalf("GetOrCreateStanding after round win: %v", err)
-	}
-	if stA_afterRound.VictoryPoints != 3 {
-		t.Errorf("expected 3 GP after round win, got %d", stA_afterRound.VictoryPoints)
-	}
+	assertRewards(guildA_ID, 3, 4, 0)
 
-	// 5. Commit the final round and match settlement together.
-	settlement := gvg.MatchSettlement{
-		WinnerGuildID: guildA_ID,
-		WinnerPrizeGP: 3, // 3 GP room prize pool
-		GuildIDs:      []string{guildA_ID, guildB_ID},
-		IsDraw:        false,
-		ParticipantGP: map[string]int{
-			guildA_ID: 4, // 1 participant * 4 GP
-			guildB_ID: 4, // 1 participant * 4 GP
+	final := gvg.RoundTransition{
+		Detail: gvg.RoomDetail{Room: gvg.GvGRoom{ID: roundRoomID, Round: 2, Status: gvg.StatusCompleted}},
+		Result: gvg.RoundResolution{Round: 2, WinnerGuildID: guildA_ID, MatchCompleted: true},
+		Settlement: &gvg.MatchSettlement{
+			WinnerGuildID: guildA_ID,
+			WinnerPrizeGP: 3,
+			ParticipantGP: map[string]int{guildA_ID: 4, guildB_ID: 4},
 		},
 	}
-	if _, err := gvgRepo.CommitRoundTransition(ctx, roundRoomID, 2, gvg.RoundTransition{
-		Detail:     gvg.RoomDetail{Room: gvg.GvGRoom{ID: roundRoomID, Round: 2, Status: gvg.StatusCompleted}},
-		Result:     gvg.RoundResolution{Round: 2, WinnerGuildID: guildA_ID, MatchCompleted: true},
-		Settlement: &settlement,
-	}); err != nil {
+	if _, err := gvgRepo.CommitRoundTransition(ctx, roundRoomID, 2, final); err != nil {
 		t.Fatalf("commit final round: %v", err)
 	}
+	assertRewards(guildA_ID, 10, 0, 1)
+	assertRewards(guildB_ID, 4, 0, 0)
 
-	updatedA, err := gvgRepo.GetOrCreateStanding(ctx, guildA_ID)
-	if err != nil {
-		t.Fatalf("GetOrCreateStanding A after settlement: %v", err)
-	}
-	// 3 GP (intermediate round) + 3 GP (prize) + 4 GP (participant).
-	if updatedA.Wins != 1 || updatedA.BronzeMedals != 1 || updatedA.VictoryPoints != 10 {
-		t.Errorf("unexpected updated standing A: %#v", updatedA)
-	}
-
-	updatedB, err := gvgRepo.GetOrCreateStanding(ctx, guildB_ID)
-	if err != nil {
-		t.Fatalf("GetOrCreateStanding B after settlement: %v", err)
-	}
-	// 4 GP (participant), 1 loss
-	if updatedB.Losses != 1 || updatedB.VictoryPoints != 4 {
-		t.Errorf("unexpected updated standing B: %#v", updatedB)
-	}
-
-	// 6. Test Draw Settlement
-	drawSettlement := gvg.MatchSettlement{
-		WinnerGuildID: "",
-		WinnerPrizeGP: 0,
-		GuildIDs:      []string{guildA_ID, guildB_ID},
-		IsDraw:        true,
-	}
 	drawRoomID := id.New()
 	if _, err := gvgRepo.CommitRoundTransition(ctx, drawRoomID, gvg.MaxRounds, gvg.RoundTransition{
-		Detail:     gvg.RoomDetail{Room: gvg.GvGRoom{ID: drawRoomID, Round: gvg.MaxRounds, Status: gvg.StatusCompleted}},
-		Result:     gvg.RoundResolution{Round: gvg.MaxRounds, MatchCompleted: true},
-		Settlement: &drawSettlement,
+		Detail: gvg.RoomDetail{Room: gvg.GvGRoom{ID: drawRoomID, Round: gvg.MaxRounds, Status: gvg.StatusCompleted}},
+		Result: gvg.RoundResolution{Round: gvg.MaxRounds, MatchCompleted: true},
 	}); err != nil {
 		t.Fatalf("commit draw: %v", err)
 	}
+	assertRewards(guildA_ID, 10, 0, 1)
+	assertRewards(guildB_ID, 4, 0, 0)
 
-	afterDrawA, err := gvgRepo.GetOrCreateStanding(ctx, guildA_ID)
-	if err != nil || afterDrawA.Draws != 1 || afterDrawA.VictoryPoints != 10 {
-		t.Errorf("unexpected standing A after draw: %#v, err=%v", afterDrawA, err)
-	}
-
-	// 7. Verify Leaderboard
-	leaderboard, err := gvgRepo.GetLeaderboard(ctx, 10)
-	if err != nil || len(leaderboard) < 2 {
-		t.Fatalf("GetLeaderboard failed: len=%d, err=%v", len(leaderboard), err)
-	}
-
-	// 8. Verify GvG per-round kill_p increments and idempotent retry safety
+	// Verify GvG per-round kill_p increments and idempotent retry safety
 	killRoomID := id.New()
 	killTransition := gvg.RoundTransition{
 		Detail:     gvg.RoomDetail{Room: gvg.GvGRoom{ID: killRoomID, Round: 2, Status: gvg.StatusInProgress}},

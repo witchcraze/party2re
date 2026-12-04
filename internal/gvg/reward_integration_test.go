@@ -79,7 +79,7 @@ func newRewardFixture(t *testing.T, target, round int, outcome corebattle.Outcom
 	return rewardFixture{db: db, standings: standings, rooms: rooms, detail: detail, service: service, battle: battle, client: client}
 }
 
-func (f rewardFixture) assertRewards(t *testing.T, winnerGP, loserGP int64, wins, draws int) {
+func (f rewardFixture) assertRewards(t *testing.T, winnerGP, loserGP int64, bronze int) {
 	t.Helper()
 	guilds, err := database.NewGuildRepository(f.db)
 	if err != nil {
@@ -90,11 +90,11 @@ func (f rewardFixture) assertRewards(t *testing.T, winnerGP, loserGP int64, wins
 		if err != nil {
 			t.Fatal(err)
 		}
-		gp, expectedWins, losses, medals := winnerGP, wins, 0, wins
+		gp, medals := winnerGP, bronze
 		if i == 1 {
-			gp, expectedWins, losses, medals = loserGP, 0, wins, 0
+			gp, medals = loserGP, 0
 		}
-		if st.VictoryPoints != gp || st.Wins != expectedWins || st.Losses != losses || st.Draws != draws || st.BronzeMedals != medals {
+		if st.BronzeMedals != medals {
 			t.Fatalf("guild %d: unexpected durable rewards: %+v", i, st)
 		}
 		g, _, err := guilds.GetGuildByCharacter(context.Background(), member.CharacterID)
@@ -110,14 +110,14 @@ func TestGvGRewardPublicationIntegration(t *testing.T) {
 		target, round  int
 		outcome        corebattle.Outcome
 		gp, opponentGP int64
-		wins, draws    int
+		bronze         int
 	}{
-		{"intermediate", 2, 1, corebattle.OutcomeWin, 3, 0, 0, 0},
-		{"intermediate_draw", 2, 1, corebattle.OutcomeDraw, 0, 0, 0, 0},
-		{"final", 1, 1, corebattle.OutcomeWin, 7, 4, 1, 0},
-		{"final_at_limit", 1, gvg.MaxRounds, corebattle.OutcomeWin, 7, 4, 1, 0},
-		{"final_draw", 3, gvg.MaxRounds, corebattle.OutcomeDraw, 0, 0, 0, 1},
-		{"win_below_target_at_limit", 3, gvg.MaxRounds, corebattle.OutcomeWin, 3, 0, 0, 1},
+		{"intermediate", 2, 1, corebattle.OutcomeWin, 3, 0, 0},
+		{"intermediate_draw", 2, 1, corebattle.OutcomeDraw, 0, 0, 0},
+		{"final", 1, 1, corebattle.OutcomeWin, 7, 4, 1},
+		{"final_at_limit", 1, gvg.MaxRounds, corebattle.OutcomeWin, 7, 4, 1},
+		{"final_draw", 3, gvg.MaxRounds, corebattle.OutcomeDraw, 0, 0, 0},
+		{"win_below_target_at_limit", 3, gvg.MaxRounds, corebattle.OutcomeWin, 3, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRewardFixture(t, tc.target, tc.round, tc.outcome)
@@ -126,7 +126,7 @@ func TestGvGRewardPublicationIntegration(t *testing.T) {
 			if _, err := f.service.AdvanceRound(ctx, f.detail.Room.LeaderCharacterID, f.detail.Room.ID, f.detail.Room.Round); !errors.Is(err, errRoomPublication) {
 				t.Fatalf("publication: %v", err)
 			}
-			f.assertRewards(t, tc.gp, tc.opponentGP, tc.wins, tc.draws)
+			f.assertRewards(t, tc.gp, tc.opponentGP, tc.bronze)
 			saved, found, err := f.standings.FindRoundTransition(ctx, f.detail.Room.ID)
 			if err != nil || !found {
 				t.Fatalf("durable transition: found=%v err=%v", found, err)
@@ -160,7 +160,7 @@ func TestGvGRewardPublicationIntegration(t *testing.T) {
 			if !reflect.DeepEqual(room, saved.Detail) {
 				t.Fatalf("recovered room differs: %+v / %+v", room, saved.Detail)
 			}
-			f.assertRewards(t, tc.gp, tc.opponentGP, tc.wins, tc.draws)
+			f.assertRewards(t, tc.gp, tc.opponentGP, tc.bronze)
 		})
 	}
 }
@@ -181,7 +181,7 @@ func TestGvGRewardConcurrentRetryIntegration(t *testing.T) {
 	if stress.Successes != stress.TotalOps {
 		t.Fatalf("retry stress: %+v", stress)
 	}
-	f.assertRewards(t, 7, 4, 1, 0)
+	f.assertRewards(t, 7, 4, 1)
 	saved, found, err := f.standings.FindRoundTransition(ctx, f.detail.Room.ID)
 	if err != nil || !found {
 		t.Fatalf("transition: %v %v", found, err)
@@ -191,19 +191,13 @@ func TestGvGRewardConcurrentRetryIntegration(t *testing.T) {
 	stress = testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, _ int) error {
 		contender := saved
 		contender.Detail.Room.ID = sqlRoomIDs[worker%2]
-		settlement := *saved.Settlement
-		settlement.GuildIDs = append([]string(nil), settlement.GuildIDs...)
-		if worker%2 == 0 {
-			settlement.GuildIDs[0], settlement.GuildIDs[1] = settlement.GuildIDs[1], settlement.GuildIDs[0]
-		}
-		contender.Settlement = &settlement
 		_, err := f.standings.CommitRoundTransition(ctx, contender.Detail.Room.ID, 1, contender)
 		return err
 	})
 	if stress.Successes != stress.TotalOps {
 		t.Fatalf("SQL retry stress: %+v", stress)
 	}
-	f.assertRewards(t, 21, 12, 3, 0)
+	f.assertRewards(t, 21, 12, 3)
 }
 
 func TestGvGRewardConcurrentWinDrawIntegration(t *testing.T) {
@@ -212,23 +206,20 @@ func TestGvGRewardConcurrentWinDrawIntegration(t *testing.T) {
 	ctx := context.Background()
 	roomIDs := []string{id.New(), id.New()}
 	winner, loser := f.detail.Members[0].GuildID, f.detail.Members[1].GuildID
-	// Both claims start without standings and contend on the same guilds.
+	// Competing retries for terminal wins and draws may only apply the winning rewards once.
 	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, _ int) error {
 		detail := f.detail
 		detail.Room.ID = roomIDs[worker%2]
 		detail.Room.Status = gvg.StatusCompleted
 		detail.Room.WinnerGuildID = winner
 		detail.Room.GuildScores = map[string]int{winner: 1}
-		settlement := gvg.MatchSettlement{
+		settlement := &gvg.MatchSettlement{
 			WinnerGuildID: winner, WinnerPrizeGP: 3,
-			GuildIDs: []string{winner, loser}, ParticipantGP: map[string]int{winner: 4, loser: 4},
+			ParticipantGP: map[string]int{winner: 4, loser: 4},
 		}
 		result := gvg.RoundResolution{Round: 1, Outcome: "match_won", WinnerGuildID: winner, OverallWinnerGuildID: winner, MatchCompleted: true}
 		if worker%2 == 1 {
-			settlement.GuildIDs[0], settlement.GuildIDs[1] = settlement.GuildIDs[1], settlement.GuildIDs[0]
-			settlement.IsDraw = true
-			settlement.WinnerGuildID = ""
-			settlement.ParticipantGP = nil
+			settlement = nil
 			result.WinnerGuildID = ""
 			result.OverallWinnerGuildID = ""
 			result.Outcome = "match_draw"
@@ -238,13 +229,13 @@ func TestGvGRewardConcurrentWinDrawIntegration(t *testing.T) {
 			detail.Room.GuildScores = map[string]int{}
 		}
 		result.GuildScores = detail.Room.GuildScores
-		_, err := f.standings.CommitRoundTransition(ctx, detail.Room.ID, detail.Room.Round, gvg.RoundTransition{Detail: detail, Result: result, Settlement: &settlement})
+		_, err := f.standings.CommitRoundTransition(ctx, detail.Room.ID, detail.Room.Round, gvg.RoundTransition{Detail: detail, Result: result, Settlement: settlement})
 		return err
 	})
 	if stress.Successes != stress.TotalOps {
 		t.Fatalf("win/draw claims: %+v", stress)
 	}
-	f.assertRewards(t, 7, 4, 1, 1)
+	f.assertRewards(t, 7, 4, 1)
 }
 
 func TestGvGRewardSuccessiveRoundsIntegration(t *testing.T) {
@@ -255,10 +246,10 @@ func TestGvGRewardSuccessiveRoundsIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 		if i == 0 {
-			f.assertRewards(t, 3, 0, 0, 0)
+			f.assertRewards(t, 3, 0, 0)
 		}
 	}
-	f.assertRewards(t, 10, 4, 1, 0)
+	f.assertRewards(t, 10, 4, 1)
 	// A snapshot older than the latest durable round recovers the terminal state.
 	if err := f.rooms.SaveRoom(ctx, f.detail.Room, f.detail.Members); err != nil {
 		t.Fatal(err)
@@ -270,7 +261,7 @@ func TestGvGRewardSuccessiveRoundsIntegration(t *testing.T) {
 	if !result.MatchCompleted || result.GuildScores[f.detail.Members[0].GuildID] != 2 {
 		t.Fatalf("stale recovery: %+v", result)
 	}
-	f.assertRewards(t, 10, 4, 1, 0)
+	f.assertRewards(t, 10, 4, 1)
 }
 
 func TestGvGRewardCleanupFailureIntegration(t *testing.T) {
@@ -301,7 +292,7 @@ func TestGvGRewardCleanupFailureIntegration(t *testing.T) {
 	if _, err := f.standings.CommitRoundTransition(ctx, f.detail.Room.ID, 2, committed); err != nil {
 		t.Fatal(err)
 	}
-	f.assertRewards(t, 7, 4, 1, 0)
+	f.assertRewards(t, 7, 4, 1)
 }
 
 func TestGvGRewardSettlementFailureIntegration(t *testing.T) {
@@ -311,8 +302,9 @@ func TestGvGRewardSettlementFailureIntegration(t *testing.T) {
 	if _, err := f.standings.GetOrCreateStanding(ctx, winner); err != nil {
 		t.Fatal(err)
 	}
-	// Overflow the SQL INT win counter after the guild GP update, during settlement.
-	if _, err := f.db.ExecContext(ctx, "UPDATE gvg_standings SET wins = 2147483647 WHERE guild_id = ?", winner); err != nil {
+	// Fail the medal update after the GP writes by overflowing the last tier promotion.
+	if _, err := f.db.ExecContext(ctx, `UPDATE gvg_standings SET bronze_medals = 4, silver_medals = 4, gold_medals = 4,
+        orders = 4, trophies = 4, championship_cups = 4, champion_cups = 2147483647 WHERE guild_id = ?`, winner); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.service.AdvanceRound(ctx, f.detail.Room.LeaderCharacterID, f.detail.Room.ID, f.detail.Room.Round); err == nil {
@@ -322,7 +314,7 @@ func TestGvGRewardSettlementFailureIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.VictoryPoints != 0 || st.BronzeMedals != 0 || st.Wins != 2147483647 {
+	if st.BronzeMedals != 4 || st.ChampionCups != 2147483647 {
 		t.Fatalf("partial reward survived rollback: %+v", st)
 	}
 	if _, found, err := f.standings.FindRoundTransition(ctx, f.detail.Room.ID); err != nil || found {
@@ -334,13 +326,14 @@ func TestGvGRewardSettlementFailureIntegration(t *testing.T) {
 			t.Fatalf("GP survived failed settlement: points=%d err=%v", points, err)
 		}
 	}
-	if _, err := f.db.ExecContext(ctx, "UPDATE gvg_standings SET wins = 0 WHERE guild_id = ?", winner); err != nil {
+	if _, err := f.db.ExecContext(ctx, `UPDATE gvg_standings SET bronze_medals = 0, silver_medals = 0, gold_medals = 0,
+        orders = 0, trophies = 0, championship_cups = 0, champion_cups = 0 WHERE guild_id = ?`, winner); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.service.AdvanceRound(ctx, f.detail.Room.LeaderCharacterID, f.detail.Room.ID, f.detail.Room.Round); err != nil {
 		t.Fatal(err)
 	}
-	f.assertRewards(t, 7, 4, 1, 0)
+	f.assertRewards(t, 7, 4, 1)
 }
 
 func TestGvGRewardRollbackIntegration(t *testing.T) {
@@ -352,7 +345,7 @@ func TestGvGRewardRollbackIntegration(t *testing.T) {
 		Result: gvg.RoundResolution{WinnerGuildID: f.detail.Members[0].GuildID, MatchCompleted: true},
 		Settlement: &gvg.MatchSettlement{
 			WinnerGuildID: f.detail.Members[0].GuildID, WinnerPrizeGP: 3,
-			GuildIDs:      []string{f.detail.Members[0].GuildID, f.detail.Members[1].GuildID},
+
 			ParticipantGP: map[string]int{f.detail.Members[0].GuildID: 4, f.detail.Members[1].GuildID: 4},
 		},
 	}
@@ -365,7 +358,7 @@ func TestGvGRewardRollbackIntegration(t *testing.T) {
 	if !errors.Is(err, rollback) {
 		t.Fatal(err)
 	}
-	f.assertRewards(t, 0, 0, 0, 0)
+	f.assertRewards(t, 0, 0, 0)
 	if _, found, err := f.standings.FindRoundTransition(ctx, f.detail.Room.ID); err != nil || found {
 		t.Fatalf("rolled back guard remains: %v %v", found, err)
 	}
@@ -373,7 +366,7 @@ func TestGvGRewardRollbackIntegration(t *testing.T) {
 	if _, err := f.service.AdvanceRound(ctx, f.detail.Room.LeaderCharacterID, f.detail.Room.ID, f.detail.Room.Round); err != nil {
 		t.Fatal(err)
 	}
-	f.assertRewards(t, 7, 4, 1, 0)
+	f.assertRewards(t, 7, 4, 1)
 }
 
 func TestGvGRewardParticipantGPIntegration(t *testing.T) {
@@ -385,7 +378,7 @@ func TestGvGRewardParticipantGPIntegration(t *testing.T) {
 	}
 	members := append([]gvg.GvGMember(nil), f.detail.Members...)
 	for _, member := range f.detail.Members {
-		// Other guild activities contribute to the balance, not GvG ranking totals.
+		// Seed existing GP to check the reward is added to the balance.
 		if err := guilds.AddPoints(ctx, member.GuildID, 100); err != nil {
 			t.Fatal(err)
 		}
@@ -415,14 +408,13 @@ func TestGvGRewardParticipantGPIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, member := range f.detail.Members {
-		st, err := f.standings.GetOrCreateStanding(ctx, member.GuildID)
 		want := int64(13) // Prize 5 + 4 per winner; 4 per loser.
 		if i == 1 {
 			want = 8
 		}
-		g, _, guildErr := guilds.GetGuildByCharacter(ctx, member.CharacterID)
-		if err != nil || guildErr != nil || st.VictoryPoints != want || g.Points != want+100 {
-			t.Fatalf("retry changed independent balances: standing=%+v GP=%d err=%v/%v", st, g.Points, err, guildErr)
+		g, _, err := guilds.GetGuildByCharacter(ctx, member.CharacterID)
+		if err != nil || g.Points != want+100 {
+			t.Fatalf("retry changed GP balance: got=%d want=%d err=%v", g.Points, want+100, err)
 		}
 	}
 }

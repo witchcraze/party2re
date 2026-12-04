@@ -363,8 +363,8 @@ func TestRunMatchHandsTheLobbyOffAndSettlesGuildsOnce(t *testing.T) {
 	if _, err := f.svc.Command(ctx, win); err != nil || !reflect.DeepEqual(f.points(t), want) {
 		t.Fatal("final replay paid again", err)
 	}
-	if st := f.standing(t, 0); st.BronzeMedals != 1 || st.Wins != 0 || st.VictoryPoints != 0 {
-		t.Fatalf("medal or standings counters: %+v", st)
+	if st := f.standing(t, 0); st.BronzeMedals != 1 {
+		t.Fatalf("winning medal: %+v", st)
 	}
 	if r := f.run(t, runID); !r.Paid || r.Pool != 0 || r.Round != 2 || r.LastResult == nil || r.LastResult.Winner != f.colors[0] {
 		t.Fatal("payout", r.Paid, r.Pool, r.Round, r.LastResult)

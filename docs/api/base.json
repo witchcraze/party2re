@@ -14896,21 +14896,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "GvGLeaderboardResponse": {
-        "properties": {
-          "standings": {
-            "items": {
-              "$ref": "#/components/schemas/GvGStanding"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "standings"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
       "GvGStanding": {
         "properties": {
           "bronze_medals": {
@@ -14922,9 +14907,6 @@
           "championship_cups": {
             "type": "integer"
           },
-          "draws": {
-            "type": "integer"
-          },
           "gold_medals": {
             "type": "integer"
           },
@@ -14933,9 +14915,6 @@
           },
           "guild_name": {
             "type": "string"
-          },
-          "losses": {
-            "type": "integer"
           },
           "orders": {
             "type": "integer"
@@ -14949,21 +14928,10 @@
           "updated_at": {
             "format": "date-time",
             "type": "string"
-          },
-          "victory_points": {
-            "type": "integer",
-            "description": "Cumulative GP earned from GvG rewards for ranking; spendable guild GP is stored separately in the guild points balance."
-          },
-          "wins": {
-            "type": "integer"
           }
         },
         "required": [
           "guild_id",
-          "wins",
-          "losses",
-          "draws",
-          "victory_points",
           "bronze_medals",
           "silver_medals",
           "gold_medals",

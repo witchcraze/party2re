@@ -46,7 +46,6 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		"POST /characters/{id}/pvp/rooms":                   "PvP Gateway migration (#948)",
 		"POST /characters/{id}/pvp/rooms/{room_id}/join":    "PvP Gateway migration (#948)",
 		"POST /characters/{id}/pvp/rooms/{room_id}/team":    "PvP Gateway migration (#948)",
-		"GET /gvg/leaderboard":                              "GvG leaderboard removal (#2752)",
 	}
 
 	const credentials = `{"username":"alice","password":"test-password"}`

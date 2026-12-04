@@ -65,14 +65,10 @@ var (
 	ErrAcquireRoomLockTimeout    = errors.New("failed to acquire gvg room lock: timeout")
 )
 
-// GvGStanding represents the persistent standings and trophy decorations of a guild.
+// GvGStanding represents a guild's seven medal tiers.
 type GvGStanding struct {
 	GuildID          string    `json:"guild_id"`
 	GuildName        string    `json:"guild_name,omitempty"`
-	Wins             int       `json:"wins"`
-	Losses           int       `json:"losses"`
-	Draws            int       `json:"draws"`
-	VictoryPoints    int64     `json:"victory_points"` // Cumulative GvG rewards, separate from the guild balance
 	BronzeMedals     int       `json:"bronze_medals"`
 	SilverMedals     int       `json:"silver_medals"`
 	GoldMedals       int       `json:"gold_medals"`

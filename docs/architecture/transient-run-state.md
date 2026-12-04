@@ -104,9 +104,9 @@ handoff committed meanwhile is not republished and other roster writes are kept.
 cleanup or the next roster write.
 
 Until [#2754](https://github.com/witchcraze/party2re/issues/2754) cuts over, the
-batch engine commits each round's rewards with its outcome in
-`gvg_match_transitions` before publishing, and recovers an unpublished round
-under the room lock before reusing its roster.
+batch engine commits the round outcome (`gvg_match_transitions`), battle kill
+credit, guild GP and any winning medal together before publishing. It recovers
+an unpublished round under the room lock before reusing its roster.
 [Round retries](#gvg-round-retry-identity-target) return the stored outcome
 while preserving later departures.
 

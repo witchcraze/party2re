@@ -60,16 +60,22 @@
           "note": "Serialize room round identities and terminal settlement before reward writes."
         },
         {
+          "table": "characters",
+          "tier": 2,
+          "mode": "SELECT ... FOR UPDATE (ascending character ID)",
+          "note": "Apply qualifying battle kill counts."
+        },
+        {
           "table": "guilds",
           "tier": 7,
           "mode": "SELECT ... FOR UPDATE (ascending guild ID)",
-          "note": "Lock all affected guilds, including draws, before standing creation can acquire a guild foreign-key lock; award GP through GuildRepository.AddPoints using the ambient claim transaction."
+          "note": "Lock each reward recipient before updating its spendable GP or awarding the winner's medal."
         },
         {
           "table": "gvg_standings",
           "tier": 8,
-          "mode": "SELECT ... FOR UPDATE (ascending guild ID)",
-          "note": "Lock affected standings before cumulative reward GP, win/loss/draw and medal mutations."
+          "mode": "SELECT ... FOR UPDATE",
+          "note": "Lock the match winner's medal row after the guild rows."
         }
       ]
     },
@@ -139,7 +145,7 @@
           "table": "gvg_standings",
           "tier": 8,
           "mode": "SELECT ... FOR UPDATE",
-          "note": "The winner's bronze medal with 5-for-1 promotion; no win, loss, draw or victory-point counter."
+          "note": "Award the winner's bronze medal and promote it if due."
         }
       ]
     }
