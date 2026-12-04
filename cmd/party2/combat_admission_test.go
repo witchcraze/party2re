@@ -102,8 +102,8 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		}
 	})
 	// This fixture constructs combat services without the later Tavern wiring.
-	combat.challenge.SetExitEffects(func(context.Context, string) error { return nil })
-	combat.dungeon.SetExitEffects(func(context.Context, string) error { return nil })
+	combat.challenge.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
+	combat.dungeon.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 	// A Dungeon lobby hands its consented cross-account roster to the run host.
 	t.Run("dungeon", func(t *testing.T) {
 		lead, mate := newRosterChar(t), newRosterChar(t)
@@ -163,7 +163,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		}
 	})
 	t.Run("normal run owns live state", func(t *testing.T) {
-		combat.normal.SetExitEffects(func(context.Context, string) error { return nil })
+		combat.normal.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 		for _, c := range chars {
 			for _, host := range []runExiter{combat.normal, combat.challenge} {
 				if err := exitRun(ctx, host, c); err != nil {
@@ -218,7 +218,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 			t.Fatal(err)
 		}
 		// This fixture constructs combat services without the later Tavern wiring.
-		combat.normal.SetExitEffects(func(context.Context, string) error { return nil })
+		combat.normal.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 		if _, err := combat.normal.Command(ctx, runhost.Command{PlayerID: member.PlayerID, ActorID: member.ID, RunID: entry.Command.RunID, ID: "exit", Version: 1, Action: "exit"}); err != nil {
 			t.Fatal(err)
 		}
@@ -279,7 +279,7 @@ func stage26Fixture(t *testing.T, names ...string) (*coreServices, *socServices,
 		t.Fatal(err)
 	}
 	// The fixture constructs combat services without the later Tavern wiring.
-	combat.normal.SetExitEffects(func(context.Context, string) error { return nil })
+	combat.normal.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 	chars := make([]corecharacter.Character, len(names))
 	for i, name := range names {
 		c, err := database.CreateTestCharacterWithFunds(ctx, db, name+id.New()[:8], 1000)

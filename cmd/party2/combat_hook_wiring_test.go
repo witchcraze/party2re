@@ -5,13 +5,16 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/boss"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
@@ -273,4 +276,253 @@ func TestPvPExitTavernProductionHook(t *testing.T) {
 	if err != nil || tStatus.IsFull || tStatus.DeliveryReservation == nil {
 		t.Fatalf("unexpected tavern status: %+v err=%v", tStatus, err)
 	}
+}
+
+func TestRunHostExitTavernProductionHook(t *testing.T) {
+	f := newHookWiringFixture(t, testutil.OpenValkey(t))
+	ctx := context.Background()
+
+	newExitChar := func(t *testing.T, money, hp, maxHP, mp, maxMP int) corecharacter.Character {
+		t.Helper()
+		c, err := database.CreateTestCharacterWithFunds(ctx, f.db, "Exit_"+id.New()[:8], money)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Stats.HP, c.Stats.MaxHP = hp, maxHP
+		c.Stats.MP, c.Stats.MaxMP = mp, maxMP
+		if err := f.core.charRepo.Update(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			cleanupCtx := context.Background()
+			if err := f.core.charRepo.Delete(cleanupCtx, c.ID); err != nil {
+				t.Error(err)
+			}
+			if _, err := f.db.ExecContext(cleanupCtx, "DELETE FROM players WHERE id = ?", c.PlayerID); err != nil {
+				t.Error(err)
+			}
+		})
+		return c
+	}
+
+	assertDeliveryState := func(t *testing.T, charID string, wantMoney, wantHP, wantMP, wantEaten int, wantReservation bool) {
+		t.Helper()
+		gotChar, err := f.core.charRepo.FindByID(ctx, charID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gotChar.Money != wantMoney || gotChar.Stats.HP != wantHP || gotChar.Stats.MP != wantMP {
+			t.Fatalf("char=%+v, want Money=%d HP=%d MP=%d", gotChar, wantMoney, wantHP, wantMP)
+		}
+		st, err := f.misc.tavern.GetStatus(ctx, charID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.IsFull || (st.DeliveryReservation != nil) != wantReservation {
+			t.Fatalf("tavern status=%+v, want IsFull=false reservation=%v", st, wantReservation)
+		}
+		var eaten int
+		if err := f.db.QueryRowContext(ctx, `SELECT total_meals_eaten FROM tavern_character_status WHERE character_id = ?`, charID).Scan(&eaten); err != nil {
+			t.Fatal(err)
+		}
+		if eaten != wantEaten {
+			t.Fatalf("total_meals_eaten=%d, want %d", eaten, wantEaten)
+		}
+	}
+
+	t.Run("normal", func(t *testing.T) {
+		// Affordable: OrderMeal(tavern_water: 20G, +40 HP -> 500-20=480G, 55+40=95 HP) +
+		// ReserveDelivery(tavern_tomato_juice: 100G, +10 HP, +80 MP -> 380G, clamped 100 HP, 90 MP).
+		paid := newExitChar(t, 500, 55, 100, 10, 100)
+		if _, err := f.misc.tavern.OrderMeal(ctx, paid.ID, "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.misc.tavern.ReserveDelivery(ctx, paid.ID, "tavern_tomato_juice"); err != nil {
+			t.Fatal(err)
+		}
+		entry, err := f.cmbt.normal.Enroll(ctx, paid.PlayerID, id.New(), runhost.Admission{ActorID: paid.ID, Name: "NormalPaid", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt, err := f.cmbt.normal.Command(ctx, runhost.Command{PlayerID: paid.PlayerID, ActorID: paid.ID, RunID: entry.Command.RunID, ID: id.New(), Version: entry.Version, Action: "exit"})
+		if err != nil {
+			t.Fatalf("normal paid exit: %v", err)
+		}
+		if receipt.Delivery == nil || receipt.Delivery.ItemName != "完熟トマトジュース" || !receipt.Delivery.Paid {
+			t.Fatalf("normal paid delivery=%+v", receipt.Delivery)
+		}
+		assertDeliveryState(t, paid.ID, 380, 100, 90, 2, true)
+
+		// Unaffordable: fullness resets and standing order remains active without charge.
+		unpaid := newExitChar(t, 50, 40, 100, 20, 100)
+		if _, err := f.misc.tavern.OrderMeal(ctx, unpaid.ID, "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.misc.tavern.ReserveDelivery(ctx, unpaid.ID, "tavern_tomato_juice"); err != nil {
+			t.Fatal(err)
+		}
+		entry, err = f.cmbt.normal.Enroll(ctx, unpaid.PlayerID, id.New(), runhost.Admission{ActorID: unpaid.ID, Name: "NormalUnpaid", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt, err = f.cmbt.normal.Command(ctx, runhost.Command{PlayerID: unpaid.PlayerID, ActorID: unpaid.ID, RunID: entry.Command.RunID, ID: id.New(), Version: entry.Version, Action: "exit"})
+		if err != nil {
+			t.Fatalf("normal unpaid exit: %v", err)
+		}
+		if receipt.Delivery == nil || receipt.Delivery.ItemName != "完熟トマトジュース" || receipt.Delivery.Paid {
+			t.Fatalf("normal unpaid delivery=%+v", receipt.Delivery)
+		}
+		assertDeliveryState(t, unpaid.ID, 30, 80, 20, 1, true)
+
+		// No order: fullness resets and delivery outcome is nil.
+		noOrder := newExitChar(t, 100, 40, 100, 20, 100)
+		if _, err := f.misc.tavern.OrderMeal(ctx, noOrder.ID, "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		entry, err = f.cmbt.normal.Enroll(ctx, noOrder.PlayerID, id.New(), runhost.Admission{ActorID: noOrder.ID, Name: "NormalNone", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt, err = f.cmbt.normal.Command(ctx, runhost.Command{PlayerID: noOrder.PlayerID, ActorID: noOrder.ID, RunID: entry.Command.RunID, ID: id.New(), Version: entry.Version, Action: "exit"})
+		if err != nil {
+			t.Fatalf("normal no-order exit: %v", err)
+		}
+		if receipt.Delivery != nil {
+			t.Fatalf("normal no-order delivery=%+v, want nil", receipt.Delivery)
+		}
+		assertDeliveryState(t, noOrder.ID, 80, 80, 20, 1, false)
+	})
+
+	t.Run("boss", func(t *testing.T) {
+		c := newExitChar(t, 500, 500, 500, 10, 100)
+		if _, err := f.misc.tavern.OrderMeal(ctx, c.ID, "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.misc.tavern.ReserveDelivery(ctx, c.ID, "tavern_tomato_juice"); err != nil {
+			t.Fatal(err)
+		}
+		runID, err := f.cmbt.boss.Open(ctx, "test:"+id.New(), runhost.Admission{StageID: "king1", Name: "BossExit", Speed: 12}, func(r *boss.Run) { r.Round = 1 })
+		if err != nil {
+			t.Fatal(err)
+		}
+		joined, err := f.cmbt.boss.Join(ctx, c.PlayerID, c.ID, runID, id.New())
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt, err := f.cmbt.boss.Command(ctx, runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: id.New(), Version: joined.Version, Action: "exit"})
+		if err != nil {
+			t.Fatalf("boss exit: %v", err)
+		}
+		if receipt.Delivery == nil || receipt.Delivery.ItemName != "完熟トマトジュース" || !receipt.Delivery.Paid {
+			t.Fatalf("boss delivery=%+v", receipt.Delivery)
+		}
+		assertDeliveryState(t, c.ID, 380, 500, 90, 2, true)
+	})
+
+	t.Run("challenge", func(t *testing.T) {
+		c := newExitChar(t, 500, 20, 100, 10, 100)
+		if _, err := f.misc.tavern.OrderMeal(ctx, c.ID, "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.misc.tavern.ReserveDelivery(ctx, c.ID, "tavern_tomato_juice"); err != nil {
+			t.Fatal(err)
+		}
+		entry, err := f.cmbt.challenge.Enroll(ctx, c.PlayerID, id.New(), runhost.Admission{ActorID: c.ID, Name: "ChallengeExit", StageID: "0", Speed: 18})
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt, err := f.cmbt.challenge.Command(ctx, runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: entry.Command.RunID, ID: id.New(), Version: entry.Version, Action: "exit"})
+		if err != nil {
+			t.Fatalf("challenge exit: %v", err)
+		}
+		if receipt.Delivery == nil || receipt.Delivery.ItemName != "完熟トマトジュース" || !receipt.Delivery.Paid {
+			t.Fatalf("challenge delivery=%+v", receipt.Delivery)
+		}
+		assertDeliveryState(t, c.ID, 380, 70, 90, 2, true)
+	})
+
+	t.Run("dungeon", func(t *testing.T) {
+		c := newExitChar(t, 500, 20, 100, 10, 100)
+		if _, err := f.misc.tavern.OrderMeal(ctx, c.ID, "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.misc.tavern.ReserveDelivery(ctx, c.ID, "tavern_tomato_juice"); err != nil {
+			t.Fatal(err)
+		}
+		entry, err := f.cmbt.dungeon.Enroll(ctx, c.PlayerID, id.New(), runhost.Admission{ActorID: c.ID, Name: "DungeonExit", StageID: dungeon.NativeMap0ID, Speed: 18})
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt, err := f.cmbt.dungeon.Command(ctx, runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: entry.Command.RunID, ID: id.New(), Version: entry.Version, Action: "exit"})
+		if err != nil {
+			t.Fatalf("dungeon exit: %v", err)
+		}
+		if receipt.Delivery == nil || receipt.Delivery.ItemName != "完熟トマトジュース" || !receipt.Delivery.Paid {
+			t.Fatalf("dungeon delivery=%+v", receipt.Delivery)
+		}
+		assertDeliveryState(t, c.ID, 380, 70, 90, 2, true)
+	})
+
+	t.Run("pvp_run", func(t *testing.T) {
+		c1 := newExitChar(t, 500, 100, 100, 100, 100)
+		c2 := newExitChar(t, 500, 20, 100, 10, 100)
+		room, err := f.cmbt.pvp.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "PvPRunExit", Bet: 50, MaxMembers: 2, TargetWins: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			cleanupCtx := context.Background()
+			if _, err := f.db.ExecContext(cleanupCtx, "DELETE FROM pvp_character_claims WHERE room_id = ?", room.Room.ID); err != nil {
+				t.Errorf("cleanup DELETE pvp_character_claims %s: %v", room.Room.ID, err)
+			}
+			if _, err := f.db.ExecContext(cleanupCtx, "DELETE FROM pvp_room_transitions WHERE room_id = ?", room.Room.ID); err != nil {
+				t.Errorf("cleanup DELETE pvp_room_transitions %s: %v", room.Room.ID, err)
+			}
+		})
+		if _, err := f.cmbt.pvp.JoinRoom(ctx, c2.ID, room.Room.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.cmbt.pvp.SelectTeam(ctx, c1.ID, room.Room.ID, pvp.ColorRed); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.cmbt.pvp.SelectTeam(ctx, c2.ID, room.Room.ID, pvp.ColorBlue); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.misc.tavern.OrderMeal(ctx, c2.ID, "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.misc.tavern.ReserveDelivery(ctx, c2.ID, "tavern_tomato_juice"); err != nil {
+			t.Fatal(err)
+		}
+		entry, err := f.cmbt.pvpRuns.EnterParty(ctx, c1.PlayerID, c1.ID, room.Room.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			cleanupCtx := context.Background()
+			for _, q := range []string{
+				`DELETE FROM run_receipts WHERE run_id = ?`,
+				`DELETE FROM run_enrollments WHERE run_id = ?`,
+				`DELETE FROM run_recipients WHERE run_id = ?`,
+				`DELETE FROM runs WHERE run_id = ?`,
+			} {
+				if _, err := f.db.ExecContext(cleanupCtx, q, entry.Command.RunID); err != nil {
+					t.Errorf("cleanup %q %s: %v", q, entry.Command.RunID, err)
+				}
+			}
+		})
+		obs, err := f.cmbt.pvpRuns.ObserveRun(ctx, c2.PlayerID, c2.ID)
+		if err != nil || obs == nil {
+			t.Fatalf("ObserveRun c2: obs=%+v err=%v", obs, err)
+		}
+		receipt, err := f.cmbt.pvpRuns.Command(ctx, runhost.Command{PlayerID: c2.PlayerID, ActorID: c2.ID, RunID: obs.RunID, ID: id.New(), Version: obs.Version, Action: "exit"})
+		if err != nil {
+			t.Fatalf("pvp run exit: %v", err)
+		}
+		if receipt.Delivery == nil || receipt.Delivery.ItemName != "完熟トマトジュース" || !receipt.Delivery.Paid {
+			t.Fatalf("pvp run delivery=%+v", receipt.Delivery)
+		}
+		// 500 - 50 (bet) - 20 (order) - 100 (delivery) = 330G; StartTeamRound restores HP to 100, delivery heals MP 10 + 80 = 90.
+		assertDeliveryState(t, c2.ID, 330, 100, 90, 2, true)
+	})
 }

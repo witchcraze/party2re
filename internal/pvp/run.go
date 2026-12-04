@@ -83,7 +83,7 @@ type RunConfig struct {
 	Clock       runhost.Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) error
+	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
 
 	JobAssetRunner    economy.TransactionRunner
 	JobAssetHelpers   func(context.Context) ([]int, error)

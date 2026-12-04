@@ -193,7 +193,7 @@ func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 	f.cfg = gvg.RunConfig{
 		Store: f.runs, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
 		Lobby: f.lobby, Rewards: f.gvgDB, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
-		ExitEffects: func(context.Context, string) error { return nil },
+		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 	}
 	f.restart(t)
 	for _, c := range f.actors[1:] {

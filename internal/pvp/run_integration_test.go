@@ -133,7 +133,7 @@ func newMatchFixture(t *testing.T, targetWins int, colors ...string) *matchFixtu
 	f.cfg = pvp.RunConfig{
 		Store: f.store, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
 		Lobby: f.lobby, Prizes: prizes, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
-		ExitEffects: func(context.Context, string) error { f.exits.Add(1); return nil },
+		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
 	}
 	f.restart(t)
 	return f

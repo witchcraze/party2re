@@ -58,7 +58,7 @@ type NormalRunConfig struct {
 	Clock       Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) error
+	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
 	EntryLocks  TimerService
 	// Unsealed runs after a command's stage19 treasure creation commits.
 	Unsealed UnsealHook

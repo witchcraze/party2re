@@ -64,7 +64,7 @@ func settleExitDelivery[T any](ctx context.Context, t postAdventureTavern, chara
 	return outcome(result.Item.Name, true), nil
 }
 
-// buildRoomExitHook resets fullness and settles the standing delivery when a member leaves a PvP or GvG room.
+// buildRoomExitHook resets fullness and settles the standing delivery when a participant exits a room or run.
 func buildRoomExitHook[T any](t postAdventureTavern, outcome func(itemName string, paid bool) *T) func(context.Context, string) (*T, error) {
 	return func(ctx context.Context, characterID string) (*T, error) {
 		if err := t.ResetFullness(ctx, characterID); err != nil {

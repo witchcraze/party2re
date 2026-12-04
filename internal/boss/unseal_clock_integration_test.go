@@ -176,7 +176,7 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 		Builder: adapter, Settler: adapter, History: advRepo,
 		Stages: stages, Monsters: monsters,
 		Penalty: stubNormalPenalty{}, Clock: clock, RNG: fixedZeroRNG{},
-		ExitEffects: func(context.Context, string) error { return nil }, Unsealed: unseal,
+		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil }, Unsealed: unseal,
 	})
 	if err != nil {
 		t.Fatal(err)

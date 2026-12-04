@@ -148,7 +148,7 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 		Store: f.store, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
 		Jobs: jobs, Admission: runLobby{ids: ids}, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
 		Dungeons:       []dungeon.Dungeon{testDungeon()},
-		ExitEffects:    func(context.Context, string) error { f.exits.Add(1); return nil },
+		ExitEffects:    func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
 		JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
 		JobAssetHelpers: func(context.Context) ([]int, error) { return []int{}, nil },
 	}

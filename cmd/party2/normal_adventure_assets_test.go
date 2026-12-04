@@ -55,7 +55,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 	}
 	// Exercise the later production Store reconfiguration too.
 	econ.initStore(core, soc.guild, soc.timer, client, storeDelivery{econ.depotRepo, soc.home, core.itemCatalog})
-	combat.normal.SetExitEffects(func(context.Context, string) error { return nil })
+	combat.normal.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 	chars := make([]corecharacter.Character, 2)
 	for i := range chars {
 		c, err := database.CreateTestCharacterWithFunds(ctx, db, "Assets_"+id.New()[:8], 10000)

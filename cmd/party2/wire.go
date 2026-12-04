@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/scheduling"
 )
 
@@ -134,21 +135,24 @@ func wireHooks(
 		}
 	}
 	if misc.tavern != nil {
+		runExitHook := buildRoomExitHook(misc.tavern, func(itemName string, paid bool) *runhost.DeliveryOutcome {
+			return &runhost.DeliveryOutcome{ItemName: itemName, Paid: paid}
+		})
 		if cmbt.challenge != nil {
-			cmbt.challenge.SetExitEffects(misc.tavern.ResetFullness)
+			cmbt.challenge.SetExitEffects(runExitHook)
 		}
 		soc.home.SetFullnessResetter(misc.tavern)
 		if cmbt.normal != nil {
-			cmbt.normal.SetExitEffects(misc.tavern.ResetFullness)
+			cmbt.normal.SetExitEffects(runExitHook)
 		}
 		if cmbt.boss != nil {
-			cmbt.boss.SetExitEffects(misc.tavern.ResetFullness)
+			cmbt.boss.SetExitEffects(runExitHook)
 		}
 		if cmbt.pvpRuns != nil {
-			cmbt.pvpRuns.SetExitEffects(misc.tavern.ResetFullness)
+			cmbt.pvpRuns.SetExitEffects(runExitHook)
 		}
 		if cmbt.dungeon != nil {
-			cmbt.dungeon.SetExitEffects(misc.tavern.ResetFullness)
+			cmbt.dungeon.SetExitEffects(runExitHook)
 		}
 		if cmbt.party != nil {
 			cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})

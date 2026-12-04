@@ -59,7 +59,7 @@ type RunConfig struct {
 	Clock       runhost.Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) error
+	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
 	// Tiers overrides the shipped catalog.
 	Tiers map[string]ChallengeTier
 
