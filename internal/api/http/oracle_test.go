@@ -77,12 +77,14 @@ func TestOracleSceneObservesCatalogAndGatesTheBlackMarket(t *testing.T) {
 			t.Fatalf("missing choice %s", action)
 		}
 	}
-	if offered(observation, "oracle_blackmarket") {
-		t.Fatal("black market offered below job level 15")
-	}
+	// goods.cgi: only the inspection offers ＠やみいちば, to every character.
 	f.char.JobLevel = 15
-	if _, observation = navigationGET(t, router); !offered(observation, "oracle_blackmarket") {
-		t.Fatal("black market hidden from a qualified character")
+	if _, observation = navigationGET(t, router); offered(observation, "oracle_blackmarket") {
+		t.Fatal("black market listed as a scene command")
+	}
+	_, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("npc_inspect", `{}`), nil)
+	if r := npcResult(t, raw); r.OfferedAction == nil || r.OfferedAction.Action != "oracle_blackmarket" {
+		t.Fatalf("inspection must offer ＠やみいちば: %+v", r)
 	}
 	f.statusErr = errors.New("private costume read")
 	if status, observation := navigationGET(t, router); status != 500 || observation.Scene.Data != nil {

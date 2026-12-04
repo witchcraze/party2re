@@ -7789,7 +7789,7 @@
                   "properties": {
                     "wish_id": {
                       "type": "string",
-                      "description": "One of the god scene's wishes. The realm comes from the recorded visit."
+                      "description": "One of the god scene's wishes, or the wish the god's npc_inspect offers. The realm comes from the recorded visit."
                     }
                   },
                   "additionalProperties": false,

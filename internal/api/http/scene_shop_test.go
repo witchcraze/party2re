@@ -416,20 +416,22 @@ func TestShopSceneActorOwnershipAndExplicitPurchase(t *testing.T) {
 
 // item.cgi himitsunomise: the hidden ＠ひみつのみせ moves a character with job
 // level 7 or more from the item shop into the secret shop; nothing else enters it.
+// Only the keeper's inspection offers it, to every character (shiraberu_npc).
 func TestShopSecretShopEntryFromItemShopOnly(t *testing.T) {
 	f, store, router := shopSceneRouter(t)
 	f.char.JobLevel = 6
 	store.selection = playercontext.Selection{Destination: "shop_item"}
-	if _, observation := navigationGET(t, router); offered(observation, "shop_secretshop") {
-		t.Fatal("secret shop offered below job level 7")
+	_, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("npc_inspect", `{}`), nil)
+	if r := npcResult(t, raw); r.OfferedAction == nil || r.OfferedAction.Action != "shop_secretshop" {
+		t.Fatalf("keeper inspection must offer ＠ひみつのみせ: %+v", r)
 	}
 	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("shop_secretshop", `{}`), nil); status != 403 || store.selection.Destination != "shop_item" {
 		t.Fatalf("unqualified move: %d %+v", status, store.selection)
 	}
 
 	f.char.JobLevel = 7
-	if _, observation := navigationGET(t, router); !offered(observation, "shop_secretshop") {
-		t.Fatal("secret shop hidden from a qualified character")
+	if _, observation := navigationGET(t, router); offered(observation, "shop_secretshop") {
+		t.Fatal("secret shop listed as a scene command")
 	}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("shop_secretshop", `{}`), nil)
 	if got := tavernResult[HiddenEntryResult](t, raw); status != 200 || got.Message != "秘密の店を見つけました！" || store.selection.Destination != "secretshop" {

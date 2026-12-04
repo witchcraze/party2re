@@ -197,7 +197,9 @@ func TestGodNPCReplies(t *testing.T) {
 		t.Fatalf("talk %+v", r)
 	}
 	_, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_inspect","params":{}}`, nil)
-	if r := npcResult(t, raw); r.Dialogue != "@神「本当の願いは自分の力で叶えるのだ…」" {
+	// god.cgi shiraberu_npc types ＠ねがう>メイドを雇いたい, the unlisted wish.
+	if r := npcResult(t, raw); r.Dialogue != "@神「本当の願いは自分の力で叶えるのだ…」" || r.OfferedAction == nil ||
+		r.OfferedAction.Action != "god_wish" || r.OfferedAction.ParamsTemplate["wish_id"] != god.WishSecretMaid {
 		t.Fatalf("heaven inspect %+v", r)
 	}
 	f = newGodFixture(t, corecharacter.GodVisitUnderworld)

@@ -111,8 +111,8 @@ func TestGod_GetWishes_Heaven(t *testing.T) {
 			hasMaid = true
 		}
 	}
-	if !hasMaid || wishes[len(wishes)-1].ID != god.WishSecretMaid {
-		t.Error("the secret maid wish must be listed last (approved departure, #2107)")
+	if hasMaid {
+		t.Error("the secret maid wish is offered only by the god's inspection, never listed")
 	}
 	if hasLimitBreak {
 		t.Error("Lv10 character should not see wish_limit_break_level")

@@ -158,16 +158,13 @@ func oracleRejection(err error) (int, ErrorDetail) {
 	}
 }
 
-// goods.cgi @words; inspection hints at the hidden ＠やみいちば.
+// goods.cgi @words and shiraberu_npc.
 var oracleFacility = facility{
 	title: "オラクル屋", commands: []string{"oracle_buy", "oracle_wallpaper", "oracle_blackmarket"},
 	read: (*Handler).oracleSceneData, placeLog: true,
-	present: func(h *Handler, ctx context.Context, result playercontext.Result, _ any) scenePresentation {
-		// ＠やみいちば answers only characters the black market admits (goods.cgi yamiichiba).
-		if h.playerContext.Enterable(ctx, result, "blackmarket") != nil {
-			return scenePresentation{hide: []string{"oracle_blackmarket"}}
-		}
-		return scenePresentation{}
+	// ＠やみいちば is offered only by the inspection (goods.cgi shiraberu_npc).
+	present: func(*Handler, context.Context, playercontext.Result, any) scenePresentation {
+		return scenePresentation{hide: []string{"oracle_blackmarket"}}
 	},
 	npc: &npcProfile{name: "@ラクル", words: []string{
 		"おっ！久しぶりのお客だ！よく来たよく来た！ここはオラクル屋だよ",
@@ -175,5 +172,5 @@ var oracleFacility = facility{
 		"壁紙は買ってしばらくしたら、こちらで勝手に張り替えておくよん。すぐ確認したい人は自分の家で更新ボタンを押すといいよ",
 		"衣装は着た時からその日限りのレンタルだよ、次の日には返してもらうよ",
 		"衣装は転職するときにも返してもらうよ",
-	}, inspect: "@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」"},
+	}, inspect: "@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」", offer: &npcOffer{action: "oracle_blackmarket"}},
 }

@@ -208,6 +208,9 @@ func shopFacility(kind shop.ShopType) facility {
 	if inspect := shopInspects[kind]; inspect != "" {
 		npc.inspect = name + "「" + inspect + "」"
 	}
+	if kind == shop.ShopTypeItem {
+		npc.offer = &npcOffer{action: "shop_secretshop"}
+	}
 	bind := func(n playercontext.Selection, _ string) map[string]map[string]any {
 		bound := make(map[string]map[string]any)
 		for _, id := range []string{"shop_purchase", "shop_batch_purchase", "shop_sell"} {
@@ -228,8 +231,8 @@ func shopFacility(kind shop.ShopType) facility {
 			case ShopProductSceneData:
 				presentation = shopSaleOffer(data.ShopSceneInfo)
 			}
-			// ＠ひみつのみせ answers only characters the secret shop admits (item.cgi himitsunomise).
-			if kind == shop.ShopTypeItem && h.playerContext.Enterable(ctx, result, "secretshop") != nil {
+			// ＠ひみつのみせ is offered only by the keeper's inspection (item.cgi shiraberu_npc).
+			if kind == shop.ShopTypeItem {
 				presentation.hide = append(presentation.hide, "shop_secretshop")
 			}
 			return presentation
