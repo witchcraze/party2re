@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -402,4 +405,185 @@ func TestGatewayReplaysRecoverAndResumesPendingPenaltyDuringActionWait(t *testin
 		t.Fatalf("post-disposal recover replay: %+v vs %+v", again.Result, resumed.Result)
 	}
 	a.elapseActionWait(actor)
+}
+
+func TestGatewayReplaysPreSpectatorAndFlaggedSoloStarts(t *testing.T) {
+	for _, tc := range []struct{ action, kind, stage, mode string }{
+		{"adventure_start", "normal-adventure", "stage-00", "normal"},
+		{"challenge_start", "challenge", "0", ""},
+		{"dungeon_start", "dungeon", "native-map-0", ""},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			a := newScenarioApp(t)
+			playerID, _, token, actor := a.registerAccount(true)
+			foreignToken, foreign := a.register()
+			ctx := context.Background()
+			if tc.action == "dungeon_start" {
+				if _, err := a.db.ExecContext(ctx, `UPDATE characters SET job_level = 1 WHERE id = ?`, actor); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// Seed an owned pre-#3212 exited solo receipt without allow_spectators.
+			key := "before-spectating"
+			generation := "solo:" + actor + ":" + key
+			sum := sha256.Sum256([]byte(tc.kind + ":" + generation))
+			runID := hex.EncodeToString(sum[:16])
+			legacyAdmission, err := json.Marshal(struct {
+				Generation   string   `json:"generation"`
+				PartyID      string   `json:"party_id"`
+				ActorID      string   `json:"actor_id"`
+				CharacterIDs []string `json:"character_ids"`
+				StageID      string   `json:"stage_id"`
+				Season       string   `json:"season"`
+				Mode         string   `json:"mode"`
+				Speed        int      `json:"speed"`
+				Name         string   `json:"name,omitempty"`
+				MaxMembers   int      `json:"max_members,omitempty"`
+			}{
+				Generation:   generation,
+				PartyID:      "",
+				ActorID:      actor,
+				CharacterIDs: []string{actor},
+				StageID:      tc.stage,
+				Season:       "",
+				Mode:         tc.mode,
+				Speed:        3,
+				Name:         "receipt-review",
+				MaxMembers:   1,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			seeded := runhost.Receipt{
+				Command: runhost.Command{
+					PlayerID: playerID,
+					ActorID:  actor,
+					RunID:    runID,
+					ID:       "enroll",
+					Action:   "enroll",
+					Input:    string(legacyAdmission),
+				},
+				Version:     1,
+				Round:       0,
+				Disposition: "",
+				Recipient:   runhost.Recipient{PlayerID: playerID},
+			}
+			receiptJSON, err := json.Marshal(seeded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				_, _ = a.db.ExecContext(context.Background(), `DELETE FROM run_receipts WHERE run_id = ?`, runID)
+				_, _ = a.db.ExecContext(context.Background(), `DELETE FROM runs WHERE run_id = ?`, runID)
+			})
+			if _, err := a.db.ExecContext(ctx, `INSERT INTO runs (run_id, version, admission_json, state_json) VALUES (?, 2, ?, NULL)`, runID, legacyAdmission); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.db.ExecContext(ctx, `INSERT INTO run_receipts (run_id, command_id, actor_id, player_id, receipt_json) VALUES (?, 'enroll', ?, ?, ?)`, runID, actor, playerID, receiptJSON); err != nil {
+				t.Fatal(err)
+			}
+
+			origParams := map[string]any{"name": "receipt-review", "stage_id": tc.stage, "speed": 3, "command_id": key}
+			replayed := a.command(token, actor, tc.action, origParams, http.StatusOK)
+			var gotReceipt struct {
+				RunID     string `json:"run_id"`
+				CommandID string `json:"command_id"`
+				Version   int    `json:"version"`
+				Round     int    `json:"round"`
+			}
+			if err := json.Unmarshal(replayed.Result, &gotReceipt); err != nil {
+				t.Fatal(err)
+			}
+			if gotReceipt.RunID != runID || gotReceipt.CommandID != "enroll" || gotReceipt.Version != 1 || gotReceipt.Round != 0 {
+				t.Fatalf("unexpected pre-#3212 replay receipt: %+v", gotReceipt)
+			}
+
+			// Replay performed no second enrollment and left stored admission/version unchanged.
+			a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 0)
+			a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ?`, runID, 1)
+			var storedVersion int
+			var storedAdm string
+			if err := a.db.QueryRowContext(ctx, `SELECT version, admission_json FROM runs WHERE run_id = ?`, runID).Scan(&storedVersion, &storedAdm); err != nil {
+				t.Fatal(err)
+			}
+			if storedVersion != 2 || storedAdm != string(legacyAdmission) {
+				t.Fatalf("stored run mutated: version=%d admission=%s", storedVersion, storedAdm)
+			}
+			if obs := a.runContext(token, actor); obs.Scene.Data.Run != nil {
+				t.Fatalf("replay enrolled a run: %+v", obs.Scene.Data.Run)
+			}
+
+			// Explicit false matches the omitted-false pre-#3212 representation; explicit true and changed inputs conflict.
+			falseParams := map[string]any{"name": "receipt-review", "stage_id": tc.stage, "speed": 3, "command_id": key, "allow_spectators": false}
+			if againFalse := a.command(token, actor, tc.action, falseParams, http.StatusOK); string(againFalse.Result) != string(replayed.Result) {
+				t.Fatalf("explicit false against pre-#3212 receipt: %s, want %s", againFalse.Result, replayed.Result)
+			}
+			for _, bad := range []map[string]any{
+				{"name": "other-name", "stage_id": tc.stage, "speed": 3, "command_id": key},
+				{"name": "receipt-review", "stage_id": tc.stage, "speed": 18, "command_id": key},
+				{"name": "receipt-review", "stage_id": tc.stage, "speed": 3, "command_id": key, "allow_spectators": true},
+			} {
+				if conflict := a.command(token, actor, tc.action, bad, http.StatusConflict); conflict.Error.Code != "RUN_CONFLICT" {
+					t.Fatalf("expected RUN_CONFLICT for %v, got %+v", bad, conflict)
+				}
+			}
+
+			// Foreign owner cannot replay the actor's receipt or claim it under their own character.
+			body, err := json.Marshal(map[string]any{"action": tc.action, "params": origParams})
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.call(foreignToken, http.MethodPost, "/api/v1/characters/"+actor+"/actions", string(body), http.StatusForbidden, nil)
+			if other := a.command(foreignToken, foreign, tc.action, origParams, http.StatusConflict); other.Error.Code != "ACTION_UNAVAILABLE" || other.Result != nil {
+				t.Fatalf("foreign character replay: %+v", other)
+			}
+
+			// New receipts preserve explicit false vs true strictly.
+			for _, flag := range []bool{false, true} {
+				cmdID := "flagged-false"
+				if flag {
+					cmdID = "flagged-true"
+				}
+				quest := a.context(token, actor)
+				if !quest.offers(tc.action) {
+					quest = a.enter(token, actor, quest, "quest")
+				}
+				startParams := map[string]any{"name": "flagged", "stage_id": tc.stage, "speed": 3, "command_id": cmdID, "allow_spectators": flag}
+				started := a.offered(token, actor, quest, tc.action, startParams, http.StatusOK)
+				a.elapseActionWait(actor)
+				a.resetRateLimits(token)
+
+				if same := a.command(token, actor, tc.action, startParams, http.StatusOK); string(same.Result) != string(started.Result) {
+					t.Fatalf("flag=%t replay mismatch: %s vs %s", flag, same.Result, started.Result)
+				}
+				omitted := map[string]any{"name": "flagged", "stage_id": tc.stage, "speed": 3, "command_id": cmdID}
+				opposite := map[string]any{"name": "flagged", "stage_id": tc.stage, "speed": 3, "command_id": cmdID, "allow_spectators": !flag}
+				if flag {
+					if same := a.command(token, actor, tc.action, omitted, http.StatusOK); string(same.Result) != string(started.Result) {
+						t.Fatalf("flag=true omitted replay mismatch: %s vs %s", same.Result, started.Result)
+					}
+				} else {
+					if conflict := a.command(token, actor, tc.action, omitted, http.StatusConflict); conflict.Error.Code != "RUN_CONFLICT" {
+						t.Fatalf("flag=false omitted expected RUN_CONFLICT, got %+v", conflict)
+					}
+				}
+				if conflict := a.command(token, actor, tc.action, opposite, http.StatusConflict); conflict.Error.Code != "RUN_CONFLICT" {
+					t.Fatalf("flag=%t opposite expected RUN_CONFLICT, got %+v", flag, conflict)
+				}
+
+				a.runCommand(token, actor, a.runContext(token, actor), "run_exit", map[string]any{"command_id": "exit-" + cmdID}, http.StatusOK)
+				a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 0)
+				if sameAfterExit := a.command(token, actor, tc.action, startParams, http.StatusOK); string(sameAfterExit.Result) != string(started.Result) {
+					t.Fatalf("flag=%t post-exit replay mismatch: %s vs %s", flag, sameAfterExit.Result, started.Result)
+				}
+				a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 0)
+				if !flag {
+					if conflict := a.command(token, actor, tc.action, omitted, http.StatusConflict); conflict.Error.Code != "RUN_CONFLICT" {
+						t.Fatalf("flag=false post-exit omitted expected RUN_CONFLICT, got %+v", conflict)
+					}
+				}
+			}
+		})
+	}
 }

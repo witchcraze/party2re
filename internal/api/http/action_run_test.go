@@ -28,6 +28,8 @@ type runStub struct {
 	receipts  map[string]runhost.Receipt
 	commands  []runhost.Command
 	enters    []string
+	replays   []runhost.Admission
+	replay    *runhost.Receipt
 	err       error
 	recovered int
 	tames     []battle.MonsterTameResult
@@ -110,8 +112,9 @@ func (s *runStub) ReplayParty(context.Context, string, string, string) (*runhost
 	return nil, nil
 }
 
-func (s *runStub) ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error) {
-	return nil, nil
+func (s *runStub) ReplaySolo(_ context.Context, _ string, _ string, a runhost.Admission) (*runhost.Receipt, error) {
+	s.replays = append(s.replays, a)
+	return s.replay, nil
 }
 
 type runGatewayFixture struct {
@@ -173,11 +176,19 @@ func TestRunGatewaySoloStartEnrollsFloorZero(t *testing.T) {
 	status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k1"}`)
 	if r := decodeRunReceipt(t, got); status != 200 || r.RunID != "run" || r.Version != 1 || r.Round != 0 || !slices.Equal(f.runs.enters, []string{"owner/hero/k1/solo-quest/stage-01/normal/18"}) {
 		t.Fatalf("start: %d %s %v", status, got, f.runs.enters)
+	} else if len(f.runs.replays) != 1 || !f.runs.replays[0].AllowSpectators || !f.runs.replays[0].AllowSpectatorsOmitted {
+		t.Fatalf("omitted replay admission: %+v", f.runs.replays)
 	}
 	// 見学可 defaults to allowed; the solo room keeps its own password.
-	f.runs.enters = nil
+	f.runs.enters, f.runs.replays = nil, nil
 	if status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k4","allow_spectators":false,"password":"pw"}`); status != 200 || !slices.Equal(f.runs.enters, []string{"owner/hero/k4/solo-quest/stage-01/normal/18/visitors=false/pw"}) {
 		t.Fatalf("closed solo start: %d %s %v", status, got, f.runs.enters)
+	} else if len(f.runs.replays) != 1 || f.runs.replays[0].AllowSpectators || f.runs.replays[0].AllowSpectatorsOmitted {
+		t.Fatalf("explicit false replay admission: %+v", f.runs.replays)
+	}
+	f.runs.enters, f.runs.replays = nil, nil
+	if status, _ := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k5","allow_spectators":true}`); status != 200 || len(f.runs.replays) != 1 || !f.runs.replays[0].AllowSpectators || f.runs.replays[0].AllowSpectatorsOmitted {
+		t.Fatalf("explicit true replay admission: status=%d replays=%+v", status, f.runs.replays)
 	}
 	f.runs.enters = nil
 	for _, params := range []string{`{"stage_id":"stage-01","speed":18,"command_id":"k"}`, `{"name":null,"stage_id":"stage-01","speed":18,"command_id":"k"}`,

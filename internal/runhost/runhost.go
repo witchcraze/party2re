@@ -100,9 +100,12 @@ type Admission struct {
 	// AllowSpectators and PasswordHash are the room's legacy $is_visit and
 	// $p_pass, frozen so spectating outlives the lobby. Password is a solo
 	// start's input, which Enroll replaces with its PasswordHash.
-	AllowSpectators bool   `json:"allow_spectators,omitempty"`
-	PasswordHash    string `json:"password_hash,omitempty"`
-	Password        string `json:"-"`
+	// AllowSpectatorsOmitted records an omitted Gateway flag so ReplaySolo
+	// recognizes pre-#3212 receipts without relaxing explicit flags.
+	AllowSpectators        bool   `json:"allow_spectators,omitempty"`
+	AllowSpectatorsOmitted bool   `json:"-"`
+	PasswordHash           string `json:"password_hash,omitempty"`
+	Password               string `json:"-"`
 	// ChallengeRecord distinguishes a saved zero from lobbies created before record capture.
 	ChallengeRecord *int `json:"challenge_record,omitempty"`
 	// Lobby carries a room library's own lobby facts, which its Open adopts.

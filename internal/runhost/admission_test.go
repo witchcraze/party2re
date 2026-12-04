@@ -2,7 +2,9 @@ package runhost
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -101,5 +103,176 @@ func TestObserveRunUsesSingleActorReadAndChecksOwnership(t *testing.T) {
 	obs, err := svc(timedOut, nil).ObserveRun(context.Background(), "owner", "target")
 	if err != nil || obs == nil || obs.Version != 4 || obs.Role != "leader" || !obs.IdleDue || !obs.Recipient.TimerPending || obs.Recipient.Pending.Gold != 7 || obs.Speed != 18 {
 		t.Fatalf("timed-out observation: obs=%+v err=%v", obs, err)
+	}
+}
+
+type receiptStore struct {
+	Store[testRun]
+	receipt *Receipt
+}
+
+func (s *receiptStore) WithRunForUpdate(ctx context.Context, _ string, _ bool, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+func (s *receiptStore) FindRunReceipt(context.Context, string, string) (*Receipt, error) {
+	return s.receipt, nil
+}
+
+type soloRoom struct{ Room[testRun] }
+
+func (soloRoom) Prepare(a *Admission) error {
+	a.Name = strings.TrimSpace(a.Name)
+	a.StageID = strings.TrimSpace(a.StageID)
+	return nil
+}
+
+func TestReplaySoloPreSpectatorAndFlaggedReceipts(t *testing.T) {
+	ctx := context.Background()
+	svc := func(receipt *Receipt) *Service[testRun, *testRun] {
+		return &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Kind:       "normal",
+			Store:      &receiptStore{receipt: receipt},
+			Characters: stubChars{player: "owner"},
+			Room:       soloRoom{},
+		}}
+	}
+	s := svc(nil)
+	runID := s.ID("solo:target:before-spectating")
+
+	legacyInput, err := json.Marshal(struct {
+		Generation   string   `json:"generation"`
+		PartyID      string   `json:"party_id"`
+		ActorID      string   `json:"actor_id"`
+		CharacterIDs []string `json:"character_ids"`
+		StageID      string   `json:"stage_id"`
+		Season       string   `json:"season"`
+		Mode         string   `json:"mode"`
+		Speed        int      `json:"speed"`
+		Name         string   `json:"name,omitempty"`
+		MaxMembers   int      `json:"max_members,omitempty"`
+	}{
+		Generation: "solo:target:before-spectating", ActorID: "target", CharacterIDs: []string{"target"},
+		StageID: "stage-00", Mode: "normal", Speed: 3, Name: "receipt-review", MaxMembers: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyReceipt := &Receipt{
+		Command: Command{PlayerID: "owner", ActorID: "target", RunID: runID, ID: "enroll", Action: "enroll", Input: string(legacyInput)},
+		Version: 1,
+	}
+	base := Admission{ActorID: "target", Name: "receipt-review", StageID: "stage-00", Mode: "normal", Speed: 3}
+
+	// Pre-#3212 receipt replays when allow_spectators is omitted or false, and rejects explicit true or changed inputs.
+	omitted := base
+	omitted.AllowSpectators, omitted.AllowSpectatorsOmitted = true, true
+	if got, err := svc(legacyReceipt).ReplaySolo(ctx, "owner", "before-spectating", omitted); err != nil || got != legacyReceipt {
+		t.Fatalf("omitted pre-#3212 replay: got=%+v err=%v", got, err)
+	}
+	explicitFalse := base
+	if got, err := svc(legacyReceipt).ReplaySolo(ctx, "owner", "before-spectating", explicitFalse); err != nil || got != legacyReceipt {
+		t.Fatalf("explicit false pre-#3212 replay: got=%+v err=%v", got, err)
+	}
+	explicitTrue := base
+	explicitTrue.AllowSpectators = true
+	if _, err := svc(legacyReceipt).ReplaySolo(ctx, "owner", "before-spectating", explicitTrue); !errors.Is(err, ErrConflict) {
+		t.Fatalf("explicit true against pre-#3212 receipt: %v", err)
+	}
+	changedName := omitted
+	changedName.Name = "other"
+	if _, err := svc(legacyReceipt).ReplaySolo(ctx, "owner", "before-spectating", changedName); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed name: %v", err)
+	}
+	if _, err := svc(legacyReceipt).ReplaySolo(ctx, "stranger", "before-spectating", omitted); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("foreign owner: %v", err)
+	}
+
+	// #3212 receipt with allow_spectators:true serialized via Admission still replays even if key order differs.
+	v3212Input, err := json.Marshal(Admission{
+		Generation: "solo:target:before-spectating", ActorID: "target", CharacterIDs: []string{"target"},
+		StageID: "stage-00", Mode: "normal", Speed: 3, Name: "receipt-review", MaxMembers: 1, AllowSpectators: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v3212Receipt := &Receipt{
+		Command: Command{PlayerID: "owner", ActorID: "target", RunID: runID, ID: "enroll", Action: "enroll", Input: string(v3212Input)},
+		Version: 1,
+	}
+	if got, err := svc(v3212Receipt).ReplaySolo(ctx, "owner", "before-spectating", omitted); err != nil || got != v3212Receipt {
+		t.Fatalf("#3212 true omitted replay: got=%+v err=%v", got, err)
+	}
+	if _, err := svc(v3212Receipt).ReplaySolo(ctx, "owner", "before-spectating", explicitFalse); !errors.Is(err, ErrConflict) {
+		t.Fatalf("#3212 true explicit false: %v", err)
+	}
+
+	// New enrollmentCommand serializes explicit false, distinguishing it from omitted.
+	cmdFalse, err := s.enrollmentCommand("owner", soloAdmission(explicitFalse, "before-spectating"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cmdFalse.Input, `"allow_spectators":false`) {
+		t.Fatalf("expected explicit allow_spectators:false in %s", cmdFalse.Input)
+	}
+	newFalseReceipt := &Receipt{Command: cmdFalse, Version: 1}
+	if got, err := svc(newFalseReceipt).ReplaySolo(ctx, "owner", "before-spectating", explicitFalse); err != nil || got != newFalseReceipt {
+		t.Fatalf("new false exact replay: got=%+v err=%v", got, err)
+	}
+	for _, mismatch := range []Admission{omitted, explicitTrue} {
+		if _, err := svc(newFalseReceipt).ReplaySolo(ctx, "owner", "before-spectating", mismatch); !errors.Is(err, ErrConflict) {
+			t.Fatalf("new false mismatch %+v: %v", mismatch, err)
+		}
+	}
+}
+
+func TestResolveReceiptKeepsStrictComparisonForNonEnrollCommands(t *testing.T) {
+	ctx := context.Background()
+	cause := errors.New("ambiguous commit")
+	svc := func(saved *Receipt) *Service[testRun, *testRun] {
+		return &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Kind:  "normal",
+			Store: &receiptStore{receipt: saved},
+		}}
+	}
+
+	legacyJSON, err := json.Marshal(Admission{Generation: "solo:target:k", ActorID: "target", CharacterIDs: []string{"target"}, StageID: "stage-00", Speed: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	normalizedJSON, err := json.Marshal(enrollmentInput{
+		Admission:       Admission{Generation: "solo:target:k", ActorID: "target", CharacterIDs: []string{"target"}, StageID: "stage-00", Speed: 3},
+		AllowSpectators: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Non-enroll commands (combat/room actions and join) must require exact Command equality.
+	for _, action := range []string{"attack", "join"} {
+		saved := &Receipt{
+			Command: Command{PlayerID: "owner", ActorID: "target", RunID: "run-1", ID: "c1", Action: action, Input: string(legacyJSON)},
+			Version: 2,
+		}
+		exact, err := svc(saved).resolveReceipt(ctx, saved.Command, Receipt{}, cause)
+		if err != nil || exact.Version != 2 {
+			t.Fatalf("%s exact resolveReceipt: got=(%+v, %v)", action, exact, err)
+		}
+		differing := saved.Command
+		differing.Input = string(normalizedJSON)
+		if _, err := svc(saved).resolveReceipt(ctx, differing, Receipt{}, cause); !errors.Is(err, cause) {
+			t.Fatalf("%s differing Input matched via enrollment normalization: err=%v", action, err)
+		}
+	}
+
+	// Enroll keeps enrollment normalization for #3212 receipts without allow_spectators.
+	enrollSaved := &Receipt{
+		Command: Command{PlayerID: "owner", ActorID: "target", RunID: "run-1", ID: "enroll", Action: "enroll", Input: string(legacyJSON)},
+		Version: 1,
+	}
+	enrollCmd := enrollSaved.Command
+	enrollCmd.Input = string(normalizedJSON)
+	if got, err := svc(enrollSaved).resolveReceipt(ctx, enrollCmd, Receipt{}, cause); err != nil || got.Version != 1 {
+		t.Fatalf("enroll resolveReceipt: got=(%+v, %v)", got, err)
 	}
 }

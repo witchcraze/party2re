@@ -549,7 +549,7 @@ Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands kee
 
 ### Normal-run commands and recovery
 
-The `run_*` commands and `adventure` activity route to the owning [run host](transient-run-state.md#run-host-durable-command-boundary-1325). The [OpenAPI schema](../api/openapi.json) owns their inputs and results.
+The `run_*` commands and run activities route to the owning [run host](transient-run-state.md#run-host-durable-command-boundary-1325).
 
 - Resend the exact original input to recover an owned, committed run start,
   `sealing_join` or `run_*` receipt within its [retention window](transient-run-state.md#individual-settlement-and-recovery). The Gateway checks for that receipt before current-context

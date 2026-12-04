@@ -58,7 +58,9 @@ func (s *Service[R, P]) ReplaySolo(ctx context.Context, player, key string, a Ad
 	if !validSoloKey(key) {
 		return nil, nil
 	}
+	omitted := a.AllowSpectatorsOmitted
 	a = soloAdmission(a, key)
+	a.AllowSpectatorsOmitted = false
 	saved, err := s.GetRunReceipt(ctx, player, a.ActorID, s.ID(a.Generation), "enroll")
 	if err != nil || saved == nil {
 		return saved, err
@@ -70,7 +72,7 @@ func (s *Service[R, P]) ReplaySolo(ctx context.Context, player, key string, a Ad
 	if err != nil {
 		return nil, err
 	}
-	if saved.Command != cmd {
+	if !sameEnrollmentCommand(saved.Command, cmd, omitted) {
 		return nil, ErrConflict
 	}
 	return saved, nil
@@ -136,6 +138,7 @@ func (s *Service[R, P]) EnterParty(ctx context.Context, player, actor, partyID s
 }
 
 func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (Receipt, error) {
+	a.AllowSpectatorsOmitted = false
 	if err := s.cfg.Room.Prepare(&a); err != nil {
 		return Receipt{}, err
 	}
@@ -168,7 +171,7 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 			return err
 		}
 		if old != nil {
-			if old.Command != cmd {
+			if !sameEnrollmentCommand(old.Command, cmd, false) {
 				return ErrConflict
 			}
 			result = *old
@@ -265,14 +268,54 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 	return result, err
 }
 
+// enrollmentInput always serializes allow_spectators so new receipts
+// distinguish explicit false from pre-#3212 receipts that omitted the field.
+type enrollmentInput struct {
+	Admission
+	AllowSpectators bool `json:"allow_spectators"`
+}
+
 func (s *Service[R, P]) enrollmentCommand(player string, a Admission) (Command, error) {
 	// The verifier is no input identity: a replay carries no password to compare.
 	a.PasswordHash = ""
-	input, err := json.Marshal(a)
+	input, err := json.Marshal(enrollmentInput{Admission: a, AllowSpectators: a.AllowSpectators})
 	if err != nil {
 		return Command{}, err
 	}
 	return Command{PlayerID: player, ActorID: a.ActorID, RunID: s.ID(a.Generation), ID: "enroll", Action: "enroll", Input: string(input)}, nil
+}
+
+func sameEnrollmentCommand(saved, cmd Command, allowSpectatorsOmitted bool) bool {
+	if saved == cmd {
+		return true
+	}
+	if cmd.Action != "enroll" {
+		return false
+	}
+	savedMeta, cmdMeta := saved, cmd
+	savedMeta.Input, cmdMeta.Input = "", ""
+	if savedMeta != cmdMeta {
+		return false
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(saved.Input), &fields); err != nil || fields == nil {
+		return false
+	}
+	var stored Admission
+	if err := json.Unmarshal([]byte(saved.Input), &stored); err != nil {
+		return false
+	}
+	// Pre-#3212 (and #3212 false) receipts omit allow_spectators; accept an
+	// omitted Gateway flag for those receipts while keeping explicit flags
+	// and current-format receipts strict.
+	if _, hasFlag := fields["allow_spectators"]; !hasFlag && allowSpectatorsOmitted {
+		stored.AllowSpectators = true
+	}
+	normalized, err := json.Marshal(enrollmentInput{Admission: stored, AllowSpectators: stored.AllowSpectators})
+	if err != nil {
+		return false
+	}
+	return string(normalized) == cmd.Input
 }
 
 func (s *Service[R, P]) resolveReceipt(ctx context.Context, cmd Command, result Receipt, cause error) (Receipt, error) {
@@ -291,7 +334,7 @@ func (s *Service[R, P]) resolveReceipt(ctx context.Context, cmd Command, result 
 	if err != nil {
 		return Receipt{}, errors.Join(ErrRecovery, cause, err)
 	}
-	if saved == nil || saved.Command != cmd {
+	if saved == nil || !sameEnrollmentCommand(saved.Command, cmd, false) {
 		return Receipt{}, cause
 	}
 	return *saved, nil
