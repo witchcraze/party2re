@@ -4831,6 +4831,45 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "gvg_kick"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "room_id": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "type": "string"
+                    },
+                    "target_character_id": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "room_id",
+                    "target_character_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "dungeon_move"
                 }
               },
@@ -8673,6 +8712,27 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gvg_kick"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/KickResult"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -12398,6 +12458,19 @@
           "jobs",
           "recall_jobs",
           "future_memories"
+        ],
+        "type": "object"
+      },
+      "KickResult": {
+        "additionalProperties": false,
+        "description": "Gateway lobby ＠きっく result in CharacterActionSuccess.result: the leader's notice naming the kicked member.",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
         ],
         "type": "object"
       },

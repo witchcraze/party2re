@@ -167,7 +167,7 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 			a.Role = "leader"
 		}
 		if a.Role == "leader" && gv.Room.Status == gvg.StatusRecruiting && gv.Room.Round == 0 {
-			a.Actions = append(a.Actions, "gvg_start")
+			a.Actions = append(a.Actions, "gvg_start", "gvg_kick")
 		}
 		if a.Role == "leader" && gv.Room.Status == gvg.StatusInProgress {
 			a.Actions = append(a.Actions, "gvg_advance")

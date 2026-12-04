@@ -540,6 +540,171 @@ func TestRunLobbyExitRacingTheHandoffStaysRemoved(t *testing.T) {
 	}
 }
 
+// Two lobby exits across a lapsed room lease: the leader's exit runs between
+// B's commit and its publication, and B's publication keeps it (#3283).
+func TestRunLobbyExitsAcrossALapsedLeaseKeepEachOther(t *testing.T) {
+	f := newMatchFixture(t, 1, 0, 0, 1, 1)
+	ctx := context.Background()
+	a, b, c, d := f.actors[0].ID, f.actors[1].ID, f.actors[2].ID, f.actors[3].ID
+	locks := 0
+	var leaderErr error
+	f.runs.beforeLock = func(ctx context.Context) {
+		if locks++; locks == 2 {
+			_, leaderErr = f.lobby.LeaveRoom(ctx, a, f.roomID)
+		}
+	}
+	if _, err := f.lobby.LeaveRoom(ctx, b, f.roomID); err != nil {
+		t.Fatal(err)
+	}
+	f.runs.beforeLock = nil
+	if leaderErr != nil || locks < 4 {
+		t.Fatal("the leader's exit did not run between B's commit and publication", leaderErr, locks)
+	}
+	// Read before any later mutation, whose recovery would republish A's exit.
+	room, err := f.rooms.GetRoom(ctx, f.roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, m := range room.Members {
+		ids = append(ids, m.CharacterID)
+	}
+	// 2 + 1 + 1 + 1, -2 per exit.
+	if !reflect.DeepEqual(ids, []string{c, d}) || room.Room.LeaderCharacterID != c || room.Room.PrizePool != 1 {
+		t.Fatal("roster after the exits", ids, room.Room.LeaderCharacterID, room.Room.PrizePool)
+	}
+	if _, err := f.lobby.LeaveRoom(ctx, b, f.roomID); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+		t.Fatal("retried exit", err)
+	}
+	if again, err := f.rooms.GetRoom(ctx, f.roomID); err != nil || !reflect.DeepEqual(again, room) {
+		t.Fatal("a retried exit changed the room", again, err)
+	}
+	for _, id := range []string{a, b} {
+		if _, err := f.rooms.GetCharacterRoom(ctx, id); !errors.Is(err, gvg.ErrRoomNotFound) {
+			t.Fatal("mapping survived", id, err)
+		}
+		if ch, err := f.chars.FindByID(ctx, id); err != nil || ch.Tired != 1 {
+			t.Fatal("exit fatigue", id, ch.Tired, err)
+		}
+	}
+}
+
+// When another write publishes an exit and the character joins again before
+// the exit's own publication, that publication keeps the new membership.
+func TestRunLobbyExitKeepsARejoinBeforeItsPublication(t *testing.T) {
+	f := newMatchFixture(t, 1, 0, 0, 1)
+	ctx := context.Background()
+	a, b, c := f.actors[0].ID, f.actors[1].ID, f.actors[2].ID
+	locks := 0
+	var hookErr error
+	f.runs.beforeLock = func(ctx context.Context) {
+		if locks++; locks == 2 {
+			if _, hookErr = f.lobby.LeaveRoom(ctx, c, f.roomID); hookErr == nil {
+				_, hookErr = f.lobby.JoinRoom(ctx, b, f.roomID, "")
+			}
+		}
+	}
+	if _, err := f.lobby.LeaveRoom(ctx, b, f.roomID); err != nil {
+		t.Fatal(err)
+	}
+	f.runs.beforeLock = nil
+	if hookErr != nil {
+		t.Fatal(hookErr)
+	}
+	room, err := f.rooms.GetRoom(ctx, f.roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, m := range room.Members {
+		ids = append(ids, m.CharacterID)
+	}
+	// 2 + 1 + 1, -2 per exit, +1 for the rejoin.
+	if !reflect.DeepEqual(ids, []string{a, b}) || room.Room.PrizePool != 1 {
+		t.Fatal("roster after the rejoin", ids, room.Room.PrizePool)
+	}
+	if mapped, err := f.rooms.GetCharacterRoom(ctx, b); err != nil || mapped != f.roomID {
+		t.Fatal("the rejoined mapping was removed", mapped, err)
+	}
+}
+
+// A room emptied between an exit's commit and its publication stays deleted.
+func TestRunLobbyExitAfterTheRoomEmptiedStaysDeleted(t *testing.T) {
+	f := newMatchFixture(t, 1, 0, 1)
+	ctx := context.Background()
+	a, b := f.actors[0].ID, f.actors[1].ID
+	locks := 0
+	var leaderErr error
+	f.runs.beforeLock = func(ctx context.Context) {
+		if locks++; locks == 2 {
+			_, leaderErr = f.lobby.LeaveRoom(ctx, a, f.roomID)
+		}
+	}
+	if _, err := f.lobby.LeaveRoom(ctx, b, f.roomID); err != nil {
+		t.Fatal(err)
+	}
+	f.runs.beforeLock = nil
+	if leaderErr != nil {
+		t.Fatal(leaderErr)
+	}
+	if d, err := f.rooms.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatal("emptied room was recreated", d.Members, err)
+	}
+}
+
+// ＠きっく and the first かいし are serialized by the waiting-lobby boundary:
+// a kick before it leaves the target out of the match, and a kick racing a
+// committed handoff is rejected without a wait.
+func TestRunKickAndFirstKaishiApplyOnce(t *testing.T) {
+	ctx := context.Background()
+	t.Run("kick then かいし", func(t *testing.T) {
+		f := newMatchFixture(t, 1, 0, 1, 1)
+		waits := recordedWaits{}
+		f.lobby.SetActionWait(waits)
+		target := f.actors[2].ID
+		if _, err := f.lobby.KickMember(ctx, f.roomID, f.actors[0].ID, target); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := waits[target]; !ok {
+			t.Fatal("kick imposed no wait")
+		}
+		entry, err := f.start(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := f.run(t, entry.Command.RunID)
+		// 2 + 1 + 1: the kicked member's join GP stays in the pool.
+		if len(r.Roster) != 2 || r.Actor(target) != nil || r.Pool != 4 {
+			t.Fatal("handoff after a kick", r.Roster, r.Pool)
+		}
+		if claim, err := f.gvgDB.FindRoomExitClaim(ctx, f.roomID, target, ""); err != nil || claim.AlreadyClaimed {
+			t.Fatal("a kick claimed an exit", claim, err)
+		}
+	})
+	t.Run("かいし racing a kick", func(t *testing.T) {
+		f := newMatchFixture(t, 1, 0, 1, 1)
+		waits := recordedWaits{}
+		f.lobby.SetActionWait(waits)
+		a := f.actors[0]
+		var entry runhost.Receipt
+		var startErr error
+		started := false
+		f.runs.beforeLock = func(ctx context.Context) {
+			if !started {
+				started = true
+				entry, startErr = f.svc.EnterParty(ctx, a.PlayerID, a.ID, f.roomID)
+			}
+		}
+		if _, err := f.lobby.KickMember(ctx, f.roomID, a.ID, f.actors[2].ID); !errors.Is(err, gvg.ErrMatchAlreadyStarted) {
+			t.Fatal(err)
+		}
+		f.runs.beforeLock = nil
+		if startErr != nil || len(f.run(t, entry.Command.RunID).Roster) != 3 || len(waits) != 0 {
+			t.Fatal("the kick applied after the handoff", startErr, waits)
+		}
+	})
+}
+
 // guild.cgi keeps a departed joiner's record: after its guild took over a
 // color, the color's remaining member wins for the departed member's guild.
 func TestRunGuildColorKeepsADepartedJoinersGuild(t *testing.T) {

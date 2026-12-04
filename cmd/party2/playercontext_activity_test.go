@@ -206,7 +206,7 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 		{"party", party.StatusInProgress, "member", 0, []string{"party_leave"}},
 		{"pvp", pvp.StatusRecruiting, "leader", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}},
 		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start"}},
-		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "gvg_start"}},
+		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "gvg_start", "gvg_kick"}},
 		{"gvg", gvg.StatusRecruiting, "member", 0, []string{"gvg_leave"}},
 		{"gvg", gvg.StatusInProgress, "leader", 1, []string{"gvg_leave", "gvg_advance"}},
 		{"gvg", gvg.StatusInProgress, "member", 1, []string{"gvg_leave"}},

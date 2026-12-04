@@ -101,7 +101,7 @@
           "table": "runs",
           "tier": 0,
           "mode": "SELECT ... FOR UPDATE (via WithWaitingLobby)",
-          "note": "Admission identity of the lobby room; rejects an already committed handoff. Lobby joins and exits take the same boundary, so a committed first かいし never also admits or settles a lobby member."
+          "note": "Admission identity of the lobby room; rejects an already committed handoff. Lobby joins, kicks and exits take the same boundary, so a committed first かいし never also admits, kicks or settles a lobby member."
         },
         {
           "table": "gvg_exit_claims",
