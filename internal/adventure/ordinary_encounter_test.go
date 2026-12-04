@@ -230,6 +230,8 @@ func TestOrdinaryStage15SnapshotAndGeneratedSlots(t *testing.T) {
 	catalog, _ := InitialMonsterCatalog()
 	stage, _ := stages.FindByID("stage-15")
 	party := ordinaryParty()
+	party[0].ExperienceReward, party[0].GoldReward = 21, 9
+	party[1].ExperienceReward, party[1].GoldReward = 3, 1
 	encounter, err := stage.BuildOrdinaryEncounter(catalog, party, party[0], 10, CrawlModeNormal, "e", &ordinaryRNG{})
 	actors := encounter.Actors
 	if err != nil || len(actors) != 2 {
@@ -237,6 +239,9 @@ func TestOrdinaryStage15SnapshotAndGeneratedSlots(t *testing.T) {
 	}
 	if actors[0].HP != 900 || actors[0].Attack != 72 || actors[1].HP != 180 || actors[0].Temporary != corebattle.TemporaryReflectMagic || actors[0].Jobs != party[0].Jobs {
 		t.Fatal("party copy did not retain current stats and max resources")
+	}
+	if actors[0].ExperienceReward != 21 || actors[0].GoldReward != 9 || actors[1].ExperienceReward != 3 || actors[1].GoldReward != 1 {
+		t.Fatal("boss copies did not retain their respective member row rewards")
 	}
 	if len(encounter.Pool) != 10 || encounter.Pool[0].Attack != 50 || encounter.Pool[0].MaxHP != 0 {
 		t.Fatal("generated summon table was lost or rolled twice")
@@ -264,6 +269,9 @@ func TestOrdinaryStage15SnapshotAndGeneratedSlots(t *testing.T) {
 		}
 		if actors[0].Jobs.JobID != want || actors[0].Jobs.OldJobID != "job-36" || actors[0].Jobs.OldSP != 999 {
 			t.Fatalf("generated jobs: %+v", actors[0].Jobs)
+		}
+		if actors[0].ExperienceReward != 21 || actors[0].GoldReward != 9 {
+			t.Fatal("generated enemy did not retain the requester's row rewards")
 		}
 	}
 }

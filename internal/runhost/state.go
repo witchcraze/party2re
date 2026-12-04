@@ -26,14 +26,14 @@ func (r *State) Enrolled(actor string) bool {
 
 // unsealingParty is the run's party at a treasure creation (legacy @partys):
 // every non-enemy actor, leader first, players with their battle-row rewards.
-func (r *State) unsealingParty(chars map[string]corecharacter.Character) []corebattle.LifetimeActor {
+func (r *State) unsealingParty(legacyRewardSources map[string]corecharacter.Character) []corebattle.LifetimeActor {
 	var party []corebattle.LifetimeActor
 	for _, a := range r.Battle.Actors {
 		if slices.Contains(r.Enemies, a.ID) {
 			continue
 		}
 		a = a.Clone()
-		if c, ok := chars[a.ID]; ok {
+		if c, ok := legacyRewardSources[a.ID]; ok {
 			a.ExperienceReward, a.GoldReward = c.BattleRowRewards()
 		}
 		if a.ID == r.LeaderID {

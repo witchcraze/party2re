@@ -60,6 +60,17 @@ type historyReadStub struct {
 	err   error
 }
 
+func TestBuildLifetimeActorSnapshotsRowRewards(t *testing.T) {
+	chars := newMockCharRepo()
+	char := corecharacter.Character{ID: "hero", JobID: "job-01", Level: 21, JobLevel: 2, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+	chars.characters[char.ID] = char
+	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+	a, err := svc.BuildLifetimeActor(t.Context(), char.ID, "")
+	if err != nil || a.ExperienceReward != 23 || a.GoldReward != 10 {
+		t.Fatalf("row rewards = %d EXP / %d gold, error %v; want 23 EXP / 10 gold", a.ExperienceReward, a.GoldReward, err)
+	}
+}
+
 func ptr(s string) *string {
 	return &s
 }
