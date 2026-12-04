@@ -2,6 +2,7 @@ package party
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -67,15 +68,29 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	var createdMember Member
 	var lockToken string
 	var lockAcquired bool
+	var published bool
 	var committed bool
 
 	defer func() {
-		if !committed && lockAcquired && s.timer != nil {
-			cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			//lint:ignore error-swallow compensatory unlock on aborted transaction
-			_, _ = s.timer.ReleaseLockWithToken(cleanupCtx, timer.CategoryDungeonOnce, leaderCharID, lockToken)
+		if committed || !lockAcquired || s.timer == nil {
+			return
 		}
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		// A rollback can follow lobby publication, and legacy consumes the quota at
+		// creation (quest.cgi:596-600). A published lobby keeps it even if it is gone
+		// by now; after an unknown publication outcome, an existing or unreadable lobby keeps it.
+		if published {
+			return
+		}
+		if createdParty.ID != "" {
+			p, _, err := s.repo.GetActivePartyByCharacter(cleanupCtx, leaderCharID)
+			if err == nil && p.ID == createdParty.ID || err != nil && !errors.Is(err, ErrNotFound) {
+				return
+			}
+		}
+		//lint:ignore error-swallow compensatory unlock on aborted transaction
+		_, _ = s.timer.ReleaseLockWithToken(cleanupCtx, timer.CategoryDungeonOnce, leaderCharID, lockToken)
 	}()
 
 	err = s.runInTx(ctx, func(txCtx context.Context) error {
@@ -183,7 +198,11 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			JoinedAt:      now,
 			BattleActor:   battleActor,
 		}
-		return s.repo.SaveParty(txCtx, createdParty, createdMember)
+		if err := s.repo.SaveParty(txCtx, createdParty, createdMember); err != nil {
+			return err
+		}
+		published = true
+		return nil
 	})
 	if err != nil {
 		return PartyDetail{}, err

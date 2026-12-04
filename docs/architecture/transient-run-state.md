@@ -28,6 +28,17 @@ for retries against the recorded deadline, bounded by Valkey's
 [safety TTL](valkey-keyspace.md#current-key-inventory) (#2998 tracks durable
 wake recovery).
 
+Manual lobby writers publish the Valkey roster inside their SQL transaction, so
+a rollback after publication (commit failure, cancelled request or an unknown
+Valkey reply) leaves the published roster. Only leave also writes SQL.
+**Decision (#2855, 2026-12-04):** that window is accepted. The departed member
+loses the round-0 にげる update and Tavern fullness reset, and a standing
+delivery waits for a later exit. Retries cannot charge twice and no lockout
+follows. An exit-claim table would need reconciliation in every roster reader
+and handoff for these minor effects, and a compensating re-add could resurrect
+a lobby after an unknown commit outcome. A rolled-back creation whose lobby was,
+or may have been, published keeps the leader's daily-once quota.
+
 ### PvP financial publication
 
 PvP keeps round-0 lobbies in Valkey; the first `かいし` hands the match to the
