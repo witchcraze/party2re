@@ -13,6 +13,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
@@ -30,6 +31,7 @@ type runStub struct {
 	err       error
 	recovered int
 	tames     []battle.MonsterTameResult
+	blocked   string
 	after     func()
 }
 
@@ -47,8 +49,8 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 	if s.receipts == nil {
 		s.receipts = map[string]runhost.Receipt{}
 	}
-	r := runhost.Receipt{Command: cmd, Version: cmd.Version + 1, Round: 1, Disposition: "", MonsterTames: s.tames}
-	if cmd.Action == "exit" {
+	r := runhost.Receipt{Command: cmd, Version: cmd.Version + 1, Round: 1, Disposition: "", MonsterTames: s.tames, BlockedByStatus: s.blocked}
+	if cmd.Action == "exit" && s.blocked == "" {
 		r.Disposition = "exit"
 	}
 	s.receipts[cmd.RunID+"/"+cmd.ID] = r
@@ -323,6 +325,22 @@ func TestRunGatewayExitReceiptReplay(t *testing.T) {
 	f.runs.receipts["run/leave"] = stored
 	if status, _ := f.post(router, "run_exit", exit); status != 409 {
 		t.Fatalf("foreign receipt replayed: %d", status)
+	}
+}
+
+func TestRunGatewayBlockedExitReceipt(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.blocked = corebattle.StatusSleep
+	router := f.router()
+	exit := `{"run_id":"run","version":3,"command_id":"leave"}`
+	status, got := f.post(router, "run_exit", exit)
+	first := decodeRunReceipt(t, got)
+	if status != http.StatusOK || first.BlockedByStatus != corebattle.StatusSleep || first.Disposition != "" {
+		t.Fatalf("blocked exit: %d %s", status, got)
+	}
+	status, got = f.post(router, "run_exit", exit)
+	if status != http.StatusOK || !reflect.DeepEqual(decodeRunReceipt(t, got), first) || len(f.runs.commands) != 1 {
+		t.Fatalf("blocked exit replay: %d %s", status, got)
 	}
 }
 

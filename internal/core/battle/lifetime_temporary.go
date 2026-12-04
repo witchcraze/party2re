@@ -34,6 +34,10 @@ func (e TemporaryEffect) reflection() bool {
 	return e == TemporaryReflectAttack || e == TemporaryReflectMagic || e == TemporaryReflectBreath || e == TemporaryReflectDance
 }
 
+func (a *LifetimeActor) BeginPlayerNormalAction(mirrorSharing bool, rng random.Generator) error {
+	return a.BeginNormalAction(false, mirrorSharing, hasItem(a.ItemDefinitionIDs, "item-163"), rng)
+}
+
 // BeginNormalAction expires effects only after incapacitation checks, before
 // the callback. Player mirror-sharing preserves reflection; item163 makes its
 // expiry random. NPCs have neither exception. _battle.cgi:748–755;

@@ -99,13 +99,14 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			return err
 		}
 		now := s.cfg.Clock.Now()
-		releaseStock := !s.cfg.Room.Conditional(run) || cmd.Action == "exit"
+		releaseStock := !s.cfg.Room.Conditional(run)
 		effects := Effects{}
 		// Releases credit EXP without growth; only an action tail levels (get_stock).
 		request := battle.ApplyPostBattleRequest{CharacterIDs: ids, PreserveEarnedRewards: true, RecipientRewards: map[string]corebattle.Reward{}, DeferGrowth: true}
 		var box *TreasureBox
 		var tames []battle.MonsterTameResult
-		tail := false
+		var blockedByStatus string
+		tail, exited := false, false
 		switch {
 		case cmd.Action == "cleanup":
 			if !now.After(r.LastActivity.Add(idleTimeout)) {
@@ -123,7 +124,42 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if err := r.Ready(cmd.ActorID, now); err != nil {
 				return err
 			}
-			renew := true
+			a := r.Actor(cmd.ActorID)
+			if a == nil {
+				return ErrNotParticipant
+			}
+			// Fallen かいし and にげる use the early dispatch in _battle.cgi:654–665.
+			living := a.HP > 0
+			if living {
+				status := a.Status
+				decision, err := a.CheckPlayerIncapacitation(s.cfg.RNG)
+				if err != nil {
+					return err
+				}
+				if !decision.NormalAction {
+					if cmd.Action != "exit" {
+						if err := s.offered(run, cmd); err != nil {
+							return err
+						}
+					}
+					if decision.NeedsDefeat {
+						if err := s.resolveRoomActionDefeat(ctx, run, &requester, &effects); err != nil {
+							return err
+						}
+						request.RecipientCharacterID, request.ExplicitDefeats = cmd.ActorID, effects.Defeats
+						request.UnsealDemonKing = effects.UnsealDemonKing
+					}
+					blockedByStatus, tail = status, true
+					effects.RoomActivity, effects.ActorActivity, effects.ReleaseStock = true, true, true
+					break
+				}
+				// shortcut: skip expiry draws for an empty temporary until room actions use the shared turn tail.
+				if a.Temporary != "" {
+					if err := a.BeginPlayerNormalAction(false, s.cfg.RNG); err != nil {
+						return err
+					}
+				}
+			}
 			switch cmd.Action {
 			case "chest":
 				if err := s.offered(run, cmd); err != nil {
@@ -141,10 +177,8 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				if err := s.prepareExit(run, cmd.ActorID, &request); err != nil {
 					return err
 				}
+				exited = true
 			default:
-				// A fallen actor's room action never renews its action time (_battle.cgi:655–662).
-				a := r.Actor(cmd.ActorID)
-				renew = a == nil || a.HP > 0
 				var err error
 				if effects, err = s.cfg.Room.Act(ctx, run, cmd); err != nil {
 					return err
@@ -156,7 +190,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				request.UnsealDemonKing = effects.UnsealDemonKing
 				tail = true
 			}
-			effects.RoomActivity, effects.ActorActivity, effects.ReleaseStock = true, renew, true
+			effects.RoomActivity, effects.ActorActivity, effects.ReleaseStock = true, living, true
 		default:
 			var err error
 			effects, err = s.executeCombat(ctx, run, cmd)
@@ -167,7 +201,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			request.RecipientCharacterID, request.ExplicitDefeats = cmd.ActorID, effects.Defeats
 		}
 		if cmd.Action != "cleanup" && cmd.Action != StockLevelAction {
-			releaseStock = (releaseStock && effects.ReleaseStock) || cmd.Action == "exit"
+			releaseStock = (releaseStock && effects.ReleaseStock) || exited
 			if err := r.RecordEarnings(effects.Earnings, s.cfg.Room.Conditional(run)); err != nil {
 				return err
 			}
@@ -233,7 +267,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return err
 			}
 			r.releasePuppets()
-			if cmd.Action == "exit" {
+			if exited {
 				if err := s.finishExit(ctx, run, cmd.ActorID); err != nil {
 					return err
 				}
@@ -273,7 +307,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, Inspections: effects.Inspections}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, Inspections: effects.Inspections, BlockedByStatus: blockedByStatus}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	if err == nil && len(unsealers) > 0 && s.cfg.Unsealed != nil {

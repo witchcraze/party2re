@@ -19405,6 +19405,10 @@
           "disposition": {
             "type": "string"
           },
+          "blocked_by_status": {
+            "type": "string",
+            "description": "Battle status that prevented the room action, treasure inspection or exit even if the status cleared during the command. Omitted when the command was not blocked by a status."
+          },
           "box": {
             "$ref": "#/components/schemas/RunBoxView"
           },

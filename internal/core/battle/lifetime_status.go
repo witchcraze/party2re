@@ -17,6 +17,18 @@ type IncapacitationContext struct {
 	PhantomField     bool
 }
 
+// CheckPlayerIncapacitation applies the player's accessory cure and bypass in
+// source order before the shared status check (_battle.cgi:678–739).
+func (a *LifetimeActor) CheckPlayerIncapacitation(rng random.Generator) (StatusDecision, error) {
+	if rng == nil {
+		return StatusDecision{}, ErrInvalidRequest
+	}
+	if a.Status != "" && hasItem(a.ItemDefinitionIDs, "item-246") && rng.Float64() < .25 {
+		a.Status = ""
+	}
+	return a.CheckIncapacitation(IncapacitationContext{Bypass: hasItem(a.ItemDefinitionIDs, "item-204")}, rng)
+}
+
 // CheckIncapacitation is for explicit operations only. Equipment/ability cure
 // hooks precede it. Ordinary NPC confusion cures at 1/3, player confusion at 1/5.
 // Extra NPC cures use the explicit boss marker/phantom field predicates.
