@@ -36,8 +36,8 @@ loses the round-0 にげる update and Tavern fullness reset, and a standing
 delivery waits for a later exit. Retries cannot charge twice and no lockout
 follows. An exit-claim table would need reconciliation in every roster reader
 and handoff for these minor effects, and a compensating re-add could resurrect
-a lobby after an unknown commit outcome. A rolled-back creation keeps the
-leader's daily-once quota while its lobby exists.
+a lobby after an unknown commit outcome. A rolled-back creation whose lobby was,
+or may have been, published keeps the leader's daily-once quota.
 
 ### PvP financial publication
 

@@ -419,3 +419,44 @@ func TestPartyCreation_DailyOnceLock_RollbackAfterPublicationKeepsQuota(t *testi
 		t.Fatal("expected the published lobby to keep the leader's daily-once quota")
 	}
 }
+
+func TestPartyCreation_DailyOnceLock_PublishedLobbyRemovedBeforeCleanupKeepsQuota(t *testing.T) {
+	ctx := context.Background()
+	timerSvc := timer.NewMemoryService()
+	commitErr := errors.New("commit failed")
+	tx := &mockTransactionProvider{commitErr: commitErr}
+	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithTimerService(timerSvc), WithTransactionProvider(tx))
+
+	leader, err := corecharacter.New("GoneChar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leader.Level = 99
+	leader.Stats.HP = 500
+	leader.Stats.MaxHP = 500
+	charRepo.chars[leader.ID] = leader
+
+	// Another request (leave, run start or idle sweep) removes the published
+	// lobby between the rollback and the deferred cleanup.
+	tx.afterCommitErr = func() {
+		p, _, err := partyRepo.GetActivePartyByCharacter(ctx, leader.ID)
+		if err != nil {
+			t.Fatalf("expected the published lobby before removal, got: %v", err)
+		}
+		if err := partyRepo.DeleteParty(ctx, p.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, err = svc.CreateParty(ctx, leader.ID, CreatePartyRequest{Speed: 18, Name: "GoneParty", StageID: "stage-26"})
+	if !errors.Is(err, commitErr) {
+		t.Fatalf("expected commit error, got: %v", err)
+	}
+	locked, err := timerSvc.IsLocked(ctx, timer.CategoryDungeonOnce, leader.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !locked {
+		t.Fatal("expected a published lobby to keep the daily-once quota after it was removed")
+	}
+}
