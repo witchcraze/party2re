@@ -52,7 +52,8 @@ func (s *LifetimeState) makePuppet(f *CallbackContext, id, name string) {
 	moved, player := t.TeamID != team, !t.NPC && t.RosterIdentity == ""
 	t.Name, t.TeamID, t.NPC, t.RosterIdentity = name, team, true, ""
 	if player {
-		t.PuppetOf, t.ID = t.ID, s.nextRosterID()
+		// The member's consumption ledger was settled per command; the puppet has no inventory.
+		t.PuppetOf, t.ID, t.ConsumedItems = t.ID, s.nextRosterID(), nil
 		for _, job := range []*string{&t.Jobs.JobID, &t.Jobs.OldJobID} {
 			if *job == "" {
 				*job = "starter" // A player's missing job is legacy job 0, whose table NPC selection reads.

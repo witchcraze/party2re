@@ -68,6 +68,7 @@ type sealFixture struct {
 	db      *sql.DB
 	chars   *database.CharacterRepository
 	invs    *database.InventoryRepository
+	runner  *economy.Service
 	clock   *sealClock
 	lose    atomic.Bool
 	banquet atomic.Int32
@@ -125,6 +126,7 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.runner = runner
 	jobs, err := job.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)

@@ -16,6 +16,7 @@ func npc96Fixture(t *testing.T) (battle.LifetimeState, battle.CallbackContext, B
 	p.Name, p.Tension = "勇者", 3
 	p.Jobs = battle.BattleJobs{JobID: "starter", SP: 10}
 	p.Custom = &battle.CustomLoadout{Name: "ひっさつ", Gems: [3]string{"gem_guard_1"}, Cost: 7}
+	p.ConsumedItems = []battle.ConsumedItem{{ID: "item-001", InstanceID: "settled", Quantity: 1}}
 	helper := p.Clone()
 	helper.ID, helper.Name, helper.RosterIdentity, helper.Custom = "helper", "@助っ人", "calling-1", nil
 	s.Actors = append(s.Actors, helper)
@@ -61,7 +62,8 @@ func TestNPC96PuppetTurnsPlayerIntoNewNPC(t *testing.T) {
 	// The only draw is the letter: 0.5 × 26 is N.
 	executeNPC406(t, &s, &f, d, "npc-job-96-position-0", .5)
 	p := s.Actors[1]
-	if p.ID == "enemy" || p.PuppetOf != "enemy" || p.Name != "@人形N" || p.TeamID != s.Actors[0].TeamID || !p.NPC {
+	// Its settled ledger stays behind, or an NPC response would report it again as new.
+	if p.ID == "enemy" || p.PuppetOf != "enemy" || p.Name != "@人形N" || p.TeamID != s.Actors[0].TeamID || !p.NPC || p.ConsumedItems != nil {
 		t.Fatalf("puppet %+v", p)
 	}
 	if p.Custom != nil || p.NPCLoadout == nil || p.NPCLoadout.CustomName != "ひっさつ" || p.NPCLoadout.CustomCost != 7 || p.Jobs.OldJobID != "starter" {

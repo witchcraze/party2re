@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/boss"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -97,5 +98,65 @@ func TestSealingIdleDisposalReleasesPuppetWatcher(t *testing.T) {
 	var disposition string
 	if err := f.db.QueryRowContext(ctx, `SELECT disposition FROM run_recipients WHERE run_id=? AND character_id=?`, runID, a.ID).Scan(&disposition); err != nil || disposition != "dejon" {
 		t.Fatalf("ledger disposition %q, error %v", disposition, err)
+	}
+}
+
+// A member puppeted by the response to its own tool command pays for the tool
+// once, and neither its settled ledger nor the puppet's later battle-local
+// item use reaches its inventory (_battle.cgi:66–69).
+func TestSealingPuppetSettlesItemsOnlyAsMember(t *testing.T) {
+	ctx := context.Background()
+	f := newSealFixture(t, fixedRNG{v: .4}, boss.BossMonster{Name: "人形使い", HP: 900000, Defense: 900000, Attack: 1, Agility: 1, Job: 96, OldJob: 96})
+	runID := f.open(t)
+	a, b := f.hero(t), f.hero(t)
+	grant := func(item string) {
+		if _, err := f.runner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: a.ID, Grant: economy.ResourceGrant{ItemDefinitionID: item, ItemQuantity: 1}}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	grant("item-001")
+	f.join(t, a, runID)
+	f.join(t, b, runID)
+	f.editRun(t, runID, func(r *boss.Run) {
+		r.Actor(a.ID).ConsumedItems = []corebattle.ConsumedItem{{ID: "item-002", InstanceID: "settled-earlier", Quantity: 1}}
+	})
+	if _, err := f.command(a, runID, "tool", ""); err != nil {
+		t.Fatal(err)
+	}
+	r := f.room(t)
+	puppet := r.Actor(r.Enemies[0])
+	if puppet.Name != "@人形K" || puppet.ConsumedItems != nil {
+		t.Fatalf("puppet %+v", puppet)
+	}
+	held := func() []string {
+		inv, err := f.invs.FindByCharacterID(ctx, a.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, i := range inv.Items {
+			ids = append(ids, i.DefinitionID)
+		}
+		return ids
+	}
+	if got := held(); len(got) != 0 {
+		t.Fatalf("after the tool: inventory %v", got)
+	}
+
+	// The puppet falls wearing an amulet: its revival spends the line's copy,
+	// never the watching character's.
+	grant("item-193")
+	f.editRun(t, runID, func(r *boss.Run) {
+		p := r.Actor(puppet.ID)
+		p.HP, p.Gear.AccessoryID, p.ItemDefinitionIDs = 1, "item-193", []string{"item-193"}
+	})
+	if _, err := f.command(b, runID, "attack", puppet.ID); err != nil {
+		t.Fatal(err)
+	}
+	if p := f.room(t).Actor(puppet.ID); p.HP <= 0 || len(p.ConsumedItems) != 1 {
+		t.Fatalf("puppet did not revive on its amulet: %+v", p)
+	}
+	if got := held(); !slices.Equal(got, []string{"item-193"}) {
+		t.Fatalf("puppet item use reached the inventory: %v", got)
 	}
 }

@@ -271,6 +271,9 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 		fx.Inspections = appendInspections(fx.Inspections, npc, tools.Results)
 	}
 	for id, items := range res.Consumed {
+		if r.Actor(id).NPC {
+			continue // An NPC line's item is battle-local (_battle.cgi:66–69): no inventory to settle.
+		}
 		if fx.Consumed == nil {
 			fx.Consumed = make(map[string][]corebattle.ConsumedItem)
 		}
@@ -366,7 +369,7 @@ func consumedCounts(s corebattle.LifetimeState) map[string]int {
 
 func addConsumed(dst map[string][]corebattle.ConsumedItem, s corebattle.LifetimeState, before map[string]int) map[string][]corebattle.ConsumedItem {
 	for _, a := range s.Actors {
-		if n := before[a.ID]; len(a.ConsumedItems) > n {
+		if n := before[a.ID]; !a.NPC && len(a.ConsumedItems) > n {
 			if dst == nil {
 				dst = make(map[string][]corebattle.ConsumedItem)
 			}
