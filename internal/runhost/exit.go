@@ -212,3 +212,51 @@ func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return slices.Contains(gone, a.ID) })
 	return gone, nil
 }
+
+// releasePuppets removes the members job96's あやつる converted this command
+// (_skill.cgi skill_96): no settlement, and unfinished conditional stock is
+// forfeited as at Dejon. The character watches the run until にげる.
+func (r *State) releasePuppets() {
+	var gone []string
+	for i := range r.Battle.Actors {
+		a := &r.Battle.Actors[i]
+		id := a.PuppetOf
+		if id == "" {
+			continue
+		}
+		a.PuppetOf = ""
+		p := r.Recipients[id]
+		p.Disposition, p.Conditional = "puppet", Earnings{}
+		r.Recipients[id] = p
+		delete(r.LastActions, id)
+		gone = append(gone, id)
+	}
+	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return slices.Contains(gone, id) })
+}
+
+// releaseWatchers ends every watch when the run stops serving its watchers,
+// as legacy's deleted room sends them away; their stock stays retained.
+func (r *State) releaseWatchers() []string {
+	var ids []string
+	for id, p := range r.Recipients {
+		if p.Disposition == "puppet" {
+			p.Disposition = "dejon"
+			r.Recipients[id] = p
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// leaveWatching is a watcher's にげる: the spectator path, which writes nothing
+// back to the character (_battle.cgi:1201–1206).
+func (r *State) leaveWatching(cmd Command) error {
+	if cmd.Action != "exit" {
+		return ErrInvalidAction
+	}
+	p := r.Recipients[cmd.ActorID]
+	p.Disposition = "dejon"
+	r.Recipients[cmd.ActorID] = p
+	return nil
+}

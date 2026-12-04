@@ -355,4 +355,6 @@ state (`_battle.cgi:1331`). The scheduled sweep deletes a surviving empty run af
 the same idle timeout and times out a retained room with members like any other. A room NPC may also remove fallen members
 (`vs_king.cgi` dejon): they leave without exit settlement or the deletion check,
 their unreleased stock stays in the ledger like a disposed timeout's, and a rejoin
-to the same room carries it over.
+to the same room carries it over. A member an NPC turns into a puppet leaves the
+same way but keeps its enrollment as a watcher with a spectator's choices; its
+にげる, or the disposal or timeout of the room, ends the watch without writing back.

@@ -299,7 +299,10 @@ func (s *Service[R, P]) resolveReceipt(ctx context.Context, cmd Command, result 
 
 func actorRun(r *State, actor string, now time.Time) *ActorRun {
 	role := "member"
-	if r.LeaderID == actor {
+	switch {
+	case r.Watching(actor):
+		role = "spectator"
+	case r.LeaderID == actor:
 		role = "leader"
 	}
 	return &ActorRun{
@@ -324,8 +327,8 @@ func (s *Service[R, P]) ownedActorRun(ctx context.Context, player, actor string)
 		return nil, nil, err
 	}
 	r := P(run).Host()
-	p, ok := r.Recipients[actor]
-	if !ok || !slices.Contains(r.Roster, actor) {
+	p := r.Recipients[actor]
+	if !r.Enrolled(actor) {
 		return nil, nil, ErrRecovery
 	}
 	if p.PlayerID != player {

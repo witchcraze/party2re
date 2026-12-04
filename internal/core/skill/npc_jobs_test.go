@@ -77,9 +77,6 @@ func TestNPCJobPositionsRegistrationAndWeightedInvocation(t *testing.T) {
 	if got := corebattle.NPCJobEntries(99); !reflect.DeepEqual(got, []corebattle.CallbackEntry{{ID: "npc-job-99-position-0", Name: "escape"}}) {
 		t.Fatal(got)
 	}
-	if got := corebattle.NPCJobEntries(96); len(got) != 0 {
-		t.Fatal(got)
-	}
 	for _, draw := range []float64{0, .999} {
 		s, c, d := npcJobFixture(true)
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext}

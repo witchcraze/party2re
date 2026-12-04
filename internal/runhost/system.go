@@ -194,6 +194,11 @@ func (s *Service[R, P]) disposeIdle(ctx context.Context, runID string) error {
 		version := r.Version
 		r.Version++
 		r.Retained = false
+		for _, id := range r.releaseWatchers() {
+			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
+				return err
+			}
+		}
 		return s.cfg.Store.SaveRun(ctx, *run, version)
 	})
 }
@@ -269,7 +274,7 @@ func (s *Service[R, P]) timeoutIdle(ctx context.Context, runID string) error {
 		}
 		version := r.Version
 		r.Version++
-		for _, id := range r.Roster {
+		for _, id := range append(slices.Clone(r.Roster), r.releaseWatchers()...) {
 			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
 				return err
 			}

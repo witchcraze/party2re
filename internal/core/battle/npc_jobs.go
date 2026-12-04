@@ -4,7 +4,7 @@ import "strings"
 
 // NPCJobEntries retains source positions, including duplicate-name weights.
 // The NPC selector binds names to the last eligible entry; it must not dedupe
-// this list or treat it as the full NPC catalog. Evidence: _skill.cgi:7043–7189,
+// this list or treat it as the full NPC catalog. Evidence: _skill.cgi:7043–7212,
 // 7215–7412,7802–7886,8077–8121; _npc_action.cgi:177–224,313–322.
 func NPCJobEntries(job int) []CallbackEntry {
 	switch job {
@@ -14,6 +14,11 @@ func NPCJobEntries(job int) []CallbackEntry {
 		return []CallbackEntry{
 			{ID: "npc-job-95-position-0", Name: "stage-summon", MPCost: 50},
 			{ID: "npc-job-95-position-1", Name: "stage-summon", MPCost: 50},
+		}
+	case 96:
+		return []CallbackEntry{
+			{ID: "npc-job-96-position-0", Name: "puppet-control"},
+			{ID: "npc-job-96-position-1", Name: "enemy-calm"},
 		}
 	case 99:
 		return []CallbackEntry{{ID: "npc-job-99-position-0", Name: "escape"}}
