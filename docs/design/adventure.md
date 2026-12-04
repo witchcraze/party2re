@@ -65,8 +65,8 @@ Room activity and actor battle eligibility are separate clocks. `party.cgi:21–
 
 | Operation / result | Renews room activity? | Evidence |
 | --- | --- | --- |
-| Accepted combat, including incapacitated action or accepted no-effect callback | Yes | `_battle.cgi:686–728,761–762,1174–1178` |
-| Accepted advance, treasure claim, formation change, between-encounter recovery/transformation/call, stock-level processing | Yes | Each returns through the `party.cgi` comment write; a callback `$mes` means rejected |
+| Accepted battle and room commands, including incapacitation or a no-effect callback | Yes | `_battle.cgi:686–728,761–762,1174–1178`; a callback `$mes` skips the room log |
+| Stock-level processing | Yes | `party.cgi:21–27` |
 | Accepted exit with the room remaining | Yes | `_battle.cgi:1330–1345`: last-participant disposal sets `$mes`, so it writes no log |
 | Plain comment, unknown legacy text, public or private whisper | Yes, including permitted spectator/fallen submissions | Unknown action returns before the interval check (`640`); whisper checks interval then returns before the combat tail (`641–649`). Plain comments do not inherit combat cooldown |
 | Banned skill silently ignored | Yes, as a comment; no actor combat timestamp | `_battle.cgi:667–675` returns without `$mes` |

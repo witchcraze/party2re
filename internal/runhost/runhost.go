@@ -156,6 +156,8 @@ type Receipt struct {
 	Recipient    Recipient                  `json:"recipient"`
 	MonsterTames []battle.MonsterTameResult `json:"monster_tames,omitempty"`
 	Inspections  []Inspection               `json:"inspections,omitempty"`
+	// BlockedByStatus identifies the status that prevented room dispatch, even if it cleared.
+	BlockedByStatus string `json:"blocked_by_status,omitempty"`
 }
 
 // Inspection is one inspection body's facts in execution order: the

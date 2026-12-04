@@ -79,15 +79,16 @@ type partyStartParams struct {
 // RunReceiptResponse is the executing actor's committed result, including
 // after its exit; it never carries other members' ledgers.
 type RunReceiptResponse struct {
-	RunID       string                `json:"run_id"`
-	CommandID   string                `json:"command_id"`
-	Version     int                   `json:"version"`
-	Round       int                   `json:"round"`
-	Disposition string                `json:"disposition"`
-	Box         *runhost.TreasureBox  `json:"box,omitempty"`
-	Recipient   RunRecipientResponse  `json:"recipient"`
-	Inspections []runhost.Inspection  `json:"inspections"`
-	Tames       []monsterTameResponse `json:"monster_tames"`
+	RunID           string                `json:"run_id"`
+	CommandID       string                `json:"command_id"`
+	Version         int                   `json:"version"`
+	Round           int                   `json:"round"`
+	Disposition     string                `json:"disposition"`
+	Box             *runhost.TreasureBox  `json:"box,omitempty"`
+	Recipient       RunRecipientResponse  `json:"recipient"`
+	Inspections     []runhost.Inspection  `json:"inspections"`
+	Tames           []monsterTameResponse `json:"monster_tames"`
+	BlockedByStatus string                `json:"blocked_by_status,omitempty"`
 }
 
 // RunRecipientResponse is the actor's own earnings ledger.
@@ -269,7 +270,7 @@ func registerRunCommand[P any](h *Handler, id string, execute func(context.Conte
 func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	out := RunReceiptResponse{RunID: r.Command.RunID, CommandID: r.Command.ID, Version: r.Version, Round: r.Round, Disposition: r.Disposition, Box: r.Box,
 		Recipient:   runRecipient(r.Recipient),
-		Inspections: append([]runhost.Inspection{}, r.Inspections...), Tames: toMonsterTames(map[string][]battle.MonsterTameResult{r.Command.ActorID: r.MonsterTames})[r.Command.ActorID]}
+		Inspections: append([]runhost.Inspection{}, r.Inspections...), Tames: toMonsterTames(map[string][]battle.MonsterTameResult{r.Command.ActorID: r.MonsterTames})[r.Command.ActorID], BlockedByStatus: r.BlockedByStatus}
 	if !r.Recipient.PenaltyUntil.IsZero() {
 		until := r.Recipient.PenaltyUntil.UTC()
 		out.Recipient.PenaltyUntil = &until

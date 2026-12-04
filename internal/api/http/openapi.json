@@ -15533,6 +15533,10 @@
         "additionalProperties": false,
         "description": "The actor's committed run command receipt; it never carries other members' ledgers.",
         "properties": {
+          "blocked_by_status": {
+            "description": "Battle status that prevented the room action, treasure inspection or exit even if the status cleared during the command. Omitted when the command was not blocked by a status.",
+            "type": "string"
+          },
           "box": {
             "$ref": "#/components/schemas/RunBoxView"
           },

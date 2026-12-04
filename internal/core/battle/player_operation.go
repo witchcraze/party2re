@@ -166,11 +166,7 @@ func (s *LifetimeState) applyPlayerOperation(op *PlayerOperation, rng random.Gen
 		_, err := s.ApplyDefeat(c.DefeatContext, target, rng)
 		return err
 	}
-	a := s.actor(id)
-	if a.Status != "" && hasItem(a.ItemDefinitionIDs, "item-246") && rng.Float64() < .25 {
-		a.Status = ""
-	}
-	decision, err := a.CheckIncapacitation(IncapacitationContext{Bypass: hasItem(a.ItemDefinitionIDs, "item-204")}, rng)
+	decision, err := s.actor(id).CheckPlayerIncapacitation(rng)
 	if err != nil {
 		return PlayerOperationResult{}, err
 	}
@@ -197,7 +193,7 @@ func (s *LifetimeState) applyPlayerNormalAction(op *PlayerOperation, defeat func
 	// Capture before the first callback can replace the effect.
 	additional := a.Extended == ExtendedAdditional
 	c.NormalAction = true
-	if err := a.BeginNormalAction(false, op.First.MirrorShare, hasItem(a.ItemDefinitionIDs, "item-163"), rng); err != nil {
+	if err := a.BeginPlayerNormalAction(op.First.MirrorShare, rng); err != nil {
 		return false, err
 	}
 	if err := op.First.Validate(s); err != nil {

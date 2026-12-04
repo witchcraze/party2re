@@ -40,6 +40,29 @@ func (s *Service[R, P]) responds(run *R) bool {
 	return s.cfg.CombatRoom == nil || s.cfg.CombatRoom.Responds(run)
 }
 
+// resolveRoomActionDefeat runs the shared defeat effects when the status
+// check fells a room-action actor before the room callback.
+func (s *Service[R, P]) resolveRoomActionDefeat(ctx context.Context, run *R, requester *corecharacter.Character, fx *Effects) error {
+	r := P(run).Host()
+	su, err := s.setupCombat(ctx, run, requester.ID, requester, nil, fx)
+	if err != nil {
+		return err
+	}
+	hadEnemies := r.LivingEnemies()
+	consumed := consumedCounts(su.state)
+	if _, err := su.state.ApplyDefeat(su.ports.defeat, requester.ID, s.cfg.RNG); err != nil {
+		return err
+	}
+	fx.Consumed = addConsumed(fx.Consumed, su.state, consumed)
+	if err := r.ReconcileCombat(su.state, su.ports.defeat.TargetContext); err != nil {
+		return err
+	}
+	if su.room.Settle != nil {
+		fx.UnsealDemonKing, err = su.room.Settle(hadEnemies && !r.LivingEnemies())
+	}
+	return err
+}
+
 // executeCombat runs one parsed submission through the source-ordered player
 // step, then at most one interval-ready NPC response, inside the requester's
 // asset session when one is configured. Any rejection or execution error is
