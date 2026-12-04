@@ -68,8 +68,16 @@ type soloStartParams struct {
 // admission is the solo room's admission; a one-member room keeps the form's
 // password and 見学可, which gate only spectating.
 func (p soloStartParams) admission(actor, mode string) runhost.Admission {
-	return runhost.Admission{ActorID: actor, Name: p.Name, StageID: p.StageID, Mode: mode, Speed: p.Speed,
-		AllowSpectators: allowsVisitors(p.AllowSpectators), Password: p.Password}
+	return runhost.Admission{
+		ActorID:                actor,
+		Name:                   p.Name,
+		StageID:                p.StageID,
+		Mode:                   mode,
+		Speed:                  p.Speed,
+		AllowSpectators:        allowsVisitors(p.AllowSpectators),
+		AllowSpectatorsOmitted: p.AllowSpectators == nil,
+		Password:               p.Password,
+	}
 }
 
 type partyStartParams struct {
