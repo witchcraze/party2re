@@ -225,3 +225,54 @@ func TestReplaySoloPreSpectatorAndFlaggedReceipts(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveReceiptKeepsStrictComparisonForNonEnrollCommands(t *testing.T) {
+	ctx := context.Background()
+	cause := errors.New("ambiguous commit")
+	svc := func(saved *Receipt) *Service[testRun, *testRun] {
+		return &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Kind:  "normal",
+			Store: &receiptStore{receipt: saved},
+		}}
+	}
+
+	legacyJSON, err := json.Marshal(Admission{Generation: "solo:target:k", ActorID: "target", CharacterIDs: []string{"target"}, StageID: "stage-00", Speed: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	normalizedJSON, err := json.Marshal(enrollmentInput{
+		Admission:       Admission{Generation: "solo:target:k", ActorID: "target", CharacterIDs: []string{"target"}, StageID: "stage-00", Speed: 3},
+		AllowSpectators: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Non-enroll commands (combat/room actions and join) must require exact Command equality.
+	for _, action := range []string{"attack", "join"} {
+		saved := &Receipt{
+			Command: Command{PlayerID: "owner", ActorID: "target", RunID: "run-1", ID: "c1", Action: action, Input: string(legacyJSON)},
+			Version: 2,
+		}
+		exact, err := svc(saved).resolveReceipt(ctx, saved.Command, Receipt{}, cause)
+		if err != nil || exact.Version != 2 {
+			t.Fatalf("%s exact resolveReceipt: got=(%+v, %v)", action, exact, err)
+		}
+		differing := saved.Command
+		differing.Input = string(normalizedJSON)
+		if _, err := svc(saved).resolveReceipt(ctx, differing, Receipt{}, cause); !errors.Is(err, cause) {
+			t.Fatalf("%s differing Input matched via enrollment normalization: err=%v", action, err)
+		}
+	}
+
+	// Enroll keeps enrollment normalization for #3212 receipts without allow_spectators.
+	enrollSaved := &Receipt{
+		Command: Command{PlayerID: "owner", ActorID: "target", RunID: "run-1", ID: "enroll", Action: "enroll", Input: string(legacyJSON)},
+		Version: 1,
+	}
+	enrollCmd := enrollSaved.Command
+	enrollCmd.Input = string(normalizedJSON)
+	if got, err := svc(enrollSaved).resolveReceipt(ctx, enrollCmd, Receipt{}, cause); err != nil || got.Version != 1 {
+		t.Fatalf("enroll resolveReceipt: got=(%+v, %v)", got, err)
+	}
+}

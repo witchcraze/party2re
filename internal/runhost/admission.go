@@ -289,6 +289,9 @@ func sameEnrollmentCommand(saved, cmd Command, allowSpectatorsOmitted bool) bool
 	if saved == cmd {
 		return true
 	}
+	if cmd.Action != "enroll" {
+		return false
+	}
 	savedMeta, cmdMeta := saved, cmd
 	savedMeta.Input, cmdMeta.Input = "", ""
 	if savedMeta != cmdMeta {
