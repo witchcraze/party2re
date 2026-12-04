@@ -7,7 +7,9 @@ is in [the database rules](../../.agents/rules/05-database-and-caching.md).
 
 Valkey owns live Party and PvP lobbies and GvG and Casino rooms. Durable
 `casino_accounts` stays in SQL. See the [Valkey key inventory](valkey-keyspace.md#current-key-inventory)
-for keys, lifetimes, and coordination locks.
+for keys, lifetimes, and coordination locks. TTL expiry or Valkey data loss can
+drop this state; AOF `everysec` narrows but does not bound that loss, so each owner
+below keeps its durable effects in SQL.
 
 PlayerContext observes these owners through public service ports. Party's actor
 reader propagates lobby/member storage failures and performs no stale-index
@@ -167,58 +169,6 @@ Legacy `vs_guild.cgi:31–38,44–154` and `system.cgi:456–469` have no reques
   propagate, and multi-instance lease behavior remains tracked in
   [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
-## Two-Phase Settlement
-
-Valkey holds provisional rewards during a run. On clear, exit, cashout, or
-defeat, the feature applies its legacy reward/penalty rules in a SQL transaction
-and records durable history. Cleanup follows successful settlement.
-The phrase Two-Phase Settlement describes this application boundary, **not a
-distributed two-phase commit across MariaDB and Valkey**.
-
-History and run/session identifiers must protect retries from duplicate grants.
-Do not assert that an endpoint is exactly-once solely because it uses `RunInTx`.
-Inspect the owning finalizer, durable idempotency guard, and failure tests when
-changing this boundary.
-
-### Dungeon on the run host (#2121)
-
-**Decision (user-approved 2026-11-27).** Dungeon moves to the
-[run host](#run-host-durable-command-boundary-1325) as a room library, as Challenge
-did under #1866, and the Valkey engine was deleted with its cutover (#2890). Legacy runs Dungeon as the `vs_dungeon` room mode over the shared
-battle routines (`quest.cgi:655,1052`), and the host already owns what Dungeon's
-planned changes need: a run identity independent of the leader, personal exit with
-leader handover, actor receipts, explicit combat with intervals, and kill rewards
-and chest delivery committed with the command. Defeat earnings, chests and map6
-wallet changes therefore share one transaction per command, and no Dungeon-specific
-publication or recovery protocol is built. Rejected: Valkey authority with one
-common mid-run SQL boundary, which rebuilds the host's receipts, intervals and
-recovery and keeps leader keying; re-keying Valkey by run ID, which solves only
-handover.
-
-- **Cost.** A local serial measurement (Docker MariaDB and Valkey) took about
-  0.7 ms per Valkey `Move` and 14–20 ms per host command. Commands are player-paced;
-  no SQL bottleneck has been measured at that rate.
-- **Recovery.** A failed command rolls back state, assets and receipt together, so
-  no accepted command waits for settlement. Idle rooms follow the host's legacy 30-minute cleanup,
-  which `quest.cgi#auto_delete_quest` applies to every quest room, instead of the
-  Valkey two-hour expiry; unpaid stock stays in the recipient ledger.
-- **Observation.** A lost acknowledgement is resolved through the owned receipt
-  reader: a receipt means the command and all its effects committed, and none
-  means it was not accepted. A rejection persists nothing and returns its error in
-  the response. Receipts stay with the disposed admission, so late recovery still
-  finds them; their retirement is a host-wide rule
-  ([#2891](https://github.com/witchcraze/party2re/issues/2891)).
-
-## Crash Recovery
-
-An application restart can resume a run whose Valkey state is still present.
-TTL expiry or Valkey data loss can discard unfinished buffers. AOF `everysec`
-reduces persistence exposure but is not a hard maximum-loss guarantee.
-The failure window between SQL commit and Valkey cleanup requires verified
-durable idempotency; do not promise a reconciler or automatic refund without
-an implementation and tests. Storage migration alone proves neither legacy
-parity nor complete cross-store recovery.
-
 ## Run host: durable command boundary (#1325)
 
 The user approved SQL authority and the idle-cleanup timing in #1325
@@ -317,9 +267,8 @@ order and releases enrollment.
 Remaining actors, legitimate helpers, NPCs, resources and timestamps retain their
 state and order; subsequent encounter scaling, Stage15 echoes, targeting and EX
 marker checks observe only active members. Sorted lock order never changes leadership.
-Last exit clears active state, unless a [system-opened room](#system-opened-rooms)
-retains it, while preserving admission, recipient dispositions and receipts; another
-actor cannot read those receipts.
+Last exit clears active state unless a [system-opened room](#system-opened-rooms)
+retains it; another actor cannot read the run's receipts.
 
 Room-log-equivalent activity uses the [gameplay matrix](../design/adventure.md#room-activity-contract).
 GET, rejected commands and receipt retries do not renew it. Cleanup, by the
@@ -350,6 +299,20 @@ Unsupported encodings and store errors fail closed, without memory fallback.
 Replay/scene publication is optional, must not repeat committed effects and follows
 the [Replay source/copy contract](../design/replay.md#command-commit-and-publication-failure).
 
+**Retention (decision #2891, 2026-12-04; implementation #3290).** A disposed run
+keeps its admission and receipts for 24 hours, during which resending the original
+input recovers a lost acknowledgement. After that, the scheduled idle sweep retires
+them in bounded batches with the recipient rows that hold no claimable earnings and
+no penalty in effect. Live and retained runs, and disposed runs whose timeout still
+keeps an enrollment, are never retired. A recipient row with claimable earnings
+outlives its run until the claim above pays it out and removes it; character
+deletion removes the character's recipient rows. A retired receipt is answered like
+a disposed run without one: an in-run command is not found and a reused solo start
+key starts a new run. The window exceeds the 2-hour Party lobby safety TTL, so a
+lobby left by failed cleanup cannot re-admit into a retired run identity, and covers
+overnight retries. Rejected: keeping everything (growth per command) and retiring at
+disposal (the last command's lost acknowledgement becomes unresolvable).
+
 ### System-opened rooms
 
 A room library may open a run with no members and no character leader, as legacy
@@ -369,3 +332,20 @@ their unreleased stock stays in the ledger like a disposed timeout's, and a rejo
 to the same room carries it over. A member an NPC turns into a puppet leaves the
 same way but keeps its enrollment as a watcher with a spectator's choices; its
 にげる, or the disposal or timeout of the room, ends the watch without writing back.
+
+### Dungeon on the run host (#2121)
+
+**Decision (user-approved 2026-11-27).** Dungeon is a run-host room library, as
+Challenge is (#1866). Legacy runs Dungeon as the `vs_dungeon` room mode over the
+shared battle routines (`quest.cgi:655,1052`), and the host already owns what
+Dungeon needs: a run identity independent of the leader, personal exit with leader
+handover, actor receipts, explicit combat with intervals, and kill rewards and chest
+delivery committed with the command. Defeat earnings, chests and map6 wallet changes
+therefore share one transaction per command, with no Dungeon-specific publication or
+recovery protocol. Rejected: Valkey authority with one common mid-run SQL boundary,
+which rebuilds the host's receipts, intervals and recovery and keeps leader keying;
+re-keying Valkey by run ID, which solves only handover. A local serial measurement
+(Docker MariaDB and Valkey) took about 0.7 ms per Valkey `Move` and 14–20 ms per host
+command; commands are player-paced and no SQL bottleneck has been measured. Idle
+rooms follow the host's legacy 30-minute cleanup, which `quest.cgi#auto_delete_quest`
+applies to every quest room.
