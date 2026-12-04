@@ -387,3 +387,35 @@ func TestPartyAdmission_WakeRaceTokenProtection(t *testing.T) {
 		t.Fatalf("expected Run 2's lock to remain active, locked=%v", locked)
 	}
 }
+
+func TestPartyCreation_DailyOnceLock_RollbackAfterPublicationKeepsQuota(t *testing.T) {
+	ctx := context.Background()
+	timerSvc := timer.NewMemoryService()
+	commitErr := errors.New("commit failed")
+	svc, partyRepo, charRepo := setupPartyAdventureTestService(t,
+		WithTimerService(timerSvc), WithTransactionProvider(&mockTransactionProvider{commitErr: commitErr}))
+
+	leader, err := corecharacter.New("RollChar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leader.Level = 99
+	leader.Stats.HP = 500
+	leader.Stats.MaxHP = 500
+	charRepo.chars[leader.ID] = leader
+
+	_, err = svc.CreateParty(ctx, leader.ID, CreatePartyRequest{Speed: 18, Name: "PublishedParty", StageID: "stage-26"})
+	if !errors.Is(err, commitErr) {
+		t.Fatalf("expected commit error, got: %v", err)
+	}
+	if _, _, err := partyRepo.GetActivePartyByCharacter(ctx, leader.ID); err != nil {
+		t.Fatalf("expected the published lobby to remain, got: %v", err)
+	}
+	locked, err := timerSvc.IsLocked(ctx, timer.CategoryDungeonOnce, leader.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !locked {
+		t.Fatal("expected the published lobby to keep the leader's daily-once quota")
+	}
+}

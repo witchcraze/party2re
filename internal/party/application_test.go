@@ -261,12 +261,17 @@ func (r *mockCharacterRepository) Update(_ context.Context, value corecharacter.
 type mockTransactionProvider struct {
 	rollbacks int
 	commits   int
+	commitErr error
 }
 
 func (p *mockTransactionProvider) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	if err := fn(ctx); err != nil {
 		p.rollbacks++
 		return err
+	}
+	if p.commitErr != nil {
+		p.rollbacks++
+		return p.commitErr
 	}
 	p.commits++
 	return nil

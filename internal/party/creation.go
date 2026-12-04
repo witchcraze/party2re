@@ -2,6 +2,7 @@ package party
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -70,12 +71,21 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	var committed bool
 
 	defer func() {
-		if !committed && lockAcquired && s.timer != nil {
-			cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			//lint:ignore error-swallow compensatory unlock on aborted transaction
-			_, _ = s.timer.ReleaseLockWithToken(cleanupCtx, timer.CategoryDungeonOnce, leaderCharID, lockToken)
+		if committed || !lockAcquired || s.timer == nil {
+			return
 		}
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		// A rollback can follow lobby publication; a lobby that exists, or may
+		// exist because the lookup failed, keeps the quota.
+		if createdParty.ID != "" {
+			p, _, err := s.repo.GetActivePartyByCharacter(cleanupCtx, leaderCharID)
+			if err == nil && p.ID == createdParty.ID || err != nil && !errors.Is(err, ErrNotFound) {
+				return
+			}
+		}
+		//lint:ignore error-swallow compensatory unlock on aborted transaction
+		_, _ = s.timer.ReleaseLockWithToken(cleanupCtx, timer.CategoryDungeonOnce, leaderCharID, lockToken)
 	}()
 
 	err = s.runInTx(ctx, func(txCtx context.Context) error {
