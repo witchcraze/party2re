@@ -165,7 +165,7 @@ func newNormalFixture(t *testing.T, count int) *normalFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.cfg = adventure.NormalRunConfig{Jobs: jobCatalog, Store: f.store, Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter, History: f.history, Stages: stages, Monsters: monsters, Penalty: f.penalty, Clock: f.clock, RNG: f.rng, ExitEffects: func(context.Context, string) error { return nil }}
+	f.cfg = adventure.NormalRunConfig{Jobs: jobCatalog, Store: f.store, Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter, History: f.history, Stages: stages, Monsters: monsters, Penalty: f.penalty, Clock: f.clock, RNG: f.rng, ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil }}
 	f.restart(t)
 	return f
 }

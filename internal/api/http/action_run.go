@@ -89,6 +89,7 @@ type RunReceiptResponse struct {
 	Inspections     []runhost.Inspection  `json:"inspections"`
 	Tames           []monsterTameResponse `json:"monster_tames"`
 	BlockedByStatus string                `json:"blocked_by_status,omitempty"`
+	DeliveryNotice  string                `json:"delivery_notice,omitempty"`
 }
 
 // RunRecipientResponse is the actor's own earnings ledger.
@@ -274,6 +275,9 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	if !r.Recipient.PenaltyUntil.IsZero() {
 		until := r.Recipient.PenaltyUntil.UTC()
 		out.Recipient.PenaltyUntil = &until
+	}
+	if r.Delivery != nil {
+		out.DeliveryNotice = deliveryNoticeText(r.Delivery.ItemName, r.Delivery.Paid)
 	}
 	return out
 }

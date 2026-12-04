@@ -139,7 +139,7 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 		Jobs: jobs, Penalty: sealPenalty{}, Clock: f.clock, RNG: rng, UnsealClock: sealUnsealClock{at: &t0},
 		// As in production, so job-asset bodies (ゆびをふる's ゴールドハンマー) are admissible.
 		JobAssetRunner: runner, JobAssetHelpers: func(context.Context) ([]int, error) { return nil, nil }, JobAssetDepots: depots, JobAssetEquipment: equips,
-		ExitEffects: func(context.Context, string) error { return nil },
+		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 		News: boss.NewsPublisherFunc(func(context.Context, string, string, string, string, time.Time) error {
 			f.news.Add(1)
 			return nil

@@ -32,6 +32,7 @@ type runStub struct {
 	recovered int
 	tames     []battle.MonsterTameResult
 	blocked   string
+	delivery  *runhost.DeliveryOutcome
 	after     func()
 }
 
@@ -52,6 +53,7 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 	r := runhost.Receipt{Command: cmd, Version: cmd.Version + 1, Round: 1, Disposition: "", MonsterTames: s.tames, BlockedByStatus: s.blocked}
 	if cmd.Action == "exit" && s.blocked == "" {
 		r.Disposition = "exit"
+		r.Delivery = s.delivery
 	}
 	s.receipts[cmd.RunID+"/"+cmd.ID] = r
 	if s.after != nil {
@@ -560,5 +562,51 @@ func TestRunGatewayInRunReceiptReplayDuringActionWait(t *testing.T) {
 		t.Fatalf("foreign receipt during wait: %d %s", status, got)
 	} else {
 		assertGatewayError(t, got, "ACTION_WAIT")
+	}
+}
+
+func TestRunGatewayExitDeliveryNotice(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		delivery   *runhost.DeliveryOutcome
+		blocked    string
+		wantNotice string
+	}{
+		{"paid", &runhost.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, "", "酒場から癒しの湧き水が届きました！"},
+		{"unpaid", &runhost.DeliveryOutcome{ItemName: "完熟トマトジュース", Paid: false}, "", "酒場から完熟トマトジュースが届きましたが、お金が足りませんでした"},
+		{"no order", nil, "", ""},
+		{"blocked exit", &runhost.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, corebattle.StatusSleep, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunGatewayFixture(t)
+			f.runs.delivery = tc.delivery
+			f.runs.blocked = tc.blocked
+			f.runs.after = func() {
+				if tc.blocked == "" {
+					f.facts = nil
+				}
+			}
+			router := f.router()
+			exit := `{"run_id":"run","version":3,"command_id":"leave-delivery"}`
+			status, got := f.post(router, "run_exit", exit)
+			if status != http.StatusOK {
+				t.Fatalf("run_exit status=%d body=%s", status, got)
+			}
+			first := decodeRunReceipt(t, got)
+			if first.DeliveryNotice != tc.wantNotice {
+				t.Fatalf("delivery_notice = %q, want %q", first.DeliveryNotice, tc.wantNotice)
+			}
+			var resultObj map[string]any
+			if err := json.Unmarshal(got["result"], &resultObj); err != nil {
+				t.Fatal(err)
+			}
+			if _, has := resultObj["delivery_notice"]; has != (tc.wantNotice != "") {
+				t.Fatalf("delivery_notice key presence=%v, want %v (%v)", has, tc.wantNotice != "", resultObj)
+			}
+			status, replayed := f.post(router, "run_exit", exit)
+			if status != http.StatusOK || !reflect.DeepEqual(decodeRunReceipt(t, replayed), first) || len(f.runs.commands) != 1 {
+				t.Fatalf("replay status=%d receipt=%+v commands=%d", status, replayed, len(f.runs.commands))
+			}
+		})
 	}
 }

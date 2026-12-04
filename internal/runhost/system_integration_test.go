@@ -165,7 +165,7 @@ func newSysFixture(t *testing.T, capacity int) *sysFixture {
 	f.svc, err = runhost.NewService[sysRun](runhost.Config[sysRun]{
 		Kind: "system-test", MaxMembers: 6, Store: lossyStore{Store: store, lose: &f.lose, failSave: &f.failSave, failRecoveryReceipt: &f.failRecoveryReceipt, failReceipt: &f.failReceipt, owned: f.owned}, Characters: f.chars, Inventories: invs,
 		Builder: adapter, Settler: adapter, Penalty: sysPenalty{}, Clock: f.clock, Room: room, SystemRoom: room,
-		ExitEffects: func(context.Context, string) error { return nil },
+		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

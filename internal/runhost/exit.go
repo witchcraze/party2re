@@ -43,15 +43,16 @@ func (s *Service[R, P]) prepareExit(run *R, actor string, request *battle.ApplyP
 
 // finishExit runs the exit effects and record after settlement, then removes
 // the actor and hands leadership to the next roster member.
-func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) error {
+func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*DeliveryOutcome, error) {
 	if s.cfg.ExitEffects == nil {
-		return ErrUnavailable
+		return nil, ErrUnavailable
 	}
-	if err := s.cfg.ExitEffects(ctx, actor); err != nil {
-		return err
+	delivery, err := s.cfg.ExitEffects(ctx, actor)
+	if err != nil {
+		return nil, err
 	}
 	if err := s.cfg.Room.Record(ctx, run, actor, "exit"); err != nil {
-		return err
+		return nil, err
 	}
 	r := P(run).Host()
 	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return id == actor })
@@ -66,7 +67,7 @@ func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) er
 	if len(r.Roster) == 0 {
 		r.Retained = s.cfg.SystemRoom != nil && s.cfg.SystemRoom.Retain(run)
 	}
-	return nil
+	return delivery, nil
 }
 
 func (s *Service[R, P]) timeout(ctx context.Context, run *R, now time.Time) error {

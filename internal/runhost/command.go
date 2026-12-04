@@ -15,7 +15,7 @@ import (
 const StockLevelAction = "stock-level"
 
 // Command serializes one explicit operation; observation never calls it.
-// Transaction: WithRunForUpdate. Lock Order: runs(0) -> all characters(2, sorted) -> settler(3/4/5/8) -> room records (Effects.Settled) -> retained recipients(8).
+// Transaction: WithRunForUpdate. Lock Order: runs(0) -> all characters(2, sorted) -> settler(3/4/5/8) -> room records (Effects.Settled) -> retained recipients(8) -> exit effects(8).
 func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, error) {
 	if err := s.authorize(ctx, cmd.PlayerID, cmd.ActorID); err != nil {
 		return Receipt{}, err
@@ -112,6 +112,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		var box *TreasureBox
 		var tames []battle.MonsterTameResult
 		var blockedByStatus string
+		var delivery *DeliveryOutcome
 		tail, exited := false, false
 		switch {
 		case cmd.Action == "cleanup":
@@ -274,7 +275,8 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			}
 			r.releasePuppets()
 			if exited {
-				if err := s.finishExit(ctx, run, cmd.ActorID); err != nil {
+				var err error
+				if delivery, err = s.finishExit(ctx, run, cmd.ActorID); err != nil {
 					return err
 				}
 			}
@@ -313,7 +315,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, Inspections: effects.Inspections, BlockedByStatus: blockedByStatus}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, Inspections: effects.Inspections, BlockedByStatus: blockedByStatus, Delivery: delivery}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	if err == nil && len(unsealers) > 0 && s.cfg.Unsealed != nil {

@@ -15511,6 +15511,10 @@
           "command_id": {
             "type": "string"
           },
+          "delivery_notice": {
+            "description": "Formatted standing Tavern delivery notice rendered on participant exit; omitted when no standing delivery was settled.",
+            "type": "string"
+          },
           "disposition": {
             "type": "string"
           },

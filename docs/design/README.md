@@ -100,7 +100,7 @@ graph TD
 
 ### 5. Living, Towns & Crafting
 - [`home.md`](home.md) — Private town estate construction (towns 1–4), companion phrase training, player mailbox (independent deletion), and free sleep recovery (`sleep.cgi`).
-- [`tavern.md`](tavern.md) — Adventurer's Tavern clean-room naming and post-adventure standing delivery orders.
+- [`tavern.md`](tavern.md) — Adventurer's Tavern clean-room naming.
 - [`alchemy.md`](alchemy.md) — 114 crafting recipes consuming depot materials, recipe compendium, and overnight home sleep synthesis.
 - [`blacksmith.md`](blacksmith.md) — 12 authentic crystal weapon seals, equipment naming, and 3-slot dedicated weapon storage.
 - [`monster.md`](monster.md) — Monster Grandpa ranch capacity: Home limit equal to the box, gifts limited by the sender's capacity.

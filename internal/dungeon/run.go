@@ -52,7 +52,7 @@ type RunConfig struct {
 	Clock       runhost.Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) error
+	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
 	// Quota is the leader's once quota for a Once map (timer.CategoryDungeonOnce).
 	Quota OnceQuota
 	// Dungeons overrides the shipped catalog.

@@ -146,6 +146,12 @@ type Command struct {
 	FollowUpTargetID string `json:"follow_up_target_id,omitempty"`
 }
 
+// DeliveryOutcome records the structured result of settling a standing Tavern delivery.
+type DeliveryOutcome struct {
+	ItemName string `json:"item_name"`
+	Paid     bool   `json:"paid"`
+}
+
 // Receipt contains only the executing actor's result, including after exit.
 type Receipt struct {
 	Command      Command                    `json:"command"`
@@ -157,7 +163,8 @@ type Receipt struct {
 	MonsterTames []battle.MonsterTameResult `json:"monster_tames,omitempty"`
 	Inspections  []Inspection               `json:"inspections,omitempty"`
 	// BlockedByStatus identifies the status that prevented room dispatch, even if it cleared.
-	BlockedByStatus string `json:"blocked_by_status,omitempty"`
+	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
+	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
 }
 
 // Inspection is one inspection body's facts in execution order: the
@@ -359,7 +366,7 @@ type Config[R any] struct {
 	Clock       Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) error
+	ExitEffects func(context.Context, string) (*DeliveryOutcome, error)
 	Room        Room[R]
 	// ObserveRoom projects mode-specific facts from the owned snapshot for the
 	// observing actor.
@@ -401,7 +408,7 @@ func (s *Service[R, P]) maxMembers() int {
 	return 4
 }
 
-func (s *Service[R, P]) SetExitEffects(apply func(context.Context, string) error) {
+func (s *Service[R, P]) SetExitEffects(apply func(context.Context, string) (*DeliveryOutcome, error)) {
 	s.cfg.ExitEffects = apply
 }
 
