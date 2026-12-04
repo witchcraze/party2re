@@ -26,6 +26,10 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 	d.RegisterNPCJob402(&corebattle.NPCJob402Context{DamageContext: damage, Death: death})
 	d.RegisterNPCJob405(&corebattle.NPCJob405Context{DamageContext: damage, Death: death})
 	d.RegisterNPCJob407(shared.Roster)
+	// Job96's クールジョーク is job8's body under the same source name.
+	puppet := corebattle.NPCJobEntries(96)
+	d.Invocations.JobTables[96] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{puppet}}
+	d.Invocations.Entries[puppet[0].ID], d.Invocations.Entries[puppet[1].ID] = corebattle.NPCJob96Puppet, d.Invocations.Entries["job-8-entry-8"]
 	for job, definition := range map[int]func(string) corebattle.CallbackDefinition{406: corebattle.NPCJob406Definition, 408: corebattle.NPCJob408Definition} {
 		entries := corebattle.NPCJobEntries(job)
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}

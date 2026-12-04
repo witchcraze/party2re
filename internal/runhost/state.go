@@ -12,6 +12,18 @@ func (r *State) Actor(id string) *corebattle.LifetimeActor {
 	return findActor(r.Battle.Actors, id)
 }
 
+// Watching reports a former member job96's あやつる turned into a puppet: it
+// keeps observing the run as a non-member until にげる (_battle.cgi:654–665).
+func (r *State) Watching(actor string) bool {
+	return r.Recipients[actor].Disposition == "puppet"
+}
+
+// Enrolled reports whether actor's enrollment is this run: a member or a watcher.
+func (r *State) Enrolled(actor string) bool {
+	_, ok := r.Recipients[actor]
+	return ok && (slices.Contains(r.Roster, actor) || r.Watching(actor))
+}
+
 // unsealingParty is the run's party at a treasure creation (legacy @partys):
 // every non-enemy actor, leader first, players with their battle-row rewards.
 func (r *State) unsealingParty(chars map[string]corecharacter.Character) []corebattle.LifetimeActor {

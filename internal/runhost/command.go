@@ -27,7 +27,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 	var unsealers []corebattle.LifetimeActor
 	var runName string
 	var committed func(context.Context)
-	var banished []string
+	var left []string
 	err := s.cfg.Store.WithRunForUpdate(ctx, cmd.RunID, false, func(ctx context.Context) error {
 		old, err := s.cfg.Store.FindRunReceipt(ctx, cmd.RunID, cmd.ID)
 		if err != nil {
@@ -54,7 +54,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if r.Encoding != 1 || r.Kind != s.cfg.Kind {
 			return ErrRecovery
 		}
-		if !slices.Contains(r.Roster, cmd.ActorID) || r.Recipients[cmd.ActorID].PlayerID != cmd.PlayerID {
+		if !r.Enrolled(cmd.ActorID) || r.Recipients[cmd.ActorID].PlayerID != cmd.PlayerID {
 			return ErrForbidden
 		}
 		if r.Version != cmd.Version {
@@ -62,6 +62,20 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		}
 		if r.TimedOut {
 			return ErrRecovery
+		}
+		if r.Watching(cmd.ActorID) {
+			if err := r.leaveWatching(cmd); err != nil {
+				return err
+			}
+			r.Version++
+			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, cmd.ActorID, r.Recipients[cmd.ActorID]); err != nil {
+				return err
+			}
+			if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
+				return err
+			}
+			result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition}
+			return s.cfg.Store.SaveRunReceipt(ctx, result)
 		}
 		var ids []string
 		var requester corecharacter.Character
@@ -215,9 +229,10 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 					return err
 				}
 			}
-			if banished, err = s.banish(ctx, run); err != nil {
+			if left, err = s.banish(ctx, run); err != nil {
 				return err
 			}
+			r.releasePuppets()
 			if cmd.Action == "exit" {
 				if err := s.finishExit(ctx, run, cmd.ActorID); err != nil {
 					return err
@@ -232,8 +247,12 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if effects.RoomActivity && (len(r.Roster) > 0 || r.Retained) {
 			r.LastActivity = now
 		}
-		if effects.ActorActivity {
+		// A member puppeted by this command no longer has an action time.
+		if effects.ActorActivity && slices.Contains(r.Roster, cmd.ActorID) {
 			r.LastActions[cmd.ActorID] = now
+		}
+		if r.TimedOut || len(r.Roster) == 0 && !r.Retained {
+			left = append(left, r.releaseWatchers()...)
 		}
 		r.Version++
 		recipients := make([]string, 0, len(r.Recipients))
@@ -244,7 +263,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		for _, id := range recipients {
 			// After its removal the ledger row owns a Dejon recipient's stock: a retained
 			// claim or a rejoin changes the row, never this snapshot.
-			if r.Recipients[id].Disposition == "dejon" && !slices.Contains(banished, id) {
+			if r.Recipients[id].Disposition == "dejon" && !slices.Contains(left, id) {
 				continue
 			}
 			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {

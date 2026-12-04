@@ -135,6 +135,8 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 	f.svc, err = boss.NewRunService(boss.RunConfig{
 		Store: lossyStore{Store: store, lose: &f.lose}, Characters: f.chars, Inventories: f.invs, Builder: adapter, Settler: adapter,
 		Jobs: jobs, Penalty: sealPenalty{}, Clock: f.clock, RNG: rng, UnsealClock: sealUnsealClock{at: &t0},
+		// As in production, so job-asset bodies (ゆびをふる's ゴールドハンマー) are admissible.
+		JobAssetRunner: runner, JobAssetHelpers: func(context.Context) ([]int, error) { return nil, nil }, JobAssetDepots: depots, JobAssetEquipment: equips,
 		ExitEffects: func(context.Context, string) error { return nil },
 		News: boss.NewsPublisherFunc(func(context.Context, string, string, string, string, time.Time) error {
 			f.news.Add(1)
@@ -568,15 +570,7 @@ func TestSealingCatalogBossesRespond(t *testing.T) {
 				runID := f.open(t)
 				a := f.hero(t)
 				f.join(t, a, runID)
-				_, err := f.command(a, runID, "defend", "")
-				// shortcut: job 96 has no NPC table yet (#3260); drop this once it does.
-				if b.OldJob == 96 {
-					if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-						t.Fatalf("expected the known unsupported NPC job, got %v", err)
-					}
-					return
-				}
-				if err != nil {
+				if _, err := f.command(a, runID, "defend", ""); err != nil {
 					t.Fatal(err)
 				}
 			})

@@ -30,7 +30,8 @@ type LifetimeActor struct {
 	NPCLoadout        *NPCLoadout     `json:"npc_loadout,omitempty"`
 	Custom            *CustomLoadout  `json:"custom,omitempty"`
 	RosterIdentity    string          `json:"roster_identity,omitempty"`
-	RosterDetached    bool            `json:"-"` // Dismissal changes color before the request's ordered arrays are rebuilt.
+	RosterDetached    bool            `json:"-"`                   // Dismissal changes color before the request's ordered arrays are rebuilt.
+	PuppetOf          string          `json:"puppet_of,omitempty"` // The character job96's あやつる converted, until the run host removes its member.
 	SummonForm        int             `json:"summon_form,omitempty"`
 	CrystalReward     int             `json:"crystal_reward,omitempty"`
 	Tension           float64         `json:"tension"`

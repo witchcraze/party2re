@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -188,12 +189,14 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 			respond = room.Respond
 		}
 		if npc := respond(now); npc != "" {
-			if err := s.respond(run, npc, cmd.ActorID, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, room, &fx); err != nil {
+			converted, err := s.respond(run, npc, cmd.ActorID, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, room, &fx)
+			if err != nil {
 				return fx, err
 			}
 			if err := r.RecordNPCResponse(npc, now); err != nil {
 				return fx, err
 			}
+			r.adoptConverted(converted, cmd.ActorID, now)
 		}
 	}
 	defeated := hadEnemies && len(memberOnly) == 0 && !r.LivingEnemies()
@@ -211,8 +214,9 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 }
 
 // respond runs the selected NPC's response on the saved state. Its opponents
-// are the living members of other teams in member order.
-func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *corecharacter.Character, level *int, seals *corebattle.WeaponSealTable, rewards *corebattle.DefeatRewards, assets *corebattle.JobAssets, divisor int, guaranteedHit bool, room RoomCombat, fx *Effects) error {
+// are the living members of other teams in member order. It returns the
+// members the response converted to the NPC's side.
+func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *corecharacter.Character, level *int, seals *corebattle.WeaponSealTable, rewards *corebattle.DefeatRewards, assets *corebattle.JobAssets, divisor int, guaranteedHit bool, room RoomCombat, fx *Effects) ([]string, error) {
 	r := P(run).Host()
 	team := r.Actor(npc).TeamID
 	frame := corebattle.TargetContext{ActorID: npc}
@@ -260,7 +264,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	}
 	res, err := skill.ApplyNPCOperation(&saved, op, seed, register, s.cfg.RNG)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	r.Battle = saved
 	if tools != nil {
@@ -277,13 +281,41 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 		a := r.Actor(id)
 		return slices.Contains(frame.PartyIDs, id) && !slices.Contains(res.Target.PartyIDs, id) && (a == nil || a.HP <= 0)
 	})
-	// Members the response generated join the opposing order last.
+	// Members the response generated join the opposing order last; members it
+	// converted go to the caller, whose head rotation must come first.
+	var converted []string
 	for _, id := range res.Target.PartyIDs {
-		if a := r.Actor(id); a != nil && !before[id] && a.HP > 0 {
+		a := r.Actor(id)
+		switch {
+		case a == nil || a.HP <= 0 || slices.Contains(frame.PartyIDs, id):
+		case before[id] || a.PuppetOf != "":
+			converted = append(converted, id)
+		default:
 			r.Enemies = append(r.Enemies, id)
 		}
 	}
-	return nil
+	return converted, nil
+}
+
+// adoptConverted puts members a response converted at the head of the
+// opposing order, after its head rotated: legacy keeps the converted member's
+// line in the requester's party block, ahead of the encounter (_npc_action.cgi:
+// 146–151). A puppet keeps its player's action time, which for the requester
+// is this action's.
+func (r *State) adoptConverted(ids []string, requester string, now time.Time) {
+	if len(ids) == 0 {
+		return
+	}
+	r.Enemies = append(slices.Clone(ids), r.Enemies...)
+	for _, id := range ids {
+		switch from := r.Actor(id).PuppetOf; from {
+		case "":
+		case requester:
+			r.LastActions[id] = now
+		default:
+			r.LastActions[id] = r.LastActions[from] // RecordNPCResponse made the map.
+		}
+	}
 }
 
 // npcEncounters binds job78's room bodies for a response. npc_turn restores

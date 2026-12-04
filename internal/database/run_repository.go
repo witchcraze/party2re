@@ -315,7 +315,7 @@ func (r *RunRepository[R, P]) FindActorRun(ctx context.Context, actor string) (*
 	if h.ID != id || h.Encoding != 1 {
 		return nil, runhost.ErrRecovery
 	}
-	if _, ok := h.Recipients[actor]; !ok || !slices.Contains(h.Roster, actor) {
+	if !h.Enrolled(actor) {
 		return nil, runhost.ErrRecovery
 	}
 	return &run, nil

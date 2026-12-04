@@ -142,6 +142,16 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if r.TimedOut {
 		return obs, nil
 	}
+	if r.Watching(actor) {
+		// A watcher sees a spectator's choices; only its にげる is a run command.
+		if obs.Choices, err = r.DiscoverOperations(Command{ActorID: actor}, OperationContext{}, nil); err != nil {
+			return nil, err
+		}
+		for i, c := range obs.Choices {
+			obs.Choices[i].Submittable = c.Action == "exit"
+		}
+		return obs, nil
+	}
 	requester, err := s.cfg.Characters.FindByID(ctx, actor)
 	if err != nil {
 		return nil, err
