@@ -216,6 +216,11 @@ func (f *matchFixture) prize(t *testing.T, i int) int {
 func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	f := newMatchFixture(t, 1, pvp.ColorRed, pvp.ColorBlue)
 	ctx := context.Background()
+	loser := f.character(t, 1)
+	loser.Level, loser.JobLevel = 8, 0
+	if err := f.chars.Update(ctx, loser); err != nil {
+		t.Fatal(err)
+	}
 	entry, err := f.start(t, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -279,14 +284,25 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	}
 
 	// An HP-1 target that cannot dodge under the zero RNG.
-	f.stage(t, runID, func(r *pvp.Run) { r.Actor(b).HP, r.Actor(b).Status = 1, corebattle.StatusKinju })
+	f.stage(t, runID, func(r *pvp.Run) {
+		r.Actor(b).HP, r.Actor(b).Status = 1, corebattle.StatusKinju
+		r.Actor(a).Gear.AccessoryID = "item-167"
+	})
+	winner := f.character(t, 0)
 	attack := f.send(t, runID, 0, "attack", b)
 	if f.run(t, runID).Actor(b).HP > 0 {
 		t.Fatal("attack missed")
 	}
+	// Item 167 raises the defeated row's 8 EXP to 9.
+	if got := f.run(t, runID).Recipients[a].Applied; got.EXP != 9 || got.Gold != 4 {
+		t.Fatalf("defeat paid %+v; want 9 EXP / 4 gold", got)
+	}
 	f.restart(t)
 	if _, err := f.svc.Command(ctx, attack); err != nil {
 		t.Fatal("attack replay", err)
+	}
+	if got := f.character(t, 0); got.Experience != winner.Experience+9 || got.Money != winner.Money+4 {
+		t.Fatalf("defeat credited %d EXP / %d gold after replay; want one payment of 9 EXP / 4 gold", got.Experience-winner.Experience, got.Money-winner.Money)
 	}
 	if again, err := f.start(t, 0); err != nil || !reflect.DeepEqual(again, entry) {
 		t.Fatal("handoff retry after a later command", again, err)

@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -165,9 +166,24 @@ type unsealCall struct {
 }
 
 func TestNormalRunUnsealOpensRoomsOnceAfterCommit(t *testing.T) {
-	for _, count := range []int{1, 2} {
-		t.Run(map[int]string{1: "solo", 2: "party"}[count], func(t *testing.T) {
-			f := newNormalFixture(t, count)
+	for _, tc := range []struct {
+		name      string
+		count     int
+		legacyRow bool
+		exp, gold int
+	}{
+		{name: "solo", count: 1, exp: 21, gold: 9},
+		{name: "party", count: 2, exp: 21, gold: 9},
+		{name: "pre-upgrade row", count: 1, legacyRow: true, exp: 22, gold: 10},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newNormalFixture(t, tc.count)
+			ctx := t.Context()
+			a := f.actors[0]
+			a.Level, a.JobLevel = 19, 2
+			if err := f.chars.Update(ctx, a); err != nil {
+				t.Fatal(err)
+			}
 			installTravel(t, f)
 			var calls []unsealCall
 			f.cfg.Unsealed = func(_ context.Context, name string, unsealers []corebattle.LifetimeActor) {
@@ -175,19 +191,39 @@ func TestNormalRunUnsealOpensRoomsOnceAfterCommit(t *testing.T) {
 			}
 			f.restart(t)
 			run, wantName := "", ""
-			if count == 1 {
+			if tc.count == 1 {
 				run, wantName = f.enter(t, "normal").Command.RunID, "solo-quest"
 			} else {
 				_, lobby := f.waitingParty(t, "normal")
-				a := f.actors[0]
 				entry, err := f.svc.EnterParty(context.Background(), a.PlayerID, a.ID, lobby)
 				if err != nil {
 					t.Fatal(err)
 				}
 				run, wantName = entry.Command.RunID, "normal-run"
 			}
+			if tc.legacyRow {
+				f.stage(t, run, withActor(a.ID, func(row *corebattle.LifetimeActor) {
+					row.ExperienceReward, row.GoldReward = 0, 0
+				}))
+			}
+			c, err := f.chars.FindByID(ctx, a.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := progression.ApplyHappySeed(&c); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.chars.Update(ctx, c); err != nil {
+				t.Fatal(err)
+			}
+			f.send(t, run, 0, runhost.StockLevelAction, "")
+			c, err = f.chars.FindByID(ctx, a.ID)
+			if err != nil || c.Level != 20 {
+				t.Fatalf("level before unseal = %d, error %v; want 20", c.Level, err)
+			}
 			for _, definition := range []string{"item-070", "item-107"} {
 				addTravelTool(t, f, 0, definition)
+				f.clock.add(3 * time.Second)
 				if _, err := f.svc.Command(context.Background(), travelCommand(t, f, run, 0, `{}`)); err != nil {
 					t.Fatal(err)
 				}
@@ -197,20 +233,15 @@ func TestNormalRunUnsealOpensRoomsOnceAfterCommit(t *testing.T) {
 				t.Fatal(err)
 			}
 			f.clock.add(3 * time.Second)
-			a := f.actors[0]
 			cmd := runhost.Command{RunID: run, ID: "unseal-once", PlayerID: a.PlayerID, ActorID: a.ID, Version: before.Version, Action: "advance"}
 			if _, err := f.svc.Command(context.Background(), cmd); err != nil {
 				t.Fatal(err)
 			}
-			if len(calls) != 1 || calls[0].name != wantName || len(calls[0].unsealers) != count || calls[0].unsealers[0].ID != a.ID {
+			if len(calls) != 1 || calls[0].name != wantName || len(calls[0].unsealers) != tc.count || calls[0].unsealers[0].ID != a.ID {
 				t.Fatalf("expected one post-commit unseal with the run name and the party, leader first: %+v", calls)
 			}
-			c, err := f.chars.FindByID(context.Background(), a.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if exp, gold := c.BattleRowRewards(); calls[0].unsealers[0].ExperienceReward != exp || calls[0].unsealers[0].GoldReward != gold {
-				t.Fatalf("unsealer lacks its battle-row rewards: %+v", calls[0].unsealers[0].Participant)
+			if row := calls[0].unsealers[0]; row.ExperienceReward != tc.exp || row.GoldReward != tc.gold {
+				t.Fatalf("unsealer rewards = %d EXP / %d gold; want %d EXP / %d gold", row.ExperienceReward, row.GoldReward, tc.exp, tc.gold)
 			}
 			if _, err := f.svc.Command(context.Background(), cmd); err != nil || len(calls) != 1 {
 				t.Fatal("receipt replay reopened rooms", len(calls), err)

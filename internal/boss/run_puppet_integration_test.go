@@ -23,6 +23,10 @@ func TestSealingDollMasterPuppetsMember(t *testing.T) {
 	f := newSealFixture(t, fixedRNG{v: .4}, boss.BossMonster{Name: "人形使い", HP: 900000, Defense: 900000, Attack: 1, Agility: 1, Job: 96, OldJob: 96})
 	runID := f.open(t)
 	a, b := f.hero(t), f.hero(t)
+	a.JobLevel = 2
+	if err := f.chars.Update(ctx, a); err != nil {
+		t.Fatal(err)
+	}
 	f.join(t, a, runID)
 	f.join(t, b, runID)
 	before := f.character(t, a.ID)
@@ -58,6 +62,17 @@ func TestSealingDollMasterPuppetsMember(t *testing.T) {
 	}
 	if r := f.room(t); !r.LastActions[puppet.ID].Equal(f.clock.Now()) {
 		t.Fatalf("puppet did not answer: %v", r.LastActions)
+	}
+
+	f.editRun(t, runID, func(r *boss.Run) {
+		p := r.Actor(puppet.ID)
+		p.HP, p.Status = 1, corebattle.StatusKinju
+	})
+	if _, err := f.command(b, runID, "attack", puppet.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.room(t).Recipients[b.ID].Applied; got.EXP != 101 || got.Gold != 49 {
+		t.Fatalf("puppet defeat paid %+v; want 101 EXP / 49 gold", got)
 	}
 
 	receipt, err := f.command(a, runID, "exit", "")

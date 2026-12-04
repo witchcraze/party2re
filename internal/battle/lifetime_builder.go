@@ -66,6 +66,7 @@ func (s *Service) BuildLifetimeActor(ctx context.Context, characterID, icon stri
 	// Explicit state preserves fallen entrants; the batch builder's HP fallback
 	// remains unchanged for its existing callers.
 	p.HP = char.Stats.HP
+	p.ExperienceReward, p.GoldReward = char.BattleRowRewards()
 	jobs := corebattle.BattleJobs{JobID: char.JobID, SP: char.SP, OldJobID: char.OldJobID, OldSP: char.OldSP}
 	a := corebattle.LifetimeActor{Participant: p, Jobs: jobs, OriginalJobs: jobs, WeaponSeal: char.WeaponSeal, Tension: 1, Hit: 95}
 	provider := s.jobProvider

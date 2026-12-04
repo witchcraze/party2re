@@ -79,7 +79,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		}
 		var ids []string
 		var requester corecharacter.Character
-		chars := make(map[string]corecharacter.Character, len(r.Roster))
+		var legacyRewardSources map[string]corecharacter.Character
 		ctx = commandContext(ctx, r.ID)
 		if err := economy.LockInOrder(ctx, r.Roster, func(ctx context.Context, id string) error {
 			c, err := s.cfg.Characters.FindByIDForUpdate(ctx, id)
@@ -92,7 +92,13 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if id == cmd.ActorID {
 				requester = c
 			}
-			chars[id] = c
+			// shortcut: Older rows lack join-time rewards. Keep their unseal fallback until those rows expire.
+			if row := r.Actor(id); row != nil && row.ExperienceReward == 0 && row.GoldReward == 0 {
+				if legacyRewardSources == nil {
+					legacyRewardSources = make(map[string]corecharacter.Character)
+				}
+				legacyRewardSources[id] = c
+			}
 			ids = append(ids, id)
 			return nil
 		}); err != nil {
@@ -275,7 +281,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		}
 		r.PruneFallenNPCs(cmd.ActorID)
 		if effects.UnsealDemonKing {
-			unsealers, runName = r.unsealingParty(chars), r.Admission.Name
+			unsealers, runName = r.unsealingParty(legacyRewardSources), r.Admission.Name
 		}
 		committed = effects.Committed
 		if effects.RoomActivity && (len(r.Roster) > 0 || r.Retained) {
