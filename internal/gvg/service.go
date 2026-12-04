@@ -470,20 +470,12 @@ func (s *Service) PendingDepartureRoom(ctx context.Context, characterID string) 
 	return roomID, nil
 }
 
-// GetStanding retrieves standing for a guild.
+// GetStanding retrieves a guild's medals.
 func (s *Service) GetStanding(ctx context.Context, guildID string) (GvGStanding, error) {
 	if strings.TrimSpace(guildID) == "" {
 		return GvGStanding{}, ErrInvalidGuildID
 	}
 	return s.standings.GetOrCreateStanding(ctx, guildID)
-}
-
-// GetLeaderboard retrieves top guild standings.
-func (s *Service) GetLeaderboard(ctx context.Context, limit int) ([]GvGStanding, error) {
-	if limit <= 0 {
-		limit = 50
-	}
-	return s.standings.GetLeaderboard(ctx, limit)
 }
 
 func (s *Service) battleMaxima(ctx context.Context, char corecharacter.Character) (int, *int, error) {

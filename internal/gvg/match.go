@@ -308,26 +308,16 @@ func (s *Service) AdvanceRound(ctx context.Context, leaderID string, roomID stri
 
 		var settlement *MatchSettlement
 		if matchCompleted {
-			// Settle match standings
-			participantGP := make(map[string]int)
-			guildIDsMap := make(map[string]bool)
-			for _, m := range detail.Members {
-				guildIDsMap[m.GuildID] = true
-				if overallWinnerGuildID != "" {
-					participantGP[m.GuildID] += MatchParticipantGP // 4 GP per participant (vs_guild.cgi:187)
+			if overallWinnerGuildID != "" {
+				participantGP := make(map[string]int)
+				for _, member := range detail.Members {
+					participantGP[member.GuildID] += MatchParticipantGP
 				}
-			}
-			var guildIDs []string
-			for gid := range guildIDsMap {
-				guildIDs = append(guildIDs, gid)
-			}
-
-			settlement = &MatchSettlement{
-				WinnerGuildID: overallWinnerGuildID,
-				WinnerPrizeGP: detail.Room.PrizePool,
-				GuildIDs:      guildIDs,
-				IsDraw:        overallWinnerGuildID == "",
-				ParticipantGP: participantGP,
+				settlement = &MatchSettlement{
+					WinnerGuildID: overallWinnerGuildID,
+					WinnerPrizeGP: detail.Room.PrizePool,
+					ParticipantGP: participantGP,
+				}
 			}
 
 			detail.Room.Status = StatusCompleted

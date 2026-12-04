@@ -42,11 +42,11 @@ func TestGvGExpectedRoundHTTPReplayIntegration(t *testing.T) {
 		target, round int
 		outcome       corebattle.Outcome
 		gp, otherGP   int64
-		wins, draws   int
+		bronze        int
 	}{
-		{"intermediate", 2, 1, corebattle.OutcomeWin, 3, 0, 0, 0},
-		{"final_win", 1, 1, corebattle.OutcomeWin, 7, 4, 1, 0},
-		{"final_draw", 3, gvg.MaxRounds, corebattle.OutcomeDraw, 0, 0, 0, 1},
+		{"intermediate", 2, 1, corebattle.OutcomeWin, 3, 0, 0},
+		{"final_win", 1, 1, corebattle.OutcomeWin, 7, 4, 1},
+		{"final_draw", 3, gvg.MaxRounds, corebattle.OutcomeDraw, 0, 0, 0},
 	} {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
@@ -115,7 +115,7 @@ func TestGvGExpectedRoundHTTPReplayIntegration(t *testing.T) {
 			if ttl, err := f.client.Do(ctx, f.client.B().Ttl().Key(key).Build()).AsInt64(); err != nil || ttl <= 0 || ttl > 60 {
 				t.Fatalf("GET/replay renewed TTL: %d %v", ttl, err)
 			}
-			f.assertRewards(t, tc.gp, tc.otherGP, tc.wins, tc.draws)
+			f.assertRewards(t, tc.gp, tc.otherGP, tc.bronze)
 			for _, expired := range []bool{true, false} {
 				if expired {
 					if err := f.client.Do(ctx, f.client.B().Expire().Key(key).Seconds(0).Build()).Error(); err != nil {
@@ -153,11 +153,11 @@ func TestGvGExpectedRoundConcurrentIntegration(t *testing.T) {
 		target, round int
 		outcome       corebattle.Outcome
 		gp, otherGP   int64
-		wins, draws   int
+		bronze        int
 	}{
-		{"intermediate", 3, 1, corebattle.OutcomeWin, 3, 0, 0, 0},
-		{"final_win", 1, 1, corebattle.OutcomeWin, 7, 4, 1, 0},
-		{"final_draw", 3, gvg.MaxRounds, corebattle.OutcomeDraw, 0, 0, 0, 1},
+		{"intermediate", 3, 1, corebattle.OutcomeWin, 3, 0, 0},
+		{"final_win", 1, 1, corebattle.OutcomeWin, 7, 4, 1},
+		{"final_draw", 3, gvg.MaxRounds, corebattle.OutcomeDraw, 0, 0, 0},
 	} {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
@@ -182,7 +182,7 @@ func TestGvGExpectedRoundConcurrentIntegration(t *testing.T) {
 			if stress.Successes != stress.TotalOps || f.battle.calls != 1 {
 				t.Fatalf("retry stress: %+v calls=%d", stress, f.battle.calls)
 			}
-			f.assertRewards(t, tc.gp, tc.otherGP, tc.wins, tc.draws)
+			f.assertRewards(t, tc.gp, tc.otherGP, tc.bronze)
 			if tc.target != 3 || tc.round != 1 {
 				return
 			}
@@ -208,7 +208,7 @@ func TestGvGExpectedRoundConcurrentIntegration(t *testing.T) {
 			if stress.Successes != stress.TotalOps || f.battle.calls != 2 {
 				t.Fatalf("old/next race: %+v calls=%d", stress, f.battle.calls)
 			}
-			f.assertRewards(t, 6, 0, 0, 0)
+			f.assertRewards(t, 6, 0, 0)
 		})
 	}
 }
@@ -261,7 +261,7 @@ func TestGvGExpectedRoundUncertainCommitIntegration(t *testing.T) {
 			if err != nil || !found || saved.ResolvedRound != 1 || saved.Result.Round != 2 {
 				t.Fatalf("committed identity: %+v %v %v", saved, found, err)
 			}
-			f.assertRewards(t, 3, 0, 0, 0)
+			f.assertRewards(t, 3, 0, 0)
 			if stage == "room_write" {
 				if _, err := f.service.AdvanceRound(ctx, f.detail.Room.LeaderCharacterID, f.detail.Room.ID, 2); !errors.Is(err, errRoomPublication) {
 					t.Fatalf("next bypassed failed publication: %v", err)
@@ -283,7 +283,7 @@ func TestGvGExpectedRoundUncertainCommitIntegration(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(result, saved.Result) || f.battle.calls != 1 {
 				t.Fatalf("unknown outcome recovery: %+v %v calls=%d", result, err, f.battle.calls)
 			}
-			f.assertRewards(t, 3, 0, 0, 0)
+			f.assertRewards(t, 3, 0, 0)
 			// Existing payloads contain no operation number; SQL supplies it without migration.
 			var payload []byte
 			if err := f.db.QueryRowContext(ctx, "SELECT transition_json FROM gvg_match_transitions WHERE room_id = ?", f.detail.Room.ID).Scan(&payload); err != nil {
@@ -308,7 +308,7 @@ func TestGvGExpectedRoundUncertainCommitIntegration(t *testing.T) {
 			if _, err := broken.AdvanceRound(ctx, f.detail.Room.LeaderCharacterID, f.detail.Room.ID, 1); !errors.Is(err, errRoomPublication) {
 				t.Fatalf("SQL storage failure: %v", err)
 			}
-			f.assertRewards(t, 3, 0, 0, 0)
+			f.assertRewards(t, 3, 0, 0)
 		})
 	}
 }

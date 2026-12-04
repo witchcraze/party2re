@@ -11162,21 +11162,6 @@
         },
         "type": "object"
       },
-      "GvGLeaderboardResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "standings": {
-            "items": {
-              "$ref": "#/components/schemas/GvGStanding"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "standings"
-        ],
-        "type": "object"
-      },
       "GvGMember": {
         "additionalProperties": false,
         "properties": {
@@ -11504,9 +11489,6 @@
           "championship_cups": {
             "type": "integer"
           },
-          "draws": {
-            "type": "integer"
-          },
           "gold_medals": {
             "type": "integer"
           },
@@ -11515,9 +11497,6 @@
           },
           "guild_name": {
             "type": "string"
-          },
-          "losses": {
-            "type": "integer"
           },
           "orders": {
             "type": "integer"
@@ -11531,21 +11510,10 @@
           "updated_at": {
             "format": "date-time",
             "type": "string"
-          },
-          "victory_points": {
-            "description": "Cumulative GP earned from GvG rewards for ranking; spendable guild GP is stored separately in the guild points balance.",
-            "type": "integer"
-          },
-          "wins": {
-            "type": "integer"
           }
         },
         "required": [
           "guild_id",
-          "wins",
-          "losses",
-          "draws",
-          "victory_points",
           "bronze_medals",
           "silver_medals",
           "gold_medals",
@@ -23008,42 +22976,6 @@
         "summary": "Public guild list (guild_list.cgi): guilds ranked by points, then active member count",
         "tags": [
           "Guilds"
-        ]
-      }
-    },
-    "/gvg/leaderboard": {
-      "get": {
-        "operationId": "getGvgLeaderboard",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GvGLeaderboardResponse"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [],
-        "summary": "Get GvGLeaderboard",
-        "tags": [
-          "Gvg"
         ]
       }
     },

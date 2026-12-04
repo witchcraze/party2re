@@ -1659,11 +1659,8 @@ func TestGvG_LeaveRoom_RecoverCommittedRoundBeforeDeparture_Integration(t *testi
 			}
 			if recovered.winnerGuildGP != control.winnerGuildGP ||
 				recovered.loserGuildGP != control.loserGuildGP ||
-				recovered.winnerStanding.VictoryPoints != control.winnerStanding.VictoryPoints ||
-				recovered.winnerStanding.Wins != control.winnerStanding.Wins ||
 				recovered.winnerStanding.BronzeMedals != control.winnerStanding.BronzeMedals ||
-				recovered.loserStanding.VictoryPoints != control.loserStanding.VictoryPoints ||
-				recovered.loserStanding.Losses != control.loserStanding.Losses {
+				recovered.loserStanding.BronzeMedals != control.loserStanding.BronzeMedals {
 				t.Fatalf("guild/standing mismatch: recovered=(%d,%d,%+v,%+v) control=(%d,%d,%+v,%+v)",
 					recovered.winnerGuildGP, recovered.loserGuildGP, recovered.winnerStanding, recovered.loserStanding,
 					control.winnerGuildGP, control.loserGuildGP, control.winnerStanding, control.loserStanding)

@@ -1,40 +1,4 @@
 {
-  "/gvg/leaderboard": {
-    "get": {
-      "operationId": "getGvgLeaderboard",
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GvGLeaderboardResponse"
-              }
-            }
-          },
-          "description": "Successful operation"
-        },
-        "429": {
-          "$ref": "#/components/responses/RateLimitExceeded"
-        },
-        "500": {
-          "$ref": "#/components/responses/Error",
-          "description": "Internal server error"
-        },
-        "501": {
-          "$ref": "#/components/responses/Error",
-          "description": "Not Implemented"
-        },
-        "503": {
-          "$ref": "#/components/responses/ServiceUnavailable"
-        }
-      },
-      "security": [],
-      "summary": "Get GvGLeaderboard",
-      "tags": [
-        "Gvg"
-      ]
-    }
-  },
   "/gvg/rooms": {
     "get": {
       "operationId": "getGvgRooms",

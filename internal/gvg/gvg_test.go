@@ -50,17 +50,6 @@ func (m *mockStandingRepo) GetOrCreateStanding(_ context.Context, guildID string
 	return st, nil
 }
 
-func (m *mockStandingRepo) GetLeaderboard(_ context.Context, limit int) ([]gvg.GvGStanding, error) {
-	var list []gvg.GvGStanding
-	for _, st := range m.standings {
-		list = append(list, st)
-	}
-	if len(list) > limit {
-		list = list[:limit]
-	}
-	return list, nil
-}
-
 func (m *mockStandingRepo) FindRoundTransition(_ context.Context, roomID string) (gvg.RoundTransition, bool, error) {
 	var transition gvg.RoundTransition
 	if m.rounds[roomID] == 0 {
@@ -75,10 +64,8 @@ func (m *mockStandingRepo) CommitRoundTransition(ctx context.Context, roomID str
 	if saved, found, err := m.FindRoundTransition(ctx, roomID); err != nil || (found && (saved.ResolvedRound >= round || saved.Result.MatchCompleted)) {
 		return saved, err
 	}
-	if transition.Result.WinnerGuildID != "" && (transition.Settlement == nil || transition.Settlement.IsDraw) {
-		if err := m.addRoundWinGP(ctx, transition.Result.WinnerGuildID, gvg.RoundWinGP); err != nil {
-			return gvg.RoundTransition{}, err
-		}
+	if transition.Result.WinnerGuildID != "" && (transition.Settlement == nil || transition.Settlement.WinnerGuildID == "") {
+		m.roundWins[transition.Result.WinnerGuildID] += gvg.RoundWinGP
 	}
 	if transition.Settlement != nil {
 		if err := m.recordMatchSettlement(ctx, *transition.Settlement); err != nil {
@@ -110,31 +97,16 @@ func (m *mockStandingRepo) CommitRoundTransition(ctx context.Context, roomID str
 	return transition, nil
 }
 
-func (m *mockStandingRepo) addRoundWinGP(_ context.Context, guildID string, gp int) error {
-	st, _ := m.GetOrCreateStanding(context.Background(), guildID)
-	st.VictoryPoints += int64(gp)
-	m.standings[guildID] = st
-	m.roundWins[guildID] += gp
-	return nil
-}
-
-func (m *mockStandingRepo) recordMatchSettlement(_ context.Context, settlement gvg.MatchSettlement) error {
+func (m *mockStandingRepo) recordMatchSettlement(ctx context.Context, settlement gvg.MatchSettlement) error {
 	m.settlements = append(m.settlements, settlement)
-	for _, gID := range settlement.GuildIDs {
-		st, _ := m.GetOrCreateStanding(context.Background(), gID)
-		extraGP := settlement.ParticipantGP[gID]
-		if settlement.IsDraw {
-			st.Draws++
-		} else if gID == settlement.WinnerGuildID {
-			st.Wins++
-			st.VictoryPoints += int64(settlement.WinnerPrizeGP + extraGP)
-			st.BronzeMedals++
-			st.PromoteMedals()
-		} else {
-			st.Losses++
-			st.VictoryPoints += int64(extraGP)
+	if id := settlement.WinnerGuildID; id != "" {
+		st, err := m.GetOrCreateStanding(ctx, id)
+		if err != nil {
+			return err
 		}
-		m.standings[gID] = st
+		st.BronzeMedals++
+		st.PromoteMedals()
+		m.standings[id] = st
 	}
 	return nil
 }
@@ -657,33 +629,20 @@ func TestGvGMatchFlow(t *testing.T) {
 			t.Errorf("expected winner g_crimson, got %s", res.OverallWinnerGuildID)
 		}
 
-		// Verify Standings:
-		// The deciding round receives only match settlement:
-		//    - g_crimson (winner): +4 GP prize pool + (4 * 2 participants) = 12 GP, +1 Win, +1 Bronze Medal
-		//    - g_azure (loser): +1 Loss, + (4 * 1 participant) = 4 GP
 		stCrimson, err := standingRepo.GetOrCreateStanding(ctx, "g_crimson")
-		if err != nil {
-			t.Fatal(err)
+		if err != nil || stCrimson.BronzeMedals != 1 {
+			t.Fatalf("winner medals: %+v, err=%v", stCrimson, err)
 		}
-		if stCrimson.Wins != 1 {
-			t.Errorf("expected 1 win for Crimson, got %d", stCrimson.Wins)
-		}
-		if stCrimson.BronzeMedals != 1 {
-			t.Errorf("expected 1 bronze medal for Crimson, got %d", stCrimson.BronzeMedals)
-		}
-		if stCrimson.VictoryPoints != 12 {
-			t.Errorf("expected 12 GP for Crimson, got %d", stCrimson.VictoryPoints)
-		}
-
 		stAzure, err := standingRepo.GetOrCreateStanding(ctx, "g_azure")
-		if err != nil {
-			t.Fatal(err)
+		if err != nil || stAzure.BronzeMedals != 0 {
+			t.Fatalf("loser medals: %+v, err=%v", stAzure, err)
 		}
-		if stAzure.Losses != 1 {
-			t.Errorf("expected 1 loss for Azure, got %d", stAzure.Losses)
+		if len(standingRepo.settlements) != 1 {
+			t.Fatalf("expected one settlement, got %d", len(standingRepo.settlements))
 		}
-		if stAzure.VictoryPoints != 4 {
-			t.Errorf("expected 4 GP for Azure, got %d", stAzure.VictoryPoints)
+		settlement := standingRepo.settlements[0]
+		if settlement.WinnerPrizeGP != 4 || settlement.ParticipantGP["g_crimson"] != 8 || settlement.ParticipantGP["g_azure"] != 4 {
+			t.Fatalf("unexpected settlement: %+v", settlement)
 		}
 	})
 }
