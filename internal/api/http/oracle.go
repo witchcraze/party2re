@@ -111,17 +111,22 @@ func (h *Handler) actorName(ctx context.Context, actor string) (string, error) {
 	return char.Name, nil
 }
 
-// registerHiddenEntries connects the actions legacy registers in %actions but
-// not @actions, each moving a qualified character into a place reached only
-// from that facility.
+// hiddenEntries are the actions legacy registers in %actions but not @actions,
+// each moving a qualified character into a place reached only from that
+// facility. Only the facility NPC's inspection offers them, so scene_enter
+// never lists their destinations.
+type hiddenEntry struct{ action, destination, message string }
+
+var hiddenEntries = []hiddenEntry{
+	{"oracle_blackmarket", "blackmarket", "闇市場を見つけました！"}, // goods.cgi yamiichiba
+	{"shop_secretshop", "secretshop", "秘密の店を見つけました！"},    // item.cgi himitsunomise
+}
+
 func (h *Handler) registerHiddenEntries(service *playercontext.Service) {
 	if service == nil || !service.NavigationConfigured() {
 		return
 	}
-	for _, e := range []struct{ action, destination, message string }{
-		{"oracle_blackmarket", "blackmarket", "闇市場を見つけました！"}, // goods.cgi yamiichiba
-		{"shop_secretshop", "secretshop", "秘密の店を見つけました！"},    // item.cgi himitsunomise
-	} {
+	for _, e := range hiddenEntries {
 		navigationCommand(h, e.action, func(ctx context.Context, owner, actor string, _ struct{}, _ playercontext.Result) (HiddenEntryResult, error) {
 			selection, err := service.Enter(ctx, owner, actor, e.destination)
 			if err != nil {
@@ -158,16 +163,13 @@ func oracleRejection(err error) (int, ErrorDetail) {
 	}
 }
 
-// goods.cgi @words; inspection hints at the hidden ＠やみいちば.
+// goods.cgi @words and shiraberu_npc.
 var oracleFacility = facility{
 	title: "オラクル屋", commands: []string{"oracle_buy", "oracle_wallpaper", "oracle_blackmarket"},
 	read: (*Handler).oracleSceneData, placeLog: true,
-	present: func(h *Handler, ctx context.Context, result playercontext.Result, _ any) scenePresentation {
-		// ＠やみいちば answers only characters the black market admits (goods.cgi yamiichiba).
-		if h.playerContext.Enterable(ctx, result, "blackmarket") != nil {
-			return scenePresentation{hide: []string{"oracle_blackmarket"}}
-		}
-		return scenePresentation{}
+	// ＠やみいちば is offered only by the inspection (goods.cgi shiraberu_npc).
+	present: func(*Handler, context.Context, playercontext.Result, any) scenePresentation {
+		return scenePresentation{hide: []string{"oracle_blackmarket"}}
 	},
 	npc: &npcProfile{name: "@ラクル", words: []string{
 		"おっ！久しぶりのお客だ！よく来たよく来た！ここはオラクル屋だよ",
@@ -175,5 +177,5 @@ var oracleFacility = facility{
 		"壁紙は買ってしばらくしたら、こちらで勝手に張り替えておくよん。すぐ確認したい人は自分の家で更新ボタンを押すといいよ",
 		"衣装は着た時からその日限りのレンタルだよ、次の日には返してもらうよ",
 		"衣装は転職するときにも返してもらうよ",
-	}, inspect: "@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」"},
+	}, inspect: "@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」", offer: &npcOffer{action: "oracle_blackmarket"}},
 }

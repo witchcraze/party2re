@@ -4,7 +4,7 @@ The Black Market (`internal/blackmarket`, legacy `party2/lib/black_market.cgi`, 
 
 ## Access
 
-Legacy `闇市場` is reachable only through the Oracle's hidden `＠やみいちば` action, which returns without moving the character below `job_lv` 15 (`lib/goods.cgi:51–56`). The scene's parent is therefore the Oracle shop, not the town list, and it is entered only from there: `oracle_blackmarket` enters it, and entry from any other scene is rejected. `CheckEligibility` applies the same threshold to scene entry, the two commands and the retained NPC operations; rejected operations return `ErrAccessDenied` without moving assets.
+Legacy `闇市場` is reachable only through the Oracle's hidden `＠やみいちば` action, which only the Oracle's `しらべる` reply hints at and which returns without moving the character below `job_lv` 15 (`lib/goods.cgi:51–56`). The scene's parent is therefore the Oracle shop, not the town list, and it is entered only from there: `oracle_blackmarket`, offered only through the Oracle's `npc_inspect` ([NPC interaction](../architecture/place-log.md#npc-interaction)), enters it, and entry from any other scene is rejected. `CheckEligibility` applies the same threshold to scene entry, the two commands and the retained NPC operations; rejected operations return `ErrAccessDenied` without moving assets.
 
 ## Gateway and Observation
 

@@ -37,16 +37,26 @@ type npcProfile struct {
 	inspect      string                                                                     // empty: npcInspectDefault
 	inspectWords []string                                                                   // inspection answered by ＠はなす: logged publicly
 	silent       bool                                                                       // inspection prints nothing (an empty shiraberu_npc)
+	// offer is the hidden command the inspection line types in (legacy text_set);
+	// it is offered to everyone and checked only when it runs.
+	offer *npcOffer
 	// talk replaces ＠はなす where the speaker is chosen per call (a resident pet).
 	talk func(*Handler, context.Context, playercontext.Result) (NPCResult, error)
 }
 
+type npcOffer struct {
+	action string
+	params map[string]any
+}
+
 // NPCResult is the NPC's reply. Private replies are shown only to the actor and
-// are not logged (legacy $mes).
+// are not logged (legacy $mes). OfferedAction is a command the reply offers
+// although no scene lists it.
 type NPCResult struct {
-	NPCName  string `json:"npc_name"`
-	Dialogue string `json:"dialogue"`
-	Private  bool   `json:"private"`
+	NPCName       string         `json:"npc_name"`
+	Dialogue      string         `json:"dialogue"`
+	Private       bool           `json:"private"`
+	OfferedAction *ContextAction `json:"offered_action,omitempty"`
 }
 
 // registerNPC connects npc_talk and npc_inspect; the facility comes from the
@@ -127,7 +137,15 @@ func (h *Handler) npcAct(ctx context.Context, current playercontext.Result, talk
 		if text == "" {
 			text = npcInspectDefault
 		}
-		return NPCResult{NPCName: npc.name, Dialogue: text, Private: true}, nil
+		reply := NPCResult{NPCName: npc.name, Dialogue: text, Private: true}
+		if npc.offer != nil {
+			offered, err := h.contextAction(ctx, npc.offer.action, npc.offer.params, current)
+			if err != nil {
+				return NPCResult{}, err
+			}
+			reply.OfferedAction = &offered
+		}
+		return reply, nil
 	}
 	if talk && npc.wordsOf != nil {
 		var err error

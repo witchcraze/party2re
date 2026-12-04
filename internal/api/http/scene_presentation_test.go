@@ -10,7 +10,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/altar"
 	"github.com/witchcraze/party2re/internal/casino"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/shop"
@@ -29,7 +28,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 		hidden                   []string
 		template                 map[string]any
 		command                  string
-		controls, ramia, denied  bool
+		controls, ramia          bool
 	}{
 		{name: "town", destination: "town", data: TownSceneData{Page: page}, controls: true, command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},
 		{name: "alchemy", destination: "alchemy", data: AlchemySceneData{Page: page}, command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},
@@ -47,8 +46,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 		{name: "store owner", destination: "town1", data: StoreSceneData{Details: store.StoreDetails{Store: store.Store{StoreName: "store"}}, IsOwner: true}, title: "store", hidden: []string{"scene_page"}},
 		{name: "district", destination: "town1", data: TownDistrictSceneData{}, hidden: []string{"scene_page"}},
 		{name: "home", destination: "home", data: HomeSceneData{View: home.HomeView{Owner: home.HomeOwner{Name: "hero"}}}, title: "heroの家", hidden: []string{"scene_page"}},
-		{name: "oracle permitted", destination: "oracle", data: OracleSceneData{}, hidden: []string{"scene_page"}},
-		{name: "oracle denied", destination: "oracle", data: OracleSceneData{}, hidden: []string{"oracle_blackmarket", "scene_page"}, denied: true},
+		{name: "oracle", destination: "oracle", data: OracleSceneData{}, hidden: []string{"oracle_blackmarket", "scene_page"}},
 		{name: "tavern no delivery", destination: "tavern", data: TavernSceneData{}, hidden: []string{"tavern_delivery_cancel", "scene_page"}},
 		{name: "tavern delivery", destination: "tavern", data: TavernSceneData{Delivery: &tavern.DeliveryReservation{}}, hidden: []string{"scene_page"}},
 		{name: "altar present", destination: "altar", data: AltarSceneData{AltarStatus: altar.AltarStatus{RamiaPresent: true}}, hidden: []string{"scene_page"}, ramia: true},
@@ -62,8 +60,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 			choices := slices.Concat(f.commands, f.subjectCommands, f.ownedSubjectCommands, []string{"scene_page"})
 			result := playercontext.Result{Snapshot: playercontext.Snapshot{LocationID: tc.destination, SceneActions: choices}, AvailableActions: choices,
 				Navigation: &playercontext.NavigationObservation{Selection: playercontext.Selection{Destination: tc.destination}}}
-			service := playercontext.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{},
-				playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "blackmarket", Parent: "town", CanEnter: playercontext.ByCharacter(func(corecharacter.Character) bool { return !tc.denied })}))
+			service := playercontext.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}))
 			h := &Handler{playerContext: service, actionCommands: map[string]actionCommand{}, sceneAdapters: map[string]sceneAdapter{
 				tc.destination: {facility: f, read: func(context.Context, playercontext.Result) (any, error) { return tc.data, nil }},
 			}}
