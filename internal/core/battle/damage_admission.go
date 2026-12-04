@@ -107,6 +107,7 @@ func (projected *LifetimeState) admitDamageHitWith(context *DamageContext, effec
 }
 
 type damageSurvivalKey struct {
+	dead                     bool
 	attack, defense, agility int
 	status                   string
 	temporary                TemporaryEffect
@@ -148,6 +149,7 @@ func damageSurvivalKeyOf(b *LifetimeActor, spentOneHit bool) damageSurvivalKey {
 		turns = b.ExtendedTurns
 	}
 	return damageSurvivalKey{
+		dead:            b.HP <= 0,
 		attack:          b.Attack,
 		defense:         b.Defense,
 		agility:         b.Agility,
@@ -183,6 +185,12 @@ func revivalLayers(a *LifetimeActor) int {
 }
 
 func compareDamageSurvival(x, y damageSurvival) int {
+	if x.key.dead != y.key.dead {
+		if !x.key.dead {
+			return -1
+		}
+		return 1
+	}
 	if xl, yl := revivalLayers(&x.actor), revivalLayers(&y.actor); xl != yl {
 		return xl - yl
 	}
@@ -243,9 +251,10 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 			continue
 		}
 		var survival []damageSurvival
+		keepDead := a.ID == context.carryFallenID && a.ID != context.ActorID
 		for _, state := range states {
 			b := state.State.actor(a.ID)
-			if b == nil || b.HP <= 0 {
+			if b == nil || (b.HP <= 0 && !keepDead) {
 				continue
 			}
 			key := damageSurvivalKeyOf(b, spent)
@@ -255,7 +264,7 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 					cloned.Temporary = ""
 				}
 				survival = append(survival, damageSurvival{key: key, actor: cloned})
-			} else {
+			} else if b.HP > 0 {
 				survival[j].actor.HP = min(survival[j].actor.HP, b.HP)
 				survival[j].actor.MP = min(survival[j].actor.MP, b.MP)
 				survival[j].actor.Tension = max(survival[j].actor.Tension, b.Tension)

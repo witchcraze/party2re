@@ -107,7 +107,9 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 		}
 		return s.validateRosterHealing(c, 150, CategoryMagic, rng)
 	case "barrage":
-		return s.validateRepeatedStateDamage(&c.DamageContext, 4, func(_ int, state *LifetimeState) TargetEffect {
+		dc := c.DamageContext
+		dc.carryFallenID = helperID
+		return s.validateRepeatedStateDamage(&dc, 4, func(_ int, state *LifetimeState) TargetEffect {
 			return rosterEffect("", float64(state.actor(helperID).Agility)*2, CategoryPhysical, false)
 		}, rng)
 	case "fallen-power":

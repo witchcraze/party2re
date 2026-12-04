@@ -18,6 +18,10 @@ type DamageContext struct {
 	shareCursor bool
 	// revivalPaths is set only on the private context owned by damage admission.
 	revivalPaths map[string][]damageSurvival
+	// carryFallenID retains dead paths alongside living ones for a non-actor
+	// participant (such as job-65 barrage's helper) whose post-defeat stats
+	// govern subsequent hits.
+	carryFallenID string
 }
 
 // ToolCategoryContext records the only checked package-category producers.

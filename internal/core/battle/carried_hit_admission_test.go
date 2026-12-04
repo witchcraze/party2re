@@ -493,21 +493,41 @@ func TestRosterBarrageCarriesHelperAgilityAndActorDeath(t *testing.T) {
 	}
 	rng.done()
 
-	// Dead helper without revival carries its post-defeat reset Agility (10 -> 500) while effect actor survives.
-	s, c = rosterFixture()
-	helperID = addRosterHelper(t, &s, &c, 65)
-	s.actor("player").Status = StatusConfusion
-	helper = s.actor(helperID)
-	helper.HP, helper.Agility, helper.Defense, helper.BaseStats.Agility = 1, 10, 0, 500
-	enemy = s.actor("enemy")
-	enemy.HP, enemy.MaxHP, enemy.Defense = 100, 100, 0
-	c.GuaranteedHit = true
-	c.Defeat = rejectingDefeat(c.TargetContext, denied)
-	before = reloadLifetime(t, s)
-	if err := s.ValidateRoster(&c, id, "", rng); !errors.Is(err, denied) || !reflect.DeepEqual(s, before) {
-		t.Fatalf("dead-helper reset validation = %v, want %v", err, denied)
+	// Dead helper without revival carries its post-defeat reset Agility (10 -> 500) across mixed living/dead paths while effect actor survives.
+	for _, enemyHP := range []int{100, 900} {
+		s, c = rosterFixture()
+		helperID = addRosterHelper(t, &s, &c, 65)
+		s.actor("player").Status = StatusConfusion
+		helper = s.actor(helperID)
+		helper.HP, helper.Agility, helper.Defense, helper.BaseStats.Agility = 1, 10, 0, 500
+		enemy = s.actor("enemy")
+		enemy.HP, enemy.MaxHP, enemy.Defense = enemyHP, enemyHP, 0
+		c.GuaranteedHit = true
+		c.Defeat = nativeDefeatContext(c.TargetContext)
+		c.Defeat.Rewards.Validate = func(_ *LifetimeState, _ TargetContext, targetID string) error {
+			if targetID == "enemy" {
+				return denied
+			}
+			return nil
+		}
+		before = reloadLifetime(t, s)
+		if err := s.ValidateRoster(&c, id, "", rng); !errors.Is(err, denied) || !reflect.DeepEqual(s, before) {
+			t.Fatalf("dead-helper reset validation (enemyHP=%d) = %v, want %v", enemyHP, err, denied)
+		}
+		if _, err := s.ApplyRoster(&c, id, "", rng); !errors.Is(err, denied) || c.DamageCalls != 0 || !reflect.DeepEqual(s, before) {
+			t.Fatalf("dead-helper reset rejected execution (enemyHP=%d) = %v, calls = %d", enemyHP, err, c.DamageCalls)
+		}
+		rng.done()
 	}
-	rng.done()
+
+	admitRosterDamage(&s, &c)
+	s.actor("player").HP, s.actor("player").MaxHP = 2000, 2000
+	// Hit count draw 0 -> 3 hits: hit 1 kills helper (.9, .9, 0 -> AG=500, HP=0), hits 2-3 hit enemy (.5, .5, 0 each).
+	deadHelperRNG := &targetRNG{t: t, draws: []float64{0, .9, .9, 0, .5, .5, 0, .5, .5, 0}}
+	if _, err := s.ApplyRoster(&c, id, "", deadHelperRNG); err != nil || s.actor(helperID).HP != 0 || s.actor(helperID).Agility != 500 || s.actor("enemy").HP != 0 || c.DamageCalls != 3 {
+		t.Fatalf("dead-helper execution = %v, helper HP/AG = %d/%d, enemy HP = %d, calls = %d", err, s.actor(helperID).HP, s.actor(helperID).Agility, s.actor("enemy").HP, c.DamageCalls)
+	}
+	deadHelperRNG.done()
 
 	// 3. Reflected first hit defeating the effect actor stops subsequent hits without triggering second item-212 strike.
 	s, c = rosterFixture()
