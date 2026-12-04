@@ -213,6 +213,8 @@ rechecks the same rule. Legacy `＠いどう` is a base action of every place
 unless registered otherwise. A `ParentOnly` destination is entered only from its
 parent: the [Black Market](../design/black-market.md#access) from the Oracle shop
 and the [secret shop](../design/shops.md#7-secret-shop) from the item shop.
+The schema never lists these two: only their NPC's
+[inspection](place-log.md#npc-interaction) offers the way in.
 The feature owner validates selected subjects against its public read contract.
 Entering `home` observes the actor. Selecting someone else's Home changes the
 target while preserving the actor and viewer. Owner-only Home sub-scenes require

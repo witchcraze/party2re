@@ -111,17 +111,22 @@ func (h *Handler) actorName(ctx context.Context, actor string) (string, error) {
 	return char.Name, nil
 }
 
-// registerHiddenEntries connects the actions legacy registers in %actions but
-// not @actions, each moving a qualified character into a place reached only
-// from that facility.
+// hiddenEntries are the actions legacy registers in %actions but not @actions,
+// each moving a qualified character into a place reached only from that
+// facility. Only the facility NPC's inspection offers them, so scene_enter
+// never lists their destinations.
+type hiddenEntry struct{ action, destination, message string }
+
+var hiddenEntries = []hiddenEntry{
+	{"oracle_blackmarket", "blackmarket", "闇市場を見つけました！"}, // goods.cgi yamiichiba
+	{"shop_secretshop", "secretshop", "秘密の店を見つけました！"},    // item.cgi himitsunomise
+}
+
 func (h *Handler) registerHiddenEntries(service *playercontext.Service) {
 	if service == nil || !service.NavigationConfigured() {
 		return
 	}
-	for _, e := range []struct{ action, destination, message string }{
-		{"oracle_blackmarket", "blackmarket", "闇市場を見つけました！"}, // goods.cgi yamiichiba
-		{"shop_secretshop", "secretshop", "秘密の店を見つけました！"},    // item.cgi himitsunomise
-	} {
+	for _, e := range hiddenEntries {
 		navigationCommand(h, e.action, func(ctx context.Context, owner, actor string, _ struct{}, _ playercontext.Result) (HiddenEntryResult, error) {
 			selection, err := service.Enter(ctx, owner, actor, e.destination)
 			if err != nil {

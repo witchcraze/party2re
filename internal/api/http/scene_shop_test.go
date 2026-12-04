@@ -430,8 +430,8 @@ func TestShopSecretShopEntryFromItemShopOnly(t *testing.T) {
 	}
 
 	f.char.JobLevel = 7
-	if _, observation := navigationGET(t, router); offered(observation, "shop_secretshop") {
-		t.Fatal("secret shop listed as a scene command")
+	if _, observation := navigationGET(t, router); offered(observation, "shop_secretshop") || slices.Contains(enterDestinations(t, observation), "secretshop") {
+		t.Fatal("secret shop listed as a scene command or scene_enter destination")
 	}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("shop_secretshop", `{}`), nil)
 	if got := tavernResult[HiddenEntryResult](t, raw); status != 200 || got.Message != "秘密の店を見つけました！" || store.selection.Destination != "secretshop" {

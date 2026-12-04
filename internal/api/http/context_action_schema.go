@@ -64,7 +64,7 @@ func (h *Handler) contextAction(ctx context.Context, id string, template map[str
 	if id == "scene_enter" {
 		values := make([]string, 0, len(h.sceneAdapters))
 		for destination, adapter := range h.sceneAdapters {
-			if adapter.read == nil {
+			if adapter.read == nil || slices.ContainsFunc(hiddenEntries, func(e hiddenEntry) bool { return e.destination == destination }) {
 				continue
 			}
 			ok, err := h.enterable(ctx, result, destination)

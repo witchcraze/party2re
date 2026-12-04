@@ -185,28 +185,36 @@ func TestOracleBlackMarketMovesQualifiedCharacters(t *testing.T) {
 }
 
 // The offered scene_enter destinations are the ones Enter admits from the observed scene.
-func TestBlackMarketEntryDiscoveryMatchesExecution(t *testing.T) {
+// enterDestinations is the scene_enter destination enum the context offers.
+func enterDestinations(t *testing.T, observation PlayerContextResponse) []string {
+	t.Helper()
+	enter := observation.AvailableActions[slices.IndexFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == "scene_enter" })]
+	var schema struct {
+		Properties map[string]struct{ Enum []string }
+	}
+	if err := json.Unmarshal(enter.ParamsSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	return schema.Properties["destination"].Enum
+}
+
+// Only the Oracle's inspection offers the black market (goods.cgi
+// shiraberu_npc); scene_enter never lists it, and entry keeps its qualification.
+func TestBlackMarketEntryHiddenFromSceneEnter(t *testing.T) {
 	for _, tc := range []struct {
-		scene    string
-		jobLevel int
-		offered  bool
+		scene      string
+		jobLevel   int
+		executable bool
 	}{{"town", 30, false}, {"oracle", 14, false}, {"oracle", 15, true}} {
 		f := newOracleFixture(t)
 		f.char.JobLevel = tc.jobLevel
 		store, router := f.router(t, tc.scene)
 		_, observation := navigationGET(t, router)
-		enter := observation.AvailableActions[slices.IndexFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == "scene_enter" })]
-		var schema struct {
-			Properties map[string]struct{ Enum []string }
-		}
-		if err := json.Unmarshal(enter.ParamsSchema, &schema); err != nil {
-			t.Fatal(err)
-		}
 		status, _ := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("scene_enter", `{"destination":"blackmarket"}`), nil)
-		if offered := slices.Contains(schema.Properties["destination"].Enum, "blackmarket"); offered != tc.offered || (status == 200) != tc.offered {
-			t.Fatalf("%s job %d: offered=%v status=%d", tc.scene, tc.jobLevel, offered, status)
+		if slices.Contains(enterDestinations(t, observation), "blackmarket") || (status == 200) != tc.executable {
+			t.Fatalf("%s job %d: listed or status=%d", tc.scene, tc.jobLevel, status)
 		}
-		if !tc.offered {
+		if !tc.executable {
 			continue
 		}
 		if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("scene_back", `{}`), nil); status != 200 || store.selection.Destination != "oracle" {
