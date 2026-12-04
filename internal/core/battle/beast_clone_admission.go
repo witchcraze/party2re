@@ -49,14 +49,17 @@ func (s *LifetimeState) ValidateBeastClone(c *BeastCloneContext, id string, rng 
 	case "job-10-entry-6":
 		return nil
 	case "job-10-entry-8", "job-12-entry-7":
-		if a.HP <= 0 {
-			return nil
-		}
-		e, count := dualAgilityEffect("", float64(a.Agility)*1.6, CategoryPhysical, false), 4
+		target, count := "", 4
 		if id == "job-12-entry-7" {
-			e.TargetID, e.Payload.Number, count = child.shift(), float64(a.Attack)*1.6, 2
+			target, count = child.shift(), 2
 		}
-		return p.validateRepeatedDamage(&child.DamageContext, e, count, rng)
+		return p.validateRepeatedActorDamage(&child.DamageContext, count, func(_ int, actor *LifetimeActor) TargetEffect {
+			power := float64(actor.Agility) * 1.6
+			if id == "job-12-entry-7" {
+				power = float64(actor.Attack) * 1.6
+			}
+			return dualAgilityEffect(target, power, CategoryPhysical, false)
+		}, rng)
 	case "job-12-entry-4":
 		child.AdditionalEffect = true
 		return p.validateBeastParalysis(&child, child.shift(), rng)

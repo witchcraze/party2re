@@ -289,7 +289,7 @@ func TestDamageAdmissionAutomaticRevivalSurvivingAndOrderedPaths(t *testing.T) {
 	c.GuaranteedHit = true
 	c.Defeat = rejectingDefeat(c.TargetContext, denied)
 	hit := dualAgilityEffect("enemy", 500, CategoryPhysical, false)
-	if err := s.validateRepeatedDamage(&c, hit, 2, &targetRNG{t: t}); err != nil {
+	if err := s.validateDamageSequence(&c, []TargetEffect{hit, hit}, &targetRNG{t: t}); err != nil {
 		t.Fatalf("pharaoh 2-hit validation = %v", err)
 	}
 	for range 2 {
@@ -327,7 +327,7 @@ func TestDamageAdmissionAutomaticRevivalSurvivingAndOrderedPaths(t *testing.T) {
 	enemy.Gear = &BattleGearStats{AccessoryID: "item-193"}
 	c.GuaranteedHit = true
 	c.Defeat = rejectingDefeat(c.TargetContext, denied)
-	if err := s.validateRepeatedDamage(&c, hit, 2, &targetRNG{t: t}); err != nil {
+	if err := s.validateDamageSequence(&c, []TargetEffect{hit, hit}, &targetRNG{t: t}); err != nil {
 		t.Fatalf("temporary + item193 2-hit validation = %v", err)
 	}
 	hpCtx = HighPowerContext{DamageContext: c, Arguments: []string{"enemy"}}

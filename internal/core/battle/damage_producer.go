@@ -106,7 +106,8 @@ func (s *LifetimeState) ValidateDamageGem(sourceID int, c *DamageContext, target
 	}
 	if sourceID >= 6 && sourceID <= 9 {
 		base, width := damageGemHitRange(sourceID)
-		return s.validateActorDamageSequence(c, base+width-1, func(_ int, actor *LifetimeActor) (TargetEffect, float64) {
+		return s.validateStateDamageSequence(c, base+width-1, func(_ int, state *LifetimeState) (TargetEffect, float64) {
+			actor := state.actor(c.ActorID)
 			hit, _ := damageGemBase(actor, sourceID)
 			low, high := damageGemHitPower(actor, sourceID, 0), damageGemHitPower(actor, sourceID, 1)
 			hit.Payload.Number = min(low, high)
