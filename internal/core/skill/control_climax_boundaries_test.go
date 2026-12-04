@@ -13,13 +13,15 @@ func TestControlClimaxCasterDeathAdmission(t *testing.T) {
 	for _, row := range []struct {
 		name            string
 		hp              int
-		revived, reject bool
+		revived, halved bool
+		reject          bool
 	}{
-		{"certain-death", 1, false, false},
-		{"damage-boundary-certain-death", 90, false, false},
-		{"survives", 1000, false, true},
-		{"damage-boundary-can-survive", 91, false, true},
-		{"revival-can-survive", 1, true, true},
+		{name: "certain-death", hp: 1},
+		{name: "damage-boundary-certain-death", hp: 90},
+		{name: "survives", hp: 1000, reject: true},
+		{name: "damage-boundary-can-survive", hp: 91, reject: true},
+		{name: "revival-can-survive", hp: 1, revived: true, reject: true},
+		{name: "halved-hit-survives-without-reset", hp: 60, revived: true, halved: true, reject: true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s, c, d := controlFixture()
@@ -30,9 +32,14 @@ func TestControlClimaxCasterDeathAdmission(t *testing.T) {
 			if row.revived {
 				a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-193")
 			}
+			if row.halved {
+				a.BaseStats.Attack = 100 // Revival selects the attack tail; surviving without a reset selects agility.
+				a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-190")
+			}
 			c.Defeat = nativeDefeatContext(c.TargetContext)
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
 			original := frame
+			original.Arguments = []string{"self"}
 			before, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
