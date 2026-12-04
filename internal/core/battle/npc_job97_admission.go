@@ -20,14 +20,13 @@ func (s *LifetimeState) ValidateNPCJob97(c *NPCJob97Context, id string, rng rand
 	a := p.actor(c.ActorID)
 	switch id {
 	case "npc-job-97-position-0", "npc-job-97-position-1":
-		if a.HP <= 0 {
-			return nil
-		}
 		coefficient, hits := .85, 4
 		if id == "npc-job-97-position-1" {
 			coefficient, hits = .9, 5
 		}
-		return p.validateRepeatedDamage(&child.DamageContext, dualAgilityEffect("", float64(a.Attack)*coefficient, CategoryPhysical, false), hits, rng)
+		return p.validateRepeatedActorDamage(&child.DamageContext, hits, func(_ int, actor *LifetimeActor) TargetEffect {
+			return dualAgilityEffect("", float64(actor.Attack)*coefficient, CategoryPhysical, false)
+		}, rng)
 	case "npc-job-97-position-2":
 		return p.ValidateStatusEntry(&StatusContext{EffectContext: child.EffectContext}, child.EquipmentReset, "job-35-entry-1", "", rng)
 	case "npc-job-97-position-3":

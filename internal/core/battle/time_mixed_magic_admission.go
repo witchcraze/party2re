@@ -111,10 +111,12 @@ func (s *LifetimeState) ValidateTimeMixedMagic(c *TimeMixedMagicContext, id stri
 	default:
 		return ErrUnsupportedEffect
 	}
-	if count > 1 && a.HP <= 0 {
-		return nil
+	if count > 1 {
+		return p.validateRepeatedActorDamage(&child.DamageContext, count, func(_ int, _ *LifetimeActor) TargetEffect {
+			return dualAgilityEffect(target, power, CategoryMagic, true)
+		}, rng)
 	}
-	return p.validateRepeatedDamage(&child.DamageContext, dualAgilityEffect(target, power, CategoryMagic, true), count, rng)
+	return p.ValidateDamage(&child.DamageContext, dualAgilityEffect(target, power, CategoryMagic, true), rng)
 }
 
 func (s *LifetimeState) validateTimePartyHealing(c *TimeMixedMagicContext, power float64, rng random.Generator) error {

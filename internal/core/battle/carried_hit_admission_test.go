@@ -17,6 +17,36 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 		setup func(*LifetimeState, DamageContext) (check, check, func() int)
 	}
 	entries := []entry{
+		{"job-10-entry-8", StatAgility, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
+			c := BeastCloneContext{DamageContext: d}
+			return func(r random.Generator) error { return s.ValidateBeastClone(&c, "job-10-entry-8", r) },
+				func(r random.Generator) error { return s.ApplyBeastClone(&c, "job-10-entry-8", r) },
+				func() int { return c.DamageCalls }
+		}},
+		{"job-12-entry-7", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
+			c := BeastCloneContext{DamageContext: d}
+			return func(r random.Generator) error { return s.ValidateBeastClone(&c, "job-12-entry-7", r) },
+				func(r random.Generator) error { return s.ApplyBeastClone(&c, "job-12-entry-7", r) },
+				func() int { return c.DamageCalls }
+		}},
+		{"job-14-entry-5", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
+			c := SongDanceDrainContext{DamageContext: d}
+			return func(r random.Generator) error { return s.ValidateSongDanceDrain(&c, "job-14-entry-5", r) },
+				func(r random.Generator) error { return s.ApplySongDanceDrain(&c, "job-14-entry-5", r) },
+				func() int { return c.DamageCalls }
+		}},
+		{"npc-job-97-position-0", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
+			c := NPCJob97Context{DamageContext: d}
+			return func(r random.Generator) error { return s.ValidateNPCJob97(&c, "npc-job-97-position-0", r) },
+				func(r random.Generator) error { return s.ApplyNPCJob97(&c, "npc-job-97-position-0", r) },
+				func() int { return c.DamageCalls }
+		}},
+		{"npc-job-97-position-1", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
+			c := NPCJob97Context{DamageContext: d}
+			return func(r random.Generator) error { return s.ValidateNPCJob97(&c, "npc-job-97-position-1", r) },
+				func(r random.Generator) error { return s.ApplyNPCJob97(&c, "npc-job-97-position-1", r) },
+				func() int { return c.DamageCalls }
+		}},
 		{"job-4-entry-7", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := MartialContext{DamageContext: d}
 			return func(r random.Generator) error { return s.ValidateMartial(&c, "job-4-entry-7", r) },
@@ -110,18 +140,20 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 				t.Fatalf("admitted execution = %v, calls = %d, HP = %d/%d", err, calls(), s.actor("self").HP, s.actor("enemy").HP)
 			}
 
-			if tc.stat != StatAttack || tc.name == "normal/seal" || tc.name == "normal/follow-up" {
+			if (tc.stat != StatAttack && tc.stat != StatAgility) || tc.name == "normal/seal" || tc.name == "normal/follow-up" || tc.name == "job-30-entry-8/agility" {
 				return
 			}
 			for _, revive := range []bool{false, true} {
 				s, d = damageFixture()
 				self, enemy := s.actor("self"), s.actor("enemy")
-				self.HP, self.Attack, self.BaseStats.Attack = 1, 500, 10
+				self.HP = 1
+				self.Attack, self.BaseStats.Attack = 500, 10
+				self.Agility, self.BaseStats.Agility = 500, 10
 				if revive {
 					self.Temporary = TemporaryRevival
 				}
 				enemy.Temporary = TemporaryReflectAttack
-				if tc.name == "gem-9" {
+				if tc.name == "gem-9" || tc.name == "job-14-entry-5" {
 					enemy.Temporary = TemporaryReflectDance
 				}
 				s.Actors = []LifetimeActor{*self, *enemy}
@@ -133,7 +165,12 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 				if err := validate(rng); err != nil || calls() != 0 || !reflect.DeepEqual(s, before) {
 					t.Fatalf("revive=%t: validation = %v, calls = %d", revive, err, calls())
 				}
-				if err := apply(fixedFloatRNG{0}); err != nil || s.actor("self").Attack != 10 ||
+				err := apply(fixedFloatRNG{0})
+				gotStat := s.actor("self").Attack
+				if tc.stat == StatAgility {
+					gotStat = s.actor("self").Agility
+				}
+				if err != nil || gotStat != 10 ||
 					(revive && (s.actor("self").HP <= 0 || calls() < 2)) ||
 					(!revive && (s.actor("self").HP != 0 || calls() != 1)) {
 					t.Fatalf("revive=%t: execution = %v, calls = %d, actor = %+v", revive, err, calls(), s.actor("self"))
@@ -153,4 +190,372 @@ func TestDamageCarryPreservesAgilityAlternatives(t *testing.T) {
 	if len(paths) != 2 || paths[0].actor.Agility != 150 || paths[1].actor.Agility != 1 {
 		t.Fatalf("carried agility alternatives = %+v", paths)
 	}
+}
+
+func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) {
+	type hooks struct {
+		validate func(*LifetimeState, DamageContext, random.Generator) error
+		apply    func(*LifetimeState, DamageContext, random.Generator) (int, error)
+	}
+	statEntries := []struct {
+		name string
+		stat BattleStat
+		npc  bool
+		make func() hooks
+	}{
+		{"job-10-entry-8", StatAgility, false, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := BeastCloneContext{DamageContext: d}
+					return s.ValidateBeastClone(&c, "job-10-entry-8", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := BeastCloneContext{DamageContext: d}
+					err := s.ApplyBeastClone(&c, "job-10-entry-8", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+		{"job-12-entry-7", StatAttack, false, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := BeastCloneContext{DamageContext: d}
+					return s.ValidateBeastClone(&c, "job-12-entry-7", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := BeastCloneContext{DamageContext: d}
+					err := s.ApplyBeastClone(&c, "job-12-entry-7", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+		{"job-14-entry-5", StatAttack, false, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := SongDanceDrainContext{DamageContext: d}
+					return s.ValidateSongDanceDrain(&c, "job-14-entry-5", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := SongDanceDrainContext{DamageContext: d}
+					err := s.ApplySongDanceDrain(&c, "job-14-entry-5", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+		{"npc-job-97-position-0", StatAttack, true, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := NPCJob97Context{DamageContext: d}
+					return s.ValidateNPCJob97(&c, "npc-job-97-position-0", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := NPCJob97Context{DamageContext: d}
+					err := s.ApplyNPCJob97(&c, "npc-job-97-position-0", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+		{"npc-job-97-position-1", StatAttack, true, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := NPCJob97Context{DamageContext: d}
+					return s.ValidateNPCJob97(&c, "npc-job-97-position-1", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := NPCJob97Context{DamageContext: d}
+					err := s.ApplyNPCJob97(&c, "npc-job-97-position-1", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+	}
+	denied := errors.New("defeat reward refused")
+	for _, tc := range statEntries {
+		t.Run(tc.name+"/surviving-revival", func(t *testing.T) {
+			s, d := damageFixture()
+			self, enemy := s.actor("self"), s.actor("enemy")
+			self.NPC = tc.npc
+			self.HP = 1
+			self.Attack, self.BaseStats.Attack = 10, 10
+			self.Agility, self.BaseStats.Agility = 10, 10
+			if tc.stat == StatAgility {
+				self.Agility = 500
+			} else {
+				self.Attack = 500
+			}
+			self.Temporary, self.Status = TemporaryRevival, StatusConfusion
+			enemy.HP, enemy.MaxHP, enemy.Defense = 400, 400, 0
+			wantErr := denied
+			if tc.npc {
+				enemy.Gear = &BattleGearStats{AccessoryID: "item-110"}
+				wantErr = ErrUnsupportedEffect
+			}
+			s.Actors = []LifetimeActor{*self, *enemy}
+			d.PartyIDs, d.EnemyIDs = []string{"self"}, []string{"enemy"}
+			d.GuaranteedHit = true
+			d.Defeat = rejectingDefeat(d.TargetContext, denied)
+			h := tc.make()
+			before := reloadLifetime(t, s)
+			rng := &targetRNG{t: t}
+			if err := h.validate(&s, d, rng); !errors.Is(err, wantErr) {
+				t.Fatalf("validation = %v, want %v", err, wantErr)
+			}
+			if !reflect.DeepEqual(s, before) {
+				t.Fatal("validation mutated state")
+			}
+			rng.done()
+		})
+		if tc.npc {
+			t.Run(tc.name+"/npc-post-reset-item110", func(t *testing.T) {
+				s, d := damageFixture()
+				self, enemy := s.actor("self"), s.actor("enemy")
+				self.NPC = true
+				self.HP, self.Attack, self.BaseStats.Attack = 1, 10, 500
+				self.Temporary, self.Status = TemporaryRevival, StatusConfusion
+				enemy.HP, enemy.MaxHP, enemy.Defense = 100, 100, 0
+				enemy.Gear = &BattleGearStats{AccessoryID: "item-110"}
+				s.Actors = []LifetimeActor{*self, *enemy}
+				d.PartyIDs, d.EnemyIDs = []string{"self"}, []string{"enemy"}
+				d.GuaranteedHit = true
+				admitDamage(&d)
+				h := tc.make()
+				before := reloadLifetime(t, s)
+				rng := &targetRNG{t: t}
+				if err := h.validate(&s, d, rng); !errors.Is(err, ErrUnsupportedEffect) {
+					t.Fatalf("validation = %v, want %v", err, ErrUnsupportedEffect)
+				}
+				if calls, err := h.apply(&s, d, rng); !errors.Is(err, ErrUnsupportedEffect) || calls != 0 || !reflect.DeepEqual(s, before) {
+					t.Fatalf("execution = %v, calls = %d", err, calls)
+				}
+				rng.done()
+			})
+		}
+	}
+
+	stopEntries := []struct {
+		name    string
+		reflect TemporaryEffect
+		npc     bool
+		make    func() hooks
+	}{
+		{"job-10-entry-8", TemporaryReflectAttack, false, statEntries[0].make},
+		{"job-12-entry-7", TemporaryReflectAttack, false, statEntries[1].make},
+		{"job-14-entry-5", TemporaryReflectDance, false, statEntries[2].make},
+		{"npc-job-97-position-0", TemporaryReflectAttack, true, statEntries[3].make},
+		{"npc-job-97-position-1", TemporaryReflectAttack, true, statEntries[4].make},
+		{"npc-job-98-position-9", TemporaryReflectMagic, true, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := NPCJob98Context{DamageContext: d}
+					return s.ValidateNPCJob98(&c, "npc-job-98-position-9", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := NPCJob98Context{DamageContext: d}
+					err := s.ApplyNPCJob98(&c, "npc-job-98-position-9", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+		{"job-29-entry-2", TemporaryReflectMagic, false, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := TimeMixedMagicContext{DamageContext: d}
+					return s.ValidateTimeMixedMagic(&c, "job-29-entry-2", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := TimeMixedMagicContext{DamageContext: d}
+					err := s.ApplyTimeMixedMagic(&c, "job-29-entry-2", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+		{"job-29-entry-6", TemporaryReflectMagic, false, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := TimeMixedMagicContext{DamageContext: d}
+					return s.ValidateTimeMixedMagic(&c, "job-29-entry-6", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := TimeMixedMagicContext{DamageContext: d}
+					err := s.ApplyTimeMixedMagic(&c, "job-29-entry-6", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+		{"job-30-entry-7", TemporaryReflectMagic, false, func() hooks {
+			return hooks{
+				func(s *LifetimeState, d DamageContext, r random.Generator) error {
+					c := TimeMixedMagicContext{DamageContext: d}
+					return s.ValidateTimeMixedMagic(&c, "job-30-entry-7", r)
+				},
+				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+					c := TimeMixedMagicContext{DamageContext: d}
+					err := s.ApplyTimeMixedMagic(&c, "job-30-entry-7", r)
+					return c.DamageCalls, err
+				},
+			}
+		}},
+	}
+	for _, tc := range stopEntries {
+		t.Run(tc.name+"/fallen-stop", func(t *testing.T) {
+			s, d := damageFixture()
+			self, enemy := s.actor("self"), s.actor("enemy")
+			self.NPC = tc.npc
+			self.HP, self.Attack, self.Agility = 1, 500, 200
+			self.ItemDefinitionIDs = []string{"item-212"}
+			enemy.HP, enemy.MaxHP, enemy.Defense = 500, 500, 0
+			enemy.Temporary = tc.reflect
+			if tc.npc {
+				enemy.Gear = &BattleGearStats{AccessoryID: "item-110"}
+			}
+			s.Actors = []LifetimeActor{*self, *enemy}
+			d.PartyIDs, d.EnemyIDs = []string{"self"}, []string{"enemy"}
+			d.GuaranteedHit = true
+			d.Defeat = rejectingDefeat(d.TargetContext, denied)
+			h := tc.make()
+			before := reloadLifetime(t, s)
+			rng := &targetRNG{t: t}
+			if err := h.validate(&s, d, rng); err != nil {
+				t.Fatalf("validation = %v", err)
+			}
+			if !reflect.DeepEqual(s, before) {
+				t.Fatal("validation mutated state")
+			}
+			rng.done()
+			if calls, err := h.apply(&s, d, fixedFloatRNG{0}); err != nil || s.actor("self").HP != 0 || s.actor("enemy").HP <= 0 || calls != 1 {
+				t.Fatalf("execution = %v, calls = %d, self.HP = %d, enemy.HP = %d", err, calls, s.actor("self").HP, s.actor("enemy").HP)
+			}
+
+			// Fallen actor at entry admits and executes zero hits.
+			s, d = damageFixture()
+			s.actor("self").HP = 0
+			d.GuaranteedHit = true
+			d.Defeat = rejectingDefeat(d.TargetContext, denied)
+			before = reloadLifetime(t, s)
+			if err := h.validate(&s, d, rng); err != nil || !reflect.DeepEqual(s, before) {
+				t.Fatalf("fallen entry validation = %v", err)
+			}
+			rng.done()
+			if calls, err := h.apply(&s, d, fixedFloatRNG{0}); err != nil || calls != 0 {
+				t.Fatalf("fallen entry execution = %v, calls = %d", err, calls)
+			}
+		})
+	}
+}
+
+func TestRosterBarrageCarriesHelperAgilityAndActorDeath(t *testing.T) {
+	const id = "job-65-barrage"
+	denied := errors.New("defeat reward refused")
+
+	// 1. Confused hit redirected to helper revives/resets helper Agility (10 -> 500), making later hits lethal.
+	s, c := rosterFixture()
+	helperID := addRosterHelper(t, &s, &c, 65)
+	player, helper, enemy := s.actor("player"), s.actor(helperID), s.actor("enemy")
+	player.Status = StatusConfusion
+	helper.HP, helper.Agility, helper.Defense, helper.BaseStats.Agility = 1, 10, 0, 500
+	helper.Temporary = TemporaryRevival
+	enemy.HP, enemy.MaxHP, enemy.Defense = 100, 100, 0
+	c.GuaranteedHit = true
+	c.Defeat = rejectingDefeat(c.TargetContext, denied)
+	before := reloadLifetime(t, s)
+	rng := &targetRNG{t: t}
+	if err := s.ValidateRoster(&c, id, "", rng); !errors.Is(err, denied) {
+		t.Fatalf("post-reset validation = %v, want %v", err, denied)
+	}
+	if _, err := s.ApplyRoster(&c, id, "", rng); !errors.Is(err, denied) || c.DamageCalls != 0 || !reflect.DeepEqual(s, before) {
+		t.Fatalf("post-reset rejected execution = %v, calls = %d", err, c.DamageCalls)
+	}
+	rng.done()
+
+	admitRosterDamage(&s, &c)
+	s.actor("player").HP, s.actor("player").MaxHP = 2000, 2000
+	// Hit count draw 0 -> 3 hits; each confused non-self hit draws target twice plus damage variance, and TemporaryRevival draws once.
+	applyRNG := &targetRNG{t: t, draws: []float64{0, .9, .9, 0, 0, .5, .5, 0, .5, .5, 0}}
+	if _, err := s.ApplyRoster(&c, id, "", applyRNG); err != nil || s.actor(helperID).Agility != 500 || s.actor("enemy").HP != 0 || c.DamageCalls < 2 {
+		t.Fatalf("post-reset execution = %v, helper AG = %d, enemy HP = %d, calls = %d", err, s.actor(helperID).Agility, s.actor("enemy").HP, c.DamageCalls)
+	}
+	applyRNG.done()
+
+	// 2. Unspent-revival path on helper retains higher Agility (500) even when reset path lowers it (500 -> 10).
+	s, c = rosterFixture()
+	helperID = addRosterHelper(t, &s, &c, 65)
+	s.actor("player").Status = StatusConfusion
+	helper = s.actor(helperID)
+	helper.HP, helper.Agility, helper.BaseStats.Agility = 1, 500, 10
+	helper.Temporary = TemporaryRevival
+	enemy = s.actor("enemy")
+	enemy.HP, enemy.MaxHP, enemy.Defense = 900, 900, 0
+	c.GuaranteedHit = true
+	c.Defeat = rejectingDefeat(c.TargetContext, denied)
+	before = reloadLifetime(t, s)
+	if err := s.ValidateRoster(&c, id, "", rng); !errors.Is(err, denied) || !reflect.DeepEqual(s, before) {
+		t.Fatalf("surviving-revival validation = %v, want %v", err, denied)
+	}
+	rng.done()
+
+	// Dead helper without revival carries its post-defeat reset Agility (10 -> 500) while effect actor survives.
+	s, c = rosterFixture()
+	helperID = addRosterHelper(t, &s, &c, 65)
+	s.actor("player").Status = StatusConfusion
+	helper = s.actor(helperID)
+	helper.HP, helper.Agility, helper.Defense, helper.BaseStats.Agility = 1, 10, 0, 500
+	enemy = s.actor("enemy")
+	enemy.HP, enemy.MaxHP, enemy.Defense = 100, 100, 0
+	c.GuaranteedHit = true
+	c.Defeat = rejectingDefeat(c.TargetContext, denied)
+	before = reloadLifetime(t, s)
+	if err := s.ValidateRoster(&c, id, "", rng); !errors.Is(err, denied) || !reflect.DeepEqual(s, before) {
+		t.Fatalf("dead-helper reset validation = %v, want %v", err, denied)
+	}
+	rng.done()
+
+	// 3. Reflected first hit defeating the effect actor stops subsequent hits without triggering second item-212 strike.
+	s, c = rosterFixture()
+	helperID = addRosterHelper(t, &s, &c, 65)
+	player, helper, enemy = s.actor("player"), s.actor(helperID), s.actor("enemy")
+	player.HP, player.Attack = 1, 200
+	player.ItemDefinitionIDs = []string{"item-212"}
+	helper.Agility = 250
+	enemy.HP, enemy.MaxHP, enemy.Defense = 500, 500, 0
+	enemy.Temporary = TemporaryReflectAttack
+	c.GuaranteedHit = true
+	c.Defeat = rejectingDefeat(c.TargetContext, denied)
+	before = reloadLifetime(t, s)
+	if err := s.ValidateRoster(&c, id, "", rng); err != nil || !reflect.DeepEqual(s, before) {
+		t.Fatalf("actor-death validation = %v", err)
+	}
+	rng.done()
+	if _, err := s.ApplyRoster(&c, id, "", fixedFloatRNG{0}); err != nil || s.actor("player").HP != 0 || s.actor("enemy").HP <= 0 || c.DamageCalls != 1 {
+		t.Fatalf("actor-death execution = %v, player.HP = %d, enemy.HP = %d, calls = %d", err, s.actor("player").HP, s.actor("enemy").HP, c.DamageCalls)
+	}
+
+	// 4. Entry guards: fallen helper and already-fallen actor emit zero hits.
+	s, c = rosterFixture()
+	helperID = addRosterHelper(t, &s, &c, 65)
+	s.actor(helperID).HP = 0
+	c.GuaranteedHit = true
+	c.Defeat = rejectingDefeat(c.TargetContext, denied)
+	if err := s.ValidateRoster(&c, id, "", rng); err != nil {
+		t.Fatalf("fallen helper validation = %v", err)
+	}
+	if r, err := s.ApplyRoster(&c, id, "", rng); err != nil || r.Applied || c.DamageCalls != 0 {
+		t.Fatalf("fallen helper execution = %+v %v calls=%d", r, err, c.DamageCalls)
+	}
+	rng.done()
+
+	s, c = rosterFixture()
+	helperID = addRosterHelper(t, &s, &c, 65)
+	s.actor("player").HP = 0
+	s.actor(helperID).HP = 50
+	c.GuaranteedHit = true
+	c.Defeat = rejectingDefeat(c.TargetContext, denied)
+	if err := s.ValidateRoster(&c, id, "", rng); err != nil {
+		t.Fatalf("fallen actor validation = %v", err)
+	}
+	rng.done()
+	countRNG := &targetRNG{t: t, draws: []float64{0}}
+	if r, err := s.ApplyRoster(&c, id, "", countRNG); err != nil || r.Applied || c.DamageCalls != 0 {
+		t.Fatalf("fallen actor execution = %+v %v calls=%d", r, err, c.DamageCalls)
+	}
+	countRNG.done()
 }

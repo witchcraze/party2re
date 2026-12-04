@@ -57,10 +57,9 @@ func (s *LifetimeState) ValidateSongDanceDrain(c *SongDanceDrainContext, id stri
 	case "job-14-entry-3":
 		return p.validateAreaDamage(&child.DamageContext, controlEffect("", float64(a.Attack)*.8, CategoryPhysical), rng)
 	case "job-14-entry-5":
-		if a.HP <= 0 {
-			return nil
-		}
-		return p.validateRepeatedDamage(&child.DamageContext, controlEffect("", float64(a.Attack)*.8, CategoryDance), 4, rng)
+		return p.validateRepeatedActorDamage(&child.DamageContext, 4, func(_ int, actor *LifetimeActor) TargetEffect {
+			return controlEffect("", float64(actor.Attack)*.8, CategoryDance)
+		}, rng)
 	case "job-20-entry-1", "job-20-entry-6":
 		coefficient := .9
 		if id == "job-20-entry-6" {

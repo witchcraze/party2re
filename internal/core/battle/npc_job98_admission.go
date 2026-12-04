@@ -61,10 +61,9 @@ func (s *LifetimeState) ValidateNPCJob98(c *NPCJob98Context, id string, rng rand
 	case "npc-job-98-position-8":
 		return p.validateAreaDamage(&child.DamageContext, dualAgilityEffect("", 350, CategoryBreath, true), rng)
 	case "npc-job-98-position-9":
-		if p.actor(child.ActorID).HP <= 0 {
-			return nil
-		}
-		return p.validateRepeatedDamage(&child.DamageContext, dualAgilityEffect("", 250, CategoryMagic, true), 6, rng)
+		return p.validateRepeatedActorDamage(&child.DamageContext, 6, func(_ int, _ *LifetimeActor) TargetEffect {
+			return dualAgilityEffect("", 250, CategoryMagic, true)
+		}, rng)
 	case "npc-job-98-position-10":
 		return p.validateAreaDamage(&child.DamageContext, dualAgilityEffect("", 400, CategoryMagic, true), rng)
 	}

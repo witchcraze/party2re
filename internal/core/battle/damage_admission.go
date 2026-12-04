@@ -218,11 +218,15 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 	var revivalPaths map[string][]damageSurvival
 	for i := range p.Actors {
 		a := &p.Actors[i]
-		tension, alive, spent := 0.0, false, false
+		tension, agility, alive, hasDead, spent := 0.0, 0, false, false, false
 		for _, state := range states {
 			if b := state.State.actor(a.ID); b != nil {
 				if b.HP > 0 {
 					alive = true
+				} else if !hasDead {
+					agility, hasDead = b.Agility, true
+				} else {
+					agility = max(agility, b.Agility)
 				}
 				tension = max(tension, b.Tension)
 				spent = spent || b.Temporary != TemporaryOneHitDefense
@@ -230,6 +234,9 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 		}
 		if !alive {
 			a.HP, a.Tension = 0, tension
+			if hasDead {
+				a.Agility = agility
+			}
 			if (spent && a.Temporary == TemporaryOneHitDefense) || a.Temporary == TemporaryRevival {
 				a.Temporary = ""
 			}
@@ -273,24 +280,24 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 	context.Item185Activated = context.Item185Activated || item185
 }
 
-func (s *LifetimeState) validateRepeatedDamage(c *DamageContext, e TargetEffect, hits int, rng random.Generator) error {
-	effects := make([]TargetEffect, hits)
-	for i := range effects {
-		effects[i] = e
-	}
-	return s.validateDamageSequence(c, effects, rng)
+// validateRepeatedStateDamage re-evaluates each hit from the carried state
+// (including revival alternatives) and stops once the actor falls.
+func (s *LifetimeState) validateRepeatedStateDamage(c *DamageContext, hits int, effectOf func(int, *LifetimeState) TargetEffect, rng random.Generator) error {
+	return s.validateStateDamageSequence(c, hits, func(hit int, state *LifetimeState) (TargetEffect, float64) {
+		e := effectOf(hit, state)
+		return e, e.Payload.Number
+	}, rng)
 }
 
 // validateRepeatedActorDamage re-evaluates each hit from the carried actor
 // state (including revival alternatives) and stops once the actor falls.
 func (s *LifetimeState) validateRepeatedActorDamage(c *DamageContext, hits int, effectOf func(int, *LifetimeActor) TargetEffect, rng random.Generator) error {
-	return s.validateActorDamageSequence(c, hits, func(hit int, a *LifetimeActor) (TargetEffect, float64) {
-		e := effectOf(hit, a)
-		return e, e.Payload.Number
+	return s.validateRepeatedStateDamage(c, hits, func(hit int, state *LifetimeState) TargetEffect {
+		return effectOf(hit, state.actor(c.ActorID))
 	}, rng)
 }
 
-func (s *LifetimeState) validateActorDamageSequence(c *DamageContext, hits int, effectOf func(int, *LifetimeActor) (TargetEffect, float64), rng random.Generator) error {
+func (s *LifetimeState) validateStateDamageSequence(c *DamageContext, hits int, effectOf func(int, *LifetimeState) (TargetEffect, float64), rng random.Generator) error {
 	projected, context, err := s.startDamageAdmission(c, rng)
 	if err != nil {
 		return err
@@ -300,7 +307,7 @@ func (s *LifetimeState) validateActorDamageSequence(c *DamageContext, hits int, 
 			return nil
 		}
 		if err := projected.admitDamageHitWith(&context, func(state *LifetimeState) (TargetEffect, float64) {
-			return effectOf(hit, state.actor(context.ActorID))
+			return effectOf(hit, state)
 		}, rng); err != nil {
 			return err
 		}
