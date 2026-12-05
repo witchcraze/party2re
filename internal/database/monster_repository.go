@@ -26,7 +26,7 @@ func (r *MonsterRepository) ListByCharacterID(ctx context.Context, characterID s
 		SELECT id, character_id, monster_id, custom_name, location, created_at, updated_at
 		FROM character_monsters
 		WHERE character_id = ?
-		ORDER BY created_at ASC, id ASC
+		ORDER BY box_order ASC, id ASC
 	`, characterID)
 	if err != nil {
 		return nil, err
@@ -41,7 +41,7 @@ func (r *MonsterRepository) ListByCharacterIDAndLocation(ctx context.Context, ch
 		SELECT id, character_id, monster_id, custom_name, location, created_at, updated_at
 		FROM character_monsters
 		WHERE character_id = ? AND location = ?
-		ORDER BY created_at ASC, id ASC
+		ORDER BY box_order ASC, id ASC
 	`, characterID, location)
 	if err != nil {
 		return nil, err
@@ -71,6 +71,15 @@ func (r *MonsterRepository) FindByIDForUpdate(ctx context.Context, id string) (m
 }
 
 func (r *MonsterRepository) Save(ctx context.Context, inst monster.MonsterInstance) error {
+	return r.save(ctx, inst, false)
+}
+
+// SaveAtEnd persists a monster and always moves it to the end of its character's entry order.
+func (r *MonsterRepository) SaveAtEnd(ctx context.Context, inst monster.MonsterInstance) error {
+	return r.save(ctx, inst, true)
+}
+
+func (r *MonsterRepository) save(ctx context.Context, inst monster.MonsterInstance, forceEnd bool) error {
 	if inst.ID == "" {
 		inst.ID = id.New()
 	}
@@ -82,17 +91,31 @@ func (r *MonsterRepository) Save(ctx context.Context, inst monster.MonsterInstan
 		inst.UpdatedAt = now
 	}
 
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		INSERT INTO character_monsters (id, character_id, monster_id, custom_name, location, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON DUPLICATE KEY UPDATE
-			character_id = VALUES(character_id),
-			monster_id = VALUES(monster_id),
-			custom_name = VALUES(custom_name),
-			location = VALUES(location),
-			updated_at = VALUES(updated_at)
-	`, inst.ID, inst.CharacterID, inst.MonsterID, inst.CustomName, inst.Location, inst.CreatedAt, inst.UpdatedAt)
-	return err
+	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
+		exec := ExecutorFromContext(txCtx, r.db)
+		var nextOrder int64
+		if err := exec.QueryRowContext(txCtx, `
+			SELECT COALESCE(MAX(box_order), 0) + 1
+			FROM character_monsters
+			WHERE character_id = ?
+		`, inst.CharacterID).Scan(&nextOrder); err != nil {
+			return err
+		}
+
+		// Evaluate box_order before overwriting character_id or location in ON DUPLICATE KEY UPDATE.
+		_, err := exec.ExecContext(txCtx, `
+			INSERT INTO character_monsters (id, character_id, monster_id, custom_name, location, box_order, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE
+				box_order = IF(? OR character_id <> VALUES(character_id) OR location <> VALUES(location), VALUES(box_order), box_order),
+				character_id = VALUES(character_id),
+				monster_id = VALUES(monster_id),
+				custom_name = VALUES(custom_name),
+				location = VALUES(location),
+				updated_at = VALUES(updated_at)
+		`, inst.ID, inst.CharacterID, inst.MonsterID, inst.CustomName, inst.Location, nextOrder, inst.CreatedAt, inst.UpdatedAt, forceEnd)
+		return err
+	})
 }
 
 func (r *MonsterRepository) Delete(ctx context.Context, id string) error {

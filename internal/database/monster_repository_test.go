@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -141,6 +142,146 @@ func TestMonsterService_SQL_LocationAndOwnershipMatrix(t *testing.T) {
 	}
 }
 
+func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	db, charRepo, monRepo, svc := openMonsterTestDB(t)
+	homeMemberRepo, err := NewHomeMemberRepository(db)
+	if err != nil {
+		t.Fatalf("NewHomeMemberRepository: %v", err)
+	}
+	svc = monster.NewService(
+		charRepo,
+		monRepo,
+		monster.WithTransactionProvider(NewTransactionProvider(db)),
+		monster.WithHomeCompanionStore(homeMemberRepo),
+	)
+
+	alice, err := CreateTestCharacter(ctx, db, "BoxOrdA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob, err := CreateTestCharacter(ctx, db, "BoxOrdB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	RegisterCharacterCleanup(t, db, alice, bob)
+
+	boxIDs := func(repo *MonsterRepository, charID string) []string {
+		t.Helper()
+		list, err := repo.ListByCharacterIDAndLocation(ctx, charID, monster.LocationBox)
+		if err != nil {
+			t.Fatalf("ListByCharacterIDAndLocation(%s): %v", charID, err)
+		}
+		ids := make([]string, len(list))
+		for i, m := range list {
+			ids[i] = m.ID
+		}
+		return ids
+	}
+
+	// Same-timestamp entries saved with reverse lexical IDs still keep insertion order across reload.
+	sameTime := time.Now().UTC().Truncate(time.Second)
+	first := monster.MonsterInstance{
+		ID: "zzz-" + id.New()[:28], CharacterID: bob.ID, MonsterID: "slime", CustomName: "先1",
+		Location: monster.LocationBox, CreatedAt: sameTime, UpdatedAt: sameTime,
+	}
+	second := monster.MonsterInstance{
+		ID: "aaa-" + id.New()[:28], CharacterID: bob.ID, MonsterID: "goblin", CustomName: "後2",
+		Location: monster.LocationBox, CreatedAt: sameTime, UpdatedAt: sameTime,
+	}
+	if err := monRepo.Save(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := monRepo.Save(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+
+	// Older Alice monster gifted after Bob's newer monsters appends to Bob's box while preserving ID and CreatedAt.
+	olderTime := sameTime.Add(-24 * time.Hour)
+	older := monster.MonsterInstance{
+		ID: "old-" + id.New()[:28], CharacterID: alice.ID, MonsterID: "dragon", CustomName: "古竜",
+		Location: monster.LocationBox, CreatedAt: olderTime, UpdatedAt: olderTime,
+	}
+	if err := monRepo.Save(ctx, older); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SendMonster(ctx, alice.ID, bob.ID, older.ID); err != nil {
+		t.Fatalf("SendMonster alice -> bob: %v", err)
+	}
+
+	reloadedRepo, err := NewMonsterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := boxIDs(reloadedRepo, bob.ID), []string{first.ID, second.ID, older.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after gift + reload = %v, want %v", got, want)
+	}
+	storedOlder, err := reloadedRepo.FindByID(ctx, older.ID)
+	if err != nil || storedOlder.ID != older.ID || !storedOlder.CreatedAt.Equal(olderTime) {
+		t.Fatalf("gifted monster identity/timestamp = %+v, %v", storedOlder, err)
+	}
+
+	// Self gift moves selected entry to the end.
+	if _, err := svc.SendMonster(ctx, bob.ID, bob.ID, first.ID); err != nil {
+		t.Fatalf("SendMonster self: %v", err)
+	}
+	if got, want := boxIDs(reloadedRepo, bob.ID), []string{second.ID, older.ID, first.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after self gift = %v, want %v", got, want)
+	}
+
+	// Rename keeps position.
+	if _, _, err := svc.Rename(ctx, bob.ID, older.ID, "古改"); err != nil {
+		t.Fatalf("Rename: %v", err)
+	}
+	if got, want := boxIDs(reloadedRepo, bob.ID), []string{second.ID, older.ID, first.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after rename = %v, want %v", got, want)
+	}
+
+	// BringToHome + DepositToBox moves deposited entry to the end; God companion deposit appends too.
+	if _, err := svc.BringToHome(ctx, bob.ID, second.ID); err != nil {
+		t.Fatalf("BringToHome: %v", err)
+	}
+	if _, err := svc.DepositToBox(ctx, bob.ID, second.ID); err != nil {
+		t.Fatalf("DepositToBox: %v", err)
+	}
+	compID := id.New()
+	if err := homeMemberRepo.AddMember(ctx, god.HomeMember{
+		ID: compID, CharacterID: bob.ID, IsNPC: true, Name: "白猫", Icon: "chr/030.gif", Color: "#ffffff", CreatedAt: olderTime,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.DepositToBox(ctx, bob.ID, compID); err != nil {
+		t.Fatalf("DepositToBox companion: %v", err)
+	}
+	if got, want := boxIDs(reloadedRepo, bob.ID), []string{older.ID, first.ID, second.ID, compID}; !slices.Equal(got, want) {
+		t.Fatalf("after deposits = %v, want %v", got, want)
+	}
+
+	// Release preserves remaining order.
+	if _, err := svc.ReleaseMonster(ctx, bob.ID, first.ID); err != nil {
+		t.Fatalf("ReleaseMonster: %v", err)
+	}
+	if got, want := boxIDs(reloadedRepo, bob.ID), []string{older.ID, second.ID, compID}; !slices.Equal(got, want) {
+		t.Fatalf("after release = %v, want %v", got, want)
+	}
+
+	// Self gift at capacity leaves order unchanged.
+	for i := len(boxIDs(reloadedRepo, bob.ID)); i < monster.BaseBoxCapacity; i++ {
+		if _, err := svc.TameMonster(ctx, bob.ID, "slime", fmt.Sprintf("埋%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	beforeFull := boxIDs(reloadedRepo, bob.ID)
+	if _, err := svc.SendMonster(ctx, bob.ID, bob.ID, older.ID); !errors.Is(err, monster.ErrRecipientBoxFull) {
+		t.Fatalf("self gift at capacity = %v, want ErrRecipientBoxFull", err)
+	}
+	if got := boxIDs(reloadedRepo, bob.ID); !slices.Equal(got, beforeFull) {
+		t.Fatalf("order changed after full self gift: %v != %v", got, beforeFull)
+	}
+}
+
 // Dead-man bound per subtest: the per-worker fixtures commit row by row, which alone can exceed 60s under full-suite load.
 const monsterStressBudget = 180 * time.Second
 
@@ -173,8 +314,11 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 			t.Fatalf("self-gift failures: %+v", res)
 		}
 		box, err := monRepo.ListByCharacterIDAndLocation(ctx, actor.ID, monster.LocationBox)
-		if err != nil || len(box) != 1 || box[0] != before {
-			t.Fatalf("box after self gifts = %+v, %v, want unchanged %+v", box, err, before)
+		if err != nil || len(box) != 1 ||
+			box[0].ID != before.ID || box[0].CharacterID != before.CharacterID ||
+			box[0].MonsterID != before.MonsterID || box[0].CustomName != before.CustomName ||
+			box[0].Location != before.Location || !box[0].CreatedAt.Equal(before.CreatedAt) {
+			t.Fatalf("box after self gifts = %+v, %v, want identity/created_at of %+v", box, err, before)
 		}
 	})
 
