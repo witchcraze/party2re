@@ -183,20 +183,36 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 	}
 }
 
-// Legacy lists every room under $questdir (quest.cgi:80–170). Entry to runs
-// and PvP/GvG rooms is not a Gateway command, so the scene offers none.
+// Legacy lists every room under $questdir (quest.cgi:80–170) with its type's
+// facts: stage, Dungeon map, Challenge stage, PvP bet or the GvG marker
+// (quest.cgi:117–126). Entry to runs and PvP/GvG rooms is not a Gateway
+// command, so the scene offers none.
 func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
 	lobbies := &partyLobbyStub{parties: []party.PartySummary{{ID: "open", Name: "Open", CurrentMembers: 1, MaxMembers: 4, Status: party.StatusRecruiting}}}
 	run := runhost.QuestRoom{Name: "Run", Speed: 3, StageID: "stage-00", Round: 2, LeaderName: "Lead", MemberNames: []string{"Lead", "Ally"}, MaxMembers: 4}
 	arena := pvp.RoomSummary{ID: "arena", Name: "Arena", LeaderName: "Duel", MemberNames: []string{"Duel"}, CurrentMembers: 1, MaxMembers: 8, Bet: 10, NeedJoin: "joblv_3_u", Status: pvp.StatusRecruiting}
 	guildBattle := gvg.RoomSummary{ID: "gvg", Name: "Siege", LeaderName: "Guild", MemberNames: []string{"Guild"}, CurrentMembers: 1, MaxMembers: 8, Status: gvg.StatusRecruiting}
-	h, quest := questRouter(t, f, store, lobbies, WithQuestRuns(questRunStub{rooms: []runhost.QuestRoom{run, {Name: "Gone", StageID: "removed"}}}),
-		WithPvP(questPvPStub{rooms: []pvp.RoomSummary{arena}}), WithGvG(questGvGStub{rooms: []gvg.RoomSummary{guildBattle}}))
+	dungeonRun := runhost.QuestRoom{Name: "Cave", StageID: "native-map-1", Round: 1, LeaderName: "Delve", MemberNames: []string{"Delve"}, MaxMembers: 4}
+	challengeRun := runhost.QuestRoom{Name: "Trial", StageID: "0", Round: 1, LeaderName: "Try", MemberNames: []string{"Try"}, MaxMembers: 2}
+	pvpRun := runhost.QuestRoom{Name: "Duel", StageID: "0", Round: 1, LeaderName: "Red", MemberNames: []string{"Red", "Blue"}, MaxMembers: 2, NeedJoin: "joblv_3_u", Bet: 500}
+	gvgRun := runhost.QuestRoom{Name: "War", StageID: "0", Round: 1, LeaderName: "Lord", MemberNames: []string{"Lord", "Foe"}, MaxMembers: 8}
+	names := func(m map[string]string) func(string) string { return func(id string) string { return m[id] } }
+	h, quest := questRouter(t, f, store, lobbies, WithQuestRuns(
+		QuestRunKind{Kind: "normal", Runs: questRunStub{rooms: []runhost.QuestRoom{run, {Name: "Gone", StageID: "removed"}}}, StageName: names(map[string]string{"stage-00": "はじまりの森"})},
+		QuestRunKind{Kind: "dungeon", Runs: questRunStub{rooms: []runhost.QuestRoom{dungeonRun}}, StageName: names(map[string]string{"native-map-1": "洞窟"})},
+		QuestRunKind{Kind: "challenge", Runs: questRunStub{rooms: []runhost.QuestRoom{challengeRun}}, StageName: names(map[string]string{"0": "最弱逆襲"})},
+		QuestRunKind{Kind: "pvp", Runs: questRunStub{rooms: []runhost.QuestRoom{pvpRun}}},
+		QuestRunKind{Kind: "gvg", Runs: questRunStub{rooms: []runhost.QuestRoom{gvgRun}}},
+	), WithPvP(questPvPStub{rooms: []pvp.RoomSummary{arena}}), WithGvG(questGvGStub{rooms: []gvg.RoomSummary{guildBattle}}))
 	store.selection = quest
 	status, obs := navigationGET(t, h.Router())
 	data := decodeSceneData[QuestSceneData](t, obs)
-	wantRuns := []QuestRun{{QuestRoom: run, StageName: "はじまりの森"}, {QuestRoom: runhost.QuestRoom{Name: "Gone", StageID: "removed"}}}
+	wantRuns := []QuestRun{
+		{QuestRoom: run, Kind: "normal", StageName: "はじまりの森"}, {QuestRoom: runhost.QuestRoom{Name: "Gone", StageID: "removed"}, Kind: "normal"},
+		{QuestRoom: dungeonRun, Kind: "dungeon", StageName: "洞窟"}, {QuestRoom: challengeRun, Kind: "challenge", StageName: "最弱逆襲"},
+		{QuestRoom: pvpRun, Kind: "pvp"}, {QuestRoom: gvgRun, Kind: "gvg"},
+	}
 	if status != 200 || !reflect.DeepEqual(data.Runs, wantRuns) || !reflect.DeepEqual(data.Arenas, []pvp.RoomSummary{arena}) || !reflect.DeepEqual(data.GuildBattles, []gvg.RoomSummary{guildBattle}) {
 		t.Fatalf("rooms: %d %+v", status, data)
 	}
@@ -213,7 +229,7 @@ func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	}
 
 	// A failed room source fails the scene instead of omitting its rows.
-	failing, quest := questRouter(t, f, store, lobbies, WithQuestRuns(questRunStub{err: errors.New("runs unavailable")}))
+	failing, quest := questRouter(t, f, store, lobbies, WithQuestRuns(QuestRunKind{Kind: "pvp", Runs: questRunStub{err: errors.New("runs unavailable")}}))
 	store.selection = quest
 	if status, _ := navigationGET(t, failing.Router()); status == 200 {
 		t.Fatal("scene hid a failed run listing")

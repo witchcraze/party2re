@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -230,6 +231,17 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	a, b := f.actors[0].ID, f.actors[1].ID
 	if r.Round != 1 || r.Pool != 2*runBet || r.TargetWins != 1 || r.Actor(a).TeamID != pvp.ColorRed || r.Actor(b).TeamID != pvp.ColorBlue {
 		t.Fatal("handoff", r.Round, r.Pool, r.TargetWins)
+	}
+	// The quest list keeps the room's capacity and per-member bet (quest.cgi:124,126).
+	// Other tests share the runs table, so find this room's row.
+	rooms, err := f.svc.ListQuestRooms(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(rooms, func(q runhost.QuestRoom) bool { return q.RoomID == f.roomID }); i < 0 {
+		t.Fatalf("no quest row in %+v", rooms)
+	} else if row := rooms[i]; row.MaxMembers != 2 || row.Bet != runBet || len(row.MemberNames) != 2 {
+		t.Fatalf("quest row %+v", row)
 	}
 	// The receipt reports the committed round 1, as the owned read does (#2750).
 	if obs, err := f.svc.GetActorRun(ctx, f.actors[0].PlayerID, a); err != nil || entry.Round != 1 || entry.Version != r.Version || obs.Round != entry.Round || obs.Version != entry.Version {

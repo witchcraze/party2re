@@ -18775,7 +18775,7 @@
             "items": {
               "$ref": "#/components/schemas/QuestRun"
             },
-            "description": "In-progress normal runs, newest first; listed on the first page only."
+            "description": "In-progress runs of every kind except sealing rooms, newest first within each kind; listed on the first page only."
           },
           "sealing_rooms": {
             "type": "array",
@@ -18820,7 +18820,7 @@
           "page",
           "dungeon_stages"
         ],
-        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress normal runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one."
+        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one."
       },
       "QuestSelectedSceneData": {
         "type": "object",
@@ -18846,8 +18846,18 @@
       "QuestRun": {
         "type": "object",
         "additionalProperties": false,
-        "description": "An in-progress normal run's public quest-list row. A row allowing spectators admits run_spectate.",
+        "description": "An in-progress run's public quest-list row (quest.cgi:107–126). A row allowing spectators admits run_spectate.",
         "properties": {
+          "kind": {
+            "enum": [
+              "normal",
+              "dungeon",
+              "challenge",
+              "pvp",
+              "gvg"
+            ],
+            "description": "The row's legacy room type: a stage quest, Dungeon, Challenge, PvP (闘技場) or GvG (ギルド戦)."
+          },
           "room_id": {
             "type": "string",
             "description": "run_spectate's room_id: the lobby ID of a lobby-started run, else the run ID."
@@ -18862,7 +18872,8 @@
             "type": "string"
           },
           "stage_name": {
-            "type": "string"
+            "type": "string",
+            "description": "The stage, Dungeon map or Challenge stage name; empty for PvP and GvG."
           },
           "mode": {
             "type": "string"
@@ -18886,6 +18897,10 @@
           "max_members": {
             "type": "integer"
           },
+          "bet": {
+            "type": "integer",
+            "description": "A PvP room's per-member bet in G."
+          },
           "allow_spectators": {
             "type": "boolean",
             "description": "見学可; when false the row shows 見学× (quest.cgi:150–163)."
@@ -18896,6 +18911,7 @@
           }
         },
         "required": [
+          "kind",
           "room_id",
           "name",
           "speed",

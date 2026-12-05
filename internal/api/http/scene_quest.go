@@ -15,7 +15,7 @@ import (
 )
 
 // QuestStageLister supplies the ＠つくる form's stage choices for the actor
-// and the stage names of listed runs.
+// and the stage names of spectated runs.
 type QuestStageLister interface {
 	AvailableStages(corecharacter.Character) []adventure.Stage
 	FindByID(string) (adventure.Stage, error)
@@ -26,14 +26,24 @@ func WithQuestStages(stages QuestStageLister) Option {
 	return func(h *Handler) { h.questStages = stages }
 }
 
-// QuestRunLister lists in-progress normal runs for the quest list.
+// QuestRunLister lists one run kind's in-progress rooms for the quest list.
 type QuestRunLister interface {
 	ListQuestRooms(context.Context) ([]runhost.QuestRoom, error)
 }
 
-// WithQuestRuns connects the quest scene's in-progress normal runs.
-func WithQuestRuns(runs QuestRunLister) Option {
-	return func(h *Handler) { h.questRuns = runs }
+// QuestRunKind is one run kind the quest list shows in progress (quest.cgi:117–126).
+type QuestRunKind struct {
+	// Kind is the rows' kind: normal, dungeon, challenge, pvp or gvg.
+	Kind string
+	Runs QuestRunLister
+	// StageName names a row's stage, Dungeon map or Challenge stage; nil
+	// for PvP and GvG, whose rows name none.
+	StageName func(stageID string) string
+}
+
+// WithQuestRuns connects the quest scene's in-progress runs, listed in kind order.
+func WithQuestRuns(kinds ...QuestRunKind) Option {
+	return func(h *Handler) { h.questRuns = kinds }
 }
 
 type QuestStage struct {
@@ -41,9 +51,10 @@ type QuestStage struct {
 	Name string `json:"name"`
 }
 
-// QuestRun is an in-progress normal run's public row.
+// QuestRun is an in-progress run's public row.
 type QuestRun struct {
 	runhost.QuestRoom
+	Kind      string `json:"kind"`
 	StageName string `json:"stage_name"`
 }
 
@@ -69,7 +80,7 @@ type QuestParty struct {
 }
 
 // QuestSceneData is the quest place (quest.cgi): creatable stages, waiting
-// Party lobbies, in-progress normal runs, sealing rooms and PvP/GvG waiting rooms.
+// Party lobbies, in-progress runs, sealing rooms and PvP/GvG waiting rooms.
 type QuestSceneData struct {
 	Parent          string             `json:"parent"`
 	Stages          []QuestStage       `json:"stages"`
@@ -177,15 +188,15 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 			data.SealingRooms = append(data.SealingRooms, row)
 		}
 	}
-	if h.questRuns != nil {
-		rooms, err := h.questRuns.ListQuestRooms(ctx)
+	for _, k := range h.questRuns {
+		rooms, err := k.Runs.ListQuestRooms(ctx)
 		if err != nil {
 			return err
 		}
 		for _, room := range rooms {
-			run := QuestRun{QuestRoom: room}
-			if st, err := h.questStages.FindByID(room.StageID); err == nil {
-				run.StageName = st.Name
+			run := QuestRun{QuestRoom: room, Kind: k.Kind}
+			if k.StageName != nil {
+				run.StageName = k.StageName(room.StageID)
 			}
 			data.Runs = append(data.Runs, run)
 		}

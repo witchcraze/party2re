@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -296,6 +297,17 @@ func TestRunMatchHandsTheLobbyOffAndSettlesGuildsOnce(t *testing.T) {
 	if r.Round != 1 || r.Pool != 3 || r.TargetWins != 2 || r.Actor(a).TeamID != f.colors[0] || r.Actor(b).TeamID != f.colors[1] ||
 		r.Guilds[f.colors[1]].ID != f.guildIDs[1] || r.Battle.Fields.DoubleTurns || r.Battle.Fields.ExerciseWithoutResponse {
 		t.Fatalf("handoff: %+v", r)
+	}
+	// The quest list keeps the room's capacity (quest.cgi:126–127).
+	// Other tests share the runs table, so find this room's row.
+	rooms, err := f.svc.ListQuestRooms(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(rooms, func(q runhost.QuestRoom) bool { return q.RoomID == f.roomID }); i < 0 {
+		t.Fatalf("no quest row in %+v", rooms)
+	} else if row := rooms[i]; row.MaxMembers != gvg.MaxMembers || len(row.MemberNames) != 2 {
+		t.Fatalf("quest row %+v", row)
 	}
 	if _, err := f.rooms.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatal("lobby room survived the handoff", err)

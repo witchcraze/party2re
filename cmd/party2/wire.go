@@ -329,7 +329,7 @@ func newHTTPHandler(
 		http.WithGuild(soc.guild),
 		http.WithParty(cmbt.party),
 		http.WithQuestStages(cmbt.stages),
-		http.WithQuestRuns(cmbt.normal),
+		http.WithQuestRuns(cmbt.questRunKinds()...),
 		http.WithNormalRuns(cmbt.normal),
 		http.WithRunHosts(cmbt.runHosts()),
 		http.WithSealingRooms(cmbt.boss),
@@ -429,4 +429,35 @@ func (a alchemyRecipeLearnerAdapter) LearnRecipe(ctx context.Context, characterI
 		BaseName:     baseName,
 		MaterialName: materialName,
 	}, nil
+}
+
+// questRunKinds lists the run kinds whose in-progress rooms the quest scene
+// shows, in legacy $type order (quest.cgi:117–126). Sealing rooms list themselves.
+func (c *cmbtServices) questRunKinds() []http.QuestRunKind {
+	return []http.QuestRunKind{
+		{Kind: "normal", Runs: c.normal, StageName: func(id string) string {
+			st, err := c.stages.FindByID(id)
+			if err != nil {
+				return ""
+			}
+			return st.Name
+		}},
+		{Kind: "dungeon", Runs: c.dungeon, StageName: func(id string) string {
+			d, err := c.dungeon.FindDungeon(id)
+			if err != nil {
+				return ""
+			}
+			return d.Name
+		}},
+		{Kind: "challenge", Runs: c.challenge, StageName: func(id string) string {
+			for _, t := range c.challenge.ListTiers() {
+				if t.ID == id {
+					return t.Name
+				}
+			}
+			return ""
+		}},
+		{Kind: "pvp", Runs: c.pvpRuns},
+		{Kind: "gvg", Runs: c.gvgRuns},
+	}
 }

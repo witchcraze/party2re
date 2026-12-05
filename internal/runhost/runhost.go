@@ -97,6 +97,8 @@ type Admission struct {
 	// shown on the public quest list.
 	MaxMembers int    `json:"max_members,omitempty"`
 	NeedJoin   string `json:"need_join,omitempty"`
+	// Bet is a PvP room's per-member stake (legacy $bet), shown on the quest list.
+	Bet int `json:"bet,omitempty"`
 	// AllowSpectators and PasswordHash are the room's legacy $is_visit and
 	// $p_pass, frozen so spectating outlives the lobby. Password is a solo
 	// start's input, which Enroll replaces with its PasswordHash.
