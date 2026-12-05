@@ -190,10 +190,6 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				if effects, err = s.cfg.Room.Act(ctx, run, cmd); err != nil {
 					return err
 				}
-				// Act may update locked characters (Hero Count); the action tail must not save a stale copy.
-				if requester, err = s.cfg.Characters.FindByID(ctx, cmd.ActorID); err != nil {
-					return err
-				}
 				request.UnsealDemonKing = effects.UnsealDemonKing
 				tail = true
 			}
@@ -223,11 +219,6 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				}
 				request.RecipientRewards[cmd.ActorID] = Reward(due)
 			}
-			if tail {
-				if err := s.tailLevel(ctx, r, requester, request.RecipientRewards[cmd.ActorID].Experience, s.cfg.Room.Conditional(run)); err != nil {
-					return err
-				}
-			}
 			request.BattleResult.ConsumedItems = effects.Consumed
 			// Consume concrete owned instances in this transaction, never at exit again.
 			for id, entries := range effects.Consumed {
@@ -251,6 +242,16 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				*box = boxes[0]
 				if drops := response.InventoryDrops[cmd.ActorID]; len(drops) > 0 {
 					r.Actor(cmd.ActorID).SetHeldTool(drops[0].DefinitionID)
+				}
+			}
+			if tail {
+				if updated, ok := response.UpdatedCharacters[cmd.ActorID]; ok {
+					requester = updated
+				} else if requester, err = s.cfg.Characters.FindByID(ctx, cmd.ActorID); err != nil {
+					return err
+				}
+				if err := s.tailLevel(ctx, r, requester); err != nil {
+					return err
 				}
 			}
 			if effects.Settled != nil {

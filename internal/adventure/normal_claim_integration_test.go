@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/id"
@@ -260,4 +261,138 @@ func TestNormalRunTreasureCombatInspectionClaimAndReload(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNormalRunStage25EXChestOrbAppliesBeforeTailLevel(t *testing.T) {
+	setup := func(t *testing.T, exp, pendingEXP, inspected int, heldTool string) (*normalFixture, string, corecharacter.Character) {
+		t.Helper()
+		f := newNormalFixture(t, 1)
+		f.rng.floatVal = 0.99
+		c := f.actors[0]
+		c.Level, c.Experience, c.JobID = 10, exp, "job-01"
+		c.Stats = corecharacter.Stats{MaxHP: 100, HP: 100, MaxMP: 20, MP: 20, Attack: 20, Defense: 20, Agility: 20}
+		if err := f.chars.Update(t.Context(), c); err != nil {
+			t.Fatal(err)
+		}
+		if heldTool != "" {
+			inst, err := item.NewInstance(heldTool, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := f.invs.Save(t.Context(), coreinventory.Inventory{CharacterID: c.ID, Items: []item.Instance{inst}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		runID := f.enter(t, adventure.CrawlModeNormal).Command.RunID
+		stage, err := f.cfg.Stages.FindByID("stage-25")
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.stage(t, runID, func(r *adventure.NormalRun) {
+			r.Stage, r.Round, r.EXUnlocked = stage, adventure.EXTreasureFloor, true
+			r.Battle.SpecialBossField = false
+			r.Boxes = []runhost.TreasureBox{{ID: "ex-orb", Name: "普通の宝箱A", ItemID: "item-152"}}
+			p := r.Recipients[c.ID]
+			p.Inspected = inspected
+			p.Pending.EXP = pendingEXP
+			r.Recipients[c.ID] = p
+			a := r.Actor(c.ID)
+			a.Jobs.JobID = "job-01"
+			a.MaxHP, a.HP = 100, 100
+			if heldTool != "" {
+				a.SetHeldTool(heldTool)
+			}
+		})
+		return f, runID, c
+	}
+
+	t.Run("hand delivery rolls back on late failure and applies +8 max HP once", func(t *testing.T) {
+		f, runID, c := setup(t, 1000, 0, 0, "")
+		beforeRun := readStockRoom(t, f, runID)
+		cmd := actorCommand(f, beforeRun, 0, "orb-claim", "chest", "ex-orb")
+		f.clock.add(3 * time.Second)
+
+		f.store.failWrite.Store(true)
+		if _, err := f.svc.Command(t.Context(), cmd); err == nil {
+			t.Fatal("late receipt failure committed chest growth")
+		}
+		f.store.failWrite.Store(false)
+
+		if got, err := f.chars.FindByID(t.Context(), c.ID); err != nil || got.Level != 10 || got.Experience != 1000 || got.Stats.MaxHP != 100 {
+			t.Fatalf("failed claim mutated SQL character: %+v err=%v", got, err)
+		}
+		if got := heldItems(t, f, 0); len(got) != 0 {
+			t.Fatalf("failed claim leaked inventory: %+v", got)
+		}
+		if dep, err := f.depots.FindByCharacterID(t.Context(), c.ID); err != nil || len(dep.Items) != 0 {
+			t.Fatalf("failed claim leaked depot: %+v err=%v", dep, err)
+		}
+		if after := readStockRoom(t, f, runID); !reflect.DeepEqual(after, beforeRun) {
+			t.Fatalf("failed claim mutated run: %+v", after)
+		}
+
+		receipt, err := f.svc.Command(t.Context(), cmd)
+		if err != nil || receipt.Box == nil || receipt.Box.DeliveredTo != "inventory" {
+			t.Fatalf("chest claim failed: %+v err=%v", receipt, err)
+		}
+		got, err := f.chars.FindByID(t.Context(), c.ID)
+		if err != nil || got.Level != 11 || got.Experience != 1000 || got.Stats.MaxHP != 108 {
+			t.Fatalf("SQL character = level:%d exp:%d maxHP:%d err=%v, want level:11 exp:1000 maxHP:108", got.Level, got.Experience, got.Stats.MaxHP, err)
+		}
+		actor := readStockRoom(t, f, runID).Actor(c.ID)
+		if actor.HeldToolID == nil || *actor.HeldToolID != "item-152" || actor.Gear.AccessoryID != "item-152" || actor.MaxHP != 108 {
+			t.Fatalf("saved actor = %+v, want held item-152 and maxHP 108", actor)
+		}
+
+		f.restart(t)
+		draws := f.rng.calls.Load()
+		replay, err := f.svc.Command(t.Context(), cmd)
+		if err != nil || !reflect.DeepEqual(replay, receipt) || f.rng.calls.Load() != draws {
+			t.Fatalf("replay = %+v (calls=%d->%d) err=%v", replay, draws, f.rng.calls.Load(), err)
+		}
+		if again, err := f.chars.FindByID(t.Context(), c.ID); err != nil || again.Level != 11 || again.Stats.MaxHP != 108 {
+			t.Fatalf("replay changed SQL character: %+v err=%v", again, err)
+		}
+		if inv := heldItems(t, f, 0); len(inv) != 1 || inv[0].DefinitionID != "item-152" || inv[0].Quantity != 1 {
+			t.Fatalf("replay duplicated inventory: %+v", inv)
+		}
+	})
+
+	t.Run("depot delivery gives no orb bonus and counts pending EXP once for one level", func(t *testing.T) {
+		f, runID, c := setup(t, 990, 1000, 0, "item-001")
+		receipt := f.send(t, runID, 0, "chest", "ex-orb")
+		if receipt.Box == nil || receipt.Box.DeliveredTo != "depot" {
+			t.Fatalf("box delivery = %+v, want depot", receipt.Box)
+		}
+		got, err := f.chars.FindByID(t.Context(), c.ID)
+		if err != nil || got.Level != 11 || got.Experience != 1990 || got.Stats.MaxHP != 107 {
+			t.Fatalf("SQL character = level:%d exp:%d maxHP:%d err=%v, want level:11 exp:1990 maxHP:107", got.Level, got.Experience, got.Stats.MaxHP, err)
+		}
+		actor := readStockRoom(t, f, runID).Actor(c.ID)
+		if actor.HeldToolID == nil || *actor.HeldToolID != "item-001" || actor.MaxHP != 107 {
+			t.Fatalf("saved actor = %+v, want held item-001 and maxHP 107", actor)
+		}
+		if dep, err := f.depots.FindByCharacterID(t.Context(), c.ID); err != nil || len(dep.Items) != 1 || dep.Items[0].DefinitionID != "item-152" {
+			t.Fatalf("depot = %+v err=%v", dep, err)
+		}
+	})
+
+	t.Run("pocket replacement delivers orb to hand and applies +8 max HP once", func(t *testing.T) {
+		f, runID, c := setup(t, 990, 1000, 1, runhost.ItemTreasurePocket)
+		receipt := f.send(t, runID, 0, "chest", "ex-orb")
+		if receipt.Box == nil || receipt.Box.DeliveredTo != "inventory" {
+			t.Fatalf("box delivery = %+v, want inventory", receipt.Box)
+		}
+		got, err := f.chars.FindByID(t.Context(), c.ID)
+		if err != nil || got.Level != 11 || got.Experience != 1990 || got.Stats.MaxHP != 108 {
+			t.Fatalf("SQL character = level:%d exp:%d maxHP:%d err=%v, want level:11 exp:1990 maxHP:108", got.Level, got.Experience, got.Stats.MaxHP, err)
+		}
+		actor := readStockRoom(t, f, runID).Actor(c.ID)
+		if actor.HeldToolID == nil || *actor.HeldToolID != "item-152" || actor.MaxHP != 108 {
+			t.Fatalf("saved actor = %+v, want held item-152 and maxHP 108", actor)
+		}
+		if inv := heldItems(t, f, 0); len(inv) != 1 || inv[0].DefinitionID != "item-152" || inv[0].Quantity != 1 {
+			t.Fatalf("inventory = %+v, want only item-152", inv)
+		}
+	})
 }

@@ -28,11 +28,14 @@ type normalClock struct{ nanos atomic.Int64 }
 func (c *normalClock) Now() time.Time      { return time.Unix(0, c.nanos.Load()).UTC() }
 func (c *normalClock) add(d time.Duration) { c.nanos.Add(int64(d)) }
 
-type normalRNG struct{ calls atomic.Int64 }
+type normalRNG struct {
+	calls    atomic.Int64
+	floatVal float64
+}
 
 func (r *normalRNG) Intn(int) int     { r.calls.Add(1); return 0 }
 func (r *normalRNG) IntN(n int) int   { return r.Intn(n) }
-func (r *normalRNG) Float64() float64 { r.calls.Add(1); return 0 }
+func (r *normalRNG) Float64() float64 { r.calls.Add(1); return r.floatVal }
 
 type normalPenalty struct {
 	fail     atomic.Bool
