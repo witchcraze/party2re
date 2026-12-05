@@ -45,12 +45,18 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// ＠とうぎじょう and ＠さんか from the quest list, then ＠ぱーてぃー in the lobby.
+	created := a.offered(leaderToken, leader, a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest"), "pvp_create", map[string]any{"name": "arena", "bet": 100, "max_members": 2, "target_wins": 2}, http.StatusOK)
 	var room pvp.RoomDetail
-	a.call(leaderToken, http.MethodPost, "/characters/"+leader+"/pvp/rooms", `{"name":"arena","bet":100,"max_members":2,"target_wins":2}`, http.StatusCreated, &room)
+	if err := json.Unmarshal(created.Result, &room); err != nil {
+		t.Fatal(err)
+	}
 	roomID := room.Room.ID
-	a.call(rivalToken, http.MethodPost, "/characters/"+rival+"/pvp/rooms/"+roomID+"/join", `{}`, http.StatusOK, nil)
-	a.call(leaderToken, http.MethodPost, "/characters/"+leader+"/pvp/rooms/"+roomID+"/team", `{"team_color":"`+pvp.ColorRed+`"}`, http.StatusOK, nil)
-	a.call(rivalToken, http.MethodPost, "/characters/"+rival+"/pvp/rooms/"+roomID+"/team", `{"team_color":"`+pvp.ColorBlue+`"}`, http.StatusOK, nil)
+	a.offered(rivalToken, rival, a.enter(rivalToken, rival, a.context(rivalToken, rival), "quest"), "pvp_join", map[string]any{"room_id": roomID}, http.StatusOK)
+	a.elapseActionWait(leader)
+	a.elapseActionWait(rival)
+	a.offered(leaderToken, leader, a.context(leaderToken, leader), "pvp_team", map[string]any{"room_id": roomID, "team_color": pvp.ColorRed}, http.StatusOK)
+	a.offered(rivalToken, rival, a.context(rivalToken, rival), "pvp_team", map[string]any{"room_id": roomID, "team_color": pvp.ColorBlue}, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(rival)
 

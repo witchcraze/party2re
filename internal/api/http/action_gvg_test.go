@@ -179,3 +179,28 @@ func TestGvGRunRejectionTexts(t *testing.T) {
 		}
 	}
 }
+
+// Create and join rejections carry check_create_quest, add_member and
+// _check_guild_battle's texts (quest.cgi:474–566,928–1101).
+func TestGvGEntryRejectionTexts(t *testing.T) {
+	for _, tc := range []struct {
+		err           error
+		status        int
+		code, message string
+	}{
+		{gvg.ErrRoomNotFound, 404, "GVG_ROOM_NOT_FOUND", "参加しようとしたクエストは、解散してしまったようです"},
+		{gvg.ErrInvalidPassword, 403, "GVG_PASSWORD_MISMATCH", "参加するための合言葉が違います"},
+		{gvg.ErrMatchAlreadyStarted, 409, "GVG_NOT_RECRUITING", "クエスト途中から参加することはできません"},
+		{gvg.ErrRoomFull, 409, "GVG_ROOM_FULL", "定員がいっぱいで参加することができません"},
+		{gvg.ErrGuildMemberLimitExceeded, 409, "GVG_GUILD_LIMIT", "同じギルドメンバー５人以上は参加することができません"},
+		{gvg.ErrActorNotInGuild, 422, "GVG_NOT_IN_GUILD", "ギルドに参加していません"},
+		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "仲良しギルドはギルド戦をすることはできません"},
+		{gvg.ErrInvalidStage, 422, "GVG_INVALID_STAGE", "対戦場所が異常です"},
+		{gvg.ErrInvalidTargetWins, 422, "GVG_INVALID_TARGET_WINS", "対戦回数が異常です"},
+		{gvg.ErrInvalidSpeed, 400, "INVALID_ACTION_PARAMS", "Invalid action parameters."},
+	} {
+		if status, detail := gvgEntryRejection(tc.err); status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
+			t.Errorf("%v: %d %+v", tc.err, status, detail)
+		}
+	}
+}

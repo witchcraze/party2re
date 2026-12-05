@@ -198,6 +198,9 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	if req.TargetWins < MinTargetWins || req.TargetWins > MaxTargetWins {
 		return RoomDetail{}, ErrInvalidTargetWins
 	}
+	if !validation.ValidMatchStage(req.Stage, char.JobLevel) {
+		return RoomDetail{}, ErrInvalidStage
+	}
 	req.Speed = cmp.Or(req.Speed, DefaultSpeed)
 	if req.Speed != 3 && req.Speed != 18 && req.Speed != 25 {
 		return RoomDetail{}, ErrInvalidSpeed // quest.cgi:551

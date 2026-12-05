@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/placelog"
 )
@@ -106,6 +107,84 @@ func gvgLeaveRejection(err error) (int, ErrorDetail) {
 		return http.StatusNotFound, ErrorDetail{Code: "GVG_ROOM_NOT_FOUND", Message: "GvG room not found."}
 	case errors.Is(err, gvg.ErrCharacterNotInRoom):
 		return http.StatusForbidden, ErrorDetail{Code: "GVG_NOT_IN_ROOM", Message: "Character is not in this GvG room."}
+	default:
+		return 0, ErrorDetail{}
+	}
+}
+
+// ＠ギルドバトル form fields (quest.cgi:451–467).
+type gvgCreateParams struct {
+	Name       string `json:"name"`
+	Password   string `json:"password"`
+	Speed      int    `json:"speed"`
+	Stage      int    `json:"stage"`
+	MaxMembers int    `json:"max_members"`
+	TargetWins int    `json:"target_wins"`
+	NeedJoin   string `json:"need_join"`
+}
+
+type gvgJoinParams struct {
+	RoomID   string `json:"room_id"`
+	Password string `json:"password"`
+}
+
+func gvgCreateCommand(service GvGService) Option {
+	if service == nil {
+		return withActionCommand[gvgCreateParams]("gvg_create", nil, nil)
+	}
+	return withActionCommand("gvg_create", func(ctx context.Context, actor string, p gvgCreateParams) (any, error) {
+		return service.CreateRoom(ctx, actor, gvg.CreateRoomRequest{
+			Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, NeedJoin: p.NeedJoin,
+		})
+	}, gvgEntryRejection)
+}
+
+func gvgJoinCommand(service GvGService) Option {
+	if service == nil {
+		return withActionCommand[gvgJoinParams]("gvg_join", nil, nil)
+	}
+	return withActionCommand("gvg_join", func(ctx context.Context, actor string, p gvgJoinParams) (any, error) {
+		return service.JoinRoom(ctx, actor, p.RoomID, p.Password)
+	}, gvgEntryRejection)
+}
+
+// gvgEntryRejection words create and join rejections as check_create_quest,
+// add_member and _check_guild_battle do (quest.cgi:474–566,928–1101).
+func gvgEntryRejection(err error) (int, ErrorDetail) {
+	unprocessable := func(code, message string) (int, ErrorDetail) {
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: code, Message: message}
+	}
+	switch {
+	case errors.Is(err, gvg.ErrRoomNotFound):
+		return http.StatusNotFound, ErrorDetail{Code: "GVG_ROOM_NOT_FOUND", Message: "参加しようとしたクエストは、解散してしまったようです"}
+	case errors.Is(err, gvg.ErrInvalidPassword):
+		return http.StatusForbidden, ErrorDetail{Code: "GVG_PASSWORD_MISMATCH", Message: "参加するための合言葉が違います"}
+	case errors.Is(err, gvg.ErrRoomNotRecruiting), errors.Is(err, gvg.ErrMatchAlreadyStarted):
+		return http.StatusConflict, ErrorDetail{Code: "GVG_NOT_RECRUITING", Message: "クエスト途中から参加することはできません"}
+	case errors.Is(err, gvg.ErrRoomFull):
+		return http.StatusConflict, ErrorDetail{Code: "GVG_ROOM_FULL", Message: "定員がいっぱいで参加することができません"}
+	case errors.Is(err, gvg.ErrAlreadyInRoom):
+		return http.StatusConflict, ErrorDetail{Code: "GVG_ACTOR_BUSY", Message: "Character is already in a room or another activity."}
+	case errors.Is(err, gvg.ErrGuildMemberLimitExceeded):
+		return http.StatusConflict, ErrorDetail{Code: "GVG_GUILD_LIMIT", Message: gvg.ErrGuildMemberLimitExceeded.Error()}
+	case errors.Is(err, gvg.ErrActorNotInGuild):
+		return unprocessable("GVG_NOT_IN_GUILD", "ギルドに参加していません")
+	case errors.Is(err, gvg.ErrFriendlyGuildCannotBattle):
+		return unprocessable("GVG_FRIENDLY_GUILD", gvg.ErrFriendlyGuildCannotBattle.Error())
+	case errors.Is(err, gvg.ErrCharacterUnconscious):
+		return unprocessable("GVG_UNCONSCIOUS", "HPを回復してください")
+	case errors.Is(err, gvg.ErrCharacterExhausted):
+		return unprocessable("GVG_EXHAUSTED", "疲労がたまっています")
+	case errors.Is(err, gvg.ErrNeedJoinNotMet):
+		return unprocessable("GVG_JOIN_CONDITION", "参加条件を満たしていません")
+	case errors.Is(err, gvg.ErrInvalidMaxMembers):
+		return unprocessable("GVG_INVALID_MEMBERS", "参加人数が異常です")
+	case errors.Is(err, gvg.ErrInvalidTargetWins):
+		return unprocessable("GVG_INVALID_TARGET_WINS", "対戦回数が異常です")
+	case errors.Is(err, gvg.ErrInvalidStage):
+		return unprocessable("GVG_INVALID_STAGE", "対戦場所が異常です")
+	case errors.Is(err, gvg.ErrInvalidSpeed), errors.Is(err, gvg.ErrInvalidRoomName), errors.Is(err, coreplayer.ErrPasswordTooLong):
+		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	default:
 		return 0, ErrorDetail{}
 	}

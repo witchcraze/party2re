@@ -223,6 +223,9 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 	if targetWins < MinTargetWins || targetWins > MaxTargetWins {
 		return RoomDetail{}, ErrInvalidTargetWins
 	}
+	if !validation.ValidMatchStage(req.Stage, char.JobLevel) {
+		return RoomDetail{}, ErrInvalidStage
+	}
 
 	speed := cmp.Or(req.Speed, DefaultSpeed)
 	if speed != 3 && speed != 18 && speed != 25 {

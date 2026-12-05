@@ -32,7 +32,7 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		schema string
 		value  any
 	}{
-		"list": {"QuestSceneData", gamehttp.QuestSceneData{Parent: "town", Stages: []gamehttp.QuestStage{}, ChallengeStages: []gamehttp.QuestStage{{ID: "1", Name: "S"}}, DungeonStages: []gamehttp.QuestStage{},
+		"list": {"QuestSceneData", gamehttp.QuestSceneData{Parent: "town", Stages: []gamehttp.QuestStage{}, ChallengeStages: []gamehttp.QuestStage{{ID: "1", Name: "S"}}, DungeonStages: []gamehttp.QuestStage{}, MatchStages: []gamehttp.QuestMatchStage{{Stage: 0, Name: "S"}},
 			Parties: []gamehttp.QuestParty{{PartySummary: row, SelectParams: subject}, {PartySummary: challenge, SelectParams: subject}},
 			Runs:    []gamehttp.QuestRun{}, SealingRooms: []gamehttp.QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: gamehttp.ScenePage{Mode: "offset", Limit: 20}}},
 		"selected": {"QuestSelectedSceneData", gamehttp.QuestSelectedSceneData{Parent: "town", Party: challenge, JoinParams: gamehttp.QuestPartyParams{PartyID: "p"}}},

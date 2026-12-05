@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -132,6 +133,120 @@ func pvpKickRejection(err error) (int, ErrorDetail) {
 		return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_INACTIVE", Message: "PvP room expired due to inactivity."}
 	case errors.Is(err, pvp.ErrTransitionConflict):
 		return http.StatusConflict, ErrorDetail{Code: "PVP_TRANSITION_CONFLICT", Message: "PvP room changed; refresh before retrying."}
+	default:
+		return 0, ErrorDetail{}
+	}
+}
+
+// ＠とうぎじょう form fields (quest.cgi:432–448).
+type pvpCreateParams struct {
+	Name       string `json:"name"`
+	Password   string `json:"password"`
+	Speed      int    `json:"speed"`
+	Stage      int    `json:"stage"`
+	MaxMembers int    `json:"max_members"`
+	TargetWins int    `json:"target_wins"`
+	Bet        int    `json:"bet"`
+	NeedJoin   string `json:"need_join"`
+}
+
+type pvpJoinParams struct {
+	RoomID   string `json:"room_id"`
+	Password string `json:"password"`
+}
+
+type pvpTeamParams struct {
+	RoomID    string `json:"room_id"`
+	TeamColor string `json:"team_color"`
+}
+
+func pvpCreateCommand(service PvPService) Option {
+	if service == nil {
+		return withActionCommand[pvpCreateParams]("pvp_create", nil, nil)
+	}
+	return withActionCommand("pvp_create", func(ctx context.Context, actor string, p pvpCreateParams) (any, error) {
+		return service.CreateRoom(ctx, actor, pvp.CreateRoomRequest{
+			Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, Bet: p.Bet, NeedJoin: p.NeedJoin,
+		})
+	}, func(err error) (int, ErrorDetail) {
+		// Creation words the funds check without a room name (quest.cgi:488).
+		if errors.Is(err, pvp.ErrInsufficientBetFunds) {
+			return http.StatusUnprocessableEntity, ErrorDetail{Code: "PVP_INSUFFICIENT_BET", Message: "賭け金が足りません"}
+		}
+		return pvpEntryRejection(err)
+	})
+}
+
+func pvpJoinCommand(service PvPService) Option {
+	if service == nil {
+		return withActionCommand[pvpJoinParams]("pvp_join", nil, nil)
+	}
+	return withActionCommand("pvp_join", func(ctx context.Context, actor string, p pvpJoinParams) (any, error) {
+		return service.JoinRoom(ctx, actor, p.RoomID, p.Password)
+	}, pvpEntryRejection)
+}
+
+func pvpTeamCommand(service PvPService) Option {
+	if service == nil {
+		return withActionCommand[pvpTeamParams]("pvp_team", nil, nil)
+	}
+	return withActionCommand("pvp_team", func(ctx context.Context, actor string, p pvpTeamParams) (any, error) {
+		return service.SelectTeam(ctx, actor, p.RoomID, p.TeamColor)
+	}, func(err error) (int, ErrorDetail) {
+		switch {
+		case errors.Is(err, pvp.ErrInvalidTeamColor):
+			return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
+		case errors.Is(err, pvp.ErrMatchAlreadyStarted):
+			// vs_player.cgi:52
+			return http.StatusUnprocessableEntity, ErrorDetail{Code: "PVP_MATCH_ALREADY_STARTED", Message: "戦闘の途中で変更することはできません"}
+		case errors.Is(err, pvp.ErrRoomInactive):
+			return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_INACTIVE", Message: "PvP room expired due to inactivity."}
+		}
+		return pvpLeaveRejection(err)
+	})
+}
+
+// pvpEntryRejection words create and join rejections as check_create_quest
+// and add_member do (quest.cgi:474–566,928–1015).
+func pvpEntryRejection(err error) (int, ErrorDetail) {
+	unprocessable := func(code, message string) (int, ErrorDetail) {
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: code, Message: message}
+	}
+	switch {
+	case errors.Is(err, pvp.ErrRoomNotFound):
+		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "参加しようとしたクエストは、解散してしまったようです"}
+	case errors.Is(err, pvp.ErrInvalidPassword):
+		return http.StatusForbidden, ErrorDetail{Code: "PVP_PASSWORD_MISMATCH", Message: "参加するための合言葉が違います"}
+	case errors.Is(err, pvp.ErrRoomNotRecruiting), errors.Is(err, pvp.ErrMatchAlreadyStarted):
+		return http.StatusConflict, ErrorDetail{Code: "PVP_NOT_RECRUITING", Message: "クエスト途中から参加することはできません"}
+	case errors.Is(err, pvp.ErrRoomFull):
+		return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_FULL", Message: "定員がいっぱいで参加することができません"}
+	case errors.Is(err, pvp.ErrRoomInactive):
+		return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_INACTIVE", Message: "PvP room expired due to inactivity."}
+	case errors.Is(err, pvp.ErrAlreadyInRoom):
+		return http.StatusConflict, ErrorDetail{Code: "PVP_ACTOR_BUSY", Message: "Character is already in a room or another activity."}
+	case errors.Is(err, pvp.ErrTransitionConflict):
+		return http.StatusConflict, ErrorDetail{Code: "PVP_TRANSITION_CONFLICT", Message: "PvP room changed; refresh before retrying."}
+	case errors.Is(err, pvp.ErrInsufficientBetFunds):
+		return unprocessable("PVP_INSUFFICIENT_BET", "参加するための賭け金が足りません")
+	case errors.Is(err, pvp.ErrCharacterUnconscious):
+		return unprocessable("PVP_UNCONSCIOUS", "HPを回復してください")
+	case errors.Is(err, pvp.ErrCharacterExhausted):
+		return unprocessable("PVP_EXHAUSTED", "疲労がたまっています")
+	case errors.Is(err, pvp.ErrCharacterSleeping):
+		return unprocessable("PVP_ACTOR_SLEEPING", "Character is sleeping.")
+	case errors.Is(err, pvp.ErrNeedJoinNotMet):
+		return unprocessable("PVP_JOIN_CONDITION", "参加条件を満たしていません")
+	case errors.Is(err, pvp.ErrInvalidBet):
+		return unprocessable("PVP_INVALID_BET", "賭け金は最低でも "+strconv.Itoa(pvp.MinBet)+" G必要です")
+	case errors.Is(err, pvp.ErrInvalidMaxMembers):
+		return unprocessable("PVP_INVALID_MEMBERS", "参加人数が異常です")
+	case errors.Is(err, pvp.ErrInvalidTargetWins):
+		return unprocessable("PVP_INVALID_TARGET_WINS", "対戦回数が異常です")
+	case errors.Is(err, pvp.ErrInvalidStage):
+		return unprocessable("PVP_INVALID_STAGE", "対戦場所が異常です")
+	case errors.Is(err, pvp.ErrInvalidSpeed), errors.Is(err, pvp.ErrInvalidRoomName), errors.Is(err, coreplayer.ErrPasswordTooLong):
+		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	default:
 		return 0, ErrorDetail{}
 	}

@@ -13,8 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/gvg"
-	"github.com/witchcraze/party2re/internal/pvp"
 )
 
 func TestPlayerDeletion_RejectsInvalidJSON_ZeroDomainMutations(t *testing.T) {
@@ -251,64 +249,6 @@ func TestOptionalJSONEndpoints_RejectsInvalidJSON_ZeroDomainMutations(t *testing
 			wantStatus:  http.StatusBadRequest,
 		},
 	}
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/join", func(t *testing.T) {
-		for _, tc := range invalidCases {
-			t.Run(tc.name, func(t *testing.T) {
-				var calls int32
-				pvpSvc := &stubColosseumPvPService{
-					joinRoomFn: func(_ context.Context, _, _, _ string) (pvp.RoomDetail, error) {
-						atomic.AddInt32(&calls, 1)
-						return pvp.RoomDetail{}, nil
-					},
-				}
-				router := setupAuthenticatedHandler(t, apihttp.WithPvP(pvpSvc))
-
-				req := httptest.NewRequest(http.MethodPost, "/characters/c1/pvp/rooms/r1/join", strings.NewReader(tc.body))
-				req.Header.Set("Authorization", "Bearer valid-session")
-				req.Header.Set("Content-Type", tc.contentType)
-
-				rec := httptest.NewRecorder()
-				router.ServeHTTP(rec, req)
-
-				if rec.Code != tc.wantStatus {
-					t.Errorf("status = %d, want %d", rec.Code, tc.wantStatus)
-				}
-				if got := atomic.LoadInt32(&calls); got != 0 {
-					t.Errorf("expected 0 domain calls on rejected input, got %d", got)
-				}
-			})
-		}
-	})
-
-	t.Run("POST /characters/{id}/gvg/rooms/{room_id}/join", func(t *testing.T) {
-		for _, tc := range invalidCases {
-			t.Run(tc.name, func(t *testing.T) {
-				var calls int32
-				gvgSvc := &stubGvGService{
-					joinRoomFn: func(_ context.Context, _, _, _ string) (gvg.RoomDetail, error) {
-						atomic.AddInt32(&calls, 1)
-						return gvg.RoomDetail{}, nil
-					},
-				}
-				router := setupAuthenticatedHandler(t, apihttp.WithGvG(gvgSvc))
-
-				req := httptest.NewRequest(http.MethodPost, "/characters/c1/gvg/rooms/r1/join", strings.NewReader(tc.body))
-				req.Header.Set("Authorization", "Bearer valid-session")
-				req.Header.Set("Content-Type", tc.contentType)
-
-				rec := httptest.NewRecorder()
-				router.ServeHTTP(rec, req)
-
-				if rec.Code != tc.wantStatus {
-					t.Errorf("status = %d, want %d", rec.Code, tc.wantStatus)
-				}
-				if got := atomic.LoadInt32(&calls); got != 0 {
-					t.Errorf("expected 0 domain calls on rejected input, got %d", got)
-				}
-			})
-		}
-	})
 
 	t.Run("POST /contest/settle", func(t *testing.T) {
 		for _, tc := range invalidCases {

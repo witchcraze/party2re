@@ -2,12 +2,9 @@ package http_test
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
-	"time"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -15,41 +12,12 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 )
 
+// stubColosseumPvPService serves the PvP room reads; commands are Gateway tests.
 type stubColosseumPvPService struct {
-	createRoomFn func(ctx context.Context, leaderID string, req pvp.CreateRoomRequest) (pvp.RoomDetail, error)
-	getRoomFn    func(ctx context.Context, roomID string) (pvp.RoomDetail, error)
-	listRoomsFn  func(ctx context.Context) ([]pvp.RoomSummary, error)
-	joinRoomFn   func(ctx context.Context, characterID string, roomID string, password string) (pvp.RoomDetail, error)
-	kickMemberFn func(ctx context.Context, roomID string, leaderID string, targetID string) (pvp.KickResult, error)
-	selectTeamFn func(ctx context.Context, characterID string, roomID string, teamColor string) (pvp.RoomDetail, error)
-}
-
-func (s *stubColosseumPvPService) CreateRoom(ctx context.Context, leaderID string, req pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
-	if s.createRoomFn != nil {
-		return s.createRoomFn(ctx, leaderID, req)
-	}
-	return pvp.RoomDetail{
-		Room: pvp.ColosseumRoom{
-			ID:                "room-1",
-			Name:              req.Name,
-			LeaderCharacterID: leaderID,
-			LeaderName:        "Hero",
-			Bet:               req.Bet,
-			MaxMembers:        req.MaxMembers,
-			TargetWins:        req.TargetWins,
-			Status:            pvp.StatusRecruiting,
-			CreatedAt:         time.Now(),
-		},
-		Members: []pvp.RoomMember{
-			{RoomID: "room-1", CharacterID: leaderID, CharacterName: "Hero", IsLeader: true},
-		},
-	}, nil
+	apihttp.PvPService
 }
 
 func (s *stubColosseumPvPService) GetRoom(ctx context.Context, roomID string) (pvp.RoomDetail, error) {
-	if s.getRoomFn != nil {
-		return s.getRoomFn(ctx, roomID)
-	}
 	if roomID != "room-1" {
 		return pvp.RoomDetail{}, pvp.ErrRoomNotFound
 	}
@@ -65,9 +33,6 @@ func (s *stubColosseumPvPService) GetRoom(ctx context.Context, roomID string) (p
 }
 
 func (s *stubColosseumPvPService) ListRooms(ctx context.Context) ([]pvp.RoomSummary, error) {
-	if s.listRoomsFn != nil {
-		return s.listRoomsFn(ctx)
-	}
 	return []pvp.RoomSummary{
 		{
 			ID:                "room-1",
@@ -79,54 +44,6 @@ func (s *stubColosseumPvPService) ListRooms(ctx context.Context) ([]pvp.RoomSumm
 			MaxMembers:        4,
 			Bet:               100,
 			Status:            pvp.StatusRecruiting,
-		},
-	}, nil
-}
-
-func (s *stubColosseumPvPService) JoinRoom(ctx context.Context, characterID string, roomID string, password string) (pvp.RoomDetail, error) {
-	if s.joinRoomFn != nil {
-		return s.joinRoomFn(ctx, characterID, roomID, password)
-	}
-	if roomID != "room-1" {
-		return pvp.RoomDetail{}, pvp.ErrRoomNotFound
-	}
-	return pvp.RoomDetail{
-		Room: pvp.ColosseumRoom{ID: roomID, Status: pvp.StatusRecruiting},
-		Members: []pvp.RoomMember{
-			{RoomID: roomID, CharacterID: "c1", IsLeader: true},
-			{RoomID: roomID, CharacterID: characterID, IsLeader: false},
-		},
-	}, nil
-}
-
-func (s *stubColosseumPvPService) LeaveRoom(ctx context.Context, characterID string, roomID string) (pvp.LeaveResult, error) {
-	if roomID != "room-1" {
-		return pvp.LeaveResult{}, pvp.ErrRoomNotFound
-	}
-	return pvp.LeaveResult{}, nil
-}
-
-func (s *stubColosseumPvPService) KickMember(ctx context.Context, roomID string, leaderID string, targetID string) (pvp.KickResult, error) {
-	if s.kickMemberFn != nil {
-		return s.kickMemberFn(ctx, roomID, leaderID, targetID)
-	}
-	if roomID != "room-1" {
-		return pvp.KickResult{}, pvp.ErrRoomNotFound
-	}
-	return pvp.KickResult{RoomName: "Room", LeaderName: "Leader"}, nil
-}
-
-func (s *stubColosseumPvPService) SelectTeam(ctx context.Context, characterID string, roomID string, teamColor string) (pvp.RoomDetail, error) {
-	if s.selectTeamFn != nil {
-		return s.selectTeamFn(ctx, characterID, roomID, teamColor)
-	}
-	if !pvp.IsValidTeamColor(teamColor) {
-		return pvp.RoomDetail{}, pvp.ErrInvalidTeamColor
-	}
-	return pvp.RoomDetail{
-		Room: pvp.ColosseumRoom{ID: roomID, Status: pvp.StatusRecruiting},
-		Members: []pvp.RoomMember{
-			{RoomID: roomID, CharacterID: characterID, TeamColor: teamColor},
 		},
 	}, nil
 }
@@ -158,130 +75,6 @@ func TestColosseumPvPEndpoints(t *testing.T) {
 	)
 	router := h.Router()
 
-	t.Run("POST /characters/{id}/pvp/rooms - success", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms", `{"name":"Grand Arena","bet":100,"max_members":4,"target_wins":2}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusCreated {
-			t.Fatalf("expected 201 Created, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("admission lookup errors are redacted", func(t *testing.T) {
-		lookupErr := errors.New("run lookup unavailable")
-		stubPvP.createRoomFn = func(context.Context, string, pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, lookupErr
-		}
-		stubPvP.joinRoomFn = func(context.Context, string, string, string) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, lookupErr
-		}
-		defer func() { stubPvP.createRoomFn, stubPvP.joinRoomFn = nil, nil }()
-
-		for _, op := range []struct{ path, body string }{
-			{"/characters/c1/pvp/rooms", `{"name":"Arena","bet":100}`},
-			{"/characters/c1/pvp/rooms/room-1/join", `{}`},
-		} {
-			req := jsonRequest(t, http.MethodPost, op.path, op.body)
-			req.Header.Set("Authorization", "Bearer valid-token")
-			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, req)
-			if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != `{"error":"internal server error"}` {
-				t.Fatalf("%s returned %d: %s", op.path, rec.Code, rec.Body)
-			}
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms - invalid room name or speed bad request", func(t *testing.T) {
-		defer func() { stubPvP.createRoomFn = nil }()
-		for _, invalid := range []error{pvp.ErrInvalidRoomName, pvp.ErrInvalidSpeed} {
-			stubPvP.createRoomFn = func(_ context.Context, _ string, _ pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
-				return pvp.RoomDetail{}, invalid
-			}
-			req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms", `{"name":"bad room","bet":100}`)
-			req.Header.Set("Authorization", "Bearer valid-token")
-			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, req)
-
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("%v: expected 400 BadRequest, got %d: %s", invalid, rec.Code, rec.Body.String())
-			}
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms - invalid bet bad request", func(t *testing.T) {
-		stubPvP.createRoomFn = func(_ context.Context, _ string, _ pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, pvp.ErrInvalidBet
-		}
-		defer func() { stubPvP.createRoomFn = nil }()
-
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms", `{"name":"Grand Arena","bet":0}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400 BadRequest, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms - password too long 400", func(t *testing.T) {
-		stubPvP.createRoomFn = func(_ context.Context, _ string, _ pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, coreplayer.ErrPasswordTooLong
-		}
-		defer func() { stubPvP.createRoomFn = nil }()
-
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms", `{"name":"Grand Arena","bet":100,"password":"long"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400 BadRequest, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms - insufficient funds 422", func(t *testing.T) {
-		stubPvP.createRoomFn = func(_ context.Context, _ string, _ pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, pvp.ErrInsufficientBetFunds
-		}
-		defer func() { stubPvP.createRoomFn = nil }()
-
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms", `{"name":"Grand Arena","bet":999999}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusUnprocessableEntity {
-			t.Fatalf("expected 422 UnprocessableEntity, got %d", rec.Code)
-		}
-	})
-
-	for _, tc := range []struct {
-		name string
-		err  error
-	}{
-		{"unconscious", pvp.ErrCharacterUnconscious},
-		{"exhausted", pvp.ErrCharacterExhausted},
-	} {
-		t.Run("POST /characters/{id}/pvp/rooms - "+tc.name+" 422", func(t *testing.T) {
-			stubPvP.createRoomFn = func(_ context.Context, _ string, _ pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
-				return pvp.RoomDetail{}, tc.err
-			}
-			defer func() { stubPvP.createRoomFn = nil }()
-
-			req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms", `{"name":"Grand Arena","bet":100}`)
-			req.Header.Set("Authorization", "Bearer valid-token")
-			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, req)
-
-			if rec.Code != http.StatusUnprocessableEntity {
-				t.Fatalf("expected 422 UnprocessableEntity for %s, got %d", tc.name, rec.Code)
-			}
-		})
-	}
-
 	t.Run("GET /pvp/rooms", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/pvp/rooms", nil)
 		rec := httptest.NewRecorder()
@@ -311,111 +104,4 @@ func TestColosseumPvPEndpoints(t *testing.T) {
 			t.Fatalf("expected 404 NotFound, got %d", rec.Code)
 		}
 	})
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/join - success", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms/room-1/join", `{"password":""}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/join - not found 404", func(t *testing.T) {
-		stubPvP.joinRoomFn = func(_ context.Context, _ string, _ string, _ string) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, pvp.ErrRoomNotFound
-		}
-		defer func() { stubPvP.joinRoomFn = nil }()
-
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms/room-1/join", `{"password":""}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("expected 404 NotFound, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/join - expired after commit 409", func(t *testing.T) {
-		stubPvP.joinRoomFn = func(_ context.Context, _ string, _ string, _ string) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, pvp.ErrRoomInactive
-		}
-		defer func() { stubPvP.joinRoomFn = nil }()
-
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms/room-1/join", `{"password":""}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusConflict {
-			t.Fatalf("expected 409 Conflict, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/join - wrong password 403", func(t *testing.T) {
-		stubPvP.joinRoomFn = func(_ context.Context, _ string, _ string, _ string) (pvp.RoomDetail, error) {
-			return pvp.RoomDetail{}, pvp.ErrInvalidPassword
-		}
-		defer func() { stubPvP.joinRoomFn = nil }()
-
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms/room-1/join", `{"password":"wrong"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected 403 Forbidden, got %d", rec.Code)
-		}
-	})
-
-	for _, tc := range []struct {
-		name string
-		err  error
-	}{
-		{"not recruiting", pvp.ErrRoomNotRecruiting},
-		{"unconscious", pvp.ErrCharacterUnconscious},
-		{"exhausted", pvp.ErrCharacterExhausted},
-	} {
-		t.Run("POST /characters/{id}/pvp/rooms/{room_id}/join - "+tc.name+" 422", func(t *testing.T) {
-			stubPvP.joinRoomFn = func(_ context.Context, _ string, _ string, _ string) (pvp.RoomDetail, error) {
-				return pvp.RoomDetail{}, tc.err
-			}
-			defer func() { stubPvP.joinRoomFn = nil }()
-
-			req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms/room-1/join", `{"password":""}`)
-			req.Header.Set("Authorization", "Bearer valid-token")
-			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, req)
-
-			if rec.Code != http.StatusUnprocessableEntity {
-				t.Fatalf("expected 422 UnprocessableEntity for %s, got %d", tc.name, rec.Code)
-			}
-		})
-	}
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/team - success", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms/room-1/team", `{"team_color":"#FF3333"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	t.Run("POST /characters/{id}/pvp/rooms/{room_id}/team - invalid color 400", func(t *testing.T) {
-		req := jsonRequest(t, http.MethodPost, "/characters/c1/pvp/rooms/room-1/team", `{"team_color":"invalid"}`)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400 BadRequest, got %d", rec.Code)
-		}
-	})
-
 }

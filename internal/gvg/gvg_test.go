@@ -310,6 +310,14 @@ func TestCreateRoom(t *testing.T) {
 		}
 	})
 
+	t.Run("rejects stages outside @stages or above job level + 2 (quest.cgi:543–548)", func(t *testing.T) {
+		for _, stage := range []int{-1, 3, 28} {
+			if _, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "Far", Stage: stage}); !errors.Is(err, gvg.ErrInvalidStage) {
+				t.Errorf("CreateRoom(stage %d) = %v, want ErrInvalidStage", stage, err)
+			}
+		}
+	})
+
 	t.Run("normalizes valid room name with NFC", func(t *testing.T) {
 		charRepo.characters["c_nfc"] = createTestCharacter("c_nfc", "NFCLdr", 100, 0)
 		guildRepo.charGuilds["c_nfc"] = "g1"
