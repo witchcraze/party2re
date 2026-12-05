@@ -105,8 +105,9 @@ func levelUpDue(s *corebattle.LifetimeState, requester corecharacter.Character, 
 
 // tailLevel is the action tail's lv_up reached by room actions and treasure
 // inspection: at most one level from saved and released EXP (_battle.cgi:912,935–937).
-func (s *Service[R, P]) tailLevel(ctx context.Context, r *State, requester corecharacter.Character, released int, conditional bool) error {
-	due, err := levelUpDue(&r.Battle, requester, conditional, released, 0)
+// Released EXP has already been accrued onto requester by the settler.
+func (s *Service[R, P]) tailLevel(ctx context.Context, r *State, requester corecharacter.Character) error {
+	due, err := levelUpDue(&r.Battle, requester, false, 0, 0)
 	if err != nil || !due {
 		return err
 	}
@@ -118,7 +119,7 @@ func (s *Service[R, P]) tailLevel(ctx context.Context, r *State, requester corec
 		return err
 	}
 	grown, err := growRequester(&r.Battle, requester.ID, &requester, func(c *corecharacter.Character, held string) ([]corecharacter.Stats, error) {
-		return progression.ApplyTailLevel(c, def, s.cfg.RNG, held, released)
+		return progression.ApplyTailLevel(c, def, s.cfg.RNG, held, 0)
 	})
 	if err != nil || !grown {
 		return err
