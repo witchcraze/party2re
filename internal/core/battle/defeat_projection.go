@@ -41,24 +41,7 @@ func (s *LifetimeState) projectDefeatResetBranches(c *DefeatContext, id string) 
 		return nil, false, ErrInvalidParticipant
 	}
 	branch := automaticRevivalBranch(a)
-	values := []float64{0}
-	masks := 2
-	if a.Gear != nil && a.Gear.AccessoryID == "item-159" {
-		masks = 16
-	} else if a.Gear != nil && (a.Gear.AccessoryID == "item-115" || a.Gear.AccessoryID == "item-147" ||
-		a.Gear.AccessoryID == "item-251" || a.Gear.AccessoryID == "item-252" || a.Gear.AccessoryID == "item-253" ||
-		a.Gear.AccessoryID == "item-254" || a.Gear.AccessoryID == "item-255") {
-		masks = 4
-	}
-	if a.Gear != nil && (a.Gear.AccessoryID == "item-111" || a.Gear.AccessoryID == "item-112") {
-		values = nil
-		for i := 0; i < 9; i++ {
-			values = append(values, (float64(i)+.5)/9)
-		}
-	}
-	if a.Gear != nil && a.Gear.AccessoryID == "item-247" {
-		values = []float64{0, .5, math.Nextafter(1, 0)}
-	}
+	values, masks := s.equipmentResetProjectionSpace(c.ActorID, id, branch != "")
 	var states []defeatContinuation
 	prefixes := []float64{0, math.Nextafter(1, 0)}
 	if branch == "temporary" {
@@ -76,11 +59,14 @@ func (s *LifetimeState) projectDefeatResetBranches(c *DefeatContext, id string) 
 				context := *c
 				child := &context.EquipmentResetContext
 				draw := &damageResetDraws{bits: mask}
-				if a.Gear != nil && (a.Gear.AccessoryID == "item-111" || a.Gear.AccessoryID == "item-112" || a.Gear.AccessoryID == "item-247") {
+				if len(values) > 1 {
 					v := value
 					draw.first = &v
 				}
 				reset := func(id string) error {
+					if p.actor(id).HP <= 0 {
+						draw.first = nil
+					}
 					return p.ApplyEquipmentReset(child, id, draw)
 				}
 				auto := AutomaticRevivalContext{TargetContext: c.TargetContext, Reset: reset}

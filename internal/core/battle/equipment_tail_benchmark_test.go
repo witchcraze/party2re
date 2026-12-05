@@ -26,3 +26,41 @@ func BenchmarkEquipmentTail208Admission(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkProjectEquipmentReset(b *testing.B) {
+	for _, tc := range []struct {
+		name      string
+		accessory string
+		weapon    string
+		awakened  bool
+	}{
+		{name: "deterministic"},
+		{name: "item115", accessory: "item-115"},
+		{name: "item159", accessory: "item-159"},
+		{name: "item111", accessory: "item-111"},
+		{name: "item159_awakened_weapon71", accessory: "item-159", weapon: "weapon-71", awakened: true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			s, c := statusFixture()
+			enemy := s.actor("enemy")
+			enemy.Gear.AccessoryID = tc.accessory
+			reset := EquipmentResetContext{TargetContext: c.TargetContext}
+			if tc.weapon != "" {
+				power, level := 100, 99
+				enemy.Gear.WeaponID = tc.weapon
+				enemy.Gear.WeaponAttack = &power
+				reset.RequesterLevel = &level
+				if tc.awakened {
+					s.actor("self").Extended = ExtendedAwakening
+				}
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				if _, _, err := s.projectEquipmentReset(reset, "enemy", resetBoundary(0)); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
