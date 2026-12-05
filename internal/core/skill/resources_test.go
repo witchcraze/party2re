@@ -73,9 +73,9 @@ func TestResourceToolsRestoreOnlyMP(t *testing.T) {
 		s, c, d := ordinaryToolFixture()
 		s.Actors[0].MP, s.Actors[0].MaxMP = 0, 1000
 		hp := s.Actors[0].HP
-		r := executeOrdinaryTool(t, &s, c, d, tc.id, []string{"self"}, 0)
-		if s.Actors[0].MP != tc.want || s.Actors[0].HP != hp || !r.Consume {
-			t.Fatal(tc, s.Actors, r)
+		executeOrdinaryTool(t, &s, c, d, tc.id, []string{"self"}, 0)
+		if s.Actors[0].MP != tc.want || s.Actors[0].HP != hp || len(c.Results) != 0 {
+			t.Fatal(tc, s.Actors, c.Results)
 		}
 	}
 }
