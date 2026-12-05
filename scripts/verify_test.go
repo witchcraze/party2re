@@ -1025,6 +1025,7 @@ func TestRunCmd_IgnoresCallerGitDir(t *testing.T) {
 	for _, args := range [][]string{
 		{"init", "-q"},
 		{"config", "user.name", "test"},
+		{"config", "user.email", "test@example.com"},
 		{"commit", "-q", "--allow-empty", "-m", "fixture"},
 	} {
 		if out, code := runCmd(t, fixture, nil, "git", args...); code != 0 {
