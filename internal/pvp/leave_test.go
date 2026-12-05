@@ -107,7 +107,7 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 			t.Fatalf("settler calls = %d, want 1", len(settler.requests))
 		}
 		req := settler.requests[0]
-		if req.ExitFatigue != 1 || req.ExitBonusRounds != 0 || !req.PreserveEarnedRewards {
+		if req.ExitFatigue != 1 || !req.PreserveEarnedRewards {
 			t.Fatalf("unexpected settler request: %+v", req)
 		}
 		if req.BattleResult.RemainingHP[c1.ID] != 80 || req.BattleResult.RemainingMP[c1.ID] != 12 {

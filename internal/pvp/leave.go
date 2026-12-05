@@ -177,8 +177,8 @@ func kickResultFromDetail(detail RoomDetail, leaderID string) KickResult {
 	return KickResult{RoomName: detail.Room.Name, LeaderName: leaderName}
 }
 
-// applyExitSideEffects is にげる's exit for round 0: fatigue round×3+1 and
-// the exit item bonuses (_battle.cgi:1184–1375).
+// applyExitSideEffects is にげる's round-0 exit: fatigue 1 (round×3+1 at round 0,
+// _battle.cgi:1184–1375; item-105/106 bonuses are 0 at round 0).
 func (s *Service) applyExitSideEffects(ctx context.Context, charID string, departing RoomMember) (*DeliveryOutcome, error) {
 	const exitFatigue = 1
 	if s.settler == nil {

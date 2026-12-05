@@ -14,6 +14,4 @@ Endurance challenges (`vs_challenge.cgi`, `challenge.cgi`, stages 0–8) are con
 
 ## Individual Exit
 
-`にげる` is the shared `nigeru` (`_battle.cgi:1184–1222`). Legacy has no wipe handler: a fallen member can only leave or be revived (`_battle.cgi:640–656`), so an all-fallen room stays until each member leaves or idle cleanup runs, and every departure pays the exit fatigue and accessory bonus for the current round.
-
-**Pitfall:** item106's bonus is `floor(round × U)` with `U` uniform in `[0,77)`; multiplying the round by an integer draw is not equivalent.
+Legacy has no wipe handler: a fallen member can only leave or be revived (`_battle.cgi:640–656`), so an all-fallen room stays until each member leaves or idle cleanup runs.
