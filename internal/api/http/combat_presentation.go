@@ -4,13 +4,7 @@ import (
 	"fmt"
 
 	"github.com/witchcraze/party2re/internal/battle"
-	"github.com/witchcraze/party2re/internal/gvg"
 )
-
-type gvgRoundResponse struct {
-	gvg.RoundResolution
-	BattleLog []turnLogResponse `json:"battle_log,omitempty"`
-}
 
 type monsterTameResponse struct {
 	battle.MonsterTameResult

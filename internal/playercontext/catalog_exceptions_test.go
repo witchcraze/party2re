@@ -21,7 +21,7 @@ func TestEvaluate_CatalogExceptionSnapshots(t *testing.T) {
 	wakeable.Sleeping, wakeable.CanWake, wakeable.SceneActions = true, true, []string{}
 	cases["wakeable outside home"] = wakeable
 	active := ordinary
-	active.Activities = []Activity{{Kind: "gvg", ID: "room", Actions: []string{"gvg_advance", "gvg_leave"}}}
+	active.Activities = []Activity{{Kind: "gvg", ID: "room", Actions: []string{"gvg_start", "gvg_leave"}}}
 	cases["active"] = active
 	conflict := active
 	conflict.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StateProcessing}}

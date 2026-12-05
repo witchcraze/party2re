@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/gvg"
 )
 
@@ -20,7 +19,7 @@ func (w recordedWaits) ImposeActionWaitUntil(_ context.Context, id string, until
 
 func TestKickMember(t *testing.T) {
 	ctx := context.Background()
-	svc, rooms, chars, _, roomID := setupTwoGuildRoom(t, 1, &mockBattleEngine{outcome: corebattle.OutcomeWin})
+	svc, rooms, chars, _, roomID := setupTwoGuildRoom(t)
 	waits := recordedWaits{}
 	svc.SetActionWait(waits)
 	before, err := rooms.GetRoom(ctx, roomID)
@@ -66,15 +65,4 @@ func TestKickMember(t *testing.T) {
 		t.Fatal("a kick settled an exit", chars.characters["c3"])
 	}
 
-	// After the first かいし, the room is no longer kickable.
-	if _, err := svc.JoinRoom(ctx, "c3", roomID, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.StartMatch(ctx, "c1", roomID); err != nil {
-		t.Fatal(err)
-	}
-	delete(waits, "c3")
-	if _, err := svc.KickMember(ctx, roomID, "c1", "c3"); !errors.Is(err, gvg.ErrMatchAlreadyStarted) || len(waits) != 0 {
-		t.Fatal("kicked after start", err, waits)
-	}
 }

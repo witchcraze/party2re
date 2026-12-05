@@ -74,13 +74,12 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 
 func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 	f := newGatewayFixture(t)
-	facts := []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "in_progress", Actions: []string{"gvg_advance", "gvg_leave"}}}
+	facts := []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}}}
 	var readErr error
 	timers := timer.NewMemoryService()
 	pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, readErr }))
 	type roomParams struct {
-		RoomID        string `json:"room_id"`
-		ExpectedRound int    `json:"expected_round"`
+		RoomID string `json:"room_id"`
 	}
 	exec := func(ctx context.Context, actor string, p roomParams) (any, error) {
 		if p.RoomID != "room" {
@@ -88,12 +87,12 @@ func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 		}
 		return f.execute(ctx, actor, 0)
 	}
-	router := f.router("rescue_request", timers, WithPlayerContext(pc), withActionCommand("gvg_advance", exec, gatewayRejection), withActionCommand("gvg_leave", exec, gatewayRejection))
+	router := f.router("rescue_request", timers, WithPlayerContext(pc), withActionCommand("gvg_start", exec, gatewayRejection), withActionCommand("gvg_leave", exec, gatewayRejection))
 	status, obs := navigationGET(t, router)
 	if status != 200 || len(obs.AvailableActions) != 3 || obs.AvailableActions[1].ParamsTemplate["room_id"] != "room" {
 		t.Fatalf("continuation schema: %d %+v", status, obs)
 	}
-	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"gvg_advance","params":{"room_id":"room","expected_round":1}}`, nil)
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"gvg_start","params":{"room_id":"room"}}`, nil)
 	if status != 200 || string(raw["success"]) != "true" || f.executions != 1 {
 		t.Fatalf("legal continuation: %d %s", status, raw)
 	}
@@ -102,7 +101,7 @@ func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	status, obs = navigationGET(t, router)
-	if status != 200 || obs.Scene.Kind != "activity_conflict" || len(decodeSceneData[ActivitySceneData](t, obs).Activities) != 3 || len(obs.OngoingActions) != 2 || !obs.OngoingActions[0].IsReady || slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == "gvg_advance" }) {
+	if status != 200 || obs.Scene.Kind != "activity_conflict" || len(decodeSceneData[ActivitySceneData](t, obs).Activities) != 3 || len(obs.OngoingActions) != 2 || !obs.OngoingActions[0].IsReady || slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == "gvg_start" }) {
 		t.Fatalf("conflict preserves unfinished work: %d %+v", status, obs)
 	}
 	if len(f.actions) != 3 || len(facts[0].Actions) != 2 {

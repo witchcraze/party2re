@@ -166,11 +166,12 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 		if gv.Room.LeaderCharacterID == actor {
 			a.Role = "leader"
 		}
-		if a.Role == "leader" && gv.Room.Status == gvg.StatusRecruiting && gv.Room.Round == 0 {
-			a.Actions = append(a.Actions, "gvg_start", "gvg_kick")
-		}
-		if a.Role == "leader" && gv.Room.Status == gvg.StatusInProgress {
-			a.Actions = append(a.Actions, "gvg_advance")
+		if gv.Room.Status == gvg.StatusRecruiting {
+			// しらべる and かいし are offered to every member; only the leader's first かいし starts (vs_guild.cgi:31–58).
+			a.Actions = append(a.Actions, "player_inspect", "gvg_start")
+			if a.Role == "leader" {
+				a.Actions = append(a.Actions, "gvg_kick")
+			}
 		}
 		facts = append(facts, a)
 	} else {

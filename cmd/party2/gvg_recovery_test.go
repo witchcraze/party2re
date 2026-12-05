@@ -18,12 +18,6 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
-type gvgRecoveryStandings struct{ gvg.StandingRepository }
-
-func (gvgRecoveryStandings) FindRoundTransition(context.Context, string) (gvg.RoundTransition, bool, error) {
-	return gvg.RoundTransition{}, false, nil
-}
-
 // gvgMappingFailure fails the first reverse-mapping cleanup after the departure committed.
 type gvgMappingFailure struct {
 	*gvg.MemoryRoomRepository
@@ -65,7 +59,7 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 				"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 			}}
 			rooms := &gvgMappingFailure{MemoryRoomRepository: gvg.NewMemoryRoomRepository(), fail: true}
-			service, err := gvg.NewService(rooms, gvgRecoveryStandings{}, &struct{ gvg.GuildRepository }{}, chars, &struct{ gvg.BattleEngine }{})
+			service, err := gvg.NewService(rooms, &struct{ gvg.StandingRepository }{}, &struct{ gvg.GuildRepository }{}, chars)
 			if err != nil {
 				t.Fatal(err)
 			}

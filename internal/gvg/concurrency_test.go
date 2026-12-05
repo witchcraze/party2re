@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
@@ -263,9 +262,8 @@ func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) 
 	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
-	battleEngine := &mockBattleEngine{outcome: corebattle.OutcomeWin}
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo, battleEngine)
+	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatalf("failed to create gvg service: %v", err)
 	}
@@ -371,9 +369,8 @@ func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepo
 	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
-	battleEngine := &mockBattleEngine{outcome: corebattle.OutcomeWin}
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo, battleEngine)
+	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatalf("failed to create gvg service: %v", err)
 	}

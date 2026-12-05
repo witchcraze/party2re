@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -21,21 +20,11 @@ import (
 
 // mockStandingRepo implements gvg.StandingRepository for tests.
 type mockStandingRepo struct {
-	standings   map[string]gvg.GvGStanding
-	settlements []gvg.MatchSettlement
-	roundWins   map[string]int
-	transitions map[string][]byte
-	rounds      map[string]int
-	chars       *mockCharRepo
+	standings map[string]gvg.GvGStanding
 }
 
 func newMockStandingRepo() *mockStandingRepo {
-	return &mockStandingRepo{
-		standings:   make(map[string]gvg.GvGStanding),
-		roundWins:   make(map[string]int),
-		transitions: make(map[string][]byte),
-		rounds:      make(map[string]int),
-	}
+	return &mockStandingRepo{standings: make(map[string]gvg.GvGStanding)}
 }
 
 func (m *mockStandingRepo) GetOrCreateStanding(_ context.Context, guildID string) (gvg.GvGStanding, error) {
@@ -48,67 +37,6 @@ func (m *mockStandingRepo) GetOrCreateStanding(_ context.Context, guildID string
 	}
 	m.standings[guildID] = st
 	return st, nil
-}
-
-func (m *mockStandingRepo) FindRoundTransition(_ context.Context, roomID string) (gvg.RoundTransition, bool, error) {
-	var transition gvg.RoundTransition
-	if m.rounds[roomID] == 0 {
-		return transition, false, nil
-	}
-	err := json.Unmarshal(m.transitions[roomID], &transition)
-	transition.ResolvedRound = m.rounds[roomID]
-	return transition, true, err
-}
-
-func (m *mockStandingRepo) CommitRoundTransition(ctx context.Context, roomID string, round int, transition gvg.RoundTransition) (gvg.RoundTransition, error) {
-	if saved, found, err := m.FindRoundTransition(ctx, roomID); err != nil || (found && (saved.ResolvedRound >= round || saved.Result.MatchCompleted)) {
-		return saved, err
-	}
-	if transition.Result.WinnerGuildID != "" && (transition.Settlement == nil || transition.Settlement.WinnerGuildID == "") {
-		m.roundWins[transition.Result.WinnerGuildID] += gvg.RoundWinGP
-	}
-	if transition.Settlement != nil {
-		if err := m.recordMatchSettlement(ctx, *transition.Settlement); err != nil {
-			return gvg.RoundTransition{}, err
-		}
-	}
-	if m.chars != nil {
-		for charID, count := range transition.KillCounts {
-			if count <= 0 {
-				continue
-			}
-			char, err := m.chars.FindByID(ctx, charID)
-			if err != nil {
-				return gvg.RoundTransition{}, err
-			}
-			char.PvPWins += count
-			if err := m.chars.Update(ctx, char); err != nil {
-				return gvg.RoundTransition{}, err
-			}
-		}
-	}
-	data, err := json.Marshal(transition)
-	if err != nil {
-		return gvg.RoundTransition{}, err
-	}
-	m.transitions[roomID] = data
-	m.rounds[roomID] = round
-	transition.ResolvedRound = round
-	return transition, nil
-}
-
-func (m *mockStandingRepo) recordMatchSettlement(ctx context.Context, settlement gvg.MatchSettlement) error {
-	m.settlements = append(m.settlements, settlement)
-	if id := settlement.WinnerGuildID; id != "" {
-		st, err := m.GetOrCreateStanding(ctx, id)
-		if err != nil {
-			return err
-		}
-		st.BronzeMedals++
-		st.PromoteMedals()
-		m.standings[id] = st
-	}
-	return nil
 }
 
 // mockGuildRepo implements gvg.GuildRepository for tests.
@@ -182,20 +110,6 @@ func (m *mockCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corech
 func (m *mockCharRepo) Update(_ context.Context, character corecharacter.Character) error {
 	m.characters[character.ID] = character
 	return nil
-}
-
-// mockBattleEngine implements gvg.BattleEngine for tests.
-type mockBattleEngine struct {
-	outcome corebattle.Outcome
-	calls   int
-}
-
-func (m *mockBattleEngine) ResolvePartyBattle(_ corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-	m.calls++
-	return corebattle.PartyBattleResult{
-		Outcome: m.outcome,
-		Turns:   3,
-	}, nil
 }
 
 func createTestCharacter(id, name string, hp int, tired int) corecharacter.Character {
@@ -273,7 +187,7 @@ func TestRoomAdmissionLookupErrors(t *testing.T) {
 			chars.lookupErr = tc.characterErr
 			guilds := newMockGuildRepo()
 			guilds.lookupErr = tc.guildErr
-			svc, err := gvg.NewService(rooms, newMockStandingRepo(), guilds, chars, &mockBattleEngine{})
+			svc, err := gvg.NewService(rooms, newMockStandingRepo(), guilds, chars)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -315,9 +229,8 @@ func TestCreateRoom(t *testing.T) {
 	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
-	battleEngine := &mockBattleEngine{outcome: corebattle.OutcomeWin}
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo, battleEngine)
+	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,9 +366,8 @@ func TestJoinAndLeaveRoom(t *testing.T) {
 	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
-	battleEngine := &mockBattleEngine{outcome: corebattle.OutcomeWin}
 
-	svc, _ := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo, battleEngine)
+	svc, _ := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
 
 	charRepo.characters["c1"] = createTestCharacter("c1", "Leader", 100, 0)
 	charRepo.characters["c2"] = createTestCharacter("c2", "Joiner", 100, 0)
@@ -540,122 +452,14 @@ func TestJoinAndLeaveRoom(t *testing.T) {
 	})
 }
 
-func TestGvGMatchFlow(t *testing.T) {
-	ctx := context.Background()
-	roomRepo := gvg.NewMemoryRoomRepository()
-	standingRepo := newMockStandingRepo()
-	guildRepo := newMockGuildRepo()
-	charRepo := newMockCharRepo()
-	battleEngine := &mockBattleEngine{outcome: corebattle.OutcomeWin}
-
-	svc, _ := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo, battleEngine)
-
-	charRepo.characters["c1"] = createTestCharacter("c1", "Leader Crimson", 50, 0)
-	charRepo.characters["c2"] = createTestCharacter("c2", "Ally Crimson", 60, 0)
-	charRepo.characters["c3"] = createTestCharacter("c3", "Enemy Azure", 70, 0)
-
-	guildRepo.guilds["g_crimson"] = guild.Guild{ID: "g_crimson", Name: "Crimson", Color: "#FF3333"}
-	guildRepo.charGuilds["c1"] = "g_crimson"
-	guildRepo.charGuilds["c2"] = "g_crimson"
-
-	guildRepo.guilds["g_azure"] = guild.Guild{ID: "g_azure", Name: "Azure", Color: "#33CCFF"}
-	guildRepo.charGuilds["c3"] = "g_azure"
-
-	detail, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{
-		Name:       "WarOfTheGuilds",
-		MaxMembers: 4,
-		TargetWins: 1,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Run("cannot start with only 1 participant", func(t *testing.T) {
-		_, err := svc.StartMatch(ctx, "c1", detail.Room.ID)
-		if !errors.Is(err, gvg.ErrNotEnoughParticipants) {
-			t.Fatalf("expected ErrNotEnoughParticipants, got %v", err)
-		}
-	})
-
-	// Add ally with same color
-	_, err = svc.JoinRoom(ctx, "c2", detail.Room.ID, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Run("cannot start with only 1 guild color", func(t *testing.T) {
-		_, err := svc.StartMatch(ctx, "c1", detail.Room.ID)
-		if !errors.Is(err, gvg.ErrNeedAtLeastTwoGuilds) {
-			t.Fatalf("expected ErrNeedAtLeastTwoGuilds, got %v", err)
-		}
-	})
-
-	// Add opponent with different color
-	_, err = svc.JoinRoom(ctx, "c3", detail.Room.ID, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Run("start match recovers HP and sets round 1 in progress", func(t *testing.T) {
-		started, err := svc.StartMatch(ctx, "c1", detail.Room.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if started.Room.Status != gvg.StatusInProgress || started.Room.Round != 1 {
-			t.Fatalf("expected in_progress round 1, got status=%s round=%d", started.Room.Status, started.Room.Round)
-		}
-		// Participant HP should be restored to MaxHP (100)
-		for _, m := range started.Members {
-			if m.HP != 100 {
-				t.Errorf("expected HP restored to 100, got %d for %s", m.HP, m.CharacterName)
-			}
-		}
-	})
-
-	t.Run("advance round resolves combat and completes match on target wins", func(t *testing.T) {
-		// Prize pool: 2 initial + 2 joiners (c2, c3) = 4 GP
-		res, err := svc.AdvanceRound(ctx, "c1", detail.Room.ID, 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if !res.MatchCompleted {
-			t.Fatal("expected match to be completed on reaching 1 target win")
-		}
-		if res.Outcome != "match_won" {
-			t.Errorf("expected outcome match_won, got %s", res.Outcome)
-		}
-		if res.OverallWinnerGuildID != "g_crimson" {
-			t.Errorf("expected winner g_crimson, got %s", res.OverallWinnerGuildID)
-		}
-
-		stCrimson, err := standingRepo.GetOrCreateStanding(ctx, "g_crimson")
-		if err != nil || stCrimson.BronzeMedals != 1 {
-			t.Fatalf("winner medals: %+v, err=%v", stCrimson, err)
-		}
-		stAzure, err := standingRepo.GetOrCreateStanding(ctx, "g_azure")
-		if err != nil || stAzure.BronzeMedals != 0 {
-			t.Fatalf("loser medals: %+v, err=%v", stAzure, err)
-		}
-		if len(standingRepo.settlements) != 1 {
-			t.Fatalf("expected one settlement, got %d", len(standingRepo.settlements))
-		}
-		settlement := standingRepo.settlements[0]
-		if settlement.WinnerPrizeGP != 4 || settlement.ParticipantGP["g_crimson"] != 8 || settlement.ParticipantGP["g_azure"] != 4 {
-			t.Fatalf("unexpected settlement: %+v", settlement)
-		}
-	})
-}
-
 func TestJoinRoom_GuildMemberLimit(t *testing.T) {
 	ctx := context.Background()
 	roomRepo := gvg.NewMemoryRoomRepository()
 	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
-	battleEngine := &mockBattleEngine{outcome: corebattle.OutcomeWin}
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo, battleEngine)
+	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -775,7 +579,7 @@ func TestGvG_PasswordVerifierContract(t *testing.T) {
 	guildRepo.charGuilds["c2"] = "g2"
 	guildRepo.charGuilds["c3"] = "g2"
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo, &mockBattleEngine{outcome: corebattle.OutcomeWin})
+	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

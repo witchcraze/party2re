@@ -138,7 +138,7 @@ func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 		t.Fatal(err)
 	}
 	f.hooks = &hookedRooms{RoomRepository: f.rooms}
-	if f.lobby, err = gvg.NewService(f.hooks, f.gvgDB, f.guilds, f.chars, &mockBattleEngine{},
+	if f.lobby, err = gvg.NewService(f.hooks, f.gvgDB, f.guilds, f.chars,
 		gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter)); err != nil {
 		t.Fatal(err)
 	}

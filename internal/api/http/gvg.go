@@ -18,8 +18,6 @@ type GvGService interface {
 	JoinRoom(ctx context.Context, charID string, roomID string, password string) (gvg.RoomDetail, error)
 	LeaveRoom(ctx context.Context, charID string, roomID string) (gvg.LeaveResult, error)
 	KickMember(ctx context.Context, roomID, leaderID, targetID string) (gvg.KickResult, error)
-	StartMatch(ctx context.Context, leaderID string, roomID string) (gvg.RoomDetail, error)
-	AdvanceRound(ctx context.Context, leaderID string, roomID string, expectedRound int) (gvg.RoundResolution, error)
 	GetStanding(ctx context.Context, guildID string) (gvg.GvGStanding, error)
 }
 
@@ -182,87 +180,6 @@ func (h *Handler) handleJoinGvGRoom(w http.ResponseWriter, r *http.Request) {
 		}
 
 		writeJSON(w, http.StatusOK, detail)
-	})
-}
-
-func (h *Handler) handleStartGvGMatch(w http.ResponseWriter, r *http.Request) {
-	if h.gvg == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("gvg service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	roomID := r.PathValue("room_id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		detail, err := h.gvg.StartMatch(r.Context(), char.ID, roomID)
-		if err != nil {
-			if errors.Is(err, gvg.ErrRoomNotFound) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrNotRoomLeader) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrMatchAlreadyStarted) || errors.Is(err, gvg.ErrNotEnoughParticipants) ||
-				errors.Is(err, gvg.ErrNeedAtLeastTwoGuilds) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, detail)
-	})
-}
-
-func (h *Handler) handleAdvanceGvGRound(w http.ResponseWriter, r *http.Request) {
-	if h.gvg == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("gvg service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	roomID := r.PathValue("room_id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req struct {
-			ExpectedRound int `json:"expected_round"`
-		}
-		if !decodeJSON(w, r, &req) {
-			return
-		}
-		if req.ExpectedRound < 1 || req.ExpectedRound > gvg.MaxRounds {
-			writeError(w, http.StatusBadRequest, gvg.ErrInvalidExpectedRound)
-			return
-		}
-		res, err := h.gvg.AdvanceRound(r.Context(), char.ID, roomID, req.ExpectedRound)
-		if err != nil {
-			if errors.Is(err, gvg.ErrInvalidExpectedRound) {
-				writeError(w, http.StatusBadRequest, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrRoundMismatch) {
-				writeError(w, http.StatusConflict, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrRoomNotFound) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrNotRoomLeader) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrMatchNotInProgress) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, gvgRoundResponse{RoundResolution: res, BattleLog: toTurnLogs(res.BattleLog)})
 	})
 }
 

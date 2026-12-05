@@ -110,7 +110,7 @@ func TestGvGLeaveGateway(t *testing.T) {
 				return tc.res, tc.err
 			}}
 			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
-				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusInProgress, Round: 2, Role: "member", Actions: []string{"gvg_leave"}}}, nil
+				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "member", Actions: []string{"gvg_leave"}}}, nil
 			}))
 			router := f.router("rescue_request", timer.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
@@ -157,5 +157,25 @@ func assertLeaveResult(t *testing.T, raw map[string]json.RawMessage, message, no
 	got, has := result["delivery_notice"]
 	if result["message"] != message || got != notice || has != (notice != "") {
 		t.Fatalf("result = %v, want message %q notice %q", result, message, notice)
+	}
+}
+
+// GvG かいし rejections carry vs_guild.cgi:52–130's texts.
+func TestGvGRunRejectionTexts(t *testing.T) {
+	for _, tc := range []struct {
+		err           error
+		status        int
+		code, message string
+	}{
+		{gvg.RoundLimitError{Round: 11}, 422, "GVG_ROUND_LIMIT", "11 ラウンドまで決着がつきませんでした。＠にげるで解散してください"},
+		{gvg.ErrNeedAtLeastTwoGuilds, 422, "GVG_NO_OPPONENT", "対戦するギルドがいません"},
+		{gvg.ErrNotRoomLeader, 403, "GVG_NOT_LEADER", "一番始めの ＠かいし をすることができるのはリーダーのみです"},
+		{gvg.ErrMatchFinished, 422, "GVG_MATCH_FINISHED", "※クエストは終了しました。＠にげるで解散してください"},
+		{gvg.ErrNotDecided, 422, "GVG_NOT_DECIDED", "決着がついていません"},
+	} {
+		status, detail := runRejection(tc.err)
+		if status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
+			t.Errorf("%v: %d %+v", tc.err, status, detail)
+		}
 	}
 }

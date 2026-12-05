@@ -439,6 +439,13 @@ func (s *Service[R, P]) ReplayParty(ctx context.Context, player, actor, partyID 
 	return receipt, nil
 }
 
+// HandedOffError is WithWaitingLobby's ErrBusy for a lobby whose admission
+// committed; it carries the admission so the lobby can finish its cleanup.
+type HandedOffError struct{ Admission Admission }
+
+func (HandedOffError) Error() string { return ErrBusy.Error() }
+func (HandedOffError) Unwrap() error { return ErrBusy }
+
 // WithWaitingLobby serializes roster writers with the one-way SQL handoff, even
 // when the Valkey coordination lease expires during an in-flight admission.
 // Transaction: WithRunForUpdate. Lock Order: run(0) -> callback characters/assets(2+).
@@ -450,7 +457,7 @@ func (s *Service[R, P]) WithWaitingLobby(ctx context.Context, partyID string, fn
 			return err
 		}
 		if a != nil {
-			return ErrBusy
+			return HandedOffError{Admission: *a}
 		}
 		return fn(context.WithValue(ctx, admissionContext{}, id))
 	})

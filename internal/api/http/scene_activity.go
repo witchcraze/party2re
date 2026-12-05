@@ -30,7 +30,12 @@ var activitySceneTitles = map[string]string{
 
 func activitySceneTitle(kind string, data ActivitySceneData) string {
 	if kind == "adventure" && data.Run != nil {
-		if match := data.Run.PvP; match != nil {
+		// get_header_data's title (vs_player.cgi, vs_guild.cgi:24–27).
+		match := data.Run.PvP
+		if match == nil {
+			match = data.Run.GvG
+		}
+		if match != nil {
 			return fmt.Sprintf("%s(%d先勝) %d回戦目", match.RoomName, match.TargetWins, data.Run.Round)
 		}
 		if name := data.Run.challengeStageName; name != "" {

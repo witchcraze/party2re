@@ -2,7 +2,7 @@
   "active": [
     "rescue_request",
     "presence_refresh",
-    "gvg_advance",
+    "gvg_start",
     "gvg_leave"
   ],
   "conflict": [

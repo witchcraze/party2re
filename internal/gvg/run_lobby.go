@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"strconv"
 
 	"github.com/witchcraze/party2re/internal/guild"
@@ -89,15 +90,26 @@ func (r *GvGRoom) recordGuild(g guild.Guild) {
 }
 
 // handoffAdmission freezes the room: the actor first, then members in room
-// order, with the room's guild.cgi.
+// order, with the room's guild.cgi. A color the room never recorded, as in
+// lobbies saved before guild.cgi was kept, takes its last listed member's guild.
 func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
-	facts := lobbyFacts{TargetWins: d.Room.TargetWins, Pool: d.Room.PrizePool, Colors: map[string]string{}, Guilds: d.Room.GuildColors}
+	facts := lobbyFacts{TargetWins: d.Room.TargetWins, Pool: d.Room.PrizePool, Colors: map[string]string{}, Guilds: maps.Clone(d.Room.GuildColors)}
+	if facts.Guilds == nil {
+		facts.Guilds = map[string]MatchGuild{}
+	}
 	ids := []string{actor}
+	fallback := map[string]MatchGuild{}
 	for _, m := range d.Members {
 		if m.CharacterID != actor {
 			ids = append(ids, m.CharacterID)
 		}
 		facts.Colors[m.CharacterID] = m.GuildColor
+		fallback[m.GuildColor] = MatchGuild{ID: m.GuildID, Name: m.GuildName}
+	}
+	for color, g := range fallback {
+		if _, ok := facts.Guilds[color]; !ok {
+			facts.Guilds[color] = g
+		}
 	}
 	raw, err := json.Marshal(facts)
 	if err != nil {
@@ -132,10 +144,13 @@ func (s *Service) withWaitingLobby(ctx context.Context, roomID string, fn func(c
 		ran = true
 		return fn(ctx)
 	})
-	if ran || !errors.Is(err, runhost.ErrBusy) {
+	var handed runhost.HandedOffError
+	if ran || !errors.As(err, &handed) {
 		return err
 	}
-	if err := s.removeHandedOffRoom(ctx, roomID, nil); err != nil {
+	// The admission names every enrolled member, so mappings left by an
+	// interrupted publication go even after the room body has.
+	if err := s.removeHandedOffRoom(ctx, roomID, handed.Admission.CharacterIDs); err != nil {
 		return err
 	}
 	return errHandedOff

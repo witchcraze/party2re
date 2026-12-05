@@ -35,6 +35,7 @@ type cmbtServices struct {
 	pvp         *pvp.Service
 	pvpRuns     *pvp.RunService
 	gvg         *gvg.Service
+	gvgRuns     *gvg.RunService
 	boss        *boss.RunService
 	dungeon     *dungeon.RunService
 	replay      *replay.Service
@@ -57,6 +58,9 @@ func (c *cmbtServices) runHosts() runhost.Hosts {
 	}
 	if c.pvpRuns != nil {
 		hosts = append(hosts, c.pvpRuns)
+	}
+	if c.gvgRuns != nil {
+		hosts = append(hosts, c.gvgRuns)
 	}
 	if c.challenge != nil {
 		hosts = append(hosts, c.challenge)
@@ -165,7 +169,6 @@ func newCmbtServices(
 		gvgRepo,
 		soc.guildRepo,
 		core.charRepo,
-		battleEngine,
 		gvg.WithParticipantBuilder(battleAdapter),
 		gvg.WithPostBattleSettler(battleAdapter),
 		gvg.WithTransactionProvider(core.txProvider),
@@ -253,24 +256,38 @@ func newCmbtServices(
 		}
 	})
 
-	// entryBusy is every entry gate but the PvP lobby, which the first かいし hands off.
-	var entryBusy func(context.Context, string) error
-	admission := combatAdmission{
-		busy: func(ctx context.Context, actor string) error {
-			if err := entryBusy(ctx, actor); err != nil {
-				return err
-			}
-			pv, err := pvpService.GetCharacterRoom(ctx, actor)
-			if err != nil && !errors.Is(err, pvp.ErrRoomNotFound) {
-				return err
-			}
-			if err == nil && pv.Room.Status != pvp.StatusDisbanded {
-				return party.ErrMemberBusy
+	// Each match run's entry gate omits its own lobby, which the first かいし hands off.
+	pvpLobbyBusy := func(ctx context.Context, actor string) error {
+		pv, err := pvpService.GetCharacterRoom(ctx, actor)
+		if err != nil && !errors.Is(err, pvp.ErrRoomNotFound) {
+			return err
+		}
+		if err == nil && pv.Room.Status != pvp.StatusDisbanded {
+			return party.ErrMemberBusy
+		}
+		return nil
+	}
+	gvgLobbyBusy := func(ctx context.Context, actor string) error {
+		gv, err := gvgService.GetCharacterRoom(ctx, actor)
+		if err != nil && !errors.Is(err, gvg.ErrRoomNotFound) {
+			return err
+		}
+		if err == nil && gv.Room.Status != gvg.StatusDisbanded {
+			return party.ErrMemberBusy
+		}
+		return nil
+	}
+	gates := func(checks ...func(context.Context, string) error) func(context.Context, string) error {
+		return func(ctx context.Context, actor string) error {
+			for _, check := range checks {
+				if err := check(ctx, actor); err != nil {
+					return err
+				}
 			}
 			return nil
-		},
+		}
 	}
-	entryBusy = func(ctx context.Context, actor string) error {
+	activityBusy := func(ctx context.Context, actor string) error {
 		sleep, err := soc.home.GetSleepStatus(ctx, actor)
 		if err != nil {
 			return err
@@ -285,15 +302,9 @@ func newCmbtServices(
 		if len(pending) > 0 {
 			return party.ErrMemberBusy
 		}
-		gv, err := gvgService.GetCharacterRoom(ctx, actor)
-		if err != nil && !errors.Is(err, gvg.ErrRoomNotFound) {
-			return err
-		}
-		if err == nil && gv.Room.Status != gvg.StatusDisbanded {
-			return party.ErrMemberBusy
-		}
 		return nil
 	}
+	admission := combatAdmission{busy: gates(activityBusy, gvgLobbyBusy, pvpLobbyBusy)}
 	normalRepo, err := database.NewRunRepository[adventure.NormalRun](db)
 	if err != nil {
 		return nil, err
@@ -405,7 +416,20 @@ func newCmbtServices(
 	pvpRuns, err := pvp.NewRunService(pvp.RunConfig{
 		Store: pvpRunStore, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
 		Jobs: core.jobCatalog, Lobby: pvpService, Prizes: pvpPrizeRemitter{remittances: econ.depotRepo, notifier: soc.home},
-		Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{}, CheckEntry: entryBusy,
+		Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{}, CheckEntry: gates(activityBusy, gvgLobbyBusy),
+		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
+	})
+	if err != nil {
+		return nil, err
+	}
+	gvgRunStore, err := database.NewRunRepository[gvg.Run](db)
+	if err != nil {
+		return nil, err
+	}
+	gvgRuns, err := gvg.NewRunService(gvg.RunConfig{
+		Store: gvgRunStore, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
+		Jobs: core.jobCatalog, Lobby: gvgService, Rewards: gvgRepo,
+		Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{}, CheckEntry: gates(activityBusy, pvpLobbyBusy),
 		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	})
 	if err != nil {
@@ -433,6 +457,7 @@ func newCmbtServices(
 		gems:        customSkillGemCatalog{catalog: gemCatalog},
 		pvp:         pvpService,
 		pvpRuns:     pvpRuns,
+		gvgRuns:     gvgRuns,
 		gvg:         gvgService,
 		boss:        bossService,
 		dungeon:     dungeonRuns,

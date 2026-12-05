@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -298,6 +299,38 @@ func TestRunGatewayPvPScene(t *testing.T) {
 			}
 			run := decodeSceneData[ActivitySceneData](t, observation).Run
 			if run == nil || run.Round != 2 || run.PvP == nil || run.PvP.RoomName != "arena" || run.PvP.TargetWins != 3 || run.PvP.Wins[pvp.ColorRed] != 1 || run.PvP.Notice != tc.notice {
+				t.Fatalf("match observation: %+v", run)
+			}
+		})
+	}
+	if len(f.runs.commands) != 0 {
+		t.Fatal("GET executed a command")
+	}
+}
+
+func TestRunGatewayGvGScene(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	router := f.router()
+	guilds := map[string]gvg.MatchGuild{"#AA0000": {ID: "g1", Name: "Alpha"}, "#0000AA": {ID: "g2", Name: "Beta"}}
+	for _, tc := range []struct {
+		name   string
+		wins   map[string]int
+		result *gvg.MatchRoundResult
+		notice string
+	}{
+		{name: "fresh match"},
+		{name: "draw", result: &gvg.MatchRoundResult{Round: 1, Draw: true}, notice: "第 1 ラウンドの勝負の結果は 「引き分け！」"},
+		{name: "counted", wins: map[string]int{"#AA0000": 1, "#0000AA": 1}, result: &gvg.MatchRoundResult{Round: 1, Winner: "#0000AA"}, notice: "Alpha 1勝 / Beta 1勝 / "},
+		{name: "decided", wins: map[string]int{"#AA0000": 3}, result: &gvg.MatchRoundResult{Round: 1, Winner: "#AA0000", Champions: []string{"A", "B"}}, notice: "優勝はA,Bが所属する *+.Alphaギルド.+* です！"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f.runs.obs.Room = gvg.MatchObservation{Name: "clanwar", TargetWins: 3, Wins: tc.wins, Guilds: guilds, LastResult: tc.result}
+			status, observation := navigationGET(t, router)
+			if status != http.StatusOK || observation.Scene.Title != "clanwar(3先勝) 2回戦目" {
+				t.Fatalf("match title: %d %q", status, observation.Scene.Title)
+			}
+			run := decodeSceneData[ActivitySceneData](t, observation).Run
+			if run == nil || run.PvP != nil || run.GvG == nil || run.GvG.RoomName != "clanwar" || run.GvG.TargetWins != 3 || run.GvG.Wins == nil || run.GvG.Notice != tc.notice {
 				t.Fatalf("match observation: %+v", run)
 			}
 		})

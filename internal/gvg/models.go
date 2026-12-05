@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -22,13 +21,10 @@ const (
 	MaxGuildMembers    = 4
 	MinTargetWins      = 1
 	MaxTargetWins      = 3
-	MaxRounds          = 10
 	DefaultSpeed       = 18
 	DefaultLobbyTTL    = 30 * time.Minute
 	KickActionWait     = 60 * time.Second
 	StatusRecruiting   = "recruiting"
-	StatusInProgress   = "in_progress"
-	StatusCompleted    = "completed"
 	StatusDisbanded    = "disbanded"
 )
 
@@ -50,13 +46,8 @@ var (
 	ErrActorNotInGuild           = errors.New("character is not in a guild")
 	ErrFriendlyGuildCannotBattle = errors.New("仲良しギルドはギルド戦をすることはできません")
 	ErrNeedAtLeastTwoGuilds      = errors.New("対戦するギルドがいません")
-	ErrNotEnoughParticipants     = errors.New("at least 2 participants are required to start")
 	ErrGuildMemberLimitExceeded  = errors.New("同じギルドメンバー５人以上は参加することができません")
 	ErrMatchAlreadyStarted       = errors.New("match has already started")
-	ErrMatchNotInProgress        = errors.New("match is not in progress")
-	ErrInvalidExpectedRound      = errors.New("expected_round must be an integer between 1 and 10")
-	ErrRoundMismatch             = errors.New("gvg expected round conflicts with the latest round")
-	ErrMatchCompleted            = errors.New("match is already completed")
 	ErrInvalidDependencies       = errors.New("gvg dependencies cannot be nil")
 	ErrInvalidRoomName           = errors.New("room name must be 1 to 50 characters without whitespace or prohibited characters")
 	ErrCharacterNotFound         = errors.New("character not found")
@@ -120,34 +111,31 @@ type GvGRoom struct {
 	PrizePool         int    `json:"prize_pool"` // GP accumulated in room
 	PasswordHash      string `json:"-"`
 	// GuildColors is guild.cgi: each create and join records its color's guild, and leaving keeps it.
-	GuildColors   map[string]MatchGuild `json:"-"`
-	NeedJoin      string                `json:"need_join,omitempty"`
-	Status        string                `json:"status"`
-	Round         int                   `json:"round"`
-	GuildScores   map[string]int        `json:"guild_scores"` // Keyed by guild ID
-	WinnerGuildID string                `json:"winner_guild_id,omitempty"`
-	CreatedAt     time.Time             `json:"created_at"`
-	UpdatedAt     time.Time             `json:"updated_at"`
+	GuildColors map[string]MatchGuild `json:"-"`
+	NeedJoin    string                `json:"need_join,omitempty"`
+	Status      string                `json:"status"`
+	Round       int                   `json:"round"`
+	CreatedAt   time.Time             `json:"created_at"`
+	UpdatedAt   time.Time             `json:"updated_at"`
 }
 
 // GvGMember represents a participant in a guild battle room.
 type GvGMember struct {
-	RoomID        string                    `json:"room_id"`
-	CharacterID   string                    `json:"character_id"`
-	JoinID        string                    `json:"join_id,omitempty"`
-	CharacterName string                    `json:"character_name"`
-	JobID         string                    `json:"job_id"`
-	Level         int                       `json:"level"`
-	HP            int                       `json:"hp"`
-	MaxHP         int                       `json:"max_hp"`
-	MP            *int                      `json:"mp,omitempty"`
-	MaxMP         *int                      `json:"max_mp,omitempty"`
-	ConsumedItems []corebattle.ConsumedItem `json:"consumed_items,omitempty"`
-	GuildID       string                    `json:"guild_id"`
-	GuildName     string                    `json:"guild_name"`
-	GuildColor    string                    `json:"guild_color"`
-	IsLeader      bool                      `json:"is_leader"`
-	JoinedAt      time.Time                 `json:"joined_at"`
+	RoomID        string    `json:"room_id"`
+	CharacterID   string    `json:"character_id"`
+	JoinID        string    `json:"join_id,omitempty"`
+	CharacterName string    `json:"character_name"`
+	JobID         string    `json:"job_id"`
+	Level         int       `json:"level"`
+	HP            int       `json:"hp"`
+	MaxHP         int       `json:"max_hp"`
+	MP            *int      `json:"mp,omitempty"`
+	MaxMP         *int      `json:"max_mp,omitempty"`
+	GuildID       string    `json:"guild_id"`
+	GuildName     string    `json:"guild_name"`
+	GuildColor    string    `json:"guild_color"`
+	IsLeader      bool      `json:"is_leader"`
+	JoinedAt      time.Time `json:"joined_at"`
 }
 
 // RoomDetail contains composite room data and members.
@@ -193,22 +181,6 @@ type RoomSummary struct {
 	Status         string    `json:"status"`
 	Round          int       `json:"round"`
 	CreatedAt      time.Time `json:"created_at"`
-}
-
-// RoundResolution represents the outcome of a GvG battle round.
-type RoundResolution struct {
-	Round                  int                  `json:"round"`
-	Outcome                string               `json:"outcome"` // "round_win", "draw", "match_won", "match_draw"
-	WinnerGuildID          string               `json:"winner_guild_id,omitempty"`
-	WinnerGuildName        string               `json:"winner_guild_name,omitempty"`
-	WinnerGuildColor       string               `json:"winner_guild_color,omitempty"`
-	GuildScores            map[string]int       `json:"guild_scores"`
-	MatchCompleted         bool                 `json:"match_completed"`
-	OverallWinnerGuildID   string               `json:"overall_winner_guild_id,omitempty"`
-	OverallWinnerGuildName string               `json:"overall_winner_guild_name,omitempty"`
-	PrizeGP                int                  `json:"prize_gp,omitempty"`
-	Turns                  int                  `json:"turns"`
-	BattleLog              []corebattle.TurnLog `json:"battle_log,omitempty"`
 }
 
 // CreateRoomRequest specifies room initialization arguments.

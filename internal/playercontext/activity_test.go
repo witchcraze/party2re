@@ -34,7 +34,7 @@ func TestActivityAuthorityAndContinuationGates(t *testing.T) {
 	if err != nil || r.Snapshot.LocationID != "activity_conflict" || slices.Contains(r.AvailableActions, "pvp_kick") || slices.Contains(r.AvailableActions, "gvg_leave") {
 		t.Fatalf("conflict: %+v %v", r, err)
 	}
-	activity.Kind, activity.Actions = "gvg", []string{"gvg_advance", "gvg_leave"}
+	activity.Kind, activity.Actions = "gvg", []string{"gvg_start", "gvg_leave"}
 	r, err = s.Query(ctx, "hero", "owner")
 	if err != nil || !slices.Contains(r.AvailableActions, "gvg_leave") || !slices.Contains(r.AvailableActions, "rescue_request") || len(r.Snapshot.OngoingActions) != 1 {
 		t.Fatalf("verified recovery: %+v %v", r, err)

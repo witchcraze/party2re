@@ -11,26 +11,21 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/replay"
 )
 
 func TestCombatPresentationHTTPPaths(t *testing.T) {
 	logs := []corebattle.TurnLog{{Turn: 1, Kind: "damage", ActorID: "c1", ActorName: "Hero", TargetID: "enemy", TargetName: "Slime", ActionName: "攻撃", DamageDealt: 12, RemainingHP: map[string]int{"c1": 100, "enemy": 0}}}
-	gs := &stubGvGService{advanceRoundFn: func(context.Context, string, string, int) (gvg.RoundResolution, error) {
-		return gvg.RoundResolution{BattleLog: logs}, nil
-	}}
 	rs := &stubReplayService{getReplayFn: func(context.Context, string, string) (*replay.BattleReplay, error) {
 		return &replay.BattleReplay{TurnLogs: json.RawMessage(replay.EncodeJSON(logs))}, nil
 	}}
 	h := newTestHandler(t, &stubPlayerService{authenticateFn: alwaysAuthPlayer(coreplayer.Player{ID: "p1"})}, &stubCharacterService{getFn: func(context.Context, string) (corecharacter.Character, error) {
 		return corecharacter.Character{ID: "c1", PlayerID: "p1"}, nil
-	}}, &stubAdventureService{}, &stubShopService{}, apihttp.WithGvG(gs), apihttp.WithReplay(rs))
+	}}, &stubAdventureService{}, &stubShopService{}, apihttp.WithReplay(rs))
 	for _, tc := range []struct {
 		name, path, body string
 		keys             []string
 	}{
-		{"gvg", "/characters/c1/gvg/rooms/room/advance", `{"expected_round":1}`, []string{"battle_log"}},
 		{"replay", "/replays/saved", "", []string{"turn_logs"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

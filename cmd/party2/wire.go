@@ -151,6 +151,9 @@ func wireHooks(
 		if cmbt.pvpRuns != nil {
 			cmbt.pvpRuns.SetExitEffects(runExitHook)
 		}
+		if cmbt.gvgRuns != nil {
+			cmbt.gvgRuns.SetExitEffects(runExitHook)
+		}
 		if cmbt.dungeon != nil {
 			cmbt.dungeon.SetExitEffects(runExitHook)
 		}
@@ -184,6 +187,9 @@ func wireHooks(
 		}
 		if cmbt.pvpRuns != nil {
 			cmbt.pvpRuns.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
+		}
+		if cmbt.gvgRuns != nil {
+			cmbt.gvgRuns.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
 		}
 		if cmbt.challenge != nil {
 			cmbt.challenge.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
@@ -329,6 +335,7 @@ func newHTTPHandler(
 		http.WithSealingRooms(cmbt.boss),
 		http.WithSpectating(cmbt.runHosts(), cmbt.party),
 		http.WithPvPRuns(cmbt.pvpRuns),
+		http.WithGvGRuns(cmbt.gvgRuns),
 		http.WithAltar(misc.altar),
 		http.WithWishingWell(misc.wishingwell),
 		http.WithBlacksmith(econ.blacksmith),

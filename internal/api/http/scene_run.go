@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -32,7 +33,8 @@ type RunSceneData struct {
 	Boxes      []RunBoxView         `json:"boxes"`
 	Operations []RunOperationView   `json:"operations"`
 	Recipient  RunRecipientResponse `json:"recipient"`
-	PvP        *PvPMatchView        `json:"pvp,omitempty"`
+	PvP        *MatchView           `json:"pvp,omitempty"`
+	GvG        *MatchView           `json:"gvg,omitempty"`
 	// Dungeon is the actor's room view: its own ちず, the floor and the round limit.
 	Dungeon *dungeon.RoomObservation `json:"dungeon,omitempty"`
 
@@ -40,34 +42,64 @@ type RunSceneData struct {
 	sealingRoomName    string
 }
 
-type PvPMatchView struct {
+// MatchView is a PvP or GvG match header, tally and latest notice.
+type MatchView struct {
 	RoomName   string         `json:"room_name"`
 	TargetWins int            `json:"target_wins"`
 	Wins       map[string]int `json:"wins"`
 	Notice     string         `json:"notice,omitempty"`
 }
 
-func pvpMatchView(match pvp.MatchObservation) *PvPMatchView {
-	view := &PvPMatchView{RoomName: match.Name, TargetWins: match.TargetWins, Wins: match.Wins}
-	if view.Wins == nil {
-		view.Wins = map[string]int{}
+func newMatchView(name string, targetWins int, wins map[string]int) *MatchView {
+	if wins == nil {
+		wins = map[string]int{}
 	}
+	return &MatchView{RoomName: name, TargetWins: targetWins, Wins: wins}
+}
+
+func drawNotice(round int) string {
+	return fmt.Sprintf("第 %d ラウンドの勝負の結果は 「引き分け！」", round)
+}
+
+// tallyNotice lists each color's wins under its label, sorted for a stable text.
+func tallyNotice(wins map[string]int, label func(color string) string) string {
+	tally := make([]string, 0, len(wins))
+	for color, n := range wins {
+		tally = append(tally, fmt.Sprintf("%s %d勝 / ", label(color), n))
+	}
+	slices.Sort(tally)
+	return strings.Join(tally, "")
+}
+
+// gvgMatchView carries vs_guild.cgi's kaishi and give_bet notices (:83–85,122–125,191).
+func gvgMatchView(match gvg.MatchObservation) *MatchView {
+	view := newMatchView(match.Name, match.TargetWins, match.Wins)
 	if result := match.LastResult; result != nil {
 		switch {
 		case result.Draw:
-			view.Notice = fmt.Sprintf("第 %d ラウンドの勝負の結果は 「引き分け！」", result.Round)
+			view.Notice = drawNotice(result.Round)
+		case len(result.Champions) != 0:
+			view.Notice = fmt.Sprintf("優勝は%sが所属する *+.%sギルド.+* です！", strings.Join(result.Champions, ","), match.Guilds[result.Winner].Name)
+		default:
+			view.Notice = tallyNotice(view.Wins, func(color string) string { return match.Guilds[color].Name })
+		}
+	}
+	return view
+}
+
+func pvpMatchView(match pvp.MatchObservation) *MatchView {
+	view := newMatchView(match.Name, match.TargetWins, match.Wins)
+	if result := match.LastResult; result != nil {
+		switch {
+		case result.Draw:
+			view.Notice = drawNotice(result.Round)
 		case result.Payout != nil:
 			view.Notice = "優勝パーティーがいないようです…"
 			if len(result.Payout.Names) != 0 {
 				view.Notice = fmt.Sprintf("優勝パーティーの%sに %d Gが送られました！", strings.Join(result.Payout.Names, ","), result.Payout.Share)
 			}
 		default:
-			tally := make([]string, 0, len(match.Wins))
-			for color, wins := range match.Wins {
-				tally = append(tally, fmt.Sprintf("%s %d勝 / ", pvp.TeamColorName(color), wins))
-			}
-			slices.Sort(tally)
-			view.Notice = strings.Join(tally, "")
+			view.Notice = tallyNotice(view.Wins, pvp.TeamColorName)
 		}
 	}
 	return view
@@ -122,6 +154,8 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 	switch room := obs.Room.(type) {
 	case pvp.MatchObservation:
 		data.PvP = pvpMatchView(room)
+	case gvg.MatchObservation:
+		data.GvG = gvgMatchView(room)
 	case challenge.StageObservation:
 		data.challengeStageName = room.StageName
 	case boss.RoomObservation:
