@@ -200,7 +200,7 @@ func TestRunMineDepletesTheSite(t *testing.T) {
 	if err := s.mine(context.Background(), r, "a"); err != nil {
 		t.Fatal(err)
 	}
-	st, err := decodeMap16(r.MapState)
+	st, err := decodeMapState[map16State](r.MapState, "map16")
 	if err != nil || !st.depleted("B") || r.Round != 1 || len(r.Enemies) != 0 {
 		t.Fatal(st, err, r.Round)
 	}

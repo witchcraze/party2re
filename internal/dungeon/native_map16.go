@@ -1,8 +1,6 @@
 package dungeon
 
 import (
-	"encoding/json"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -41,34 +39,16 @@ type map16State struct {
 
 func (st map16State) depleted(site string) bool { return slices.Contains(st.Depleted, site) }
 
-func decodeMap16(raw json.RawMessage) (map16State, error) {
-	var st map16State
-	if len(raw) == 0 {
-		return st, nil
-	}
-	if err := json.Unmarshal(raw, &st); err != nil {
-		return st, fmt.Errorf("dungeon: map16 state: %w", err)
-	}
-	return st, nil
-}
-
-// map16Run reads a run's saved map16 state.
-func map16Run(exp ActiveExpedition) (map16State, error) { return decodeMap16(exp.MapState) }
-
 // map16StateOf reads the state an earlier event of this step saved, or the run's.
 func map16StateOf(n *nativeStep) (map16State, error) {
 	if n.step.MapState != nil {
-		return decodeMap16(n.step.MapState)
+		return decodeMapState[map16State](n.step.MapState, "map16")
 	}
-	return map16Run(*n.exp)
+	return decodeMapState[map16State](n.exp.MapState, "map16")
 }
 
 func (st map16State) save(n *nativeStep) {
-	raw, err := json.Marshal(st)
-	if err != nil {
-		panic(err) // plain fields always marshal
-	}
-	n.step.MapState = raw
+	n.step.MapState = encodeMapState(st)
 }
 
 // nm16Site is a mining site (B–G): entering it activates the site (1.cgi:25,27,29).
@@ -130,7 +110,7 @@ func nm16RefillSprings(n *nativeStep) error {
 type nm16Spring struct{}
 
 func (nm16Spring) mark(exp *ActiveExpedition, _ byte) (string, error) {
-	st, err := map16Run(*exp)
+	st, err := decodeMapState[map16State](exp.MapState, "map16")
 	if err != nil {
 		return "", err
 	}

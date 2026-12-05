@@ -97,7 +97,7 @@ func (s *RunService) mine(ctx context.Context, r *Run, actorID string) error {
 	if err != nil {
 		return err
 	}
-	st, err := decodeMap16(r.MapState)
+	st, err := decodeMapState[map16State](r.MapState, "map16")
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func (s *RunService) canMine(r *Run) bool {
 	if err != nil || floor.mine == nil {
 		return false
 	}
-	st, err := decodeMap16(r.MapState)
+	st, err := decodeMapState[map16State](r.MapState, "map16")
 	return err == nil && st.Site != ""
 }
 
