@@ -89,7 +89,8 @@ func saleDBFixtureWithOptions(t *testing.T, failCharSave, failDepotSave bool, ca
 	if catalog != nil {
 		opts = append(opts, depot.WithItemDefinitionProvider(catalog))
 	}
-	svc, err := depot.NewServiceWithTransaction(storage, characters, inv, depots, opts...)
+	opts = append([]depot.Option{depot.WithTransactionProvider(depots)}, opts...)
+	svc, err := depot.NewService(storage, characters, inv, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

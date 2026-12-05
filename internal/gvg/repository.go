@@ -17,7 +17,6 @@ const (
 	DefaultRoomKeyPrefix       = "party2:gvg:room:"
 	DefaultCharacterKeyPrefix  = "party2:gvg:character:"
 	DefaultRoomsActiveIndexKey = "party2:gvg:rooms:active"
-	DefaultRoomsIndexKey       = DefaultRoomsActiveIndexKey // Deprecated: alias for backward compatibility
 )
 
 // StandingRepository stores guild medals.

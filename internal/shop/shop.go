@@ -59,11 +59,6 @@ type CollectionRecorder interface {
 	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
 }
 
-// Deprecated: TransactionRepository is no longer used by shop.Service.
-type TransactionRepository interface {
-	CommitTransaction(ctx context.Context, character corecharacter.Character, inventory coreinventory.Inventory) error
-}
-
 type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
@@ -149,12 +144,6 @@ func NewService(characters CharacterRepository, inventories InventoryRepository,
 	}
 	s.economy = eco
 	return s, nil
-}
-
-// Deprecated: TransactionRepository is no longer used by shop.Service since economy.Service handles transactions.
-// Use NewService with WithTransactionProvider option instead.
-func NewServiceWithTransaction(characters CharacterRepository, inventories InventoryRepository, _ TransactionRepository, catalog item.DefinitionProvider, opts ...Option) (*Service, error) {
-	return NewService(characters, inventories, catalog, opts...)
 }
 
 func (s *Service) SetHelperProvider(helper HelperProvider) {

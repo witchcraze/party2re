@@ -69,7 +69,7 @@ func sortDBFixture(t *testing.T, failSave bool) (*depot.Service, corecharacter.C
 	if failSave {
 		storage = sortFailingPostSave{depots}
 	}
-	svc, err := depot.NewServiceWithTransaction(storage, chars, inventories, depots, depot.WithItemDefinitionProvider(catalog))
+	svc, err := depot.NewService(storage, chars, inventories, depot.WithTransactionProvider(depots), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}

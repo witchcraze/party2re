@@ -44,7 +44,7 @@ func TestDepotLifecycle_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	depotService, err := depot.NewServiceWithTransaction(depotRepo, charRepo, invRepo, depotRepo, depot.WithItemDefinitionProvider(catalog))
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithTransactionProvider(depotRepo), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,8 @@ func TestDepotStackWithdrawRollbackAndConcurrent_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := depot.NewServiceWithTransaction(depotRepo, charRepo, invRepo, txProvider,
+	svc, err := depot.NewService(depotRepo, charRepo, invRepo,
+		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
 		depot.WithCollectionRecorder(colSvc),
 	)
@@ -238,7 +239,7 @@ func TestConcurrentDepotExpansion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	depotService, err := depot.NewServiceWithTransaction(depotRepo, charRepo, invRepo, depotRepo)
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithTransactionProvider(depotRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +325,8 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	depotService, err := depot.NewServiceWithTransaction(depotRepo, charRepo, invRepo, txProvider,
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo,
+		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
 		depot.WithCollectionRecorder(colSvc),
 	)
@@ -451,7 +453,7 @@ func expansionDBFixture(t *testing.T, count, funds int, failSave bool) (*depot.S
 	if failSave {
 		storage = failingDepotSave{depots}
 	}
-	svc, err := depot.NewServiceWithTransaction(storage, chars, inventories, depots)
+	svc, err := depot.NewService(storage, chars, inventories, depot.WithTransactionProvider(depots))
 	if err != nil {
 		t.Fatal(err)
 	}
