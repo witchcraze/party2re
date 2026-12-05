@@ -87,14 +87,8 @@ func (s *LifetimeState) validateNPC408(f *CallbackContext, id string, rng random
 }
 
 func (s *LifetimeState) applyNPC408(f *CallbackContext, id string, rng random.Generator) error {
-	damage := f.Damage
-	damage.TargetContext = f.TargetContext
-	previous := *damage
-	damage.Defeat = f.Defeat
-	defer s.ownTargetResources(&damage.EffectContext)()
-	defer func() {
-		damage.Defeat = previous.Defeat
-	}()
+	damage, restore := s.ownNPCDamage(f)
+	defer restore()
 	wounded := npc408Wounded(s.actor(f.ActorID))
 	switch id {
 	case "npc-job-408-position-0":
