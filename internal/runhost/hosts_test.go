@@ -173,3 +173,36 @@ func TestSweepIdleStopsOnCancel(t *testing.T) {
 		t.Fatalf("WithRunForUpdate calls = %d, want 1", store.calls)
 	}
 }
+
+type retireStore struct {
+	runhost.Store[sysRun]
+	retention time.Duration
+	limit     int
+	err       error
+}
+
+func (s *retireStore) ListRuns(context.Context, string) ([]runhost.State, error) { return nil, nil }
+
+func (s *retireStore) RetireDisposedRuns(_ context.Context, retention time.Duration, limit int) error {
+	s.retention, s.limit = retention, limit
+	return s.err
+}
+
+// Each tick retires one bounded batch after the 24-hour window (decision #2891) and reports store errors.
+func TestSweepIdleRetiresDisposedRuns(t *testing.T) {
+	store := &retireStore{err: errors.New("store down")}
+	deps := &noopSweepDeps{}
+	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
+		Kind: "normal", Store: store, Characters: deps, Builder: deps, Settler: deps,
+		Clock: &sysClock{}, Penalty: sysPenalty{}, Room: sysRoom{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SweepIdle(context.Background()); !errors.Is(err, store.err) {
+		t.Fatalf("SweepIdle error = %v, want store error", err)
+	}
+	if store.retention != 24*time.Hour || store.limit <= 0 {
+		t.Fatalf("retire(%v, %d), want 24h and a positive bound", store.retention, store.limit)
+	}
+}

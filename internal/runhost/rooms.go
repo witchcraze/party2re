@@ -3,11 +3,17 @@ package runhost
 import (
 	"context"
 	"slices"
+	"time"
 )
 
-// RoomStore lists the live runs of one kind for the public quest list.
+// RoomStore lists the live runs of one kind for the public quest list and the
+// scheduled sweep, which also retires disposed runs.
 type RoomStore interface {
 	ListRuns(ctx context.Context, kind string) ([]State, error)
+	// RetireDisposedRuns deletes, in one bounded batch, runs disposed more than
+	// retention ago with no enrollment: receipts, recipient rows without claimable
+	// earnings or a penalty in effect, then the run.
+	RetireDisposedRuns(ctx context.Context, retention time.Duration, limit int) error
 }
 
 // QuestRoom is a live run's public quest-list row (quest.cgi quest_html): no

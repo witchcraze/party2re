@@ -84,6 +84,9 @@ func (s lossyStore) ListRuns(ctx context.Context, kind string) ([]runhost.State,
 	return slices.DeleteFunc(runs, func(r runhost.State) bool { return !s.owned[r.ID] }), nil
 }
 
+// RetireDisposedRuns would delete other tests' rows in the shared DB; run_retention_test.go owns it.
+func (lossyStore) RetireDisposedRuns(context.Context, time.Duration, int) error { return nil }
+
 func (s lossyStore) WithRunForUpdate(ctx context.Context, id string, create bool, fn func(context.Context) error) error {
 	err := s.Store.WithRunForUpdate(ctx, id, create, fn)
 	if err == nil && s.lose.CompareAndSwap(true, false) {
