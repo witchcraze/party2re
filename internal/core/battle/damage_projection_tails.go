@@ -45,24 +45,63 @@ func (s *LifetimeState) projectDamageReset(defeat *DefeatContext, target TargetC
 	return states, nil
 }
 
+func (s *LifetimeState) resetWeaponDraws(actorID, targetID string) bool {
+	target := s.actor(targetID)
+	if target == nil || target.Gear == nil || target.Gear.WeaponID != "weapon-71" {
+		return false
+	}
+	actor := s.actor(actorID)
+	if targetID == actorID || actor == nil {
+		return resetAwakened(target, &LifetimeActor{})
+	}
+	return resetAwakened(target, actor)
+}
+
+func (s *LifetimeState) equipmentResetProjectionSpace(actorID, targetID string, canHealAccessory bool) ([]float64, int) {
+	values := []float64{0}
+	target := s.actor(targetID)
+	if target == nil || target.Gear == nil {
+		return values, 1
+	}
+	weaponDraws := s.resetWeaponDraws(actorID, targetID)
+	bits := 0
+	if weaponDraws {
+		bits++
+	}
+	switch target.Gear.AccessoryID {
+	case "item-111", "item-112":
+		if canHealAccessory {
+			values = make([]float64, 9)
+			for i := range values {
+				values[i] = (float64(i) + .5) / 9
+			}
+		}
+	case "item-247":
+		if canHealAccessory {
+			values = []float64{0, .5, math.Nextafter(1, 0)}
+		}
+	case "item-115", "item-147":
+		bits++
+	case "item-159":
+		bits += 3
+	case "item-251", "item-252", "item-253", "item-254", "item-255":
+		// Appraisal draws once and discards; the shift only affects a later weapon draw.
+		if weaponDraws {
+			bits++
+		}
+	}
+	return values, 1 << bits
+}
+
 func (s *LifetimeState) projectEquipmentReset(reset EquipmentResetContext, id string, rng random.Generator) ([]LifetimeState, TargetCursor, error) {
 	if err := s.ValidateEquipmentReset(&reset, id, rng); err != nil {
 		return nil, reset.Cursor, err
 	}
-	values := []float64{0}
-	switch s.actor(id).Gear.AccessoryID {
-	case "item-111", "item-112":
-		values = nil
-		for i := range 9 {
-			values = append(values, (float64(i)+.5)/9)
-		}
-	case "item-247":
-		values = []float64{0, .5, math.Nextafter(1, 0)}
-	}
+	values, masks := s.equipmentResetProjectionSpace(reset.ActorID, id, s.actor(id).HP > 0)
 	var states []LifetimeState
 	cursor := reset.Cursor
 	for _, value := range values {
-		for mask := range 16 {
+		for mask := range masks {
 			p, child := s.callbackCopy(), reset
 			draw := &damageResetDraws{bits: mask}
 			if len(values) > 1 {
