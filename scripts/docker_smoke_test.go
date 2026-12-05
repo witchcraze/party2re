@@ -385,7 +385,12 @@ func TestCIWorkflow_DockerSmokeRunsBuiltImage(t *testing.T) {
 	ci := string(ciBytes)
 	for _, want := range []string{
 		"docker-smoke:",
-		"docker build -f Dockerfile -t party2re:ci-smoke .",
+		"docker/setup-buildx-action@v4",
+		"docker/build-push-action@v7",
+		"load: true",
+		"tags: party2re:ci-smoke",
+		"cache-from: type=gha",
+		"cache-to: type=gha,mode=max",
 		"./scripts/docker_smoke.sh party2re:ci-smoke",
 	} {
 		if !strings.Contains(ci, want) {

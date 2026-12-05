@@ -38,8 +38,8 @@ if [ -z "$PKGS" ]; then
     exit 1
 fi
 
-# Ordered by post-#2144 GOMAXPROCS=4 runtimes; remaining/new packages fall through to round-robin.
-HEAVY_SUFFIXES="internal/database cmd/party2 internal/casino internal/guild internal/api/http internal/adventure internal/home scripts internal/challenge internal/architecture internal/player internal/pvp internal/gvg internal/scheduling internal/placelog"
+# Ordered by measured GOMAXPROCS=4 runtimes; remaining/new packages fall through to round-robin.
+HEAVY_SUFFIXES="cmd/party2 internal/home internal/adventure internal/player internal/casino internal/pvp internal/database scripts internal/guild internal/gvg internal/api/http internal/party internal/lottery internal/architecture internal/dungeon internal/scheduling internal/runhost internal/contest internal/boss internal/placelog internal/depot internal/core/player internal/job internal/challenge"
 
 printf '%s\n' "$PKGS" | awk -v shard="$SHARD_INDEX" -v count="$SHARD_COUNT" -v heavy="$HEAVY_SUFFIXES" '
 BEGIN {

@@ -562,13 +562,14 @@ func TestCIWorkflow_RunsWholeSuiteWithoutResultCache(t *testing.T) {
 	// Ensure CI partitions all packages dynamically across shards without result-cache replay.
 	for _, want := range []string{
 		"verify-shard:",
-		"shard: [0, 1, 2]",
-		`shard_output=$(./scripts/ci_shard.sh "${{ matrix.shard }}" 3)`,
+		"shard: [0, 1, 2, 3, 4, 5]",
+		`shard_output=$(./scripts/ci_shard.sh "${{ matrix.shard }}" 6)`,
 		"go test -timeout=30m -count=1 -coverprofile=coverage.out -covermode=atomic",
 		"verify:",
 		"needs: [verify-shard]",
 		"if: ${{ always() }}",
 		"needs.verify-shard.result != 'success'",
+		"Expected 6 shard coverage profiles",
 		"go tool cover -func=coverage.out",
 	} {
 		if !strings.Contains(ci, want) {
@@ -657,7 +658,7 @@ func TestCIShard_PartitionsAllPackagesWithoutDuplicatesOrOmissions(t *testing.T)
 		t.Fatal("expected non-empty repository package list")
 	}
 
-	for _, count := range []int{2, 3} {
+	for _, count := range []int{2, 3, 6} {
 		t.Run(fmt.Sprintf("%d-shards", count), func(t *testing.T) {
 			seen := make(map[string]int, len(expected))
 			for shard := 0; shard < count; shard++ {
