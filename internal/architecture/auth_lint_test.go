@@ -94,7 +94,6 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		regexp.MustCompile(`^GET /news/\{id\}$`),
 		regexp.MustCompile(`^GET /eventplaza$`),
 		regexp.MustCompile(`^GET /eventplaza/merchant/items$`),
-		regexp.MustCompile(`^GET /eventplaza/banquets$`),
 		regexp.MustCompile(`^GET /challenges/tiers$`),
 		regexp.MustCompile(`^GET /challenges/hall-of-fame$`),
 		regexp.MustCompile(`^GET /challenges/hall-of-fame/\{tier_id\}$`),
@@ -106,14 +105,11 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		regexp.MustCompile(`^GET /naming-hall/dialogue$`),
 		regexp.MustCompile(`^GET /characters/\{id\}/profile$`),
 		regexp.MustCompile(`^GET /characters/\{id\}/trajectory$`),
-		regexp.MustCompile(`^GET /characters/\{id\}/job-mastery$`),
 		regexp.MustCompile(`^GET /contest/venue$`),
 		regexp.MustCompile(`^GET /contest/current$`),
 		regexp.MustCompile(`^GET /contest/past$`),
 		regexp.MustCompile(`^GET /contest/legends$`),
 		regexp.MustCompile(`^GET /screenshots$`),
-		regexp.MustCompile(`^GET /parties$`),
-		regexp.MustCompile(`^GET /parties/\{id\}$`),
 		regexp.MustCompile(`^GET /rankings/.*$`),
 		regexp.MustCompile(`^GET /legends$`),
 		regexp.MustCompile(`^GET /legends/\{category\}$`),
@@ -133,6 +129,8 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		"POST /admin/guilds/decay-points":     true,
 	}
 
+	// A retired route must take its exemption with it.
+	matchedPublic := make([]bool, len(publicRoutePatterns))
 	for _, route := range routes {
 		routeKey := route.Method + " " + route.Path
 
@@ -152,9 +150,9 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 
 		// Public routes do not require authentication
 		isPublic := false
-		for _, re := range publicRoutePatterns {
+		for i, re := range publicRoutePatterns {
 			if re.MatchString(routeKey) {
-				isPublic = true
+				isPublic, matchedPublic[i] = true, true
 				break
 			}
 		}
@@ -181,6 +179,12 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		if !hasAuth {
 			t.Errorf("security violation: route %s handler %s does not enforce authentication/authorization (calls: %v)",
 				routeKey, route.HandlerName, calls)
+		}
+	}
+
+	for i, matched := range matchedPublic {
+		if !matched {
+			t.Errorf("public route pattern %s matches no registered route; remove it", publicRoutePatterns[i])
 		}
 	}
 
