@@ -68,7 +68,7 @@ func eventFloors() Dungeon {
 func TestRunMoveTrapHitsWholeParty(t *testing.T) {
 	d := eventFloors()
 	r := adapterRun(d, 0, 0, [2]int{100, 100}, [2]int{30, 100}, [2]int{0, 100})
-	if err := adapterService(d).move(context.Background(), r, "a", DirectionEast); err != nil {
+	if _, err := adapterService(d).move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
 	// int(50 × 0.9) under the zero draw.
@@ -83,7 +83,7 @@ func TestRunMoveMistSpawnsWithoutCombat(t *testing.T) {
 	d := eventFloors()
 	r := adapterRun(d, 1, 0, [2]int{100, 100}, [2]int{0, 100})
 	s := adapterService(d)
-	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.Enemies) != 1 || r.Actor(r.Enemies[0]).HP <= 0 || r.Actor(r.Enemies[0]).TeamID != "enemies" {
@@ -92,10 +92,10 @@ func TestRunMoveMistSpawnsWithoutCombat(t *testing.T) {
 	if r.Actor("a").Status != corebattle.StatusConfusion || r.Actor("b").Status != corebattle.StatusConfusion {
 		t.Fatal("ally status", r.Actor("a").Status, r.Actor("b").Status)
 	}
-	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
 		t.Fatal(err)
 	}
-	if err := s.move(context.Background(), r, "b", DirectionEast); !errors.Is(err, ErrActorFallen) {
+	if _, err := s.move(context.Background(), r, "b", DirectionEast); !errors.Is(err, ErrActorFallen) {
 		t.Fatal(err)
 	}
 }
@@ -115,7 +115,7 @@ func TestRunMoveEventStatusWithoutEncounter(t *testing.T) {
 	} {
 		r := adapterRun(c.d, c.x, c.y, [2]int{100, 100}, [2]int{0, 100})
 		r.MapVariant = 1
-		if err := adapterService(c.d).move(context.Background(), r, "a", c.dir); err != nil {
+		if _, err := adapterService(c.d).move(context.Background(), r, "a", c.dir); err != nil {
 			t.Fatal(c.d.ID, err)
 		}
 		if len(r.Enemies) != 0 || r.Actor("a").Status != c.status || r.Actor("b").Status != c.status {
@@ -131,26 +131,28 @@ func TestRunMoveChestsBlockAndStairsChangeFloor(t *testing.T) {
 	r := adapterRun(d, 2, 0, [2]int{100, 100}, [2]int{100, 100}, [2]int{0, 100})
 	s := adapterService(d)
 	room := mapRoom{s: s}
-	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
 	// map events' sources are unbound here, so the chests cannot be opened.
 	if len(r.Boxes) != 2 || room.Responds(r) || room.Choices(r, "a") != nil {
 		t.Fatal("chests", r.Boxes)
 	}
-	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
 		t.Fatal(err)
 	}
 	// Destroyed chests no longer block (#3180).
 	r.Boxes[0].Defeated, r.Boxes[1].Defeated = true, true
-	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
 	if r.MapVariant != 2 || r.RoundLimit != 7 || r.PosX != 4 || r.Round != 3 {
 		t.Fatal("floor change", r.MapVariant, r.RoundLimit, r.PosX, r.Round)
 	}
-	if err := s.move(context.Background(), r, "a", DirectionNorth); !errors.Is(err, ErrImpassableWall) {
-		t.Fatal(err)
+	bump, err := s.move(context.Background(), r, "a", DirectionNorth)
+	if err != nil || bump.WallBump == nil || bump.WallBump.Face != "＞＜" ||
+		r.Actor("a").Face != "＞＜" || r.Actor("b").Face != "" || r.Round != 3 || r.PosX != 4 || r.PosY != 0 {
+		t.Fatalf("boundary bump: %+v, err=%v, state=%+v", bump.WallBump, err, r)
 	}
 }
 
@@ -164,7 +166,7 @@ func TestRunChoicesFollowTheRound(t *testing.T) {
 	if c := room.Choices(r, "a"); len(c) != 1 || c[0].Action != actionAdvance {
 		t.Fatal(c)
 	}
-	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrNotStarted) {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrNotStarted) {
 		t.Fatal(err)
 	}
 	if err := s.advance(context.Background(), r, "b"); !errors.Is(err, ErrLeaderOnly) {
@@ -181,7 +183,7 @@ func TestRunChoicesFollowTheRound(t *testing.T) {
 		t.Fatal(sources)
 	}
 	r.Round = r.RoundLimit
-	if err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrMovementExhausted) {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrMovementExhausted) {
 		t.Fatal(err)
 	}
 }

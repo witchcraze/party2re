@@ -15229,6 +15229,10 @@
           "enemy": {
             "type": "boolean"
           },
+          "face": {
+            "description": "The actor's current cosmetic expression, when present.",
+            "type": "string"
+          },
           "hp": {
             "type": "integer"
           },
@@ -15457,6 +15461,10 @@
           "version": {
             "description": "The run version after the command; the next run command takes it as version.",
             "type": "integer"
+          },
+          "wall_bump_notice": {
+            "description": "The mover's wall collision message, present only on the committed wall-bump receipt.",
+            "type": "string"
           }
         },
         "required": [

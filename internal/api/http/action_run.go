@@ -98,6 +98,7 @@ type RunReceiptResponse struct {
 	Tames           []monsterTameResponse `json:"monster_tames"`
 	BlockedByStatus string                `json:"blocked_by_status,omitempty"`
 	DeliveryNotice  string                `json:"delivery_notice,omitempty"`
+	WallBumpNotice  string                `json:"wall_bump_notice,omitempty"`
 }
 
 // RunRecipientResponse is the actor's own earnings ledger.
@@ -286,6 +287,9 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	}
 	if r.Delivery != nil {
 		out.DeliveryNotice = deliveryNoticeText(r.Delivery.ItemName, r.Delivery.Paid)
+	}
+	if bump := r.WallBump; bump != nil {
+		out.WallBumpNotice = bump.ActorName + " は壁にぶつかった！" + bump.Face
 	}
 	return out
 }

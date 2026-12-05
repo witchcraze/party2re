@@ -158,7 +158,7 @@ func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
 		view.StageName = room.StageName
 	}
 	for _, a := range run.Actors {
-		view.Actors = append(view.Actors, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})
+		view.Actors = append(view.Actors, runActorView(a))
 	}
 	for _, b := range run.Boxes {
 		view.Boxes = append(view.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})

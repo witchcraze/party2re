@@ -110,11 +110,10 @@ func TestNativeMap7_DeniedRockSpendsTheRoundAndReturns(t *testing.T) {
 			if tc.variant != 1 {
 				return
 			}
-			before := f.snapshot(t)
-			if err := f.move("denied", dungeon.DirectionWest); !errors.Is(err, dungeon.ErrImpassableWall) {
+			if err := f.move("denied", dungeon.DirectionWest); err != nil {
 				t.Fatalf("wall err=%v", err)
 			}
-			if !bytes.Equal(before, f.snapshot(t)) {
+			if r := f.run; r.Round != 11 || r.PosX != tc.x || r.PosY != tc.y || f.member(t, "denied").Face != "＞＜" {
 				t.Fatalf("wall changed %+v", f.run)
 			}
 		})

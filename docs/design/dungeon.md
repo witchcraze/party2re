@@ -63,10 +63,6 @@ a map event changes the room's state and never resolves a battle.
   with Escape and required combat/inspection continuations. Legacy never ends a
   quest because every ally fell (`_trap_d` sets HP to 0 without ending it).
 
-A room opens at round 0. Only the leader's first `すすむ` advances it to round
-1, and it dispatches nothing, so map0's limit of 20 permits only 19 moves
-(`vs_dungeon.cgi:57–103`).
-
 **Floor changes.** The selected map, round, position and flags are one saved
 header (`_battle.cgi:464,521`); the next request loads the new map file with its
 own `$max_round` (`vs_dungeon.cgi:23–28`). A map change resets none of them, so

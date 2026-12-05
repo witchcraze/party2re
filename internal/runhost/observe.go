@@ -106,9 +106,9 @@ type Observation struct {
 
 // ObservedActor carries only facts every room member sees, in member order.
 type ObservedActor struct {
-	ID, Name, TeamID     string
-	HP, MaxHP, MP, MaxMP int
-	NPC, Enemy, Leader   bool
+	ID, Name, TeamID, Face string
+	HP, MaxHP, MP, MaxMP   int
+	NPC, Enemy, Leader     bool
 }
 
 // ObservedBox hides an unopened box's content.
@@ -184,7 +184,7 @@ func observedActors(r *State) []ObservedActor {
 	var actors []ObservedActor
 	for _, a := range r.Battle.Actors {
 		actors = append(actors, ObservedActor{
-			ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP,
+			ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP,
 			NPC: a.NPC, Enemy: slices.Contains(r.Enemies, a.ID), Leader: a.ID == r.LeaderID,
 		})
 	}

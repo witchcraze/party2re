@@ -19019,6 +19019,10 @@
           "team_id": {
             "type": "string"
           },
+          "face": {
+            "type": "string",
+            "description": "The actor's current cosmetic expression, when present."
+          },
           "hp": {
             "type": "integer"
           },
@@ -19344,6 +19348,10 @@
           "delivery_notice": {
             "type": "string",
             "description": "Formatted standing Tavern delivery notice rendered on participant exit; omitted when no standing delivery was settled."
+          },
+          "wall_bump_notice": {
+            "type": "string",
+            "description": "The mover's wall collision message, present only on the committed wall-bump receipt."
           }
         },
         "required": [

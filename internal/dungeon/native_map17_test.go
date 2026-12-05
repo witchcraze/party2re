@@ -250,7 +250,7 @@ func TestNativeMap17_Switches(t *testing.T) {
 			round = f.run.Round
 			err := f.move("switch", dungeon.DirectionEast)
 			if raised {
-				if !errors.Is(err, dungeon.ErrImpassableWall) || f.run.Round != round || f.run.PosX != 9 {
+				if err != nil || f.run.Round != round || f.run.PosX != 9 || f.member(t, "switch").Face != "＞＜" {
 					t.Fatalf("raised 9: err=%v round %d/%d x %d", err, f.run.Round, round, f.run.PosX)
 				}
 			} else if err != nil || f.run.PosX != 10 {

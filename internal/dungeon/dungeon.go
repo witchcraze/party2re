@@ -12,7 +12,6 @@ var (
 	ErrDungeonNotFound   = errors.New("dungeon not found")
 	ErrCombatActive      = errors.New("cannot advance until all enemies are defeated")
 	ErrInvalidDirection  = errors.New("invalid move direction")
-	ErrImpassableWall    = errors.New("cannot move into wall or out of map bounds")
 	ErrMovementExhausted = errors.New("movement limit reached; escape to leave the dungeon")
 	ErrNoMiningSite      = errors.New("there is no mining site here")
 	ErrJobLevelRequired  = errors.New("leader job level is too low for this dungeon")
