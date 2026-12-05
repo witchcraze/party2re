@@ -56,7 +56,6 @@ func nativeMap8() Dungeon {
 	return Dungeon{
 		ID:             NativeMap8ID,
 		Name:           "惑わしの砂漠",
-		Description:    "どこまでも同じ景色が続く砂漠。果てに触れると、どこかへ運ばれる。",
 		RoundLimit:     50,
 		LeaderJobLevel: 17,
 		Variants:       variants,

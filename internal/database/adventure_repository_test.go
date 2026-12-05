@@ -66,7 +66,7 @@ func TestAdventureRepository(t *testing.T) {
 	}
 }
 
-func TestAdventureRepositoryListByCharacterIDAndAggregatedStats(t *testing.T) {
+func TestAdventureRepositoryAggregatedStats(t *testing.T) {
 	db := OpenTestDB(t)
 
 	ctx := context.Background()
@@ -157,31 +157,6 @@ func TestAdventureRepositoryListByCharacterIDAndAggregatedStats(t *testing.T) {
 		if err := repo.Save(ctx, a); err != nil {
 			t.Fatalf("Save(%s) error = %v", a.ID, err)
 		}
-	}
-
-	// Test ListByCharacterID with pagination
-	list, total, err := repo.ListByCharacterID(ctx, character.ID, 2, 0)
-	if err != nil {
-		t.Fatalf("ListByCharacterID() error = %v", err)
-	}
-	if total != 3 {
-		t.Fatalf("expected total 3, got %d", total)
-	}
-	if len(list) != 2 {
-		t.Fatalf("expected 2 items, got %d", len(list))
-	}
-	// Ordered by started_at DESC
-	if list[0].ID != adv3.ID || list[1].ID != adv2.ID {
-		t.Fatalf("unexpected order in list: [%s, %s]", list[0].ID, list[1].ID)
-	}
-
-	// Test second page
-	list2, total2, err := repo.ListByCharacterID(ctx, character.ID, 2, 2)
-	if err != nil {
-		t.Fatalf("ListByCharacterID() second page error = %v", err)
-	}
-	if total2 != 3 || len(list2) != 1 || list2[0].ID != adv1.ID {
-		t.Fatalf("unexpected second page result: total=%d, len=%d, item=%s", total2, len(list2), list2[0].ID)
 	}
 
 	// Test GetAggregatedStats
@@ -723,7 +698,6 @@ func TestAdventureRepository_CrystalRewardsRoundTripAndUpdate(t *testing.T) {
 		advLater.ID:   advLater.BattleResult.Reward,
 	}
 
-	// 1. FindByID
 	for advID, wantReward := range wantByID {
 		got, err := repo.FindByID(ctx, advID)
 		if err != nil {
@@ -734,50 +708,6 @@ func TestAdventureRepository_CrystalRewardsRoundTripAndUpdate(t *testing.T) {
 		}
 		if advID == advCrystal.ID && (got.RewardItemID != advCrystal.RewardItemID || got.RewardItemQuantity != advCrystal.RewardItemQuantity) {
 			t.Fatalf("FindByID(%s) historical reward item = %q × %d", advID, got.RewardItemID, got.RewardItemQuantity)
-		}
-	}
-
-	// 2. ListByCharacterID
-	listed, total, err := repo.ListByCharacterID(ctx, character.ID, 10, 0)
-	if err != nil {
-		t.Fatalf("ListByCharacterID: %v", err)
-	}
-	if total != 3 || len(listed) != 3 {
-		t.Fatalf("ListByCharacterID count = %d/%d, want 3/3", len(listed), total)
-	}
-	for _, got := range listed {
-		if !reflect.DeepEqual(got.BattleResult.Reward, wantByID[got.ID]) {
-			t.Fatalf("ListByCharacterID(%s) reward = %+v, want %+v", got.ID, got.BattleResult.Reward, wantByID[got.ID])
-		}
-	}
-
-	// 3. ListByCharacterIDByCursor across all four cursor branches.
-	cursorCases := []struct {
-		name       string
-		beforeTime time.Time
-		beforeID   string
-		wantIDs    []string
-	}{
-		{"initial", time.Time{}, "", []string{advLater.ID, advCrystal.ID, advZero.ID}},
-		{"time_and_id", advLater.StartedAt, advLater.ID, []string{advCrystal.ID, advZero.ID}},
-		{"time_only", advLater.StartedAt, "", []string{advCrystal.ID, advZero.ID}},
-		{"id_only", time.Time{}, advLater.ID, []string{advCrystal.ID, advZero.ID}},
-	}
-	for _, tc := range cursorCases {
-		gotList, err := repo.ListByCharacterIDByCursor(ctx, character.ID, 10, tc.beforeTime, tc.beforeID)
-		if err != nil {
-			t.Fatalf("ListByCharacterIDByCursor(%s): %v", tc.name, err)
-		}
-		if len(gotList) != len(tc.wantIDs) {
-			t.Fatalf("ListByCharacterIDByCursor(%s) len = %d, want %d", tc.name, len(gotList), len(tc.wantIDs))
-		}
-		for i, got := range gotList {
-			if got.ID != tc.wantIDs[i] {
-				t.Fatalf("ListByCharacterIDByCursor(%s)[%d] id = %s, want %s", tc.name, i, got.ID, tc.wantIDs[i])
-			}
-			if !reflect.DeepEqual(got.BattleResult.Reward, wantByID[got.ID]) {
-				t.Fatalf("ListByCharacterIDByCursor(%s)[%s] reward = %+v, want %+v", tc.name, got.ID, got.BattleResult.Reward, wantByID[got.ID])
-			}
 		}
 	}
 }

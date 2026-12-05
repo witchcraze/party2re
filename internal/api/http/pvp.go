@@ -35,10 +35,6 @@ func WithPvP(p PvPService) Option {
 // Request & Response Types
 // -------------------------------------------------------------------
 
-type pvpRoomsResponse struct {
-	Rooms []pvp.RoomSummary `json:"rooms"`
-}
-
 type pvpMessageResponse struct {
 	Message string `json:"message"`
 }
@@ -46,26 +42,6 @@ type pvpMessageResponse struct {
 // -------------------------------------------------------------------
 // Colosseum Room HTTP Handlers
 // -------------------------------------------------------------------
-
-func (h *Handler) handleListPvPRooms(w http.ResponseWriter, r *http.Request) {
-	if h.pvp == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("pvp service not configured"))
-		return
-	}
-
-	rooms, err := h.pvp.ListRooms(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if rooms == nil {
-		rooms = []pvp.RoomSummary{}
-	}
-
-	writeJSON(w, http.StatusOK, pvpRoomsResponse{
-		Rooms: rooms,
-	})
-}
 
 func (h *Handler) handleGetPvPRoom(w http.ResponseWriter, r *http.Request) {
 	if h.pvp == nil {

@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/adventure"
 	gamehttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/character"
@@ -74,20 +73,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 			return []character.Memory{{Kind: corecharacter.MemoryBirth, Name: char.Name, Gender: char.Gender, CreatedAt: now}}, nil
 		},
 	}
-	history := []adventure.AdventureHistoryEntry{{
-		ID: "adventure-1", CharacterID: char.ID, StageID: "stage-1", PartySize: 1, Outcome: corebattle.OutcomeWin, StartedAt: now,
-	}}
-	adventures := &stubAdventureService{
-		listHistoryFn: func(_ context.Context, _ string, limit, offset int) (adventure.PaginatedAdventures, error) {
-			return pagination.NewPage(history, len(history), limit, offset), nil
-		},
-		listHistoryByCursorFn: func(_ context.Context, _ string, limit int, _ string) (pagination.CursorPage[adventure.AdventureHistoryEntry], error) {
-			return pagination.NewCursorPage(history, "", "", limit, false), nil
-		},
-		getChronicleFn: func(_ context.Context, id string) (adventure.AdventureChronicle, error) {
-			return adventure.AdventureChronicle{CharacterID: id, Stages: []adventure.StageClearStat{{StageID: "stage-1", TotalAttempts: 1}}}, nil
-		},
-	}
+	adventures := &stubAdventureService{}
 
 	progress := collection.CompletionProgress{CompletionPercentage: 50}
 	gearCollection := func(context.Context, string) ([]collection.ItemCollectionEntry, collection.CompletionProgress, error) {

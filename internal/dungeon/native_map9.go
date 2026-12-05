@@ -128,7 +128,6 @@ func nativeMap9() Dungeon {
 	return Dungeon{
 		ID:             NativeMap9ID,
 		Name:           "封魔の石窟",
-		Description:    "踏み入る者の魔力を封じる石窟。頼れるのは己の腕力だけだ。",
 		RoundLimit:     60,
 		LeaderJobLevel: 19,
 		Variants:       variants,

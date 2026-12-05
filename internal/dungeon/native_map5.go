@@ -40,7 +40,6 @@ func nativeMap5() Dungeon {
 	return Dungeon{
 		ID:             NativeMap5ID,
 		Name:           "仕掛けの神殿",
-		Description:    "レバー仕掛けの神殿。毒ガスと矢の罠を越えた先に主が潜む。",
 		RoundLimit:     60,
 		LeaderJobLevel: 11,
 		Variants:       variants,

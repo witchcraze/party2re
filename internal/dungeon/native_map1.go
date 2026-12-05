@@ -36,7 +36,6 @@ func nativeMap1() Dungeon {
 	return Dungeon{
 		ID:             NativeMap1ID,
 		Name:           "封じの地下墓所",
-		Description:    "鍵のかかった扉の奥に主が眠る地下墓所。隠し通路もある。",
 		RoundLimit:     50,
 		LeaderJobLevel: 3,
 		Variants:       variants,

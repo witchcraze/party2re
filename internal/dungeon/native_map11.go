@@ -111,7 +111,6 @@ func nativeMap11() Dungeon {
 	return Dungeon{
 		ID:             NativeMap11ID,
 		Name:           "試練の回廊",
-		Description:    "主たちが待ち構える長い回廊。脇の部屋には怪しげな薬と医学書が散らばっている。",
 		RoundLimit:     30,
 		LeaderJobLevel: 23,
 		Variants:       []Floor{floor},

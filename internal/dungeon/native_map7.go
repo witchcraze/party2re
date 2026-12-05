@@ -83,7 +83,6 @@ func nativeMap7() Dungeon {
 	return Dungeon{
 		ID:             NativeMap7ID,
 		Name:           "炎の岩窟",
-		Description:    "大岩に塞がれた灼熱の洞窟。仕掛けを踏むか、拳で岩を砕いて奥へ進む。",
 		RoundLimit:     60,
 		LeaderJobLevel: 15,
 		Variants:       variants,

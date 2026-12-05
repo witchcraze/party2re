@@ -31,34 +31,8 @@ func WithGvG(g GvGService) Option {
 }
 
 // -------------------------------------------------------------------
-// Request & Response Types
-// -------------------------------------------------------------------
-
-type gvgRoomsResponse struct {
-	Rooms []gvg.RoomSummary `json:"rooms"`
-}
-
-// -------------------------------------------------------------------
 // GvG Room HTTP Handlers
 // -------------------------------------------------------------------
-
-func (h *Handler) handleListGvGRooms(w http.ResponseWriter, r *http.Request) {
-	if h.gvg == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("gvg service not configured"))
-		return
-	}
-
-	rooms, err := h.gvg.ListRooms(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if rooms == nil {
-		rooms = []gvg.RoomSummary{}
-	}
-
-	writeJSON(w, http.StatusOK, gvgRoomsResponse{Rooms: rooms})
-}
 
 func (h *Handler) handleGetGvGRoom(w http.ResponseWriter, r *http.Request) {
 	if h.gvg == nil {

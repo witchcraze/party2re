@@ -54,9 +54,6 @@ type Adventure struct {
 
 type Repository interface {
 	Save(ctx context.Context, value Adventure) error
-	FindByID(ctx context.Context, id string) (Adventure, error)
-	ListByCharacterID(ctx context.Context, characterID string, limit, offset int) ([]Adventure, int, error)
-	ListByCharacterIDByCursor(ctx context.Context, characterID string, limit int, beforeTime time.Time, beforeID string) ([]Adventure, error)
 	GetAggregatedStats(ctx context.Context, characterID string) (AggregatedStats, error)
 }
 
@@ -64,35 +61,25 @@ type CharacterRepository interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 }
 
-// Service reads adventure history and chronicle records.
+// Service reads a character's adventure record (home 冒険の記録).
 type Service struct {
 	adventures Repository
 	characters CharacterRepository
 	stages     *StageCatalog
-	monsters   *MonsterCatalog
 }
 
-// NewService creates a Service with the built-in stage and monster catalogs.
+// NewService creates a Service with the built-in stage catalog.
 func NewService(adventures Repository, characters CharacterRepository) (*Service, error) {
 	stages, err := InitialStageCatalog()
 	if err != nil {
 		return nil, err
 	}
-	monsters, err := InitialMonsterCatalog()
-	if err != nil {
-		return nil, err
-	}
-	return NewServiceWithCatalogs(adventures, characters, stages, monsters)
+	return NewServiceWithCatalogs(adventures, characters, stages)
 }
 
-func NewServiceWithCatalogs(adventures Repository, characters CharacterRepository, stages *StageCatalog, monsters *MonsterCatalog) (*Service, error) {
+func NewServiceWithCatalogs(adventures Repository, characters CharacterRepository, stages *StageCatalog) (*Service, error) {
 	if adventures == nil || characters == nil {
 		return nil, errors.New("adventure dependencies are nil")
 	}
-	return &Service{adventures: adventures, characters: characters, stages: stages, monsters: monsters}, nil
-}
-
-// Get retrieves an adventure record by its ID.
-func (s *Service) Get(ctx context.Context, id string) (Adventure, error) {
-	return s.adventures.FindByID(ctx, id)
+	return &Service{adventures: adventures, characters: characters, stages: stages}, nil
 }

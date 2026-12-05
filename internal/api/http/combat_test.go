@@ -184,20 +184,10 @@ func TestCombatEndpoints(t *testing.T) {
 		}
 	})
 
-	// Dungeons
-	t.Run("GET /characters/{id}/dungeons", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/characters/c1/dungeons", nil)
-		req.Header.Set("Authorization", "Bearer valid-token")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
-		}
-	})
-
-	// The Gateway's run commands replaced the step routes (#2890).
-	for _, route := range []string{"POST /characters/c1/dungeons/start", "POST /characters/c1/dungeons/party-start", "POST /characters/c1/dungeons/move",
+	// The Gateway's run commands replaced the step routes (#2890); the quest
+	// scene's dungeon_stages replaced the map list, and home 冒険の記録 the
+	// adventure history reads.
+	for _, route := range []string{"GET /characters/c1/adventures", "GET /characters/c1/adventure-chronicle", "GET /characters/c1/dungeons", "POST /characters/c1/dungeons/start", "POST /characters/c1/dungeons/party-start", "POST /characters/c1/dungeons/move",
 		"POST /characters/c1/dungeons/fight", "POST /characters/c1/dungeons/mine", "POST /characters/c1/dungeons/escape", "GET /characters/c1/dungeons/map"} {
 		t.Run(route+" retired", func(t *testing.T) {
 			method, path, _ := strings.Cut(route, " ")

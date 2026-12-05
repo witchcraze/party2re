@@ -31,33 +31,6 @@ func (r *repositoryStub) Save(_ context.Context, value Adventure) error {
 	return nil
 }
 
-func (r *repositoryStub) FindByID(_ context.Context, id string) (Adventure, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.value.ID == "" || r.value.ID != id {
-		return Adventure{}, ErrNotFound
-	}
-	return r.value, nil
-}
-
-func (r *repositoryStub) ListByCharacterID(_ context.Context, characterID string, limit, offset int) ([]Adventure, int, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.value.CharacterID == characterID {
-		return []Adventure{r.value}, 1, nil
-	}
-	return nil, 0, nil
-}
-
-func (r *repositoryStub) ListByCharacterIDByCursor(_ context.Context, characterID string, limit int, beforeTime time.Time, beforeID string) ([]Adventure, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.value.CharacterID == characterID {
-		return []Adventure{r.value}, nil
-	}
-	return nil, nil
-}
-
 func (r *repositoryStub) GetAggregatedStats(_ context.Context, characterID string) (AggregatedStats, error) {
 	return AggregatedStats{}, nil
 }

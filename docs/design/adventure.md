@@ -18,7 +18,7 @@ These are source-inspected requirements, not a claim of full CGI execution or co
 
 The state between operations must be enough to resume the same encounter: roster and roles, living/fallen participants, resources, statuses/effects and lifetimes, chosen encounter, field state, consumed items, actor/NPC timing, progression and earned-reward/exit facts. Persisting only HP/MP and re-resolving the floor loses these facts; Party lobbies and adventure audit rows cannot resume combat.
 
-Open: comments, whispers (`ささやき`) and manual screenshots (`すくしょ`) have no native normal-adventure command contract yet (#948). Private whispers and manual screenshots are not automatic Replay payloads.
+Open: comments, whispers (`ささやき`) and manual screenshots (`すくしょ`) have no native normal-adventure command contract yet ([#3361](https://github.com/witchcraze/party2re/issues/3361)). Private whispers and manual screenshots are not automatic Replay payloads.
 
 ## Resumable normal-run transitions
 
@@ -43,7 +43,7 @@ Evidence: `quest.cgi:579–586`; `vs_monster.cgi:37–82,89–109`; `_battle.cgi
 
 **Decision ([#2528](https://github.com/witchcraze/party2re/pull/2528), 2026-11-21):** although original `lib/_battle.cgi:28–275` passes defeated chests into `defeat`, intentionally suppress chest defeat rewards, monster capture, and monster-book registration; defeating a box makes it fallen and removes it from the next request's opposing pool without opening it or granting defeat drops (approved departure from the `get_exp`/`get_money` field-overload side effect).
 
-Whisper recipients can be outside the encounter, and an omitted recipient makes a public comment (`system.cgi:251–262,622–630`). Manual screenshots capture the owned scene and public lines while omitting private lines (`system.cgi:165–207`). [#948](https://github.com/witchcraze/party2re/issues/948) tracks the remaining room dispatch and [Replay](replay.md#capture-and-display-projection) owns capture.
+Whisper recipients can be outside the encounter, and an omitted recipient makes a public comment (`system.cgi:251–262,622–630`). Manual screenshots capture the owned scene and public lines while omitting private lines (`system.cgi:165–207`). [#3361](https://github.com/witchcraze/party2re/issues/3361) tracks the remaining room dispatch and [Replay](replay.md#capture-and-display-projection) owns capture.
 
 ### Earnings and inactivity evidence
 

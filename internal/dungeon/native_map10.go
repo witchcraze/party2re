@@ -223,7 +223,6 @@ func nativeMap10() Dungeon {
 	return Dungeon{
 		ID:             NativeMap10ID,
 		Name:           name,
-		Description:    "刃を封じる呪いに満ちた三層の塔。頼れるのは魔法だけだ。",
 		RoundLimit:     30,
 		LeaderJobLevel: 21,
 		Variants:       variants,

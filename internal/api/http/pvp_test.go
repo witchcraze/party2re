@@ -75,13 +75,11 @@ func TestColosseumPvPEndpoints(t *testing.T) {
 	)
 	router := h.Router()
 
-	t.Run("GET /pvp/rooms", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/pvp/rooms", nil)
+	t.Run("GET /pvp/rooms retired", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d", rec.Code)
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/pvp/rooms", nil))
+		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("expected retired route, got %d", rec.Code)
 		}
 	})
 
