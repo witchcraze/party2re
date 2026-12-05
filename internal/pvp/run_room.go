@@ -12,7 +12,7 @@ import (
 // inside its command transaction.
 type matchRoom struct{ s *RunService }
 
-// Prepare keeps only the lobby's speed, stage and name.
+// Prepare drops the season and mode the vs_player lobby never sets.
 func (matchRoom) Prepare(a *runhost.Admission) error {
 	a.Season, a.Mode = "", ""
 	return nil

@@ -159,7 +159,7 @@ type Handler struct {
 	contest        ContestService
 	parties        PartyService
 	questStages    QuestStageLister
-	questRuns      QuestRunLister
+	questRuns      []QuestRunKind
 	sealingRooms   SealingRoomService
 	runs           RunService
 	// spectatedRuns and spectatedLobbies serve ＠けんがく (WithSpectating).

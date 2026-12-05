@@ -44,7 +44,8 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		"sealed sealing row": {"QuestSealingRoom", gamehttp.QuestSealingRoom{QuestRoom: runhost.QuestRoom{RoomID: "r", Name: "@S@", Speed: 12, StageID: "king1", Round: 2, LeaderName: "B", MemberNames: []string{"A"}, MaxMembers: 6, AllowSpectators: true},
 			SpectateParams: &gamehttp.QuestSpectateParams{RoomID: "r"}}},
 		"join result": {"RunJoinResult", gamehttp.RunJoinResult{RunID: "r", CommandID: "c", Version: 2, Round: 1}},
-		"run row":     {"QuestRun", gamehttp.QuestRun{QuestRoom: runhost.QuestRoom{RoomID: "r", Name: "Q", Speed: 3, StageID: "1", Round: 1, LeaderName: "L", MemberNames: []string{"L"}, MaxMembers: 1, AllowSpectators: true, HasPassword: true}, StageName: "S"}},
+		"run row":     {"QuestRun", gamehttp.QuestRun{QuestRoom: runhost.QuestRoom{RoomID: "r", Name: "Q", Speed: 3, StageID: "1", Round: 1, LeaderName: "L", MemberNames: []string{"L"}, MaxMembers: 1, AllowSpectators: true, HasPassword: true}, Kind: "normal", StageName: "S"}},
+		"pvp run row": {"QuestRun", gamehttp.QuestRun{QuestRoom: runhost.QuestRoom{RoomID: "p", Name: "D", Speed: 3, StageID: "0", Round: 2, LeaderName: "L", MemberNames: []string{"L", "M"}, MaxMembers: 2, NeedJoin: "joblv_3_u", Bet: 500}, Kind: "pvp"}},
 	} {
 		raw, err := json.Marshal(tc.value)
 		if err != nil {

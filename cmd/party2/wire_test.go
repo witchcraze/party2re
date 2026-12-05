@@ -19,6 +19,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -311,6 +312,56 @@ func (m *victoryCrowdTracker) AppendCrowd(ctx context.Context, crowd []eventplaz
 	m.calls++
 	m.crowd = crowd
 	return m.err
+}
+
+// The quest list names each in-progress row's stage from its own kind's
+// catalog (quest.cgi:117–126); PvP and GvG rows name none.
+func TestWireQuestRunKindsNameStages(t *testing.T) {
+	db, _ := newHomePetCharacter(t)
+	client := testutil.OpenValkey(t)
+	core, err := newCoreServices(db, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	econ, err := newEconServices(db, core)
+	if err != nil {
+		t.Fatal(err)
+	}
+	soc, err := newSocServices(db, core, econ, client, logging.Nop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmbt, err := newCmbtServices(db, core, soc, econ, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage, err := cmbt.stages.FindByID("stage-00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cave, err := cmbt.dungeon.FindDungeon(dungeon.NativeMap1ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tier := cmbt.challenge.ListTiers()[0]
+	want := map[string][2]string{"normal": {"stage-00", stage.Name}, "dungeon": {cave.ID, cave.Name}, "challenge": {tier.ID, tier.Name}, "pvp": {"0", ""}, "gvg": {"0", ""}}
+	kinds := cmbt.questRunKinds()
+	if len(kinds) != len(want) {
+		t.Fatalf("kinds: %+v", kinds)
+	}
+	for _, k := range kinds {
+		w, ok := want[k.Kind]
+		if !ok || k.Runs == nil {
+			t.Fatalf("kind %+v", k)
+		}
+		got := ""
+		if k.StageName != nil {
+			got = k.StageName(w[0])
+		}
+		if got != w[1] || k.StageName != nil && k.StageName("missing") != "" {
+			t.Errorf("%s: stage %q named %q, want %q", k.Kind, w[0], got, w[1])
+		}
+	}
 }
 
 func TestWireBossVictoryBanquetHook(t *testing.T) {
