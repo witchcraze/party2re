@@ -49,7 +49,6 @@ func nativeMap3() Dungeon {
 	return Dungeon{
 		ID:             NativeMap3ID,
 		Name:           "惑いの樹海",
-		Description:    "転移の罠と幻の霧が旅人を惑わせる樹海。主が二体潜む。",
 		RoundLimit:     60,
 		LeaderJobLevel: 7,
 		Variants:       variants,

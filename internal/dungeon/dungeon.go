@@ -96,10 +96,9 @@ type EncounterPool struct {
 }
 
 type Dungeon struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	RoundLimit  int    `json:"round_limit"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	RoundLimit int    `json:"round_limit"`
 	// LeaderJobLevel is the leader's minimum job level to start; joiners are not gated.
 	LeaderJobLevel int `json:"-"`
 	// Once consumes the leader's once quota at start and hides the map while

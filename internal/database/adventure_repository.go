@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -112,21 +111,6 @@ func scanAdventure(scanner adventureRowScanner) (adventure.Adventure, error) {
 	return value, nil
 }
 
-func scanAdventureRows(rows *sql.Rows) ([]adventure.Adventure, error) {
-	var result []adventure.Adventure
-	for rows.Next() {
-		value, err := scanAdventure(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, value)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
 func nullableString(value string, valid bool) any {
 	if !valid {
 		return nil
@@ -139,69 +123,6 @@ func nullableInt(value int, valid bool) any {
 		return nil
 	}
 	return value
-}
-
-func (r *AdventureRepository) ListByCharacterID(ctx context.Context, characterID string, limit, offset int) ([]adventure.Adventure, int, error) {
-	var total int
-	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM adventures WHERE character_id = ?
-	`, characterID).Scan(&total)
-	if err != nil {
-		return nil, 0, err
-	}
-	if total == 0 || offset >= total {
-		return []adventure.Adventure{}, total, nil
-	}
-
-	query := fmt.Sprintf(`
-		SELECT %s
-		FROM adventures
-		WHERE character_id = ?
-		ORDER BY started_at DESC, id DESC
-		LIMIT ? OFFSET ?
-	`, adventureSelectColumns)
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, characterID, limit, offset)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-
-	result, err := scanAdventureRows(rows)
-	if err != nil {
-		return nil, 0, err
-	}
-	return result, total, nil
-}
-
-func (r *AdventureRepository) ListByCharacterIDByCursor(ctx context.Context, characterID string, limit int, beforeTime time.Time, beforeID string) ([]adventure.Adventure, error) {
-	executor := ExecutorFromContext(ctx, r.db)
-	var where string
-	orderBy := "ORDER BY started_at DESC, id DESC"
-	var args []any
-
-	if beforeTime.IsZero() && beforeID == "" {
-		where = "character_id = ?"
-		args = []any{characterID, limit}
-	} else if !beforeTime.IsZero() && beforeID != "" {
-		where = "character_id = ? AND (started_at < ? OR (started_at = ? AND id < ?))"
-		args = []any{characterID, beforeTime.UTC(), beforeTime.UTC(), beforeID, limit}
-	} else if !beforeTime.IsZero() {
-		where = "character_id = ? AND started_at < ?"
-		args = []any{characterID, beforeTime.UTC(), limit}
-	} else {
-		where = "character_id = ? AND id < ?"
-		orderBy = "ORDER BY id DESC"
-		args = []any{characterID, beforeID, limit}
-	}
-
-	query := fmt.Sprintf("SELECT %s FROM adventures WHERE %s %s LIMIT ?", adventureSelectColumns, where, orderBy)
-	rows, err := executor.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	return scanAdventureRows(rows)
 }
 
 func (r *AdventureRepository) GetAggregatedStats(ctx context.Context, characterID string) (adventure.AggregatedStats, error) {

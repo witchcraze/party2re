@@ -15,8 +15,8 @@ func homeProfileRouter(t *testing.T) (*homeSceneFixture, *gatewayNavigationStore
 	f, store, router := homeSceneRouter(t)
 	f.bios = map[string]map[string]string{"hero": {"hobby": "釣り"}, "other": {"hobby": "昼寝", "message": "よろしく"}}
 	f.chronicles = map[string]adventure.AdventureChronicle{"other": {Stages: []adventure.StageClearStat{
-		{StageID: "stage-01", StageName: "平原", ClearCount: 3, TotalAttempts: 5},
-		{StageID: "stage-02", StageName: "森", TotalAttempts: 2},
+		{StageID: "stage-01", StageName: "平原", ClearCount: 3},
+		{StageID: "stage-02", StageName: "森"},
 		{StageID: "stage-26", StageName: "四季", Season: "spring", SeasonalSubID: 1, ClearCount: 2},
 	}}}
 	act := func(action, params string) (int, map[string]json.RawMessage) {

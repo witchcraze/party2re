@@ -312,178 +312,6 @@
         ],
         "type": "object"
       },
-      "AdventureChronicle": {
-        "additionalProperties": false,
-        "properties": {
-          "character_id": {
-            "type": "string"
-          },
-          "stages": {
-            "items": {
-              "$ref": "#/components/schemas/AdventureStageClearStat"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "total_adventures": {
-            "type": "integer"
-          },
-          "total_crystals_earned": {
-            "type": "integer"
-          },
-          "total_defeats": {
-            "type": "integer"
-          },
-          "total_draws": {
-            "type": "integer"
-          },
-          "total_exp_earned": {
-            "type": "integer"
-          },
-          "total_gold_earned": {
-            "type": "integer"
-          },
-          "total_turns": {
-            "type": "integer"
-          },
-          "total_victories": {
-            "type": "integer"
-          },
-          "win_rate": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "character_id",
-          "total_adventures",
-          "total_victories",
-          "total_defeats",
-          "total_draws",
-          "win_rate",
-          "total_turns",
-          "total_exp_earned",
-          "total_gold_earned",
-          "total_crystals_earned",
-          "stages"
-        ],
-        "type": "object"
-      },
-      "AdventureHistoryEntry": {
-        "properties": {
-          "battle_turns": {
-            "type": "integer"
-          },
-          "character_id": {
-            "type": "string"
-          },
-          "floors_cleared": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "is_cleared": {
-            "type": "boolean"
-          },
-          "monster_id": {
-            "type": "string"
-          },
-          "monster_name": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "party_size": {
-            "type": "integer"
-          },
-          "resolved": {
-            "type": "boolean"
-          },
-          "reward_crystals": {
-            "type": "integer"
-          },
-          "reward_currency": {
-            "type": "integer"
-          },
-          "reward_experience": {
-            "type": "integer"
-          },
-          "reward_item_id": {
-            "type": "string"
-          },
-          "reward_item_quantity": {
-            "type": "integer"
-          },
-          "season": {
-            "type": "string"
-          },
-          "seasonal_sub_id": {
-            "type": "integer"
-          },
-          "stage_id": {
-            "type": "string"
-          },
-          "stage_name": {
-            "type": "string"
-          },
-          "started_at": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "character_id",
-          "stage_id",
-          "stage_name",
-          "monster_id",
-          "monster_name",
-          "started_at",
-          "floors_cleared",
-          "is_cleared",
-          "party_size",
-          "outcome",
-          "battle_turns",
-          "reward_experience",
-          "reward_currency",
-          "reward_crystals",
-          "resolved"
-        ],
-        "type": "object"
-      },
-      "AdventureStageClearStat": {
-        "additionalProperties": false,
-        "properties": {
-          "clear_count": {
-            "type": "integer"
-          },
-          "season": {
-            "type": "string"
-          },
-          "seasonal_sub_id": {
-            "type": "integer"
-          },
-          "stage_id": {
-            "type": "string"
-          },
-          "stage_name": {
-            "type": "string"
-          },
-          "total_attempts": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "stage_id",
-          "stage_name",
-          "clear_count",
-          "total_attempts"
-        ],
-        "type": "object"
-      },
       "AlchemyClaimResult": {
         "additionalProperties": false,
         "properties": {
@@ -10440,49 +10268,6 @@
         ],
         "type": "object"
       },
-      "DungeonDungeon": {
-        "additionalProperties": false,
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "round_limit": {
-            "description": "Map round limit. Layouts are not listed because they would disclose hidden passages.",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "description",
-          "round_limit"
-        ],
-        "type": "object"
-      },
-      "DungeonListResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "dungeons": {
-            "items": {
-              "$ref": "#/components/schemas/DungeonDungeon"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "dungeons"
-        ],
-        "type": "object"
-      },
       "DungeonMapView": {
         "additionalProperties": false,
         "properties": {
@@ -11669,21 +11454,6 @@
           "status",
           "round",
           "created_at"
-        ],
-        "type": "object"
-      },
-      "GvGRoomsResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "rooms": {
-            "items": {
-              "$ref": "#/components/schemas/GvGRoomSummary"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "rooms"
         ],
         "type": "object"
       },
@@ -13322,35 +13092,6 @@
         ],
         "type": "object"
       },
-      "PageAdventureHistoryEntry": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AdventureHistoryEntry"
-            },
-            "type": "array"
-          },
-          "limit": {
-            "description": "Page size limit",
-            "type": "integer"
-          },
-          "offset": {
-            "description": "Offset from beginning of result set",
-            "type": "integer"
-          },
-          "total": {
-            "description": "Total number of records matching the query",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
-        "type": "object"
-      },
       "PageContestLegend": {
         "properties": {
           "items": {
@@ -13464,38 +13205,6 @@
           "total",
           "limit",
           "offset"
-        ],
-        "type": "object"
-      },
-      "PaginationCursorPageAdventureAdventureHistoryEntry": {
-        "additionalProperties": false,
-        "properties": {
-          "has_more": {
-            "type": "boolean"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AdventureHistoryEntry"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "limit": {
-            "type": "integer"
-          },
-          "next_cursor": {
-            "type": "string"
-          },
-          "prev_cursor": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "items",
-          "limit",
-          "has_more"
         ],
         "type": "object"
       },
@@ -14571,21 +14280,6 @@
           "status",
           "round",
           "created_at"
-        ],
-        "type": "object"
-      },
-      "PvPRoomsResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "rooms": {
-            "items": {
-              "$ref": "#/components/schemas/PvPRoomSummary"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "rooms"
         ],
         "type": "object"
       },
@@ -21084,304 +20778,6 @@
         ]
       }
     },
-    "/characters/{id}/adventure-chronicle": {
-      "get": {
-        "operationId": "getAdventureChronicle",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdventureChronicle"
-                }
-              }
-            },
-            "description": "Adventure chronicle data"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - player does not own requested character or lacks permission"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Get adventure chronicle and unlocked special modes",
-        "tags": [
-          "Adventure"
-        ]
-      }
-    },
-    "/characters/{id}/adventures": {
-      "get": {
-        "operationId": "listCharacterAdventures",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Max items to return",
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Pagination offset",
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/PaginationCursorPageAdventureAdventureHistoryEntry"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PageAdventureHistoryEntry"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Adventure history list"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - player does not own requested character or lacks permission"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "List character adventure history",
-        "tags": [
-          "Adventure"
-        ]
-      }
-    },
-    "/characters/{id}/dungeons": {
-      "get": {
-        "operationId": "listDungeons",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DungeonListResponse"
-                }
-              }
-            },
-            "description": "Dungeon overviews this character may start as leader (filtered by job level and once quota)"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - player does not own requested character or lacks permission"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "List available dungeon overviews",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
     "/characters/{id}/gender": {
       "post": {
         "description": "Changes character gender and appearance at the Naming Hall for 10,000 G.",
@@ -22551,42 +21947,6 @@
         "summary": "Public guild list (guild_list.cgi): guilds ranked by points, then active member count",
         "tags": [
           "Guilds"
-        ]
-      }
-    },
-    "/gvg/rooms": {
-      "get": {
-        "operationId": "getGvgRooms",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GvGRoomsResponse"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [],
-        "summary": "List GvGRooms",
-        "tags": [
-          "Gvg"
         ]
       }
     },
@@ -24251,42 +23611,6 @@
         ]
       }
     },
-    "/pvp/rooms": {
-      "get": {
-        "operationId": "getPvpRooms",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PvPRoomsResponse"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [],
-        "summary": "List PvPRooms",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
     "/pvp/rooms/{room_id}": {
       "get": {
         "operationId": "getPvpRoomsRoomId",
@@ -25483,10 +24807,6 @@
       "name": "Character"
     },
     {
-      "description": "Stage explorations, delayed battles, and adventure chronicles",
-      "name": "Adventure"
-    },
-    {
       "description": "Game announcements and administrative news publishing",
       "name": "News"
     },
@@ -25503,7 +24823,7 @@
       "name": "Rankings"
     },
     {
-      "description": "Endurance challenges, World Boss encounters, Dungeons, and PvP Arena",
+      "description": "Challenge world records and PvP room detail",
       "name": "Combat"
     },
     {

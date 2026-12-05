@@ -270,11 +270,10 @@ func nativeMap16() Dungeon {
 		variants[i] = gridFloor(f, nativeMap16Floors[i])
 	}
 	return Dungeon{
-		ID:          nativeMap16ID,
-		Name:        "水晶鉱山",
-		Description: "水晶の眠る古い鉱山。掘り進めた奥に封印が待つ。",
-		RoundLimit:  150,
-		Variants:    variants,
-		Initial:     1,
+		ID:         nativeMap16ID,
+		Name:       "水晶鉱山",
+		RoundLimit: 150,
+		Variants:   variants,
+		Initial:    1,
 	}
 }

@@ -227,7 +227,6 @@ func nativeMap15() Dungeon {
 	return Dungeon{
 		ID:             NativeMap15ID,
 		Name:           "機兵の砦",
-		Description:    "機械兵が守る砦。三つの扉の先に何が待つかは、開けるまで分からない。",
 		RoundLimit:     30,
 		LeaderJobLevel: 50,
 		Variants:       variants,

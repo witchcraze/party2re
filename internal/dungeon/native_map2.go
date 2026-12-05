@@ -66,7 +66,6 @@ func nativeMap2() Dungeon {
 	return Dungeon{
 		ID:             NativeMap2ID,
 		Name:           name,
-		Description:    "四層の塔。階段の先は選べず、落とし穴は下の階へ戻す。最上階は宝物庫。",
 		RoundLimit:     30,
 		LeaderJobLevel: 5,
 		Variants:       variants,

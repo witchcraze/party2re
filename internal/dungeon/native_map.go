@@ -27,11 +27,10 @@ func nativeMap0() Dungeon {
 	variants := variantFloors(Floor{Pools: stagePools(0, 1),
 		events: map[byte]mapEvent{'H': {action: hiddenEvent{}}, 'C': {action: treasureEvent{symbol: "2", pools: stageTreasures(0, 1)}}}}, grids)
 	return Dungeon{
-		ID:          NativeMap0ID,
-		Name:        "地下迷路",
-		Description: "小さな地下迷路。隠し通路と宝箱、奥に潜む主が待つ。",
-		RoundLimit:  20,
-		Variants:    variants,
+		ID:         NativeMap0ID,
+		Name:       "地下迷路",
+		RoundLimit: 20,
+		Variants:   variants,
 	}
 }
 

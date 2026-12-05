@@ -227,7 +227,6 @@ func nativeMap6() Dungeon {
 	return Dungeon{
 		ID:             nativeMap6ID,
 		Name:           "選択の回廊",
-		Description:    "立て札の問いに答えて左右を選ぶ回廊。選ばなかった道は二度と開かない。",
 		RoundLimit:     30,
 		LeaderJobLevel: 13,
 		Variants:       variants,

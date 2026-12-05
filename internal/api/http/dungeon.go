@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -39,25 +38,6 @@ func WithDungeon(d DungeonService) Option {
 			return toRunReceipt(receipt), err
 		}, partyStartReplay(d.ReplayParty, "party_id"))
 	}
-}
-
-type dungeonListResponse struct {
-	Dungeons []dungeon.Dungeon `json:"dungeons"`
-}
-
-func (h *Handler) handleListDungeons(w http.ResponseWriter, r *http.Request) {
-	if h.dungeons == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("dungeon service not configured"))
-		return
-	}
-	h.withAuthenticatedCharacter(w, r, r.PathValue("id"), func(_ coreplayer.Player, char corecharacter.Character) {
-		ds, err := h.dungeons.ListDungeons(r.Context(), char)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, dungeonListResponse{Dungeons: ds})
-	})
 }
 
 // dungeonRunRejection maps the Dungeon room's entry and command errors with

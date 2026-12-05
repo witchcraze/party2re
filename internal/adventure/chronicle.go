@@ -2,12 +2,8 @@ package adventure
 
 import (
 	"context"
-	"math"
-	"time"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/pagination"
 )
 
 // StageStatData holds raw count data for a specific stage from the repository.
@@ -32,162 +28,21 @@ type AggregatedStats struct {
 	StageStats          []StageStatData
 }
 
-// StageClearStat represents clear and attempt statistics for a specific stage with its human-readable name.
+// StageClearStat is one stage's clear count in a character's adventure record.
 type StageClearStat struct {
-	StageID       string `json:"stage_id"`
-	StageName     string `json:"stage_name"`
-	SeasonalSubID int    `json:"seasonal_sub_id,omitempty"`
-	Season        string `json:"season,omitempty"`
-	ClearCount    int    `json:"clear_count"`
-	TotalAttempts int    `json:"total_attempts"`
+	StageID       string
+	StageName     string
+	SeasonalSubID int
+	Season        string
+	ClearCount    int
 }
 
-// AdventureChronicle provides an aggregated statistical summary of a character's adventure history.
+// AdventureChronicle is a character's per-stage clear record (home 冒険の記録).
 type AdventureChronicle struct {
-	CharacterID         string           `json:"character_id"`
-	TotalAdventures     int              `json:"total_adventures"`
-	TotalVictories      int              `json:"total_victories"`
-	TotalDefeats        int              `json:"total_defeats"`
-	TotalDraws          int              `json:"total_draws"`
-	WinRate             float64          `json:"win_rate"`
-	TotalTurns          int              `json:"total_turns"`
-	TotalExpEarned      int              `json:"total_exp_earned"`
-	TotalGoldEarned     int              `json:"total_gold_earned"`
-	TotalCrystalsEarned int              `json:"total_crystals_earned"`
-	Stages              []StageClearStat `json:"stages"`
+	Stages []StageClearStat
 }
 
-// AdventureHistoryEntry represents an individual historical adventure record.
-type AdventureHistoryEntry struct {
-	ID                 string             `json:"id"`
-	CharacterID        string             `json:"character_id"`
-	StageID            string             `json:"stage_id"`
-	StageName          string             `json:"stage_name"`
-	SeasonalSubID      int                `json:"seasonal_sub_id,omitempty"`
-	Season             string             `json:"season,omitempty"`
-	MonsterID          string             `json:"monster_id"`
-	MonsterName        string             `json:"monster_name"`
-	StartedAt          time.Time          `json:"started_at"`
-	FloorsCleared      int                `json:"floors_cleared"`
-	IsCleared          bool               `json:"is_cleared"`
-	PartySize          int                `json:"party_size"`
-	Outcome            corebattle.Outcome `json:"outcome"`
-	BattleTurns        int                `json:"battle_turns"`
-	RewardExperience   int                `json:"reward_experience"`
-	RewardCurrency     int                `json:"reward_currency"`
-	RewardCrystals     int                `json:"reward_crystals"`
-	RewardItemID       string             `json:"reward_item_id,omitempty"`
-	RewardItemQuantity int                `json:"reward_item_quantity,omitempty"`
-	Resolved           bool               `json:"resolved"`
-}
-
-// PaginatedAdventures represents a paginated list of adventure history entries.
-type PaginatedAdventures = pagination.Page[AdventureHistoryEntry]
-
-// NormalizePagination ensures limit and offset stay within allowed system boundaries.
-func NormalizePagination(limit, offset int) (int, int) {
-	return pagination.Normalize(limit, offset)
-}
-
-// ListHistory retrieves paginated adventure history for a character, enriched with catalog metadata.
-func (s *Service) ListHistory(ctx context.Context, characterID string, limit, offset int) (PaginatedAdventures, error) {
-	if characterID == "" {
-		return PaginatedAdventures{}, corecharacter.ErrNotFound
-	}
-	if _, err := s.characters.FindByID(ctx, characterID); err != nil {
-		return PaginatedAdventures{}, err
-	}
-
-	limit, offset = NormalizePagination(limit, offset)
-
-	adventures, total, err := s.adventures.ListByCharacterID(ctx, characterID, limit, offset)
-	if err != nil {
-		return PaginatedAdventures{}, err
-	}
-
-	entries := make([]AdventureHistoryEntry, 0, len(adventures))
-	for _, adv := range adventures {
-		entries = append(entries, s.buildHistoryEntry(adv))
-	}
-
-	return pagination.NewPage(entries, total, limit, offset), nil
-}
-
-// ListHistoryByCursor retrieves keyset / cursor-based paginated adventure history for a character.
-func (s *Service) ListHistoryByCursor(ctx context.Context, characterID string, limit int, cursor string) (pagination.CursorPage[AdventureHistoryEntry], error) {
-	if characterID == "" {
-		return pagination.CursorPage[AdventureHistoryEntry]{}, corecharacter.ErrNotFound
-	}
-	if _, err := s.characters.FindByID(ctx, characterID); err != nil {
-		return pagination.CursorPage[AdventureHistoryEntry]{}, err
-	}
-
-	limit, _ = pagination.Normalize(limit, 0)
-	beforeTime, beforeID := pagination.DecodeCursorParts(cursor)
-
-	adventures, err := s.adventures.ListByCharacterIDByCursor(ctx, characterID, limit+1, beforeTime, beforeID)
-	if err != nil {
-		return pagination.CursorPage[AdventureHistoryEntry]{}, err
-	}
-
-	return pagination.BuildCursorPageWithMapper(adventures, limit, cursor, s.buildHistoryEntry, func(adv Adventure) (time.Time, string) {
-		return adv.StartedAt, adv.ID
-	}), nil
-}
-
-func (s *Service) buildHistoryEntry(adv Adventure) AdventureHistoryEntry {
-	stageID := adv.StageID
-	if stageID == "" {
-		stageID = adv.Type
-	}
-	stageName := stageID
-	if s.stages != nil {
-		if st, err := s.stages.FindByID(stageID); err == nil {
-			stageName = st.Name
-		}
-	}
-
-	monsterID := adv.MonsterID
-	monsterName := monsterID
-	if monsterID == "" {
-		// If monster ID was not explicitly on the struct, infer from battle participant
-		if adv.BattleResult.WinnerID == adv.CharacterID {
-			monsterID = adv.BattleResult.LoserID
-		} else if adv.BattleResult.LoserID == adv.CharacterID {
-			monsterID = adv.BattleResult.WinnerID
-		}
-	}
-	if s.monsters != nil && monsterID != "" {
-		if m, err := s.monsters.FindByID(monsterID); err == nil {
-			monsterName = m.Name
-		}
-	}
-
-	return AdventureHistoryEntry{
-		ID:                 adv.ID,
-		CharacterID:        adv.CharacterID,
-		StageID:            stageID,
-		StageName:          stageName,
-		SeasonalSubID:      adv.SeasonalSubID,
-		Season:             adv.Season,
-		MonsterID:          monsterID,
-		MonsterName:        monsterName,
-		StartedAt:          adv.StartedAt,
-		FloorsCleared:      adv.FloorsCleared,
-		IsCleared:          adv.IsCleared,
-		PartySize:          adv.PartySize,
-		Outcome:            adv.BattleResult.Outcome,
-		BattleTurns:        adv.BattleResult.Turns,
-		RewardExperience:   adv.BattleResult.Reward.Experience,
-		RewardCurrency:     adv.BattleResult.Reward.Currency,
-		RewardCrystals:     adv.BattleResult.Reward.Crystals,
-		RewardItemID:       adv.RewardItemID,
-		RewardItemQuantity: adv.RewardItemQuantity,
-		Resolved:           adv.Resolved,
-	}
-}
-
-// GetChronicle computes an aggregated statistical summary of past adventure runs.
+// GetChronicle reads a character's per-stage clear counts.
 func (s *Service) GetChronicle(ctx context.Context, characterID string) (AdventureChronicle, error) {
 	if characterID == "" {
 		return AdventureChronicle{}, corecharacter.ErrNotFound
@@ -199,11 +54,6 @@ func (s *Service) GetChronicle(ctx context.Context, characterID string) (Adventu
 	rawStats, err := s.adventures.GetAggregatedStats(ctx, characterID)
 	if err != nil {
 		return AdventureChronicle{}, err
-	}
-
-	var winRate float64
-	if rawStats.TotalAdventures > 0 {
-		winRate = math.Round((float64(rawStats.TotalVictories)/float64(rawStats.TotalAdventures))*10000) / 10000
 	}
 
 	stages := make([]StageClearStat, 0, len(rawStats.StageStats))
@@ -220,21 +70,7 @@ func (s *Service) GetChronicle(ctx context.Context, characterID string) (Adventu
 			SeasonalSubID: ss.SeasonalSubID,
 			Season:        ss.Season,
 			ClearCount:    ss.ClearCount,
-			TotalAttempts: ss.TotalAttempts,
 		})
 	}
-
-	return AdventureChronicle{
-		CharacterID:         characterID,
-		TotalAdventures:     rawStats.TotalAdventures,
-		TotalVictories:      rawStats.TotalVictories,
-		TotalDefeats:        rawStats.TotalDefeats,
-		TotalDraws:          rawStats.TotalDraws,
-		WinRate:             winRate,
-		TotalTurns:          rawStats.TotalTurns,
-		TotalExpEarned:      rawStats.TotalExpEarned,
-		TotalGoldEarned:     rawStats.TotalGoldEarned,
-		TotalCrystalsEarned: rawStats.TotalCrystalsEarned,
-		Stages:              stages,
-	}, nil
+	return AdventureChronicle{Stages: stages}, nil
 }

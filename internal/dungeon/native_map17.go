@@ -343,7 +343,6 @@ func nativeMap17() Dungeon {
 	return Dungeon{
 		ID:             NativeMap17ID,
 		Name:           "王墓",
-		Description:    "砂に埋もれた王の墓。仕掛けの奥に秘室が眠る。",
 		RoundLimit:     200,
 		LeaderJobLevel: 40,
 		Variants:       variants,

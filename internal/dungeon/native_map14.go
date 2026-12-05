@@ -361,7 +361,6 @@ func nativeMap14() Dungeon {
 	return Dungeon{
 		ID:             NativeMap14ID,
 		Name:           "沈没の海峡",
-		Description:    "海底に沈む船と深い峡谷。光る目印の先は、潜るたびに行き先が定まる。",
 		RoundLimit:     200,
 		LeaderJobLevel: 30,
 		Variants:       variants,

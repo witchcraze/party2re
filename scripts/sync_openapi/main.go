@@ -482,8 +482,6 @@ func moduleForRoute(route Route) string {
 	switch {
 	case strings.HasPrefix(p, "/admin"):
 		return "admin"
-	case strings.HasPrefix(p, "/adventures") || p == "/characters/{id}/adventures" || p == "/characters/{id}/adventure-chronicle":
-		return "adventure"
 	case p == "/players" || p == "/sessions":
 		return "auth"
 	case strings.HasPrefix(p, "/players/"):
@@ -492,8 +490,6 @@ func moduleForRoute(route Route) string {
 		return "challenge"
 	case strings.HasPrefix(p, "/characters/{id}/contest") || strings.HasPrefix(p, "/characters/{id}/photos") || strings.HasPrefix(p, "/contest"):
 		return "contest"
-	case strings.HasPrefix(p, "/characters/{id}/dungeons"):
-		return "dungeon"
 	case strings.HasPrefix(p, "/eventplaza"):
 		return "eventplaza"
 	case strings.HasPrefix(p, "/homes"):
@@ -502,10 +498,6 @@ func moduleForRoute(route Route) string {
 		return "news"
 	case strings.HasPrefix(p, "/notifications"):
 		return "notification"
-	case strings.HasPrefix(p, "/parties"):
-		return "party"
-	case strings.HasPrefix(p, "/characters/{id}/pvp"):
-		return "pvp"
 	case strings.HasPrefix(p, "/rankings"):
 		return "ranking"
 	case p == "/health" || p == "/maintenance" || p == "/openapi.json":
@@ -528,17 +520,14 @@ func moduleForRoute(route Route) string {
 func moduleToTagName(module string) string {
 	tagMap := map[string]string{
 		"admin":        "Admin",
-		"adventure":    "Adventure",
 		"auth":         "Auth",
 		"challenge":    "Combat",
 		"character":    "Character",
 		"contest":      "Contest",
-		"dungeon":      "Combat",
 		"eventplaza":   "EventPlaza",
 		"home":         "Homes",
 		"news":         "News",
 		"notification": "Notifications",
-		"party":        "Party",
 		"player":       "Player",
 		"pvp":          "Combat",
 		"ranking":      "Rankings",

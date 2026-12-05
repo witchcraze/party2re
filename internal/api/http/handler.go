@@ -18,7 +18,6 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/ratelimit"
 	"github.com/witchcraze/party2re/internal/rescue"
@@ -88,9 +87,6 @@ type CharacterService interface {
 
 // AdventureService defines the adventure operations exposed over HTTP.
 type AdventureService interface {
-	Get(ctx context.Context, id string) (adventure.Adventure, error)
-	ListHistory(ctx context.Context, characterID string, limit, offset int) (adventure.PaginatedAdventures, error)
-	ListHistoryByCursor(ctx context.Context, characterID string, limit int, cursor string) (pagination.CursorPage[adventure.AdventureHistoryEntry], error)
 	GetChronicle(ctx context.Context, characterID string) (adventure.AdventureChronicle, error)
 }
 
@@ -311,9 +307,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("POST /characters/{id}/gender", h.handleChangeCharacterGender)
 	mux.HandleFunc("GET /naming-hall/dialogue", h.handleNamingHallDialogue)
 
-	mux.HandleFunc("GET /characters/{id}/adventures", h.handleListCharacterAdventures)
-	mux.HandleFunc("GET /characters/{id}/adventure-chronicle", h.handleGetAdventureChronicle)
-
 	mux.HandleFunc("GET /eventplaza", h.handleGetEventPlaza)
 	mux.HandleFunc("POST /eventplaza/presence", h.handlePostEventPlazaPresence)
 	mux.HandleFunc("GET /eventplaza/merchant/items", h.handleGetEventPlazaMerchantItems)
@@ -346,23 +339,12 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /legends", h.handleGetLegends)
 	mux.HandleFunc("GET /legends/{category}", h.handleGetLegendCategory)
 
-	// Tavern
-
-	// Plantation
-
-	// Black Market
-
-	// Combat & Challenges
+	// Challenge world records (challenge.cgi), a public side-menu page
 	mux.HandleFunc("GET /challenges/tiers", h.handleListChallengeTiers)
 	mux.HandleFunc("GET /challenges/hall-of-fame", h.handleListChallengeHallOfFame)
 	mux.HandleFunc("GET /challenges/hall-of-fame/{tier_id}", h.handleGetChallengeHallOfFame)
-	mux.HandleFunc("GET /characters/{id}/dungeons", h.handleListDungeons)
-	// Colosseum PvP (Real-time 8-Player Bet & Split Rooms)
-	mux.HandleFunc("GET /pvp/rooms", h.handleListPvPRooms)
-	mux.HandleFunc("GET /pvp/rooms/{room_id}", h.handleGetPvPRoom)
 
-	// Guild Battles (Live Multi-Round GvG Rooms)
-	mux.HandleFunc("GET /gvg/rooms", h.handleListGvGRooms)
+	mux.HandleFunc("GET /pvp/rooms/{room_id}", h.handleGetPvPRoom)
 	mux.HandleFunc("GET /gvg/rooms/{room_id}", h.handleGetGvGRoom)
 	mux.HandleFunc("GET /gvg/standings/{guild_id}", h.handleGetGvGStanding)
 
@@ -371,12 +353,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /replays/recent", h.handleGetRecentReplays)
 	mux.HandleFunc("GET /characters/{id}/replays", h.handleGetCharacterReplays)
 
-	// Guilds
-
-	// Oracle Shop (Town Boutique & Costumes)
-
-	// Monster Grandpa & Pet Companions
-
 	// Photo Contest & Gallery
 	mux.HandleFunc("GET /contest/venue", h.handleGetContestVenue)
 	mux.HandleFunc("GET /contest/current", h.handleGetContestCurrent)
@@ -384,8 +360,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /contest/legends", h.handleGetContestLegends)
 	mux.HandleFunc("POST /contest/settle", h.handleSettleContest)
 	mux.HandleFunc("GET /screenshots", h.handleListScreenshots)
-
-	// Multiplayer Party System (quest.cgi, party.cgi)
 
 	return securityHeadersMiddleware(h.corsMiddleware(h.rateLimitMiddleware(h.maintenanceMiddleware(mux))))
 }

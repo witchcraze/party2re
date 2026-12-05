@@ -100,13 +100,11 @@ func TestGvGEndpoints(t *testing.T) {
 	)
 	router := h.Router()
 
-	t.Run("GET /gvg/rooms - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/gvg/rooms", nil)
+	t.Run("GET /gvg/rooms retired", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/gvg/rooms", nil))
+		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("expected retired route, got %d", rec.Code)
 		}
 	})
 
@@ -257,21 +255,19 @@ func TestGvGHTTPRoomReadsHideVerifier(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	listRec := httptest.NewRecorder()
-	router.ServeHTTP(listRec, httptest.NewRequest(http.MethodGet, "/gvg/rooms", nil))
-	if listRec.Code != http.StatusOK {
-		t.Fatalf("list status=%d body=%s", listRec.Code, listRec.Body.String())
-	}
-	var listResp struct {
-		Rooms []gvg.RoomSummary `json:"rooms"`
-	}
-	if err := json.Unmarshal(listRec.Body.Bytes(), &listResp); err != nil {
+	// The quest scene embeds ListRooms as its guild_battles rows.
+	rooms, err := svc.ListRooms(context.Background())
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listResp.Rooms) != 1 || !listResp.Rooms[0].HasPassword {
-		t.Fatalf("expected HasPassword=true in listing, got %+v", listResp.Rooms)
+	if len(rooms) != 1 || !rooms[0].HasPassword {
+		t.Fatalf("expected HasPassword=true in listing, got %+v", rooms)
 	}
-	assertNoSecret("list", listRec.Body.String(), gotRoom.Room.PasswordHash)
+	listJSON, err := json.Marshal(rooms)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNoSecret("list", string(listJSON), gotRoom.Room.PasswordHash)
 
 	getRec := httptest.NewRecorder()
 	router.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, "/gvg/rooms/"+created.Room.ID, nil))

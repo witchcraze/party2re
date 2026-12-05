@@ -386,7 +386,6 @@ func nativeMap13() Dungeon {
 	return Dungeon{
 		ID:             nativeMap13ID,
 		Name:           "幻魔の広間",
-		Description:    "四色の魔法陣が光る広間。祭壇の示す色に魔法陣をそろえると、光が先へ導く。",
 		RoundLimit:     80,
 		LeaderJobLevel: 80,
 		Variants:       variants,

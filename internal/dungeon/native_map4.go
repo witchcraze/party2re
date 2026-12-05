@@ -39,7 +39,6 @@ func nativeMap4() Dungeon {
 	return Dungeon{
 		ID:             NativeMap4ID,
 		Name:           "命削りの大迷路",
-		Description:    "敵の出ない大迷路。一歩ごとに進む者の命が削られていく。",
 		RoundLimit:     70,
 		LeaderJobLevel: 9,
 		Variants:       variants,

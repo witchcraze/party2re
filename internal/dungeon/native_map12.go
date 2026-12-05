@@ -82,7 +82,6 @@ func nativeMap12() Dungeon {
 	return Dungeon{
 		ID:             NativeMap12ID,
 		Name:           "深淵の回廊",
-		Description:    "さらに強い主たちが待つ回廊。脇の部屋の薬と医学書は、ここでも読める者を待っている。",
 		RoundLimit:     30,
 		LeaderJobLevel: 25,
 		Variants:       []Floor{floor},

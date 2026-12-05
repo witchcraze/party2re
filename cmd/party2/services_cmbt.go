@@ -243,7 +243,7 @@ func newCmbtServices(
 		return nil, err
 	}
 
-	advService, err := adventure.NewServiceWithCatalogs(adventureRepo, core.charRepo, adventureStages, adventureMonsters)
+	advService, err := adventure.NewServiceWithCatalogs(adventureRepo, core.charRepo, adventureStages)
 	if err != nil {
 		return nil, err
 	}
