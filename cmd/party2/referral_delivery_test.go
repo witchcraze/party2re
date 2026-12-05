@@ -265,7 +265,7 @@ func activeReferralRun(t *testing.T, f referralFixture) (*database.RunRepository
 		if err := runRepo.SaveRun(runCtx, run, 0); err != nil {
 			return err
 		}
-		return runRepo.EnrollRun(runCtx, run.State)
+		return runRepo.EnrollRun(runCtx, &run.State)
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,10 @@
 package dungeon
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
 
 func TestGridFloor_DerivesGeometryAndRejectsRaggedGrid(t *testing.T) {
 	f := gridFloor(Floor{FloorNumber: 2}, []string{"010", "0S0"})
@@ -44,4 +48,39 @@ func TestDungeon_FloorNameFallback(t *testing.T) {
 	if got := d.floorName(Floor{Name: "秘密の部屋"}); got != "秘密の部屋" {
 		t.Fatalf("override floor name = %q, want 秘密の部屋", got)
 	}
+}
+
+func TestMapStateCodec(t *testing.T) {
+	type sampleState struct {
+		Count int    `json:"count,omitempty"`
+		Flag  bool   `json:"flag,omitempty"`
+		Name  string `json:"name,omitempty"`
+	}
+
+	got, err := decodeMapState[sampleState](nil, "map13")
+	if err != nil || got != (sampleState{}) {
+		t.Fatalf("empty decode = (%+v, %v), want zero value", got, err)
+	}
+
+	raw := encodeMapState(sampleState{Count: 2, Flag: true})
+	if string(raw) != `{"count":2,"flag":true}` {
+		t.Fatalf("encoded = %s, want omitempty JSON", raw)
+	}
+
+	got, err = decodeMapState[sampleState](raw, "map13")
+	if err != nil || got != (sampleState{Count: 2, Flag: true}) {
+		t.Fatalf("round-trip decode = (%+v, %v)", got, err)
+	}
+
+	got, err = decodeMapState[sampleState](json.RawMessage(`{"count":"bad"}`), "map14 route")
+	if err == nil || !strings.HasPrefix(err.Error(), "dungeon: map14 route state: ") || got != (sampleState{}) {
+		t.Fatalf("invalid decode = (%+v, %v), want prefixed error and zero value", got, err)
+	}
+
+	defer func() {
+		if recover() == nil {
+			t.Fatal("encodeMapState did not panic on unmarshalable value")
+		}
+	}()
+	encodeMapState(func() {})
 }

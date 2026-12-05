@@ -125,7 +125,8 @@ func TestWireDepotEquipmentPersistenceRollback_Integration(t *testing.T) {
 				if stage == "depot save" {
 					storage = depotMovementStorageFailure{f.econ.depotRepo}
 				}
-				svc, err := depot.NewServiceWithTransaction(storage, chars, inv, f.core.txProvider,
+				svc, err := depot.NewService(storage, chars, inv,
+					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog),
 					depot.WithEquipmentRepository(depotEquipmentFailure{f.econ.equipRepo, stage}))
 				if err != nil {
@@ -139,7 +140,8 @@ func TestWireDepotEquipmentPersistenceRollback_Integration(t *testing.T) {
 				if after := f.state(t); !reflect.DeepEqual(before, after) {
 					t.Fatalf("failed %s changed state:\nbefore=%+v\nafter=%+v", stage, before, after)
 				}
-				f.econ.depot, err = depot.NewServiceWithTransaction(f.econ.depotRepo, f.core.charRepo, f.core.invRepo, f.core.txProvider,
+				f.econ.depot, err = depot.NewService(f.econ.depotRepo, f.core.charRepo, f.core.invRepo,
+					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))
 				if err != nil {
 					t.Fatal(err)

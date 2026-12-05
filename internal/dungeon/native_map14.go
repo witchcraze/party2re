@@ -2,7 +2,6 @@ package dungeon
 
 import (
 	"encoding/json"
-	"fmt"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"strings"
 )
@@ -36,28 +35,9 @@ type routeState struct {
 	DisabledTreasure string         `json:"disabled_treasure,omitempty"`
 }
 
-func decodeRouteState(raw json.RawMessage) (routeState, error) {
-	var st routeState
-	if len(raw) == 0 {
-		return st, nil
-	}
-	if err := json.Unmarshal(raw, &st); err != nil {
-		return st, fmt.Errorf("dungeon: map14 route state: %w", err)
-	}
-	return st, nil
-}
-
-func (st routeState) encode() json.RawMessage {
-	raw, err := json.Marshal(st)
-	if err != nil {
-		panic(err) // a string and a map of ints always marshal
-	}
-	return raw
-}
-
 // allotPoints is _allot_point: three of the five points without replacement.
 func allotPoints(rng RandomSource) json.RawMessage {
-	return routeState{Active: drawMap14Sites(map14Points, 3, rng)}.encode()
+	return encodeMapState(routeState{Active: drawMap14Sites(map14Points, 3, rng)})
 }
 
 func drawMap14Sites(candidates string, count int, rng RandomSource) string {
@@ -74,7 +54,7 @@ func drawMap14Sites(candidates string, count int, rng RandomSource) string {
 type routeEvent struct{}
 
 func (routeEvent) visible(exp *ActiveExpedition, cell byte) (bool, error) {
-	st, err := decodeRouteState(exp.MapState)
+	st, err := decodeMapState[routeState](exp.MapState, "map14 route")
 	return strings.IndexByte(st.Active, cell) >= 0, err
 }
 
@@ -118,7 +98,7 @@ var (
 func (shipSiteEvent) treasure() (treasureEvent, bool) { return nm14ShipTreasure, true }
 
 func (shipSiteEvent) visible(exp *ActiveExpedition, cell byte) (bool, error) {
-	st, err := decodeRouteState(exp.MapState)
+	st, err := decodeMapState[routeState](exp.MapState, "map14 route")
 	return strings.IndexByte(st.DisabledTreasure, cell) < 0, err
 }
 
@@ -142,7 +122,7 @@ func (ev shipSiteEvent) apply(n *nativeStep) error {
 // first visit uniformly from the types no point holds yet (get_sub_stage_num).
 // The first ship transfer also allocates its disabled sites.
 func routeDestination(exp *ActiveExpedition, cell byte, rng RandomSource) (int, json.RawMessage, error) {
-	st, err := decodeRouteState(exp.MapState)
+	st, err := decodeMapState[routeState](exp.MapState, "map14 route")
 	if err != nil {
 		return 0, nil, err
 	}
@@ -169,7 +149,7 @@ func routeDestination(exp *ActiveExpedition, cell byte, rng RandomSource) (int, 
 	} else if assigned {
 		return v, nil, nil
 	}
-	return v, st.encode(), nil
+	return v, encodeMapState(st), nil
 }
 
 // Distinctive names are replaced (rule 00 §3), reusing the shared catalog's.

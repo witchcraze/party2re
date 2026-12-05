@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net/http"
 
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/gvg"
 )
 
@@ -27,26 +25,14 @@ func WithGvG(g GvGService) Option {
 		h.gvg = g
 		gvgLeaveCommand(g)(h)
 		gvgKickCommand(g)(h)
+		gvgCreateCommand(g)(h)
+		gvgJoinCommand(g)(h)
 	}
 }
 
 // -------------------------------------------------------------------
 // Request & Response Types
 // -------------------------------------------------------------------
-
-type gvgCreateRoomRequest struct {
-	Name       string `json:"name"`
-	Password   string `json:"password,omitempty"`
-	Speed      int    `json:"speed,omitempty"`
-	Stage      int    `json:"stage,omitempty"`
-	MaxMembers int    `json:"max_members,omitempty"`
-	TargetWins int    `json:"target_wins,omitempty"`
-	NeedJoin   string `json:"need_join,omitempty"`
-}
-
-type gvgJoinRoomRequest struct {
-	Password string `json:"password,omitempty"`
-}
 
 type gvgRoomsResponse struct {
 	Rooms []gvg.RoomSummary `json:"rooms"`
@@ -55,50 +41,6 @@ type gvgRoomsResponse struct {
 // -------------------------------------------------------------------
 // GvG Room HTTP Handlers
 // -------------------------------------------------------------------
-
-func (h *Handler) handleCreateGvGRoom(w http.ResponseWriter, r *http.Request) {
-	if h.gvg == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("gvg service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req gvgCreateRoomRequest
-		if !decodeJSON(w, r, &req) {
-			return
-		}
-
-		domainReq := gvg.CreateRoomRequest{
-			Name:       req.Name,
-			Password:   req.Password,
-			Speed:      req.Speed,
-			Stage:      req.Stage,
-			MaxMembers: req.MaxMembers,
-			TargetWins: req.TargetWins,
-			NeedJoin:   req.NeedJoin,
-		}
-
-		room, err := h.gvg.CreateRoom(r.Context(), char.ID, domainReq)
-		if err != nil {
-			if errors.Is(err, gvg.ErrInvalidRoomName) || errors.Is(err, gvg.ErrInvalidMaxMembers) ||
-				errors.Is(err, gvg.ErrInvalidTargetWins) || errors.Is(err, gvg.ErrInvalidSpeed) || errors.Is(err, coreplayer.ErrPasswordTooLong) {
-				writeError(w, http.StatusBadRequest, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrActorNotInGuild) || errors.Is(err, gvg.ErrFriendlyGuildCannotBattle) ||
-				errors.Is(err, gvg.ErrAlreadyInRoom) || errors.Is(err, gvg.ErrNeedJoinNotMet) ||
-				errors.Is(err, gvg.ErrCharacterUnconscious) || errors.Is(err, gvg.ErrCharacterExhausted) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusCreated, room)
-	})
-}
 
 func (h *Handler) handleListGvGRooms(w http.ResponseWriter, r *http.Request) {
 	if h.gvg == nil {
@@ -141,46 +83,6 @@ func (h *Handler) handleGetGvGRoom(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, room)
-}
-
-func (h *Handler) handleJoinGvGRoom(w http.ResponseWriter, r *http.Request) {
-	if h.gvg == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("gvg service not configured"))
-		return
-	}
-
-	charID := r.PathValue("id")
-	roomID := r.PathValue("room_id")
-	h.withAuthenticatedActionCharacter(w, r, charID, func(_ coreplayer.Player, char corecharacter.Character) {
-		var req gvgJoinRoomRequest
-		if !decodeOptionalJSON(w, r, &req) {
-			return
-		}
-
-		detail, err := h.gvg.JoinRoom(r.Context(), char.ID, roomID, req.Password)
-		if err != nil {
-			if errors.Is(err, gvg.ErrRoomNotFound) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrInvalidPassword) {
-				writeError(w, http.StatusForbidden, err)
-				return
-			}
-			if errors.Is(err, gvg.ErrRoomFull) || errors.Is(err, gvg.ErrMatchAlreadyStarted) ||
-				errors.Is(err, gvg.ErrAlreadyInRoom) || errors.Is(err, gvg.ErrNeedJoinNotMet) ||
-				errors.Is(err, gvg.ErrActorNotInGuild) || errors.Is(err, gvg.ErrFriendlyGuildCannotBattle) ||
-				errors.Is(err, gvg.ErrCharacterUnconscious) || errors.Is(err, gvg.ErrCharacterExhausted) ||
-				errors.Is(err, gvg.ErrGuildMemberLimitExceeded) {
-				writeError(w, http.StatusUnprocessableEntity, err)
-				return
-			}
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-
-		writeJSON(w, http.StatusOK, detail)
-	})
 }
 
 func (h *Handler) handleGetGvGStanding(w http.ResponseWriter, r *http.Request) {

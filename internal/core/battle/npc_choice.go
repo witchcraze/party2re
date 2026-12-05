@@ -20,6 +20,30 @@ func (choice NPCChoice) frame(c *CallbackContext) CallbackContext {
 	return frame
 }
 
+func npcFrameTarget(f *CallbackContext) string {
+	if len(f.Arguments) > 0 {
+		return f.Arguments[0]
+	}
+	return ""
+}
+
+// ownNPCDamage binds the response's target context, defeat port and resource
+// hook onto f.Damage for a CallbackContext-based NPC body, returning the
+// context and a restore closure.
+func (s *LifetimeState) ownNPCDamage(f *CallbackContext) (*DamageContext, func()) {
+	damage := f.Damage
+	damage.TargetContext = f.TargetContext
+	previousDefeat, previousAdditional := damage.Defeat, damage.AdditionalEffect
+	damage.Defeat = f.Defeat
+	restoreResources := s.ownTargetResources(&damage.EffectContext)
+	return damage, func() {
+		restoreResources()
+		damage.Defeat = previousDefeat
+		// The add-effect flag lasts one NPC action (_npc_action.cgi:101).
+		damage.AdditionalEffect = previousAdditional
+	}
+}
+
 func (choice NPCChoice) invocations() []CallbackInvocation {
 	if choice.Custom {
 		return choice.Invocations

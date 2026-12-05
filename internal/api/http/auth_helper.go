@@ -169,22 +169,6 @@ func (h *Handler) sleepingCharacterMessage(ctx context.Context, charID string) (
 	return "", nil
 }
 
-// withAuthenticatedActionCharacter validates player authentication, character ownership,
-// and ensures the character is not sleeping before invoking the callback.
-func (h *Handler) withAuthenticatedActionCharacter(
-	w http.ResponseWriter,
-	r *http.Request,
-	characterID string,
-	fn func(player coreplayer.Player, char corecharacter.Character),
-) {
-	h.withAuthenticatedCharacter(w, r, characterID, func(player coreplayer.Player, char corecharacter.Character) {
-		if !h.guardSleepingCharacter(w, r, char.ID) {
-			return
-		}
-		fn(player, char)
-	})
-}
-
 // withAuthenticatedActionCharacterAndJSON decodes a JSON request body and validates player authentication,
 // character ownership, and active wakefulness before invoking the callback.
 func withAuthenticatedActionCharacterAndJSON[Req any](

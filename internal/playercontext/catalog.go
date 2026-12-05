@@ -137,14 +137,12 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// entered alone.
 	{ID: "dungeon_create", Label: "ダンジョンをつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "max_members"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "dungeon_start", Label: "ダンジョンを探索する", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{
-		ID:             "pvp_room_create",
-		Label:          "対戦部屋作成",
-		Category:       "adventure",
-		OperationID:    "postCharactersIdPvpRooms",
-		RequiredParams: []string{"name", "bet"},
-		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
-	},
+	// ＠とうぎじょう / ＠ギルドバトル (quest.cgi tougijyou, girudobatoru) and
+	// ＠さんか into their waiting rooms (add_member types 4 and 5).
+	{ID: "pvp_create", Label: "闘技場をつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "bet"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "pvp_join", Label: "闘技場にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "gvg_create", Label: "ギルド戦をつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "gvg_join", Label: "ギルド戦にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 
 	// =========================================================================
 	// Category: home (Rest & Recovery)

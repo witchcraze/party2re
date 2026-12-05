@@ -206,11 +206,19 @@ func (s *Service[R, P]) disposeIdle(ctx context.Context, runID string) error {
 // sweepBatchLimit bounds the rooms one scheduled sweep tick cleans up.
 const sweepBatchLimit = 50
 
+// retention keeps a disposed run's receipts for late acknowledgement recovery
+// (decision #2891): past the 2-hour lobby safety TTL, so a stale lobby cannot
+// re-admit into a retired run identity, and long enough for overnight retries.
+const retention = 24 * time.Hour
+
+// retireBatchLimit bounds the runs and receipts one sweep tick retires.
+const retireBatchLimit = 500
+
 // SweepIdle cleans up this kind's idle rooms without a member command, standing in
 // for legacy's cleanup on every quest-list view (quest.cgi:80–91, auto_delete_quest
 // 172–184) because GET stays read-only. It also finishes timeouts whose penalty
-// projection failed. Each room is re-checked under its run lock, so racing commands
-// and repeated sweeps are safe.
+// projection failed, then retires one batch of runs disposed past retention. Each
+// room is re-checked under its run lock, so racing commands and repeated sweeps are safe.
 func (s *Service[R, P]) SweepIdle(ctx context.Context) error {
 	runs, err := s.cfg.Store.ListRuns(ctx, s.cfg.Kind)
 	if err != nil {
@@ -240,6 +248,11 @@ func (s *Service[R, P]) SweepIdle(ctx context.Context) error {
 		// ErrConflict: a racing command renewed or finished the room first.
 		if err != nil && !errors.Is(err, ErrConflict) {
 			errs = append(errs, fmt.Errorf("run %s: %w", r.ID, err))
+		}
+	}
+	if ctx.Err() == nil {
+		if err := s.cfg.Store.RetireDisposedRuns(ctx, retention, retireBatchLimit); err != nil {
+			errs = append(errs, fmt.Errorf("retire disposed runs: %w", err))
 		}
 	}
 	return errors.Join(errs...)

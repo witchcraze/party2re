@@ -9,6 +9,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // advance is susumu (vs_dungeon.cgi:57–65): only the leader's first advance
@@ -98,7 +99,7 @@ func (s *RunService) mine(ctx context.Context, r *Run, actorID string) error {
 	if err != nil {
 		return err
 	}
-	st, err := decodeMap16(r.MapState)
+	st, err := decodeMapState[map16State](r.MapState, "map16")
 	if err != nil {
 		return err
 	}
@@ -126,7 +127,7 @@ func (s *RunService) canMine(r *Run) bool {
 	if err != nil || floor.mine == nil {
 		return false
 	}
-	st, err := decodeMap16(r.MapState)
+	st, err := decodeMapState[map16State](r.MapState, "map16")
 	return err == nil && st.Site != ""
 }
 
@@ -285,7 +286,7 @@ func (r *Run) spawn(enemies []DungeonMonster) {
 	for i, m := range enemies {
 		a := m.payload()
 		a.ID = fmt.Sprintf("%s-r%d-v%d-%d", r.ID, r.Round, r.Version+1, i)
-		if i < maxEncounterEnemies {
+		if i < stagedata.MaxEncounterEnemies {
 			a.EncounterIdentity += string(rune('A' + i))
 		}
 		a.BaseStats.Attack, a.BaseStats.Defense, a.BaseStats.Agility = a.Attack, a.Defense, a.Agility

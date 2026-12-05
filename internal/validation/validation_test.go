@@ -783,6 +783,21 @@ func TestValidateGuildName(t *testing.T) {
 	}
 }
 
+// PvP and GvG stage bounds (quest.cgi:543–548).
+func TestValidMatchStage(t *testing.T) {
+	for _, tc := range []struct {
+		stage, jobLevel int
+		want            bool
+	}{
+		{-1, 30, false}, {0, 0, true}, {2, 0, true}, {3, 0, false},
+		{27, 25, true}, {27, 30, true}, {28, 30, false},
+	} {
+		if got := validation.ValidMatchStage(tc.stage, tc.jobLevel); got != tc.want {
+			t.Errorf("ValidMatchStage(%d, %d) = %v", tc.stage, tc.jobLevel, got)
+		}
+	}
+}
+
 func TestValidateQuestName(t *testing.T) {
 	tests := []struct {
 		name       string

@@ -40,7 +40,7 @@ func npcJobFixture(npc bool) (corebattle.LifetimeState, corebattle.RosterContext
 	}}}, EnemyTeamID: "enemy", EnemyPool: []corebattle.LifetimeActor{{
 		Participant: corebattle.Participant{ID: "species", Name: "Stage creature", HP: 100, MP: 60, MaxHP: 900, Gear: &corebattle.BattleGearStats{},
 			CustomSkills: []corebattle.ActionCustomSkill{{ID: "deferred", CMPCost: 20, Gems: []corebattle.GemEffect{{Kind: "unsupported-until-selected"}}}}},
-		Jobs: corebattle.BattleJobs{JobID: "job-95", SP: 99, OldJobID: "job-99"},
+		EncounterIdentity: "species", Jobs: corebattle.BattleJobs{JobID: "job-95", SP: 99, OldJobID: "job-99"},
 	}}, AppearancePositions: []int{0, 0, 999}}
 	if npc {
 		c.ActorID, c.ActorNPC = "npc", true

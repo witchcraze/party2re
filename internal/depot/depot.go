@@ -272,12 +272,6 @@ func (d *Depot) PurgeSlot(instanceID string) (item.Instance, error) {
 	return item.Instance{}, ErrItemNotFound
 }
 
-// RemoveItem unconditionally removes the entire item slot regardless of Quantity.
-// Deprecated: Use Consume or ConsumeOne for safe quantity decrements, or PurgeSlot if intentional whole-slot deletion is required.
-func (d *Depot) RemoveItem(instanceID string) (item.Instance, error) {
-	return d.PurgeSlot(instanceID)
-}
-
 // DepotFinder provides access to retrieve a depot under pessimistic lock.
 type DepotFinder interface {
 	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (Depot, error)
@@ -394,11 +388,4 @@ func NewService(depotRepo Repository, charRepo CharacterRepository, invRepo Inve
 		s.runner = eco
 	}
 	return s, nil
-}
-
-func NewServiceWithTransaction(depotRepo Repository, charRepo CharacterRepository, invRepo InventoryRepository, txProvider TransactionProvider, opts ...Option) (*Service, error) {
-	if txProvider == nil {
-		return nil, errors.New("dependencies are nil")
-	}
-	return NewService(depotRepo, charRepo, invRepo, append([]Option{WithTransactionProvider(txProvider)}, opts...)...)
 }

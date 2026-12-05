@@ -4540,6 +4540,132 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "pvp_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bet": {
+                      "description": "Gold every member pays into the prize pool.",
+                      "minimum": 10,
+                      "type": "integer"
+                    },
+                    "max_members": {
+                      "maximum": 8,
+                      "minimum": 2,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
+                      "type": "string"
+                    },
+                    "need_join": {
+                      "description": "Join condition (quest.cgi 参加条件); omit for none.",
+                      "enum": [
+                        "joblv_3_u",
+                        "joblv_3_o",
+                        "joblv_10_o",
+                        "hp_100_u",
+                        "hp_100_o",
+                        "hp_200_u",
+                        "hp_200_o",
+                        "hp_300_u",
+                        "hp_300_o",
+                        "hp_400_u",
+                        "hp_400_o"
+                      ],
+                      "type": "string"
+                    },
+                    "password": {
+                      "description": "Join password; omit for none.",
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "speed": {
+                      "description": "Per-actor action interval in seconds.",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "type": "integer"
+                    },
+                    "stage": {
+                      "description": "Battle background stage index (quest.cgi @stages); at most the creator's job level + 2.",
+                      "maximum": 27,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "target_wins": {
+                      "description": "Round wins needed to take the match.",
+                      "maximum": 3,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "bet"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pvp_join"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "room_id": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "room_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "pvp_team"
                 }
               },
@@ -4554,9 +4680,22 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
                       "type": "string"
                     },
                     "team_color": {
+                      "description": "Legacy team color (vs_player.cgi %colors): red, pink, orange, yellow, green, aqua, blue, purple, gray.",
+                      "enum": [
+                        "#FF3333",
+                        "#FF33CC",
+                        "#FF9933",
+                        "#FFFF33",
+                        "#33FF33",
+                        "#33CCFF",
+                        "#6666FF",
+                        "#CC66FF",
+                        "#CCCCCC"
+                      ],
                       "type": "string"
                     }
                   },
@@ -4773,6 +4912,126 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "room_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gvg_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_members": {
+                      "maximum": 8,
+                      "minimum": 2,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
+                      "type": "string"
+                    },
+                    "need_join": {
+                      "description": "Join condition (quest.cgi 参加条件); omit for none.",
+                      "enum": [
+                        "joblv_3_u",
+                        "joblv_3_o",
+                        "joblv_10_o",
+                        "hp_100_u",
+                        "hp_100_o",
+                        "hp_200_u",
+                        "hp_200_o",
+                        "hp_300_u",
+                        "hp_300_o",
+                        "hp_400_u",
+                        "hp_400_o"
+                      ],
+                      "type": "string"
+                    },
+                    "password": {
+                      "description": "Join password; omit for none.",
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "speed": {
+                      "description": "Per-actor action interval in seconds.",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "type": "integer"
+                    },
+                    "stage": {
+                      "description": "Battle background stage index (quest.cgi @stages); at most the creator's job level + 2.",
+                      "maximum": 27,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "target_wins": {
+                      "description": "Round wins needed to take the match.",
+                      "maximum": 3,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gvg_join"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "room_id": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
                       "type": "string"
                     }
                   },
@@ -8694,6 +8953,111 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pvp_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PvPRoomDetail"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pvp_join"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PvPRoomDetail"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pvp_team"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PvPRoomDetail"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gvg_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GvGRoomDetail"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gvg_join"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GvGRoomDetail"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -11079,48 +11443,6 @@
           "wallpaper",
           "price"
         ],
-        "type": "object"
-      },
-      "GvGCreateRoomRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "max_members": {
-            "type": "integer"
-          },
-          "name": {
-            "maxLength": 50,
-            "minLength": 1,
-            "type": "string"
-          },
-          "need_join": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "writeOnly": true
-          },
-          "speed": {
-            "type": "integer"
-          },
-          "stage": {
-            "type": "integer"
-          },
-          "target_wins": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "GvGJoinRoomRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "password": {
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "GvGMember": {
@@ -14090,53 +14412,6 @@
         ],
         "type": "object"
       },
-      "PvPCreateRoomRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "bet": {
-            "minimum": 10,
-            "type": "integer"
-          },
-          "max_members": {
-            "type": "integer"
-          },
-          "name": {
-            "maxLength": 50,
-            "minLength": 1,
-            "type": "string"
-          },
-          "need_join": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "writeOnly": true
-          },
-          "speed": {
-            "type": "integer"
-          },
-          "stage": {
-            "type": "integer"
-          },
-          "target_wins": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "bet"
-        ],
-        "type": "object"
-      },
-      "PvPJoinRoomRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "password": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "PvPRoomDetail": {
         "additionalProperties": false,
         "properties": {
@@ -14313,15 +14588,21 @@
         ],
         "type": "object"
       },
-      "PvPSelectTeamRequest": {
+      "QuestMatchStage": {
         "additionalProperties": false,
         "properties": {
-          "team_color": {
+          "name": {
             "type": "string"
+          },
+          "stage": {
+            "maximum": 27,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
-          "team_color"
+          "stage",
+          "name"
         ],
         "type": "object"
       },
@@ -14424,15 +14705,29 @@
       },
       "QuestRun": {
         "additionalProperties": false,
-        "description": "An in-progress normal run's public quest-list row. A row allowing spectators admits run_spectate.",
+        "description": "An in-progress run's public quest-list row (quest.cgi:107–126). A row allowing spectators admits run_spectate.",
         "properties": {
           "allow_spectators": {
             "description": "見学可; when false the row shows 見学× (quest.cgi:150–163).",
             "type": "boolean"
           },
+          "bet": {
+            "description": "A PvP room's per-member bet in G.",
+            "type": "integer"
+          },
           "has_password": {
             "description": "run_spectate needs the room password.",
             "type": "boolean"
+          },
+          "kind": {
+            "description": "The row's legacy room type: a stage quest, Dungeon, Challenge, PvP (闘技場) or GvG (ギルド戦).",
+            "enum": [
+              "normal",
+              "dungeon",
+              "challenge",
+              "pvp",
+              "gvg"
+            ]
           },
           "leader_name": {
             "type": "string"
@@ -14470,10 +14765,12 @@
             "type": "string"
           },
           "stage_name": {
+            "description": "The stage, Dungeon map or Challenge stage name; empty for PvP and GvG.",
             "type": "string"
           }
         },
         "required": [
+          "kind",
           "room_id",
           "name",
           "speed",
@@ -14490,7 +14787,7 @@
       },
       "QuestSceneData": {
         "additionalProperties": false,
-        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress normal runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one.",
+        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; pvp_join and gvg_join take an arenas or guild_battles row's id as room_id; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one.",
         "properties": {
           "arenas": {
             "description": "Recruiting PvP (闘技場) rooms; listed on the first page only.",
@@ -14520,6 +14817,13 @@
             },
             "type": "array"
           },
+          "match_stages": {
+            "description": "Stages the ＠闘技場 and ＠ギルド戦 forms offer for the actor's job level (quest.cgi $stage_select); pvp_create and gvg_create still reject a stage above job level + 2.",
+            "items": {
+              "$ref": "#/components/schemas/QuestMatchStage"
+            },
+            "type": "array"
+          },
           "page": {
             "$ref": "#/components/schemas/ScenePage"
           },
@@ -14533,7 +14837,7 @@
             "type": "array"
           },
           "runs": {
-            "description": "In-progress normal runs, newest first; listed on the first page only.",
+            "description": "In-progress runs of every kind except sealing rooms, newest first within each kind; listed on the first page only.",
             "items": {
               "$ref": "#/components/schemas/QuestRun"
             },
@@ -14563,7 +14867,8 @@
           "arenas",
           "guild_battles",
           "page",
-          "dungeon_stages"
+          "dungeon_stages",
+          "match_stages"
         ],
         "type": "object"
       },
@@ -21162,193 +21467,6 @@
         ]
       }
     },
-    "/characters/{id}/gvg/rooms": {
-      "post": {
-        "operationId": "postCharactersIdGvgRooms",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GvGCreateRoomRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GvGRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Create GvGRoom",
-        "tags": [
-          "Character"
-        ]
-      }
-    },
-    "/characters/{id}/gvg/rooms/{room_id}/join": {
-      "post": {
-        "operationId": "postCharactersIdGvgRoomsRoomIdJoin",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GvGJoinRoomRequest"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GvGRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Join GvGRoom",
-        "tags": [
-          "Character"
-        ]
-      }
-    },
     "/characters/{id}/name": {
       "post": {
         "description": "Renames a character at the Naming Hall for 500,000 G. Requires character ownership and validates guild and market constraints.",
@@ -21489,291 +21607,6 @@
         "summary": "Get character public profile",
         "tags": [
           "Character"
-        ]
-      }
-    },
-    "/characters/{id}/pvp/rooms": {
-      "post": {
-        "operationId": "postCharactersIdPvpRooms",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PvPCreateRoomRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PvPRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Create PvPRoom",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/pvp/rooms/{room_id}/join": {
-      "post": {
-        "operationId": "postCharactersIdPvpRoomsRoomIdJoin",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PvPJoinRoomRequest"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PvPRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Join PvPRoom",
-        "tags": [
-          "Combat"
-        ]
-      }
-    },
-    "/characters/{id}/pvp/rooms/{room_id}/team": {
-      "post": {
-        "operationId": "postCharactersIdPvpRoomsRoomIdTeam",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PvPSelectTeamRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PvPRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Select PvPTeam",
-        "tags": [
-          "Combat"
         ]
       }
     },

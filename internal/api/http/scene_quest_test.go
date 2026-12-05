@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -44,16 +46,49 @@ func (s questRunStub) ListQuestRooms(context.Context) ([]runhost.QuestRoom, erro
 type questPvPStub struct {
 	PvPService
 	rooms []pvp.RoomSummary
+	calls []string
+	err   error
 }
 
-func (s questPvPStub) ListRooms(context.Context) ([]pvp.RoomSummary, error) { return s.rooms, nil }
+func (s *questPvPStub) ListRooms(context.Context) ([]pvp.RoomSummary, error) { return s.rooms, nil }
+
+func (s *questPvPStub) CreateRoom(_ context.Context, leader string, r pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
+	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%d/%d/%d/%s", leader, r.Name, r.Password, r.Speed, r.Stage, r.MaxMembers, r.TargetWins, r.Bet, r.NeedJoin))
+	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "new", Name: r.Name, PasswordHash: "verifier"}}, s.err
+}
+
+func (s *questPvPStub) JoinRoom(_ context.Context, actor, room, password string) (pvp.RoomDetail, error) {
+	s.calls = append(s.calls, "join/"+actor+"/"+room+"/"+password)
+	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room, PasswordHash: "verifier"}}, s.err
+}
 
 type questGvGStub struct {
 	GvGService
 	rooms []gvg.RoomSummary
+	calls []string
+	err   error
 }
 
-func (s questGvGStub) ListRooms(context.Context) ([]gvg.RoomSummary, error) { return s.rooms, nil }
+func (s *questGvGStub) ListRooms(context.Context) ([]gvg.RoomSummary, error) { return s.rooms, nil }
+
+func (s *questGvGStub) CreateRoom(_ context.Context, leader string, r gvg.CreateRoomRequest) (gvg.RoomDetail, error) {
+	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%d/%d/%s", leader, r.Name, r.Password, r.Speed, r.Stage, r.MaxMembers, r.TargetWins, r.NeedJoin))
+	return gvg.RoomDetail{Room: gvg.GvGRoom{ID: "new", Name: r.Name, PasswordHash: "verifier"}}, s.err
+}
+
+func (s *questGvGStub) JoinRoom(_ context.Context, actor, room, password string) (gvg.RoomDetail, error) {
+	s.calls = append(s.calls, "join/"+actor+"/"+room+"/"+password)
+	return gvg.RoomDetail{Room: gvg.GvGRoom{ID: room, PasswordHash: "verifier"}}, s.err
+}
+
+type questGuildStub struct {
+	GuildService
+	err error
+}
+
+func (s questGuildStub) GetByCharacter(context.Context, string) (guild.Guild, guild.Member, error) {
+	return guild.Guild{ID: "g1"}, guild.Member{}, s.err
+}
 
 func questRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, lobbies *partyLobbyStub, opts ...Option) (*Handler, playercontext.Selection) {
 	t.Helper()
@@ -183,27 +218,40 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 	}
 }
 
-// Legacy lists every room under $questdir (quest.cgi:80–170). Entry to runs
-// and PvP/GvG rooms is not a Gateway command, so the scene offers none.
+// Legacy lists every room under $questdir (quest.cgi:80–170) with its type's
+// facts: stage, Dungeon map, Challenge stage, PvP bet or the GvG marker
+// (quest.cgi:117–126). Runs in progress take no entry command.
 func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
 	lobbies := &partyLobbyStub{parties: []party.PartySummary{{ID: "open", Name: "Open", CurrentMembers: 1, MaxMembers: 4, Status: party.StatusRecruiting}}}
 	run := runhost.QuestRoom{Name: "Run", Speed: 3, StageID: "stage-00", Round: 2, LeaderName: "Lead", MemberNames: []string{"Lead", "Ally"}, MaxMembers: 4}
 	arena := pvp.RoomSummary{ID: "arena", Name: "Arena", LeaderName: "Duel", MemberNames: []string{"Duel"}, CurrentMembers: 1, MaxMembers: 8, Bet: 10, NeedJoin: "joblv_3_u", Status: pvp.StatusRecruiting}
 	guildBattle := gvg.RoomSummary{ID: "gvg", Name: "Siege", LeaderName: "Guild", MemberNames: []string{"Guild"}, CurrentMembers: 1, MaxMembers: 8, Status: gvg.StatusRecruiting}
-	h, quest := questRouter(t, f, store, lobbies, WithQuestRuns(questRunStub{rooms: []runhost.QuestRoom{run, {Name: "Gone", StageID: "removed"}}}),
-		WithPvP(questPvPStub{rooms: []pvp.RoomSummary{arena}}), WithGvG(questGvGStub{rooms: []gvg.RoomSummary{guildBattle}}))
+	dungeonRun := runhost.QuestRoom{Name: "Cave", StageID: "native-map-1", Round: 1, LeaderName: "Delve", MemberNames: []string{"Delve"}, MaxMembers: 4}
+	challengeRun := runhost.QuestRoom{Name: "Trial", StageID: "0", Round: 1, LeaderName: "Try", MemberNames: []string{"Try"}, MaxMembers: 2}
+	pvpRun := runhost.QuestRoom{Name: "Duel", StageID: "0", Round: 1, LeaderName: "Red", MemberNames: []string{"Red", "Blue"}, MaxMembers: 2, NeedJoin: "joblv_3_u", Bet: 500}
+	gvgRun := runhost.QuestRoom{Name: "War", StageID: "0", Round: 1, LeaderName: "Lord", MemberNames: []string{"Lord", "Foe"}, MaxMembers: 8}
+	names := func(m map[string]string) func(string) string { return func(id string) string { return m[id] } }
+	h, quest := questRouter(t, f, store, lobbies, WithQuestRuns(
+		QuestRunKind{Kind: "normal", Runs: questRunStub{rooms: []runhost.QuestRoom{run, {Name: "Gone", StageID: "removed"}}}, StageName: names(map[string]string{"stage-00": "はじまりの森"})},
+		QuestRunKind{Kind: "dungeon", Runs: questRunStub{rooms: []runhost.QuestRoom{dungeonRun}}, StageName: names(map[string]string{"native-map-1": "洞窟"})},
+		QuestRunKind{Kind: "challenge", Runs: questRunStub{rooms: []runhost.QuestRoom{challengeRun}}, StageName: names(map[string]string{"0": "最弱逆襲"})},
+		QuestRunKind{Kind: "pvp", Runs: questRunStub{rooms: []runhost.QuestRoom{pvpRun}}},
+		QuestRunKind{Kind: "gvg", Runs: questRunStub{rooms: []runhost.QuestRoom{gvgRun}}},
+	), WithPvP(&questPvPStub{rooms: []pvp.RoomSummary{arena}}), WithGvG(&questGvGStub{rooms: []gvg.RoomSummary{guildBattle}}))
 	store.selection = quest
 	status, obs := navigationGET(t, h.Router())
 	data := decodeSceneData[QuestSceneData](t, obs)
-	wantRuns := []QuestRun{{QuestRoom: run, StageName: "はじまりの森"}, {QuestRoom: runhost.QuestRoom{Name: "Gone", StageID: "removed"}}}
+	wantRuns := []QuestRun{
+		{QuestRoom: run, Kind: "normal", StageName: "はじまりの森"}, {QuestRoom: runhost.QuestRoom{Name: "Gone", StageID: "removed"}, Kind: "normal"},
+		{QuestRoom: dungeonRun, Kind: "dungeon", StageName: "洞窟"}, {QuestRoom: challengeRun, Kind: "challenge", StageName: "最弱逆襲"},
+		{QuestRoom: pvpRun, Kind: "pvp"}, {QuestRoom: gvgRun, Kind: "gvg"},
+	}
 	if status != 200 || !reflect.DeepEqual(data.Runs, wantRuns) || !reflect.DeepEqual(data.Arenas, []pvp.RoomSummary{arena}) || !reflect.DeepEqual(data.GuildBattles, []gvg.RoomSummary{guildBattle}) {
 		t.Fatalf("rooms: %d %+v", status, data)
 	}
-	if got := actionIDs(obs.AvailableActions); slices.ContainsFunc(got, func(id string) bool {
-		return strings.HasPrefix(id, "pvp_") || strings.HasPrefix(id, "gvg_") || id == "run_operation"
-	}) {
-		t.Fatalf("room entry offered: %v", got)
+	if got := actionIDs(obs.AvailableActions); slices.Contains(got, "run_operation") || !slices.Contains(got, "pvp_join") || !slices.Contains(got, "gvg_join") {
+		t.Fatalf("room entry choices: %v", got)
 	}
 
 	// Only Party lobbies page; later pages repeat no other room.
@@ -213,10 +261,58 @@ func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	}
 
 	// A failed room source fails the scene instead of omitting its rows.
-	failing, quest := questRouter(t, f, store, lobbies, WithQuestRuns(questRunStub{err: errors.New("runs unavailable")}))
+	failing, quest := questRouter(t, f, store, lobbies, WithQuestRuns(QuestRunKind{Kind: "pvp", Runs: questRunStub{err: errors.New("runs unavailable")}}))
 	store.selection = quest
 	if status, _ := navigationGET(t, failing.Router()); status == 200 {
 		t.Fatal("scene hid a failed run listing")
+	}
+}
+
+// ＠とうぎじょう and ＠ギルドバトル create rooms and ＠さんか joins them from the
+// quest list (quest.cgi:432–467,897–1080). Only guild members see the GvG form
+// (quest.cgi:449); joining is offered while the list has a room.
+func TestQuestScenePvPGvGEntry(t *testing.T) {
+	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+	arenas, battles := &questPvPStub{}, &questGvGStub{}
+	guilds := questGuildStub{err: guild.ErrCharacterNotInGuild}
+	h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithPvP(arenas), WithGvG(battles), WithGuild(&guilds))
+	router := h.Router()
+	store.selection = quest
+	_, obs := navigationGET(t, router)
+	if got := actionIDs(obs.AvailableActions); !slices.Contains(got, "pvp_create") || slices.Contains(got, "gvg_create") || slices.Contains(got, "pvp_join") || slices.Contains(got, "gvg_join") {
+		t.Fatalf("empty list, no guild: %v", got)
+	}
+
+	guilds.err = nil
+	arenas.rooms, battles.rooms = []pvp.RoomSummary{{ID: "arena"}}, []gvg.RoomSummary{{ID: "siege"}}
+	_, obs = navigationGET(t, router)
+	if got := actionIDs(obs.AvailableActions); !slices.Contains(got, "gvg_create") || !slices.Contains(got, "pvp_join") || !slices.Contains(got, "gvg_join") {
+		t.Fatalf("listed rooms, guild member: %v", got)
+	}
+	for _, tc := range []struct{ body, want string }{
+		{`{"action":"pvp_create","params":{"name":"Arena","password":"pw","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"need_join":"hp_100_o"}}`, "create/hero/Arena/pw/3/2/4/2/50/hp_100_o"},
+		{`{"action":"pvp_join","params":{"room_id":"arena","password":"pw"}}`, "join/hero/arena/pw"},
+		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3}}`, "create/hero/War//25/1/6/3/"},
+		{`{"action":"gvg_join","params":{"room_id":"siege"}}`, "join/hero/siege/"},
+	} {
+		arenas.calls, battles.calls = nil, nil
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
+		calls := append(arenas.calls, battles.calls...)
+		if status != 200 || !slices.Equal(calls, []string{tc.want}) || strings.Contains(string(raw["result"]), "verifier") {
+			t.Fatalf("%s: %d %s %v", tc.body, status, raw, calls)
+		}
+	}
+	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_create","params":{"name":"Arena"}}`, nil); status != 400 {
+		t.Fatalf("missing bet: %d", status)
+	}
+	arenas.err, battles.err = pvp.ErrInvalidStage, gvg.ErrActorNotInGuild
+	for body, text := range map[string]string{
+		`{"action":"pvp_create","params":{"name":"Arena","bet":10,"stage":9}}`: "対戦場所が異常です",
+		`{"action":"gvg_join","params":{"room_id":"siege"}}`:                   "ギルドに参加していません",
+	} {
+		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 422 || !strings.Contains(string(raw["error"]), text) {
+			t.Fatalf("%s: %d %s", body, status, raw)
+		}
 	}
 }
 
@@ -310,6 +406,36 @@ func TestQuestSceneListsSealingRooms(t *testing.T) {
 		rooms.err = tc.err
 		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"sealing_join","params":{"run_id":"open","command_id":"k"}}`, nil); status != tc.status || !strings.Contains(string(raw["error"]), tc.code) {
 			t.Fatalf("%v: %d %s", tc.err, status, raw)
+		}
+	}
+}
+
+// The ＠闘技場/＠ギルド戦 form lists stages up to job level + 2 (at most 14),
+// then 22 from job level 6 and 24 from job level 50 (quest.cgi:207–227).
+func TestQuestSceneMatchStages(t *testing.T) {
+	var catalog questStageStub
+	for i := 0; i <= 27; i++ {
+		catalog = append(catalog, adventure.Stage{ID: fmt.Sprintf("stage-%02d", i), Name: fmt.Sprintf("S%d", i)})
+	}
+	h := &Handler{questStages: catalog}
+	stages := func(jobLevel int) []int {
+		var got []int
+		for _, s := range h.matchStages(jobLevel) {
+			if s.Name != fmt.Sprintf("S%d", s.Stage) {
+				t.Fatalf("stage %d named %q", s.Stage, s.Name)
+			}
+			got = append(got, s.Stage)
+		}
+		return got
+	}
+	for jobLevel, want := range map[int][]int{
+		0:  {0, 1, 2},
+		6:  {0, 1, 2, 3, 4, 5, 6, 7, 8, 22},
+		12: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 22},
+		50: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 22, 24},
+	} {
+		if got := stages(jobLevel); !slices.Equal(got, want) {
+			t.Errorf("job level %d: %v, want %v", jobLevel, got, want)
 		}
 	}
 }

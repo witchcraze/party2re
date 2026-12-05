@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/adventure"
@@ -15,7 +16,7 @@ import (
 )
 
 // QuestStageLister supplies the ＠つくる form's stage choices for the actor
-// and the stage names of listed runs.
+// and the stage names of spectated runs.
 type QuestStageLister interface {
 	AvailableStages(corecharacter.Character) []adventure.Stage
 	FindByID(string) (adventure.Stage, error)
@@ -26,14 +27,24 @@ func WithQuestStages(stages QuestStageLister) Option {
 	return func(h *Handler) { h.questStages = stages }
 }
 
-// QuestRunLister lists in-progress normal runs for the quest list.
+// QuestRunLister lists one run kind's in-progress rooms for the quest list.
 type QuestRunLister interface {
 	ListQuestRooms(context.Context) ([]runhost.QuestRoom, error)
 }
 
-// WithQuestRuns connects the quest scene's in-progress normal runs.
-func WithQuestRuns(runs QuestRunLister) Option {
-	return func(h *Handler) { h.questRuns = runs }
+// QuestRunKind is one run kind the quest list shows in progress (quest.cgi:117–126).
+type QuestRunKind struct {
+	// Kind is the rows' kind: normal, dungeon, challenge, pvp or gvg.
+	Kind string
+	Runs QuestRunLister
+	// StageName names a row's stage, Dungeon map or Challenge stage; nil
+	// for PvP and GvG, whose rows name none.
+	StageName func(stageID string) string
+}
+
+// WithQuestRuns connects the quest scene's in-progress runs, listed in kind order.
+func WithQuestRuns(kinds ...QuestRunKind) Option {
+	return func(h *Handler) { h.questRuns = kinds }
 }
 
 type QuestStage struct {
@@ -41,9 +52,16 @@ type QuestStage struct {
 	Name string `json:"name"`
 }
 
-// QuestRun is an in-progress normal run's public row.
+// QuestMatchStage is a PvP/GvG form stage: pvp_create's and gvg_create's stage.
+type QuestMatchStage struct {
+	Stage int    `json:"stage"`
+	Name  string `json:"name"`
+}
+
+// QuestRun is an in-progress run's public row.
 type QuestRun struct {
 	runhost.QuestRoom
+	Kind      string `json:"kind"`
 	StageName string `json:"stage_name"`
 }
 
@@ -69,18 +87,21 @@ type QuestParty struct {
 }
 
 // QuestSceneData is the quest place (quest.cgi): creatable stages, waiting
-// Party lobbies, in-progress normal runs, sealing rooms and PvP/GvG waiting rooms.
+// Party lobbies, in-progress runs, sealing rooms and PvP/GvG waiting rooms.
 type QuestSceneData struct {
 	Parent          string             `json:"parent"`
 	Stages          []QuestStage       `json:"stages"`
 	ChallengeStages []QuestStage       `json:"challenge_stages"`
 	DungeonStages   []QuestStage       `json:"dungeon_stages"`
+	MatchStages     []QuestMatchStage  `json:"match_stages"`
 	Parties         []QuestParty       `json:"parties"`
 	Runs            []QuestRun         `json:"runs"`
 	SealingRooms    []QuestSealingRoom `json:"sealing_rooms"`
 	Arenas          []pvp.RoomSummary  `json:"arenas"`
 	GuildBattles    []gvg.RoomSummary  `json:"guild_battles"`
 	Page            ScenePage          `json:"page"`
+	// inGuild shows the ＠ギルドバトル form, offered only to guild members (quest.cgi:449).
+	inGuild bool
 }
 
 type QuestPartyParams struct {
@@ -149,7 +170,14 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 			dungeonStages = append(dungeonStages, QuestStage{ID: d.ID, Name: d.Name})
 		}
 	}
-	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
+	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, MatchStages: h.matchStages(r.Snapshot.Character.JobLevel), Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
+	if h.guild != nil {
+		affiliation, err := h.affiliation(ctx, r.Snapshot.Character.ID)
+		if err != nil {
+			return nil, err
+		}
+		data.inGuild = affiliation != nil
+	}
 	// Only Party lobbies page; the other rooms are few and listed on the first page.
 	if n.Offset == 0 {
 		if err := h.questOtherRooms(ctx, &data); err != nil {
@@ -159,8 +187,32 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 	return data, nil
 }
 
+// matchStages is the ＠闘技場/＠ギルド戦 form's $stage_select (quest.cgi:207–227):
+// stages up to job level + 2 (at most 14), then 22 from job level 6 and 24
+// from job level 50. Legacy offers 22 before creation accepts it at job level
+// 20 (quest.cgi:546–548); the form is kept as it was.
+func (h *Handler) matchStages(jobLevel int) []QuestMatchStage {
+	ids := make([]int, 0, 17)
+	for i := 0; i <= min(14, jobLevel+2); i++ {
+		ids = append(ids, i)
+	}
+	for _, ex := range [][2]int{{22, 6}, {24, 50}} {
+		if jobLevel >= ex[1] {
+			ids = append(ids, ex[0])
+		}
+	}
+	out := make([]QuestMatchStage, 0, len(ids))
+	for _, i := range ids {
+		st, err := h.questStages.FindByID(fmt.Sprintf("stage-%02d", i))
+		if err != nil {
+			continue
+		}
+		out = append(out, QuestMatchStage{Stage: i, Name: st.Name})
+	}
+	return out
+}
+
 // questOtherRooms adds the room kinds other than Party lobbies (quest.cgi:80–170).
-// Only sealing rooms take a Gateway entry command from this list.
 func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) error {
 	if h.sealingRooms != nil {
 		rooms, err := h.sealingRooms.QuestRooms(ctx)
@@ -177,15 +229,15 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 			data.SealingRooms = append(data.SealingRooms, row)
 		}
 	}
-	if h.questRuns != nil {
-		rooms, err := h.questRuns.ListQuestRooms(ctx)
+	for _, k := range h.questRuns {
+		rooms, err := k.Runs.ListQuestRooms(ctx)
 		if err != nil {
 			return err
 		}
 		for _, room := range rooms {
-			run := QuestRun{QuestRoom: room}
-			if st, err := h.questStages.FindByID(room.StageID); err == nil {
-				run.StageName = st.Name
+			run := QuestRun{QuestRoom: room, Kind: k.Kind}
+			if k.StageName != nil {
+				run.StageName = k.StageName(room.StageID)
 			}
 			data.Runs = append(data.Runs, run)
 		}
@@ -207,11 +259,11 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 	return nil
 }
 
-// questFacility is 冒険に出る (config.cgi @places, lib/quest.cgi): solo and
-// Party quests and Challenge rooms are created here, waiting lobbies are
-// joined from its list, and rooms allowing visitors are spectated.
+// questFacility is 冒険に出る (config.cgi @places, lib/quest.cgi): every room
+// kind is created here, waiting rooms are joined from its list, and rooms
+// allowing visitors are spectated.
 var questFacility = facility{
-	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "dungeon_create", "dungeon_start", "run_spectate", "sealing_join"},
+	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "dungeon_create", "dungeon_start", "pvp_create", "gvg_create", "pvp_join", "gvg_join", "run_spectate", "sealing_join"},
 	subjectCommands: []string{"party_join"},
 	bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
 		return map[string]map[string]any{"party_join": {"party_id": n.Subject.ID}}
@@ -226,6 +278,15 @@ var questFacility = facility{
 			}
 			if len(data.DungeonStages) == 0 {
 				presentation.hide = append(presentation.hide, "dungeon_create", "dungeon_start")
+			}
+			if !data.inGuild {
+				presentation.hide = append(presentation.hide, "gvg_create")
+			}
+			if len(data.Arenas) == 0 {
+				presentation.hide = append(presentation.hide, "pvp_join")
+			}
+			if len(data.GuildBattles) == 0 {
+				presentation.hide = append(presentation.hide, "gvg_join")
 			}
 			return presentation
 		case QuestSelectedSceneData:

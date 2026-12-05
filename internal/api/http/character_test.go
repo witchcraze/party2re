@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -296,4 +297,100 @@ func TestCreateCharacterEndpoint(t *testing.T) {
 	if err != nil || resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422 Unprocessable Entity, got %d", resp.StatusCode)
 	}
+}
+
+func TestCharacterHandlersWriteError(t *testing.T) {
+	assertError := func(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantMsg string) {
+		t.Helper()
+		if rec.Code != wantStatus {
+			t.Fatalf("status = %d, want %d (%s)", rec.Code, wantStatus, rec.Body.String())
+		}
+		var body map[string]string
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode error body: %v", err)
+		}
+		if body["error"] != wantMsg {
+			t.Fatalf("error = %q, want %q", body["error"], wantMsg)
+		}
+	}
+
+	playerSvc := &stubPlayerService{
+		authenticateFn: func(context.Context, string) (coreplayer.Player, error) {
+			return coreplayer.Player{ID: "player-1", Username: "player1"}, nil
+		},
+	}
+	charSvc := &stubCharacterServiceExtended{}
+	h, err := apihttp.NewHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	doAuthPost := func(path, payload string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(payload))
+		req.Header.Set("Authorization", "Bearer valid-session")
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.Router().ServeHTTP(rec, req)
+		return rec
+	}
+
+	t.Run("name change errors", func(t *testing.T) {
+		for _, tc := range []struct {
+			name       string
+			err        error
+			wantStatus int
+			wantMsg    string
+		}{
+			{"conflict", character.ErrNameAlreadyTaken, http.StatusConflict, character.ErrNameAlreadyTaken.Error()},
+			{"not found", fmt.Errorf("wrap: %w", corecharacter.ErrNotFound), http.StatusNotFound, "character not found"},
+			{"internal", errors.New("secret db failure"), http.StatusInternalServerError, "internal server error"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				charSvc.changeNameFn = func(context.Context, string, string) (corecharacter.Character, error) {
+					return corecharacter.Character{}, tc.err
+				}
+				assertError(t, doAuthPost("/characters/char-1/name", `{"name":"Hero2"}`), tc.wantStatus, tc.wantMsg)
+			})
+		}
+	})
+
+	t.Run("gender change errors", func(t *testing.T) {
+		for _, tc := range []struct {
+			name       string
+			err        error
+			wantStatus int
+			wantMsg    string
+		}{
+			{"not found", fmt.Errorf("wrap: %w", corecharacter.ErrNotFound), http.StatusNotFound, "character not found"},
+			{"internal", errors.New("secret db failure"), http.StatusInternalServerError, "internal server error"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				charSvc.changeGenderFn = func(context.Context, string, string) (corecharacter.Character, error) {
+					return corecharacter.Character{}, tc.err
+				}
+				assertError(t, doAuthPost("/characters/char-1/gender", `{"gender":"f"}`), tc.wantStatus, tc.wantMsg)
+			})
+		}
+	})
+
+	t.Run("profile lookup errors", func(t *testing.T) {
+		for _, tc := range []struct {
+			name       string
+			err        error
+			wantStatus int
+			wantMsg    string
+		}{
+			{"not found", fmt.Errorf("wrap: %w", corecharacter.ErrNotFound), http.StatusNotFound, "character not found"},
+			{"internal", errors.New("secret db failure"), http.StatusInternalServerError, "internal server error"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				charSvc.getProfileFn = func(context.Context, string) (character.ProfileView, error) {
+					return character.ProfileView{}, tc.err
+				}
+				rec := httptest.NewRecorder()
+				h.Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/characters/char-1/profile", nil))
+				assertError(t, rec, tc.wantStatus, tc.wantMsg)
+			})
+		}
+	})
 }

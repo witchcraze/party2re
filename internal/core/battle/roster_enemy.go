@@ -13,7 +13,7 @@ func (s *LifetimeState) validateEnemySummon(c *RosterContext, id string) error {
 		return ErrInvalidParticipant
 	}
 	for _, a := range c.EnemyPool {
-		if a.ID == "" || a.Name == "" || a.HP <= 0 || a.MP < 0 || a.MaxHP < 0 || a.MaxMP < 0 || a.MaxCMP < 0 || a.Attack < 0 || a.Defense < 0 || a.Agility < 0 || a.CMP < 0 || a.ExperienceReward < 0 || a.GoldReward < 0 || a.CrystalReward < 0 || a.Gear == nil {
+		if a.ID == "" || a.Name == "" || a.EncounterIdentity == "" || a.HP <= 0 || a.MP < 0 || a.MaxHP < 0 || a.MaxMP < 0 || a.MaxCMP < 0 || a.Attack < 0 || a.Defense < 0 || a.Agility < 0 || a.CMP < 0 || a.ExperienceReward < 0 || a.GoldReward < 0 || a.CrystalReward < 0 || a.Gear == nil {
 			return ErrInvalidParticipant
 		}
 		if a.Jobs.SP < 0 || a.Jobs.OldSP < 0 {
@@ -84,11 +84,7 @@ func (s *LifetimeState) addEnemyAt(c *RosterContext, suffix, position int) Roste
 		position = 0
 	}
 	a := c.EnemyPool[position].Clone()
-	family := a.EncounterIdentity
-	if family == "" {
-		family = a.ID
-	}
-	identity := func(n int) string { return family + "-" + string(rune('I'+n)) }
+	identity := func(n int) string { return a.EncounterIdentity + "-" + string(rune('I'+n)) }
 	key := identity(suffix)
 	if s.rosterIdentity(key) != nil {
 		key = identity((suffix + 17) % 18)

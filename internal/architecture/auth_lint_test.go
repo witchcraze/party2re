@@ -175,7 +175,6 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		hasAuth := containsAny(calls,
 			"withAuthenticatedCharacter",
 			"withAuthenticatedCharacterAndJSON",
-			"withAuthenticatedActionCharacter",
 			"withAuthenticatedActionCharacterAndJSON",
 			"authenticatePlayer",
 			"authorizeCharacter",
@@ -325,7 +324,7 @@ func verifyCharacterIDRequestPayloads(t *testing.T, pkg *ast.Package, handlers m
 	// Verify all handlers referencing these structs invoke withAuthenticatedCharacterAndJSON
 	for handlerName, fnDecl := range handlers {
 		calls := extractFunctionCalls(fnDecl)
-		hasAuthHelper := containsAny(calls, "withAuthenticatedCharacterAndJSON", "withAuthenticatedActionCharacterAndJSON", "withAuthenticatedCharacter", "withAuthenticatedActionCharacter", "authenticatePlayer")
+		hasAuthHelper := containsAny(calls, "withAuthenticatedCharacterAndJSON", "withAuthenticatedActionCharacterAndJSON", "withAuthenticatedCharacter", "authenticatePlayer")
 
 		// Check if the handler uses any charReqType
 		ast.Inspect(fnDecl.Body, func(n ast.Node) bool {
@@ -368,11 +367,11 @@ func verifyTownFacilityActionGuards(t *testing.T, handlers map[string]*ast.FuncD
 		}
 
 		calls := extractFunctionCalls(fnDecl)
-		hasActionGuard := containsAny(calls, "withAuthenticatedActionCharacter", "withAuthenticatedActionCharacterAndJSON")
+		hasActionGuard := containsAny(calls, "withAuthenticatedActionCharacterAndJSON")
 		hasPlainGuard := containsAny(calls, "withAuthenticatedCharacter", "withAuthenticatedCharacterAndJSON")
 
 		if !hasActionGuard || hasPlainGuard {
-			t.Errorf("action guard violation: facility handler %s (%s) must enforce withAuthenticatedActionCharacter(AndJSON) and cannot regress to plain withAuthenticatedCharacter(AndJSON) (calls: %v)",
+			t.Errorf("action guard violation: facility handler %s (%s) must enforce withAuthenticatedActionCharacterAndJSON and cannot regress to plain withAuthenticatedCharacter(AndJSON) (calls: %v)",
 				handlerName, sourceFile, calls)
 		}
 	}

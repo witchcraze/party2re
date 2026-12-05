@@ -159,7 +159,7 @@ type Handler struct {
 	contest        ContestService
 	parties        PartyService
 	questStages    QuestStageLister
-	questRuns      QuestRunLister
+	questRuns      []QuestRunKind
 	sealingRooms   SealingRoomService
 	runs           RunService
 	// spectatedRuns and spectatedLobbies serve ＠けんがく (WithSpectating).
@@ -358,17 +358,12 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /challenges/hall-of-fame/{tier_id}", h.handleGetChallengeHallOfFame)
 	mux.HandleFunc("GET /characters/{id}/dungeons", h.handleListDungeons)
 	// Colosseum PvP (Real-time 8-Player Bet & Split Rooms)
-	mux.HandleFunc("POST /characters/{id}/pvp/rooms", h.handleCreatePvPRoom)
 	mux.HandleFunc("GET /pvp/rooms", h.handleListPvPRooms)
 	mux.HandleFunc("GET /pvp/rooms/{room_id}", h.handleGetPvPRoom)
-	mux.HandleFunc("POST /characters/{id}/pvp/rooms/{room_id}/join", h.handleJoinPvPRoom)
-	mux.HandleFunc("POST /characters/{id}/pvp/rooms/{room_id}/team", h.handleSelectPvPTeam)
 
 	// Guild Battles (Live Multi-Round GvG Rooms)
-	mux.HandleFunc("POST /characters/{id}/gvg/rooms", h.handleCreateGvGRoom)
 	mux.HandleFunc("GET /gvg/rooms", h.handleListGvGRooms)
 	mux.HandleFunc("GET /gvg/rooms/{room_id}", h.handleGetGvGRoom)
-	mux.HandleFunc("POST /characters/{id}/gvg/rooms/{room_id}/join", h.handleJoinGvGRoom)
 	mux.HandleFunc("GET /gvg/standings/{guild_id}", h.handleGetGvGStanding)
 
 	// Battle Replays

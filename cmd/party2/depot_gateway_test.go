@@ -84,7 +84,8 @@ func TestWireDepotGatewayMovement_Integration(t *testing.T) {
 				f := newDepotEquipmentFixture(t, item.SlotMainHand, true)
 				if failSave {
 					var err error
-					f.econ.depot, err = depot.NewServiceWithTransaction(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo, f.core.txProvider,
+					f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo,
+						depot.WithTransactionProvider(f.core.txProvider),
 						depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))
 					if err != nil {
 						t.Fatal(err)

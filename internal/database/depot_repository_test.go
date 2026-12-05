@@ -175,7 +175,7 @@ func TestDepotRepositoryExecuteTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := depot.NewServiceWithTransaction(depotRepo, charRepo, invRepo, depotRepo, depot.WithItemDefinitionProvider(catalog))
+	service, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithTransactionProvider(depotRepo), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}

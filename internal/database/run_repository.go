@@ -25,7 +25,7 @@ func NewRunRepository[R any, P runhost.Snapshot[R]](db *sql.DB) (*RunRepository[
 }
 
 // WithRunForUpdate starts before character locks. Only enrollment may create a
-// coordination row; disposed runs retain their header and independent receipts.
+// coordination row; a disposed run keeps its header and receipts until RetireDisposedRuns.
 // Transaction: RunInTx. Lock Order: runs(0) -> callback assets(2+).
 func (r *RunRepository[R, P]) WithRunForUpdate(ctx context.Context, id string, create bool, fn func(context.Context) error) error {
 	if ctx.Value(runLock{}) == id {
@@ -103,8 +103,8 @@ func (r *RunRepository[R, P]) SaveRun(ctx context.Context, value R, expected int
 	if err != nil {
 		return err
 	}
-	// Disposal releases a system run's slot for the room's next opening.
-	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET version=?,admission_json=?,state_json=?,slot=IF(?,NULL,slot) WHERE run_id=? AND version=? AND (admission_json IS NULL OR BINARY admission_json=BINARY ?)`, run.Version, admission, state, disposed, run.ID, expected, admission)
+	// Disposal releases a system run's slot for the room's next opening and starts retention.
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET version=?,admission_json=?,state_json=?,slot=IF(?,NULL,slot),disposed_at=IF(?,UTC_TIMESTAMP(6),NULL) WHERE run_id=? AND version=? AND (admission_json IS NULL OR BINARY admission_json=BINARY ?)`, run.Version, admission, state, disposed, disposed, run.ID, expected, admission)
 	if err != nil {
 		return err
 	}
@@ -200,7 +200,10 @@ func (r *RunRepository[R, P]) JoinRun(ctx context.Context, id, actor string, ord
 	return recipient, err
 }
 
-func (r *RunRepository[R, P]) EnrollRun(ctx context.Context, run runhost.State) error {
+// EnrollRun inserts the roster's enrollments and recipient rows. A recipient row that
+// outlived its retired run under the same identity (a reused solo start key) adds its
+// unpaid earnings to run's recipient and is replaced, as JoinRun carries a left row.
+func (r *RunRepository[R, P]) EnrollRun(ctx context.Context, run *runhost.State) error {
 	if ctx.Value(runLock{}) != run.ID {
 		return runhost.ErrConflict
 	}
@@ -216,11 +219,29 @@ func (r *RunRepository[R, P]) EnrollRun(ctx context.Context, run runhost.State) 
 			}
 			return err
 		}
-		data, err := json.Marshal(run.Recipients[id])
+		recipient := run.Recipients[id]
+		var left []byte
+		err := e.QueryRowContext(ctx, `SELECT recipient_json FROM run_recipients WHERE run_id=? AND character_id=? FOR UPDATE`, run.ID, id).Scan(&left)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+		case err != nil:
+			return err
+		default:
+			var old runhost.Recipient
+			if err := json.Unmarshal(left, &old); err != nil {
+				return err
+			}
+			if recipient.Pending, err = runhost.AddEarnings(recipient.Pending, old.Pending); err != nil {
+				return err
+			}
+			run.Recipients[id] = recipient
+		}
+		data, err := json.Marshal(recipient)
 		if err != nil {
 			return err
 		}
-		if _, err := e.ExecContext(ctx, `INSERT INTO run_recipients (run_id,character_id,roster_order,recipient_json) VALUES (?,?,?,?)`, run.ID, id, slices.Index(run.Roster, id), data); err != nil {
+		if _, err := e.ExecContext(ctx, `INSERT INTO run_recipients (run_id,character_id,roster_order,recipient_json) VALUES (?,?,?,?)
+			ON DUPLICATE KEY UPDATE roster_order=VALUES(roster_order),disposition='',penalty_until=NULL,recipient_json=VALUES(recipient_json)`, run.ID, id, slices.Index(run.Roster, id), data); err != nil {
 			return err
 		}
 	}
@@ -380,7 +401,8 @@ ORDER BY p.penalty_until, p.run_id`, actor)
 // SaveRetainedRecipient rewrites only a released timeout or dejon ledger row, preserving
 // its disposition and committed penalty deadline. It locks the row and requires
 // the unpaid balance that was credited, so a changed ledger fails the command
-// instead of paying twice or losing stock.
+// instead of paying twice or losing stock. A row whose run was retired is deleted
+// instead, since no sweep reaches it any more.
 // Transaction: ambient command transaction. Lock Order: characters(2) -> settler(3/4/5) -> recipients(8).
 func (r *RunRepository[R, P]) SaveRetainedRecipient(ctx context.Context, runID, actor string, credited runhost.Earnings, recipient runhost.Recipient) error {
 	if TxFromContext(ctx) == nil {
@@ -404,6 +426,16 @@ FOR UPDATE`, runID, actor).Scan(&current)
 	}
 	if stored.Pending != credited {
 		return runhost.ErrConflict
+	}
+	// Retirement holds its batch's recipient rows until commit, so after this row lock
+	// the read sees any retirement that raced the claim.
+	var live bool
+	if err := e.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM runs WHERE run_id=?)`, runID).Scan(&live); err != nil {
+		return err
+	}
+	if !live {
+		_, err = e.ExecContext(ctx, `DELETE FROM run_recipients WHERE run_id=? AND character_id=?`, runID, actor)
+		return err
 	}
 	data, err := json.Marshal(recipient)
 	if err != nil {

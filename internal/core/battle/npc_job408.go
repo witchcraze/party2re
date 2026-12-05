@@ -19,13 +19,6 @@ func npc408Wounded(a *LifetimeActor) bool {
 	return a.HP < a.MaxHP-a.HP
 }
 
-func npc408Target(f *CallbackContext) string {
-	if len(f.Arguments) > 0 {
-		return f.Arguments[0]
-	}
-	return ""
-}
-
 var npc408Stats = [...]BattleStat{StatAttack, StatDefense, StatAgility}
 
 func (s *LifetimeState) validateNPC408(f *CallbackContext, id string, rng random.Generator) error {
@@ -44,7 +37,7 @@ func (s *LifetimeState) validateNPC408(f *CallbackContext, id string, rng random
 	switch id {
 	case "npc-job-408-position-0":
 		if !npc408Wounded(a) {
-			e := dualAgilityEffect(npc408Target(f), 350, CategoryUntyped, true)
+			e := dualAgilityEffect(npcFrameTarget(f), 350, CategoryUntyped, true)
 			_, err := s.projectCallbackDamage(&damage, f.Defeat, e, 350, false, rng)
 			return err
 		}
@@ -94,19 +87,13 @@ func (s *LifetimeState) validateNPC408(f *CallbackContext, id string, rng random
 }
 
 func (s *LifetimeState) applyNPC408(f *CallbackContext, id string, rng random.Generator) error {
-	damage := f.Damage
-	damage.TargetContext = f.TargetContext
-	previous := *damage
-	damage.Defeat = f.Defeat
-	defer s.ownTargetResources(&damage.EffectContext)()
-	defer func() {
-		damage.Defeat = previous.Defeat
-	}()
+	damage, restore := s.ownNPCDamage(f)
+	defer restore()
 	wounded := npc408Wounded(s.actor(f.ActorID))
 	switch id {
 	case "npc-job-408-position-0":
 		if !wounded {
-			r, err := s.ApplyDamage(damage, dualAgilityEffect(npc408Target(f), 350, CategoryUntyped, true), rng)
+			r, err := s.ApplyDamage(damage, dualAgilityEffect(npcFrameTarget(f), 350, CategoryUntyped, true), rng)
 			if err == nil && r.Applied {
 				target := s.actor(r.TargetID)
 				if target.TeamID != s.actor(f.ActorID).TeamID {

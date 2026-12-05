@@ -3,12 +3,10 @@ package adventure
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -97,18 +95,9 @@ func (room stageRoom) Act(ctx context.Context, r *NormalRun, cmd runhost.Command
 }
 
 func (room stageRoom) Exit(r *NormalRun, actor string) (runhost.Earnings, int, error) {
-	bonus := runhost.Earnings{}
-	if a := r.Actor(actor); a != nil && a.Gear != nil && slices.Contains(a.ItemDefinitionIDs, a.Gear.AccessoryID) {
-		switch a.Gear.AccessoryID {
-		case "item-105":
-			var err error
-			bonus.EXP, err = economy.SafeMultiply(r.Round, 20)
-			if err != nil {
-				return bonus, 0, err
-			}
-		case "item-106":
-			bonus.Gold = int(float64(r.Round) * room.s.cfg.RNG.Float64() * 77)
-		}
+	bonus, _, err := r.DefaultExit(actor, room.s.cfg.RNG)
+	if err != nil {
+		return runhost.Earnings{}, 0, err
 	}
 	return bonus, CalculateExitFatigue(r.Round, r.Mode), nil
 }

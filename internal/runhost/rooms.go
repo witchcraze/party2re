@@ -3,11 +3,17 @@ package runhost
 import (
 	"context"
 	"slices"
+	"time"
 )
 
-// RoomStore lists the live runs of one kind for the public quest list.
+// RoomStore lists the live runs of one kind for the public quest list and the
+// scheduled sweep, which also retires disposed runs.
 type RoomStore interface {
 	ListRuns(ctx context.Context, kind string) ([]State, error)
+	// RetireDisposedRuns deletes, in one bounded batch, runs disposed more than
+	// retention ago with no enrollment: receipts, recipient rows without claimable
+	// earnings or a penalty in effect, then the run.
+	RetireDisposedRuns(ctx context.Context, retention time.Duration, limit int) error
 }
 
 // QuestRoom is a live run's public quest-list row (quest.cgi quest_html): no
@@ -26,6 +32,7 @@ type QuestRoom struct {
 	// exit promotes Roster[0]), then join order.
 	MemberNames []string `json:"member_names"`
 	MaxMembers  int      `json:"max_members"`
+	Bet         int      `json:"bet,omitempty"`
 	// AllowSpectators and HasPassword decide the row's ＠けんがく (quest.cgi:150–163).
 	AllowSpectators bool `json:"allow_spectators"`
 	HasPassword     bool `json:"has_password"`
@@ -65,6 +72,6 @@ func (r *State) QuestRoom() QuestRoom {
 	return QuestRoom{
 		RoomID: roomID, AllowSpectators: r.allowsSpectators(), HasPassword: a.PasswordHash != "",
 		Name: a.Name, Speed: a.Speed, StageID: a.StageID, Mode: a.Mode, NeedJoin: a.NeedJoin, Round: r.Round,
-		LeaderName: names[r.LeaderID], MemberNames: members, MaxMembers: a.MaxMembers,
+		LeaderName: names[r.LeaderID], MemberNames: members, MaxMembers: a.MaxMembers, Bet: a.Bet,
 	}
 }

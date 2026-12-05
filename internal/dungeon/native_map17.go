@@ -1,8 +1,6 @@
 package dungeon
 
 import (
-	"encoding/json"
-	"fmt"
 	"slices"
 )
 
@@ -24,25 +22,6 @@ type map17State struct {
 	Under int `json:"under,omitempty"`
 	// Raised records that the switch walls (9) stand.
 	Raised bool `json:"raised,omitempty"`
-}
-
-func decodeMap17(raw json.RawMessage) (map17State, error) {
-	var st map17State
-	if len(raw) == 0 {
-		return st, nil
-	}
-	if err := json.Unmarshal(raw, &st); err != nil {
-		return st, fmt.Errorf("dungeon: map17 state: %w", err)
-	}
-	return st, nil
-}
-
-func (st map17State) encode() json.RawMessage {
-	raw, err := json.Marshal(st)
-	if err != nil {
-		panic(err) // plain fields always marshal
-	}
-	return raw
 }
 
 // nm17Spawn is the main floor's event_0: an encounter when 5r ≤ t, where t is
@@ -84,7 +63,7 @@ type nm17Raisable struct{}
 func (nm17Raisable) apply(*nativeStep) error { return nil }
 
 func (nm17Raisable) closed(exp *ActiveExpedition) (bool, error) {
-	st, err := decodeMap17(exp.MapState)
+	st, err := decodeMapState[map17State](exp.MapState, "map17")
 	return st.Raised, err
 }
 
@@ -125,13 +104,13 @@ func (nm17Seal) apply(n *nativeStep) error {
 type nm17Stairs struct{}
 
 func (nm17Stairs) apply(n *nativeStep) error {
-	st, err := decodeMap17(n.exp.MapState)
+	st, err := decodeMapState[map17State](n.exp.MapState, "map17")
 	if err != nil {
 		return err
 	}
 	if st.Under == 0 {
 		st.Under = 1 + n.rng.Intn(3)
-		n.step.MapState = st.encode()
+		n.step.MapState = encodeMapState(st)
 	}
 	n.step.MapVariant = 1 + st.Under
 	n.step.RoundLimit = n.dungeon.limitOf(n.dungeon.Variants[n.step.MapVariant-1])
@@ -146,7 +125,7 @@ func (ev nm17Switch) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	st, err := decodeMap17(n.exp.MapState)
+	st, err := decodeMapState[map17State](n.exp.MapState, "map17")
 	if err != nil {
 		return err
 	}
@@ -163,7 +142,7 @@ func (ev nm17Switch) apply(n *nativeStep) error {
 		n.treasure = nm17OuterTreasure.draw(n.cell, n.rng)
 		n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
 	}
-	n.step.MapState = st.encode()
+	n.step.MapState = encodeMapState(st)
 	return nil
 }
 

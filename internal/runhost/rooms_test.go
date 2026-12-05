@@ -43,7 +43,7 @@ func TestListQuestRoomsPublicRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The original leader left: exit promoted Roster[0], and an enemy is not a member.
-	newer := State{ID: "party-run", Admission: Admission{PartyID: "lobby", PasswordHash: pwHash, Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", MaxMembers: 4}, LeaderID: "c", Roster: []string{"c", "b"}, Round: 3, StartedAt: t0.Add(time.Minute),
+	newer := State{ID: "party-run", Admission: Admission{PartyID: "lobby", PasswordHash: pwHash, Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", MaxMembers: 4, Bet: 500}, LeaderID: "c", Roster: []string{"c", "b"}, Round: 3, StartedAt: t0.Add(time.Minute),
 		Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{roomActor("b", "Bob"), roomActor("c", "Cid"), roomActor("@m", "スライム")}}}
 	store := &roomRunStore{runs: []State{
 		older, newer,
@@ -53,7 +53,7 @@ func TestListQuestRoomsPublicRows(t *testing.T) {
 	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store}}
 	got, err := s.ListQuestRooms(context.Background())
 	want := []QuestRoom{
-		{RoomID: "lobby", HasPassword: true, Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", Round: 3, LeaderName: "Cid", MemberNames: []string{"Cid", "Bob"}, MaxMembers: 4},
+		{RoomID: "lobby", HasPassword: true, Name: "New", Speed: 3, StageID: "stage-01", Mode: "try", NeedJoin: "hp_100_o", Round: 3, LeaderName: "Cid", MemberNames: []string{"Cid", "Bob"}, MaxMembers: 4, Bet: 500},
 		{RoomID: "solo-run", AllowSpectators: true, Name: "Old", Speed: 18, StageID: "stage-00", LeaderName: "Ann", MemberNames: []string{"Ann"}, MaxMembers: 1},
 	}
 	if err != nil || store.kind != "normal" || !reflect.DeepEqual(got, want) {

@@ -21,6 +21,9 @@ func (r *normalStore) ListRuns(ctx context.Context, kind string) ([]runhost.Stat
 	return slices.DeleteFunc(runs, func(s runhost.State) bool { return !r.owned[s.ID] }), nil
 }
 
+// RetireDisposedRuns would delete other tests' rows in the shared DB; run_retention_test.go owns it.
+func (r *normalStore) RetireDisposedRuns(context.Context, time.Duration, int) error { return nil }
+
 // sweepParty enrolls both actors in a Try party in which each holds 5 conditional gold.
 func sweepParty(t *testing.T) (*normalFixture, string) {
 	t.Helper()

@@ -69,7 +69,7 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 	}
 	switch id {
 	case "npc-job-406-position-0":
-		targets, err := s.controlTargets(&damage, npc406Pick(npc408Target(f)), false)
+		targets, err := s.controlTargets(&damage, npc406Pick(npcFrameTarget(f)), false)
 		if err != nil {
 			return err
 		}
@@ -118,16 +118,8 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 }
 
 func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Generator) error {
-	damage := f.Damage
-	damage.TargetContext = f.TargetContext
-	previous := *damage
-	damage.Defeat = f.Defeat
-	defer s.ownTargetResources(&damage.EffectContext)()
-	defer func() {
-		damage.Defeat = previous.Defeat
-		// The add-effect flag lasts one NPC action (_npc_action.cgi:101).
-		damage.AdditionalEffect = previous.AdditionalEffect
-	}()
+	damage, restore := s.ownNPCDamage(f)
+	defer restore()
 	seal := func(target string, chance float64) error {
 		status := StatusContext{EffectContext: damage.EffectContext, Defeat: f.Defeat}
 		_, err := s.ApplyStatus(&status, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
@@ -136,7 +128,7 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 	}
 	switch id {
 	case "npc-job-406-position-0":
-		target, err := s.npc406Target(damage, npc408Target(f), rng)
+		target, err := s.npc406Target(damage, npcFrameTarget(f), rng)
 		if err != nil || rng.Float64()*10 >= 7 {
 			return err
 		}

@@ -145,6 +145,12 @@ func TestColosseum_CreateRoom(t *testing.T) {
 			t.Errorf("CreateRoom(speed %d) = %v, want ErrInvalidSpeed", speed, err)
 		}
 	}
+	// Stages outside @stages or above job level + 2 debit nothing (quest.cgi:543–548).
+	for _, stage := range []int{-1, 3, 28} {
+		if _, err := svc.CreateRoom(ctx, hero.ID, pvp.CreateRoomRequest{Name: "Far", Bet: 10, Stage: stage}); !errors.Is(err, pvp.ErrInvalidStage) {
+			t.Errorf("CreateRoom(stage %d) = %v, want ErrInvalidStage", stage, err)
+		}
+	}
 	if nfcDetail.Room.Speed != pvp.DefaultSpeed {
 		t.Errorf("default speed = %d", nfcDetail.Room.Speed)
 	}

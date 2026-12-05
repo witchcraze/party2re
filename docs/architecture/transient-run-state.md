@@ -258,13 +258,14 @@ Unsupported encodings and store errors fail closed, without memory fallback.
 Replay/scene publication is optional, must not repeat committed effects and follows
 the [Replay source/copy contract](../design/replay.md#command-commit-and-publication-failure).
 
-**Retention (decision #2891, 2026-12-04; implementation #3290).** A disposed run
+**Retention (decision #2891, 2026-12-04).** A disposed run
 keeps its admission and receipts for 24 hours, during which resending the original
 input recovers a lost acknowledgement. After that, the scheduled idle sweep retires
 them in bounded batches with the recipient rows that hold no claimable earnings and
 no penalty in effect. Live and retained runs, and disposed runs whose timeout still
 keeps an enrollment, are never retired. A recipient row with claimable earnings
-outlives its run until the claim above pays it out and removes it; character
+outlives its run until the claim above pays it out and removes it, or a solo start
+reusing the run's key carries it into the new run; character
 deletion removes the character's recipient rows. A retired receipt is answered like
 a disposed run without one: an in-run command is not found and a reused solo start
 key starts a new run. The window exceeds the 2-hour Party lobby safety TTL, so a

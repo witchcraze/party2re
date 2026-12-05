@@ -37,7 +37,7 @@ func TestInspectionEntriesContentAndFlavor(t *testing.T) {
 				if empty {
 					wantID, wantKind = "", 0
 				}
-				if len(result.Facts) != 1 || result.Facts[0].Kind != "content" || result.Facts[0].TargetID != "enemy" || result.Facts[0].DefinitionID != wantID || result.Facts[0].RewardKind != wantKind || result.Facts[0].Empty != empty || result.Consume != (id == "tool-151") {
+				if len(result.Facts) != 1 || result.Facts[0].Kind != "content" || result.Facts[0].TargetID != "enemy" || result.Facts[0].DefinitionID != wantID || result.Facts[0].RewardKind != wantKind || result.Facts[0].Empty != empty {
 					t.Fatal(id, result)
 				}
 				if s.Actors[1].HP != 1000 || len(s.Actors[0].ConsumedItems) != 0 {
@@ -71,7 +71,7 @@ func TestInspectionFallbackIncludesFallenAndStatsUseBaselines(t *testing.T) {
 			}
 			result := executeOrdinaryTool(t, &s, c, d, id, []string{target, "tail"}, draws...)
 			fact := result.Facts[0]
-			if fact.TargetID != "fallen" || result.Consume {
+			if fact.TargetID != "fallen" {
 				t.Fatal(id, target, result)
 			}
 			if stats && (fact.Kind != "stats" || fact.HP != 0 || fact.MaxHP != 200 || fact.MaxMP != 100 || fact.BaseStats.Attack != 100) {
