@@ -4660,6 +4660,138 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "gvg_invite"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "recipient_name": {
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing.",
+                      "maxLength": 8,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "room_id": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "room_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "party_invite"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "party_id": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "type": "string"
+                    },
+                    "recipient_name": {
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing.",
+                      "maxLength": 8,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "party_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "run_invite"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "recipient_name": {
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing.",
+                      "maxLength": 8,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "run_id": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "run_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "pvp_leave"
                 }
               },
@@ -8886,6 +9018,69 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gvg_invite"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "party_invite"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "run_invite"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -12242,6 +12437,47 @@
           "Items"
         ],
         "type": "object"
+      },
+      "InviteResult": {
+        "description": "＠さそう result: the private quest-lobby row written with recipient_name, or the characters present in the lobby without it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "private": {
+                "const": true,
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "private"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "items": {
+                  "$ref": "#/components/schemas/PlaceMember"
+                },
+                "type": "array"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "message",
+              "candidates"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "ItemInstance": {
         "additionalProperties": false,

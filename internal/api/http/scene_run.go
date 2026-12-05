@@ -188,7 +188,8 @@ func (d *RunSceneData) runInputEnums(id string) map[string][]string {
 	}
 	var operations, boxes, targets []string
 	for _, o := range d.Operations {
-		if o.Submittable && o.Operation != "chest" && o.Operation != "exit" && !slices.Contains(operations, o.Operation) {
+		// chest, exit and invite have their own commands.
+		if o.Submittable && !slices.Contains([]string{"chest", "exit", "invite"}, o.Operation) && !slices.Contains(operations, o.Operation) {
 			operations = append(operations, o.Operation)
 		}
 	}

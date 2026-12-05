@@ -16,6 +16,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -213,6 +214,47 @@ func TestRunGatewaySoloStartEnrollsFloorZero(t *testing.T) {
 		t.Fatalf("unknown commit presented as rejection: %d %s", status, got)
 	} else {
 		assertGatewayError(t, got, "EXECUTION_FAILED")
+	}
+}
+
+// Round-0 invite is offered as run_invite only; run_operation neither offers
+// nor accepts it (_skill.cgi:161-162).
+func TestRunGatewayRoundZeroInviteHasItsOwnCommand(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.Round = 0
+	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{Action: "invite", Name: "さそう", Kind: runhost.OperationRoom, Submittable: true})
+	f.facts[0].Round, f.facts[0].Actions = 0, append(f.facts[0].Actions, "run_invite")
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+		return f.facts, nil
+	}))
+	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc),
+		WithPlaceLog(log), WithPlaceMembers(&fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}), WithCharacterNames(fakeCharacterNames{"Bob": "bob"}), func(h *Handler) { h.homes = f.gatewayFixture })
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := h.Router()
+
+	_, observation := navigationGET(t, router)
+	offered := map[string]ContextAction{}
+	for _, a := range observation.AvailableActions {
+		offered[a.Action] = a
+	}
+	var schema struct {
+		Properties map[string]struct{ Enum []string } `json:"properties"`
+	}
+	if err := json.Unmarshal(offered["run_operation"].ParamsSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(schema.Properties["operation"].Enum, []string{"attack"}) || offered["run_invite"].ParamsTemplate["run_id"] != "run" {
+		t.Fatalf("offered: %+v / %+v", schema.Properties["operation"], offered["run_invite"])
+	}
+
+	if status, _ := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"c1","operation":"invite","target_id":"Bob"}`); status != http.StatusBadRequest || len(f.runs.commands) != 0 {
+		t.Fatalf("run_operation invite: %d %+v", status, f.runs.commands)
+	}
+	if status, got := f.post(router, "run_invite", `{"run_id":"run","recipient_name":"Bob"}`); status != 200 || len(log.byPlace[questLobbyPlace]) != 1 {
+		t.Fatalf("run_invite: %d %s", status, got["error"])
 	}
 }
 

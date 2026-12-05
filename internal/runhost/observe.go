@@ -172,9 +172,10 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if err != nil {
 		return nil, err
 	}
-	// Whisper, screenshot, invite and kick stay listed; other owners execute them.
+	// Whisper, screenshot and kick stay listed unexecuted; the Gateway's
+	// run_invite writes invite outside the run.
 	for i, c := range obs.Choices {
-		obs.Choices[i].Submittable = c.Kind == OperationBattle && !c.Gated || c.Action == "exit" && !c.Gated || c.Action == "chest" && chest ||
+		obs.Choices[i].Submittable = c.Kind == OperationBattle && !c.Gated || (c.Action == "exit" || c.Action == "invite") && !c.Gated || c.Action == "chest" && chest ||
 			c.Kind == OperationRoom && !c.Gated && slices.Contains(s.cfg.Room.Actions(), c.Action)
 	}
 	return obs, nil

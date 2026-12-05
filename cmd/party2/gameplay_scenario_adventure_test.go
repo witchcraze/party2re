@@ -157,8 +157,21 @@ func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
 	runID := started.Result.RunID
 	a.elapseActionWait(hero)
 
+	// Round 0 offers ＠さそう into the quest place (_skill.cgi:161-162).
+	if !submittable(started.Context, "invite") {
+		t.Fatalf("round-0 invite: %+v", run.Operations)
+	}
+	a.runCommand(token, hero, a.runContext(token, hero), "run_invite", nil, http.StatusOK)
+
 	advanced := a.runCommand(token, hero, a.runContext(token, hero), "run_operation", map[string]any{"command_id": "advance-1", "operation": "advance"}, http.StatusOK)
-	if advanced.Result.Round != 1 || advanced.Context.Scene.Data.Run.Round != 1 || !submittable(advanced.Context, "attack") || submittable(advanced.Context, "advance") {
+	if advanced.Result.Round != 1 || advanced.Context.Scene.Data.Run.Round != 1 || !submittable(advanced.Context, "attack") || submittable(advanced.Context, "advance") ||
+		slices.ContainsFunc(advanced.Context.AvailableActions, func(o struct {
+			Action         string          `json:"action"`
+			ParamsTemplate map[string]any  `json:"params_template"`
+			ParamsSchema   json.RawMessage `json:"params_schema"`
+		}) bool {
+			return o.Action == "run_invite"
+		}) {
 		t.Fatalf("advance: %+v / %+v", advanced.Result, advanced.Context.Scene.Data.Run)
 	}
 
