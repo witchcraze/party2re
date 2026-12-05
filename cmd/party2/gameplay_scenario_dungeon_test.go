@@ -25,7 +25,12 @@ type dungeonRoom struct {
 		Data  struct {
 			Run *struct {
 				Version int `json:"version"`
-				Boxes   []struct {
+				Actors  []struct {
+					ID   string `json:"id"`
+					Name string `json:"name"`
+					Face string `json:"face"`
+				} `json:"actors"`
+				Boxes []struct {
 					ID       string `json:"id"`
 					OpenedBy string `json:"opened_by"`
 				} `json:"boxes"`
@@ -151,6 +156,21 @@ func TestGameplayScenario_DungeonRun(t *testing.T) {
 	room := a.dungeonRoom(memberToken, member)
 	if d := room.Scene.Data.Run.Dungeon; d == nil || d.DungeonID != "native-map-0" || d.Round != 1 || d.Map == nil || room.Scene.Title != "地下迷路 限界ターン 1/20" {
 		t.Fatalf("member's ちず view: %q %+v", room.Scene.Title, room.Scene.Data.Run)
+	}
+
+	a.placeDungeonParty(runID, 1, 3, 0)
+	bump := a.moveDungeon(leaderToken, leader, runID, "bump", "north", http.StatusOK)
+	actors := a.dungeonRoom(memberToken, member).Scene.Data.Run.Actors
+	var notice string
+	for _, actor := range actors {
+		if actor.ID == leader && actor.Face != "" {
+			notice = actor.Name + " は壁にぶつかった！" + actor.Face
+		} else if actor.Face != "" {
+			t.Fatalf("another actor showed the bump: %+v", actor)
+		}
+	}
+	if bump.Result.Round != 1 || notice == "" || bump.Result.WallBumpNotice != notice {
+		t.Fatalf("wall bump: %+v, actors %+v", bump.Result, actors)
 	}
 
 	// Map0 variant 1: the boss B sits north of (2,2), the chest C east of (3,0).

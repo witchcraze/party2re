@@ -132,10 +132,15 @@ func TestMove_WallHitsAndLimitRejectionDoNotRevive(t *testing.T) {
 		f := startItem188PartyAt(t, chars, []string{"holder"}, dungeon.NativeMap0ID, 1, 3, 0, 2, []string{"lead", "holder"}, []string{"lead"})
 		f.rng.floats = []float64{0}
 		before := f.snapshot(t)
-		if err := f.move("holder", dungeon.DirectionSouth); !errors.Is(err, dungeon.ErrImpassableWall) {
+		if err := f.move("holder", dungeon.DirectionSouth); err != nil {
 			t.Fatalf("wall err=%v", err)
 		}
-		if !bytes.Equal(before, f.snapshot(t)) || f.rng.calls() != 0 {
+		holder := f.member(t, "holder")
+		if holder.Face != "＞＜" || f.rng.intCalls != 1 || f.rng.floatCalls != 0 {
+			t.Fatalf("wall face %q, draws %d/%d", holder.Face, f.rng.intCalls, f.rng.floatCalls)
+		}
+		holder.Face = ""
+		if !bytes.Equal(before, f.snapshot(t)) {
 			t.Fatalf("wall changed state: %+v rng=%d", f.run, f.rng.calls())
 		}
 	})
@@ -146,11 +151,12 @@ func TestMove_WallHitsAndLimitRejectionDoNotRevive(t *testing.T) {
 		cHolder := createTestChar("holder", 30, 100, 900, 900)
 		cHolder.JobLevel = 17
 		f := startItem188PartyAt(t, map[string]corecharacter.Character{"lead": cLead, "holder": cHolder}, []string{"holder"}, dungeon.NativeMap8ID, 1, 2, 0, 2, []string{"lead", "holder"}, []string{"lead"})
-		f.rng.ints, f.rng.floats = []int{1, 2}, []float64{0}
+		f.rng.ints, f.rng.floats = []int{8, 1, 2}, []float64{0}
 		if err := f.move("holder", dungeon.DirectionNorth); err != nil {
 			t.Fatal(err)
 		}
-		if f.run.PosX != 5 || f.run.PosY != 4 || f.member(t, "lead").HP != 0 || f.rng.floatCalls != 0 || f.rng.intCalls != 2 {
+		if f.run.PosX != 5 || f.run.PosY != 4 || f.member(t, "holder").Face != "‾□‾;" ||
+			f.member(t, "lead").HP != 0 || f.rng.floatCalls != 0 || f.rng.intCalls != 3 {
 			t.Fatalf("scatter wall revived or drew float RNG: %+v int=%d float=%d", f.run, f.rng.intCalls, f.rng.floatCalls)
 		}
 	})

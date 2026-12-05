@@ -115,16 +115,6 @@ func TestNativeMap1_LockedDoorSpendsTheRoundAndReturns(t *testing.T) {
 			}
 		})
 	}
-	// An ordinary wall spends nothing.
-	f := newNativeFixture(t, map1Hero("wall", "job-01"))
-	f.placeNative(t, dungeon.NativeMap1ID, "wall", 1, 4, 0, 10)
-	before := f.snapshot(t)
-	if err := f.move("wall", dungeon.DirectionNorth); !errors.Is(err, dungeon.ErrImpassableWall) {
-		t.Fatalf("wall err=%v", err)
-	}
-	if !bytes.Equal(before, f.snapshot(t)) {
-		t.Fatalf("wall changed %+v", f.run)
-	}
 }
 
 func TestNativeMap1_OnlyTheActingJob9OpensWithoutKey(t *testing.T) {

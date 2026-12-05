@@ -157,6 +157,12 @@ type DeliveryOutcome struct {
 	Paid     bool   `json:"paid"`
 }
 
+// WallBump records the mover and expression as they appeared when the command ran.
+type WallBump struct {
+	ActorName string `json:"actor_name"`
+	Face      string `json:"face"`
+}
+
 // Receipt contains only the executing actor's result, including after exit.
 type Receipt struct {
 	Command      Command                    `json:"command"`
@@ -170,6 +176,7 @@ type Receipt struct {
 	// BlockedByStatus identifies the status that prevented room dispatch, even if it cleared.
 	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
 	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
+	WallBump        *WallBump        `json:"wall_bump,omitempty"`
 }
 
 // Inspection is one inspection body's facts in execution order: the
@@ -346,6 +353,7 @@ type Effects struct {
 	UnsealDemonKing bool
 	Defeats         []battle.ExplicitDefeat
 	Inspections     []Inspection
+	WallBump        *WallBump
 	// Settled writes the room's own records after the settler and before the
 	// retained-earnings claim (Rank 8), so a guild write (Rank 7) follows no
 	// Rank 8 lock: room actions settle no tames.

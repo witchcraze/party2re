@@ -260,12 +260,28 @@ func TestRunExpeditionWithExplicitCommands(t *testing.T) {
 		t.Fatal("advance", r.Round, r.Enemies)
 	}
 	f.rejects(t, runID, 0, "advance", dungeon.ErrAlreadyAdvanced)
-	f.rejects(t, runID, 0, "east", dungeon.ErrImpassableWall)
+	bump := f.send(t, runID, 0, "east", "")
+	committed, err := f.store.FindRunReceipt(ctx, runID, bump.ID)
+	if err != nil || committed == nil || committed.Version != bump.Version+1 || committed.Round != 1 ||
+		committed.WallBump == nil || committed.WallBump.ActorName != c.Name || committed.WallBump.Face != "＞＜" {
+		t.Fatalf("wall receipt: %+v, err=%v", committed, err)
+	}
+	f.restart(t)
+	if r := f.run(t, runID); r.PosX != 1 || r.PosY != 2 || r.Actor(c.ID).Face != "＞＜" ||
+		r.Actor(c.ID).Status != "" || r.LastActions[c.ID] != f.clock.Now() {
+		t.Fatalf("wall snapshot: %+v", r)
+	}
+	if _, err := f.command(t, runID, 0, "north", ""); !errors.Is(err, runhost.ErrCooldown) {
+		t.Fatal("wall did not start the interval", err)
+	}
+	if replay, err := f.svc.Command(ctx, bump); err != nil || !reflect.DeepEqual(replay, *committed) || f.run(t, runID).Version != committed.Version {
+		t.Fatalf("wall replay: %+v, err=%v", replay, err)
+	}
 
 	f.send(t, runID, 0, "north", "")
 	r := f.run(t, runID)
 	enemy := f.enemy(t, runID)
-	if r.Round != 2 || r.PosY != 1 || r.Actor(enemy).HP != 1 || r.Actor(c.ID).HP != f.character(t, 0).Stats.HP {
+	if r.Round != 2 || r.PosY != 1 || r.Actor(enemy).HP != 1 || r.Actor(c.ID).HP != f.character(t, 0).Stats.HP || r.Actor(c.ID).Face != "" {
 		t.Fatal("move resolved combat or skipped the event", r.Round, r.PosY, r.Actor(enemy).HP)
 	}
 	if _, err := f.command(t, runID, 0, "attack", enemy); !errors.Is(err, runhost.ErrCooldown) {

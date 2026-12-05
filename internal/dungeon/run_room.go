@@ -107,16 +107,14 @@ func (mapRoom) Actions() []string {
 }
 
 func (room mapRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (runhost.Effects, error) {
-	var err error
 	switch cmd.Action {
 	case actionAdvance:
-		err = room.s.advance(ctx, r, cmd.ActorID)
+		return runhost.Effects{}, room.s.advance(ctx, r, cmd.ActorID)
 	case actionMine:
-		err = room.s.mine(ctx, r, cmd.ActorID)
+		return runhost.Effects{}, room.s.mine(ctx, r, cmd.ActorID)
 	default:
-		err = room.s.move(ctx, r, cmd.ActorID, Direction(cmd.Action))
+		return room.s.move(ctx, r, cmd.ActorID, Direction(cmd.Action))
 	}
-	return runhost.Effects{}, err
 }
 
 // Exit is nigeru's Dungeon part: the menu never offers calm mode

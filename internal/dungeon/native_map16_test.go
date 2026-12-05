@@ -151,7 +151,7 @@ func TestNativeMap16_MainFloorEncounters(t *testing.T) {
 	if f.moveOK(t, dungeon.DirectionSouth); f.run.MapVariant != 2 || f.run.PosX != 1 || f.run.PosY != 5 || f.run.Round != round+1 || len(f.run.Enemies) != 0 || f.run.RoundLimit != 150 {
 		t.Fatalf("stairs: %+v", f.run)
 	}
-	if err := f.move("x", dungeon.DirectionWest); !errors.Is(err, dungeon.ErrImpassableWall) {
+	if err := f.move("x", dungeon.DirectionWest); err != nil || f.run.PosX != 1 || f.run.Round != round+1 {
 		t.Fatalf("landing west err=%v", err)
 	}
 }
@@ -255,7 +255,7 @@ func TestNativeMap16_Springs(t *testing.T) {
 	// A wall hit beside the spring spends no round and refills nothing.
 	f.setFloor(2, 7, 5)
 	f.setMap16State(t, f.map16State(t), 39)
-	if err := f.move("lead", dungeon.DirectionEast); !errors.Is(err, dungeon.ErrImpassableWall) || !f.map16State(t).SpringUsed {
+	if err := f.move("lead", dungeon.DirectionEast); err != nil || f.run.Round != 39 || !f.map16State(t).SpringUsed {
 		t.Fatalf("wall hit: err=%v state %s", err, f.run.MapState)
 	}
 	if !drink(39, [2]int{6, 5}, dungeon.DirectionEast) {

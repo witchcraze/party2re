@@ -55,7 +55,7 @@ func map0Treasure(hp ...[2]int) (*RunService, *Run) {
 func TestRunMap0TreasureDrawsHiddenContents(t *testing.T) {
 	s, r := map0Treasure([2]int{100, 100}, [2]int{100, 100}, [2]int{0, 100})
 	room := mapRoom{s: s}
-	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
 	// Zero draws: stage 0, weapon kind, its first weapon.
@@ -65,7 +65,7 @@ func TestRunMap0TreasureDrawsHiddenContents(t *testing.T) {
 	if c := room.Choices(r, "a"); len(c) != 1 || c[0].Action != "chest" || room.Responds(r) {
 		t.Fatal("choices", c)
 	}
-	if err := s.move(context.Background(), r, "a", DirectionWest); !errors.Is(err, ErrCombatActive) {
+	if _, err := s.move(context.Background(), r, "a", DirectionWest); !errors.Is(err, ErrCombatActive) {
 		t.Fatal(err)
 	}
 	if obs := room.observe(r, "a").(RoomObservation); obs.Map == nil {
@@ -121,7 +121,7 @@ func TestRunUnboundTreasureCannotBeOpened(t *testing.T) {
 	d := eventFloors()
 	s := adapterService(d)
 	r := adapterRun(d, 2, 0, [2]int{100, 100})
-	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.Boxes) != 1 || r.Boxes[0].AllowanceKey != "" || r.Boxes[0].ItemID != "" || (mapRoom{s: s}).Choices(r, "a") != nil {
@@ -137,7 +137,7 @@ func TestRunUnboundTreasureCannotBeOpened(t *testing.T) {
 // actor's opened key still applies (_skill.cgi:6201–6212).
 func TestRunTreasureRetryReplacesChests(t *testing.T) {
 	s, r := map0Treasure([2]int{100, 100}, [2]int{100, 100})
-	if err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
+	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
 	r.Boxes[0].OpenedBy = "a"

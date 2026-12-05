@@ -58,7 +58,8 @@ func (s *RunService) AdvanceForTest(ctx context.Context, r *Run, actor string) e
 }
 
 func (s *RunService) MoveForTest(ctx context.Context, r *Run, actor string, dir Direction) error {
-	return s.move(ctx, r, actor, dir)
+	_, err := s.move(ctx, r, actor, dir)
+	return err
 }
 
 func (s *RunService) MineForTest(ctx context.Context, r *Run, actor string) error {

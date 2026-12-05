@@ -37,6 +37,7 @@ type LifetimeActor struct {
 	Tension           float64         `json:"tension"`
 	Hit               int             `json:"hit"`
 	Temporary         TemporaryEffect `json:"temporary,omitempty"`
+	Face              string          `json:"face,omitempty"` // Cosmetic expression displayed alongside battle effects.
 	Extended          ExtendedEffect  `json:"extended,omitempty"`
 	ExtendedTurns     int             `json:"extended_turns,omitempty"`
 	CMPCharge         int             `json:"cmp_charge"`

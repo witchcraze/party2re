@@ -79,6 +79,7 @@ func (a *LifetimeActor) ConsumeOneHitDefense() bool {
 // _battle.cgi:1390–1408; #1365 owns equipment formula certification.
 func (a *LifetimeActor) ResetEffects(equipment LifetimeReset) {
 	a.Status = equipment.Status
+	a.Face = ""
 	a.Temporary = equipment.Temporary
 	a.Extended, a.ExtendedTurns = equipment.Extended, equipment.ExtendedTurns
 	a.Tension, a.Hit = 1, 95

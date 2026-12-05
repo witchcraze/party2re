@@ -99,25 +99,23 @@ func TestNativeMap0_RoundLimitAndWalls(t *testing.T) {
 	f := newNativeFixture(t, strongHero("limit"))
 	f.place(t, "limit", 3, 0, 19)
 
-	// A wall/bound spends no round and draws nothing.
-	before := f.snapshot(t)
-	if err := f.move("limit", dungeon.DirectionSouth); !errors.Is(err, dungeon.ErrImpassableWall) {
+	if err := f.move("limit", dungeon.DirectionSouth); err != nil {
 		t.Fatalf("wall move err=%v", err)
 	}
-	if !bytes.Equal(before, f.snapshot(t)) || f.rng.calls() != 0 {
+	if f.run.Round != 19 || f.run.PosX != 3 || f.run.PosY != 0 || f.member(t, "limit").Face != "＞＜" || f.rng.calls() != 1 {
 		t.Fatalf("wall changed state %+v rng=%d", f.run, f.rng.calls())
 	}
 
 	// Round 19 → 20 dispatches the destination (the treasure trigger).
 	f.moveOK(t, dungeon.DirectionEast)
-	if len(f.run.Boxes) != 1 || f.run.Round != 20 {
+	if len(f.run.Boxes) != 1 || f.run.Round != 20 || f.member(t, "limit").Face != "" {
 		t.Fatalf("round 20 step %+v", f.run)
 	}
 
 	// Release the chest so only the limit applies, then every move rejects unchanged.
 	f.openBoxes()
 	f.rng.intCalls, f.rng.floatCalls = 0, 0
-	before = f.snapshot(t)
+	before := f.snapshot(t)
 	for _, dir := range allDirections {
 		if err := f.move("limit", dir); !errors.Is(err, dungeon.ErrMovementExhausted) {
 			t.Fatalf("%s at limit err=%v", dir, err)

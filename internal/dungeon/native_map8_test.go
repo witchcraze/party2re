@@ -55,22 +55,23 @@ func TestNativeMap8_WallHitScattersWithoutARound(t *testing.T) {
 		mover    string
 		draw     int
 		wantX, Y int
-	}{{"lead", 0, 3, 3}, {"ally", 4, 7, 7}} {
+		face     string
+	}{{"lead", 0, 3, 3, "＞＜"}, {"ally", 4, 7, 7, "×_×"}} {
 		f.moveTo(0, 3)
 		round := f.run.Round
-		f.rng.ints = []int{tc.draw, tc.draw}
-		if err := f.move(tc.mover, dungeon.DirectionWest); err != nil || len(f.run.Enemies) != 0 || f.rng.intCalls != 2 || f.rng.floatCalls != 0 {
+		f.rng.ints = []int{tc.draw, tc.draw, tc.draw}
+		if err := f.move(tc.mover, dungeon.DirectionWest); err != nil || len(f.run.Enemies) != 0 || f.rng.intCalls != 3 || f.rng.floatCalls != 0 {
 			t.Fatalf("%s wall %+v err=%v rng=%d/%d", tc.mover, f.run, err, f.rng.intCalls, f.rng.floatCalls)
 		}
-		if r := f.run; r.PosX != tc.wantX || r.PosY != tc.Y || r.Round != round || len(r.ConsumedEvents) != 0 {
+		if r := f.run; r.PosX != tc.wantX || r.PosY != tc.Y || r.Round != round || len(r.ConsumedEvents) != 0 || f.member(t, tc.mover).Face != tc.face {
 			t.Fatalf("%s wall state %+v", tc.mover, r)
 		}
 	}
-	// y is drawn before x.
+	// The face is drawn first, then y and x.
 	f.moveTo(10, 3)
-	f.rng.ints = []int{1, 3}
+	f.rng.ints = []int{8, 1, 3}
 	f.moveOK(t, dungeon.DirectionEast)
-	if f.run.PosX != 6 || f.run.PosY != 4 {
+	if f.run.PosX != 6 || f.run.PosY != 4 || f.member(t, "lead").Face != "‾□‾;" || f.member(t, "ally").Face != "×_×" {
 		t.Fatalf("draw order: at (%d,%d), want (6,4)", f.run.PosX, f.run.PosY)
 	}
 }

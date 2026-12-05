@@ -81,8 +81,6 @@ func dungeonRunRejection(err error) (int, ErrorDetail) {
 		return unprocessable("RUN_OPERATION_UNAVAILABLE", "※敵を全て倒すまで、先に進むことはできません")
 	case errors.Is(err, dungeon.ErrMovementExhausted):
 		return unprocessable("DUNGEON_ROUND_LIMIT", "※行動限界値を超えました。これ以上は動けません。＠にげるで解散してください")
-	case errors.Is(err, dungeon.ErrImpassableWall):
-		return unprocessable("DUNGEON_WALL", "壁にぶつかった！")
 	case errors.Is(err, dungeon.ErrNotStarted), errors.Is(err, dungeon.ErrAlreadyAdvanced), errors.Is(err, dungeon.ErrNoMiningSite):
 		return unprocessable("RUN_OPERATION_UNAVAILABLE", "That operation is not available now.")
 	default:

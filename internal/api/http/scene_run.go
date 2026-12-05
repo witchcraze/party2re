@@ -109,6 +109,7 @@ type RunActorView struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	TeamID string `json:"team_id"`
+	Face   string `json:"face,omitempty"`
 	HP     int    `json:"hp"`
 	MaxHP  int    `json:"max_hp"`
 	MP     int    `json:"mp"`
@@ -164,7 +165,7 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		data.Dungeon = &room
 	}
 	for _, a := range obs.Actors {
-		data.Actors = append(data.Actors, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})
+		data.Actors = append(data.Actors, runActorView(a))
 	}
 	for _, b := range obs.Boxes {
 		data.Boxes = append(data.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
@@ -173,6 +174,10 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		data.Operations = append(data.Operations, RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost, Submittable: o.Submittable})
 	}
 	return data, nil
+}
+
+func runActorView(a runhost.ObservedActor) RunActorView {
+	return RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader}
 }
 
 // runInputEnums narrows the offered run command inputs to the observed

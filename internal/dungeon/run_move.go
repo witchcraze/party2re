@@ -8,6 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
@@ -31,14 +32,14 @@ func (s *RunService) advance(ctx context.Context, r *Run, actorID string) error 
 }
 
 // move is _susumu (vs_dungeon.cgi:74–104). The limit rejects before any
-// state or RNG changes; a wall dispatches only the floor's wall event.
-func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direction) error {
+// state or RNG changes; a wall sets the actor's face and dispatches the wall event.
+func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direction) (runhost.Effects, error) {
 	d, floor, err := s.admitMap(r, actorID)
 	if err != nil {
-		return err
+		return runhost.Effects{}, err
 	}
 	if r.Round >= r.RoundLimit {
-		return ErrMovementExhausted
+		return runhost.Effects{}, ErrMovementExhausted
 	}
 	x, y := r.PosX, r.PosY
 	switch dir {
@@ -51,42 +52,43 @@ func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direc
 	case DirectionWest:
 		x--
 	default:
-		return ErrInvalidDirection
+		return runhost.Effects{}, ErrInvalidDirection
 	}
 	exp := r.exploration()
 	if x < 0 || x >= floor.Width || y < 0 || y >= floor.Height || floor.Grid[y][x] == cellWall {
-		return s.bumpWall(r, floor)
+		return s.bumpWall(r, actorID, floor), nil
 	}
 	if w, ok := floor.event(floor.Grid[y][x]).action.(conditionalWall); ok {
 		if closed, err := w.closed(exp); err != nil {
-			return err
+			return runhost.Effects{}, err
 		} else if closed {
-			return s.bumpWall(r, floor)
+			return s.bumpWall(r, actorID, floor), nil
 		}
 	}
 	actor, err := s.resetAll(ctx, r, actorID)
 	if err != nil {
-		return err
+		return runhost.Effects{}, err
 	}
 	r.Battle.Fields.ResetFloor()
 	r.DiscardEncounter()
 	n := s.nativeStep(r, d, floor, actor, x, y)
 	n.step.RoundDelta = 1
 	if err := floor.event(n.cell).action.apply(n); err != nil {
-		return err
+		return runhost.Effects{}, err
 	}
-	return s.applyStep(ctx, r, n)
+	return runhost.Effects{}, s.applyStep(ctx, r, n)
 }
 
-// bumpWall runs the floor's wall event (event_1) without spending a round or
-// resetting anyone; the base wall rejects the move.
-func (s *RunService) bumpWall(r *Run, floor Floor) error {
-	ev, ok := floor.event(cellWall).action.(scatterEvent)
-	if !ok {
-		return ErrImpassableWall
+func (s *RunService) bumpWall(r *Run, actorID string, floor Floor) runhost.Effects {
+	faces := [...]string{"＞＜", "＞o＜", "＞_＜", "＝.＝", "×_×", "×o×", "×.×", "‾◇‾;", "‾□‾;"}
+	actor := r.Actor(actorID)
+	// The expression replaces the mover's state in the original (vs_dungeon.cgi:89).
+	actor.Status = ""
+	actor.Face = faces[s.cfg.RNG.Intn(len(faces))]
+	if ev, ok := floor.event(cellWall).action.(scatterEvent); ok {
+		r.PosX, r.PosY = ev.landing(s.cfg.RNG)
 	}
-	r.PosX, r.PosY = ev.landing(s.cfg.RNG)
-	return nil
+	return runhost.Effects{WallBump: &runhost.WallBump{ActorName: actor.Name, Face: actor.Face}}
 }
 
 // mine is map16's さいくつ at the active site: it spends no round, ignores
