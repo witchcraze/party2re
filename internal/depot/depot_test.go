@@ -958,11 +958,11 @@ func TestDepot_Consume_MultiQuantityAndPurge(t *testing.T) {
 		t.Errorf("expected depot to be empty after PurgeSlot, got %d", len(d.Items))
 	}
 
-	// 7. RemoveItem delegates to PurgeSlot
+	// 7. PurgeSlot removes whole stacked slot regardless of quantity
 	d.Items = []item.Instance{{ID: "bulk-herb", DefinitionID: "item-001", Quantity: 99}}
-	removed, err := d.RemoveItem("bulk-herb")
+	removed, err := d.PurgeSlot("bulk-herb")
 	if err != nil || removed.Quantity != 99 || len(d.Items) != 0 {
-		t.Errorf("RemoveItem failed: err=%v, removed=%+v, remaining=%d", err, removed, len(d.Items))
+		t.Errorf("PurgeSlot stacked failed: err=%v, removed=%+v, remaining=%d", err, removed, len(d.Items))
 	}
 }
 

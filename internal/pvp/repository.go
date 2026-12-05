@@ -16,7 +16,6 @@ const (
 	DefaultRoomKeyPrefix       = "party2:pvp:room:"
 	DefaultCharacterKeyPrefix  = "party2:pvp:character:"
 	DefaultRoomsActiveIndexKey = "party2:pvp:rooms:active"
-	DefaultRoomsIndexKey       = DefaultRoomsActiveIndexKey // Deprecated: alias for backward compatibility
 )
 
 type roomTTLContextKey struct{}

@@ -83,7 +83,8 @@ func TestWireDepotWithdrawSwapRollback_Integration(t *testing.T) {
 			case "depot save":
 				storage = depotMovementStorageFailure{f.econ.depotRepo}
 			}
-			svc, err := depot.NewServiceWithTransaction(storage, chars, inv, f.core.txProvider,
+			svc, err := depot.NewService(storage, chars, inv,
+				depot.WithTransactionProvider(f.core.txProvider),
 				depot.WithItemDefinitionProvider(f.core.itemCatalog),
 				depot.WithEquipmentRepository(depotEquipmentFailure{f.econ.equipRepo, stage}))
 			if err != nil {
@@ -144,7 +145,8 @@ func TestWireDepotGatewayWithdrawSwap_Integration(t *testing.T) {
 			rows := withSwapStorage(t, f, "armor-01", "weapon-02")
 			if failSave {
 				var err error
-				f.econ.depot, err = depot.NewServiceWithTransaction(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo, f.core.txProvider,
+				f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo,
+					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))
 				if err != nil {
 					t.Fatal(err)

@@ -694,21 +694,6 @@ func TestService_Concurrent_Sell_And_Purchase(t *testing.T) {
 	}
 }
 
-func TestNewServiceWithTransaction_DeprecatedCompatibility(t *testing.T) {
-	charRepo := newCharacterRepoStub()
-	invRepo := newInventoryRepoStub()
-	sword, _ := item.NewEquipmentDefinition("weapon-01", "Bronze Sword", 100, item.SlotMainHand)
-	cat, _ := item.NewCatalog([]item.Definition{sword})
-
-	svc, err := shop.NewServiceWithTransaction(charRepo, invRepo, nil, cat)
-	if err != nil {
-		t.Fatalf("expected NewServiceWithTransaction to succeed, got %v", err)
-	}
-	if svc == nil {
-		t.Fatal("expected non-nil service")
-	}
-}
-
 func TestSellWeapon40ResalePayout(t *testing.T) {
 	cat, err := item.InitialCatalog()
 	if err != nil {

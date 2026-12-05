@@ -138,24 +138,6 @@ func TestService_Constructors(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// NewServiceWithTransaction validation
-	if _, err := NewServiceWithTransaction(nil, charRepo, invRepo, txProvider); err == nil {
-		t.Fatal("expected error when depotRepo is nil")
-	}
-	if _, err := NewServiceWithTransaction(depotRepo, nil, invRepo, txProvider); err == nil {
-		t.Fatal("expected error when charRepo is nil")
-	}
-	if _, err := NewServiceWithTransaction(depotRepo, charRepo, nil, txProvider); err == nil {
-		t.Fatal("expected error when invRepo is nil")
-	}
-	if _, err := NewServiceWithTransaction(depotRepo, charRepo, invRepo, nil); err == nil {
-		t.Fatal("expected error when txProvider is nil")
-	}
-	svcWithTx, err := NewServiceWithTransaction(depotRepo, charRepo, invRepo, txProvider)
-	if err != nil || svcWithTx == nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
 	// Options validation
 	runner := &stubTransactionRunner{}
 	svcWithRunner, err := NewService(depotRepo, charRepo, invRepo, WithTransactionRunner(runner))
@@ -826,7 +808,7 @@ func TestTransactionPaths_DepositItem(t *testing.T) {
 			return errTestBoom
 		},
 	}
-	svc, _ = NewServiceWithTransaction(depotRepoOK, charRepoOK, invRepoOK, txProviderErr)
+	svc, _ = NewService(depotRepoOK, charRepoOK, invRepoOK, WithTransactionProvider(txProviderErr))
 	if _, err := svc.DepositItem(ctx, "char-1", potion.ID); !errors.Is(err, errTestBoom) {
 		t.Fatalf("expected errTestBoom with txProvider, got %v", err)
 	}
@@ -973,7 +955,7 @@ func TestTransactionPaths_WithdrawItem(t *testing.T) {
 			return errTestBoom
 		},
 	}
-	svc, _ = NewServiceWithTransaction(depotRepoOK, charRepoOK, invRepoOK, txProviderErr, WithItemDefinitionProvider(newMemoryItemCatalog()))
+	svc, _ = NewService(depotRepoOK, charRepoOK, invRepoOK, WithTransactionProvider(txProviderErr), WithItemDefinitionProvider(newMemoryItemCatalog()))
 	if _, _, err := svc.WithdrawItem(ctx, "char-1", potion.ID); !errors.Is(err, errTestBoom) {
 		t.Fatalf("expected errTestBoom with txProvider, got %v", err)
 	}

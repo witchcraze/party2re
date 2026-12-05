@@ -171,9 +171,3 @@ func updateCharacter(ctx context.Context, executor sqlContextExecutor, value cor
 	}
 	return nil
 }
-
-// updateCharacterAtomically updates character fields, succeeding even if MySQL reports 0 affected rows because values were unchanged.
-// Deprecated: Use updateCharacter directly.
-func updateCharacterAtomically(ctx context.Context, executor sqlContextExecutor, value corecharacter.Character) error {
-	return updateCharacter(ctx, executor, value)
-}
