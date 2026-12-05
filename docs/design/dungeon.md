@@ -105,9 +105,7 @@ command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-t
   fixed-chest check, so fixed chests share this allowance.
 - **Gap.** Chests are attackable enemies, as in legacy, but content-revealing
   skills and event seals on chest attacks await
-  [#3180](https://github.com/witchcraze/party2re/issues/3180). Map16's chest
-  sources are not bound yet ([#2944](https://github.com/witchcraze/party2re/issues/2944)),
-  so nobody may open its chests; destroying them is the only way on.
+  [#3180](https://github.com/witchcraze/party2re/issues/3180).
 
 ### Defeat rewards
 
@@ -151,13 +149,6 @@ are relative to `party2/map/13/` at the legacy revision above.
 
 Decision [#1777](https://github.com/witchcraze/party2re/issues/1777): reproduce the
 original without departures. The weekday is read in JST from the accepted
-step's time, as for the treasure orb. File references are relative to `party2/map/16/` at the legacy
-revision above. The map stays unlisted until NPC job 504, which every `__1`
+step's time, as for the treasure orb. The map stays unlisted until NPC job 504, which every `__1`
 enemy carries, has a callback table
 ([#3366](https://github.com/witchcraze/party2re/issues/3366)).
-
-- **A mined treasure frees every allowance** (not yet implemented,
-  [#2944](https://github.com/witchcraze/party2re/issues/2944)). `_reset_event`
-  clears each roster member's last-opening symbol, including the actor's own
-  (`1.cgi:79–83`, `lib/system.cgi:861–867`). Every member may then open one
-  chest of each mined treasure without item 215.

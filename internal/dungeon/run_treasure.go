@@ -39,6 +39,9 @@ func stageTreasures(from, to int) []runhost.TreasurePools {
 func legacyTreasures(weapons, armors, items string) []runhost.TreasurePools {
 	ids := func(format, list string) []string {
 		var out []string
+		if list == "" {
+			return nil
+		}
 		for _, part := range strings.Split(list, ",") {
 			from, to, isRange := strings.Cut(part, "..")
 			if !isRange {
@@ -60,13 +63,14 @@ func legacyTreasures(weapons, armors, items string) []runhost.TreasurePools {
 
 // nativeTreasure is a treasure event's chest source: the allowance key and the
 // @treasures table the request loaded, or for add_fixed_treasure (fixed) the
-// item every chest holds. Without a key the map's source is not bound yet, so
-// its chests hold nothing and cannot be opened.
+// item every chest holds. reset clears every recipient's allowance key once
+// the chests are placed (map16's _reset_event).
 type nativeTreasure struct {
 	key   string
 	pools *runhost.TreasurePools
 	fixed bool
 	item  string
+	reset bool
 }
 
 // treasureHolder is an event one of whose outcomes is a treasure.
@@ -88,40 +92,30 @@ func (s *RunService) placeTreasure(ctx context.Context, r *Run, actorID string, 
 			count++
 		}
 	}
-	switch {
-	case t.fixed:
+	if t.fixed {
 		r.Boxes = make([]runhost.TreasureBox, count)
 		for i := range r.Boxes {
 			r.Boxes[i] = runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: runhost.BoxName(fixedBoxNames[rng(len(fixedBoxNames))], i), ItemID: t.item, Fixed: true}
 		}
-	case t.pools != nil:
+	} else {
 		r.Boxes = runhost.GenerateTreasureBoxes(count, *t.pools, s.cfg.Clock.Now(), rng)
-	default:
-		r.Boxes = make([]runhost.TreasureBox, count)
-		for i := range r.Boxes {
-			r.Boxes[i] = runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: runhost.BoxName(runhost.OrdinaryBoxNames[rng(len(runhost.OrdinaryBoxNames))], i)}
-		}
 	}
 	for i := range r.Boxes {
 		r.Boxes[i].AllowanceKey = t.key
 	}
-	return nil
-}
-
-// openable reports a pending treasure whose chests have a bound source.
-func (r *Run) openable() bool {
-	for _, b := range r.Boxes {
-		if b.IsUnopened() && b.AllowanceKey != "" {
-			return true
+	if t.reset {
+		for id, p := range r.Recipients {
+			p.TreasureKey = ""
+			r.Recipients[id] = p
 		}
 	}
-	return false
+	return nil
 }
 
 // treasureRetry is job 78's トレハンのいじ in a Dungeon: a successful retry
 // replaces the chests with a fresh _add_treasure from the @treasures table its
-// request loads for the current cell (_skill.cgi:6201–6212). Unbound sources
-// stay gated.
+// request loads for the current cell, or the floor's mining table at a cell
+// without a treasure event (_skill.cgi:6201–6212). A cell with neither is gated.
 func (s *RunService) treasureRetry(ctx context.Context, r *Run, actorID string) runhost.JobRoom {
 	room := runhost.JobRoom{}
 	source := func() (treasureEvent, byte, error) {
@@ -132,10 +126,13 @@ func (s *RunService) treasureRetry(ctx context.Context, r *Run, actorID string) 
 		cell := floor.Grid[r.PosY][r.PosX]
 		h, ok := floor.event(cell).action.(treasureHolder)
 		if !ok {
+			h, ok = floor.mine.(treasureHolder)
+		}
+		if !ok {
 			return treasureEvent{}, 0, corebattle.ErrUnsupportedEffect
 		}
 		ev, ok := h.treasure()
-		if !ok || len(ev.pools) == 0 {
+		if !ok {
 			return treasureEvent{}, 0, corebattle.ErrUnsupportedEffect
 		}
 		return ev, cell, nil

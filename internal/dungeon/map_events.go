@@ -201,7 +201,7 @@ func (ev doorEvent) apply(n *nativeStep) error {
 }
 
 // treasureEvent is _add_treasure from pools, the @treasures tables one of which
-// the request loads; without pools the map's source is unbound. The allowance
+// the request loads. The allowance
 // key is the cell's legacy symbol (shiraberu's $maps[$py][$px]) unless symbol
 // renames it. When the event loads its own table, loaded is the one any other
 // request, such as job 78's retry, has instead: none for map/11/1.cgi:34–36,
@@ -225,9 +225,6 @@ func (ev treasureEvent) key(cell byte) string {
 // draw is the request's stage load, made before the chest count and job 78's
 // extra draw.
 func (ev treasureEvent) draw(cell byte, rng RandomSource) *nativeTreasure {
-	if len(ev.pools) == 0 {
-		return nil
-	}
 	i := 0
 	if len(ev.pools) > 1 {
 		i = rng.Intn(len(ev.pools))
@@ -253,9 +250,8 @@ func (ev treasureEvent) apply(n *nativeStep) error {
 }
 
 // fixedTreasureEvent is add_fixed_treasure: one chest of item per allied
-// player, fallen included, with no job-78 bonus (_npc_action.cgi:555–598);
-// without item the map's source is unbound. Job 78's retry is an ordinary
-// _add_treasure from the floor's table.
+// player, fallen included, with no job-78 bonus (_npc_action.cgi:555–598).
+// Job 78's retry is an ordinary _add_treasure from the floor's table.
 type fixedTreasureEvent struct {
 	item  string
 	retry treasureEvent
@@ -269,10 +265,7 @@ func (ev fixedTreasureEvent) apply(n *nativeStep) error {
 	}
 	n.step.EventKey = n.key
 	n.step.Encounter = &ActiveEncounter{EventType: EventTreasure, X: n.step.NewX, Y: n.step.NewY, Chests: make([]TreasureChest, max(1, len(n.exp.Members)))}
-	n.treasure = &nativeTreasure{fixed: true}
-	if ev.item != "" {
-		n.treasure.key, n.treasure.item = string(n.cell), ev.item
-	}
+	n.treasure = &nativeTreasure{key: string(n.cell), fixed: true, item: ev.item}
 	return nil
 }
 

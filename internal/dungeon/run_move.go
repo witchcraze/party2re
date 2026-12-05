@@ -240,11 +240,7 @@ func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error
 		}
 	}
 	if enc := st.Encounter; enc != nil && enc.EventType == EventTreasure {
-		t := nativeTreasure{}
-		if n.treasure != nil {
-			t = *n.treasure
-		}
-		if err := s.placeTreasure(ctx, r, n.actor.ID, t, len(enc.Chests)); err != nil {
+		if err := s.placeTreasure(ctx, r, n.actor.ID, *n.treasure, len(enc.Chests)); err != nil {
 			return err
 		}
 	}

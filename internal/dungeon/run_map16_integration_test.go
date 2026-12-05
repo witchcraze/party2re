@@ -79,3 +79,45 @@ func TestRunMap16SealedFloorsKeepFieldsOnTheRunHost(t *testing.T) {
 		t.Fatal("stale command changed the run")
 	}
 }
+
+// On the real run host, mining at __1's H generates ___data.cgi chests and
+// clears the miner's allowance key at once: reload keeps the contents, the
+// opener receives them once and holds H again. __1's 9 then holds item 266.
+func TestRunMap16TreasureKeepsContentsAndClearsAllowance(t *testing.T) {
+	f := newRunFixture(t, 1)
+	d := dungeon.NativeMap16()
+	d.Once = false // the quota is the sealed-floors test's concern
+	runID := f.enterMap(t, d)
+	hero := f.actors[0].ID
+	f.stage(t, runID, func(r *dungeon.Run) {
+		r.MapVariant, r.PosX, r.PosY, r.MapState = 4, 3, 1, []byte(`{"site":"H"}`)
+		p := r.Recipients[hero]
+		p.TreasureKey = "H"
+		r.Recipients[hero] = p
+	})
+	f.send(t, runID, 0, "mine", "")
+	f.restart(t)
+	r := f.run(t, runID)
+	box := r.Boxes[0]
+	// The zero draws pick ___data.cgi's first tool; the weapon kind is empty.
+	if len(r.Boxes) != 1 || box.ItemID != "item-107" || box.AllowanceKey != "H" || r.Recipients[hero].TreasureKey != "" {
+		t.Fatalf("mined: %+v key %q", r.Boxes, r.Recipients[hero].TreasureKey)
+	}
+	f.send(t, runID, 0, "chest", box.ID)
+	if got := f.handItems(t, 0); !reflect.DeepEqual(got, []string{"item-107"}) {
+		t.Fatal("delivered", got)
+	}
+	f.clock.add(3 * time.Second)
+	if _, err := f.command(t, runID, 0, "chest", box.ID); !errors.Is(err, runhost.ErrInvalidAction) {
+		t.Fatal("second opening", err)
+	}
+	if r := f.run(t, runID); r.Recipients[hero].TreasureKey != "H" {
+		t.Fatal("allowance after opening", r.Recipients)
+	}
+
+	f.send(t, runID, 0, "north", "") // 9
+	f.restart(t)
+	if got := f.run(t, runID).Boxes; len(got) != 1 || got[0].ItemID != "item-266" || !got[0].Fixed || got[0].AllowanceKey != "9" {
+		t.Fatal("9 chest", got)
+	}
+}

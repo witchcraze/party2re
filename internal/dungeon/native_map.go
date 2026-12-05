@@ -82,7 +82,7 @@ type nativeStep struct {
 	status corebattle.StatusEffect
 	// defaultField is the run's default field the event installs (defaultField.cgi).
 	defaultField string
-	// treasure is a treasure event's chest source; nil leaves the chests unbound.
+	// treasure is the chest source every treasure outcome sets.
 	treasure *nativeTreasure
 	// wallet is the actor's signed gold change, applied in the command
 	// transaction; the Valkey engine drops it (#2890).
