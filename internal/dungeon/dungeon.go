@@ -3,6 +3,7 @@ package dungeon
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -170,6 +171,28 @@ type StepParams struct {
 	// MapState, when non-nil, replaces the run's map state.
 	MapState json.RawMessage
 	Now      time.Time
+}
+
+// decodeMapState decodes a map-owned JSON state, returning the zero value when raw is empty.
+func decodeMapState[T any](raw json.RawMessage, name string) (T, error) {
+	var st T
+	if len(raw) == 0 {
+		return st, nil
+	}
+	if err := json.Unmarshal(raw, &st); err != nil {
+		var zero T
+		return zero, fmt.Errorf("dungeon: %s state: %w", name, err)
+	}
+	return st, nil
+}
+
+// encodeMapState marshals a map-owned state struct whose fields are JSON-safe.
+func encodeMapState(v any) json.RawMessage {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		panic(err) // map state structs contain only JSON-safe fields
+	}
+	return raw
 }
 
 type RandomSource interface {

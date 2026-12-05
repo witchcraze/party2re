@@ -1,8 +1,6 @@
 package dungeon
 
 import (
-	"encoding/json"
-	"fmt"
 	"slices"
 )
 
@@ -29,25 +27,6 @@ type map15State struct {
 
 func (st map15State) drew(outcome int) bool { return slices.Contains(st.Outcomes, outcome) }
 
-func decodeMap15(raw json.RawMessage) (map15State, error) {
-	var st map15State
-	if len(raw) == 0 {
-		return st, nil
-	}
-	if err := json.Unmarshal(raw, &st); err != nil {
-		return map15State{}, fmt.Errorf("dungeon: map15 state: %w", err)
-	}
-	return st, nil
-}
-
-func (st map15State) encode() json.RawMessage {
-	raw, err := json.Marshal(st)
-	if err != nil {
-		panic(err) // two strings always marshal
-	}
-	return raw
-}
-
 // exclusiveEvent is get_event: a uniform draw from the outcomes in order that
 // no trigger has drawn yet.
 type exclusiveEvent struct {
@@ -59,7 +38,7 @@ func (ev exclusiveEvent) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	st, err := decodeMap15(n.exp.MapState)
+	st, err := decodeMapState[map15State](n.exp.MapState, "map15")
 	if err != nil {
 		return err
 	}
@@ -75,7 +54,7 @@ func (ev exclusiveEvent) apply(n *nativeStep) error {
 	}
 	pick := left[n.rng.Intn(len(left))]
 	st.Outcomes = append(st.Outcomes, pick)
-	n.step.MapState = st.encode()
+	n.step.MapState = encodeMapState(st)
 	return ev.outcomes[pick].apply(n)
 }
 
@@ -85,7 +64,7 @@ func (ev exclusiveEvent) apply(n *nativeStep) error {
 type gateEvent struct{ open func(map15State) bool }
 
 func (ev gateEvent) visible(exp *ActiveExpedition, _ byte) (bool, error) {
-	st, err := decodeMap15(exp.MapState)
+	st, err := decodeMapState[map15State](exp.MapState, "map15")
 	return !ev.open(st), err
 }
 
@@ -145,7 +124,7 @@ func (ev crossBossEvent) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	st, err := decodeMap15(n.exp.MapState)
+	st, err := decodeMapState[map15State](n.exp.MapState, "map15")
 	if err != nil {
 		return err
 	}
@@ -170,7 +149,7 @@ func (ev crossBossEvent) apply(n *nativeStep) error {
 	if 2*n.rng.Float64() >= 1 {
 		pick++
 	}
-	n.step.MapState = st.encode()
+	n.step.MapState = encodeMapState(st)
 	return fixedBoss(ev.groups[pick]...).apply(n)
 }
 
@@ -178,7 +157,7 @@ func (ev crossBossEvent) apply(n *nativeStep) error {
 type liveTreasure struct{ treasureEvent }
 
 func (liveTreasure) visible(exp *ActiveExpedition, cell byte) (bool, error) {
-	st, err := decodeMap15(exp.MapState)
+	st, err := decodeMapState[map15State](exp.MapState, "map15")
 	return st.Killed != string(cell), err
 }
 
