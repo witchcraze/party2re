@@ -166,13 +166,6 @@
       "purpose": "Financial mutation inside the durable room transition transaction; room claim precedes characters and participation claims follow them"
     },
     {
-      "module": "gvg",
-      "caller_method": "internal/database/gvg_transition_repository.go#GvGRepository.CommitRoundTransition",
-      "lock_mode": "SELECT ... FOR UPDATE (ascending ID via FindByIDForUpdate before guild locks)",
-      "lock_order": 2,
-      "purpose": "Increment characters.pvp_wins (kill_p) for stronger-opponent GvG round defeats after gvg_match_transitions(0) and before guilds(7)/gvg_standings(8)"
-    },
-    {
       "module": "runhost",
       "caller_method": "internal/runhost/command.go#Service.Command",
       "lock_mode": "SELECT ... FOR UPDATE (FindByIDForUpdate)",

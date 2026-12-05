@@ -5,7 +5,7 @@ is in [the database rules](../../.agents/rules/05-database-and-caching.md).
 
 ## Candidate C: Ephemeral Turn & Session Lobby
 
-Valkey owns live Party and PvP lobbies and GvG and Casino rooms. Durable
+Valkey owns live Party, PvP and GvG lobbies and Casino rooms. Durable
 `casino_accounts` stays in SQL. See the [Valkey key inventory](valkey-keyspace.md#current-key-inventory)
 for keys, lifetimes, and coordination locks. TTL expiry or Valkey data loss can
 drop this state; AOF `everysec` narrows but does not bound that loss, so each owner
@@ -103,13 +103,6 @@ Valkey publication, which takes the boundary again and rereads the room, so a
 handoff committed meanwhile is not republished and other roster writes are kept. Room and mapping deletion follow the commit, through the handoff's
 cleanup or the next roster write.
 
-Until [#2754](https://github.com/witchcraze/party2re/issues/2754) cuts over, the
-batch engine commits the round outcome (`gvg_match_transitions`), battle kill
-credit, guild GP and any winning medal together before publishing. It recovers
-an unpublished round under the room lock before reusing its roster.
-[Round retries](#gvg-round-retry-identity-target) return the stored outcome
-while preserving later departures.
-
 ### Casino financial and departure publication
 
 Indian Poker, HighLow and Doppel actions hold the room lock while staging the complete room/member result inside the SQL transaction: required reads, wagers, payouts and wins run before one authoritative Valkey payload `SET` publishes the result, and SQL commits only after that `SET` succeeds. Failures before payload publication roll back SQL and leave the previous room snapshot unchanged. Post-payload synchronization updates `party2:casino:rooms:active` and matching `party2:casino:character:<character_id>` pointers across all members; failures return HTTP 500 while letting SQL commit. Admission avoids overwriting a different live room mapping, renewal never resurrects absent mappings, and owned room-view reads resolve stale pointers once live roster admission is gone while unreadable or blank mappings error. Clients observe room and account state before acting rather than replaying unconfirmed commands: Indian Poker and HighLow reject duplicate turns, Doppel allows reselection before settlement without another wager, and settled rooms reject game actions. This game-action boundary handles confirmed failures without crash-proof cross-store settlement or automatic wager replay; unknown `SET` acknowledgements, SQL commit/finalization failures and lost game state still require separate settlement recovery.
@@ -134,40 +127,6 @@ records the earliest valid Wake time under the Home Wake claim, so Home can
 enforce the deadline even if the timed lock fails to publish. A longer sleep
 still takes precedence. A failed sweep retains the roster for retry while
 published penalties remain in effect.
-
-<a id="gvg-round-retry-identity-target"></a>
-
-#### GvG round retry identity
-
-**Decision: `expected_round`, selected in
-[#1573](https://github.com/witchcraze/party2re/issues/1573) (2026-10-22) to
-preserve gameplay results.** No combat, reward, or participation rule changes.
-Legacy `vs_guild.cgi:31–38,44–154` and `system.cgi:456–469` have no request ID or
-`expected_round`; `expected_round` is a transport safeguard, and the Go
-`StartMatch`/`AdvanceRound` split stays.
-
-- **Contract:** Both the advance route and `gvg_advance` require an explicit
-  `expected_round` (never defaulting to the current round) and enforce ownership
-  and current room leadership on every call including replays (403 on mismatch).
-  `RoundResolution.round` is the resulting room round, not an operation ID.
-- **Outcomes (authorized live room):**
-
-| Request vs. latest committed SQL round | Outcome |
-| --- | --- |
-| Exact match | 200 with stored `RoundResolution`; never rerun combat or rewards |
-| Older than committed | 409; never substitute a newer result or republish an older snapshot |
-| Uncommitted, `recruiting`/`completed` | 422 phase rejection |
-| Uncommitted, matches current `in_progress` round | Execute once and return 200 after publication |
-| Next round while preceding publication is pending | Publish preceding transition and return 409 without advancing |
-| Other uncommitted number | 409 without combat, rewards or room changes |
-
-- **Recovery & rationale:** Clients capture `room.round` before advancing and
-  resend the same `expected_round` on lost responses or SQL acknowledgements; 409
-  requires re-reading the room before a separate advance, and 404 ends recovery.
-  Observation-only detection and historical request-ID tables were rejected as
-  ambiguous or unnecessary. Missing/expired rooms return 404, storage errors
-  propagate, and multi-instance lease behavior remains tracked in
-  [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
 ## Run host: durable command boundary (#1325)
 

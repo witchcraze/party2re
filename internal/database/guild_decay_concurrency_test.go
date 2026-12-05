@@ -26,7 +26,7 @@ type guildDecayFixture struct {
 
 func newGuildDecayFixture(t *testing.T, points ...int64) guildDecayFixture {
 	t.Helper()
-	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_list_snapshot", "gvg_standings", "gvg_match_transitions")
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_list_snapshot", "gvg_standings")
 	guilds, err := database.NewGuildRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -64,39 +64,14 @@ func (f guildDecayFixture) points(t *testing.T) []int64 {
 	return points
 }
 
-func (f guildDecayFixture) transition(draw bool) gvg.RoundTransition {
+// award is a deciding round's give_bet: pool 3 plus 4 per side, and the winner's medal.
+func (f guildDecayFixture) award(ctx context.Context) error {
 	a, b := f.guildIDs[0], f.guildIDs[1]
-	roomID := id.New()
-	transition := gvg.RoundTransition{
-		ResolvedRound: 1,
-		Detail:        gvg.RoomDetail{Room: gvg.GvGRoom{ID: roomID, Round: 1, Status: gvg.StatusCompleted}},
-		Result:        gvg.RoundResolution{Round: 1, WinnerGuildID: a, OverallWinnerGuildID: a, MatchCompleted: true},
-		Settlement: &gvg.MatchSettlement{
-			WinnerGuildID: a, WinnerPrizeGP: 3,
-			ParticipantGP: map[string]int{a: 4, b: 4},
-		},
-	}
-	if draw {
-		transition.ResolvedRound = gvg.MaxRounds
-		transition.Detail.Room.Round, transition.Result.Round = gvg.MaxRounds, gvg.MaxRounds
-		transition.Result.WinnerGuildID, transition.Result.OverallWinnerGuildID = "", ""
-		transition.Settlement = nil
-	}
-	return transition
+	return f.gvg.AwardGuilds(ctx, map[string]int{a: 3 + gvg.MatchParticipantGP, b: gvg.MatchParticipantGP}, a)
 }
 
-func (f guildDecayFixture) assertSettlement(t *testing.T, transitions ...gvg.RoundTransition) {
+func (f guildDecayFixture) assertMedal(t *testing.T) {
 	t.Helper()
-	for _, transition := range transitions {
-		got, found, err := f.gvg.FindRoundTransition(context.Background(), transition.Detail.Room.ID)
-		if err != nil || !found || !reflect.DeepEqual(got, transition) {
-			t.Fatalf("saved transition: got=%+v found=%v err=%v want=%+v", got, found, err, transition)
-		}
-	}
-	var claims int
-	if err := f.db.QueryRow("SELECT COUNT(*) FROM gvg_match_transitions").Scan(&claims); err != nil || claims != len(transitions) {
-		t.Fatalf("claims=%d want=%d err=%v", claims, len(transitions), err)
-	}
 	for i, guildID := range f.guildIDs {
 		st, err := f.gvg.GetOrCreateStanding(context.Background(), guildID)
 		wantBronze := 1 - i
@@ -366,16 +341,12 @@ func TestGuildDecayGvGControlledInterleaving(t *testing.T) {
 			f := newGuildDecayFixture(t, tc.initial...)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			transition := f.transition(false)
 			started := make(chan int64, 1)
 			done := make(chan error, 1)
 			decayStarted := false
 			err := database.RunInTx(ctx, f.db, func(txCtx context.Context) error {
 				tx := database.TxFromContext(txCtx)
-				// Reproduce the existing GvG prefix: room claim, then the first guild.
-				if _, err := tx.ExecContext(txCtx, "INSERT INTO gvg_match_transitions (room_id) VALUES (?)", transition.Detail.Room.ID); err != nil {
-					return err
-				}
+				// Reproduce the award's prefix: the first guild is locked first.
 				var locked string
 				if err := tx.QueryRowContext(txCtx, "SELECT id FROM guilds WHERE id = ? FOR UPDATE", f.guildIDs[0]).Scan(&locked); err != nil {
 					return err
@@ -404,8 +375,7 @@ func TestGuildDecayGvGControlledInterleaving(t *testing.T) {
 				case <-ctx.Done():
 					return ctx.Err()
 				}
-				_, err := f.gvg.CommitRoundTransition(txCtx, transition.Detail.Room.ID, 1, transition)
-				return err
+				return f.award(txCtx)
 			})
 			if decayStarted {
 				if decayErr := <-done; decayErr != nil {
@@ -415,13 +385,10 @@ func TestGuildDecayGvGControlledInterleaving(t *testing.T) {
 			if err != nil {
 				t.Fatalf("settlement failed: %v", err)
 			}
-			if _, err := f.gvg.CommitRoundTransition(ctx, transition.Detail.Room.ID, 1, transition); err != nil {
-				t.Fatalf("replay committed settlement: %v", err)
-			}
 			if got := f.points(t); !slices.Equal(got, tc.want) {
 				t.Fatalf("settlement then decay GP=%v want=%v", got, tc.want)
 			}
-			f.assertSettlement(t, transition)
+			f.assertMedal(t)
 		})
 	}
 }
@@ -440,13 +407,12 @@ func TestGuildDecayGvGSerialControls(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/decay_first=%v", tc.name, decayFirst), func(t *testing.T) {
 				f := newGuildDecayFixture(t, tc.initial...)
 				ctx := context.Background()
-				transition := f.transition(false)
 				if decayFirst {
 					if err := f.guilds.DecayGuildPoints(ctx, .8); err != nil {
 						t.Fatal(err)
 					}
 				}
-				if _, err := f.gvg.CommitRoundTransition(ctx, transition.Detail.Room.ID, 1, transition); err != nil {
+				if err := f.award(ctx); err != nil {
 					t.Fatal(err)
 				}
 				want := tc.decayFirst
@@ -459,7 +425,7 @@ func TestGuildDecayGvGSerialControls(t *testing.T) {
 				if got := f.points(t); !slices.Equal(got, want) {
 					t.Fatalf("serial GP=%v want=%v", got, want)
 				}
-				f.assertSettlement(t, transition)
+				f.assertMedal(t)
 			})
 		}
 	}
@@ -469,24 +435,21 @@ func TestGuildDecayGvGConcurrentStress(t *testing.T) {
 	f := newGuildDecayFixture(t, 100, 200)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	win, draw := f.transition(false), f.transition(true)
 	cfg := testutil.GetStressConfig()
-	stress := testutil.RunConcurrentStressTest(t, cfg, func(worker, _ int) error {
-		if worker == 0 {
+	stress := testutil.RunConcurrentStressTest(t, cfg, func(worker, op int) error {
+		switch {
+		case worker == 0:
 			return f.guilds.DecayGuildPoints(ctx, .8)
+		case worker == 1 && op == 0:
+			return f.award(ctx)
 		}
-		transition := win
-		if worker%2 == 0 {
-			transition = draw
-		}
-		_, err := f.gvg.CommitRoundTransition(ctx, transition.Detail.Room.ID, transition.Result.Round, transition)
-		return err
+		return nil
 	})
 	if stress.Successes != stress.TotalOps {
 		t.Fatalf("decay/settlement stress: %+v", stress)
 	}
 	got := f.points(t)
-	// The single winning claim can occur before, between or after the decays.
+	// The single award can occur before, between or after the decays.
 	serial := false
 	for before := 0; before <= cfg.OpsPerWorker; before++ {
 		a, b := int64(100), int64(200)
@@ -503,5 +466,5 @@ func TestGuildDecayGvGConcurrentStress(t *testing.T) {
 	if !serial {
 		t.Fatalf("GP=%v does not match any serial order of one win and %d decays", got, cfg.OpsPerWorker)
 	}
-	f.assertSettlement(t, win, draw)
+	f.assertMedal(t)
 }

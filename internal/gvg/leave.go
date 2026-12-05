@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-// LeaveRoom exits a GvG room (@にげる, _battle.cgi:1184-1247,1330-1375) across all phases,
-// transferring leadership to the first remaining member and disbanding only when empty.
+// LeaveRoom is the round-0 lobby's @にげる (_battle.cgi:1184-1247,1330-1375): it
+// transfers leadership to the first remaining member and disbands only when empty.
 // SQL exit side-effects commit under the run host's handoff boundary, so a committed
 // first かいし never also settles a lobby exit; Valkey room publication and mapping
 // cleanup follow the commit under the same boundary, so a handoff committed
@@ -38,10 +38,6 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 			if err != nil {
 				return err
 			}
-			detail, err = s.recoverPendingRoundTransition(txCtx, roomID, detail)
-			if err != nil {
-				return err
-			}
 			// The caller's exit uses the same claim transaction so it can return a newly settled delivery.
 			if err := s.recoverCommittedDepartures(txCtx, &detail, charID); err != nil {
 				return err
@@ -51,7 +47,7 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 				absent = ErrCharacterNotInRoom
 				return nil
 			}
-			result.Delivery, err = s.applyExitSideEffects(txCtx, roomID, charID, detail.Room.Round, departing)
+			result.Delivery, err = s.applyExitSideEffects(txCtx, roomID, charID, departing)
 			return err
 		})
 		switch {
@@ -114,7 +110,7 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 		}
 		if !claim.DeliveryDone && s.postExitHook != nil {
 			// Older claims can have committed settlement before delivery was made atomic with it.
-			if _, err := s.applyExitSideEffects(ctx, roomID, member.CharacterID, detail.Room.Round, member); err != nil {
+			if _, err := s.applyExitSideEffects(ctx, roomID, member.CharacterID, member); err != nil {
 				return err
 			}
 		}
@@ -129,10 +125,8 @@ func (s *Service) publishDeparture(ctx context.Context, detail *RoomDetail, depa
 	charID, roomID := departing.CharacterID, detail.Room.ID
 	isLeader := departing.IsLeader || detail.Room.LeaderCharacterID == charID
 	if removeMemberAndTransferLeader(detail, charID, isLeader) {
-		if detail.Room.Status == StatusRecruiting && detail.Room.Round == 0 {
-			// Legacy _battle.cgi:1238 & system.cgi:1357 deduct 2 GP with no floor.
-			detail.Room.PrizePool -= LeavePrizeGP
-		}
+		// Legacy _battle.cgi:1238 & system.cgi:1357 deduct 2 GP with no floor.
+		detail.Room.PrizePool -= LeavePrizeGP
 		detail.Room.UpdatedAt = time.Now().UTC()
 		if err := s.repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
 			return err
@@ -157,22 +151,10 @@ func (s *Service) cleanupPendingCharacterRoom(ctx context.Context, charID, roomI
 	return s.repo.DeleteCharacterRoom(ctx, charID, roomID)
 }
 
-func (s *Service) recoverPendingRoundTransition(ctx context.Context, roomID string, detail RoomDetail) (RoomDetail, error) {
-	committed, found, err := s.standings.FindRoundTransition(ctx, roomID)
-	if err != nil {
-		return RoomDetail{}, err
-	}
-	if !found || !hasPendingRoundPublication(detail, committed) {
-		return detail, nil
-	}
-	if err := s.repo.SaveRoom(ctx, committed.Detail.Room, committed.Detail.Members); err != nil {
-		return RoomDetail{}, err
-	}
-	return committed.Detail, nil
-}
-
-func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID string, round int, departing GvGMember) (*DeliveryOutcome, error) {
-	exitFatigue := round*3 + 1
+// applyExitSideEffects is にげる's round-0 exit: fatigue round×3+1 and the
+// exit item bonuses (_battle.cgi:1184–1375).
+func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID string, departing GvGMember) (*DeliveryOutcome, error) {
+	const exitFatigue = 1
 	if s.settler == nil {
 		char, err := s.characters.FindByID(ctx, charID)
 		if err != nil {
@@ -209,20 +191,14 @@ func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID strin
 			if departing.MP != nil {
 				remMP = map[string]int{charID: *departing.MP}
 			}
-			var consumed map[string][]corebattle.ConsumedItem
-			if len(departing.ConsumedItems) > 0 {
-				consumed = map[string][]corebattle.ConsumedItem{charID: departing.ConsumedItems}
-			}
 			req := battle.ApplyPostBattleRequest{
 				CharacterIDs:          []string{charID},
 				PreserveEarnedRewards: true,
 				RecipientRewards:      map[string]corebattle.Reward{charID: {}},
 				ExitFatigue:           exitFatigue,
-				ExitBonusRounds:       round,
 				BattleResult: corebattle.PartyBattleResult{
-					RemainingHP:   map[string]int{charID: departing.HP},
-					RemainingMP:   remMP,
-					ConsumedItems: consumed,
+					RemainingHP: map[string]int{charID: departing.HP},
+					RemainingMP: remMP,
 				},
 			}
 			if _, err := s.settler.ApplyPostBattleResult(txCtx, req); err != nil {

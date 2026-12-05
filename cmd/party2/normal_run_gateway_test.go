@@ -109,10 +109,20 @@ func (a *scenarioApp) editRun(runID string, edit func(state map[string]any)) {
 		a.t.Fatal(err)
 	}
 	var state map[string]any
+	var verbatim struct {
+		Admission json.RawMessage `json:"admission"`
+	}
 	if err := json.Unmarshal(raw, &state); err != nil {
 		a.t.Fatal(err)
 	}
+	if err := json.Unmarshal(raw, &verbatim); err != nil {
+		a.t.Fatal(err)
+	}
 	edit(state)
+	// A save requires the admission to match admission_json byte for byte.
+	if verbatim.Admission != nil {
+		state["admission"] = verbatim.Admission
+	}
 	raw, err := json.Marshal(state)
 	if err != nil {
 		a.t.Fatal(err)

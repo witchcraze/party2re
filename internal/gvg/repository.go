@@ -20,42 +20,9 @@ const (
 	DefaultRoomsIndexKey       = DefaultRoomsActiveIndexKey // Deprecated: alias for backward compatibility
 )
 
-// MatchSettlement describes final guild GP and the winning medal.
-type MatchSettlement struct {
-	WinnerGuildID string
-	WinnerPrizeGP int            // Prize pool GP to award to winning guild
-	ParticipantGP map[string]int // 4 GP per participant, only when the match has a winner
-}
-
-// RoundTransition retains the committed outcome and room state for publication retries.
-type RoundTransition struct {
-	ResolvedRound int `json:"-"` // Read from the SQL claim, including pre-existing JSON records.
-	Detail        RoomDetail
-	Result        RoundResolution
-	Settlement    *MatchSettlement
-	KillCounts    map[string]int `json:"kill_counts,omitempty"`
-}
-
-// GuildRewardGP returns earned GP; a deciding round replaces the intermediate win reward.
-func (t RoundTransition) GuildRewardGP(guildID string) int64 {
-	if t.Settlement != nil && t.Settlement.WinnerGuildID != "" {
-		gp := int64(t.Settlement.ParticipantGP[guildID])
-		if guildID == t.Settlement.WinnerGuildID {
-			gp += int64(t.Settlement.WinnerPrizeGP)
-		}
-		return gp
-	}
-	if guildID != "" && guildID == t.Result.WinnerGuildID {
-		return RoundWinGP
-	}
-	return 0
-}
-
-// StandingRepository stores round claims and guild medals.
+// StandingRepository stores guild medals.
 type StandingRepository interface {
 	GetOrCreateStanding(ctx context.Context, guildID string) (GvGStanding, error)
-	FindRoundTransition(ctx context.Context, roomID string) (RoundTransition, bool, error)
-	CommitRoundTransition(ctx context.Context, roomID string, round int, transition RoundTransition) (RoundTransition, error)
 }
 
 // RoomRepository manages ephemeral guild battle room state.
@@ -97,12 +64,6 @@ func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room GvGRoom, members
 
 	roomCopy := room
 	roomCopy.GuildColors = maps.Clone(room.GuildColors)
-	if room.GuildScores != nil {
-		roomCopy.GuildScores = make(map[string]int, len(room.GuildScores))
-		for k, v := range room.GuildScores {
-			roomCopy.GuildScores[k] = v
-		}
-	}
 
 	m.rooms[room.ID] = RoomDetail{
 		Room:    roomCopy,
@@ -124,12 +85,6 @@ func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail
 
 	roomCopy := detail.Room
 	roomCopy.GuildColors = maps.Clone(detail.Room.GuildColors)
-	if detail.Room.GuildScores != nil {
-		roomCopy.GuildScores = make(map[string]int, len(detail.Room.GuildScores))
-		for k, v := range detail.Room.GuildScores {
-			roomCopy.GuildScores[k] = v
-		}
-	}
 
 	return RoomDetail{Room: roomCopy, Members: membersCopy}, nil
 }

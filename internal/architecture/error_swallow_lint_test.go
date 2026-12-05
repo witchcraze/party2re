@@ -71,7 +71,7 @@ func isStateMutationMethod(method string) bool {
 		"AddSmallMedals", "DeductSmallMedals",
 		"AddCrystal", "DeductCrystal",
 		"AddItem", "RemoveItem", "ConsumeItem",
-		"CommitRoundTransition":
+		"AwardGuilds":
 		return true
 	}
 	return false

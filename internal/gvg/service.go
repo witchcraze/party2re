@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
@@ -30,20 +29,9 @@ type GuildRepository interface {
 	GetGuildByCharacter(ctx context.Context, characterID string) (guild.Guild, guild.Member, error)
 }
 
-// BattleEngine defines the party battle resolution contract.
-type BattleEngine interface {
-	ResolvePartyBattle(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error)
-}
-
-// ParticipantBuilder constructs a Participant from character ID with current HP.
+// ParticipantBuilder computes the battle maxima recorded on a lobby member.
 type ParticipantBuilder interface {
-	BuildParticipantWithCurrentHP(ctx context.Context, characterID string, currentHP int) (corebattle.Participant, error)
 	BuildBattleMaxima(ctx context.Context, char corecharacter.Character) (hp, mp int, err error)
-}
-
-// StatefulParticipantBuilder builds a combat participant with current vitality and buffered item consumption.
-type StatefulParticipantBuilder interface {
-	BuildParticipantWithState(ctx context.Context, characterID string, hp int, mp *int, consumed []corebattle.ConsumedItem) (corebattle.Participant, error)
 }
 
 // PostBattleSettler persists post-exit character vitality, fatigue, item consumption, and accessory bonuses.
@@ -111,13 +99,12 @@ func WithPostExitHook(hook PostExitHook) Option {
 	}
 }
 
-// Service manages real-time GvG rooms and standings.
+// Service manages the round-0 GvG lobby and guild medals; RunService runs the match.
 type Service struct {
 	repo               RoomRepository
 	standings          StandingRepository
 	guilds             GuildRepository
 	characters         CharacterRepository
-	battleEngine       BattleEngine
 	participantBuilder ParticipantBuilder
 	settler            PostBattleSettler
 	txProvider         TransactionProvider
@@ -144,18 +131,16 @@ func NewService(
 	standings StandingRepository,
 	guilds GuildRepository,
 	characters CharacterRepository,
-	battleEngine BattleEngine,
 	opts ...Option,
 ) (*Service, error) {
-	if repo == nil || standings == nil || guilds == nil || characters == nil || battleEngine == nil {
+	if repo == nil || standings == nil || guilds == nil || characters == nil {
 		return nil, ErrInvalidDependencies
 	}
 	s := &Service{
-		repo:         repo,
-		standings:    standings,
-		guilds:       guilds,
-		characters:   characters,
-		battleEngine: battleEngine,
+		repo:       repo,
+		standings:  standings,
+		guilds:     guilds,
+		characters: characters,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -270,7 +255,6 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		NeedJoin:          req.NeedJoin,
 		Status:            StatusRecruiting,
 		Round:             0,
-		GuildScores:       make(map[string]int),
 		GuildColors:       map[string]MatchGuild{g.Color: {ID: g.ID, Name: g.Name}},
 		CreatedAt:         now,
 		UpdatedAt:         now,

@@ -299,6 +299,9 @@ func runRejection(err error) (int, ErrorDetail) {
 	if status, detail := pvpRunRejection(err); status != 0 {
 		return status, detail
 	}
+	if status, detail := gvgRunRejection(err); status != 0 {
+		return status, detail
+	}
 	if status, detail := challengeRunRejection(err); status != 0 {
 		return status, detail
 	}

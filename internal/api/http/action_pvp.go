@@ -12,14 +12,14 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// PvPRunService is the first かいし: the lobby's handoff to the run host.
-type PvPRunService interface {
+// MatchRunService is a PvP or GvG first かいし: the lobby's handoff to the run host.
+type MatchRunService interface {
 	EnterParty(ctx context.Context, player, actor, roomID string) (runhost.Receipt, error)
 	ReplayParty(ctx context.Context, player, actor, roomID string) (*runhost.Receipt, error)
 }
 
 // WithPvPRuns connects pvp_start; later rounds use the run commands.
-func WithPvPRuns(runs PvPRunService) Option {
+func WithPvPRuns(runs MatchRunService) Option {
 	return func(h *Handler) {
 		registerRunCommand(h, "pvp_start", func(ctx context.Context, player, actor string, p pvpLeaveParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.RoomID)

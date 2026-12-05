@@ -5666,45 +5666,6 @@
               "type": "object",
               "properties": {
                 "action": {
-                  "const": "gvg_advance"
-                }
-              },
-              "required": [
-                "action"
-              ]
-            },
-            "then": {
-              "type": "object",
-              "properties": {
-                "params": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "room_id": {
-                      "type": "string"
-                    },
-                    "expected_round": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 10
-                    }
-                  },
-                  "required": [
-                    "room_id",
-                    "expected_round"
-                  ]
-                }
-              },
-              "required": [
-                "params"
-              ]
-            }
-          },
-          {
-            "if": {
-              "type": "object",
-              "properties": {
-                "action": {
                   "const": "gvg_leave"
                 }
               },
@@ -13180,15 +13141,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "guild_scores": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
           "id": {
             "type": "string"
           },
@@ -13228,9 +13180,6 @@
           "updated_at": {
             "format": "date-time",
             "type": "string"
-          },
-          "winner_guild_id": {
-            "type": "string"
           }
         },
         "required": [
@@ -13245,7 +13194,6 @@
           "prize_pool",
           "status",
           "round",
-          "guild_scores",
           "created_at",
           "updated_at"
         ],
@@ -13283,67 +13231,6 @@
         "required": [
           "name"
         ],
-        "additionalProperties": false
-      },
-      "GvGRoundResolution": {
-        "properties": {
-          "battle_log": {
-            "items": {
-              "$ref": "#/components/schemas/BattleTurnLog"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "guild_scores": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "match_completed": {
-            "type": "boolean"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "overall_winner_guild_id": {
-            "type": "string"
-          },
-          "overall_winner_guild_name": {
-            "type": "string"
-          },
-          "prize_gp": {
-            "type": "integer"
-          },
-          "round": {
-            "type": "integer"
-          },
-          "turns": {
-            "type": "integer"
-          },
-          "winner_guild_color": {
-            "type": "string"
-          },
-          "winner_guild_id": {
-            "type": "string"
-          },
-          "winner_guild_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "round",
-          "outcome",
-          "guild_scores",
-          "match_completed",
-          "turns"
-        ],
-        "type": "object",
         "additionalProperties": false
       },
       "GvGJoinRoomRequest": {
@@ -18593,6 +18480,37 @@
               "wins": {
                 "type": "object",
                 "description": "Counted wins keyed by team color (the actor's team_id). Colors without a win are omitted.",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "notice": {
+                "type": "string",
+                "description": "Latest committed round-result or payout notice as plain text, when recorded for the match."
+              }
+            },
+            "required": [
+              "room_name",
+              "target_wins",
+              "wins"
+            ]
+          },
+          "gvg": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Public match facts present only for a GvG run. The current round is the enclosing run's round.",
+            "properties": {
+              "room_name": {
+                "type": "string"
+              },
+              "target_wins": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "wins": {
+                "type": "object",
+                "description": "Counted wins keyed by guild color (the actor's team_id). Colors without a win are omitted.",
                 "additionalProperties": {
                   "type": "integer",
                   "minimum": 1

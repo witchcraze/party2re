@@ -4759,45 +4759,6 @@
             "if": {
               "properties": {
                 "action": {
-                  "const": "gvg_advance"
-                }
-              },
-              "required": [
-                "action"
-              ],
-              "type": "object"
-            },
-            "then": {
-              "properties": {
-                "params": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "expected_round": {
-                      "maximum": 10,
-                      "minimum": 1,
-                      "type": "integer"
-                    },
-                    "room_id": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "room_id",
-                    "expected_round"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "params"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "action": {
                   "const": "gvg_leave"
                 }
               },
@@ -11232,15 +11193,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "guild_scores": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
           "id": {
             "type": "string"
           },
@@ -11280,9 +11232,6 @@
           "updated_at": {
             "format": "date-time",
             "type": "string"
-          },
-          "winner_guild_id": {
-            "type": "string"
           }
         },
         "required": [
@@ -11297,7 +11246,6 @@
           "prize_pool",
           "status",
           "round",
-          "guild_scores",
           "created_at",
           "updated_at"
         ],
@@ -11413,67 +11361,6 @@
         },
         "required": [
           "rooms"
-        ],
-        "type": "object"
-      },
-      "GvGRoundResolution": {
-        "additionalProperties": false,
-        "properties": {
-          "battle_log": {
-            "items": {
-              "$ref": "#/components/schemas/BattleTurnLog"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "guild_scores": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "match_completed": {
-            "type": "boolean"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "overall_winner_guild_id": {
-            "type": "string"
-          },
-          "overall_winner_guild_name": {
-            "type": "string"
-          },
-          "prize_gp": {
-            "type": "integer"
-          },
-          "round": {
-            "type": "integer"
-          },
-          "turns": {
-            "type": "integer"
-          },
-          "winner_guild_color": {
-            "type": "string"
-          },
-          "winner_guild_id": {
-            "type": "string"
-          },
-          "winner_guild_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "round",
-          "outcome",
-          "guild_scores",
-          "match_completed",
-          "turns"
         ],
         "type": "object"
       },
@@ -15673,6 +15560,37 @@
                 "type": "integer"
               }
             },
+            "type": "object"
+          },
+          "gvg": {
+            "additionalProperties": false,
+            "description": "Public match facts present only for a GvG run. The current round is the enclosing run's round.",
+            "properties": {
+              "notice": {
+                "description": "Latest committed round-result or payout notice as plain text, when recorded for the match.",
+                "type": "string"
+              },
+              "room_name": {
+                "type": "string"
+              },
+              "target_wins": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "wins": {
+                "additionalProperties": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "description": "Counted wins keyed by guild color (the actor's team_id). Colors without a win are omitted.",
+                "type": "object"
+              }
+            },
+            "required": [
+              "room_name",
+              "target_wins",
+              "wins"
+            ],
             "type": "object"
           },
           "idle_at": {
@@ -21325,111 +21243,6 @@
         ]
       }
     },
-    "/characters/{id}/gvg/rooms/{room_id}/advance": {
-      "post": {
-        "description": "Resolve the explicitly requested round. Retry the same room and expected_round after an unknown outcome. Only the latest committed result can be replayed; older or future rounds conflict (409). A missing room remains 404. Exact replay includes completed matches and does not renew the room TTL.",
-        "operationId": "postCharactersIdGvgRoomsRoomIdAdvance",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "expected_round": {
-                    "maximum": 10,
-                    "minimum": 1,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "expected_round"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GvGRoundResolution"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Expected round conflicts with the latest committed/current round, or pending publication was recovered for a different requested round. Read the room and require a separate intentional advance."
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Advance GvGRound",
-        "tags": [
-          "Character"
-        ]
-      }
-    },
     "/characters/{id}/gvg/rooms/{room_id}/join": {
       "post": {
         "operationId": "postCharactersIdGvgRoomsRoomIdJoin",
@@ -21523,90 +21336,6 @@
           }
         ],
         "summary": "Join GvGRoom",
-        "tags": [
-          "Character"
-        ]
-      }
-    },
-    "/characters/{id}/gvg/rooms/{room_id}/start": {
-      "post": {
-        "operationId": "postCharactersIdGvgRoomsRoomIdStart",
-        "parameters": [
-          {
-            "description": "id parameter",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GvGRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Start GvGMatch",
         "tags": [
           "Character"
         ]

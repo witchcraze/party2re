@@ -44,7 +44,6 @@ func TestValkeyRoomRepository_SaveRoom(t *testing.T) {
 		PrizePool:         10, // 2 GP initial + 8 GP from joiners
 		Status:            gvg.StatusRecruiting,
 		Round:             1,
-		GuildScores:       map[string]int{"guild-1": 1, "guild-2": 0},
 		CreatedAt:         time.Date(2026, 9, 13, 12, 0, 0, 0, time.UTC),
 		UpdatedAt:         time.Date(2026, 9, 13, 12, 5, 0, 0, time.UTC),
 	}
@@ -268,7 +267,7 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 	r2InProgress := gvg.RoomDetail{
 		Room: gvg.GvGRoom{
 			ID:     "gvg-2",
-			Status: gvg.StatusInProgress, // should be filtered out
+			Status: gvg.StatusDisbanded, // should be filtered out
 		},
 		Members: []gvg.GvGMember{{CharacterID: "c2"}},
 	}
@@ -473,7 +472,6 @@ func TestValkeyRoomRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 		PrizePool:         2,
 		PasswordHash:      wantHash,
 		Status:            gvg.StatusRecruiting,
-		GuildScores:       map[string]int{},
 		CreatedAt:         now,
 		UpdatedAt:         now,
 	}

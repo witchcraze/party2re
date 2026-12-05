@@ -32,9 +32,6 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 			if err != nil {
 				return err
 			}
-			if detail, err = s.recoverPendingRoundTransition(ctx, roomID, detail); err != nil {
-				return err
-			}
 			if err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
 				return err
 			}

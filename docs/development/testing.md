@@ -99,7 +99,7 @@ For a focused deep run, pass standard Go test arguments directly to the script,
 including the package selector (omitting all arguments defaults to `./...`):
 
 ```sh
-./scripts/stress_test.sh -run 'TestGvGRewardConcurrentRetryIntegration|TestActionPublication_ConcurrentWagers' ./internal/gvg ./internal/casino
+./scripts/stress_test.sh -run 'TestRunPairedKaishiAppliesOnce|TestActionPublication_ConcurrentWagers' ./internal/gvg ./internal/casino
 ```
 
 Setup or test failure returns nonzero, preserving the Go test exit code. The

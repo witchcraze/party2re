@@ -1,7 +1,7 @@
 {
   "module": "gvg",
   "tier": 2,
-  "description": "Guild battle rooms. The Valkey round-0 lobby reconciles committed departures under the room lock before selecting a roster or leader; its first かいし hands the match to the run host room library, whose commands write guild GP and medals. SQL owns per-join exit claims and the batch engine's round rewards.",
+  "description": "Guild battle rooms. The Valkey round-0 lobby reconciles committed departures under the room lock before selecting a roster or leader; its first かいし hands the match to the run host room library, whose commands write guild GP and medals. SQL owns per-join lobby exit claims.",
   "package": "internal/gvg",
   "dependencies": [
     {
@@ -48,37 +48,6 @@
     }
   ],
   "transaction_boundaries": [
-    {
-      "method": "CommitRoundTransition",
-      "source_ref": "internal/database/gvg_transition_repository.go#GvGRepository.CommitRoundTransition",
-      "transaction_type": "RunInTx",
-      "lock_sequence": [
-        {
-          "table": "gvg_match_transitions",
-          "tier": 0,
-          "mode": "INSERT / SELECT ... FOR UPDATE",
-          "note": "Serialize room round identities and terminal settlement before reward writes."
-        },
-        {
-          "table": "characters",
-          "tier": 2,
-          "mode": "SELECT ... FOR UPDATE (ascending character ID)",
-          "note": "Apply qualifying battle kill counts."
-        },
-        {
-          "table": "guilds",
-          "tier": 7,
-          "mode": "SELECT ... FOR UPDATE (ascending guild ID)",
-          "note": "Lock each reward recipient before updating its spendable GP or awarding the winner's medal."
-        },
-        {
-          "table": "gvg_standings",
-          "tier": 8,
-          "mode": "SELECT ... FOR UPDATE",
-          "note": "Lock the match winner's medal row after the guild rows."
-        }
-      ]
-    },
     {
       "method": "applyExitSideEffects",
       "source_ref": "internal/gvg/leave.go#Service.applyExitSideEffects",

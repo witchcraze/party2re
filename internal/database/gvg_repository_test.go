@@ -105,64 +105,17 @@ func TestGvGRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	roundRoomID := id.New()
-	if _, err := gvgRepo.CommitRoundTransition(ctx, roundRoomID, 1, gvg.RoundTransition{
-		Detail: gvg.RoomDetail{Room: gvg.GvGRoom{ID: roundRoomID, Round: 2, Status: gvg.StatusInProgress}},
-		Result: gvg.RoundResolution{Round: 2, WinnerGuildID: guildA_ID},
-	}); err != nil {
-		t.Fatalf("commit round win: %v", err)
+	// A round win pays 3 GP and no medal.
+	if err := gvgRepo.AwardGuilds(ctx, map[string]int{guildA_ID: gvg.RoundWinGP}, ""); err != nil {
+		t.Fatalf("award round win: %v", err)
 	}
 	assertRewards(guildA_ID, 3, 4, 0)
 
-	final := gvg.RoundTransition{
-		Detail: gvg.RoomDetail{Room: gvg.GvGRoom{ID: roundRoomID, Round: 2, Status: gvg.StatusCompleted}},
-		Result: gvg.RoundResolution{Round: 2, WinnerGuildID: guildA_ID, MatchCompleted: true},
-		Settlement: &gvg.MatchSettlement{
-			WinnerGuildID: guildA_ID,
-			WinnerPrizeGP: 3,
-			ParticipantGP: map[string]int{guildA_ID: 4, guildB_ID: 4},
-		},
-	}
-	if _, err := gvgRepo.CommitRoundTransition(ctx, roundRoomID, 2, final); err != nil {
-		t.Fatalf("commit final round: %v", err)
+	// The deciding round pays the pool and 4 GP per side; the fifth bronze promotes to silver.
+	// A guild that no longer exists is skipped.
+	if err := gvgRepo.AwardGuilds(ctx, map[string]int{guildA_ID: 3 + 4, guildB_ID: 4, id.New(): 4}, guildA_ID); err != nil {
+		t.Fatalf("award match: %v", err)
 	}
 	assertRewards(guildA_ID, 10, 0, 1)
 	assertRewards(guildB_ID, 4, 0, 0)
-
-	drawRoomID := id.New()
-	if _, err := gvgRepo.CommitRoundTransition(ctx, drawRoomID, gvg.MaxRounds, gvg.RoundTransition{
-		Detail: gvg.RoomDetail{Room: gvg.GvGRoom{ID: drawRoomID, Round: gvg.MaxRounds, Status: gvg.StatusCompleted}},
-		Result: gvg.RoundResolution{Round: gvg.MaxRounds, MatchCompleted: true},
-	}); err != nil {
-		t.Fatalf("commit draw: %v", err)
-	}
-	assertRewards(guildA_ID, 10, 0, 1)
-	assertRewards(guildB_ID, 4, 0, 0)
-
-	// Verify GvG per-round kill_p increments and idempotent retry safety
-	killRoomID := id.New()
-	killTransition := gvg.RoundTransition{
-		Detail:     gvg.RoomDetail{Room: gvg.GvGRoom{ID: killRoomID, Round: 2, Status: gvg.StatusInProgress}},
-		Result:     gvg.RoundResolution{Round: 2, WinnerGuildID: guildA_ID},
-		KillCounts: map[string]int{charB.ID: 1, charA.ID: 2},
-	}
-	if _, err := gvgRepo.CommitRoundTransition(ctx, killRoomID, 1, killTransition); err != nil {
-		t.Fatalf("commit round with kill counts: %v", err)
-	}
-	// Idempotent retry on the same round must not double-increment pvp_wins.
-	if _, err := gvgRepo.CommitRoundTransition(ctx, killRoomID, 1, killTransition); err != nil {
-		t.Fatalf("retry round with kill counts: %v", err)
-	}
-	charRepo, err := database.NewCharacterRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gotA, err := charRepo.FindByID(ctx, charA.ID)
-	if err != nil || gotA.PvPWins != 2 {
-		t.Fatalf("charA PvPWins = %d (want 2), err=%v", gotA.PvPWins, err)
-	}
-	gotB, err := charRepo.FindByID(ctx, charB.ID)
-	if err != nil || gotB.PvPWins != 1 {
-		t.Fatalf("charB PvPWins = %d (want 1), err=%v", gotB.PvPWins, err)
-	}
 }

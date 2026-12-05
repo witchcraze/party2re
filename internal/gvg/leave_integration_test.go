@@ -2,18 +2,14 @@ package gvg_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"os"
-	"reflect"
 	"sync/atomic"
 	"testing"
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/battle"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -29,219 +25,6 @@ type testDetRNG struct{ gen random.Generator }
 
 func (r testDetRNG) Intn(max int) (int, error) { return r.gen.Intn(max), nil }
 func (r testDetRNG) Float64() float64          { return r.gen.Float64() }
-
-func TestGvG_LeaveRoom_SideEffectsAndRetryIdempotency_Integration(t *testing.T) {
-	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
-		t.Skip("PARTY2_DB_DSN and PARTY2_VALKEY_ADDR are required")
-	}
-	ctx := context.Background()
-	db := database.OpenTestDB(t)
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{os.Getenv("PARTY2_VALKEY_ADDR")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
-
-	baseRooms, err := gvg.NewValkeyRoomRepository(client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	roomRepo := &failingDeleteCharRoomRepo{RoomRepository: baseRooms, err: errors.New("valkey delete failure")}
-	gvgRepo, err := database.NewGvGRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	guildRepo, err := database.NewGuildRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	charRepo, err := database.NewCharacterRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	invRepo, err := database.NewInventoryRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	equipRepo, err := database.NewEquipmentRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tavernRepo, err := database.NewTavernRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	txProv := database.NewTransactionProvider(db)
-	econSvc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
-	if err != nil {
-		t.Fatal(err)
-	}
-	battleSvc := battle.NewService(
-		battle.WithCharacterRepository(charRepo),
-		battle.WithInventoryRepository(invRepo),
-		battle.WithEquipmentRepository(equipRepo),
-		battle.WithTransactionRunner(econSvc),
-		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(testDetRNG{gen: random.NewDeterministic(1)}),
-	)
-	tavernCatalog, err := tavern.LoadDefaultCatalog()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	g1, c1, err := database.CreateTestGuildWithLeader(ctx, db, fmt.Sprintf("GvGExit1_%s", id.New()[:8]), 500)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g2, c2, err := database.CreateTestGuildWithLeader(ctx, db, fmt.Sprintf("GvGExit2_%s", id.New()[:8]), 500)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE guilds SET color = '#FF3333' WHERE id = ?", g1.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE guilds SET color = '#33CCFF' WHERE id = ?", g2.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	// c1 equips item-105 (幸せのくつ) and has fullness + delivery reservation.
-	shoes, err := coreitem.NewInstance("item-105", 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := database.CreateTestInventoryWithItems(ctx, db, c1.ID, []coreitem.Instance{shoes}); err != nil {
-		t.Fatal(err)
-	}
-	if err := equipRepo.Save(ctx, coreequipment.Equipment{CharacterID: c1.ID, Slots: map[coreitem.Slot]string{coreitem.SlotAccessory: shoes.ID}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tavernSvc.OrderMeal(ctx, c1.ID, "tavern_water"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tavernSvc.ReserveDelivery(ctx, c1.ID, "tavern_water"); err != nil {
-		t.Fatal(err)
-	}
-	c1AfterOrder, err := charRepo.FindByID(ctx, c1.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// c2 equips item-193 (ドクロのお守り) which gets consumed in round 1.
-	amulet, err := coreitem.NewInstance("item-193", 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := database.CreateTestInventoryWithItems(ctx, db, c2.ID, []coreitem.Instance{amulet}); err != nil {
-		t.Fatal(err)
-	}
-	if err := equipRepo.Save(ctx, coreequipment.Equipment{CharacterID: c2.ID, Slots: map[coreitem.Slot]string{coreitem.SlotAccessory: amulet.ID}}); err != nil {
-		t.Fatal(err)
-	}
-
-	engine := &scriptedMPBattleEngine{
-		results: []corebattle.PartyBattleResult{
-			{
-				Outcome:       corebattle.OutcomeWin,
-				RemainingHP:   map[string]int{c1.ID: 20, c2.ID: 0},
-				RemainingMP:   map[string]int{c1.ID: 4, c2.ID: 0},
-				ConsumedItems: map[string][]corebattle.ConsumedItem{c2.ID: {{ID: "item-193", Quantity: 1}}},
-			},
-		},
-	}
-
-	svc, err := gvg.NewService(
-		roomRepo, gvgRepo, guildRepo, charRepo, engine,
-		gvg.WithParticipantBuilder(battleSvc),
-		gvg.WithPostBattleSettler(battleSvc),
-		gvg.WithTransactionProvider(txProv),
-		gvg.WithExitClaimRepository(gvgRepo),
-		gvg.WithPostExitHook(func(ctx context.Context, characterID string) (*gvg.DeliveryOutcome, error) {
-			if err := tavernSvc.ResetFullness(ctx, characterID); err != nil {
-				return nil, err
-			}
-			res, err := tavernSvc.ClaimDelivery(ctx, characterID)
-			if errors.Is(err, tavern.ErrNoActiveDelivery) {
-				return nil, nil
-			}
-			return &gvg.DeliveryOutcome{ItemName: res.Item.Name, Paid: true}, err
-		}),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	detail, err := svc.CreateRoom(ctx, c1.ID, gvg.CreateRoomRequest{Name: "ExitIntegration", MaxMembers: 2, TargetWins: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := baseRooms.DeleteRoom(context.Background(), detail.Room.ID); err != nil {
-			t.Errorf("cleanup DeleteRoom %s: %v", detail.Room.ID, err)
-		}
-	})
-	if _, err := svc.JoinRoom(ctx, c2.ID, detail.Room.ID, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.StartMatch(ctx, c1.ID, detail.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID, 1); err != nil {
-		t.Fatal(err)
-	}
-
-	// Simulate transient Valkey failure on c1 LeaveRoom, then retry -> must not duplicate fatigue, EXP, or delivery charge.
-	roomRepo.failDeleteCharRoom.Store(true)
-	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); err == nil {
-		t.Fatal("expected Valkey DeleteCharacterRoom failure")
-	}
-	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); err != nil {
-		t.Fatalf("c1 LeaveRoom retry failed: %v", err)
-	}
-
-	updatedC1, err := charRepo.FindByID(ctx, c1.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// HP: 20 + 40 (amore water delivery) = 60 (clamped to MaxHP), Tired: 4 (1*3+1), EXP: +20 (item-105), Money: -20 (amore water).
-	wantHP := min(updatedC1.Stats.MaxHP, 20+40)
-	if updatedC1.Stats.HP != wantHP || updatedC1.Stats.MP != 4 || updatedC1.Tired != 4 || updatedC1.Experience != c1AfterOrder.Experience+20 || updatedC1.Money != c1AfterOrder.Money-20 {
-		t.Fatalf("c1 state after exit = %+v (before money=%d exp=%d, want HP=%d MP=4 Tired=4)", updatedC1, c1AfterOrder.Money, c1AfterOrder.Experience, wantHP)
-	}
-	tStatus, err := tavernSvc.GetStatus(ctx, c1.ID)
-	if err != nil || tStatus.IsFull {
-		t.Fatalf("c1 fullness should be reset: %+v err=%v", tStatus, err)
-	}
-
-	// c2 leaves -> consumed item-193 must be unequipped and removed from inventory, HP stays 0, Tired = 4.
-	if _, err := svc.LeaveRoom(ctx, c2.ID, detail.Room.ID); err != nil {
-		t.Fatalf("c2 LeaveRoom failed: %v", err)
-	}
-	updatedC2, err := charRepo.FindByID(ctx, c2.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if updatedC2.Stats.HP != 0 || updatedC2.Stats.MP != 0 || updatedC2.Tired != 4 {
-		t.Fatalf("c2 state after exit = %+v, want HP=0 MP=0 Tired=4", updatedC2)
-	}
-	c2Inv, err := invRepo.FindByCharacterID(ctx, c2.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(c2Inv.Items) != 0 {
-		t.Fatalf("expected consumed item-193 cleared from inventory, got %+v", c2Inv.Items)
-	}
-	c2Equip, err := equipRepo.FindByCharacterID(ctx, c2.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, equipped := c2Equip.Equipped(coreitem.SlotAccessory); equipped {
-		t.Fatalf("expected consumed accessory unequipped, got %+v", c2Equip.Slots)
-	}
-}
 
 func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
@@ -338,17 +121,8 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	engine := &scriptedMPBattleEngine{
-		results: []corebattle.PartyBattleResult{
-			{
-				Outcome:     corebattle.OutcomeWin,
-				RemainingHP: map[string]int{c1.ID: 20, c2.ID: 0},
-				RemainingMP: map[string]int{c1.ID: 4, c2.ID: 0},
-			},
-		},
-	}
 	svc, err := gvg.NewService(
-		roomRepo, gvgRepo, guildRepo, charRepo, engine,
+		roomRepo, gvgRepo, guildRepo, charRepo,
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
@@ -393,7 +167,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 		t.Fatalf("after 1st pre-start exit Tired = %d, want 1", afterFirstExit.Tired)
 	}
 
-	// Reserve a new meal/delivery, rejoin same room, fight round 1, then leave with transient Valkey failure + retry.
+	// Reserve a new meal/delivery, rejoin the same room, then leave with a transient Valkey failure and a retry.
 	if _, err := tavernSvc.OrderMeal(ctx, c1.ID, "tavern_water"); err != nil {
 		t.Fatal(err)
 	}
@@ -408,12 +182,6 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	if _, err := svc.JoinRoom(ctx, c1.ID, detail.Room.ID, ""); err != nil {
 		t.Fatalf("c1 rejoin failed: %v", err)
 	}
-	if _, err := svc.StartMatch(ctx, c2.ID, detail.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.AdvanceRound(ctx, c2.ID, detail.Room.ID, 1); err != nil {
-		t.Fatal(err)
-	}
 
 	roomRepo.failDeleteCharRoom.Store(true)
 	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); err == nil {
@@ -427,11 +195,11 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// HP: 20 + 40 (delivery), MP: 4, Tired: 1 (first exit) + 4 (round 1 exit), EXP: +20 (item-105), Money: -20 (2nd delivery, not doubled).
-	wantHP := min(afterSecondExit.Stats.MaxHP, 20+40)
-	if afterSecondExit.Stats.HP != wantHP || afterSecondExit.Stats.MP != 4 || afterSecondExit.Tired != 5 ||
-		afterSecondExit.Experience != c1BeforeRejoinExit.Experience+20 || afterSecondExit.Money != c1BeforeRejoinExit.Money-20 {
-		t.Fatalf("c1 state after rejoin exit = %+v (before money=%d exp=%d, want HP=%d MP=4 Tired=5)", afterSecondExit, c1BeforeRejoinExit.Money, c1BeforeRejoinExit.Experience, wantHP)
+	// HP: join HP + 40 (delivery), Tired: 1 per round-0 exit, no round-0 exit bonus, Money: -20 (2nd delivery, not doubled).
+	wantHP := min(afterSecondExit.Stats.MaxHP, c1BeforeRejoinExit.Stats.HP+40)
+	if afterSecondExit.Stats.HP != wantHP || afterSecondExit.Stats.MP != c1BeforeRejoinExit.Stats.MP || afterSecondExit.Tired != 2 ||
+		afterSecondExit.Experience != c1BeforeRejoinExit.Experience || afterSecondExit.Money != c1BeforeRejoinExit.Money-20 {
+		t.Fatalf("c1 state after rejoin exit = %+v (before %+v, want HP=%d Tired=2)", afterSecondExit, c1BeforeRejoinExit, wantHP)
 	}
 	tStatus, err := tavernSvc.GetStatus(ctx, c1.ID)
 	if err != nil || tStatus.IsFull {
@@ -559,19 +327,9 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		t.Fatal(err)
 	}
 
-	engine := &scriptedMPBattleEngine{
-		results: []corebattle.PartyBattleResult{
-			{
-				Outcome:     corebattle.OutcomeWin,
-				RemainingHP: map[string]int{c1.ID: 25, c2.ID: 15},
-				RemainingMP: map[string]int{c1.ID: 6, c2.ID: 3},
-			},
-			{RemainingHP: map[string]int{c2.ID: 20, c4.ID: 0}},
-		},
-	}
 	claimRepo := &faultExitClaimRepo{ExitClaimRepository: gvgRepo}
 	svc, err := gvg.NewService(
-		roomRepo, gvgRepo, guildRepo, charRepo, engine,
+		roomRepo, gvgRepo, guildRepo, charRepo,
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
@@ -635,23 +393,15 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	if _, err := svc.JoinRoom(ctx, c4.ID, room1.Room.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.StartMatch(ctx, c1.ID, room1.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.AdvanceRound(ctx, c1.ID, room1.Room.ID, 1); err != nil {
-		t.Fatal(err)
-	}
 
 	// 2. Leader c1 leaves; SaveRoom fails after SQL side-effects commit.
 	roomRepo.failSave.Store(true)
 	if _, err := svc.LeaveRoom(ctx, c1.ID, room1.Room.ID); !errors.Is(err, roomRepo.saveErr) {
 		t.Fatalf("c1 LeaveRoom expected SaveRoom failure, got %v", err)
 	}
-	if _, err := svc.AdvanceRound(ctx, c1.ID, room1.Room.ID, 2); !errors.Is(err, roomRepo.saveErr) {
-		t.Fatalf("AdvanceRound expected departure publication failure, got %v", err)
-	}
-	if calls := engine.calls.Load(); calls != 1 {
-		t.Fatalf("battle ran before departure was published: got %d calls, want 1", calls)
+	// The next room mutation recovers the departure before its own checks.
+	if _, err := svc.KickMember(ctx, room1.Room.ID, c2.ID, "missing"); !errors.Is(err, roomRepo.saveErr) {
+		t.Fatalf("KickMember expected departure publication failure, got %v", err)
 	}
 	roomRepo.failSave.Store(false)
 
@@ -668,53 +418,37 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 
 	claimReadErr := errors.New("exit claim lookup failed")
 	claimRepo.findErr = claimReadErr
-	if _, err := svc.AdvanceRound(ctx, c1.ID, room1.Room.ID, 2); !errors.Is(err, claimReadErr) {
-		t.Fatalf("AdvanceRound expected exit claim lookup failure, got %v", err)
+	if _, err := svc.KickMember(ctx, room1.Room.ID, c2.ID, "missing"); !errors.Is(err, claimReadErr) {
+		t.Fatalf("KickMember expected exit claim lookup failure, got %v", err)
 	}
 	claimRepo.findErr = nil
-	transition, found, err := gvgRepo.FindRoundTransition(ctx, room1.Room.ID)
-	if err != nil || !found || transition.ResolvedRound != 1 || engine.calls.Load() != 1 {
-		t.Fatalf("failed recovery advanced the round: round=%d found=%v calls=%d err=%v", transition.ResolvedRound, found, engine.calls.Load(), err)
+	if stale, err := svc.GetRoom(ctx, room1.Room.ID); err != nil || len(stale.Members) != 3 || stale.Room.LeaderCharacterID != c1.ID {
+		t.Fatalf("failed recovery changed the roster: %+v err=%v", stale, err)
 	}
 
-	// The departure is still unpublished. Old and new leader requests race to recover it.
+	// The departure is still unpublished. Old and new leader mutations race to recover it.
 	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, _ int) error {
 		if worker%2 == 0 {
-			if _, err := svc.AdvanceRound(ctx, c1.ID, room1.Room.ID, 2); !errors.Is(err, gvg.ErrNotRoomLeader) {
-				return fmt.Errorf("old leader advance: %v, want ErrNotRoomLeader", err)
+			if _, err := svc.KickMember(ctx, room1.Room.ID, c1.ID, c4.ID); !errors.Is(err, gvg.ErrNotRoomLeader) {
+				return fmt.Errorf("old leader kick: %v, want ErrNotRoomLeader", err)
 			}
 			return nil
 		}
-		result, err := svc.AdvanceRound(ctx, c2.ID, room1.Room.ID, 2)
-		if err != nil || result.Round != 3 {
-			return fmt.Errorf("new leader advance: resulting round=%d, err=%v", result.Round, err)
+		if _, err := svc.KickMember(ctx, room1.Room.ID, c2.ID, "missing"); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+			return fmt.Errorf("new leader kick: %v, want ErrCharacterNotInRoom", err)
 		}
 		return nil
 	})
-	if stress.Successes != stress.TotalOps || len(engine.requests) != 2 {
-		t.Fatalf("departure recovery stress: %+v, battle calls=%d", stress, len(engine.requests))
-	}
-	secondBattle := engine.requests[1]
-	if len(secondBattle.Allies) != 1 || secondBattle.Allies[0].ID != c2.ID || len(secondBattle.Enemies) != 1 || secondBattle.Enemies[0].ID != c4.ID {
-		t.Fatalf("round 2 selected a stale roster: %+v", secondBattle)
-	}
-	transition, found, err = gvgRepo.FindRoundTransition(ctx, room1.Room.ID)
-	if err != nil || !found || transition.ResolvedRound != 2 || len(transition.Detail.Members) != 2 ||
-		transition.Detail.Members[0].CharacterID != c2.ID || transition.Detail.Members[1].CharacterID != c4.ID {
-		t.Fatalf("round 2 SQL roster: %+v found=%v err=%v", transition, found, err)
-	}
-	for guildID, want := range map[string]int64{g1.ID: 0, g2.ID: gvg.RoundWinGP, g4.ID: 0} {
-		g, _, err := guildRepo.GetGuild(ctx, guildID)
-		if err != nil || g.Points != want {
-			t.Fatalf("guild %s: GP=%d want=%d err=%v", guildID, g.Points, want, err)
-		}
+	if stress.Successes != stress.TotalOps {
+		t.Fatalf("departure recovery stress: %+v", stress)
 	}
 
 	afterSave, err := svc.GetRoom(ctx, room1.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(afterSave.Members) != 2 || !afterSave.Members[0].IsLeader || afterSave.Room.LeaderCharacterID != c2.ID {
+	if len(afterSave.Members) != 2 || afterSave.Members[0].CharacterID != c2.ID || afterSave.Members[1].CharacterID != c4.ID ||
+		!afterSave.Members[0].IsLeader || afterSave.Room.LeaderCharacterID != c2.ID {
 		t.Fatalf("room1 leader transfer / removal mismatch: %+v", afterSave)
 	}
 
@@ -725,8 +459,8 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updatedC1.Tired != 7 || updatedC1.Stats.MP != 6 {
-		t.Fatalf("c1 after round 2: fatigue=%d MP=%d, want 7 and 6 from a single exit", updatedC1.Tired, updatedC1.Stats.MP)
+	if updatedC1.Tired != 1 {
+		t.Fatalf("c1 after recovery: fatigue=%d, want 1 from a single exit", updatedC1.Tired)
 	}
 
 	// c1 joins room2; a stale LeaveRoom or DeleteCharacterRoom for room1 must not delete room2's mapping.
@@ -776,8 +510,8 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updatedC2.Tired != 10 {
-		t.Fatalf("c2 Tired = %d, want 10 (round 3 exit applied once)", updatedC2.Tired)
+	if updatedC2.Tired != 1 {
+		t.Fatalf("c2 Tired = %d, want 1 (round-0 exit applied once)", updatedC2.Tired)
 	}
 	if _, err := svc.JoinRoom(ctx, c2.ID, room2.Room.ID, ""); err != nil {
 		t.Fatalf("c2 JoinRoom(room2) failed: %v", err)
@@ -954,6 +688,10 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 10 WHERE id = ?", c2.ID); err != nil {
 		t.Fatal(err)
 	}
+	c2Before, err := charRepo.FindByID(ctx, c2.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	c2StatusBefore, err := tavernRepo.GetCharacterStatus(ctx, c2.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -964,23 +702,8 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	engine := &scriptedMPBattleEngine{
-		results: []corebattle.PartyBattleResult{
-			{
-				Outcome:     corebattle.OutcomeWin,
-				RemainingHP: map[string]int{c1.ID: 20, c2.ID: 0, c3.ID: 0},
-				RemainingMP: map[string]int{c1.ID: 4, c2.ID: 5, c3.ID: 6},
-			},
-			{
-				Outcome:     corebattle.OutcomeWin,
-				RemainingHP: map[string]int{c1.ID: 15, c2.ID: 0},
-				RemainingMP: map[string]int{c1.ID: 3, c2.ID: 5},
-			},
-		},
-	}
-
 	svc, err := gvg.NewService(
-		roomRepo, gvgRepo, guildRepo, charRepo, engine,
+		roomRepo, gvgRepo, guildRepo, charRepo,
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
@@ -1017,9 +740,6 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 				t.Error(err)
 			}
 		}
-		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM gvg_match_transitions WHERE room_id = ?", detail.Room.ID); err != nil {
-			t.Error(err)
-		}
 		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM gvg_exit_claims WHERE room_id = ?", detail.Room.ID); err != nil {
 			t.Error(err)
 		}
@@ -1028,12 +748,6 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := svc.JoinRoom(ctx, c3.ID, detail.Room.ID, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.StartMatch(ctx, c1.ID, detail.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID, 1); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1064,16 +778,16 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		t.Fatalf("expected 0 exit claims after rollback, got %d", claimCount)
 	}
 
-	// The retry commits delivery but leaves the roster stale. An advance must recover it
-	// before proceeding, and a failing reverse-mapping write still aborts the advance.
+	// The retry commits delivery but leaves the roster stale. The next room mutation must
+	// recover it before its own checks, and a failing reverse-mapping write still aborts it.
 	roomRepo.failSave.Store(true)
 	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); !errors.Is(err, roomRepo.saveErr) {
 		t.Fatalf("c1 LeaveRoom expected roster publication failure, got %v", err)
 	}
 	roomRepo.failSave.Store(false)
 	roomRepo.failDeleteChar.Store(true)
-	if _, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID, 1); !errors.Is(err, roomRepo.deleteCharRoomErr) {
-		t.Fatalf("AdvanceRound expected reverse-mapping failure, got %v", err)
+	if _, err := svc.KickMember(ctx, detail.Room.ID, c2.ID, "missing"); !errors.Is(err, roomRepo.deleteCharRoomErr) {
+		t.Fatalf("KickMember expected reverse-mapping failure, got %v", err)
 	}
 	roomRepo.failDeleteChar.Store(false)
 	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); err != nil {
@@ -1083,9 +797,9 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantC1HP := 20 + 40
-	if c1AfterRetry.Money != c1Before.Money-20 || c1AfterRetry.Stats.HP != wantC1HP || c1AfterRetry.Stats.MP != 4 || c1AfterRetry.Tired != 4 {
-		t.Fatalf("c1 state after retry = %+v (want Money=%d HP=%d MP=4 Tired=4)", c1AfterRetry, c1Before.Money-20, wantC1HP)
+	wantC1HP := min(c1Before.Stats.MaxHP, c1Before.Stats.HP+40)
+	if c1AfterRetry.Money != c1Before.Money-20 || c1AfterRetry.Stats.HP != wantC1HP || c1AfterRetry.Stats.MP != c1Before.Stats.MP || c1AfterRetry.Tired != c1Before.Tired+1 {
+		t.Fatalf("c1 state after retry = %+v (want Money=%d HP=%d, one round-0 exit)", c1AfterRetry, c1Before.Money-20, wantC1HP)
 	}
 	c1StatusAfterRetry, err := tavernRepo.GetCharacterStatus(ctx, c1.ID)
 	if err != nil {
@@ -1118,7 +832,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c2After.Money != 1000 || c2After.Stats.HP != 0 || c2After.Stats.MP != 5 || c2After.Tired != 4 {
+	if c2After.Money != 1000 || c2After.Stats.HP != c2Before.Stats.HP || c2After.Stats.MP != c2Before.Stats.MP || c2After.Tired != c2Before.Tired+1 {
 		t.Fatalf("c2 state after unaffordable retry = %+v", c2After)
 	}
 	c2StatusAfter, err := tavernRepo.GetCharacterStatus(ctx, c2.ID)
@@ -1149,13 +863,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		t.Fatalf("expected c3 fullness reset: %+v", c3StatusAfter)
 	}
 
-	// 4. Unconscious 0 HP survivor cannot re-enter until recovered; once healed, rejoin and departure settles standing order again.
-	if _, err := svc.CreateRoom(ctx, c2.ID, gvg.CreateRoomRequest{Name: "AtomicRejoin", MaxMembers: 2, TargetWins: 1}); !errors.Is(err, gvg.ErrCharacterUnconscious) {
-		t.Fatalf("expected ErrCharacterUnconscious for 0 HP survivor c2, got %v", err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET hp = 100 WHERE id = ?", c2.ID); err != nil {
-		t.Fatal(err)
-	}
+	// 4. A departure from another room settles the standing order again.
 	room2, err := svc.CreateRoom(ctx, c2.ID, gvg.CreateRoomRequest{Name: "AtomicRejoin", MaxMembers: 2, TargetWins: 1})
 	if err != nil {
 		t.Fatal(err)
@@ -1170,20 +878,11 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 				t.Error(err)
 			}
 		}
-		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM gvg_match_transitions WHERE room_id = ?", room2.Room.ID); err != nil {
-			t.Error(err)
-		}
 		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM gvg_exit_claims WHERE room_id = ?", room2.Room.ID); err != nil {
 			t.Error(err)
 		}
 	})
 	if _, err := svc.JoinRoom(ctx, c1.ID, room2.Room.ID, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.StartMatch(ctx, c2.ID, room2.Room.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.AdvanceRound(ctx, c2.ID, room2.Room.ID, 1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.LeaveRoom(ctx, c1.ID, room2.Room.ID); err != nil {
@@ -1195,476 +894,5 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	}
 	if c1AfterSecond.Money != c1Before.Money-40 {
 		t.Fatalf("expected standing order to settle once per room departure: Money=%d want=%d", c1AfterSecond.Money, c1Before.Money-40)
-	}
-}
-
-func TestGvG_LeaveRoom_RecoverCommittedRoundBeforeDeparture_Integration(t *testing.T) {
-	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
-		t.Skip("PARTY2_DB_DSN and PARTY2_VALKEY_ADDR are required")
-	}
-
-	type scenario struct {
-		name              string
-		targetWins        int
-		departLeader      bool
-		retryFailedSave   bool
-		round1RemainingHP map[string]int
-		round1RemainingMP map[string]int
-		round1Consumed    map[string][]corebattle.ConsumedItem
-		wantDepartedHP    int
-		wantDepartedMP    int
-		wantDepartedTired int
-		wantDepartedEXP   int64
-	}
-
-	type runOutcome struct {
-		room             gvg.RoomDetail
-		departedChar     corecharacter.Character
-		departedInvCount int
-		departedEquipped bool
-		departedClaimed  bool
-		departedDone     bool
-		departedMapped   bool
-		remainingMapped  string
-		replayResult     gvg.RoundResolution
-		winnerStanding   gvg.GvGStanding
-		loserStanding    gvg.GvGStanding
-		winnerGuildGP    int64
-		loserGuildGP     int64
-		tavernMeals      int
-		tavernSpent      int64
-		tavernIsFull     bool
-	}
-
-	runScenario := func(t *testing.T, sc scenario, injectPublishFailure bool) runOutcome {
-		t.Helper()
-		ctx := context.Background()
-		db := database.OpenTestDB(t)
-		client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{os.Getenv("PARTY2_VALKEY_ADDR")}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(client.Close)
-
-		baseRooms, err := gvg.NewValkeyRoomRepository(client)
-		if err != nil {
-			t.Fatal(err)
-		}
-		roomRepo := &faultIntegrationRoomRepo{
-			RoomRepository: baseRooms,
-			saveErr:        errors.New("valkey save failure"),
-		}
-		gvgRepo, err := database.NewGvGRepository(db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		guildRepo, err := database.NewGuildRepository(db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		charRepo, err := database.NewCharacterRepository(db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		invRepo, err := database.NewInventoryRepository(db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		equipRepo, err := database.NewEquipmentRepository(db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tavernRepo, err := database.NewTavernRepository(db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		txProv := database.NewTransactionProvider(db)
-		econSvc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
-		if err != nil {
-			t.Fatal(err)
-		}
-		battleSvc := battle.NewService(
-			battle.WithCharacterRepository(charRepo),
-			battle.WithInventoryRepository(invRepo),
-			battle.WithEquipmentRepository(equipRepo),
-			battle.WithTransactionRunner(econSvc),
-			battle.WithTransactionProvider(txProv),
-			battle.WithRandomSource(testDetRNG{gen: random.NewDeterministic(1)}),
-		)
-		tavernCatalog, err := tavern.LoadDefaultCatalog()
-		if err != nil {
-			t.Fatal(err)
-		}
-		tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		g1, c1, err := database.CreateTestGuildWithLeader(ctx, db, fmt.Sprintf("GvGCR1_%s", id.New()[:8]), 500)
-		if err != nil {
-			t.Fatal(err)
-		}
-		g2, c2, err := database.CreateTestGuildWithLeader(ctx, db, fmt.Sprintf("GvGCR2_%s", id.New()[:8]), 500)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			cleanupCtx := context.Background()
-			for _, gid := range []string{g1.ID, g2.ID} {
-				if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", gid); err != nil {
-					t.Errorf("cleanup DELETE guilds %s: %v", gid, err)
-				}
-			}
-			for _, ch := range []struct{ id, playerID string }{{c1.ID, c1.PlayerID}, {c2.ID, c2.PlayerID}} {
-				if err := charRepo.Delete(cleanupCtx, ch.id); err != nil {
-					t.Errorf("cleanup delete character %s: %v", ch.id, err)
-				}
-				if _, err := db.ExecContext(cleanupCtx, "DELETE FROM players WHERE id = ?", ch.playerID); err != nil {
-					t.Errorf("cleanup DELETE players %s: %v", ch.playerID, err)
-				}
-			}
-		})
-		if _, err := db.ExecContext(ctx, "UPDATE guilds SET color = '#FF3333' WHERE id = ?", g1.ID); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := db.ExecContext(ctx, "UPDATE guilds SET color = '#33CCFF' WHERE id = ?", g2.ID); err != nil {
-			t.Fatal(err)
-		}
-		// Start both members below MaxHP and with distinct MP so round boundary changes are observable.
-		if _, err := db.ExecContext(ctx, "UPDATE characters SET max_hp = 100, hp = 80, max_mp = 40, mp = 30, experience = 0 WHERE id IN (?, ?)", c1.ID, c2.ID); err != nil {
-			t.Fatal(err)
-		}
-
-		departID, stayID := c2.ID, c1.ID
-		if sc.departLeader {
-			departID, stayID = c1.ID, c2.ID
-		}
-
-		// Departing member equips item-193 (consumed in round 1) and reserves a tavern meal/delivery.
-		amulet, err := coreitem.NewInstance("item-193", 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := database.CreateTestInventoryWithItems(ctx, db, departID, []coreitem.Instance{amulet}); err != nil {
-			t.Fatal(err)
-		}
-		if err := equipRepo.Save(ctx, coreequipment.Equipment{CharacterID: departID, Slots: map[coreitem.Slot]string{coreitem.SlotAccessory: amulet.ID}}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tavernSvc.OrderMeal(ctx, departID, "tavern_water"); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tavernSvc.ReserveDelivery(ctx, departID, "tavern_water"); err != nil {
-			t.Fatal(err)
-		}
-
-		remHP := map[string]int{c1.ID: sc.round1RemainingHP["c1"], c2.ID: sc.round1RemainingHP["c2"]}
-		remMP := map[string]int{c1.ID: sc.round1RemainingMP["c1"], c2.ID: sc.round1RemainingMP["c2"]}
-		consumed := make(map[string][]corebattle.ConsumedItem)
-		if items, ok := sc.round1Consumed["c1"]; ok {
-			consumed[c1.ID] = items
-		}
-		if items, ok := sc.round1Consumed["c2"]; ok {
-			consumed[c2.ID] = items
-		}
-		engine := &scriptedMPBattleEngine{
-			results: []corebattle.PartyBattleResult{
-				{
-					Outcome:       corebattle.OutcomeWin,
-					RemainingHP:   remHP,
-					RemainingMP:   remMP,
-					ConsumedItems: consumed,
-				},
-			},
-		}
-
-		svc, err := gvg.NewService(
-			roomRepo, gvgRepo, guildRepo, charRepo, engine,
-			gvg.WithParticipantBuilder(battleSvc),
-			gvg.WithPostBattleSettler(battleSvc),
-			gvg.WithTransactionProvider(txProv),
-			gvg.WithExitClaimRepository(gvgRepo),
-			gvg.WithPostExitHook(func(ctx context.Context, characterID string) (*gvg.DeliveryOutcome, error) {
-				if err := tavernSvc.ResetFullness(ctx, characterID); err != nil {
-					return nil, err
-				}
-				res, err := tavernSvc.ClaimDelivery(ctx, characterID)
-				if errors.Is(err, tavern.ErrNoActiveDelivery) {
-					return nil, nil
-				}
-				return &gvg.DeliveryOutcome{ItemName: res.Item.Name, Paid: true}, err
-			}),
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		detail, err := svc.CreateRoom(ctx, c1.ID, gvg.CreateRoomRequest{
-			Name:       "RoundRecovery_" + sc.name,
-			MaxMembers: 2,
-			TargetWins: sc.targetWins,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			cleanupCtx := context.Background()
-			if err := baseRooms.DeleteRoom(cleanupCtx, detail.Room.ID); err != nil {
-				t.Errorf("cleanup DeleteRoom %s: %v", detail.Room.ID, err)
-			}
-			for _, cid := range []string{c1.ID, c2.ID} {
-				if err := baseRooms.DeleteCharacterRoom(cleanupCtx, cid, detail.Room.ID); err != nil {
-					t.Errorf("cleanup DeleteCharacterRoom (%s, %s): %v", cid, detail.Room.ID, err)
-				}
-			}
-			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM gvg_match_transitions WHERE room_id = ?", detail.Room.ID); err != nil {
-				t.Errorf("cleanup DELETE gvg_match_transitions %s: %v", detail.Room.ID, err)
-			}
-			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM gvg_exit_claims WHERE room_id = ?", detail.Room.ID); err != nil {
-				t.Errorf("cleanup DELETE gvg_exit_claims %s: %v", detail.Room.ID, err)
-			}
-		})
-		if _, err := svc.JoinRoom(ctx, c2.ID, detail.Room.ID, ""); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := svc.StartMatch(ctx, c1.ID, detail.Room.ID); err != nil {
-			t.Fatal(err)
-		}
-
-		if injectPublishFailure {
-			roomRepo.failSave.Store(true)
-			if _, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID, 1); !errors.Is(err, roomRepo.saveErr) {
-				t.Fatalf("expected SaveRoom failure on AdvanceRound, got %v", err)
-			}
-			if sc.retryFailedSave {
-				beforeDepart, err := charRepo.FindByID(ctx, departID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				beforeTavern, err := tavernRepo.GetCharacterStatus(ctx, departID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				// Round publication fails again -> LeaveRoom must abort before exit claim, copy-back, fatigue or delivery.
-				if _, err := svc.LeaveRoom(ctx, departID, detail.Room.ID); !errors.Is(err, roomRepo.saveErr) {
-					t.Fatalf("LeaveRoom with failing SaveRoom = %v, want %v", err, roomRepo.saveErr)
-				}
-				var claimCount int
-				if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM gvg_exit_claims WHERE room_id = ? AND character_id = ?", detail.Room.ID, departID).Scan(&claimCount); err != nil {
-					t.Fatal(err)
-				}
-				if claimCount != 0 {
-					t.Fatalf("expected 0 exit claims on failed publication recovery, got %d", claimCount)
-				}
-				afterAbort, err := charRepo.FindByID(ctx, departID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if afterAbort.Stats.HP != beforeDepart.Stats.HP || afterAbort.Stats.MP != beforeDepart.Stats.MP || afterAbort.Tired != beforeDepart.Tired || afterAbort.Money != beforeDepart.Money {
-					t.Fatalf("character mutated on failed publication recovery: before=%+v after=%+v", beforeDepart, afterAbort)
-				}
-				afterTavern, err := tavernRepo.GetCharacterStatus(ctx, departID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if afterTavern.IsFull != beforeTavern.IsFull || afterTavern.TotalMealsEaten != beforeTavern.TotalMealsEaten || afterTavern.TotalGoldSpent != beforeTavern.TotalGoldSpent {
-					t.Fatalf("tavern status mutated on failed publication recovery: before=%+v after=%+v", beforeTavern, afterTavern)
-				}
-				invAfterAbort, err := invRepo.FindByCharacterID(ctx, departID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(invAfterAbort.Items) != 1 {
-					t.Fatalf("inventory mutated on failed publication recovery: %+v", invAfterAbort.Items)
-				}
-			}
-			roomRepo.failSave.Store(false)
-		} else {
-			if _, err := svc.AdvanceRound(ctx, c1.ID, detail.Room.ID, 1); err != nil {
-				t.Fatalf("healthy AdvanceRound failed: %v", err)
-			}
-		}
-
-		if _, err := svc.LeaveRoom(ctx, departID, detail.Room.ID); err != nil {
-			t.Fatalf("LeaveRoom(%s) failed: %v", departID, err)
-		}
-
-		if sc.departLeader {
-			// Old departed leader cannot replay AdvanceRound.
-			if _, err := svc.AdvanceRound(ctx, departID, detail.Room.ID, 1); !errors.Is(err, gvg.ErrNotRoomLeader) {
-				t.Fatalf("departed leader replay = %v, want ErrNotRoomLeader", err)
-			}
-		}
-		replayRes, err := svc.AdvanceRound(ctx, stayID, detail.Room.ID, 1)
-		if err != nil {
-			t.Fatalf("staying leader AdvanceRound(1) replay failed: %v", err)
-		}
-		if engine.calls.Load() != 1 {
-			t.Fatalf("battle engine calls = %d, want 1", engine.calls.Load())
-		}
-
-		roomAfter, err := svc.GetRoom(ctx, detail.Room.ID)
-		if err != nil {
-			t.Fatalf("GetRoom after departure+replay failed: %v", err)
-		}
-		departedChar, err := charRepo.FindByID(ctx, departID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		departedInv, err := invRepo.FindByCharacterID(ctx, departID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		departedEquip, err := equipRepo.FindByCharacterID(ctx, departID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, equippedAcc := departedEquip.Equipped(coreitem.SlotAccessory)
-		var deliveryDone bool
-		claimErr := db.QueryRowContext(ctx, "SELECT delivery_done FROM gvg_exit_claims WHERE room_id = ? AND character_id = ?", detail.Room.ID, departID).Scan(&deliveryDone)
-		if claimErr != nil && !errors.Is(claimErr, sql.ErrNoRows) {
-			t.Fatal(claimErr)
-		}
-		_, mapErr := baseRooms.GetCharacterRoom(ctx, departID)
-		stayMapped, err := baseRooms.GetCharacterRoom(ctx, stayID)
-		if err != nil {
-			t.Fatalf("staying member mapping missing: %v", err)
-		}
-		stayMappedLabel := "other"
-		if stayMapped == detail.Room.ID {
-			stayMappedLabel = "current_room"
-		}
-		st1, err := gvgRepo.GetOrCreateStanding(ctx, g1.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		st2, err := gvgRepo.GetOrCreateStanding(ctx, g2.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		g1After, _, err := guildRepo.GetGuild(ctx, g1.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		g2After, _, err := guildRepo.GetGuild(ctx, g2.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tavernAfter, err := tavernRepo.GetCharacterStatus(ctx, departID)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		return runOutcome{
-			room:             roomAfter,
-			departedChar:     departedChar,
-			departedInvCount: len(departedInv.Items),
-			departedEquipped: equippedAcc,
-			departedClaimed:  claimErr == nil,
-			departedDone:     deliveryDone,
-			departedMapped:   !errors.Is(mapErr, gvg.ErrRoomNotFound),
-			remainingMapped:  stayMappedLabel,
-			replayResult:     replayRes,
-			winnerStanding:   st1,
-			loserStanding:    st2,
-			winnerGuildGP:    g1After.Points,
-			loserGuildGP:     g2After.Points,
-			tavernMeals:      tavernAfter.TotalMealsEaten,
-			tavernSpent:      tavernAfter.TotalGoldSpent,
-			tavernIsFull:     tavernAfter.IsFull,
-		}
-	}
-
-	cases := []scenario{
-		{
-			name:              "non_final_nonleader_departure",
-			targetWins:        2,
-			departLeader:      false,
-			retryFailedSave:   true,
-			round1RemainingHP: map[string]int{"c1": 55, "c2": 35},
-			round1RemainingMP: map[string]int{"c1": 12, "c2": 7},
-			round1Consumed:    map[string][]corebattle.ConsumedItem{"c2": {{ID: "item-193", Quantity: 1}}},
-			// Delivery (+40 HP) applied to round 2 restored HP (100), clamped to MaxHP 100.
-			wantDepartedHP:    100,
-			wantDepartedMP:    7,
-			wantDepartedTired: 7,
-		},
-		{
-			name:              "non_final_leader_departure",
-			targetWins:        2,
-			departLeader:      true,
-			retryFailedSave:   false,
-			round1RemainingHP: map[string]int{"c1": 45, "c2": 60},
-			round1RemainingMP: map[string]int{"c1": 9, "c2": 14},
-			round1Consumed:    map[string][]corebattle.ConsumedItem{"c1": {{ID: "item-193", Quantity: 1}}},
-			wantDepartedHP:    100,
-			wantDepartedMP:    9,
-			wantDepartedTired: 7,
-		},
-		{
-			name:              "final_round_nonleader_departure",
-			targetWins:        1,
-			departLeader:      false,
-			retryFailedSave:   true,
-			round1RemainingHP: map[string]int{"c1": 0, "c2": 22},
-			round1RemainingMP: map[string]int{"c1": 11, "c2": 5},
-			round1Consumed:    map[string][]corebattle.ConsumedItem{"c2": {{ID: "item-193", Quantity: 1}}},
-			// Final round preserves RemainingHP (22) + delivery (+40 HP) = 62, MP = 5, Tired = 4.
-			wantDepartedHP:    62,
-			wantDepartedMP:    5,
-			wantDepartedTired: 4,
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			control := runScenario(t, tc, false)
-			recovered := runScenario(t, tc, true)
-
-			if len(recovered.room.Members) != 1 || len(control.room.Members) != 1 {
-				t.Fatalf("member count mismatch: recovered=%d control=%d", len(recovered.room.Members), len(control.room.Members))
-			}
-			if recovered.room.Room.Round != control.room.Room.Round ||
-				recovered.room.Room.Status != control.room.Room.Status ||
-				recovered.room.Room.LeaderCharacterID == "" ||
-				(recovered.room.Room.LeaderCharacterID == recovered.departedChar.ID) ||
-				!recovered.room.Members[0].IsLeader ||
-				recovered.room.Members[0].HP != control.room.Members[0].HP ||
-				!reflect.DeepEqual(recovered.room.Members[0].MP, control.room.Members[0].MP) {
-				t.Fatalf("persisted room mismatch:\nrecovered=%+v\ncontrol=%+v", recovered.room, control.room)
-			}
-			if recovered.departedMapped || recovered.remainingMapped != "current_room" {
-				t.Fatalf("reverse mapping mismatch: departedMapped=%v remainingMapped=%q", recovered.departedMapped, recovered.remainingMapped)
-			}
-			if recovered.departedChar.Stats.HP != tc.wantDepartedHP ||
-				recovered.departedChar.Stats.MP != tc.wantDepartedMP ||
-				recovered.departedChar.Tired != tc.wantDepartedTired ||
-				recovered.departedChar.Money != control.departedChar.Money ||
-				recovered.departedInvCount != 0 ||
-				recovered.departedEquipped ||
-				!recovered.departedClaimed ||
-				!recovered.departedDone ||
-				recovered.tavernIsFull ||
-				recovered.tavernMeals != control.tavernMeals ||
-				recovered.tavernSpent != control.tavernSpent {
-				t.Fatalf("departed character/claim/tavern mismatch:\nrecoveredChar=%+v inv=%d equipped=%v claimed=%v done=%v meals=%d spent=%d\ncontrolChar=%+v",
-					recovered.departedChar, recovered.departedInvCount, recovered.departedEquipped, recovered.departedClaimed, recovered.departedDone, recovered.tavernMeals, recovered.tavernSpent, control.departedChar)
-			}
-			if recovered.replayResult.Round != control.replayResult.Round ||
-				recovered.replayResult.Outcome != control.replayResult.Outcome ||
-				recovered.replayResult.MatchCompleted != control.replayResult.MatchCompleted ||
-				recovered.replayResult.MatchCompleted != (tc.targetWins == 1) ||
-				recovered.replayResult.PrizeGP != control.replayResult.PrizeGP {
-				t.Fatalf("replay result mismatch:\nrecovered=%+v\ncontrol=%+v", recovered.replayResult, control.replayResult)
-			}
-			if recovered.winnerGuildGP != control.winnerGuildGP ||
-				recovered.loserGuildGP != control.loserGuildGP ||
-				recovered.winnerStanding.BronzeMedals != control.winnerStanding.BronzeMedals ||
-				recovered.loserStanding.BronzeMedals != control.loserStanding.BronzeMedals {
-				t.Fatalf("guild/standing mismatch: recovered=(%d,%d,%+v,%+v) control=(%d,%d,%+v,%+v)",
-					recovered.winnerGuildGP, recovered.loserGuildGP, recovered.winnerStanding, recovered.loserStanding,
-					control.winnerGuildGP, control.loserGuildGP, control.winnerStanding, control.loserStanding)
-			}
-		})
 	}
 }

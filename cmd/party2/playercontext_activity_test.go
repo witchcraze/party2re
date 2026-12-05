@@ -122,13 +122,13 @@ func TestFeatureActivityComposition(t *testing.T) {
 	}
 	f.party, f.member = party.Party{ID: "party", Status: party.StatusRecruiting, LeaderCharacterID: "hero"}, party.Member{PartyID: "party", CharacterID: "hero", IsLeader: true}
 	pv.room = pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "pvp", Status: pvp.StatusRecruiting, LeaderCharacterID: "hero"}, Members: []pvp.RoomMember{{CharacterID: "hero"}}}
-	gv.room = gvg.RoomDetail{Room: gvg.GvGRoom{ID: "gvg", Status: gvg.StatusInProgress, LeaderCharacterID: "hero", Round: 3}, Members: []gvg.GvGMember{{CharacterID: "hero"}}}
+	gv.room = gvg.RoomDetail{Room: gvg.GvGRoom{ID: "gvg", Status: gvg.StatusRecruiting, LeaderCharacterID: "hero"}, Members: []gvg.GvGMember{{CharacterID: "hero"}}}
 	f.casino = &casino.RoomView{Room: casino.RoomObservation{RoomSummary: casino.RoomSummary{ID: "casino", Status: casino.RoomStatusInProgress, GameType: casino.GameTypeIndian}, Round: 6}, Members: []casino.MemberObservation{{CharacterID: "hero", IsSpectator: true}}}
 	facts, err := r.read(ctx, "owner", "hero")
 	if err != nil || len(facts) != 4 {
 		t.Fatalf("all facts: %+v %v", facts, err)
 	}
-	for i, want := range [][]string{{"party_leave", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}, {"gvg_leave", "gvg_advance"}, {"casino_room_leave", "place_say"}} {
+	for i, want := range [][]string{{"party_leave", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}, {"gvg_leave", "player_inspect", "gvg_start", "gvg_kick"}, {"casino_room_leave", "place_say"}} {
 		if !slices.Equal(facts[i].Actions, want) {
 			t.Fatalf("%s actions=%v want=%v", facts[i].Kind, facts[i].Actions, want)
 		}
@@ -206,11 +206,8 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 		{"party", party.StatusInProgress, "member", 0, []string{"party_leave"}},
 		{"pvp", pvp.StatusRecruiting, "leader", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}},
 		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start"}},
-		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "gvg_start", "gvg_kick"}},
-		{"gvg", gvg.StatusRecruiting, "member", 0, []string{"gvg_leave"}},
-		{"gvg", gvg.StatusInProgress, "leader", 1, []string{"gvg_leave", "gvg_advance"}},
-		{"gvg", gvg.StatusInProgress, "member", 1, []string{"gvg_leave"}},
-		{"gvg", gvg.StatusCompleted, "member", 1, []string{"gvg_leave"}},
+		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "player_inspect", "gvg_start", "gvg_kick"}},
+		{"gvg", gvg.StatusRecruiting, "member", 0, []string{"gvg_leave", "player_inspect", "gvg_start"}},
 		{"casino", string(casino.RoomStatusWaiting), "leader", 0, []string{"casino_room_leave", "place_say", "casino_room_start", "casino_room_kick", "casino_room_invite"}},
 		{"casino", string(casino.RoomStatusWaiting), "member", 0, []string{"casino_room_leave", "place_say", "casino_room_invite"}},
 		{"casino", string(casino.RoomStatusWaiting), "spectator", 0, []string{"casino_room_leave", "place_say"}},
