@@ -339,9 +339,38 @@ func TestSealingRoomLastExitKeepsLivingLeader(t *testing.T) {
 	f := newSealFixture(t, random.Default(),
 		boss.BossMonster{Name: "王", HP: 1, Attack: 1, Agility: 1},
 		boss.BossMonster{Name: "壁", HP: 900000, Defense: 900000, Attack: 1, Agility: 1})
+	ctx := context.Background()
 	runID := f.open(t)
-	a, b := f.hero(t), f.hero(t)
+	a, b, watcher := f.hero(t), f.hero(t), f.hero(t)
+	watch := func() {
+		t.Helper()
+		before := f.room(t)
+		if err := f.svc.AdmitSpectator(ctx, runID, ""); err != nil {
+			t.Errorf("admit spectator: %v", err)
+		}
+		view, err := f.svc.SpectateRoom(ctx, watcher.ID, runID)
+		if err != nil || view == nil || view.RunID != runID || len(view.Actors) != len(before.Battle.Actors) {
+			t.Errorf("spectate room: %+v, %v", view, err)
+		}
+		if after := f.room(t); !reflect.DeepEqual(before, after) {
+			t.Fatal("spectating changed the stored room")
+		}
+	}
+	watch()
+	// Before the visitor field was added, both admission snapshots omitted it.
+	if _, err := f.db.ExecContext(ctx, `UPDATE runs SET
+		admission_json=REPLACE(admission_json, ',"allow_spectators":true', ''),
+		state_json=JSON_REMOVE(state_json,'$.admission.allow_spectators')
+		WHERE run_id=?`, runID); err != nil {
+		t.Fatal(err)
+	}
+	if f.room(t).Admission.AllowSpectators {
+		t.Fatal("old snapshot still has the visitor flag")
+	}
+	watch()
+	f.assertQuestRow(t, runID, 1, true)
 	f.join(t, a, runID)
+	watch()
 	if _, err := f.command(a, runID, "exit", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -349,6 +378,7 @@ func TestSealingRoomLastExitKeepsLivingLeader(t *testing.T) {
 	if r == nil || len(r.Roster) != 0 || r.Actor(r.Leader) == nil {
 		t.Fatalf("a room with its leader alive must survive its last exit: %+v", r)
 	}
+	watch()
 	wall := r.Enemies[1]
 	f.editRun(t, runID, func(r *boss.Run) { r.Actor(wall).HP = 777 })
 	// A later joiner meets the stored enemy state.
@@ -362,6 +392,12 @@ func TestSealingRoomLastExitKeepsLivingLeader(t *testing.T) {
 	}
 	if f.room(t) != nil {
 		t.Fatal("the last exit deletes the room once the leader is defeated, even before sealing")
+	}
+	if view, err := f.svc.SpectateRoom(ctx, watcher.ID, runID); err != nil || view != nil {
+		t.Fatalf("spectating a disposed room: %+v, %v", view, err)
+	}
+	if err := f.svc.AdmitSpectator(ctx, runID, ""); !errors.Is(err, runhost.ErrNotFound) {
+		t.Fatalf("admission to a disposed room: %v", err)
 	}
 }
 

@@ -63,7 +63,7 @@ func (r *State) QuestRoom() QuestRoom {
 		roomID = r.ID
 	}
 	return QuestRoom{
-		RoomID: roomID, AllowSpectators: a.AllowSpectators, HasPassword: a.PasswordHash != "",
+		RoomID: roomID, AllowSpectators: r.allowsSpectators(), HasPassword: a.PasswordHash != "",
 		Name: a.Name, Speed: a.Speed, StageID: a.StageID, Mode: a.Mode, NeedJoin: a.NeedJoin, Round: r.Round,
 		LeaderName: names[r.LeaderID], MemberNames: members, MaxMembers: a.MaxMembers,
 	}
