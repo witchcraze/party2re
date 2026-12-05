@@ -102,7 +102,7 @@ func TestOrdinaryToolSelectionErrorVersusAcceptedNoEffect(t *testing.T) {
 			t.Fatal(id, err, c.Results)
 		}
 	}
-	// A fallen enemy is an accepted helper no-effect, and failed capture consumes.
+	// A fallen enemy is an accepted helper no-effect, and failed capture executes without error.
 	for _, id := range []string{"tool-41", "tool-75", "tool-82", "tool-213", "tool-130"} {
 		s, c, d := ordinaryToolFixture()
 		s.Actors[1].HP = 0
@@ -110,9 +110,9 @@ func TestOrdinaryToolSelectionErrorVersusAcceptedNoEffect(t *testing.T) {
 		if id == "tool-75" {
 			draws = []float64{0}
 		}
-		result := executeOrdinaryTool(t, &s, c, d, id, []string{"enemy"}, draws...)
-		if !result.Consume || len(c.Results) != 1 || s.Actors[1].HP != 0 || s.Actors[1].Temporary != "" || s.Actors[1].Status != "" {
-			t.Fatal(id, result, s.Actors)
+		executeOrdinaryTool(t, &s, c, d, id, []string{"enemy"}, draws...)
+		if len(c.Results) != 0 || s.Actors[1].HP != 0 || s.Actors[1].Temporary != "" || s.Actors[1].Status != "" {
+			t.Fatal(id, c.Results, s.Actors)
 		}
 	}
 	// tenshon's absent recipient defaults after binding, unlike a resolved ally.
@@ -184,10 +184,10 @@ func TestOrdinaryToolReloadFrozenInputAndReceipt(t *testing.T) {
 	if !reflect.DeepEqual(c.Results, saved.Results) || !reflect.DeepEqual(c.OrdinaryToolInput, saved.Input) {
 		t.Fatal(saved)
 	}
-	// A receipt returns its saved consumption intent/facts. It does not invoke
+	// A receipt returns its saved inspection facts. It does not invoke
 	// a rebuilt callback, draw again, or mutate the saved reward definitions.
 	receipt := saved.Results[0]
-	if !receipt.Consume || receipt.Facts[0].DefinitionID != "armor-1" {
+	if len(receipt.Facts) != 1 || receipt.Facts[0].DefinitionID != "armor-1" {
 		t.Fatal(receipt)
 	}
 	// Resuming the next operation reuses frozen input and reconstructed ports.

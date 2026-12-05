@@ -35,9 +35,8 @@ type OrdinaryToolInput struct {
 }
 
 type OrdinaryToolResult struct {
-	ID      string           `json:"id"`
-	Consume bool             `json:"consume"`
-	Facts   []InspectionFact `json:"facts,omitempty"`
+	ID    string           `json:"id"`
+	Facts []InspectionFact `json:"facts,omitempty"`
 }
 
 type OrdinaryToolContext struct {
@@ -93,8 +92,8 @@ func ordinaryToolHealing(id string) float64 {
 	return 0
 }
 
-// ApplyOrdinaryTool records a consumption intent only after an accepted body.
-// Durable instances, receipts and retries are owned by the consumer.
+// ApplyOrdinaryTool executes an accepted ordinary tool body and records any
+// inspection facts on the context. Held-item consumption is owned by the consumer.
 func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng random.Generator) error {
 	if inspectionEntry(id) {
 		return ErrUnsupportedEffect
@@ -103,7 +102,7 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
-	result := OrdinaryToolResult{ID: id, Consume: true}
+	var facts []InspectionFact
 	if power := ordinaryToolMP(id); power != 0 {
 		if _, err := s.ApplyMPHealing(&c.EffectContext, controlEffect(c.toolTarget(), power, CategoryTool), rng); err != nil {
 			return err
@@ -212,7 +211,7 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 				if i == 10 {
 					break
 				}
-				result.Facts = append(result.Facts, s.inspectMember(c, target, false, rng))
+				facts = append(facts, s.inspectMember(c, target, false, rng))
 			}
 		case "tool-213":
 			r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.toolTarget(), "capture", CategoryTool), rng)
@@ -233,7 +232,9 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 			}
 		}
 	}
-	c.Results = append(c.Results, result)
+	if len(facts) > 0 {
+		c.Results = append(c.Results, OrdinaryToolResult{ID: id, Facts: facts})
+	}
 	return nil
 }
 

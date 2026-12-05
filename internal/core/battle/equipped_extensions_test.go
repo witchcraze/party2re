@@ -357,7 +357,7 @@ func TestProjectileVariants(t *testing.T) {
 				if err := s.ApplyOrdinaryTool(&tool, "tool-248", rng); err != nil {
 					t.Fatal(err)
 				}
-				if len(tool.Results) != 1 || !tool.Results[0].Consume {
+				if len(tool.Results) != 0 {
 					t.Fatal(tool.Results)
 				}
 			} else {

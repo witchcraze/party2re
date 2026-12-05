@@ -79,7 +79,7 @@ func TestProjectileToolRegistration(t *testing.T) {
 	if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); err != nil || rng.used != 2 {
 		t.Fatal(err, rng.used)
 	}
-	if len(c.Results) != 1 || !c.Results[0].Consume || c.Results[0].ID != "tool-248" {
-		t.Fatal(c.Results)
+	if len(c.Results) != 0 || c.DamageCalls != 1 || s.Actors[1].HP >= 1000 {
+		t.Fatal(c.Results, c.DamageCalls, s.Actors[1])
 	}
 }
