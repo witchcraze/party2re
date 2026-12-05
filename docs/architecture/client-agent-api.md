@@ -177,7 +177,7 @@ or create this record. Missing/expired selection defaults to the town hub;
 selection loss does not terminate an activity. No new SQL navigation table,
 general form storage, navigation history stack or global game-state revision
 is required. Concurrent navigation uses the last successful write; clients of
-one character share its selection. See the [storage boundary](valkey-keyspace.md#approved-navigation-storage-boundary).
+one character share its selection. See the [Valkey key inventory](valkey-keyspace.md#current-key-inventory).
 
 Sleep, room participation and active runs remain authoritative in their existing
 feature services/stores. Their facts determine active scenes and permitted

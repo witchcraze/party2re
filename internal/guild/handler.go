@@ -73,17 +73,18 @@ func (d *dailySchedule) Reconcile(ctx context.Context) error {
 	if d.scheduler == nil {
 		return nil
 	}
-	return d.ensure(ctx, NextMidnightJST(d.nowFunc()))
+	now := d.nowFunc()
+	return d.ensure(ctx, now, NextMidnightJST(now))
 }
 
-func (d *dailySchedule) ensure(ctx context.Context, next time.Time) error {
+func (d *dailySchedule) ensure(ctx context.Context, now, next time.Time) error {
 	if d.scheduler == nil {
 		return nil
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	reserved, err := d.hasReservation(ctx, next)
+	reserved, err := d.hasReservation(ctx, now, next)
 	if err != nil {
 		return err
 	}
@@ -98,41 +99,47 @@ func (d *dailySchedule) ensure(ctx context.Context, next time.Time) error {
 	return nil
 }
 
-func (d *dailySchedule) hasReservation(ctx context.Context, next time.Time) (bool, error) {
+func (d *dailySchedule) hasReservation(ctx context.Context, now, next time.Time) (bool, error) {
+	var nextPending core_scheduling.ScheduledAction
+	var hasNextPending bool
+	var nextProcessing bool
+
 	for _, actorID := range []string{d.actorID, "system"} {
 		actions, err := d.scheduler.FindPendingByActorID(ctx, actorID)
 		if err != nil {
 			return false, fmt.Errorf("discover %s reservation: %w", d.actionType, err)
 		}
-		if action, ok := findMatchingDailyAction(actions, d.actionType, next); ok {
-			if action.State == core_scheduling.StateProcessing {
-				return true, nil
+		for _, action := range actions {
+			if action.ActionType != d.actionType {
+				continue
 			}
-			if err := d.scheduler.RequeuePending(ctx, action); err != nil {
-				return false, fmt.Errorf("requeue %s reservation: %w", d.actionType, err)
+			if action.ExecuteAt.Equal(next) {
+				if action.State == core_scheduling.StateProcessing {
+					nextProcessing = true
+				} else if action.State == core_scheduling.StatePending && !hasNextPending {
+					nextPending = action
+					hasNextPending = true
+				}
+				continue
 			}
-			return true, nil
+			if action.State == core_scheduling.StatePending && !action.ExecuteAt.After(now) {
+				if err := d.scheduler.RequeuePending(ctx, action); err != nil {
+					return false, fmt.Errorf("requeue %s reservation: %w", d.actionType, err)
+				}
+			}
 		}
+	}
+
+	if nextProcessing {
+		return true, nil
+	}
+	if hasNextPending {
+		if err := d.scheduler.RequeuePending(ctx, nextPending); err != nil {
+			return false, fmt.Errorf("requeue %s reservation: %w", d.actionType, err)
+		}
+		return true, nil
 	}
 	return false, nil
-}
-
-func findMatchingDailyAction(actions []core_scheduling.ScheduledAction, actionType string, next time.Time) (core_scheduling.ScheduledAction, bool) {
-	var pending core_scheduling.ScheduledAction
-	var hasPending bool
-	for _, action := range actions {
-		if action.ActionType != actionType || !action.ExecuteAt.Equal(next) {
-			continue
-		}
-		if action.State == core_scheduling.StateProcessing {
-			return action, true
-		}
-		if action.State == core_scheduling.StatePending && !hasPending {
-			pending = action
-			hasPending = true
-		}
-	}
-	return pending, hasPending
 }
 
 // InactivityCheckOption configures an InactivityCheckHandler.
@@ -175,7 +182,7 @@ func (h *InactivityCheckHandler) Handle(ctx context.Context, action core_schedul
 	if err != nil {
 		return err
 	}
-	return h.schedule.ensure(ctx, NextMidnightJST(now))
+	return h.schedule.ensure(ctx, now, NextMidnightJST(now))
 }
 
 // PointDecayOption configures a PointDecayHandler.
@@ -217,5 +224,5 @@ func (h *PointDecayHandler) Handle(ctx context.Context, action core_scheduling.S
 	if err := h.service.DecayGuildPoints(ctx, DefaultPointDecayFactor); err != nil {
 		return err
 	}
-	return h.schedule.ensure(ctx, NextMidnightJST(now))
+	return h.schedule.ensure(ctx, now, NextMidnightJST(now))
 }
