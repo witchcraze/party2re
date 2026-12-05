@@ -80,35 +80,52 @@ func (s Stage) BuildOrdinaryEncounter(catalog *MonsterCatalog, party []corebattl
 			}
 		}
 	}
-	chosen := bosses
+	var actors []corebattle.LifetimeActor
 	if floor < BossFloor {
-		count := int(rng.Float64()*(2.5+float64(len(party))*.6)) + 1
-		chosen = make([]Monster, count)
-		for i := range chosen {
-			position := 0
-			if len(table.Appears) > 0 {
-				position = table.Appears[int(rng.Float64()*float64(len(table.Appears)))]
-			} else {
-				position = int(rng.Float64() * float64(len(pool)))
-			}
-			if position < 0 || position >= len(pool) {
-				return OrdinaryEncounter{}, ErrInvalidMonster
-			}
-			chosen[i] = pool[position]
+		templates := make([]corebattle.LifetimeActor, len(pool))
+		for i, m := range pool {
+			templates[i] = ordinaryActorTemplate(m, mode, false)
 		}
-	}
-	actors := make([]corebattle.LifetimeActor, 0, len(chosen))
-	for i, m := range chosen {
-		a := buildMonsterActor(fmt.Sprintf("%s-%d", encounterID, i), m, float64(len(party)-2)*.1, floor >= BossFloor, mode, rng.Float64)
-		if floor < BossFloor && i < 8 {
-			a.EncounterIdentity += string(rune('A' + i))
+		actors = stagedata.EncounterGroup(templates, table.Appears, len(party), 1, rng.Float64, nil)
+		for i := range actors {
+			actors[i].ID = fmt.Sprintf("%s-%d", encounterID, i)
+			if i < stagedata.MaxEncounterEnemies {
+				actors[i].EncounterIdentity += string(rune('A' + i))
+			}
+			actors[i].TeamID = "enemies"
 		}
-		a.TeamID = "enemies"
-		actors = append(actors, a)
+	} else {
+		actors = make([]corebattle.LifetimeActor, 0, len(bosses))
+		for i, m := range bosses {
+			a := stagedata.ScaleEncounterActor(ordinaryActorTemplate(m, mode, true), len(party), 1, rng.Float64)
+			a.ID = fmt.Sprintf("%s-%d", encounterID, i)
+			a.TeamID = "enemies"
+			actors = append(actors, a)
+		}
 	}
 	result := OrdinaryEncounter{Actors: actors}
 	for _, m := range pool {
 		result.Pool = append(result.Pool, m.NPCPayload())
 	}
 	return result, nil
+}
+
+// ordinaryActorTemplate prepares one monster payload, applying the 1.5x hard
+// mode multiplier to ordinary monsters before stat rolls (lib/_npc_action.cgi:649-653).
+func ordinaryActorTemplate(m Monster, mode string, isBoss bool) corebattle.LifetimeActor {
+	a := m.NPCPayload()
+	if !isBoss && mode == CrawlModeHard {
+		a.HP = int(float64(a.HP) * 1.5)
+		a.MP = int(float64(a.MP) * 1.5)
+		a.Attack = int(float64(a.Attack) * 1.5)
+		a.Defense = int(float64(a.Defense) * 1.5)
+		a.Agility = int(float64(a.Agility) * 1.5)
+		a.CMP = int(float64(a.CMP) * 1.5)
+		a.ExperienceReward = int(float64(a.ExperienceReward) * 1.5)
+		a.GoldReward = int(float64(a.GoldReward) * 1.5)
+		a.Jobs = corebattle.BattleJobs{JobID: a.Jobs.JobID, OldJobID: a.Jobs.OldJobID, SP: int(float64(a.Jobs.SP) * 1.5), OldSP: int(float64(a.Jobs.OldSP) * 1.5)}
+		a.OriginalJobs = a.Jobs
+		a.CrystalReward = int(float64(a.CrystalReward) * 1.5)
+	}
+	return a
 }

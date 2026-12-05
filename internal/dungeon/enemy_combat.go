@@ -4,10 +4,8 @@ import (
 	"fmt"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
-
-// maxEncounterEnemies bounds a stored group: add_monster names members A..H.
-const maxEncounterEnemies = 8
 
 // enemyCombat applies legacy defaults before a source template is used.
 // Maxima stay unset unless the source gives them; spawn fills the rest.
@@ -34,26 +32,24 @@ func enemyCombat(a corebattle.LifetimeActor) *corebattle.LifetimeActor {
 	return &a
 }
 
-// spawn applies the party-size roll shared by add_monster and add_boss: hp,
-// mp, at, df, ag and c_mp in that order, each × (0.9 + rand(0.3) + (party −
-// 2) × 0.1). A source maximum survives (map17 w boss); otherwise the roll sets it.
+// spawn applies the party-size roll shared by add_monster and add_boss.
+// A source maximum survives (map17 w boss); otherwise the roll sets it.
 func (m DungeonMonster) spawn(party int, rng RandomSource) DungeonMonster {
-	a := *enemyCombat(corebattle.LifetimeActor{})
-	if m.combat != nil {
-		a = m.combat.Clone()
+	return dungeonMonsterFromActor(stagedata.ScaleEncounterActor(m.payload(), party, 1, rng.Float64))
+}
+
+func dungeonMonsterFromActor(a corebattle.LifetimeActor) DungeonMonster {
+	return DungeonMonster{
+		ID:         a.ID,
+		Name:       a.Name,
+		HP:         a.HP,
+		Attack:     a.Attack,
+		Defense:    a.Defense,
+		Agility:    a.Agility,
+		ExpReward:  a.ExperienceReward,
+		GoldReward: a.GoldReward,
+		combat:     &a,
 	}
-	bonus := float64(party-2) * 0.1
-	roll := func(v *int) { *v = int(float64(*v) * (0.9 + 0.3*rng.Float64() + bonus)) }
-	for _, v := range []*int{&m.HP, &a.MP, &m.Attack, &m.Defense, &m.Agility, &a.CMP} {
-		roll(v)
-	}
-	for _, mx := range []struct{ max, cur *int }{{&a.MaxHP, &m.HP}, {&a.MaxMP, &a.MP}, {&a.MaxCMP, &a.CMP}} {
-		if *mx.max == 0 {
-			*mx.max = *mx.cur
-		}
-	}
-	m.combat = &a
-	return m
 }
 
 // spawnRoster is add_boss: every roster member with the party-size roll.
