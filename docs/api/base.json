@@ -5706,6 +5706,138 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "gvg_invite"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "room_id": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                    },
+                    "recipient_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8,
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing."
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient."
+                    }
+                  },
+                  "required": [
+                    "room_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "party_invite"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "party_id": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                    },
+                    "recipient_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8,
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing."
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient."
+                    }
+                  },
+                  "required": [
+                    "party_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "run_invite"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "run_id": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                    },
+                    "recipient_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8,
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing."
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient."
+                    }
+                  },
+                  "required": [
+                    "run_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "pvp_leave"
                 }
               },
@@ -9936,6 +10068,69 @@
               "properties": {
                 "result": {
                   "$ref": "#/components/schemas/GvGRoomDetail"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "gvg_invite"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "party_invite"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "run_invite"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
                 }
               }
             }
@@ -19449,6 +19644,47 @@
         "required": [
           "stage",
           "name"
+        ]
+      },
+      "InviteResult": {
+        "description": "＠さそう result: the private quest-lobby row written with recipient_name, or the characters present in the lobby without it.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "private": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "text",
+              "private"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlaceMember"
+                }
+              }
+            },
+            "required": [
+              "message",
+              "candidates"
+            ]
+          }
         ]
       }
     },

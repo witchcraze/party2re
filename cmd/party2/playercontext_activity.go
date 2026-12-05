@@ -92,6 +92,9 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 		if member.IsLeader && p.LeaderCharacterID == actor {
 			a.Role = "leader"
 		}
+		if p.Status == party.StatusRecruiting {
+			a.Actions = append(a.Actions, "party_invite")
+		}
 		if p.Status == party.StatusRecruiting && a.Role == "leader" {
 			start := "party_start"
 			switch p.Kind {
@@ -167,8 +170,8 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 			a.Role = "leader"
 		}
 		if gv.Room.Status == gvg.StatusRecruiting {
-			// しらべる and かいし are offered to every member; only the leader's first かいし starts (vs_guild.cgi:31–58).
-			a.Actions = append(a.Actions, "player_inspect", "gvg_start")
+			// しらべる, さそう and かいし are offered to every member; only the leader's first かいし starts (vs_guild.cgi:31–58).
+			a.Actions = append(a.Actions, "player_inspect", "gvg_invite", "gvg_start")
 			if a.Role == "leader" {
 				a.Actions = append(a.Actions, "gvg_kick")
 			}
@@ -218,6 +221,8 @@ func runActivity(run *runhost.Observation) playercontext.Activity {
 			id = "run_chest"
 		case "exit":
 			id = "run_exit"
+		case "invite":
+			id = "run_invite"
 		}
 		if c.Submittable && !slices.Contains(a.Actions, id) {
 			a.Actions = append(a.Actions, id)

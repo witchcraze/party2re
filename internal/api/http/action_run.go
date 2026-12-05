@@ -131,8 +131,8 @@ func WithNormalRuns(runs NormalRunService) Option {
 			return toRunReceipt(receipt), err
 		}, partyStartReplay(runs.ReplayParty, "party_id"))
 		registerInRunCommand(h, "run_operation", func(player, actor string, p runOperationParams) (runhost.Command, bool) {
-			// chest, exit and cleanup have their own strict commands.
-			if p.Operation == "" || slices.Contains([]string{"chest", "exit", "cleanup", "enroll", "join"}, p.Operation) {
+			// chest, exit, invite and cleanup have their own strict commands.
+			if p.Operation == "" || slices.Contains([]string{"chest", "exit", "invite", "cleanup", "enroll", "join"}, p.Operation) {
 				return runhost.Command{}, false
 			}
 			cmd := p.command(player, actor, p.Operation, p.TargetID)

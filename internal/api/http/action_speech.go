@@ -9,9 +9,12 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -47,8 +50,15 @@ func speechRejection(err error) (int, ErrorDetail) {
 	if errors.Is(err, casino.ErrRoomNotFound) || errors.Is(err, casino.ErrMemberNotFound) {
 		return casinoActionRejection(err)
 	}
-	if errors.Is(err, pvp.ErrCharacterNotInRoom) {
+	switch {
+	case errors.Is(err, pvp.ErrCharacterNotInRoom):
 		return pvpLeaveRejection(err)
+	case errors.Is(err, gvg.ErrCharacterNotInRoom):
+		return gvgLeaveRejection(err)
+	case errors.Is(err, party.ErrCharacterNotInParty):
+		return partyLobbyRejection(err)
+	case errors.Is(err, runhost.ErrNotParticipant):
+		return runRejection(err)
 	}
 	return 0, ErrorDetail{}
 }
@@ -106,6 +116,9 @@ func (h *Handler) registerSpeech() {
 		}, nil
 	}}
 	h.registerInvite("pvp_invite", placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, pvp.ErrCharacterNotInRoom)
+	h.registerInvite("gvg_invite", placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, gvg.ErrCharacterNotInRoom)
+	h.registerInvite("party_invite", placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, party.ErrCharacterNotInParty)
+	h.registerInvite("run_invite", placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, runhost.ErrNotParticipant)
 	h.registerInvite("casino_room_invite", placelog.Place{Kind: placelog.KindFacility, ID: "casino"}, casino.ErrMemberNotFound)
 }
 
@@ -131,8 +144,11 @@ func whisperRow(verb, recipientName, body string) (name, row string, err error) 
 	return name, row, nil
 }
 
+// inviteParams names the room by the action's one required ID parameter.
 type inviteParams struct {
 	RoomID        string `json:"room_id"`
+	PartyID       string `json:"party_id"`
+	RunID         string `json:"run_id"`
 	RecipientName string `json:"recipient_name"`
 	Text          string `json:"text"`
 }
@@ -148,6 +164,8 @@ type InviteCandidates struct {
 // _casino.cgi:122-145): a whisper written to the lobby's log instead of the
 // room's, so the room is neither renewed nor touched. Eligibility (members
 // before round 1) is the room activity's; notInRoom rejects a stale room ID.
+// Party lobbies, GvG rooms and round-0 runs invite from the quest place too
+// (_skill.cgi:161-162, vs_guild.cgi:1).
 func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom error) {
 	def, _ := playercontext.GetAction(action)
 	verb := legacyVerb(action)
@@ -155,6 +173,10 @@ func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom 
 		var p inviteParams
 		if err := decodeActionParams(raw, def.RequiredParams, &p); err != nil {
 			return nil, err
+		}
+		roomID := map[string]string{"room_id": p.RoomID, "party_id": p.PartyID, "run_id": p.RunID}[def.RequiredParams[0]]
+		if p.RoomID+p.PartyID+p.RunID != roomID {
+			return nil, errors.New("unexpected room parameter")
 		}
 		name, row := "", ""
 		if p.RecipientName != "" {
@@ -164,7 +186,7 @@ func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom 
 			}
 		}
 		return func(ctx context.Context, _, _ string, current playercontext.Result) (any, error) {
-			if room, ok := activityFact(current, def.ActivityKind); !ok || room.ID != p.RoomID {
+			if room, ok := activityFact(current, def.ActivityKind); !ok || room.ID != roomID {
 				return nil, notInRoom
 			}
 			if name != "" {

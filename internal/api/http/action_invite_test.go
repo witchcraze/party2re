@@ -32,17 +32,23 @@ func inviteCandidates(t *testing.T, raw map[string]json.RawMessage) InviteCandid
 // pvpInviteRouter has a pre-start PvP activity and no PvP service, so a
 // successful invitation cannot have touched the room (_skill.cgi:769-779).
 func pvpInviteRouter(t *testing.T, round int) (*fakePlaceLog, *fakePlaceMembers, http.Handler) {
+	return roomInviteRouter(t, "pvp", "pvp_invite", round)
+}
+
+// roomInviteRouter observes the actor as a member of room ROOM of kind; the
+// activity offers action only before round 1, as the composition root does.
+func roomInviteRouter(t *testing.T, kind, action string, round int) (*fakePlaceLog, *fakePlaceMembers, http.Handler) {
 	t.Helper()
 	f := newBankGatewayFixture(t)
 	timers := timer.NewMemoryService()
-	actions := []string{"pvp_leave"}
+	actions := []string{}
 	if round == 0 {
-		actions = append(actions, "pvp_invite")
+		actions = append(actions, action)
 	}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 		playercontext.WithActionWait(timers, playercontext.DefaultActionWait),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
-			return []playercontext.Activity{{Kind: "pvp", ID: "ROOM", Phase: "recruiting", Round: round, Role: "member", Actions: actions}}, nil
+			return []playercontext.Activity{{Kind: kind, ID: "ROOM", Round: round, Role: "member", Actions: actions}}, nil
 		}))
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{questLobbyPlace: {{CharacterID: "bob", Name: "Bob", Color: "#123456"}}}}
@@ -87,6 +93,46 @@ func TestPvPInviteIsUnavailableAfterTheMatchStarts(t *testing.T) {
 	status, raw := invite(t, router, "pvp_invite", `{"room_id":"ROOM","recipient_name":"Bob"}`)
 	if status != http.StatusConflict || actionErrorCode(t, raw) != "ACTION_UNAVAILABLE" || len(log.byPlace) != 0 {
 		t.Fatalf("started room: %d %s", status, raw["error"])
+	}
+}
+
+// Party lobbies, round-0 runs and GvG rooms invite into the quest place like
+// PvP rooms (_skill.cgi:161-162, vs_guild.cgi:1); a started room offers none.
+func TestQuestRoomInvitesWhisperIntoTheQuestLobbyBeforeRoundOne(t *testing.T) {
+	for _, tc := range []struct{ kind, action, param, other, stale string }{
+		{"party", "party_invite", "party_id", "room_id", "PARTY_NOT_MEMBER"},
+		{"adventure", "run_invite", "run_id", "party_id", "RUN_FORBIDDEN"},
+		{"gvg", "gvg_invite", "room_id", "run_id", "GVG_NOT_IN_ROOM"},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			log, _, router := roomInviteRouter(t, tc.kind, tc.action, 0)
+			status, raw := invite(t, router, tc.action, `{"`+tc.param+`":"ROOM"}`)
+			if c := inviteCandidates(t, raw); status != 200 || len(c.Candidates) != 1 || c.Candidates[0].Name != "Bob" || len(log.byPlace) != 0 {
+				t.Fatalf("listing: %d %s %+v", status, raw["error"], log.byPlace)
+			}
+			status, raw = invite(t, router, tc.action, `{"`+tc.param+`":"ROOM","recipient_name":"Carol","text":"come"}`)
+			if status != 200 || waitMS(t, raw) != 0 || speechResult(t, raw) != (SpeechResult{Text: "＠さそう>Carol come", Private: true}) {
+				t.Fatalf("invite: %d %s %s", status, raw["result"], raw["error"])
+			}
+			if rows := log.byPlace[questLobbyPlace]; len(log.byPlace) != 1 || len(rows) != 1 || rows[0].RecipientCharacterID != "carol" {
+				t.Fatalf("quest lobby rows: %+v", log.byPlace)
+			}
+			status, raw = invite(t, router, tc.action, `{"`+tc.param+`":"OTHER","recipient_name":"Bob"}`)
+			if status != http.StatusForbidden && status != http.StatusUnprocessableEntity || actionErrorCode(t, raw) != tc.stale {
+				t.Fatalf("stale room: %d %s", status, raw["error"])
+			}
+			// Another room kind's ID parameter is not accepted.
+			status, _ = invite(t, router, tc.action, `{"`+tc.param+`":"ROOM","recipient_name":"Bob","`+tc.other+`":"ROOM"}`)
+			if status != http.StatusBadRequest || len(log.byPlace[questLobbyPlace]) != 1 {
+				t.Fatalf("mixed room parameters: %d", status)
+			}
+
+			log, _, router = roomInviteRouter(t, tc.kind, tc.action, 1)
+			status, raw = invite(t, router, tc.action, `{"`+tc.param+`":"ROOM","recipient_name":"Bob"}`)
+			if status != http.StatusConflict || actionErrorCode(t, raw) != "ACTION_UNAVAILABLE" || len(log.byPlace) != 0 {
+				t.Fatalf("started room: %d %s", status, raw["error"])
+			}
+		})
 	}
 }
 
