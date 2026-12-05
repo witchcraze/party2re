@@ -143,8 +143,8 @@ func (f *gatewayFixture) router(action string, timers playercontext.TimerReader,
 			f.lastReason = p.Reason
 			return f.execute(ctx, id, 0)
 		}, gatewayRejection)
-	} else if action == "pvp_room_create" {
-		command = withActionCommand(action, func(ctx context.Context, id string, p pvpCreateRoomRequest) (any, error) {
+	} else if action == "pvp_create" {
+		command = withActionCommand(action, func(ctx context.Context, id string, p pvpCreateParams) (any, error) {
 			return f.execute(ctx, id, 0)
 		}, gatewayRejection)
 	} else {
@@ -406,7 +406,7 @@ func TestActionGatewayUnsupported(t *testing.T) {
 	}{
 		{"unknown", "nonexistent", "ACTION_NOT_FOUND", 404, nil},
 		{"unconnected", "custom_skill_set", "ACTION_NOT_IMPLEMENTED", 501, nil},
-		{"documented PvP inputs", "pvp_room_create", "ACTION_NOT_IMPLEMENTED", 501, nil},
+		{"documented PvP inputs", "pvp_create", "ACTION_NOT_IMPLEMENTED", 501, nil},
 		{"documented seal inputs", "blacksmith_seal", "ACTION_NOT_IMPLEMENTED", 501, nil},
 		{"documented alchemy inputs", "alchemy_synthesize", "ACTION_NOT_IMPLEMENTED", 501, nil},
 		{"unconfigured query", "bank_deposit", "ACTION_NOT_IMPLEMENTED", 501, WithPlayerContext(nil)},

@@ -563,3 +563,72 @@ func TestPvPRunRejectionTexts(t *testing.T) {
 		}
 	}
 }
+
+type pvpTeamStub struct {
+	PvPService
+	calls []string
+	err   error
+}
+
+func (s *pvpTeamStub) SelectTeam(_ context.Context, actor, room, color string) (pvp.RoomDetail, error) {
+	s.calls = append(s.calls, actor+"/"+room+"/"+color)
+	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room}}, s.err
+}
+
+// ＠ぱーてぃー picks a team before the first round (vs_player.cgi:48–68).
+func TestPvPTeamGateway(t *testing.T) {
+	for _, tc := range []struct {
+		name, params string
+		err          error
+		status       int
+		text         string
+	}{
+		{"choose", `{"room_id":"r1","team_color":"#FF3333"}`, nil, 200, ""},
+		{"unknown color", `{"room_id":"r1","team_color":"red"}`, pvp.ErrInvalidTeamColor, 400, ""},
+		{"started", `{"room_id":"r1","team_color":"#FF3333"}`, pvp.ErrMatchAlreadyStarted, 422, "戦闘の途中で変更することはできません"},
+		{"not member", `{"room_id":"r1","team_color":"#FF3333"}`, pvp.ErrCharacterNotInRoom, 403, ""},
+		{"missing color", `{"room_id":"r1"}`, nil, 400, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newGatewayFixture(t)
+			stub := &pvpTeamStub{err: tc.err}
+			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+				return []playercontext.Activity{{Kind: "pvp", ID: "r1", Phase: pvp.StatusRecruiting, Role: "member", Actions: []string{"pvp_leave", "pvp_team"}}}, nil
+			}))
+			router := f.router("rescue_request", timer.NewMemoryService(), WithPvP(stub), WithPlayerContext(pc))
+			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_team","params":`+tc.params+`}`, nil)
+			if status != tc.status || !strings.Contains(string(raw["error"]), tc.text) {
+				t.Fatalf("%d %s", status, raw)
+			}
+			if tc.status == 200 && (len(stub.calls) != 1 || stub.calls[0] != "hero/r1/#FF3333") {
+				t.Fatalf("calls %v", stub.calls)
+			}
+		})
+	}
+}
+
+// Create and join rejections carry check_create_quest and add_member's texts
+// (quest.cgi:474–566,928–1015).
+func TestPvPEntryRejectionTexts(t *testing.T) {
+	for _, tc := range []struct {
+		err           error
+		status        int
+		code, message string
+	}{
+		{pvp.ErrRoomNotFound, 404, "PVP_ROOM_NOT_FOUND", "参加しようとしたクエストは、解散してしまったようです"},
+		{pvp.ErrInvalidPassword, 403, "PVP_PASSWORD_MISMATCH", "参加するための合言葉が違います"},
+		{pvp.ErrRoomNotRecruiting, 409, "PVP_NOT_RECRUITING", "クエスト途中から参加することはできません"},
+		{pvp.ErrRoomFull, 409, "PVP_ROOM_FULL", "定員がいっぱいで参加することができません"},
+		{pvp.ErrInsufficientBetFunds, 422, "PVP_INSUFFICIENT_BET", "参加するための賭け金が足りません"},
+		{pvp.ErrInvalidBet, 422, "PVP_INVALID_BET", "賭け金は最低でも 10 G必要です"},
+		{pvp.ErrInvalidMaxMembers, 422, "PVP_INVALID_MEMBERS", "参加人数が異常です"},
+		{pvp.ErrInvalidTargetWins, 422, "PVP_INVALID_TARGET_WINS", "対戦回数が異常です"},
+		{pvp.ErrInvalidStage, 422, "PVP_INVALID_STAGE", "対戦場所が異常です"},
+		{pvp.ErrNeedJoinNotMet, 422, "PVP_JOIN_CONDITION", "参加条件を満たしていません"},
+		{pvp.ErrInvalidRoomName, 400, "INVALID_ACTION_PARAMS", "Invalid action parameters."},
+	} {
+		if status, detail := pvpEntryRejection(tc.err); status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
+			t.Errorf("%v: %d %+v", tc.err, status, detail)
+		}
+	}
+}

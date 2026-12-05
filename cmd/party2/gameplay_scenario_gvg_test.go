@@ -98,11 +98,15 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 		return n
 	}
 
+	// ＠ギルドバトル and ＠さんか from the quest list.
+	created := a.offered(leaverToken, leaver, a.enter(leaverToken, leaver, a.context(leaverToken, leaver), "quest"), "gvg_create", map[string]any{"name": "clanwar", "target_wins": 1}, http.StatusOK)
 	var room gvg.RoomDetail
-	a.call(leaverToken, http.MethodPost, "/characters/"+leaver+"/gvg/rooms", `{"name":"clanwar","target_wins":1}`, http.StatusCreated, &room)
+	if err := json.Unmarshal(created.Result, &room); err != nil {
+		t.Fatal(err)
+	}
 	roomID := room.Room.ID
 	for _, m := range []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}} {
-		a.call(m.token, http.MethodPost, "/characters/"+m.id+"/gvg/rooms/"+roomID+"/join", `{}`, http.StatusOK, nil)
+		a.offered(m.token, m.id, a.enter(m.token, m.id, a.context(m.token, m.id), "quest"), "gvg_join", map[string]any{"room_id": roomID}, http.StatusOK)
 	}
 	// Any lobby member may しらべる before the first round (vs_guild.cgi:31–38).
 	a.elapseActionWait(rival)

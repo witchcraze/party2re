@@ -136,9 +136,9 @@ func TestConfirmedRoomEntrySurvivesSelectionFailure(t *testing.T) {
 		facts = []playercontext.Activity{{Kind: "pvp", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"pvp_team", "pvp_leave"}}}
 		store.loadErr = errors.New("selector failed")
 	}
-	router := f.router("pvp_room_create", timer.NewMemoryService(), WithPlayerContext(pc))
-	pc.AdmitSceneActions("town", []string{"pvp_room_create"}, nil, nil) // no production scene admits it yet
-	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_room_create","params":{"name":"Test","bet":10}}`, nil)
+	router := f.router("pvp_create", timer.NewMemoryService(), WithPlayerContext(pc))
+	pc.AdmitSceneActions("town", []string{"pvp_create"}, nil, nil)
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_create","params":{"name":"Test","bet":10}}`, nil)
 	var observed PlayerContextResponse
 	if err := json.Unmarshal(raw["context"], &observed); err != nil {
 		t.Fatal(err)

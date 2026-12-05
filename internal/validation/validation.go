@@ -239,6 +239,14 @@ func ValidateQuestName(name string) (string, error) {
 	return validateName(name, MaxQuestNameLen, NameChars+FullwidthAt)
 }
 
+// LastMatchStage is the last index of quest.cgi @stages, the PvP and GvG battle backgrounds.
+const LastMatchStage = 27
+
+// ValidMatchStage reports whether a PvP or GvG creator may choose stage (quest.cgi:543–548).
+func ValidMatchStage(stage, jobLevel int) bool {
+	return stage >= 0 && stage <= LastMatchStage && stage <= jobLevel+2
+}
+
 // ValidateStarterJob verifies and normalizes starter job ID.
 // Accepts numeric 1..12 or canonical job-01..job-12.
 func ValidateStarterJob(jobID string) (string, error) {

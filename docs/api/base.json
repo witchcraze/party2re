@@ -5447,6 +5447,132 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "pvp_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                    },
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true,
+                      "description": "Join password; omit for none."
+                    },
+                    "speed": {
+                      "type": "integer",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "description": "Per-actor action interval in seconds."
+                    },
+                    "stage": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 27,
+                      "description": "Battle background stage index (quest.cgi @stages); at most the creator's job level + 2."
+                    },
+                    "max_members": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 8
+                    },
+                    "target_wins": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3,
+                      "description": "Round wins needed to take the match."
+                    },
+                    "need_join": {
+                      "type": "string",
+                      "enum": [
+                        "joblv_3_u",
+                        "joblv_3_o",
+                        "joblv_10_o",
+                        "hp_100_u",
+                        "hp_100_o",
+                        "hp_200_u",
+                        "hp_200_o",
+                        "hp_300_u",
+                        "hp_300_o",
+                        "hp_400_u",
+                        "hp_400_o"
+                      ],
+                      "description": "Join condition (quest.cgi 参加条件); omit for none."
+                    },
+                    "bet": {
+                      "type": "integer",
+                      "minimum": 10,
+                      "description": "Gold every member pays into the prize pool."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "bet"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "pvp_join"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "room_id": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                    },
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true
+                    }
+                  },
+                  "required": [
+                    "room_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "pvp_team"
                 }
               },
@@ -5462,10 +5588,23 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
-                      "type": "string"
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
                     },
                     "team_color": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "#FF3333",
+                        "#FF33CC",
+                        "#FF9933",
+                        "#FFFF33",
+                        "#33FF33",
+                        "#33CCFF",
+                        "#6666FF",
+                        "#CC66FF",
+                        "#CCCCCC"
+                      ],
+                      "description": "Legacy team color (vs_player.cgi %colors): red, pink, orange, yellow, green, aqua, blue, purple, gray."
                     }
                   },
                   "required": [
@@ -5682,6 +5821,126 @@
                   "properties": {
                     "room_id": {
                       "type": "string"
+                    }
+                  },
+                  "required": [
+                    "room_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "gvg_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                    },
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true,
+                      "description": "Join password; omit for none."
+                    },
+                    "speed": {
+                      "type": "integer",
+                      "enum": [
+                        3,
+                        18,
+                        25
+                      ],
+                      "description": "Per-actor action interval in seconds."
+                    },
+                    "stage": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 27,
+                      "description": "Battle background stage index (quest.cgi @stages); at most the creator's job level + 2."
+                    },
+                    "max_members": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 8
+                    },
+                    "target_wins": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3,
+                      "description": "Round wins needed to take the match."
+                    },
+                    "need_join": {
+                      "type": "string",
+                      "enum": [
+                        "joblv_3_u",
+                        "joblv_3_o",
+                        "joblv_10_o",
+                        "hp_100_u",
+                        "hp_100_o",
+                        "hp_200_u",
+                        "hp_200_o",
+                        "hp_300_u",
+                        "hp_300_o",
+                        "hp_400_u",
+                        "hp_400_o"
+                      ],
+                      "description": "Join condition (quest.cgi 参加条件); omit for none."
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "gvg_join"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "room_id": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                    },
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true
                     }
                   },
                   "required": [
@@ -9608,6 +9867,111 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "pvp_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PvPRoomDetail"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "pvp_join"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PvPRoomDetail"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "pvp_team"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PvPRoomDetail"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "gvg_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GvGRoomDetail"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "gvg_join"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GvGRoomDetail"
+                }
+              }
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only."
@@ -13200,48 +13564,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "GvGCreateRoomRequest": {
-        "properties": {
-          "max_members": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50
-          },
-          "need_join": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "writeOnly": true
-          },
-          "speed": {
-            "type": "integer"
-          },
-          "stage": {
-            "type": "integer"
-          },
-          "target_wins": {
-            "type": "integer"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "additionalProperties": false
-      },
-      "GvGJoinRoomRequest": {
-        "properties": {
-          "password": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "additionalProperties": false
-      },
       "HomeUsableItem": {
         "properties": {
           "attack": {
@@ -15484,65 +15806,6 @@
           "updated_at"
         ],
         "type": "object",
-        "additionalProperties": false
-      },
-      "PvPCreateRoomRequest": {
-        "properties": {
-          "bet": {
-            "type": "integer",
-            "minimum": 10
-          },
-          "max_members": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50
-          },
-          "need_join": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "writeOnly": true
-          },
-          "speed": {
-            "type": "integer"
-          },
-          "stage": {
-            "type": "integer"
-          },
-          "target_wins": {
-            "type": "integer"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "bet"
-        ],
-        "additionalProperties": false
-      },
-      "PvPJoinRoomRequest": {
-        "properties": {
-          "password": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "additionalProperties": false
-      },
-      "PvPSelectTeamRequest": {
-        "properties": {
-          "team_color": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "team_color"
-        ],
         "additionalProperties": false
       },
       "PvPRoomsResponse": {
@@ -18806,6 +19069,13 @@
               "$ref": "#/components/schemas/QuestStage"
             },
             "description": "Maps the ＠ダンジョン form offers (job level 1 and up): those whose leader job level the actor meets; dungeon_create and dungeon_start apply the map's gate."
+          },
+          "match_stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestMatchStage"
+            },
+            "description": "Stages the ＠闘技場 and ＠ギルド戦 forms offer for the actor's job level (quest.cgi $stage_select); pvp_create and gvg_create still reject a stage above job level + 2."
           }
         },
         "required": [
@@ -18818,9 +19088,10 @@
           "arenas",
           "guild_battles",
           "page",
-          "dungeon_stages"
+          "dungeon_stages",
+          "match_stages"
         ],
-        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one."
+        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; pvp_join and gvg_join take an arenas or guild_battles row's id as room_id; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one."
       },
       "QuestSelectedSceneData": {
         "type": "object",
@@ -19462,6 +19733,24 @@
           "message"
         ],
         "description": "Gateway lobby ＠きっく result in CharacterActionSuccess.result: the leader's notice naming the kicked member."
+      },
+      "QuestMatchStage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 27
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "name"
+        ]
       }
     },
     "securitySchemes": {
