@@ -59,23 +59,10 @@ func (m Monster) NPCPayload() corebattle.LifetimeActor {
 	}
 	a.Attack, a.Defense, a.Agility = m.Attack, m.Defense, m.Agility
 	a.ExperienceReward, a.GoldReward = m.ExperienceReward, m.GoldReward
-	a.NPC = true
-	if a.Hit == 0 {
-		a.Hit = 95
-	}
-	if a.Tension == 0 {
-		a.Tension = 1
-	}
-	if a.Gear == nil {
-		a.Gear = &corebattle.BattleGearStats{}
-	}
 	if a.Icon == "" {
 		a.Icon = "assets/images/placeholders/character/character-default.svg"
 	}
-	if a.NPCLoadout != nil {
-		a.NPCLoadout.CustomCost = corebattle.CustomGemCost(a.NPCLoadout.Gems, a.NPCLoadout.GemCosts)
-	}
-	a.OriginalJobs = a.Jobs
+	ensureNPCDefaults(&a)
 	return a
 }
 

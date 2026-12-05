@@ -8,6 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // advance is susumu (vs_dungeon.cgi:57–65): only the leader's first advance
@@ -283,7 +284,7 @@ func (r *Run) spawn(enemies []DungeonMonster) {
 	for i, m := range enemies {
 		a := m.payload()
 		a.ID = fmt.Sprintf("%s-r%d-v%d-%d", r.ID, r.Round, r.Version+1, i)
-		if i < maxEncounterEnemies {
+		if i < stagedata.MaxEncounterEnemies {
 			a.EncounterIdentity += string(rune('A' + i))
 		}
 		a.BaseStats.Attack, a.BaseStats.Defense, a.BaseStats.Agility = a.Attack, a.Defense, a.Agility

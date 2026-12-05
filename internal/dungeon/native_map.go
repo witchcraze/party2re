@@ -7,6 +7,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // NativeMap0ID is the first native map (legacy map/0, six initial variants).
@@ -148,20 +149,17 @@ func (n *nativeStep) encounterPool() EncounterPool {
 // through the weighted index list (an unknown index falls back to 0), rolled,
 // and named A..H in spawn order.
 func (p EncounterPool) group(party int, rng RandomSource) []DungeonMonster {
-	out := make([]DungeonMonster, int(rng.Float64()*(2.5+0.6*float64(party)))+1)
-	for i := range out {
-		var no int
-		if len(p.Appears) > 0 {
-			if no = p.Appears[rng.Intn(len(p.Appears))]; no < 0 || no >= len(p.Monsters) {
-				no = 0
-			}
-		} else {
-			no = rng.Intn(len(p.Monsters))
+	templates := make([]corebattle.LifetimeActor, len(p.Monsters))
+	for i, m := range p.Monsters {
+		templates[i] = m.payload()
+	}
+	rolled := stagedata.EncounterGroup(templates, p.Appears, party, 1, rng.Float64, rng.Intn)
+	out := make([]DungeonMonster, len(rolled))
+	for i, a := range rolled {
+		if i < stagedata.MaxEncounterEnemies {
+			a.Name += string(rune('A' + i))
 		}
-		out[i] = p.Monsters[no].spawn(party, rng)
-		if i < maxEncounterEnemies {
-			out[i].Name += string(rune('A' + i))
-		}
+		out[i] = dungeonMonsterFromActor(a)
 	}
 	return out
 }
