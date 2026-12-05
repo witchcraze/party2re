@@ -10,7 +10,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
-	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -222,7 +221,7 @@ func TestCleanMonsterName(t *testing.T) {
 	}
 }
 
-func TestPostBattleMonsterTamingSuccess(t *testing.T) {
+func TestPostBattleExplicitCaptureSuccess(t *testing.T) {
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
@@ -231,59 +230,35 @@ func TestPostBattleMonsterTamingSuccess(t *testing.T) {
 	tamer := &mockMonsterTamer{}
 	recorder := &mockMonsterDefeatRecorder{}
 
-	char := corecharacter.Character{
+	_ = charRepo.Update(ctx, corecharacter.Character{
 		ID:    "c1",
 		Name:  "アレックス",
 		JobID: "job-01",
-		Stats: corecharacter.Stats{
-			MaxHP:   100,
-			MaxMP:   50,
-			Attack:  30,
-			Defense: 20,
-			Agility: 10,
-		},
-	}
-	_ = charRepo.Update(ctx, char)
-
+		Stats: corecharacter.Stats{MaxHP: 100, MaxMP: 50, Attack: 30, Defense: 20, Agility: 10},
+	})
 	inv, _ := coreinventory.New("c1")
 	_ = invRepo.Save(ctx, inv)
-
 	equip, _ := coreequipment.New("c1")
 	_ = equipRepo.Save(ctx, equip)
 
-	// fixedRNG{val: 0} -> Intn(2000) = 0 -> roll succeeds (0 < int(par * 10))
 	svc := battle.NewService(
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(fixedRNG{val: 0}),
 		battle.WithMonsterTamer(tamer),
 		battle.WithMonsterDefeatRecorder(recorder),
 	)
 
-	enemy := corebattle.Participant{
-		ID:      "monster-002-f1-1",
-		Name:    "スライムA",
-		MaxHP:   10,
-		MaxMP:   0,
-		Attack:  5,
-		Defense: 5,
-		Agility: 5,
-	}
-
-	req := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"c1"},
-		BattleResult: corebattle.PartyBattleResult{
-			Outcome: corebattle.OutcomeWin,
-			RemainingHP: map[string]int{
-				"c1": 100,
-			},
-		},
-		DefeatedEnemies: []corebattle.Participant{enemy},
-	}
-
-	resp, err := svc.ApplyPostBattleResult(ctx, req)
+	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
+		CharacterIDs:         []string{"c1"},
+		RecipientCharacterID: "c1",
+		BattleResult:         corebattle.PartyBattleResult{Outcome: corebattle.OutcomeWin, RemainingHP: map[string]int{"c1": 100}},
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "スライム"},
+			Capture: true,
+		}},
+	})
 	if err != nil {
 		t.Fatalf("ApplyPostBattleResult failed: %v", err)
 	}
@@ -292,21 +267,10 @@ func TestPostBattleMonsterTamingSuccess(t *testing.T) {
 	if !ok || len(tames) != 1 {
 		t.Fatalf("expected 1 tame result for c1, got %v", tames)
 	}
-
 	res := tames[0]
-	if !res.Success || res.BoxFull {
-		t.Errorf("expected success=true, boxFull=false, got %+v", res)
+	if !res.Success || res.BoxFull || res.MonsterID != "monster-002" || res.MonsterName != "スライム" || res.TamerName != "アレックス" {
+		t.Errorf("unexpected tame result: %+v", res)
 	}
-	if res.MonsterID != "monster-002" {
-		t.Errorf("expected MonsterID monster-002, got %q", res.MonsterID)
-	}
-	if res.MonsterName != "スライム" {
-		t.Errorf("expected MonsterName スライム, got %q", res.MonsterName)
-	}
-	if res.TamerName != "アレックス" {
-		t.Errorf("unexpected tamer name: %q", res.TamerName)
-	}
-
 	if len(tamer.calls) != 1 || tamer.calls[0] != "c1:monster-002:スライム" {
 		t.Errorf("unexpected tamer calls: %v", tamer.calls)
 	}
@@ -315,7 +279,7 @@ func TestPostBattleMonsterTamingSuccess(t *testing.T) {
 	}
 }
 
-func TestPostBattleMonsterTamingBoxFull(t *testing.T) {
+func TestPostBattleExplicitCaptureBoxFull(t *testing.T) {
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
@@ -323,23 +287,14 @@ func TestPostBattleMonsterTamingBoxFull(t *testing.T) {
 	txProv := &mockTxProvider{}
 	tamer := &mockMonsterTamer{boxFull: true}
 
-	char := corecharacter.Character{
+	_ = charRepo.Update(ctx, corecharacter.Character{
 		ID:    "c1",
 		Name:  "アレックス",
 		JobID: "job-01",
-		Stats: corecharacter.Stats{
-			MaxHP:   100,
-			MaxMP:   50,
-			Attack:  30,
-			Defense: 20,
-			Agility: 10,
-		},
-	}
-	_ = charRepo.Update(ctx, char)
-
+		Stats: corecharacter.Stats{MaxHP: 100, MaxMP: 50, Attack: 30, Defense: 20, Agility: 10},
+	})
 	inv, _ := coreinventory.New("c1")
 	_ = invRepo.Save(ctx, inv)
-
 	equip, _ := coreequipment.New("c1")
 	_ = equipRepo.Save(ctx, equip)
 
@@ -348,124 +303,29 @@ func TestPostBattleMonsterTamingBoxFull(t *testing.T) {
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(fixedRNG{val: 0}),
 		battle.WithMonsterTamer(tamer),
 	)
 
-	enemy := corebattle.Participant{
-		ID:      "monster-002-f1-1",
-		Name:    "スライムA",
-		MaxHP:   10,
-		MaxMP:   0,
-		Attack:  5,
-		Defense: 5,
-		Agility: 5,
-	}
-
-	req := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"c1"},
-		BattleResult: corebattle.PartyBattleResult{
-			Outcome: corebattle.OutcomeWin,
-			RemainingHP: map[string]int{
-				"c1": 100,
-			},
-		},
-		DefeatedEnemies: []corebattle.Participant{enemy},
-	}
-
-	resp, err := svc.ApplyPostBattleResult(ctx, req)
+	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
+		CharacterIDs:         []string{"c1"},
+		RecipientCharacterID: "c1",
+		BattleResult:         corebattle.PartyBattleResult{Outcome: corebattle.OutcomeWin, RemainingHP: map[string]int{"c1": 100}},
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "スライム"},
+			Capture: true,
+		}},
+	})
 	if err != nil {
 		t.Fatalf("ApplyPostBattleResult failed: %v", err)
 	}
 
 	tames, ok := resp.MonsterTames["c1"]
-	if !ok || len(tames) != 1 {
-		t.Fatalf("expected 1 tame result for c1, got %v", tames)
-	}
-
-	res := tames[0]
-	if res.Success || !res.BoxFull {
-		t.Errorf("expected success=false, boxFull=true, got %+v", res)
-	}
-	if res.TamerName != "アレックス" {
-		t.Errorf("unexpected tamer name: %q", res.TamerName)
+	if !ok || len(tames) != 1 || tames[0].Success || !tames[0].BoxFull || tames[0].TamerName != "アレックス" {
+		t.Fatalf("expected BoxFull result for c1, got %+v", tames)
 	}
 }
 
-func TestPostBattleMonsterTamingRollFailed(t *testing.T) {
-	ctx := context.Background()
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	equipRepo := newMockEquipRepo()
-	txProv := &mockTxProvider{}
-	tamer := &mockMonsterTamer{}
-
-	char := corecharacter.Character{
-		ID:    "c1",
-		Name:  "アレックス",
-		JobID: "job-01",
-		Stats: corecharacter.Stats{
-			MaxHP:   100,
-			MaxMP:   50,
-			Attack:  30,
-			Defense: 20,
-			Agility: 10,
-		},
-	}
-	_ = charRepo.Update(ctx, char)
-
-	inv, _ := coreinventory.New("c1")
-	_ = invRepo.Save(ctx, inv)
-
-	equip, _ := coreequipment.New("c1")
-	_ = equipRepo.Save(ctx, equip)
-
-	// fixedRNG{val: 1999} -> Intn(2000) = 1999 -> roll fails (1999 >= int(par * 10))
-	svc := battle.NewService(
-		battle.WithCharacterRepository(charRepo),
-		battle.WithInventoryRepository(invRepo),
-		battle.WithEquipmentRepository(equipRepo),
-		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(fixedRNG{val: 1999}),
-		battle.WithMonsterTamer(tamer),
-	)
-
-	enemy := corebattle.Participant{
-		ID:      "monster-002-f1-1",
-		Name:    "スライムA",
-		MaxHP:   10,
-		MaxMP:   0,
-		Attack:  5,
-		Defense: 5,
-		Agility: 5,
-	}
-
-	req := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"c1"},
-		BattleResult: corebattle.PartyBattleResult{
-			Outcome: corebattle.OutcomeWin,
-			RemainingHP: map[string]int{
-				"c1": 100,
-			},
-		},
-		DefeatedEnemies: []corebattle.Participant{enemy},
-	}
-
-	resp, err := svc.ApplyPostBattleResult(ctx, req)
-	if err != nil {
-		t.Fatalf("ApplyPostBattleResult failed: %v", err)
-	}
-
-	tames := resp.MonsterTames["c1"]
-	if len(tames) != 0 {
-		t.Errorf("expected 0 tame results on roll failure, got %v", tames)
-	}
-	if len(tamer.calls) != 0 {
-		t.Errorf("expected 0 tamer calls, got %v", tamer.calls)
-	}
-}
-
-func TestPostBattleMonsterTaming_WithModifiers_MultiCharacterParty(t *testing.T) {
+func TestPostBattleExplicitCapture_MultiCharacterPartyRecipientOnly(t *testing.T) {
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
@@ -473,115 +333,58 @@ func TestPostBattleMonsterTaming_WithModifiers_MultiCharacterParty(t *testing.T)
 	txProv := &mockTxProvider{}
 	tamer := &mockMonsterTamer{}
 	recorder := &mockMonsterDefeatRecorder{}
-	blessingProv := &mockBlessingProvider{blessing: "MONSTER"}
 
-	// c1: leader
-	char1 := corecharacter.Character{
-		ID:    "c1",
-		Name:  "リーダー",
-		JobID: "job-01",
-		Stats: corecharacter.Stats{MaxHP: 100, MaxMP: 50, Attack: 30, Defense: 20, Agility: 10},
+	for _, id := range []string{"c1", "c2"} {
+		_ = charRepo.Update(ctx, corecharacter.Character{
+			ID:    id,
+			Name:  "Hero-" + id,
+			JobID: "job-01",
+			Stats: corecharacter.Stats{MaxHP: 100, MaxMP: 50, Attack: 30, Defense: 20, Agility: 10},
+		})
+		inv, _ := coreinventory.New(id)
+		_ = invRepo.Save(ctx, inv)
+		equip, _ := coreequipment.New(id)
+		_ = equipRepo.Save(ctx, equip)
 	}
-	_ = charRepo.Update(ctx, char1)
-	inv1, _ := coreinventory.New("c1")
-	_ = invRepo.Save(ctx, inv1)
-	equip1, _ := coreequipment.New("c1")
-	_ = equipRepo.Save(ctx, equip1)
 
-	// c2: recipient with food item-077, dragon ruler set (weapon-36, armor-39)
-	char2 := corecharacter.Character{
-		ID:    "c2",
-		Name:  "魔物ハンター",
-		JobID: "job-01",
-		Stats: corecharacter.Stats{MaxHP: 100, MaxMP: 50, Attack: 30, Defense: 20, Agility: 10},
-	}
-	_ = charRepo.Update(ctx, char2)
-	inv2, _ := coreinventory.New("c2")
-	foodInst, _ := coreitem.NewInstance("item-077", 1)
-	_ = inv2.Add(foodInst)
-	weaInst, _ := coreitem.NewInstance("weapon-36", 1)
-	_ = inv2.Add(weaInst)
-	armInst, _ := coreitem.NewInstance("armor-39", 1)
-	_ = inv2.Add(armInst)
-	_ = invRepo.Save(ctx, inv2)
-
-	equip2, _ := coreequipment.New("c2")
-	equip2.Slots[coreitem.SlotMainHand] = weaInst.ID
-	equip2.Slots[coreitem.SlotBody] = armInst.ID
-	_ = equipRepo.Save(ctx, equip2)
-
-	// Enemy is strong: strong(enemy) > strong(c2)*0.5 = 200 * 0.5 = 100
-	// Enemy strong = 200 > 100. Enemy has Status: "captured"
-	// Total par for c2:
-	// strong base: 1.0
-	// item-077 food: +2.0
-	// blessing: +0.5
-	// dragon ruler set: +0.5
-	// captured: +4.0
-	// total par = 8.0 -> threshold = int(8.0 * 10) = 80 out of 2000.
-	// With val: 79, 79 < 80 -> succeeds.
 	svc := battle.NewService(
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(fixedRNG{val: 79}),
 		battle.WithMonsterTamer(tamer),
 		battle.WithMonsterDefeatRecorder(recorder),
-		battle.WithBlessingProvider(blessingProv),
 	)
 
-	enemy := corebattle.Participant{
-		ID:      "monster-010-boss",
-		Name:    "ドラゴン",
-		MaxHP:   100,
-		MaxMP:   50,
-		Attack:  30,
-		Defense: 20,
-		Agility: 10,
-		Status:  "captured",
-	}
-
-	req := battle.ApplyPostBattleRequest{
+	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
 		CharacterIDs:         []string{"c1", "c2"},
 		RecipientCharacterID: "c2",
 		BattleResult: corebattle.PartyBattleResult{
-			Outcome: corebattle.OutcomeWin,
-			RemainingHP: map[string]int{
-				"c1": 100,
-				"c2": 100,
-			},
+			Outcome:     corebattle.OutcomeWin,
+			RemainingHP: map[string]int{"c1": 100, "c2": 100},
 		},
-		DefeatedEnemies: []corebattle.Participant{enemy},
-	}
-
-	resp, err := svc.ApplyPostBattleResult(ctx, req)
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-010", MonsterName: "ドラゴン"},
+			Capture: true,
+		}},
+	})
 	if err != nil {
 		t.Fatalf("ApplyPostBattleResult failed: %v", err)
 	}
 
-	// c1 should have 0 tames
 	if len(resp.MonsterTames["c1"]) != 0 {
 		t.Errorf("expected 0 tames for c1, got %v", resp.MonsterTames["c1"])
 	}
-
-	// c2 should have 1 tame
-	tames2, ok := resp.MonsterTames["c2"]
-	if !ok || len(tames2) != 1 {
-		t.Fatalf("expected 1 tame for c2, got %v", resp.MonsterTames["c2"])
-	}
-	if !tames2[0].Success {
-		t.Errorf("expected success for c2 tame")
-	}
-	if tames2[0].MonsterID != "monster-010" {
-		t.Errorf("expected monster-010, got %s", tames2[0].MonsterID)
+	tames2 := resp.MonsterTames["c2"]
+	if len(tames2) != 1 || !tames2[0].Success || tames2[0].MonsterID != "monster-010" {
+		t.Fatalf("expected 1 successful tame for c2, got %+v", tames2)
 	}
 	if len(tamer.calls) != 1 || tamer.calls[0] != "c2:monster-010:ドラゴン" {
 		t.Errorf("unexpected tamer calls: %v", tamer.calls)
 	}
 }
 
-func TestPostBattleMonsterTamingStorageError(t *testing.T) {
+func TestPostBattleExplicitCaptureStorageError(t *testing.T) {
 	storageErr := errors.New("monster storage unavailable")
 
 	for _, route := range []string{"single runner", "multi provider"} {
@@ -603,14 +406,7 @@ func TestPostBattleMonsterTamingStorageError(t *testing.T) {
 						Name:  "テイマー-" + id,
 						JobID: "job-01",
 						Money: 100,
-						Stats: corecharacter.Stats{
-							HP:      100,
-							MaxHP:   100,
-							MaxMP:   50,
-							Attack:  30,
-							Defense: 20,
-							Agility: 10,
-						},
+						Stats: corecharacter.Stats{HP: 100, MaxHP: 100, MaxMP: 50, Attack: 30, Defense: 20, Agility: 10},
 					})
 					inv, _ := coreinventory.New(id)
 					_ = invRepo.Save(ctx, inv)
@@ -648,7 +444,6 @@ func TestPostBattleMonsterTamingStorageError(t *testing.T) {
 					battle.WithCharacterRepository(charRepo),
 					battle.WithInventoryRepository(invRepo),
 					battle.WithEquipmentRepository(equipRepo),
-					battle.WithRandomSource(fixedRNG{val: 0}),
 					battle.WithMonsterTamer(tamer),
 				}
 				if route == "single runner" {
@@ -662,23 +457,26 @@ func TestPostBattleMonsterTamingStorageError(t *testing.T) {
 				}
 
 				svc := battle.NewService(opts...)
-				enemies := []corebattle.Participant{
-					{ID: "monster-002-f1-1", Name: "スライムA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5},
-				}
+				defeats := []battle.ExplicitDefeat{{
+					Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "スライム"},
+					Capture: true,
+				}}
 				if scenario == "second fails after success" || scenario == "second fails after box full" {
-					enemies = append(enemies, corebattle.Participant{
-						ID: "monster-003-f1-2", Name: "ゴブリンA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5,
+					defeats = append(defeats, battle.ExplicitDefeat{
+						Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-003", MonsterName: "ゴブリン"},
+						Capture: true,
 					})
 				}
 
 				resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
-					CharacterIDs: ids,
+					CharacterIDs:         ids,
+					RecipientCharacterID: ids[0],
 					BattleResult: corebattle.PartyBattleResult{
 						Outcome:     corebattle.OutcomeWin,
 						RemainingHP: map[string]int{"c1": 50, "c2": 60},
 						TotalReward: corebattle.Reward{Currency: 250},
 					},
-					DefeatedEnemies: enemies,
+					ExplicitDefeats: defeats,
 				})
 				if !errors.Is(err, wantErr) {
 					t.Fatalf("error = %v, want %v", err, wantErr)
@@ -705,7 +503,7 @@ func TestPostBattleMonsterTamingStorageError(t *testing.T) {
 	}
 }
 
-func TestPostBattleMonsterTamingBoxFullFollowedBySuccess(t *testing.T) {
+func TestPostBattleExplicitCaptureBoxFullFollowedBySuccess(t *testing.T) {
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
@@ -741,19 +539,19 @@ func TestPostBattleMonsterTamingBoxFullFollowedBySuccess(t *testing.T) {
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionRunner(runner),
-		battle.WithRandomSource(fixedRNG{val: 0}),
 		battle.WithMonsterTamer(tamer),
 	)
 
 	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"c1"},
+		CharacterIDs:         []string{"c1"},
+		RecipientCharacterID: "c1",
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
 			RemainingHP: map[string]int{"c1": 90},
 		},
-		DefeatedEnemies: []corebattle.Participant{
-			{ID: "monster-002-f1-1", Name: "スライムA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5},
-			{ID: "monster-003-f1-2", Name: "ゴブリンA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5},
+		ExplicitDefeats: []battle.ExplicitDefeat{
+			{Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "スライム"}, Capture: true},
+			{Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-003", MonsterName: "ゴブリン"}, Capture: true},
 		},
 	})
 	if err != nil {
@@ -771,75 +569,6 @@ func TestPostBattleMonsterTamingBoxFullFollowedBySuccess(t *testing.T) {
 	}
 	if !tames[1].Success || tames[1].BoxFull {
 		t.Errorf("expected second result Success=true BoxFull=false, got %+v", tames[1])
-	}
-}
-
-func TestPostBattleMonsterTamingBlessingReadError(t *testing.T) {
-	blessingErr := errors.New("blessing store unavailable")
-	for _, scenario := range []string{"error", "absent"} {
-		t.Run(scenario, func(t *testing.T) {
-			ctx := context.Background()
-			charRepo := newMockCharRepo()
-			invRepo := newMockInvRepo()
-			equipRepo := newMockEquipRepo()
-			txProv := &markingTxProvider{}
-			tamer := &mockMonsterTamer{}
-			blessingProv := &mockBlessingProvider{}
-			if scenario == "error" {
-				blessingProv.err = blessingErr
-			}
-
-			_ = charRepo.Update(ctx, corecharacter.Character{
-				ID:    "c1",
-				Name:  "アレックス",
-				JobID: "job-01",
-				Stats: corecharacter.Stats{HP: 100, MaxHP: 100, MaxMP: 50, Attack: 30, Defense: 20, Agility: 10},
-			})
-			inv, _ := coreinventory.New("c1")
-			_ = invRepo.Save(ctx, inv)
-			equip, _ := coreequipment.New("c1")
-			_ = equipRepo.Save(ctx, equip)
-
-			runner, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
-			if err != nil {
-				t.Fatal(err)
-			}
-			svc := battle.NewService(
-				battle.WithCharacterRepository(charRepo),
-				battle.WithInventoryRepository(invRepo),
-				battle.WithEquipmentRepository(equipRepo),
-				battle.WithTransactionRunner(runner),
-				battle.WithRandomSource(fixedRNG{val: 0}),
-				battle.WithMonsterTamer(tamer),
-				battle.WithBlessingProvider(blessingProv),
-			)
-
-			resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
-				CharacterIDs:          []string{"c1"},
-				RecipientRewards:      map[string]corebattle.Reward{"c1": {}},
-				BattleResult:          corebattle.PartyBattleResult{Outcome: corebattle.OutcomeWin, RemainingHP: map[string]int{"c1": 80}},
-				DefeatedEnemies:       []corebattle.Participant{{ID: "monster-002-f1-1", Name: "スライムA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5}},
-				PreserveEarnedRewards: true,
-			})
-			if scenario == "error" {
-				if !errors.Is(err, blessingErr) {
-					t.Fatalf("error = %v, want %v", err, blessingErr)
-				}
-				if len(tamer.calls) != 0 {
-					t.Fatalf("expected 0 tamer calls on blessing error, got %v", tamer.calls)
-				}
-				if txProv.committed != 0 || txProv.rolledBack != 1 {
-					t.Fatalf("expected rollback, got committed=%d rolledBack=%d", txProv.committed, txProv.rolledBack)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("absent blessing failed: %v", err)
-			}
-			if len(resp.MonsterTames["c1"]) != 1 || !resp.MonsterTames["c1"][0].Success {
-				t.Fatalf("expected taming success with absent blessing, got %+v", resp.MonsterTames)
-			}
-		})
 	}
 }
 

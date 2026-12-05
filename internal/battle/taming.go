@@ -4,12 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
-	coreitem "github.com/witchcraze/party2re/internal/core/item"
 )
 
 // ErrMonsterBoxFull is returned or matched when a character's monster box is at capacity.
@@ -128,43 +122,6 @@ func ParseDefeatedMonsterID(id string) string {
 	return id
 }
 
-// rollTameSuccess rolls whether a monster recruitment succeeds given par (probability = par / 200).
-func (s *Service) rollTameSuccess(par float64) bool {
-	threshold := int(par * 10.0)
-	return s.rollIntn(2000) < threshold
-}
-
-// checkDragonRulerSet checks whether the character has weapon-36 and armor-39 equipped.
-func hasDragonRulerEquipment(inv coreinventory.Inventory, equip coreequipment.Equipment) bool {
-	hasW36 := false
-	if instID, ok := equip.Equipped(coreitem.SlotMainHand); ok {
-		if inst, found := inv.Find(instID); found {
-			if parseItemIndex(inst.DefinitionID, "weapon-") == 36 {
-				hasW36 = true
-			}
-		}
-	}
-	hasA39 := false
-	if instID, ok := equip.Equipped(coreitem.SlotBody); ok {
-		if inst, found := inv.Find(instID); found {
-			if parseItemIndex(inst.DefinitionID, "armor-") == 39 {
-				hasA39 = true
-			}
-		}
-	}
-	return hasW36 && hasA39
-}
-
-// checkMonsterFood checks whether the character possesses item-077 (魔物のエサ) in inventory.
-func hasMonsterFoodItem(inv coreinventory.Inventory) bool {
-	for _, inst := range inv.Items {
-		if inst.DefinitionID == "item-077" || inst.DefinitionID == "item-77" || inst.DefinitionID == "77" {
-			return true
-		}
-	}
-	return false
-}
-
 func (s *Service) queryBlessing(ctx context.Context, charID string) (string, error) {
 	if s.blessingProvider == nil {
 		return "", nil
@@ -204,95 +161,4 @@ func IsMonsterBlessing(blessing string) bool {
 	default:
 		return false
 	}
-}
-
-// checkMonsterBlessing queries whether the character has an active monster blessing (wish 3).
-func (s *Service) checkMonsterBlessing(ctx context.Context, charID string) (bool, error) {
-	blessing, err := s.queryBlessing(ctx, charID)
-	if err != nil {
-		return false, err
-	}
-	return IsMonsterBlessing(blessing), nil
-}
-
-// processMonsterTaming handles post-battle monster rising and taming for a recipient character.
-func (s *Service) processMonsterTaming(
-	ctx context.Context,
-	char corecharacter.Character,
-	inv coreinventory.Inventory,
-	equip coreequipment.Equipment,
-	defeatedEnemies []corebattle.Participant,
-) ([]MonsterTameResult, error) {
-	if s.monsterTamer == nil || len(defeatedEnemies) == 0 {
-		return nil, nil
-	}
-
-	eqStats := CalculateEquipmentStats(char, inv, equip, s.rng)
-	playerAtk := char.Stats.Attack + eqStats.AttackBonus
-	if playerAtk < 0 {
-		playerAtk = 0
-	}
-	playerDef := char.Stats.Defense + eqStats.DefenseBonus
-	if playerDef < 0 {
-		playerDef = 0
-	}
-	playerAgi := char.Stats.Agility + eqStats.AgilityBonus
-	if playerAgi < 0 {
-		playerAgi = 0
-	}
-	playerStrong := Strong(char.Stats.MaxHP, char.Stats.MaxMP, playerAtk, playerDef, playerAgi)
-
-	hasFood := hasMonsterFoodItem(inv)
-	hasBlessing, err := s.checkMonsterBlessing(ctx, char.ID)
-	if err != nil {
-		return nil, err
-	}
-	hasDragonSet := hasDragonRulerEquipment(inv, equip)
-
-	var results []MonsterTameResult
-
-	for _, enemy := range defeatedEnemies {
-		// Non-NPC / player characters cannot be recruited
-		if strings.HasPrefix(enemy.ID, "char-") || strings.HasPrefix(enemy.ID, "user-") {
-			continue
-		}
-
-		enemyStrong := Strong(enemy.MaxHP, enemy.MaxMP, enemy.Attack, enemy.Defense, enemy.Agility)
-		isStrong := IsStrongEnemy(enemyStrong, playerStrong)
-		isCaptured := enemy.Status == "捕縛" || enemy.Status == "captured"
-
-		par := CalculateTamePar(isStrong, char.JobID, hasFood, hasBlessing, hasDragonSet, isCaptured)
-
-		if !s.rollTameSuccess(par) {
-			continue
-		}
-
-		// Monster rises up!
-		baseName := CleanMonsterName(enemy.Name)
-		monsterID := ParseDefeatedMonsterID(enemy.ID)
-
-		err := s.monsterTamer.TameMonster(ctx, char.ID, monsterID, baseName)
-		if errors.Is(err, ErrMonsterBoxFull) {
-			results = append(results, MonsterTameResult{
-				MonsterID:   monsterID,
-				MonsterName: baseName,
-				Success:     false,
-				BoxFull:     true,
-				TamerName:   char.Name,
-			})
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		results = append(results, MonsterTameResult{
-			MonsterID:   monsterID,
-			MonsterName: baseName,
-			Success:     true,
-			BoxFull:     false,
-			TamerName:   char.Name,
-		})
-	}
-
-	return results, nil
 }

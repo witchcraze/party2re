@@ -730,92 +730,63 @@ func TestPartyBattle_Seal12_Kotowari_MagicAttack(t *testing.T) {
 	}
 }
 
-type crystalDropRNG struct{ intVal int }
+type crystalRecordingRNG struct {
+	intnCalls []int
+}
 
-func (c crystalDropRNG) Intn(n int) int   { return c.intVal }
-func (c crystalDropRNG) IntN(n int) int   { return c.intVal }
-func (c crystalDropRNG) Float64() float64 { return 0.5 }
+func (c *crystalRecordingRNG) Intn(n int) int {
+	c.intnCalls = append(c.intnCalls, n)
+	return 0
+}
+func (c *crystalRecordingRNG) IntN(n int) int {
+	c.intnCalls = append(c.intnCalls, n)
+	return 0
+}
+func (c *crystalRecordingRNG) Float64() float64 { return 0.5 }
 
-func TestPartyBattle_MonsterCrystalDrops(t *testing.T) {
+func TestPartyBattle_DoesNotRollDefeatCrystals(t *testing.T) {
 	engine := corebattle.Engine{}
+	rng := &crystalRecordingRNG{}
 
-	tests := []struct {
-		name         string
-		rngVal       int
-		enemyAtk     int
-		enemyDef     int
-		enemyHP      int
-		wantCrystals int
-	}{
-		{
-			name:         "Normal enemy with roll 0 (< 1) drops crystal",
-			rngVal:       0,
-			enemyAtk:     10,
-			enemyDef:     10,
-			enemyHP:      20,
-			wantCrystals: 1,
+	res, err := engine.ResolvePartyBattle(corebattle.PartyBattleRequest{
+		Allies: []corebattle.Participant{
+			corebattle.NewParticipantBuilder("hero").
+				WithName("Hero").
+				WithStats(100, 100, 10).
+				WithAgility(100).
+				MustBuild(),
 		},
-		{
-			name:         "Normal enemy with roll 1 (not < 1) drops no crystals",
-			rngVal:       1,
-			enemyAtk:     10,
-			enemyDef:     10,
-			enemyHP:      20,
-			wantCrystals: 0,
+		Enemies: []corebattle.Participant{
+			corebattle.NewParticipantBuilder("enemy").
+				WithName("Enemy").
+				WithStats(20, 150, 10).
+				WithAgility(10).
+				MustBuild(),
 		},
-		{
-			name:         "Strong enemy with roll 1 (< 2) drops crystal",
-			rngVal:       1,
-			enemyAtk:     150, // strong enemy: 20 + 150 + 5 + 10 = 185 > 152
-			enemyDef:     10,
-			enemyHP:      20,
-			wantCrystals: 1,
-		},
+		VictoryReward: corebattle.Reward{Experience: 100, Crystals: 3},
+		RNG:           rng,
+	})
+	if err != nil {
+		t.Fatalf("ResolvePartyBattle failed: %v", err)
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req := corebattle.PartyBattleRequest{
-				Allies: []corebattle.Participant{
-					corebattle.NewParticipantBuilder("hero").
-						WithName("Hero").
-						WithStats(100, 100, 10). // strong ally = 100 + 0 + 100 + 5 + 100 = 305. 0.5x = 152.
-						WithAgility(100).
-						MustBuild(),
-				},
-				Enemies: []corebattle.Participant{
-					corebattle.NewParticipantBuilder("enemy").
-						WithName("Enemy").
-						WithStats(tt.enemyHP, tt.enemyAtk, tt.enemyDef).
-						WithAgility(10).
-						MustBuild(),
-				},
-				VictoryReward: corebattle.Reward{Experience: 100},
-				RNG:           crystalDropRNG{intVal: tt.rngVal},
-			}
-
-			res, err := engine.ResolvePartyBattle(req)
-			if err != nil {
-				t.Fatalf("ResolvePartyBattle failed: %v", err)
-			}
-
-			if res.TotalReward.Crystals != tt.wantCrystals {
-				t.Errorf("res.TotalReward.Crystals = %d, want %d", res.TotalReward.Crystals, tt.wantCrystals)
-			}
-
-			if tt.wantCrystals > 0 {
-				foundLog := false
-				for _, l := range res.Logs {
-					if l.ActionName == "刻印晶獲得" {
-						foundLog = true
-						break
-					}
-				}
-				if !foundLog {
-					t.Errorf("expected '刻印晶獲得' in battle logs, got: %+v", res.Logs)
-				}
-			}
-		})
+	if res.TotalReward.Crystals != 3 {
+		t.Errorf("res.TotalReward.Crystals = %d, want 3 (only caller VictoryReward)", res.TotalReward.Crystals)
+	}
+	for _, e := range res.DefeatEarnings {
+		if e.Reward.Crystals != 0 {
+			t.Errorf("DefeatEarnings.Reward.Crystals = %d, want 0", e.Reward.Crystals)
+		}
+	}
+	for _, l := range res.Logs {
+		if l.Kind == "crystals" || l.ActionName == "刻印晶獲得" {
+			t.Errorf("unexpected crystal drop log: %+v", l)
+		}
+	}
+	for _, n := range rng.intnCalls {
+		if n == 50 {
+			t.Errorf("unexpected Intn(50) crystal roll in engine RNG calls: %v", rng.intnCalls)
+		}
 	}
 }
 

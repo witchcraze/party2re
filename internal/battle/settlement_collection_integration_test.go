@@ -14,6 +14,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -98,11 +99,16 @@ func setupBattleCollectionIntegration(
 	if err != nil {
 		t.Fatalf("NewCollectionRepository failed: %v", err)
 	}
+	monRepo, err := database.NewMonsterRepository(db)
+	if err != nil {
+		t.Fatalf("NewMonsterRepository failed: %v", err)
+	}
 	txProv := database.NewTransactionProvider(db)
 	txRunner, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
 	if err != nil {
 		t.Fatalf("NewEconomyService failed: %v", err)
 	}
+	monSvc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txProv))
 
 	colOpts := []collection.Option{
 		collection.WithCharacterRepository(charRepo),
@@ -122,6 +128,7 @@ func setupBattleCollectionIntegration(
 		battle.WithDepotRepository(depotRepo),
 		battle.WithTransactionProvider(txProv),
 		battle.WithTransactionRunner(txRunner),
+		battle.WithMonsterTamer(realDBMonsterTamerAdapter{svc: monSvc}),
 		battle.WithMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: colSvc}),
 	)
 
@@ -157,7 +164,8 @@ func TestBattleCollectionSettlement_SingleCharacter_RealDB_FailureAndRecovery(t 
 	initialExp := char.Experience
 
 	req := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{char.ID},
+		CharacterIDs:         []string{char.ID},
+		RecipientCharacterID: char.ID,
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
 			RemainingHP: map[string]int{char.ID: 95},
@@ -169,22 +177,22 @@ func TestBattleCollectionSettlement_SingleCharacter_RealDB_FailureAndRecovery(t 
 		RecipientDrops: map[string][]string{
 			char.ID: {"item-001"},
 		},
-		DefeatedEnemies: []corebattle.Participant{
-			{
-				ID:               "mon_single_boss",
-				Name:             "Single Boss",
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{
+				MonsterID:        "mon_single_boss",
+				MonsterName:      "Single Boss",
+				Habitat:          "平原",
+				Strong:           battle.Strong(50, 20, 30, 20, 15),
 				HP:               50,
-				MaxHP:            50,
 				MP:               20,
-				MaxMP:            20,
 				Attack:           30,
 				Defense:          20,
 				Agility:          15,
 				ExperienceReward: 100,
 				GoldReward:       300,
 			},
-		},
-		Habitat: "平原",
+			Capture: true,
+		}},
 	}
 
 	// 1. Initial attempt fails due to lower-level legend induction error
@@ -317,7 +325,8 @@ func TestBattleCollectionSettlement_SingleCharacter_RealDB_FailureAndRecovery(t 
 
 	// 3. Normal next battle: defeats the same monster again
 	req2 := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{char.ID},
+		CharacterIDs:         []string{char.ID},
+		RecipientCharacterID: char.ID,
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
 			RemainingHP: map[string]int{char.ID: 90},
@@ -326,8 +335,7 @@ func TestBattleCollectionSettlement_SingleCharacter_RealDB_FailureAndRecovery(t 
 				Experience: 20,
 			},
 		},
-		DefeatedEnemies: req.DefeatedEnemies,
-		Habitat:         "平原",
+		ExplicitDefeats: req.ExplicitDefeats,
 	}
 
 	_, err = battleSvc.ApplyPostBattleResult(ctx, req2)
@@ -406,7 +414,8 @@ func TestBattleCollectionSettlement_MultiCharacter_RealDB_FailureAndRecovery(t *
 	}
 
 	req := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{char1.ID, char2.ID},
+		CharacterIDs:         []string{char1.ID, char2.ID},
+		RecipientCharacterID: char1.ID,
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome: corebattle.OutcomeWin,
 			RemainingHP: map[string]int{
@@ -418,22 +427,22 @@ func TestBattleCollectionSettlement_MultiCharacter_RealDB_FailureAndRecovery(t *
 				Experience: 80,
 			},
 		},
-		DefeatedEnemies: []corebattle.Participant{
-			{
-				ID:               "mon_party_boss",
-				Name:             "Party Boss",
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{
+				MonsterID:        "mon_party_boss",
+				MonsterName:      "Party Boss",
+				Habitat:          "洞窟",
+				Strong:           battle.Strong(100, 30, 40, 30, 20),
 				HP:               100,
-				MaxHP:            100,
 				MP:               30,
-				MaxMP:            30,
 				Attack:           40,
 				Defense:          30,
 				Agility:          20,
 				ExperienceReward: 80,
 				GoldReward:       200,
 			},
-		},
-		Habitat: "洞窟",
+			Capture: true,
+		}},
 	}
 
 	// 1. Initial attempt fails due to legend failure
@@ -499,7 +508,7 @@ func TestBattleCollectionSettlement_MultiCharacter_RealDB_FailureAndRecovery(t *
 		t.Fatalf("multi-character retry failed: %v", err)
 	}
 
-	// Verify both characters have rewards and completion records committed
+	// Verify both characters have rewards committed and recipient has completion records committed
 	for _, cID := range []string{char1.ID, char2.ID} {
 		var money, exp int
 		err = db.QueryRowContext(ctx, "SELECT money, experience FROM characters WHERE id = ?", cID).
@@ -515,14 +524,19 @@ func TestBattleCollectionSettlement_MultiCharacter_RealDB_FailureAndRecovery(t *
 			t.Errorf("character %s expected money=%d exp=80, got money=%d exp=%d", cID, expectedMoney, money, exp)
 		}
 
+		wantRows := 0
+		if cID == char1.ID {
+			wantRows = 1
+		}
+
 		var bookRows, defSum int
 		err = db.QueryRowContext(ctx, "SELECT COUNT(*), COALESCE(SUM(defeated_count), 0) FROM character_monster_book WHERE character_id = ?", cID).
 			Scan(&bookRows, &defSum)
 		if err != nil {
 			t.Fatalf("failed to query monster book: %v", err)
 		}
-		if bookRows != 1 || defSum != 1 {
-			t.Errorf("character %s expected 1 monster book row with count=1, got rows=%d count=%d", cID, bookRows, defSum)
+		if bookRows != wantRows || defSum != wantRows {
+			t.Errorf("character %s expected %d monster book row with count=%d, got rows=%d count=%d", cID, wantRows, wantRows, bookRows, defSum)
 		}
 
 		var compRows int
@@ -531,8 +545,8 @@ func TestBattleCollectionSettlement_MultiCharacter_RealDB_FailureAndRecovery(t *
 		if err != nil {
 			t.Fatalf("failed to query completions: %v", err)
 		}
-		if compRows != 1 {
-			t.Errorf("character %s expected 1 completion, got %d", cID, compRows)
+		if compRows != wantRows {
+			t.Errorf("character %s expected %d completion, got %d", cID, wantRows, compRows)
 		}
 
 		var legendRows int
@@ -541,8 +555,8 @@ func TestBattleCollectionSettlement_MultiCharacter_RealDB_FailureAndRecovery(t *
 		if err != nil {
 			t.Fatalf("failed to query legends: %v", err)
 		}
-		if legendRows != 1 {
-			t.Errorf("character %s expected 1 legend record, got %d", cID, legendRows)
+		if legendRows != wantRows {
+			t.Errorf("character %s expected %d legend record, got %d", cID, wantRows, legendRows)
 		}
 	}
 }
@@ -578,14 +592,16 @@ func TestBattleCollectionSettlement_Concurrency_NoDeadlock(t *testing.T) {
 	// Run concurrent battles: 2 characters each in separate parties
 	res := testutil.RunConcurrentStressTest(t, testutil.ConcurrencyStressConfig{
 		Workers:      4,
-		OpsPerWorker: 2,
+		OpsPerWorker: 4,
 	}, func(workerID int, op int) error {
 		pIdx := workerID % 2
 		pChars := []string{chars[pIdx*2].ID, chars[pIdx*2+1].ID}
+		recipient := pChars[op%len(pChars)]
 
-		monID := fmt.Sprintf("conc_mon_%d", op)
+		monID := fmt.Sprintf("conc_mon_%d", op/len(pChars))
 		req := battle.ApplyPostBattleRequest{
-			CharacterIDs: pChars,
+			CharacterIDs:         pChars,
+			RecipientCharacterID: recipient,
 			BattleResult: corebattle.PartyBattleResult{
 				Outcome: corebattle.OutcomeWin,
 				RemainingHP: map[string]int{
@@ -597,20 +613,21 @@ func TestBattleCollectionSettlement_Concurrency_NoDeadlock(t *testing.T) {
 					Experience: 5,
 				},
 			},
-			DefeatedEnemies: []corebattle.Participant{
-				{
-					ID:               monID,
-					Name:             "Conc Monster " + monID,
+			ExplicitDefeats: []battle.ExplicitDefeat{{
+				Monster: battle.DefeatedMonsterRecord{
+					MonsterID:        monID,
+					MonsterName:      "Conc Monster " + monID,
+					Habitat:          "山脈",
+					Strong:           battle.Strong(20, 0, 10, 10, 10),
 					HP:               20,
-					MaxHP:            20,
 					Attack:           10,
 					Defense:          10,
 					Agility:          10,
 					ExperienceReward: 5,
 					GoldReward:       10,
 				},
-			},
-			Habitat: "山脈",
+				Capture: true,
+			}},
 		}
 
 		_, err := battleSvc.ApplyPostBattleResult(ctx, req)

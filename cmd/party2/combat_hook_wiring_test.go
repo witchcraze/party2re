@@ -24,25 +24,25 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
-type tameWiringRandom struct{}
-
-func (tameWiringRandom) Intn(int) (int, error) { return 0, nil }
-
 func TestMonsterTamerProductionHook(t *testing.T) {
 	f := newHookWiringFixture(t, testutil.OpenValkey(t))
-	// A deterministic battle service leaves Monster injection to wireHooks.
+	// Leave Monster injection to wireHooks.
 	f.cmbt.battle = battle.NewService(
 		battle.WithCharacterRepository(f.core.charRepo),
 		battle.WithInventoryRepository(f.core.invRepo),
 		battle.WithEquipmentRepository(f.econ.equipRepo),
-		battle.WithTransactionProvider(f.core.txProvider),
-		battle.WithRandomSource(tameWiringRandom{}))
+		battle.WithTransactionProvider(f.core.txProvider))
 	wireHooks(f.core, f.cmbt, f.econ, f.misc, f.soc)
 	ctx := context.Background()
 	if _, err := f.cmbt.battle.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
-		CharacterIDs:    []string{f.char.ID},
-		BattleResult:    corebattle.PartyBattleResult{Outcome: corebattle.OutcomeWin, RemainingHP: map[string]int{f.char.ID: f.char.Stats.HP}},
-		DefeatedEnemies: []corebattle.Participant{{ID: "monster-002-f1-1", Name: "Slime", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5}},
+		CharacterIDs:         []string{f.char.ID},
+		RecipientCharacterID: f.char.ID,
+		RecipientRewards:     map[string]corebattle.Reward{f.char.ID: {}},
+		BattleResult:         corebattle.PartyBattleResult{Outcome: corebattle.OutcomeWin, RemainingHP: map[string]int{f.char.ID: f.char.Stats.HP}},
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "Slime"},
+			Capture: true,
+		}},
 	}); err != nil {
 		t.Fatal(err)
 	}
