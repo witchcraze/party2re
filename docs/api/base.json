@@ -17681,6 +17681,7 @@
             "type": "integer"
           },
           "monsters": {
+            "description": "Entry-ordered ranch and home monsters, followed by home companions; farm commands select by instance id.",
             "items": {
               "$ref": "#/components/schemas/MonsterMonsterInstance"
             },

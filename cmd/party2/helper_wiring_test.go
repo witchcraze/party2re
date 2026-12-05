@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/helperquest"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
+	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -267,4 +269,108 @@ func TestHelperProductionGuildWiring_GPUpdateErrorRollsBack(t *testing.T) {
 		t.Errorf("expected guild points 0 after rollback, got %d", gCheck.Points)
 	}
 
+}
+
+func TestHelperFarmAdapter_ConsumesInBoxEntryOrder(t *testing.T) {
+	db := database.CreateTestDatabase(t, append(append([]string(nil), helperWiringRequiredTables...), "home_members")...)
+	ctx := context.Background()
+
+	client := testutil.OpenValkey(t)
+	core, err := newCoreServices(db, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	econ, err := newEconServices(db, core)
+	if err != nil {
+		t.Fatal(err)
+	}
+	soc, err := newSocServices(db, core, econ, client, logging.Nop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	misc, err := newMiscServices(db, core, soc, econ, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	alice, err := database.CreateTestCharacter(ctx, db, "HelperOrderA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob, err := database.CreateTestCharacter(ctx, db, "HelperOrderB")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Older slime owned by Alice; Bob tames two newer slimes, then receives Alice's older slime,
+	// then self-gifts Bob's first slime to move it to the end -> box order [b2, older, b1].
+	olderTime := time.Now().UTC().Add(-48 * time.Hour).Truncate(time.Second)
+	older := monster.MonsterInstance{
+		ID: "old-" + id.New()[:28], CharacterID: alice.ID, MonsterID: "slime", CustomName: "古スラ",
+		Location: monster.LocationBox, CreatedAt: olderTime, UpdatedAt: olderTime,
+	}
+	if err := misc.monsterRepo.Save(ctx, older); err != nil {
+		t.Fatal(err)
+	}
+	b1, err := misc.monster.TameMonster(ctx, bob.ID, "slime", "ボブ1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, err := misc.monster.TameMonster(ctx, bob.ID, "slime", "ボブ2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := misc.monster.SendMonster(ctx, alice.ID, bob.ID, older.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := misc.monster.SendMonster(ctx, bob.ID, bob.ID, b1.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	summary, err := misc.monster.GetSummary(ctx, bob.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var farmIDs []string
+	for _, m := range summary.Monsters {
+		farmIDs = append(farmIDs, m.ID)
+	}
+	if want := []string{b2.ID, older.ID, b1.ID}; !slices.Equal(farmIDs, want) {
+		t.Fatalf("farm observation order = %v, want %v", farmIDs, want)
+	}
+
+	questRepo, err := database.NewHelperRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	q := helperquest.Quest{
+		ID:            id.New(),
+		Title:         "スライム2匹依頼",
+		Kind:          helperquest.KindMonster,
+		TargetID:      "slime",
+		TargetName:    "スライム",
+		RequiredCount: 2,
+		RewardItemID:  "item-126",
+		CreatedAt:     now,
+		ExpiresAt:     now.Add(6 * 24 * time.Hour),
+	}
+	if err := questRepo.Save(ctx, q); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.CreateTestDepot(ctx, db, bob.ID, 5, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := misc.helper.CompleteQuest(ctx, bob.ID, q.ID, now); err != nil {
+		t.Fatalf("CompleteQuest failed: %v", err)
+	}
+
+	afterSummary, err := misc.monster.GetSummary(ctx, bob.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(afterSummary.Monsters) != 1 || afterSummary.Monsters[0].ID != b1.ID {
+		t.Fatalf("remaining monsters after Helper Quest = %+v, want only %s", afterSummary.Monsters, b1.ID)
+	}
 }

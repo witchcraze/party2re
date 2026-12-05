@@ -68,6 +68,7 @@ type MonsterRepository interface {
 	FindByID(ctx context.Context, id string) (MonsterInstance, error)
 	FindByIDForUpdate(ctx context.Context, id string) (MonsterInstance, error)
 	Save(ctx context.Context, monster MonsterInstance) error
+	SaveAtEnd(ctx context.Context, monster MonsterInstance) error
 	Delete(ctx context.Context, id string) error
 	CountByLocation(ctx context.Context, characterID, location string) (int, error)
 }
@@ -304,7 +305,7 @@ func (s *Service) Rename(ctx context.Context, characterID, instanceID, newName s
 	return updated, former, nil
 }
 
-// SendMonster gifts a boxed monster and returns it. A self gift keeps its owner.
+// SendMonster gifts a boxed monster and appends it to the recipient's box order, including self gifts.
 func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID, instanceID string) (MonsterInstance, error) {
 	senderCharID = strings.TrimSpace(senderCharID)
 	recipientCharID = strings.TrimSpace(recipientCharID)
@@ -367,12 +368,11 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 			return ErrRecipientBoxFull
 		}
 
-		if senderCharID != recipientCharID {
-			inst.CharacterID = recipientCharID
-			inst.UpdatedAt = time.Now().UTC()
-			if err := s.monsters.Save(txCtx, inst); err != nil {
-				return err
-			}
+		// Self gifts also move the entry to the end of box order, matching legacy okuru.
+		inst.CharacterID = recipientCharID
+		inst.UpdatedAt = time.Now().UTC()
+		if err := s.monsters.SaveAtEnd(txCtx, inst); err != nil {
+			return err
 		}
 		sent = inst
 		return nil

@@ -1,9 +1,11 @@
 package monster_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -38,14 +40,26 @@ func (m *mockCharacterRepo) FindByIDForUpdate(ctx context.Context, id string) (c
 }
 
 type mockMonsterRepo struct {
-	mu       sync.Mutex
-	monsters map[string]monster.MonsterInstance
+	mu        sync.Mutex
+	monsters  map[string]monster.MonsterInstance
+	orders    map[string]int64
+	nextOrder int64
 }
 
 func newMockMonsterRepo() *mockMonsterRepo {
 	return &mockMonsterRepo{
 		monsters: make(map[string]monster.MonsterInstance),
+		orders:   make(map[string]int64),
 	}
+}
+
+func (m *mockMonsterRepo) sortList(list []monster.MonsterInstance) {
+	slices.SortFunc(list, func(a, b monster.MonsterInstance) int {
+		if c := cmp.Compare(m.orders[a.ID], m.orders[b.ID]); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
 }
 
 func (m *mockMonsterRepo) ListByCharacterID(ctx context.Context, characterID string) ([]monster.MonsterInstance, error) {
@@ -57,6 +71,7 @@ func (m *mockMonsterRepo) ListByCharacterID(ctx context.Context, characterID str
 			list = append(list, inst)
 		}
 	}
+	m.sortList(list)
 	return list, nil
 }
 
@@ -69,6 +84,7 @@ func (m *mockMonsterRepo) ListByCharacterIDAndLocation(ctx context.Context, char
 			list = append(list, inst)
 		}
 	}
+	m.sortList(list)
 	return list, nil
 }
 
@@ -87,8 +103,21 @@ func (m *mockMonsterRepo) FindByIDForUpdate(ctx context.Context, id string) (mon
 }
 
 func (m *mockMonsterRepo) Save(ctx context.Context, inst monster.MonsterInstance) error {
+	return m.save(inst, false)
+}
+
+func (m *mockMonsterRepo) SaveAtEnd(ctx context.Context, inst monster.MonsterInstance) error {
+	return m.save(inst, true)
+}
+
+func (m *mockMonsterRepo) save(inst monster.MonsterInstance, forceEnd bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	prev, exists := m.monsters[inst.ID]
+	if forceEnd || !exists || prev.CharacterID != inst.CharacterID || prev.Location != inst.Location {
+		m.nextOrder++
+		m.orders[inst.ID] = m.nextOrder
+	}
 	m.monsters[inst.ID] = inst
 	return nil
 }
@@ -97,6 +126,7 @@ func (m *mockMonsterRepo) Delete(ctx context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.monsters, id)
+	delete(m.orders, id)
 	return nil
 }
 
@@ -493,8 +523,8 @@ func TestMonsterService_SendAndRelease(t *testing.T) {
 		t.Fatalf("TameMonster failed: %v", err)
 	}
 
-	if sent, err := svc.SendMonster(ctx, "c1", "c1", inst.ID); err != nil || sent != inst {
-		t.Fatalf("SendMonster to self = %+v, %v, want unchanged %+v", sent, err, inst)
+	if sent, err := svc.SendMonster(ctx, "c1", "c1", inst.ID); err != nil || sent.ID != inst.ID || sent.CharacterID != "c1" || !sent.CreatedAt.Equal(inst.CreatedAt) {
+		t.Fatalf("SendMonster to self = %+v, %v, want same identity %+v", sent, err, inst)
 	}
 
 	// Cannot send to non-existent recipient
@@ -798,5 +828,104 @@ func TestMonsterService_GodHomeCompanions(t *testing.T) {
 	}
 	if broughtBack.ID != "comp-ortega" || broughtBack.CharacterID != "c1" || broughtBack.MonsterID != "chr/029.gif" || broughtBack.CustomName != "オルテガ" || broughtBack.Location != monster.LocationHome {
 		t.Fatalf("unexpected broughtBack companion: %+v", broughtBack)
+	}
+}
+
+func TestMonsterService_BoxEntryOrder(t *testing.T) {
+	ctx := context.Background()
+	charRepo := newMockCharacterRepo()
+	monRepo := newMockMonsterRepo()
+	charRepo.characters["alice"] = corecharacter.Character{ID: "alice", Name: "Alice"}
+	charRepo.characters["bob"] = corecharacter.Character{ID: "bob", Name: "Bob"}
+	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+
+	boxIDs := func(charID string) []string {
+		t.Helper()
+		summary, err := svc.GetSummary(ctx, charID)
+		if err != nil {
+			t.Fatalf("GetSummary(%s): %v", charID, err)
+		}
+		var ids []string
+		for _, m := range summary.Monsters {
+			if m.Location == monster.LocationBox {
+				ids = append(ids, m.ID)
+			}
+		}
+		return ids
+	}
+
+	// Older Alice monster gifted to Bob after Bob tames a newer monster appends to Bob's box.
+	older := monster.MonsterInstance{
+		ID: "m-older", CharacterID: "alice", MonsterID: "slime", CustomName: "古スラ",
+		Location: monster.LocationBox, CreatedAt: time.Unix(100, 0).UTC(), UpdatedAt: time.Unix(100, 0).UTC(),
+	}
+	if err := monRepo.Save(ctx, older); err != nil {
+		t.Fatal(err)
+	}
+	b1, err := svc.TameMonster(ctx, "bob", "slime", "ボブ1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, err := svc.TameMonster(ctx, "bob", "goblin", "ボブ2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SendMonster(ctx, "alice", "bob", older.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := boxIDs("bob"), []string{b1.ID, b2.ID, older.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after cross-char gift = %v, want %v", got, want)
+	}
+
+	// Self gift moves the selected entry to the end.
+	if _, err := svc.SendMonster(ctx, "bob", "bob", b1.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := boxIDs("bob"), []string{b2.ID, older.ID, b1.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after self gift = %v, want %v", got, want)
+	}
+
+	// Rename keeps position.
+	if _, _, err := svc.Rename(ctx, "bob", older.ID, "改名古"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := boxIDs("bob"), []string{b2.ID, older.ID, b1.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after rename = %v, want %v", got, want)
+	}
+
+	// BringToHome and DepositToBox move the deposited entry to the end of the box.
+	if _, err := svc.BringToHome(ctx, "bob", b2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := boxIDs("bob"), []string{older.ID, b1.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after bring home = %v, want %v", got, want)
+	}
+	if _, err := svc.DepositToBox(ctx, "bob", b2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := boxIDs("bob"), []string{older.ID, b1.ID, b2.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after deposit = %v, want %v", got, want)
+	}
+
+	// Release preserves remaining order.
+	if _, err := svc.ReleaseMonster(ctx, "bob", b1.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := boxIDs("bob"), []string{older.ID, b2.ID}; !slices.Equal(got, want) {
+		t.Fatalf("after release = %v, want %v", got, want)
+	}
+
+	// Self gift at capacity makes no change.
+	for i := len(boxIDs("bob")); i < monster.BaseBoxCapacity; i++ {
+		if _, err := svc.TameMonster(ctx, "bob", "slime", fmt.Sprintf("枠%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	beforeFull := boxIDs("bob")
+	if _, err := svc.SendMonster(ctx, "bob", "bob", older.ID); !errors.Is(err, monster.ErrRecipientBoxFull) {
+		t.Fatalf("self gift at capacity = %v, want ErrRecipientBoxFull", err)
+	}
+	if got := boxIDs("bob"); !slices.Equal(got, beforeFull) {
+		t.Fatalf("order changed after full self gift: %v != %v", got, beforeFull)
 	}
 }
