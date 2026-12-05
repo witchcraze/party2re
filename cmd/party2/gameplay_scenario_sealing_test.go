@@ -37,7 +37,11 @@ type sealingObserved struct {
 				RunID   string `json:"run_id"`
 				Version int    `json:"version"`
 				Round   int    `json:"round"`
-				Boxes   []struct {
+				Actors  []struct {
+					NPC   bool `json:"npc"`
+					Enemy bool `json:"enemy"`
+				} `json:"actors"`
+				Boxes []struct {
 					ID string `json:"id"`
 				} `json:"boxes"`
 			} `json:"run"`
@@ -109,6 +113,29 @@ func TestGameplayScenario_SealingRoom(t *testing.T) {
 		t.Fatalf("open room row: %+v", room)
 	}
 	runID := room.RoomID
+	spectate := func(quest scenarioContext) {
+		t.Helper()
+		a.offered(watcherToken, watcher, quest, "run_spectate", map[string]any{"room_id": runID}, http.StatusOK)
+	}
+	watch := func(round int) sealingObserved {
+		t.Helper()
+		watched, raw := a.sealingContext(watcherToken, watcher)
+		if run := watched.Scene.Data.Run; run == nil || run.RunID != runID || run.Round != round ||
+			strings.Contains(string(raw), `"recipient"`) || strings.Contains(string(raw), `"pending"`) {
+			t.Fatalf("watch-only view: %s", raw)
+		}
+		return watched
+	}
+	spectate(a.enter(watcherToken, watcher, a.context(watcherToken, watcher), "quest"))
+	actors := watch(1).Scene.Data.Run.Actors
+	if len(actors) == 0 {
+		t.Fatal("empty room's bosses are missing from the spectator view")
+	}
+	for _, actor := range actors {
+		if !actor.NPC || !actor.Enemy {
+			t.Fatalf("non-boss in the starting room: %+v", actor)
+		}
+	}
 	join := map[string]any{"run_id": runID, "command_id": "join"}
 	joined := a.offered(heroToken, hero, a.context(heroToken, hero), "sealing_join", join, http.StatusOK)
 	// Replay returns the committed join, also while the actor is now in the room.
@@ -179,19 +206,20 @@ func TestGameplayScenario_SealingRoom(t *testing.T) {
 		t.Fatalf("seal refresh title = %q, want %q", title, room.Name)
 	}
 
-	// The sealed room lists ＠けんがく only; the watcher's view has no ledger.
-	a.enter(watcherToken, watcher, a.context(watcherToken, watcher), "quest")
+	watch(2)
+	// The sealed room lists ＠けんがく only.
+	a.elapseActionWait(watcher)
+	questAfterBack := a.offered(watcherToken, watcher, a.context(watcherToken, watcher), "scene_back", nil, http.StatusOK).Context
 	list, _ := a.sealingContext(watcherToken, watcher)
-	for _, r := range list.Scene.Data.SealingRooms {
-		if r.RoomID == runID && (r.JoinParams != nil || r.Spectate["room_id"] != runID || r.Round != 2 || len(r.MemberNames) != 1) {
-			t.Fatalf("sealed room row: %+v", r)
-		}
+	i = slices.IndexFunc(list.Scene.Data.SealingRooms, func(r sealingRow) bool { return r.RoomID == runID })
+	if i < 0 {
+		t.Fatal("sealed room missing from quest list")
 	}
-	a.offered(watcherToken, watcher, a.context(watcherToken, watcher), "run_spectate", map[string]any{"room_id": runID}, http.StatusOK)
-	watched, raw := a.sealingContext(watcherToken, watcher)
-	if run := watched.Scene.Data.Run; run == nil || run.RunID != runID || strings.Contains(string(raw), `"recipient"`) || strings.Contains(string(raw), `"pending"`) {
-		t.Fatalf("watch-only view: %s", raw)
+	if r := list.Scene.Data.SealingRooms[i]; r.JoinParams != nil || r.Spectate["room_id"] != runID || r.Round != 2 || len(r.MemberNames) != 1 {
+		t.Fatalf("sealed room row: %+v", r)
 	}
+	spectate(questAfterBack)
+	watch(2)
 
 	a.expireRunInterval(runID, hero)
 	a.resetRateLimits(heroToken)
@@ -213,6 +241,9 @@ func TestGameplayScenario_SealingRoom(t *testing.T) {
 	exited = true
 	if exit.Result.Disposition != "exit" || exit.Context.Scene.Data.Run != nil {
 		t.Fatalf("exit: %+v", exit.Result)
+	}
+	if gone, _ := a.sealingContext(watcherToken, watcher); gone.Scene.Kind != "selection_unavailable" || gone.Scene.Data.Run != nil {
+		t.Fatalf("disposed room scene: %+v", gone.Scene)
 	}
 	if again := a.command(heroToken, hero, "sealing_join", join, http.StatusOK); string(again.Result) != string(joined.Result) {
 		t.Fatalf("join replay after exit %s, want %s", again.Result, joined.Result)

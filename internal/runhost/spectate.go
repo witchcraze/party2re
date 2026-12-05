@@ -63,11 +63,20 @@ func (s *Service[R, P]) roomRun(ctx context.Context, roomID string) (*R, error) 
 		if err != nil {
 			return nil, err
 		}
-		if run != nil && P(run).Host().Kind == s.cfg.Kind && len(P(run).Host().Roster) > 0 {
+		if run == nil {
+			continue
+		}
+		r := P(run).Host()
+		if r.Kind == s.cfg.Kind && (r.Retained || len(r.Roster) > 0) {
 			return run, nil
 		}
 	}
 	return nil, nil
+}
+
+func (r *State) allowsSpectators() bool {
+	// System-opened type-6 rooms are public, including older saves without the flag.
+	return r.Retained || r.Admission.AllowSpectators
 }
 
 // AdmitSpectator checks roomID's visitor flag and password (quest.cgi:1109–1156).
@@ -80,11 +89,11 @@ func (s *Service[R, P]) AdmitSpectator(ctx context.Context, roomID, password str
 	if run == nil {
 		return ErrNotFound
 	}
-	a := P(run).Host().Admission
-	if !a.AllowSpectators {
+	r := P(run).Host()
+	if !r.allowsSpectators() {
 		return ErrSpectatorsNotAllowed
 	}
-	if !PasswordMatches(a.PasswordHash, password) {
+	if !PasswordMatches(r.Admission.PasswordHash, password) {
 		return ErrInvalidPassword
 	}
 	return nil
@@ -99,7 +108,7 @@ func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID stri
 	}
 	r := P(run).Host()
 	// A member observes its own run instead.
-	if !r.Admission.AllowSpectators || slices.Contains(r.Roster, spectator) {
+	if !r.allowsSpectators() || slices.Contains(r.Roster, spectator) {
 		return nil, nil
 	}
 	a := r.Admission

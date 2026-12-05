@@ -2,6 +2,7 @@ package runhost
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -18,6 +19,15 @@ type roomRunStore struct {
 func (s *roomRunStore) ListRuns(_ context.Context, kind string) ([]State, error) {
 	s.kind = kind
 	return s.runs, nil
+}
+
+func (s *roomRunStore) FindRun(_ context.Context, runID string) (*testRun, error) {
+	for _, r := range s.runs {
+		if r.ID == runID {
+			return &testRun{State: r}, nil
+		}
+	}
+	return nil, nil
 }
 
 func roomActor(id, name string) corebattle.LifetimeActor {
@@ -48,5 +58,41 @@ func TestListQuestRoomsPublicRows(t *testing.T) {
 	}
 	if err != nil || store.kind != "normal" || !reflect.DeepEqual(got, want) {
 		t.Fatalf("kind %q err %v\n got %+v\nwant %+v", store.kind, err, got, want)
+	}
+}
+
+func TestSpectatingKeepsPlayerRoomAdmission(t *testing.T) {
+	ctx := context.Background()
+	pwHash, err := HashPassword("pw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &roomRunStore{runs: []State{
+		{ID: "solo", Kind: "normal", Roster: []string{"member"}},
+		{ID: "empty", Kind: "normal", Admission: Admission{AllowSpectators: true}},
+	}}
+	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store}}
+	store.runs = append(store.runs, State{
+		ID: s.ID("party:lobby"), Kind: "normal", Roster: []string{"member"},
+		Admission: Admission{PartyID: "lobby", AllowSpectators: true, PasswordHash: pwHash},
+	})
+	for _, tc := range []struct {
+		room, password string
+		want           error
+	}{
+		{"solo", "", ErrSpectatorsNotAllowed},
+		{"empty", "", ErrNotFound},
+		{"lobby", "wrong", ErrInvalidPassword},
+		{"lobby", "pw", nil},
+	} {
+		if err := s.AdmitSpectator(ctx, tc.room, tc.password); !errors.Is(err, tc.want) {
+			t.Errorf("admit %s: got %v, want %v", tc.room, err, tc.want)
+		}
+	}
+	if view, err := s.SpectateRoom(ctx, "watcher", "solo"); err != nil || view != nil {
+		t.Fatalf("observing a closed room: %+v, %v", view, err)
+	}
+	if view, err := s.SpectateRoom(ctx, "member", "lobby"); err != nil || view != nil {
+		t.Fatalf("observing as a member: %+v, %v", view, err)
 	}
 }
