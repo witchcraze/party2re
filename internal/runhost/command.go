@@ -8,6 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -219,18 +220,10 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				}
 				request.RecipientRewards[cmd.ActorID] = Reward(due)
 			}
-			request.BattleResult.ConsumedItems = effects.Consumed
-			// Consume concrete owned instances in this transaction, never at exit again.
-			for id, entries := range effects.Consumed {
-				if !slices.Contains(r.Roster, id) && id != cmd.ActorID {
-					return ErrForbidden
-				}
-				for _, entry := range entries {
-					if entry.InstanceID == "" || entry.Quantity <= 0 {
-						return ErrConflict
-					}
-				}
+			if err := s.resolveConsumed(ctx, r, cmd.ActorID, effects.Consumed); err != nil {
+				return err
 			}
+			request.BattleResult.ConsumedItems = effects.Consumed
 			response, err := s.cfg.Settler.ApplyPostBattleResult(ctx, request)
 			if err != nil {
 				return err
@@ -349,4 +342,47 @@ func (s *Service[R, P]) offered(run *R, cmd Command) error {
 		return nil
 	}
 	return ErrInvalidAction
+}
+
+// resolveConsumed validates settlement consumptions and resolves definition-only
+// entries (such as ドクロのお守り revival) against each member's held inventory row.
+func (s *Service[R, P]) resolveConsumed(ctx context.Context, r *State, actorID string, consumed map[string][]corebattle.ConsumedItem) error {
+	for id, entries := range consumed {
+		if !slices.Contains(r.Roster, id) && id != actorID {
+			return ErrForbidden
+		}
+		var inv *coreinventory.Inventory
+		resolvedHeld := false
+		for i, entry := range entries {
+			if entry.Quantity <= 0 {
+				return ErrConflict
+			}
+			if entry.InstanceID != "" {
+				continue
+			}
+			if entry.ID == "" || entry.Quantity != 1 || resolvedHeld {
+				return ErrConflict
+			}
+			if s.cfg.Inventories == nil {
+				return ErrUnavailable
+			}
+			if inv == nil {
+				loaded, err := s.cfg.Inventories.FindByCharacterID(ctx, id)
+				if err != nil {
+					return err
+				}
+				inv = &loaded
+			}
+			held, ok := inv.HeldTool()
+			if !ok || held.ID == "" || held.DefinitionID != entry.ID {
+				return ErrConflict
+			}
+			if slices.ContainsFunc(entries, func(other corebattle.ConsumedItem) bool { return other.InstanceID == held.ID }) {
+				return ErrConflict
+			}
+			entries[i].InstanceID = held.ID
+			resolvedHeld = true
+		}
+	}
+	return nil
 }
