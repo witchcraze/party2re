@@ -81,6 +81,8 @@ func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direc
 func (s *RunService) bumpWall(r *Run, actorID string, floor Floor) runhost.Effects {
 	faces := [...]string{"＞＜", "＞o＜", "＞_＜", "＝.＝", "×_×", "×o×", "×.×", "‾◇‾;", "‾□‾;"}
 	actor := r.Actor(actorID)
+	// The expression replaces the mover's state in the original (vs_dungeon.cgi:89).
+	actor.Status = ""
 	actor.Face = faces[s.cfg.RNG.Intn(len(faces))]
 	if ev, ok := floor.event(cellWall).action.(scatterEvent); ok {
 		r.PosX, r.PosY = ev.landing(s.cfg.RNG)

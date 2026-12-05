@@ -209,6 +209,25 @@ func TestNativeMap3_MistConfusesTheEnsuingBattle(t *testing.T) {
 	}
 }
 
+func TestNativeMap3_WallBumpClearsOnlyMoversConfusion(t *testing.T) {
+	f := newNativeFixture(t, map3Hero("lead", 5000, 900, 900))
+	f.chars.chars["ally"] = map3Hero("ally", 5000, 900, 900)
+	f.startNativeParty(t, dungeon.NativeMap3ID, 1, 0, 6)
+	f.moveOK(t, dungeon.DirectionEast) // Mist at (1,6), next to a wall.
+	if err := f.move("ally", dungeon.DirectionNorth); !errors.Is(err, dungeon.ErrCombatActive) || !f.partyConfused() {
+		t.Fatalf("mist combat must block the bump and leave confusion: %v", err)
+	}
+
+	f.defeatEnemies()
+	if err := f.move("ally", dungeon.DirectionNorth); err != nil {
+		t.Fatal(err)
+	}
+	if mover, other := f.member(t, "ally"), f.member(t, "lead"); mover.Status != "" || mover.Face != "＞＜" ||
+		other.Status != corebattle.StatusConfusion || other.Face != "" {
+		t.Fatalf("mover status/face = %q/%q, other status/face = %q/%q", mover.Status, mover.Face, other.Status, other.Face)
+	}
+}
+
 // An ordinary passage encounter carries no confusion.
 func TestNativeMap3_PassageEncounterUsesPoolWithoutConfusion(t *testing.T) {
 	f := newNativeFixture(t, map3Hero("walk", 5000, 900, 900))
