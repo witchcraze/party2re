@@ -118,7 +118,13 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 				return err
 			}
 		}
-		if stage.DailyOnce && s.timer != nil {
+		once := stage.DailyOnce
+		if req.Kind == KindDungeon {
+			if once, err = s.dungeonStages.AdmitDungeonLeader(stage.ID, leaderChar); err != nil {
+				return err
+			}
+		}
+		if once && s.timer != nil {
 			lockToken = id.New()
 			acquired, err := s.timer.TryLockWithToken(txCtx, timer.CategoryDungeonOnce, leaderChar.ID, lockToken, 0)
 			if err != nil {
@@ -131,11 +137,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		}
 		if req.NeedJoin != "" {
 			if err := ValidateNeedJoin(req.NeedJoin, leaderChar); err != nil {
-				return err
-			}
-		}
-		if req.Kind == KindDungeon {
-			if _, err := s.dungeonStages.AdmitDungeonLeader(stage.ID, leaderChar); err != nil {
 				return err
 			}
 		}

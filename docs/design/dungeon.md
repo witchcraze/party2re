@@ -121,13 +121,6 @@ command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-t
 - **Finding:** `is_strong` compares against `%m`, the killer's record, whose
   stats exclude equipment (`depot.cgi:87` adds the weapon separately).
 
-### Enemy summons
-
-**Finding:** Map15's main floor, `_1` and `_2`, and map16's `__2` load
-`__data.cgi` for events, while `_add_enemy` loads `_data.cgi` for summons
-(`_skill.cgi:9844–9858`). Summons on map16's `__1` stay gated until its
-`___data.cgi` is transcribed ([#2943](https://github.com/witchcraze/party2re/issues/2943)).
-
 ## Map events and restoration units
 
 Each section records one map's decisions and non-obvious findings. A restored
@@ -159,15 +152,12 @@ are relative to `party2/map/13/` at the legacy revision above.
 Decision [#1777](https://github.com/witchcraze/party2re/issues/1777): reproduce the
 original without departures. The weekday is read in JST from the accepted
 step's time, as for the treasure orb. File references are relative to `party2/map/16/` at the legacy
-revision above. The `__1` site and the `__2`/`__1` events are open
-([#2943](https://github.com/witchcraze/party2re/issues/2943)).
+revision above. The map stays unlisted until NPC job 504, which every `__1`
+enemy carries, has a callback table
+([#3366](https://github.com/witchcraze/party2re/issues/3366)).
 
-- **Mining also works on `9`.** It follows the site flag, not the position, and
-  `9` is entered only from `H`, whose flag stays set (`__1.cgi:26–28,36–45`).
-- **A mined treasure frees every allowance.** `_reset_event` clears each roster
-  member's last-opening symbol, including the actor's own (`1.cgi:79–83`,
-  `lib/system.cgi:861–867`). Every member may then open one chest of each mined
-  treasure without item 215.
-- **`Z` installs `sealed` before its group and the special boss field after it.**
-  Both last for the run, as with map13's EX boss (`__1.cgi:29`). The `z`
-  transition has already installed `sealed` (`__2.cgi:41`).
+- **A mined treasure frees every allowance** (not yet implemented,
+  [#2944](https://github.com/witchcraze/party2re/issues/2944)). `_reset_event`
+  clears each roster member's last-opening symbol, including the actor's own
+  (`1.cgi:79–83`, `lib/system.cgi:861–867`). Every member may then open one
+  chest of each mined treasure without item 215.

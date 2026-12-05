@@ -8,9 +8,10 @@ const KindDungeon = "dungeon"
 
 // DungeonStages supplies the Dungeon maps a lobby may be created on.
 type DungeonStages interface {
-	// AdmitDungeonLeader returns the map's name when c may create its room
-	// (quest.cgi:536–541); joiners are not gated (add_member).
-	AdmitDungeonLeader(stageID string, c corecharacter.Character) (string, error)
+	// AdmitDungeonLeader reports whether the map consumes the leader's once
+	// quota when c may create its room (quest.cgi:536–541,653); joiners are
+	// not gated (add_member).
+	AdmitDungeonLeader(stageID string, c corecharacter.Character) (once bool, err error)
 	DungeonStageName(stageID string) (string, error)
 }
 

@@ -11,6 +11,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -285,9 +286,13 @@ func (f *nativeFixture) setFloor(variant, x, y int) {
 	f.rng.intCalls, f.rng.floatCalls = 0, 0
 }
 
-// withMaps adds unlisted maps to the room's catalog.
+// withMaps adds unlisted maps to the room's catalog, with a fresh once quota
+// for those that consume it.
 func withMaps(maps ...dungeon.Dungeon) func(*dungeon.RunConfig) {
-	return func(c *dungeon.RunConfig) { c.Dungeons = append(dungeon.DefaultDungeonCatalog(), maps...) }
+	return func(c *dungeon.RunConfig) {
+		c.Dungeons = append(dungeon.DefaultDungeonCatalog(), maps...)
+		c.Quota = timer.NewMemoryService()
+	}
 }
 
 // openBoxes marks every chest opened.

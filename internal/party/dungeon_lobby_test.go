@@ -6,10 +6,12 @@ import (
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 type fakeDungeonStages struct {
 	gate  error
+	once  bool
 	calls []string
 }
 
@@ -20,12 +22,13 @@ func (f *fakeDungeonStages) DungeonStageName(id string) (string, error) {
 	return "幻影の迷宮", nil
 }
 
-func (f *fakeDungeonStages) AdmitDungeonLeader(id string, c corecharacter.Character) (string, error) {
+func (f *fakeDungeonStages) AdmitDungeonLeader(id string, c corecharacter.Character) (bool, error) {
 	f.calls = append(f.calls, id+"/"+c.ID)
 	if f.gate != nil {
-		return "", f.gate
+		return false, f.gate
 	}
-	return f.DungeonStageName(id)
+	_, err := f.DungeonStageName(id)
+	return f.once, err
 }
 
 // The ＠ダンジョン form chooses the map, cap and join condition; only the
@@ -75,6 +78,53 @@ func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
 	}
 	if err := svc.WithLobbyRoster(ctx, KindDungeon, "lead", p.ID, func(context.Context, Party, []Member) error { called = true; return nil }); err != nil || !called {
 		t.Fatalf("Dungeon roster: %v called=%v", err, called)
+	}
+}
+
+// Creating a room on a once map consumes the creator's quota, as legacy's
+// room creation does (quest.cgi:653): leaving keeps it consumed and a second
+// room is rejected. An ordinary map and a joiner consume nothing.
+func TestDungeonLobbyOnceMapClaimsCreatorQuota(t *testing.T) {
+	ctx := context.Background()
+	quota := timer.NewMemoryService()
+	stages := &fakeDungeonStages{}
+	svc, _, chars, _ := setupTestService(t, WithDungeonStages(stages), WithTimerService(quota))
+	for _, id := range []string{"lead", "ally"} {
+		chars.chars[id] = corecharacter.Character{ID: id, Name: id, Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
+	}
+	used := func(id string) bool {
+		t.Helper()
+		locked, err := quota.IsLocked(ctx, timer.CategoryDungeonOnce, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return locked
+	}
+	create := func() (PartyDetail, error) {
+		return svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3})
+	}
+	plain, err := create()
+	if err != nil || used("lead") {
+		t.Fatalf("ordinary map: err=%v used=%v", err, used("lead"))
+	}
+	if _, err := svc.LeaveParty(ctx, plain.Party.ID, "lead"); err != nil {
+		t.Fatal(err)
+	}
+	stages.once = true
+	detail, err := create()
+	if err != nil || !used("lead") {
+		t.Fatalf("once map: err=%v used=%v", err, used("lead"))
+	}
+	if _, err := svc.JoinParty(ctx, detail.Party.ID, "ally", ""); err != nil || used("ally") {
+		t.Fatalf("joiner: err=%v used=%v", err, used("ally"))
+	}
+	for _, id := range []string{"lead", "ally"} {
+		if _, err := svc.LeaveParty(ctx, detail.Party.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := create(); !errors.Is(err, ErrDailyOnceAlreadyUsed) || !used("lead") {
+		t.Fatalf("second room: err=%v used=%v", err, used("lead"))
 	}
 }
 

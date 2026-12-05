@@ -8,8 +8,8 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-// nativeMap16ID is the crystal mine (legacy map/16), unlisted until its sealed
-// floors land (#2943).
+// nativeMap16ID is the crystal mine (legacy map/16), unlisted until NPC job
+// 504, which every __1 enemy carries, is bound (#3366).
 const nativeMap16ID = "native-map-16"
 
 // nativeMap16Floors transcribe map/16/1.cgi, _1.cgi, __2.cgi and __1.cgi.
@@ -35,6 +35,8 @@ type map16State struct {
 	Kinds []string `json:"kinds,omitempty"`
 	// Depleted are the sites mining has exhausted for the run.
 	Depleted []string `json:"depleted,omitempty"`
+	// Gate means V found all six kinds and opened z to __1.
+	Gate bool `json:"gate,omitempty"`
 }
 
 func (st map16State) depleted(site string) bool { return slices.Contains(st.Depleted, site) }
@@ -64,11 +66,10 @@ func (nm16Site) apply(n *nativeStep) error {
 	return nil
 }
 
-// nm16Approach is b–g: it clears its own site, then spawns like the base
-// event_0 (1.cgi:24,26,28).
-type nm16Approach struct{}
+// nm16Leave is __1's h: it clears its own site (__1.cgi:27).
+type nm16Leave struct{}
 
-func (nm16Approach) apply(n *nativeStep) error {
+func (nm16Leave) apply(n *nativeStep) error {
 	st, err := map16StateOf(n)
 	if err != nil {
 		return err
@@ -76,6 +77,17 @@ func (nm16Approach) apply(n *nativeStep) error {
 	if st.Site == strings.ToUpper(string(n.cell)) {
 		st.Site = ""
 		st.save(n)
+	}
+	return nil
+}
+
+// nm16Approach is b–g: nm16Leave, then a spawn like the base event_0
+// (1.cgi:24,26,28).
+type nm16Approach struct{}
+
+func (nm16Approach) apply(n *nativeStep) error {
+	if err := (nm16Leave{}).apply(n); err != nil {
+		return err
 	}
 	return spawnEvent{}.apply(n)
 }
@@ -95,6 +107,10 @@ func nm16RefillSprings(n *nativeStep) error {
 	if (n.exp.Round+n.step.RoundDelta)%20 != 0 {
 		return nil
 	}
+	return nm16Refilled(n)
+}
+
+func nm16Refilled(n *nativeStep) error {
 	st, err := map16StateOf(n)
 	if err != nil || !st.SpringUsed {
 		return err
@@ -206,11 +222,104 @@ func (nm16Herald) apply(n *nativeStep) error {
 	return nil
 }
 
+// nm16Descent is _1's 2: it always refills the springs, then descends to
+// __2 (_1.cgi:36).
+type nm16Descent struct{}
+
+func (nm16Descent) apply(n *nativeStep) error {
+	if err := nm16Refilled(n); err != nil {
+		return err
+	}
+	return passageEvent{}.apply(n)
+}
+
+// nm16Gate is V: once, the final demon with all six kinds recorded, which
+// opens z, else the ghost-knight group (__2.cgi:37).
+type nm16Gate struct{}
+
+func (nm16Gate) apply(n *nativeStep) error {
+	if n.consumed {
+		return nil
+	}
+	st, err := map16StateOf(n)
+	if err != nil {
+		return err
+	}
+	if len(st.Kinds) < len(nm16Kinds) {
+		n.fightRoster(nm16Ghosts, n.key)
+		return nil
+	}
+	st.Gate = true
+	st.save(n)
+	n.fightRoster([]DungeonMonster{nm16Morion}, n.key)
+	return nil
+}
+
+// nm16Seal is z: once opened, every entry moves the party to __1 at the same
+// coordinate with sealed as the run's default field (__2.cgi:39–45).
+type nm16Seal struct{}
+
+func (nm16Seal) mark(exp *ActiveExpedition, _ byte) (string, error) {
+	st, err := decodeMapState[map16State](exp.MapState, "map16")
+	if err != nil || !st.Gate {
+		return "×", err
+	}
+	return "●", nil
+}
+
+func (nm16Seal) apply(n *nativeStep) error {
+	st, err := map16StateOf(n)
+	if err != nil || !st.Gate {
+		return err
+	}
+	n.defaultField = "sealed"
+	return passageEvent{}.apply(n)
+}
+
+// nm16SealBoss is Z: once, sealed as the default field, ___data.cgi's group,
+// then the special boss field for the run (__1.cgi:29).
+type nm16SealBoss struct{}
+
+func (nm16SealBoss) apply(n *nativeStep) error {
+	if n.consumed {
+		return nil
+	}
+	n.defaultField = "sealed"
+	n.fightRoster(nm16Hydras, n.key)
+	n.battle.specialField = true
+	return nil
+}
+
+// nm16Circle is Q: once, the party's HP and MP heals with base 300 (__1.cgi:30).
+type nm16Circle struct{}
+
+func (nm16Circle) apply(n *nativeStep) error {
+	if n.consumed {
+		return nil
+	}
+	hp, err := partyHeal(n.exp, n.actor, 300, n.rng)
+	if err != nil {
+		return err
+	}
+	mp, err := partyMPHeal(n.exp, n.actor, 300, n.rng)
+	if err != nil {
+		return err
+	}
+	n.step.EventKey = n.key
+	n.step.MemberHPDeltas, n.step.MemberMPDeltas, n.step.HPDelta = hp, mp, hp[n.leader.ID]
+	n.recovery = true
+	return nil
+}
+
 // nm16Mine is saikutu at the active, undepleted site (1.cgi:56–77, the same
-// in _1.cgi:97–118). The first true branch wins: rand(6) < 1 finds nothing,
+// in _1.cgi:97–118). On __1 (sealed) it always uncovers treasure and
+// depletes at 1/3 (__1.cgi:51–59). The first true branch wins: rand(6) < 1 finds nothing,
 // rand(4) < 1 digs up a crystal-rock group, otherwise a party treasure. Each
 // outcome then depletes the site with its own odds: 1/4, 1/3 or 1/2.
-type nm16Mine struct{ crystal DungeonMonster }
+type nm16Mine struct {
+	crystal DungeonMonster
+	sealed  bool
+}
 
 func (m nm16Mine) apply(n *nativeStep) error {
 	st, err := map16StateOf(n)
@@ -219,13 +328,15 @@ func (m nm16Mine) apply(n *nativeStep) error {
 	}
 	odds := 4.0
 	switch {
+	case m.sealed:
+		nm16Treasure(n)
+		odds = 3
 	case 6*n.rng.Float64() < 1:
 	case 4*n.rng.Float64() < 1:
 		n.fightGroup(EncounterPool{Monsters: []DungeonMonster{m.crystal}}, "")
 		odds = 3
 	default:
-		// shortcut: contents, the wish-4 chest and the allowance clear (_reset_event) land with #2944.
-		n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
+		nm16Treasure(n)
 		odds = 2
 	}
 	if odds*n.rng.Float64() < 1 {
@@ -235,9 +346,13 @@ func (m nm16Mine) apply(n *nativeStep) error {
 	return nil
 }
 
+func nm16Treasure(n *nativeStep) {
+	// shortcut: contents, the wish-4 chest and the allowance clear (_reset_event) land with #2944.
+	n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
+}
+
 // nativeMap16 starts on the main floor; every floor has limit 150. Variant 2
-// is _1, 3 is __2 and 4 is __1.
-// shortcut: _1's 2 and the __2/__1 events stay inert, and the map unlisted, until #2943.
+// is _1, 3 is __2 and 4 is __1. Neither sealed floor has random encounters.
 func nativeMap16() Dungeon {
 	site := mapEvent{action: nm16Site{}}
 	approach := mapEvent{action: nm16Approach{}}
@@ -256,15 +371,37 @@ func nativeMap16() Dungeon {
 		FloorNumber: 2,
 		Pools:       []EncounterPool{nm16SpringPool},
 		mine:        nm16Mine{crystal: nm16SpringCrystal},
+		Exits:       map[byte]FloorExit{'2': {Variants: []int{3}}},
 		Marks:       map[byte]string{'Y': "◎", 'E': "★", 'F': "★", 'G': "★", '2': "凸"},
 		events: map[byte]mapEvent{
+			'2': {action: nm16Descent{}},
 			'0': refill(nm16Field{}), 'R': {action: nm16Spring{}},
 			'E': refill(nm16Site{}), 'F': refill(nm16Site{}), 'G': refill(nm16Site{}),
 			'e': refill(nm16Approach{}), 'f': refill(nm16Approach{}), 'g': refill(nm16Approach{}),
 			'Y': {action: nm16Refill{nm16Herald{}}, perSymbol: true},
 		},
 	}
-	tmpls := [4]Floor{main, spring, {FloorNumber: 3}, {FloorNumber: 4, Name: "封印結界"}}
+	gate := Floor{
+		FloorNumber: 3,
+		Exits:       map[byte]FloorExit{'z': {Variants: []int{4}}},
+		Marks:       map[byte]string{'V': "★", 'v': "宝"},
+		events: map[byte]mapEvent{
+			'V': {action: nm16Gate{}, perSymbol: true}, 'z': {action: nm16Seal{}},
+			'v': {action: treasureEvent{}, perSymbol: true}, // shortcut: contents land with #2944.
+		},
+	}
+	sealed := Floor{
+		FloorNumber: 4,
+		Name:        "封印結界",
+		mine:        nm16Mine{sealed: true},
+		Marks:       map[byte]string{'Z': "◎", 'H': "★", 'Q': "○", '9': "宝"},
+		events: map[byte]mapEvent{
+			'H': {action: nm16Site{}}, 'h': {action: nm16Leave{}},
+			'Z': {action: nm16SealBoss{}, perSymbol: true}, 'Q': {action: nm16Circle{}, perSymbol: true},
+			'9': {action: fixedTreasureEvent{}, perSymbol: true}, // shortcut: item 266 lands with #2944.
+		},
+	}
+	tmpls := [4]Floor{main, spring, gate, sealed}
 	variants := make([]Floor, len(tmpls))
 	for i, f := range tmpls {
 		variants[i] = gridFloor(f, nativeMap16Floors[i])
@@ -275,5 +412,6 @@ func nativeMap16() Dungeon {
 		RoundLimit: 150,
 		Variants:   variants,
 		Initial:    1,
+		Once:       true,
 	}
 }

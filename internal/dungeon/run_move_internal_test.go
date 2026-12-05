@@ -213,7 +213,7 @@ func TestRunMineDepletesTheSite(t *testing.T) {
 }
 
 // _add_enemy's vs_dungeon pool: stages 13 and 17 summon nothing, stages up to
-// 12 their own stage file, 16 by floor, and untranscribed files gate.
+// 12 their own stage file, and 16 by floor.
 func TestSummonPool(t *testing.T) {
 	for _, c := range []struct {
 		dungeon       Dungeon
@@ -228,7 +228,7 @@ func TestSummonPool(t *testing.T) {
 		{nativeMap15(), 1, false, false},
 		{nativeMap15(), 4, false, false},
 		{nativeMap16(), 3, false, false},
-		{nativeMap16(), 4, false, true},
+		{nativeMap16(), 4, false, false},
 	} {
 		pool, blocked := summonPool(c.dungeon, c.variant)
 		if blocked != c.blocked || (len(pool.Monsters) == 0) != c.none {
@@ -237,6 +237,14 @@ func TestSummonPool(t *testing.T) {
 	}
 	if pool, _ := summonPool(nativeMap16(), 3); pool.Monsters[0].ID != nm16MainPool.Monsters[0].ID {
 		t.Error("map16 __2 does not fall through to _data.cgi")
+	}
+	// ___data.cgi's single block (___data.cgi:78–95).
+	if pool, _ := summonPool(nativeMap16(), 4); len(pool.Monsters) != 1 || len(pool.Appears) != 0 {
+		t.Errorf("map16 __1 pool %+v", pool)
+	} else if a := pool.Monsters[0].payload(); a.Name != "イービルヒュドラ" || a.HP != 7000 || a.Attack != 400 || a.Defense != 320 || a.Agility != 500 ||
+		a.ExperienceReward != 200 || a.GoldReward != 500 || a.Hit != 1000 || a.MP != 8500 || a.MaxMP != 9000 || a.Jobs != (corebattle.BattleJobs{JobID: "job-504", SP: 999, OldJobID: "starter"}) ||
+		!slices.Equal(a.ItemDefinitionIDs, []string{"item-185"}) || a.CrystalReward != 0 {
+		t.Errorf("map16 __1 summon %+v", a)
 	}
 	if pool, _ := summonPool(nativeMap15(), 2); pool.Monsters[0].ID == nm15Pool.Monsters[0].ID {
 		t.Error("map15 summons from __data.cgi instead of _data.cgi")

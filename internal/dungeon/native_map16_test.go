@@ -27,7 +27,7 @@ func map16Hero(id string) corecharacter.Character {
 var map16Monday = time.Date(2026, 11, 30, 12, 0, 0, 0, timer.JST)
 
 // newMap16Fixture opens the unlisted map16 for id at its start after the
-// first advance, with the room clock at now.
+// first advance, with the room clock at now and a fresh once quota.
 func newMap16Fixture(t *testing.T, id string, now time.Time) *nativeFixture {
 	t.Helper()
 	f := newNativeFixture(t, map16Hero(id), withMaps(dungeon.NativeMap16()), func(c *dungeon.RunConfig) { c.Clock = clockAt(now) })
@@ -44,6 +44,7 @@ type map16State struct {
 	SpringUsed bool     `json:"spring_used,omitempty"`
 	Kinds      []string `json:"kinds,omitempty"`
 	Depleted   []string `json:"depleted,omitempty"`
+	Gate       bool     `json:"gate,omitempty"`
 }
 
 func (f *nativeFixture) map16State(t *testing.T) (st map16State) {
@@ -65,12 +66,12 @@ func (f *nativeFixture) setMap16State(t *testing.T, st map16State, round int) {
 	f.run.MapState, f.run.Round = raw, round
 }
 
-// Map16 stays unlisted until its sealed floors land; every floor of the
-// transcription is 8×9 and the first two are fully reachable.
+// Map16 stays unlisted until NPC job 504 is bound (#3366); every floor of
+// the transcription is 8×9 and the first two are fully reachable.
 func TestNativeMap16_UnlistedAndLayout(t *testing.T) {
 	for _, d := range dungeon.DefaultDungeonCatalog() {
 		if d.ID == dungeon.NativeMap16ID {
-			t.Fatal("map16 listed before its sealed floors")
+			t.Fatal("map16 listed before NPC job 504 is bound")
 		}
 	}
 	f := newNativeFixture(t, map16Hero("unlisted"))

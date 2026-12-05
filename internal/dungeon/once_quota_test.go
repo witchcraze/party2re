@@ -7,11 +7,12 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// Legacy dungeon 16 (quest.cgi:654,1224–1228): opening consumes only the
-// leader's once quota, tokened by the run identity; joiners are not checked.
-// Map16 is not listed yet, so a quota copy of map0 stands in.
+// Legacy dungeon 16 (quest.cgi:653,1224–1228): a solo opening consumes only
+// the leader's once quota, tokened by the run identity; joiners are not
+// checked. Map16 is not listed yet, so a quota copy of map0 stands in.
 func TestOnceQuota_LeaderOnlyAndJoiners(t *testing.T) {
 	ctx := context.Background()
 	quotaMap := mapDef(t, dungeon.NativeMap0ID)
@@ -53,6 +54,18 @@ func TestOnceQuota_LeaderOnlyAndJoiners(t *testing.T) {
 	}
 	if !used("lead") {
 		t.Fatal("rejected opening released the earlier quota")
+	}
+
+	// A Party lobby claimed the quota at creation, so its handoff opens
+	// without claiming, even for a leader whose quota is used.
+	r := &dungeon.Run{State: runhost.State{ID: "party-run", Admission: runhost.Admission{Name: "room", StageID: quotaMap.ID, ActorID: "lead", PartyID: "lobby"}}}
+	r.Roster, r.LeaderID = []string{"lead"}, "lead"
+	r.Battle.Actors = append(r.Battle.Actors, actorOf(f.chars.chars["lead"], nil))
+	if err := f.room.OpenForTest(ctx, r); err != nil {
+		t.Fatalf("party handoff: %v", err)
+	}
+	if ok, err := quota.ReleaseLockWithToken(ctx, timer.CategoryDungeonOnce, "lead", "another-run"); err != nil || !ok {
+		t.Fatalf("party handoff touched the lobby's quota: %v %v", ok, err)
 	}
 
 	// Without a configured quota the map cannot open.
