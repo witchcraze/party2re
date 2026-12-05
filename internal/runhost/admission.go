@@ -244,7 +244,7 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		if release, err = s.cfg.Room.Open(ctx, &run); err != nil {
 			return err
 		}
-		if err := s.cfg.Store.EnrollRun(ctx, *r); err != nil {
+		if err := s.cfg.Store.EnrollRun(ctx, r); err != nil {
 			return err
 		}
 		if err := s.cfg.Store.SaveRun(ctx, run, 0); err != nil {
