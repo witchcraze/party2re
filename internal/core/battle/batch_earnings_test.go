@@ -23,13 +23,13 @@ func TestPartyBattle_DefeatEarningsCaptureLivingRecipients(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []DefeatEarnings{
-		{ActorID: "a", TargetID: "e1", Reward: Reward{Experience: 7, Currency: 11, Crystals: 1}, RecipientIDs: []string{"a", "b"}},
-		{ActorID: "a", TargetID: "e2", Reward: Reward{Experience: 13, Currency: 19, Crystals: 1}, RecipientIDs: []string{"a"}},
+		{ActorID: "a", TargetID: "e1", Reward: Reward{Experience: 7, Currency: 11}, RecipientIDs: []string{"a", "b"}},
+		{ActorID: "a", TargetID: "e2", Reward: Reward{Experience: 13, Currency: 19}, RecipientIDs: []string{"a"}},
 	}
 	if r.Outcome != OutcomeWin || r.RemainingHP["b"] != 0 || !reflect.DeepEqual(r.DefeatEarnings, want) {
 		t.Fatalf("outcome=%s HP=%v earnings=%+v, want %+v", r.Outcome, r.RemainingHP, r.DefeatEarnings, want)
 	}
-	if r.TotalReward != (Reward{Experience: 22, Currency: 33, Crystals: 2}) {
+	if r.TotalReward != (Reward{Experience: 22, Currency: 33}) {
 		t.Fatal("aggregate reward changed", r.TotalReward)
 	}
 }
@@ -44,7 +44,6 @@ func TestDefeatEarningsResumeAfterRevival(t *testing.T) {
 		mpMap:      map[string]int{},
 		teamMap:    map[string]string{"a": "allies", "b": "allies", "e": "enemies"},
 		allyTeamID: "allies", allParticipants: []Participant{a, b, e},
-		crystalDroppedMap: map[string]bool{},
 	}
 	for i, hp := range []int{100, 0, 50} {
 		e.ID = []string{"e1", "e2", "e3"}[i]
@@ -59,11 +58,6 @@ func TestDefeatEarningsResumeAfterRevival(t *testing.T) {
 			t.Fatalf("step %d: %+v, want recipients %v", i, c.defeatEarnings, want)
 		}
 	}
-	for _, e := range c.defeatEarnings {
-		if e.Reward.Crystals != 1 {
-			t.Fatal("missing crystal earnings", c.defeatEarnings)
-		}
-	}
 }
 
 func TestPartyBattle_PreventedDefeatDoesNotEarn(t *testing.T) {
@@ -76,7 +70,7 @@ func TestPartyBattle_PreventedDefeatDoesNotEarn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Outcome != OutcomeWin || r.Turns != 2 || len(r.DefeatEarnings) != 1 || r.DefeatEarnings[0].Reward != (Reward{Experience: 7, Currency: 11, Crystals: 1}) {
+	if r.Outcome != OutcomeWin || r.Turns != 2 || len(r.DefeatEarnings) != 1 || r.DefeatEarnings[0].Reward != (Reward{Experience: 7, Currency: 11}) {
 		t.Fatalf("prevented defeat earned rewards: turns=%d earnings=%+v", r.Turns, r.DefeatEarnings)
 	}
 }
@@ -120,17 +114,17 @@ func TestPartyBattle_SequentialAttackGemsEarnOnlyOnDefeat(t *testing.T) {
 			if r.Outcome != OutcomeWin || r.Turns != 1 || r.RemainingCMP[a.ID] != 0 {
 				t.Fatalf("custom skill did not execute as expected: outcome=%s turns=%d CMP=%v", r.Outcome, r.Turns, r.RemainingCMP)
 			}
-			var exp, gold, crystals int
+			var exp, gold int
 			for _, e := range r.DefeatEarnings {
-				exp, gold, crystals = exp+e.Reward.Experience, gold+e.Reward.Currency, crystals+e.Reward.Crystals
+				exp, gold = exp+e.Reward.Experience, gold+e.Reward.Currency
 				if !reflect.DeepEqual(e.RecipientIDs, []string{"a", "b"}) {
 					t.Fatal("incorrect recipients", e.RecipientIDs)
 				}
 			}
-			if len(r.DefeatEarnings) != 2 || exp != 20 || gold != 30 || crystals != 2 {
-				t.Fatalf("earnings repeated without a new defeat: count=%d EXP=%d gold=%d crystals=%d", len(r.DefeatEarnings), exp, gold, crystals)
+			if len(r.DefeatEarnings) != 2 || exp != 20 || gold != 30 {
+				t.Fatalf("earnings repeated without a new defeat: count=%d EXP=%d gold=%d", len(r.DefeatEarnings), exp, gold)
 			}
-			if r.TotalReward != (Reward{Experience: 22, Currency: 33, Crystals: 2}) {
+			if r.TotalReward != (Reward{Experience: 22, Currency: 33}) {
 				t.Fatal("aggregate reward or cooperative bonus changed", r.TotalReward)
 			}
 		})
@@ -144,7 +138,7 @@ func TestDefeatEarnings_EnemyRevivedAfterDefeatEarnsAgain(t *testing.T) {
 		req: PartyBattleRequest{Allies: []Participant{a}}, rng: fixedFloatRNG{val: 0},
 		field: &FieldState{}, hpMap: map[string]int{"a": 100, "e": 10}, mpMap: map[string]int{},
 		teamMap:    map[string]string{"a": "allies", "e": "enemies"},
-		allyTeamID: "allies", allParticipants: []Participant{a, e}, crystalDroppedMap: map[string]bool{},
+		allyTeamID: "allies", allParticipants: []Participant{a, e},
 	}
 	for i, hp := range []int{10, 0, 5} {
 		// Restoring HP represents a later revival, not a new enemy identity.
@@ -175,7 +169,7 @@ func TestPartyBattle_DefeatEarningsCaptureActingPlayer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []DefeatEarnings{{ActorID: "b", TargetID: "e", Reward: Reward{Experience: 100, Currency: 50, Crystals: 1}, RecipientIDs: []string{"a", "b"}}}
+	want := []DefeatEarnings{{ActorID: "b", TargetID: "e", Reward: Reward{Experience: 100, Currency: 50}, RecipientIDs: []string{"a", "b"}}}
 	if !reflect.DeepEqual(r.DefeatEarnings, want) {
 		t.Fatalf("got %+v, want %+v", r.DefeatEarnings, want)
 	}

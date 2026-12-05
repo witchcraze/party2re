@@ -24,11 +24,9 @@ type ApplyPostBattleRequest struct {
 	RecipientRewards      map[string]corebattle.Reward // Finalized personal earnings; modifiers were applied at their source operation.
 	RecipientDrops        map[string][]string          // Optional recipient-targeted drop item definition IDs (characterID -> []itemDefID)
 	RecipientCharacterID  string                       // Character receiving ExplicitDefeats.
-	DefeatedEnemies       []corebattle.Participant
-	ExplicitDefeats       []ExplicitDefeat // Already evaluated for RecipientCharacterID at each reached defeat.
-	Habitat               string           // Habitat/stage name for monster book recording
-	ExitFatigue           int              // Crawl exit fatigue added to each participant (lib/_battle.cgi:1187-1188, 1216)
-	UnsealDemonKing       bool             // Explicit stage19 treasure-creation event, independent of battle victory.
+	ExplicitDefeats       []ExplicitDefeat             // Already evaluated for RecipientCharacterID at each reached defeat.
+	ExitFatigue           int                          // Crawl exit fatigue added to each participant (lib/_battle.cgi:1187-1188, 1216)
+	UnsealDemonKing       bool                         // Explicit stage19 treasure-creation event, independent of battle victory.
 	// DeferGrowth adds EXP without levelling: the explicit player step owns its
 	// single tail level-up (lib/_battle.cgi:935–937; get_stock 1459–1473).
 	DeferGrowth bool
@@ -143,15 +141,6 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 			}
 		}
 
-		if req.BattleResult.Outcome == corebattle.OutcomeWin {
-			s.applyMonsterKills(&tc.Character, tc.Inventory, equip, req.BattleResult, req.DefeatedEnemies)
-
-			if s.monsterRecorder != nil && len(req.DefeatedEnemies) > 0 {
-				if err := s.recordDefeatedMonsters(tc.Context, []string{charID}, req.DefeatedEnemies, req.Habitat); err != nil {
-					return err
-				}
-			}
-		}
 		s.applyMaoCount(&tc.Character, req)
 		applyExplicitKillCounts(&tc.Character, req)
 		if err := s.recordUnsealClock(tc.Context, req); err != nil {
@@ -159,16 +148,6 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 		}
 		if err := s.recordHeldCollection(tc.Context, tc.Inventory, resp.InventoryDrops[charID]); err != nil {
 			return err
-		}
-
-		if req.BattleResult.Outcome == corebattle.OutcomeWin && len(req.DefeatedEnemies) > 0 {
-			tames, err := s.processMonsterTaming(tc.Context, tc.Character, tc.Inventory, equip, req.DefeatedEnemies)
-			if err != nil {
-				return err
-			}
-			if len(tames) > 0 {
-				resp.MonsterTames[charID] = tames
-			}
 		}
 
 		if err := s.deliverExplicitCaptures(tc.Context, tc.Character, req, &resp); err != nil {
@@ -274,9 +253,6 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 				}
 			}
 
-			if req.BattleResult.Outcome == corebattle.OutcomeWin {
-				s.applyMonsterKills(&char, inv, equip, req.BattleResult, req.DefeatedEnemies)
-			}
 			s.applyMaoCount(&char, req)
 			applyExplicitKillCounts(&char, req)
 
@@ -313,36 +289,13 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 			}
 		}
 
-		// Phase 6: Record defeated monsters (Rank 8) if won and unseal clock on demon king unseal
-		if req.BattleResult.Outcome == corebattle.OutcomeWin && len(req.DefeatedEnemies) > 0 {
-			if s.monsterRecorder != nil {
-				if err := s.recordDefeatedMonsters(txCtx, sortedIDs, req.DefeatedEnemies, req.Habitat); err != nil {
-					return err
-				}
-			}
-		}
+		// Phase 6: Record unseal clock and held collection
 		if err := s.recordUnsealClock(txCtx, req); err != nil {
 			return err
 		}
 		for _, id := range sortedIDs {
 			if err := s.recordHeldCollection(txCtx, invs[id], resp.InventoryDrops[id]); err != nil {
 				return err
-			}
-		}
-
-		if req.BattleResult.Outcome == corebattle.OutcomeWin && len(req.DefeatedEnemies) > 0 {
-			recipientID := req.RecipientCharacterID
-			if recipientID == "" && len(sortedIDs) > 0 {
-				recipientID = sortedIDs[0]
-			}
-			if char, ok := chars[recipientID]; ok {
-				tames, err := s.processMonsterTaming(txCtx, char, invs[recipientID], equips[recipientID], req.DefeatedEnemies)
-				if err != nil {
-					return err
-				}
-				if len(tames) > 0 {
-					resp.MonsterTames[recipientID] = tames
-				}
 			}
 		}
 
@@ -353,45 +306,6 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 	}
 
 	return resp, nil
-}
-
-func (s *Service) recordDefeatedMonsters(ctx context.Context, charIDs []string, defeatedEnemies []corebattle.Participant, habitat string) error {
-	for _, enemy := range defeatedEnemies {
-		if strings.HasPrefix(enemy.ID, "char-") || strings.HasPrefix(enemy.ID, "user-") {
-			continue
-		}
-		monsterID := ParseDefeatedMonsterID(enemy.ID)
-		baseName := CleanMonsterName(enemy.Name)
-		hp := enemy.MaxHP
-		if hp <= 0 {
-			hp = enemy.HP
-		}
-		mp := enemy.MaxMP
-		if mp <= 0 {
-			mp = enemy.MP
-		}
-		strong := Strong(hp, mp, enemy.Attack, enemy.Defense, enemy.Agility)
-		rec := DefeatedMonsterRecord{
-			MonsterID:        monsterID,
-			MonsterName:      baseName,
-			Habitat:          habitat,
-			Icon:             enemy.Icon,
-			Strong:           strong,
-			HP:               hp,
-			MP:               mp,
-			Attack:           enemy.Attack,
-			Defense:          enemy.Defense,
-			Agility:          enemy.Agility,
-			ExperienceReward: enemy.ExperienceReward,
-			GoldReward:       enemy.GoldReward,
-		}
-		for _, cID := range charIDs {
-			if err := s.monsterRecorder.RecordMonsterDefeat(ctx, cID, rec); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 func (s *Service) applyResourceUpdates(char *corecharacter.Character, charID string, res corebattle.PartyBattleResult, exitFatigue int) {

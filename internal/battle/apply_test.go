@@ -410,6 +410,7 @@ func TestApplyPostBattleResult_RecordMonsterDefeat(t *testing.T) {
 	_ = invRepo.Save(ctx, inv1)
 	_ = invRepo.Save(ctx, inv2)
 
+	tamer := &mockMonsterTamer{}
 	recorder := &mockMonsterDefeatRecorder{}
 
 	svc := battle.NewService(
@@ -417,85 +418,64 @@ func TestApplyPostBattleResult_RecordMonsterDefeat(t *testing.T) {
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
+		battle.WithMonsterTamer(tamer),
 		battle.WithMonsterDefeatRecorder(recorder),
 	)
 
-	// Defeated enemies: 1 PvE slime, 1 PvP human opponent (char-enemy)
-	defeatedEnemies := []corebattle.Participant{
-		{
-			ID:               "monster-002-f1-1",
-			Name:             "スライムA",
-			HP:               15,
-			MaxHP:            15,
-			MP:               5,
-			MaxMP:            5,
-			Attack:           12,
-			Defense:          8,
-			Agility:          6,
-			Icon:             "mon/002.gif",
-			ExperienceReward: 10,
-			GoldReward:       7,
-		},
-		{ID: "char-enemy-01", Name: "対戦相手"},
+	slime := battle.DefeatedMonsterRecord{
+		MonsterID:        "monster-002",
+		MonsterName:      "スライム",
+		Habitat:          "迷いの森",
+		Icon:             "mon/002.gif",
+		Strong:           battle.Strong(15, 5, 12, 8, 6),
+		HP:               15,
+		MP:               5,
+		Attack:           12,
+		Defense:          8,
+		Agility:          6,
+		ExperienceReward: 10,
+		GoldReward:       7,
 	}
 
-	// 1. Win outcome
-	reqWin := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-p1", "char-p2"},
+	// Only explicit PvE captures record a monster book entry, and only for RecipientCharacterID.
+	req := battle.ApplyPostBattleRequest{
+		CharacterIDs:         []string{"char-p1", "char-p2"},
+		RecipientCharacterID: "char-p1",
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
 			RemainingHP: map[string]int{"char-p1": 90, "char-p2": 70},
 		},
-		DefeatedEnemies: defeatedEnemies,
-		Habitat:         "迷いの森",
+		ExplicitDefeats: []battle.ExplicitDefeat{
+			{Monster: slime, Capture: true},
+			{Monster: slime, Capture: false},
+			{Monster: battle.DefeatedMonsterRecord{MonsterID: "char-enemy-01", MonsterName: "対戦相手"}, Capture: true, PvP: true},
+		},
 	}
 
-	_, err := svc.ApplyPostBattleResult(ctx, reqWin)
-	if err != nil {
-		t.Fatalf("ApplyPostBattleResult win failed: %v", err)
+	if _, err := svc.ApplyPostBattleResult(ctx, req); err != nil {
+		t.Fatalf("ApplyPostBattleResult failed: %v", err)
 	}
 
-	// Should record defeat for char-p1 and char-p2, but ONLY for monster-002 (not char-enemy-01)
-	if len(recorder.calls) != 2 {
-		t.Fatalf("expected 2 recorder calls, got %d: %v", len(recorder.calls), recorder.calls)
+	if len(recorder.calls) != 1 {
+		t.Fatalf("expected 1 recorder call, got %d: %v", len(recorder.calls), recorder.calls)
 	}
-	expectedCall1 := "char-p1:monster-002:スライム:迷いの森"
-	expectedCall2 := "char-p2:monster-002:スライム:迷いの森"
-	if recorder.calls[0] != expectedCall1 {
-		t.Errorf("call 0: want %q, got %q", expectedCall1, recorder.calls[0])
+	expectedCall := "char-p1:monster-002:スライム:迷いの森"
+	if recorder.calls[0] != expectedCall {
+		t.Errorf("call 0: want %q, got %q", expectedCall, recorder.calls[0])
 	}
-	if recorder.calls[1] != expectedCall2 {
-		t.Errorf("call 1: want %q, got %q", expectedCall2, recorder.calls[1])
-	}
-	if len(recorder.records) != 2 {
-		t.Fatalf("expected 2 records, got %d", len(recorder.records))
-	}
-	r0 := recorder.records[0]
-	if r0.MonsterID != "monster-002" || r0.MonsterName != "スライム" || r0.Habitat != "迷いの森" ||
-		r0.Icon != "mon/002.gif" || r0.HP != 15 || r0.MP != 5 || r0.Attack != 12 || r0.Defense != 8 || r0.Agility != 6 ||
-		r0.Strong != battle.Strong(15, 5, 12, 8, 6) || r0.ExperienceReward != 10 || r0.GoldReward != 7 {
-		t.Errorf("unexpected record snapshot: %+v", r0)
+	if len(recorder.records) != 1 || recorder.records[0] != slime {
+		t.Errorf("unexpected record snapshot: %+v", recorder.records)
 	}
 
-	// 2. Defeat outcome -> no defeat recording
+	// Box full must not record a monster book entry.
 	recorder.calls = nil
 	recorder.records = nil
-	reqLose := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-p1"},
-		BattleResult: corebattle.PartyBattleResult{
-			Outcome:     corebattle.OutcomeDefeat,
-			RemainingHP: map[string]int{"char-p1": 0},
-		},
-		DefeatedEnemies: defeatedEnemies,
-		Habitat:         "迷いの森",
-	}
-
-	_, err = svc.ApplyPostBattleResult(ctx, reqLose)
-	if err != nil {
-		t.Fatalf("ApplyPostBattleResult lose failed: %v", err)
+	tamer.boxFull = true
+	if _, err := svc.ApplyPostBattleResult(ctx, req); err != nil {
+		t.Fatalf("ApplyPostBattleResult box full failed: %v", err)
 	}
 	if len(recorder.calls) != 0 {
-		t.Errorf("expected 0 recorder calls on defeat, got %d", len(recorder.calls))
+		t.Errorf("expected 0 recorder calls when box is full, got %d", len(recorder.calls))
 	}
 }
 
@@ -527,20 +507,22 @@ func TestApplyPostBattleResult_RecordMonsterDefeat_Single_ErrorPropagated(t *tes
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
 		battle.WithTransactionRunner(txRunner),
+		battle.WithMonsterTamer(&mockMonsterTamer{}),
 		battle.WithMonsterDefeatRecorder(recorder),
 	)
 
 	req := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-single-err"},
+		CharacterIDs:         []string{"char-single-err"},
+		RecipientCharacterID: "char-single-err",
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
 			RemainingHP: map[string]int{"char-single-err": 90},
 			TotalReward: corebattle.Reward{Currency: 50, Experience: 30},
 		},
-		DefeatedEnemies: []corebattle.Participant{
-			{ID: "monster-001", Name: "スライム", HP: 10, MaxHP: 10},
-		},
-		Habitat: "平原",
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-001", MonsterName: "スライム", Habitat: "平原", HP: 10},
+			Capture: true,
+		}},
 	}
 
 	_, err := svc.ApplyPostBattleResult(ctx, req)
@@ -591,20 +573,22 @@ func TestApplyPostBattleResult_RecordMonsterDefeat_Multi_ErrorPropagated(t *test
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
+		battle.WithMonsterTamer(&mockMonsterTamer{}),
 		battle.WithMonsterDefeatRecorder(recorder),
 	)
 
 	req := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-m1", "char-m2"},
+		CharacterIDs:         []string{"char-m1", "char-m2"},
+		RecipientCharacterID: "char-m1",
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
 			RemainingHP: map[string]int{"char-m1": 90, "char-m2": 70},
 			TotalReward: corebattle.Reward{Currency: 100, Experience: 50},
 		},
-		DefeatedEnemies: []corebattle.Participant{
-			{ID: "monster-001", Name: "スライム", HP: 10, MaxHP: 10},
-		},
-		Habitat: "平原",
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-001", MonsterName: "スライム", Habitat: "平原", HP: 10},
+			Capture: true,
+		}},
 	}
 
 	_, err := svc.ApplyPostBattleResult(ctx, req)
@@ -613,34 +597,22 @@ func TestApplyPostBattleResult_RecordMonsterDefeat_Multi_ErrorPropagated(t *test
 	}
 }
 
-func TestApplyPostBattleResult_MonsterKills_StrongEnemies(t *testing.T) {
+func TestApplyPostBattleResult_ExplicitKillCounts(t *testing.T) {
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
 	equipRepo := newMockEquipRepo()
 	txProv := &mockTxProvider{}
 
-	// Player with stats: MaxHP 100, MaxMP 50, Atk 20, Def 20, Agi 10
-	// Strong(player) = 100 + 50 + 20 + 10 + 10 = 190. Half = 95.
-	char := corecharacter.Character{
-		ID:           "char-killer",
-		Name:         "モンスターハンター",
-		JobID:        "job-warrior",
-		MonsterKills: 0,
-		Stats: corecharacter.Stats{
-			HP:      100,
-			MaxHP:   100,
-			MP:      50,
-			MaxMP:   50,
-			Attack:  20,
-			Defense: 20,
-			Agility: 10,
-		},
+	for _, id := range []string{"char-killer", "char-ally"} {
+		_ = charRepo.Update(ctx, corecharacter.Character{
+			ID:    id,
+			Name:  id,
+			Stats: corecharacter.Stats{HP: 100, MaxHP: 100},
+		})
+		inv, _ := coreinventory.New(id)
+		_ = invRepo.Save(ctx, inv)
 	}
-	_ = charRepo.Update(ctx, char)
-
-	inv, _ := coreinventory.New("char-killer")
-	_ = invRepo.Save(ctx, inv)
 
 	svc := battle.NewService(
 		battle.WithCharacterRepository(charRepo),
@@ -649,124 +621,64 @@ func TestApplyPostBattleResult_MonsterKills_StrongEnemies(t *testing.T) {
 		battle.WithTransactionProvider(txProv),
 	)
 
-	// Enemy 1: Strong monster (Strong = 200 + 50 + 30 + 15 + 20 = 315 > 95)
-	strongEnemy1 := corebattle.Participant{
-		ID:      "monster-strong-1",
-		Name:    "ドラゴン",
-		HP:      200,
-		MaxHP:   200,
-		MP:      50,
-		MaxMP:   50,
-		Attack:  30,
-		Defense: 30,
-		Agility: 20,
-	}
-	// Enemy 2: Weak monster (Strong = 10 + 0 + 5 + 1 + 2 = 18 <= 95)
-	weakEnemy := corebattle.Participant{
-		ID:      "monster-weak-1",
-		Name:    "スライム",
-		HP:      10,
-		MaxHP:   10,
-		MP:      0,
-		MaxMP:   0,
-		Attack:  5,
-		Defense: 2,
-		Agility: 2,
-	}
-	// Enemy 3: Strong human opponent (PvP: ID starts with char-)
-	pvpEnemy := corebattle.Participant{
-		ID:      "char-rival",
-		Name:    "ライバル",
-		HP:      200,
-		MaxHP:   200,
-		MP:      50,
-		MaxMP:   50,
-		Attack:  30,
-		Defense: 30,
-		Agility: 20,
-	}
-
-	// 1. Victory against 1 strong monster + 1 weak monster + 1 PvP opponent
-	// Only strong monster should increment MonsterKills (+1)
-	req1 := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-killer"},
+	req := battle.ApplyPostBattleRequest{
+		CharacterIDs:         []string{"char-killer", "char-ally"},
+		RecipientCharacterID: "char-killer",
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
-			RemainingHP: map[string]int{"char-killer": 80},
+			RemainingHP: map[string]int{"char-killer": 80, "char-ally": 100},
 		},
-		DefeatedEnemies: []corebattle.Participant{strongEnemy1, weakEnemy, pvpEnemy},
+		ExplicitDefeats: []battle.ExplicitDefeat{
+			{StrongKill: true, PvP: false},
+			{StrongKill: false, PvP: false},
+			{StrongKill: true, PvP: true},
+			{StrongKill: false, PvP: true},
+		},
 	}
 
-	resp, err := svc.ApplyPostBattleResult(ctx, req1)
+	resp, err := svc.ApplyPostBattleResult(ctx, req)
 	if err != nil {
 		t.Fatalf("ApplyPostBattleResult failed: %v", err)
 	}
 
-	updated := resp.UpdatedCharacters["char-killer"]
-	if updated.MonsterKills != 1 {
-		t.Errorf("expected MonsterKills = 1, got %d", updated.MonsterKills)
+	killer := resp.UpdatedCharacters["char-killer"]
+	if killer.MonsterKills != 1 || killer.PvPWins != 1 {
+		t.Errorf("killer counts = (MonsterKills=%d, PvPWins=%d), want (1, 1)", killer.MonsterKills, killer.PvPWins)
+	}
+	ally := resp.UpdatedCharacters["char-ally"]
+	if ally.MonsterKills != 0 || ally.PvPWins != 0 {
+		t.Errorf("non-recipient ally counts = (MonsterKills=%d, PvPWins=%d), want (0, 0)", ally.MonsterKills, ally.PvPWins)
 	}
 
-	// 2. Victory against 2 strong monsters -> increments by +2 (now total 3)
-	strongEnemy2 := corebattle.Participant{
-		ID:      "monster-strong-2",
-		Name:    "ゴーレム",
-		HP:      150,
-		MaxHP:   150,
-		MP:      20,
-		MaxMP:   20,
-		Attack:  40,
-		Defense: 40,
-		Agility: 10,
-	}
-	req2 := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-killer"},
-		BattleResult: corebattle.PartyBattleResult{
-			Outcome:     corebattle.OutcomeWin,
-			RemainingHP: map[string]int{"char-killer": 60},
-		},
-		DefeatedEnemies: []corebattle.Participant{strongEnemy1, strongEnemy2},
-	}
-	resp2, err := svc.ApplyPostBattleResult(ctx, req2)
+	// Single-character TransactionRunner path increments the same explicit counts.
+	txRunner, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
 	if err != nil {
-		t.Fatalf("ApplyPostBattleResult 2 failed: %v", err)
+		t.Fatal(err)
 	}
-	if resp2.UpdatedCharacters["char-killer"].MonsterKills != 3 {
-		t.Errorf("expected MonsterKills = 3, got %d", resp2.UpdatedCharacters["char-killer"].MonsterKills)
-	}
-
-	// 3. Victory when character was knocked out (HP <= 0) -> no increment
-	reqKnockedOut := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-killer"},
-		BattleResult: corebattle.PartyBattleResult{
-			Outcome:     corebattle.OutcomeWin,
-			RemainingHP: map[string]int{"char-killer": 0},
-		},
-		DefeatedEnemies: []corebattle.Participant{strongEnemy1},
-	}
-	resp3, err := svc.ApplyPostBattleResult(ctx, reqKnockedOut)
-	if err != nil {
-		t.Fatalf("ApplyPostBattleResult 3 failed: %v", err)
-	}
-	if resp3.UpdatedCharacters["char-killer"].MonsterKills != 3 {
-		t.Errorf("expected MonsterKills = 3 for unconscious character, got %d", resp3.UpdatedCharacters["char-killer"].MonsterKills)
-	}
-
-	// 4. Defeat outcome -> no increment
-	reqDefeat := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-killer"},
+	soloSvc := battle.NewService(
+		battle.WithCharacterRepository(charRepo),
+		battle.WithInventoryRepository(invRepo),
+		battle.WithEquipmentRepository(equipRepo),
+		battle.WithTransactionRunner(txRunner),
+	)
+	respSolo, err := soloSvc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
+		CharacterIDs:         []string{"char-killer"},
+		RecipientCharacterID: "char-killer",
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeDefeat,
 			RemainingHP: map[string]int{"char-killer": 0},
 		},
-		DefeatedEnemies: []corebattle.Participant{strongEnemy1},
-	}
-	resp4, err := svc.ApplyPostBattleResult(ctx, reqDefeat)
+		ExplicitDefeats: []battle.ExplicitDefeat{
+			{StrongKill: true, PvP: false},
+			{StrongKill: true, PvP: true},
+		},
+	})
 	if err != nil {
-		t.Fatalf("ApplyPostBattleResult 4 failed: %v", err)
+		t.Fatalf("solo ApplyPostBattleResult failed: %v", err)
 	}
-	if resp4.UpdatedCharacters["char-killer"].MonsterKills != 3 {
-		t.Errorf("expected MonsterKills = 3 on defeat, got %d", resp4.UpdatedCharacters["char-killer"].MonsterKills)
+	solo := respSolo.UpdatedCharacters["char-killer"]
+	if solo.MonsterKills != 2 || solo.PvPWins != 2 {
+		t.Errorf("solo counts = (MonsterKills=%d, PvPWins=%d), want (2, 2)", solo.MonsterKills, solo.PvPWins)
 	}
 }
 
@@ -832,43 +744,20 @@ func TestApplyPostBattleResult_MaoCount_Unseal(t *testing.T) {
 		t.Errorf("expected char 2 MaoCount = 1, got %d", resp.UpdatedCharacters["char-unseal-2"].MaoCount)
 	}
 
-	// 2. Inferred Habitat/monster negatives: Habitat alone or monster212 must not unseal
-	negativeHabitats := []string{"封印の地", "stage-20", "20", "stage-19", "19", "プニプニ平原"}
-	for _, habitat := range negativeHabitats {
-		reqHabitat := battle.ApplyPostBattleRequest{
-			CharacterIDs: []string{"char-unseal-1"},
-			BattleResult: corebattle.PartyBattleResult{
-				Outcome:     corebattle.OutcomeWin,
-				RemainingHP: map[string]int{"char-unseal-1": 100},
-			},
-			Habitat: habitat,
-		}
-		respHab, err := svc.ApplyPostBattleResult(ctx, reqHabitat)
-		if err != nil {
-			t.Fatalf("ApplyPostBattleResult negative habitat (%s) failed: %v", habitat, err)
-		}
-		if respHab.UpdatedCharacters["char-unseal-1"].MaoCount != 1 {
-			t.Errorf("expected char 1 MaoCount to remain 1 for habitat %s, got %d", habitat, respHab.UpdatedCharacters["char-unseal-1"].MaoCount)
-		}
-	}
-
-	reqDefeatedMonster := battle.ApplyPostBattleRequest{
+	// 2. Without UnsealDemonKing = true, MaoCount does not increment
+	reqNoUnseal := battle.ApplyPostBattleRequest{
 		CharacterIDs: []string{"char-unseal-1"},
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
 			RemainingHP: map[string]int{"char-unseal-1": 100},
 		},
-		DefeatedEnemies: []corebattle.Participant{
-			{ID: "monster-212", Name: "魔王"},
-			{ID: "monster-999", Name: "封印のツボ"},
-		},
 	}
-	respMonster, err := svc.ApplyPostBattleResult(ctx, reqDefeatedMonster)
+	respNoUnseal, err := svc.ApplyPostBattleResult(ctx, reqNoUnseal)
 	if err != nil {
-		t.Fatalf("ApplyPostBattleResult negative defeated monster failed: %v", err)
+		t.Fatalf("ApplyPostBattleResult negative unseal failed: %v", err)
 	}
-	if respMonster.UpdatedCharacters["char-unseal-1"].MaoCount != 1 {
-		t.Errorf("expected char 1 MaoCount to remain 1 for defeated monster, got %d", respMonster.UpdatedCharacters["char-unseal-1"].MaoCount)
+	if respNoUnseal.UpdatedCharacters["char-unseal-1"].MaoCount != 1 {
+		t.Errorf("expected char 1 MaoCount to remain 1, got %d", respNoUnseal.UpdatedCharacters["char-unseal-1"].MaoCount)
 	}
 
 	// 3. Defeat after earned events: UnsealDemonKing = true applies even on defeat

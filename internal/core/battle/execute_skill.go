@@ -40,7 +40,6 @@ func (ctx *battleContext) executeJobSkill(actor Participant, skill *ActionSkill,
 		for _, opp := range fullOpponents {
 			if ctx.hpMap[opp.ID] <= 0 && !ctx.banishedMap[opp.ID] {
 				ctx.banishedMap[opp.ID] = true
-				ctx.checkCrystalDrop(opp)
 				ctx.logs = append(ctx.logs, TurnLog{
 					Turn:        ctx.turns,
 					ActorID:     actor.ID,

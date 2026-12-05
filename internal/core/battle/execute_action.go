@@ -5,31 +5,29 @@ import (
 )
 
 type battleContext struct {
-	turns             int
-	req               PartyBattleRequest
-	rng               random.Generator
-	field             *FieldState
-	hpMap             map[string]int
-	mpMap             map[string]int
-	cmpMap            map[string]int
-	defendingMap      map[string]bool
-	statusMap         map[string]string
-	attackBuff        map[string]int
-	defenseBuff       map[string]int
-	agilityBuff       map[string]int
-	abilitiesMap      map[string][]string
-	tensionMap        map[string]float64
-	itemsMap          map[string][]ActionItem
-	consumedItems     map[string][]ConsumedItem
-	banishedMap       map[string]bool
-	logs              []TurnLog
-	teamMap           map[string]string
-	allParticipants   []Participant
-	allyTeamID        string
-	crystalDroppedMap map[string]bool
-	droppedCrystals   int
-	defeatEarnings    []DefeatEarnings
-	defeats           []PartyBattleDefeat
+	turns           int
+	req             PartyBattleRequest
+	rng             random.Generator
+	field           *FieldState
+	hpMap           map[string]int
+	mpMap           map[string]int
+	cmpMap          map[string]int
+	defendingMap    map[string]bool
+	statusMap       map[string]string
+	attackBuff      map[string]int
+	defenseBuff     map[string]int
+	agilityBuff     map[string]int
+	abilitiesMap    map[string][]string
+	tensionMap      map[string]float64
+	itemsMap        map[string][]ActionItem
+	consumedItems   map[string][]ConsumedItem
+	banishedMap     map[string]bool
+	logs            []TurnLog
+	teamMap         map[string]string
+	allParticipants []Participant
+	allyTeamID      string
+	defeatEarnings  []DefeatEarnings
+	defeats         []PartyBattleDefeat
 }
 
 func (ctx *battleContext) executeDefend(actor Participant) {
@@ -132,10 +130,8 @@ func (ctx *battleContext) applyDamageWithCategory(actor Participant, target Part
 				}
 			} else {
 				ctx.applyMazinSynergy(target)
-				crystalsBefore := ctx.droppedCrystals
-				ctx.checkCrystalDrop(target)
 				if targetWasAlive {
-					ctx.recordDefeatEarnings(actor, target, ctx.droppedCrystals-crystalsBefore)
+					ctx.recordDefeatEarnings(actor, target)
 					ctx.recordPartyDefeat(actor, target)
 				}
 			}
@@ -172,14 +168,14 @@ func (ctx *battleContext) applyDamageWithCategory(actor Participant, target Part
 	return !isImmune
 }
 
-func (ctx *battleContext) recordDefeatEarnings(actor, target Participant, crystals int) {
+func (ctx *battleContext) recordDefeatEarnings(actor, target Participant) {
 	if ctx.teamMap[actor.ID] != ctx.allyTeamID || actor.ID == target.ID {
 		return
 	}
 	e := DefeatEarnings{
 		ActorID:  actor.ID,
 		TargetID: target.ID,
-		Reward:   Reward{Experience: target.ExperienceReward, Currency: target.GoldReward, Crystals: crystals},
+		Reward:   Reward{Experience: target.ExperienceReward, Currency: target.GoldReward},
 	}
 	for _, ally := range ctx.req.Allies {
 		if ctx.hpMap[ally.ID] > 0 {
@@ -322,55 +318,5 @@ func (ctx *battleContext) executeNormalAttack(actor Participant, opponents []Par
 		if hasAbility(ctx.abilitiesMap[actor.ID], "seal_shinsoku") {
 			attackOnce()
 		}
-	}
-}
-
-func (ctx *battleContext) checkCrystalDrop(target Participant) {
-	if ctx.teamMap[target.ID] == ctx.allyTeamID {
-		return
-	}
-	if ctx.crystalDroppedMap[target.ID] {
-		return
-	}
-	ctx.crystalDroppedMap[target.ID] = true
-
-	targetMaxHP := target.MaxHP
-	if targetMaxHP <= 0 {
-		targetMaxHP = target.HP
-	}
-	targetMaxMP := target.MaxMP
-	if targetMaxMP <= 0 {
-		targetMaxMP = target.MP
-	}
-	enemyStrong := targetMaxHP + targetMaxMP + target.Attack + int(float64(target.Defense)*0.5) + target.Agility
-
-	allyStrongSum := 0
-	allyCount := 0
-	for _, p := range ctx.allParticipants {
-		if ctx.teamMap[p.ID] == ctx.allyTeamID {
-			mhp := p.MaxHP
-			if mhp <= 0 {
-				mhp = p.HP
-			}
-			mmp := p.MaxMP
-			if mmp <= 0 {
-				mmp = p.MP
-			}
-			allyStrongSum += mhp + mmp + p.Attack + int(float64(p.Defense)*0.5) + p.Agility
-			allyCount++
-		}
-	}
-	allyStrong := 0
-	if allyCount > 0 {
-		allyStrong = allyStrongSum / allyCount
-	}
-
-	chance := 1
-	if enemyStrong > int(float64(allyStrong)*0.5) {
-		chance = 2
-	}
-
-	if ctx.rng != nil && ctx.rng.Intn(50) < chance {
-		ctx.droppedCrystals++
 	}
 }

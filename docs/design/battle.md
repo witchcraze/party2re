@@ -328,6 +328,5 @@ Order and lifetime traps:
 - **Cursed actors** cannot choose or execute custom or current/previous-job skills (`_skill.cgi:35–36,84–85,293`).
 - **Weapon71** base attack is int(mat×(0.75+rand0.5)), or int(mat×(1.5+rand0.5)) with item158 or awakening gems 240–242 in the accessory slot; level factor 0.5 below 50, 0.7 below 75, otherwise 1.0 (`_battle.cgi:1736–1744`). Weapons69/70 add int(min(level,99)×1.5) / ×2.0 (`_battle.cgi:1728–1734`).
 - **Awakening gem accessories** (`_data.cgi:1997–1999`): item240 +30 AT/−20 DF/−20 AG; item241 −20 AT/+30 DF/−20 AG; item242 −20 AT/−20 DF/+30 AG.
-- **Monster kills** (`kill_m`): on victory, each surviving character counts every defeated non-player enemy that is strong relative to the player (`_battle.cgi:230–235`). See the [Boss lifecycle](boss.md#unseal-to-sealing-room-lifecycle) for MaoCount.
 - **Damage floor scope.** The physical base formula has a 1-or-2 fallback. Misses, evasion, immunity and later modifiers can yield zero; it is not a minimum for every attack or skill.
 - **Context isolation.** The battle engine never queries persistence or mutates character state; feature modules persist results through `internal/battle`.

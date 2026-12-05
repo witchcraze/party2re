@@ -178,7 +178,6 @@ func (ctx *battleContext) checkStatusSkip(actor Participant) bool {
 					}
 				} else {
 					ctx.applyMazinSynergy(actor)
-					ctx.checkCrystalDrop(actor)
 				}
 			}
 
@@ -266,7 +265,6 @@ func (ctx *battleContext) executePoisonTick(target Participant, status string) {
 		} else {
 			ctx.statusMap[target.ID] = ""
 			ctx.applyMazinSynergy(target)
-			ctx.checkCrystalDrop(target)
 		}
 	}
 

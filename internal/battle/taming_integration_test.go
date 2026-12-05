@@ -46,7 +46,6 @@ func setupTamingIntegrationService(
 	t *testing.T,
 	db *sql.DB,
 	monRepo monster.MonsterRepository,
-	blessingProv battle.BlessingProvider,
 	useRunner bool,
 ) *battle.Service {
 	t.Helper()
@@ -76,11 +75,7 @@ func setupTamingIntegrationService(
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithDepotRepository(depotRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(fixedRNG{val: 0}),
 		battle.WithMonsterTamer(realDBMonsterTamerAdapter{svc: monSvc}),
-	}
-	if blessingProv != nil {
-		opts = append(opts, battle.WithBlessingProvider(blessingProv))
 	}
 	if useRunner {
 		runner, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
@@ -116,7 +111,7 @@ func TestPostBattleMonsterTaming_RealDB_RollbackAndRetry(t *testing.T) {
 				failOnSave:        2,
 				err:               storageErr,
 			}
-			svc := setupTamingIntegrationService(t, db, monRepo, nil, route.useRunner)
+			svc := setupTamingIntegrationService(t, db, monRepo, route.useRunner)
 
 			var chars []corecharacter.Character
 			var ids []string
@@ -146,9 +141,9 @@ func TestPostBattleMonsterTaming_RealDB_RollbackAndRetry(t *testing.T) {
 				RecipientDrops: map[string][]string{
 					recipientID: {"item-001"},
 				},
-				DefeatedEnemies: []corebattle.Participant{
-					{ID: "monster-002-f1-1", Name: "スライムA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5},
-					{ID: "monster-003-f1-2", Name: "ゴブリンA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5},
+				ExplicitDefeats: []battle.ExplicitDefeat{
+					{Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "スライム"}, Capture: true},
+					{Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-003", MonsterName: "ゴブリン"}, Capture: true},
 				},
 			}
 
@@ -204,7 +199,7 @@ func TestPostBattleMonsterTaming_RealDB_RollbackAndRetry(t *testing.T) {
 	}
 }
 
-func TestPostBattleMonsterTaming_RealDB_BoxFullAndBlessingError(t *testing.T) {
+func TestPostBattleMonsterTaming_RealDB_BoxFull(t *testing.T) {
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
 
@@ -212,8 +207,7 @@ func TestPostBattleMonsterTaming_RealDB_BoxFullAndBlessingError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewMonsterRepository failed: %v", err)
 	}
-	blessingProv := &mockBlessingProvider{}
-	svc := setupTamingIntegrationService(t, db, monRepo, blessingProv, true)
+	svc := setupTamingIntegrationService(t, db, monRepo, true)
 
 	char, err := database.CreateTestCharacterWithFunds(ctx, db, "BoxFullChar", 500)
 	if err != nil {
@@ -231,47 +225,24 @@ func TestPostBattleMonsterTaming_RealDB_BoxFullAndBlessingError(t *testing.T) {
 		}
 	}
 
-	// 1. Blessing read failure rolls back settlement without committing rewards.
 	targetHP := char.Stats.HP - 5
 	if targetHP < 1 {
 		targetHP = 1
 	}
-	blessingErr := errors.New("chapel DB unavailable")
-	blessingProv.err = blessingErr
-	_, err = svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{char.ID},
-		BattleResult: corebattle.PartyBattleResult{
-			Outcome:     corebattle.OutcomeWin,
-			RemainingHP: map[string]int{char.ID: targetHP},
-			TotalReward: corebattle.Reward{Currency: 200},
-		},
-		DefeatedEnemies: []corebattle.Participant{
-			{ID: "monster-002-f1-1", Name: "スライムA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5},
-		},
-	})
-	if !errors.Is(err, blessingErr) {
-		t.Fatalf("expected blessing error, got %v", err)
-	}
-	var money, hp int
-	if err := db.QueryRowContext(ctx, "SELECT money, hp FROM characters WHERE id = ?", char.ID).Scan(&money, &hp); err != nil {
-		t.Fatalf("query character: %v", err)
-	}
-	if money != char.Money || hp != char.Stats.HP {
-		t.Fatalf("character mutated on blessing error: money=%d hp=%d", money, hp)
-	}
 
-	// 2. Clear blessing failure; full monster box returns BoxFull outcome while committing rewards.
-	blessingProv.err = nil
+	// Full monster box returns BoxFull outcome while committing rewards.
 	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{char.ID},
+		CharacterIDs:         []string{char.ID},
+		RecipientCharacterID: char.ID,
 		BattleResult: corebattle.PartyBattleResult{
 			Outcome:     corebattle.OutcomeWin,
 			RemainingHP: map[string]int{char.ID: targetHP},
 			TotalReward: corebattle.Reward{Currency: 200},
 		},
-		DefeatedEnemies: []corebattle.Participant{
-			{ID: "monster-002-f1-1", Name: "スライムA", MaxHP: 10, Attack: 5, Defense: 5, Agility: 5},
-		},
+		ExplicitDefeats: []battle.ExplicitDefeat{{
+			Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "スライム"},
+			Capture: true,
+		}},
 	})
 	if err != nil {
 		t.Fatalf("expected nil error on box full, got %v", err)
@@ -280,6 +251,7 @@ func TestPostBattleMonsterTaming_RealDB_BoxFullAndBlessingError(t *testing.T) {
 	if len(tames) != 1 || tames[0].Success || !tames[0].BoxFull {
 		t.Fatalf("expected single BoxFull result, got %+v", tames)
 	}
+	var money, hp int
 	if err := db.QueryRowContext(ctx, "SELECT money, hp FROM characters WHERE id = ?", char.ID).Scan(&money, &hp); err != nil {
 		t.Fatalf("query character after box full: %v", err)
 	}
