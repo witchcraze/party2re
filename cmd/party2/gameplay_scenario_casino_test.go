@@ -11,6 +11,7 @@ import (
 // accounts: both buy coins, one opens a room, the other selects and joins it,
 // the leader starts, both choose marks and the round settles.
 func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
+	t.Parallel()
 	a := newIsolatedScenarioApp(t)
 	leaderToken, leader := a.register()
 	childToken, child := a.register()
@@ -101,6 +102,7 @@ func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 }
 
 func TestGameplayScenario_CasinoKickWait(t *testing.T) {
+	t.Parallel()
 	a := newIsolatedScenarioApp(t)
 	leaderToken, leader := a.register()
 	childToken, child := a.register()

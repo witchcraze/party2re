@@ -93,6 +93,7 @@ func (a *scenarioApp) openSealingRooms() {
 // and にげる leaves. A sealed room offers only ＠けんがく, whose view carries
 // no ledger, and observations never advance the room.
 func TestGameplayScenario_SealingRoom(t *testing.T) {
+	t.Parallel()
 	// A dedicated database: each king stage has one live room.
 	a := newIsolatedScenarioApp(t)
 	heroToken, hero := a.register()

@@ -136,8 +136,10 @@ func (f referralFixture) assertCounts(t *testing.T, creations, rewards int) {
 }
 
 func TestRegistrationReferralLifecycle(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []string{"eligible", "ambient_commit", "no_referral", "nonexistent", "missing_depot", "same_account", "full", "overfull", "existing_medal"} {
 		t.Run(scenario, func(t *testing.T) {
+			t.Parallel()
 			f := newReferralFixture(t)
 			ctx := context.Background()
 			target, want := f.referrer.ID, 1
@@ -277,12 +279,14 @@ func activeReferralRun(t *testing.T, f referralFixture) (*database.RunRepository
 }
 
 func TestRegistrationReferralToActiveRunRecipient(t *testing.T) {
+	t.Parallel()
 	for _, failDelivery := range []bool{false, true} {
 		name := "success_preserves_run"
 		if failDelivery {
 			name = "delivery_failure_rolls_back_registration_and_reward"
 		}
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			f := newReferralFixture(t)
 			ctx := context.Background()
 			runRepo, before := activeReferralRun(t, f)
@@ -329,8 +333,10 @@ func TestRegistrationReferralToActiveRunRecipient(t *testing.T) {
 }
 
 func TestRegistrationReferralAtomicity(t *testing.T) {
+	t.Parallel()
 	for _, stage := range []string{"characters", "character_depots", "character_memories", "depot_items", "character_delivery_notices", "news_articles", "ambient_rollback", "commit_failure"} {
 		t.Run(stage, func(t *testing.T) {
+			t.Parallel()
 			f := newReferralFixture(t)
 			ctx := context.Background()
 			trigger := stage != "ambient_rollback" && stage != "commit_failure"
@@ -380,6 +386,7 @@ func TestRegistrationReferralAtomicity(t *testing.T) {
 }
 
 func TestRegistrationReferralConcurrentRetry(t *testing.T) {
+	t.Parallel()
 	f := newReferralFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

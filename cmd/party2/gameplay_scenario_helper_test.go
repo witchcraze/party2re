@@ -15,6 +15,7 @@ import (
 )
 
 func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
+	t.Parallel()
 	a := newIsolatedScenarioApp(t)
 	ctx := context.Background()
 	token, hero := a.register()

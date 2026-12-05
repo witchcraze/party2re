@@ -418,7 +418,7 @@ A gameplay scenario plays one continuous journey through the public routes of `w
 
 Scenarios follow these rules:
 
-- Replace nothing with a double. Register accounts through the public routes and issue only destinations, commands and parameters that the preceding observation or outcome offered.
+- Replace nothing with a double. Account-lifecycle scenarios cover public registration and login (`POST /players`, `POST /sessions`); other scenarios may seed a prehashed player and Valkey session before creating characters through `POST /characters`. Issue only destinations, commands and parameters that the preceding observation or outcome offered.
 - Take expected values from legacy rules and invariants such as asset conservation and ownership, not from the response under test.
 - State that no connected command can produce yet may be written to the store as explicit setup. Such setup does not certify the command that will produce it, and a mode without Gateway commands has no scenario until its owner connects them.
 - Expire game timers through their store rather than sleeping or disabling them, so the wait itself stays under test.

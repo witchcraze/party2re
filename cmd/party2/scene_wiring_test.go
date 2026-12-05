@@ -43,6 +43,7 @@ func (s wiredScene) hasNext() bool {
 // destination the town and each entered scene offer, so a production scene reader
 // or an admitted command without a connected handler fails here.
 func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, hero := a.register()
 	path := "/api/v1/characters/" + hero

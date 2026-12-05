@@ -16,11 +16,13 @@ import (
 )
 
 func TestRankingProductionHTTPWiring(t *testing.T) {
+	t.Parallel()
 	app := newScenarioApp(t)
 	app.call("", http.MethodGet, "/legends/comp_mon", "", http.StatusOK, nil)
 }
 
 func TestRankingDailyPublicationAndSnapshotOnlyHTTPWiring(t *testing.T) {
+	t.Parallel()
 	app := newIsolatedScenarioApp(t)
 	ctx := context.Background()
 

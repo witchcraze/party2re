@@ -15,6 +15,7 @@ import (
 // TestGameplayScenario_HomeHousingAndMailbox builds a house, visits it from a
 // second account and exchanges a letter between the two homes.
 func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
+	t.Parallel()
 	// A town admits at most ten houses (_town.cgi:58); keep the count our own.
 	a := newIsolatedScenarioApp(t)
 	ctx := context.Background()

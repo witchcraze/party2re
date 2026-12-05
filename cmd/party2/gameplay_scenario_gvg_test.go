@@ -38,6 +38,7 @@ func (f failGvGRoomSave) Do(ctx context.Context, cmd valkey.Completed) valkey.Va
 // the run host (vs_guild.cgi:31–58). Members then act with explicit commands,
 // and the deciding かいし pays guild GP once (vs_guild.cgi:94–194).
 func TestGameplayScenario_GvGMatch(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	leaverToken, leaver := a.register()
 	leaderToken, leader := a.register()

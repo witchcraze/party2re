@@ -14,6 +14,7 @@ import (
 )
 
 func TestGameplayScenario_PlaceScreenshotContestEntryAndPublicFeed(t *testing.T) {
+	t.Parallel()
 	a := newIsolatedScenarioApp(t)
 	_, bobName, _, bobID := a.registerAccount(true)
 	_, heroName, token, heroID := a.registerAccount(true)

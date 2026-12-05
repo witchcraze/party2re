@@ -15,6 +15,7 @@ import (
 // TestGameplayScenario_GuildMembership founds a guild, approves a second
 // account's application, calls out from the room, then expels the member.
 func TestGameplayScenario_GuildMembership(t *testing.T) {
+	t.Parallel()
 	// Guild listing, color uniqueness and dissolution news are server-wide.
 	a := newIsolatedScenarioApp(t)
 	ctx := context.Background()
@@ -296,6 +297,7 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 }
 
 func TestGameplayScenario_GuildClearsStaleApplication(t *testing.T) {
+	t.Parallel()
 	a := newIsolatedScenarioApp(t)
 	ctx := context.Background()
 	_, _, masterToken, master := a.registerAccount(true)

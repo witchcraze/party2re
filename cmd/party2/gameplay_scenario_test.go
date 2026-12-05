@@ -13,11 +13,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/customskill"
@@ -29,10 +33,11 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/town"
-	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
 // Gameplay scenarios drive the production composition (wireApp) through its
@@ -54,68 +59,176 @@ func newScenarioApp(t *testing.T) *scenarioApp {
 		t.Skip("requires MariaDB and Valkey")
 	}
 	db := database.OpenTestDB(t)
-	client := testutil.OpenValkey(t)
+	client := newIsolatedValkeyClient(t)
 	return newScenarioAppWithDB(t, db, client)
 }
 
-// newIsolatedScenarioApp runs wireApp against dedicated MariaDB and Valkey (DB 10)
-// stores so singleton schedules (e.g. takarakuji_rounds, takarakuji_draw) never affect
-// or observe shared DB 0 state used by other tests or running processes.
+var scenarioBaseTables = sync.OnceValues(func() ([]string, error) {
+	source, err := database.OpenFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	defer source.Close() //lint:ignore error-swallow test schema lookup read completed
+	rows, err := source.QueryContext(context.Background(), "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //lint:ignore error-swallow test schema lookup read completed
+	var tables []string
+	for rows.Next() {
+		var name, tableType string
+		if err := rows.Scan(&name, &tableType); err != nil {
+			return nil, err
+		}
+		tables = append(tables, name)
+	}
+	return tables, rows.Err()
+})
+
+// newIsolatedScenarioApp runs wireApp against a dedicated MariaDB database and
+// a test-unique Valkey key prefix so singleton schedules never affect or observe
+// other parallel tests.
 func newIsolatedScenarioApp(t *testing.T) *scenarioApp {
 	t.Helper()
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("requires MariaDB and Valkey")
 	}
-	// Schema source for a dedicated DB; close it before creating the scenario app.
-	source, err := database.OpenFromEnvironment()
+	tables, err := scenarioBaseTables()
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := source.QueryContext(context.Background(), "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
-	if err != nil {
-		_ = source.Close() //lint:ignore error-swallow test setup error takes precedence
-		t.Fatal(err)
-	}
-	var tables []string
-	for rows.Next() {
-		var name, tableType string
-		if err := rows.Scan(&name, &tableType); err != nil {
-			_ = rows.Close()   //lint:ignore error-swallow test setup error takes precedence
-			_ = source.Close() //lint:ignore error-swallow test setup error takes precedence
-			t.Fatal(err)
-		}
-		tables = append(tables, name)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()   //lint:ignore error-swallow test setup error takes precedence
-		_ = source.Close() //lint:ignore error-swallow test setup error takes precedence
-		t.Fatal(err)
-	}
-	if err := rows.Close(); err != nil {
-		_ = source.Close() //lint:ignore error-swallow test setup error takes precedence
-		t.Fatal(err)
-	}
-	if err := source.Close(); err != nil {
-		t.Fatal(err)
-	}
-
 	db := database.CreateTestDatabase(t, tables...)
-	vkCfg := vk.ConfigFromEnvironment()
-	vkCfg.DB = 10 // Isolated from shared DB 0 and casino integration DBs (11-15).
-	client, err := vk.NewClientWithConfig(vkCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
-	if err := client.Do(context.Background(), client.B().Flushdb().Build()).Error(); err != nil {
-		t.Fatalf("flush isolated valkey DB %d: %v", vkCfg.DB, err)
-	}
-	t.Cleanup(func() {
-		if err := client.Do(context.Background(), client.B().Flushdb().Build()).Error(); err != nil {
-			t.Errorf("flush isolated valkey DB %d: %v", vkCfg.DB, err)
-		}
-	})
+	client := newIsolatedValkeyClient(t)
 	return newScenarioAppWithDB(t, db, client)
+}
+
+type prefixedValkeyClient struct {
+	valkeygo.Client
+	prefix string
+	mu     sync.Mutex
+	keys   map[string]struct{}
+}
+
+type prefixedDedicatedValkeyClient struct {
+	valkeygo.DedicatedClient
+	parent *prefixedValkeyClient
+}
+
+func newIsolatedValkeyClient(t *testing.T) *prefixedValkeyClient {
+	t.Helper()
+	raw := testutil.OpenValkey(t)
+	p := &prefixedValkeyClient{
+		Client: raw,
+		prefix: "party2:test:scn:" + id.New() + ":",
+		keys:   make(map[string]struct{}),
+	}
+	t.Cleanup(func() { p.cleanup(t) })
+	return p
+}
+
+func (p *prefixedValkeyClient) Do(ctx context.Context, cmd valkeygo.Completed) valkeygo.ValkeyResult {
+	return p.Client.Do(ctx, p.rewriteCommand(cmd))
+}
+
+func (p *prefixedValkeyClient) DoMulti(ctx context.Context, multi ...valkeygo.Completed) []valkeygo.ValkeyResult {
+	rewritten := make([]valkeygo.Completed, len(multi))
+	for i, cmd := range multi {
+		rewritten[i] = p.rewriteCommand(cmd)
+	}
+	return p.Client.DoMulti(ctx, rewritten...)
+}
+
+func (p *prefixedValkeyClient) Dedicated(fn func(valkeygo.DedicatedClient) error) error {
+	return p.Client.Dedicated(func(dc valkeygo.DedicatedClient) error {
+		return fn(&prefixedDedicatedValkeyClient{DedicatedClient: dc, parent: p})
+	})
+}
+
+func (p *prefixedValkeyClient) Dedicate() (valkeygo.DedicatedClient, func()) {
+	dc, cancel := p.Client.Dedicate()
+	return &prefixedDedicatedValkeyClient{DedicatedClient: dc, parent: p}, cancel
+}
+
+func (d *prefixedDedicatedValkeyClient) Do(ctx context.Context, cmd valkeygo.Completed) valkeygo.ValkeyResult {
+	return d.DedicatedClient.Do(ctx, d.parent.rewriteCommand(cmd))
+}
+
+func (d *prefixedDedicatedValkeyClient) DoMulti(ctx context.Context, multi ...valkeygo.Completed) []valkeygo.ValkeyResult {
+	rewritten := make([]valkeygo.Completed, len(multi))
+	for i, cmd := range multi {
+		rewritten[i] = d.parent.rewriteCommand(cmd)
+	}
+	return d.DedicatedClient.DoMulti(ctx, rewritten...)
+}
+
+func (p *prefixedValkeyClient) rewriteCommand(cmd valkeygo.Completed) valkeygo.Completed {
+	args := cmd.Commands()
+	if len(args) == 0 {
+		return cmd
+	}
+	var keyIdx []int
+	switch strings.ToUpper(args[0]) {
+	case "PING", "MULTI", "EXEC", "DISCARD", "UNWATCH", "FLUSHDB", "FLUSHALL":
+		return cmd
+	case "EVAL", "EVALSHA", "EVAL_RO", "EVALSHA_RO":
+		if len(args) >= 3 {
+			if n, err := strconv.Atoi(args[2]); err == nil && n > 0 && 3+n <= len(args) {
+				for i := 3; i < 3+n; i++ {
+					keyIdx = append(keyIdx, i)
+				}
+				// update_party.lua derives member/lobby keys inside Lua from ARGV[3..4].
+				if argBase := 3 + n; len(args) >= argBase+4 && args[argBase+2] == party.DefaultCharacterKeyPrefix && args[argBase+3] == party.DefaultLobbyKeyPrefix {
+					keyIdx = append(keyIdx, argBase+2, argBase+3)
+				}
+			}
+		}
+	case "DEL", "UNLINK", "EXISTS", "MGET", "WATCH":
+		for i := 1; i < len(args); i++ {
+			keyIdx = append(keyIdx, i)
+		}
+	case "RENAME", "RENAMENX", "COPY":
+		if len(args) >= 3 {
+			keyIdx = append(keyIdx, 1, 2)
+		}
+	case "MSET", "MSETNX":
+		for i := 1; i < len(args); i += 2 {
+			keyIdx = append(keyIdx, i)
+		}
+	default:
+		if len(args) >= 2 {
+			keyIdx = append(keyIdx, 1)
+		}
+	}
+	if len(keyIdx) == 0 {
+		return cmd
+	}
+	cloned := slices.Clone(args)
+	p.mu.Lock()
+	for _, idx := range keyIdx {
+		key := cloned[idx]
+		if !strings.HasPrefix(key, p.prefix) {
+			key = p.prefix + key
+			cloned[idx] = key
+		}
+		p.keys[key] = struct{}{}
+	}
+	p.mu.Unlock()
+	return p.Client.B().Arbitrary(cloned...).Build()
+}
+
+func (p *prefixedValkeyClient) cleanup(t *testing.T) {
+	p.mu.Lock()
+	keys := make([]string, 0, len(p.keys))
+	for k := range p.keys {
+		keys = append(keys, k)
+	}
+	p.mu.Unlock()
+	if len(keys) == 0 {
+		return
+	}
+	if err := p.Client.Do(context.Background(), p.Client.B().Del().Key(keys...).Build()).Error(); err != nil {
+		t.Errorf("cleanup valkey prefix %s: %v", p.prefix, err)
+	}
 }
 
 func newScenarioAppWithDB(t *testing.T, db *sql.DB, client valkeygo.Client) *scenarioApp {
@@ -179,8 +292,8 @@ func (a *scenarioApp) callWithHeaders(token, method, path, body string, headers 
 	}
 }
 
-// register creates an account and character through the public routes and
-// deletes the account, with everything it owns, when the test ends.
+// register creates a prehashed test player/session and registers a character
+// through POST /characters, deleting the account when the test ends.
 func (a *scenarioApp) register() (token, characterID string) {
 	a.t.Helper()
 	_, _, token, characterID = a.registerAccount(true)
@@ -188,6 +301,34 @@ func (a *scenarioApp) register() (token, characterID string) {
 }
 
 func (a *scenarioApp) registerAccount(autoCleanup bool) (playerID, name, token, characterID string) {
+	a.t.Helper()
+	ctx := context.Background()
+	name = "s" + id.New()[:7]
+	p, err := database.CreateTestPlayerWithUsername(ctx, a.db, name)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	sess, err := coreplayer.NewSession(p.ID, time.Now().UTC(), player.SessionDuration)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	if err := player.NewValkeySessionRepository(a.valkey).Save(ctx, sess); err != nil {
+		a.t.Fatal(err)
+	}
+	if autoCleanup {
+		a.t.Cleanup(func() {
+			a.resetRateLimits(sess.ID) // a failed journey may have spent the window
+			a.call(sess.ID, http.MethodDelete, "/players/me", "{}", http.StatusOK, nil)
+		})
+	}
+	var character struct{ ID string }
+	a.call(sess.ID, http.MethodPost, "/characters", `{"name":"`+name+`","job_id":"job-01","gender":"m"}`, http.StatusCreated, &character)
+	return p.ID, name, sess.ID, character.ID
+}
+
+// registerAccountViaHTTP exercises the public POST /players and POST /sessions
+// routes (including bcrypt hashing/verification) for account-lifecycle scenarios.
+func (a *scenarioApp) registerAccountViaHTTP(autoCleanup bool) (playerID, name, token, characterID string) {
 	a.t.Helper()
 	name = "s" + id.New()[:7]
 	credentials := `{"username":"` + name + `","password":"scenario-pass-1"}`
@@ -483,13 +624,14 @@ func TestGameplayScenario_RegistrationIgnoresUnrelatedPopulation(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	a.register()
+	a.registerAccountViaHTTP(true)
 	if _, err := players.FindByID(ctx, unrelated.ID); err != nil {
 		t.Fatalf("scenario changed an unrelated player: %v", err)
 	}
 }
 
 func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, hero := a.register()
 
@@ -616,12 +758,13 @@ func (a *scenarioApp) assertRowCount(query string, arg any, want int) {
 }
 
 func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	a.adminKey = "scenario-admin-" + id.New()[:8]
 	a.restart()
 
 	// Account A holds a bank deposit and a Depot item before logout and self-deletion.
-	playerA, nameA, tokenA, charA := a.registerAccount(false)
+	playerA, nameA, tokenA, charA := a.registerAccountViaHTTP(false)
 	townA := a.context(tokenA, charA)
 	a.enter(tokenA, charA, townA, "bank")
 	deposited := a.command(tokenA, charA, "bank_deposit", map[string]any{"amount": 10}, http.StatusOK).Context
@@ -662,7 +805,7 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 	}
 
 	// Register Account B (to ban) and Account C (unaffected observer).
-	playerB, nameB, tokenB, charB := a.registerAccount(false)
+	playerB, nameB, tokenB, charB := a.registerAccountViaHTTP(false)
 	t.Cleanup(func() {
 		ctx := context.Background()
 		charRepo, err := database.NewCharacterRepository(a.db)
