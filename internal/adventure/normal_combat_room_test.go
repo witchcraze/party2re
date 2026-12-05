@@ -70,3 +70,48 @@ func TestStageRoomChoicesEXTreasureFloors(t *testing.T) {
 		t.Fatalf("finished floor-13 choices: %v", got)
 	}
 }
+
+func TestStageRoomExitBonusAndFatigue(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		mode               string
+		round              int
+		accessory          string
+		owned              []string
+		draw               float64
+		wantEXP, wantGold  int
+		wantFatigue, draws int
+	}{
+		{name: "item-105 normal", mode: CrawlModeNormal, round: 3, accessory: "item-105", owned: []string{"item-105"}, draw: .5, wantEXP: 60, wantFatigue: 10},
+		{name: "item-106 calm", mode: CrawlModeCalm, round: 3, accessory: "item-106", owned: []string{"item-106"}, draw: .5, wantGold: 115, wantFatigue: 5, draws: 1},
+		{name: "item-106 round 0 calm", mode: CrawlModeCalm, round: 0, accessory: "item-106", owned: []string{"item-106"}, draw: .5, wantFatigue: 0, draws: 1},
+		{name: "unowned item-106", mode: CrawlModeNormal, round: 3, accessory: "item-106", draw: .5, wantFatigue: 10},
+		{name: "other accessory", mode: CrawlModeNormal, round: 3, accessory: "item-107", owned: []string{"item-107"}, draw: .5, wantFatigue: 10},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rng := &ordinaryRNG{value: tc.draw}
+			room := stageRoom{s: &NormalRunService{cfg: NormalRunConfig{RNG: rng}}}
+			r := &NormalRun{
+				Mode: tc.mode,
+				State: runhost.State{
+					Round: tc.round,
+					Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{{
+						Participant: corebattle.Participant{
+							ID:                "a",
+							ItemDefinitionIDs: tc.owned,
+							Gear:              &corebattle.BattleGearStats{AccessoryID: tc.accessory},
+						},
+					}}},
+				},
+			}
+			got, fatigue, err := room.Exit(r, "a")
+			if err != nil {
+				t.Fatalf("Exit failed: %v", err)
+			}
+			if got.EXP != tc.wantEXP || got.Gold != tc.wantGold || fatigue != tc.wantFatigue || rng.calls != tc.draws {
+				t.Fatalf("got=(%d EXP, %d Gold) fatigue=%d draws=%d, want=(%d, %d) fatigue=%d draws=%d",
+					got.EXP, got.Gold, fatigue, rng.calls, tc.wantEXP, tc.wantGold, tc.wantFatigue, tc.draws)
+			}
+		})
+	}
+}

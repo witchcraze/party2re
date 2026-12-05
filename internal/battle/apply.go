@@ -28,7 +28,6 @@ type ApplyPostBattleRequest struct {
 	ExplicitDefeats       []ExplicitDefeat // Already evaluated for RecipientCharacterID at each reached defeat.
 	Habitat               string           // Habitat/stage name for monster book recording
 	ExitFatigue           int              // Crawl exit fatigue added to each participant (lib/_battle.cgi:1187-1188, 1216)
-	ExitBonusRounds       int              // Equipped item-105/item-106 exit bonus rounds (lib/_battle.cgi:1219-1220)
 	UnsealDemonKing       bool             // Explicit stage19 treasure-creation event, independent of battle victory.
 	// DeferGrowth adds EXP without levelling: the explicit player step owns its
 	// single tail level-up (lib/_battle.cgi:935–937; get_stock 1459–1473).
@@ -96,7 +95,7 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 		// 2. Apply HP, MP, fatigue
 		s.applyResourceUpdates(&tc.Character, charID, req.BattleResult, req.ExitFatigue)
 
-		// 3. Read the hand before consumption for exit bonus parity.
+		// 3. Read the hand before consumption for orb settlement.
 		held, _ := tc.Inventory.HeldTool()
 		heldDefID := held.DefinitionID
 		slots := equip.Slots
@@ -119,16 +118,12 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 			if req.BattleResult.Outcome == corebattle.OutcomeWin {
 				charDrops = req.RecipientDrops[charID]
 			}
-			reward, err := s.resolveCharacterReward(req, charID, heldDefID)
-			if err != nil {
-				return err
-			}
 			gainedGold, gainedEXP, gainedCrystals, lvlRes, invDrops, depotDrops, err := s.applyRewardsForCharacter(
 				tc.Context,
 				&tc.Character,
 				&tc.Inventory,
 				heldDefID,
-				reward,
+				req.rewardForCharacter(charID),
 				charDrops,
 				req.RecipientRewards != nil,
 				req.DeferGrowth,
@@ -256,16 +251,12 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 				if req.BattleResult.Outcome == corebattle.OutcomeWin {
 					charDrops = req.RecipientDrops[id]
 				}
-				reward, err := s.resolveCharacterReward(req, id, heldDefID)
-				if err != nil {
-					return err
-				}
 				gainedGold, gainedEXP, gainedCrystals, lvlRes, invDrops, depotDrops, err := s.applyRewardsForCharacter(
 					txCtx,
 					&char,
 					&inv,
 					heldDefID,
-					reward,
+					req.rewardForCharacter(id),
 					charDrops,
 					req.RecipientRewards != nil,
 					req.DeferGrowth,
@@ -420,51 +411,6 @@ func (s *Service) applyResourceUpdates(char *corecharacter.Character, charID str
 	}
 	if exitFatigue > 0 {
 		char.AddTired(exitFatigue)
-	}
-}
-
-func (s *Service) resolveCharacterReward(req ApplyPostBattleRequest, charID, heldDefID string) (corebattle.Reward, error) {
-	reward := req.rewardForCharacter(charID)
-	if req.ExitBonusRounds <= 0 {
-		return reward, nil
-	}
-	bonusExp, bonusGold, err := s.exitAccessoryBonus(req.ExitBonusRounds, heldDefID)
-	if err != nil {
-		return corebattle.Reward{}, err
-	}
-	exp := reward.Experience
-	if bonusExp > 0 {
-		exp, err = economy.SafeAdd(exp, bonusExp)
-		if err != nil {
-			return corebattle.Reward{}, err
-		}
-	}
-	gold := reward.Currency
-	if bonusGold > 0 {
-		gold, err = economy.SafeAdd(gold, bonusGold)
-		if err != nil {
-			return corebattle.Reward{}, err
-		}
-	}
-	return corebattle.Reward{
-		Experience: exp,
-		Currency:   gold,
-		Crystals:   reward.Crystals,
-	}, nil
-}
-
-func (s *Service) exitAccessoryBonus(rounds int, heldDefID string) (exp, gold int, err error) {
-	switch heldDefID {
-	case "item-105":
-		exp, err = economy.SafeMultiply(rounds, 20)
-		return exp, 0, err
-	case "item-106":
-		if _, err = economy.SafeMultiply(rounds, 77); err != nil {
-			return 0, 0, err
-		}
-		return 0, int(float64(rounds) * s.rollFloat64() * 77), nil
-	default:
-		return 0, 0, nil
 	}
 }
 

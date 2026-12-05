@@ -394,10 +394,10 @@ func TestLeaveRoom_RejoinSameRoomAppliesNewExitSideEffectsAndRetryIdempotency(t 
 	if hookCalls != 2 {
 		t.Fatalf("postExitHook called %d times, want 2", hookCalls)
 	}
-	if settler.reqs[0].ExitFatigue != 1 || settler.reqs[0].ExitBonusRounds != 0 {
+	if settler.reqs[0].ExitFatigue != 1 {
 		t.Fatalf("1st exit request mismatch: %+v", settler.reqs[0])
 	}
-	if settler.reqs[1].ExitFatigue != 1 || settler.reqs[1].ExitBonusRounds != 0 || settler.reqs[1].BattleResult.RemainingHP["c1"] != 80 {
+	if settler.reqs[1].ExitFatigue != 1 || settler.reqs[1].BattleResult.RemainingHP["c1"] != 80 {
 		t.Fatalf("2nd exit request mismatch: %+v", settler.reqs[1])
 	}
 }
