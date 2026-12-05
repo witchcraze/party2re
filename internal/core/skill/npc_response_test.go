@@ -239,7 +239,7 @@ func TestNPCOperationRegisteredSummonCarriesRoster(t *testing.T) {
 			EnemyTeamID: "party",
 			EnemyPool: []battle.LifetimeActor{{Participant: battle.Participant{
 				ID: "spawn", Name: "Spawn", HP: 50, Gear: &battle.BattleGearStats{},
-			}}},
+			}, EncounterIdentity: "spawn"}},
 		}}, f)
 	}
 	rng := &npcJobRNG{t: t, draws: []float64{.5, .9, 0, 0}}

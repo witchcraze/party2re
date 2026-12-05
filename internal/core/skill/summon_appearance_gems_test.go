@@ -21,7 +21,7 @@ func summonAppearanceFixture() (corebattle.LifetimeState, corebattle.RosterConte
 		Abilities: []string{"source"}, ItemDefinitionIDs: []string{"item-1"},
 		CustomSkills: []corebattle.ActionCustomSkill{{ID: "custom", CMPCost: 47, Gems: []corebattle.GemEffect{{Kind: "unresolved"}}}},
 		Status:       corebattle.StatusPoison, ExperienceReward: 11, GoldReward: 7,
-	}, Jobs: corebattle.BattleJobs{JobID: "job-2", SP: 13, OldJobID: "job-3", OldSP: 9}, JobHistory: map[string]*int{"job-7": &sp},
+	}, EncounterIdentity: "species", Jobs: corebattle.BattleJobs{JobID: "job-2", SP: 13, OldJobID: "job-3", OldSP: 9}, JobHistory: map[string]*int{"job-7": &sp},
 		Extended: corebattle.ExtendedFlame, ExtendedTurns: 4, CrystalReward: 3}}
 	c.AppearancePositions = []int{0}
 	c.Hard = true
@@ -96,7 +96,7 @@ func TestSummonGemRejectsNewUnsupportedTargetAtomically(t *testing.T) {
 	c.PartyIDs, c.EnemyIDs = c.EnemyIDs, c.PartyIDs
 	for i := 1; i < 4; i++ {
 		a := c.EnemyPool[0]
-		a.ID = "species-" + strconv.Itoa(i)
+		a.ID, a.EncounterIdentity = "species-"+strconv.Itoa(i), "species-"+strconv.Itoa(i)
 		c.EnemyPool = append(c.EnemyPool, a)
 	}
 	c.EnemyPool[3].Icon = "assets/images/placeholders/battle/forms.svg#job-69-m"
