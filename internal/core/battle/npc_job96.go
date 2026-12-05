@@ -41,7 +41,7 @@ var NPCJob96Puppet = CallbackDefinition{
 }
 
 func npcPuppetPick(f *CallbackContext) TargetEffect {
-	return controlSymbol(npc408Target(f), "puppet", CategoryUntyped)
+	return controlSymbol(npcFrameTarget(f), "puppet", CategoryUntyped)
 }
 
 // makePuppet renames the target and moves it to the user's side. A helper's
