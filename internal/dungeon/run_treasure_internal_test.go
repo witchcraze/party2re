@@ -116,20 +116,13 @@ func TestRunPlaceTreasurePicksStageAndKeepsEmptyEntries(t *testing.T) {
 	}
 }
 
-// Unbound sources make chests nobody may open; destroying them is the only way on.
-func TestRunUnboundTreasureCannotBeOpened(t *testing.T) {
+// Job 78's retry is gated on a cell without a treasure source.
+func TestRunTreasureRetryNeedsACellSource(t *testing.T) {
 	d := eventFloors()
 	s := adapterService(d)
-	r := adapterRun(d, 2, 0, [2]int{100, 100})
-	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
-		t.Fatal(err)
-	}
-	if len(r.Boxes) != 1 || r.Boxes[0].AllowanceKey != "" || r.Boxes[0].ItemID != "" || (mapRoom{s: s}).Choices(r, "a") != nil {
-		t.Fatal(r.Boxes)
-	}
-	room := s.treasureRetry(context.Background(), r, "a")
-	if err := room.Validate("job-78-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal("unbound retry", err)
+	r := adapterRun(d, 1, 0, [2]int{100, 100}) // the trap
+	if err := s.treasureRetry(context.Background(), r, "a").Validate("job-78-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal("retry without a source", err)
 	}
 }
 
@@ -332,9 +325,11 @@ func TestLegacyTreasuresNotation(t *testing.T) {
 	}
 }
 
-// Map-owned tables of maps 15 and 17 draw both ends of each category, and a
-// repeated tool is drawn once per entry (map/15/__data.cgi:2–6, _data.cgi:2–6,
-// _2.cgi:59–65; map/17/__data.cgi:2–6, ___data.cgi:2–6).
+// Map-owned tables of maps 15, 16 and 17 draw both ends of each category, and
+// a repeated tool is drawn once per entry (map/15/__data.cgi:2–6, _data.cgi:2–6,
+// _2.cgi:59–65; map/16/_data.cgi:2–6, __data.cgi:2–6, __2.cgi:156–163,
+// ___data.cgi:2–6, whose weapon and armor lists are empty; map/17/__data.cgi:2–6,
+// ___data.cgi:2–6).
 func TestMapOwnedTreasureTablesDrawEveryEnd(t *testing.T) {
 	monday := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC) // the orb takes no draw
 	draw := func(pools runhost.TreasurePools, kind, i int) string {
@@ -351,8 +346,18 @@ func TestMapOwnedTreasureTablesDrawEveryEnd(t *testing.T) {
 		{"map15 _data", nm15FinalTreasure.pools[0], [3][2]string{{"weapon-24", "weapon-37"}, {"armor-26", "armor-38"}, {"item-104", "item-265"}}, nil},
 		{"map17 __data", nm17OuterTreasure.pools[0], [3][2]string{{"weapon-13", "weapon-35"}, {"armor-16", "armor-38"}, {"item-260", "item-252"}}, nil},
 		{"map17 ___data", nm17RoomTreasure.pools[0], [3][2]string{{"weapon-30", "weapon-35"}, {"armor-35", "armor-38"}, {"item-260", "item-265"}}, map[string]int{"item-258": 4, "item-259": 4, "item-260": 2, "item-261": 2, "item-249": 1}},
+		{"map16 _data", nm16MainTreasure.pools[0], [3][2]string{2: {"item-004", "item-252"}}, map[string]int{"item-004": 3, "item-080": 3, "item-251": 2}},
+		{"map16 __data", nm16SpringTreasure.pools[0], [3][2]string{2: {"item-004", "item-254"}}, map[string]int{"item-004": 2, "item-134": 1, "item-152": 1, "item-156": 1, "item-254": 2}},
+		{"map16 __2", nm16GateTreasure.pools[0], [3][2]string{2: {"item-004", "item-254"}}, map[string]int{"item-004": 1, "item-155": 1, "item-253": 2}},
+		{"map16 ___data", nm16SealedTreasure.pools[0], [3][2]string{2: {"item-107", "item-266"}}, map[string]int{"item-107": 2, "item-207": 1, "item-255": 2, "item-266": 1}},
 	} {
 		for k, list := range [][]string{c.pools.Weapons, c.pools.Armors, c.pools.Items} {
+			if len(list) == 0 {
+				if c.ends[k] != ([2]string{}) {
+					t.Errorf("%s kind %d: empty, want ends %v", c.name, k, c.ends[k])
+				}
+				continue
+			}
 			kind := []int{0, 1, 3}[k] // 1 + rand(4): weapon, armor, tool
 			if got := [2]string{draw(c.pools, kind, 0), draw(c.pools, kind, len(list)-1)}; got != c.ends[k] {
 				t.Errorf("%s kind %d: ends %v want %v", c.name, k, got, c.ends[k])
@@ -370,20 +375,34 @@ func TestMapOwnedTreasureTablesDrawEveryEnd(t *testing.T) {
 	}
 }
 
-// __1's z holds @fixed_treasures' item 265 in every chest, fallen members
-// included, keyed by its symbol; an unbound fixed treasure stays unopenable.
-// Job 78's retry there is an ordinary _add_treasure from _data.cgi
-// (_npc_action.cgi:555–598, _skill.cgi:6201–6212).
-func TestNativeMap15FixedTreasureHoldsItem265(t *testing.T) {
-	c := treasureSite{name: "map15 __1 z", d: nativeMap15()}
-	s := adapterService(c.d)
+// Map15's __1 z holds @fixed_treasures' item 265 and map16's __1 9 item 266 in
+// every chest, fallen members included, keyed by the symbol. Job 78's retry there is an ordinary _add_treasure
+// from the floor's table (_npc_action.cgi:555–598, _skill.cgi:6201–6212;
+// map/15/_data.cgi, map/16/___data.cgi:8).
+func TestNativeFixedTreasureHoldsItsItem(t *testing.T) {
+	for _, c := range []struct {
+		d     Dungeon
+		x, y  int
+		cell  byte
+		item  string
+		retry treasureEvent
+	}{
+		{nativeMap15(), 2, 1, 'z', "item-265", nm15FinalTreasure},
+		{nativeMap16(), 3, 0, '9', "item-266", nm16SealedTreasure},
+	} {
+		t.Run(c.d.ID, func(t *testing.T) { checkFixedTreasure(t, c.d, c.x, c.y, c.cell, c.item, c.retry) })
+	}
+}
+
+func checkFixedTreasure(t *testing.T, d Dungeon, x, y int, cell byte, item string, retry treasureEvent) {
+	s := adapterService(d)
 	s.cfg.Blessings = blessing("DROP")
 	var r *Run
 	place := func(ev nativeEvent, item, key string) {
 		t.Helper()
-		r = adapterRun(c.d, 2, 1, [2]int{100, 100}, [2]int{0, 100}) // z at (2,1)
+		r = adapterRun(d, x, y, [2]int{100, 100}, [2]int{0, 100})
 		r.MapVariant = 4
-		n := s.nativeStep(r, c.d, c.d.Variants[3], corecharacter.Character{ID: "a", JobID: treasureJob}, 2, 1)
+		n := s.nativeStep(r, d, d.Variants[3], corecharacter.Character{ID: "a", JobID: treasureJob}, x, y)
 		if err := ev.apply(n); err != nil {
 			t.Fatal(err)
 		}
@@ -396,18 +415,14 @@ func TestNativeMap15FixedTreasureHoldsItem265(t *testing.T) {
 			t.Fatal("fixed chests", r.Boxes)
 		}
 	}
-	place(fixedTreasureEvent{}, "", "")
-	if r.openable() {
-		t.Fatal("unbound fixed chests open")
-	}
-	place(c.d.Variants[3].event('z').action, "item-265", "z")
+	place(d.Variants[3].event(cell).action, item, string(cell))
 	if err := s.treasureRetry(context.Background(), r, "a").Apply("job-78-entry-6"); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Boxes) == 0 || r.Boxes[0].Fixed || r.Boxes[0].AllowanceKey != "z" {
+	if len(r.Boxes) == 0 || r.Boxes[0].Fixed || r.Boxes[0].AllowanceKey != string(cell) {
 		t.Fatal("retry chests", r.Boxes)
 	}
-	c.checkPoolsOrOrb(t, nm15FinalTreasure.pools[0], r.Boxes[0].ItemID)
+	treasureSite{name: d.ID}.checkPoolsOrOrb(t, retry.pools[0], r.Boxes[0].ItemID)
 }
 
 // Map17's switch drops a treasure from __data.cgi on its last branch, and job

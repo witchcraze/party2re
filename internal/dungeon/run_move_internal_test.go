@@ -58,7 +58,7 @@ func adapterRun(d Dungeon, x, y int, hp ...[2]int) *Run {
 func eventFloors() Dungeon {
 	pool := EncounterPool{Monsters: []DungeonMonster{{ID: "m", Name: "M", HP: 10, Attack: 1}}}
 	first := gridFloor(Floor{Pools: []EncounterPool{pool}, Exits: map[byte]FloorExit{'D': {Variants: []int{2}}}, events: map[byte]mapEvent{
-		'T': {action: trapEvent{base: 50}}, 'M': {action: partyStatus{corebattle.StatusConfusion, mistEvent{}}}, 'C': {action: treasureEvent{}},
+		'T': {action: trapEvent{base: 50}}, 'M': {action: partyStatus{corebattle.StatusConfusion, mistEvent{}}}, 'C': {action: treasureEvent{pools: legacyTreasures("1", "1", "1")}},
 	}}, []string{"STMCD"})
 	second := gridFloor(Floor{FloorNumber: 2, RoundLimit: 7}, []string{"SSSSS"})
 	return Dungeon{ID: "events", Name: "Events", RoundLimit: 20, Variants: []Floor{first, second}}
@@ -134,8 +134,7 @@ func TestRunMoveChestsBlockAndStairsChangeFloor(t *testing.T) {
 	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)
 	}
-	// map events' sources are unbound here, so the chests cannot be opened.
-	if len(r.Boxes) != 2 || room.Responds(r) || room.Choices(r, "a") != nil {
+	if c := room.Choices(r, "a"); len(r.Boxes) != 2 || room.Responds(r) || len(c) != 1 || c[0].Action != "chest" {
 		t.Fatal("chests", r.Boxes)
 	}
 	if _, err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {

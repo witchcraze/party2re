@@ -311,15 +311,30 @@ func (nm16Circle) apply(n *nativeStep) error {
 	return nil
 }
 
+// The floors' @treasures tables: _data.cgi, __data.cgi, __2.cgi's
+// get_treasure_data and ___data.cgi. None holds weapons or armor.
+var (
+	nm16MainTreasure   = treasureEvent{pools: legacyTreasures("", "", "4,14,23,42,80,4,14,23,42,80,4,14,23,42,80,251,251,252,252")}
+	nm16SpringTreasure = treasureEvent{pools: legacyTreasures("", "", "4,14,23,42,80,4,14,23,42,80,134,199,152..156,251,251,252,252,253,253,254,254")}
+	// __2.cgi loads __data.cgi; only v replaces it for its own draw.
+	nm16GateTreasure   = treasureEvent{pools: legacyTreasures("", "", "4,14,23,42,80,134,199,152..156,251,251,252,252,253,253,254,254"), loaded: nm16SpringTreasure.pools}
+	nm16SealedTreasure = treasureEvent{pools: legacyTreasures("", "", "107,107,104,104,168,168,207,255,255,266")}
+)
+
 // nm16Mine is saikutu at the active, undepleted site (1.cgi:56–77, the same
 // in _1.cgi:97–118). On __1 (sealed) it always uncovers treasure and
 // depletes at 1/3 (__1.cgi:51–59). The first true branch wins: rand(6) < 1 finds nothing,
-// rand(4) < 1 digs up a crystal-rock group, otherwise a party treasure. Each
-// outcome then depletes the site with its own odds: 1/4, 1/3 or 1/2.
+// rand(4) < 1 digs up a crystal-rock group, otherwise a party treasure from
+// the floor's table. Each outcome then depletes the site with its own odds:
+// 1/4, 1/3 or 1/2.
 type nm16Mine struct {
 	crystal DungeonMonster
 	sealed  bool
+	table   treasureEvent
 }
+
+// treasure is the floor's table, which job 78's retry at a site also loads.
+func (m nm16Mine) treasure() (treasureEvent, bool) { return m.table, true }
 
 func (m nm16Mine) apply(n *nativeStep) error {
 	st, err := map16StateOf(n)
@@ -329,14 +344,14 @@ func (m nm16Mine) apply(n *nativeStep) error {
 	odds := 4.0
 	switch {
 	case m.sealed:
-		nm16Treasure(n)
+		m.dig(n)
 		odds = 3
 	case 6*n.rng.Float64() < 1:
 	case 4*n.rng.Float64() < 1:
 		n.fightGroup(EncounterPool{Monsters: []DungeonMonster{m.crystal}}, "")
 		odds = 3
 	default:
-		nm16Treasure(n)
+		m.dig(n)
 		odds = 2
 	}
 	if odds*n.rng.Float64() < 1 {
@@ -346,8 +361,12 @@ func (m nm16Mine) apply(n *nativeStep) error {
 	return nil
 }
 
-func nm16Treasure(n *nativeStep) {
-	// shortcut: contents, the wish-4 chest and the allowance clear (_reset_event) land with #2944.
+// dig is _add_treasure, then _reset_event: every member's next opening needs
+// no pocket, even at this symbol (1.cgi:79–83; regist_you_data sets the
+// actor's own field, lib/system.cgi:861–867).
+func (m nm16Mine) dig(n *nativeStep) {
+	n.treasure = m.table.draw(n.cell, n.rng)
+	n.treasure.reset = true
 	n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
 }
 
@@ -358,7 +377,7 @@ func nativeMap16() Dungeon {
 	approach := mapEvent{action: nm16Approach{}}
 	main := Floor{
 		Pools: []EncounterPool{nm16MainPool},
-		mine:  nm16Mine{crystal: nm16MainCrystal},
+		mine:  nm16Mine{crystal: nm16MainCrystal, table: nm16MainTreasure},
 		Exits: map[byte]FloorExit{'2': {Variants: []int{2}}},
 		Marks: map[byte]string{'X': "◎", 'B': "★", 'C': "★", 'D': "★", '2': "凸"},
 		events: map[byte]mapEvent{
@@ -370,7 +389,7 @@ func nativeMap16() Dungeon {
 	spring := Floor{
 		FloorNumber: 2,
 		Pools:       []EncounterPool{nm16SpringPool},
-		mine:        nm16Mine{crystal: nm16SpringCrystal},
+		mine:        nm16Mine{crystal: nm16SpringCrystal, table: nm16SpringTreasure},
 		Exits:       map[byte]FloorExit{'2': {Variants: []int{3}}},
 		Marks:       map[byte]string{'Y': "◎", 'E': "★", 'F': "★", 'G': "★", '2': "凸"},
 		events: map[byte]mapEvent{
@@ -387,18 +406,18 @@ func nativeMap16() Dungeon {
 		Marks:       map[byte]string{'V': "★", 'v': "宝"},
 		events: map[byte]mapEvent{
 			'V': {action: nm16Gate{}, perSymbol: true}, 'z': {action: nm16Seal{}},
-			'v': {action: treasureEvent{}, perSymbol: true}, // shortcut: contents land with #2944.
+			'v': {action: nm16GateTreasure, perSymbol: true},
 		},
 	}
 	sealed := Floor{
 		FloorNumber: 4,
 		Name:        "封印結界",
-		mine:        nm16Mine{sealed: true},
+		mine:        nm16Mine{sealed: true, table: nm16SealedTreasure},
 		Marks:       map[byte]string{'Z': "◎", 'H': "★", 'Q': "○", '9': "宝"},
 		events: map[byte]mapEvent{
 			'H': {action: nm16Site{}}, 'h': {action: nm16Leave{}},
 			'Z': {action: nm16SealBoss{}, perSymbol: true}, 'Q': {action: nm16Circle{}, perSymbol: true},
-			'9': {action: fixedTreasureEvent{}, perSymbol: true}, // shortcut: item 266 lands with #2944.
+			'9': {action: fixedTreasureEvent{item: "item-266", retry: nm16SealedTreasure}, perSymbol: true}, // @fixed_treasures
 		},
 	}
 	tmpls := [4]Floor{main, spring, gate, sealed}
