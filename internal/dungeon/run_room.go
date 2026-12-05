@@ -59,8 +59,9 @@ func (room mapRoom) AdmitMember(ctx context.Context, r *Run, id string) error {
 }
 
 // Open picks the initial layout and draws the map's run state at round 0
-// (get_dungeon_data, quest.cgi:623–703). A Once map claims the leader's quota
-// with the run identity as its token.
+// (get_dungeon_data, quest.cgi:623–703). A solo start on a Once map claims
+// the leader's quota with the run identity as its token; a Party lobby
+// claimed it at creation (quest.cgi:653).
 func (room mapRoom) Open(ctx context.Context, r *Run) (func(context.Context) error, error) {
 	s := room.s
 	d := s.dungeons[r.Admission.StageID]
@@ -68,7 +69,7 @@ func (room mapRoom) Open(ctx context.Context, r *Run) (func(context.Context) err
 		return nil, errInvalidFloor
 	}
 	var release func(context.Context) error
-	if d.Once {
+	if d.Once && r.Admission.PartyID == "" {
 		quota, leader := s.cfg.Quota, r.Admission.ActorID
 		if quota == nil {
 			return nil, errOnceQuotaUnavailable

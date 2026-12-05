@@ -60,8 +60,7 @@ func summonPool(d Dungeon, variant int) (pool EncounterPool, blocked bool) {
 		case 2:
 			return nm16SpringPool, false
 		case 4:
-			// shortcut: ___data.cgi's @monsters are untranscribed; transcribe them with #2943.
-			return EncounterPool{}, false
+			return nm16SealedPool, false
 		}
 		return nm16MainPool, false
 	case NativeMap15ID:

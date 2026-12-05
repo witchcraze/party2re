@@ -83,3 +83,13 @@ func participants(group []DungeonMonster) []corebattle.Participant {
 	}
 	return out
 }
+
+// nativeEnemy is a map-owned monster block: its stats and source combat payload.
+func nativeEnemy(id, name string, hp, at, df, ag, exp, gold int, a corebattle.LifetimeActor) DungeonMonster {
+	return DungeonMonster{ID: id, Name: name, HP: hp, Attack: at, Defense: df, Agility: ag, ExpReward: exp, GoldReward: gold, combat: enemyCombat(a)}
+}
+
+// npcJobs is a monster block's job, sp, old_job and old_sp.
+func npcJobs(job string, sp int, old string, oldSP int) corebattle.BattleJobs {
+	return corebattle.BattleJobs{JobID: job, SP: sp, OldJobID: old, OldSP: oldSP}
+}
