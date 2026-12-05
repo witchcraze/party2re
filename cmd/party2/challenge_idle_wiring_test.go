@@ -14,6 +14,7 @@ import (
 )
 
 func TestChallengeIdleSweepProductionWiring(t *testing.T) {
+	t.Parallel()
 	a := newIsolatedScenarioApp(t)
 	start := func(name string) (token, actor, runID string) {
 		t.Helper()

@@ -138,6 +138,7 @@ func submittable(o runObserved, operation string) bool {
 // per explicit command, enforces the per-actor interval, survives a restart
 // and settles one participant's exit; the exit receipt stays replayable.
 func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, hero := a.register()
 
@@ -229,6 +230,7 @@ func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
 // interval, and one participant's exit leaves the other continuing as leader
 // until the last exit disposes the room (_battle.cgi:1184–1227,1330–1345).
 func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	leaderToken, leader := a.register()
 	memberToken, member := a.register()

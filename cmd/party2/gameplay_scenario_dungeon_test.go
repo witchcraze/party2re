@@ -129,6 +129,7 @@ func (a *scenarioApp) money(actor string) int64 {
 // their own. Observations never advance the room; stale, foreign and
 // spectator commands are rejected, and an exact replay returns its receipt.
 func TestGameplayScenario_DungeonRun(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	leaderToken, leader := a.register()
 	memberToken, member := a.register()
@@ -249,6 +250,7 @@ func TestGameplayScenario_DungeonRun(t *testing.T) {
 // member's wallet never changes, and an exact replay leaves the wallets and
 // version as committed.
 func TestGameplayScenario_DungeonMap6Gold(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	leaderToken, leader := a.register()
 	memberToken, member := a.register()
@@ -310,6 +312,7 @@ func TestGameplayScenario_DungeonMap6Gold(t *testing.T) {
 // advance, and the summoned opponent survives a restart (save/restart
 // continuation).
 func TestGameplayScenario_DungeonHarpSummon(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, hero := a.register()
 	ctx := context.Background()

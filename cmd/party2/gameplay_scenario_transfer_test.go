@@ -6,6 +6,7 @@ import (
 )
 
 func TestGameplayScenario_TwoAccountTransfers(t *testing.T) {
+	t.Parallel()
 	// The market's server-wide listing ceiling must not depend on unrelated tests.
 	a := newIsolatedScenarioApp(t)
 	senderToken, sender := a.register()

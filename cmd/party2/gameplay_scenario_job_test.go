@@ -16,6 +16,7 @@ import (
 // TestGameplayScenario_JobTemple changes job at the temple, recalls and
 // restores a job memory, then recalls a future memory saved at home.
 func TestGameplayScenario_JobTemple(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	ctx := context.Background()
 	token, hero := a.register()

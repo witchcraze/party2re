@@ -31,8 +31,9 @@ func (f failPvPRoomDelete) Do(ctx context.Context, cmd valkey.Completed) valkey.
 // explicit commands, and the winning color's かいし pays the pool once
 // (vs_player.cgi:94–216). Lobby creation, join and colors stay REST routes.
 func TestGameplayScenario_PvPMatch(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
-	leaderPlayer, leaderName, leaderToken, leader := a.registerAccount(true)
+	leaderPlayer, leaderName, leaderToken, leader := a.registerAccountViaHTTP(true)
 	rivalToken, rival := a.register()
 	ctx := context.Background()
 	// The leader fells the rival in one blow; the rival is the stronger

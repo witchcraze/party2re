@@ -12,6 +12,7 @@ import (
 
 // The adventure record unlocks gate own-Home いめーじ through production wiring.
 func TestHomeImageProductionWiring(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, actor := a.register()
 	a.command(token, actor, "scene_enter", map[string]any{"destination": "home"}, http.StatusOK)

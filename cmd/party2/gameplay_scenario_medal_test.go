@@ -12,6 +12,7 @@ import (
 )
 
 func TestGameplayScenario_MedalPrizeExchange(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	ctx := context.Background()
 	token, hero := a.register()

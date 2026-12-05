@@ -18,6 +18,7 @@ import (
 // creator passes the stage gates, the stage file fixes the cap and join
 // condition, and only its own start takes it.
 func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	leaderToken, leader := a.register()
 	memberToken, member := a.register()
@@ -85,6 +86,7 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 }
 
 func TestGameplayScenario_ChallengeLobbyRecord(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name        string
 		prior, want int
@@ -97,6 +99,7 @@ func TestGameplayScenario_ChallengeLobbyRecord(t *testing.T) {
 		{name: "solo", want: 4, solo: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			a := newIsolatedScenarioApp(t)
 			ctx := context.Background()
 			hof, err := database.NewChallengeRepository(a.db)
@@ -264,6 +267,7 @@ func (a *scenarioApp) clearWave(runID string, actors map[string]string) {
 // enters the hall of fame with the first record (update_record), treasure opens
 // per member, and each member leaves on their own (_battle.cgi:1184–1222).
 func TestGameplayScenario_ChallengeRun(t *testing.T) {
+	t.Parallel()
 	// A dedicated database: the hall of fame is one row per shipped stage.
 	a := newIsolatedScenarioApp(t)
 	leaderToken, leader := a.register()

@@ -9,6 +9,7 @@ import (
 )
 
 func TestAdventureRecordProductionEntry(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, actor := a.register()
 	a.command(token, actor, "scene_enter", map[string]any{"destination": "home"}, http.StatusOK)

@@ -19,11 +19,13 @@ import (
 )
 
 func TestGatewayReplaysSoloStart(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ action, stage, initialTitle, advancedTitle string }{
 		{"adventure_start", "stage-00", "冒険", "冒険"},
 		{"challenge_start", "0", "最弱逆襲 Lv.0", "最弱逆襲 Lv.1"},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
+			t.Parallel()
 			a := newScenarioApp(t)
 			token, actor := a.register()
 			foreignToken, foreign := a.register()
@@ -156,6 +158,7 @@ func offeredEnum(t *testing.T, o runObserved, action, field string) []string {
 // callback needs the requester's asset view (#1359) and しらべる needs an
 // unopened box target (vs_monster.cgi:37–41; _npc_action.cgi:5–85).
 func TestNormalRunGatewayObservationMatchesExecution(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, hero := a.register()
 	a.enter(token, hero, a.context(token, hero), "quest")
@@ -231,6 +234,7 @@ func postRunCommand(a *scenarioApp, token, actor, action string, params any, wan
 }
 
 func TestGatewayReplaysInRunCommandsDuringActionWait(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, actor := a.register()
 	foreignToken, foreign := a.register()
@@ -348,6 +352,7 @@ func TestGatewayReplaysInRunCommandsDuringActionWait(t *testing.T) {
 }
 
 func TestGatewayReplaysRecoverAndResumesPendingPenaltyDuringActionWait(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	token, actor := a.register()
 	foreignToken, foreign := a.register()
@@ -418,12 +423,14 @@ func TestGatewayReplaysRecoverAndResumesPendingPenaltyDuringActionWait(t *testin
 }
 
 func TestGatewayReplaysPreSpectatorAndFlaggedSoloStarts(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ action, kind, stage, mode string }{
 		{"adventure_start", "normal-adventure", "stage-00", "normal"},
 		{"challenge_start", "challenge", "0", ""},
 		{"dungeon_start", "dungeon", "native-map-0", ""},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
+			t.Parallel()
 			a := newScenarioApp(t)
 			playerID, _, token, actor := a.registerAccount(true)
 			foreignToken, foreign := a.register()

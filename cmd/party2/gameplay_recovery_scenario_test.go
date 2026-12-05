@@ -13,6 +13,7 @@ import (
 )
 
 func TestGameplayScenario_SleepWakeRescue(t *testing.T) {
+	t.Parallel()
 	a := newScenarioApp(t)
 	ctx := context.Background()
 	token, hero := a.register()
