@@ -393,3 +393,181 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 		t.Fatalf("expected 0 SQL calls during reconciliation, got %d", sqlCalls)
 	}
 }
+
+func TestGuildHandlers_ReconcileRequeuesOverduePending(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 2, 15, 1, 0, 0, time.UTC) // 2026-12-03 00:01:00 JST
+	overdueAt := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
+	next := guild.NextMidnightJST(now)
+
+	svc, err := guild.NewService(&mockGuildRepo{}, guild.WithClock(func() time.Time { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type handlerCase struct {
+		name       string
+		actorID    string
+		actionType string
+		actionID   func(time.Time) string
+		newHandler func(*mockScheduler) interface{ Reconcile(context.Context) error }
+	}
+	cases := []handlerCase{
+		{
+			name:       "point decay",
+			actorID:    guild.PointDecayActorID,
+			actionType: guild.ActionTypeGuildPointDecay,
+			actionID:   guild.DailyPointDecayActionID,
+			newHandler: func(sched *mockScheduler) interface{ Reconcile(context.Context) error } {
+				return guild.NewPointDecayHandler(svc, guild.WithPointDecayScheduler(sched))
+			},
+		},
+		{
+			name:       "inactivity check",
+			actorID:    guild.InactivityCheckActorID,
+			actionType: guild.ActionTypeGuildInactivityCheck,
+			actionID:   guild.DailyInactivityCheckActionID,
+			newHandler: func(sched *mockScheduler) interface{ Reconcile(context.Context) error } {
+				return guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched))
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name+"/overdue without next", func(t *testing.T) {
+			overdue := core_scheduling.ScheduledAction{
+				ID:         tc.actionID(overdueAt) + ":overdue",
+				ActionType: tc.actionType,
+				ActorID:    tc.actorID,
+				ExecuteAt:  overdueAt,
+				State:      core_scheduling.StatePending,
+			}
+			sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{overdue}}
+			h := tc.newHandler(sched)
+
+			for range 2 {
+				if err := h.Reconcile(ctx); err != nil {
+					t.Fatalf("Reconcile error = %v", err)
+				}
+			}
+			if len(sched.scheduledActions) != 2 {
+				t.Fatalf("expected overdue + next reservations, got %+v", sched.scheduledActions)
+			}
+			if sched.scheduledActions[0].ID != overdue.ID {
+				t.Fatalf("overdue reservation changed: %+v", sched.scheduledActions[0])
+			}
+			if !sched.scheduledActions[1].ExecuteAt.Equal(next) {
+				t.Fatalf("unexpected next reservation: %+v", sched.scheduledActions[1])
+			}
+			// Overdue is requeued on both calls; next is requeued on the second call.
+			if len(sched.requeuedActions) != 3 {
+				t.Fatalf("expected 3 RequeuePending calls, got %d: %+v", len(sched.requeuedActions), sched.requeuedActions)
+			}
+			if sched.requeuedActions[0].ID != overdue.ID {
+				t.Fatalf("expected overdue ID %q requeued first, got %q", overdue.ID, sched.requeuedActions[0].ID)
+			}
+		})
+
+		t.Run(tc.name+"/overdue with next already reserved", func(t *testing.T) {
+			overdue := core_scheduling.ScheduledAction{
+				ID:         tc.actionID(overdueAt) + ":overdue",
+				ActionType: tc.actionType,
+				ActorID:    tc.actorID,
+				ExecuteAt:  overdueAt,
+				State:      core_scheduling.StatePending,
+			}
+			tomorrow := core_scheduling.ScheduledAction{
+				ID:         tc.actionID(next) + ":tomorrow",
+				ActionType: tc.actionType,
+				ActorID:    tc.actorID,
+				ExecuteAt:  next,
+				State:      core_scheduling.StatePending,
+			}
+			sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{tomorrow, overdue}}
+			h := tc.newHandler(sched)
+
+			for range 2 {
+				if err := h.Reconcile(ctx); err != nil {
+					t.Fatalf("Reconcile error = %v", err)
+				}
+			}
+			if len(sched.scheduledActions) != 2 {
+				t.Fatalf("expected no duplicate reservations, got %+v", sched.scheduledActions)
+			}
+			var overdueRequeues, nextRequeues int
+			for _, a := range sched.requeuedActions {
+				switch a.ID {
+				case overdue.ID:
+					overdueRequeues++
+				case tomorrow.ID:
+					nextRequeues++
+				}
+			}
+			if overdueRequeues != 2 || nextRequeues != 2 {
+				t.Fatalf("unexpected requeue counts: overdue=%d next=%d (%+v)", overdueRequeues, nextRequeues, sched.requeuedActions)
+			}
+		})
+
+		t.Run(tc.name+"/overdue on legacy system actor with next on primary actor", func(t *testing.T) {
+			overdueLegacy := core_scheduling.ScheduledAction{
+				ID:         tc.actionID(overdueAt),
+				ActionType: tc.actionType,
+				ActorID:    "system",
+				ExecuteAt:  overdueAt,
+				State:      core_scheduling.StatePending,
+			}
+			tomorrow := core_scheduling.ScheduledAction{
+				ID:         tc.actionID(next) + ":tomorrow",
+				ActionType: tc.actionType,
+				ActorID:    tc.actorID,
+				ExecuteAt:  next,
+				State:      core_scheduling.StateProcessing,
+			}
+			sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{tomorrow, overdueLegacy}}
+			h := tc.newHandler(sched)
+
+			if err := h.Reconcile(ctx); err != nil {
+				t.Fatalf("Reconcile error = %v", err)
+			}
+			if len(sched.scheduledActions) != 2 {
+				t.Fatalf("expected no new reservations, got %+v", sched.scheduledActions)
+			}
+			if len(sched.requeuedActions) != 1 || sched.requeuedActions[0].ID != overdueLegacy.ID {
+				t.Fatalf("expected only legacy overdue requeued, got %+v", sched.requeuedActions)
+			}
+		})
+
+		t.Run(tc.name+"/propagates overdue requeue error and ignores terminal", func(t *testing.T) {
+			requeueErr := errors.New("valkey zadd failed")
+			overdue := core_scheduling.ScheduledAction{
+				ID:         tc.actionID(overdueAt) + ":overdue",
+				ActionType: tc.actionType,
+				ActorID:    tc.actorID,
+				ExecuteAt:  overdueAt,
+				State:      core_scheduling.StatePending,
+			}
+			sched := &mockScheduler{
+				scheduledActions: []core_scheduling.ScheduledAction{overdue},
+				requeueErr:       requeueErr,
+			}
+			if err := tc.newHandler(sched).Reconcile(ctx); !errors.Is(err, requeueErr) {
+				t.Fatalf("requeue error = %v, want %v", err, requeueErr)
+			}
+
+			terminal := core_scheduling.ScheduledAction{
+				ID:         tc.actionID(overdueAt) + ":done",
+				ActionType: tc.actionType,
+				ActorID:    tc.actorID,
+				ExecuteAt:  overdueAt,
+				State:      core_scheduling.StateCompleted,
+			}
+			termSched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{terminal}}
+			if err := tc.newHandler(termSched).Reconcile(ctx); err != nil {
+				t.Fatalf("Reconcile error = %v", err)
+			}
+			if len(termSched.requeuedActions) != 0 {
+				t.Fatalf("expected no RequeuePending for terminal action, got %+v", termSched.requeuedActions)
+			}
+		})
+	}
+}
