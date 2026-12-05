@@ -20,6 +20,13 @@ func (choice NPCChoice) frame(c *CallbackContext) CallbackContext {
 	return frame
 }
 
+func npcFrameTarget(f *CallbackContext) string {
+	if len(f.Arguments) > 0 {
+		return f.Arguments[0]
+	}
+	return ""
+}
+
 func (choice NPCChoice) invocations() []CallbackInvocation {
 	if choice.Custom {
 		return choice.Invocations

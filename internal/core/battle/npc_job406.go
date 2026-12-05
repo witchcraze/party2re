@@ -69,7 +69,7 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 	}
 	switch id {
 	case "npc-job-406-position-0":
-		targets, err := s.controlTargets(&damage, npc406Pick(npc408Target(f)), false)
+		targets, err := s.controlTargets(&damage, npc406Pick(npcFrameTarget(f)), false)
 		if err != nil {
 			return err
 		}
@@ -136,7 +136,7 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 	}
 	switch id {
 	case "npc-job-406-position-0":
-		target, err := s.npc406Target(damage, npc408Target(f), rng)
+		target, err := s.npc406Target(damage, npcFrameTarget(f), rng)
 		if err != nil || rng.Float64()*10 >= 7 {
 			return err
 		}
