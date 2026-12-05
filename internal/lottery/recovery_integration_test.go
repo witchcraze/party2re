@@ -183,7 +183,8 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			queue.fail, queue.committed = tc.scheduleFail, tc.committed
 			faults.fail, faults.originalID = tc.partial, action.ID
 			handler := lottery.NewDrawHandler(svc, lottery.WithScheduler(scheduling.NewService(queue)))
-			worker := scheduling.NewWorker(queue, time.Millisecond, logging.Nop())
+			// Each tick gives the reconciler one interval for SQL and Valkey I/O.
+			worker := scheduling.NewWorker(queue, time.Second, logging.Nop())
 			worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, handler)
 			if tc.buyers && !tc.committed && !tc.partial {
 				_, competingErr := testutil.RunRace2(func() error {
@@ -293,16 +294,18 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			})
 			workerCtx, stop := context.WithCancel(ctx)
 			done := make(chan struct{})
+			recoveryStart := time.Now()
 			go func() { defer close(done); worker.Run(workerCtx) }()
 			select {
 			case <-reconciled:
 			case <-ctx.Done():
-				stop()
-				<-done
-				t.Fatal(ctx.Err())
 			}
 			stop()
 			<-done
+			t.Logf("periodic recovery: %s", time.Since(recoveryStart))
+			if err := ctx.Err(); err != nil {
+				t.Fatal(err)
+			}
 			assertSQL(true)
 			// Paired recovery and stale deliveries must conserve already committed awards.
 			res := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(workerID, op int) error {
@@ -311,6 +314,7 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 				}
 				return handler.Handle(ctx, action)
 			})
+			t.Logf("paired recovery stress: %s", res.Duration)
 			if res.Failures != 0 {
 				t.Fatalf("recovery failures: %+v", res)
 			}
