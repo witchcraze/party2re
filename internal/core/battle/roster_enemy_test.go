@@ -10,7 +10,7 @@ import (
 )
 
 func enemySummonPayload() LifetimeActor {
-	return LifetimeActor{Participant: Participant{ID: "species", Name: "敵", HP: 101, MP: 51, Attack: 41, Defense: 31, Agility: 21, CMP: 11, MaxHP: 777, BaseStats: BattleBaseStats{Attack: 222}, Gear: &BattleGearStats{}, ExperienceReward: 11, GoldReward: 7, Status: StatusPoison, CustomSkills: []ActionCustomSkill{{ID: "custom", CMPCost: 47, Gems: []GemEffect{{Kind: "unresolved"}}}}}, Jobs: BattleJobs{JobID: "job-2", SP: 13, OldJobID: "job-3", OldSP: 9}, Hit: 80, Tension: 2, Extended: ExtendedFlame, ExtendedTurns: 4, CrystalReward: 3}
+	return LifetimeActor{Participant: Participant{ID: "species", Name: "敵", HP: 101, MP: 51, Attack: 41, Defense: 31, Agility: 21, CMP: 11, MaxHP: 777, BaseStats: BattleBaseStats{Attack: 222}, Gear: &BattleGearStats{}, ExperienceReward: 11, GoldReward: 7, Status: StatusPoison, CustomSkills: []ActionCustomSkill{{ID: "custom", CMPCost: 47, Gems: []GemEffect{{Kind: "unresolved"}}}}}, EncounterIdentity: "species", Jobs: BattleJobs{JobID: "job-2", SP: 13, OldJobID: "job-3", OldSP: 9}, Hit: 80, Tension: 2, Extended: ExtendedFlame, ExtendedTurns: 4, CrystalReward: 3}
 }
 
 func TestEnemySummonScalingPayloadAndTwoSuffixAttempts(t *testing.T) {
@@ -95,7 +95,7 @@ func TestEnemySummonSizeGemGuardAndNPCSide(t *testing.T) {
 func TestEnemySummonWeightsFallbackAndReloadContinuation(t *testing.T) {
 	s, c := rosterFixture()
 	one, two := enemySummonPayload(), enemySummonPayload()
-	two.ID = "second"
+	two.ID, two.EncounterIdentity = "second", "second"
 	two.Name = "別の敵"
 	c.EnemyPool = []LifetimeActor{one, two}
 	c.AppearancePositions = []int{1, 1, 0}
@@ -132,6 +132,25 @@ func TestEnemySummonWeightsFallbackAndReloadContinuation(t *testing.T) {
 		t.Fatal("rejected summon mutated state")
 	}
 
+	// Missing EncounterIdentity rejects with ErrInvalidParticipant before RNG draws or mutation.
+	s, c = rosterFixture()
+	missingIdentity := enemySummonPayload()
+	missingIdentity.EncounterIdentity = ""
+	c.EnemyPool = []LifetimeActor{missingIdentity}
+	before, _ = json.Marshal(s)
+	rng := &targetRNG{t: t}
+	if err := s.ValidateRoster(&c, "tool-78", "", rng); !errors.Is(err, ErrInvalidParticipant) {
+		t.Fatalf("missing EncounterIdentity validate: err=%v", err)
+	}
+	if _, err := s.ApplyRoster(&c, "tool-78", "", rng); !errors.Is(err, ErrInvalidParticipant) {
+		t.Fatalf("missing EncounterIdentity: err=%v", err)
+	}
+	after, _ = json.Marshal(s)
+	if string(before) != string(after) {
+		t.Fatal("missing EncounterIdentity mutated state")
+	}
+	rng.done()
+
 	// Negative NPCLoadout costs reject before any summon RNG draw or mutation.
 	for _, loadout := range []*NPCLoadout{
 		{CustomCost: -1},
@@ -158,7 +177,7 @@ func TestEnemySummonStageReloadDrawsOnceAndRebuildsPool(t *testing.T) {
 	s, c := rosterFixture()
 	s.Actors[0].MaxHP = 333
 	stale := enemySummonPayload()
-	stale.ID = "stale"
+	stale.ID, stale.EncounterIdentity = "stale", "stale"
 	c.EnemyPool = []LifetimeActor{stale}
 	c.ReloadDraws = 1
 	var loaded bool
@@ -168,7 +187,7 @@ func TestEnemySummonStageReloadDrawsOnceAndRebuildsPool(t *testing.T) {
 		rebuilds++
 		rng.Float64()
 		rebuilt := enemySummonPayload()
-		rebuilt.ID = "rebuilt"
+		rebuilt.ID, rebuilt.EncounterIdentity = "rebuilt", "rebuilt"
 		rebuilt.MaxHP = summoner.MaxHP
 		return []LifetimeActor{rebuilt}
 	}

@@ -35,7 +35,7 @@ func enhancedFixture(held string) (corebattle.LifetimeState, *corebattle.JobAsse
 		Apply:    func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil },
 	}}
 	c.Roster = &corebattle.RosterContext{EnemyTeamID: "enemy", EnemyPool: []corebattle.LifetimeActor{
-		{Participant: corebattle.Participant{ID: "pool", Name: "pool", HP: 10, Gear: &corebattle.BattleGearStats{}}},
+		{Participant: corebattle.Participant{ID: "pool", Name: "pool", HP: 10, Gear: &corebattle.BattleGearStats{}}, EncounterIdentity: "pool"},
 	}}
 	return s, c, f, d
 }

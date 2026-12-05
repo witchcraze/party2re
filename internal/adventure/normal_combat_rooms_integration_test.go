@@ -461,6 +461,15 @@ func TestRunCombatStage15RebuildsPoolFromFirstSummonerPerRequest(t *testing.T) {
 		a.CMPCharge, a.CMPNeedCharge = 0, 9
 		a.HeldToolID = new("item-078")
 	}, npc1, npc2)
+	obsRNG := &scriptRNG{draws: []float64{.5}}
+	f.cfg.RNG = obsRNG
+	f.restart(t)
+	obs, err := f.svc.ObserveRun(t.Context(), cmd.PlayerID, cmd.ActorID)
+	if err != nil || !hasUsableChoice(obs, "tool") || obsRNG.calls.Load() != 1 || len(obsRNG.draws) != 0 {
+		t.Fatalf("discovery on legacy stage15 pool: err=%v usable=%v calls=%d rem=%v", err, obs != nil && hasUsableChoice(obs, "tool"), obsRNG.calls.Load(), obsRNG.draws)
+	}
+	f.cfg.RNG = rng
+	f.restart(t)
 	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "req1-tool", "tool", "", "")); err != nil {
 		t.Fatal(err)
 	}
@@ -481,7 +490,7 @@ func TestRunCombatStage15RebuildsPoolFromFirstSummonerPerRequest(t *testing.T) {
 			npcReuse = a
 		}
 	}
-	if playerSummon == nil || npcReuse == nil || playerSummon.Jobs.SP != 17 || npcReuse.Jobs.SP != 17 || npcReuse.Jobs.JobID != "starter" || npcReuse.TeamID != "enemies" {
+	if playerSummon == nil || npcReuse == nil || playerSummon.EncounterIdentity != "generated-job:starter" || npcReuse.EncounterIdentity != "generated-job:starter" || playerSummon.Jobs.SP != 17 || npcReuse.Jobs.SP != 17 || npcReuse.Jobs.JobID != "starter" || npcReuse.TeamID != "enemies" {
 		t.Fatalf("req1 stage15 summons: enemies=%v player=%+v npc=%+v", r.Enemies, playerSummon, npcReuse)
 	}
 
@@ -511,7 +520,7 @@ func TestRunCombatStage15RebuildsPoolFromFirstSummonerPerRequest(t *testing.T) {
 			npcRebuilt = a
 		}
 	}
-	if npcRebuilt == nil || npcRebuilt.Jobs.SP != 67 || npcRebuilt.Jobs.JobID != "job-87" || npcRebuilt.TeamID != "enemies" {
+	if npcRebuilt == nil || npcRebuilt.EncounterIdentity != "generated-job:job-87" || npcRebuilt.Jobs.SP != 67 || npcRebuilt.Jobs.JobID != "job-87" || npcRebuilt.TeamID != "enemies" {
 		t.Fatalf("req2 npc-rebuilt summon: enemies=%v npcRebuilt=%+v", r2.Enemies, npcRebuilt)
 	}
 }

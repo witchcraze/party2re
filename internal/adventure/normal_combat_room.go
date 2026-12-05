@@ -77,7 +77,7 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 					summons.ReloadDraws = 1
 				}
 				if t.PartyCopy {
-					summons.EnemyPool = r.EncounterPool
+					summons.EnemyPool = stage15PersistedPool(r.EncounterPool)
 					if stageLoaded && len(stagePool) > 0 {
 						summons.EnemyPool = stagePool
 					}
@@ -162,4 +162,18 @@ func combinedTransition(transitions []*combatTravelTransition) combatTravelTrans
 	}
 	t.ResponseSuppressed, t.UnsealDemonKing = false, unseal
 	return t
+}
+
+func stage15PersistedPool(pool []corebattle.LifetimeActor) []corebattle.LifetimeActor {
+	if len(pool) == 0 {
+		return nil
+	}
+	out := make([]corebattle.LifetimeActor, len(pool))
+	for i, a := range pool {
+		if a.EncounterIdentity == "" {
+			a.EncounterIdentity = a.ID
+		}
+		out[i] = a
+	}
+	return out
 }
