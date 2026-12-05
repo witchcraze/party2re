@@ -71,18 +71,10 @@ The target always starts healthy services and applies migrations through `script
 
 ## 3. Canonical Commands
 
-The [Makefile](../../Makefile) owns command definitions:
+The [Makefile](../../Makefile) owns local verification and service targets. Non-obvious lifecycle and cache behavior:
 
-- `make up`: Start local MariaDB and Valkey containers in the background, returning when both are healthy and failing if they do not become healthy.
-- `make down`: Stop the local services and the [test stack](#4-container-roles), which `make check` leaves running (about 540MB of memory); stopping it discards its tmpfs data.
-- `make db-migrate`: Apply pending SQL schema migrations to the local database.
-- `make db-reset`: Drop and recreate the local database from migration files.
-- `make test`: Run host test suite without connection settings (pure unit tests run; DB/Valkey tests skip).
-- `make test-integration`: Run host test suite with default local MariaDB and Valkey connection settings.
-- `make test-docker`: Run the test suite inside the containerized Go test runner.
-- `make check-changed`: Test only the packages the current change can affect ([selection rules](#21-testing-only-what-a-change-can-affect)), using the [test stack](#4-container-roles).
-- `make check`: Run the full unified local verification pipeline (`scripts/verify.sh`), using the [test stack](#4-container-roles). Packages whose test binary and read inputs are unchanged reuse Go's cached result, shown as `(cached)`. A change to `migrations/*.sql` or `compose.test.yaml` clears that cache, because Go cannot see database state. Other state outside Go's view, such as a new `mariadb:latest` image, is only exercised by CI or `make check-clean`. Files a test reads are inputs to its package's cached result, and `make check` rewrites the generated OpenAPI files on every run, so keep tests that read source or generated files in `internal/architecture`, away from packages with slow DB tests.
-- `make check-clean`: Discard the test stack and Go's test result cache, then force full verification (`FORCE_VERIFY=1`). Use it to run every test for real.
+- `make down` also stops the [test stack](#4-container-roles) and discards its tmpfs data.
+- `make check` clears Go's test cache only when `migrations/*.sql` or `compose.test.yaml` changes (`make check-clean` discards the test stack and forces a full run with `FORCE_VERIFY=1`); image updates such as a new `mariadb:latest` are exercised only by CI or `make check-clean`. Because `make check` rewrites generated OpenAPI files on every run and Go caches file reads per package, keep tests reading source or generated files in `internal/architecture` away from slow DB packages.
 
 Environment reset/disposal is described in [development-environment.md](development-environment.md#database-initialization-and-migration).
 
@@ -176,8 +168,6 @@ Choose the smallest isolation boundary that preserves the behavior being verifie
 Rankings and paged lists must locate owned records across pages, or use a dedicated DB when exact totals/order are asserted. Shared-log tests use unique place/key identities when asserting contents; tests using real facility logs cannot assume they are empty. Valkey fixtures use unique owned keys or an exclusively owned keyspace when exact global contents matter. When fixture cleanup is registered, keep its clients/connections open until it finishes and report cleanup failures.
 
 Cleanup such as `DELETE ... WHERE character_id = ?` is appropriate when the character and affected dependent rows belong to that fixture. A common town ID, a test-like name prefix, absence of `t.Parallel()` or a cooperating test mutex does not establish ownership of all matching data. Go packages can run concurrently even when individual tests are sequential. Deleting shared rows and later restoring them can erase another test's writes.
-
-The existing repository reset assertion in [`ranking_extra_repository_test.go`](../../internal/database/ranking_extra_repository_test.go) keeps its mutation and reads in one transaction and rolls back before checking the fixture again outside it. This does not verify committed cross-connection behavior. If rollback cannot contain every write, or locking interferes with other tests, use a dedicated DB. Connection-local temporary tables in [`job_points_migration_test.go`](../../internal/database/job_points_migration_test.go) and [`replay_migration_test.go`](../../internal/database/replay_migration_test.go) isolate migration fixtures without clearing persistent tables; their connection boundary must be preserved.
 
 Environment-wide initialization/disposal is separate from per-test setup/cleanup. A fresh CI job may initialize and discard its whole environment; a developer may explicitly reset a local environment between uses. These permissions do not authorize an individual shared-DB test to clear unrelated rows. See [local reset procedures](development-environment.md#database-initialization-and-migration) and [CI environment lifetime](#8-continuous-integration-and-delivery).
 
@@ -277,35 +267,6 @@ is not generally invariant when turn order, fallback or area iteration matters;
 adding a target can change selection probabilities. Save/reload equivalence needs
 the same command facts and remaining randomness, not a newly seeded replacement
 stream or serialized function pointers.
-
-#### Apply the table across domains
-
-These examples illustrate test selection, not additional gameplay specifications:
-
-| Domain / change | Selected checks and existing pattern |
-| --- | --- |
-| Damage or HP/MP recovery boundary | Independent numeric vectors, full/zero/cap and living/fallen classes; ordered area healing where the first recipient consumes actor tension. See [recovery tests](../../internal/core/battle/recovery_test.go) and [damage composition](../../internal/core/battle/damage_composition_test.go). A recovery helper does not certify MP producers. |
-| Status, defeat and revival | Nonlethal acceptance beside lethal rejection; two individually survivable hits that become lethal together; one-use defense then a second hit; revival reset before later target/defense resolution. See [ordered defeat tests](../../internal/core/battle/defeat_ordered_test.go). |
-| Job/skill invocation | Each changed concrete binding/cost and its discovery/execution path, unsupported reachable child before any cost/draw, then a prior effect changing the job/table used by the next slot. See [generated invocation tests](../../internal/core/battle/invocation_generated_test.go), [status registry tests](../../internal/core/skill/status_test.go) and [adapter invocation](../../internal/battle/invocation_test.go). Synthetic job tables are not full catalog certification. |
-| New resource/custom producers | Derive cases from their owning specifications: internal MP/CMP writes before enclosing charge, signed costs and role-specific clamps where specified; distinguish requested/returned amount from actual delta and assert unaffected HP. Follow earlier slots that change state, roster or caster survival into later slot execution and its rollback on rejection. |
-| Equipment tails and persisted consumer | Test the actual player/NPC eligibility boundary and snapshots taken before the action, not only the tail helper. Then verify real-store failure/retry/receipt and reload at the consumer; a Core JSON round trip cannot establish committed retry behavior. |
-
-Apply the same table to planned entries before their bodies exist: derive cases
-from the owning specification, label the missing connection, and retain its
-adoption gate until real bindings and consumer tests exist. Future work is not
-certified by an existing analogous helper or this selection policy.
-
-The healing-order example is grounded in reference revision
-`ff97fc549932a146cc945d7edf71b44c868a840e`, `_skill.cgi:9056–9064,9067–9078,9103–9108`:
-party iteration calls the helper, whose successful healing consumes actor tension.
-Defeat examples use that revision's `_battle.cgi:28–142,1390–1428,1726–1759`
-and `_skill.cgi:10588–10626`: reset precedes the final attack and only lethal
-damage calls defeat. For a job change before current-job delegation, see
-`_skill.cgi:6593–6610` and `_data.cgi:1260–1264` at the same revision.
-Entry-specific behavior remains owned by
-[Battle's invocation contract](../design/battle.md#random-and-delegated-job-closure), not inferred from synthetic
-fixtures. Detailed audits and experiment logs belong in Issues/PRs, not a growing
-inventory of test names here.
 
 #### Fixtures, oracles and diagnosis
 
@@ -452,18 +413,7 @@ compares latency/allocations; the default +30% regression threshold exits with c
 
 ## 8. Continuous Integration and Delivery
 
-The [CI workflow](../../.github/workflows/ci.yml) runs formatting, OpenAPI sync
-validation and vet, sharded Go test execution (`verify-shard`, partitioned by
-[scripts/ci_shard.sh](../../scripts/ci_shard.sh) with isolated MariaDB/Valkey
-containers and `-covermode=atomic`), the `verify` gate (which enforces shard
-outcomes and merges shard profiles into unified `coverage.out` / `coverage.txt`),
-and the production image smoke check ([scripts/docker_smoke.sh](../../scripts/docker_smoke.sh)) in parallel branches. It does not currently run
-the race detector. The GitHub-hosted
-runner is disposable per job; tests inside a job still follow the database
-ownership/isolation rules above.
-
-`actions/setup-go` restores Go build and module data; a miss only costs time. Tests run with `-count=1` because a restored build
-cache would otherwise replay earlier test results, so CI always runs the whole suite.
+The [CI workflow](../../.github/workflows/ci.yml) owns the CI jobs, package sharding ([scripts/ci_shard.sh](../../scripts/ci_shard.sh)), and image smoke check ([scripts/docker_smoke.sh](../../scripts/docker_smoke.sh)); it does not currently run the race detector, and tests run with `-count=1` so restored Go build caches never replay earlier test results. Each GitHub-hosted runner is disposable per job, while tests inside a job still follow the database ownership/isolation rules above.
 
 CI runs on pushes to main and PR opening/synchronization/reopening against main.
 After retargeting a PR, use a supported trigger and confirm a passing run for the
@@ -476,8 +426,3 @@ Investigate a CI failure against the pre-change baseline in isolated checkouts
 under matching conditions. Record revisions, commands and reproducible seed/input;
 preserve behavioral assertions when fixing an unstable fixture. Headless
 gameplay coverage remains distinct from the container smoke check.
-
-## 9. Related Documents
-
-- [`../../AGENTS.md`](../../AGENTS.md) & [`.agents/rules/01-development-workflow.md`](../../.agents/rules/01-development-workflow.md) — mandatory TDD and DoD rules.
-- [`development-environment.md`](development-environment.md) — local services and reset procedures.
