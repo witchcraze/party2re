@@ -26,9 +26,21 @@ func TestMonsterBoxOrderMigration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Keep session variables (e.g. @box_order) on one connection across statements.
+		conn, err := db.Conn(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := conn.Close(); err != nil {
+				t.Errorf("close migration conn: %v", err)
+			}
+		}()
 		for _, statement := range strings.Split(string(sqlBytes), ";") {
 			if query := strings.TrimSpace(statement); query != "" {
-				exec(query)
+				if _, err := conn.ExecContext(ctx, query); err != nil {
+					t.Fatalf("%s: %v", query, err)
+				}
 			}
 		}
 	}
