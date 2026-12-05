@@ -205,6 +205,79 @@ func TestRetireDisposedRuns(t *testing.T) {
 	}
 }
 
+// A sweep that read a candidate before another sweep retired it and a start reused
+// its ID must not retire the new live run once it gets the lock.
+func TestRetireDisposedRunsRechecksReusedRunID(t *testing.T) {
+	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := retentionFixture{t: t, db: db, repo: repo}
+	f.seed("reused", false, hours(25), nil, 1)
+	outer, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	started, done := make(chan int64, 1), make(chan error, 1)
+
+	// The blocker stands in for the other sweep's retirement and the reusing start.
+	err = RunInTx(outer, db, func(ctx context.Context) error {
+		tx := TxFromContext(ctx)
+		var blocking int64
+		var locked string
+		if err := tx.QueryRowContext(ctx, `SELECT run_id FROM runs WHERE run_id='reused' FOR UPDATE`).Scan(&locked); err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT CONNECTION_ID()`).Scan(&blocking); err != nil {
+			return err
+		}
+		go func() {
+			done <- RunInTx(outer, db, func(ctx context.Context) error {
+				var waiting int64
+				err := TxFromContext(ctx).QueryRowContext(ctx, `SELECT CONNECTION_ID()`).Scan(&waiting)
+				started <- waiting
+				if err != nil {
+					return err
+				}
+				return repo.RetireDisposedRuns(ctx, 24*time.Hour, 100)
+			})
+		}()
+		waiting := <-started
+		for n := 0; n == 0; {
+			if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.INNODB_LOCK_WAITS w
+JOIN information_schema.INNODB_TRX r ON r.trx_id=w.requesting_trx_id JOIN information_schema.INNODB_TRX b ON b.trx_id=w.blocking_trx_id
+WHERE r.trx_mysql_thread_id=? AND b.trx_mysql_thread_id=?`, waiting, blocking).Scan(&n); err != nil {
+				return err
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(200 * time.Millisecond): // InnoDB refreshes its I_S lock snapshot only between reads >100ms apart
+			}
+		}
+		for _, q := range []string{
+			`DELETE FROM run_receipts WHERE run_id='reused'`,
+			`DELETE FROM runs WHERE run_id='reused'`,
+			`INSERT INTO runs (run_id,version,admission_json,state_json) VALUES ('reused',1,'{}','{}')`,
+			`INSERT INTO run_receipts (run_id,command_id,actor_id,player_id,receipt_json) VALUES ('reused','enroll','a','p','{}')`,
+			`INSERT INTO run_enrollments (character_id,run_id) VALUES ('starter','reused')`,
+		} {
+			if _, err := tx.ExecContext(ctx, q); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='reused' AND state_json IS NOT NULL`) + f.count(`SELECT COUNT(*) FROM run_receipts WHERE run_id='reused'`); n != 2 {
+		t.Fatalf("live run rows left = %d, want run and receipt", n)
+	}
+}
+
 func TestCharacterDeletionRemovesRunRecipients(t *testing.T) {
 	db := OpenTestDB(t)
 	ctx := context.Background()

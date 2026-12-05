@@ -6,6 +6,9 @@ import (
 	"time"
 )
 
+// retirable matches a run disposed more than ? microseconds ago that keeps no enrollment.
+const retirable = `disposed_at < UTC_TIMESTAMP(6) - INTERVAL ? MICROSECOND AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=runs.run_id)`
+
 // claimableEarnings matches a recipient row FindRetainedEarnings could still pay.
 const claimableEarnings = `(COALESCE(JSON_EXTRACT(recipient_json,'$.pending.experience'),0)>0 OR COALESCE(JSON_EXTRACT(recipient_json,'$.pending.gold'),0)>0 OR COALESCE(JSON_EXTRACT(recipient_json,'$.pending.crystals'),0)>0)`
 
@@ -18,15 +21,14 @@ const claimableEarnings = `(COALESCE(JSON_EXTRACT(recipient_json,'$.pending.expe
 func (r *RunRepository[R, P]) RetireDisposedRuns(ctx context.Context, retention time.Duration, limit int) error {
 	return RunInTx(ctx, r.db, func(ctx context.Context) error {
 		e := ExecutorFromContext(ctx, r.db)
-		// A disposed run gets no new enrollment or disposal time, so the plain read
-		// only needs the locking re-read below to drop rows another sweep retired.
-		ids, err := r.runIDs(ctx, `SELECT run_id FROM runs r WHERE disposed_at < UTC_TIMESTAMP(6) - INTERVAL ? MICROSECOND
-AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=r.run_id) ORDER BY disposed_at, run_id LIMIT ?`, retention.Microseconds(), limit)
+		ids, err := r.runIDs(ctx, `SELECT run_id FROM runs WHERE `+retirable+` ORDER BY disposed_at, run_id LIMIT ?`, retention.Microseconds(), limit)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
+		// Another sweep may retire a candidate and a start reuse its ID before this lock,
+		// so the locking read re-checks the conditions on the row it locks.
 		in := "?" + strings.Repeat(",?", len(ids)-1)
-		if ids, err = r.runIDs(ctx, `SELECT run_id FROM runs WHERE run_id IN (`+in+`) ORDER BY run_id FOR UPDATE`, ids...); err != nil || len(ids) == 0 {
+		if ids, err = r.runIDs(ctx, `SELECT run_id FROM runs WHERE run_id IN (`+in+`) AND `+retirable+` ORDER BY run_id FOR UPDATE`, append(ids, retention.Microseconds())...); err != nil || len(ids) == 0 {
 			return err
 		}
 		in = "?" + strings.Repeat(",?", len(ids)-1)
