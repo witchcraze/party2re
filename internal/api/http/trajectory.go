@@ -42,7 +42,7 @@ func (h *Handler) handleGetCharacterTrajectory(w http.ResponseWriter, r *http.Re
 	ctx, charID := r.Context(), r.PathValue("id")
 	char, err := h.characters.Get(ctx, charID)
 	if errors.Is(err, corecharacter.ErrNotFound) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "character not found"})
+		writeError(w, http.StatusNotFound, corecharacter.ErrNotFound)
 		return
 	}
 	var res trajectoryResponse
@@ -51,7 +51,7 @@ func (h *Handler) handleGetCharacterTrajectory(w http.ResponseWriter, r *http.Re
 		err = h.fillTrajectory(r, charID, &res)
 	}
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to get character trajectory"})
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)

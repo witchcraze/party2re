@@ -109,11 +109,20 @@ func TestCharacterTrajectory(t *testing.T) {
 		t.Fatalf("response = %v, want exactly %v", got, want)
 	}
 
-	if rec := get("missing"); rec.Code != http.StatusNotFound {
-		t.Fatalf("unknown character status %d, want 404", rec.Code)
+	assertError := func(rec *httptest.ResponseRecorder, wantStatus int, wantMsg string) {
+		t.Helper()
+		if rec.Code != wantStatus {
+			t.Fatalf("status %d, want %d: %s", rec.Code, wantStatus, rec.Body.String())
+		}
+		var errBody map[string]string
+		if err := json.Unmarshal(rec.Body.Bytes(), &errBody); err != nil {
+			t.Fatalf("decode error body: %v", err)
+		}
+		if errBody["error"] != wantMsg {
+			t.Fatalf("error = %q, want %q", errBody["error"], wantMsg)
+		}
 	}
+	assertError(get("missing"), http.StatusNotFound, "character not found")
 	characters.trajectoryFn = func(context.Context, string) ([]character.Memory, error) { return nil, errors.New("store down") }
-	if rec := get("c1"); rec.Code != http.StatusInternalServerError {
-		t.Fatalf("store failure status %d, want 500", rec.Code)
-	}
+	assertError(get("c1"), http.StatusInternalServerError, "internal server error")
 }

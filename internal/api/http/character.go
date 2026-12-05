@@ -12,7 +12,7 @@ import (
 // handleNamingHallDialogue returns NPC @マリナン dialogue and pricing information.
 func (h *Handler) handleNamingHallDialogue(w http.ResponseWriter, r *http.Request) {
 	if h.characters == nil {
-		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "character service not configured"})
+		writeError(w, http.StatusNotImplemented, errors.New("character service not configured"))
 		return
 	}
 
@@ -24,7 +24,7 @@ func (h *Handler) handleNamingHallDialogue(w http.ResponseWriter, r *http.Reques
 func (h *Handler) handleChangeCharacterName(w http.ResponseWriter, r *http.Request) {
 	charID := r.PathValue("id")
 	if charID == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "character id is required"})
+		writeError(w, http.StatusBadRequest, errors.New("character id is required"))
 		return
 	}
 
@@ -40,18 +40,18 @@ func (h *Handler) handleChangeCharacterName(w http.ResponseWriter, r *http.Reque
 		if err != nil {
 			switch {
 			case errors.Is(err, character.ErrNameAlreadyTaken):
-				writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+				writeError(w, http.StatusConflict, err)
 			case errors.Is(err, character.ErrInvalidName),
 				errors.Is(err, character.ErrSameName),
 				errors.Is(err, character.ErrInsufficientGold),
 				errors.Is(err, character.ErrInGuildDisallowed),
 				errors.Is(err, character.ErrActiveMarketDisallowed),
 				errors.Is(err, character.ErrExileInvolvedDisallowed):
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				writeError(w, http.StatusBadRequest, err)
 			case errors.Is(err, corecharacter.ErrNotFound):
-				writeJSON(w, http.StatusNotFound, map[string]string{"error": "character not found"})
+				writeError(w, http.StatusNotFound, corecharacter.ErrNotFound)
 			default:
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to change name"})
+				writeError(w, http.StatusInternalServerError, err)
 			}
 			return
 		}
@@ -64,7 +64,7 @@ func (h *Handler) handleChangeCharacterName(w http.ResponseWriter, r *http.Reque
 func (h *Handler) handleChangeCharacterGender(w http.ResponseWriter, r *http.Request) {
 	charID := r.PathValue("id")
 	if charID == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "character id is required"})
+		writeError(w, http.StatusBadRequest, errors.New("character id is required"))
 		return
 	}
 
@@ -83,11 +83,11 @@ func (h *Handler) handleChangeCharacterGender(w http.ResponseWriter, r *http.Req
 				errors.Is(err, character.ErrSameGender),
 				errors.Is(err, character.ErrInsufficientGold),
 				errors.Is(err, character.ErrGenderIncompatibleWithJob):
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				writeError(w, http.StatusBadRequest, err)
 			case errors.Is(err, corecharacter.ErrNotFound):
-				writeJSON(w, http.StatusNotFound, map[string]string{"error": "character not found"})
+				writeError(w, http.StatusNotFound, corecharacter.ErrNotFound)
 			default:
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to change gender"})
+				writeError(w, http.StatusInternalServerError, err)
 			}
 			return
 		}
@@ -111,17 +111,17 @@ type characterProfileResponse struct {
 func (h *Handler) handleGetCharacterProfile(w http.ResponseWriter, r *http.Request) {
 	charID := r.PathValue("id")
 	if charID == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "character id is required"})
+		writeError(w, http.StatusBadRequest, errors.New("character id is required"))
 		return
 	}
 
 	profileView, err := h.characters.GetProfile(r.Context(), charID)
 	if err != nil {
 		if errors.Is(err, corecharacter.ErrNotFound) {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "character not found"})
+			writeError(w, http.StatusNotFound, corecharacter.ErrNotFound)
 			return
 		}
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to get character profile"})
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 
