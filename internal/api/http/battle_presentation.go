@@ -11,17 +11,6 @@ type turnLogResponse struct {
 	Message string `json:"message"`
 }
 
-func toTurnLogs(logs []corebattle.TurnLog) []turnLogResponse {
-	if logs == nil {
-		return nil
-	}
-	result := make([]turnLogResponse, len(logs))
-	for i, log := range logs {
-		result[i] = turnLogResponse{TurnLog: log, Message: battleLogMessage(log)}
-	}
-	return result
-}
-
 func battleLogMessage(log corebattle.TurnLog) string {
 	actor, target := log.ActorName, log.TargetName
 	if actor == "" {
@@ -131,22 +120,4 @@ func battleLogMessage(log corebattle.TurnLog) string {
 		message += fmt.Sprintf(" %s のステータスが元に戻った！", target)
 	}
 	return message
-}
-
-type battleResultResponse struct {
-	corebattle.Result
-	Logs []turnLogResponse `json:"logs,omitempty"`
-}
-
-func toBattleResult(result corebattle.Result) battleResultResponse {
-	return battleResultResponse{Result: result, Logs: toTurnLogs(result.Logs)}
-}
-
-type partyBattleResultResponse struct {
-	corebattle.PartyBattleResult
-	Logs []turnLogResponse `json:"logs,omitempty"`
-}
-
-func toPartyBattleResult(result corebattle.PartyBattleResult) partyBattleResultResponse {
-	return partyBattleResultResponse{PartyBattleResult: result, Logs: toTurnLogs(result.Logs)}
 }

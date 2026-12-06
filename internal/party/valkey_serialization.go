@@ -60,14 +60,6 @@ func unmarshalJSONSlice[T any](raw json.RawMessage, dst *[]T) error {
 	return json.Unmarshal(raw, dst)
 }
 
-func cloneBattleActor(actor *battle.LifetimeActor) *battle.LifetimeActor {
-	if actor == nil {
-		return nil
-	}
-	cloned := actor.Clone()
-	return &cloned
-}
-
 func newStoredMember(m Member) (storedMember, error) {
 	sm := storedMember{Member: m}
 	if m.BattleActor != nil {

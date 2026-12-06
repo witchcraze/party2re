@@ -441,9 +441,9 @@ func TestDamageBoundary(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		got := damage(tt.attack, tt.defense)
+		got := CalculateDamage(tt.attack, tt.defense, nil, false)
 		if got != tt.want {
-			t.Errorf("damage(%d, %d) = %d, want %d", tt.attack, tt.defense, got, tt.want)
+			t.Errorf("CalculateDamage(%d, %d, nil, false) = %d, want %d", tt.attack, tt.defense, got, tt.want)
 		}
 	}
 }

@@ -1,3 +1,5 @@
+//lint:file-ignore U1000 staged unlisted map awaiting #1961
+//lint:file-ignore production-deadcode staged unlisted map awaiting #1961
 package dungeon
 
 import (

@@ -64,17 +64,6 @@ func NewMemoryRoomRepository() *MemoryRoomRepository { //lint:ignore production-
 	}
 }
 
-func cloneIntMap(m map[string]int) map[string]int {
-	if m == nil {
-		return nil
-	}
-	out := make(map[string]int, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
-	return out
-}
-
 func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room ColosseumRoom, members []RoomMember) error { //lint:ignore production-deadcode tracked in #3408
 	m.mu.Lock()
 	defer m.mu.Unlock()

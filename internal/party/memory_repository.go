@@ -6,9 +6,18 @@ import (
 	"sync"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pagination"
 )
+
+func cloneBattleActor(actor *battle.LifetimeActor) *battle.LifetimeActor { //lint:ignore production-deadcode tracked in #3408
+	if actor == nil {
+		return nil
+	}
+	cloned := actor.Clone()
+	return &cloned
+}
 
 // MemoryRepository stores party lobbies for tests that explicitly inject it.
 type MemoryRepository struct {
@@ -57,12 +66,12 @@ func (r *MemoryRepository) SaveParty(_ context.Context, p Party, members ...Memb
 	return nil
 }
 
-func (r *MemoryRepository) hasOtherLobbyLocked(id, actor string) bool {
+func (r *MemoryRepository) hasOtherLobbyLocked(id, actor string) bool { //lint:ignore production-deadcode tracked in #3408
 	owner := r.memCharParty[actor]
 	return owner != id && r.clock().Before(r.memLobbyExp[owner])
 }
 
-func (r *MemoryRepository) touchLocked(p Party, renewIdle bool) {
+func (r *MemoryRepository) touchLocked(p Party, renewIdle bool) { //lint:ignore production-deadcode tracked in #3408
 	now := r.clock()
 	if renewIdle || p.idleAt == 0 {
 		p.idleAt = now.Add(lobbyIdleTimeout).UnixMilli()
@@ -164,7 +173,7 @@ func (r *MemoryRepository) DeleteParty(_ context.Context, id string) error { //l
 	return nil
 }
 
-func (r *MemoryRepository) deleteLobbyLocked(id string) {
+func (r *MemoryRepository) deleteLobbyLocked(id string) { //lint:ignore production-deadcode tracked in #3408
 	delete(r.memLobbies, id)
 	delete(r.memLobbyExp, id)
 	delete(r.memLobbyDue, id)

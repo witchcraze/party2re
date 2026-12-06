@@ -69,17 +69,6 @@ func (w *Worker) Run(ctx context.Context) {
 
 const defaultFetchLimit = 50
 
-// processActions runs one synchronous worker tick (due actions before reconcilers)
-// and waits for launched reconcilers to finish. Run calls processDueActions and
-// launchReconcilers without waiting so slow callbacks never delay later polls.
-func (w *Worker) processActions(ctx context.Context) {
-	w.processDueActions(ctx)
-	if ctx.Err() == nil {
-		w.launchReconcilers(ctx)
-	}
-	w.wg.Wait()
-}
-
 func (w *Worker) processDueActions(ctx context.Context) {
 	actions, err := w.repo.FetchDue(ctx, time.Now(), defaultFetchLimit)
 	if err != nil {

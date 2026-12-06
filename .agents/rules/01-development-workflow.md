@@ -94,7 +94,7 @@ Apply the [selection procedure](../../docs/development/testing.md#53-battle-test
 - Behavior is covered by tests; shared-resource or P2P mutations have a paired stress test (`05-database-and-caching.md` §6).
 - CI passes on the PR head.
 - Architecture remains valid; no unrelated changes beyond Issues the PR closes.
-- Remove superseded functions, methods, interfaces, constants and DTO fields. Explain intentional exceptions at the declaration. The `internal/architecture` dead-code and unused-definition lints enforce these checks.
+- Remove unused or superseded production definitions. Explain intentional exceptions at the declaration. The `internal/architecture` dead-code and unused-definition lints enforce these checks.
 - Repository, store, container and currency errors are never discarded with `_`; best-effort calls are annotated `//lint:ignore error-swallow <reason>` (`error_swallow_lint_test.go`).
 - Owning documents are current under `02-documentation-sync.md`; PR template requirements are met.
 

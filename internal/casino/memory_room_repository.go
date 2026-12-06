@@ -27,7 +27,7 @@ func NewMemoryRoomRepository() *MemoryRoomRepository { //lint:ignore production-
 	}
 }
 
-func (m *MemoryRoomRepository) isCharacterAdmittedInLiveRoomLocked(roomID, characterID string) bool {
+func (m *MemoryRoomRepository) isCharacterAdmittedInLiveRoomLocked(roomID, characterID string) bool { //lint:ignore production-deadcode tracked in #3409
 	r, ok := m.rooms[roomID]
 	if !ok || r.Status == RoomStatusDisbanded || (!r.UpdatedAt.IsZero() && r.UpdatedAt.Before(time.Now().UTC().Add(-DefaultLobbyTTL))) {
 		return false
@@ -36,7 +36,7 @@ func (m *MemoryRoomRepository) isCharacterAdmittedInLiveRoomLocked(roomID, chara
 	return admitted
 }
 
-func (m *MemoryRoomRepository) checkCharacterAdmissionAvailableLocked(roomID, characterID string) error {
+func (m *MemoryRoomRepository) checkCharacterAdmissionAvailableLocked(roomID, characterID string) error { //lint:ignore production-deadcode tracked in #3409
 	existing, ok := m.charRooms[characterID]
 	if !ok {
 		return nil

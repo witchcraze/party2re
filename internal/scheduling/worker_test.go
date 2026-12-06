@@ -125,6 +125,16 @@ func (h *mockHandler) Handle(ctx context.Context, action core_scheduling.Schedul
 
 type mockLogger struct{}
 
+// processActions runs one synchronous worker tick (due actions before reconcilers)
+// and waits for launched reconcilers to finish.
+func (w *Worker) processActions(ctx context.Context) {
+	w.processDueActions(ctx)
+	if ctx.Err() == nil {
+		w.launchReconcilers(ctx)
+	}
+	w.wg.Wait()
+}
+
 func (m *mockLogger) Info(ctx context.Context, msg string, attrs ...slog.Attr)             {}
 func (m *mockLogger) Warn(ctx context.Context, msg string, attrs ...slog.Attr)             {}
 func (m *mockLogger) Error(ctx context.Context, msg string, err error, attrs ...slog.Attr) {}

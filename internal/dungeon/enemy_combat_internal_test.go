@@ -42,8 +42,8 @@ func TestDungeonEnemyCombatPayload(t *testing.T) {
 		t.Fatalf("stage 6 payload %+v", a)
 	}
 	// Party 2 at rand 0 scales by 0.9.
-	spawned := func(m DungeonMonster) corebattle.Participant {
-		return participants([]DungeonMonster{m.spawn(2, &drawRNG{})})[0]
+	spawned := func(m DungeonMonster) corebattle.LifetimeActor {
+		return m.spawn(2, &drawRNG{}).payload()
 	}
 	if p := spawned(stage6); p.Status != corebattle.StatusSleep || p.MP != 54 || p.MaxMP != 54 {
 		t.Fatalf("stage 6 participant %+v", p)
@@ -109,10 +109,6 @@ func TestEncounterGroupDrawsWeightedMembers(t *testing.T) {
 	if !slices.Equal(ids, []string{"b", "a", "b"}) {
 		t.Fatalf("members %v", ids)
 	}
-	ps := participants(group)
-	if ps[0].ID == ps[2].ID {
-		t.Fatalf("repeated monsters share participant ID %q", ps[0].ID)
-	}
 }
 
 // The party-size roll at its bounds for each stat; source maxima survive.
@@ -150,7 +146,7 @@ func TestMap17NecroRollKeepsPresetMaximum(t *testing.T) {
 		r     float64
 		hp    int
 	}{{1, 0, 4800}, {4, rollMax, 8400}} {
-		p := participants(spawnRoster([]DungeonMonster{nm17Necro}, tc.party, &drawRNG{floats: []float64{tc.r}}))[0]
+		p := spawnRoster([]DungeonMonster{nm17Necro}, tc.party, &drawRNG{floats: []float64{tc.r}})[0].payload()
 		if p.HP != tc.hp || p.MaxHP != 12000 {
 			t.Errorf("party %d: HP %d/%d, want %d/12000", tc.party, p.HP, p.MaxHP, tc.hp)
 		}

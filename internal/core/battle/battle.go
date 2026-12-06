@@ -322,7 +322,3 @@ func CalculateDamage(attack, defense int, rng random.Generator, isDirect bool) i
 	}
 	return dmg
 }
-
-func damage(attack, defense int) int {
-	return CalculateDamage(attack, defense, nil, false)
-}
