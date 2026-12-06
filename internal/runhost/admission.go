@@ -165,6 +165,7 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 	}
 	var result Receipt
 	var release func(context.Context) error
+	var rolledBack bool
 	err = s.cfg.Store.WithRunForUpdate(ctx, cmd.RunID, true, func(ctx context.Context) error {
 		old, err := s.cfg.Store.FindRunReceipt(ctx, cmd.RunID, cmd.ID)
 		if err != nil {
@@ -244,6 +245,19 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		if release, err = s.cfg.Room.Open(ctx, &run); err != nil {
 			return err
 		}
+		if release != nil {
+			// Run compensating release inside the root transaction's rollback scope so
+			// SQL row locks stay held until the Valkey token is released.
+			economy.OnRollback(ctx, func(rbCtx context.Context) error {
+				rolledBack = true
+				rctx, cancel := context.WithTimeout(rbCtx, 5*time.Second)
+				defer cancel()
+				if releaseErr := release(rctx); releaseErr != nil {
+					return errors.Join(ErrRecovery, releaseErr)
+				}
+				return nil
+			})
+		}
 		if err := s.cfg.Store.EnrollRun(ctx, r); err != nil {
 			return err
 		}
@@ -257,15 +271,45 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 	if ctx.Value(admissionContext{}) == cmd.RunID {
 		return result, err
 	}
-	result, err = s.resolveReceipt(ctx, cmd, result, err)
-	if err != nil && release != nil && !errors.Is(err, ErrRecovery) {
-		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if releaseErr := release(rctx); releaseErr != nil {
-			return Receipt{}, errors.Join(ErrRecovery, err, releaseErr)
-		}
+	if rolledBack {
+		return Receipt{}, err
 	}
-	return result, err
+	if err != nil && release != nil {
+		return s.resolveRolledBackRelease(ctx, cmd, err, release)
+	}
+	return s.resolveReceipt(ctx, cmd, result, err)
+}
+
+func (s *Service[R, P]) resolveRolledBackRelease(ctx context.Context, cmd Command, cause error, release func(context.Context) error) (Receipt, error) {
+	if errors.Is(cause, ErrRecovery) {
+		return Receipt{}, cause
+	}
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	var saved *Receipt
+	// Re-acquire the run coordination lock across receipt verification and
+	// release when OnRollback was skipped (e.g. commit-time failure).
+	err := s.cfg.Store.WithRunForUpdate(rctx, cmd.RunID, true, func(ctx context.Context) error {
+		var err error
+		saved, err = s.cfg.Store.FindRunReceipt(ctx, cmd.RunID, cmd.ID)
+		if err != nil {
+			return errors.Join(ErrRecovery, cause, err)
+		}
+		if saved != nil {
+			if !sameEnrollmentCommand(saved.Command, cmd, false) {
+				return cause
+			}
+			return nil
+		}
+		if releaseErr := release(rctx); releaseErr != nil {
+			return errors.Join(ErrRecovery, cause, releaseErr)
+		}
+		return cause
+	})
+	if err != nil {
+		return Receipt{}, err
+	}
+	return *saved, nil
 }
 
 // enrollmentInput always serializes allow_spectators so new receipts
