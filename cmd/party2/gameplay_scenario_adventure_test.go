@@ -247,7 +247,9 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
 	a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_create", map[string]any{"name": "scenario", "stage_id": "stage-01", "speed": 3, "max_members": 4}, http.StatusOK)
 	quest := a.enter(memberToken, member, a.context(memberToken, member), "quest")
-	parties := quest.Scene.Data.Parties
+	parties := sceneData[struct {
+		Parties []questPartyRow `json:"parties"`
+	}](t, quest).Parties
 	i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == "scenario" })
 	if i < 0 || len(parties[i].MemberNames) != 1 {
 		t.Fatalf("lobby not listed: %+v", parties)
@@ -270,7 +272,14 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	}
 	// An outsider at 冒険に出る sees the in-progress run's public row (quest.cgi:151–155).
 	watcherToken, watcher := a.register()
-	runs := a.enter(watcherToken, watcher, a.context(watcherToken, watcher), "quest").Scene.Data.Runs
+	runs := sceneData[struct {
+		Runs []struct {
+			Name        string   `json:"name"`
+			StageName   string   `json:"stage_name"`
+			MemberNames []string `json:"member_names"`
+			MaxMembers  int      `json:"max_members"`
+		} `json:"runs"`
+	}](t, a.enter(watcherToken, watcher, a.context(watcherToken, watcher), "quest")).Runs
 	if j := slices.IndexFunc(runs, func(r struct {
 		Name        string   `json:"name"`
 		StageName   string   `json:"stage_name"`

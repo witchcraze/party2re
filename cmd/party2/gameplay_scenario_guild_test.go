@@ -28,54 +28,35 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	type guildView struct {
-		Kind string `json:"kind"`
-		// Members are the place's present characters; Data.View.Members the roster.
-		Members []struct {
+	type guildData struct {
+		Guilds []struct {
+			ID   string `json:"id"`
 			Name string `json:"name"`
-		} `json:"members"`
-		Data struct {
-			Guilds []struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
-			} `json:"guilds"`
-			View struct {
-				Members []struct {
-					CharacterID string `json:"character_id"`
-					Name        string `json:"name"`
-					Title       string `json:"title"`
-					Pending     bool   `json:"pending"`
-				} `json:"members"`
-			} `json:"view"`
-		} `json:"data"`
+		} `json:"guilds"`
+		View struct {
+			Members []struct {
+				CharacterID string `json:"character_id"`
+				Name        string `json:"name"`
+				Title       string `json:"title"`
+				Pending     bool   `json:"pending"`
+			} `json:"members"`
+		} `json:"view"`
 	}
-	// look decodes the guild facts locally to keep them out of the shared scenarioContext (#2772).
-	look := func(token, char string) (scenarioContext, guildView) {
+	look := func(token, char string) (scenarioContext, guildData) {
 		t.Helper()
-		var body json.RawMessage
-		a.call(token, http.MethodGet, "/api/v1/characters/"+char+"/context", "", http.StatusOK, &body)
-		var c scenarioContext
-		var v struct {
-			Scene guildView `json:"scene"`
-		}
-		if err := json.Unmarshal(body, &c); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(body, &v); err != nil {
-			t.Fatal(err)
-		}
-		return c, v.Scene
+		c := a.context(token, char)
+		return c, sceneData[guildData](t, c)
 	}
-	roster := func(v guildView) []string {
+	roster := func(v guildData) []string {
 		var out []string
-		for _, m := range v.Data.View.Members {
+		for _, m := range v.View.Members {
 			out = append(out, m.Name+"＠"+m.Title)
 		}
 		return out
 	}
 	// guildEntry is the observed ＠ぎるど destination, or nil when it is not offered.
 	guildEntry := func(c scenarioContext) json.RawMessage {
-		for _, d := range c.Scene.Data.Destinations {
+		for _, d := range c.nav(t).Destinations {
 			if d.ID == "guild" {
 				return d.EnterParams
 			}
@@ -169,13 +150,13 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 	list := a.enter(applicantToken, applicant, town, "join_guild")
 	_, listed := look(applicantToken, applicant)
 	var guildID string
-	for _, g := range listed.Data.Guilds {
+	for _, g := range listed.Guilds {
 		if g.Name == gname {
 			guildID = g.ID
 		}
 	}
 	if guildID == "" {
-		t.Fatalf("%s is not listed: %+v", gname, listed.Data.Guilds)
+		t.Fatalf("%s is not listed: %+v", gname, listed.Guilds)
 	}
 	a.elapseActionWait(applicant)
 	selected := a.offered(applicantToken, applicant, list, "scene_select", map[string]any{"target_id": guildID}, http.StatusOK).Context
@@ -191,10 +172,10 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 	// ＠あたえる (guild.cgi:ataeru) with a title approves the applicant observed in the roster.
 	a.elapseActionWait(master)
 	room, view := look(masterToken, master)
-	if r := roster(view); !slices.Equal(r, []string{masterName + "＠ギルマス", applicantName + "＠参加申請中"}) || !view.Data.View.Members[1].Pending {
-		t.Fatalf("roster before approval: %q %+v", r, view.Data.View.Members)
+	if r := roster(view); !slices.Equal(r, []string{masterName + "＠ギルマス", applicantName + "＠参加申請中"}) || !view.View.Members[1].Pending {
+		t.Fatalf("roster before approval: %q %+v", r, view.View.Members)
 	}
-	a.offered(masterToken, master, room, "guild_assign", map[string]any{"member_id": view.Data.View.Members[1].CharacterID, "title": "団員"}, http.StatusOK)
+	a.offered(masterToken, master, room, "guild_assign", map[string]any{"member_id": view.View.Members[1].CharacterID, "title": "団員"}, http.StatusOK)
 	want.rows = master + ":ギルマス:0," + applicant + ":団員:0"
 	if got := load(); got != want {
 		t.Fatalf("after approval: %+v; want %+v", got, want)
@@ -213,7 +194,7 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 	a.elapseActionWait(applicant)
 	enterGuild := guildEntry(town)
 	if enterGuild == nil {
-		t.Fatalf("member not offered the guild room: %+v", town.Scene.Data.Destinations)
+		t.Fatalf("member not offered the guild room: %+v", town.nav(t).Destinations)
 	}
 	a.enter(applicantToken, applicant, town, "guild")
 	memberRoom, memberView := look(applicantToken, applicant)
@@ -238,9 +219,9 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 	wantLetters = append(wantLetters, applicant+">"+master+":よろしく", applicant+">"+applicant+":よろしく")
 	assertMail(wantLetters, wantMemories)
 	// Both members stand in the same place: the guild's own room.
-	present := func(v guildView) []string {
+	present := func(c scenarioContext) []string {
 		var out []string
-		for _, m := range v.Members {
+		for _, m := range c.Scene.Members {
 			out = append(out, m.Name)
 		}
 		slices.Sort(out)
@@ -248,15 +229,15 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 	}
 	both := []string{masterName, applicantName}
 	slices.Sort(both)
-	_, masterView := look(masterToken, master)
-	if got := present(masterView); !slices.Equal(got, both) {
+	masterRoom, _ := look(masterToken, master)
+	if got := present(masterRoom); !slices.Equal(got, both) {
 		t.Fatalf("room members seen by the master: %q; want %q", got, both)
 	}
 
 	// ＠あたえる>追放 removes the member and writes to it, without a memory (guild.cgi:241-245).
 	a.elapseActionWait(master)
 	room, view = look(masterToken, master)
-	a.offered(masterToken, master, room, "guild_assign", map[string]any{"member_id": view.Data.View.Members[1].CharacterID, "title": "追放"}, http.StatusOK)
+	a.offered(masterToken, master, room, "guild_assign", map[string]any{"member_id": view.View.Members[1].CharacterID, "title": "追放"}, http.StatusOK)
 	want.rows = master + ":ギルマス:0"
 	if got := load(); got != want {
 		t.Fatalf("after expulsion: %+v; want %+v", got, want)
@@ -266,13 +247,13 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 
 	// The expelled character's room is gone; it may only go back, and the room stays closed.
 	a.elapseActionWait(applicant)
-	stale, staleView := look(applicantToken, applicant)
-	if staleView.Kind != "selection_unavailable" || stale.offers("guild_callout") || !stale.offers("scene_back") {
-		t.Fatalf("expelled member's room: %s %+v", staleView.Kind, stale.AvailableActions)
+	stale, _ := look(applicantToken, applicant)
+	if stale.Scene.Kind != "selection_unavailable" || stale.offers("guild_callout") || !stale.offers("scene_back") {
+		t.Fatalf("expelled member's room: %s %+v", stale.Scene.Kind, stale.AvailableActions)
 	}
 	town = a.offered(applicantToken, applicant, stale, "scene_back", nil, http.StatusOK).Context
 	if town.Scene.LocationID != "town" || guildEntry(town) != nil {
-		t.Fatalf("expelled member's town: %s %+v", town.Scene.LocationID, town.Scene.Data.Destinations)
+		t.Fatalf("expelled member's town: %s %+v", town.Scene.LocationID, town.nav(t).Destinations)
 	}
 	a.elapseActionWait(applicant)
 	denied := a.command(applicantToken, applicant, "scene_enter", enterGuild, http.StatusForbidden)
@@ -348,19 +329,14 @@ func TestGameplayScenario_GuildClearsStaleApplication(t *testing.T) {
 				t.Fatalf("stale application reply = %+v, scene = %q", reply, got.Context.Scene.LocationID)
 			}
 
-			var observed struct {
-				Scene struct {
-					Data struct {
-						View struct {
-							Members []struct {
-								CharacterID string `json:"character_id"`
-							} `json:"members"`
-						} `json:"view"`
-					} `json:"data"`
-				} `json:"scene"`
-			}
-			a.call(masterToken, http.MethodGet, "/api/v1/characters/"+master+"/context", "", http.StatusOK, &observed)
-			if members := observed.Scene.Data.View.Members; len(members) != 1 || members[0].CharacterID != master {
+			observed := sceneData[struct {
+				View struct {
+					Members []struct {
+						CharacterID string `json:"character_id"`
+					} `json:"members"`
+				} `json:"view"`
+			}](t, a.context(masterToken, master))
+			if members := observed.View.Members; len(members) != 1 || members[0].CharacterID != master {
 				t.Fatalf("refreshed roster = %+v, want only leader", members)
 			}
 			activeGuild, member, err := repo.GetGuildByCharacter(ctx, applicant.ID)

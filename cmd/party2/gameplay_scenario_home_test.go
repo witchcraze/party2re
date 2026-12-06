@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/collection"
+	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/town"
 )
 
 // TestGameplayScenario_HomeHousingAndMailbox builds a house, visits it from a
@@ -55,19 +57,55 @@ func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
 		return a.offered(token, actor, a.context(token, actor), "scene_back", nil, http.StatusOK).Context
 	}
 
+	type shopData struct {
+		Items []struct {
+			ID          string `json:"id"`
+			RetailPrice int    `json:"retail_price"`
+		} `json:"items"`
+	}
+	type districtData struct {
+		Town   town.Town        `json:"town"`
+		Houses []home.TownHouse `json:"houses"`
+	}
+	type homeData struct {
+		View         home.HomeView            `json:"view"`
+		ColorSamples []struct{ Color string } `json:"color_samples"`
+	}
+	type collectionData struct {
+		OwnerID string `json:"owner_id"`
+		Weapons struct {
+			Entries []collection.ItemCollectionEntry `json:"entries"`
+		} `json:"weapons"`
+	}
+	type monsterBookData struct {
+		OwnerID string `json:"owner_id"`
+	}
+	type jobMasterData struct {
+		Mastery struct {
+			CharacterID string `json:"character_id"`
+		} `json:"mastery"`
+	}
+	type customSkillData struct {
+		CustomSkill *customskill.CustomSkill `json:"custom_skill"`
+	}
+	type mailboxData struct {
+		Letters []home.Letter `json:"letters"`
+	}
+
 	// The owner's purchase records weapon-01 in the owner's collection only.
 	shop := visit(ownerToken, owner, "shop_weapon")
-	if len(shop.Scene.Data.Items) == 0 || shop.Scene.Data.Items[0].RetailPrice != weaponCost {
-		t.Fatalf("expected the first weapon at %dG: %+v", weaponCost, shop.Scene.Data.Items)
+	shopItems := sceneData[shopData](t, shop).Items
+	if len(shopItems) == 0 || shopItems[0].RetailPrice != weaponCost {
+		t.Fatalf("expected the first weapon at %dG: %+v", weaponCost, shopItems)
 	}
-	weapon := shop.Scene.Data.Items[0].ID
-	act(ownerToken, owner, "shop_purchase", shopPurchaseParams(shop))
+	weapon := shopItems[0].ID
+	act(ownerToken, owner, "shop_purchase", shopPurchaseParams(t, shop))
 
 	// ＠たてる (_town.cgi:47-83): pay the price and own a house for cycle days.
-	district := visit(ownerToken, owner, "town1")
-	terms := district.Scene.Data.Town
-	if terms.Price != housePrice || terms.CycleDays != cycleDays || len(terms.HouseStyles) == 0 || len(district.Scene.Data.Houses) != 0 {
-		t.Fatalf("district before building: %+v houses=%+v", terms, district.Scene.Data.Houses)
+	district := sceneData[districtData](t, visit(ownerToken, owner, "town1"))
+	terms := district.Town
+	if terms.Price != housePrice || terms.CycleDays != cycleDays || len(terms.HouseStyles) == 0 || len(district.Houses) != 0 {
+		t.Fatalf("district before building: %+v houses=%+v", terms, district.Houses)
 	}
 	style := terms.HouseStyles[0]
 	start := time.Now().UTC()
@@ -96,19 +134,19 @@ func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
 	}
 
 	// The visitor finds the owner's house in the district and visits it.
-	seen := visit(visitorToken, visitor, "town1")
-	if len(seen.Scene.Data.Houses) != 1 || seen.Scene.Data.Houses[0].CharacterID != owner || seen.Scene.Data.Houses[0].OwnerName != ownerName {
-		t.Fatalf("visitor's district: %+v", seen.Scene.Data.Houses)
+	seen := sceneData[districtData](t, visit(visitorToken, visitor, "town1"))
+	if len(seen.Houses) != 1 || seen.Houses[0].CharacterID != owner || seen.Houses[0].OwnerName != ownerName {
+		t.Fatalf("visitor's district: %+v", seen.Houses)
 	}
-	target := seen.Scene.Data.Houses[0].CharacterID
+	target := seen.Houses[0].CharacterID
 	visit(visitorToken, visitor, "home")
 	visited := act(visitorToken, visitor, "scene_select", map[string]any{"target_kind": "home", "target_id": target}).Context
-	view := visited.Scene.Data.View
+	view := sceneData[homeData](t, visited).View
 	if view.Owner.ID != owner || view.IsOwner || view.Private != nil || view.Home.TownID != terms.ID {
 		t.Fatalf("visited home: %+v", view)
 	}
 	// Visitors get only ＠ねる and the record views (home.cgi:26-42).
-	for _, d := range visited.Scene.Data.Destinations {
+	for _, d := range visited.nav(t).Destinations {
 		if !slices.Contains([]string{"home_collection", "home_monster_book", "home_job_master", "home_profile", "home_adventure_record"}, d.ID) {
 			t.Fatalf("visitor offered owner destination %s", d.ID)
 		}
@@ -116,73 +154,46 @@ func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
 	if visited.offers("home_letter_send") || visited.offers("home_color") {
 		t.Fatalf("visitor offered owner commands: %+v", visited.AvailableActions)
 	}
-	// The collection scene's "items" section is not the shared Items shape.
 	weapons := func(token, actor string, from scenarioContext) (ownerID string, discovered bool) {
 		t.Helper()
-		var params json.RawMessage
-		for _, d := range from.Scene.Data.Destinations {
-			if d.ID == "home_collection" {
-				params = d.EnterParams
-			}
-		}
-		if params == nil {
-			t.Fatalf("home_collection is not offered: %+v", from.Scene.Data.Destinations)
-		}
-		var out struct {
-			Context struct {
-				Scene struct {
-					Data struct {
-						OwnerID string `json:"owner_id"`
-						Weapons struct {
-							Entries []collection.ItemCollectionEntry `json:"entries"`
-						} `json:"weapons"`
-					} `json:"data"`
-				} `json:"scene"`
-			} `json:"context"`
-		}
-		a.elapseActionWait(actor)
-		body := `{"action":"scene_enter","params":` + string(params) + `}`
-		a.call(token, http.MethodPost, "/api/v1/characters/"+actor+"/actions", body, http.StatusOK, &out)
-		data := out.Context.Scene.Data
+		data := sceneData[collectionData](t, sub(token, actor, from, "home_collection"))
 		return data.OwnerID, slices.ContainsFunc(data.Weapons.Entries, func(e collection.ItemCollectionEntry) bool { return e.ItemID == weapon })
 	}
 	if id, ok := weapons(visitorToken, visitor, visited); id != owner || !ok {
 		t.Fatalf("visited collection: owner=%s weapon=%v", id, ok)
 	}
 	visited = a.command(visitorToken, visitor, "scene_back", map[string]any{}, http.StatusOK).Context
-	monsters := sub(visitorToken, visitor, visited, "home_monster_book")
-	if monsters.Scene.Data.OwnerID != owner {
-		t.Fatalf("visited monster book owner: %s", monsters.Scene.Data.OwnerID)
+	monsters := sceneData[monsterBookData](t, sub(visitorToken, visitor, visited, "home_monster_book"))
+	if monsters.OwnerID != owner {
+		t.Fatalf("visited monster book owner: %s", monsters.OwnerID)
 	}
-	jobs := sub(visitorToken, visitor, back(visitorToken, visitor), "home_job_master")
-	if jobs.Scene.Data.Mastery.CharacterID != owner {
-		t.Fatalf("visited job master owner: %s", jobs.Scene.Data.Mastery.CharacterID)
+	jobs := sceneData[jobMasterData](t, sub(visitorToken, visitor, back(visitorToken, visitor), "home_job_master"))
+	if jobs.Mastery.CharacterID != owner {
+		t.Fatalf("visited job master owner: %s", jobs.Mastery.CharacterID)
 	}
 	if id, ok := weapons(visitorToken, visitor, visit(visitorToken, visitor, "home")); id != visitor || ok {
 		t.Fatalf("visitor's own collection: owner=%s weapon=%v", id, ok)
 	}
-	// Leave the collection: the shared observation cannot decode it.
-	a.command(visitorToken, visitor, "scene_back", map[string]any{}, http.StatusOK)
 
 	// ＠かすたむすきる: the owner's update is observed back in the owner's view.
-	skills := sub(ownerToken, owner, visit(ownerToken, owner, "home"), "home_custom_skill")
-	if skills.Scene.Data.CustomSkill != nil {
-		t.Fatalf("custom skill before setting: %+v", skills.Scene.Data.CustomSkill)
+	skills := sceneData[customSkillData](t, sub(ownerToken, owner, visit(ownerToken, owner, "home"), "home_custom_skill"))
+	if skills.CustomSkill != nil {
+		t.Fatalf("custom skill before setting: %+v", skills.CustomSkill)
 	}
 	set := act(ownerToken, owner, "custom_skill_set", map[string]any{"name": "ひっさつ", "comment": "いくぞ"})
-	if got := set.Context.Scene.Data.CustomSkill; got == nil || got.CharacterID != owner || got.Name != "ひっさつ" || got.Comment != "いくぞ" {
+	if got := sceneData[customSkillData](t, set.Context).CustomSkill; got == nil || got.CharacterID != owner || got.Name != "ひっさつ" || got.Comment != "いくぞ" {
 		t.Fatalf("custom skill after setting: %+v", got)
 	}
 	a.assertRowCount(`SELECT COUNT(*) FROM character_custom_skills WHERE character_id = ? AND skill_name = 'ひっさつ' AND skill_comment = 'いくぞ'`, owner, 1)
 
 	// ＠からー then ＠てがみをかく: the letter carries the sender's colour (system.cgi send_letter).
-	homeView := back(ownerToken, owner)
-	if len(homeView.Scene.Data.ColorSamples) == 0 {
-		t.Fatalf("owner's home lacks colour samples: %+v", homeView.Scene.Data)
+	homeView := sceneData[homeData](t, back(ownerToken, owner))
+	if len(homeView.ColorSamples) == 0 {
+		t.Fatalf("owner's home lacks colour samples: %+v", homeView)
 	}
-	color := homeView.Scene.Data.ColorSamples[0].Color
+	color := homeView.ColorSamples[0].Color
 	// home.cgi color keeps the code as written (#2935).
-	if got := act(ownerToken, owner, "home_color", map[string]any{"color": color}).Context.Scene.Data.View.Owner.Color; got != color {
+	if got := sceneData[homeData](t, act(ownerToken, owner, "home_color", map[string]any{"color": color}).Context).View.Owner.Color; got != color {
 		t.Fatalf("owner colour %q after choosing %q", got, color)
 	}
 	letterParams := map[string]any{"recipient_name": visitorName, "content": "あそびにきてね"}
@@ -215,7 +226,7 @@ func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
 	assertLetter(false, false, false)
 	mailbox := func(token, actor, destination string) []home.Letter {
 		t.Helper()
-		return sub(token, actor, visit(token, actor, "home"), destination).Scene.Data.Letters
+		return sceneData[mailboxData](t, sub(token, actor, visit(token, actor, "home"), destination)).Letters
 	}
 	ids := func(letters []home.Letter) []string {
 		out := []string{}
@@ -239,27 +250,27 @@ func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
 	assertMailboxes("sent", []string{letter.ID}, []string{letter.ID})
 
 	// The recipient's own home announces the unread letter until ＠てがみをよむ.
-	if v := visit(visitorToken, visitor, "home").Scene.Data.View; v.Private == nil || v.Private.UnreadLetterCount != 1 {
+	if v := sceneData[homeData](t, visit(visitorToken, visitor, "home")).View; v.Private == nil || v.Private.UnreadLetterCount != 1 {
 		t.Fatalf("recipient home before reading: %+v", v.Private)
 	}
-	inbox := sub(visitorToken, visitor, visit(visitorToken, visitor, "home"), "home_inbox")
-	if got := inbox.Scene.Data.Letters; len(got) != 1 || got[0].SenderName != ownerName || got[0].Color != color || got[0].IsRead {
-		t.Fatalf("recipient inbox: %+v", got)
+	inbox := sceneData[mailboxData](t, sub(visitorToken, visitor, visit(visitorToken, visitor, "home"), "home_inbox")).Letters
+	if len(inbox) != 1 || inbox[0].SenderName != ownerName || inbox[0].Color != color || inbox[0].IsRead {
+		t.Fatalf("recipient inbox: %+v", inbox)
 	}
-	read := act(visitorToken, visitor, "home_letter_read", map[string]any{"letter_id": inbox.Scene.Data.Letters[0].ID})
-	if got := read.Context.Scene.Data.Letters; len(got) != 1 || !got[0].IsRead {
+	read := act(visitorToken, visitor, "home_letter_read", map[string]any{"letter_id": inbox[0].ID})
+	if got := sceneData[mailboxData](t, read.Context).Letters; len(got) != 1 || !got[0].IsRead {
 		t.Fatalf("inbox after reading: %+v", got)
 	}
 	assertLetter(true, false, false)
-	if v := visit(visitorToken, visitor, "home").Scene.Data.View; v.Private == nil || v.Private.UnreadLetterCount != 0 {
+	if v := sceneData[homeData](t, visit(visitorToken, visitor, "home")).View; v.Private == nil || v.Private.UnreadLetterCount != 0 {
 		t.Fatalf("recipient home after reading: %+v", v.Private)
 	}
 
 	// Deleting from the inbox leaves the sender's outbox copy.
-	inbox = sub(visitorToken, visitor, visit(visitorToken, visitor, "home"), "home_inbox")
-	deleted := act(visitorToken, visitor, "home_letter_delete", map[string]any{"letter_id": inbox.Scene.Data.Letters[0].ID})
-	if len(deleted.Context.Scene.Data.Letters) != 0 {
-		t.Fatalf("inbox after deleting: %+v", deleted.Context.Scene.Data.Letters)
+	inbox = sceneData[mailboxData](t, sub(visitorToken, visitor, visit(visitorToken, visitor, "home"), "home_inbox")).Letters
+	deleted := act(visitorToken, visitor, "home_letter_delete", map[string]any{"letter_id": inbox[0].ID})
+	if got := sceneData[mailboxData](t, deleted.Context).Letters; len(got) != 0 {
+		t.Fatalf("inbox after deleting: %+v", got)
 	}
 	assertLetter(true, false, true)
 	assertMailboxes("recipient deleted", []string{letter.ID}, []string{})

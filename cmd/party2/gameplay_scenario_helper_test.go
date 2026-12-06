@@ -72,13 +72,22 @@ func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 			t.Fatalf("stored completion: %+v", stored)
 		}
 	}
+	type helperData struct {
+		Quests []helperquest.Quest `json:"quests"`
+	}
+	type depotData struct {
+		Items []struct {
+			DefinitionID string `json:"definition_id"`
+			Quantity     int    `json:"quantity"`
+		} `json:"items"`
+	}
 	assertBoard := func(observed scenarioContext, want []helperquest.Quest) {
 		t.Helper()
 		stored, err := quests.ListUncompleted(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if observed.Scene.LocationID != "helper" || !reflect.DeepEqual(observed.Scene.Data.Quests, want) || !reflect.DeepEqual(stored, want) {
+		if observed.Scene.LocationID != "helper" || !reflect.DeepEqual(sceneData[helperData](t, observed).Quests, want) || !reflect.DeepEqual(stored, want) {
 			t.Fatalf("board: observed=%+v stored=%+v; want %+v", observed.Scene, stored, want)
 		}
 	}
@@ -86,7 +95,7 @@ func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 	board := a.enter(token, hero, a.context(token, hero), "helper")
 	assertBoard(board, []helperquest.Quest{quest})
 	assertAssets(4, 0, 0)
-	params := map[string]any{"quest_id": board.Scene.Data.Quests[0].ID}
+	params := map[string]any{"quest_id": sceneData[helperData](t, board).Quests[0].ID}
 	completed := a.offered(token, hero, board, "helper_complete", params, http.StatusOK)
 	var result struct {
 		CompletedQuest *helperquest.Quest  `json:"completed_quest"`
@@ -101,7 +110,7 @@ func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 	}
 	// helper.cgi:111-120 consumes three, sends one reward and replaces the request.
 	assertAssets(1, 1, 1)
-	replacement := completed.Context.Scene.Data.Quests
+	replacement := sceneData[helperData](t, completed.Context).Quests
 	if len(replacement) != 1 || replacement[0].ID == "" || replacement[0].ID == quest.ID || replacement[0].CompletedAt != nil {
 		t.Fatalf("request was not replaced: %+v", replacement)
 	}
@@ -123,13 +132,13 @@ func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 	}
 
 	town := a.offered(token, hero, a.context(token, hero), "scene_back", nil, http.StatusOK).Context
-	depot := a.enter(token, hero, town, "depot")
+	depot := sceneData[depotData](t, a.enter(token, hero, town, "depot"))
 	quantities := map[string]int{}
-	for _, it := range depot.Scene.Data.Items {
+	for _, it := range depot.Items {
 		quantities[it.DefinitionID] += it.Quantity
 	}
 	if !reflect.DeepEqual(quantities, map[string]int{"item-001": 1, "item-128": 1}) {
-		t.Fatalf("observed Depot: %+v", depot.Scene.Data.Items)
+		t.Fatalf("observed Depot: %+v", depot.Items)
 	}
 	assertAssets(1, 1, 1)
 }

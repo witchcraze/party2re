@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"slices"
 	"testing"
@@ -57,42 +56,26 @@ func TestGameplayScenario_JobTemple(t *testing.T) {
 		JobID string `json:"job_id"`
 		Name  string `json:"name"`
 	}
+	type templeData struct {
+		Jobs           []option `json:"jobs"`
+		RecallJobs     []option `json:"recall_jobs"`
+		RecallItem     string   `json:"recall_item"`
+		JobMemory      string   `json:"job_memory"`
+		FutureMemories []struct {
+			ID string `json:"id"`
+		} `json:"future_memories"`
+	}
 	type temple struct {
 		scenarioContext
-		Data struct {
-			Jobs           []option `json:"jobs"`
-			RecallJobs     []option `json:"recall_jobs"`
-			RecallItem     string   `json:"recall_item"`
-			JobMemory      string   `json:"job_memory"`
-			FutureMemories []struct {
-				ID string `json:"id"`
-			} `json:"future_memories"`
-		}
+		Data templeData
 	}
-	// observe decodes the temple data locally to keep it out of the shared scenarioContext (#2772).
 	observe := func() temple {
 		t.Helper()
-		var body json.RawMessage
-		a.call(token, http.MethodGet, "/api/v1/characters/"+hero+"/context", "", http.StatusOK, &body)
-		var out temple
-		var data struct {
-			Scene struct {
-				Data json.RawMessage `json:"data"`
-			} `json:"scene"`
+		c := a.context(token, hero)
+		if c.Scene.LocationID != "job" {
+			t.Fatalf("not in the temple: %s", c.Scene.LocationID)
 		}
-		if err := json.Unmarshal(body, &out.scenarioContext); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(body, &data); err != nil {
-			t.Fatal(err)
-		}
-		if out.Scene.LocationID != "job" {
-			t.Fatalf("not in the temple: %s", out.Scene.LocationID)
-		}
-		if err := json.Unmarshal(data.Scene.Data, &out.Data); err != nil {
-			t.Fatal(err)
-		}
-		return out
+		return temple{scenarioContext: c, Data: sceneData[templeData](t, c)}
 	}
 	act := func(action string, inputs map[string]any) {
 		t.Helper()
@@ -143,11 +126,14 @@ func TestGameplayScenario_JobTemple(t *testing.T) {
 	// Item 207 at home (_data.cgi:1828-1848) saves a future memory of the level-20 warrior.
 	saved := load()
 	home := a.enter(token, hero, a.context(token, hero), "home")
-	i := slices.IndexFunc(home.Scene.Data.View.Private.Items, func(it homeapp.HomeUsableItem) bool { return it.DefinitionID == "item-207" })
+	homeView := sceneData[struct {
+		View homeapp.HomeView `json:"view"`
+	}](t, home).View
+	i := slices.IndexFunc(homeView.Private.Items, func(it homeapp.HomeUsableItem) bool { return it.DefinitionID == "item-207" })
 	if i < 0 {
-		t.Fatalf("home items: %+v", home.Scene.Data.View.Private.Items)
+		t.Fatalf("home items: %+v", homeView.Private.Items)
 	}
-	shardItem := home.Scene.Data.View.Private.Items[i]
+	shardItem := homeView.Private.Items[i]
 	a.offered(token, hero, home, "home_item_use", map[string]any{"instance_id": shardItem.InstanceID, "source": shardItem.Source}, http.StatusOK)
 	if s := load(); s.futures != 1 || s.job != saved.job || s.level != saved.level || s.maxHP != saved.maxHP {
 		t.Fatalf("after saving the future memory: %+v; before %+v", s, saved)

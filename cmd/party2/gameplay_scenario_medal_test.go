@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
+	homeapp "github.com/witchcraze/party2re/internal/home"
 )
 
 func TestGameplayScenario_MedalPrizeExchange(t *testing.T) {
@@ -50,18 +51,36 @@ func TestGameplayScenario_MedalPrizeExchange(t *testing.T) {
 		}
 	}
 
+	type homeData struct {
+		View homeapp.HomeView `json:"view"`
+	}
+	type medalData struct {
+		SmallMedals int `json:"small_medals"`
+		Rewards     []struct {
+			Cost   int    `json:"cost"`
+			ItemID string `json:"item_id"`
+		} `json:"rewards"`
+	}
+	type depotData struct {
+		Items []struct {
+			DefinitionID string `json:"definition_id"`
+			Quantity     int    `json:"quantity"`
+		} `json:"items"`
+	}
+
 	a.enter(token, hero, a.context(token, hero), "home")
 	for used := 1; used <= cost; used++ {
 		a.elapseActionWait(hero)
 		home := a.context(token, hero)
+		view := sceneData[homeData](t, home).View
 		var target map[string]any
-		for _, it := range home.Scene.Data.View.Private.Items {
+		for _, it := range view.Private.Items {
 			if it.DefinitionID == medalItem {
 				target = map[string]any{"instance_id": it.InstanceID, "source": it.Source}
 			}
 		}
 		if target == nil {
-			t.Fatalf("home does not offer the medal item: %+v", home.Scene.Data.View.Private)
+			t.Fatalf("home does not offer the medal item: %+v", view.Private)
 		}
 		a.offered(token, hero, home, "home_item_use", target, http.StatusOK)
 		want := map[string]int{}
@@ -74,12 +93,13 @@ func TestGameplayScenario_MedalPrizeExchange(t *testing.T) {
 	a.elapseActionWait(hero)
 	town := a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK).Context
 	castle := a.enter(token, hero, town, "medal")
+	castleData := sceneData[medalData](t, castle)
 	// medal.cgi:20-21 lists 3 medals for armor No. 32 first.
-	if castle.Scene.Data.SmallMedals != cost || len(castle.Scene.Data.Rewards) == 0 ||
-		castle.Scene.Data.Rewards[0].Cost != cost || castle.Scene.Data.Rewards[0].ItemID != prize {
-		t.Fatalf("castle: %+v", castle.Scene.Data)
+	if castleData.SmallMedals != cost || len(castleData.Rewards) == 0 ||
+		castleData.Rewards[0].Cost != cost || castleData.Rewards[0].ItemID != prize {
+		t.Fatalf("castle: %+v", castleData)
 	}
-	params := map[string]any{"item_id": castle.Scene.Data.Rewards[0].ItemID}
+	params := map[string]any{"item_id": castleData.Rewards[0].ItemID}
 	claimed := a.offered(token, hero, castle, "medal_claim", params, http.StatusOK)
 	var result struct {
 		Cost        int    `json:"cost"`
@@ -95,23 +115,23 @@ func TestGameplayScenario_MedalPrizeExchange(t *testing.T) {
 
 	// The common wait rejects a replay of the observed claim before execution.
 	rejected := a.command(token, hero, "medal_claim", params, http.StatusConflict)
-	if rejected.Error.Code != "ACTION_WAIT" || rejected.Context.Scene.Data.SmallMedals != 0 {
+	if rejected.Error.Code != "ACTION_WAIT" || sceneData[medalData](t, rejected.Context).SmallMedals != 0 {
 		t.Fatalf("claim during action wait: %+v", rejected)
 	}
 	assertAssets("rejected replay", 0, exchanged)
 	a.elapseActionWait(hero)
 	a.restart()
 	for range 2 {
-		if c := a.context(token, hero); c.Scene.LocationID != "medal" || c.Scene.Data.SmallMedals != 0 {
+		if c := a.context(token, hero); c.Scene.LocationID != "medal" || sceneData[medalData](t, c).SmallMedals != 0 {
 			t.Fatalf("observed castle after restart: %+v", c.Scene)
 		}
 		assertAssets("observed after restart", 0, exchanged)
 	}
 
 	town = a.offered(token, hero, a.context(token, hero), "scene_back", nil, http.StatusOK).Context
-	depot := a.enter(token, hero, town, "depot")
-	if len(depot.Scene.Data.Items) != 1 || depot.Scene.Data.Items[0].DefinitionID != prize || depot.Scene.Data.Items[0].Quantity != 1 {
-		t.Fatalf("observed Depot: %+v", depot.Scene.Data.Items)
+	depot := sceneData[depotData](t, a.enter(token, hero, town, "depot"))
+	if len(depot.Items) != 1 || depot.Items[0].DefinitionID != prize || depot.Items[0].Quantity != 1 {
+		t.Fatalf("observed Depot: %+v", depot.Items)
 	}
 	// medal.cgi passes no sender to send_item (system.cgi:818-835): no notice.
 	a.elapseActionWait(hero)

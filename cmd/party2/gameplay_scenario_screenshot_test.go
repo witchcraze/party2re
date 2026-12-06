@@ -56,16 +56,12 @@ func TestGameplayScenario_PlaceScreenshotContestEntryAndPublicFeed(t *testing.T)
 	a.elapseActionWait(heroID)
 
 	// Verify contest scene observation lists the captured photo and active/preparing state.
-	var observedContest struct {
-		Scene struct {
-			Data struct {
-				Photos []contest.Photo `json:"photos"`
-			} `json:"data"`
-		} `json:"scene"`
+	type contestData struct {
+		Photos []contest.Photo `json:"photos"`
 	}
-	a.call(token, http.MethodGet, "/api/v1/characters/"+heroID+"/context", "", http.StatusOK, &observedContest)
-	if len(observedContest.Scene.Data.Photos) != 1 || observedContest.Scene.Data.Photos[0].ID != shotRes.Photo.ID {
-		t.Fatalf("unexpected contest scene photos: %+v", observedContest.Scene.Data.Photos)
+	observedContest := sceneData[contestData](t, a.context(token, heroID))
+	if len(observedContest.Photos) != 1 || observedContest.Photos[0].ID != shotRes.Photo.ID {
+		t.Fatalf("unexpected contest scene photos: %+v", observedContest.Photos)
 	}
 
 	// 4. NG capture (5 matches) stays in personal album but is excluded from the public feed.
@@ -75,9 +71,9 @@ func TestGameplayScenario_PlaceScreenshotContestEntryAndPublicFeed(t *testing.T)
 	if err := json.Unmarshal(ngCmd.Result, &ngRes); err != nil {
 		t.Fatal(err)
 	}
-	a.call(token, http.MethodGet, "/api/v1/characters/"+heroID+"/context", "", http.StatusOK, &observedContest)
-	if len(observedContest.Scene.Data.Photos) != 2 {
-		t.Fatalf("expected NG photo in personal album (2 total), got %d", len(observedContest.Scene.Data.Photos))
+	observedContest = sceneData[contestData](t, a.context(token, heroID))
+	if len(observedContest.Photos) != 2 {
+		t.Fatalf("expected NG photo in personal album (2 total), got %d", len(observedContest.Photos))
 	}
 
 	// 5. Anonymous GET /screenshots exposes only the non-NG capture without character IDs.
@@ -117,8 +113,8 @@ func TestGameplayScenario_PlaceScreenshotContestEntryAndPublicFeed(t *testing.T)
 
 	// 7. Deleting via contest_photo_delete removes from personal album while keeping contest entry and public feed intact.
 	a.offered(token, heroID, a.context(token, heroID), "contest_photo_delete", map[string]any{"photo_id": ngRes.Photo.ID}, http.StatusOK)
-	a.call(token, http.MethodGet, "/api/v1/characters/"+heroID+"/context", "", http.StatusOK, &observedContest)
-	if len(observedContest.Scene.Data.Photos) != 1 {
-		t.Fatalf("expected 1 remaining photo after delete, got %d", len(observedContest.Scene.Data.Photos))
+	observedContest = sceneData[contestData](t, a.context(token, heroID))
+	if len(observedContest.Photos) != 1 {
+		t.Fatalf("expected 1 remaining photo after delete, got %d", len(observedContest.Photos))
 	}
 }
