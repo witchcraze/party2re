@@ -39,6 +39,8 @@ type runStub struct {
 	err          error
 	recovered    int
 	tames        []battle.MonsterTameResult
+	box          *runhost.TreasureBox
+	inspections  []runhost.Inspection
 	blocked      string
 	delivery     *runhost.DeliveryOutcome
 	after        func()
@@ -58,7 +60,7 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 	if s.receipts == nil {
 		s.receipts = map[string]runhost.Receipt{}
 	}
-	r := runhost.Receipt{Command: cmd, Version: cmd.Version + 1, Round: 1, Disposition: "", MonsterTames: s.tames, BlockedByStatus: s.blocked}
+	r := runhost.Receipt{Command: cmd, Version: cmd.Version + 1, Round: 1, Disposition: "", Box: s.box, MonsterTames: s.tames, Inspections: s.inspections, BlockedByStatus: s.blocked}
 	if cmd.Action == "exit" && s.blocked == "" {
 		r.Disposition = "exit"
 		r.Delivery = s.delivery
@@ -486,6 +488,16 @@ func TestRunGatewayChest(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{Action: "chest", Name: "chest", Kind: runhost.OperationRoom, Submittable: true})
 	f.facts[0].Actions = append(f.facts[0].Actions, "run_chest")
+	f.runs.box = &runhost.TreasureBox{
+		ID:           "box-closed",
+		Name:         "金の宝箱A",
+		OpenedBy:     "hero",
+		ItemID:       "item-001",
+		ItemName:     "薬草",
+		DeliveredTo:  "depot",
+		Fixed:        true,
+		AllowanceKey: "宝",
+	}
 	router := f.router()
 	_, observation := navigationGET(t, router)
 	var schema struct {
@@ -502,8 +514,91 @@ func TestRunGatewayChest(t *testing.T) {
 		t.Fatalf("offered boxes: %+v", schema.Properties)
 	}
 	status, got := f.post(router, "run_chest", `{"run_id":"run","version":3,"command_id":"open","box_id":"box-closed"}`)
-	if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0].Action != "chest" || f.runs.commands[0].TargetID != "box-closed" {
+	if r := decodeRunReceipt(t, got); status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0].Action != "chest" || f.runs.commands[0].TargetID != "box-closed" || r.Box == nil || r.Box.DeliveredTo != "depot" {
 		t.Fatalf("chest: %d %s %+v", status, got, f.runs.commands)
+	}
+}
+
+type challengeRunStub struct {
+	ChallengeService
+	runs *runStub
+}
+
+func (s challengeRunStub) Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error) {
+	return s.runs.Enroll(ctx, player, key, a)
+}
+
+func (s challengeRunStub) ReplaySolo(ctx context.Context, player, key string, a runhost.Admission) (*runhost.Receipt, error) {
+	return s.runs.ReplaySolo(ctx, player, key, a)
+}
+
+func (s challengeRunStub) EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error) {
+	return s.runs.EnterParty(ctx, player, actor, partyID)
+}
+
+func (s challengeRunStub) ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error) {
+	return s.runs.ReplayParty(ctx, player, actor, partyID)
+}
+
+func TestRunGatewayStartCommandsAndInspections(t *testing.T) {
+	t.Run("run_operation inspections", func(t *testing.T) {
+		f := newRunGatewayFixture(t)
+		f.runs.inspections = []runhost.Inspection{{
+			ActorID: "hero",
+			EntryID: "job-9-entry-6",
+			Facts: []corebattle.InspectionFact{{
+				Kind:      "stats",
+				TargetID:  "foe",
+				HP:        9,
+				MaxHP:     9,
+				BaseStats: corebattle.BattleBaseStats{Attack: 5, Defense: 3, Agility: 4},
+			}},
+		}}
+		status, got := f.post(f.router(), "run_operation", `{"run_id":"run","version":3,"command_id":"inspect-1","operation":"attack","target_id":"foe"}`)
+		if r := decodeRunReceipt(t, got); status != 200 || len(r.Inspections) != 1 || r.Inspections[0].EntryID != "job-9-entry-6" || r.Inspections[0].Facts[0].BaseStats.Attack != 5 {
+			t.Fatalf("inspections: %d %s", status, got)
+		}
+	})
+
+	t.Run("challenge_start", func(t *testing.T) {
+		f := newRunGatewayFixture(t)
+		f.facts = nil
+		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
+		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(),
+			playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}))
+		h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+			WithPlayerContext(pc), WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: f.runs}), WithQuestStages(questStageStub{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		status, got := f.post(h.Router(), "challenge_start", `{"name":"solo-challenge","stage_id":"0","speed":18,"command_id":"ch1"}`)
+		if r := decodeRunReceipt(t, got); status != 200 || r.RunID != "run" || !slices.Equal(f.runs.enters, []string{"owner/hero/ch1/solo-challenge/0//18"}) {
+			t.Fatalf("challenge_start: %d %s %v", status, got, f.runs.enters)
+		}
+	})
+
+	for _, tc := range []struct {
+		name, kind, action, body, want string
+	}{
+		{"challenge_party_start", "party", "challenge_party_start", `{"party_id":"p1"}`, "owner/hero/p1"},
+		{"pvp_start", "pvp", "pvp_start", `{"room_id":"r1"}`, "owner/hero/r1"},
+		{"gvg_start", "gvg", "gvg_start", `{"room_id":"g1"}`, "owner/hero/g1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunGatewayFixture(t)
+			f.facts = []playercontext.Activity{{Kind: tc.kind, ID: tc.want[len("owner/hero/"):], Role: "leader", Phase: "recruiting", Actions: []string{tc.action}}}
+			pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(),
+				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.facts, nil }))
+			h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+				WithPlayerContext(pc), WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: f.runs}), WithPvPRuns(f.runs), WithGvGRuns(f.runs))
+			if err != nil {
+				t.Fatal(err)
+			}
+			status, got := f.post(h.Router(), tc.action, tc.body)
+			if r := decodeRunReceipt(t, got); status != 200 || r.RunID != "run" || !slices.Equal(f.runs.enters, []string{tc.want}) {
+				t.Fatalf("%s: %d %s %v", tc.action, status, got, f.runs.enters)
+			}
+		})
 	}
 }
 

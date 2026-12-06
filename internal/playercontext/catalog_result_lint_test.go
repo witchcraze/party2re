@@ -13,10 +13,6 @@ import (
 // in the executeCharacterAction 200 description. It may only shrink: new
 // commands ship with a CharacterActionSuccess result condition.
 var resultPending = []string{
-	"adventure_start", "challenge_create", "challenge_party_start", "challenge_start", "gvg_leave", "gvg_start", "party_create",
-	"party_join", "party_kick", "party_leave", "party_start", "pvp_invite", "pvp_kick",
-	"pvp_leave", "pvp_start", "run_chest", "run_exit", "run_operation",
-	"run_recover",
 	"alchemy_recipes", "alchemy_synthesize", "blacksmith_deposit", "blacksmith_name", "blacksmith_seal", "blacksmith_withdraw",
 	"custom_skill_set",
 	"bank_deposit", "bank_withdraw", "depot_deposit", "depot_expand", "depot_sell", "depot_sell_batch",

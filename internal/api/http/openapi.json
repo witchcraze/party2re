@@ -9046,6 +9046,405 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "adventure_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "challenge_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PartyLobby"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "challenge_party_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "challenge_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gvg_leave"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RoomLeaveResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gvg_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "party_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PartyLobby"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "party_join"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PartyLobby"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "party_kick"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/KickResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "party_leave"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RoomLeaveResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "party_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pvp_invite"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pvp_kick"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/KickResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pvp_leave"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RoomLeaveResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pvp_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "run_chest"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "run_exit"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "run_operation"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "run_recover"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunRecoverResult"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -13478,11 +13877,11 @@
       },
       "PartyLobby": {
         "additionalProperties": false,
-        "description": "The created waiting room and its roster, leader first.",
+        "description": "Waiting room and its roster, leader first; password hashes and private battle actor state are never exposed.",
         "properties": {
           "members": {
             "items": {
-              "additionalProperties": true,
+              "additionalProperties": false,
               "properties": {
                 "character_id": {
                   "type": "string"
@@ -13499,22 +13898,44 @@
                 "job_id": {
                   "type": "string"
                 },
+                "joined_at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
                 "level": {
                   "type": "integer"
                 },
                 "max_hp": {
                   "type": "integer"
+                },
+                "party_id": {
+                  "type": "string"
                 }
               },
+              "required": [
+                "party_id",
+                "character_id",
+                "character_name",
+                "job_id",
+                "level",
+                "hp",
+                "max_hp",
+                "is_leader",
+                "joined_at"
+              ],
               "type": "object"
             },
             "type": "array"
           },
           "party": {
-            "additionalProperties": true,
+            "additionalProperties": false,
             "properties": {
               "allow_spectators": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
               },
               "id": {
                 "type": "string"
@@ -13528,10 +13949,16 @@
               "max_members": {
                 "type": "integer"
               },
+              "mode": {
+                "type": "string"
+              },
               "name": {
                 "type": "string"
               },
               "need_join": {
+                "type": "string"
+              },
+              "season": {
                 "type": "string"
               },
               "speed": {
@@ -13542,8 +13969,24 @@
               },
               "status": {
                 "type": "string"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
               }
             },
+            "required": [
+              "id",
+              "leader_character_id",
+              "name",
+              "stage_id",
+              "speed",
+              "max_members",
+              "allow_spectators",
+              "status",
+              "created_at",
+              "updated_at"
+            ],
             "type": "object"
           }
         },
@@ -15429,6 +15872,23 @@
         ],
         "type": "object"
       },
+      "RoomLeaveResult": {
+        "additionalProperties": false,
+        "description": "Gateway room ＠にげる result in CharacterActionSuccess.result. On PvP pre-start departure, message appends the refunded bet notice.",
+        "properties": {
+          "delivery_notice": {
+            "description": "Formatted standing Tavern delivery notice rendered on room departure; omitted when no standing delivery was settled.",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
       "RunActorView": {
         "additionalProperties": false,
         "properties": {
@@ -15527,6 +15987,97 @@
         ],
         "type": "object"
       },
+      "RunInspection": {
+        "additionalProperties": false,
+        "description": "One inspection body's facts in execution order: the requester's operation, then a responding NPC's.",
+        "properties": {
+          "actor_id": {
+            "type": "string"
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/RunInspectionFact"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "actor_id",
+          "entry_id",
+          "facts"
+        ],
+        "type": "object"
+      },
+      "RunInspectionFact": {
+        "additionalProperties": false,
+        "description": "Presentation-neutral observation emitted by an inspection callback.",
+        "properties": {
+          "band": {
+            "type": "integer"
+          },
+          "base_stats": {
+            "additionalProperties": false,
+            "properties": {
+              "Agility": {
+                "type": "integer"
+              },
+              "Attack": {
+                "type": "integer"
+              },
+              "Defense": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "Attack",
+              "Defense",
+              "Agility"
+            ],
+            "type": "object"
+          },
+          "definition_id": {
+            "type": "string"
+          },
+          "empty": {
+            "type": "boolean"
+          },
+          "flavor": {
+            "type": "integer"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "hp": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "max_hp": {
+            "type": "integer"
+          },
+          "max_mp": {
+            "type": "integer"
+          },
+          "mp": {
+            "type": "integer"
+          },
+          "reward_kind": {
+            "type": "integer"
+          },
+          "target_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "base_stats"
+        ],
+        "type": "object"
+      },
       "RunJoinResult": {
         "additionalProperties": false,
         "description": "＠さんか into a sealing room's running battle (quest.cgi add_member, type 6). The actor is now a member and plays with the run commands.",
@@ -15603,7 +16154,7 @@
             "type": "string"
           },
           "box": {
-            "$ref": "#/components/schemas/RunBoxView"
+            "$ref": "#/components/schemas/RunTreasureBox"
           },
           "command_id": {
             "type": "string"
@@ -15617,17 +16168,7 @@
           },
           "inspections": {
             "items": {
-              "additionalProperties": true,
-              "description": "An inspection this command revealed to the actor.",
-              "properties": {
-                "target_id": {
-                  "type": "string"
-                },
-                "target_name": {
-                  "type": "string"
-                }
-              },
-              "type": "object"
+              "$ref": "#/components/schemas/RunInspection"
             },
             "type": "array"
           },
@@ -15727,6 +16268,17 @@
           "inspected"
         ],
         "type": "object"
+      },
+      "RunRecoverResult": {
+        "description": "Committed timeout cleanup receipt (RunReceipt), or null when a fresh run_recover only resumed a previously committed cleanup's pending timeout penalty projection.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RunReceipt"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "RunSceneData": {
         "additionalProperties": false,
@@ -15926,6 +16478,49 @@
         "required": [
           "message",
           "selection"
+        ],
+        "type": "object"
+      },
+      "RunTreasureBox": {
+        "additionalProperties": false,
+        "description": "Opened treasure chest returned by run_chest; combat internals are never exposed.",
+        "properties": {
+          "allowance_key": {
+            "type": "string"
+          },
+          "defeated": {
+            "type": "boolean"
+          },
+          "delivered_to": {
+            "enum": [
+              "inventory",
+              "depot",
+              "lost"
+            ],
+            "type": "string"
+          },
+          "fixed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opened_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },
