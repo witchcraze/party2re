@@ -60,7 +60,8 @@ type AltarWishResult struct {
 
 type WishingWellExchangeResult struct {
 	wishingwell.ExchangeResult
-	Message string `json:"message"`
+	Character characterResponse `json:"character"`
+	Message   string            `json:"message"`
 }
 
 const (
@@ -77,7 +78,11 @@ func altarWishReply(res altar.WishResult) AltarWishResult {
 }
 
 func wishingWellExchangeReply(res wishingwell.ExchangeResult) WishingWellExchangeResult {
-	return WishingWellExchangeResult{res, fmt.Sprintf("SP %d のかわりに %s を %d あたえましょう", res.SPConsumed, res.StatName, res.StatIncrease)}
+	return WishingWellExchangeResult{
+		ExchangeResult: res,
+		Character:      toCharacterResponse(res.Character),
+		Message:        fmt.Sprintf("SP %d のかわりに %s を %d あたえましょう", res.SPConsumed, res.StatName, res.StatIncrease),
+	}
 }
 
 // WithAltar configures the altar scene observation and its commands.

@@ -146,6 +146,7 @@ func TestGodWishCommand(t *testing.T) {
 			if err := json.Unmarshal(raw["result"], &result); err != nil || status != 200 || f.wishID != tc.wish || result.NPCSpeech != tc.speech || result.Wish.ID != tc.wish || result.Refused != tc.refused || bytes.Contains(raw["result"], []byte(`"message"`)) {
 				t.Fatalf("%d %s %v", status, raw, err)
 			}
+			assertGatewayResultCharacter(t, raw["result"], f.grant.Character)
 			assertGatewayContext(t, raw)
 		})
 	}
