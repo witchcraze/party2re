@@ -34,7 +34,6 @@ func TestApprovalRoleWorkerCleanup_StopTimeout(t *testing.T) {
 		})
 		ctx, cancel := context.WithCancel(context.Background())
 		t.Cleanup(cancel)
-		f := &approvalRoleFixture{ctx: ctx, cancel: cancel, db: db, stopTimeout: 250 * time.Millisecond}
 		finished := make(chan struct{})
 		t.Cleanup(func() {
 			select {
@@ -44,7 +43,7 @@ func TestApprovalRoleWorkerCleanup_StopTimeout(t *testing.T) {
 				t.Error("fixture cleanup ran before worker stopped")
 			}
 		})
-		f.startWorker(t, "blocked", func() error {
+		startGuildWorker(t, ctx, cancel, db, 250*time.Millisecond, "blocked", func() error {
 			defer close(finished)
 			_, err := bufio.NewReader(os.Stdin).ReadString('\n')
 			return err
@@ -103,16 +102,15 @@ func TestApprovalRoleWorkerCleanup(t *testing.T) {
 	defer db.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	f := &approvalRoleFixture{ctx: ctx, cancel: cancel, db: db}
 	entered, blocked, finished := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	t.Run("return with worker at barrier", func(t *testing.T) {
-		f.startWorker(t, "cancelled gate", func() error {
+		startGuildWorker(t, ctx, cancel, db, 0, "cancelled gate", func() error {
 			close(entered)
-			err := awaitApprovalRoleSignal(ctx, blocked)
+			err := awaitGuildSignal(ctx, blocked)
 			finished <- err
 			return err
 		})
-		if err := awaitApprovalRoleSignal(ctx, entered); err != nil {
+		if err := awaitGuildSignal(ctx, entered); err != nil {
 			t.Fatalf("worker start: %v", err)
 		}
 		// Cleanup must cancel and join the worker even without calling its join function.
@@ -127,7 +125,7 @@ func TestApprovalRoleWorkerCleanup(t *testing.T) {
 	}
 	closed := make(chan struct{})
 	close(closed)
-	if err := awaitApprovalRoleSignal(context.Background(), closed); err != nil {
+	if err := awaitGuildSignal(context.Background(), closed); err != nil {
 		t.Fatalf("released barrier = %v", err)
 	}
 }
@@ -143,7 +141,7 @@ func TestGuildApprovalRole_Cancellation(t *testing.T) {
 				}
 				locked, resume, started := make(chan struct{}), make(chan struct{}), make(chan struct{})
 				var once, startedOnce sync.Once
-				holder := f.newService(t, &approvalRoleGateRepo{GuildRepository: f.repo, t: t, afterLocked: func(ctx context.Context) {
+				holder := f.newService(t, &guildGateRepo{GuildRepository: f.repo, t: t, afterLocked: func(ctx context.Context) {
 					once.Do(func() {
 						close(locked)
 						select {
@@ -152,7 +150,7 @@ func TestGuildApprovalRole_Cancellation(t *testing.T) {
 						}
 					})
 				}})
-				contender := f.newService(t, &approvalRoleGateRepo{GuildRepository: f.repo, t: t, beforeLocked: func(context.Context) {
+				contender := f.newService(t, &guildGateRepo{GuildRepository: f.repo, t: t, beforeLock: func(context.Context) {
 					startedOnce.Do(func() { close(started) })
 				}})
 				leave := func(s *guild.Service) error {
@@ -165,13 +163,13 @@ func TestGuildApprovalRole_Cancellation(t *testing.T) {
 				if first == "mutation" {
 					firstOp, secondOp = mutation, leave
 				}
-				joins := []func() error{f.startWorker(t, "holder", func() error { return firstOp(holder) })}
-				if err := awaitApprovalRoleSignal(f.ctx, locked); err != nil {
+				joins := []func() error{startGuildWorker(t, f.ctx, f.cancel, f.db, 0, "holder", func() error { return firstOp(holder) })}
+				if err := awaitGuildSignal(f.ctx, locked); err != nil {
 					t.Fatalf("holder gate: %v", err)
 				}
 				if stage == "contender started" {
-					joins = append(joins, f.startWorker(t, "contender", func() error { return secondOp(contender) }))
-					if err := awaitApprovalRoleSignal(f.ctx, started); err != nil {
+					joins = append(joins, startGuildWorker(t, f.ctx, f.cancel, f.db, 0, "contender", func() error { return secondOp(contender) }))
+					if err := awaitGuildSignal(f.ctx, started); err != nil {
 						t.Fatalf("contender gate: %v", err)
 					}
 				}

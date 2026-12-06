@@ -26,7 +26,6 @@ type approvalRoleFixture struct {
 	service                 *guild.Service
 	g                       guild.Guild
 	leader, active, pending corecharacter.Character
-	stopTimeout             time.Duration
 }
 
 type approvalRoleLetterAdapter struct{ service *home.Service }
@@ -183,102 +182,6 @@ func (f *approvalRoleFixture) recipientLetters(t *testing.T, charID string) []st
 	return contents
 }
 
-type approvalRoleGateRepo struct {
-	*database.GuildRepository
-	t                       *testing.T
-	beforeLocked, afterRead func(context.Context)
-	// afterLocked skips Leave's unlocked roster discovery and fires once the guild row is locked.
-	afterLocked func(context.Context)
-}
-
-func (r *approvalRoleGateRepo) GetGuild(ctx context.Context, guildID string) (guild.Guild, []guild.Member, error) {
-	start := time.Now()
-	g, members, err := r.GuildRepository.GetGuild(ctx, guildID)
-	r.t.Logf("GetGuild SQL: %s, err=%v", time.Since(start), err)
-	if err == nil && r.afterRead != nil {
-		start = time.Now()
-		r.afterRead(ctx)
-		r.t.Logf("GetGuild barrier: %s", time.Since(start))
-	}
-	return g, members, err
-}
-
-func (r *approvalRoleGateRepo) LockCharacterForUpdate(ctx context.Context, characterID string) error {
-	if r.beforeLocked != nil {
-		r.beforeLocked(ctx)
-	}
-	start := time.Now()
-	err := r.GuildRepository.LockCharacterForUpdate(ctx, characterID)
-	r.t.Logf("LockCharacterForUpdate SQL: %s, err=%v", time.Since(start), err)
-	return err
-}
-
-func (r *approvalRoleGateRepo) GetGuildForUpdate(ctx context.Context, guildID string) (guild.Guild, []guild.Member, error) {
-	if r.beforeLocked != nil {
-		r.beforeLocked(ctx)
-	}
-	start := time.Now()
-	g, members, err := r.GuildRepository.GetGuildForUpdate(ctx, guildID)
-	r.t.Logf("GetGuildForUpdate SQL: %s, err=%v", time.Since(start), err)
-	if err == nil && r.afterRead != nil {
-		start = time.Now()
-		r.afterRead(ctx)
-		r.t.Logf("GetGuildForUpdate barrier: %s", time.Since(start))
-	}
-	if err == nil && r.afterLocked != nil {
-		r.afterLocked(ctx)
-	}
-	return g, members, err
-}
-
-func awaitApprovalRoleSignal(ctx context.Context, ch <-chan struct{}) error {
-	select {
-	case <-ch:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (f *approvalRoleFixture) startWorker(t *testing.T, name string, fn func() error) func() error {
-	t.Helper()
-	result, stopped := make(chan error, 1), make(chan struct{})
-	go func() {
-		defer close(stopped)
-		start := time.Now()
-		err := fn()
-		t.Logf("%s worker (including gates): %s, err=%v; pool: %+v", name, time.Since(start), err, f.db.Stats())
-		result <- err
-	}()
-	stopTimeout := f.stopTimeout
-	if stopTimeout <= 0 {
-		stopTimeout = 5 * time.Second
-	}
-	join := func() {
-		t.Helper()
-		select {
-		case <-stopped:
-			return
-		case <-f.ctx.Done():
-		}
-		select {
-		case <-stopped:
-		case <-time.After(stopTimeout):
-			t.Error(name + " worker did not stop after cancellation")
-			// Keep fixture cleanup behind worker termination, even after the diagnostic.
-			<-stopped
-		}
-	}
-	t.Cleanup(func() {
-		f.cancel() // Releases every context-aware barrier before fixture cleanup.
-		join()
-	})
-	return func() error {
-		join()
-		return <-result
-	}
-}
-
 func TestGuildApprovalRole_LeaderLeaveFirst(t *testing.T) {
 	for _, mode := range []string{"assignActive", "approvePending"} {
 		t.Run(mode, func(t *testing.T) {
@@ -286,11 +189,10 @@ func TestGuildApprovalRole_LeaderLeaveFirst(t *testing.T) {
 			ctx := f.ctx
 
 			locked, resume, opStarted := make(chan struct{}), make(chan struct{}), make(chan struct{})
-			committed := make(chan struct{})
 			var started sync.Once
 
 			var leaveLockedOnce sync.Once
-			leaveRepo := &approvalRoleGateRepo{GuildRepository: f.repo, t: t, afterLocked: func(context.Context) {
+			leaveRepo := &guildGateRepo{GuildRepository: f.repo, t: t, afterLocked: func(context.Context) {
 				leaveLockedOnce.Do(func() {
 					close(locked)
 					select {
@@ -301,31 +203,20 @@ func TestGuildApprovalRole_LeaderLeaveFirst(t *testing.T) {
 			}}
 			leave := f.newService(t, leaveRepo)
 
-			opRepo := &approvalRoleGateRepo{GuildRepository: f.repo, t: t,
-				beforeLocked: func(context.Context) { started.Do(func() { close(opStarted) }) },
-				afterRead: func(c context.Context) {
-					if database.TxFromContext(c) == nil {
-						started.Do(func() { close(opStarted) })
-						select {
-						case <-committed:
-						case <-ctx.Done():
-						}
-					}
-				},
+			opRepo := &guildGateRepo{GuildRepository: f.repo, t: t,
+				beforeLock: func(context.Context) { started.Do(func() { close(opStarted) }) },
 			}
 			opService := f.newService(t, opRepo)
 
-			leaveDone := f.startWorker(t, "leave", func() error {
-				err := leave.Leave(ctx, f.g.ID, f.leader.ID)
-				close(committed)
-				return err
+			leaveDone := startGuildWorker(t, ctx, f.cancel, f.db, 0, "leave", func() error {
+				return leave.Leave(ctx, f.g.ID, f.leader.ID)
 			})
-			if err := awaitApprovalRoleSignal(ctx, locked); err != nil {
+			if err := awaitGuildSignal(ctx, locked); err != nil {
 				t.Fatalf("leave lock gate: %v", err)
 			}
 
-			opDone := f.startWorker(t, "mutation", func() error { return f.executeOp(ctx, opService, mode, "AuditChanged") })
-			if err := awaitApprovalRoleSignal(ctx, opStarted); err != nil {
+			opDone := startGuildWorker(t, ctx, f.cancel, f.db, 0, "mutation", func() error { return f.executeOp(ctx, opService, mode, "AuditChanged") })
+			if err := awaitGuildSignal(ctx, opStarted); err != nil {
 				t.Fatalf("mutation start gate: %v", err)
 			}
 			close(resume)
@@ -375,7 +266,7 @@ func TestGuildApprovalRole_MutationFirst(t *testing.T) {
 
 			var lockOnce, leaveStartedOnce sync.Once
 			locked, resume, leaveStarted := make(chan struct{}), make(chan struct{}), make(chan struct{})
-			opRepo := &approvalRoleGateRepo{GuildRepository: f.repo, t: t, afterRead: func(c context.Context) {
+			opRepo := &guildGateRepo{GuildRepository: f.repo, t: t, afterLocked: func(c context.Context) {
 				lockOnce.Do(func() {
 					close(locked)
 					select {
@@ -386,18 +277,18 @@ func TestGuildApprovalRole_MutationFirst(t *testing.T) {
 			}}
 			opService := f.newService(t, opRepo)
 
-			leaveRepo := &approvalRoleGateRepo{GuildRepository: f.repo, t: t, beforeLocked: func(context.Context) {
+			leaveRepo := &guildGateRepo{GuildRepository: f.repo, t: t, beforeLock: func(context.Context) {
 				leaveStartedOnce.Do(func() { close(leaveStarted) })
 			}}
 			leave := f.newService(t, leaveRepo)
 
-			opDone := f.startWorker(t, "mutation", func() error { return f.executeOp(ctx, opService, mode, "MutTitle") })
-			if err := awaitApprovalRoleSignal(ctx, locked); err != nil {
+			opDone := startGuildWorker(t, ctx, f.cancel, f.db, 0, "mutation", func() error { return f.executeOp(ctx, opService, mode, "MutTitle") })
+			if err := awaitGuildSignal(ctx, locked); err != nil {
 				t.Fatalf("mutation lock gate: %v", err)
 			}
 
-			leaveDone := f.startWorker(t, "leave", func() error { return leave.Leave(ctx, f.g.ID, f.leader.ID) })
-			if err := awaitApprovalRoleSignal(ctx, leaveStarted); err != nil {
+			leaveDone := startGuildWorker(t, ctx, f.cancel, f.db, 0, "leave", func() error { return leave.Leave(ctx, f.g.ID, f.leader.ID) })
+			if err := awaitGuildSignal(ctx, leaveStarted); err != nil {
 				t.Fatalf("leave start gate: %v", err)
 			}
 			close(resume)

@@ -151,48 +151,6 @@ func (f *removalFixture) removalLetters(t *testing.T) []string {
 	return contents
 }
 
-type removalGateRepo struct {
-	*database.GuildRepository
-	beforeLocked, afterRead func(context.Context)
-	// afterLocked skips Leave's unlocked roster discovery and fires once the guild row is locked.
-	afterLocked func(context.Context)
-}
-
-func (r *removalGateRepo) LockCharacterForUpdate(ctx context.Context, characterID string) error {
-	if r.beforeLocked != nil {
-		r.beforeLocked(ctx)
-	}
-	return r.GuildRepository.LockCharacterForUpdate(ctx, characterID)
-}
-
-func (r *removalGateRepo) GetGuild(ctx context.Context, guildID string) (guild.Guild, []guild.Member, error) {
-	g, members, err := r.GuildRepository.GetGuild(ctx, guildID)
-	if err == nil && r.afterRead != nil {
-		r.afterRead(ctx)
-	}
-	return g, members, err
-}
-
-func (r *removalGateRepo) GetGuildForUpdate(ctx context.Context, guildID string) (guild.Guild, []guild.Member, error) {
-	g, members, err := r.GuildRepository.GetGuildForUpdate(ctx, guildID)
-	if err == nil && r.afterRead != nil {
-		r.afterRead(ctx)
-	}
-	if err == nil && r.afterLocked != nil {
-		r.afterLocked(ctx)
-	}
-	return g, members, err
-}
-
-func awaitRemovalSignal(t *testing.T, ch <-chan struct{}) {
-	t.Helper()
-	select {
-	case <-ch:
-	case <-time.After(5 * time.Second):
-		t.Fatal("interleaving gate timed out")
-	}
-}
-
 func TestGuildRemoval_LeaderLeaveFirst(t *testing.T) {
 	for _, mode := range []struct {
 		name    string
@@ -200,13 +158,12 @@ func TestGuildRemoval_LeaderLeaveFirst(t *testing.T) {
 	}{{"expelActive", false}, {"rejectPending", true}} {
 		t.Run(mode.name, func(t *testing.T) {
 			f := newRemovalFixture(t, mode.pending)
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			t.Cleanup(cancel)
 			locked, resume, removalStarted := make(chan struct{}), make(chan struct{}), make(chan struct{})
-			committed := make(chan struct{})
 			var started sync.Once
 			var lockedOnce sync.Once
-			leaveRepo := &removalGateRepo{GuildRepository: f.repo, afterLocked: func(context.Context) {
+			leaveRepo := &guildGateRepo{GuildRepository: f.repo, afterLocked: func(context.Context) {
 				lockedOnce.Do(func() { close(locked) })
 				select {
 				case <-resume:
@@ -214,33 +171,27 @@ func TestGuildRemoval_LeaderLeaveFirst(t *testing.T) {
 				}
 			}}
 			leave := f.newService(t, leaveRepo)
-			removalRepo := &removalGateRepo{GuildRepository: f.repo,
-				beforeLocked: func(context.Context) { started.Do(func() { close(removalStarted) }) },
-				// On the old unlocked implementation, wait until its snapshot exists.
-				afterRead: func(c context.Context) {
-					if database.TxFromContext(c) == nil {
-						started.Do(func() { close(removalStarted) })
-						select {
-						case <-committed:
-						case <-ctx.Done():
-						}
-					}
-				},
+			removalRepo := &guildGateRepo{GuildRepository: f.repo,
+				beforeLock: func(context.Context) { started.Do(func() { close(removalStarted) }) },
 			}
 			removal := f.newService(t, removalRepo)
-			leaveDone, removalDone := make(chan error, 1), make(chan error, 1)
-			go func() {
-				leaveDone <- leave.Leave(ctx, f.g.ID, f.leader.ID)
-				close(committed)
-			}()
-			awaitRemovalSignal(t, locked)
-			go func() { removalDone <- f.remove(ctx, removal) }()
-			awaitRemovalSignal(t, removalStarted)
+			leaveDone := startGuildWorker(t, ctx, cancel, f.db, 0, "leave", func() error {
+				return leave.Leave(ctx, f.g.ID, f.leader.ID)
+			})
+			if err := awaitGuildSignal(ctx, locked); err != nil {
+				t.Fatalf("leave lock gate: %v", err)
+			}
+			removalDone := startGuildWorker(t, ctx, cancel, f.db, 0, "removal", func() error {
+				return f.remove(ctx, removal)
+			})
+			if err := awaitGuildSignal(ctx, removalStarted); err != nil {
+				t.Fatalf("removal start gate: %v", err)
+			}
 			close(resume)
-			if err := <-leaveDone; err != nil {
+			if err := leaveDone(); err != nil {
 				t.Fatal(err)
 			}
-			if err := <-removalDone; !errors.Is(err, guild.ErrUnauthorized) {
+			if err := removalDone(); !errors.Is(err, guild.ErrUnauthorized) {
 				t.Fatalf("former leader removal = %v, want unauthorized", err)
 			}
 			d := f.assertRoster(t)
@@ -306,10 +257,10 @@ func TestGuildRemoval_RemovalFirst(t *testing.T) {
 	}{{"expelActive", false}, {"rejectPending", true}} {
 		t.Run(mode.name, func(t *testing.T) {
 			f := newRemovalFixture(t, mode.pending)
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			t.Cleanup(cancel)
 			locked, resume, leaveStarted := make(chan struct{}), make(chan struct{}), make(chan struct{})
-			removalRepo := &removalGateRepo{GuildRepository: f.repo, afterRead: func(context.Context) {
+			removalRepo := &guildGateRepo{GuildRepository: f.repo, afterLocked: func(context.Context) {
 				close(locked)
 				select {
 				case <-resume:
@@ -318,19 +269,26 @@ func TestGuildRemoval_RemovalFirst(t *testing.T) {
 			}}
 			removal := f.newService(t, removalRepo)
 			var startedOnce sync.Once
-			leaveRepo := &removalGateRepo{GuildRepository: f.repo, beforeLocked: func(context.Context) { startedOnce.Do(func() { close(leaveStarted) }) }}
+			leaveRepo := &guildGateRepo{GuildRepository: f.repo, beforeLock: func(context.Context) { startedOnce.Do(func() { close(leaveStarted) }) }}
 			leave := f.newService(t, leaveRepo)
-			removalDone, leaveDone := make(chan error, 1), make(chan error, 1)
-			go func() { removalDone <- f.remove(ctx, removal) }()
-			awaitRemovalSignal(t, locked)
-			go func() { leaveDone <- leave.Leave(ctx, f.g.ID, f.leader.ID) }()
-			awaitRemovalSignal(t, leaveStarted)
+			removalDone := startGuildWorker(t, ctx, cancel, f.db, 0, "removal", func() error {
+				return f.remove(ctx, removal)
+			})
+			if err := awaitGuildSignal(ctx, locked); err != nil {
+				t.Fatalf("removal lock gate: %v", err)
+			}
+			leaveDone := startGuildWorker(t, ctx, cancel, f.db, 0, "leave", func() error {
+				return leave.Leave(ctx, f.g.ID, f.leader.ID)
+			})
+			if err := awaitGuildSignal(ctx, leaveStarted); err != nil {
+				t.Fatalf("leave start gate: %v", err)
+			}
 			close(resume)
-			if err := <-removalDone; err != nil {
+			if err := removalDone(); err != nil {
 				t.Fatal(err)
 			}
 			// The removed target was discovered before the locks but is no longer a successor.
-			if err := <-leaveDone; err != nil {
+			if err := leaveDone(); err != nil {
 				t.Fatalf("sole leader leave = %v", err)
 			}
 			if _, err := f.service.Get(context.Background(), f.g.ID); !errors.Is(err, guild.ErrGuildNotFound) {

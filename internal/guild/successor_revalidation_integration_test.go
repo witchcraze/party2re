@@ -14,39 +14,6 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
-// gateGuildRepository runs interleaved operations at deterministic points of a
-// departure: after unlocked discovery but before any lock, or before disbandment.
-type gateGuildRepository struct {
-	*database.GuildRepository
-	getGuildForUpdateHook func(ctx context.Context, guildID string, callCount int)
-	beforeLockHook        func()
-	beforeDisbandHook     func(ctx context.Context, guildID string)
-	callCount             atomic.Int64
-	lockCount             atomic.Int64
-}
-
-func (r *gateGuildRepository) LockCharacterForUpdate(ctx context.Context, characterID string) error {
-	if r.lockCount.Add(1) == 1 && r.beforeLockHook != nil {
-		r.beforeLockHook()
-	}
-	return r.GuildRepository.LockCharacterForUpdate(ctx, characterID)
-}
-
-func (r *gateGuildRepository) GetGuildForUpdate(ctx context.Context, guildID string) (guild.Guild, []guild.Member, error) {
-	c := int(r.callCount.Add(1))
-	if r.getGuildForUpdateHook != nil {
-		r.getGuildForUpdateHook(ctx, guildID, c)
-	}
-	return r.GuildRepository.GetGuildForUpdate(ctx, guildID)
-}
-
-func (r *gateGuildRepository) DisbandGuild(ctx context.Context, guildID string) error {
-	if r.beforeDisbandHook != nil {
-		r.beforeDisbandHook(ctx, guildID)
-	}
-	return r.GuildRepository.DisbandGuild(ctx, guildID)
-}
-
 func TestGuildSuccession_RevalidateSuccessor_ApprovedDuringDeparture(t *testing.T) {
 	// Reproduction & Acceptance Criteria #1:
 	// Guild A leader L, Guild B leader LB, character C.
@@ -87,8 +54,8 @@ func TestGuildSuccession_RevalidateSuccessor_ApprovedDuringDeparture(t *testing.
 	}
 
 	hookExecuted := false
-	gateRepo := &gateGuildRepository{GuildRepository: f.repo}
-	gateRepo.beforeLockHook = func() {
+	gateRepo := &guildGateRepo{GuildRepository: f.repo}
+	gateRepo.beforeLock = func(context.Context) {
 		if !hookExecuted {
 			hookExecuted = true
 			// Interleaved operation: C leaves B, L approves C in A as formal member
@@ -172,8 +139,8 @@ func TestGuildSuccession_RevalidateSuccessor_LeftOtherGuildDuringDeparture(t *te
 	}
 
 	hookExecuted := false
-	gateRepo := &gateGuildRepository{GuildRepository: f.repo}
-	gateRepo.beforeLockHook = func() {
+	gateRepo := &guildGateRepo{GuildRepository: f.repo}
+	gateRepo.beforeLock = func(context.Context) {
 		if !hookExecuted {
 			hookExecuted = true
 			// Interleaved operation: C leaves B only (C is still pending in A, now 0 active affiliations)
@@ -297,7 +264,7 @@ func TestGuildSuccession_RevalidateSuccessor_SoleLeaderDisbands(t *testing.T) {
 }
 
 type errorInjectGateRepo struct {
-	*gateGuildRepository
+	*guildGateRepo
 	failGetGuildByCharacter atomic.Bool
 }
 
@@ -305,7 +272,7 @@ func (r *errorInjectGateRepo) GetGuildByCharacter(ctx context.Context, character
 	if r.failGetGuildByCharacter.Load() {
 		return guild.Guild{}, guild.Member{}, sql.ErrConnDone
 	}
-	return r.gateGuildRepository.GetGuildByCharacter(ctx, characterID)
+	return r.guildGateRepo.GetGuildByCharacter(ctx, characterID)
 }
 
 func TestGuildSuccession_RevalidateSuccessor_DBErrorPropagation(t *testing.T) {
@@ -337,9 +304,9 @@ func TestGuildSuccession_RevalidateSuccessor_DBErrorPropagation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gateRepo := &gateGuildRepository{GuildRepository: f.repo}
-	errRepo := &errorInjectGateRepo{gateGuildRepository: gateRepo}
-	gateRepo.getGuildForUpdateHook = func(hookCtx context.Context, guildID string, callCount int) {
+	gateRepo := &guildGateRepo{GuildRepository: f.repo}
+	errRepo := &errorInjectGateRepo{guildGateRepo: gateRepo}
+	gateRepo.beforeGuildLock = func(hookCtx context.Context, guildID string, callCount int) {
 		if guildID == gA.ID && callCount == 2 {
 			// Enable DB failure once members and guild are locked, before the candidate check
 			errRepo.failGetGuildByCharacter.Store(true)
@@ -392,8 +359,8 @@ func TestGuildSuccession_RevalidateSuccessor_RemoveFromGuilds(t *testing.T) {
 	}
 
 	hookExecuted := false
-	gateRepo := &gateGuildRepository{GuildRepository: f.repo}
-	gateRepo.beforeLockHook = func() {
+	gateRepo := &guildGateRepo{GuildRepository: f.repo}
+	gateRepo.beforeLock = func(context.Context) {
 		if !hookExecuted {
 			hookExecuted = true
 			if err := f.service.Leave(ctx, gB.ID, candidate.ID); err != nil {
@@ -566,8 +533,8 @@ func TestGuildSuccession_RevalidateSuccessor_CandidateLeavesOtherGuildPostRevali
 
 	disbandHookFired := false
 	leaveB := make(chan error, 1)
-	gateRepo := &gateGuildRepository{GuildRepository: f.repo}
-	gateRepo.beforeDisbandHook = func(hookCtx context.Context, guildID string) {
+	gateRepo := &guildGateRepo{GuildRepository: f.repo}
+	gateRepo.beforeDisband = func(hookCtx context.Context, guildID string) {
 		if guildID == gA.ID {
 			disbandHookFired = true
 			// C leaves Guild B on an independent transaction. Departure holds C's lock,
