@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/witchcraze/party2re/internal/contest"
@@ -221,7 +220,7 @@ func entryTitleMessage(title string) string {
 		return "題名に不正な文字( ＠ )が含まれています"
 	case strings.ContainsAny(title, validation.TitleChars):
 		return "題名に不正な文字( ,;\"'&<>@ )が含まれています"
-	case strings.ContainsFunc(title, unicode.IsSpace):
+	case validation.ContainsWhitespace(title):
 		return "題名に不正な空白が含まれています"
 	default:
 		return "題名に不正な文字が含まれています"

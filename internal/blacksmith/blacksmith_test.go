@@ -227,6 +227,15 @@ func TestValidateCustomName(t *testing.T) {
 		{"vertical tab", "剣\v", blacksmith.ErrNameWhitespace},
 		{"full-width space", "聖なる　剣", blacksmith.ErrNameWhitespace},
 		{"tab character", "Sword\tX", blacksmith.ErrNameWhitespace},
+		{"nbsp", "Sword\u00A0X", blacksmith.ErrNameWhitespace},
+		{"em space", "Sword\u2003X", blacksmith.ErrNameWhitespace},
+		{"cr lf stripped to valid", "炎\r\nの剣", nil},
+		{"decode_pt mark stripped to valid", "Ka\u0301剣", nil},
+		{"only cr lf empty", "\r\n", blacksmith.ErrEmptyName},
+		{"control char", "Sword\x00", blacksmith.ErrNameForbiddenChar},
+		{"zero-width char", "Sword\u200B", blacksmith.ErrNameForbiddenChar},
+		{"bidi override", "Sword\u202E", blacksmith.ErrNameForbiddenChar},
+		{"zalgo marks", "Sw\u20D0\u20D1\u20D2ord", blacksmith.ErrNameForbiddenChar},
 		{"comma forbidden", "Sword,One", blacksmith.ErrNameForbiddenChar},
 		{"semicolon forbidden", "Sword;One", blacksmith.ErrNameForbiddenChar},
 		{"quote forbidden", "Sword\"One", blacksmith.ErrNameForbiddenChar},
@@ -460,6 +469,27 @@ func TestNameEquipment(t *testing.T) {
 	c3, _ := charRepo.FindByID(ctx, char.ID)
 	if c3.WeaponCustomName != "聖剣エクスカリバー" {
 		t.Errorf("weapon name changed by empty input: %q", c3.WeaponCustomName)
+	}
+
+	// 7. Direct Go caller strips CR/LF and decode_pt marks and rejects unsafe characters
+	if err := svc.NameEquipment(ctx, char.ID, "weapon", "聖\r\nKa\u0301剣"); err != nil {
+		t.Fatalf("NameEquipment stripped failed: %v", err)
+	}
+	c4, _ := charRepo.FindByID(ctx, char.ID)
+	if c4.WeaponCustomName != "聖Ka剣" {
+		t.Errorf("weapon name = %q, want 聖Ka剣", c4.WeaponCustomName)
+	}
+	if err := svc.NameEquipment(ctx, char.ID, "armor", "竜\r\nKa\u0301鎧"); err != nil {
+		t.Fatalf("NameEquipment armor stripped failed: %v", err)
+	}
+	c5, _ := charRepo.FindByID(ctx, char.ID)
+	if c5.ArmorCustomName != "竜Ka鎧" {
+		t.Errorf("armor name = %q, want 竜Ka鎧", c5.ArmorCustomName)
+	}
+	for _, bad := range []string{"聖\u00A0剣", "聖\u2003剣", "聖\x00剣", "聖\u200B剣", "聖\u202E剣", "聖\u20D0\u20D1\u20D2剣"} {
+		if err := svc.NameEquipment(ctx, char.ID, "weapon", bad); err == nil {
+			t.Errorf("NameEquipment(%q) succeeded, want error", bad)
+		}
 	}
 }
 

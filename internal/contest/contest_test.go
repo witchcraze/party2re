@@ -12,6 +12,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // Mock repositories
@@ -1422,11 +1423,16 @@ func TestEnterContestMatchesLegacyEntryChecks(t *testing.T) {
 		}
 		return svc, repo, photo
 	}
-	for _, title := range []string{"春 の 光", "春　光", "春\u00a0光", " 春光", "春光 ", "　春光"} {
+	for _, title := range []string{"春 の 光", "春　光", "春\u00a0光", "春\u2003光", " 春光", "春光 ", "　春光", "春\x00光", "春\u200B光", "春\u202E光", "春\u20D0\u20D1\u20D2光"} {
 		svc, repo, photo := setup(t)
 		if _, err := svc.EnterContest(ctx, "char-1", photo.ID, title); !errors.Is(err, contest.ErrInvalidTitle) || len(repo.entries) != 0 {
 			t.Errorf("title %q: %v, entries %d", title, err, len(repo.entries))
 		}
+	}
+
+	svcStrip, _, photoStrip := setup(t)
+	if entry, err := svcStrip.EnterContest(ctx, "char-1", photoStrip.ID, "Ka\u0301\r\n春光"); err != nil || entry.Title != "Ka春光" {
+		t.Fatalf("EnterContest stripped = %+v, err=%v; want Title=Ka春光", entry, err)
 	}
 
 	svc, _, photo := setup(t)
@@ -1449,5 +1455,77 @@ func TestEnterContestMatchesLegacyEntryChecks(t *testing.T) {
 		if _, err := svc.EnterContest(ctx, "char-1", photo.ID, "春光"); !errors.Is(err, storage) || len(repo.entries) != 0 {
 			t.Errorf("%s: %v, entries %d", name, err, len(repo.entries))
 		}
+	}
+}
+
+func TestValidateTitleAndComment(t *testing.T) {
+	for _, bad := range []string{
+		"", "\r\n", "春 光", "春　光", "春\u00A0光", "春\u2003光",
+		" 春光", "春光 ", "\u00A0春光", "春光\u2003",
+		"春\x00光", "春\u200B光", "春\u202E光", "春\u20D0\u20D1\u20D2光",
+	} {
+		if err := contest.ValidateTitle(bad); !errors.Is(err, contest.ErrInvalidTitle) {
+			t.Errorf("ValidateTitle(%q) = %v, want ErrInvalidTitle", bad, err)
+		}
+	}
+	for _, ok := range []string{"春\r\n光", "Ka\u0301光"} {
+		if err := contest.ValidateTitle(ok); err != nil {
+			t.Errorf("ValidateTitle(%q) = %v, want nil", ok, err)
+		}
+	}
+
+	if err := contest.ValidateComment("すてき\r\nKa\u0301"); err != nil {
+		t.Errorf("ValidateComment stripped = %v, want nil", err)
+	}
+	for bad, wantErr := range map[string]error{
+		"bad\x00":             validation.ErrControlCharacter,
+		"\t良い写真":              validation.ErrControlCharacter,
+		"良い写真\t":              validation.ErrControlCharacter,
+		"\v良い写真":              validation.ErrControlCharacter,
+		"\f良い写真":              validation.ErrControlCharacter,
+		"\u0085良い写真":          validation.ErrControlCharacter,
+		"bad\u200B":           validation.ErrZeroWidth,
+		"bad\u202E":           validation.ErrBidiOverride,
+		"Z\u20D0\u20D1\u20D2": validation.ErrZalgo,
+	} {
+		if err := contest.ValidateComment(bad); !errors.Is(err, wantErr) {
+			t.Errorf("ValidateComment(%q) = %v, want %v", bad, err, wantErr)
+		}
+	}
+
+	ctx := context.Background()
+	charRepo := newMockCharRepo()
+	_ = charRepo.Update(ctx, corecharacter.Character{ID: "author", Name: "Author"})
+	_ = charRepo.Update(ctx, corecharacter.Character{ID: "voter", Name: "Voter"})
+	repo := newMockContestRepo()
+	svc, err := contest.NewService(charRepo, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo, err := svc.CaptureScreenshot(ctx, "author", contest.ScreenshotCapture{Title: "Town"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := svc.EnterContest(ctx, "author", photo.ID, "春光")
+	if err != nil {
+		t.Fatal(err)
+	}
+	round, _ := repo.GetRoundByNumber(ctx, 1)
+	round.Status = contest.StatusActive
+	_ = repo.SaveRound(ctx, round)
+
+	for _, bad := range []string{"bad\x00", "\t良い写真", "良い写真\t", "\v良い写真", "\f良い写真", "\u0085良い写真", "bad\u200B", "bad\u202E", "Z\u20D0\u20D1\u20D2"} {
+		if _, err := svc.Vote(ctx, "voter", entry.ID, bad); !errors.Is(err, validation.ErrControlCharacter) && bad != "bad\u200B" && bad != "bad\u202E" && bad != "Z\u20D0\u20D1\u20D2" {
+			t.Errorf("Vote(%q) = %v, want ErrControlCharacter", bad, err)
+		} else if err == nil {
+			t.Errorf("Vote(%q) succeeded, want error", bad)
+		}
+	}
+	vote, err := svc.Vote(ctx, "voter", entry.ID, "  いい\r\nKa\u0301写真  ")
+	if err != nil {
+		t.Fatalf("Vote stripped failed: %v", err)
+	}
+	if vote.Comment != "いいKa写真" {
+		t.Errorf("vote.Comment = %q, want いいKa写真", vote.Comment)
 	}
 }

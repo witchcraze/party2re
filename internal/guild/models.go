@@ -101,18 +101,19 @@ func ValidateGuildName(name string) (string, error) {
 }
 
 // ValidateRoleTitle validates custom role titles according to legacy specifications (guild.cgi:ataeru)
-// and shared validation security standards (Unicode NFC, no control chars, zero-width, bidi, or zalgo):
+// and shared validation security standards (decode_pt stripping, Unicode NFC, no control chars, zero-width, bidi, or zalgo):
 // - Must not be empty
-// - Must not contain whitespace (half-width or full-width)
+// - Must not contain Unicode whitespace (validation.ContainsWhitespace)
 // - Must not contain invalid characters: , ; " ' & < > @ ＠
 // - Must not be reserved titles: "参加申請中" or "ギルマス"
 // - Visual width must be <= 12 (6 full-width / 12 half-width characters)
 // Returns the NFC-normalized title string and nil on success.
 func ValidateRoleTitle(title string) (string, error) {
+	title = validation.StripLegacyText(title)
 	if title == "" {
 		return "", ErrInvalidRoleTitle
 	}
-	if strings.ContainsAny(title, " \t\r\n\u3000") {
+	if validation.ContainsWhitespace(title) {
 		return "", ErrInvalidRoleTitle
 	}
 	normalized, err := validation.ValidateSingleLine(title, MaxRoleTitleWidth)

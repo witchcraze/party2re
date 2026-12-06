@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -21,6 +20,8 @@ func (s *Service) SetCustomSkill(ctx context.Context, characterID, name, comment
 	if strings.TrimSpace(characterID) == "" {
 		return nil, ErrCharacterNotFound
 	}
+	name = validation.StripLegacyText(name)
+	comment = validation.StripLegacyText(comment)
 	if err := validateText(name, true); err != nil {
 		return nil, err
 	}
@@ -71,6 +72,7 @@ func (s *Service) SetCustomSkill(ctx context.Context, characterID, name, comment
 		if err != nil {
 			return err
 		}
+		// Returned gems bypass GemBox deposit capacity so a post-job-change capacity drop cannot lock out skill edits.
 		if previous != nil {
 			for _, oldGem := range previous.Gems {
 				if oldGem == "" {
@@ -130,6 +132,7 @@ func (s *Service) SetCustomSkill(ctx context.Context, characterID, name, comment
 }
 
 func validateText(value string, name bool) error {
+	value = validation.StripLegacyText(value)
 	if utf8.RuneCountInString(value) > 60 || strings.ContainsAny(value, validation.TagChars) {
 		if name {
 			return ErrInvalidSkillName
@@ -137,7 +140,7 @@ func validateText(value string, name bool) error {
 		return ErrInvalidSkillComment
 	}
 	if name {
-		if value == "" || strings.IndexFunc(value, unicode.IsSpace) >= 0 {
+		if value == "" || validation.ContainsWhitespace(value) {
 			return ErrInvalidSkillName
 		}
 		for _, blocked := range []string{"こうげき", "ぼうぎょ", "てんしょん", "ささやき", "にげる", "すくしょ", "すすむ"} {
@@ -145,6 +148,12 @@ func validateText(value string, name bool) error {
 				return ErrInvalidSkillName
 			}
 		}
+	}
+	if err := validation.CheckText(value); err != nil {
+		if name {
+			return ErrInvalidSkillName
+		}
+		return ErrInvalidSkillComment
 	}
 	return nil
 }

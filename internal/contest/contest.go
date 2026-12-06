@@ -174,25 +174,30 @@ type SettlementResult struct {
 	EntryCount int `json:"entry_count"`
 }
 
-// ValidateTitle checks title length and character constraints.
+// ValidateTitle checks photo contest entry title constraints (party2/lib/photo.cgi:122-127,
+// with shared legacy text stripping, Unicode whitespace, and safety checks).
 func ValidateTitle(title string) error {
-	trimmed := strings.TrimSpace(title)
-	if trimmed == "" {
+	title = validation.StripLegacyText(title)
+	if title == "" {
 		return ErrInvalidTitle
 	}
-	if utf8.RuneCountInString(trimmed) > MaxTitleLength {
+	if utf8.RuneCountInString(title) > MaxTitleLength {
 		return ErrTitleTooLong
 	}
-	if strings.ContainsAny(trimmed, validation.TitleChars+validation.FullwidthAt+"\t\n\r") {
+	if validation.ContainsWhitespace(title) || validation.CheckText(title) != nil ||
+		strings.ContainsAny(title, validation.TitleChars+validation.FullwidthAt) {
 		return ErrInvalidTitle
 	}
 	return nil
 }
 
-// ValidateComment checks comment length and character constraints.
+// ValidateComment checks comment length and text-safety constraints.
 func ValidateComment(comment string) error {
-	trimmed := strings.TrimSpace(comment)
-	if utf8.RuneCountInString(trimmed) > MaxCommentLength {
+	stripped := validation.StripLegacyText(comment)
+	if err := validation.CheckText(stripped); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(stripped)) > MaxCommentLength {
 		return ErrCommentTooLong
 	}
 	return nil

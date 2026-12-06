@@ -261,6 +261,17 @@ func TestValidateRoleTitle(t *testing.T) {
 		{"Empty title", "", "", guild.ErrInvalidRoleTitle},
 		{"Contains half-width space", "隊長 副隊長", "", guild.ErrInvalidRoleTitle},
 		{"Contains full-width space", "隊長　副隊長", "", guild.ErrInvalidRoleTitle},
+		{"Contains nbsp", "隊長\u00A0副", "", guild.ErrInvalidRoleTitle},
+		{"Leading nbsp", "\u00A0隊長", "", guild.ErrInvalidRoleTitle},
+		{"Trailing nbsp", "隊長\u00A0", "", guild.ErrInvalidRoleTitle},
+		{"Contains em space", "隊長\u2003副", "", guild.ErrInvalidRoleTitle},
+		{"Leading em space", "\u2003隊長", "", guild.ErrInvalidRoleTitle},
+		{"Trailing em space", "隊長\u2003", "", guild.ErrInvalidRoleTitle},
+		{"Contains tab", "隊長\t副", "", guild.ErrInvalidRoleTitle},
+		{"Contains vertical tab", "隊長\v副", "", guild.ErrInvalidRoleTitle},
+		{"Contains form feed", "隊長\f副", "", guild.ErrInvalidRoleTitle},
+		{"CR/LF stripped", "隊長\r\n", "隊長", nil},
+		{"Only CR/LF empty", "\r\n", "", guild.ErrInvalidRoleTitle},
 		{"Contains comma", "隊長,副隊長", "", guild.ErrInvalidRoleTitle},
 		{"Contains at sign", "隊長@本部", "", guild.ErrInvalidRoleTitle},
 		{"Contains full-width at sign", "隊長＠本部", "", guild.ErrInvalidRoleTitle},
@@ -721,6 +732,30 @@ func TestService_Kick(t *testing.T) {
 			t.Error("expected member to be kicked")
 		}
 	})
+
+	for _, rawTitle := range []string{"追\n放", "追放\r\n", "追\u0301放"} {
+		t.Run("Leader can kick with stripped RemovalTitle "+rawTitle, func(t *testing.T) {
+			kicked := false
+			retitled := false
+			repo.removeMemberFn = func(_ context.Context, guildID, charID string) error {
+				if charID == "member1" {
+					kicked = true
+				}
+				return nil
+			}
+			repo.assignCustomRoleFn = func(_ context.Context, _, _, _ string) error {
+				retitled = true
+				return nil
+			}
+			outcome, err := svc.Assign(ctx, "g1", "leader1", "member1", rawTitle)
+			if err != nil || outcome != guild.AssignExpelled {
+				t.Fatalf("Assign(%q) = %q, %v; want %q, nil", rawTitle, outcome, err, guild.AssignExpelled)
+			}
+			if !kicked || retitled {
+				t.Fatalf("kicked=%v retitled=%v, want kicked=true retitled=false", kicked, retitled)
+			}
+		})
+	}
 }
 
 func TestService_AssignCustomRole(t *testing.T) {

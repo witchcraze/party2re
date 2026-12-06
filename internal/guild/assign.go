@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // AssignOutcome is the roster change made by the guild leader.
@@ -32,6 +33,7 @@ func (s *Service) Assign(ctx context.Context, guildID, leaderID, targetID, title
 	if leaderID == "" || targetID == "" {
 		return "", ErrCharacterNotFound
 	}
+	title = validation.StripLegacyText(title)
 	removing := title == RemovalTitle
 	if !removing {
 		normalized, err := ValidateRoleTitle(title)

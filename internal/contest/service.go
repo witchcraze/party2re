@@ -7,11 +7,11 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pagination"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 type Service struct {
@@ -159,10 +159,9 @@ func (s *Service) EnterContest(
 	title string,
 ) (ContestEntry, error) {
 	// photo.cgi entori rejects any whitespace in the raw title (/　|\s/), edges included.
-	rawTitle := title
 	characterID = strings.TrimSpace(characterID)
 	photoID = strings.TrimSpace(photoID)
-	title = strings.TrimSpace(title)
+	title = validation.StripLegacyText(title)
 
 	if characterID == "" {
 		return ContestEntry{}, ErrCharacterNotFound
@@ -172,9 +171,6 @@ func (s *Service) EnterContest(
 	}
 	if err := ValidateTitle(title); err != nil {
 		return ContestEntry{}, err
-	}
-	if strings.ContainsFunc(rawTitle, unicode.IsSpace) {
-		return ContestEntry{}, ErrInvalidTitle
 	}
 
 	var entry ContestEntry
@@ -285,7 +281,7 @@ func (s *Service) Vote(
 ) (ContestVote, error) {
 	voterCharacterID = strings.TrimSpace(voterCharacterID)
 	entryID = strings.TrimSpace(entryID)
-	comment = strings.TrimSpace(comment)
+	comment = validation.StripLegacyText(comment)
 
 	if voterCharacterID == "" {
 		return ContestVote{}, ErrCharacterNotFound
@@ -296,6 +292,7 @@ func (s *Service) Vote(
 	if err := ValidateComment(comment); err != nil {
 		return ContestVote{}, err
 	}
+	comment = strings.TrimSpace(comment)
 
 	var vote ContestVote
 	err := s.runInTx(ctx, func(txCtx context.Context) error {

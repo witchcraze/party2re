@@ -159,6 +159,23 @@ func ValidateVerbatimLine(input string, maxRunes int) error {
 	return nil
 }
 
+// IsWhitespace reports whether r is disallowed whitespace for named fields.
+// Legacy Perl /　|\s/ matched Unicode whitespace on decoded strings
+// (quest.cgi:556-557, custom_skill.cgi:149) and ASCII whitespace plus U+3000 on
+// UTF-8 byte strings (new_entry.cgi:113, name_change.cgi:124, join_guild.cgi:246,
+// casino.cgi:289, store.cgi:302,675, blacksmith.cgi:62,82, farm.cgi:276,
+// guild.cgi:171, photo.cgi:122). Go standardizes all named fields on Unicode
+// whitespace (unicode.IsSpace) so non-ASCII spaces such as U+00A0 and U+2003
+// are rejected consistently (#2928).
+func IsWhitespace(r rune) bool {
+	return unicode.IsSpace(r)
+}
+
+// ContainsWhitespace reports whether s contains any rune matched by IsWhitespace.
+func ContainsWhitespace(s string) bool {
+	return strings.ContainsFunc(s, IsWhitespace)
+}
+
 // CheckText rejects control, zero-width, bidi-override and Zalgo characters
 // without normalizing the text.
 func CheckText(s string) error {
@@ -175,7 +192,7 @@ func CheckText(s string) error {
 const MaxQuestNameLen = 50
 
 // validateName applies legacy identifier name constraints (decode_pt stripping, NFC,
-// no prohibited symbols, no ASCII/fullwidth whitespace, safety checks, and maxRunes).
+// no prohibited symbols, no Unicode whitespace, safety checks, and maxRunes).
 func validateName(name string, maxRunes int, prohibited string) (string, error) {
 	name = StripLegacyText(name)
 	if name == "" {
@@ -191,7 +208,7 @@ func validateName(name string, maxRunes int, prohibited string) (string, error) 
 
 	consecutiveCombining := 0
 	for _, r := range normalized {
-		if unicode.IsSpace(r) || r == '\u3000' {
+		if IsWhitespace(r) {
 			return "", ErrInternalWhitespace
 		}
 		if err := checkSafeRune(r, &consecutiveCombining); err != nil {
@@ -208,7 +225,7 @@ func validateName(name string, maxRunes int, prohibited string) (string, error) 
 
 // ValidateCharacterName validates new character names (and recipient lookups) according to legacy Party2 rules and modern safety checks:
 // - Max 8 runes (legacy: new_entry.cgi:114)
-// - No whitespace (\s or \u3000) permitted anywhere in the name (surrounding or internal) (legacy: new_entry.cgi:113)
+// - No Unicode whitespace (IsWhitespace) permitted anywhere in the name (surrounding or internal) (legacy: new_entry.cgi:113; standardized on Unicode whitespace in #2928)
 // - No prohibited symbols ([,;\"\'&<>@＠]); \ and / are permitted on creation
 // - decode_pt CR/LF and combining-mark stripping, Unicode NFC normalization, and no control/zero-width/bidi/Zalgo characters
 func ValidateCharacterName(name string) (string, error) {
@@ -217,7 +234,7 @@ func ValidateCharacterName(name string) (string, error) {
 
 // ValidateCharacterRename validates Naming Hall character renames according to legacy Party2 rules and modern safety checks:
 // - Max 8 runes (legacy: name_change.cgi:125)
-// - No whitespace (\s or \u3000) permitted anywhere in the name (legacy: name_change.cgi:124)
+// - No Unicode whitespace (IsWhitespace) permitted anywhere in the name (legacy: name_change.cgi:124; standardized on Unicode whitespace in #2928)
 // - No prohibited symbols ([,;\"\'&<>\\\/@＠]) (legacy: name_change.cgi:122)
 // - decode_pt CR/LF and combining-mark stripping, Unicode NFC normalization, and no control/zero-width/bidi/Zalgo characters
 func ValidateCharacterRename(name string) (string, error) {
@@ -226,7 +243,7 @@ func ValidateCharacterRename(name string) (string, error) {
 
 // ValidateGuildName validates guild names according to legacy Party2 rules and modern safety checks:
 // - Max 16 runes (legacy: join_guild.cgi:26 $max_guild_name = 16; system.cgi:1723-1729 get_utf_length)
-// - No ASCII whitespace (\s) or Japanese fullwidth spaces (\u3000) (internal or surrounding)
+// - No Unicode whitespace (IsWhitespace) (internal or surrounding; standardized on Unicode whitespace in #2928)
 // - No prohibited symbols ([,;\"\'&<>@＠]); \ and / are permitted (legacy: join_guild.cgi:247-248)
 // - decode_pt CR/LF and combining-mark stripping, Unicode NFC normalization, and no control/zero-width/bidi/Zalgo characters
 func ValidateGuildName(name string) (string, error) {
@@ -234,7 +251,7 @@ func ValidateGuildName(name string) (string, error) {
 }
 
 // ValidateQuestName validates quest/party names according to legacy Party2 rules (quest.cgi:18,554–561)
-// and shared safety checks (decode_pt stripping, NFC, max 50 runes, no whitespace, no prohibited symbols).
+// and shared safety checks (decode_pt stripping, NFC, max 50 runes, no Unicode whitespace, no prohibited symbols).
 func ValidateQuestName(name string) (string, error) {
 	return validateName(name, MaxQuestNameLen, NameChars+FullwidthAt)
 }
