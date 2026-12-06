@@ -25,47 +25,6 @@ type mutationLockFixture struct {
 	initialMoney   int
 }
 
-type mutationLockGateRepo struct {
-	*database.GuildRepository
-	beforeLocked, afterRead           func(context.Context)
-	beforeCharLocked, afterCharLocked func(context.Context)
-	// afterLocked skips Leave's unlocked roster discovery and fires once the guild row is locked.
-	afterLocked func(context.Context)
-}
-
-func (r *mutationLockGateRepo) GetGuild(ctx context.Context, guildID string) (guild.Guild, []guild.Member, error) {
-	g, members, err := r.GuildRepository.GetGuild(ctx, guildID)
-	if err == nil && r.afterRead != nil {
-		r.afterRead(ctx)
-	}
-	return g, members, err
-}
-
-func (r *mutationLockGateRepo) GetGuildForUpdate(ctx context.Context, guildID string) (guild.Guild, []guild.Member, error) {
-	if r.beforeLocked != nil {
-		r.beforeLocked(ctx)
-	}
-	g, members, err := r.GuildRepository.GetGuildForUpdate(ctx, guildID)
-	if err == nil && r.afterRead != nil {
-		r.afterRead(ctx)
-	}
-	if err == nil && r.afterLocked != nil {
-		r.afterLocked(ctx)
-	}
-	return g, members, err
-}
-
-func (r *mutationLockGateRepo) LockCharacterForUpdate(ctx context.Context, characterID string) error {
-	if r.beforeCharLocked != nil {
-		r.beforeCharLocked(ctx)
-	}
-	err := r.GuildRepository.LockCharacterForUpdate(ctx, characterID)
-	if err == nil && r.afterCharLocked != nil {
-		r.afterCharLocked(ctx)
-	}
-	return err
-}
-
 func newMutationLockFixture(t *testing.T) *mutationLockFixture {
 	t.Helper()
 	db := database.OpenTestDB(t)
@@ -156,29 +115,19 @@ func (f *mutationLockFixture) executeOp(ctx context.Context, svc *guild.Service,
 	}
 }
 
-func awaitMutationLockSignal(t *testing.T, ch <-chan struct{}) {
-	t.Helper()
-	select {
-	case <-ch:
-	case <-time.After(5 * time.Second):
-		t.Fatal("interleaving gate timed out")
-	}
-}
-
 func TestGuildMutationLock_LeaderLeaveFirst(t *testing.T) {
 	modes := []string{"disband", "color", "notice", "mark", "wallpaper"}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			f := newMutationLockFixture(t)
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-			defer cancel()
+			t.Cleanup(cancel)
 
 			locked, resume, opStarted := make(chan struct{}), make(chan struct{}), make(chan struct{})
-			committed := make(chan struct{})
 			var started sync.Once
 
 			var leaveLockedOnce sync.Once
-			leaveRepo := &mutationLockGateRepo{GuildRepository: f.repo, afterLocked: func(context.Context) {
+			leaveRepo := &guildGateRepo{GuildRepository: f.repo, afterLocked: func(context.Context) {
 				leaveLockedOnce.Do(func() {
 					close(locked)
 					select {
@@ -190,36 +139,30 @@ func TestGuildMutationLock_LeaderLeaveFirst(t *testing.T) {
 			leave := f.newService(t, leaveRepo)
 
 			// Leave holds every member's character lock, which Disband and paid settings take first.
-			opRepo := &mutationLockGateRepo{GuildRepository: f.repo,
-				beforeCharLocked: func(context.Context) { started.Do(func() { close(opStarted) }) },
-				beforeLocked:     func(context.Context) { started.Do(func() { close(opStarted) }) },
-				afterRead: func(c context.Context) {
-					if database.TxFromContext(c) == nil {
-						started.Do(func() { close(opStarted) })
-						select {
-						case <-committed:
-						case <-ctx.Done():
-						}
-					}
-				},
+			opRepo := &guildGateRepo{GuildRepository: f.repo,
+				beforeLock: func(context.Context) { started.Do(func() { close(opStarted) }) },
 			}
 			opService := f.newService(t, opRepo)
 
-			leaveDone, opDone := make(chan error, 1), make(chan error, 1)
-			go func() {
-				leaveDone <- leave.Leave(ctx, f.g.ID, f.leader.ID)
-				close(committed)
-			}()
-			awaitMutationLockSignal(t, locked)
+			leaveDone := startGuildWorker(t, ctx, cancel, f.db, 0, "leave", func() error {
+				return leave.Leave(ctx, f.g.ID, f.leader.ID)
+			})
+			if err := awaitGuildSignal(ctx, locked); err != nil {
+				t.Fatalf("leave lock gate: %v", err)
+			}
 
-			go func() { opDone <- f.executeOp(ctx, opService, mode) }()
-			awaitMutationLockSignal(t, opStarted)
+			opDone := startGuildWorker(t, ctx, cancel, f.db, 0, mode, func() error {
+				return f.executeOp(ctx, opService, mode)
+			})
+			if err := awaitGuildSignal(ctx, opStarted); err != nil {
+				t.Fatalf("op start gate: %v", err)
+			}
 			close(resume)
 
-			if err := <-leaveDone; err != nil {
+			if err := leaveDone(); err != nil {
 				t.Fatalf("leave failed: %v", err)
 			}
-			if err := <-opDone; !errors.Is(err, guild.ErrUnauthorized) {
+			if err := opDone(); !errors.Is(err, guild.ErrUnauthorized) {
 				t.Fatalf("former leader operation %s = %v, want ErrUnauthorized", mode, err)
 			}
 
@@ -259,11 +202,11 @@ func TestGuildMutationLock_MutationFirst(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			f := newMutationLockFixture(t)
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-			defer cancel()
+			t.Cleanup(cancel)
 
 			var lockOnce, leaveStartedOnce sync.Once
 			locked, resume, leaveStarted := make(chan struct{}), make(chan struct{}), make(chan struct{})
-			opRepo := &mutationLockGateRepo{GuildRepository: f.repo, afterRead: func(c context.Context) {
+			opRepo := &guildGateRepo{GuildRepository: f.repo, afterLocked: func(c context.Context) {
 				lockOnce.Do(func() {
 					close(locked)
 					select {
@@ -274,26 +217,33 @@ func TestGuildMutationLock_MutationFirst(t *testing.T) {
 			}}
 			opService := f.newService(t, opRepo)
 
-			leaveRepo := &mutationLockGateRepo{GuildRepository: f.repo, beforeCharLocked: func(context.Context) {
+			leaveRepo := &guildGateRepo{GuildRepository: f.repo, beforeLock: func(context.Context) {
 				leaveStartedOnce.Do(func() { close(leaveStarted) })
 			}}
 			leave := f.newService(t, leaveRepo)
 
-			opDone, leaveDone := make(chan error, 1), make(chan error, 1)
-			go func() { opDone <- f.executeOp(ctx, opService, mode) }()
-			awaitMutationLockSignal(t, locked)
+			opDone := startGuildWorker(t, ctx, cancel, f.db, 0, mode, func() error {
+				return f.executeOp(ctx, opService, mode)
+			})
+			if err := awaitGuildSignal(ctx, locked); err != nil {
+				t.Fatalf("op lock gate: %v", err)
+			}
 
-			go func() { leaveDone <- leave.Leave(ctx, f.g.ID, f.leader.ID) }()
-			awaitMutationLockSignal(t, leaveStarted)
+			leaveDone := startGuildWorker(t, ctx, cancel, f.db, 0, "leave", func() error {
+				return leave.Leave(ctx, f.g.ID, f.leader.ID)
+			})
+			if err := awaitGuildSignal(ctx, leaveStarted); err != nil {
+				t.Fatalf("leave start gate: %v", err)
+			}
 			close(resume)
 
-			if err := <-opDone; err != nil {
+			if err := opDone(); err != nil {
 				t.Fatalf("op %s failed: %v", mode, err)
 			}
 
 			if mode == "disband" {
 				// Guild was disbanded first; Leave must fail with ErrGuildNotFound
-				if err := <-leaveDone; !errors.Is(err, guild.ErrGuildNotFound) {
+				if err := leaveDone(); !errors.Is(err, guild.ErrGuildNotFound) {
 					t.Fatalf("leave after disband = %v, want ErrGuildNotFound", err)
 				}
 				// Guild must not exist
@@ -303,7 +253,7 @@ func TestGuildMutationLock_MutationFirst(t *testing.T) {
 				}
 			} else {
 				// Mutation succeeded, then the leader left
-				if err := <-leaveDone; err != nil {
+				if err := leaveDone(); err != nil {
 					t.Fatalf("leave failed: %v", err)
 				}
 				gDetail, _, err := f.repo.GetGuild(context.Background(), f.g.ID)
@@ -387,27 +337,24 @@ func TestGuildMutationLock_CharacterToGuildInterleaving(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			f := newMutationLockFixture(t)
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-			defer cancel()
+			t.Cleanup(cancel)
 
 			var charLockedOnce, opAttemptedOnce sync.Once
 			charLocked := make(chan struct{})
 			opAttempted := make(chan struct{})
 			proceedTxA := make(chan struct{})
 
-			opRepo := &mutationLockGateRepo{
+			opRepo := &guildGateRepo{
 				GuildRepository: f.repo,
-				beforeCharLocked: func(context.Context) {
+				beforeLock: func(context.Context) {
 					opAttemptedOnce.Do(func() { close(opAttempted) })
 				},
 			}
 			opService := f.newService(t, opRepo)
 
-			txADone := make(chan error, 1)
-			opDone := make(chan error, 1)
-
 			// Tx A: locks leader character first, then waits for Op (Tx B) to attempt locking
-			go func() {
-				txADone <- database.RunInTx(ctx, f.db, func(txCtx context.Context) error {
+			txADone := startGuildWorker(t, ctx, cancel, f.db, 0, "txA", func() error {
+				return database.RunInTx(ctx, f.db, func(txCtx context.Context) error {
 					var cid string
 					exec := database.ExecutorFromContext(txCtx, f.db)
 					if err := exec.QueryRowContext(txCtx, `SELECT id FROM characters WHERE id = ? FOR UPDATE`, f.leader.ID).Scan(&cid); err != nil {
@@ -421,26 +368,30 @@ func TestGuildMutationLock_CharacterToGuildInterleaving(t *testing.T) {
 					}
 					return f.repo.AddPoints(txCtx, f.g.ID, 100)
 				})
-			}()
+			})
 
-			awaitMutationLockSignal(t, charLocked)
+			if err := awaitGuildSignal(ctx, charLocked); err != nil {
+				t.Fatalf("char lock gate: %v", err)
+			}
 
 			// Tx B: runs ChangeMark / ChangeWallpaper, which tries to lock leader character
-			go func() {
-				opDone <- f.executeOp(ctx, opService, mode)
-			}()
+			opDone := startGuildWorker(t, ctx, cancel, f.db, 0, mode, func() error {
+				return f.executeOp(ctx, opService, mode)
+			})
 
-			awaitMutationLockSignal(t, opAttempted)
+			if err := awaitGuildSignal(ctx, opAttempted); err != nil {
+				t.Fatalf("op attempt gate: %v", err)
+			}
 			// Small buffer to guarantee Tx B is blocked on MariaDB character lock
 			time.Sleep(50 * time.Millisecond)
 
 			// Allow Tx A to proceed with AddPoints and commit (releases character lock)
 			close(proceedTxA)
 
-			if err := <-txADone; err != nil {
+			if err := txADone(); err != nil {
 				t.Fatalf("Tx A (AddPoints) failed: %v", err)
 			}
-			if err := <-opDone; err != nil {
+			if err := opDone(); err != nil {
 				t.Fatalf("Tx B (%s) failed: %v", mode, err)
 			}
 

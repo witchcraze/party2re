@@ -295,19 +295,6 @@ func TestGuildService_ConcurrentDepartureRace(t *testing.T) {
 	}
 }
 
-type interceptingGuildRepo struct {
-	*database.GuildRepository
-	onAfterGetGuildForUpdate func(ctx context.Context, guildID string)
-}
-
-func (r *interceptingGuildRepo) GetGuildForUpdate(ctx context.Context, guildID string) (guild.Guild, []guild.Member, error) {
-	g, members, err := r.GuildRepository.GetGuildForUpdate(ctx, guildID)
-	if err == nil && r.onAfterGetGuildForUpdate != nil {
-		r.onAfterGetGuildForUpdate(ctx, guildID)
-	}
-	return g, members, err
-}
-
 func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	db := database.OpenTestDB(t)
 
@@ -320,12 +307,15 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	resumeLeader := make(chan struct{})
 	var leaderIntercepted atomic.Bool
 
-	repo := &interceptingGuildRepo{
+	repo := &guildGateRepo{
 		GuildRepository: realRepo,
-		onAfterGetGuildForUpdate: func(ctx context.Context, guildID string) {
+		afterLocked: func(ctx context.Context) {
 			if leaderIntercepted.CompareAndSwap(false, true) {
-				leaderLocked <- struct{}{}
-				<-resumeLeader
+				close(leaderLocked)
+				select {
+				case <-resumeLeader:
+				case <-ctx.Done():
+				}
 			}
 		},
 	}
@@ -336,7 +326,8 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	t.Cleanup(cancel)
 
 	leaderChar, err := database.CreateTestCharacter(ctx, db, "DetRaceLdr")
 	if err != nil {
@@ -367,17 +358,14 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	}
 
 	// 1. Leader starts Leave in background.
-	// It will acquire SELECT ... FOR UPDATE on guilds and guild_members, then pause inside onAfterGetGuildForUpdate.
-	leaderDone := make(chan error, 1)
-	go func() {
-		leaderDone <- service.Leave(ctx, g.ID, leaderChar.ID)
-	}()
+	// It will acquire SELECT ... FOR UPDATE on guilds and guild_members, then pause inside afterLocked.
+	leaderDone := startGuildWorker(t, ctx, cancel, db, 0, "leader", func() error {
+		return service.Leave(ctx, g.ID, leaderChar.ID)
+	})
 
 	// Wait until Leader holds the MariaDB row locks
-	select {
-	case <-leaderLocked:
-	case <-time.After(5 * time.Second):
-		t.Fatal("timed out waiting for leader to acquire lock")
+	if err := awaitGuildSignal(ctx, leaderLocked); err != nil {
+		t.Fatalf("timed out waiting for leader to acquire lock: %v", err)
 	}
 
 	// 2. Applicant attempts Leave concurrently.
@@ -399,13 +387,8 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	close(resumeLeader)
 
 	// Leader finishes
-	select {
-	case lErr := <-leaderDone:
-		if lErr != nil {
-			t.Fatalf("leader Leave failed: %v", lErr)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("timed out waiting for leader Leave to complete")
+	if lErr := leaderDone(); lErr != nil {
+		t.Fatalf("leader Leave failed: %v", lErr)
 	}
 
 	// Applicant now unblocks in MariaDB, reads updated guild state (Applicant is now leader), and leaves
