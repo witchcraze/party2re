@@ -50,17 +50,16 @@ func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, r
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
-	defer func() { c.Status.EffectContext = c.EffectContext }()
 	if id == "job-7-entry-5" || id == "job-9-entry-7" || id == "job-9-entry-9" {
 		previousDefeat := c.Defeat
 		c.Defeat = c.Status.Defeat
 		defer func() { c.Defeat = previousDefeat }()
 	}
 	if symbol, category, chance := incidentalAreaStatus(id); symbol != "" {
-		c.Status.EffectContext = c.EffectContext
-		_, err := s.ApplyAreaStatus(&c.Status, controlSymbol("", symbol, category), chance, false, false, rng)
-		c.EffectContext = c.Status.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", symbol, category), chance, false, false, rng)
+			return err
+		})
 	}
 	a := s.actor(c.ActorID)
 	switch id {
@@ -127,10 +126,10 @@ func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, r
 		if err != nil || !r.Returned || r.TargetID == "" || s.actor(r.TargetID).HP <= 0 {
 			return err
 		}
-		c.Status.EffectContext = c.EffectContext
-		_, err = s.ApplyStatus(&c.Status, controlSymbol(r.TargetID, StatusParalyze, CategoryPhysical), 30, false, false, rng)
-		c.EffectContext = c.Status.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(r.TargetID, StatusParalyze, CategoryPhysical), 30, false, false, rng)
+			return err
+		})
 	case "job-9-entry-8":
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "armor-break", CategoryPhysical), rng)
 		if err != nil {

@@ -97,7 +97,6 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 	if err := s.ValidateRanged(c, id, rng); err != nil {
 		return err
 	}
-	defer func() { c.Status.EffectContext = c.EffectContext }()
 	a := s.actor(c.ActorID)
 	switch id {
 	case "job-11-entry-2", "job-54-entry-2":
@@ -108,7 +107,6 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 		return s.statTension(&c.EffectContext, a, false, rng)
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
-	c.Status.EffectContext = c.EffectContext
 	switch id {
 	case "job-11-entry-1", "job-54-entry-0", "job-42-entry-0", "job-42-entry-1":
 		symbol, chance, category := StatusDofuu, 80.0, CategoryPhysical
@@ -117,9 +115,10 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 		} else if id == "job-42-entry-1" {
 			symbol, chance, category = StatusMagicSeal, 90, CategoryMagic
 		}
-		_, err := s.ApplyStatus(&c.Status, controlSymbol(c.shift(), symbol, category), chance, false, false, rng)
-		c.EffectContext = c.Status.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(c.shift(), symbol, category), chance, false, false, rng)
+			return err
+		})
 	case "job-42-entry-2":
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, 1, CategoryUntyped), StatAgility, rng)
 		return err
@@ -180,9 +179,10 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 	if symbol == "" {
 		_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(r.TargetID, chance, CategoryPhysical), StatHit, rng)
 	} else {
-		c.Status.EffectContext = c.EffectContext
-		_, err = s.ApplyStatus(&c.Status, controlSymbol(r.TargetID, symbol, CategoryPhysical), chance, false, death, rng)
-		c.EffectContext = c.Status.EffectContext
+		err = withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(r.TargetID, symbol, CategoryPhysical), chance, false, death, rng)
+			return err
+		})
 	}
 	return err
 }
