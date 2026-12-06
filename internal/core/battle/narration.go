@@ -64,9 +64,12 @@ type Narration struct {
 	Category CallbackCategory
 }
 
-// narrate records a fact on this state. Admission works on copies, and a
-// restored snapshot or an unadopted copy keeps its own slice header, so only
-// the effects a published operation executed remain.
+// narrate records a fact on this state. Copies may share the backing array,
+// including spare capacity, and stay safe because every copy that narrates is
+// either discarded before its source narrates again (admission and projection
+// copies) or replaces its source (snapshot restore, NPC response work). Live
+// headers therefore share one prefix, and an append writes only past the
+// writer's length, never into facts a kept state still shows.
 func (s *LifetimeState) narrate(n ...Narration) {
 	s.narration = append(s.narration, n...)
 }

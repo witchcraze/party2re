@@ -175,13 +175,16 @@ func TestNarrationSurvivesOnlyPublishedEffects(t *testing.T) {
 	if s.TakeNarration() != nil {
 		t.Fatal("admission must record nothing")
 	}
-	s.narrate(Narration{Kind: NarrateCritical})
+	// Spare capacity makes the discarded hit write in place, past the
+	// snapshot's length.
+	s.narration = append(make([]Narration, 0, 8), Narration{Kind: NarrateCritical})
 	snap := snapshotState(&s)
 	if _, err := s.ApplyDamage(&c, hit, fixedFloatRNG{.5}); err != nil {
 		t.Fatal(err)
 	}
 	snap.restore(&s)
-	wantKinds(t, s.TakeNarration(), NarrateCritical)
+	s.narrate(Narration{Kind: NarrateMiss, Target: "enemy"})
+	wantKinds(t, s.TakeNarration(), NarrateCritical, NarrateMiss)
 }
 
 func TestTemporaryReactionsReturnTheirNarration(t *testing.T) {
