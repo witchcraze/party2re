@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
@@ -72,7 +71,8 @@ func createReadyPartyWithStage(
 func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 	ctx := context.Background()
 	timerSvc := timer.NewMemoryService()
-	svc, _, charRepo := setupPartyAdventureTestService(t, WithTimerService(timerSvc))
+	quota := timer.NewOnceQuota(timerSvc)
+	svc, _, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
 
 	leader, err := corecharacter.New("LeadChar")
 	if err != nil {
@@ -117,8 +117,8 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 		Name:    "RetryParty",
 		StageID: "stage-26",
 	})
-	if !errors.Is(err, adventure.ErrDailyOnceAlreadyUsed) {
-		t.Fatalf("expected ErrDailyOnceAlreadyUsed on re-create by leader after disband, got: %v", err)
+	if !errors.Is(err, timer.ErrOnceQuotaUsed) {
+		t.Fatalf("expected ErrOnceQuotaUsed on re-create by leader after disband, got: %v", err)
 	}
 
 	// Member CAN create a party for stage-26
@@ -143,7 +143,7 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 func TestPartyCreation_DailyOnceLock_CreationFailureCompensated(t *testing.T) {
 	ctx := context.Background()
 	timerSvc := timer.NewMemoryService()
-	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithTimerService(timerSvc))
+	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timerSvc)))
 
 	leader, err := corecharacter.New("FailChar")
 	if err != nil {
@@ -197,7 +197,7 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 		tryLockErr: injectedErr,
 	}
 
-	svc, _, charRepo := setupPartyAdventureTestService(t, WithTimerService(mockTimer))
+	svc, _, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(mockTimer)))
 
 	leader, err := corecharacter.New("StorLead")
 	if err != nil {
@@ -221,7 +221,8 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 	ctx := context.Background()
 	timerSvc := timer.NewMemoryService()
-	partySvc, _, partyCharRepo := setupPartyAdventureTestService(t, WithTimerService(timerSvc))
+	quota := timer.NewOnceQuota(timerSvc)
+	partySvc, _, partyCharRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
 
 	char, err := corecharacter.New("Racer")
 	if err != nil {
@@ -253,7 +254,7 @@ func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 			})
 			if err == nil {
 				successCount.Add(1)
-			} else if errors.Is(err, adventure.ErrDailyOnceAlreadyUsed) || errors.Is(err, ErrAlreadyInParty) {
+			} else if errors.Is(err, timer.ErrOnceQuotaUsed) || errors.Is(err, ErrAlreadyInParty) {
 				rejectedCount.Add(1)
 			} else {
 				otherCount.Add(1)
@@ -267,20 +268,19 @@ func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-startBarrier
-			token := id.New()
-			var lockAcquired bool
+			var release func(context.Context) error
 			var committed bool
 			defer func() {
-				if !committed && lockAcquired {
-					_, _ = timerSvc.ReleaseLockWithToken(ctx, timer.CategoryDungeonOnce, char.ID, token)
+				if !committed && release != nil {
+					_ = release(ctx)
 				}
 			}()
-			ok, err := timerSvc.TryLockWithToken(ctx, timer.CategoryDungeonOnce, char.ID, token, 0)
-			if err == nil && ok {
-				lockAcquired = true
+			rel, err := quota.Acquire(ctx, char.ID, id.New())
+			if err == nil {
+				release = rel
 				committed = true // simulated successful crawl completion
 				successCount.Add(1)
-			} else if err == nil && !ok {
+			} else if errors.Is(err, timer.ErrOnceQuotaUsed) {
 				rejectedCount.Add(1)
 			} else {
 				otherCount.Add(1)
@@ -309,55 +309,53 @@ func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 func TestPartyAdmission_TokenMismatchPreventsUnownedLockRelease(t *testing.T) {
 	ctx := context.Background()
 	timerSvc := timer.NewMemoryService()
+	quota := timer.NewOnceQuota(timerSvc)
 
 	charID := "char-owner-test"
 	tokenA := "token-owner-A"
 	tokenB := "token-owner-B"
 
 	// Process A acquires lock
-	acquired, err := timerSvc.TryLockWithToken(ctx, timer.CategoryDungeonOnce, charID, tokenA, 0)
-	if err != nil || !acquired {
-		t.Fatalf("failed to acquire lock with tokenA: %v, %v", acquired, err)
+	releaseA, err := quota.Acquire(ctx, charID, tokenA)
+	if err != nil {
+		t.Fatalf("failed to acquire lock with tokenA: %v", err)
 	}
 
-	// Process B attempts to compensate / release with tokenB
-	released, err := timerSvc.ReleaseLockWithToken(ctx, timer.CategoryDungeonOnce, charID, tokenB)
-	if err != nil {
-		t.Fatalf("ReleaseLockWithToken failed: %v", err)
+	// Process B fails to acquire and cannot release tokenA
+	if _, err := quota.Acquire(ctx, charID, tokenB); !errors.Is(err, timer.ErrOnceQuotaUsed) {
+		t.Fatalf("expected ErrOnceQuotaUsed for tokenB, got: %v", err)
 	}
-	if released {
-		t.Fatal("ReleaseLockWithToken with mismatched tokenB should have returned false")
+	if _, err := quota.Reacquire(ctx, charID, tokenB); !errors.Is(err, timer.ErrOnceQuotaUsed) {
+		t.Fatalf("Reacquire with mismatched tokenB err = %v, want ErrOnceQuotaUsed", err)
 	}
 
 	// Lock MUST still be held by tokenA
-	locked, err := timerSvc.IsLocked(ctx, timer.CategoryDungeonOnce, charID)
-	if err != nil || !locked {
-		t.Fatalf("lock was erroneously released by mismatched token, locked=%v", locked)
+	used, err := quota.Used(ctx, charID)
+	if err != nil || !used {
+		t.Fatalf("lock was erroneously released by mismatched token, used=%v err=%v", used, err)
 	}
 
-	// Process A releases with tokenA -> successfully released
-	released, err = timerSvc.ReleaseLockWithToken(ctx, timer.CategoryDungeonOnce, charID, tokenA)
-	if err != nil || !released {
-		t.Fatalf("ReleaseLockWithToken with matching tokenA should succeed, got %v, %v", released, err)
+	// Process A releases with its callback -> successfully released
+	if err := releaseA(ctx); err != nil {
+		t.Fatalf("releaseA failed: %v", err)
 	}
 
-	locked, err = timerSvc.IsLocked(ctx, timer.CategoryDungeonOnce, charID)
-	if err != nil || locked {
-		t.Fatalf("expected lock to be released after tokenA release, locked=%v", locked)
+	used, err = quota.Used(ctx, charID)
+	if err != nil || used {
+		t.Fatalf("expected lock to be released after tokenA release, used=%v err=%v", used, err)
 	}
 }
 
 func TestPartyAdmission_WakeRaceTokenProtection(t *testing.T) {
 	ctx := context.Background()
 	timerSvc := timer.NewMemoryService()
+	quota := timer.NewOnceQuota(timerSvc)
 
 	charID := "char-wake-race"
-	token1 := "token-run-1"
-	token2 := "token-run-2"
 
 	// 1. Run 1 acquires lock
-	acquired, err := timerSvc.TryLockWithToken(ctx, timer.CategoryDungeonOnce, charID, token1, 0)
-	if err != nil || !acquired {
+	release1, err := quota.Acquire(ctx, charID, "token-run-1")
+	if err != nil {
 		t.Fatalf("failed to acquire lock for run 1: %v", err)
 	}
 
@@ -367,24 +365,19 @@ func TestPartyAdmission_WakeRaceTokenProtection(t *testing.T) {
 	}
 
 	// 3. Run 2 acquires new lock with token2
-	acquired, err = timerSvc.TryLockWithToken(ctx, timer.CategoryDungeonOnce, charID, token2, 0)
-	if err != nil || !acquired {
+	if _, err := quota.Acquire(ctx, charID, "token-run-2"); err != nil {
 		t.Fatalf("failed to acquire lock for run 2: %v", err)
 	}
 
 	// 4. Delayed compensation from Run 1 runs with token1
-	released, err := timerSvc.ReleaseLockWithToken(ctx, timer.CategoryDungeonOnce, charID, token1)
-	if err != nil {
+	if err := release1(ctx); err != nil {
 		t.Fatal(err)
-	}
-	if released {
-		t.Fatal("Run 1 delayed compensation should NOT have released Run 2's lock")
 	}
 
 	// 5. Run 2's lock is completely intact
-	locked, err := timerSvc.IsLocked(ctx, timer.CategoryDungeonOnce, charID)
-	if err != nil || !locked {
-		t.Fatalf("expected Run 2's lock to remain active, locked=%v", locked)
+	used, err := quota.Used(ctx, charID)
+	if err != nil || !used {
+		t.Fatalf("expected Run 2's lock to remain active, used=%v err=%v", used, err)
 	}
 }
 
@@ -393,7 +386,7 @@ func TestPartyCreation_DailyOnceLock_RollbackAfterPublicationKeepsQuota(t *testi
 	timerSvc := timer.NewMemoryService()
 	commitErr := errors.New("commit failed")
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t,
-		WithTimerService(timerSvc), WithTransactionProvider(&mockTransactionProvider{commitErr: commitErr}))
+		WithOnceQuota(timer.NewOnceQuota(timerSvc)), WithTransactionProvider(&mockTransactionProvider{commitErr: commitErr}))
 
 	leader, err := corecharacter.New("RollChar")
 	if err != nil {
@@ -425,7 +418,7 @@ func TestPartyCreation_DailyOnceLock_PublishedLobbyRemovedBeforeCleanupKeepsQuot
 	timerSvc := timer.NewMemoryService()
 	commitErr := errors.New("commit failed")
 	tx := &mockTransactionProvider{commitErr: commitErr}
-	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithTimerService(timerSvc), WithTransactionProvider(tx))
+	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timerSvc)), WithTransactionProvider(tx))
 
 	leader, err := corecharacter.New("GoneChar")
 	if err != nil {

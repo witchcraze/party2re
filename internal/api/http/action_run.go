@@ -259,6 +259,10 @@ func soloStartReplay(replay func(context.Context, string, string, runhost.Admiss
 }
 
 func registerRunCommand[P any](h *Handler, id string, execute func(context.Context, string, string, P) (any, error), replay actionReplay) {
+	registerRunCommandWithRejection(h, id, execute, replay, runRejection)
+}
+
+func registerRunCommandWithRejection[P any](h *Handler, id string, execute func(context.Context, string, string, P) (any, error), replay actionReplay, reject func(error) (int, ErrorDetail)) {
 	def, known := actionDefinition(id)
 	if !known {
 		panic("action command is not in the catalog: " + id)
@@ -266,7 +270,7 @@ func registerRunCommand[P any](h *Handler, id string, execute func(context.Conte
 	if h.actionCommands == nil {
 		h.actionCommands = make(map[string]actionCommand)
 	}
-	h.actionCommands[id] = actionCommand{reject: runRejection, replay: replay, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
+	h.actionCommands[id] = actionCommand{reject: reject, replay: replay, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 		var params P
 		if err := decodeActionParams(raw, def.RequiredParams, &params); err != nil {
 			return nil, err

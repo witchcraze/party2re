@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
@@ -327,7 +328,7 @@ func TestQuestCreateJoinRejections(t *testing.T) {
 		{"bad speed", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":7,"max_members":4}}`, party.ErrInvalidSpeed, 400},
 		{"stage gate", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-09","speed":3,"max_members":4}}`, adventure.ErrJobLevelRequirementNotMet, 422},
 		{"already in party", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":4}}`, party.ErrAlreadyInParty, 409},
-		{"daily once", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-26","speed":3,"max_members":4}}`, party.ErrDailyOnceAlreadyUsed, 422},
+		{"daily once", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-26","speed":3,"max_members":4}}`, timer.ErrOnceQuotaUsed, 422},
 		{"challenge extra field", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3,"max_members":4}}`, nil, 400},
 		{"challenge job level", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, challenge.ErrJobLevelTooLow, 422},
 		{"challenge level limit", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, challenge.ErrLevelTooHigh, 422},
@@ -348,6 +349,37 @@ func TestQuestCreateJoinRejections(t *testing.T) {
 			status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", tc.body, nil)
 			if status != tc.status || (tc.err != nil) != (len(lobbies.calls) == 1) {
 				t.Fatalf("status %d calls %v %s", status, lobbies.calls, raw)
+			}
+		})
+	}
+}
+
+type dungeonQuotaStub struct{ *runStub }
+
+func (dungeonQuotaStub) ListDungeons(context.Context, corecharacter.Character) ([]dungeon.Dungeon, error) {
+	return []dungeon.Dungeon{{ID: "native-map-16", Name: "sealed"}}, nil
+}
+
+func TestOnceQuotaRejectionMappingPreservesRouteCodes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		code string
+	}{
+		{"adventure_start", `{"action":"adventure_start","params":{"name":"Q","stage_id":"stage-26","speed":3,"command_id":"c1"}}`, "ADVENTURE_DAILY_LIMIT"},
+		{"dungeon_start", `{"action":"dungeon_start","params":{"name":"Q","stage_id":"native-map-16","speed":3,"command_id":"c1"}}`, "DUNGEON_ONCE_USED"},
+		{"party_create", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-26","speed":3,"max_members":4}}`, "PARTY_DAILY_ONCE_USED"},
+		{"dungeon_create", `{"action":"dungeon_create","params":{"name":"Q","stage_id":"native-map-16","speed":3,"max_members":4}}`, "PARTY_DAILY_ONCE_USED"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+			runs := &runStub{t: t, err: timer.ErrOnceQuotaUsed}
+			lobbies := &partyLobbyStub{err: fmt.Errorf("%w: heroはすでに本日の限定ダンジョン探索を終えています", timer.ErrOnceQuotaUsed)}
+			h, quest := questRouter(t, f, store, lobbies, WithNormalRuns(runs), WithDungeon(dungeonQuotaStub{runs}))
+			store.selection = quest
+			status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", tc.body, nil)
+			if status != 422 || !strings.Contains(string(raw["error"]), tc.code) {
+				t.Fatalf("status=%d err=%s want 422 %s", status, raw["error"], tc.code)
 			}
 		})
 	}

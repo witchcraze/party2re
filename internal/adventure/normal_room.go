@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -52,24 +51,13 @@ func (room stageRoom) Open(ctx context.Context, r *NormalRun) (func(context.Cont
 	}
 	var release func(context.Context) error
 	if stage.DailyOnce && a.PartyID == "" {
-		if s.cfg.EntryLocks == nil {
+		if s.cfg.OnceQuota == nil {
 			return nil, runhost.ErrUnavailable
 		}
 		// A failed earlier attempt may own this token but no committed receipt.
 		// The admission lock and receipt check make only that token releasable.
-		if _, err := s.cfg.EntryLocks.ReleaseLockWithToken(ctx, timer.CategoryDungeonOnce, a.ActorID, r.ID); err != nil {
+		if release, err = s.cfg.OnceQuota.Reacquire(ctx, a.ActorID, r.ID); err != nil {
 			return nil, err
-		}
-		ok, err := s.cfg.EntryLocks.TryLockWithToken(ctx, timer.CategoryDungeonOnce, a.ActorID, r.ID, 0)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, ErrDailyOnceAlreadyUsed
-		}
-		release = func(ctx context.Context) error {
-			_, err := s.cfg.EntryLocks.ReleaseLockWithToken(ctx, timer.CategoryDungeonOnce, a.ActorID, r.ID)
-			return err
 		}
 	}
 	season := a.Season

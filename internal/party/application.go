@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -21,7 +22,7 @@ type Service struct {
 	news                 NewsPublisher
 	txProvider           TransactionProvider
 	lifetimeActorBuilder LifetimeActorBuilder
-	timer                TimerService
+	onceQuota            *timer.OnceQuota
 	idleStore            LobbyTimeoutRepository
 	sleep                SleepTimer
 	actionWait           ActionWaitWriter

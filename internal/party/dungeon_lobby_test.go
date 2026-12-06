@@ -86,15 +86,15 @@ func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
 // room is rejected. An ordinary map and a joiner consume nothing.
 func TestDungeonLobbyOnceMapClaimsCreatorQuota(t *testing.T) {
 	ctx := context.Background()
-	quota := timer.NewMemoryService()
+	quota := timer.NewOnceQuota(timer.NewMemoryService())
 	stages := &fakeDungeonStages{}
-	svc, _, chars, _ := setupTestService(t, WithDungeonStages(stages), WithTimerService(quota))
+	svc, _, chars, _ := setupTestService(t, WithDungeonStages(stages), WithOnceQuota(quota))
 	for _, id := range []string{"lead", "ally"} {
 		chars.chars[id] = corecharacter.Character{ID: id, Name: id, Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
 	}
 	used := func(id string) bool {
 		t.Helper()
-		locked, err := quota.IsLocked(ctx, timer.CategoryDungeonOnce, id)
+		locked, err := quota.Used(ctx, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -123,7 +123,7 @@ func TestDungeonLobbyOnceMapClaimsCreatorQuota(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := create(); !errors.Is(err, ErrDailyOnceAlreadyUsed) || !used("lead") {
+	if _, err := create(); !errors.Is(err, timer.ErrOnceQuotaUsed) || !used("lead") {
 		t.Fatalf("second room: err=%v used=%v", err, used("lead"))
 	}
 }

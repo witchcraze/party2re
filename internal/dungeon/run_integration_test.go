@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/progression"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -48,16 +49,57 @@ func (runLobby) CheckSoloAdmission(context.Context, string) error      { return 
 // whole command transaction after its effects ran.
 type failingStore struct {
 	runhost.Store[dungeon.Run]
-	armed atomic.Bool
+	armed         atomic.Bool
+	loseCommit    atomic.Bool
+	failReconcile atomic.Bool
+	failRead      atomic.Bool
+	onFail        func()
 }
 
 var errInjected = errors.New("injected failure before commit")
 
 func (s *failingStore) SaveRunReceipt(ctx context.Context, r runhost.Receipt) error {
+	if err := s.Store.SaveRunReceipt(ctx, r); err != nil {
+		return err
+	}
 	if s.armed.Load() {
+		if s.onFail != nil {
+			s.onFail()
+		}
 		return errInjected
 	}
-	return s.Store.SaveRunReceipt(ctx, r)
+	return nil
+}
+
+func (s *failingStore) FindRunReceipt(ctx context.Context, id, key string) (*runhost.Receipt, error) {
+	if s.failRead.Load() {
+		return nil, errors.New("run receipt read unavailable")
+	}
+	return s.Store.FindRunReceipt(ctx, id, key)
+}
+
+func (s *failingStore) WithRunForUpdate(ctx context.Context, id string, create bool, fn func(context.Context) error) error {
+	outer := database.TxFromContext(ctx) == nil
+	err := s.Store.WithRunForUpdate(ctx, id, create, fn)
+	if err == nil && outer && s.loseCommit.CompareAndSwap(true, false) {
+		if s.failReconcile.CompareAndSwap(true, false) {
+			s.failRead.Store(true)
+		}
+		return errors.New("SQL commit acknowledgement lost")
+	}
+	return err
+}
+
+type hookQuotaStore struct {
+	timer.OnceQuotaStore
+	onRelease func(targetID, token string)
+}
+
+func (s *hookQuotaStore) ReleaseLockWithToken(ctx context.Context, category, targetID, token string) (bool, error) {
+	if s.onRelease != nil && category == timer.CategoryDungeonOnce {
+		s.onRelease(targetID, token)
+	}
+	return s.OnceQuotaStore.ReleaseLockWithToken(ctx, category, targetID, token)
 }
 
 const testDungeonID = "test-delve"
@@ -634,38 +676,6 @@ func TestRunDwarfBreadOnlyConsumes(t *testing.T) {
 	}
 }
 
-// onceQuota is an in-memory once quota keyed by character.
-type onceQuota struct {
-	mu     sync.Mutex
-	tokens map[string]string
-}
-
-func (q *onceQuota) IsLocked(_ context.Context, _, id string) (bool, error) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	return q.tokens[id] != "", nil
-}
-
-func (q *onceQuota) TryLockWithToken(_ context.Context, _, id, token string, _ time.Duration) (bool, error) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.tokens[id] != "" {
-		return false, nil
-	}
-	q.tokens[id] = token
-	return true, nil
-}
-
-func (q *onceQuota) ReleaseLockWithToken(_ context.Context, _, id, token string) (bool, error) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.tokens[id] != token {
-		return false, nil
-	}
-	delete(q.tokens, id)
-	return true, nil
-}
-
 // A Once map consumes the leader's quota with the room and rejects a second
 // start until it is reset (quest.cgi:657); exit does not return it.
 func TestRunOnceMapClaimsLeaderQuota(t *testing.T) {
@@ -673,18 +683,231 @@ func TestRunOnceMapClaimsLeaderQuota(t *testing.T) {
 	ctx := context.Background()
 	once := testDungeon()
 	once.Once = true
-	quota := &onceQuota{tokens: map[string]string{}}
+	timers := timer.NewMemoryService()
+	quota := timer.NewOnceQuota(timers)
 	f.cfg.Dungeons, f.cfg.Quota = []dungeon.Dungeon{once}, quota
 	f.restart(t)
 	c := f.actors[0]
 	runID := f.enterSolo(t)
-	if quota.tokens[c.ID] != runID {
-		t.Fatal("quota token", quota.tokens)
+	if used, err := quota.Used(ctx, c.ID); err != nil || !used {
+		t.Fatalf("quota used=%v err=%v", used, err)
+	}
+	if _, err := quota.Acquire(ctx, c.ID, runID); !errors.Is(err, timer.ErrOnceQuotaUsed) {
+		t.Fatalf("expected ErrOnceQuotaUsed, got %v", err)
 	}
 	f.send(t, runID, 0, "exit", "")
-	if _, err := f.svc.Enroll(ctx, c.PlayerID, "again-"+c.ID, runhost.Admission{ActorID: c.ID, Name: "delve", StageID: testDungeonID, Speed: 3}); !errors.Is(err, dungeon.ErrOnceQuotaUsed) {
+	if _, err := f.svc.Enroll(ctx, c.PlayerID, "again-"+c.ID, runhost.Admission{ActorID: c.ID, Name: testDungeonID, StageID: testDungeonID, Speed: 3}); !errors.Is(err, timer.ErrOnceQuotaUsed) {
 		t.Fatal(err)
 	}
+}
+
+// Verify solo-start rollback release, Party handoff non-claim, lost commit
+// acknowledgement reconciliation, unreadable outcome retention, and successor
+// token protection against the real MariaDB store and real Valkey timer.
+func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
+	f := newRunFixture(t, 1)
+	ctx := context.Background()
+	once := testDungeon()
+	once.Once = true
+	timers := timer.NewService(testutil.OpenValkey(t))
+	quota := timer.NewOnceQuota(timers)
+	f.cfg.Dungeons, f.cfg.Quota = []dungeon.Dungeon{once}, quota
+	f.restart(t)
+	c := f.actors[0]
+	t.Cleanup(func() {
+		//lint:ignore error-swallow test cleanup of leader quota
+		_ = timers.ReleaseLock(context.Background(), timer.CategoryDungeonOnce, c.ID)
+	})
+	_ = timers.ReleaseLock(ctx, timer.CategoryDungeonOnce, c.ID)
+
+	soloAdmission := func(name string) runhost.Admission {
+		return runhost.Admission{ActorID: c.ID, Name: name, StageID: testDungeonID, Speed: 3}
+	}
+	soloRunID := func(key string) string {
+		return f.svc.ID("solo:" + c.ID + ":" + key)
+	}
+	assertMariaDBAbsent := func(runID string) {
+		t.Helper()
+		if r, err := f.store.FindRun(ctx, runID); err != nil || r != nil {
+			t.Fatalf("FindRun(%s) = %+v, %v; want nil", runID, r, err)
+		}
+		if r, err := f.store.FindActorRun(ctx, c.ID); err != nil || r != nil {
+			t.Fatalf("FindActorRun(%s) = %+v, %v; want nil", c.ID, r, err)
+		}
+		if rec, err := f.store.FindRunReceipt(ctx, runID, "enroll"); err != nil || rec != nil {
+			t.Fatalf("FindRunReceipt(%s) = %+v, %v; want nil", runID, rec, err)
+		}
+		if adm, err := f.store.FindAdmission(ctx, runID); err != nil || adm != nil {
+			t.Fatalf("FindAdmission(%s) = %+v, %v; want nil", runID, adm, err)
+		}
+	}
+
+	// 1. Definite rollback of a solo start releases the token and leaves MariaDB clean.
+	f.store.armed.Store(true)
+	if _, err := f.svc.Enroll(ctx, c.PlayerID, "solo-fail", soloAdmission("delve")); !errors.Is(err, errInjected) || errors.Is(err, runhost.ErrRecovery) {
+		t.Fatalf("rollback Enroll err = %v, want %v without ErrRecovery", err, errInjected)
+	}
+	assertMariaDBAbsent(soloRunID("solo-fail"))
+	if used, err := quota.Used(ctx, c.ID); err != nil || used {
+		t.Fatalf("after rollback Used = %v, %v; want false", used, err)
+	}
+	if list, err := f.svc.ListDungeons(ctx, c); err != nil || len(list) != 1 || list[0].ID != once.ID {
+		t.Fatalf("ListDungeons after rollback = %+v, %v", list, err)
+	}
+
+	// 2. Party handoff claims nothing on success and neither claims nor releases on failure.
+	partyFailID := "party-fail-" + id.New()
+	partyOKID := "party-ok-" + id.New()
+	relLobby, err := quota.Acquire(ctx, c.ID, "lobby-token")
+	if err != nil {
+		t.Fatalf("Acquire lobby-token: %v", err)
+	}
+	if _, err := f.svc.EnterParty(ctx, c.PlayerID, c.ID, partyFailID); !errors.Is(err, errInjected) {
+		t.Fatalf("failed EnterParty err = %v, want %v", err, errInjected)
+	}
+	assertMariaDBAbsent(f.svc.ID("party:" + partyFailID))
+	if used, err := quota.Used(ctx, c.ID); err != nil || !used {
+		t.Fatalf("failed EnterParty altered lobby quota: used=%v err=%v", used, err)
+	}
+	if err := relLobby(ctx); err != nil {
+		t.Fatalf("lobby-token was not preserved across failed EnterParty: %v", err)
+	}
+	f.store.armed.Store(false)
+	partyReceipt, err := f.svc.EnterParty(ctx, c.PlayerID, c.ID, partyOKID)
+	if err != nil {
+		t.Fatalf("EnterParty: %v", err)
+	}
+	if used, err := quota.Used(ctx, c.ID); err != nil || used {
+		t.Fatalf("successful EnterParty claimed quota: used=%v err=%v", used, err)
+	}
+	f.send(t, partyReceipt.Command.RunID, 0, "exit", "")
+
+	// 3. New start identity can claim; lost commit ack reconciles from MariaDB and retains token.
+	f.store.loseCommit.Store(true)
+	ackReceipt, err := f.svc.Enroll(ctx, c.PlayerID, "lost-ack", soloAdmission("delve"))
+	if err != nil || ackReceipt.Command.RunID != soloRunID("lost-ack") || ackReceipt.Version != 1 {
+		t.Fatalf("lost commit ack Enroll = %+v, %v", ackReceipt, err)
+	}
+	if r, err := f.store.FindActorRun(ctx, c.ID); err != nil || r == nil || r.ID != ackReceipt.Command.RunID {
+		t.Fatalf("FindActorRun after lost ack = %+v, %v", r, err)
+	}
+	if rec, err := f.store.FindRunReceipt(ctx, ackReceipt.Command.RunID, "enroll"); err != nil || rec == nil {
+		t.Fatalf("FindRunReceipt after lost ack = %+v, %v", rec, err)
+	}
+	if used, err := quota.Used(ctx, c.ID); err != nil || !used {
+		t.Fatalf("after lost ack Used = %v, %v; want true", used, err)
+	}
+	if list, err := f.svc.ListDungeons(ctx, c); err != nil || len(list) != 0 {
+		t.Fatalf("ListDungeons while consumed = %+v, %v", list, err)
+	}
+	f.send(t, ackReceipt.Command.RunID, 0, "exit", "")
+
+	// 4. Unreadable reconciliation outcome after an uncertain commit returns ErrRecovery and keeps the token.
+	if err := timers.ReleaseLock(ctx, timer.CategoryDungeonOnce, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.store.armed.Store(false)
+	f.store.loseCommit.Store(true)
+	f.store.failReconcile.Store(true)
+	unreadableKey := "unreadable-" + id.New()
+	if _, err := f.svc.Enroll(ctx, c.PlayerID, unreadableKey, soloAdmission("delve")); !errors.Is(err, runhost.ErrRecovery) {
+		t.Fatalf("unreadable outcome err = %v, want ErrRecovery", err)
+	}
+	if used, err := quota.Used(ctx, c.ID); err != nil || !used {
+		t.Fatalf("unreadable outcome released token: used=%v err=%v", used, err)
+	}
+	f.store.failRead.Store(false)
+	// Because loseCommit actually committed in MariaDB before dropping the ack, exit the run cleanly.
+	f.send(t, soloRunID(unreadableKey), 0, "exit", "")
+
+	// 5. Cleanup after rollback never releases a successor token.
+	if err := timers.ReleaseLock(ctx, timer.CategoryDungeonOnce, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.store.armed.Store(true)
+	var releaseSuccessor func(context.Context) error
+	f.store.onFail = func() {
+		f.store.onFail = nil
+		if err := timers.ReleaseLock(ctx, timer.CategoryDungeonOnce, c.ID); err != nil {
+			t.Errorf("wake reset during onFail: %v", err)
+		}
+		var err error
+		releaseSuccessor, err = quota.Acquire(ctx, c.ID, "successor-token")
+		if err != nil {
+			t.Errorf("successor Acquire during onFail: %v", err)
+		}
+	}
+	if _, err := f.svc.Enroll(ctx, c.PlayerID, "stale-start", soloAdmission("delve")); !errors.Is(err, errInjected) {
+		t.Fatalf("stale-start err = %v, want %v", err, errInjected)
+	}
+	f.store.armed.Store(false)
+	if used, err := quota.Used(ctx, c.ID); err != nil || !used {
+		t.Fatalf("cleanup released successor token: used=%v err=%v", used, err)
+	}
+	if err := releaseSuccessor(ctx); err != nil {
+		t.Fatalf("releaseSuccessor: %v", err)
+	}
+	if used, err := quota.Used(ctx, c.ID); err != nil || used {
+		t.Fatalf("expected successor token to be the exact active token: used=%v err=%v", used, err)
+	}
+
+	// 6. Rollback compensation runs inside the root SQL lock and cannot clobber a same-key retry.
+	hookStore := &hookQuotaStore{OnceQuotaStore: timers}
+	hookQuota := timer.NewOnceQuota(hookStore)
+	f.cfg.Quota = hookQuota
+	f.restart(t)
+
+	sameKey := "same-key-" + id.New()
+	sameRunID := soloRunID(sameKey)
+	var inRollback atomic.Bool
+	var rollbackReleases atomic.Int32
+	var retryOnce sync.Once
+	var retryErr error
+	var retryReceipt runhost.Receipt
+	retryDone := make(chan struct{})
+
+	f.store.armed.Store(true)
+	f.store.onFail = func() {
+		f.store.onFail = nil
+		f.store.armed.Store(false)
+		inRollback.Store(true)
+	}
+	hookStore.onRelease = func(targetID, token string) {
+		if !inRollback.CompareAndSwap(true, false) {
+			return
+		}
+		rollbackReleases.Add(1)
+		if _, err := f.db.ExecContext(ctx, `SELECT version FROM runs WHERE run_id=? FOR UPDATE NOWAIT`, sameRunID); err == nil {
+			t.Errorf("runs row lock was already released before rollback compensation")
+		}
+		if _, err := f.db.ExecContext(ctx, `SELECT id FROM characters WHERE id=? FOR UPDATE NOWAIT`, c.ID); err == nil {
+			t.Errorf("character row lock was already released before rollback compensation")
+		}
+		retryOnce.Do(func() {
+			go func() {
+				defer close(retryDone)
+				retryReceipt, retryErr = f.svc.Enroll(ctx, c.PlayerID, sameKey, soloAdmission("delve"))
+			}()
+		})
+	}
+
+	if _, err := f.svc.Enroll(ctx, c.PlayerID, sameKey, soloAdmission("delve")); !errors.Is(err, errInjected) {
+		t.Fatalf("first same-key Enroll err = %v, want %v", err, errInjected)
+	}
+	<-retryDone
+	if retryErr != nil || retryReceipt.Command.RunID != sameRunID {
+		t.Fatalf("same-key retry Enroll = (%+v, %v), want runID %s", retryReceipt, retryErr, sameRunID)
+	}
+	if got := rollbackReleases.Load(); got != 1 {
+		t.Fatalf("rollbackReleases = %d, want 1", got)
+	}
+	if used, err := hookQuota.Used(ctx, c.ID); err != nil || !used {
+		t.Fatalf("same-key retry lost its reacquired quota token: used=%v err=%v", used, err)
+	}
+	if rec, err := f.store.FindRunReceipt(ctx, sameRunID, "enroll"); err != nil || rec == nil {
+		t.Fatalf("same-key retry receipt missing: %+v, %v", rec, err)
+	}
+	f.send(t, sameRunID, 0, "exit", "")
 }
 
 // stage saves a direct edit of the run, as a crash-free prior command would.

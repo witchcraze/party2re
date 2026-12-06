@@ -6,6 +6,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 func adventureActionRejection(err error) (int, ErrorDetail) {
@@ -22,7 +23,7 @@ func adventureActionRejection(err error) (int, ErrorDetail) {
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "ADVENTURE_UNCONSCIOUS", Message: "Character must recover HP before adventuring."}
 	case errors.Is(err, adventure.ErrCharacterExhausted):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "ADVENTURE_EXHAUSTED", Message: "Character must rest before adventuring."}
-	case errors.Is(err, adventure.ErrDailyOnceAlreadyUsed):
+	case errors.Is(err, timer.ErrOnceQuotaUsed):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "ADVENTURE_DAILY_LIMIT", Message: "Daily adventure entry already used."}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}

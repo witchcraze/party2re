@@ -19,7 +19,7 @@ func (s *RunService) ListDungeons(ctx context.Context, viewer corecharacter.Char
 			if s.cfg.Quota == nil {
 				continue
 			}
-			used, err := s.cfg.Quota.IsLocked(ctx, onceCategory, viewer.ID)
+			used, err := s.cfg.Quota.Used(ctx, viewer.ID)
 			if err != nil {
 				return nil, err
 			}

@@ -22,16 +22,17 @@ import (
 func TestRunMap16SealedFloorsKeepFieldsOnTheRunHost(t *testing.T) {
 	ctx := context.Background()
 	f := newRunFixture(t, 1)
-	quota := timer.NewService(testutil.OpenValkey(t))
+	timers := timer.NewService(testutil.OpenValkey(t))
+	quota := timer.NewOnceQuota(timers)
 	f.cfg.Quota = quota
 	hero := f.actors[0].ID
 	runID := f.enterMap(t, dungeon.NativeMap16())
 	t.Cleanup(func() {
 		//lint:ignore error-swallow test cleanup of this run's quota token
-		_, _ = quota.ReleaseLockWithToken(context.Background(), timer.CategoryDungeonOnce, hero, runID)
+		_ = timers.ReleaseLock(context.Background(), timer.CategoryDungeonOnce, hero)
 	})
-	if locked, err := quota.IsLocked(ctx, timer.CategoryDungeonOnce, hero); err != nil || !locked {
-		t.Fatalf("quota after start: %v %v", locked, err)
+	if used, err := quota.Used(ctx, hero); err != nil || !used {
+		t.Fatalf("quota after start: %v %v", used, err)
 	}
 
 	f.stage(t, runID, func(r *dungeon.Run) {

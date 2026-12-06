@@ -276,3 +276,52 @@ func TestResolveReceiptKeepsStrictComparisonForNonEnrollCommands(t *testing.T) {
 		t.Fatalf("enroll resolveReceipt: got=(%+v, %v)", got, err)
 	}
 }
+
+type rollbackReleaseStore struct {
+	Store[testRun]
+	saved      *Receipt
+	readErr    error
+	createSeen []bool
+}
+
+func (s *rollbackReleaseStore) WithRunForUpdate(ctx context.Context, _ string, create bool, fn func(context.Context) error) error {
+	s.createSeen = append(s.createSeen, create)
+	return fn(ctx)
+}
+
+func (s *rollbackReleaseStore) FindRunReceipt(context.Context, string, string) (*Receipt, error) {
+	return s.saved, s.readErr
+}
+
+func TestResolveRolledBackRelease(t *testing.T) {
+	ctx := context.Background()
+	cause := errors.New("commit failed")
+	cmd := Command{PlayerID: "owner", ActorID: "target", RunID: "run-1", ID: "enroll", Action: "enroll", Input: `{}`}
+
+	// 1. Committed receipt resolves and retains the token.
+	store1 := &rollbackReleaseStore{saved: &Receipt{Command: cmd, Version: 1}}
+	s1 := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store1}}
+	released := 0
+	got, err := s1.resolveRolledBackRelease(ctx, cmd, cause, func(context.Context) error { released++; return nil })
+	if err != nil || got.Version != 1 || released != 0 {
+		t.Fatalf("committed resolveRolledBackRelease: got=(%+v,%v) released=%d", got, err, released)
+	}
+	if len(store1.createSeen) != 1 || !store1.createSeen[0] {
+		t.Fatalf("expected create=true lock on reconciliation, got %v", store1.createSeen)
+	}
+
+	// 2. Unreadable receipt returns ErrRecovery and retains the token.
+	readErr := errors.New("db unavailable")
+	store2 := &rollbackReleaseStore{readErr: readErr}
+	s2 := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store2}}
+	if _, err := s2.resolveRolledBackRelease(ctx, cmd, cause, func(context.Context) error { released++; return nil }); !errors.Is(err, ErrRecovery) || !errors.Is(err, readErr) || released != 0 {
+		t.Fatalf("unreadable resolveRolledBackRelease: err=%v released=%d", err, released)
+	}
+
+	// 3. Confirmed absent receipt releases the token under the run coordination lock.
+	store3 := &rollbackReleaseStore{}
+	s3 := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store3}}
+	if _, err := s3.resolveRolledBackRelease(ctx, cmd, cause, func(context.Context) error { released++; return nil }); !errors.Is(err, cause) || released != 1 {
+		t.Fatalf("absent resolveRolledBackRelease: err=%v released=%d", err, released)
+	}
+}
