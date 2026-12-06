@@ -155,7 +155,7 @@ func TestArithmeticOrderedContinuationAndEndProcessing(t *testing.T) {
 		}
 		results = append(results, r)
 		if reload {
-			if !reflect.DeepEqual(s, final) || !reflect.DeepEqual(results, finalResults) {
+			if !sameLifetime(s, final) || !reflect.DeepEqual(results, finalResults) {
 				t.Fatal("reload changed continuation", s, final)
 			}
 		} else {
@@ -196,7 +196,7 @@ func TestArithmeticRandomContinuationReload(t *testing.T) {
 		}
 		rng.done()
 		if reload {
-			if !reflect.DeepEqual(s, final) || !reflect.DeepEqual(results, facts) {
+			if !sameLifetime(s, final) || !reflect.DeepEqual(results, facts) {
 				t.Fatal("reload changed draws or effects", s, results)
 			}
 		} else {

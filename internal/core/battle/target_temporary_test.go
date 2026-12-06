@@ -272,7 +272,7 @@ func TestTargetContinuationRoundTrip(t *testing.T) {
 	}
 	a, resultsA, drawsA := run(false)
 	b, resultsB, drawsB := run(true)
-	if !reflect.DeepEqual(a, b) || !reflect.DeepEqual(resultsA, resultsB) || drawsA != drawsB {
+	if !sameLifetime(a, b) || !reflect.DeepEqual(resultsA, resultsB) || drawsA != drawsB {
 		t.Fatal(a, b, resultsA, resultsB, drawsA, drawsB)
 	}
 }

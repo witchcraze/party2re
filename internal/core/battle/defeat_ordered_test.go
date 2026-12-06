@@ -193,7 +193,7 @@ func TestFinalStrikeReloadBetweenDefeatsMatchesContinuation(t *testing.T) {
 		if s.actor("self").HP != 47 {
 			t.Fatal(s)
 		}
-		if reload && !reflect.DeepEqual(reference, s) {
+		if reload && !sameLifetime(reference, s) {
 			t.Fatal("reload changed continuation", reference, s)
 		}
 		reference = s

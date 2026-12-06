@@ -357,11 +357,16 @@ type Effects struct {
 	Defeats         []battle.ExplicitDefeat
 	Inspections     []Inspection
 	WallBump        *WallBump
-	// Operation, Responder and Round are the command's log facts: the parsed
-	// submission, the NPC that responded and a team room's round announcement.
-	Operation *LoggedOperation
-	Responder string
-	Round     *RoundResult
+	// Operation, Narration, Responder, Response, ResponseNarration and Round
+	// are the command's log facts: the parsed submission and its narration,
+	// the NPC that responded with its operation and narration, and a team
+	// room's round announcement.
+	Operation         *LoggedOperation
+	Narration         []LoggedNarration
+	Responder         string
+	Response          *LoggedOperation
+	ResponseNarration []LoggedNarration
+	Round             *RoundResult
 	// Settled writes the room's own records after the settler and before the
 	// retained-earnings claim (Rank 8), so a guild write (Rank 7) follows no
 	// Rank 8 lock: room actions settle no tames.

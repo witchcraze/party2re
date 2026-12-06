@@ -129,6 +129,9 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 		if c.AdditionalEffect {
 			r.Returned = false
 		}
+		if death {
+			s.narrateDeathImmune(t, c.AdditionalEffect)
+		}
 		return r, nil
 	}
 	draw := rng.Float64() * 100
@@ -140,6 +143,9 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 		success = rng.Float64() < .5
 	}
 	if !success {
+		if death && !c.AdditionalEffect {
+			s.narrate(Narration{Kind: NarrateDodged, Target: t.ID})
+		}
 		return r, nil
 	}
 	if !death {
@@ -148,6 +154,7 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 		}
 		t.Status, t.Tension = target.Payload.Symbol, 1
 	} else {
+		s.narrate(Narration{Kind: NarrateDied, Target: t.ID})
 		c.Defeat.TargetContext = c.TargetContext
 		if _, err := s.ApplyDefeat(c.Defeat, t.ID, rng); err != nil {
 			return r, err
@@ -155,6 +162,16 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 	}
 	r.Applied = true
 	return r, nil
+}
+
+// narrateDeathImmune is _death's two refusals: a high-HP or high-defense
+// target stays silent for an additional effect; item161 always shows.
+func (s *LifetimeState) narrateDeathImmune(t *LifetimeActor, additional bool) {
+	if t.HP <= 999 && t.BaseStats.Defense <= 999 {
+		s.narrate(Narration{Kind: NarrateShieldRaise, Target: t.ID, Item: "item-161"}, Narration{Kind: NarrateDeathImmune, Target: t.ID})
+	} else if !additional {
+		s.narrate(Narration{Kind: NarrateDeathImmune, Target: t.ID})
+	}
 }
 
 func (s *LifetimeState) ValidateAreaStatus(c *StatusContext, e TargetEffect, chance float64, bypass, death bool, rng random.Generator) error {

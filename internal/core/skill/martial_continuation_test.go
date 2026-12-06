@@ -52,7 +52,7 @@ func TestMartialReloadContinuesFrozenInputWithoutReplay(t *testing.T) {
 	}
 	// Flame reduces physical power to90%; only the two AG-based hits qualify
 	// for direct damage: floor151.2×.45 + 2×floor79.2×.9 = 210.
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[0].HP != 590 || s.Actors[1].HP != 790 || s.Actors[0].Extended != "" || s.Actors[0].ExtendedTurns != 0 || resumed.DamageCalls != 3 || resumed.HealCalls != 1 || c.DamageCalls != 3 || !reflect.DeepEqual([]string(resumed.Arguments), []string{"tail"}) || resumed.Command != "frozen-martial-command" || *resumed.RequesterLevel != 99 {
+	if !samePersisted(s, loaded.State) || s.Actors[0].HP != 590 || s.Actors[1].HP != 790 || s.Actors[0].Extended != "" || s.Actors[0].ExtendedTurns != 0 || resumed.DamageCalls != 3 || resumed.HealCalls != 1 || c.DamageCalls != 3 || !reflect.DeepEqual([]string(resumed.Arguments), []string{"tail"}) || resumed.Command != "frozen-martial-command" || *resumed.RequesterLevel != 99 {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

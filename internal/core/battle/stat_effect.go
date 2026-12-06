@@ -206,6 +206,7 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 func (s *LifetimeState) statTension(c *EffectContext, t *LifetimeActor, recursive bool, rng random.Generator) error {
 	c.TensionCalls++
 	if t.Status == StatusSabaku {
+		s.narrate(Narration{Kind: NarrateTensionBound, Target: t.ID})
 		return nil
 	}
 	return s.statTensionAfterBinding(c, t, recursive, rng)
@@ -216,8 +217,14 @@ func (s *LifetimeState) statTensionAfterBinding(c *EffectContext, t *LifetimeAct
 	if c.RequesterLevel != nil {
 		level = *c.RequesterLevel
 	}
+	before := t.Tension
 	if err := t.advanceTension(level, rng); err != nil {
 		return err
+	}
+	if t.Tension == before {
+		s.narrate(Narration{Kind: NarrateTensionMax, Target: t.ID})
+	} else {
+		s.narrate(Narration{Kind: NarrateTension, Target: t.ID, Amount: tensionPercent(t.Tension)})
 	}
 	a := s.actor(c.ActorID)
 	if hasItem(a.ItemDefinitionIDs, "item-145") && !recursive && rng.Float64() < 1.0/6 && t.ID == a.ID && !c.ActorNPC {
@@ -226,12 +233,26 @@ func (s *LifetimeState) statTensionAfterBinding(c *EffectContext, t *LifetimeAct
 		}
 	}
 	if hasItem(t.ItemDefinitionIDs, "item-161") && rng.Float64() < .25 && t.Temporary != TemporaryDefense && t.Temporary != TemporaryStrongDefense && t.Temporary != TemporaryOneHitDefense {
+		s.narrate(Narration{Kind: NarrateDefenseStance, Target: t.ID, Item: "item-161"})
 		t.Temporary = TemporaryDefense
 		if rng.Float64() < 1.0/6 && t.Tension >= 5 {
 			t.Temporary = TemporaryStrongDefense
 		}
 	}
 	return nil
+}
+
+// tensionPercent is the staged tension as tenshon prints it.
+func tensionPercent(tension float64) int {
+	switch tension {
+	case 1.7:
+		return 5
+	case 3:
+		return 20
+	case 5:
+		return 50
+	}
+	return 100
 }
 
 // ValidateStatDown is ApplyStatDown's pure admission.

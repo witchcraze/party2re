@@ -46,7 +46,7 @@ func TestNPCStatusFrozenReloadAndCompletedCallback(t *testing.T) {
 	}
 	executeNPCStatus(t, &s, c, d, 93, 3, []string{"enemy", "tail"}, 0)
 	executeNPCStatus(t, &loaded.State, resumed, rebuilt, 93, 3, []string{"enemy", "tail"}, 0)
-	if !reflect.DeepEqual(s, loaded.State) || loaded.State.Actors[1].HP != 199 || loaded.State.Actors[0].MP != 80 || resumed.Command != "frozen-npc-status" || !resumed.Custom {
+	if !samePersisted(s, loaded.State) || loaded.State.Actors[1].HP != 199 || loaded.State.Actors[0].MP != 80 || resumed.Command != "frozen-npc-status" || !resumed.Custom {
 		t.Fatal(s, loaded.State)
 	}
 }

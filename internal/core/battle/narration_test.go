@@ -1,0 +1,218 @@
+package battle
+
+import (
+	"reflect"
+	"testing"
+)
+
+func kinds(facts []Narration) []NarrationKind {
+	var out []NarrationKind
+	for _, f := range facts {
+		out = append(out, f.Kind)
+	}
+	return out
+}
+
+func wantKinds(t *testing.T, facts []Narration, want ...NarrationKind) {
+	t.Helper()
+	if got := kinds(facts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("narration %v, want %v (%+v)", got, want, facts)
+	}
+}
+
+func narrationDamageFixture() (LifetimeState, DamageContext) {
+	s, c := damageFixture()
+	c.GuaranteedHit = true
+	admitDamage(&c)
+	return s, c
+}
+
+func TestDamageNarratesHitThenDefeat(t *testing.T) {
+	s, c := narrationDamageFixture()
+	s.actor("enemy").HP = 1
+	r, err := s.ApplyDamage(&c, TargetEffect{TargetID: "enemy", Category: CategoryPhysical, Payload: CallbackPayload{Number: 200}}, fixedFloatRNG{.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := s.TakeNarration()
+	wantKinds(t, facts, NarrateDamage, NarrateDefeated)
+	if facts[0].Target != "enemy" || facts[0].Amount != r.Amount || facts[1].Target != "enemy" {
+		t.Fatal(facts, r)
+	}
+	if s.TakeNarration() != nil {
+		t.Fatal("take must clear the facts")
+	}
+}
+
+func TestAreaDamageNarratesEachHitInRosterOrder(t *testing.T) {
+	s, c := narrationDamageFixture()
+	s.actor("enemy").HP = 1000
+	second := s.actor("enemy").Clone()
+	second.ID = "enemy2"
+	s.Actors = append(s.Actors, second)
+	c.EnemyIDs = []string{"enemy", "enemy2", "dead_enemy"}
+	admitDamage(&c)
+	if _, err := s.ApplyAreaDamage(&c, 200, CategoryMagic, false, fixedFloatRNG{.5}); err != nil {
+		t.Fatal(err)
+	}
+	facts := s.TakeNarration()
+	wantKinds(t, facts, NarrateDamage, NarrateDamage)
+	if facts[0].Target != "enemy" || facts[1].Target != "enemy2" || facts[1].Amount >= facts[0].Amount {
+		t.Fatal(facts)
+	}
+}
+
+func TestDamageNarratesMissAndGuardWithoutDamage(t *testing.T) {
+	s, c := narrationDamageFixture()
+	c.GuaranteedHit = false
+	s.actor("self").Hit = 0
+	if _, err := s.ApplyDamage(&c, TargetEffect{TargetID: "enemy", Category: CategoryPhysical, Payload: CallbackPayload{Number: 200}}, fixedFloatRNG{.5}); err != nil {
+		t.Fatal(err)
+	}
+	wantKinds(t, s.TakeNarration(), NarrateMiss)
+
+	s, c = narrationDamageFixture()
+	s.actor("enemy").Temporary = TemporaryOneHitDefense
+	if _, err := s.ApplyDamage(&c, TargetEffect{TargetID: "enemy", Category: CategoryPhysical, Payload: CallbackPayload{Number: 200}}, fixedFloatRNG{.5}); err != nil {
+		t.Fatal(err)
+	}
+	wantKinds(t, s.TakeNarration(), NarrateGuard)
+}
+
+func TestReflectionNarratesBeforeTheRedirectedHit(t *testing.T) {
+	s, c := narrationDamageFixture()
+	s.actor("enemy").Temporary = TemporaryReflectMagic
+	if _, err := s.ApplyDamage(&c, TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Number: 100}}, fixedFloatRNG{.5}); err != nil {
+		t.Fatal(err)
+	}
+	facts := s.TakeNarration()
+	wantKinds(t, facts, NarrateReflect, NarrateDamage)
+	if facts[0].Target != "enemy" || facts[0].Category != CategoryMagic || facts[1].Target != "self" {
+		t.Fatal(facts)
+	}
+}
+
+func TestDefeatThenDeathTimeRevivalNarratesInOrder(t *testing.T) {
+	s, c := narrationDamageFixture()
+	e := s.actor("enemy")
+	e.HP, e.Temporary = 1, TemporaryRevival
+	if _, err := s.ApplyDamage(&c, TargetEffect{TargetID: "enemy", Category: CategoryPhysical, Payload: CallbackPayload{Number: 200}}, fixedFloatRNG{.5}); err != nil {
+		t.Fatal(err)
+	}
+	wantKinds(t, s.TakeNarration(), NarrateDamage, NarrateDefeated, NarrateRevived)
+	if s.actor("enemy").HP <= 0 {
+		t.Fatal("the revival state must revive the target")
+	}
+}
+
+func TestInstantDeathNarration(t *testing.T) {
+	death := TargetEffect{TargetID: "enemy", Payload: CallbackPayload{Symbol: "death"}}
+	for _, tc := range []struct {
+		name       string
+		chance     float64
+		hp         int
+		tension    float64
+		item       string
+		additional bool
+		want       []NarrationKind
+	}{
+		{"died", 100, 100, 1, "", false, []NarrationKind{NarrateDied}},
+		{"dodged", 0, 100, 1, "", false, []NarrationKind{NarrateDodged}},
+		{"dodged silently as an additional effect", 0, 100, 1, "", true, nil},
+		{"immune", 100, 1000, 1, "", false, []NarrationKind{NarrateDeathImmune}},
+		{"immune silently as an additional effect", 100, 1000, 1, "", true, nil},
+		{"shield", 100, 100, 5, "item-161", true, []NarrationKind{NarrateShieldRaise, NarrateDeathImmune}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, c := statusFixture()
+			c.Defeat = nativeDefeatContext(c.TargetContext)
+			c.AdditionalEffect = tc.additional
+			e := s.actor("enemy")
+			e.HP, e.Tension, e.Gear = tc.hp, tc.tension, &BattleGearStats{}
+			if tc.item != "" {
+				e.ItemDefinitionIDs = []string{tc.item}
+			}
+			if _, err := s.ApplyStatus(&c, death, tc.chance, false, true, fixedFloatRNG{.5}); err != nil {
+				t.Fatal(err)
+			}
+			wantKinds(t, s.TakeNarration(), tc.want...)
+		})
+	}
+}
+
+func TestTensionNarration(t *testing.T) {
+	s, c := recoveryFixture()
+	level := 99
+	c.RequesterLevel = &level
+	a := s.actor("self")
+	for _, want := range []int{5, 20, 50, 100} {
+		if err := s.statTension(&c, a, false, fixedFloatRNG{.99}); err != nil {
+			t.Fatal(err)
+		}
+		facts := s.TakeNarration()
+		wantKinds(t, facts, NarrateTension)
+		if facts[0].Amount != want {
+			t.Fatal(facts, want)
+		}
+	}
+	if err := s.statTension(&c, a, false, fixedFloatRNG{.99}); err != nil {
+		t.Fatal(err)
+	}
+	wantKinds(t, s.TakeNarration(), NarrateTensionMax)
+	a.Status = StatusSabaku
+	if err := s.statTension(&c, a, false, fixedFloatRNG{.99}); err != nil {
+		t.Fatal(err)
+	}
+	wantKinds(t, s.TakeNarration(), NarrateTensionBound)
+}
+
+func TestNarrationSurvivesOnlyPublishedEffects(t *testing.T) {
+	s, c := narrationDamageFixture()
+	hit := TargetEffect{TargetID: "enemy", Category: CategoryPhysical, Payload: CallbackPayload{Number: 200}}
+	if err := s.ValidateDamage(&c, hit, fixedFloatRNG{.5}); err != nil {
+		t.Fatal(err)
+	}
+	if s.TakeNarration() != nil {
+		t.Fatal("admission must record nothing")
+	}
+	s.narrate(Narration{Kind: NarrateCritical})
+	snap := snapshotState(&s)
+	if _, err := s.ApplyDamage(&c, hit, fixedFloatRNG{.5}); err != nil {
+		t.Fatal(err)
+	}
+	snap.restore(&s)
+	wantKinds(t, s.TakeNarration(), NarrateCritical)
+}
+
+func TestTemporaryReactionsReturnTheirNarration(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		tmp      TemporaryEffect
+		category CallbackCategory
+		draw     float64
+		want     []NarrationKind
+	}{
+		{"cover", TemporaryCover, CategoryPhysical, .5, []NarrationKind{NarrateCover}},
+		{"parry", TemporaryDeflect, CategoryPhysical, .99, []NarrationKind{NarrateParry}},
+		{"phantom caught", TemporaryPhantom, CategoryMagic, .1, []NarrationKind{NarratePhantom, NarratePhantomCatch}},
+		{"null magic", TemporaryNullMagic, CategoryMagic, .5, []NarrationKind{NarrateNullify}},
+		{"reduction is silent", TemporaryReduceMagic, CategoryMagic, .5, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, c := targetFixture()
+			s.actor("ally").Temporary = tc.tmp
+			s.actor("self").Temporary = TemporaryCovering
+			r, err := s.ResolveTemporary(c, TargetEffect{TargetID: "ally", Category: tc.category, Payload: CallbackPayload{Number: 10}}, fixedFloatRNG{tc.draw})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantKinds(t, r.Narration, tc.want...)
+			if tc.tmp == TemporaryCover && (r.Narration[0].Actor != "self" || r.Narration[0].Target != "ally") {
+				t.Fatal(r.Narration)
+			}
+			if s.TakeNarration() != nil {
+				t.Fatal("resolution alone must record nothing")
+			}
+		})
+	}
+}

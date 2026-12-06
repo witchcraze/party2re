@@ -322,6 +322,9 @@ func (s *LifetimeState) applyNormalStrike(c *DamageContext, targetID string, rng
 		}
 		initialTarget := t.ID
 		critical := s.exceedAg(c, a, t, rng)
+		if critical {
+			s.narrate(Narration{Kind: NarrateCritical})
+		}
 		r, err := s.ApplyDamage(c, normalStrikeEffect(t.ID, a.Attack, critical), rng)
 		if err != nil {
 			return results, err
@@ -329,6 +332,7 @@ func (s *LifetimeState) applyNormalStrike(c *DamageContext, targetID string, rng
 		results = append(results, NormalHit{EffectApplication: r, Critical: critical})
 		a, t = s.actor(c.ActorID), s.actor(initialTarget)
 		if hasItem(a.ItemDefinitionIDs, "item-147") && a.TeamID != t.TeamID && rng.Float64() < 1.0/3 && !c.ActorNPC && t.HP > 0 {
+			s.narrate(Narration{Kind: NarrateFollowUp})
 			r, err := s.ApplyDamage(c, controlEffect(t.ID, float64(a.Attack), CategoryPhysical), rng)
 			if err != nil {
 				return results, err

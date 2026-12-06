@@ -22,10 +22,19 @@ func reloadLifetime(t *testing.T, s LifetimeState) LifetimeState {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
+	// Narration belongs to the running operation and is never persisted.
+	s.narration = nil
 	if !reflect.DeepEqual(s, out) {
 		t.Fatalf("round trip: %#v != %#v", s, out)
 	}
 	return out
+}
+
+// sameLifetime compares persisted state: a reload drops the running
+// operation's narration, which a continuation does not depend on.
+func sameLifetime(a, b LifetimeState) bool {
+	a.narration, b.narration = nil, nil
+	return reflect.DeepEqual(a, b)
 }
 
 func TestLifetimeFields(t *testing.T) {

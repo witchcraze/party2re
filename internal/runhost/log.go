@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -23,9 +24,11 @@ const (
 type LogRow struct {
 	placelog.Entry
 	Operation *LoggedOperation `json:"operation,omitempty"`
-	Treasure  *TreasureResult  `json:"treasure,omitempty"`
-	Leader    *LeaderChange    `json:"leader,omitempty"`
-	Round     *RoundResult     `json:"round,omitempty"`
+	// Narration follows the operation line, in execution order.
+	Narration []LoggedNarration `json:"narration,omitempty"`
+	Treasure  *TreasureResult   `json:"treasure,omitempty"`
+	Leader    *LeaderChange     `json:"leader,omitempty"`
+	Round     *RoundResult      `json:"round,omitempty"`
 }
 
 // LoggedOperation is an actor row's submitted operation: the first step, the
@@ -49,6 +52,52 @@ type LoggedStep struct {
 type LoggedName struct {
 	Name string `json:"name"`
 	NPC  bool   `json:"npc,omitempty"`
+}
+
+// LoggedNarration is one battle narration fact with its participant and item
+// names as the room showed them when the effect ran.
+type LoggedNarration struct {
+	Kind     corebattle.NarrationKind    `json:"kind"`
+	Actor    *LoggedName                 `json:"actor,omitempty"`
+	Target   *LoggedName                 `json:"target,omitempty"`
+	Amount   int                         `json:"amount,omitempty"`
+	Item     string                      `json:"item,omitempty"`
+	Stat     corebattle.BattleStat       `json:"stat,omitempty"`
+	Category corebattle.CallbackCategory `json:"category,omitempty"`
+}
+
+// loggedNarration takes the facts state recorded and names them from state,
+// which still holds members the effects removed from the room.
+func loggedNarration(state *corebattle.LifetimeState) []LoggedNarration {
+	facts := state.TakeNarration()
+	if len(facts) == 0 {
+		return nil
+	}
+	name := func(id string) *LoggedName {
+		for _, a := range state.Actors {
+			if a.ID == id {
+				return &LoggedName{Name: a.Name, NPC: a.NPC}
+			}
+		}
+		return nil
+	}
+	out := make([]LoggedNarration, len(facts))
+	for i, f := range facts {
+		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category}
+		if f.Item != "" {
+			out[i].Item = itemName(f.Item)
+		}
+	}
+	return out
+}
+
+func itemName(id string) string {
+	if catalog, err := item.DefaultCatalog(); err == nil {
+		if def, err := catalog.FindByID(id); err == nil {
+			return def.Name
+		}
+	}
+	return id
 }
 
 // TreasureResult is shiraberu's result (_npc_action.cgi:60–82). Item is empty
@@ -130,8 +179,8 @@ func (r *State) visibleLog(viewer string) []LogRow {
 // an NPC's response, a team room's round, a box's content or nigeru's leader
 // handover.
 func (r *State) logCommand(now time.Time, actor corecharacter.Character, op *LoggedOperation, fx Effects, box *TreasureBox, leaderChanged bool) {
-	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op}}
-	npc := LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerNPC, Name: fx.Responder}, Round: fx.Round}
+	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op, Narration: fx.Narration}}
+	npc := LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerNPC, Name: fx.Responder}, Operation: fx.Response, Narration: fx.ResponseNarration, Round: fx.Round}
 	if box != nil {
 		npc.Treasure = &TreasureResult{Opener: actor.Name, Item: box.ItemName, DeliveredTo: box.DeliveredTo}
 	}
@@ -161,12 +210,7 @@ func (r *State) loggedName(value string) *LoggedName {
 			return &LoggedName{Name: b.Name, NPC: true}
 		}
 	}
-	if catalog, err := item.DefaultCatalog(); err == nil {
-		if def, err := catalog.FindByID(value); err == nil {
-			return &LoggedName{Name: def.Name}
-		}
-	}
-	return &LoggedName{Name: value}
+	return &LoggedName{Name: itemName(value)}
 }
 
 func (r *State) loggedStep(name, target, input string) LoggedStep {

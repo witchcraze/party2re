@@ -46,7 +46,7 @@ func TestBeastCloneReloadContinuesWithoutReplay(t *testing.T) {
 		executeBeastClone(t, run.s, run.c, run.d, loaded.EntryID, loaded.Arguments)
 		executeBeastClone(t, run.s, run.c, run.d, "job-12-entry-7", loaded.Arguments, 0, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.RosterSequence != 1 || len(s.Actors) != 4 || s.Actors[0].HP != 611 || s.Actors[3].HP != 1 || s.Actors[3].Status != corebattle.StatusDeadlyPoison || s.Actors[0].Status != "" || s.Actors[1].HP != 707 || c.DamageCalls != 3 || resumed.DamageCalls != 3 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || resumed.Command != "frozen-command" || !resumed.Custom || *resumed.RequesterLevel != 40 {
+	if !samePersisted(s, loaded.State) || s.RosterSequence != 1 || len(s.Actors) != 4 || s.Actors[0].HP != 611 || s.Actors[3].HP != 1 || s.Actors[3].Status != corebattle.StatusDeadlyPoison || s.Actors[0].Status != "" || s.Actors[1].HP != 707 || c.DamageCalls != 3 || resumed.DamageCalls != 3 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || resumed.Command != "frozen-command" || !resumed.Custom || *resumed.RequesterLevel != 40 {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

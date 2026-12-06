@@ -69,7 +69,7 @@ func TestCallingSpecialCommittedFactsReloadWithoutCallbackReplay(t *testing.T) {
 			if err := loaded.State.ApplyInvocations(&rf, rebuilt.Invocations, ops, random.NewDeterministic(1479)); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(f.TargetContext, rf.TargetContext) || counts(&c) != counts(&resumed) || c.AdditionalEffect != resumed.AdditionalEffect {
+			if !samePersisted(s, loaded.State) || !reflect.DeepEqual(f.TargetContext, rf.TargetContext) || counts(&c) != counts(&resumed) || c.AdditionalEffect != resumed.AdditionalEffect {
 				t.Fatal(s, loaded.State, c, resumed)
 			}
 		})

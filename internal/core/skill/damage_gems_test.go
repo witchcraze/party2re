@@ -173,7 +173,7 @@ func TestDamageGemRepeatAndReloadPreserveFactsWithoutReplaying(t *testing.T) {
 		}
 		return s
 	}
-	if whole, resumed := run(false), run(true); !reflect.DeepEqual(whole, resumed) {
+	if whole, resumed := run(false), run(true); !samePersisted(whole, resumed) {
 		t.Fatal(whole, resumed)
 	}
 }

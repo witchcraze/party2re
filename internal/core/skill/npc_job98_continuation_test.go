@@ -53,7 +53,7 @@ func TestNPC98ResetFrozenReloadWithoutCallbackReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeNPC98(t, run.s, run.c, run.d, loaded.NextPosition, loaded.Arguments)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || loaded.State.Actors[0].Tension != 3 || loaded.State.Actors[1].Tension != 5 || loaded.State.Actors[2].Tension != 1.7 || loaded.State.Actors[0].Defense != 80 || loaded.State.Actors[0].Agility != 71 || loaded.State.Actors[0].Temporary != "" || loaded.State.Actors[1].Status != "" || loaded.State.Actors[1].Temporary != "" || loaded.State.Actors[2].Temporary != "" || loaded.State.Actors[2].HP != 0 || resumed.Command != c.Command || !resumed.Custom || resumed.Cursor != c.Cursor {
+	if !samePersisted(s, loaded.State) || loaded.State.Actors[0].Tension != 3 || loaded.State.Actors[1].Tension != 5 || loaded.State.Actors[2].Tension != 1.7 || loaded.State.Actors[0].Defense != 80 || loaded.State.Actors[0].Agility != 71 || loaded.State.Actors[0].Temporary != "" || loaded.State.Actors[1].Status != "" || loaded.State.Actors[1].Temporary != "" || loaded.State.Actors[2].Temporary != "" || loaded.State.Actors[2].HP != 0 || resumed.Command != c.Command || !resumed.Custom || resumed.Cursor != c.Cursor {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 	for _, run := range []struct {
@@ -64,11 +64,12 @@ func TestNPC98ResetFrozenReloadWithoutCallbackReplay(t *testing.T) {
 		executeNPC98(t, run.s, run.c, run.d, 7, nil, 0)
 	}
 	loaded.DamageCalls = resumed.DamageCalls
-	if !reflect.DeepEqual(s, loaded.State) || loaded.State.Actors[1].HP != 730 || loaded.State.Actors[1].Temporary != corebattle.TemporaryDouble || loaded.DamageCalls != 1 {
+	if !samePersisted(s, loaded.State) || loaded.State.Actors[1].HP != 730 || loaded.State.Actors[1].Temporary != corebattle.TemporaryDouble || loaded.DamageCalls != 1 {
 		t.Fatal(s, loaded.State, resumed)
 	}
 	// Loading the post-damage checkpoint preserves facts without reapplying
 	// callbacks. Durable deduplication remains the run service's job.
+	loaded.State.TakeNarration() // a checkpoint persists no narration
 	after, err := json.Marshal(loaded)
 	if err != nil {
 		t.Fatal(err)

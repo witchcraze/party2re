@@ -192,6 +192,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	}
 	fx.Consumed = addConsumed(fx.Consumed, *state, consumed)
 	fx.Inspections = appendInspections(nil, cmd.ActorID, contexts.Tools.Results)
+	fx.Narration = loggedNarration(state)
 	if err := r.ReconcileCombat(*state, result.Target); err != nil {
 		return fx, err
 	}
@@ -291,6 +292,10 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	if err != nil {
 		return nil, err
 	}
+	if label := skill.BindingLabel(res.Choice, false); label != "" {
+		fx.Response = &LoggedOperation{First: LoggedStep{Name: label}}
+	}
+	fx.ResponseNarration = loggedNarration(&saved)
 	r.Battle = saved
 	if tools != nil {
 		fx.Inspections = appendInspections(fx.Inspections, npc, tools.Results)

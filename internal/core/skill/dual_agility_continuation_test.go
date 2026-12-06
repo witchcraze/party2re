@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -44,7 +43,7 @@ func TestDualAgilityReloadRetainsFrozenVariantWithoutReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeDual(t, run.state, run.context, run.definitions, loaded.EntryID, loaded.Arguments, make([]float64, 12)...)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 616 || resumed.DamageCalls != 6 || c.DamageCalls != 8 {
+	if !samePersisted(s, loaded.State) || s.Actors[1].HP != 616 || resumed.DamageCalls != 6 || c.DamageCalls != 8 {
 		t.Fatal(s, loaded.State, c.DamageCalls, resumed.DamageCalls)
 	}
 }

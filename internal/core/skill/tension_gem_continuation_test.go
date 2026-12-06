@@ -223,7 +223,7 @@ func TestTensionGemContinuationReloadAndRebuiltContexts(t *testing.T) {
 	rebuilt.RegisterRecoveryStatGems(&rebuiltContext)
 	rebuilt.RegisterDefenseGems()
 	rebuiltFrame := corebattle.CallbackContext{TargetContext: loaded.Target, Arguments: loaded.Arguments}
-	if err := loaded.State.ApplyInvocations(&rebuiltFrame, rebuilt.Invocations, loaded.Remaining, noArithmeticDraws{t}); err != nil || !reflect.DeepEqual(s, loaded.State) || rebuiltContext.TensionCalls != 2 || f.Damage.TensionCalls != 2 || c.TensionCalls != 2 || loaded.State.Actors[2].Tension != 3 {
+	if err := loaded.State.ApplyInvocations(&rebuiltFrame, rebuilt.Invocations, loaded.Remaining, noArithmeticDraws{t}); err != nil || !samePersisted(s, loaded.State) || rebuiltContext.TensionCalls != 2 || f.Damage.TensionCalls != 2 || c.TensionCalls != 2 || loaded.State.Actors[2].Tension != 3 {
 		t.Fatal(err, loaded.State, rebuiltContext, f)
 	}
 }

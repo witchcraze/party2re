@@ -166,7 +166,7 @@ func TestRecoverySerializedContinuation(t *testing.T) {
 		completed = append(completed, state)
 		results = append(results, all)
 	}
-	if !reflect.DeepEqual(completed[0], completed[1]) || !reflect.DeepEqual(results[0], results[1]) {
+	if !sameLifetime(completed[0], completed[1]) || !reflect.DeepEqual(results[0], results[1]) {
 		t.Fatal(completed, results)
 	}
 }

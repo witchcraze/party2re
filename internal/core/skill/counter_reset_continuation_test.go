@@ -44,7 +44,7 @@ func TestCounterResetReloadContinuesWithoutReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeCounterReset(t, run.s, run.c, run.d, loaded.EntryID, loaded.Arguments)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 765 || s.Actors[1].Status != corebattle.StatusParalyze || s.Actors[1].Attack != 50 || s.Actors[1].Defense != 40 || resumed.DamageCalls != 1 || resumed.AreaDamageCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-counter-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
+	if !samePersisted(s, loaded.State) || s.Actors[1].HP != 765 || s.Actors[1].Status != corebattle.StatusParalyze || s.Actors[1].Attack != 50 || s.Actors[1].Defense != 40 || resumed.DamageCalls != 1 || resumed.AreaDamageCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-counter-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

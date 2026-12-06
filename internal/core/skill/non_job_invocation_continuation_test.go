@@ -96,7 +96,7 @@ func TestNonJobInvocationFrozenInputAndFactsReload(t *testing.T) {
 	if err := json.Unmarshal(result, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(s, loaded) {
+	if !samePersisted(s, loaded) {
 		t.Fatal("result facts lost on reload")
 	}
 }

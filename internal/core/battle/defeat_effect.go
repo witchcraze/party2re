@@ -120,6 +120,7 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 			return r, ErrUnsupportedEffect
 		}
 		applyStatusResources(s, target)
+		s.narrate(Narration{Kind: NarrateLastStrike, Target: id})
 		damage := DamageContext{
 			EffectContext: EffectContext{TargetContext: c.TargetContext},
 			ToolCategory:  c.ToolCategory,
@@ -161,6 +162,7 @@ func (s *LifetimeState) applyDefeatInheritance(c *DefeatContext, id string) {
 			if other == id || !hasItem(member.ItemDefinitionIDs, "item-212") {
 				continue
 			}
+			s.narrate(Narration{Kind: NarrateInheritAnger, Actor: other, Target: id})
 			member.Attack += 100
 			member.Defense += 100
 			member.Agility += 100
