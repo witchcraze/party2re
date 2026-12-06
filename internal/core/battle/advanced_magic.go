@@ -35,8 +35,6 @@ func (s *LifetimeState) ApplyAdvancedMagic(c *AdvancedMagicContext, id string, r
 		defer func() { c.Defeat = previousDefeat }()
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
-	c.Status.EffectContext = c.EffectContext
-	defer func() { c.Status.EffectContext = c.EffectContext }()
 	if tmp := advancedMagicTemporary(id); tmp != "" {
 		r, err := s.ResolvePartyTarget(c.TargetContext, controlSymbol(c.shift(), "temporary:"+string(tmp), CategoryMagic), rng)
 		if err != nil {
@@ -58,21 +56,22 @@ func (s *LifetimeState) ApplyAdvancedMagic(c *AdvancedMagicContext, id string, r
 		if err != nil || !r.Returned || r.TargetID == "" || s.actor(r.TargetID).HP <= 0 {
 			return err
 		}
-		c.Status.EffectContext = c.EffectContext
-		_, err = s.ApplyStatus(&c.Status, controlSymbol(r.TargetID, StatusDeadlyPoison, CategoryMagic), 80, false, false, rng)
-		c.EffectContext = c.Status.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(r.TargetID, StatusDeadlyPoison, CategoryMagic), 80, false, false, rng)
+			return err
+		})
 	case "job-15-entry-2", "job-16-entry-2", "job-19-entry-2", "job-19-entry-3", "job-19-entry-4", "job-19-entry-7":
 		e, chance, area, death := advancedMagicStatus(id)
-		var err error
-		if area {
-			_, err = s.ApplyAreaStatus(&c.Status, e, chance, false, death, rng)
-		} else {
-			e.TargetID = c.shift()
-			_, err = s.ApplyStatus(&c.Status, e, chance, false, death, rng)
-		}
-		c.EffectContext = c.Status.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			var err error
+			if area {
+				_, err = s.ApplyAreaStatus(sc, e, chance, false, death, rng)
+			} else {
+				e.TargetID = c.shift()
+				_, err = s.ApplyStatus(sc, e, chance, false, death, rng)
+			}
+			return err
+		})
 	case "job-15-entry-4", "job-19-entry-6":
 		coefficient := .2
 		if id == "job-19-entry-6" {
@@ -152,9 +151,10 @@ func (s *LifetimeState) applyAdvancedMagicLoop(c *AdvancedMagicContext, rng rand
 		}
 		t := s.actor(target)
 		if t == nil || t.HP <= 999 && t.BaseStats.Defense <= 999 {
-			c.Status.EffectContext = c.EffectContext
-			_, err = s.ApplyStatus(&c.Status, controlSymbol(target, "death", CategoryMagic), 20, false, true, rng)
-			c.EffectContext = c.Status.EffectContext
+			err = withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+				_, err := s.ApplyStatus(sc, controlSymbol(target, "death", CategoryMagic), 20, false, true, rng)
+				return err
+			})
 		} else {
 			power := 400 + rng.Float64()*200
 			_, err = s.ApplyDamage(&c.DamageContext, dualAgilityEffect(t.ID, power, CategoryMagic, true), rng)

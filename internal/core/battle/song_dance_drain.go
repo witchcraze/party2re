@@ -113,27 +113,24 @@ func (s *LifetimeState) ApplySongDanceDrain(c *SongDanceDrainContext, id string,
 		}
 		return err
 	default:
-		child := *c.Status
-		child.EffectContext = c.EffectContext
-		var err error
-		switch id {
-		case "job-13-entry-2":
-			_, err = s.ApplyPartyCure(&child, controlSymbol("", StatusSleep, CategorySong), rng)
-		case "job-13-entry-4":
-			_, err = s.ApplyAreaStatus(&child, controlSymbol("", StatusSleep, CategorySong), 50, false, false, rng)
-		case "job-20-entry-0":
-			_, err = s.ApplyStatus(&child, controlSymbol(c.shift(), StatusDofuu, CategoryDance), 85, false, false, rng)
-		case "job-20-entry-3":
-			_, err = s.ApplyAreaStatus(&child, controlSymbol("", StatusSleep, CategoryBreath), 35, false, false, rng)
-		case "job-20-entry-4":
-			_, err = s.ApplyAreaStatus(&child, controlSymbol("", StatusConfusion, CategoryDance), 60, false, false, rng)
-		case "job-20-entry-5":
-			_, err = s.ApplyAreaStatus(&child, controlSymbol("", "instant_death", CategoryDance), 17, false, true, rng)
-		}
-		child.EffectContext.targetResources = c.Status.EffectContext.targetResources
-		*c.Status = child
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, c.Status, func(sc *StatusContext) error {
+			var err error
+			switch id {
+			case "job-13-entry-2":
+				_, err = s.ApplyPartyCure(sc, controlSymbol("", StatusSleep, CategorySong), rng)
+			case "job-13-entry-4":
+				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusSleep, CategorySong), 50, false, false, rng)
+			case "job-20-entry-0":
+				_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), StatusDofuu, CategoryDance), 85, false, false, rng)
+			case "job-20-entry-3":
+				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusSleep, CategoryBreath), 35, false, false, rng)
+			case "job-20-entry-4":
+				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusConfusion, CategoryDance), 60, false, false, rng)
+			case "job-20-entry-5":
+				_, err = s.ApplyAreaStatus(sc, controlSymbol("", "instant_death", CategoryDance), 17, false, true, rng)
+			}
+			return err
+		})
 	}
 }
 

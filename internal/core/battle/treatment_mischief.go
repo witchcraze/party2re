@@ -73,10 +73,10 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 			s.actor(r.TargetID).Hit = 95
 		}
 	case "job-50-entry-2":
-		c.Status.EffectContext = c.EffectContext
-		_, err := s.ApplyStatus(&c.Status, controlSymbol(c.shift(), "death", CategoryMagic), 17, false, true, rng)
-		c.EffectContext = c.Status.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(c.shift(), "death", CategoryMagic), 17, false, true, rng)
+			return err
+		})
 	case "job-50-entry-3":
 		r, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.shift(), .4, CategoryMagic), StatDefense, rng)
 		if err != nil {
@@ -90,21 +90,23 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		_, err := s.ApplyPartyHealing(&c.EffectContext, float64(int(rng.Float64()*50+50)), CategoryMagic, rng)
 		return err
 	case "job-51-entry-3":
-		c.Status.EffectContext = c.EffectContext
-		for _, target := range c.EnemyIDs {
-			status := []string{StatusConfusion, StatusSleep}[int(rng.Float64()*2)]
-			if _, err := s.ApplyStatus(&c.Status, controlSymbol(target, status, CategoryMagic), 50, false, false, rng); err != nil {
-				return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			for _, target := range c.EnemyIDs {
+				status := []string{StatusConfusion, StatusSleep}[int(rng.Float64()*2)]
+				if _, err := s.ApplyStatus(sc, controlSymbol(target, status, CategoryMagic), 50, false, false, rng); err != nil {
+					return err
+				}
 			}
-		}
-		c.EffectContext = c.Status.EffectContext
+			return nil
+		})
 	case "job-51-entry-6":
 		c.AdditionalEffect = true
-		c.Status.EffectContext = c.EffectContext
-		if _, err := s.ApplyAreaStatus(&c.Status, controlSymbol("", "death", CategoryMagic), 10, false, true, rng); err != nil {
+		if err := withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", "death", CategoryMagic), 10, false, true, rng)
+			return err
+		}); err != nil {
 			return err
 		}
-		c.EffectContext = c.Status.EffectContext
 		_, err := s.ApplyAreaDamage(&c.DamageContext, 70, CategoryMagic, true, rng)
 		return err
 	case "job-51-entry-7":
@@ -177,9 +179,10 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		if id == "job-57-entry-1" {
 			_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(r.TargetID, .07, CategoryPhysical), StatHit, rng)
 		} else {
-			c.Status.EffectContext = c.EffectContext
-			_, err = s.ApplyStatus(&c.Status, controlSymbol(r.TargetID, StatusSleep, CategoryPhysical), 55, false, false, rng)
-			c.EffectContext = c.Status.EffectContext
+			err = withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+				_, err := s.ApplyStatus(sc, controlSymbol(r.TargetID, StatusSleep, CategoryPhysical), 55, false, false, rng)
+				return err
+			})
 		}
 		return err
 	case "job-57-entry-6":

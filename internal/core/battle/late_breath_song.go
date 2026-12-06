@@ -142,12 +142,10 @@ func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string,
 	case "job-85-entry-0":
 		return s.applyManaRitual(&c.EffectContext, rng)
 	case "job-85-entry-1":
-		child := *c.Death
-		child.EffectContext = c.EffectContext
-		_, err := s.ApplyAreaStatus(&child, controlSymbol("", "instant_death", CategorySong), 18, false, true, rng)
-		c.EffectContext = child.EffectContext
-		*c.Death = child
-		return err
+		return withStatusContext(&c.EffectContext, c.Death, func(sc *StatusContext) error {
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", "instant_death", CategorySong), 18, false, true, rng)
+			return err
+		})
 	case "job-85-entry-3", "job-85-entry-4":
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), StatusSabaku, CategorySong), rng)
 		if err != nil {

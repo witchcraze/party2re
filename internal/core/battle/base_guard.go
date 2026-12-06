@@ -154,13 +154,10 @@ func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng rando
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, power, CategoryPhysical), stat, rng)
 		return err
 	case "job-2-entry-2":
-		child := *c.Status
-		child.EffectContext = c.EffectContext
-		_, err := s.ApplyStatus(&child, controlSymbol(c.shift(), StatusDofuu, CategoryPhysical), 80, false, false, rng)
-		child.targetResources = c.Status.targetResources
-		*c.Status = child
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(c.shift(), StatusDofuu, CategoryPhysical), 80, false, false, rng)
+			return err
+		})
 	case "job-3-entry-5":
 		_, err := s.ApplyPartyStat(&c.EffectContext, .25, CategoryMagic, StatDefense, false, rng)
 		return err

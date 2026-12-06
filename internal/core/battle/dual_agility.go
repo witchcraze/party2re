@@ -117,13 +117,10 @@ func (s *LifetimeState) ApplyDualAgility(c *DualAgilityContext, id string, rng r
 		_, err = s.ApplyDamage(&c.DamageContext, dualAgilityEffect(id, float64(a.Attack)*(tension+1)/2, CategoryPhysical, false), rng)
 		return err
 	case "job-83-entry-2":
-		child := *c.Status
-		child.EffectContext = c.EffectContext
-		_, err := s.ApplyStatus(&child, TargetEffect{TargetID: c.shift(), Category: CategoryPhysical, Payload: CallbackPayload{Symbol: "death"}}, 19, false, true, rng)
-		c.EffectContext = child.EffectContext
-		child.targetResources = c.Status.targetResources
-		*c.Status = child
-		return err
+		return withStatusContext(&c.EffectContext, c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, TargetEffect{TargetID: c.shift(), Category: CategoryPhysical, Payload: CallbackPayload{Symbol: "death"}}, 19, false, true, rng)
+			return err
+		})
 	}
 	count := 1
 	captured := ""

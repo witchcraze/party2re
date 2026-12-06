@@ -35,6 +35,21 @@ func (s *LifetimeState) ownTargetResources(c *EffectContext) func() {
 	return func() { c.targetResources = previous }
 }
 
+// withStatusContext runs fn with a copy of status carrying c's EffectContext
+// (including the family's targetResources hook), then copies updated effect
+// facts back to both c and status while preserving status's own targetResources.
+func withStatusContext(c *EffectContext, status *StatusContext, fn func(*StatusContext) error) error {
+	previous := status.targetResources
+	child := *status
+	child.EffectContext = *c
+	defer func() {
+		*c = child.EffectContext
+		child.targetResources = previous
+		*status = child
+	}()
+	return fn(&child)
+}
+
 type ModifierKind string
 
 const (

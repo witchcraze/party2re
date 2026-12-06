@@ -29,12 +29,11 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
-	c.Status.EffectContext = c.EffectContext
-	defer func() { c.Status.EffectContext = c.EffectContext }()
 	if symbol, category := treatmentChanceCure(id); symbol != "" {
-		_, err := s.ApplyPartyCure(&c.Status, controlSymbol("", symbol, category), rng)
-		c.EffectContext = c.Status.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyPartyCure(sc, controlSymbol("", symbol, category), rng)
+			return err
+		})
 	}
 	switch id {
 	case "job-43-entry-3", "job-43-entry-4", "job-45-entry-0", "job-45-entry-5":
@@ -56,10 +55,10 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		t := s.actor(r.TargetID)
 		switch id {
 		case "job-43-entry-4":
-			c.Status.EffectContext = c.EffectContext
-			_, err = s.ApplyCure(&c.Status, controlSymbol(t.ID, t.Status, CategoryMagic), rng)
-			c.EffectContext = c.Status.EffectContext
-			return err
+			return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+				_, err := s.ApplyCure(sc, controlSymbol(t.ID, t.Status, CategoryMagic), rng)
+				return err
+			})
 		case "job-45-entry-0":
 			t.Hit = 95
 		default:
@@ -73,9 +72,10 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		if id == "job-46-entry-1" {
 			category, symbol, chance, death = CategoryPhysical, "death", 20, true
 		}
-		_, err := s.ApplyStatus(&c.Status, controlSymbol(c.shift(), symbol, category), chance, false, death, rng)
-		c.EffectContext = c.Status.EffectContext
-		return err
+		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(c.shift(), symbol, category), chance, false, death, rng)
+			return err
+		})
 	case "job-45-entry-2":
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, .5, CategoryUntyped), StatDefense, rng)
 		if err == nil {
@@ -128,9 +128,10 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		}
 		power := float64((x + 2) * 100)
 		if x == 4 {
-			_, err := s.ApplyAreaStatus(&c.Status, controlSymbol("", "death", CategoryUntyped), 90, false, true, rng)
-			c.EffectContext = c.Status.EffectContext
-			return err
+			return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+				_, err := s.ApplyAreaStatus(sc, controlSymbol("", "death", CategoryUntyped), 90, false, true, rng)
+				return err
+			})
 		}
 		if x == 0 || x == 2 {
 			_, err := s.ApplyPartyHealing(&c.EffectContext, power, CategoryUntyped, rng)
@@ -171,10 +172,10 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 			t := s.actor(target)
 			switch {
 			case t.HP <= 999 && t.BaseStats.Defense <= 999:
-				c.Status.EffectContext = c.EffectContext
-				_, err := s.ApplyStatus(&c.Status, controlSymbol(target, "death", CategoryUntyped), 60, false, true, rng)
-				c.EffectContext = c.Status.EffectContext
-				if err != nil {
+				if err := withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
+					_, err := s.ApplyStatus(sc, controlSymbol(target, "death", CategoryUntyped), 60, false, true, rng)
+					return err
+				}); err != nil {
 					return err
 				}
 			case rng.Float64()*10 > 7:

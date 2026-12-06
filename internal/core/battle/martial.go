@@ -107,17 +107,14 @@ func (s *LifetimeState) ApplyMartial(c *MartialContext, id string, rng random.Ge
 		}
 		return nil
 	case "job-4-entry-4", "job-4-entry-5":
-		child := *c.Status
-		child.EffectContext = c.EffectContext
 		status, chance, death := StatusDofuu, 75.0, false
 		if id == "job-4-entry-5" {
 			status, chance, death = "death", 19, true
 		}
-		_, err := s.ApplyStatus(&child, controlSymbol(c.shift(), status, CategoryPhysical), chance, false, death, rng)
-		c.EffectContext = child.EffectContext
-		child.targetResources = c.Status.targetResources
-		*c.Status = child
-		return err
+		return withStatusContext(&c.EffectContext, c.Status, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(c.shift(), status, CategoryPhysical), chance, false, death, rng)
+			return err
+		})
 	case "job-25-entry-1":
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, 100, CategoryPhysical), rng)
 		if err == nil {
