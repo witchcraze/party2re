@@ -22,23 +22,9 @@ func (s *LifetimeState) ValidateHybridBreath(c *HybridBreathContext, id string, 
 	}
 	switch id {
 	case "job-39-entry-1":
-		e := controlEffect("", .25, CategoryMagic)
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, target := range child.PartyIDs {
-			e.TargetID = target
-			if err := p.validateStatUp(&child.EffectContext, e, StatDefense, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(&child.EffectContext, e, StatDefense, &admission)
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, .25, CategoryMagic, StatDefense, false, rng)
 	case "job-39-entry-3":
-		for _, target := range child.EnemyIDs {
-			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .25, CategoryMagic), StatDefense, rng); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, .25, CategoryMagic, StatDefense, true, rng)
 	case "job-39-entry-2", "job-44-entry-4":
 		power := 30.0
 		if id == "job-44-entry-4" {

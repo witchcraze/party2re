@@ -17,16 +17,10 @@ func (s *LifetimeState) ValidateSongDanceDrain(c *SongDanceDrainContext, id stri
 	switch id {
 	case "job-14-entry-2", "job-20-entry-2":
 		return nil
-	case "job-13-entry-0", "job-14-entry-1":
-		if id == "job-14-entry-1" {
-			return p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), .4, CategoryDance), StatMP, rng)
-		}
-		for _, target := range child.EnemyIDs {
-			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .25, CategorySong), StatMP, rng); err != nil {
-				return err
-			}
-		}
-		return nil
+	case "job-14-entry-1":
+		return p.ValidateStatDown(&child.EffectContext, controlEffect(child.shift(), .4, CategoryDance), StatMP, rng)
+	case "job-13-entry-0":
+		return p.ValidatePartyStat(&child.EffectContext, .25, CategorySong, StatMP, true, rng)
 	case "job-13-entry-1", "job-14-entry-6":
 		power, category := 30.0, CategorySong
 		if id == "job-14-entry-6" {
@@ -43,15 +37,7 @@ func (s *LifetimeState) ValidateSongDanceDrain(c *SongDanceDrainContext, id stri
 		if id == "job-13-entry-5" {
 			coefficient, stat = .6, StatAttack
 		}
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, target := range child.PartyIDs {
-			e := controlEffect(target, coefficient, CategorySong)
-			if err := p.validateStatUp(&child.EffectContext, e, stat, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(&child.EffectContext, e, stat, &admission)
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, coefficient, CategorySong, stat, false, rng)
 	case "job-14-entry-0":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.ActorID, .4, CategoryDance), StatAgility, rng)
 	case "job-14-entry-3":

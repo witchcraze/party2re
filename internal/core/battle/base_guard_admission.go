@@ -46,15 +46,7 @@ func (s *LifetimeState) ValidateBaseGuard(c *BaseGuardContext, id string, rng ra
 		status.EffectContext = child.EffectContext
 		return p.ValidateStatus(&status, controlSymbol(child.shift(), StatusDofuu, CategoryPhysical), 80, false, false, rng)
 	case "job-3-entry-5":
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, target := range child.PartyIDs {
-			e := controlEffect(target, .25, CategoryMagic)
-			if err := p.validateStatUp(&child.EffectContext, e, StatDefense, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(&child.EffectContext, e, StatDefense, &admission)
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, .25, CategoryMagic, StatDefense, false, rng)
 	}
 	target := child.shift()
 	if id == "job-2-entry-6" {

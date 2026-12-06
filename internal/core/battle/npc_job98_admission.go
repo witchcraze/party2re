@@ -26,15 +26,7 @@ func (s *LifetimeState) ValidateNPCJob98(c *NPCJob98Context, id string, rng rand
 	case "npc-job-98-position-2":
 		return nil // Only a category cure and living-party temporary writes.
 	case "npc-job-98-position-3":
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, target := range child.PartyIDs {
-			e := controlEffect(target, .5, CategoryMagic)
-			if err := p.validateStatUp(&child.EffectContext, e, StatDefense, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(&child.EffectContext, e, StatDefense, &admission)
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, .5, CategoryMagic, StatDefense, false, rng)
 	case "npc-job-98-position-4":
 		_, err := p.gemTensionCeiling(&child.EffectContext, p.actor(child.ActorID), 2)
 		return err

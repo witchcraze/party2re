@@ -39,11 +39,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 	case "job-50-entry-3":
 		return p.validateTreatmentArmor(&child, rng)
 	case "job-51-entry-0":
-		for _, target := range child.EnemyIDs {
-			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryMagic), StatHit, rng); err != nil {
-				return err
-			}
-		}
+		return p.ValidatePartyStat(&child.EffectContext, .2, CategoryMagic, StatHit, true, rng)
 	case "job-51-entry-1", "job-55-entry-0", "job-55-entry-2", "job-56-entry-1":
 		return nil
 	case "job-51-entry-2":
@@ -117,15 +113,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 	case "job-57-entry-1", "job-57-entry-3":
 		return p.validateTreatmentArrow(&child, id, rng)
 	case "job-57-entry-6":
-		e := controlEffect("", .7, CategoryMagic)
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, target := range child.PartyIDs {
-			e.TargetID = target
-			if err := p.validateStatUp(&child.EffectContext, e, StatAttack, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(&child.EffectContext, e, StatAttack, &admission)
-		}
+		return p.ValidatePartyStat(&child.EffectContext, .7, CategoryMagic, StatAttack, false, rng)
 	case "job-78-entry-3":
 		a.Defense -= int(float64(a.Defense) * .2)
 		return p.validatePartyTarget(child.TargetContext, controlEffect(a.ID, 200, CategoryUntyped), rng)

@@ -241,12 +241,13 @@ func (s *LifetimeState) ValidateRecoveryStatGems(ids []int, c *EffectContext, ta
 				continue // Direct tension invokes no category/target helper.
 			}
 		case 68, 93, 94, 95, 96:
-			e.Payload.Number = .25
-			if id == 96 {
-				e.Payload.Number = .2
-			}
 			if id == 68 {
 				e.Category, e.Payload = CategoryPhysical, CallbackPayload{Symbol: "destroy"}
+			} else {
+				stat, e.Payload.Number = recoveryGemPartyStatDown(id)
+				if err := projected.ValidatePartyStat(&context, e.Payload.Number, e.Category, stat, true, rng); err != nil {
+					return err
+				}
 			}
 			converted, _, err := projected.actor(c.ActorID).ConvertEnemyCategory(context.TargetContext, e)
 			if err != nil {
@@ -279,13 +280,6 @@ func (s *LifetimeState) ValidateRecoveryStatGems(ids []int, c *EffectContext, ta
 				}
 			}
 			if id >= 93 {
-				if id == 94 {
-					stat = StatDefense
-				} else if id == 95 {
-					stat = StatAgility
-				} else if id == 96 {
-					stat = StatHit
-				}
 				consumes := false
 				for _, enemy := range c.EnemyIDs {
 					converted.TargetID = enemy

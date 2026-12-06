@@ -27,26 +27,13 @@ func (s *LifetimeState) ValidateTimeMixedMagic(c *TimeMixedMagicContext, id stri
 	case "job-29-entry-1":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), .45, CategoryMagic), StatAgility, rng)
 	case "job-29-entry-3":
-		for _, target := range child.EnemyIDs {
-			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .35, CategoryMagic), StatAgility, rng); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, .35, CategoryMagic, StatAgility, true, rng)
 	case "job-29-entry-4", "job-31-entry-3":
 		coefficient, stat := .35, StatAgility
 		if id == "job-31-entry-3" {
 			coefficient, stat = .5, StatDefense
 		}
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, target := range child.PartyIDs {
-			e := controlEffect(target, coefficient, CategoryMagic)
-			if err := p.validateStatUp(&child.EffectContext, e, stat, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(&child.EffectContext, e, stat, &admission)
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, coefficient, CategoryMagic, stat, false, rng)
 	case "job-30-entry-0", "job-30-entry-5":
 		power := 60.0
 		if id == "job-30-entry-5" {

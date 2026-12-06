@@ -265,14 +265,7 @@ func (s *LifetimeState) ValidateBook(c *BookContext, id string, rng random.Gener
 	}
 	switch {
 	case b.stat != "" && b.party:
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, target := range child.PartyIDs {
-			e := controlEffect(target, power, CategoryMagic)
-			if err := p.validateStatUp(&child.EffectContext, e, b.stat, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(&child.EffectContext, e, b.stat, &admission)
-		}
+		return p.ValidatePartyStat(&child.EffectContext, power, CategoryMagic, b.stat, false, rng)
 	case b.stat != "":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), power, CategoryMagic), b.stat, rng)
 	case b.party:

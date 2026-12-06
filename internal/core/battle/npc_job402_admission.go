@@ -119,13 +119,10 @@ func (s *LifetimeState) validateNPCHits(c *DamageContext, death *DefeatContext, 
 // admitNPCPartyStats admits the three ordered party stat helpers on p.
 func (p *LifetimeState) admitNPCPartyStats(c *EffectContext, coefficient float64, rng random.Generator) error {
 	admission := statUpAdmission{mayReplace: make(map[string]float64)}
+	e := controlEffect("", coefficient, CategoryMagic)
 	for _, stat := range []BattleStat{StatAttack, StatDefense, StatAgility} {
-		for _, target := range c.PartyIDs {
-			e := controlEffect(target, coefficient, CategoryMagic)
-			if err := p.validateStatUp(c, e, stat, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(c, e, stat, &admission)
+		if err := p.validatePartyStatUp(c, e, stat, rng, &admission); err != nil {
+			return err
 		}
 		// Earlier helpers can cure the caster's magic seal.
 		if p.actor(c.ActorID).categorySealed(CategoryMagic) {
