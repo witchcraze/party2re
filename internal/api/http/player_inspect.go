@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
@@ -38,19 +37,6 @@ type PlayerInspector interface {
 type playerInspectParams struct {
 	TargetCharacterID   string `json:"target_character_id,omitempty"`
 	TargetCharacterName string `json:"target_character_name,omitempty"`
-}
-
-func (p *playerInspectParams) UnmarshalJSON(raw []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return err
-	}
-	present := make([]string, 0, len(fields))
-	for name := range fields {
-		present = append(present, name)
-	}
-	type params playerInspectParams
-	return decodeActionParams(raw, present, (*params)(p))
 }
 
 // WithPlayerInspect connects the common player_inspect command.

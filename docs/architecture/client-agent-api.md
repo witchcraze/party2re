@@ -494,10 +494,15 @@ as `character_id` or `player_id` inside `params`; operation-specific target IDs
 such as `target_home_id` remain valid. Use the standard ownership wrapper and
 propagate the request context to every service/read call.
 
-[OpenAPI](../api/openapi.json) owns command inputs and results. Invalid action
-parameters return `400 INVALID_ACTION_PARAMS` before dispatch. Unknown actions
-return `404 ACTION_NOT_FOUND`. Unconnected commands or unconfigured services
-return `501 ACTION_NOT_IMPLEMENTED`. These failures omit context.
+HTTP JSON request decoding uses strict RFC 7493 semantics via `encoding/json/v2`
+(valid UTF-8, unique member names, exact case-sensitive field names, no unknown
+fields and strict RFC 3339 timestamps); malformed outer bodies return a 400
+transport error. [OpenAPI](../api/openapi.json) owns command inputs and results.
+Invalid action parameters (including `null` fields, actor overrides, wrong-case
+or unknown fields, and unsafe text) return `400 INVALID_ACTION_PARAMS` before
+dispatch. Unknown actions return `404 ACTION_NOT_FOUND`. Unconnected commands or
+unconfigured services return `501 ACTION_NOT_IMPLEMENTED`. These failures omit
+context.
 Successful responses echo `action` so JSON Schema tooling can select the result
 schema, as approved in [#2838](https://github.com/witchcraze/party2re/issues/2838).
 

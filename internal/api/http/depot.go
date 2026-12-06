@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/witchcraze/party2re/internal/depot"
 )
@@ -28,20 +27,6 @@ type depositItemRequest struct {
 // withdrawItemRequest.ItemID is optional because held gold is collected first.
 type withdrawItemRequest struct {
 	ItemID string `json:"item_id,omitempty"`
-}
-
-func (p *withdrawItemRequest) UnmarshalJSON(raw []byte) error {
-	// item_id may be absent, but null must not become an empty ID.
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return err
-	}
-	present := make([]string, 0, len(fields))
-	for name := range fields {
-		present = append(present, name)
-	}
-	type params withdrawItemRequest
-	return decodeActionParams(raw, present, (*params)(p))
 }
 
 type sellDepotItemRequest struct {

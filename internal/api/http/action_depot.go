@@ -2,7 +2,7 @@ package http
 
 import (
 	"context"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -21,7 +21,7 @@ type depotSaleItemIDs []string
 
 func (ids *depotSaleItemIDs) UnmarshalJSON(raw []byte) error {
 	var values []*string
-	if err := json.Unmarshal(raw, &values); err != nil {
+	if err := jsonv2.Unmarshal(raw, &values); err != nil {
 		return err
 	}
 	parsed := make([]string, len(values))

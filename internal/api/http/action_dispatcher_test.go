@@ -246,6 +246,11 @@ func TestActionGatewayAuthenticationAndTransport(t *testing.T) {
 		{"content type", "hero", "session", "text/plain", `{}`, 415},
 		{"malformed", "hero", "session", "application/json", `{`, 400},
 		{"unknown envelope field", "hero", "session", "application/json", `{"action":"bank_deposit","actor":"other"}`, 400},
+		{"wrong-case envelope field", "hero", "session", "application/json", `{"Action":"bank_deposit"}`, 400},
+		{"duplicate top-level key", "hero", "session", "application/json", `{"action":"bank_deposit","action":"bank_withdraw"}`, 400},
+		{"duplicate nested param key", "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1,"amount":2}}`, 400},
+		{"invalid utf-8 in body", "hero", "session", "application/json", "{\"action\":\"rescue_request\",\"params\":{\"reason\":\"a\xffb\"}}", 400},
+		{"unpaired surrogate in body", "hero", "session", "application/json", `{"action":"rescue_request","params":{"reason":"a\uD800b"}}`, 400},
 		{"two documents", "hero", "session", "application/json", `{} {}`, 400},
 		{"null envelope", "hero", "session", "application/json", `null`, 400},
 		{"missing action", "hero", "session", "application/json", `{}`, 400},
@@ -267,7 +272,7 @@ func TestActionGatewayAuthenticationAndTransport(t *testing.T) {
 }
 
 func TestActionGatewayStrictParams(t *testing.T) {
-	for _, params := range []string{"", `null`, `[]`, `5`, `"x"`, `{}`, `{"amount":null}`, `{"amount":"1"}`, `{"amount":1.5}`, `{"amount":true}`, `{"amount":1,"unknown":2}`, `{"amount":1,"character_id":"other"}`, `{"amount":1,"player_id":"other"}`} {
+	for _, params := range []string{"", `null`, `[]`, `5`, `"x"`, `{}`, `{"amount":null}`, `{"amount":"1"}`, `{"amount":1.5}`, `{"amount":true}`, `{"Amount":1}`, `{"amount":1,"Amount":2}`, `{"amount":1,"unknown":2}`, `{"amount":1,"character_id":"other"}`, `{"amount":1,"player_id":"other"}`} {
 		t.Run(params, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			body := `{"action":"bank_deposit"`
@@ -299,7 +304,6 @@ func TestActionGatewayTextSafety(t *testing.T) {
 		{`"a\u202eb"`, false, ""},
 		{`"a\u0007b"`, false, ""},
 		{`"Z\u20D0\u20D1\u20D2"`, false, ""},
-		{"\"a\xffb\"", false, ""},
 	} {
 		t.Run(tc.reason, func(t *testing.T) {
 			f := newGatewayFixture(t)
