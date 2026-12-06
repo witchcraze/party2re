@@ -12,5 +12,6 @@ require (
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 )

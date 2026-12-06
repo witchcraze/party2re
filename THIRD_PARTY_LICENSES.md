@@ -25,6 +25,7 @@ The tool's `golang.org/x/mod`, `golang.org/x/sync`, and `golang.org/x/telemetry`
 | Package | Version | Purpose | License | Source |
 | --- | --- | --- | --- | --- |
 | `filippo.io/edwards25519` | v1.2.0 | Indirect dependency of the MySQL driver | BSD-3-Clause | https://github.com/FiloSottile/edwards25519 |
+| `github.com/klauspost/compress` | v1.20.5 | Optional Zstandard support in the MySQL driver | BSD-3-Clause, Apache-2.0 and MIT for bundled components | https://github.com/klauspost/compress/blob/v1.20.5/LICENSE |
 | `golang.org/x/sys` | v0.50.0 | Shared indirect dependency of valkey-go and x/crypto | BSD-3-Clause | https://golang.org/x/sys |
 
 ## Distribution notices
