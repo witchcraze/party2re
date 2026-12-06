@@ -65,13 +65,15 @@ type runOutcome struct {
 		Disposition    string `json:"disposition"`
 		WallBumpNotice string `json:"wall_bump_notice"`
 		Box            *struct {
-			OpenedBy string `json:"opened_by"`
-			ItemID   string `json:"item_id"`
+			OpenedBy    string `json:"opened_by"`
+			ItemID      string `json:"item_id"`
+			DeliveredTo string `json:"delivered_to"`
 		} `json:"box"`
 		Recipient struct {
 			Applied struct {
 				EXP int `json:"experience"`
 			} `json:"applied"`
+			Inspected int `json:"inspected"`
 		} `json:"recipient"`
 	} `json:"result"`
 	Error struct {

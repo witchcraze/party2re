@@ -55,9 +55,13 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 	var stageLoaded bool
 	var stagePool []corebattle.LifetimeActor
 	return runhost.RoomCombat{
-		NormalStage:  true,
-		JobRoom:      jobRoom,
-		Tools:        s.heldTravelTools(ctx, r, actor, reset, held),
+		NormalStage: true,
+		JobRoom:     jobRoom,
+		Tools:       s.heldTravelTools(ctx, r, actor, reset, held),
+		ToolProbeInputs: map[string][]string{
+			"item-150": {`{"floor":1}`},
+			"item-184": {`{"destination_stage_id":"stage-23"}`, `{"destination_stage_id":"stage-25"}`},
+		},
 		StoredTravel: storedTravel,
 		Summons: func() runhost.Summons {
 			for _, each := range transitions {

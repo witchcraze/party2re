@@ -336,3 +336,56 @@ func TestObserveRunSingleVersionConsistency(t *testing.T) {
 		}
 	})
 }
+
+func TestObserveRunAdmitsInputTravelTools(t *testing.T) {
+	for _, tc := range []struct {
+		tool        string
+		wantCommand error
+	}{
+		{"item-150", adventure.ErrInvalidFloorAction},
+		{"item-184", runhost.ErrConflict},
+	} {
+		t.Run(tc.tool, func(t *testing.T) {
+			f := combatFixture(t, 1)
+			installTravel(t, f)
+			c := f.actors[0]
+			addTravelTool(t, f, 0, tc.tool)
+			entry := f.enter(t, adventure.CrawlModeNormal)
+			runID := entry.Command.RunID
+			f.send(t, runID, 0, "advance", "")
+			before, err := json.Marshal(readStockRoom(t, f, runID))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			obs, err := f.svc.ObserveRun(t.Context(), c.PlayerID, c.ID)
+			if err != nil || obs == nil || !hasUsableChoice(obs, "tool") {
+				t.Fatalf("expected usable tool in ObserveRun for %s: obs=%+v err=%v", tc.tool, obs, err)
+			}
+			after, err := json.Marshal(readStockRoom(t, f, runID))
+			if err != nil || string(before) != string(after) {
+				t.Fatalf("ObserveRun mutated run for %s", tc.tool)
+			}
+
+			// Empty input must still be rejected by Command without mutation.
+			f.clock.add(3 * time.Second)
+			if _, err := f.svc.Command(t.Context(), runhost.Command{
+				PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: "empty-input", Version: obs.Version, Action: "tool",
+			}); !errors.Is(err, tc.wantCommand) {
+				t.Fatalf("Command with empty input for %s: got %v want %v", tc.tool, err, tc.wantCommand)
+			}
+
+			// When genuinely banned, ObserveRun keeps tool gated.
+			f.stage(t, runID, func(r *adventure.NormalRun) {
+				if r.Battle.SkillBans == nil {
+					r.Battle.SkillBans = map[string]int{}
+				}
+				r.Battle.SkillBans["tool-"+tc.tool[len("item-"):]] = 1
+			})
+			banned, err := f.svc.ObserveRun(t.Context(), c.PlayerID, c.ID)
+			if err != nil || banned == nil || hasUsableChoice(banned, "tool") {
+				t.Fatalf("expected banned %s to keep tool gated: obs=%+v err=%v", tc.tool, banned, err)
+			}
+		})
+	}
+}
