@@ -12,7 +12,7 @@ type SummonAppearanceGemEntry struct {
 
 // SummonAppearanceGemEntries retains intrinsic identities and outer CMP metadata
 // from ff97fc5:_data.cgi:2170,2188–2193. The consumer owns charging.
-func SummonAppearanceGemEntries() []SummonAppearanceGemEntry {
+func SummonAppearanceGemEntries() []SummonAppearanceGemEntry { //lint:ignore production-deadcode tracked in #3415
 	return []SummonAppearanceGemEntry{{"gem_summon_sky", 82, 18}, {"gem-100-appearance", 100, 0}}
 }
 

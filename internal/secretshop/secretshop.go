@@ -90,7 +90,7 @@ func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
 	}
 }
 
-func WithCollectionRecorder(recorder CollectionRecorder) Option {
+func WithCollectionRecorder(recorder CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.collectionRecorder = recorder
 	}

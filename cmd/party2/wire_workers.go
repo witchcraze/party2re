@@ -111,7 +111,7 @@ func registerRankingWorker(soc *socServices) error {
 func (s *socServices) registerWorkerHandlers(chapelService *chapel.Service, lotteryService *lottery.Service, contestService *contest.Service) {
 	if s.worker != nil {
 		if chapelService != nil {
-			s.worker.RegisterHandler(chapel.ActionTypeChapelReset, chapel.NewResetHandler(chapelService, chapel.WithScheduler(s.sched)))
+			s.worker.RegisterHandler(chapel.ActionTypeChapelReset, chapel.NewResetHandler())
 		}
 		if lotteryService != nil {
 			draw := lottery.NewDrawHandler(lotteryService, lottery.WithScheduler(s.sched))

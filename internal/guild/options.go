@@ -63,7 +63,7 @@ func WithTransactionProvider(tx TransactionProvider) ServiceOption {
 	}
 }
 
-func WithClock(clock func() time.Time) ServiceOption {
+func WithClock(clock func() time.Time) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.nowFunc = clock
 	}

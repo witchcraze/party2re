@@ -114,7 +114,7 @@ type stageJSON struct {
 }
 
 // NewStage creates a Stage definition without duration (purging the fictional timer).
-func NewStage(id, name string, monsterIDs []string) (Stage, error) {
+func NewStage(id, name string, monsterIDs []string) (Stage, error) { //lint:ignore production-deadcode tracked in #3016
 	return NewStageWithBosses(id, name, monsterIDs, nil)
 }
 

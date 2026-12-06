@@ -21,7 +21,7 @@ type correlationIDKey struct{}
 
 // WithCorrelationID associates a request or workflow identifier with logs
 // written using ctx.
-func WithCorrelationID(ctx context.Context, id string) context.Context {
+func WithCorrelationID(ctx context.Context, id string) context.Context { //lint:ignore production-deadcode tracked in #3412
 	return context.WithValue(ctx, correlationIDKey{}, id)
 }
 

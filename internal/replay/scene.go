@@ -96,7 +96,7 @@ type SceneComment struct {
 }
 
 // Project builds the allowlisted display scene from the capturing actor's perspective.
-func Project(c SceneCapture) (Scene, error) {
+func Project(c SceneCapture) (Scene, error) { //lint:ignore production-deadcode tracked in #3416
 	s := Scene{Version: SceneVersion, Title: c.Title, Floor: c.Floor, Background: c.Background, Field: c.Field,
 		Overlays: c.Overlays, Members: []SceneMember{}, Comments: []SceneComment{}}
 	if !text(c.Title) || !optionalKey(c.Background) || !optionalKey(c.Field) || !keys(c.Overlays) || !displayColor.MatchString(c.ActorColor) {
@@ -147,7 +147,7 @@ func Project(c SceneCapture) (Scene, error) {
 }
 
 // EncodeScene returns the stable persisted UTF-8 encoding whose length counts toward MaxSourceBytes.
-func EncodeScene(s Scene) (string, error) {
+func EncodeScene(s Scene) (string, error) { //lint:ignore production-deadcode tracked in #3416
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

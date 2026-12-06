@@ -9,7 +9,7 @@ import (
 var openapiJSON []byte
 
 // OpenAPISpec returns the embedded OpenAPI 3.1 JSON specification bytes.
-func OpenAPISpec() []byte {
+func OpenAPISpec() []byte { //lint:ignore production-deadcode tracked in #3417
 	return openapiJSON
 }
 

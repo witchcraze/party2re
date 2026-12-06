@@ -19,7 +19,7 @@ type ReplayRecorder interface {
 }
 
 // NewParticipantSnapshot creates a ParticipantSnapshot from explicit stats and attributes.
-func NewParticipantSnapshot(id, name string, maxHP, attack, defense, agility int, jobID string, level int) ParticipantSnapshot {
+func NewParticipantSnapshot(id, name string, maxHP, attack, defense, agility int, jobID string, level int) ParticipantSnapshot { //lint:ignore production-deadcode tracked in #3416
 	if name == "" {
 		name = id
 	}

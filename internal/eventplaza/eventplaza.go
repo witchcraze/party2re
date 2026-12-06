@@ -122,7 +122,7 @@ type Service struct {
 
 type Option func(*Service)
 
-func WithRNG(rng interface{ Intn(int) int }) Option {
+func WithRNG(rng interface{ Intn(int) int }) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) { s.rng = rng }
 }
 
@@ -132,19 +132,19 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	}
 }
 
-func WithClock(clock Clock) Option {
+func WithClock(clock Clock) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.clock = clock
 	}
 }
 
-func WithBazaarCatalog(catalog []BazaarItem) Option {
+func WithBazaarCatalog(catalog []BazaarItem) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.bazaarCatalog = catalog
 	}
 }
 
-func WithHelperProvider(helper HelperProvider) Option {
+func WithHelperProvider(helper HelperProvider) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.helper = helper
 	}
@@ -156,7 +156,7 @@ func WithDepotRepository(depotRepo DepotRepository) Option {
 	}
 }
 
-func WithCollectionRecorder(recorder CollectionRecorder) Option {
+func WithCollectionRecorder(recorder CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.recorder = recorder
 	}

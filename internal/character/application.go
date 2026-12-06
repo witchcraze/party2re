@@ -87,7 +87,7 @@ func WithExileChecker(checker ExileChecker) Option {
 }
 
 // WithProfileRepository sets the profile repository.
-func WithProfileRepository(repo ProfileRepository) Option {
+func WithProfileRepository(repo ProfileRepository) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.profileRepo = repo
 	}

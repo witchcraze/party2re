@@ -23,7 +23,7 @@ func deliverRewardItems(
 }
 
 // DeliverRewardItems delivers reward items for a character in the database using the specified policy.
-func DeliverRewardItems(
+func DeliverRewardItems( //lint:ignore production-deadcode tracked in #3415
 	ctx context.Context,
 	db *sql.DB,
 	char corecharacter.Character,

@@ -83,19 +83,19 @@ func WithEquipmentRepository(equipRepo EquipmentRepository) Option {
 	}
 }
 
-func WithHelperProvider(helper HelperProvider) Option {
+func WithHelperProvider(helper HelperProvider) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.helper = helper
 	}
 }
 
-func WithCollectionRecorder(recorder CollectionRecorder) Option {
+func WithCollectionRecorder(recorder CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.recorder = recorder
 	}
 }
 
-func WithTimeSource(timeSource func() time.Time) Option {
+func WithTimeSource(timeSource func() time.Time) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.now = timeSource
 	}

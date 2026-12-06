@@ -1,33 +1,35 @@
 # Third-Party Software Licenses
 
-This file is the authoritative human-readable record of software dependencies
-used by Party2 Re.
-
-Dependency versions are recorded in `go.mod` and `go.sum`. This file records
-their purpose, source, license, and distribution notices. Update it in the
-same Issue/PR that adds or changes a dependency.
+See the [dependency policy](docs/development/dependency-policy.md) for review and recording requirements.
 
 ## Direct dependencies
 
 | Package | Version | Purpose | License | Source |
 | --- | --- | --- | --- | --- |
-| `github.com/go-sql-driver/mysql` | v1.9.3 | MariaDB access through `database/sql` | MPL-2.0 | https://github.com/go-sql-driver/mysql |
-| `github.com/valkey-io/valkey-go` | v1.0.77 | Valkey connection and operations | Apache-2.0 | https://github.com/valkey-io/valkey-go |
+| `github.com/go-sql-driver/mysql` | v1.11.0 | MariaDB access through `database/sql` | MPL-2.0 | https://github.com/go-sql-driver/mysql |
+| `github.com/valkey-io/valkey-go` | v1.0.80 | Valkey connection and operations | Apache-2.0 | https://github.com/valkey-io/valkey-go |
 | `github.com/google/uuid` | v1.6.0 | Generate UUIDs for ScheduledActions | BSD-3-Clause | https://github.com/google/uuid |
+| `golang.org/x/crypto` | v0.60.0 | Password hashing with bcrypt | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto |
+| `golang.org/x/text` | v0.44.0 | Unicode normalization for validation | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text |
+
+## Development tools
+
+| Package | Version | Purpose | License | Source |
+| --- | --- | --- | --- | --- |
+| `golang.org/x/tools/cmd/deadcode` | v0.53.0 | Check production function reachability | BSD-3-Clause | https://pkg.go.dev/golang.org/x/tools/cmd/deadcode |
+
+The tool's `golang.org/x/mod`, `golang.org/x/sync`, and `golang.org/x/telemetry` dependencies also use BSD-3-Clause. The tool is used by tests and is not shipped with the application.
 
 ## Indirect dependencies
 
 | Package | Version | Purpose | License | Source |
 | --- | --- | --- | --- | --- |
-| `filippo.io/edwards25519` | v1.1.1 | Indirect dependency of the MySQL driver | BSD-3-Clause | https://github.com/FiloSottile/edwards25519 |
-| `golang.org/x/crypto` | v0.56.0 | Provides `bcrypt` for player password hashing | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto |
-| `golang.org/x/sys` | v0.47.0 | Indirect dependency of valkey-go | BSD-3-Clause | https://golang.org/x/sys |
+| `filippo.io/edwards25519` | v1.2.0 | Indirect dependency of the MySQL driver | BSD-3-Clause | https://github.com/FiloSottile/edwards25519 |
+| `github.com/klauspost/compress` | v1.20.5 | Optional Zstandard support in the MySQL driver | BSD-3-Clause, Apache-2.0 and MIT for bundled components | https://github.com/klauspost/compress/blob/v1.20.5/LICENSE |
+| `golang.org/x/sys` | v0.50.0 | Shared indirect dependency of valkey-go and x/crypto | BSD-3-Clause | https://golang.org/x/sys |
 
 ## Distribution notices
 
 The MySQL driver is distributed under MPL-2.0. Preserve its license and
 copyright notices when distributing the application. The driver is used
 without source modifications.
-
-Creative assets such as images and fonts are tracked separately under
-`docs/assets/`.

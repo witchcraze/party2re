@@ -52,14 +52,14 @@ type Service struct {
 type ServiceOption func(*Service)
 
 // WithNowFunc configures custom clock for testing.
-func WithNowFunc(fn func() time.Time) ServiceOption {
+func WithNowFunc(fn func() time.Time) ServiceOption { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.nowFunc = fn
 	}
 }
 
 // WithCacheTTL configures TTL for cached ranking snapshots.
-func WithCacheTTL(ttl time.Duration) ServiceOption {
+func WithCacheTTL(ttl time.Duration) ServiceOption { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.cacheTTL = ttl
 	}

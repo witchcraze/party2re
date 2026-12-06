@@ -86,13 +86,13 @@ func WithInventoryRepository(inv InventoryRepository) Option {
 	}
 }
 
-func WithCollectionRecorder(cr CollectionRecorder) Option {
+func WithCollectionRecorder(cr CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.collection = cr
 	}
 }
 
-func WithHelperProvider(h HelperProvider) Option {
+func WithHelperProvider(h HelperProvider) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.helper = h
 	}
@@ -106,19 +106,19 @@ func (s *Service) SetHelperProvider(h HelperProvider) {
 	s.helper = h
 }
 
-func WithTxProvider(tx TxProvider) Option {
+func WithTxProvider(tx TxProvider) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.txProvider = tx
 	}
 }
 
-func WithIDGen(fn func() string) Option {
+func WithIDGen(fn func() string) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.idGen = fn
 	}
 }
 
-func WithNowFunc(fn func() time.Time) Option {
+func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.nowFunc = fn
 	}

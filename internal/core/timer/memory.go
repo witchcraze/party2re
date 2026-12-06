@@ -22,7 +22,7 @@ type memoryService struct {
 }
 
 // NewMemoryService creates a thread-safe in-memory timer.Service for explicitly injected tests.
-func NewMemoryService() Service {
+func NewMemoryService() Service { //lint:ignore production-deadcode tracked in #3410
 	return &memoryService{
 		memory: make(map[string]memTimerEntry),
 	}
@@ -33,7 +33,7 @@ func (m *memoryService) hasClaimLocked(claimKey, claimToken string, now time.Tim
 	return exists && (exp.expiresAt.IsZero() || !now.After(exp.expiresAt)) && exp.value == claimToken
 }
 
-func (m *memoryService) SetLock(ctx context.Context, category, targetID string, duration time.Duration) error {
+func (m *memoryService) SetLock(ctx context.Context, category, targetID string, duration time.Duration) error { //lint:ignore production-deadcode tracked in #3410
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -55,11 +55,11 @@ func (m *memoryService) SetLock(ctx context.Context, category, targetID string, 
 	return nil
 }
 
-func (m *memoryService) TryLock(ctx context.Context, category, targetID string, duration time.Duration) (bool, error) {
+func (m *memoryService) TryLock(ctx context.Context, category, targetID string, duration time.Duration) (bool, error) { //lint:ignore production-deadcode tracked in #3410
 	return m.TryLockWithToken(ctx, category, targetID, "1", duration)
 }
 
-func (m *memoryService) TryLockWithToken(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error) {
+func (m *memoryService) TryLockWithToken(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error) { //lint:ignore production-deadcode tracked in #3410
 	k, tok, err := lockTokenKey(category, targetID, token)
 	if err != nil {
 		return false, err
@@ -78,7 +78,7 @@ func (m *memoryService) TryLockWithToken(ctx context.Context, category, targetID
 	return true, nil
 }
 
-func (m *memoryService) RenewLock(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error) {
+func (m *memoryService) RenewLock(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error) { //lint:ignore production-deadcode tracked in #3410
 	k, tok, err := lockTokenKey(category, targetID, token)
 	if err != nil {
 		return false, err
@@ -97,7 +97,7 @@ func (m *memoryService) RenewLock(ctx context.Context, category, targetID, token
 	return true, nil
 }
 
-func (m *memoryService) IsLocked(_ context.Context, category, targetID string) (bool, error) {
+func (m *memoryService) IsLocked(_ context.Context, category, targetID string) (bool, error) { //lint:ignore production-deadcode tracked in #3410
 	k, err := timerKey(category, targetID)
 	if err != nil {
 		return false, err
@@ -119,7 +119,7 @@ func (m *memoryService) IsLocked(_ context.Context, category, targetID string) (
 	return true, nil
 }
 
-func (m *memoryService) GetRemainingLock(_ context.Context, category, targetID string) (time.Duration, error) {
+func (m *memoryService) GetRemainingLock(_ context.Context, category, targetID string) (time.Duration, error) { //lint:ignore production-deadcode tracked in #3410
 	k, err := timerKey(category, targetID)
 	if err != nil {
 		return 0, err
@@ -142,7 +142,7 @@ func (m *memoryService) GetRemainingLock(_ context.Context, category, targetID s
 	return remaining, nil
 }
 
-func (m *memoryService) ReleaseLock(_ context.Context, category, targetID string) error {
+func (m *memoryService) ReleaseLock(_ context.Context, category, targetID string) error { //lint:ignore production-deadcode tracked in #3410
 	k, err := timerKey(category, targetID)
 	if err != nil {
 		return err
@@ -154,7 +154,7 @@ func (m *memoryService) ReleaseLock(_ context.Context, category, targetID string
 	return nil
 }
 
-func (m *memoryService) ReleaseLockWithToken(_ context.Context, category, targetID, token string) (bool, error) {
+func (m *memoryService) ReleaseLockWithToken(_ context.Context, category, targetID, token string) (bool, error) { //lint:ignore production-deadcode tracked in #3410
 	k, tok, err := lockTokenKey(category, targetID, token)
 	if err != nil {
 		return false, err
@@ -193,7 +193,7 @@ func (m *memoryService) setLockWithClaim(claim claimSpec, key, targetID string, 
 	return nil
 }
 
-func (m *memoryService) ReleaseLockWithClaim(_ context.Context, category, targetID, claimCategory, claimToken string) (bool, error) {
+func (m *memoryService) ReleaseLockWithClaim(_ context.Context, category, targetID, claimCategory, claimToken string) (bool, error) { //lint:ignore production-deadcode tracked in #3410
 	claimK, tok, err := lockTokenKey(claimCategory, targetID, claimToken)
 	if err != nil {
 		return false, err
@@ -212,7 +212,7 @@ func (m *memoryService) ReleaseLockWithClaim(_ context.Context, category, target
 	return true, nil
 }
 
-func (m *memoryService) ExecuteWithClaim(_ context.Context, category, targetID, token string, fn func() error) (bool, error) {
+func (m *memoryService) ExecuteWithClaim(_ context.Context, category, targetID, token string, fn func() error) (bool, error) { //lint:ignore production-deadcode tracked in #3410
 	k, tok, err := lockTokenKey(category, targetID, token)
 	if err != nil {
 		return false, err
@@ -231,7 +231,7 @@ func (m *memoryService) ExecuteWithClaim(_ context.Context, category, targetID, 
 	return true, nil
 }
 
-func (m *memoryService) SetWakeDeadline(ctx context.Context, targetID string, until time.Time) error {
+func (m *memoryService) SetWakeDeadline(ctx context.Context, targetID string, until time.Time) error { //lint:ignore production-deadcode tracked in #3410
 	claim, key, active, err := wakeDeadlineTarget(ctx, targetID, until)
 	if err != nil || !active {
 		return err
@@ -239,7 +239,7 @@ func (m *memoryService) SetWakeDeadline(ctx context.Context, targetID string, un
 	return m.setLockWithClaim(claim, key, targetID, 365*24*time.Hour, until)
 }
 
-func (m *memoryService) ExtendLockUntil(ctx context.Context, category, targetID string, until time.Time) error {
+func (m *memoryService) ExtendLockUntil(ctx context.Context, category, targetID string, until time.Time) error { //lint:ignore production-deadcode tracked in #3410
 	k, err := deadlineKey(ctx, category, targetID)
 	if err != nil {
 		return err
@@ -254,7 +254,7 @@ func (m *memoryService) ExtendLockUntil(ctx context.Context, category, targetID 
 	return nil
 }
 
-func (m *memoryService) SetLockUntil(ctx context.Context, category, targetID string, until time.Time) error {
+func (m *memoryService) SetLockUntil(ctx context.Context, category, targetID string, until time.Time) error { //lint:ignore production-deadcode tracked in #3410
 	k, err := deadlineKey(ctx, category, targetID)
 	if err != nil {
 		return err
@@ -266,7 +266,7 @@ func (m *memoryService) SetLockUntil(ctx context.Context, category, targetID str
 	return nil
 }
 
-func (m *memoryService) ImposeLockUntil(ctx context.Context, category, targetID string, until time.Time) error {
+func (m *memoryService) ImposeLockUntil(ctx context.Context, category, targetID string, until time.Time) error { //lint:ignore production-deadcode tracked in #3410
 	k, err := deadlineKey(ctx, category, targetID)
 	if err != nil {
 		return err
@@ -292,7 +292,7 @@ func (m *memoryService) ImposeLockUntil(ctx context.Context, category, targetID 
 	return nil
 }
 
-func (m *memoryService) ConsumeDailyQuota(_ context.Context, action, targetID string, now time.Time) (bool, error) {
+func (m *memoryService) ConsumeDailyQuota(_ context.Context, action, targetID string, now time.Time) (bool, error) { //lint:ignore production-deadcode tracked in #3124
 	k, err := dailyKey(action, targetID)
 	if err != nil {
 		return false, err
@@ -309,7 +309,7 @@ func (m *memoryService) ConsumeDailyQuota(_ context.Context, action, targetID st
 	return true, nil
 }
 
-func (m *memoryService) HasUsedDailyQuota(_ context.Context, action, targetID string) (bool, error) {
+func (m *memoryService) HasUsedDailyQuota(_ context.Context, action, targetID string) (bool, error) { //lint:ignore production-deadcode tracked in #3124
 	k, err := dailyKey(action, targetID)
 	if err != nil {
 		return false, err
@@ -324,7 +324,7 @@ func (m *memoryService) HasUsedDailyQuota(_ context.Context, action, targetID st
 	return true, nil
 }
 
-func (m *memoryService) ResetDailyQuota(_ context.Context, action, targetID string) error {
+func (m *memoryService) ResetDailyQuota(_ context.Context, action, targetID string) error { //lint:ignore production-deadcode tracked in #3124
 	k, err := dailyKey(action, targetID)
 	if err != nil {
 		return err
@@ -336,7 +336,7 @@ func (m *memoryService) ResetDailyQuota(_ context.Context, action, targetID stri
 	return nil
 }
 
-func (m *memoryService) ResetDailyQuotaWithClaim(_ context.Context, action, targetID, claimCategory, claimToken string) (bool, error) {
+func (m *memoryService) ResetDailyQuotaWithClaim(_ context.Context, action, targetID, claimCategory, claimToken string) (bool, error) { //lint:ignore production-deadcode tracked in #3124
 	claimK, tok, err := lockTokenKey(claimCategory, targetID, claimToken)
 	if err != nil {
 		return false, err
@@ -355,7 +355,7 @@ func (m *memoryService) ResetDailyQuotaWithClaim(_ context.Context, action, targ
 	return true, nil
 }
 
-func (m *memoryService) ResetDungeonOnceWithClaim(_ context.Context, targetID, claimCategory, claimToken string) (bool, error) {
+func (m *memoryService) ResetDungeonOnceWithClaim(_ context.Context, targetID, claimCategory, claimToken string) (bool, error) { //lint:ignore production-deadcode tracked in #3410
 	claimK, tok, err := lockTokenKey(claimCategory, targetID, claimToken)
 	if err != nil {
 		return false, err

@@ -90,7 +90,7 @@ func ConfigFromEnvironment() (Config, error) {
 }
 
 // Open opens a database connection with default connection pool settings.
-func Open(dsn string) (*sql.DB, error) {
+func Open(dsn string) (*sql.DB, error) { //lint:ignore production-deadcode tracked in #3415
 	return OpenWithConfig(DefaultConfig(dsn))
 }
 
@@ -131,7 +131,7 @@ func OpenWithConfig(cfg Config) (*sql.DB, error) {
 }
 
 // OpenFromEnvironment opens a database connection reading configuration from environment variables.
-func OpenFromEnvironment() (*sql.DB, error) {
+func OpenFromEnvironment() (*sql.DB, error) { //lint:ignore production-deadcode tracked in #3415
 	cfg, err := ConfigFromEnvironment()
 	if err != nil {
 		return nil, err
@@ -140,7 +140,7 @@ func OpenFromEnvironment() (*sql.DB, error) {
 }
 
 // Ping verifies connectivity to the database using context.Background.
-func Ping(db *sql.DB) error {
+func Ping(db *sql.DB) error { //lint:ignore production-deadcode tracked in #3415
 	return PingContext(context.Background(), db)
 }
 

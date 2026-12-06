@@ -29,7 +29,7 @@ func (s *Service) SetRecipeLearner(l RecipeLearner) {
 }
 
 // WithRecipeLearner configures a RecipeLearner for the Service.
-func WithRecipeLearner(l RecipeLearner) ServiceOption {
+func WithRecipeLearner(l RecipeLearner) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.recipeLearner = l
 	}

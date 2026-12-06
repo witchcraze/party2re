@@ -133,7 +133,7 @@ func (v *ValkeyRoomRepository) UpdateRoomDetail(ctx context.Context, detail Room
 }
 
 // UpdateRoomDetail applies the same complete-snapshot boundary as the Valkey adapter.
-func (m *MemoryRoomRepository) UpdateRoomDetail(_ context.Context, detail RoomDetail) error {
+func (m *MemoryRoomRepository) UpdateRoomDetail(_ context.Context, detail RoomDetail) error { //lint:ignore production-deadcode tracked in #3409
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, exists := m.rooms[detail.Room.ID]; !exists {

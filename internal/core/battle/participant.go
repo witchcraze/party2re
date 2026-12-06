@@ -23,7 +23,7 @@ func NewParticipant(id string, hp, attack, defense int) (Participant, error) {
 }
 
 // MustNewParticipant creates a Participant or panics if invalid (useful in tests/constants).
-func MustNewParticipant(id string, hp, attack, defense int) Participant {
+func MustNewParticipant(id string, hp, attack, defense int) Participant { //lint:ignore production-deadcode tracked in #3414
 	p, err := NewParticipant(id, hp, attack, defense)
 	if err != nil {
 		panic(err)
@@ -33,7 +33,7 @@ func MustNewParticipant(id string, hp, attack, defense int) Participant {
 
 // NewParticipantFromCharacter creates a Participant from Character stats.
 // If the character's HP is <= 0, it falls back to MaxHP if MaxHP > 0.
-func NewParticipantFromCharacter(char corecharacter.Character) Participant {
+func NewParticipantFromCharacter(char corecharacter.Character) Participant { //lint:ignore production-deadcode tracked in #3414
 	hp := char.Stats.HP
 	if hp <= 0 && char.Stats.MaxHP > 0 {
 		hp = char.Stats.MaxHP
@@ -54,7 +54,7 @@ func NewParticipantFromCharacter(char corecharacter.Character) Participant {
 }
 
 // NewParticipantFromCharacterWithHP creates a Participant from Character with a specific current HP override.
-func NewParticipantFromCharacterWithHP(char corecharacter.Character, currentHP int) Participant {
+func NewParticipantFromCharacterWithHP(char corecharacter.Character, currentHP int) Participant { //lint:ignore production-deadcode tracked in #3414
 	hp := currentHP
 	if hp <= 0 {
 		hp = char.Stats.HP
@@ -134,13 +134,13 @@ func (b *ParticipantBuilder) WithName(name string) *ParticipantBuilder {
 }
 
 // WithTeamID sets the team or faction identifier.
-func (b *ParticipantBuilder) WithTeamID(teamID string) *ParticipantBuilder {
+func (b *ParticipantBuilder) WithTeamID(teamID string) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.teamID = strings.TrimSpace(teamID)
 	return b
 }
 
 // WithStats sets HP, Attack, and Defense values.
-func (b *ParticipantBuilder) WithStats(hp, attack, defense int) *ParticipantBuilder {
+func (b *ParticipantBuilder) WithStats(hp, attack, defense int) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.hp = hp
 	if b.maxHP <= 0 {
 		b.maxHP = hp
@@ -163,7 +163,7 @@ func (b *ParticipantBuilder) WithDefense(def int) *ParticipantBuilder {
 }
 
 // WithCurrentHP overrides the HP attribute.
-func (b *ParticipantBuilder) WithCurrentHP(hp int) *ParticipantBuilder {
+func (b *ParticipantBuilder) WithCurrentHP(hp int) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.hp = hp
 	return b
 }
@@ -175,14 +175,14 @@ func (b *ParticipantBuilder) WithAgility(ag int) *ParticipantBuilder {
 }
 
 // WithMP sets MP and MaxMP values.
-func (b *ParticipantBuilder) WithMP(mp, maxMP int) *ParticipantBuilder {
+func (b *ParticipantBuilder) WithMP(mp, maxMP int) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.mp = mp
 	b.maxMP = maxMP
 	return b
 }
 
 // WithCMP sets CMP and MaxCMP values.
-func (b *ParticipantBuilder) WithCMP(cmp, maxCMP int) *ParticipantBuilder {
+func (b *ParticipantBuilder) WithCMP(cmp, maxCMP int) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.cmp = cmp
 	b.maxCMP = maxCMP
 	return b
@@ -207,13 +207,13 @@ func (b *ParticipantBuilder) WithCustomSkills(skills ...ActionCustomSkill) *Part
 }
 
 // WithDefending sets the initial defending stance.
-func (b *ParticipantBuilder) WithDefending(defending bool) *ParticipantBuilder {
+func (b *ParticipantBuilder) WithDefending(defending bool) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.defending = defending
 	return b
 }
 
 // WithStatus sets the initial status affliction.
-func (b *ParticipantBuilder) WithStatus(status string) *ParticipantBuilder {
+func (b *ParticipantBuilder) WithStatus(status string) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.status = status
 	return b
 }
@@ -225,7 +225,7 @@ func (b *ParticipantBuilder) WithItems(itemIDs ...string) *ParticipantBuilder {
 }
 
 // WithActionItems sets actionable combat items (@どうぐ).
-func (b *ParticipantBuilder) WithActionItems(items ...ActionItem) *ParticipantBuilder {
+func (b *ParticipantBuilder) WithActionItems(items ...ActionItem) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.actionItems = append(b.actionItems, items...)
 	return b
 }
@@ -261,7 +261,7 @@ func (b *ParticipantBuilder) Build() (Participant, error) {
 }
 
 // MustBuild returns the constructed Participant or panics if invalid.
-func (b *ParticipantBuilder) MustBuild() Participant {
+func (b *ParticipantBuilder) MustBuild() Participant { //lint:ignore production-deadcode tracked in #3414
 	p, err := b.Build()
 	if err != nil {
 		panic(err)

@@ -96,7 +96,7 @@ type Depot struct {
 	ItemDefs    item.DefinitionProvider `json:"-"`
 }
 
-func NewDepot(characterID string) (Depot, error) {
+func NewDepot(characterID string) (Depot, error) { //lint:ignore production-deadcode tracked in #3415
 	if characterID == "" {
 		return Depot{}, ErrInvalidCharacterID
 	}
@@ -334,7 +334,7 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	return func(s *Service) { s.txProvider = txProvider }
 }
 
-func WithTransactionRunner(runner TransactionRunner) Option {
+func WithTransactionRunner(runner TransactionRunner) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) { s.runner = runner }
 }
 
@@ -346,7 +346,7 @@ func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
 	return func(s *Service) { s.itemDefs = provider }
 }
 
-func WithCollectionRecorder(recorder CollectionRecorder) Option {
+func WithCollectionRecorder(recorder CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) { s.collector = recorder }
 }
 

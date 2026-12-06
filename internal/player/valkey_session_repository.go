@@ -23,7 +23,7 @@ const (
 type ValkeySessionOption func(*ValkeySessionRepository)
 
 // WithSessionKeyPrefix overrides the default session key prefix.
-func WithSessionKeyPrefix(prefix string) ValkeySessionOption {
+func WithSessionKeyPrefix(prefix string) ValkeySessionOption { //lint:ignore production-deadcode tracked in #3412
 	return func(r *ValkeySessionRepository) {
 		if prefix != "" {
 			r.sessionPrefix = prefix
@@ -32,7 +32,7 @@ func WithSessionKeyPrefix(prefix string) ValkeySessionOption {
 }
 
 // WithPlayerSessionsKeyPrefix overrides the default player session index key prefix.
-func WithPlayerSessionsKeyPrefix(prefix string) ValkeySessionOption {
+func WithPlayerSessionsKeyPrefix(prefix string) ValkeySessionOption { //lint:ignore production-deadcode tracked in #3412
 	return func(r *ValkeySessionRepository) {
 		if prefix != "" {
 			r.playerPrefix = prefix

@@ -124,7 +124,7 @@ The package deadline and its overrides are described under [execution budgets](#
 
 - **`Dockerfile.dev` & `compose.yaml`**: Development and integration test environment. Spawns MariaDB and Valkey alongside Go test runner with bind-mounted source and BuildKit cache mounts.
 - **`compose.test.yaml`**: Test stack, a separate `party2re-test` Compose project whose MariaDB (`127.0.0.1:3307`) and Valkey (`127.0.0.1:6380`) keep their data on tmpfs, so a stop discards it and the development volumes are never touched. `make check`, `make check-changed` and CI use it; the first two start it on demand and leave it running until `make down`. `PARTY2_TEST_DB_PORT` and `PARTY2_TEST_VALKEY_PORT` change the local host ports. When the stack cannot start locally (for example occupied ports or no tmpfs support), `make check` and `make check-changed` warn and test against the development services instead. `make test-integration`, `make test-docker`, `make test-stress` and `make bench` keep using the development services.
-- **`Dockerfile`**: Production distribution image. Multi-stage build compiling a statically linked, stripped binary (`CGO_ENABLED=0`) on `golang:1.26.7-trixie` running on distroless `gcr.io/distroless/static-debian13:nonroot` with CA certificates only.
+- **[`Dockerfile`](../../Dockerfile)** builds the statically linked production binary and packages it in a distroless runtime image.
 
 ---
 

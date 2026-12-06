@@ -79,7 +79,7 @@ func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 	}
 }
 
-func WithRandFloat(fn func() float64) Option {
+func WithRandFloat(fn func() float64) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.randFloatFn = fn
 	}

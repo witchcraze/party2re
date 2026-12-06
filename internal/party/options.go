@@ -17,7 +17,7 @@ type ActionWaitWriter interface {
 }
 
 // WithActionWait configures the kick wait writer.
-func WithActionWait(writer ActionWaitWriter) Option {
+func WithActionWait(writer ActionWaitWriter) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.actionWait = writer
 	}
@@ -29,7 +29,7 @@ func (s *Service) SetActionWait(writer ActionWaitWriter) {
 }
 
 // WithClock overrides the clock used for lobby timeout and action wait deadlines.
-func WithClock(clock func() time.Time) Option {
+func WithClock(clock func() time.Time) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.clock = clock
 	}
@@ -69,7 +69,7 @@ func WithLifetimeActorBuilder(builder LifetimeActorBuilder) Option {
 }
 
 // WithRNG sets a custom random number generator function.
-func WithRNG(rng func(n int) int) Option {
+func WithRNG(rng func(n int) int) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.rng = rng
 	}
@@ -82,7 +82,7 @@ type TavernExitSettler interface {
 }
 
 // WithTavernExitSettler configures the TavernExitSettler for waiting-lobby exits.
-func WithTavernExitSettler(settler TavernExitSettler) Option {
+func WithTavernExitSettler(settler TavernExitSettler) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.tavernExit = settler
 	}

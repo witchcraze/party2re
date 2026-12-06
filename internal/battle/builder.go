@@ -108,7 +108,7 @@ func (s *Service) BuildParticipantWithCurrentHP(ctx context.Context, characterID
 }
 
 // BuildParticipantFromData constructs a Participant directly from domain structs.
-func BuildParticipantFromData(
+func BuildParticipantFromData( //lint:ignore production-deadcode tracked in #3414
 	char corecharacter.Character,
 	inv coreinventory.Inventory,
 	equip coreequipment.Equipment,
@@ -281,7 +281,7 @@ func BuildParticipantFromDataWithRNG(
 }
 
 // BuildPartyBattleRequest constructs a PartyBattleRequest with provided combatants and rewards.
-func BuildPartyBattleRequest(
+func BuildPartyBattleRequest( //lint:ignore production-deadcode tracked in #3374
 	allies []corebattle.Participant,
 	enemies []corebattle.Participant,
 	victoryReward corebattle.Reward,

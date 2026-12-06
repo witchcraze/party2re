@@ -115,7 +115,7 @@ func WithTransactionProvider(tx TransactionProvider) Option {
 	}
 }
 
-func WithTransactionRunner(runner TransactionRunner) Option {
+func WithTransactionRunner(runner TransactionRunner) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.runner = runner
 	}
@@ -139,7 +139,7 @@ func WithCharacterRepository(charRepo CharacterRepository) Option {
 	}
 }
 
-func WithInventoryRepository(invRepo InventoryRepository) Option {
+func WithInventoryRepository(invRepo InventoryRepository) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.invRepo = invRepo
 	}
@@ -157,13 +157,13 @@ func WithBlessingProvider(provider BlessingProvider) Option {
 	}
 }
 
-func WithReelRoller(roller func(bet int64) (SpinResult, error)) Option {
+func WithReelRoller(roller func(bet int64) (SpinResult, error)) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.reelRoller = roller
 	}
 }
 
-func WithWish5Roller(roller func() bool) Option {
+func WithWish5Roller(roller func() bool) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.wish5Roller = roller
 	}

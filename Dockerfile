@@ -1,5 +1,5 @@
 # Stage 1: build
-FROM --platform=$BUILDPLATFORM golang:1.26.7-trixie AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie AS builder
 
 ARG TARGETOS
 ARG TARGETARCH

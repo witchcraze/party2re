@@ -190,21 +190,21 @@ func WithRandomSource(rng corecharacter.RandomSource) Option {
 }
 
 // WithMonsterTamer sets the MonsterTamer dependency.
-func WithMonsterTamer(tamer MonsterTamer) Option {
+func WithMonsterTamer(tamer MonsterTamer) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.monsterTamer = tamer
 	}
 }
 
 // WithBlessingProvider sets the BlessingProvider dependency.
-func WithBlessingProvider(provider BlessingProvider) Option {
+func WithBlessingProvider(provider BlessingProvider) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.blessingProvider = provider
 	}
 }
 
 // WithMonsterDefeatRecorder sets the MonsterDefeatRecorder dependency.
-func WithMonsterDefeatRecorder(recorder MonsterDefeatRecorder) Option {
+func WithMonsterDefeatRecorder(recorder MonsterDefeatRecorder) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.monsterRecorder = recorder
 	}
@@ -218,7 +218,7 @@ func WithUnsealClockWriter(writer UnsealClockWriter) Option {
 }
 
 // WithNowFunc overrides the wall clock used during post-battle settlement.
-func WithNowFunc(fn func() time.Time) Option {
+func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.nowFunc = fn
 	}

@@ -127,7 +127,7 @@ func AvailableCostumes(jobLevel int) []OracleItem {
 }
 
 // CostumeIcon returns the authentic costume icon path for a given item No and gender.
-func CostumeIcon(itemNo int, gender string) string {
+func CostumeIcon(itemNo int, gender string) string { //lint:ignore production-deadcode tracked in #3415
 	raw, ok := rawOracleItems[itemNo]
 	if !ok {
 		return "chr/001.gif"

@@ -23,7 +23,7 @@ var (
 )
 
 // ValidateCombatItem validates that an item is allowed for use in combat actions.
-func ValidateCombatItem(def item.Definition) error {
+func ValidateCombatItem(def item.Definition) error { //lint:ignore production-deadcode tracked in #3414
 	if !def.CanUseInCombat() {
 		return fmt.Errorf("%w: %sは戦闘中では使えません", ErrCannotUseInCombat, def.Name)
 	}
@@ -68,7 +68,7 @@ type Service struct {
 }
 
 // NewService creates a Service with the built-in stage catalog.
-func NewService(adventures Repository, characters CharacterRepository) (*Service, error) {
+func NewService(adventures Repository, characters CharacterRepository) (*Service, error) { //lint:ignore production-deadcode tracked in #3414
 	stages, err := InitialStageCatalog()
 	if err != nil {
 		return nil, err

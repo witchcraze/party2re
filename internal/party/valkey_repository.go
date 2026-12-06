@@ -52,7 +52,7 @@ func mapLuaError(err error) error {
 type ValkeyRepositoryOption func(*repositoryConfig)
 
 // WithLobbyKeyPrefix overrides the default lobby key prefix.
-func WithLobbyKeyPrefix(prefix string) ValkeyRepositoryOption {
+func WithLobbyKeyPrefix(prefix string) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
 	return func(r *repositoryConfig) {
 		if prefix != "" {
 			r.lobbyPrefix = prefix
@@ -61,7 +61,7 @@ func WithLobbyKeyPrefix(prefix string) ValkeyRepositoryOption {
 }
 
 // WithCharacterKeyPrefix overrides the default character-party index key prefix.
-func WithCharacterKeyPrefix(prefix string) ValkeyRepositoryOption {
+func WithCharacterKeyPrefix(prefix string) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
 	return func(r *repositoryConfig) {
 		if prefix != "" {
 			r.charPrefix = prefix
@@ -70,7 +70,7 @@ func WithCharacterKeyPrefix(prefix string) ValkeyRepositoryOption {
 }
 
 // WithLobbiesIndexKey overrides the default lobbies index key.
-func WithLobbiesIndexKey(key string) ValkeyRepositoryOption {
+func WithLobbiesIndexKey(key string) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
 	return func(r *repositoryConfig) {
 		if key != "" {
 			r.lobbiesIndexKey = key
@@ -79,7 +79,7 @@ func WithLobbiesIndexKey(key string) ValkeyRepositoryOption {
 }
 
 // WithLobbyTTL overrides the default lobby TTL.
-func WithLobbyTTL(d time.Duration) ValkeyRepositoryOption {
+func WithLobbyTTL(d time.Duration) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
 	return func(r *repositoryConfig) {
 		if d > 0 {
 			r.lobbyTTL = d
@@ -88,7 +88,7 @@ func WithLobbyTTL(d time.Duration) ValkeyRepositoryOption {
 }
 
 // WithLobbyClock overrides the activity clock shared by lobby writes and tests.
-func WithLobbyClock(clock func() time.Time) ValkeyRepositoryOption {
+func WithLobbyClock(clock func() time.Time) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
 	return func(r *repositoryConfig) {
 		if clock != nil {
 			r.clock = clock

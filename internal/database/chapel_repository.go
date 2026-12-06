@@ -27,7 +27,7 @@ func (r *ChapelRepository) now() time.Time {
 type ChapelRepoOption func(*ChapelRepository)
 
 // WithChapelNowFunc sets a custom clock for deterministic testing.
-func WithChapelNowFunc(fn func() time.Time) ChapelRepoOption {
+func WithChapelNowFunc(fn func() time.Time) ChapelRepoOption { //lint:ignore production-deadcode tracked in #3412
 	return func(r *ChapelRepository) {
 		r.nowFunc = fn
 	}

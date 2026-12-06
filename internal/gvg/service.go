@@ -93,7 +93,7 @@ func WithExitClaimRepository(repo ExitClaimRepository) Option {
 }
 
 // WithPostExitHook configures the post-exit hook (e.g., tavern fullness reset and delivery claim).
-func WithPostExitHook(hook PostExitHook) Option {
+func WithPostExitHook(hook PostExitHook) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.postExitHook = hook
 	}

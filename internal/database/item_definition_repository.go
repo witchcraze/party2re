@@ -14,14 +14,14 @@ type ItemDefinitionRepository struct {
 	db *sql.DB
 }
 
-func NewItemDefinitionRepository(db *sql.DB) (*ItemDefinitionRepository, error) {
+func NewItemDefinitionRepository(db *sql.DB) (*ItemDefinitionRepository, error) { //lint:ignore production-deadcode tracked in #3415
 	if db == nil {
 		return nil, errors.New("database is nil")
 	}
 	return &ItemDefinitionRepository{db: db}, nil
 }
 
-func (r *ItemDefinitionRepository) Save(ctx context.Context, value item.Definition) error {
+func (r *ItemDefinitionRepository) Save(ctx context.Context, value item.Definition) error { //lint:ignore production-deadcode tracked in #3415
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO item_definitions (id, name)
 		VALUES (?, ?)
@@ -30,7 +30,7 @@ func (r *ItemDefinitionRepository) Save(ctx context.Context, value item.Definiti
 	return err
 }
 
-func (r *ItemDefinitionRepository) FindByID(ctx context.Context, id string) (item.Definition, error) {
+func (r *ItemDefinitionRepository) FindByID(ctx context.Context, id string) (item.Definition, error) { //lint:ignore production-deadcode tracked in #3415
 	var value item.Definition
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT id, name

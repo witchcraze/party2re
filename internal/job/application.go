@@ -81,7 +81,7 @@ type LegendInductor interface {
 
 type LegendInductorFunc func(ctx context.Context, category, characterID string) error
 
-func (f LegendInductorFunc) RecordLegend(ctx context.Context, category, characterID string) error {
+func (f LegendInductorFunc) RecordLegend(ctx context.Context, category, characterID string) error { //lint:ignore production-deadcode tracked in #3412
 	return f(ctx, category, characterID)
 }
 
@@ -111,14 +111,14 @@ func WithCatalog(catalog *corejob.Catalog) Option {
 	}
 }
 
-func WithJobChangeTracker(tracker JobChangeTracker) Option {
+func WithJobChangeTracker(tracker JobChangeTracker) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.jobTracker = tracker
 	}
 }
 
 // WithJobPopularityTracker sets the optional job popularity tracker (job_ranking.cgi).
-func WithJobPopularityTracker(tracker JobPopularityTracker) Option {
+func WithJobPopularityTracker(tracker JobPopularityTracker) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.jobPopularity = tracker
 	}
@@ -148,7 +148,7 @@ func WithEconomy(value *economy.Service) Option {
 	}
 }
 
-func WithSkillProvider(provider SkillProvider) Option {
+func WithSkillProvider(provider SkillProvider) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.skills = provider
 	}
@@ -168,7 +168,7 @@ func WithGuildPointAwarder(gpa GuildPointAwarder) Option {
 }
 
 // WithCostumeResetter sets the optional costume rental resetter on job change (goods.cgi:28).
-func WithCostumeResetter(c CostumeResetter) Option {
+func WithCostumeResetter(c CostumeResetter) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.costume = c
 	}
@@ -182,7 +182,7 @@ func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 }
 
 // WithLegendInductor sets the optional Hall of Fame legend inductor (legend.cgi).
-func WithLegendInductor(inductor LegendInductor) Option {
+func WithLegendInductor(inductor LegendInductor) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.legend = inductor
 	}

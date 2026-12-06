@@ -126,7 +126,7 @@ type Service struct {
 
 type Option func(*Service)
 
-func WithPaymentHolder(holder PaymentHolder) Option {
+func WithPaymentHolder(holder PaymentHolder) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.payment = holder
 	}
@@ -136,7 +136,7 @@ func (s *Service) SetPaymentHolder(holder PaymentHolder) {
 	s.payment = holder
 }
 
-func WithCollectionRecorder(recorder CollectionRecorder) Option {
+func WithCollectionRecorder(recorder CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.collectionRecorder = recorder
 	}

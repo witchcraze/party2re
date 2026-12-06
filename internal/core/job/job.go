@@ -54,7 +54,7 @@ type Definition struct {
 	CMPTier        int      `json:"c_mp_tier"`
 }
 
-func NewDefinition(id, name string, hp, mp, attack, defense, agility, cmpTier int, gender string) (Definition, error) {
+func NewDefinition(id, name string, hp, mp, attack, defense, agility, cmpTier int, gender string) (Definition, error) { //lint:ignore production-deadcode tracked in #3415
 	if strings.TrimSpace(id) == "" || strings.TrimSpace(name) == "" || hp < 0 || mp < 0 ||
 		attack < 0 || defense < 0 || agility < 0 || cmpTier < 0 || cmpTier > 5 {
 		return Definition{}, ErrInvalidDefinition

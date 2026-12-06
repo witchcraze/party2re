@@ -28,7 +28,7 @@ func WithFallback(fallback Repository) ValkeyOption {
 }
 
 // WithKey overrides the default Valkey key.
-func WithKey(key string) ValkeyOption {
+func WithKey(key string) ValkeyOption { //lint:ignore production-deadcode tracked in #3412
 	return func(r *ValkeyRepository) {
 		if key != "" {
 			r.key = key
@@ -37,7 +37,7 @@ func WithKey(key string) ValkeyOption {
 }
 
 // WithMemoryCacheTTL configures the in-memory cache TTL (set to 0 to disable memory caching and query Valkey directly).
-func WithMemoryCacheTTL(ttl time.Duration) ValkeyOption {
+func WithMemoryCacheTTL(ttl time.Duration) ValkeyOption { //lint:ignore production-deadcode tracked in #3412
 	return func(r *ValkeyRepository) {
 		r.ttl = ttl
 	}

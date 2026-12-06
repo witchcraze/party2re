@@ -13,11 +13,11 @@ type MemoryDepartureRepository struct {
 	claims map[string]string
 }
 
-func NewMemoryDepartureRepository() *MemoryDepartureRepository {
+func NewMemoryDepartureRepository() *MemoryDepartureRepository { //lint:ignore production-deadcode tracked in #3409
 	return &MemoryDepartureRepository{states: make(map[string][]byte), claims: make(map[string]string)}
 }
 
-func (r *MemoryDepartureRepository) FindDeparture(_ context.Context, roomID string) (Departure, error) {
+func (r *MemoryDepartureRepository) FindDeparture(_ context.Context, roomID string) (Departure, error) { //lint:ignore production-deadcode tracked in #3409
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.find(roomID)
@@ -35,13 +35,13 @@ func (r *MemoryDepartureRepository) find(roomID string) (Departure, error) {
 	return d, nil
 }
 
-func (r *MemoryDepartureRepository) FindPendingDeparture(_ context.Context, characterID string) (string, error) {
+func (r *MemoryDepartureRepository) FindPendingDeparture(_ context.Context, characterID string) (string, error) { //lint:ignore production-deadcode tracked in #3409
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.claims[characterID], nil
 }
 
-func (r *MemoryDepartureRepository) CommitDeparture(ctx context.Context, d *Departure, mutate func(context.Context) error) error {
+func (r *MemoryDepartureRepository) CommitDeparture(ctx context.Context, d *Departure, mutate func(context.Context) error) error { //lint:ignore production-deadcode tracked in #3409
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if d == nil {
@@ -73,7 +73,7 @@ func (r *MemoryDepartureRepository) CommitDeparture(ctx context.Context, d *Depa
 	return nil
 }
 
-func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, roomID string, version int) error {
+func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, roomID string, version int) error { //lint:ignore production-deadcode tracked in #3409
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	d, err := r.find(roomID)

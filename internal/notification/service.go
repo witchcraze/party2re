@@ -24,7 +24,7 @@ type Service struct {
 
 type ServiceOption func(*Service)
 
-func WithNowFunc(fn func() time.Time) ServiceOption {
+func WithNowFunc(fn func() time.Time) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.nowFunc = fn
 	}
