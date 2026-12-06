@@ -391,6 +391,7 @@ func nativeMap13() Dungeon {
 		RoundLimit:     80,
 		LeaderJobLevel: 80,
 		Variants:       variants,
+		NoSummons:      true,
 		Initial:        1,
 		disclosure:     map13Disclosure,
 	}

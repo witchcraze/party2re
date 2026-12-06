@@ -251,6 +251,88 @@ func TestSummonPool(t *testing.T) {
 	if pool, _ := summonPool(nativeMap0(), 1); pool.Monsters[0].ID != stagePool(0).Monsters[0].ID {
 		t.Error("map0 does not summon from stage 0")
 	}
+
+	t.Run("every floor of every map", func(t *testing.T) {
+		catalog := DefaultDungeonCatalog()
+		if len(catalog) != 16 {
+			t.Fatalf("catalog len = %d, want 16", len(catalog))
+		}
+		all := append(slices.Clone(catalog), nativeMap13(), nativeMap16())
+		wantFor := func(id string, variant int) (EncounterPool, bool) {
+			switch id {
+			case nativeMap13ID, NativeMap17ID:
+				return EncounterPool{}, true
+			case NativeMap14ID:
+				return nm14Pools[0], false
+			case NativeMap15ID:
+				return nm15SummonPool, false
+			case nativeMap16ID:
+				switch variant {
+				case 2:
+					return nm16SpringPool, false
+				case 4:
+					return nm16SealedPool, false
+				default:
+					return nm16MainPool, false
+				}
+			}
+			for n := 0; n <= 12; n++ {
+				if id == catalog[n].ID {
+					return stagePool(n), false
+				}
+			}
+			t.Fatalf("unexpected dungeon ID %q", id)
+			return EncounterPool{}, false
+		}
+		idsOf := func(p EncounterPool) []string {
+			ids := make([]string, len(p.Monsters))
+			for i, m := range p.Monsters {
+				ids[i] = m.ID
+			}
+			return ids
+		}
+
+		for _, d := range all {
+			if len(d.Variants) == 0 {
+				t.Fatalf("%s has no variants", d.ID)
+			}
+			for variant := 1; variant <= len(d.Variants); variant++ {
+				got, gotBlocked := summonPool(d, variant)
+				want, wantBlocked := wantFor(d.ID, variant)
+				if gotBlocked != wantBlocked || !slices.Equal(idsOf(got), idsOf(want)) || !slices.Equal(got.Appears, want.Appears) {
+					t.Errorf("%s/%d: got (blocked=%v, monsters=%v, appears=%v), want (blocked=%v, monsters=%v, appears=%v)",
+						d.ID, variant, gotBlocked, idsOf(got), got.Appears, wantBlocked, idsOf(want), want.Appears)
+				}
+			}
+		}
+	})
+
+	t.Run("custom dungeon definitions", func(t *testing.T) {
+		defaultPool := EncounterPool{Monsters: []DungeonMonster{{ID: "custom-default"}}, Appears: []int{0}}
+		floorPool := EncounterPool{Monsters: []DungeonMonster{{ID: "custom-floor"}}, Appears: []int{0, 0}}
+
+		bare := Dungeon{ID: "custom-test", Variants: []Floor{{}, {}}}
+		if pool, blocked := summonPool(bare, 1); blocked || len(pool.Monsters) != 0 {
+			t.Errorf("bare custom dungeon: got (%+v, %v), want empty non-blocked", pool, blocked)
+		}
+
+		withFloor := Dungeon{
+			ID:         "custom-test",
+			SummonPool: defaultPool,
+			Variants:   []Floor{{}, {SummonPool: floorPool}},
+		}
+		if pool, blocked := summonPool(withFloor, 1); blocked || pool.Monsters[0].ID != "custom-default" {
+			t.Errorf("variant 1 fallback: got (%+v, %v)", pool, blocked)
+		}
+		if pool, blocked := summonPool(withFloor, 2); blocked || pool.Monsters[0].ID != "custom-floor" || !slices.Equal(pool.Appears, floorPool.Appears) {
+			t.Errorf("variant 2 override: got (%+v, %v)", pool, blocked)
+		}
+
+		noSummons := Dungeon{ID: "custom-test", NoSummons: true, SummonPool: defaultPool, Variants: []Floor{{SummonPool: floorPool}}}
+		if pool, blocked := summonPool(noSummons, 1); !blocked || len(pool.Monsters) != 0 {
+			t.Errorf("no-summons custom dungeon: got (%+v, %v), want empty blocked", pool, blocked)
+		}
+	})
 }
 
 // map15's summon pool is _data.cgi's @monsters and @appears (map/15/_data.cgi:70–231).

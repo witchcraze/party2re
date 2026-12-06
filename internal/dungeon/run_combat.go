@@ -2,8 +2,6 @@ package dungeon
 
 import (
 	"context"
-	"strconv"
-	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -46,29 +44,15 @@ var dwarfBread = corebattle.CallbackDefinition{
 }
 
 // summonPool is _add_enemy's vs_dungeon pool for the floor (_skill.cgi:9832–9861).
-// Stages 13 and 17 summon nothing; 14–16 read their map's data file, 16 by
-// floor (__2 falls through to _data.cgi); every other stage reads the stage
-// file of its own number. An empty pool gates the summon.
+// An empty non-blocked pool gates the summon.
 func summonPool(d Dungeon, variant int) (pool EncounterPool, blocked bool) {
-	switch d.ID {
-	case nativeMap13ID, NativeMap17ID:
+	if d.NoSummons {
 		return EncounterPool{}, true
-	case NativeMap14ID:
-		return nm14Pools[0], false
-	case nativeMap16ID:
-		switch variant {
-		case 2:
-			return nm16SpringPool, false
-		case 4:
-			return nm16SealedPool, false
+	}
+	if variant >= 1 && variant <= len(d.Variants) {
+		if p := d.Variants[variant-1].SummonPool; len(p.Monsters) > 0 {
+			return p, false
 		}
-		return nm16MainPool, false
-	case NativeMap15ID:
-		return nm15SummonPool, false
 	}
-	n, err := strconv.Atoi(strings.TrimPrefix(d.ID, "native-map-"))
-	if err != nil || n < 0 || n > 12 {
-		return EncounterPool{}, false
-	}
-	return stagePool(n), false
+	return d.SummonPool, false
 }

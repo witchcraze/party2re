@@ -31,6 +31,7 @@ func nativeMap0() Dungeon {
 		Name:       "地下迷路",
 		RoundLimit: 20,
 		Variants:   variants,
+		SummonPool: stagePool(0),
 	}
 }
 

@@ -391,6 +391,7 @@ func nativeMap16() Dungeon {
 	spring := Floor{
 		FloorNumber: 2,
 		Pools:       []EncounterPool{nm16SpringPool},
+		SummonPool:  nm16SpringPool,
 		mine:        nm16Mine{crystal: nm16SpringCrystal, table: nm16SpringTreasure},
 		Exits:       map[byte]FloorExit{'2': {Variants: []int{3}}},
 		Marks:       map[byte]string{'Y': "◎", 'E': "★", 'F': "★", 'G': "★", '2': "凸"},
@@ -414,6 +415,7 @@ func nativeMap16() Dungeon {
 	sealed := Floor{
 		FloorNumber: 4,
 		Name:        "封印結界",
+		SummonPool:  nm16SealedPool,
 		mine:        nm16Mine{sealed: true, table: nm16SealedTreasure},
 		Marks:       map[byte]string{'Z': "◎", 'H': "★", 'Q': "○", '9': "宝"},
 		events: map[byte]mapEvent{
@@ -432,6 +434,7 @@ func nativeMap16() Dungeon {
 		Name:       "水晶鉱山",
 		RoundLimit: 150,
 		Variants:   variants,
+		SummonPool: nm16MainPool,
 		Initial:    1,
 		Once:       true,
 	}

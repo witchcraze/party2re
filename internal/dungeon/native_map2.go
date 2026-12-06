@@ -69,6 +69,7 @@ func nativeMap2() Dungeon {
 		RoundLimit:     30,
 		LeaderJobLevel: 5,
 		Variants:       variants,
+		SummonPool:     s2,
 		Initial:        3,
 	}
 }

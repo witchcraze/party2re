@@ -364,6 +364,7 @@ func nativeMap14() Dungeon {
 		RoundLimit:     200,
 		LeaderJobLevel: 30,
 		Variants:       variants,
+		SummonPool:     nm14Pools[0],
 		Initial:        1,
 		newState:       allotPoints,
 	}
