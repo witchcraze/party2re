@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -9,6 +10,9 @@ import (
 
 	"github.com/witchcraze/party2re/internal/bank"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
@@ -257,4 +261,74 @@ func TestParkDivinationAndLoggedInspectStartTheActionWait(t *testing.T) {
 			t.Fatalf("talk after %s: %d %s", action, status, raw["error"])
 		}
 	}
+}
+
+func TestPrivateNPCTalkReleasesActionWait(t *testing.T) {
+	t.Run("empty home releases wait while resident talk keeps it", func(t *testing.T) {
+		f := &homeSceneFixture{homeGatewayFixture: newHomeGatewayFixture(t)}
+		f.expectedContext = nil
+		f.repo = &homeSceneRepository{homeGatewayRepository: homeGatewayRepository{fixture: f.homeGatewayFixture}}
+		var err error
+		if f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture, home.WithHomePetReader(f)); err != nil {
+			t.Fatal(err)
+		}
+		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "home"}}
+		pc := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers,
+			playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{
+				ID: "home", Parent: "town", SubjectKind: "home",
+				SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },
+				SubjectOwned:     func(_ context.Context, actorID, target string) (bool, error) { return actorID == target, nil },
+			}),
+			playercontext.WithActionWait(f.timers, playercontext.DefaultActionWait))
+		h, err := NewHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, WithHome(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		router := h.Router()
+
+		for i := 0; i < 2; i++ {
+			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk"}`, nil)
+			if r := npcResult(t, raw); status != 200 || !r.Private || r.Dialogue != homeNobodyHere || waitMS(t, raw) != 0 {
+				t.Fatalf("empty home talk %d: %d %+v wait=%d err=%s", i, status, r, waitMS(t, raw), raw["error"])
+			}
+			if rem, err := f.timers.GetRemainingLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil || rem != 0 {
+				t.Fatalf("empty home kept wait lock: %v %v", rem, err)
+			}
+		}
+
+		// Public resident talk keeps the wait.
+		f.talk = map[string]home.CompanionTalkResult{"hero": {PetName: "ポチ", Phrase: "ワン"}}
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk"}`, nil)
+		if r := npcResult(t, raw); status != 200 || r.Private || r.Dialogue != "ワン" || waitMS(t, raw) <= 0 {
+			t.Fatalf("resident talk: %d %+v wait=%d", status, r, waitMS(t, raw))
+		}
+		if rem, err := f.timers.GetRemainingLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil || rem <= 0 {
+			t.Fatalf("resident talk lost wait lock: %v %v", rem, err)
+		}
+	})
+
+	t.Run("guild room releases wait", func(t *testing.T) {
+		f := &guildFixture{gatewayFixture: newGatewayFixture(t), g: guild.Guild{ID: "g1", Name: "銀の盾", LeaderCharacterID: "boss", Color: "#33CCFF", Notice: "集合"}, member: true, role: guild.RoleMember}
+		timers := timer.NewMemoryService()
+		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "guild"}}
+		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+			playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "guild", Parent: "town"}),
+			playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
+		h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+			WithGuild(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}), func(h *Handler) { h.homes = f.gatewayFixture })
+		if err != nil {
+			t.Fatal(err)
+		}
+		router := h.Router()
+
+		for i := 0; i < 2; i++ {
+			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk"}`, nil)
+			if r := npcResult(t, raw); status != 200 || !r.Private || r.Dialogue != "集合" || waitMS(t, raw) != 0 {
+				t.Fatalf("guild room talk %d: %d %+v wait=%d err=%s", i, status, r, waitMS(t, raw), raw["error"])
+			}
+			if rem, err := timers.GetRemainingLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil || rem != 0 {
+				t.Fatalf("guild room kept wait lock: %v %v", rem, err)
+			}
+		}
+	})
 }
