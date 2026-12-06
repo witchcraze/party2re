@@ -15,8 +15,8 @@ type CharacterUpdater interface {
 	Update(ctx context.Context, char corecharacter.Character) error
 }
 
-// TimerLockService manages sleep timers and token/claim locks.
-type TimerLockService interface {
+// TimerService manages sleep timers and token/claim locks.
+type TimerService interface {
 	SetLock(ctx context.Context, category, targetID string, duration time.Duration) error
 	TryLockWithToken(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error)
 	RenewLock(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error)
@@ -25,19 +25,6 @@ type TimerLockService interface {
 	ReleaseLock(ctx context.Context, category, targetID string) error
 	ReleaseLockWithToken(ctx context.Context, category, targetID, token string) (bool, error)
 	ReleaseLockWithClaim(ctx context.Context, category, targetID, claimCategory, claimToken string) (bool, error)
-}
-
-// TimerQuotaService manages daily quota resets and claim-guarded resets.
-type TimerQuotaService interface {
-	ResetDailyQuota(ctx context.Context, action, targetID string) error
-	ResetDailyQuotaWithClaim(ctx context.Context, action, targetID, claimCategory, claimToken string) (bool, error)
-	ResetDungeonOnceWithClaim(ctx context.Context, targetID, claimCategory, claimToken string) (bool, error)
-}
-
-// TimerService manages sleep timers, locks, and daily quotas.
-type TimerService interface {
-	TimerLockService
-	TimerQuotaService
 }
 
 // FullnessResetter resets character eating/fullness state upon rest.

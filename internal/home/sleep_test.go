@@ -795,7 +795,6 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 	errAlchemy := errors.New("alchemy completion error")
 	errCostume := errors.New("costume reset error")
 	errDungeonLock := errors.New("valkey dungeon_once unlock error")
-	errQuotaReset := errors.New("valkey quota reset error")
 	errAsleepUnlock := errors.New("valkey asleep unlock error")
 	errIsLocked := errors.New("valkey isLocked check error")
 
@@ -833,13 +832,6 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 			wantErr: errDungeonLock,
 			timerSetup: func(mt *mockTimer) {
 				mt.releaseLockErrs = map[string]error{timer.CategoryDungeonOnce: errDungeonLock}
-			},
-		},
-		{
-			name:    "dungeon_once daily quota reset failure propagates",
-			wantErr: errQuotaReset,
-			timerSetup: func(mt *mockTimer) {
-				mt.resetQuotaErrs = map[string]error{"dungeon_once": errQuotaReset}
 			},
 		},
 		{

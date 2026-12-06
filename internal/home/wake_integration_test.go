@@ -76,13 +76,13 @@ func (h *wakeClaimCostumeHook) ResetCostumeWithClaim(_ context.Context, id, clai
 	close(h.hookEntered)
 	<-h.releaseHook
 
-	// Resumed old hook attempts to execute costume reset via real storeService (or timer) with its token,
+	// Resumed old hook attempts to execute costume reset via real storeService with its token,
 	// intentionally using context.Background() to verify that atomic claim verification
 	// (not context cancellation) prevents mutating successor state in real Valkey.
-	if h.storeService != nil {
-		return h.storeService.ResetCostumeWithClaim(context.Background(), id, claimCategory, claimToken)
+	if h.storeService == nil {
+		return false, errors.New("wakeClaimCostumeHook requires storeService")
 	}
-	return h.skippedTimer.ResetDailyQuotaWithClaim(context.Background(), "costume", id, claimCategory, claimToken)
+	return h.storeService.ResetCostumeWithClaim(context.Background(), id, claimCategory, claimToken)
 }
 
 type failingTavernStatusReader struct {
@@ -909,9 +909,6 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 				t.Fatalf("successor claim setup failed: %v", err)
 			}
 			_ = timers.SetLock(ctx, timer.CategoryDungeonOnce, id, time.Hour)
-			if ok, err := timers.ConsumeDailyQuota(ctx, "dungeon_once", id, timer.NextMidnightJST(time.Now()).Add(12*time.Hour)); err != nil || !ok {
-				t.Fatalf("successor daily quota setup failed: ok=%v err=%v", ok, err)
-			}
 			return nil
 		}))
 
@@ -953,11 +950,6 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 			t.Fatalf("successor dungeon_once lock must remain in Valkey")
 		}
 
-		hasQuota, _ := timers.HasUsedDailyQuota(ctx, "dungeon_once", char.ID)
-		if !hasQuota {
-			t.Fatalf("successor daily quota must remain in Valkey")
-		}
-
 		// Verify SQL PendingWake is preserved in MariaDB
 		persisted, err := charRepo.FindByID(ctx, char.ID)
 		if err != nil {
@@ -979,12 +971,9 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// Setup preexisting dungeon_once lock and daily quota in real Valkey
+		// Setup preexisting dungeon_once lock in real Valkey
 		if err := timers.SetLock(ctx, timer.CategoryDungeonOnce, char.ID, time.Hour); err != nil {
 			t.Fatal(err)
-		}
-		if ok, err := timers.ConsumeDailyQuota(ctx, "dungeon_once", char.ID, timer.NextMidnightJST(time.Now()).Add(12*time.Hour)); err != nil || !ok {
-			t.Fatalf("daily quota setup failed: ok=%v err=%v", ok, err)
 		}
 
 		// Wrap timers in a proxy that skips renewal to simulate keepalive failure
@@ -1044,14 +1033,10 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 			t.Fatal("Wake timed out")
 		}
 
-		// Preexisting dungeon_once lock and daily quota in real Valkey must NOT be deleted
+		// Preexisting dungeon_once lock in real Valkey must NOT be deleted
 		dungeonLocked, _ := timers.IsLocked(ctx, timer.CategoryDungeonOnce, char.ID)
 		if !dungeonLocked {
 			t.Fatal("dungeon_once lock was erroneously deleted after lease expiry")
-		}
-		hasQuota, _ := timers.HasUsedDailyQuota(ctx, "dungeon_once", char.ID)
-		if !hasQuota {
-			t.Fatal("daily quota was erroneously reset after lease expiry")
 		}
 
 		// SQL PendingWake must remain true

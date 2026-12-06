@@ -765,6 +765,17 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 	if active != nil {
 		t.Fatalf("costume should be cleared from MemoryCostumeRepository after verified claim reset")
 	}
+
+	// 4. Without costumeRepo, with timer: verifies claim via ExecuteWithClaim
+	svcNoCostumeRepo := store.NewService(nil, nil, nil, nil, nil, store.WithTimer(tm))
+	reset, err = svcNoCostumeRepo.ResetCostumeWithClaim(ctx, "char-1", "waking", "wrong-token")
+	if err != nil || reset {
+		t.Fatalf("expected (false, nil) on token mismatch without costumeRepo, got (%v, %v)", reset, err)
+	}
+	reset, err = svcNoCostumeRepo.ResetCostumeWithClaim(ctx, "char-1", "waking", "valid-token")
+	if err != nil || !reset {
+		t.Fatalf("expected (true, nil) on matching token without costumeRepo, got (%v, %v)", reset, err)
+	}
 }
 
 func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *testing.T) {
@@ -849,7 +860,7 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 	})
 
 	t.Run("valkey_no_double_deletion", func(t *testing.T) {
-		var delCalls int
+		var delCalls, evalCalls int
 		mock := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 			cs := cmd.Commands()
 			if len(cs) >= 1 && cs[0] == "DEL" {
@@ -857,6 +868,7 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 				return valkeytest.MakeOKResult()
 			}
 			if len(cs) >= 1 && (cs[0] == "EVAL" || cs[0] == "EVALSHA") {
+				evalCalls++
 				return valkeytest.MakeIntResult(1) // Lua script succeeds
 			}
 			return valkeytest.MakeOKResult()
@@ -871,9 +883,12 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 			t.Fatalf("ResetCostumeWithClaim failed: reset=%v, err=%v", reset, err)
 		}
 
-		// Ensure NO separate unconditional DEL command was sent to Valkey (only the atomic Lua script ran)
+		// Ensure NO separate unconditional DEL command or second Lua call was sent to Valkey (only one atomic Lua script ran)
 		if delCalls != 0 {
 			t.Fatalf("expected 0 separate DEL calls to Valkey (atomic Lua only), got %d DEL calls", delCalls)
+		}
+		if evalCalls != 1 {
+			t.Fatalf("expected 1 atomic Lua call to Valkey, got %d", evalCalls)
 		}
 	})
 }

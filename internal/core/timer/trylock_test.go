@@ -234,11 +234,11 @@ func TestMemoryTimer_ReleaseLockWithClaim(t *testing.T) {
 	}
 }
 
-func TestMemoryTimer_ResetDungeonOnceWithClaim(t *testing.T) {
+func TestMemoryTimer_ReleaseLockWithClaim_DungeonOnce(t *testing.T) {
 	ctx := context.Background()
 	svc := NewMemoryService()
 
-	// Setup claim, dungeon_once lock, and quota
+	// Setup claim and dungeon_once lock
 	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken: %v", err)
@@ -246,33 +246,23 @@ func TestMemoryTimer_ResetDungeonOnceWithClaim(t *testing.T) {
 	if err := svc.SetLock(ctx, CategoryDungeonOnce, "c1", time.Hour); err != nil {
 		t.Fatalf("SetLock: %v", err)
 	}
-	// Keep the fixture live if the claim check spans midnight.
-	if ok, err := svc.ConsumeDailyQuota(ctx, "dungeon_once", "c1", time.Now().Add(24*time.Hour)); err != nil || !ok {
-		t.Fatalf("ConsumeDailyQuota: ok=%v, err=%v", ok, err)
-	}
 
-	// Reset with wrong token fails and preserves both
-	reset, err := svc.ResetDungeonOnceWithClaim(ctx, "c1", CategoryWaking, "wrong-tok")
+	// Release with wrong token fails and preserves lock
+	reset, err := svc.ReleaseLockWithClaim(ctx, CategoryDungeonOnce, "c1", CategoryWaking, "wrong-tok")
 	if err != nil || reset {
-		t.Fatalf("ResetDungeonOnceWithClaim wrong token = %v, %v; want false", reset, err)
+		t.Fatalf("ReleaseLockWithClaim wrong token = %v, %v; want false", reset, err)
 	}
 	if locked, _ := svc.IsLocked(ctx, CategoryDungeonOnce, "c1"); !locked {
 		t.Fatal("dungeon_once lock must be preserved")
 	}
-	if has, err := svc.HasUsedDailyQuota(ctx, "dungeon_once", "c1"); err != nil || !has {
-		t.Fatalf("dungeon_once quota must be preserved, got used=%v, err=%v", has, err)
-	}
 
-	// Reset with correct token succeeds and deletes both atomically
-	reset, err = svc.ResetDungeonOnceWithClaim(ctx, "c1", CategoryWaking, "tok-1")
+	// Release with correct token succeeds and deletes lock
+	reset, err = svc.ReleaseLockWithClaim(ctx, CategoryDungeonOnce, "c1", CategoryWaking, "tok-1")
 	if err != nil || !reset {
-		t.Fatalf("ResetDungeonOnceWithClaim matching token = %v, %v; want true", reset, err)
+		t.Fatalf("ReleaseLockWithClaim matching token = %v, %v; want true", reset, err)
 	}
 	if locked, _ := svc.IsLocked(ctx, CategoryDungeonOnce, "c1"); locked {
 		t.Fatal("dungeon_once lock must be deleted")
-	}
-	if has, err := svc.HasUsedDailyQuota(ctx, "dungeon_once", "c1"); err != nil || has {
-		t.Fatalf("dungeon_once quota must be deleted, got used=%v, err=%v", has, err)
 	}
 }
 

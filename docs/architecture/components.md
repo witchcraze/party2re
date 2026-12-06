@@ -151,12 +151,12 @@ Cross-module workflows spanning multiple repositories use the **Application Orch
 
 ### Storage authority
 
-[Valkey keyspace and lifetimes](valkey-keyspace.md#storage-authority) owns the
-MariaDB / authoritative ephemeral Valkey / reconstructible-cache distinction.
-Bank savings belong to Character; maintenance is SQL-backed with a Valkey
-projection. The [database rules](../../.agents/rules/05-database-and-caching.md)
-own persistence selection and lock requirements. A queue or lease does not
-establish cross-store rollback, crash recovery or exactly-once settlement.
+The [database rules](../../.agents/rules/05-database-and-caching.md#3-storage-authority)
+own persistence selection, storage-tier authority, and lock requirements;
+[Valkey keyspace and lifetimes](valkey-keyspace.md) indexes current Valkey keys
+and lifetimes. Bank savings belong to Character; maintenance is SQL-backed with
+a Valkey projection. A queue or lease does not establish cross-store rollback,
+crash recovery or exactly-once settlement.
 
 ---
 

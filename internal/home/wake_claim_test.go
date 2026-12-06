@@ -581,16 +581,13 @@ func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
 		<-releaseHook
 
 		// Simulate successor overwriting the claim with its own token
-		// and acquiring a fresh dungeon_once lock and daily quota.
+		// and acquiring a fresh dungeon_once lock.
 		_ = tm.ReleaseLock(ctx, timer.CategoryWaking, id)
 		claimed, err := tm.TryLockWithToken(ctx, timer.CategoryWaking, id, successorToken, time.Hour)
 		if err != nil || !claimed {
 			t.Fatalf("successor claim setup failed: claimed=%v err=%v", claimed, err)
 		}
 		_ = tm.SetLock(ctx, timer.CategoryDungeonOnce, id, time.Hour)
-		if ok, err := tm.ConsumeDailyQuota(ctx, "dungeon_once", id, timer.NextMidnightJST(time.Now()).Add(12*time.Hour)); err != nil || !ok {
-			t.Fatalf("successor daily quota setup failed: ok=%v err=%v", ok, err)
-		}
 		return nil
 	}))
 
@@ -634,13 +631,7 @@ func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
 		t.Fatalf("successor dungeon_once lock was erroneously released by aborted wake")
 	}
 
-	// 3. Successor's daily quota must NOT have been reset
-	hasQuota, _ := tm.HasUsedDailyQuota(ctx, "dungeon_once", "c1")
-	if !hasQuota {
-		t.Fatalf("successor daily quota was reset, want true (still used)")
-	}
-
-	// 4. SQL PendingWake must NOT have been finalized to false
+	// 3. SQL PendingWake must NOT have been finalized to false
 	if !repo.chars["c1"].PendingWake {
 		t.Fatalf("SQL PendingWake was erroneously cleared by aborted wake")
 	}
@@ -689,8 +680,8 @@ func TestWake_ReleaseLockWithToken_MismatchDoesNotDelete(t *testing.T) {
 }
 
 // P1 regression test: If claim is lost immediately before dungeon_once reset,
-// ResetDungeonOnceWithClaim must atomically fail, leaving successor dungeon_once lock
-// and quota intact, and halting Wake before SQL pending_wake or asleep lock are touched.
+// ReleaseLockWithClaim must atomically fail, leaving successor dungeon_once lock
+// intact, and halting Wake before SQL pending_wake or asleep lock are touched.
 func TestWake_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(t *testing.T) {
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
@@ -713,7 +704,7 @@ func TestWake_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(
 	const successorToken = "successor-token-dungeon-guard"
 
 	// During the costume hook (the last hook before dungeon reset), simulate
-	// the successor taking over the waking claim and setting a fresh dungeon lock and quota.
+	// the successor taking over the waking claim and setting a fresh dungeon lock.
 	svc.SetCostumeResetter(costumeResetFunc(func(_ context.Context, id string) error {
 		_ = tm.ReleaseLock(ctx, timer.CategoryWaking, id)
 		claimed, err := tm.TryLockWithToken(ctx, timer.CategoryWaking, id, successorToken, time.Hour)
@@ -721,9 +712,6 @@ func TestWake_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(
 			t.Fatalf("successor claim: %v", err)
 		}
 		_ = tm.SetLock(ctx, timer.CategoryDungeonOnce, id, time.Hour)
-		if ok, err := tm.ConsumeDailyQuota(ctx, "dungeon_once", id, timer.NextMidnightJST(time.Now()).Add(12*time.Hour)); err != nil || !ok {
-			t.Fatalf("successor daily quota setup failed: ok=%v err=%v", ok, err)
-		}
 		return nil
 	}))
 
@@ -738,18 +726,12 @@ func TestWake_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(
 		t.Fatal("successor dungeon_once lock was erroneously deleted")
 	}
 
-	// 2. Successor's daily quota must NOT have been reset
-	hasQuota, _ := tm.HasUsedDailyQuota(ctx, "dungeon_once", "c1")
-	if !hasQuota {
-		t.Fatal("successor daily quota was erroneously reset")
-	}
-
-	// 3. SQL PendingWake must remain true
+	// 2. SQL PendingWake must remain true
 	if !repo.chars["c1"].PendingWake {
 		t.Fatal("SQL PendingWake was erroneously cleared")
 	}
 
-	// 4. Successor's waking lock must remain held
+	// 3. Successor's waking lock must remain held
 	wakingLocked, _ := tm.IsLocked(ctx, timer.CategoryWaking, "c1")
 	if !wakingLocked {
 		t.Fatal("successor waking lock was erroneously released")
@@ -835,11 +817,7 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 	c.Tired = 0
 	repo.chars["c1"] = c
 
-	// 3. Player resumes play and rents a costume in timer quota and MemoryCostumeRepository
-	used, err := tm.ConsumeDailyQuota(ctx, "costume", "c1", time.Now())
-	if err != nil || !used {
-		t.Fatalf("player failed to rent costume: %v", err)
-	}
+	// 3. Player resumes play and rents a costume in MemoryCostumeRepository
 	err = costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 		CharacterID: "c1",
 		ItemNo:      46,
@@ -863,14 +841,6 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 	}
 
 	// Verification: The player's post-wake state MUST NOT be corrupted by the old hook
-	hasCostume, err := tm.HasUsedDailyQuota(ctx, "costume", "c1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !hasCostume {
-		t.Fatal("player's rented costume quota was erroneously deleted by old hook")
-	}
-
 	activeCostume, err := costumeRepo.GetActiveCostume(ctx, "c1")
 	if err != nil {
 		t.Fatal(err)
@@ -886,7 +856,7 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 }
 
 // Issue #1228: In in-memory configuration with actual store.Service and MemoryCostumeRepository,
-// successful Wake must reset daily quota and clear active costume from MemoryCostumeRepository.
+// successful Wake must clear active costume from MemoryCostumeRepository.
 func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
@@ -909,8 +879,7 @@ func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
 		t.Fatalf("NewService: %v", err)
 	}
 
-	// Pre-seed active costume and daily quota
-	_, _ = tm.ConsumeDailyQuota(ctx, "costume", "c1", time.Now())
+	// Pre-seed active costume
 	_ = costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 		CharacterID: "c1",
 		ItemNo:      46,
@@ -923,11 +892,7 @@ func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
 		t.Fatalf("Wake failed: %+v, %v", res, err)
 	}
 
-	// Verify both daily quota and MemoryCostumeRepository are cleared
-	hasQuota, err := tm.HasUsedDailyQuota(ctx, "costume", "c1")
-	if err != nil || hasQuota {
-		t.Errorf("expected costume daily quota cleared, got %v (err=%v)", hasQuota, err)
-	}
+	// Verify MemoryCostumeRepository is cleared
 	active, err := costumeRepo.GetActiveCostume(ctx, "c1")
 	if err != nil || active != nil {
 		t.Errorf("expected MemoryCostumeRepository costume cleared, got %+v (err=%v)", active, err)
@@ -987,7 +952,7 @@ func (l *legacyCostumeHook) ResetCostume(ctx context.Context, characterID string
 }
 
 // Verifies that a legacy CostumeResetter (without CostumeClaimResetter) is safely called
-// after atomic quota reset succeeds on normal Wake.
+// under executeRecoveryHook claim verification on normal Wake.
 func TestWake_LegacyCostumeResetter_ExecutesOnValidWake(t *testing.T) {
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
