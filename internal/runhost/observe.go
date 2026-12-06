@@ -101,7 +101,9 @@ type Observation struct {
 	Actors               []ObservedActor
 	Boxes                []ObservedBox
 	Choices              []OperationChoice
-	Room                 any
+	// Log is the room log the actor may see, newest first.
+	Log  []LogRow
+	Room any
 }
 
 // ObservedActor carries only facts every room member sees, in member order.
@@ -138,7 +140,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if s.cfg.ObserveRoom != nil {
 		obs.Room = s.cfg.ObserveRoom(run, actor)
 	}
-	obs.Actors, obs.Boxes = observedActors(r), observedBoxes(r)
+	obs.Actors, obs.Boxes, obs.Log = observedActors(r), observedBoxes(r), r.visibleLog(actor)
 	if r.TimedOut {
 		return obs, nil
 	}

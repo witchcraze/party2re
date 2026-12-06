@@ -175,6 +175,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 			return progression.ApplyTailLevel(c, def, rng, held, pending)
 		})
 	}
+	fx.Operation = r.loggedOperation(parsed, cmd.FollowUpTargetID)
 	hadEnemies := r.LivingEnemies()
 	consumed := consumedCounts(*state)
 	result, err := state.ApplyPlayerOperation(&op, s.cfg.RNG)
@@ -212,6 +213,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 			respond = room.Respond
 		}
 		if npc := respond(now); npc != "" {
+			fx.Responder = r.Actor(npc).Name
 			converted, err := s.respond(run, npc, cmd.ActorID, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, room, &fx)
 			if err != nil {
 				return fx, err

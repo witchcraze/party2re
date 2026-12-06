@@ -73,6 +73,8 @@ type lossyStore struct {
 	failRecoveryReceipt *atomic.Bool
 	failReceipt         *atomic.Bool
 	owned               map[string]bool
+	// saved is the last run a command wrote, readable after disposal.
+	saved *atomic.Pointer[sysRun]
 }
 
 // ListRuns keeps the idle sweep on this test's runs; the shared DB holds other tests' runs.
@@ -102,6 +104,9 @@ func (s lossyStore) SaveRun(ctx context.Context, value sysRun, expected int) err
 	if s.failSave != nil && s.failSave.CompareAndSwap(true, false) {
 		return errors.New("injected save failure")
 	}
+	if s.saved != nil {
+		s.saved.Store(&value)
+	}
 	return s.Store.SaveRun(ctx, value, expected)
 }
 
@@ -121,6 +126,7 @@ type sysFixture struct {
 	failSave            atomic.Bool
 	failRecoveryReceipt atomic.Bool
 	failReceipt         atomic.Bool
+	saved               atomic.Pointer[sysRun]
 	owned               map[string]bool
 	svc                 *runhost.Service[sysRun, *sysRun]
 }
@@ -166,7 +172,7 @@ func newSysFixture(t *testing.T, capacity int) *sysFixture {
 	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
 	room := sysRoom{capacity: capacity, retain: &f.retain}
 	f.svc, err = runhost.NewService[sysRun](runhost.Config[sysRun]{
-		Kind: "system-test", MaxMembers: 6, Store: lossyStore{Store: store, lose: &f.lose, failSave: &f.failSave, failRecoveryReceipt: &f.failRecoveryReceipt, failReceipt: &f.failReceipt, owned: f.owned}, Characters: f.chars, Inventories: invs,
+		Kind: "system-test", MaxMembers: 6, Store: lossyStore{Store: store, lose: &f.lose, failSave: &f.failSave, failRecoveryReceipt: &f.failRecoveryReceipt, failReceipt: &f.failReceipt, owned: f.owned, saved: &f.saved}, Characters: f.chars, Inventories: invs,
 		Builder: adapter, Settler: adapter, Penalty: sysPenalty{}, Clock: f.clock, Room: room, SystemRoom: room,
 		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 	})

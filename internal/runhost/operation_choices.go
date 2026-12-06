@@ -109,7 +109,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 			return nil, ErrForbidden
 		}
 		ops.addSpecial("whisper", "ささやき", OperationWhisper)
-		ops.addSpecial("exit", "にげる", OperationRoom)
+		ops.addSpecial("exit", exitLabel, OperationRoom)
 		ops.addSpecial("screenshot", "すくしょ", OperationScreenshot)
 		return ops, nil
 	}
@@ -162,7 +162,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 		ops.addBattle("back", "うしろ", "back")
 	}
 	ops.addSpecial("whisper", "ささやき", OperationWhisper)
-	ops.addSpecial("exit", "にげる", OperationRoom)
+	ops.addSpecial("exit", exitLabel, OperationRoom)
 	ops.addSpecial("screenshot", "すくしょ", OperationScreenshot)
 	if r.Round == 0 {
 		ops.addSpecial("invite", "さそう", OperationRoom)
@@ -191,7 +191,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 	}
 	if p := ctx.Requester; p != nil && !enemies {
 		if exp, err := progression.ExperienceForNextLevelWithMax(p.Level, progression.MaxLevelForCharacter(p)); err == nil && p.Experience >= exp {
-			ops.addBattle(StockLevelAction, "すとっく", StockLevelAction)
+			ops.addBattle(StockLevelAction, stockLabel, StockLevelAction)
 		}
 	}
 	// Names are source keys; a repeated key resolves to its last candidate.

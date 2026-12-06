@@ -340,8 +340,18 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	if f.prize(t, 0) != 2*runBet || f.prize(t, 1) != 0 {
 		t.Fatal("prize", f.prize(t, 0), f.prize(t, 1))
 	}
+	// give_bet's $npc_com follows the caller's row (vs_player.cgi:186–216).
+	logged := f.run(t, runID).Log
+	payout := runhost.Payout{Names: []string{f.actors[0].Name}, Share: 2 * runBet}
+	if n := len(logged); n < 2 || logged[n-2].Name != f.actors[1].Name || logged[n-2].Operation.First.Name != "かいし" ||
+		logged[n-1].Round == nil || logged[n-1].Round.Started != 0 || !reflect.DeepEqual(logged[n-1].Round.Payout, &payout) {
+		t.Fatalf("payout rows: %+v", logged)
+	}
 	if _, err := f.svc.Command(ctx, win); err != nil || f.prize(t, 0) != 2*runBet {
 		t.Fatal("prize replay paid again", err)
+	}
+	if got := f.run(t, runID).Log; len(got) != len(logged) {
+		t.Fatal("replay wrote rows", len(got), len(logged))
 	}
 	if r := f.run(t, runID); !r.Paid || r.Pool != 0 || r.Round != 1 || r.Wins[pvp.ColorRed] != 1 {
 		t.Fatal("payout", r.Paid, r.Pool, r.Round, r.Wins)
@@ -400,26 +410,30 @@ func TestRunKaishiTallyAndRoundLimit(t *testing.T) {
 	if r := f.run(t, runID); r.Round != 2 || len(r.Wins) != 0 || r.Actor(a).HP != r.Actor(a).MaxHP {
 		t.Fatal("draw", r.Round, r.Wins)
 	}
+	// Every member observes the round rows, newest first.
 	obs, err := f.svc.ObserveRun(context.Background(), f.actors[1].PlayerID, b)
-	if err != nil || obs == nil {
+	if err != nil || obs == nil || len(obs.Log) != 2 {
 		t.Fatalf("observe draw: %v / %v", obs, err)
 	}
-	match, ok := obs.Room.(pvp.MatchObservation)
-	if !ok || match.LastResult == nil || !match.LastResult.Draw || match.LastResult.Round != 1 {
-		t.Fatalf("draw observation: %+v", obs.Room)
+	if round := obs.Log[0].Round; round == nil || !reflect.DeepEqual(*round, runhost.RoundResult{Round: 1, Draw: true, Started: 2}) || obs.Log[1].Name != f.actors[0].Name {
+		t.Fatalf("draw rows: %+v", obs.Log)
 	}
 	f.stage(t, runID, func(r *pvp.Run) { r.Round, r.Actor(b).HP = 10, 0 })
 	f.send(t, runID, 0, "start", "")
-	if r := f.run(t, runID); r.Round != 11 || r.Wins[pvp.ColorRed] != 1 {
+	r := f.run(t, runID)
+	if r.Round != 11 || r.Wins[pvp.ColorRed] != 1 {
 		t.Fatal("round 10", r.Round, r.Wins)
+	}
+	if round := r.Log[len(r.Log)-1].Round; round == nil || !reflect.DeepEqual(*round, runhost.RoundResult{Round: 10, Tally: []runhost.TeamWins{{Team: "レッド", Wins: 1}}, Started: 11}) {
+		t.Fatalf("tally row: %+v", r.Log)
 	}
 	f.stage(t, runID, func(r *pvp.Run) { r.Actor(b).HP = 0 })
 	f.clock.add(3 * time.Second)
 	if _, err := f.command(t, runID, 0, "start", ""); !errors.Is(err, pvp.ErrRoundLimit) {
 		t.Fatal(err)
 	}
-	if r := f.run(t, runID); r.Wins[pvp.ColorRed] != 1 || r.Pool != 2*runBet {
-		t.Fatal("round 11 counted", r.Wins)
+	if got := f.run(t, runID); got.Wins[pvp.ColorRed] != 1 || got.Pool != 2*runBet || len(got.Log) != len(r.Log) {
+		t.Fatal("round 11 counted", got.Wins, len(got.Log))
 	}
 }
 

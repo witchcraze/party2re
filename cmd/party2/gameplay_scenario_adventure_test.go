@@ -32,7 +32,6 @@ type runObserved struct {
 					RoomName   string         `json:"room_name"`
 					TargetWins int            `json:"target_wins"`
 					Wins       map[string]int `json:"wins"`
-					Notice     string         `json:"notice"`
 				} `json:"pvp"`
 				Operations []struct {
 					Operation   string `json:"operation"`
@@ -45,6 +44,10 @@ type runObserved struct {
 				} `json:"actors"`
 			} `json:"run"`
 		} `json:"data"`
+		PlaceLog []struct {
+			Name string `json:"name"`
+			Text string `json:"text"`
+		} `json:"place_log"`
 	} `json:"scene"`
 	AvailableActions []struct {
 		Action         string          `json:"action"`

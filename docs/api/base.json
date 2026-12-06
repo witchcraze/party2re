@@ -1466,7 +1466,7 @@
             "items": {
               "$ref": "#/components/schemas/PlaceLogEntry"
             },
-            "description": "Viewer-filtered shared log of the current place, newest first (docs/architecture/place-log.md). Empty outside places with a log; a required read failure fails the observation."
+            "description": "Viewer-filtered shared log of the current place, newest first (docs/architecture/place-log.md), including an owned run's room log. Empty outside places with a log; a required read failure fails the observation."
           },
           "members": {
             "type": "array",
@@ -18633,10 +18633,6 @@
                   "type": "integer",
                   "minimum": 1
                 }
-              },
-              "notice": {
-                "type": "string",
-                "description": "Latest committed round-result or payout notice as plain text, when recorded for the match."
               }
             },
             "required": [
@@ -18664,10 +18660,6 @@
                   "type": "integer",
                   "minimum": 1
                 }
-              },
-              "notice": {
-                "type": "string",
-                "description": "Latest committed round-result or payout notice as plain text, when recorded for the match."
               }
             },
             "required": [

@@ -106,6 +106,17 @@ func (r *State) ClaimChest(ctx context.Context, inventories Inventories, actorID
 		}
 		p.Inspected++
 	}
+	if box.ItemID != "" {
+		catalog, err := item.DefaultCatalog()
+		if err != nil {
+			return nil, nil, err
+		}
+		def, err := catalog.FindByID(box.ItemID)
+		if err != nil {
+			return nil, nil, err
+		}
+		box.ItemName = def.Name
+	}
 	r.Recipients[actorID] = p
 	box.OpenedBy = actorID
 	box.Combat = nil

@@ -223,12 +223,13 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if counted.Result.Round != 2 {
 		t.Fatalf("counted round: %+v", counted.Result)
 	}
-	// SQL owns the tally and its notice across a restart, including for the other member.
+	// SQL owns the tally and its room-log row across a restart, including for the other member.
 	a.restart()
 	standing := a.runContext(leaderToken, leader)
 	view := standing.Scene.Data.Run.PvP
-	if standing.Scene.Title != "arena(2先勝) 2回戦目" || view == nil || view.Wins[pvp.ColorRed] != 1 || view.Notice != "レッド 1勝 / " {
-		t.Fatalf("round 2 standing: %q / %+v", standing.Scene.Title, view)
+	if log := standing.Scene.PlaceLog; standing.Scene.Title != "arena(2先勝) 2回戦目" || view == nil || view.Wins[pvp.ColorRed] != 1 ||
+		len(log) < 2 || log[0].Name != "＠" || log[0].Text != "レッド 1勝 / 第 2 ラウンド試合開始！" || log[1].Text != "＠かいし" {
+		t.Fatalf("round 2 standing: %q / %+v / %+v", standing.Scene.Title, view, standing.Scene.PlaceLog)
 	}
 	a.expireRunInterval(runID, leader)
 	sureHit()
@@ -243,8 +244,8 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	wantNotice := "優勝パーティーの" + leaderName + "に 200 Gが送られました！"
 	for _, observed := range []runObserved{paid.Context, a.runContext(leaderToken, leader)} {
 		run := observed.Scene.Data.Run
-		if run == nil || run.Version != paid.Result.Version || run.PvP == nil || run.PvP.Wins[pvp.ColorRed] != 2 || run.PvP.Notice != wantNotice {
-			t.Fatalf("payout observation: %+v", run)
+		if log := observed.Scene.PlaceLog; run == nil || run.Version != paid.Result.Version || run.PvP == nil || run.PvP.Wins[pvp.ColorRed] != 2 || len(log) == 0 || log[0].Text != wantNotice {
+			t.Fatalf("payout observation: %+v / %+v", run, observed.Scene.PlaceLog)
 		}
 	}
 	// An identical retry returns the stored receipt and pays nothing more.

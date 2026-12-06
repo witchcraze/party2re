@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -65,6 +66,19 @@ func combatRoom(t *testing.T, f *normalFixture, c corecharacter.Character, edit 
 	return cmd
 }
 
+// assertRunLog checks a room log holding one operation: the actor row, then
+// the responder's NPC row when responder is set (system.cgi:660–677).
+func assertRunLog(t *testing.T, got []runhost.LogRow, actor corecharacter.Character, at time.Time, op runhost.LoggedOperation, responder string) {
+	t.Helper()
+	want := []runhost.LogRow{{Entry: placelog.Entry{OccurredAt: at, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: &op}}
+	if responder != "" {
+		want = append(want, runhost.LogRow{Entry: placelog.Entry{OccurredAt: at, SpeakerKind: placelog.SpeakerNPC, Name: responder}})
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("log = %+v, want %+v", got, want)
+	}
+}
+
 func combatCommand(cmd runhost.Command, id, action, target, input string) runhost.Command {
 	cmd.ID, cmd.Action, cmd.TargetID, cmd.Input = id, action, target, input
 	return cmd
@@ -90,6 +104,9 @@ func TestRunCombatResumesOneOperationAndReplays(t *testing.T) {
 		!r.LastActions["foe-b"].Equal(now) || !r.LastActions[cmd.ActorID].Equal(now) || receipt.Version != cmd.Version+1 {
 		t.Fatalf("operation: enemies=%v floor=%d cleared=%d last=%v receipt=%+v", r.Enemies, r.Round, r.FloorsCleared, r.LastActions, receipt)
 	}
+	// The actor row names the felled target as written; the responder's row follows.
+	strikeRow := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: &runhost.LoggedName{Name: "foe-a", NPC: true}}}
+	assertRunLog(t, r.Log, before, now, strikeRow, "foe-b")
 	after, err := f.chars.FindByID(t.Context(), cmd.ActorID)
 	if err != nil || after.Money != before.Money+5 || after.Experience != before.Experience+3 {
 		t.Fatalf("earnings not settled with the receipt: %+v %v", after, err)
@@ -164,6 +181,11 @@ func TestRunCombatAnswersWithAtMostOneReadyNPC(t *testing.T) {
 	}
 	now := f.clock.Now()
 	r := readStockRoom(t, f, cmd.RunID)
+	actor, err := f.chars.FindByID(t.Context(), cmd.ActorID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRunLog(t, r.Log, actor, now, runhost.LoggedOperation{First: runhost.LoggedStep{Name: "ぼうぎょ"}}, "foe-b")
 	if !r.LastActions["foe-a"].Equal(head) || !r.LastActions["foe-b"].Equal(now) || !r.LastActions["foe-c"].IsZero() ||
 		!reflect.DeepEqual(r.Enemies, []string{"foe-b", "foe-c", "foe-a"}) {
 		t.Fatalf("response order: last=%v enemies=%v", r.LastActions, r.Enemies)

@@ -89,21 +89,26 @@ func (s *RunService) kaishi(ctx context.Context, r *Run, actor string) (runhost.
 	if r.Round > 10 {
 		return runhost.Effects{}, RoundLimitError{Round: r.Round}
 	}
+	result := &runhost.RoundResult{Round: r.Round}
 	alive := r.LivingTeams()
 	switch len(alive) {
 	case 0:
-		r.LastResult = &MatchRoundResult{Round: r.Round, Draw: true}
+		result.Draw = true
 	case 1:
 		color := alive[0]
 		r.Wins[color]++
 		if r.Wins[color] >= r.TargetWins {
 			return s.giveBet(r, color), nil
 		}
-		r.LastResult = &MatchRoundResult{Round: r.Round}
+		result.Tally = runhost.Tally(r.Wins, TeamColorName)
 	default:
 		return runhost.Effects{}, ErrNotDecided
 	}
-	return runhost.Effects{}, s.StartTeamRound(ctx, &r.State, actor)
+	if err := s.StartTeamRound(ctx, &r.State, actor); err != nil {
+		return runhost.Effects{}, err
+	}
+	result.Started = r.Round
+	return runhost.Effects{Round: result}, nil
 }
 
 // giveBet pays int(pool / n) to each roster member of the winning color
@@ -121,10 +126,9 @@ func (s *RunService) giveBet(r *Run, color string) runhost.Effects {
 		}
 	}
 	share := r.Pool / max(len(names), 1)
-	r.LastResult = &MatchRoundResult{Round: r.Round, Payout: &MatchPayout{Names: names, Share: share}}
 	name := r.Admission.Name
 	r.Pool, r.Paid = 0, true
-	return runhost.Effects{Settled: func(ctx context.Context) error {
+	return runhost.Effects{Round: &runhost.RoundResult{Round: r.Round, Payout: &runhost.Payout{Names: names, Share: share}}, Settled: func(ctx context.Context) error {
 		for _, id := range winners {
 			if err := s.cfg.Prizes.HoldPrize(ctx, id, name, share); err != nil {
 				return err

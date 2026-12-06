@@ -550,7 +550,7 @@ The `run_*` commands and run activities route to the owning [run host](transient
   Cleanup receipts still require [pending penalty projection](transient-run-state.md#individual-settlement-and-recovery)
   to finish. A fresh `run_recover` request can also resume pending projection.
   Changed input under a committed identity returns `RUN_CONFLICT`.
-- Mode-specific projections in the `run` observation are shared with enrolled room members; recipient ledgers stay actor-owned. Targets identify encounter entities only, and only submittable operations become command inputs.
+- Mode-specific projections in the `run` observation are shared with enrolled room members; recipient ledgers stay actor-owned. The room log is the scene's `place_log` ([quest rooms](place-log.md#quest-rooms)). Targets identify encounter entities only, and only submittable operations become command inputs.
 
 ### Outcome responses
 

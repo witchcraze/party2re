@@ -69,6 +69,8 @@ type State struct {
 	// Retained keeps the run, its enemies and its round after its last member
 	// leaves: a system room (vs_king) outlives its members until it is deleted.
 	Retained bool `json:"retained,omitempty"`
+	// Log is the room's log, oldest first (write_comment).
+	Log []LogRow `json:"log,omitempty"`
 }
 
 // Snapshot is a room library's run type: a pointer exposing its embedded State.
@@ -354,6 +356,11 @@ type Effects struct {
 	Defeats         []battle.ExplicitDefeat
 	Inspections     []Inspection
 	WallBump        *WallBump
+	// Operation, Responder and Round are the command's log facts: the parsed
+	// submission, the NPC that responded and a team room's round announcement.
+	Operation *LoggedOperation
+	Responder string
+	Round     *RoundResult
 	// Settled writes the room's own records after the settler and before the
 	// retained-earnings claim (Rank 8), so a guild write (Rank 7) follows no
 	// Rank 8 lock: room actions settle no tames.

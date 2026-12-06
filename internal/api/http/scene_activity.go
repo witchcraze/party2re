@@ -82,6 +82,9 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 			return true, err
 		}
 	}
+	if data.Run != nil {
+		scene.PlaceLog = data.Run.log
+	}
 	for _, def := range playercontext.DefaultCatalog {
 		// Top-level actions are eligible here only when exempt or admitted by the activity.
 		if !slices.Contains(result.AvailableActions, def.ID) {

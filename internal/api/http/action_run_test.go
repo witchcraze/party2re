@@ -321,64 +321,84 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	}
 }
 
-func TestRunGatewayPvPScene(t *testing.T) {
+func TestRunGatewayMatchScenes(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	router := f.router()
 	for _, tc := range []struct {
-		name   string
-		result *pvp.MatchRoundResult
-		notice string
+		room  any
+		title string
 	}{
-		{name: "existing snapshot"},
-		{name: "draw", result: &pvp.MatchRoundResult{Round: 1, Draw: true}, notice: "第 1 ラウンドの勝負の結果は 「引き分け！」"},
-		{name: "no winner", result: &pvp.MatchRoundResult{Round: 2, Payout: &pvp.MatchPayout{}}, notice: "優勝パーティーがいないようです…"},
+		{pvp.MatchObservation{Name: "arena", TargetWins: 3, Wins: map[string]int{pvp.ColorRed: 1}}, "arena(3先勝) 2回戦目"},
+		{gvg.MatchObservation{Name: "clanwar", TargetWins: 3}, "clanwar(3先勝) 2回戦目"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f.runs.obs.Room = pvp.MatchObservation{Name: "arena", TargetWins: 3, Wins: map[string]int{pvp.ColorRed: 1}, LastResult: tc.result}
-			status, observation := navigationGET(t, router)
-			if status != http.StatusOK || observation.Scene.Title != "arena(3先勝) 2回戦目" {
-				t.Fatalf("match title: %d %q", status, observation.Scene.Title)
-			}
-			run := decodeSceneData[ActivitySceneData](t, observation).Run
-			if run == nil || run.Round != 2 || run.PvP == nil || run.PvP.RoomName != "arena" || run.PvP.TargetWins != 3 || run.PvP.Wins[pvp.ColorRed] != 1 || run.PvP.Notice != tc.notice {
-				t.Fatalf("match observation: %+v", run)
-			}
-		})
+		f.runs.obs.Room = tc.room
+		status, observation := navigationGET(t, router)
+		if status != http.StatusOK || observation.Scene.Title != tc.title {
+			t.Fatalf("match title: %d %q", status, observation.Scene.Title)
+		}
+		run := decodeSceneData[ActivitySceneData](t, observation).Run
+		match, other := run.PvP, run.GvG
+		if _, ok := tc.room.(gvg.MatchObservation); ok {
+			match, other = run.GvG, run.PvP
+		}
+		if match == nil || other != nil || match.TargetWins != 3 || match.Wins == nil {
+			t.Fatalf("match observation: %+v", run)
+		}
 	}
 	if len(f.runs.commands) != 0 {
 		t.Fatal("GET executed a command")
 	}
 }
 
-func TestRunGatewayGvGScene(t *testing.T) {
+// The run scene renders the room log's facts in the legacy wording as place_log.
+func TestRunGatewayRoomLog(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	router := f.router()
-	guilds := map[string]gvg.MatchGuild{"#AA0000": {ID: "g1", Name: "Alpha"}, "#0000AA": {ID: "g2", Name: "Beta"}}
-	for _, tc := range []struct {
-		name   string
-		wins   map[string]int
-		result *gvg.MatchRoundResult
-		notice string
-	}{
-		{name: "fresh match"},
-		{name: "draw", result: &gvg.MatchRoundResult{Round: 1, Draw: true}, notice: "第 1 ラウンドの勝負の結果は 「引き分け！」"},
-		{name: "counted", wins: map[string]int{"#AA0000": 1, "#0000AA": 1}, result: &gvg.MatchRoundResult{Round: 1, Winner: "#0000AA"}, notice: "Alpha 1勝 / Beta 1勝 / "},
-		{name: "decided", wins: map[string]int{"#AA0000": 3}, result: &gvg.MatchRoundResult{Round: 1, Winner: "#AA0000", Champions: []string{"A", "B"}}, notice: "優勝はA,Bが所属する *+.Alphaギルド.+* です！"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f.runs.obs.Room = gvg.MatchObservation{Name: "clanwar", TargetWins: 3, Wins: tc.wins, Guilds: guilds, LastResult: tc.result}
-			status, observation := navigationGET(t, router)
-			if status != http.StatusOK || observation.Scene.Title != "clanwar(3先勝) 2回戦目" {
-				t.Fatalf("match title: %d %q", status, observation.Scene.Title)
-			}
-			run := decodeSceneData[ActivitySceneData](t, observation).Run
-			if run == nil || run.PvP != nil || run.GvG == nil || run.GvG.RoomName != "clanwar" || run.GvG.TargetWins != 3 || run.GvG.Wins == nil || run.GvG.Notice != tc.notice {
-				t.Fatalf("match observation: %+v", run)
-			}
-		})
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	actor := func(op runhost.LoggedOperation) runhost.LogRow {
+		return runhost.LogRow{Entry: placelog.Entry{OccurredAt: at, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Color: "#123456"}, Operation: &op}
 	}
-	if len(f.runs.commands) != 0 {
-		t.Fatal("GET executed a command")
+	npc := func(row runhost.LogRow) runhost.LogRow {
+		row.OccurredAt, row.SpeakerKind = at, placelog.SpeakerNPC
+		return row
+	}
+	foe := &runhost.LoggedName{Name: "スライムA", NPC: true}
+	for _, tc := range []struct {
+		row        runhost.LogRow
+		name, text string
+	}{
+		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: foe}}), "Hero", "＠こうげき>@スライムA"},
+		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "にげる"}}), "Hero", "＠にげる"},
+		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "やみ"}, FollowUp: &runhost.LoggedStep{Name: "こうげき", Target: foe}, Second: &runhost.LoggedStep{Name: "ぼうぎょ", Target: &runhost.LoggedName{Name: "Hero"}, Input: &runhost.LoggedName{Name: "7"}}}), "Hero", "＠やみ>＠こうげき @スライムA ＠ぼうぎょ>Hero 7"},
+		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}}), "@スライムA", ""},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "しかし、宝箱の中身はからっぽだった…"},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory"}}), "＠", "宝箱の中身は… やくそう でした！やくそうを手に入れました！"},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱の中身は… こんぼう でした！こんぼうは預かり所に送られました"},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "lost"}}), "＠", "宝箱の中身は… こんぼう でした！しかし、Heroの預かり所はいっぱいだった…。Heroはこんぼうをあきらめた"},
+		{npc(runhost.LogRow{Leader: &runhost.LeaderChange{Room: "冒険", Leader: "Mage"}}), "＠", "冒険のリーダーがMageになりました"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Draw: true, Started: 2}}), "＠", "第 1 ラウンドの勝負の結果は 「引き分け！」\n第 2 ラウンド試合開始！"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Tally: []runhost.TeamWins{{Team: "レッド", Wins: 1}, {Team: "ブルー", Wins: 2}}, Started: 2}}), "＠", "レッド 1勝 / ブルー 2勝 / 第 2 ラウンド試合開始！"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Share: 50}}}), "＠", "優勝パーティーがいないようです…"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Names: []string{"A", "B"}, Share: 50}}}), "＠", "優勝パーティーのA,Bに 50 Gが送られました！"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Champions: &runhost.Champions{Names: []string{"A", "B"}, Guild: "Alpha"}}}), "＠", "優勝はA,Bが所属する *+.Alphaギルド.+* です！"},
+	} {
+		f.runs.obs.Log = []runhost.LogRow{tc.row}
+		status, observation := navigationGET(t, router)
+		if status != http.StatusOK || len(observation.Scene.PlaceLog) != 1 {
+			t.Fatalf("%s: %d %+v", tc.text, status, observation.Scene.PlaceLog)
+		}
+		got := observation.Scene.PlaceLog[0]
+		color := "#123456"
+		if tc.row.SpeakerKind == placelog.SpeakerNPC {
+			color = npcColor
+		}
+		if got.Name != tc.name || got.Text != tc.text || got.Color != color || got.SpeakerKind != string(tc.row.SpeakerKind) || got.Private || !got.OccurredAt.Equal(at) {
+			t.Fatalf("row = %+v, want %s %q", got, tc.name, tc.text)
+		}
+	}
+	f.runs.obs.Log = []runhost.LogRow{{Entry: placelog.Entry{SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", RecipientCharacterID: "mage"}}}
+	if _, observation := navigationGET(t, router); len(observation.Scene.PlaceLog) != 1 || !observation.Scene.PlaceLog[0].Private {
+		t.Fatalf("private row: %+v", observation.Scene.PlaceLog)
 	}
 }
 

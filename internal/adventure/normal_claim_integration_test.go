@@ -161,6 +161,13 @@ func TestNormalRunPairedChestClaim(t *testing.T) {
 	if total != 1 || inspections != 1 || r.Boxes[0].OpenedBy == "" {
 		t.Fatal("competing claims duplicated a chest", total, inspections)
 	}
+	// Only the committed claim logged: its actor row, then the box's content.
+	if n := len(r.Log); n < 2 || r.Log[n-2].SpeakerCharacterID != r.Boxes[0].OpenedBy || r.Log[n-1].Treasure == nil ||
+		slices.ContainsFunc(r.Log[:n-2], func(row runhost.LogRow) bool {
+			return row.Treasure != nil || row.Operation.First.Name == "しらべる"
+		}) {
+		t.Fatalf("claim rows: %+v", r.Log)
+	}
 }
 
 func TestNormalRunTreasureCombatInspectionClaimAndReload(t *testing.T) {
@@ -241,6 +248,14 @@ func TestNormalRunTreasureCombatInspectionClaimAndReload(t *testing.T) {
 				}
 				if _, nextFrame, _, err := afterClaim.ProjectCombat(a.ID); err != nil || len(nextFrame.EnemyIDs) != 0 {
 					t.Fatalf("claimed box stayed in opposing pool: %+v err=%v", nextFrame, err)
+				}
+				// shiraberu's actor row names the box; the NPC row reports its content (_npc_action.cgi:63–82).
+				box := afterClaim.Boxes[0]
+				claimRow := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "しらべる", Target: &runhost.LoggedName{Name: unopenedName, NPC: true}}}
+				treasure := runhost.TreasureResult{Opener: a.Name, Item: box.ItemName, DeliveredTo: box.DeliveredTo}
+				if n := len(afterClaim.Log); n < 2 || !reflect.DeepEqual(afterClaim.Log[n-2].Operation, &claimRow) || afterClaim.Log[n-1].Name != "" ||
+					afterClaim.Log[n-1].Treasure == nil || *afterClaim.Log[n-1].Treasure != treasure || box.ItemName == "" {
+					t.Fatalf("claim rows: %+v (box %+v)", afterClaim.Log, box)
 				}
 			} else {
 				// A box an earlier strike defeated grants nothing and cannot be claimed.

@@ -17,10 +17,12 @@ type parsedOperation struct {
 	Kind   OperationKind
 	First  parsedAction
 	Second *parsedAction
+	// FollowUp is the typed darkness continuation's label.
+	FollowUp string
 }
 
 type parsedAction struct {
-	Action, TargetID, Input string
+	Action, Name, TargetID, Input string
 	corebattle.PlayerAction
 	Arguments  []string
 	Invocation corebattle.CallbackInvocation
@@ -101,14 +103,17 @@ func (ops *operations) parseTyped(cmd Command) (parsedOperation, error) {
 	if !ok {
 		return parsedOperation{}, ErrUnavailable
 	}
+	var followUp string
 	if cmd.FollowUpAction != "" {
-		if err := ops.followUp(c, cmd); err != nil {
+		var err error
+		if followUp, err = ops.followUp(c, cmd); err != nil {
 			return parsedOperation{}, err
 		}
 	} else if cmd.FollowUpTargetID != "" {
 		return parsedOperation{}, ErrConflict
 	}
 	result, err := ops.parseFirst(c, cmd.TargetID, cmd.Input)
+	result.FollowUp = followUp
 	if err != nil || cmd.SecondAction == "" {
 		if err == nil && cmd.SecondTargetID != "" {
 			err = ErrConflict
@@ -126,23 +131,23 @@ func (ops *operations) parseTyped(cmd Command) (parsedOperation, error) {
 // (_skill.cgi:2208–2222). With an additional submission the legacy double
 // pattern hands the continuation the second command's name as `$3`, text that
 // names no participant; the second action's ID stands in for it.
-func (ops *operations) followUp(c candidate, cmd Command) error {
+func (ops *operations) followUp(c candidate, cmd Command) (string, error) {
 	f := ops.ctx.Fields
 	if c.Action != "job-22-entry-5" || f == nil {
-		return ErrUnavailable
+		return "", ErrUnavailable
 	}
 	follow, ok := ops.typed(cmd.FollowUpAction)
 	if !ok {
-		return ErrUnavailable
+		return "", ErrUnavailable
 	}
 	target := cmd.FollowUpTargetID
 	if cmd.SecondAction != "" {
 		if target != "" {
-			return ErrConflict
+			return "", ErrConflict
 		}
 		target = cmd.SecondAction
 	} else if target != "" && ops.participantID(target, false) == "" {
-		return ErrConflict
+		return "", ErrConflict
 	}
 	key, names := follow.key, f.NameKey
 	f.SubmittedCommand, f.SubmittedTarget = "＠"+key, target
@@ -153,7 +158,7 @@ func (ops *operations) followUp(c candidate, cmd Command) error {
 		}
 		return names(name)
 	}
-	return nil
+	return follow.Name, nil
 }
 
 // typed finds the first candidate listed under action, or else the custom
@@ -388,7 +393,7 @@ func (o *operations) parseEntry(c candidate, target, input string, legacy bool) 
 		}
 	}
 	return parsedAction{
-		Action: c.Action, TargetID: target, Input: input, Arguments: args, Invocation: c.binding.Invocation, Custom: c.custom,
+		Action: c.Action, Name: c.Name, TargetID: target, Input: input, Arguments: args, Invocation: c.binding.Invocation, Custom: c.custom,
 		PlayerAction: corebattle.PlayerAction{
 			EntryID: entry, Cost: c.MPCost, FallenSelf: entry == "job-66-revive",
 			Whitelisted: !c.custom && skill.IsSecondOperationKey(c.key),
