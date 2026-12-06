@@ -214,41 +214,78 @@ const retention = 24 * time.Hour
 // retireBatchLimit bounds the runs and receipts one sweep tick retires.
 const retireBatchLimit = 500
 
+func (s *Service[R, P]) getSweepAfter() string {
+	if p := s.sweepAfter.Load(); p != nil {
+		return *p
+	}
+	return ""
+}
+
+func (s *Service[R, P]) setSweepAfter(id string) {
+	if id == "" {
+		s.sweepAfter.Store(nil)
+		return
+	}
+	s.sweepAfter.Store(&id)
+}
+
 // SweepIdle cleans up this kind's idle rooms without a member command, standing in
 // for legacy's cleanup on every quest-list view (quest.cgi:80–91, auto_delete_quest
 // 172–184) because GET stays read-only. It also finishes timeouts whose penalty
 // projection failed, then retires one batch of runs disposed past retention. Each
 // room is re-checked under its run lock, so racing commands and repeated sweeps are safe.
 func (s *Service[R, P]) SweepIdle(ctx context.Context) error {
-	runs, err := s.cfg.Store.ListRuns(ctx, s.cfg.Kind)
+	cutoff := s.cfg.Clock.Now().Add(-idleTimeout)
+	after := s.getSweepAfter()
+	candidates, err := s.cfg.Store.ListIdleCandidates(ctx, s.cfg.Kind, cutoff, after, sweepBatchLimit)
+	if err == nil && len(candidates) == 0 && after != "" {
+		s.setSweepAfter("")
+		candidates, err = s.cfg.Store.ListIdleCandidates(ctx, s.cfg.Kind, cutoff, "", sweepBatchLimit)
+	}
 	if err != nil {
 		return err
 	}
-	cutoff := s.cfg.Clock.Now().Add(-idleTimeout)
 	var errs []error
-	swept := 0
-	for _, r := range runs {
+	completed := true
+	lastCursor := ""
+	advance := func(c IdleCandidate) {
+		if c.Cursor != "" {
+			lastCursor = c.Cursor
+		} else {
+			lastCursor = c.ID
+		}
+	}
+	for _, c := range candidates {
 		if err := ctx.Err(); err != nil {
 			errs = append(errs, err)
-			break
-		}
-		if swept == sweepBatchLimit {
+			completed = false
 			break
 		}
 		var err error
 		switch {
-		case len(r.Roster) > 0 && (r.TimedOut || r.LastActivity.Before(cutoff)):
-			err = s.timeoutIdle(ctx, r.ID)
-		case len(r.Roster) == 0 && r.Retained && r.LastActivity.Before(cutoff):
-			err = s.disposeIdle(ctx, r.ID)
+		case c.HasMembers:
+			err = s.timeoutIdle(ctx, c.ID)
+		case c.Retained:
+			err = s.disposeIdle(ctx, c.ID)
 		default:
+			advance(c)
 			continue
 		}
-		swept++
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			errs = append(errs, fmt.Errorf("run %s: %w", c.ID, err))
+			completed = false
+			break
+		}
+		advance(c)
 		// ErrConflict: a racing command renewed or finished the room first.
 		if err != nil && !errors.Is(err, ErrConflict) {
-			errs = append(errs, fmt.Errorf("run %s: %w", r.ID, err))
+			errs = append(errs, fmt.Errorf("run %s: %w", c.ID, err))
 		}
+	}
+	if completed && len(candidates) < sweepBatchLimit {
+		s.setSweepAfter("")
+	} else if lastCursor != "" {
+		s.setSweepAfter(lastCursor)
 	}
 	if ctx.Err() == nil {
 		if err := s.cfg.Store.RetireDisposedRuns(ctx, retention, retireBatchLimit); err != nil {

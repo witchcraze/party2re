@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -299,5 +301,198 @@ func TestCharacterDeletionRemovesRunRecipients(t *testing.T) {
 	var n int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM run_recipients WHERE run_id=?`, run).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("recipient rows after deletion = %d %v", n, err)
+	}
+}
+
+func TestRetireUnadmittedCoordinationRows(t *testing.T) {
+	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := retentionFixture{t: t, db: db, repo: repo}
+	ctx := context.Background()
+
+	// WithRunForUpdate(create=true) stamps disposed_at on creation; OpenRun clears it.
+	if err := repo.WithRunForUpdate(ctx, "opened", true, func(ctx context.Context) error {
+		var stamped sql.NullTime
+		if err := TxFromContext(ctx).QueryRowContext(ctx, `SELECT disposed_at FROM runs WHERE run_id='opened'`).Scan(&stamped); err != nil || !stamped.Valid {
+			t.Fatalf("WithRunForUpdate disposed_at = %+v %v", stamped, err)
+		}
+		return repo.OpenRun(ctx, retentionRun{State: runhost.State{ID: "opened", Version: 1, Encoding: 1, Kind: "normal", LastActivity: time.Now().UTC()}}, "slot-open")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var openedDisposed sql.NullTime
+	if err := db.QueryRowContext(ctx, `SELECT disposed_at FROM runs WHERE run_id='opened'`).Scan(&openedDisposed); err != nil || openedDisposed.Valid {
+		t.Fatalf("OpenRun left disposed_at = %+v %v", openedDisposed, err)
+	}
+
+	// Admitting SaveRun also clears disposed_at.
+	if err := repo.WithRunForUpdate(ctx, "admitted", true, func(ctx context.Context) error {
+		return repo.SaveRun(ctx, retentionRun{State: runhost.State{ID: "admitted", Version: 1, Encoding: 1, Kind: "normal", Roster: []string{"m1"}, LastActivity: time.Now().UTC()}}, 0)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var admittedDisposed sql.NullTime
+	if err := db.QueryRowContext(ctx, `SELECT disposed_at FROM runs WHERE run_id='admitted'`).Scan(&admittedDisposed); err != nil || admittedDisposed.Valid {
+		t.Fatalf("SaveRun left disposed_at = %+v %v", admittedDisposed, err)
+	}
+
+	// Seed unadmitted coordination rows inside/outside the 24h window and an unbackfilled legacy empty row.
+	if err := repo.WithRunForUpdate(ctx, "coord-young", true, func(context.Context) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	f.exec(`INSERT INTO runs (run_id,disposed_at) VALUES ('coord-old', UTC_TIMESTAMP(6) - INTERVAL 25 HOUR)`)
+	f.exec(`INSERT INTO runs (run_id,disposed_at) VALUES ('coord-backfill', NULL)`)
+
+	migration, err := os.ReadFile("../../migrations/164_run_idle_sweep_and_coordination_retirement.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range strings.Split(string(migration), ";") {
+		if s := strings.TrimSpace(stmt); strings.HasPrefix(s, "UPDATE runs") {
+			f.exec(s)
+		}
+	}
+	var backfilled sql.NullTime
+	if err := db.QueryRowContext(ctx, `SELECT disposed_at FROM runs WHERE run_id='coord-backfill'`).Scan(&backfilled); err != nil || !backfilled.Valid {
+		t.Fatalf("backfill disposed_at = %+v %v", backfilled, err)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE disposed_at IS NOT NULL AND run_id IN ('opened','admitted')`); n != 0 {
+		t.Fatalf("backfill touched %d live rows", n)
+	}
+
+	f.retire(100)
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='coord-old'`); n != 0 {
+		t.Fatal("old unadmitted coordination row survived retirement")
+	}
+	for _, id := range []string{"coord-young", "coord-backfill", "opened", "admitted"} {
+		if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id=?`, id); n != 1 {
+			t.Fatalf("%s unexpectedly retired", id)
+		}
+	}
+}
+
+func TestListIdleCandidates(t *testing.T) {
+	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	cutoff := time.Date(2026, 3, 1, 1, 0, 0, 500, time.UTC) // includes 500ns to verify sub-microsecond accuracy
+
+	insertState := func(id string, st runhost.State) {
+		t.Helper()
+		raw, err := json.Marshal(st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, `INSERT INTO runs (run_id,version,admission_json,state_json) VALUES (?,1,'{}',?)`, id, raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Many recently active runs stay untouched and unreturned.
+	for i := range 60 {
+		insertState(fmt.Sprintf("active-%02d", i), runhost.State{
+			ID: fmt.Sprintf("active-%02d", i), Kind: "normal", Roster: []string{"m"}, LastActivity: cutoff.Add(time.Minute),
+		})
+	}
+	// Exact cutoff boundary is NOT overdue (LastActivity.Before(cutoff) is false).
+	insertState("due-boundary", runhost.State{
+		ID: "due-boundary", Kind: "normal", Roster: []string{"m"}, LastActivity: cutoff,
+	})
+	// 1ns before cutoff IS overdue.
+	insertState("due-member-1ns", runhost.State{
+		ID: "due-member-1ns", Kind: "normal", Roster: []string{"m"}, LastActivity: cutoff.Add(-time.Nanosecond),
+	})
+	// Pending timed-out run with members is included even if last_activity is recent.
+	insertState("due-timed-out", runhost.State{
+		ID: "due-timed-out", Kind: "normal", Roster: []string{"m"}, TimedOut: true, LastActivity: cutoff.Add(10 * time.Minute),
+	})
+	// Retained empty room overdue (roster omitted/nil in JSON).
+	insertState("due-retained", runhost.State{
+		ID: "due-retained", Kind: "normal", Retained: true, LastActivity: cutoff.Add(-time.Minute),
+	})
+	// Non-retained empty room, other kind, disposed row, and empty coordination row are excluded.
+	insertState("empty-unretained", runhost.State{
+		ID: "empty-unretained", Kind: "normal", Roster: []string{}, LastActivity: cutoff.Add(-time.Minute),
+	})
+	insertState("other-kind", runhost.State{
+		ID: "other-kind", Kind: "boss", Roster: []string{"m"}, LastActivity: cutoff.Add(-time.Minute),
+	})
+	if _, err := db.ExecContext(ctx, `INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('disposed',1,'{}',NULL,UTC_TIMESTAMP(6))`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO runs (run_id,disposed_at) VALUES ('empty-coord',UTC_TIMESTAMP(6))`); err != nil {
+		t.Fatal(err)
+	}
+
+	page1, err := repo.ListIdleCandidates(ctx, "normal", cutoff, "", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want1 := []runhost.IdleCandidate{
+		{ID: "due-timed-out", Cursor: formatIdleCursor(true, cutoff.Add(10*time.Minute).UTC().Format(idleCutoffLayout), "due-timed-out"), HasMembers: true},
+		{ID: "due-retained", Cursor: formatIdleCursor(false, cutoff.Add(-time.Minute).UTC().Format(idleCutoffLayout), "due-retained"), Retained: true},
+	}
+	if !slices.Equal(page1, want1) {
+		t.Fatalf("page1 = %+v, want %+v", page1, want1)
+	}
+
+	page2, err := repo.ListIdleCandidates(ctx, "normal", cutoff, page1[len(page1)-1].Cursor, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want2 := []runhost.IdleCandidate{
+		{ID: "due-member-1ns", Cursor: formatIdleCursor(false, cutoff.Add(-time.Nanosecond).UTC().Format(idleCutoffLayout), "due-member-1ns"), HasMembers: true},
+	}
+	if !slices.Equal(page2, want2) {
+		t.Fatalf("page2 = %+v, want %+v", page2, want2)
+	}
+
+	// Confirm both phase-1 and phase-0 queries stream from the covering index without filesort.
+	for _, tc := range []struct {
+		name  string
+		query string
+		args  []any
+	}{
+		{
+			name:  "phase1",
+			query: `EXPLAIN SELECT run_id, COALESCE(last_activity_utc, ''), has_members, retained FROM runs WHERE run_kind=? AND timed_out=1 AND has_members=1 ORDER BY last_activity_utc, run_id LIMIT ?`,
+			args:  []any{"normal", 50},
+		},
+		{
+			name:  "phase0",
+			query: `EXPLAIN SELECT run_id, last_activity_utc, has_members, retained FROM runs WHERE run_kind=? AND timed_out=0 AND last_activity_utc<? AND (last_activity_utc, run_id) > (?, ?) AND (has_members=1 OR retained=1) ORDER BY last_activity_utc, run_id LIMIT ?`,
+			args:  []any{"normal", cutoff.UTC().Format(idleCutoffLayout), cutoff.Add(-time.Minute).UTC().Format(idleCutoffLayout), "due-retained", 50},
+		},
+	} {
+		rows, err := db.QueryContext(ctx, tc.query, tc.args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cols, _ := rows.Columns()
+		idxCol := slices.Index(cols, "key")
+		extraCol := slices.Index(cols, "Extra")
+		scan := make([]sql.NullString, len(cols))
+		dest := make([]any, len(cols))
+		for i := range scan {
+			dest[i] = &scan[i]
+		}
+		if !rows.Next() {
+			rows.Close()
+			t.Fatalf("%s: no EXPLAIN row", tc.name)
+		}
+		if err := rows.Scan(dest...); err != nil {
+			rows.Close()
+			t.Fatal(err)
+		}
+		rows.Close()
+		if scan[idxCol].String != "idx_runs_live_idle" || !strings.Contains(scan[extraCol].String, "Using index") || strings.Contains(scan[extraCol].String, "Using filesort") {
+			t.Fatalf("%s: unexpected plan key=%q extra=%q", tc.name, scan[idxCol].String, scan[extraCol].String)
+		}
 	}
 }

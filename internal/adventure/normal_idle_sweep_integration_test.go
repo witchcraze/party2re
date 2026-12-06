@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,6 +20,78 @@ func (r *normalStore) ListRuns(ctx context.Context, kind string) ([]runhost.Stat
 		return runs, err
 	}
 	return slices.DeleteFunc(runs, func(s runhost.State) bool { return !r.owned[s.ID] }), nil
+}
+
+// ListIdleCandidates keeps the sweep on this test's runs without scanning unrelated shared-DB rows.
+func (r *normalStore) ListIdleCandidates(ctx context.Context, kind string, cutoff time.Time, afterCursor string, limit int) ([]runhost.IdleCandidate, error) {
+	if r.owned == nil {
+		return r.Store.ListIdleCandidates(ctx, kind, cutoff, afterCursor, limit)
+	}
+	if limit <= 0 {
+		return nil, nil
+	}
+	var items []runhost.State
+	for id := range r.owned {
+		run, err := r.Store.FindRun(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if run == nil {
+			continue
+		}
+		s := run.Host()
+		if s.Kind != kind {
+			continue
+		}
+		hasMembers := len(s.Roster) > 0
+		if (hasMembers && (s.TimedOut || s.LastActivity.Before(cutoff))) || (!hasMembers && s.Retained && s.LastActivity.Before(cutoff)) {
+			items = append(items, *s)
+		}
+	}
+	slices.SortFunc(items, func(a, b runhost.State) int {
+		if a.TimedOut != b.TimedOut {
+			if a.TimedOut {
+				return -1
+			}
+			return 1
+		}
+		if c := a.LastActivity.UTC().Compare(b.LastActivity.UTC()); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	var cPhase bool
+	var cAct, cID string
+	hasCursor := false
+	if parts := strings.SplitN(afterCursor, "|", 3); len(parts) == 3 {
+		cPhase, cAct, cID, hasCursor = parts[0] == "1", parts[1], parts[2], true
+	}
+	var out []runhost.IdleCandidate
+	for _, s := range items {
+		act := s.LastActivity.UTC().Format("2006-01-02T15:04:05.000000000")
+		if hasCursor {
+			if s.TimedOut && !cPhase {
+				continue
+			}
+			if s.TimedOut == cPhase && (act < cAct || (act == cAct && s.ID <= cID)) {
+				continue
+			}
+		}
+		phase := "0"
+		if s.TimedOut {
+			phase = "1"
+		}
+		out = append(out, runhost.IdleCandidate{
+			ID:         s.ID,
+			Cursor:     phase + "|" + act + "|" + s.ID,
+			HasMembers: len(s.Roster) > 0,
+			Retained:   s.Retained,
+		})
+		if len(out) == limit {
+			break
+		}
+	}
+	return out, nil
 }
 
 // RetireDisposedRuns would delete other tests' rows in the shared DB; run_retention_test.go owns it.

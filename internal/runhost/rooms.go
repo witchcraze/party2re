@@ -6,10 +6,19 @@ import (
 	"time"
 )
 
+// IdleCandidate is the bounded sweep metadata needed to select a run for locked cleanup.
+type IdleCandidate struct {
+	ID         string
+	Cursor     string
+	HasMembers bool
+	Retained   bool
+}
+
 // RoomStore lists the live runs of one kind for the public quest list and the
 // scheduled sweep, which also retires disposed runs.
 type RoomStore interface {
 	ListRuns(ctx context.Context, kind string) ([]State, error)
+	ListIdleCandidates(ctx context.Context, kind string, cutoff time.Time, afterCursor string, limit int) ([]IdleCandidate, error)
 	// RetireDisposedRuns deletes, in one bounded batch, runs disposed more than
 	// retention ago with no enrollment: receipts, recipient rows without claimable
 	// earnings or a penalty in effect, then the run.

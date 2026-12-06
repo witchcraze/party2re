@@ -180,10 +180,10 @@
           "table": "runs / run_receipts / run_recipients",
           "tier": 0,
           "mode": "SELECT ... FOR UPDATE (ascending run_id) / DELETE (via RetireDisposedRuns)",
-          "note": "Separate RunInTx after the rooms: locks a bounded batch of runs disposed past retention with no enrollment, deletes receipts, then locks the batch's recipient rows (tier 8) and deletes those without claimable earnings or a penalty in effect, then the runs."
+          "note": "Separate RunInTx after the rooms: locks a bounded batch of unadmitted coordination rows or runs disposed past retention with no enrollment, deletes receipts, then locks the batch's recipient rows (tier 8) and deletes those without claimable earnings or a penalty in effect, then the runs."
         }
       ],
-      "note": "Scheduled worker entry point; reads live runs via ListRuns, then per room one WithRunForUpdate transaction that deletes an empty idle retained run or commits the timeout, and a second (recoverTimeout) that projects penalties; finally one RetireDisposedRuns transaction. Never atomic across rooms."
+      "note": "Scheduled worker entry point; reads a bounded batch of due candidates via ListIdleCandidates, then per room one WithRunForUpdate transaction that deletes an empty idle retained run or commits the timeout, and a second (recoverTimeout) that projects penalties; finally one RetireDisposedRuns transaction. Never atomic across rooms."
     },
     {
       "method": "executeCombat",

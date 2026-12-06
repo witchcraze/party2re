@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -84,6 +85,75 @@ func (s lossyStore) ListRuns(ctx context.Context, kind string) ([]runhost.State,
 		return nil, err
 	}
 	return slices.DeleteFunc(runs, func(r runhost.State) bool { return !s.owned[r.ID] }), nil
+}
+
+// ListIdleCandidates keeps the idle sweep on this test's runs without scanning unrelated shared-DB rows.
+func (s lossyStore) ListIdleCandidates(ctx context.Context, kind string, cutoff time.Time, afterCursor string, limit int) ([]runhost.IdleCandidate, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	var items []runhost.State
+	for id := range s.owned {
+		run, err := s.Store.FindRun(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if run == nil {
+			continue
+		}
+		st := run.Host()
+		if st.Kind != kind {
+			continue
+		}
+		hasMembers := len(st.Roster) > 0
+		if (hasMembers && (st.TimedOut || st.LastActivity.Before(cutoff))) || (!hasMembers && st.Retained && st.LastActivity.Before(cutoff)) {
+			items = append(items, *st)
+		}
+	}
+	slices.SortFunc(items, func(a, b runhost.State) int {
+		if a.TimedOut != b.TimedOut {
+			if a.TimedOut {
+				return -1
+			}
+			return 1
+		}
+		if c := a.LastActivity.UTC().Compare(b.LastActivity.UTC()); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	var cPhase bool
+	var cAct, cID string
+	hasCursor := false
+	if parts := strings.SplitN(afterCursor, "|", 3); len(parts) == 3 {
+		cPhase, cAct, cID, hasCursor = parts[0] == "1", parts[1], parts[2], true
+	}
+	var out []runhost.IdleCandidate
+	for _, st := range items {
+		act := st.LastActivity.UTC().Format("2006-01-02T15:04:05.000000000")
+		if hasCursor {
+			if st.TimedOut && !cPhase {
+				continue
+			}
+			if st.TimedOut == cPhase && (act < cAct || (act == cAct && st.ID <= cID)) {
+				continue
+			}
+		}
+		phase := "0"
+		if st.TimedOut {
+			phase = "1"
+		}
+		out = append(out, runhost.IdleCandidate{
+			ID:         st.ID,
+			Cursor:     phase + "|" + act + "|" + st.ID,
+			HasMembers: len(st.Roster) > 0,
+			Retained:   st.Retained,
+		})
+		if len(out) == limit {
+			break
+		}
+	}
+	return out, nil
 }
 
 // RetireDisposedRuns would delete other tests' rows in the shared DB; run_retention_test.go owns it.
@@ -556,5 +626,60 @@ func TestSystemRunJoinRollbackAndRecoveryIntegration(t *testing.T) {
 	}
 	if r := f.room(t, slot); !slices.Equal(r.Roster, []string{a.ID, b.ID}) {
 		t.Fatalf("roster after ErrRecovery replay = %v, want [%s %s]", r.Roster, a.ID, b.ID)
+	}
+}
+
+func TestSystemRunSweepBatchIntegration(t *testing.T) {
+	f := newSysFixture(t, 6)
+	ctx := context.Background()
+	overdueSlots := make([]string, 55)
+	overdueIDs := make([]string, 55)
+	for i := range overdueSlots {
+		slot := "test:" + id.New()
+		overdueSlots[i] = slot
+		overdueIDs[i] = f.open(t, slot)
+		f.owned[overdueIDs[i]] = true
+	}
+	c1, c2 := f.character(t), f.character(t)
+	if _, err := f.svc.Join(ctx, c1.PlayerID, c1.ID, overdueIDs[0], "j1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Join(ctx, c2.PlayerID, c2.ID, overdueIDs[54], "j2"); err != nil {
+		t.Fatal(err)
+	}
+	// Make all 55 rooms (53 retained empty + 2 occupied) overdue, then open an active room.
+	f.clock.nanos.Add(int64(31 * time.Minute))
+	activeSlot := "test:" + id.New()
+	activeID := f.open(t, activeSlot)
+	f.owned[activeID] = true
+
+	// Tick 1 sweeps the first 50 overdue rooms; tick 2 sweeps the remaining 5; active stays live.
+	if err := f.svc.SweepIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	remaining := 0
+	for _, slot := range overdueSlots {
+		if f.room(t, slot) != nil {
+			remaining++
+		}
+	}
+	if remaining != 5 {
+		t.Fatalf("overdue rooms left after 1 tick = %d, want 5", remaining)
+	}
+	if err := f.svc.SweepIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, slot := range overdueSlots {
+		if r := f.room(t, slot); r != nil {
+			t.Fatalf("overdue room %s survived second tick", slot)
+		}
+	}
+	for _, c := range []corecharacter.Character{c1, c2} {
+		if after, err := f.chars.FindByID(ctx, c.ID); err != nil || !after.PendingWake {
+			t.Fatalf("occupied overdue member %s not penalized: %+v %v", c.ID, after, err)
+		}
+	}
+	if f.room(t, activeSlot) == nil {
+		t.Fatal("active room was swept")
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
@@ -409,7 +410,10 @@ type Config[R any] struct {
 	JobAssetEquipment depot.EquipmentRepository
 }
 
-type Service[R any, P Snapshot[R]] struct{ cfg Config[R] }
+type Service[R any, P Snapshot[R]] struct {
+	cfg        Config[R]
+	sweepAfter atomic.Pointer[string]
+}
 
 func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
 	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil {

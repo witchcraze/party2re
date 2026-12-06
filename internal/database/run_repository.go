@@ -37,7 +37,7 @@ func (r *RunRepository[R, P]) WithRunForUpdate(ctx context.Context, id string, c
 	return RunInTx(ctx, r.db, func(ctx context.Context) error {
 		e := ExecutorFromContext(ctx, r.db)
 		if create {
-			if _, err := e.ExecContext(ctx, `INSERT INTO runs (run_id) VALUES (?) ON DUPLICATE KEY UPDATE run_id=run_id`, id); err != nil {
+			if _, err := e.ExecContext(ctx, `INSERT INTO runs (run_id,disposed_at) VALUES (?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE run_id=run_id`, id); err != nil {
 				return err
 			}
 		}
@@ -90,6 +90,9 @@ func (r *RunRepository[R, P]) SaveRun(ctx context.Context, value R, expected int
 	if ctx.Value(runLock{}) != run.ID || run.Version != expected+1 || run.Encoding != 1 {
 		return runhost.ErrConflict
 	}
+	if !run.LastActivity.IsZero() {
+		run.LastActivity = run.LastActivity.UTC()
+	}
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -125,6 +128,9 @@ func (r *RunRepository[R, P]) OpenRun(ctx context.Context, value R, slot string)
 	if ctx.Value(runLock{}) != run.ID || run.Version != 1 || run.Encoding != 1 {
 		return runhost.ErrConflict
 	}
+	if !run.LastActivity.IsZero() {
+		run.LastActivity = run.LastActivity.UTC()
+	}
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -133,7 +139,7 @@ func (r *RunRepository[R, P]) OpenRun(ctx context.Context, value R, slot string)
 	if err != nil {
 		return err
 	}
-	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET version=1,admission_json=?,state_json=?,slot=? WHERE run_id=? AND version=0 AND admission_json IS NULL`, admission, data, slot, run.ID)
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET version=1,admission_json=?,state_json=?,slot=?,disposed_at=NULL WHERE run_id=? AND version=0 AND admission_json IS NULL`, admission, data, slot, run.ID)
 	var duplicate *mysql.MySQLError
 	if errors.As(err, &duplicate) && duplicate.Number == 1062 {
 		return runhost.ErrConflict
@@ -347,9 +353,7 @@ func (r *RunRepository[R, P]) FindActorRun(ctx context.Context, actor string) (*
 // system room holding its slot. Disposed history is never scanned,
 // so the scheduled idle sweep and quest listing stay bounded by live rooms.
 func (r *RunRepository[R, P]) ListRuns(ctx context.Context, kind string) ([]runhost.State, error) {
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `SELECT state_json FROM runs
-WHERE run_id IN (SELECT run_id FROM run_enrollments UNION SELECT run_id FROM runs WHERE slot IS NOT NULL)
-AND state_json IS NOT NULL AND JSON_UNQUOTE(JSON_EXTRACT(state_json,'$.kind'))=?`, kind)
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `SELECT state_json FROM runs WHERE run_kind=? AND state_json IS NOT NULL`, kind)
 	if err != nil {
 		return nil, err
 	}
