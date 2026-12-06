@@ -351,6 +351,9 @@ func TestPurchaseItemDirectToInventory(t *testing.T) {
 	if result.TransferredToDepot {
 		t.Fatal("expected item to be in inventory, not depot")
 	}
+	if result.ActorName != eligible.Name {
+		t.Errorf("inventory purchase actor = %q, want %q", result.ActorName, eligible.Name)
+	}
 
 	// Verify inventory
 	inv, _ := invRepo.FindByCharacterID(ctx, "char-high")
@@ -384,6 +387,9 @@ func TestPurchaseItemTransferToDepot(t *testing.T) {
 
 	if !res2.TransferredToDepot {
 		t.Fatal("expected second item to be transferred to depot")
+	}
+	if res2.ActorName != eligible.Name {
+		t.Errorf("depot purchase actor = %q, want %q", res2.ActorName, eligible.Name)
 	}
 
 	// Verify depot has the second item

@@ -48,21 +48,23 @@ func (f *blacksmithGatewayFixture) NameEquipment(ctx context.Context, actor, tar
 	return err
 }
 
-func (f *blacksmithGatewayFixture) DepositWeapon(ctx context.Context, actor string) (blacksmith.Deposit, error) {
+func (f *blacksmithGatewayFixture) DepositWeapon(ctx context.Context, actor string) (blacksmith.StoredWeapon, error) {
 	_, err := f.execute(ctx, actor, 0)
-	return blacksmith.Deposit{ID: "stored", CharacterID: actor, Slot: 3, ItemDefinitionID: "weapon-01", SealID: 2, CustomName: "名剣"}, err
+	return blacksmith.StoredWeapon{
+		Deposit: blacksmith.Deposit{ID: "stored", CharacterID: actor, Slot: 3, ItemDefinitionID: "weapon-01", SealID: 2, CustomName: "名剣"},
+		Name:    "名剣",
+	}, err
 }
 
-// Observe supplies the display names the deposit and withdrawal replies read first.
 func (f *blacksmithGatewayFixture) Observe(context.Context, string) (blacksmith.Observation, error) {
 	return blacksmith.Observation{Weapon: &blacksmith.EquippedItem{ItemDefinitionID: "weapon-01", Name: "名剣"},
 		Deposits: []blacksmith.StoredWeapon{{Deposit: blacksmith.Deposit{Slot: 3}, Name: "古剣"}}}, nil
 }
 
-func (f *blacksmithGatewayFixture) WithdrawWeapon(ctx context.Context, actor string, slot int) error {
+func (f *blacksmithGatewayFixture) WithdrawWeapon(ctx context.Context, actor string, slot int) (string, error) {
 	f.slot = slot
 	_, err := f.execute(ctx, actor, 0)
-	return err
+	return "古剣", err
 }
 
 func (f *blacksmithGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) http.Handler {

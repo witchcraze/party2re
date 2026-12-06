@@ -105,6 +105,7 @@ type SaleResult struct {
 	Character    corecharacter.Character
 	Inventory    coreinventory.Inventory
 	SoldInstance item.Instance
+	ItemName     string
 	TotalPayout  int
 }
 
@@ -395,6 +396,7 @@ func (s *Service) Sell(ctx context.Context, characterID string, shopType ShopTyp
 			Character:    res.Character,
 			Inventory:    res.Inventory,
 			SoldInstance: soldInstance,
+			ItemName:     definition.Name,
 			TotalPayout:  totalPayout,
 		}
 		return nil

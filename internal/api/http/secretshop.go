@@ -23,10 +23,10 @@ type secretShopPurchaseResponse struct {
 	commandEcho
 }
 
-func toSecretShopPurchaseResponse(result *secretshop.PurchaseResult, charName string) secretShopPurchaseResponse {
+func toSecretShopPurchaseResponse(result *secretshop.PurchaseResult) secretShopPurchaseResponse {
 	message := fmt.Sprintf("%sメェ〜。持ってけメェ〜", result.Item.Name)
 	if result.TransferredToDepot {
-		message = fmt.Sprintf("%sは%sメェ〜の預かり所の方に投げましたメェ〜", result.Item.Name, charName)
+		message = fmt.Sprintf("%sは%sメェ〜の預かり所の方に投げましたメェ〜", result.Item.Name, result.ActorName)
 	}
 	return secretShopPurchaseResponse{PurchaseResult: result, NPCMessage: message, commandEcho: commandEcho{target: result.Item.Name, reply: message}}
 }

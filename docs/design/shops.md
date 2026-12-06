@@ -35,6 +35,6 @@ Shop files load through `party.cgi:14–30`; `system.cgi:9–24` registers share
 | `ごうせい` (accessory, `accessory.cgi:100–101,172–292`) | `shop_synthesize` | Legacy fails when continuous `rand(100) > rate` (`accessory.cgi:184`); Go succeeds when `random.Intn(100) < rate`. For the catalog's integer rates both give the displayed percentage, so the different operators are not a probability bug. |
 | `はなす` / NPC `しらべる` | `npc_talk` / `npc_inspect` | Talk uses each shop's `@words`, including the lines built from the actor's facts and a random product of the actor's sales tier. |
 
-Each success logs `＠verb>target` and the keeper's reply. Missing `ごうせい` materials are a logged reply that changes nothing (`accessory.cgi:204–206`).
+Missing `ごうせい` materials are a logged reply that changes nothing (`accessory.cgi:204–206`).
 
 `get_depot` is an uncalled utility, not an omitted action.

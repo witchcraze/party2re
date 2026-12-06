@@ -102,71 +102,36 @@ func shopCommands() Option {
 			if !ok {
 				return shopPurchaseResponse{}, shop.ErrInvalidShopType
 			}
-			// Read presentation inputs before mutation to preserve a known outcome.
-			char, err := h.characters.Get(ctx, actor)
-			if err != nil {
-				return shopPurchaseResponse{}, err
-			}
-			catalog, err := h.shops.GetCatalog(ctx, p.ShopType, actor)
-			if err != nil {
-				return shopPurchaseResponse{}, err
-			}
-			name := p.ItemDefinitionID
-			for _, it := range catalog.Items {
-				if it.ID == p.ItemDefinitionID {
-					name = it.Name
-				}
-			}
 			res, err := h.shops.PurchaseInShop(ctx, actor, p.ShopType, p.ItemDefinitionID)
 			if err != nil {
 				return shopPurchaseResponse{}, err
 			}
-			message := lines.hand(name, char.Name)
+			message := lines.hand(res.ItemName, res.Character.Name)
 			if res.TransferredToDepot {
-				message = lines.depot(name, char.Name)
+				message = lines.depot(res.ItemName, res.Character.Name)
 			}
 			return shopPurchaseResponse{ItemDefinitionID: res.ItemInstance.DefinitionID,
-				TotalCost: res.TotalPrice, TransferredToDepot: res.TransferredToDepot, NPCMessage: message, commandEcho: commandEcho{target: name, reply: message}}, nil
+				TotalCost: res.TotalPrice, TransferredToDepot: res.TransferredToDepot, NPCMessage: message, commandEcho: commandEcho{target: res.ItemName, reply: message}}, nil
 		}, shopActionRejection)(h)
 		withEchoCommand("shop_sell", func(ctx context.Context, actor string, p shopSellRequest) (shopSaleResponse, error) {
 			lines, ok := shopLines[p.ShopType]
 			if !ok {
 				return shopSaleResponse{}, shop.ErrInvalidShopType
 			}
-			offer, err := h.shops.GetSaleOffer(ctx, p.ShopType, actor)
-			if err != nil {
-				return shopSaleResponse{}, err
-			}
 			res, err := h.shops.Sell(ctx, actor, p.ShopType, p.ItemInstanceID)
 			if err != nil {
 				return shopSaleResponse{}, err
 			}
-			name := res.SoldInstance.DefinitionID
-			if offer != nil && offer.ItemInstanceID == p.ItemInstanceID {
-				name = offer.Name
-			}
-			message := lines.sale(name, res.TotalPayout)
+			message := lines.sale(res.ItemName, res.TotalPayout)
 			return shopSaleResponse{ItemInstanceID: res.SoldInstance.ID, Quantity: res.SoldInstance.Quantity,
-				TotalPayout: res.TotalPayout, NPCMessage: message, commandEcho: commandEcho{target: name, reply: message}}, nil
+				TotalPayout: res.TotalPayout, NPCMessage: message, commandEcho: commandEcho{target: res.ItemName, reply: message}}, nil
 		}, shopActionRejection)(h)
 		withEchoCommand("shop_batch_purchase", func(ctx context.Context, actor string, p shopBatchPurchaseRequest) (shopBatchPurchaseResponse, error) {
-			char, err := h.characters.Get(ctx, actor)
-			if err != nil {
-				return shopBatchPurchaseResponse{}, err
-			}
-			catalog, err := h.shops.GetCatalog(ctx, p.ShopType, actor)
-			if err != nil {
-				return shopBatchPurchaseResponse{}, err
-			}
 			res, err := h.shops.BatchPurchase(ctx, actor, p.ShopType, p.Items)
 			if err != nil {
 				return shopBatchPurchaseResponse{}, err
 			}
-			names := make(map[string]string, len(catalog.Items))
-			for _, it := range catalog.Items {
-				names[it.ID] = it.Name
-			}
-			message, echo := batchPurchaseReply(batchPurchaseNPCMessage(p.ShopType, char.Name), p.Items, names, res.TotalPrice)
+			message, echo := batchPurchaseReply(batchPurchaseNPCMessage(p.ShopType, res.Character.Name), p.Items, res.ItemNames, res.TotalPrice)
 			return shopBatchPurchaseResponse{TotalPrice: res.TotalPrice, PurchasedCount: len(res.Purchased), NPCMessage: message, commandEcho: echo}, nil
 		}, shopActionRejection)(h)
 		withEchoCommand("shop_synthesize", func(ctx context.Context, actor string, p shopSynthesizeRequest) (shopSynthesizeResponse, error) {

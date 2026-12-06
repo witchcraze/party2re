@@ -214,7 +214,7 @@ func TestBlacksmithStateAndReset_Integration(t *testing.T) {
 		t.Fatalf("deposit state mismatch: inv=%+v eq=%+v char=%+v", invAfterDep.Items, eqAfterDep.Slots, charAfterDep)
 	}
 
-	if err := svc.WithdrawWeapon(ctx, char.ID, dep.Slot); err != nil {
+	if _, err := svc.WithdrawWeapon(ctx, char.ID, dep.Slot); err != nil {
 		t.Fatalf("WithdrawWeapon failed: %v", err)
 	}
 	invAfterWith, err := f.inv.FindByCharacterID(ctx, char.ID)
@@ -309,8 +309,8 @@ func TestBlacksmithRollback_Integration(t *testing.T) {
 
 	// 4. WithdrawWeapon rollback.
 	f.chars.failUpdate = true
-	if err := svc.WithdrawWeapon(ctx, char.ID, dep.Slot); err == nil {
-		t.Fatal("expected WithdrawWeapon failure")
+	if name, err := svc.WithdrawWeapon(ctx, char.ID, dep.Slot); err == nil || name != "" {
+		t.Fatalf("failed withdrawal returned %q, %v", name, err)
 	}
 	deposits, err = svc.ListDeposits(ctx, char.ID)
 	if err != nil {
@@ -334,7 +334,7 @@ func TestBlacksmithRollback_Integration(t *testing.T) {
 
 	// Retry withdraw succeeds cleanly.
 	f.chars.failUpdate = false
-	if err := svc.WithdrawWeapon(ctx, char.ID, dep.Slot); err != nil {
+	if _, err := svc.WithdrawWeapon(ctx, char.ID, dep.Slot); err != nil {
 		t.Fatalf("retry WithdrawWeapon failed: %v", err)
 	}
 }
@@ -445,17 +445,20 @@ func TestBlacksmithConcurrentAssets_Integration(t *testing.T) {
 		func() error {
 			opCtx, opCancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer opCancel()
-			return svc.WithdrawWeapon(opCtx, charStore.ID, depositedSlot)
+			_, err := svc.WithdrawWeapon(opCtx, charStore.ID, depositedSlot)
+			return err
 		},
 		func() error {
 			opCtx, opCancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer opCancel()
-			return svc.WithdrawWeapon(opCtx, charStore.ID, depositedSlot)
+			_, err := svc.WithdrawWeapon(opCtx, charStore.ID, depositedSlot)
+			return err
 		},
 		func() error {
 			opCtx, opCancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer opCancel()
-			return svc.WithdrawWeapon(opCtx, charStore.ID, depositedSlot)
+			_, err := svc.WithdrawWeapon(opCtx, charStore.ID, depositedSlot)
+			return err
 		},
 	)
 	withSuccesses := 0

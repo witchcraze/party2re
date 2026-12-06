@@ -125,6 +125,9 @@ func TestPurchase_SlotOccupied_AutoTransferToDepot(t *testing.T) {
 	if res1.TransferredToDepot {
 		t.Errorf("expected first weapon to be placed in inventory")
 	}
+	if res1.ItemName != "Club" {
+		t.Errorf("first purchase name = %q, want Club", res1.ItemName)
+	}
 	if res1.TotalPrice != 100 { // 50 * 2
 		t.Errorf("res1 TotalPrice = %d, want 100", res1.TotalPrice)
 	}
@@ -144,6 +147,9 @@ func TestPurchase_SlotOccupied_AutoTransferToDepot(t *testing.T) {
 	}
 	if !res2.TransferredToDepot {
 		t.Errorf("expected second weapon to be auto-transferred to depot")
+	}
+	if res2.ItemName != "Copper Sword" || res2.Character.Name != char.Name {
+		t.Errorf("depot purchase names = %q, %q", res2.ItemName, res2.Character.Name)
 	}
 	if res2.TotalPrice != 240 { // 120 * 2
 		t.Errorf("res2 TotalPrice = %d, want 240", res2.TotalPrice)
@@ -289,6 +295,9 @@ func TestBatchPurchase_DirectToDepot(t *testing.T) {
 
 	if result.TotalPrice != 440 {
 		t.Errorf("result.TotalPrice = %d, want 440", result.TotalPrice)
+	}
+	if result.ItemNames["weapon-01"] != "Club" || result.ItemNames["weapon-02"] != "Copper Sword" || result.Character.Name != char.Name {
+		t.Errorf("batch purchase names = %v, actor %q", result.ItemNames, result.Character.Name)
 	}
 
 	// Inventory must be untouched (all to depot)

@@ -302,6 +302,9 @@ func TestSellSuccess(t *testing.T) {
 	if result.TotalPayout != 50 {
 		t.Errorf("TotalPayout = %d, want 50", result.TotalPayout)
 	}
+	if result.ItemName != "Bronze Sword" {
+		t.Errorf("sold item name = %q, want Bronze Sword", result.ItemName)
+	}
 	if result.Character.Money != 150 {
 		t.Errorf("Character.Money = %d, want 150", result.Character.Money)
 	}

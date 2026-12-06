@@ -18,16 +18,11 @@ func WithSecretShop(service SecretShopService) Option {
 			return
 		}
 		withEchoCommand("secretshop_purchase", func(ctx context.Context, actorID string, params secretShopPurchaseRequest) (secretShopPurchaseResponse, error) {
-			// Read presentation inputs before mutation to preserve a known outcome.
-			char, err := h.characters.Get(ctx, actorID)
-			if err != nil {
-				return secretShopPurchaseResponse{}, err
-			}
 			result, err := service.PurchaseItem(ctx, actorID, params.ItemID)
 			if err != nil {
 				return secretShopPurchaseResponse{}, err
 			}
-			return toSecretShopPurchaseResponse(result, char.Name), nil
+			return toSecretShopPurchaseResponse(result), nil
 		}, secretShopActionRejection)(h)
 	}
 }

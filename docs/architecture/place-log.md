@@ -37,10 +37,8 @@ Legacy references are to `party2/`; legacy values come from the tracked configur
 
 ### Writers
 
-Each facility design lists its command echoes (the actor and NPC rows) and their departures.
-
 - **When rows are written**
-  - Only a successful, effectful command writes: legacy writes the log after the action unless it set the private message `$mes` (`party.cgi:13-28`).
+  - Legacy writes the log after the action unless it set the private message `$mes` (`party.cgi:13-28`).
   - Observation, navigation, list and prompt views (legacy `$mes`/`act_time=0`) and rejections never write.
   - A success that legacy answers with a private `$mes`, such as Depot gold collection, writes nothing and releases its wait claim.
   - A refusal that legacy answers with a logged `$npc_com` and no change, such as missing synthesis materials, is a success without a state change: it logs and keeps the wait.
@@ -82,7 +80,6 @@ Each facility design lists its command echoes (the actor and NPC rows) and their
 - **Inspect** (`lib/system.cgi:322-328,413`): `npc_inspect` returns the facility's `shiraberu_npc` text, or the default `しかし何も見つからなかった…`, to the actor only (`private: true`). It writes no row and starts no wait (`WaitPrivate`).
   Where that text is a click that types a hidden command (legacy `text_set` in the Heaven god's, the item shop's and the Oracle's `shiraberu_npc`), the reply also carries the command as `offered_action`, in the `ContextAction` shape of `available_actions` with its parameters fixed in `params_template`. No scene or list offers these commands. As in legacy, every inspecting character gets the offer, and the command's own admission decides whether it runs (decided 2026-12-04 in [#3257](https://github.com/witchcraze/party2re/issues/3257)).
   The park (town hub) is the exception: its `shiraberu_npc` swaps `@words` and calls `&hanasu` (`lib/park.cgi`), so the line is a logged `$npc_com` with the actor row `＠しらべる>@町娘`, and it starts the wait.
-- Legacy word lines that embed live facts (Gem Store and Accessory item recommendations, Depot capacity) are omitted until those facts are wired.
 - Facility-specific NPC acts stay facility commands in the `npc` category, such as SecretShop `secretshop_puffpuff`. It logs `＠ぱふぱふ` and its reply as rows private to the actor and starts the wait.
 
 ### Members

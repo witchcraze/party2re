@@ -27,7 +27,6 @@ type secretShopGatewayFixture struct {
 	dep            depot.Depot
 	getCalls       int
 	requestedItem  string
-	nameErr        error
 	requestContext context.Context
 }
 
@@ -77,9 +76,6 @@ func newSecretShopGatewayFixture(t *testing.T) *secretShopGatewayFixture {
 
 func (f *secretShopGatewayFixture) Get(ctx context.Context, id string) (corecharacter.Character, error) {
 	f.getCalls++
-	if f.getCalls > 1 && f.nameErr != nil {
-		return corecharacter.Character{}, f.nameErr
-	}
 	return f.gatewayFixture.Get(ctx, id)
 }
 
@@ -139,6 +135,9 @@ func TestSecretShopGatewayPurchaseAndGETRecovery(t *testing.T) {
 				status, got := f.request(router, `{"item_id":"secret_item_herbal_root"}`)
 				if status != 200 || string(got["success"]) != "true" || f.executions != 1 || f.requestedItem != "secret_item_herbal_root" {
 					t.Fatalf("status=%d calls=%d: %s", status, f.executions, got)
+				}
+				if f.getCalls != 1 {
+					t.Fatalf("character reads = %d, want only the authentication read", f.getCalls)
 				}
 				var result secretShopPurchaseResponse
 				if err := json.Unmarshal(got["result"], &result); err != nil {
@@ -245,7 +244,7 @@ func TestSecretShopGatewayInvalidParamsAndOwnership(t *testing.T) {
 }
 
 func TestSecretShopGatewayGuards(t *testing.T) {
-	for _, condition := range []string{"sleep", "wake", "shared sleep", "shared wake", "work", "overdue work", "processing", "query error", "sleep read error", "wake read error", "shared read error", "name read error"} {
+	for _, condition := range []string{"sleep", "wake", "shared sleep", "shared wake", "work", "overdue work", "processing", "query error", "sleep read error", "wake read error", "shared read error"} {
 		t.Run(condition, func(t *testing.T) {
 			f := newSecretShopGatewayFixture(t)
 			timers := timer.NewMemoryService()
@@ -281,14 +280,9 @@ func TestSecretShopGatewayGuards(t *testing.T) {
 				reader.asleepErr = errors.New("private timer failure")
 			case "shared read error":
 				f.sleepErr = errors.New("private sleep failure")
-			case "name read error":
-				f.nameErr = errors.New("private name failure")
 			}
 			if strings.Contains(condition, "error") {
 				want, code = 500, "ACTION_PREFLIGHT_FAILED"
-			}
-			if condition == "name read error" {
-				code = "EXECUTION_FAILED"
 			}
 			status, got := f.request(f.router(reader), `{"item_id":"secret_item_herbal_root"}`)
 			if status != want || f.executions != 0 || f.writes != 0 || f.char.Money != 100000 {

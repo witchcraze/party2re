@@ -511,7 +511,7 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DepositWeapon failed: %v", err)
 	}
-	if dep1.Slot != 1 || dep1.ItemDefinitionID != "weapon-01" || dep1.SealID != 2 || dep1.CustomName != "CustomClub" {
+	if dep1.Slot != 1 || dep1.ItemDefinitionID != "weapon-01" || dep1.SealID != 2 || dep1.CustomName != "CustomClub" || dep1.Name != "CustomClub" {
 		t.Errorf("unexpected dep1: %+v", dep1)
 	}
 
@@ -541,7 +541,7 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DepositWeapon 2 failed: %v", err)
 	}
-	if dep2.Slot != 2 || dep2.ItemDefinitionID != "weapon-36" {
+	if dep2.Slot != 2 || dep2.ItemDefinitionID != "weapon-36" || dep2.Name != w2Def.Name {
 		t.Errorf("unexpected dep2: %+v", dep2)
 	}
 
@@ -590,9 +590,9 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 	}
 
 	// 6. Test withdrawing when weapon already equipped -> "おっと、武器を外してからにしてくれ！"
-	err = svc.WithdrawWeapon(ctx, char.ID, 1)
-	if !errors.Is(err, blacksmith.ErrWeaponSlotOccupied) {
-		t.Errorf("expected ErrWeaponSlotOccupied, got %v", err)
+	name, err := svc.WithdrawWeapon(ctx, char.ID, 1)
+	if !errors.Is(err, blacksmith.ErrWeaponSlotOccupied) || name != "CustomClub" {
+		t.Errorf("occupied withdrawal = %q, %v, want CustomClub and ErrWeaponSlotOccupied", name, err)
 	}
 
 	// Clear the weapon hand before withdrawal.
@@ -606,8 +606,14 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 	}
 
 	// 7. Withdraw slot 1 successfully
-	if err := svc.WithdrawWeapon(ctx, char.ID, 1); err != nil {
-		t.Fatalf("WithdrawWeapon slot 1 failed: %v", err)
+	if name, err := svc.WithdrawWeapon(ctx, char.ID, 1); err != nil || name != "CustomClub" {
+		t.Fatalf("WithdrawWeapon slot 1 = %q, %v, want CustomClub", name, err)
+	}
+	if name, err := svc.WithdrawWeapon(ctx, char.ID, 1); !errors.Is(err, blacksmith.ErrWeaponSlotOccupied) || name != "" {
+		t.Errorf("occupied withdrawal from empty storage slot = %q, %v", name, err)
+	}
+	if name, err := svc.WithdrawWeapon(ctx, char.ID, 2); !errors.Is(err, blacksmith.ErrWeaponSlotOccupied) || name != w2Def.Name {
+		t.Errorf("occupied withdrawal of unnamed weapon = %q, %v, want %q and ErrWeaponSlotOccupied", name, err, w2Def.Name)
 	}
 
 	// Verify weapon equipped, seal restored, name restored
@@ -774,7 +780,7 @@ func TestBlacksmith_LockOrderingHierarchy(t *testing.T) {
 		}
 		*order = (*order)[:0] // reset order log
 
-		err = svc.WithdrawWeapon(ctx, charID, 1)
+		_, err = svc.WithdrawWeapon(ctx, charID, 1)
 		if err != nil {
 			t.Fatalf("WithdrawWeapon failed: %v", err)
 		}
