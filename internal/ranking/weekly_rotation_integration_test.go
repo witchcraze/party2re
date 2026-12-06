@@ -10,6 +10,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	corescheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -401,8 +402,8 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 			t.Fatal(err)
 		}
 		now := time.Date(2025, 1, 2, 6, 0, 0, 0, time.UTC) // 2025-01-02 15:00 JST
-		firstTarget := ranking.NextMidnightJST(now)
-		nextTarget := ranking.NextMidnightJST(firstTarget)
+		firstTarget := timer.NextMidnightJST(now).UTC()
+		nextTarget := timer.NextMidnightJST(firstTarget).UTC()
 		actor := "ranking-test-daily:" + id.New()
 		isolated := &isolatedRankingSchedRepo{ValkeyRepository: baseRepo, actor: actor, logicalActor: "ranking:daily"}
 		t.Cleanup(func() {

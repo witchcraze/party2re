@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 )
 
@@ -224,8 +225,7 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		subRoll := int(subRollBig.Int64())
 
 		now := s.now()
-		jst := time.FixedZone("JST", 9*60*60)
-		wday := int(now.In(jst).Weekday())
+		wday := int(now.In(timer.JST).Weekday())
 
 		prize = EvaluateRaffleRoll(raffleType, roll, wday, subRoll)
 

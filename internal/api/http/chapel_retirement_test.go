@@ -78,7 +78,7 @@ func TestRetiredChapelRoutesDoNotReadOrExecute(t *testing.T) {
 }
 
 func TestChapelContextPreservesStatusFieldsWithoutMutation(t *testing.T) {
-	stamp := time.Date(2026, 10, 9, 23, 30, 0, 0, chapel.JST).UTC()
+	stamp := time.Date(2026, 10, 9, 23, 30, 0, 0, timer.JST).UTC()
 	for _, kind := range []chapel.BlessingType{chapel.BlessingNone, chapel.BlessingGold, chapel.BlessingExp, chapel.BlessingMonster, chapel.BlessingDrop, chapel.BlessingCasino} {
 		for _, prayed := range []bool{false, true} {
 			if kind != chapel.BlessingNone && !prayed {

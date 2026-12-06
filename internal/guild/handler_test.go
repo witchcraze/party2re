@@ -9,6 +9,7 @@ import (
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/guild"
 )
 
@@ -164,7 +165,7 @@ func TestPointDecayHandler(t *testing.T) {
 func TestGuildHandlers_RecoverAfterEnqueueFailureWithoutRepeatingSQL(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 2, 15, 0, 5, 0, time.UTC) // 2026-12-03 00:00:05 JST
-	wantNext := guild.NextMidnightJST(now)
+	wantNext := timer.NextMidnightJST(now)
 	enqueueErr := errors.New("valkey unavailable")
 
 	t.Run("point decay", func(t *testing.T) {
@@ -284,7 +285,7 @@ func TestGuildHandlers_RecoverAfterEnqueueFailureWithoutRepeatingSQL(t *testing.
 func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC) // 19:00 JST
-	next := guild.NextMidnightJST(now)
+	next := timer.NextMidnightJST(now)
 
 	sqlCalls := 0
 	repo := &mockGuildRepo{
@@ -398,7 +399,7 @@ func TestGuildHandlers_ReconcileRequeuesOverduePending(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 2, 15, 1, 0, 0, time.UTC) // 2026-12-03 00:01:00 JST
 	overdueAt := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
-	next := guild.NextMidnightJST(now)
+	next := timer.NextMidnightJST(now)
 
 	svc, err := guild.NewService(&mockGuildRepo{}, guild.WithClock(func() time.Time { return now }))
 	if err != nil {

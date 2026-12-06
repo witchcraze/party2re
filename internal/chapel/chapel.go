@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 type BlessingType string
@@ -141,16 +143,13 @@ func ComputeRewardModifiers(blessing BlessingType, roll float64) RewardModifiers
 	return mods
 }
 
-// JST is Japan Standard Time (UTC+9), used for daily rollover in Party2.
-var JST = time.FixedZone("JST", 9*60*60)
-
 // IsSameJSTDay reports whether t1 and t2 fall on the same calendar date in Japan Standard Time (UTC+9).
 func IsSameJSTDay(t1, t2 time.Time) bool {
 	if t1.IsZero() || t2.IsZero() {
 		return false
 	}
-	t1JST := t1.In(JST)
-	t2JST := t2.In(JST)
+	t1JST := t1.In(timer.JST)
+	t2JST := t2.In(timer.JST)
 	return t1JST.Year() == t2JST.Year() &&
 		t1JST.Month() == t2JST.Month() &&
 		t1JST.Day() == t2JST.Day()

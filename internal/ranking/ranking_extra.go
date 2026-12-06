@@ -6,26 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-var jstLocation = time.FixedZone("Asia/Tokyo", 9*60*60)
-
-// NextMidnightJST returns the next 00:00:00 JST strictly after t, in UTC.
-func NextMidnightJST(t time.Time) time.Time {
-	inJST := t.In(jstLocation)
-	return time.Date(inJST.Year(), inJST.Month(), inJST.Day()+1, 0, 0, 0, 0, jstLocation).UTC()
-}
-
 func currentDailyBoundaryJST(t time.Time) time.Time {
-	inJST := t.In(jstLocation)
-	return time.Date(inJST.Year(), inJST.Month(), inJST.Day(), 0, 0, 0, 0, jstLocation).UTC()
+	inJST := t.In(timer.JST)
+	return time.Date(inJST.Year(), inJST.Month(), inJST.Day(), 0, 0, 0, 0, timer.JST).UTC()
 }
 
 // NextSundayMidnightJST calculates the next Sunday 00:00:00 JST occurrence strictly after t.
 func NextSundayMidnightJST(t time.Time) time.Time {
-	inJST := t.In(jstLocation)
+	inJST := t.In(timer.JST)
 	daysUntilSunday := (int(time.Sunday) - int(inJST.Weekday()) + 7) % 7
-	midnight := time.Date(inJST.Year(), inJST.Month(), inJST.Day(), 0, 0, 0, 0, jstLocation).AddDate(0, 0, daysUntilSunday)
+	midnight := time.Date(inJST.Year(), inJST.Month(), inJST.Day(), 0, 0, 0, 0, timer.JST).AddDate(0, 0, daysUntilSunday)
 	if !midnight.After(inJST) {
 		midnight = midnight.AddDate(0, 0, 7)
 	}

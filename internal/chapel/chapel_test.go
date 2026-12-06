@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/chapel"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 type mockChapelRepo struct {
@@ -195,7 +196,7 @@ func TestChapelService(t *testing.T) {
 
 func TestService_SameDaySleep_RejectsRePrayer(t *testing.T) {
 	ctx := context.Background()
-	currentTime := time.Date(2026, 10, 9, 10, 0, 0, 0, chapel.JST)
+	currentTime := time.Date(2026, 10, 9, 10, 0, 0, 0, timer.JST)
 	nowFunc := func() time.Time { return currentTime }
 
 	repo := &mockChapelRepo{nowFunc: nowFunc}
@@ -214,7 +215,7 @@ func TestService_SameDaySleep_RejectsRePrayer(t *testing.T) {
 	}
 
 	// 2. Sleep at 14:00 JST (same day)
-	currentTime = time.Date(2026, 10, 9, 14, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 9, 14, 0, 0, 0, timer.JST)
 	if err := svc.ClearBlessing(ctx, "char1"); err != nil {
 		t.Fatalf("ClearBlessing failed: %v", err)
 	}
@@ -232,7 +233,7 @@ func TestService_SameDaySleep_RejectsRePrayer(t *testing.T) {
 	}
 
 	// 3. Attempt re-prayer at 15:00 JST (same day) -> must be REJECTED
-	currentTime = time.Date(2026, 10, 9, 15, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 9, 15, 0, 0, 0, timer.JST)
 	_, err = svc.SelectBlessing(ctx, "char1", chapel.BlessingExp)
 	if !errors.Is(err, chapel.ErrAlreadyPrayed) {
 		t.Fatalf("expected ErrAlreadyPrayed on same-day re-prayer after sleep, got %v", err)
@@ -242,7 +243,7 @@ func TestService_SameDaySleep_RejectsRePrayer(t *testing.T) {
 func TestService_MidnightRolloverWithoutSleep_PreservesBlessingAndBlocksRePrayer(t *testing.T) {
 	ctx := context.Background()
 	// Day 1 20:00 JST
-	currentTime := time.Date(2026, 10, 9, 20, 0, 0, 0, chapel.JST)
+	currentTime := time.Date(2026, 10, 9, 20, 0, 0, 0, timer.JST)
 	nowFunc := func() time.Time { return currentTime }
 
 	repo := &mockChapelRepo{nowFunc: nowFunc}
@@ -261,7 +262,7 @@ func TestService_MidnightRolloverWithoutSleep_PreservesBlessingAndBlocksRePrayer
 	}
 
 	// 2. Midnight passes to Day 2 01:00 JST without sleep
-	currentTime = time.Date(2026, 10, 10, 1, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 1, 0, 0, 0, timer.JST)
 
 	// Blessing must REMAIN active! Date rollover does not wipe active blessing without sleep.
 	status, err := svc.GetStatus(ctx, "char1", "アルス")
@@ -282,7 +283,7 @@ func TestService_MidnightRolloverWithoutSleep_PreservesBlessingAndBlocksRePrayer
 func TestService_MidnightRolloverWithSleep_ClearsBlessingAndAllowsRePrayer(t *testing.T) {
 	ctx := context.Background()
 	// Day 1 20:00 JST
-	currentTime := time.Date(2026, 10, 9, 20, 0, 0, 0, chapel.JST)
+	currentTime := time.Date(2026, 10, 9, 20, 0, 0, 0, timer.JST)
 	nowFunc := func() time.Time { return currentTime }
 
 	repo := &mockChapelRepo{nowFunc: nowFunc}
@@ -298,7 +299,7 @@ func TestService_MidnightRolloverWithSleep_ClearsBlessingAndAllowsRePrayer(t *te
 	}
 
 	// 2. Midnight passes to Day 2 08:00 JST, then sleeps
-	currentTime = time.Date(2026, 10, 10, 8, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 8, 0, 0, 0, timer.JST)
 	if err := svc.ClearBlessing(ctx, "char1"); err != nil {
 		t.Fatalf("ClearBlessing failed: %v", err)
 	}
@@ -316,7 +317,7 @@ func TestService_MidnightRolloverWithSleep_ClearsBlessingAndAllowsRePrayer(t *te
 	}
 
 	// 3. Re-prayer at 09:00 JST on Day 2 succeeds!
-	currentTime = time.Date(2026, 10, 10, 9, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 9, 0, 0, 0, timer.JST)
 	b, err := svc.SelectBlessing(ctx, "char1", chapel.BlessingCasino)
 	if err != nil {
 		t.Fatalf("SelectBlessing on Day 2 after sleep failed: %v", err)
@@ -355,7 +356,7 @@ func TestService_NeverPrayed_CanPray(t *testing.T) {
 }
 
 func TestIsSameJSTDay(t *testing.T) {
-	jst := chapel.JST
+	jst := timer.JST
 	t1 := time.Date(2026, 10, 9, 23, 59, 59, 0, jst)
 	t2 := time.Date(2026, 10, 9, 0, 0, 1, 0, jst)
 	t3 := time.Date(2026, 10, 10, 0, 0, 1, 0, jst)

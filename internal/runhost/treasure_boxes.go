@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 // OrdinaryBoxNames are add_treasure's chest names (_npc_action.cgi:508–516).
@@ -61,7 +63,7 @@ func GenerateTreasureBoxes(count int, pools TreasurePools, now time.Time, rng fu
 // dayOfWeekOrb is the weekday orb (_npc_action.cgi:541–543) in JST server
 // time: Sunday draws among item-060..065, Monday..Saturday are item-060..065.
 func dayOfWeekOrb(t time.Time, rng func(int) int) string {
-	wday := t.In(time.FixedZone("JST", 9*60*60)).Weekday()
+	wday := t.In(timer.JST).Weekday()
 	if wday == time.Sunday {
 		return fmt.Sprintf("item-%03d", 60+rng(6))
 	}
