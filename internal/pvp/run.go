@@ -43,19 +43,6 @@ type Run struct {
 	Paid bool `json:"paid"`
 	// Wins counts round wins per team color.
 	Wins map[string]int `json:"wins"`
-	// LastResult is shared by the room. Old snapshots omit it.
-	LastResult *MatchRoundResult `json:"last_result,omitempty"`
-}
-
-type MatchRoundResult struct {
-	Round  int          `json:"round"`
-	Draw   bool         `json:"draw,omitempty"`
-	Payout *MatchPayout `json:"payout,omitempty"`
-}
-
-type MatchPayout struct {
-	Names []string `json:"names"`
-	Share int      `json:"share"`
 }
 
 // MatchObservation contains the public match facts.
@@ -63,7 +50,6 @@ type MatchObservation struct {
 	Name       string
 	TargetWins int
 	Wins       map[string]int
-	LastResult *MatchRoundResult
 }
 
 func (r *Run) Host() *runhost.State { return &r.State }
@@ -113,7 +99,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: matchLobby{s: s}, Penalty: cfg.Penalty,
 		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
 		ObserveRoom: func(r *Run, _ string) any {
-			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, LastResult: r.LastResult}
+			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins}
 		},
 		Blessings: cfg.Blessings, JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
 		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment,

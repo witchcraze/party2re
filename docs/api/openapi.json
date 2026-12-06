@@ -15810,10 +15810,6 @@
             "additionalProperties": false,
             "description": "Public match facts present only for a GvG run. The current round is the enclosing run's round.",
             "properties": {
-              "notice": {
-                "description": "Latest committed round-result or payout notice as plain text, when recorded for the match.",
-                "type": "string"
-              },
               "room_name": {
                 "type": "string"
               },
@@ -15855,10 +15851,6 @@
             "additionalProperties": false,
             "description": "Public match facts present only for a PvP run. The current round is the enclosing run's round.",
             "properties": {
-              "notice": {
-                "description": "Latest committed round-result or payout notice as plain text, when recorded for the match.",
-                "type": "string"
-              },
               "room_name": {
                 "type": "string"
               },
@@ -18004,7 +17996,7 @@
             "$ref": "#/components/schemas/SceneOpponent"
           },
           "place_log": {
-            "description": "Viewer-filtered shared log of the current place, newest first (docs/architecture/place-log.md). Empty outside places with a log; a required read failure fails the observation.",
+            "description": "Viewer-filtered shared log of the current place, newest first (docs/architecture/place-log.md), including an owned run's room log. Empty outside places with a log; a required read failure fails the observation.",
             "items": {
               "$ref": "#/components/schemas/PlaceLogEntry"
             },

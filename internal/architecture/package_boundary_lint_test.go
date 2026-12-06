@@ -26,6 +26,7 @@ var sharedFoundationPackages = map[string]bool{
 	"internal/depot":      true, // Universal depot item storage and capacity system
 	"internal/battle":     true, // Battle Adapter service (ParticipantBuilder and ApplyPostBattleResult)
 	"internal/runhost":    true, // Mode-neutral run host that room libraries (Adventure, Challenge) consume
+	"internal/placelog":   true, // Place log row shape and viewer filter, reused by the run host's room log
 	"internal/stagedata":  true, // Legacy stage transcription shared by Adventure and Dungeon
 }
 

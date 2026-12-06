@@ -205,13 +205,25 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 			a.MP, a.MaxMP, a.ItemDefinitionIDs = 39, 39, []string{"item-240"}
 		}, runEnemy("foe", 900), runEnemy("other", 900))
 	}
+	// The actor row records the submission alike for typed and legacy text,
+	// whether or not the continuation runs (system.cgi:660–677).
+	foe := &runhost.LoggedName{Name: "foe", NPC: true}
+	field := runhost.LoggedStep{Name: "インヴァイトダーク"}
+	continued := runhost.LoggedOperation{First: field, FollowUp: &runhost.LoggedStep{Name: "あんこく", Target: foe}}
+	logged := func(t *testing.T, r *adventure.NormalRun, want runhost.LoggedOperation) {
+		t.Helper()
+		if len(r.Log) == 0 || !reflect.DeepEqual(r.Log[0].Operation, &want) {
+			t.Fatalf("actor row = %+v, want %+v", r.Log, want)
+		}
+	}
 	for _, tc := range []struct {
 		name, input, custom string
 		strike              bool
+		logged              runhost.LoggedOperation
 	}{
-		{"continues", "＠インヴァイトダーク&gt;＠あんこく foe", "", true},
-		{"other text", "＠インヴァイトダーク&gt;foe", "", false},
-		{"custom name", "＠インヴァイトダーク&gt;＠あんこく foe", "＠あんこく", false},
+		{"continues", "＠インヴァイトダーク&gt;＠あんこく foe", "", true, continued},
+		{"other text", "＠インヴァイトダーク&gt;foe", "", false, runhost.LoggedOperation{First: runhost.LoggedStep{Name: field.Name, Target: foe}}},
+		{"custom name", "＠インヴァイトダーク&gt;＠あんこく foe", "＠あんこく", false, continued},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := combatFixture(t, 1)
@@ -229,6 +241,7 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 			if r.Battle.Fields.Current() != "darkness" || (foe.HP < 900) != tc.strike || other.HP != 900 || a.MP != 32 || a.HP != wantHP {
 				t.Fatalf("field=%q foe=%d other=%d actor hp=%d/%d mp=%d", r.Battle.Fields.Current(), foe.HP, other.HP, a.HP, hp, a.MP)
 			}
+			logged(t, r, tc.logged)
 		})
 	}
 	t.Run("unaffordable", func(t *testing.T) {
@@ -254,6 +267,7 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 				cmd = combatCommand(cmd, "dark", "", "", "＠インヴァイトダーク&gt;＠あんこく ＠ぼうぎょ")
 			}
 			r := accepted(t, f, cmd)
+			logged(t, r, runhost.LoggedOperation{First: field, FollowUp: &runhost.LoggedStep{Name: "あんこく"}, Second: &runhost.LoggedStep{Name: "ぼうぎょ"}})
 			a := *runActorByID(r, cmd.ActorID)
 			a.ID, a.Name = "", ""
 			got, err := json.Marshal([]any{r.Battle.Fields, a, runActorByID(r, "foe").HP, runActorByID(r, "other").HP})
@@ -277,6 +291,7 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 		if r.Battle.Fields.Current() != "darkness" || foe.HP >= 900 || other.HP != 900 || a.MP != 32 || a.HP != hp-hp/2 {
 			t.Fatalf("field=%q foe=%d other=%d actor hp=%d/%d mp=%d", r.Battle.Fields.Current(), foe.HP, other.HP, a.HP, hp, a.MP)
 		}
+		logged(t, r, continued)
 	})
 }
 
@@ -305,6 +320,9 @@ func TestRunCombatDarknessGuaranteedHitReachesSameCommandResponse(t *testing.T) 
 		cmd := darknessRoom(t, f, nil)
 		r := accepted(t, f, combatCommand(cmd, "dark", "", "", "＠インヴァイトダーク&gt;＠めいやく foe"))
 		a := runActorByID(r, cmd.ActorID)
+		if op := r.Log[0].Operation; op.First.Target != nil || !reflect.DeepEqual(op.FollowUp, &runhost.LoggedStep{Name: "めいやく", Target: &runhost.LoggedName{Name: "foe", NPC: true}}) {
+			t.Fatalf("actor row = %+v", op)
+		}
 		if r.Battle.Fields.Current() != "darkness" || a.HP >= 250 || a.MP != 32 || !r.LastActions["foe"].Equal(f.clock.Now()) {
 			t.Fatalf("continues: field=%q hp=%d mp=%d foeLast=%v", r.Battle.Fields.Current(), a.HP, a.MP, r.LastActions["foe"])
 		}

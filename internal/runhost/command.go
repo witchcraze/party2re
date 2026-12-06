@@ -115,6 +115,8 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		var blockedByStatus string
 		var delivery *DeliveryOutcome
 		tail, exited := false, false
+		wasLeader := r.LeaderID == cmd.ActorID
+		var op *LoggedOperation
 		switch {
 		case cmd.Action == "cleanup":
 			if !now.After(r.LastActivity.Add(idleTimeout)) {
@@ -128,10 +130,13 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return err
 			}
 			effects.RoomActivity, effects.ActorActivity = true, true
+			op = &LoggedOperation{First: r.loggedStep(stockLabel, "", "")}
 		case cmd.Action == "chest" || cmd.Action == "exit" || slices.Contains(s.cfg.Room.Actions(), cmd.Action):
 			if err := r.Ready(cmd.ActorID, now); err != nil {
 				return err
 			}
+			// Names are taken before the operation changes the room.
+			op = &LoggedOperation{First: r.loggedStep(s.roomLabel(run, cmd.ActorID, cmd.Action), cmd.TargetID, cmd.Input)}
 			a := r.Actor(cmd.ActorID)
 			if a == nil {
 				return ErrNotParticipant
@@ -274,6 +279,13 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 					return err
 				}
 			}
+		}
+		// Legacy $mes paths (no RoomActivity) and a disposing exit write no row (party.cgi:25).
+		if effects.RoomActivity && (len(r.Roster) > 0 || r.Retained) {
+			if effects.Operation != nil {
+				op = effects.Operation
+			}
+			r.logCommand(now, requester, op, effects, box, exited && wasLeader)
 		}
 		r.PruneFallenNPCs(cmd.ActorID)
 		if effects.UnsealDemonKing {

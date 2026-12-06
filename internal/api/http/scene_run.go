@@ -3,9 +3,7 @@ package http
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/boss"
@@ -40,14 +38,15 @@ type RunSceneData struct {
 
 	challengeStageName string
 	sealingRoomName    string
+	// log is the viewer's room log, which the activity scene shows as place_log.
+	log []PlaceLogEntry
 }
 
-// MatchView is a PvP or GvG match header, tally and latest notice.
+// MatchView is a PvP or GvG match header and tally.
 type MatchView struct {
 	RoomName   string         `json:"room_name"`
 	TargetWins int            `json:"target_wins"`
 	Wins       map[string]int `json:"wins"`
-	Notice     string         `json:"notice,omitempty"`
 }
 
 func newMatchView(name string, targetWins int, wins map[string]int) *MatchView {
@@ -55,54 +54,6 @@ func newMatchView(name string, targetWins int, wins map[string]int) *MatchView {
 		wins = map[string]int{}
 	}
 	return &MatchView{RoomName: name, TargetWins: targetWins, Wins: wins}
-}
-
-func drawNotice(round int) string {
-	return fmt.Sprintf("第 %d ラウンドの勝負の結果は 「引き分け！」", round)
-}
-
-// tallyNotice lists each color's wins under its label, sorted for a stable text.
-func tallyNotice(wins map[string]int, label func(color string) string) string {
-	tally := make([]string, 0, len(wins))
-	for color, n := range wins {
-		tally = append(tally, fmt.Sprintf("%s %d勝 / ", label(color), n))
-	}
-	slices.Sort(tally)
-	return strings.Join(tally, "")
-}
-
-// gvgMatchView carries vs_guild.cgi's kaishi and give_bet notices (:83–85,122–125,191).
-func gvgMatchView(match gvg.MatchObservation) *MatchView {
-	view := newMatchView(match.Name, match.TargetWins, match.Wins)
-	if result := match.LastResult; result != nil {
-		switch {
-		case result.Draw:
-			view.Notice = drawNotice(result.Round)
-		case len(result.Champions) != 0:
-			view.Notice = fmt.Sprintf("優勝は%sが所属する *+.%sギルド.+* です！", strings.Join(result.Champions, ","), match.Guilds[result.Winner].Name)
-		default:
-			view.Notice = tallyNotice(view.Wins, func(color string) string { return match.Guilds[color].Name })
-		}
-	}
-	return view
-}
-
-func pvpMatchView(match pvp.MatchObservation) *MatchView {
-	view := newMatchView(match.Name, match.TargetWins, match.Wins)
-	if result := match.LastResult; result != nil {
-		switch {
-		case result.Draw:
-			view.Notice = drawNotice(result.Round)
-		case result.Payout != nil:
-			view.Notice = "優勝パーティーがいないようです…"
-			if len(result.Payout.Names) != 0 {
-				view.Notice = fmt.Sprintf("優勝パーティーの%sに %d Gが送られました！", strings.Join(result.Payout.Names, ","), result.Payout.Share)
-			}
-		default:
-			view.Notice = tallyNotice(view.Wins, pvp.TeamColorName)
-		}
-	}
-	return view
 }
 
 type RunActorView struct {
@@ -151,12 +102,12 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 	data := &RunSceneData{RunID: obs.RunID, Version: obs.Version, Round: obs.Round, LeaderID: obs.LeaderID, Speed: obs.Speed,
 		ReadyAt: obs.ReadyAt.UTC(), IdleAt: obs.IdleAt.UTC(), ServerTime: obs.Now.UTC(),
 		Actors: []RunActorView{}, Boxes: []RunBoxView{}, Operations: []RunOperationView{},
-		Recipient: runRecipient(obs.Recipient)}
+		Recipient: runRecipient(obs.Recipient), log: runLogEntries(obs.Log)}
 	switch room := obs.Room.(type) {
 	case pvp.MatchObservation:
-		data.PvP = pvpMatchView(room)
+		data.PvP = newMatchView(room.Name, room.TargetWins, room.Wins)
 	case gvg.MatchObservation:
-		data.GvG = gvgMatchView(room)
+		data.GvG = newMatchView(room.Name, room.TargetWins, room.Wins)
 	case challenge.StageObservation:
 		data.challengeStageName = room.StageName
 	case boss.RoomObservation:

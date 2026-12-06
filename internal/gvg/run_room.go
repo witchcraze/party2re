@@ -87,22 +87,28 @@ func (s *RunService) kaishi(ctx context.Context, r *Run, actor string) (runhost.
 		return runhost.Effects{}, RoundLimitError{Round: r.Round}
 	}
 	var effects runhost.Effects
+	result := &runhost.RoundResult{Round: r.Round}
 	alive := r.LivingTeams()
 	switch len(alive) {
 	case 0:
-		r.LastResult = &MatchRoundResult{Round: r.Round, Draw: true}
+		result.Draw = true
 	case 1:
 		color := alive[0]
 		r.Wins[color]++
 		if r.Wins[color] >= r.TargetWins {
 			return s.giveBet(r, color), nil
 		}
-		r.LastResult = &MatchRoundResult{Round: r.Round, Winner: color}
+		result.Tally = runhost.Tally(r.Wins, func(color string) string { return r.Guilds[color].Name })
 		effects = s.award(map[string]int{r.Guilds[color].ID: RoundWinGP}, "")
 	default:
 		return runhost.Effects{}, ErrNotDecided
 	}
-	return effects, s.StartTeamRound(ctx, &r.State, actor)
+	if err := s.StartTeamRound(ctx, &r.State, actor); err != nil {
+		return runhost.Effects{}, err
+	}
+	result.Started = r.Round
+	effects.Round = result
+	return effects, nil
 }
 
 // giveBet adds the whole pool, which can be negative, to the winning guild,
@@ -119,9 +125,10 @@ func (s *RunService) giveBet(r *Run, color string) runhost.Effects {
 			names = append(names, a.Name)
 		}
 	}
-	r.LastResult = &MatchRoundResult{Round: r.Round, Winner: color, Champions: names}
 	r.Pool, r.Paid = 0, true
-	return s.award(points, winner)
+	effects := s.award(points, winner)
+	effects.Round = &runhost.RoundResult{Round: r.Round, Champions: &runhost.Champions{Names: names, Guild: r.Guilds[color].Name}}
+	return effects
 }
 
 func (s *RunService) award(points map[string]int, medal string) runhost.Effects {

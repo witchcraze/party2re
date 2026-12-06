@@ -17,10 +17,14 @@ type parsedOperation struct {
 	Kind   OperationKind
 	First  parsedAction
 	Second *parsedAction
+	// FollowUp and FollowUpTarget are the submitted continuation as the log
+	// shows it: a typed follow-up's label, or the `＠name` of legacy `>` text,
+	// and its target.
+	FollowUp, FollowUpTarget string
 }
 
 type parsedAction struct {
-	Action, TargetID, Input string
+	Action, Name, TargetID, Input string
 	corebattle.PlayerAction
 	Arguments  []string
 	Invocation corebattle.CallbackInvocation
@@ -74,6 +78,14 @@ func (ops *operations) parse(cmd Command) (parsedOperation, error) {
 		return parsedOperation{}, err
 	}
 	result := parsedOperation{Kind: c.Kind, First: first}
+	// `＠name` text in the `>` slot is a continuation whose target is `$3`;
+	// the double pattern's `$3` is the second command instead (_battle.cgi:563).
+	if name, ok := strings.CutPrefix(matches[2], "＠"); ok {
+		result.FollowUp = name
+		if len(matches) == 4 {
+			result.FollowUpTarget = ops.continuationTarget(matches[3])
+		}
+	}
 	if c.Kind == OperationBattle && len(matches) == 5 {
 		secondKey := skill.OperationNameKey(matches[3])
 		second, listed := ops.byKey[secondKey]
@@ -87,7 +99,7 @@ func (ops *operations) parse(cmd Command) (parsedOperation, error) {
 			}
 			// The extended counter still sees a whitelisted name without an
 			// eligible second callback (_battle.cgi:1084–1089).
-			result.Second = &parsedAction{PlayerAction: corebattle.PlayerAction{Whitelisted: true}}
+			result.Second = &parsedAction{Name: matches[3], PlayerAction: corebattle.PlayerAction{Whitelisted: true}}
 		}
 	}
 	return result, nil
@@ -101,14 +113,17 @@ func (ops *operations) parseTyped(cmd Command) (parsedOperation, error) {
 	if !ok {
 		return parsedOperation{}, ErrUnavailable
 	}
+	var followUp string
 	if cmd.FollowUpAction != "" {
-		if err := ops.followUp(c, cmd); err != nil {
+		var err error
+		if followUp, err = ops.followUp(c, cmd); err != nil {
 			return parsedOperation{}, err
 		}
 	} else if cmd.FollowUpTargetID != "" {
 		return parsedOperation{}, ErrConflict
 	}
 	result, err := ops.parseFirst(c, cmd.TargetID, cmd.Input)
+	result.FollowUp, result.FollowUpTarget = followUp, cmd.FollowUpTargetID
 	if err != nil || cmd.SecondAction == "" {
 		if err == nil && cmd.SecondTargetID != "" {
 			err = ErrConflict
@@ -126,23 +141,23 @@ func (ops *operations) parseTyped(cmd Command) (parsedOperation, error) {
 // (_skill.cgi:2208–2222). With an additional submission the legacy double
 // pattern hands the continuation the second command's name as `$3`, text that
 // names no participant; the second action's ID stands in for it.
-func (ops *operations) followUp(c candidate, cmd Command) error {
+func (ops *operations) followUp(c candidate, cmd Command) (string, error) {
 	f := ops.ctx.Fields
 	if c.Action != "job-22-entry-5" || f == nil {
-		return ErrUnavailable
+		return "", ErrUnavailable
 	}
 	follow, ok := ops.typed(cmd.FollowUpAction)
 	if !ok {
-		return ErrUnavailable
+		return "", ErrUnavailable
 	}
 	target := cmd.FollowUpTargetID
 	if cmd.SecondAction != "" {
 		if target != "" {
-			return ErrConflict
+			return "", ErrConflict
 		}
 		target = cmd.SecondAction
 	} else if target != "" && ops.participantID(target, false) == "" {
-		return ErrConflict
+		return "", ErrConflict
 	}
 	key, names := follow.key, f.NameKey
 	f.SubmittedCommand, f.SubmittedTarget = "＠"+key, target
@@ -153,7 +168,7 @@ func (ops *operations) followUp(c candidate, cmd Command) error {
 		}
 		return names(name)
 	}
-	return nil
+	return follow.Name, nil
 }
 
 // typed finds the first candidate listed under action, or else the custom
@@ -388,7 +403,7 @@ func (o *operations) parseEntry(c candidate, target, input string, legacy bool) 
 		}
 	}
 	return parsedAction{
-		Action: c.Action, TargetID: target, Input: input, Arguments: args, Invocation: c.binding.Invocation, Custom: c.custom,
+		Action: c.Action, Name: c.Name, TargetID: target, Input: input, Arguments: args, Invocation: c.binding.Invocation, Custom: c.custom,
 		PlayerAction: corebattle.PlayerAction{
 			EntryID: entry, Cost: c.MPCost, FallenSelf: entry == "job-66-revive",
 			Whitelisted: !c.custom && skill.IsSecondOperationKey(c.key),

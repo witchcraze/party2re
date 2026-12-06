@@ -37,8 +37,7 @@ type Run struct {
 	// Wins counts round wins per guild color.
 	Wins map[string]int `json:"wins"`
 	// Guilds is guild.cgi: each color's guild, the last joiner's winning.
-	Guilds     map[string]MatchGuild `json:"guilds"`
-	LastResult *MatchRoundResult     `json:"last_result,omitempty"`
+	Guilds map[string]MatchGuild `json:"guilds"`
 }
 
 type MatchGuild struct {
@@ -46,22 +45,11 @@ type MatchGuild struct {
 	Name string `json:"name"`
 }
 
-// MatchRoundResult is the room's last judged round. Winner is the surviving
-// color; Champions name its room members when the round decided the match.
-type MatchRoundResult struct {
-	Round     int      `json:"round"`
-	Draw      bool     `json:"draw,omitempty"`
-	Winner    string   `json:"winner,omitempty"`
-	Champions []string `json:"champions,omitempty"`
-}
-
 // MatchObservation contains the public match facts.
 type MatchObservation struct {
 	Name       string
 	TargetWins int
 	Wins       map[string]int
-	Guilds     map[string]MatchGuild
-	LastResult *MatchRoundResult
 }
 
 func (r *Run) Host() *runhost.State { return &r.State }
@@ -121,7 +109,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: matchLobby{s: s}, Penalty: cfg.Penalty,
 		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
 		ObserveRoom: func(r *Run, _ string) any {
-			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, Guilds: r.Guilds, LastResult: r.LastResult}
+			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins}
 		},
 		Blessings: cfg.Blessings, JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
 		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment,

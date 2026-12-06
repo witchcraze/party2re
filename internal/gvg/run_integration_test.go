@@ -378,8 +378,9 @@ func TestRunMatchHandsTheLobbyOffAndSettlesGuildsOnce(t *testing.T) {
 	if st := f.standing(t, 0); st.BronzeMedals != 1 {
 		t.Fatalf("winning medal: %+v", st)
 	}
-	if r := f.run(t, runID); !r.Paid || r.Pool != 0 || r.Round != 2 || r.LastResult == nil || r.LastResult.Winner != f.colors[0] {
-		t.Fatal("payout", r.Paid, r.Pool, r.Round, r.LastResult)
+	final := f.run(t, runID)
+	if round := final.Log[len(final.Log)-1].Round; !final.Paid || final.Pool != 0 || final.Round != 2 || round == nil || round.Champions == nil || round.Champions.Guild != final.Guilds[f.colors[0]].Name || round.Started != 0 {
+		t.Fatal("payout", final.Paid, final.Pool, final.Round, final.Log)
 	}
 	f.clock.add(3 * time.Second)
 	if _, err := f.command(t, runID, 0, "start", ""); !errors.Is(err, gvg.ErrMatchFinished) {
@@ -766,8 +767,8 @@ func TestRunKaishiTallyAndRoundLimit(t *testing.T) {
 	a, b := f.actors[0].ID, f.actors[1].ID
 	f.stage(t, runID, func(r *gvg.Run) { r.Actor(a).HP, r.Actor(b).HP = 0, 0 })
 	f.send(t, runID, 0, "start", "")
-	if r := f.run(t, runID); r.Round != 2 || len(r.Wins) != 0 || r.Actor(a).HP != r.Actor(a).MaxHP || !r.LastResult.Draw {
-		t.Fatal("draw", r.Round, r.Wins)
+	if r := f.run(t, runID); r.Round != 2 || len(r.Wins) != 0 || r.Actor(a).HP != r.Actor(a).MaxHP || r.Log[len(r.Log)-1].Round == nil || !r.Log[len(r.Log)-1].Round.Draw {
+		t.Fatal("draw", r.Round, r.Wins, r.Log)
 	}
 	if got := f.points(t); got[0] != 0 || got[1] != 0 {
 		t.Fatal("draw GP", got)
