@@ -387,6 +387,12 @@ func TestRunGatewayRoomLog(t *testing.T) {
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "どうぐ", Input: &runhost.LoggedName{Name: "ほのお"}}}), "Hero", "＠どうぐ>ほのお"},
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "やみ"}, FollowUp: &runhost.LoggedStep{Name: "こうげき", Target: foe}, Second: &runhost.LoggedStep{Name: "ぼうぎょ", Target: &runhost.LoggedName{Name: "Hero"}, Input: &runhost.LoggedName{Name: "7"}}}), "Hero", "＠やみ>＠こうげき @スライムA ＠ぼうぎょ>Hero 7"},
 		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}}), "@スライムA", ""},
+		{func() runhost.LogRow {
+			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: foe}})
+			row.Narration = []runhost.LoggedNarration{{Kind: corebattle.NarrateCritical}, {Kind: corebattle.NarrateDamage, Target: foe, Amount: 30}, {Kind: corebattle.NarrateDefeated, Target: foe}}
+			return row
+		}(), "Hero", "＠こうげき>@スライムA 会心の一撃！！@スライムAに 30 のダメージ！@スライムAをたおした！"},
+		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}, Operation: &runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき"}}, Narration: []runhost.LoggedNarration{{Kind: corebattle.NarrateMiss, Target: &runhost.LoggedName{Name: "Hero"}}}}), "@スライムA", "＠こうげき ミス！Heroはかわした！"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "しかし、宝箱の中身はからっぽだった…"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory"}}), "＠", "宝箱の中身は… やくそう でした！やくそうを手に入れました！"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱の中身は… こんぼう でした！こんぼうは預かり所に送られました"},

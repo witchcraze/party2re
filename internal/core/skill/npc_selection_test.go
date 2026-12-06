@@ -259,23 +259,26 @@ func TestNPCUnsupportedProducerCannotBypassSelection(t *testing.T) {
 }
 
 func TestNPCCustomNameOverridesPriorBindingsWithoutLosingWeight(t *testing.T) {
-	s, _, f, d := npcSelectionFixture()
-	d.RegisterDefenseGems()
-	s.Actors[0].Jobs.SP = 8
-	s.Actors[0].CMP = 100
-	s.Actors[0].NPCLoadout = &corebattle.NPCLoadout{CustomName: "normal-attack", Gems: [3]string{"gem_guard_1"}, GemCosts: [3]int{20}, CustomCost: 20}
-	choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
-	if err != nil || len(choices) != 3 {
-		t.Fatal(choices, err)
-	}
-	for _, choice := range choices {
-		if !choice.Custom {
-			t.Fatal("last custom binding lost", choices)
+	// The source name matches by source key; the entry name by display.
+	for _, name := range []string{"こうげき", "normal-attack"} {
+		s, _, f, d := npcSelectionFixture()
+		d.RegisterDefenseGems()
+		s.Actors[0].Jobs.SP = 8
+		s.Actors[0].CMP = 100
+		s.Actors[0].NPCLoadout = &corebattle.NPCLoadout{CustomName: name, Gems: [3]string{"gem_guard_1"}, GemCosts: [3]int{20}, CustomCost: 20}
+		choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+		if err != nil || len(choices) != 3 {
+			t.Fatal(name, choices, err)
 		}
-	}
-	result, err := applyNPCAction(d, &s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
-	if err != nil || !result.Custom || s.Actors[0].CMP != 80 || s.Actors[0].Temporary != corebattle.TemporaryDefense || f.Damage.DamageCalls != 0 {
-		t.Fatal(result, s.Actors[0], err)
+		for _, choice := range choices {
+			if !choice.Custom {
+				t.Fatal(name, "last custom binding lost", choices)
+			}
+		}
+		result, err := applyNPCAction(d, &s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+		if err != nil || !result.Custom || s.Actors[0].CMP != 80 || s.Actors[0].Temporary != corebattle.TemporaryDefense || f.Damage.DamageCalls != 0 {
+			t.Fatal(name, result, s.Actors[0], err)
+		}
 	}
 }
 

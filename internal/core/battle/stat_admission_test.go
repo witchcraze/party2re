@@ -421,7 +421,7 @@ func TestStatUpAdmissionZeroPathsPreserveModifierOrder(t *testing.T) {
 					if len(r.IncidentalHealing) != 1 || r.IncidentalHealing[0].Delta != 22 || s.actor("ally").HP != 122 || *s.actor("ally").currentStat(stat) != 150 {
 						t.Fatal(r, s)
 					}
-				} else if !reflect.DeepEqual(s, before) {
+				} else if s.narration = nil; !reflect.DeepEqual(s, before) { // reactions narrate without changing state
 					t.Fatal(r, s)
 				}
 				rng.done()

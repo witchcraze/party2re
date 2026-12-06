@@ -41,6 +41,7 @@ func TestBindingLabel(t *testing.T) {
 		{corebattle.CallbackBinding{CallbackEntry: corebattle.CallbackEntry{ID: "job-84-entry-2"}}, true, "ブレイズストライク"},
 		{corebattle.CallbackBinding{Invocation: corebattle.CallbackInvocation{GeneratedChildID: "job-6-entry-3"}}, false, "カラクリウェポン_閃熱"},
 		{corebattle.CallbackBinding{CallbackEntry: corebattle.CallbackEntry{ID: "missing"}}, false, ""},
+		{corebattle.CallbackBinding{CallbackEntry: corebattle.CallbackEntry{ID: "npc-custom", Name: "はちのじのまい"}}, false, "はちのじのまい"},
 	} {
 		if got := BindingLabel(tc.binding, tc.burn); got != tc.want {
 			t.Errorf("BindingLabel(%+v, %t) = %q, want %q", tc.binding, tc.burn, got, tc.want)

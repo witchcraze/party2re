@@ -53,7 +53,7 @@ func TestRecoilDarkReloadWithoutReplay(t *testing.T) {
 		}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 			executeRecoilDark(t, run.s, run.c, run.d, []string{loaded.EntryID}, loaded.Arguments, 0, 0)
 		}
-		if !reflect.DeepEqual(s, loaded.State) || s.Actors[0].HP != want || c.DamageCalls != 1 || resumed.DamageCalls != 1 || c.HealCalls != 1 || resumed.HealCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || resumed.Command != "frozen-command" || *resumed.RequesterLevel != 99 {
+		if !samePersisted(s, loaded.State) || s.Actors[0].HP != want || c.DamageCalls != 1 || resumed.DamageCalls != 1 || c.HealCalls != 1 || resumed.HealCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || resumed.Command != "frozen-command" || *resumed.RequesterLevel != 99 {
 			t.Fatal(revived, s, loaded.State, c, resumed)
 		}
 	}

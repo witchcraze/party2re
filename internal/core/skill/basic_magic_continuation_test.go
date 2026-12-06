@@ -44,7 +44,7 @@ func TestBasicMagicReloadFrozenInputWithoutReplay(t *testing.T) {
 	executeBasicMagic(t, &s, c, d, loaded.Entry, loaded.Arguments, 0)
 	executeBasicMagic(t, &loaded.State, resumed, rebuilt, loaded.Entry, loaded.Arguments, 0)
 	// Damage1 reduces the later base90 heal to45, then the .9 roll truncates40.
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[0].HP != 540 || s.Actors[0].Status != "" || s.Actors[1].HP != 837 || resumed.DamageCalls != 1 || resumed.HealCalls != 1 || resumed.Command != "frozen-basic-magic" || !resumed.Custom || *resumed.RequesterLevel != 99 || resumed.Cursor != c.Cursor || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || loaded.Arguments[0] != "self" {
+	if !samePersisted(s, loaded.State) || s.Actors[0].HP != 540 || s.Actors[0].Status != "" || s.Actors[1].HP != 837 || resumed.DamageCalls != 1 || resumed.HealCalls != 1 || resumed.Command != "frozen-basic-magic" || !resumed.Custom || *resumed.RequesterLevel != 99 || resumed.Cursor != c.Cursor || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || loaded.Arguments[0] != "self" {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

@@ -172,12 +172,18 @@ func TestToolRecoverySeparatePath(t *testing.T) {
 	if err != nil || !r.Returned || r.TargetID != "fallen" || r.Amount != 0 || s.actor("fallen").HP != 0 {
 		t.Fatal(r, err, s)
 	}
+	if facts := s.TakeNarration(); len(facts) != 1 || facts[0].Kind != NarrateCover || facts[0].Actor != "fallen" || facts[0].Target != "ally" {
+		t.Fatal("tool recovery must record the cover reaction", facts)
+	}
 	// Phantom can redirect to fallen AFTER the tool's sole living precheck.
 	s, c = recoveryFixture()
 	s.actor("ally").Temporary = TemporaryPhantom
 	r, err = s.ApplyToolHealing(c.TargetContext, "ally", 100, true, &targetRNG{t: t, draws: []float64{.4, .8, 0}})
 	if err != nil || r.TargetID != "fallen" || s.actor("fallen").HP != 90 {
 		t.Fatal(r, err, s)
+	}
+	if facts := s.TakeNarration(); len(facts) == 0 || facts[0].Kind != NarratePhantom {
+		t.Fatal("tool recovery must record the phantom reaction", facts)
 	}
 	for _, tmp := range []TemporaryEffect{TemporaryReflectMagic, TemporaryCover, TemporaryReduceAttack} {
 		s, c = recoveryFixture()

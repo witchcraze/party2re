@@ -44,7 +44,7 @@ func TestHybridBreathReloadContinuesWithoutReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeHybridBreath(t, run.s, run.c, run.d, loaded.EntryID, loaded.Arguments, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 706 || s.Actors[0].HP != 496 || s.Actors[0].MP != 1 || c.DamageCalls != 2 || resumed.DamageCalls != 2 || resumed.AreaDamageCalls != 1 || resumed.End.ImmediateRiskCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || resumed.Command != "frozen-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
+	if !samePersisted(s, loaded.State) || s.Actors[1].HP != 706 || s.Actors[0].HP != 496 || s.Actors[0].MP != 1 || c.DamageCalls != 2 || resumed.DamageCalls != 2 || resumed.AreaDamageCalls != 1 || resumed.End.ImmediateRiskCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || resumed.Command != "frozen-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

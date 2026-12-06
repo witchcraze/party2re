@@ -25,6 +25,13 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 		if op := r.Operation; op != nil {
 			text.WriteString(runOperationText(*op))
 		}
+		if len(r.Narration) > 0 {
+			// action and npc_turn write the line, a space, then the narration.
+			if text.Len() > 0 {
+				text.WriteString(" ")
+			}
+			text.WriteString(runNarrationText(r.Narration))
+		}
 		if t := r.Treasure; t != nil {
 			text.WriteString(runTreasureText(*t))
 		}

@@ -238,6 +238,7 @@ func (s *LifetimeState) activateConfusion(c TargetContext, chance float64, rng r
 	a := s.actor(c.ActorID)
 	if c.Item195Activated && a.Status == "" && rng.Float64() < chance {
 		a.Status = StatusConfusion
+		s.narrate(Narration{Kind: NarrateConfusionOnset, Actor: a.ID})
 	}
 }
 
@@ -466,6 +467,7 @@ func (s *LifetimeState) ResolveEnemyTarget(c TargetContext, e TargetEffect, rng 
 		r.Resolved = true
 	}
 	if s.Fields.Current() == "phantom" && r.TargetID == c.PhantomTargetID && len(c.PhantomEnemyIDs) > 0 {
+		s.narrate(Narration{Kind: NarratePhantomSway, Target: r.TargetID})
 		r.TargetID = randomRoster(c.PhantomEnemyIDs, rng)
 	}
 	return r, nil
@@ -476,6 +478,7 @@ func (s *LifetimeState) applyTargetTemporary(c TargetContext, r TargetResolution
 	if err != nil {
 		return r, err
 	}
+	s.narrate(tmp.Narration...)
 	if tmp.TargetID != nil {
 		r.TargetID = *tmp.TargetID
 	}

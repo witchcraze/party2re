@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -68,14 +69,32 @@ func combatRoom(t *testing.T, f *normalFixture, c corecharacter.Character, edit 
 
 // assertRunLog checks a room log holding one operation: the actor row, then
 // the responder's NPC row when responder is set (system.cgi:660–677).
-func assertRunLog(t *testing.T, got []runhost.LogRow, actor corecharacter.Character, at time.Time, op runhost.LoggedOperation, responder string) {
+// assertRunLog checks the rows and the actor row's narration kinds; the
+// responder's row must carry its operation line, while its drawn narration is
+// covered by the battle and rendering tests.
+func assertRunLog(t *testing.T, got []runhost.LogRow, actor corecharacter.Character, at time.Time, op runhost.LoggedOperation, responder string, narrated ...corebattle.NarrationKind) {
 	t.Helper()
 	want := []runhost.LogRow{{Entry: placelog.Entry{OccurredAt: at, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: &op}}
 	if responder != "" {
 		want = append(want, runhost.LogRow{Entry: placelog.Entry{OccurredAt: at, SpeakerKind: placelog.SpeakerNPC, Name: responder}})
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("log = %+v, want %+v", got, want)
+	rows := slices.Clone(got)
+	var kinds []corebattle.NarrationKind
+	for i := range rows {
+		if i == 0 {
+			for _, n := range rows[i].Narration {
+				kinds = append(kinds, n.Kind)
+			}
+		} else if rows[i].SpeakerKind == placelog.SpeakerNPC {
+			if rows[i].Operation == nil {
+				t.Fatalf("responder row has no operation line: %+v", rows[i])
+			}
+			rows[i].Operation = nil
+		}
+		rows[i].Narration = nil
+	}
+	if !reflect.DeepEqual(rows, want) || !slices.Equal(kinds, narrated) {
+		t.Fatalf("log = %+v (narration %v), want %+v (narration %v)", got, kinds, want, narrated)
 	}
 }
 
@@ -106,7 +125,7 @@ func TestRunCombatResumesOneOperationAndReplays(t *testing.T) {
 	}
 	// The actor row names the felled target as written; the responder's row follows.
 	strikeRow := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: &runhost.LoggedName{Name: "foe-a", NPC: true}}}
-	assertRunLog(t, r.Log, before, now, strikeRow, "foe-b")
+	assertRunLog(t, r.Log, before, now, strikeRow, "foe-b", corebattle.NarrateDamage, corebattle.NarrateDefeated)
 	after, err := f.chars.FindByID(t.Context(), cmd.ActorID)
 	if err != nil || after.Money != before.Money+5 || after.Experience != before.Experience+3 {
 		t.Fatalf("earnings not settled with the receipt: %+v %v", after, err)
@@ -479,5 +498,22 @@ func TestRunCombatCosmicFieldFirstUseSuppressesResponse(t *testing.T) {
 	}
 	if r := readStockRoom(t, f, cmd.RunID); !r.LastActions["foe"].Equal(f.clock.Now()) {
 		t.Fatal("a later cosmic field still suppressed the NPC response")
+	}
+}
+
+// An NPC custom command writes its own name as the response line
+// (_npc_action.cgi:214–216,313–314).
+func TestRunCombatNPCCustomCommandNamesItsResponseLine(t *testing.T) {
+	f := combatFixture(t, 1)
+	foe := runEnemy("foe-a", 900)
+	foe.CMP = 100
+	foe.NPCLoadout = &corebattle.NPCLoadout{Source: "test", CustomName: "はちのじのまい", Gems: [3]string{"gem_buff_atk_1"}, GemCosts: [3]int{16}, CustomCost: 16}
+	cmd := combatRoom(t, f, f.actors[0], nil, foe)
+	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "defend", "defend", "", "")); err != nil {
+		t.Fatal(err)
+	}
+	r := readStockRoom(t, f, cmd.RunID)
+	if len(r.Log) != 2 || r.Log[1].Operation == nil || r.Log[1].Operation.First.Name != "はちのじのまい" {
+		t.Fatalf("log = %+v", r.Log)
 	}
 }

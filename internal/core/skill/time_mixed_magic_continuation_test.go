@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -37,7 +36,7 @@ func TestTimeMixedMagicReloadFrozenCommandWithoutReplay(t *testing.T) {
 			t.Fatal(rebuilt)
 		}
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 671 || loaded.Arguments[0] != "missing" {
+	if !samePersisted(s, loaded.State) || s.Actors[1].HP != 671 || loaded.Arguments[0] != "missing" {
 		t.Fatal(s, loaded)
 	}
 }

@@ -48,7 +48,7 @@ func TestDuelCrownReloadContinuesWithoutReplay(t *testing.T) {
 		}
 		executeDuel(t, run.state, run.context, run.definitions, loaded.EntryID, loaded.Arguments, draws...)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 614 || resumed.DamageCalls != 10 || c.DamageCalls != 10 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) {
+	if !samePersisted(s, loaded.State) || s.Actors[1].HP != 614 || resumed.DamageCalls != 10 || c.DamageCalls != 10 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

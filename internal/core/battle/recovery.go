@@ -185,6 +185,7 @@ func (s *LifetimeState) applyToolRecovery(c TargetContext, targetID string, powe
 		if err != nil {
 			return r, err
 		}
+		s.narrate(tmp.Narration...)
 		if tmp.TargetID != nil {
 			targetID = *tmp.TargetID
 		}

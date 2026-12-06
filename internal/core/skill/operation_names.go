@@ -62,8 +62,12 @@ func EntrySourceKey(id string, burnStrike bool) string {
 }
 
 // BindingLabel returns the display label for a constructed callback binding,
-// or "" when the entry is not catalogued.
+// or "" when the entry is not catalogued. An NPC custom command shows its own
+// name (_npc_action.cgi:215,314).
 func BindingLabel(binding corebattle.CallbackBinding, burnStrike bool) string {
+	if binding.ID == npcCustomID {
+		return binding.Name
+	}
 	if child := binding.Invocation.GeneratedChildID; child != "" {
 		if label := operationNames.Labels[catalogID(child, burnStrike)]; label != "" {
 			return generatedPrefix + label

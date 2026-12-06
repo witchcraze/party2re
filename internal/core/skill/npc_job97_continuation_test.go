@@ -57,7 +57,7 @@ func TestNPC97ResetFrozenReloadAndCompletedCallbackFacts(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeNPC97(t, run.s, run.c, run.d, 2, loaded.Arguments, 0, 0, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[0].Tension != 3 || s.Actors[1].Tension != 5 || s.Actors[2].Tension != 1.7 || s.Actors[0].Attack != 80 || s.Actors[0].Defense != 80 || s.Actors[0].Agility != 71 || s.Actors[0].Temporary != "" || s.Actors[2].HP != 0 || s.Actors[2].Temporary != "" || resumed.Command != c.Command || !resumed.Custom || resumed.Cursor != (corebattle.TargetCursor{ActorID: "enemy", Source: "item159"}) || resumed.Cursor != c.Cursor || resumed.EquipmentReset.Cursor != c.EquipmentReset.Cursor {
+	if !samePersisted(s, loaded.State) || s.Actors[0].Tension != 3 || s.Actors[1].Tension != 5 || s.Actors[2].Tension != 1.7 || s.Actors[0].Attack != 80 || s.Actors[0].Defense != 80 || s.Actors[0].Agility != 71 || s.Actors[0].Temporary != "" || s.Actors[2].HP != 0 || s.Actors[2].Temporary != "" || resumed.Command != c.Command || !resumed.Custom || resumed.Cursor != (corebattle.TargetCursor{ActorID: "enemy", Source: "item159"}) || resumed.Cursor != c.Cursor || resumed.EquipmentReset.Cursor != c.EquipmentReset.Cursor {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 	// Both paths consume the same frozen arguments and RNG after rehydration.
@@ -68,13 +68,14 @@ func TestNPC97ResetFrozenReloadAndCompletedCallbackFacts(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeNPC97(t, run.s, run.c, run.d, 5, []string{"enemy", "tail"}, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || resumed.End != c.End || resumed.DamageCalls != c.DamageCalls || !reflect.DeepEqual([]string(resumed.Arguments), []string{"tail"}) {
+	if !samePersisted(s, loaded.State) || resumed.End != c.End || resumed.DamageCalls != c.DamageCalls || !reflect.DeepEqual([]string(resumed.Arguments), []string{"tail"}) {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 	// A completed callback's persisted facts are loaded as facts; durable
 	// receipts deciding not to execute it again belong to the consumer.
 	loaded.State, loaded.Cursor = s, resumed.Cursor
 	loaded.End, loaded.DamageCalls = resumed.End, resumed.DamageCalls
+	loaded.State.TakeNarration() // a checkpoint persists no narration
 	after, err := json.Marshal(loaded)
 	if err != nil {
 		t.Fatal(err)

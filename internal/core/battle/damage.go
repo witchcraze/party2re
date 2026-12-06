@@ -160,8 +160,10 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 	if t.HP <= 0 {
 		t = a
 		r.TargetID = a.ID
+		s.narrate(Narration{Kind: NarrateSelfAttack, Actor: a.ID})
 	}
 	if t.ConsumeOneHitDefense() {
+		s.narrate(Narration{Kind: NarrateGuard, Target: t.ID})
 		r.TargetID = ""
 		r.Returned = true
 		return r, nil
@@ -169,6 +171,7 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 	if target.Category == CategoryPhysical && !c.GuaranteedHit {
 		miss := float64(a.Hit) < rng.Float64()*100 || s.exceedAg(c, t, a, rng)
 		if miss && t.Status != StatusKinju && t.Status != StatusSabaku && !hasItem(a.ItemDefinitionIDs, "weapon-63") {
+			s.narrate(Narration{Kind: NarrateMiss, Target: t.ID})
 			a.Tension = 1
 			r.TargetID = ""
 			r.Returned = true
@@ -188,6 +191,7 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 		}
 		a, t = s.actor(c.ActorID), s.actor(r.TargetID)
 		t.Status, t.Tension = status, tension
+		s.narrate(Narration{Kind: NarrateDispel, Target: t.ID})
 	}
 	if (hasItem(a.ItemDefinitionIDs, "item-190") && target.Category == CategoryDance && rng.Float64() < 1.0/6) ||
 		(a.Extended == ExtendedFlame && target.Category == CategoryPhysical && v <= float64(a.Attack)) {
@@ -214,23 +218,30 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 	r.Amount = rollDamage(v, minus, direct, t.BaseStats.Defense, rng)
 	before := t.HP
 	t.HP -= r.Amount
+	s.narrate(Narration{Kind: NarrateDamage, Target: t.ID, Amount: r.Amount})
 	if !retain {
 		a.Tension = 1
 	}
 	if hasItem(t.ItemDefinitionIDs, "item-185") {
+		s.narrateItemGlow(c.Item185Activated, "item-185")
 		c.Item185Activated = true
 	}
 	if hasItem(t.ItemDefinitionIDs, "item-195") {
+		s.narrateItemGlow(c.Item195Activated, "item-195")
 		c.Item195Activated = true
 	}
 	if t.HP <= 0 {
 		t.HP = 0
+		s.narrate(Narration{Kind: NarrateDefeated, Target: t.ID})
 		if err := s.applyDamageDefeat(c, t.ID, rng); err != nil {
 			return r, err
 		}
 	} else if hasItem(t.ItemDefinitionIDs, "item-162") && target.Category == CategoryPhysical {
-		t.Defense = min(int(float64(t.BaseStats.Defense)*2.5), t.Defense+int(float64(t.BaseStats.Defense)*.2))
+		raised := int(float64(t.BaseStats.Defense) * .2)
+		t.Defense = min(int(float64(t.BaseStats.Defense)*2.5), t.Defense+raised)
+		s.narrate(Narration{Kind: NarrateStatUp, Target: t.ID, Stat: StatDefense, Amount: raised})
 	} else if t.Extended == ExtendedInterception && t.ID != a.ID {
+		s.narrate(Narration{Kind: NarrateCounter, Target: t.ID})
 		if _, err := s.ApplyToolDamage(c, a.ID, float64(t.Attack)*.2+5, true, true, rng); err != nil {
 			return r, err
 		}
@@ -258,9 +269,18 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 		}
 		t = s.actor(r.TargetID)
 		t.Tension = tension
+		s.narrate(Narration{Kind: NarrateDispel, Target: t.ID})
 	}
 	r.Returned, r.Applied, r.Delta = true, true, t.HP-before
 	return r, nil
+}
+
+// narrateItemGlow is item185/195's first activation in an operation; the
+// legacy flag is per operation, so only the first hit narrates.
+func (s *LifetimeState) narrateItemGlow(active bool, item string) {
+	if !active {
+		s.narrate(Narration{Kind: NarrateItemGlow, Item: item})
+	}
 }
 
 func rollDamage(power, minus float64, direct bool, baseDefense int, rng random.Generator) int {

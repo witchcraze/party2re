@@ -68,7 +68,7 @@ func TestSongDanceDrainReloadedContinuation(t *testing.T) {
 							t.Fatal(err)
 						}
 					}
-					if !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(c.EffectContext, resumed.EffectContext) || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || c.End != resumed.End || c.Cursor != resumed.Cursor || rngs[0].Float64() != rngs[1].Float64() {
+					if !samePersisted(s, loaded.State) || !reflect.DeepEqual(c.EffectContext, resumed.EffectContext) || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || c.End != resumed.End || c.Cursor != resumed.Cursor || rngs[0].Float64() != rngs[1].Float64() {
 						t.Fatal(s, loaded.State, c, resumed)
 					}
 					if (entry.ID == "job-14-entry-2" || entry.ID == "job-20-entry-2") && (s.Actors[0].MP != 84 || s.Actors[1].HP != 860 || c.DamageCalls != 1) {

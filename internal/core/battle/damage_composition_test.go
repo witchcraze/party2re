@@ -373,7 +373,7 @@ func TestDamageContinuationReloadMatches(t *testing.T) {
 	}
 	whole, wc, wd := run(false)
 	resumed, rc, rd := run(true)
-	if !reflect.DeepEqual(whole, resumed) || wc.DamageCalls != rc.DamageCalls || !reflect.DeepEqual(wc.End, rc.End) || wd != rd {
+	if !sameLifetime(whole, resumed) || wc.DamageCalls != rc.DamageCalls || !reflect.DeepEqual(wc.End, rc.End) || wd != rd {
 		t.Fatal(whole, resumed, wc, rc, wd, rd)
 	}
 }

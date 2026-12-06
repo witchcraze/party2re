@@ -1,7 +1,6 @@
 package battle
 
 import (
-	"reflect"
 	"testing"
 )
 
@@ -151,7 +150,7 @@ func TestNativeStatusDeathReloadedContinuationMatchesUninterrupted(t *testing.T)
 		}
 		if !reload {
 			reference = s
-		} else if !reflect.DeepEqual(reference, s) {
+		} else if !sameLifetime(reference, s) {
 			t.Fatal("reloaded continuation differs", reference, s)
 		}
 	}

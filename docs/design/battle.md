@@ -291,6 +291,7 @@ Values that are not what they look like:
 - Enhanced held-tool use (job78) has a table of 22 IDs, not 23; there, item84 is MP theft, not ordinary item84's random job call. Its dispatch passes only the numeric item ID, so the first `shift` reads the ID instead of the target; item84 then falls back to helper selection (`_skill.cgi:5988–6013,10196–10282`).
 - Job78 scavenging excludes helper-quest items by substring regex after the draw (a match becomes item0 with no redraw); purchase removes exact IDs before the draw (`_skill.cgi:6176–6196,10284–10305`).
 - Library field duration is 11–16 operations; an earlier reconciliation's 7 is wrong (`_skill.cgi:6820–6827`).
+- `_check_enemy`'s phantom pass-through text is unreachable: the enclosing condition already excludes an actor in 朧幻, so quest-room narration has no such fact (`_skill.cgi:9694–9698`).
 - The equipped and tool projectile share source ID 248 with different formulas (level×(2+rand0.5)/AG×.75/50% versus level×(4+rand2)/AG×1.5/70%). Both read the requesting player's level even for an NPC actor, and the poison tail uses the first enemy check's target, not the damage target (`_skill.cgi:322–460,10186–10191`; `_data.cgi:2013`).
 - Coin uses current HP and **base** DF; roulette uses current HP and current DF. Both dice bodies draw three dice but use the first die for hundreds and units (`_skill.cgi:3317–3413`).
 - Job22's recoil base switches to current caster HP unless post-hit caster HP>999 (`_skill.cgi:2074–2187`).

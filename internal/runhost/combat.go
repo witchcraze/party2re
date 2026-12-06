@@ -54,6 +54,8 @@ func (s *Service[R, P]) resolveRoomActionDefeat(ctx context.Context, run *R, req
 		return err
 	}
 	fx.Consumed = addConsumed(fx.Consumed, su.state, consumed)
+	// The fall's text has no row yet (#3463); don't carry it into the run state.
+	su.state.TakeNarration()
 	if err := r.ReconcileCombat(su.state, su.ports.defeat.TargetContext); err != nil {
 		return err
 	}
@@ -192,6 +194,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	}
 	fx.Consumed = addConsumed(fx.Consumed, *state, consumed)
 	fx.Inspections = appendInspections(nil, cmd.ActorID, contexts.Tools.Results)
+	fx.Narration = loggedNarration(state)
 	if err := r.ReconcileCombat(*state, result.Target); err != nil {
 		return fx, err
 	}
@@ -267,6 +270,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 		actor.HeldToolID = new(actor.Gear.AccessoryID)
 	}
 	var tools *corebattle.OrdinaryToolContext
+	burn := false
 	register := func(d *skill.BattleDefinitions, work *corebattle.LifetimeState, f *corebattle.CallbackContext) {
 		p := runPorts{damage: *f.Damage, defeat: f.Defeat, status: &corebattle.StatusContext{EffectContext: f.Damage.EffectContext, Defeat: f.Defeat}, requesterID: requesterID}
 		// Boxes are not projected into a response, so every member is empty.
@@ -276,6 +280,8 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 		}
 		callbacks := p.callbacks(room, work, requester, inspection)
 		tools = callbacks.Tools
+		// Selection keys job-84-entry-2 by this flag; its line must match.
+		burn = callbacks.LateBreathSong != nil && callbacks.LateBreathSong.BurnStrike
 		callbacks.JobEncounters = s.npcEncounters(r, work, f, room.NormalStage)
 		if f.Assets != nil {
 			callbacks.JobAssets = &corebattle.JobAssetContext{DamageContext: p.damage, DefeatContext: p.defeat, Roster: callbacks.Roster}
@@ -291,6 +297,10 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	if err != nil {
 		return nil, err
 	}
+	if label := skill.BindingLabel(res.Choice, burn); label != "" {
+		fx.Response = &LoggedOperation{First: LoggedStep{Name: label}}
+	}
+	fx.ResponseNarration = loggedNarration(&saved)
 	r.Battle = saved
 	if tools != nil {
 		fx.Inspections = appendInspections(fx.Inspections, npc, tools.Results)

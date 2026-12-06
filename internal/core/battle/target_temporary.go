@@ -14,6 +14,8 @@ type TemporaryReplacement struct {
 	Payload          *CallbackPayload
 	MPRecovery       int
 	MPRecoveryTarget string
+	// Narration is the reaction's text facts; the applying caller records it.
+	Narration []Narration
 }
 
 // ResolveTemporary evaluates exactly the selected target's one temporary
@@ -36,6 +38,9 @@ func (s *LifetimeState) ResolveTemporary(c TargetContext, e TargetEffect, rng ra
 		return r, ErrUnsupportedEffect
 	}
 	redirect := func(id string) { r.TargetID = &id }
+	say := func(kind NarrationKind, amount int) {
+		r.Narration = append(r.Narration, Narration{Kind: kind, Target: target.ID, Category: e.Category, Amount: amount})
+	}
 	scale := func(multiplier float64) {
 		if e.Payload.Symbol == "" {
 			payload := CallbackPayload{Number: e.Payload.Number * multiplier}
@@ -47,6 +52,7 @@ func (s *LifetimeState) ResolveTemporary(c TargetContext, e TargetEffect, rng ra
 	case TemporaryCover:
 		for _, a := range s.Actors {
 			if a.TeamID == target.TeamID && a.Temporary == TemporaryCovering {
+				r.Narration = append(r.Narration, Narration{Kind: NarrateCover, Actor: a.ID, Target: target.ID})
 				redirect(a.ID)
 				break
 			}
@@ -69,6 +75,7 @@ func (s *LifetimeState) ResolveTemporary(c TargetContext, e TargetEffect, rng ra
 			(target.Temporary == TemporaryReflectBreath && e.Category == CategoryBreath) ||
 			(target.Temporary == TemporaryReflectDance && e.Category == CategoryDance) {
 			// Perl's numeric != "" means symbolic/zero payloads are not doubled.
+			say(NarrateReflect, 0)
 			if hasItem(target.ItemDefinitionIDs, "item-163") && e.Payload.Symbol == "" && e.Payload.Number != 0 {
 				scale(2)
 			}
@@ -76,11 +83,15 @@ func (s *LifetimeState) ResolveTemporary(c TargetContext, e TargetEffect, rng ra
 		}
 	case TemporaryDeflect:
 		if e.Category == CategoryPhysical {
+			say(NarrateParry, 0)
 			ids := c.EnemyIDs
 			if rng.Float64() < 0.5 {
 				ids = c.PartyIDs
 			}
 			redirect(randomRoster(ids, rng))
+			if *r.TargetID == target.ID {
+				say(NarrateParryFailed, 0)
+			}
 		}
 	case TemporaryAbsorbMagic:
 		if e.Category == CategoryMagic {
@@ -93,18 +104,22 @@ func (s *LifetimeState) ResolveTemporary(c TargetContext, e TargetEffect, rng ra
 				value = int(math.Trunc(float64(value)*0.025)) + 1
 			}
 			r.MPRecovery, r.MPRecoveryTarget = value, target.ID
+			say(NarrateAbsorbMP, value)
 		}
 	case TemporaryNullAttack, TemporaryNullMagic:
 		if (target.Temporary == TemporaryNullAttack && e.Category == CategoryPhysical) ||
 			(target.Temporary == TemporaryNullMagic && e.Category == CategoryMagic) {
+			say(NarrateNullify, 0)
 			payload := CallbackPayload{}
 			r.Payload = &payload
 			redirect(target.ID)
 		}
 	case TemporaryPhantom:
+		say(NarratePhantom, 0)
 		redirect(randomRoster(c.PartyIDs, rng))
 		if rng.Float64() < 0.5 {
 			redirect(target.ID)
+			say(NarratePhantomCatch, 0)
 		}
 		payload := e.Payload
 		r.Payload = &payload

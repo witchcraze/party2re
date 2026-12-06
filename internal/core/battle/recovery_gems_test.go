@@ -261,6 +261,7 @@ func TestRecoveryGemReductionReopensOnlyReachableCaps(t *testing.T) {
 		} else if !errors.Is(err, ErrUnsupportedEffect) {
 			t.Fatal(r, err, c)
 		}
+		s.narration = nil // the reflection narrates without changing state
 		if !reflect.DeepEqual(s, before) {
 			t.Fatal(s, before)
 		}

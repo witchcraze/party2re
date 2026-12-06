@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -36,7 +35,7 @@ func TestJobAssetReloadAndIndirectMPRestoration(t *testing.T) {
 	definitions.RegisterPlayerCallbacks(PlayerCallbackContexts{JobAssets: rebuilt}, 2)
 	executeJobAsset(t, &s, &f, d, "job-78-entry-5", 0, 0, 0)
 	executeJobAsset(t, &saved.State, &loaded, definitions, "job-78-entry-5", 0, 0, 0)
-	if !reflect.DeepEqual(s, saved.State) || f.Assets.Wallet != 108 || saved.Assets.Wallet != 108 || *f.Assets.HeldToolID != "item-001" || *saved.Assets.HeldToolID != "item-001" || c.DamageCalls != rebuilt.DamageCalls {
+	if !samePersisted(s, saved.State) || f.Assets.Wallet != 108 || saved.Assets.Wallet != 108 || *f.Assets.HeldToolID != "item-001" || *saved.Assets.HeldToolID != "item-001" || c.DamageCalls != rebuilt.DamageCalls {
 		t.Fatal(s, saved, c, rebuilt)
 	}
 	for _, kind := range []string{"entry", "tool-84", "random"} {
