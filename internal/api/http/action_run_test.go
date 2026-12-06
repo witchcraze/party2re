@@ -13,6 +13,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
+	"github.com/witchcraze/party2re/internal/challenge"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -25,19 +26,22 @@ import (
 // runStub records run port calls and keeps receipts like the run host:
 // a stored identity replays only for identical input.
 type runStub struct {
-	t         *testing.T
-	obs       *runhost.Observation
-	receipts  map[string]runhost.Receipt
-	commands  []runhost.Command
-	enters    []string
-	replays   []runhost.Admission
-	replay    *runhost.Receipt
-	err       error
-	recovered int
-	tames     []battle.MonsterTameResult
-	blocked   string
-	delivery  *runhost.DeliveryOutcome
-	after     func()
+	t            *testing.T
+	obs          *runhost.Observation
+	obsQueue     []*runhost.Observation
+	observeCalls int
+	observeErr   error
+	receipts     map[string]runhost.Receipt
+	commands     []runhost.Command
+	enters       []string
+	replays      []runhost.Admission
+	replay       *runhost.Receipt
+	err          error
+	recovered    int
+	tames        []battle.MonsterTameResult
+	blocked      string
+	delivery     *runhost.DeliveryOutcome
+	after        func()
 }
 
 func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Receipt, error) {
@@ -80,6 +84,15 @@ func (s *runStub) GetRunReceipt(_ context.Context, player, actor, runID, key str
 func (s *runStub) ObserveRun(_ context.Context, player, actor string) (*runhost.Observation, error) {
 	if player != "owner" || actor != "hero" {
 		return nil, runhost.ErrForbidden
+	}
+	s.observeCalls++
+	if s.observeErr != nil {
+		return nil, s.observeErr
+	}
+	if len(s.obsQueue) > 0 {
+		obs := s.obsQueue[0]
+		s.obsQueue = s.obsQueue[1:]
+		return obs, nil
 	}
 	return s.obs, nil
 }
@@ -716,4 +729,231 @@ func TestRunGatewayExitDeliveryNotice(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
+	newSharedRouter := func(t *testing.T) (*runGatewayFixture, http.Handler) {
+		t.Helper()
+		f := newRunGatewayFixture(t)
+		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithRunObserver(f.runs.ObserveRun))
+		h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithRunHosts(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f, h.Router()
+	}
+	actionMap := func(actions []ContextAction) map[string]ContextAction {
+		out := make(map[string]ContextAction, len(actions))
+		for _, a := range actions {
+			out[a.Action] = a
+		}
+		return out
+	}
+	enumOf := func(t *testing.T, action ContextAction, prop string) []string {
+		t.Helper()
+		var schema struct {
+			Properties map[string]struct{ Enum []string } `json:"properties"`
+		}
+		if err := json.Unmarshal(action.ParamsSchema, &schema); err != nil {
+			t.Fatal(err)
+		}
+		return schema.Properties[prop].Enum
+	}
+
+	for _, tc := range []struct {
+		name      string
+		first     *runhost.Observation
+		second    *runhost.Observation
+		wantTitle string
+		wantOps   []string
+		wantBoxes []string
+		wantTgt   []string
+	}{
+		{
+			name: "adventure",
+			first: &runhost.Observation{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "participant"},
+				Actors:   []runhost.ObservedActor{{ID: "hero", Name: "Hero"}, {ID: "foe-1", Name: "Slime", Enemy: true}},
+				Boxes:    []runhost.ObservedBox{{ID: "box-1", Name: "宝箱"}},
+				Choices: []runhost.OperationChoice{
+					{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true},
+					{Action: "chest", Name: "chest", Kind: runhost.OperationRoom, Submittable: true},
+					{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true},
+				},
+			},
+			second: &runhost.Observation{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 9, Round: 9, LeaderID: "hero", Role: "participant"},
+				Actors:   []runhost.ObservedActor{{ID: "hero", Name: "Hero"}, {ID: "foe-2", Name: "Dragon", Enemy: true}},
+				Boxes:    []runhost.ObservedBox{{ID: "box-2", Name: "宝箱"}},
+				Choices:  []runhost.OperationChoice{{Action: "defend", Name: "defend", Kind: runhost.OperationBattle, Submittable: true}},
+			},
+			wantTitle: "冒険",
+			wantOps:   []string{"attack"},
+			wantBoxes: []string{"box-1"},
+			wantTgt:   []string{"hero", "foe-1", "box-1"},
+		},
+		{
+			name: "challenge",
+			first: &runhost.Observation{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 2, LeaderID: "hero", Role: "participant"},
+				Room:     challenge.StageObservation{StageName: "初級試練"},
+				Actors:   []runhost.ObservedActor{{ID: "hero", Name: "Hero"}, {ID: "chal-1", Name: "Golem", Enemy: true}},
+				Choices: []runhost.OperationChoice{
+					{Action: "advance", Name: "すすむ", Kind: runhost.OperationRoom, Submittable: true},
+					{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true},
+				},
+			},
+			second: &runhost.Observation{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 3, LeaderID: "hero", Role: "participant"},
+				Room:     challenge.StageObservation{StageName: "上級試練"},
+				Choices:  []runhost.OperationChoice{{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true}},
+			},
+			wantTitle: "初級試練 Lv.2",
+			wantOps:   []string{"advance"},
+			wantTgt:   []string{"hero", "chal-1"},
+		},
+		{
+			name: "pvp",
+			first: &runhost.Observation{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 6, Round: 2, LeaderID: "hero", Role: "leader"},
+				Room:     pvp.MatchObservation{Name: "arena", TargetWins: 3, Wins: map[string]int{pvp.ColorRed: 1}},
+				Actors:   []runhost.ObservedActor{{ID: "hero", Name: "Hero"}, {ID: "rival", Name: "Rival"}},
+				Choices: []runhost.OperationChoice{
+					{Action: "start", Name: "かいし", Kind: runhost.OperationRoom, Submittable: true},
+					{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true},
+				},
+			},
+			second: &runhost.Observation{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 7, Round: 3, LeaderID: "hero", Role: "leader"},
+				Room:     pvp.MatchObservation{Name: "changed", TargetWins: 5, Wins: map[string]int{}},
+				Choices:  []runhost.OperationChoice{{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true}},
+			},
+			wantTitle: "arena(3先勝) 2回戦目",
+			wantOps:   []string{"start"},
+			wantTgt:   []string{"hero", "rival"},
+		},
+	} {
+		t.Run("GET/"+tc.name, func(t *testing.T) {
+			f, router := newSharedRouter(t)
+			f.runs.obsQueue = []*runhost.Observation{tc.first, tc.second}
+			status, obs := navigationGET(t, router)
+			if status != http.StatusOK || f.runs.observeCalls != 1 || len(f.runs.obsQueue) != 1 {
+				t.Fatalf("GET %s: status=%d calls=%d remaining=%d", tc.name, status, f.runs.observeCalls, len(f.runs.obsQueue))
+			}
+			run := decodeSceneData[ActivitySceneData](t, obs).Run
+			if obs.Scene.Title != tc.wantTitle || run == nil || run.Version != tc.first.Version || run.Round != tc.first.Round {
+				t.Fatalf("GET %s scene mismatch: title=%q run=%+v", tc.name, obs.Scene.Title, run)
+			}
+			offered := actionMap(obs.AvailableActions)
+			if offered["run_operation"].ParamsTemplate["version"] != float64(tc.first.Version) || offered["run_exit"].ParamsTemplate["version"] != float64(tc.first.Version) {
+				t.Fatalf("GET %s template version mismatch: %+v", tc.name, offered)
+			}
+			if !slices.Equal(enumOf(t, offered["run_operation"], "operation"), tc.wantOps) || !slices.Equal(enumOf(t, offered["run_operation"], "target_id"), tc.wantTgt) {
+				t.Fatalf("GET %s operation enums mismatch", tc.name)
+			}
+			if len(tc.wantBoxes) > 0 {
+				if offered["run_chest"].ParamsTemplate["version"] != float64(tc.first.Version) || !slices.Equal(enumOf(t, offered["run_chest"], "box_id"), tc.wantBoxes) {
+					t.Fatalf("GET %s chest mismatch", tc.name)
+				}
+			}
+		})
+	}
+
+	t.Run("post-command refresh", func(t *testing.T) {
+		f, router := newSharedRouter(t)
+		preflight := &runhost.Observation{
+			ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "participant"},
+			Room:     challenge.StageObservation{StageName: "初級試練"},
+			Choices: []runhost.OperationChoice{
+				{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true},
+				{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true},
+			},
+		}
+		refresh := &runhost.Observation{
+			ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 3, LeaderID: "hero", Role: "participant"},
+			Room:     challenge.StageObservation{StageName: "中級試練"},
+			Boxes:    []runhost.ObservedBox{{ID: "box-new", Name: "宝箱"}},
+			Choices: []runhost.OperationChoice{
+				{Action: "chest", Name: "chest", Kind: runhost.OperationRoom, Submittable: true},
+				{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true},
+			},
+		}
+		decoy := &runhost.Observation{
+			ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 4, LeaderID: "hero", Role: "participant"},
+			Room:     challenge.StageObservation{StageName: "上級試練"},
+			Choices:  []runhost.OperationChoice{{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true}},
+		}
+		f.runs.obsQueue = []*runhost.Observation{preflight, refresh, decoy}
+
+		status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"op-refresh","operation":"attack"}`)
+		if status != http.StatusOK || f.runs.observeCalls != 2 || len(f.runs.obsQueue) != 1 {
+			t.Fatalf("refresh: status=%d calls=%d remaining=%d body=%s", status, f.runs.observeCalls, len(f.runs.obsQueue), got)
+		}
+		var ctxResp PlayerContextResponse
+		if err := json.Unmarshal(got["context"], &ctxResp); err != nil {
+			t.Fatal(err)
+		}
+		run := decodeSceneData[ActivitySceneData](t, ctxResp).Run
+		if ctxResp.Scene.Title != "中級試練 Lv.3" || run == nil || run.Version != 4 {
+			t.Fatalf("refreshed scene mismatch: title=%q run=%+v", ctxResp.Scene.Title, run)
+		}
+		offered := actionMap(ctxResp.AvailableActions)
+		if _, hasOp := offered["run_operation"]; hasOp {
+			t.Fatalf("refreshed actions included stale run_operation: %+v", offered)
+		}
+		if offered["run_chest"].ParamsTemplate["version"] != float64(4) || offered["run_exit"].ParamsTemplate["version"] != float64(4) || !slices.Equal(enumOf(t, offered["run_chest"], "box_id"), []string{"box-new"}) {
+			t.Fatalf("refreshed templates/enums mismatch: %+v", offered)
+		}
+	})
+
+	t.Run("post-command rejection refresh", func(t *testing.T) {
+		f, router := newSharedRouter(t)
+		f.runs.err = runhost.ErrConflict
+		f.runs.obsQueue = []*runhost.Observation{
+			{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "participant"},
+				Choices:  []runhost.OperationChoice{{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true}},
+			},
+			{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 3, LeaderID: "hero", Role: "participant"},
+				Room:     challenge.StageObservation{StageName: "中級試練"},
+				Choices:  []runhost.OperationChoice{{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true}},
+			},
+			{
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 4, LeaderID: "hero", Role: "participant"},
+				Room:     challenge.StageObservation{StageName: "上級試練"},
+			},
+		}
+		status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"op-reject","operation":"attack"}`)
+		if status != http.StatusConflict || f.runs.observeCalls != 2 || len(f.runs.obsQueue) != 1 {
+			t.Fatalf("rejection refresh: status=%d calls=%d remaining=%d body=%s", status, f.runs.observeCalls, len(f.runs.obsQueue), got)
+		}
+		assertGatewayError(t, got, "RUN_CONFLICT")
+		var ctxResp PlayerContextResponse
+		if err := json.Unmarshal(got["context"], &ctxResp); err != nil {
+			t.Fatal(err)
+		}
+		if ctxResp.Scene.Title != "中級試練 Lv.3" || decodeSceneData[ActivitySceneData](t, ctxResp).Run.Version != 4 {
+			t.Fatalf("rejection refresh context mismatch: %+v", ctxResp)
+		}
+	})
+
+	t.Run("observation failure", func(t *testing.T) {
+		f, router := newSharedRouter(t)
+		f.runs.observeErr = errors.New("run store unavailable")
+		if status, _ := navigationGET(t, router); status != http.StatusInternalServerError || f.runs.observeCalls != 1 {
+			t.Fatalf("GET failure: status=%d calls=%d", status, f.runs.observeCalls)
+		}
+
+		f2, router2 := newSharedRouter(t)
+		f2.runs.after = func() { f2.runs.observeErr = errors.New("refresh observation failed") }
+		status, got := f2.post(router2, "run_operation", `{"run_id":"run","version":3,"command_id":"op-err","operation":"attack"}`)
+		if status != http.StatusOK || string(got["context"]) != "null" || f2.runs.observeCalls != 2 {
+			t.Fatalf("refresh failure: status=%d calls=%d body=%s", status, f2.runs.observeCalls, got)
+		}
+		var detail ErrorDetail
+		if err := json.Unmarshal(got["context_error"], &detail); err != nil || detail.Code != "CONTEXT_REFRESH_FAILED" {
+			t.Fatalf("refresh error detail: %s (%v)", got["context_error"], err)
+		}
+	})
 }

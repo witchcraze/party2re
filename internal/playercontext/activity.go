@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // Activity is a whitelist of owned membership/run facts, never raw feature state.
@@ -28,8 +29,46 @@ type Activity struct {
 // The query verifies ownership before invoking this required, read-only port.
 type ActivityReader func(ctx context.Context, playerID, actorID string) ([]Activity, error)
 
+// RunObserver reads the owned actor's active run observation once per query.
+type RunObserver func(ctx context.Context, playerID, actorID string) (*runhost.Observation, error)
+
 func WithActivities(read ActivityReader) func(*Service) {
 	return func(s *Service) { s.readActivities = read }
+}
+
+// WithRunObserver shares one run observation between activity derivation and
+// presentation callers.
+func WithRunObserver(observe RunObserver) func(*Service) {
+	return func(s *Service) { s.observeRun = observe }
+}
+
+// RunActivity maps an owned run observation to whitelisted activity facts.
+func RunActivity(run *runhost.Observation) Activity {
+	a := Activity{Kind: "adventure", ID: run.RunID, Revision: run.Version, PartyID: run.PartyID, Role: run.Role, Phase: "active", Round: run.Round, BlocksWake: run.Recipient.TimerPending, Actions: []string{}}
+	if run.IdleDue {
+		a.Phase = "idle_due"
+	}
+	if run.Recipient.TimerPending {
+		a.Phase = "recovery_pending"
+	}
+	for _, c := range run.Choices {
+		id := "run_operation"
+		switch c.Action {
+		case "chest":
+			id = "run_chest"
+		case "exit":
+			id = "run_exit"
+		case "invite":
+			id = "run_invite"
+		}
+		if c.Submittable && !slices.Contains(a.Actions, id) {
+			a.Actions = append(a.Actions, id)
+		}
+	}
+	if run.IdleDue || run.Recipient.TimerPending {
+		a.Actions = append(a.Actions, "run_recover")
+	}
+	return a
 }
 
 // ActiveActivities retains every unfinished fact, including elapsed work.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/api/http"
@@ -69,17 +68,35 @@ type pvpPendingPenaltyReader interface {
 	GetPendingSleepPenalty(context.Context, string) (time.Time, bool, error)
 }
 
+func (r contextActivityReaders) observeRun(ctx context.Context, owner, actor string) (*runhost.Observation, error) {
+	if r.runs == nil {
+		return nil, nil
+	}
+	run, err := r.runs.ObserveRun(ctx, owner, actor)
+	if err != nil {
+		return nil, fmt.Errorf("run activity: %w", err)
+	}
+	return run, nil
+}
+
 func (r contextActivityReaders) read(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 	facts := []playercontext.Activity{}
-	if r.runs != nil {
-		run, err := r.runs.ObserveRun(ctx, owner, actor)
-		if err != nil {
-			return nil, fmt.Errorf("run activity: %w", err)
-		}
-		if run != nil {
-			facts = append(facts, runActivity(run))
-		}
+	run, err := r.observeRun(ctx, owner, actor)
+	if err != nil {
+		return nil, err
 	}
+	if run != nil {
+		facts = append(facts, playercontext.RunActivity(run))
+	}
+	other, err := r.readOther(ctx, owner, actor)
+	if err != nil {
+		return nil, err
+	}
+	return append(facts, other...), nil
+}
+
+func (r contextActivityReaders) readOther(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
+	facts := []playercontext.Activity{}
 	p, member, err := r.party.GetActiveParty(ctx, actor)
 	if err != nil && !errors.Is(err, party.ErrNotFound) {
 		return nil, fmt.Errorf("party activity: %w", err)
@@ -203,33 +220,4 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 		facts = append(facts, http.CasinoRoomActivity(view, controls))
 	}
 	return facts, nil
-}
-
-// runActivity offers the run commands the owned observation can submit.
-func runActivity(run *runhost.Observation) playercontext.Activity {
-	a := playercontext.Activity{Kind: "adventure", ID: run.RunID, Revision: run.Version, PartyID: run.PartyID, Role: run.Role, Phase: "active", Round: run.Round, BlocksWake: run.Recipient.TimerPending, Actions: []string{}}
-	if run.IdleDue {
-		a.Phase = "idle_due"
-	}
-	if run.Recipient.TimerPending {
-		a.Phase = "recovery_pending"
-	}
-	for _, c := range run.Choices {
-		id := "run_operation"
-		switch c.Action {
-		case "chest":
-			id = "run_chest"
-		case "exit":
-			id = "run_exit"
-		case "invite":
-			id = "run_invite"
-		}
-		if c.Submittable && !slices.Contains(a.Actions, id) {
-			a.Actions = append(a.Actions, id)
-		}
-	}
-	if run.IdleDue || run.Recipient.TimerPending {
-		a.Actions = append(a.Actions, "run_recover")
-	}
-	return a
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 func TestActivityAuthorityAndContinuationGates(t *testing.T) {
@@ -90,5 +91,60 @@ func TestLinkedPartyRunIsOneActivity(t *testing.T) {
 	}
 	if slices.Contains(Evaluate(snapshot), "dungeon_move") {
 		t.Fatal("conflict exposed combat continuation")
+	}
+}
+
+func TestRunObserverMapsActivitiesSharesObservationAndFailsClosed(t *testing.T) {
+	s, store, readers, _ := navigationFixture(t)
+	ctx := readers.ctx
+	store.selection = Selection{Destination: "bank"}
+	calls := 0
+	var obs *runhost.Observation
+	var obsErr error
+	WithRunObserver(func(got context.Context, owner, actor string) (*runhost.Observation, error) {
+		if got != ctx || owner != "owner" || actor != "hero" {
+			t.Fatal("lost owned identity/context")
+		}
+		calls++
+		return obs, obsErr
+	})(s)
+
+	obs = &runhost.Observation{
+		ActorRun: runhost.ActorRun{RunID: "run-1", Version: 3, Round: 2, PartyID: "party-1", Role: "leader"},
+		Choices: []runhost.OperationChoice{
+			{Action: "attack", Submittable: true},
+			{Action: "slash", Submittable: true},
+			{Action: "chest", Submittable: true},
+			{Action: "exit", Submittable: true},
+			{Action: "invite", Submittable: true},
+			{Action: "gated", Submittable: false},
+		},
+	}
+	if _, err := s.Query(ctx, "hero", "other"); !errors.Is(err, ErrNavigationForbidden) || calls != 0 {
+		t.Fatalf("ownership: %v calls=%d", err, calls)
+	}
+	r, err := s.Query(ctx, "hero", "owner")
+	if err != nil || calls != 1 || r.Run != obs || r.Snapshot.LocationID != "adventure" || r.Navigation != nil || store.reads != 0 {
+		t.Fatalf("shared run observation: %+v err=%v calls=%d", r, err, calls)
+	}
+	if len(r.Snapshot.Activities) != 1 || r.Snapshot.Activities[0].Revision != 3 || !slices.Equal(r.Snapshot.Activities[0].Actions, []string{"run_operation", "run_chest", "run_exit", "run_invite"}) {
+		t.Fatalf("mapped activity: %+v", r.Snapshot.Activities)
+	}
+	if !slices.Equal(r.AvailableActions, []string{"rescue_request", "presence_refresh", "run_operation", "run_chest", "run_exit", "run_invite"}) {
+		t.Fatalf("available actions: %v", r.AvailableActions)
+	}
+
+	// IdleDue and TimerPending map recovery_pending and block wake without readActivities.
+	readers.character.PendingWake = true
+	obs.IdleDue = true
+	obs.Recipient.TimerPending = true
+	r, err = s.Query(ctx, "hero", "owner")
+	if err != nil || r.Snapshot.CanWake || !r.Snapshot.Sleeping || r.Snapshot.Activities[0].Phase != "recovery_pending" || !slices.Contains(r.AvailableActions, "run_recover") {
+		t.Fatalf("recovery state: %+v err=%v", r, err)
+	}
+
+	obsErr = errors.New("run storage unavailable")
+	if got, err := s.Query(ctx, "hero", "owner"); !errors.Is(err, obsErr) || got.Run != nil || got.Snapshot.LocationID != "" {
+		t.Fatalf("observation failure must fail closed: %+v err=%v", got, err)
 	}
 }
