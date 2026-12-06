@@ -19,15 +19,14 @@ govern service authorization. Route schemas and security requirements are in
 - **HTTP throttling.** Registration and login are limited by client IP.
   General throttling combines an aggregate IP quota with a caller quota keyed
   by bearer-token digest or, without a token, by IP. Limiter failures skip the
-  affected check and leave the route's authorization in place. Request
-  frequency leaves game timers untouched under the [approved reload policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure).
+  affected check and leave the route's authorization in place. See the
+  [approved reload policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure).
 - **Middleware responses.** Every OpenAPI operation declares the throttling
   `429` and maintenance `503` responses its route can receive, so generated
   clients see them;
   [`TestOpenAPIMiddlewareResponses`](../../internal/api/http/openapi_contract_test.go)
   derives the declarations from middleware behavior.
-- **Registration capacity.** Only active player accounts occupy slots.
-  Soft bans and deletion free slots. See the
+- **Registration capacity.** Account registration returns `409` at capacity. See the
   [approved capacity policy](../design/player-and-character.md#28-registration-population-limit--capacity-reconciliation-1105).
 
 The [Client / Agent Gateway](client-agent-api.md) owns interactive observation
