@@ -23,15 +23,16 @@ type unreachableFunction struct {
 func exportedProductionDeadCode(t *testing.T, pattern string) []unreachableFunction {
 	t.Helper()
 	const repoRoot = "../.."
-	cmd := exec.CommandContext(t.Context(), "go", "tool", "deadcode", "-json", "-generated", "-test=false",
+	// Keep the analysis tool's dependencies outside the application module graph.
+	cmd := exec.CommandContext(t.Context(), "go", "run", "golang.org/x/tools/cmd/deadcode@v0.53.0", "-json", "-generated", "-test=false",
 		"-filter=^github[.]com/witchcraze/party2re/(internal|cmd)(/|$)", pattern)
 	cmd.Dir = repoRoot
 	output, err := cmd.Output()
 	if err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok {
-			t.Fatalf("go tool deadcode: %v\n%s", err, exitErr.Stderr)
+			t.Fatalf("run deadcode: %v\n%s", err, exitErr.Stderr)
 		}
-		t.Fatalf("go tool deadcode: %v", err)
+		t.Fatalf("run deadcode: %v", err)
 	}
 
 	var packages []struct {

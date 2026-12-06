@@ -6,11 +6,11 @@ See the [dependency policy](docs/development/dependency-policy.md) for review an
 
 | Package | Version | Purpose | License | Source |
 | --- | --- | --- | --- | --- |
-| `github.com/go-sql-driver/mysql` | v1.9.3 | MariaDB access through `database/sql` | MPL-2.0 | https://github.com/go-sql-driver/mysql |
-| `github.com/valkey-io/valkey-go` | v1.0.77 | Valkey connection and operations | Apache-2.0 | https://github.com/valkey-io/valkey-go |
+| `github.com/go-sql-driver/mysql` | v1.11.0 | MariaDB access through `database/sql` | MPL-2.0 | https://github.com/go-sql-driver/mysql |
+| `github.com/valkey-io/valkey-go` | v1.0.80 | Valkey connection and operations | Apache-2.0 | https://github.com/valkey-io/valkey-go |
 | `github.com/google/uuid` | v1.6.0 | Generate UUIDs for ScheduledActions | BSD-3-Clause | https://github.com/google/uuid |
-| `golang.org/x/crypto` | v0.56.0 | Password hashing with bcrypt | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto |
-| `golang.org/x/text` | v0.42.0 | Unicode normalization for validation | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text |
+| `golang.org/x/crypto` | v0.60.0 | Password hashing with bcrypt | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto |
+| `golang.org/x/text` | v0.44.0 | Unicode normalization for validation | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text |
 
 ## Development tools
 
@@ -24,8 +24,8 @@ The tool's `golang.org/x/mod`, `golang.org/x/sync`, and `golang.org/x/telemetry`
 
 | Package | Version | Purpose | License | Source |
 | --- | --- | --- | --- | --- |
-| `filippo.io/edwards25519` | v1.1.1 | Indirect dependency of the MySQL driver | BSD-3-Clause | https://github.com/FiloSottile/edwards25519 |
-| `golang.org/x/sys` | v0.50.0 | Shared indirect dependency of valkey-go and x/tools | BSD-3-Clause | https://golang.org/x/sys |
+| `filippo.io/edwards25519` | v1.2.0 | Indirect dependency of the MySQL driver | BSD-3-Clause | https://github.com/FiloSottile/edwards25519 |
+| `golang.org/x/sys` | v0.50.0 | Shared indirect dependency of valkey-go and x/crypto | BSD-3-Clause | https://golang.org/x/sys |
 
 ## Distribution notices
 
