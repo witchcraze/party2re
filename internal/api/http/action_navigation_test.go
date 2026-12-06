@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 )
 
 type gatewayNavigationStore struct {
@@ -100,15 +101,9 @@ func navigationGETForActor(t *testing.T, router http.Handler, actor string) (int
 	r.Header.Set("Authorization", "Bearer session")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, r)
+	openapitest.AssertGatewayResponse(t, openapiJSON, r, w, "")
 	var response PlayerContextResponse
 	if w.Code == 200 {
-		var slots map[string]json.RawMessage
-		if err := json.Unmarshal(w.Body.Bytes(), &slots); err != nil {
-			t.Fatal(err)
-		}
-		if len(slots) != 4 || string(slots["ongoing_actions"]) == "null" || string(slots["available_actions"]) == "null" {
-			t.Fatal("lost four-slot arrays")
-		}
 		if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 			t.Fatal(err)
 		}

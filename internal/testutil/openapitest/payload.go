@@ -1,4 +1,4 @@
-package http_test
+package openapitest
 
 import (
 	"encoding/json"
@@ -11,30 +11,31 @@ import (
 	"unicode/utf8"
 )
 
-// Check the payload shapes used by the contract fixtures, including exact integer bounds.
-func checkOpenAPIPayload(schemas map[string]any, schema map[string]any, value any) error {
+// CheckPayload checks the schema constraints used by the OpenAPI contract fixtures.
+func CheckPayload(schemas map[string]any, schema map[string]any, value any) error {
 	if ref, ok := schema["$ref"].(string); ok {
-		return checkOpenAPIPayload(schemas, schemas[strings.TrimPrefix(ref, "#/components/schemas/")].(map[string]any), value)
-	}
-	if alternatives, ok := schema["anyOf"].([]any); ok {
-		var failures []error
-		for _, alternative := range alternatives {
-			combined := make(map[string]any)
-			for key, constraint := range schema {
-				if key != "anyOf" {
-					combined[key] = constraint
-				}
-			}
-			for key, constraint := range alternative.(map[string]any) {
-				combined[key] = constraint
-			}
-			err := checkOpenAPIPayload(schemas, combined, value)
-			if err == nil {
-				return nil
-			}
-			failures = append(failures, err)
+		name := strings.TrimPrefix(ref, "#/components/schemas/")
+		target := schemas[name].(map[string]any)
+		if err := CheckPayload(schemas, target, value); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
 		}
-		return fmt.Errorf("value matches no anyOf alternative: %w", errors.Join(failures...))
+	}
+	if branches, ok := schema["allOf"].([]any); ok {
+		for _, branch := range branches {
+			if err := CheckPayload(schemas, branch.(map[string]any), value); err != nil {
+				return err
+			}
+		}
+	}
+	if condition, ok := schema["if"].(map[string]any); ok && CheckPayload(schemas, condition, value) == nil {
+		if consequence, ok := schema["then"].(map[string]any); ok {
+			if err := CheckPayload(schemas, consequence, value); err != nil {
+				return err
+			}
+		}
+	}
+	if excluded, ok := schema["not"].(map[string]any); ok && CheckPayload(schemas, excluded, value) == nil {
+		return errors.New("value matches excluded schema (not)")
 	}
 	kind := "null"
 	switch value.(type) {
@@ -55,7 +56,7 @@ func checkOpenAPIPayload(schemas map[string]any, schema map[string]any, value an
 	allowed := schema["type"] == nil || schema["type"] == kind || (schema["type"] == "number" && kind == "integer")
 	if types, ok := schema["type"].([]any); ok {
 		for _, candidate := range types {
-			allowed = allowed || candidate == kind
+			allowed = allowed || candidate == kind || (candidate == "number" && kind == "integer")
 		}
 	}
 	if !allowed {
@@ -105,15 +106,19 @@ func checkOpenAPIPayload(schemas map[string]any, schema map[string]any, value an
 		for key, child := range value {
 			childSchema, ok := properties[key].(map[string]any)
 			if !ok {
-				if schema["additionalProperties"] == true {
+				switch additional := schema["additionalProperties"].(type) {
+				case map[string]any:
+					childSchema = additional
+				case bool:
+					if additional {
+						continue
+					}
+					return fmt.Errorf("undocumented property %s", key)
+				default:
 					continue
 				}
-				childSchema, ok = schema["additionalProperties"].(map[string]any)
-				if !ok {
-					return fmt.Errorf("undocumented property %s", key)
-				}
 			}
-			if err := checkOpenAPIPayload(schemas, childSchema, child); err != nil {
+			if err := CheckPayload(schemas, childSchema, child); err != nil {
 				return fmt.Errorf("%s: %w", key, err)
 			}
 		}
@@ -129,9 +134,11 @@ func checkOpenAPIPayload(schemas map[string]any, schema map[string]any, value an
 				}
 			}
 		}
-		for i, child := range value {
-			if err := checkOpenAPIPayload(schemas, schema["items"].(map[string]any), child); err != nil {
-				return fmt.Errorf("[%d]: %w", i, err)
+		if items, ok := schema["items"].(map[string]any); ok {
+			for i, child := range value {
+				if err := CheckPayload(schemas, items, child); err != nil {
+					return fmt.Errorf("[%d]: %w", i, err)
+				}
 			}
 		}
 	case json.Number:
@@ -149,6 +156,30 @@ func checkOpenAPIPayload(schemas map[string]any, schema map[string]any, value an
 					return fmt.Errorf("number violates %s", bound)
 				}
 			}
+		}
+	}
+	for _, keyword := range []string{"anyOf", "oneOf"} {
+		alternatives, ok := schema[keyword].([]any)
+		if !ok {
+			continue
+		}
+		var failures []error
+		matches := 0
+		for _, alternative := range alternatives {
+			if err := CheckPayload(schemas, alternative.(map[string]any), value); err != nil {
+				failures = append(failures, err)
+			} else {
+				matches++
+				if keyword == "anyOf" {
+					break
+				}
+			}
+		}
+		if matches == 0 {
+			return fmt.Errorf("value matches no %s alternative: %w", keyword, errors.Join(failures...))
+		}
+		if keyword == "oneOf" && matches > 1 {
+			return fmt.Errorf("value matches %d oneOf alternatives", matches)
 		}
 	}
 	return nil

@@ -37,7 +37,7 @@ func (f *guildFixture) Get(_ context.Context, id string) (guild.Detail, error) {
 	if id != f.g.ID {
 		return guild.Detail{}, guild.ErrGuildNotFound
 	}
-	members := []guild.Member{{CharacterID: "boss", Role: guild.RoleLeader, Title: guild.DefaultTitleLeader}, {CharacterID: "applicant", Title: guild.DefaultTitlePending, IsPending: true}}
+	members := []guild.Member{{CharacterID: "boss", Role: guild.RoleLeader, Title: guild.DefaultTitleLeader}, {CharacterID: "applicant", Role: guild.RoleMember, Title: guild.DefaultTitlePending, IsPending: true}}
 	if f.member {
 		members = append(members, guild.Member{CharacterID: "hero", Role: f.role, Title: "隊長"})
 	}

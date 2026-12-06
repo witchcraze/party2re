@@ -80,84 +80,38 @@ The [OpenAPI schema](../api/openapi.json) defines the observation and command co
 
 ### Public presence and message boundary
 
-The planned anonymous `GET /api/v1/presence` returns the count and the
-[whitelisted public character snapshots](https://github.com/witchcraze/party2re/issues/1804)
-from one SQL observation/cleanup transaction. Expired and duplicate snapshot
-pruning is its sole write effect. The [presence design](../design/player-and-character.md#212-public-presence-and-login-message)
-owns recording clocks and text safety. The public response excludes account
-identifiers, credentials, network data, precise activity times and private
-character state. It uses a dedicated public projection, with empty strings for
-absent guild or icon data and zero for an absent aura. Required read or unsafe
-stored-data failures fail the whole response.
+The planned anonymous `GET /api/v1/presence` returns a count and public
+character snapshots from one SQL observation transaction. Snapshot pruning is
+its sole write effect. `presence_enter` and `presence_refresh` are owned
+commands. GET context never records activity.
+[Presence design](../design/player-and-character.md#212-public-presence-and-login-message)
+owns the public facts and recording rules.
+[Presence delivery](https://github.com/witchcraze/party2re/issues/1804) owns the
+remaining HTTP and save-boundary work.
 
-The authenticated `player_inspect` command exposes another character's coarse
-whereabouts through a viewer-independent read port, separate from owned context.
-Online activity takes precedence over saved scene selection and reveals only
-`quest`; otherwise inspection reveals the registered scene or Home owner.
-Offline targets have no location. This read never admits, renews or recovers an
-activity, and never exposes activity IDs, phases, members or selected products.
-
-`presence_refresh` currently refreshes the [place member list](place-log.md#members).
-[Presence delivery](https://github.com/witchcraze/party2re/issues/1804) adds the
-due sample and `presence_enter` using the same recorder as gameplay saves.
-Both session and PAT calls require ownership. The commands remain available
-during sleep, death and unfinished work, without performing recovery or settlement.
-Context reads never record activity. Public clients use escaped text bindings
-and safe image URLs.
+`player_inspect` uses a viewer-independent read port for permitted character
+facts, including coarse whereabouts.
+[Player inspection design](../design/player-and-character.md#215-player-inspection-しらべる)
+owns that projection.
 
 ### External share and embed boundary
 
+The planned `GET /share/characters/{id}` and `GET /share/homes/{id}`
+serve anonymous, server-rendered HTML for direct sharing and blog iframes.
 The [external-card decision](../design/player-and-character.md#213-external-character-and-home-cards-adopted-not-implemented)
-adopts anonymous, server-rendered `GET /share/characters/{id}` and
-`GET /share/homes/{id}` as future presentation routes. They return HTML cards
-without requiring JavaScript, sessions or PATs; the same URLs support standalone
-sharing and blog iframes. They do not expose owned context, accept a viewer to
-enrich the response, or alter existing public profile GET. Browser gameplay UI
-remains #140; these small public pages do not depend on that client. No public
-JSON clone, widget SDK, `document.write` or oEmbed service is required.
+defines the public facts. HTTP owns rendering, URL validation and social
+preview metadata. Use absolute HTTPS URLs from deployment configuration and an
+app-owned static preview image.
 
-Each page supplies escaped title/description, canonical URL and Open Graph
-`og:title`, `og:type=website`, `og:url`, `og:description`, `og:image`/image alt text,
-plus `twitter:card=summary` and matching title/description/image metadata.
-Use absolute HTTPS URLs based on trusted deployment configuration, not arbitrary
-Host/query input. A safe, app-owned static raster thumbnail is sufficient;
-reuse it across cards, with no screenshot renderer or remote image fetching.
-Metadata contains a name and short stable card description, not online state,
-message, last-update time or visitor identities. The clicked page shows the full
-card. Social platforms control preview layout, caching and refresh: metadata is
-not a live card or an immediate revocation guarantee. See the [OGP specification](https://ogp.me/)
-and [Mastodon's preview contract](https://docs.joinmastodon.org/entities/PreviewCard/).
-
-Feature services supply only the [card whitelist](../design/player-and-character.md#213-external-character-and-home-cards-adopted-not-implemented).
-Character owns message/sample-clock and active-identity checks; Home owns ordered
-local members and phrase selection; HTTP owns templates, metadata and safe links.
-Retention supplies the successful-gameplay-save clock. Share existing service
-ports and text/URL validation; do not return raw profile/context or use pet-only
-Home facts as visitor coverage. Missing, deleted or banned target identities
-return the same anonymous 404 without personal metadata; deleted/banned visitors
-must not survive in the projected roster. Other required-read/unsafe-data errors
-fail with a non-personal error page, never a partial card or fabricated offline
-success. Optional absent images use an original safe placeholder, and no phrase
-is a valid absence. GET may select a random phrase but never joins a Home,
-renews presence/retention/selection, prunes local membership or mutates gameplay.
-
-Use automatic contextual HTML escaping, validated image/link URLs and hex colors;
-never interpolate stored markup, user CSS or executable avatar content. The
-script-free, read-only share routes alone permit external framing; narrowly
-scope their CSP/sandbox and frame-header exception without weakening the API,
-owned pages or error handling. Parent iframe examples need a title, constrained
-sandbox and safe outbound links. Follow [iframe sandbox semantics](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox)
-and [CSP frame-ancestors](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors).
-Apply anonymous rate limiting, `Cache-Control: no-store` and no automatic polling;
-do not expand API CORS origins for iframe navigation. No auth-dependent rendering,
-tracking cookies or private URL parameters. Source pages stop serving removed
-identities; copies already cached by social platforms cannot be recalled.
+Limit external framing to the script-free share routes. Apply anonymous rate
+limits and `Cache-Control: no-store`. A missing, deleted or banned identity
+returns the same anonymous 404. Failed required reads return a non-personal
+error page. Social platforms can retain cached previews after removal.
 
 ### Approved navigation and progressive observation contract
 
-The direction approved in [#1047](https://github.com/witchcraze/party2re/issues/1047)
-on 2026-10-06 replaces the initial globally broad town menu with choices derived
-from the current facility, previously selected subject and actual activity.
+Navigation offers choices derived from the current facility, selected subject
+and actual activity.
 This section specifies the replacement.
 Selection storage does not authorize route deletion.
 
@@ -419,67 +373,17 @@ authority; it makes no combat, wager or settlement formula parity claim.
 
 #### Route retirement and deliberate exceptions
 
-Gameplay operations migrate through commands; required references migrate through
-the observation/selection contract. Each removed route needs its tested
-replacement, exact input/output/visibility reconciliation, independent command
-schema validation and removal of obsolete discovery links. Resolving #1047 alone
-does not satisfy these implementation gates. Retain unmatched/shared operations
-until their own bounded migration is complete.
+Gameplay operations use commands and observations. Retain shared or unmatched
+routes until their replacement is verified. The registered routes and payloads
+live in [OpenAPI](../api/openapi.json), and feature migration Issues own remaining work.
 
-System/bootstrap, account/session/API-token and character lifecycle, admin
-maintenance/batch operations, and player-scoped notifications remain outside the
-owned-character gameplay Gateway. Admin-only news publication, contest settlement
-and ranking refresh remain admin operations even where their existing paths lack
-an `/admin` prefix. Public news, rankings/legends, the public contest pages of legacy
-`contest.cgi` (current, previous round and hall of fame), the public screenshot feed (`screen_shot.cgi`), Challenge world records (`challenge.cgi`), explicitly public replays under
-the [replay ownership contract](../design/replay.md#original-content-and-access-boundary), and approved
-sanitized public home/store/guild and presence projections may retain anonymous
-routes; normal interactive clients still obtain gameplay information through context. Other
-public facility GETs are migration candidates, not automatic permanent exceptions.
-The route matrix in [#1047](https://github.com/witchcraze/party2re/issues/1047)
-is historical investigation evidence. Current registrations and payloads come
-from [handler.go](../../internal/api/http/handler.go) and the modular
-[OpenAPI sources](../api/paths/). Command execution support comes from the
-HTTP `action_*.go` registrations; catalog entries, resolver URLs and strict
-candidate schemas alone do not establish a connected command.
-Selected observations come from the
-[scene composer](../../internal/api/http/scene_composer.go) and its feature
-adapters; activity observations use the owning services. Compare all of these
-before choosing a replacement or deleting a route, rather than maintaining
-current route counts or a second live inventory in prose.
-
-#### Migration ownership and verification
-
-The migration issues own remaining work and its bounded implementation units;
-native GitHub relations own prerequisite and parent/child state. A closed
-specification or shared foundation is a contract to adopt, not proof that every
-facility operation has a replacement.
-
-| Migration owner | Responsibility and contract sources |
-| --- | --- |
-| Economy | No Economy REST route remains ([#947](https://github.com/witchcraze/party2re/issues/947)). Feature-owned mappings: [Shops](../design/shops.md#scoped-legacy-actioncall-path-reconciliation), [Bank](../design/bank.md#observation-and-retained-routes), [Depot](../design/depot.md#gateway-observation-and-retained-operations), [Auction](../design/depot.md#5-mailing-items-and-money-おくる), [Black Market](../design/black-market.md#gateway-and-observation), [Blacksmith](../design/blacksmith.md#4-gateway-commands), [Alchemy](../design/alchemy.md#gateway-and-observation), [Flea Market](../design/fleamarket.md#1-legacy-actions-reconciliation-table), [Gem Store](../design/gemstore.md#gatewayと参照), [Player Store](../design/store.md#town-scenes-and-commands). |
-| [Combat/Adventure #948](https://github.com/witchcraze/party2re/issues/948) | Run/room/Party commands, owned observations and Replay. Adopt [run authority and recovery](transient-run-state.md), [Adventure](../design/adventure.md) and [Replay visibility](../design/replay.md); generic activity facts do not replace maps, explicit battle choices or receipt reads. |
-| [Town/Faith/Social #949](https://github.com/witchcraze/party2re/issues/949) | Home, Casino, faith and social facilities. [Home](../design/home.md#scoped-legacy-action-reconciliation) and [Casino](../design/casino.md#scoped-legacy-dispatch-reconciliation) own their visibility/action mappings; observation does not connect mutations. |
-| [Final cleanup #950](https://github.com/witchcraze/party2re/issues/950) | Final router/OpenAPI cleanup, deliberate exceptions and otherwise unassigned core profile/inventory/equipment, Event Plaza, ranking/news/notification surfaces. Assign remaining gameplay replacements to bounded children before deleting them. |
-
-Each implementation unit identifies the exact retained operation, direct public
-service, explicit inputs/results, actor versus target visibility, legacy action
-disposition and any unresolved prerequisite. Commands with approved contracts
-can proceed independently of other facility readers. Retire a mutation only
-after verified Gateway coverage, and a read only after verified observation
-coverage or an approved public/system exception. Preserve shared handlers,
-result formatters and wiring still serving retained operations.
-
-Verification covers required-read failure without partial/private data, bounded
-paging, entry versus continuation/recovery, known-outcome GET-only refresh
-recovery and unknown-outcome non-replay. Adopt feature-owned receipt/revision
-contracts where present; a fresh context alone is not proof that an unknown
-command committed. Move applicable real-service, rollback and concurrent asset
-coverage to the replacement; also verify retired paths cannot read or mutate.
-Remove obsolete resolver/catalog references, update modular OpenAPI sources and
-regenerate/check coverage. Final router cleanup still requires every retained
-operation's verified disposition; specification consolidation satisfies none
-of those runtime deletion gates.
+System and bootstrap, account and credential management, character lifecycle,
+admin operations and player notifications stay outside the owned-character
+Gateway. Approved anonymous projections include public news, rankings, contests,
+screenshots, Challenge world records, public replays and sanitized Home, Store,
+Guild and presence facts. Interactive clients obtain gameplay facts through
+context. [Replay visibility](../design/replay.md#original-content-and-access-boundary)
+owns the public replay boundary.
 
 ---
 
@@ -525,17 +429,6 @@ they do not invoke REST handlers through internal HTTP requests or copy game rul
 
 Feature commands send explicit targets: instance IDs from the observation, recipients and quantities are chosen by the caller, and observation never selects or executes them. Feature-specific inputs, results and known rejection codes are owned by OpenAPI and the feature design ([Depot](../design/depot.md#gateway-observation-and-retained-operations)).
 
-### Command outcome and context refresh
-
-`result` preserves the existing operation's structured result and transport-owned
-presentation. A non-null `context` uses exactly the shared `PlayerContextResponse`
-defined in section 2. Refresh is an uncached
-read after execution, not part of the mutation transaction. Recheck ownership
-before returning context; failed reads, enrichment or ownership checks never
-return partial observations.
-
-Only explicitly mapped 4xx errors are known rejections; every other execution error is `EXECUTION_FAILED`. Both GET and command refresh reject ownership changes observed during enrichment.
-
 ### Feature command contracts
 
 Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands keep their feature owners' rules ([Bank](../design/bank.md), [Shop](../design/shops.md#10-shop-scenes-and-commands), [SecretShop](../design/shops.md#7-secret-shop), [Adventure](../design/adventure.md), [Rescue](../design/rescue-and-helper.md#emergency-rescue), [Home recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi)). Cross-cutting points:
@@ -558,6 +451,11 @@ The `run_*` commands and run activities route to the owning [run host](transient
 - Mode-specific projections in the `run` observation are shared with enrolled room members; recipient ledgers stay actor-owned. The room log is the scene's `place_log` ([quest rooms](place-log.md#quest-rooms)). Targets identify encounter entities only, and only submittable operations become command inputs.
 
 ### Outcome responses
+
+Context refresh is an uncached read after the mutation transaction and uses the
+same owned observation as GET. It rechecks ownership during enrichment and
+returns a complete observation on success. Only explicitly mapped 4xx domain
+errors count as known rejections.
 
 | Condition | HTTP response | Client behavior |
 |---|---|---|

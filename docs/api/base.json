@@ -365,7 +365,8 @@
           "is_u_rare",
           "description"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "BlackMarketSacrificeResult": {
         "properties": {
@@ -512,7 +513,8 @@
           "all_jobs_mastered",
           "jobs"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "JobProgress": {
         "properties": {
@@ -544,7 +546,8 @@
           "current_sp",
           "master_sp"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "CharacterResponse": {
         "properties": {
@@ -678,7 +681,8 @@
         "required": [
           "error"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "HealthResponse": {
         "properties": {
@@ -1167,7 +1171,8 @@
           "tickets",
           "created_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "TavernMenuItem": {
         "properties": {
@@ -1207,6 +1212,10 @@
           "tickets": {
             "example": 5,
             "type": "integer"
+          },
+          "order_name": {
+            "type": "string",
+            "description": "Name used by tavern_order: the profile like_food for the full course when set, otherwise the catalog name. tavern_delivery_reserve keeps the catalog name."
           }
         },
         "required": [
@@ -1217,9 +1226,11 @@
           "hp_heal",
           "mp_heal",
           "tickets",
-          "description"
+          "description",
+          "order_name"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "CharacterSnapshot": {
         "type": "object",
@@ -1294,7 +1305,8 @@
           "is_dead",
           "is_sleeping",
           "action_wait_ms"
-        ]
+        ],
+        "additionalProperties": false
       },
       "SceneSpeaker": {
         "type": "object",
@@ -1309,7 +1321,8 @@
         "required": [
           "name",
           "icon_url"
-        ]
+        ],
+        "additionalProperties": false
       },
       "SceneOpponent": {
         "type": "object",
@@ -1332,7 +1345,8 @@
           "icon_url",
           "hp",
           "max_hp"
-        ]
+        ],
+        "additionalProperties": false
       },
       "SceneSnapshot": {
         "type": "object",
@@ -3215,7 +3229,8 @@
           "execute_at",
           "remaining_seconds",
           "is_ready"
-        ]
+        ],
+        "additionalProperties": false
       },
       "ContextAction": {
         "type": "object",
@@ -3293,6 +3308,7 @@
       },
       "PlayerContextResponse": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "character": {
             "$ref": "#/components/schemas/CharacterSnapshot"
@@ -3385,7 +3401,8 @@
                       "type": "integer",
                       "format": "int64",
                       "minimum": -9223372036854775808,
-                      "maximum": 9223372036854775807
+                      "maximum": 9223372036854775807,
+                      "description": "The Bank service validates amount and available funds."
                     }
                   },
                   "required": [
@@ -3421,7 +3438,8 @@
                       "type": "integer",
                       "format": "int64",
                       "minimum": -9223372036854775808,
-                      "maximum": 9223372036854775807
+                      "maximum": 9223372036854775807,
+                      "description": "The Bank service validates amount and available funds."
                     }
                   },
                   "required": [
@@ -3489,7 +3507,8 @@
                   "type": "object",
                   "properties": {},
                   "additionalProperties": false,
-                  "required": []
+                  "required": [],
+                  "description": "Uses the actor's current scene."
                 }
               }
             }
@@ -3514,7 +3533,8 @@
                   "type": "object",
                   "properties": {},
                   "additionalProperties": false,
-                  "required": []
+                  "required": [],
+                  "description": "Uses the actor's current scene."
                 }
               }
             }
@@ -3547,7 +3567,8 @@
                   "required": [
                     "text"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Uses the current place log and bypasses ACTION_WAIT. A place without a log returns 409 ACTION_UNAVAILABLE."
                 }
               },
               "required": [
@@ -3589,7 +3610,8 @@
                     "recipient_name",
                     "text"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Uses the current place log. A place without a log returns 409 ACTION_UNAVAILABLE."
                 }
               },
               "required": [
@@ -4905,7 +4927,7 @@
                       }
                     }
                   ],
-                  "description": "Exactly one of offset or cursor. Cursor is accepted only for Home inbox/outbox/notices; empty cursor starts the existing keyset reader."
+                  "description": "The destination must match the selected pageable list and no subject may be selected. Home inbox, outbox and notices accept an empty cursor to start keyset paging. Other lists use offsets."
                 }
               },
               "required": [
@@ -6722,7 +6744,8 @@
                   "type": "object",
                   "properties": {
                     "item_id": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The Depot service validates the explicitly selected item, including empty or unowned IDs."
                     }
                   },
                   "additionalProperties": false,
@@ -6786,7 +6809,8 @@
                   "type": "object",
                   "properties": {
                     "item_id": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The Depot service validates the explicitly selected item, including empty or unowned IDs."
                     }
                   },
                   "additionalProperties": false,
@@ -6823,7 +6847,8 @@
                       "type": "array",
                       "items": {
                         "type": "string"
-                      }
+                      },
+                      "description": "The Depot service validates empty, duplicate and unowned IDs. There is no transport batch-size limit."
                     }
                   },
                   "additionalProperties": false,
@@ -6900,7 +6925,7 @@
                   },
                   "required": [],
                   "additionalProperties": false,
-                  "description": "Optional non-null target ID or name; ID takes precedence. An omitted or missing target inspects the actor."
+                  "description": "Available in every scene. ID takes precedence over name. An omitted or missing target inspects the actor."
                 }
               }
             }
@@ -8636,7 +8661,8 @@
                   "type": "object",
                   "properties": {},
                   "additionalProperties": false,
-                  "required": []
+                  "required": [],
+                  "description": "Uses the actor's current scene."
                 }
               }
             }
@@ -8661,7 +8687,8 @@
                   "type": "object",
                   "properties": {},
                   "additionalProperties": false,
-                  "required": []
+                  "required": [],
+                  "description": "Uses the actor's current scene."
                 }
               }
             }
@@ -8686,7 +8713,8 @@
                   "type": "object",
                   "properties": {},
                   "additionalProperties": false,
-                  "required": []
+                  "required": [],
+                  "description": "Refreshes the current place member list and remains available during ACTION_WAIT, sleep and death."
                 }
               }
             }
@@ -10741,7 +10769,6 @@
           },
           "actions": {
             "type": "array",
-            "maxItems": 100,
             "items": {
               "$ref": "#/components/schemas/SceneActionSupport"
             }
@@ -10953,7 +10980,7 @@
             "items": {
               "$ref": "#/components/schemas/SceneDestination"
             },
-            "maxItems": 2
+            "maxItems": 10
           },
           "color_samples": {
             "type": "array",
@@ -11098,12 +11125,10 @@
           },
           "power": {
             "type": "integer",
-            "minimum": 0,
             "description": "Nominal strength; weapon and armor shops only."
           },
           "weight": {
             "type": "integer",
-            "minimum": 0,
             "description": "Nominal weight; weapon and armor shops only."
           },
           "purchasable": {
@@ -11837,7 +11862,7 @@
         "additionalProperties": false,
         "properties": {
           "parent": {
-            "const": "town",
+            "const": "shop_item",
             "type": "string"
           },
           "title": {
@@ -11878,7 +11903,7 @@
         "additionalProperties": false,
         "properties": {
           "parent": {
-            "const": "town",
+            "const": "shop_item",
             "type": "string"
           },
           "title": {
@@ -12120,7 +12145,8 @@
           "status",
           "created_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "Letter": {
         "properties": {
@@ -12179,7 +12205,8 @@
           "is_deleted_by_recipient",
           "created_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "NewsItem": {
         "properties": {
@@ -12391,9 +12418,10 @@
           "kind": {
             "type": "string",
             "enum": [
-              "challenge"
+              "challenge",
+              "dungeon"
             ],
-            "description": "challenge for a Challenge room; omitted for an Adventure Party."
+            "description": "Omitted for an Adventure Party."
           },
           "allow_spectators": {
             "type": "boolean",
@@ -13339,6 +13367,9 @@
             "type": "boolean"
           },
           "job_id": {
+            "type": "string"
+          },
+          "join_id": {
             "type": "string"
           },
           "joined_at": {
@@ -17259,23 +17290,7 @@
           "menu": {
             "type": "array",
             "items": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/TavernMenuItem"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "order_name": {
-                      "type": "string",
-                      "description": "Name used by tavern_order: the profile like_food for the full course when set, otherwise the catalog name. tavern_delivery_reserve keeps the catalog name."
-                    }
-                  },
-                  "required": [
-                    "order_name"
-                  ]
-                }
-              ]
+              "$ref": "#/components/schemas/TavernMenuItem"
             }
           },
           "is_full": {
@@ -18632,7 +18647,7 @@
           },
           "dungeon": {
             "type": "object",
-            "additionalProperties": true,
+            "additionalProperties": false,
             "description": "A Dungeon room's view for the actor: its own ちず (map) and the shared channel target.",
             "properties": {
               "dungeon_id": {
@@ -18651,30 +18666,43 @@
                 "type": "string"
               },
               "map": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "additionalProperties": true,
-                "properties": {
-                  "radius": {
-                    "type": "integer"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DungeonMapView"
                   },
-                  "tiles": {
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "channel_target": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "channels": {
                     "type": "array",
                     "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
+                      "type": "string"
                     }
                   },
-                  "formatted": {
-                    "type": "string"
+                  "rerolled_since": {
+                    "type": "boolean"
                   }
-                }
+                },
+                "required": [
+                  "channels",
+                  "rerolled_since"
+                ]
               }
-            }
+            },
+            "required": [
+              "dungeon_id",
+              "round",
+              "round_limit",
+              "floor",
+              "floor_name",
+              "map"
+            ]
           }
         },
         "required": [
@@ -18747,9 +18775,10 @@
           "kind": {
             "type": "string",
             "enum": [
-              "challenge"
+              "challenge",
+              "dungeon"
             ],
-            "description": "challenge for a Challenge room; omitted for an Adventure Party."
+            "description": "Omitted for an Adventure Party."
           },
           "allow_spectators": {
             "type": "boolean",
@@ -19408,10 +19437,13 @@
             }
           },
           "monster_tames": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "object",
-              "additionalProperties": true,
+              "additionalProperties": false,
               "properties": {
                 "monster_id": {
                   "type": "string"
@@ -19427,8 +19459,19 @@
                 },
                 "message": {
                   "type": "string"
+                },
+                "tamer_name": {
+                  "type": "string"
                 }
-              }
+              },
+              "required": [
+                "monster_id",
+                "monster_name",
+                "success",
+                "box_full",
+                "message",
+                "tamer_name"
+              ]
             }
           },
           "delivery_notice": {

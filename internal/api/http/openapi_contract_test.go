@@ -37,8 +37,8 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 	}
 
 	skipped := map[string]string{
-		"POST /api/v1/characters/{id}/actions": "Gateway coverage is tracked by #3090",
-		"GET /api/v1/characters/{id}/context":  "Gateway coverage is tracked by #3090",
+		"POST /api/v1/characters/{id}/actions": "covered by the shared Gateway request helpers",
+		"GET /api/v1/characters/{id}/context":  "covered by the shared Gateway request helpers",
 	}
 
 	const credentials = `{"username":"alice","password":"test-password"}`
@@ -342,11 +342,23 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 					if !ok {
 						continue
 					}
-					if declared["$ref"] != "#/components/responses/"+tc.response {
+					response := shared
+					if tc.status == http.StatusTooManyRequests && label == "POST /api/v1/characters/{id}/actions" {
+						// Action throttling shares 429 with middleware, but has a rejection body and no rate-limit headers.
+						response = declared
+						headers, _ := declared["headers"].(map[string]any)
+						for _, name := range tc.headers {
+							header, _ := headers[name].(map[string]any)
+							schema, _ := header["schema"].(map[string]any)
+							if header["required"] == true || schema["$ref"] != "#/components/responses/RateLimitExceeded/headers/"+name+"/schema" {
+								t.Errorf("%s must declare optional middleware header %s", label, name)
+							}
+						}
+					} else if declared["$ref"] != "#/components/responses/"+tc.response {
 						t.Errorf("%s %s: reference #/components/responses/%s, got %v", label, status, tc.response, declared)
 						continue
 					}
-					schema := shared["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+					schema := response["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
 					var payload any
 					body := json.NewDecoder(rec.Body)
 					body.UseNumber()

@@ -100,8 +100,13 @@ func (f *contestFixture) router(t *testing.T, destination string, options ...Opt
 func newContestFixture(t *testing.T) *contestFixture {
 	return &contestFixture{gatewayFixture: newGatewayFixture(t),
 		overview: contest.ContestOverview{ActiveRound: &contest.ContestRound{Round: 3, Status: contest.StatusActive}, MinEntries: 5},
-		photos:   []contest.Photo{{ID: "p-new", Capture: contest.ScreenshotCapture{Title: "新"}}, {ID: "p-old", Capture: contest.ScreenshotCapture{Title: "旧"}}},
-		entries:  []contest.ContestEntry{{ID: "e9", Round: 3, Title: "夕焼け"}}}
+		photos: []contest.Photo{
+			{ID: "p-new", Capture: contest.ScreenshotCapture{Title: "新", Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}},
+			{ID: "p-old", Capture: contest.ScreenshotCapture{Title: "旧", Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}},
+		},
+		entries: []contest.ContestEntry{
+			{ID: "e9", Round: 3, Title: "夕焼け", Capture: contest.ScreenshotCapture{Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}},
+		}}
 }
 
 func TestContestSceneObservesRoundAndPhotos(t *testing.T) {
