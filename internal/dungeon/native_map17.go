@@ -346,6 +346,7 @@ func nativeMap17() Dungeon {
 		RoundLimit:     200,
 		LeaderJobLevel: 40,
 		Variants:       variants,
+		NoSummons:      true,
 		Initial:        1,
 	}
 }

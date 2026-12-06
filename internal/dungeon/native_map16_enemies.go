@@ -1,3 +1,4 @@
+//lint:file-ignore U1000 staged unlisted map awaiting #3366
 package dungeon
 
 import corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -94,8 +95,6 @@ var nm16SpringPool = EncounterPool{
 
 // nm16Knights is __data.cgi's @bosses, which Y spawns on a Sunday draw of 0
 // because get_boss_data leaves them in place (_1.cgi:43,72–76).
-//
-//lint:ignore U1000 staged unlisted map awaiting #3366
 var nm16Knights = func() []DungeonMonster {
 	knight := func(letter, line string) DungeonMonster {
 		return nativeEnemy("nm16-white-knight-"+letter, "白騎士"+letter, 1300, 330, 280, 250, 500, 150, corebattle.LifetimeActor{
@@ -119,8 +118,6 @@ var nm16Knights = func() []DungeonMonster {
 
 // nm16GemBosses are get_boss_data's six single rosters, keyed by kind
 // (_1.cgi:147–294): each differs only in name, old job and held item.
-//
-//lint:ignore U1000 staged unlisted map awaiting #3366
 var nm16GemBosses = func() map[string]DungeonMonster {
 	out := make(map[string]DungeonMonster, len(nm16Kinds))
 	for _, b := range []struct{ kind, id, name, oldJob, item string }{
@@ -143,8 +140,6 @@ var nm16GemBosses = func() map[string]DungeonMonster {
 
 // nm16Morion is __2's get_boss_data_1, which V spawns once all six kinds are
 // recorded (__2.cgi:50–76).
-//
-//lint:ignore U1000 staged unlisted map awaiting #3366
 var nm16Morion = nativeEnemy("nm16-morion-demon", "モリオンデーモン", 10000, 420, 420, 420, 700, 500, corebattle.LifetimeActor{
 	Participant:   corebattle.Participant{MP: 8000, CMP: 200, ItemDefinitionIDs: []string{"item-158"}},
 	Jobs:          npcJobs("job-20", 999, "job-19", 999),
@@ -155,8 +150,6 @@ var nm16Morion = nativeEnemy("nm16-morion-demon", "モリオンデーモン", 10
 
 // nm16Ghosts is __2's get_boss_data_2, which V spawns with fewer kinds
 // (__2.cgi:78–154).
-//
-//lint:ignore U1000 staged unlisted map awaiting #3366
 var nm16Ghosts = func() []DungeonMonster {
 	ghost := func(letter, line string, items []string) DungeonMonster {
 		return nativeEnemy("nm16-ghost-swordsman-"+letter, "亡霊剣士"+letter, 1500, 250, 270, 110, 200, 80, corebattle.LifetimeActor{
@@ -191,8 +184,6 @@ func nm16Hydra(id, name string, hp, at, df, exp, gold, sp, mp, maxMP, crystals i
 
 // nm16Hydras is ___data.cgi's @bosses, which Z spawns. The small hydras
 // repeat sp, so the later 9 is theirs (___data.cgi:10–71).
-//
-//lint:ignore U1000 staged unlisted map awaiting #3366
 var nm16Hydras = []DungeonMonster{
 	nm16Hydra("nm16-evil-hydra-A", "イービルヒュドラA", 2000, 300, 200, 200, 500, 9, 5500, 6000, 4),
 	nm16Hydra("nm16-demons-hydra", "デモンズヒュドラ", 23000, 420, 420, 2000, 5000, 999, 8500, 9000, 18),

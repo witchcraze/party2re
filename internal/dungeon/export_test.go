@@ -29,8 +29,6 @@ func (m DungeonMonster) WithCombatForTest(a corebattle.LifetimeActor) DungeonMon
 	return m
 }
 
-var SummonPool = summonPool
-
 // RoomForTest is the room library without a host: its map commands apply
 // directly to a Run, as the host's command transaction would.
 func RoomForTest(cfg RunConfig) *RunService {

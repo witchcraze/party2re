@@ -66,6 +66,8 @@ type Floor struct {
 	Warps map[byte][2]int `json:"-"`
 	// Pools are the floor's content: each event draws one, as legacy maps load one stage file per request.
 	Pools []EncounterPool `json:"-"`
+	// SummonPool overrides Dungeon.SummonPool on this floor when non-empty.
+	SummonPool EncounterPool `json:"-"`
 	// RoundLimit overrides the dungeon's limit on this floor (legacy $max_round per map file).
 	RoundLimit int `json:"-"`
 	// Exits switch floors: entering the keyed cell picks a uniform candidate variant.
@@ -106,6 +108,10 @@ type Dungeon struct {
 	Once bool `json:"-"`
 	// Variants stay private because their grids disclose hidden passages.
 	Variants []Floor `json:"-"`
+	// SummonPool is the map's default _add_enemy pool; Floor.SummonPool overrides it.
+	SummonPool EncounterPool `json:"-"`
+	// NoSummons blocks enemy summons on every floor of this map (stages 13 and 17).
+	NoSummons bool `json:"-"`
 	// Initial counts the leading variants a run may start on; 0 means all.
 	Initial int `json:"-"`
 	// newState draws the map's run state in the accepted start (map14 points).
