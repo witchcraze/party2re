@@ -225,21 +225,38 @@ func TestValkeyPresenceTrackerErrorsAndRetries(t *testing.T) {
 	}
 }
 
-func TestValkeyPresenceTrackerMigratesExistingMembers(t *testing.T) {
+func TestValkeyPresenceTrackerRejectsMalformedMembers(t *testing.T) {
 	now := time.Now().UTC()
-	store := newMockSortedSetStore()
-	store.members["hero"] = float64(now.Unix())
-	store.members["banquet:old:npc:0"] = float64(now.Add(time.Hour).Unix())
-	tracker := NewValkeyPresenceTracker(store.Client())
-	if _, err := tracker.Visit(context.Background(), "hero", now); err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := tracker.Observe(context.Background(), now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if snapshot != (PresenceSnapshot{Stored: 2, Active: 2}) {
-		t.Fatalf("migration = %+v", snapshot)
+	for _, tc := range []struct {
+		name   string
+		member string
+	}{
+		{name: "unprefixed", member: "hero"},
+		{name: "legacy colon format", member: "banquet:old:npc:0"},
+		{name: "wrong version", member: "v2:00000000000000000000:hero"},
+		{name: "missing name separator", member: "v1:00000000000000000000"},
+		{name: "empty ordinal", member: "v1::hero"},
+		{name: "non-numeric ordinal", member: "v1:abc:hero"},
+		{name: "negative ordinal", member: "v1:-1:hero"},
+		{name: "empty name", member: "v1:00000000000000000000:"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newMockSortedSetStore()
+			store.members[tc.member] = float64(now.Unix())
+			tracker := NewValkeyPresenceTracker(store.Client())
+			if _, err := tracker.Observe(context.Background(), now); err == nil {
+				t.Fatalf("Observe accepted malformed member %q", tc.member)
+			}
+			if _, err := tracker.Visit(context.Background(), "hero", now); err == nil {
+				t.Fatalf("Visit accepted malformed member %q", tc.member)
+			}
+			if len(store.members) != 1 {
+				t.Fatalf("malformed member mutated store: %v", store.members)
+			}
+			if _, ok := store.members[tc.member]; !ok {
+				t.Fatalf("malformed member %q was deleted on error", tc.member)
+			}
+		})
 	}
 }
 
