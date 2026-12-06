@@ -379,13 +379,23 @@ func TestStoreNames_LegacyValidation(t *testing.T) {
 	if _, err := svc.BuildStore(ctx, "c1", "town1", "001"); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{" 店", "店\t", "a/b", "店@"} {
+	for _, name := range []string{" 店", "店\t", "店\u00A0", "店\u2003", "店\x00", "店\u200B", "店\u202E", "店\u20D0\u20D1\u20D2", "\r\n", "a/b", "店@"} {
 		if err := svc.ChangeStoreName(ctx, "c1", name); !errors.Is(err, store.ErrInvalidStoreName) {
 			t.Errorf("ChangeStoreName(%q) = %v", name, err)
 		}
 	}
 	if err := svc.ChangeStoreName(ctx, "c1", "@Player1の店@"); !errors.Is(err, store.ErrInvalidStoreName) {
 		t.Errorf("own default name contains @: %v", err)
+	}
+	if err := svc.ChangeStoreName(ctx, "c1", "新\r\nKa\u0301店"); err != nil {
+		t.Fatal(err)
+	}
+	st, err := repo.GetStoreByCharacterID(ctx, "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.StoreName != "新Ka店" {
+		t.Errorf("persisted StoreName = %q, want 新Ka店", st.StoreName)
 	}
 	if err := svc.ChangeStoreName(ctx, "c1", "新店名"); err != nil {
 		t.Fatal(err)
@@ -396,10 +406,24 @@ func TestStoreNames_LegacyValidation(t *testing.T) {
 	if err := store.ValidateInteriorName("a@b/c"); err != nil {
 		t.Errorf("interior ASCII @ and / are legacy-valid: %v", err)
 	}
-	for _, name := range []string{" 机", "机＠", "机;"} {
+	for _, name := range []string{" 机", "机\u00A0", "机\u2003", "机\x00", "机\u200B", "机\u202E", "机\u20D0\u20D1\u20D2", "\r\n", "机＠", "机;"} {
 		if err := store.ValidateInteriorName(name); !errors.Is(err, store.ErrInvalidInteriorName) {
 			t.Errorf("ValidateInteriorName(%q) = %v", name, err)
 		}
+	}
+	interior, err := svc.AddInterior(ctx, "c1", "001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RenameInterior(ctx, "c1", interior.ID, "Ka\u0301\r\n机"); err != nil {
+		t.Fatalf("RenameInterior stripped failed: %v", err)
+	}
+	interiors, err := repo.GetInteriorsByStoreID(ctx, st.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(interiors) != 1 || interiors[0].Name != "Ka机" {
+		t.Errorf("persisted interior = %+v, want Name=Ka机", interiors)
 	}
 	_ = repo
 }

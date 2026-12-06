@@ -4,12 +4,15 @@ import (
 	"context"
 	"slices"
 	"strings"
+
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // ChangeStoreName updates the store's signboard name (requires 5,000 G balance, 0 G deducted).
 // Transaction: RunInTx
 // Lock Order: store_name_lock(0) -> characters(2)
 func (s *Service) ChangeStoreName(ctx context.Context, characterID, cleanName string) error {
+	cleanName = validation.StripLegacyText(cleanName)
 	if err := ValidateStoreName(cleanName); err != nil {
 		return err
 	}
@@ -170,6 +173,7 @@ func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID stri
 // shares its current name: legacy nazukeru never sets its stop flag $f_end
 // (store.cgi:696), so it renames all matches.
 func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, cleanName string) error {
+	cleanName = validation.StripLegacyText(cleanName)
 	if err := ValidateInteriorName(cleanName); err != nil {
 		return err
 	}

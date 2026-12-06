@@ -228,6 +228,15 @@ func TestValidateMonsterName(t *testing.T) {
 		{"contains brackets", "S<lime>", monster.ErrInvalidName},
 		{"contains fullwidth at sign", "＠スライム", monster.ErrInvalidName},
 		{"contains fullwidth at sign inside", "スラ＠りん", monster.ErrInvalidName},
+		{"contains nbsp", "スラ\u00A0りん", monster.ErrInvalidName},
+		{"contains em space", "スラ\u2003りん", monster.ErrInvalidName},
+		{"contains control char", "スラ\x00りん", monster.ErrInvalidName},
+		{"contains zero-width char", "スラ\u200Bりん", monster.ErrInvalidName},
+		{"contains bidi override", "スラ\u202Eりん", monster.ErrInvalidName},
+		{"contains zalgo marks", "ス\u20D0\u20D1\u20D2ラ", monster.ErrInvalidName},
+		{"cr lf stripped to valid", "スラ\r\nイム", nil},
+		{"decode_pt mark stripped to valid", "Ka\u0301Pet", nil},
+		{"only cr lf empty", "\r\n", monster.ErrInvalidName},
 	}
 
 	for _, tt := range tests {
@@ -270,6 +279,12 @@ func TestMonsterService_Rename_Validation(t *testing.T) {
 		{"fullwidth at symbol", "＠スラりん", monster.ErrInvalidName},
 		{"nine runes japanese", "一二三四五六七八九", monster.ErrNameTooLong},
 		{"forbidden comma", "スラ,りん", monster.ErrInvalidName},
+		{"nbsp", "スラ\u00A0りん", monster.ErrInvalidName},
+		{"em space", "スラ\u2003りん", monster.ErrInvalidName},
+		{"control char", "スラ\x00りん", monster.ErrInvalidName},
+		{"zero-width", "スラ\u200Bりん", monster.ErrInvalidName},
+		{"bidi override", "スラ\u202Eりん", monster.ErrInvalidName},
+		{"zalgo marks", "ス\u20D0\u20D1\u20D2ラ", monster.ErrInvalidName},
 	}
 
 	for _, tc := range invalidCases {
@@ -309,6 +324,32 @@ func TestMonsterService_Rename_Validation(t *testing.T) {
 	}
 	if stored.CustomName != "@スラりん" {
 		t.Fatalf("stored CustomName = %q, want %q", stored.CustomName, "@スラりん")
+	}
+
+	// Stripping CR/LF and decode_pt combining marks on Rename
+	stripped, _, err := svc.Rename(ctx, "c1", inst.ID, "Ka\u0301\r\nスラ")
+	if err != nil {
+		t.Fatalf("Rename stripped failed: %v", err)
+	}
+	if stripped.CustomName != "Kaスラ" {
+		t.Fatalf("stripped CustomName = %q, want Kaスラ", stripped.CustomName)
+	}
+}
+
+func TestMonsterService_TameMonster_Whitespace(t *testing.T) {
+	ctx := context.Background()
+	charRepo := newMockCharacterRepo()
+	monRepo := newMockMonsterRepo()
+	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
+	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+
+	if inst, err := svc.TameMonster(ctx, "c1", "king_slime", "King Slime"); err != nil || inst.CustomName != "King Slime" {
+		t.Fatalf("ordinary space in encounter name should be allowed: inst=%+v, err=%v", inst, err)
+	}
+	for _, bad := range []string{"King\u00A0Slime", "King\u2003Slime", "King　Slime", "King\tSlime"} {
+		if _, err := svc.TameMonster(ctx, "c1", "king_slime", bad); !errors.Is(err, monster.ErrInvalidName) {
+			t.Errorf("TameMonster(%q) = %v, want ErrInvalidName", bad, err)
+		}
 	}
 }
 

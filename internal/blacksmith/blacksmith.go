@@ -12,6 +12,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 const (
@@ -205,6 +206,7 @@ func (s *Service) NameEquipment(ctx context.Context, characterID string, target 
 		return ErrInvalidTarget
 	}
 
+	customName = validation.StripLegacyText(customName)
 	if err := ValidateCustomName(customName); err != nil {
 		return err
 	}

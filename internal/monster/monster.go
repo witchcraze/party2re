@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -127,15 +126,16 @@ func BoxCapacityForCharacter(char corecharacter.Character) int {
 	return base + (tier * OverBoxCapacityPerTier)
 }
 
-// ValidateMonsterName ensures the custom pet name conforms to legacy restrictions (farm.cgi:273-286).
+// ValidateMonsterName ensures the custom pet name conforms to legacy restrictions (farm.cgi:273-286)
+// with shared legacy text stripping, Unicode whitespace, and safety checks.
 func ValidateMonsterName(name string) error {
+	name = validation.StripLegacyText(name)
 	if name == "" {
 		return ErrInvalidName
 	}
-	for _, r := range name {
-		if unicode.IsSpace(r) || r == '\u3000' || strings.ContainsRune(validation.MarkupChars+validation.FullwidthAt, r) {
-			return ErrInvalidName
-		}
+	if validation.ContainsWhitespace(name) || validation.CheckText(name) != nil ||
+		strings.ContainsAny(name, validation.MarkupChars+validation.FullwidthAt) {
+		return ErrInvalidName
 	}
 	if utf8.RuneCountInString(name) > MaxMonsterNameLength {
 		return ErrNameTooLong
@@ -214,7 +214,7 @@ func (s *Service) TameMonster(ctx context.Context, characterID, monsterID, custo
 	}
 	for _, r := range customName {
 		// Server-owned encounter names can contain ordinary spaces.
-		if (r != ' ' && unicode.IsSpace(r)) || strings.ContainsRune(validation.TitleChars, r) {
+		if (r != ' ' && validation.IsWhitespace(r)) || strings.ContainsRune(validation.TitleChars, r) {
 			return MonsterInstance{}, ErrInvalidName
 		}
 	}
@@ -260,6 +260,7 @@ func (s *Service) TameMonster(ctx context.Context, characterID, monsterID, custo
 
 // Rename updates a boxed monster's custom nickname and returns its former name.
 func (s *Service) Rename(ctx context.Context, characterID, instanceID, newName string) (MonsterInstance, string, error) {
+	newName = validation.StripLegacyText(newName)
 	if err := ValidateMonsterName(newName); err != nil {
 		return MonsterInstance{}, "", err
 	}

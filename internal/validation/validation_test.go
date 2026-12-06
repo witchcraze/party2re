@@ -351,6 +351,18 @@ func TestValidateCharacterName(t *testing.T) {
 			wantOutput: "",
 		},
 		{
+			name:       "contains nbsp",
+			input:      "A\u00A0B",
+			wantErr:    validation.ErrInternalWhitespace,
+			wantOutput: "",
+		},
+		{
+			name:       "contains em space",
+			input:      "A\u2003B",
+			wantErr:    validation.ErrInternalWhitespace,
+			wantOutput: "",
+		},
+		{
 			name:       "strips internal newline as decode_pt does",
 			input:      "A\nB",
 			wantErr:    nil,
@@ -476,6 +488,12 @@ func TestValidateCharacterRename(t *testing.T) {
 	}
 	if got, err := validation.ValidateCharacterRename("A\nB\u0301"); err != nil || got != "AB" {
 		t.Fatalf("ValidateCharacterRename stripped = %q, %v; want %q, nil", got, err, "AB")
+	}
+	if _, err := validation.ValidateCharacterRename("A\u00A0B"); !errors.Is(err, validation.ErrInternalWhitespace) {
+		t.Fatalf("ValidateCharacterRename nbsp = %v; want ErrInternalWhitespace", err)
+	}
+	if _, err := validation.ValidateCharacterRename("A\u2003B"); !errors.Is(err, validation.ErrInternalWhitespace) {
+		t.Fatalf("ValidateCharacterRename em space = %v; want ErrInternalWhitespace", err)
 	}
 }
 
@@ -655,6 +673,18 @@ func TestValidateGuildName(t *testing.T) {
 			wantOutput: "",
 		},
 		{
+			name:       "nbsp rejected",
+			input:      "Alice\u00A0Bob",
+			wantErr:    validation.ErrInternalWhitespace,
+			wantOutput: "",
+		},
+		{
+			name:       "em space rejected",
+			input:      "Alice\u2003Bob",
+			wantErr:    validation.ErrInternalWhitespace,
+			wantOutput: "",
+		},
+		{
 			name:       "strips newline as decode_pt does",
 			input:      "Alice\nBob",
 			wantErr:    nil,
@@ -810,6 +840,8 @@ func TestValidateQuestName(t *testing.T) {
 		{name: "empty name", input: "", wantErr: validation.ErrEmpty},
 		{name: "ascii whitespace rejected", input: "solo quest", wantErr: validation.ErrInternalWhitespace},
 		{name: "fullwidth whitespace rejected", input: "冒険　隊", wantErr: validation.ErrInternalWhitespace},
+		{name: "nbsp rejected", input: "冒険\u00A0隊", wantErr: validation.ErrInternalWhitespace},
+		{name: "em space rejected", input: "冒険\u2003隊", wantErr: validation.ErrInternalWhitespace},
 		{name: "prohibited at sign rejected", input: "quest@1", wantErr: validation.ErrProhibitedCharacter},
 		{name: "prohibited fullwidth at sign rejected", input: "＠冒険", wantErr: validation.ErrProhibitedCharacter},
 		{name: "decode_pt marks stripped", input: "Ka\u0301", wantOutput: "Ka"},
@@ -923,5 +955,26 @@ func TestValidatePlainLine(t *testing.T) {
 	}
 	if _, err := validation.ValidatePlainLine("", 10); !errors.Is(err, validation.ErrEmpty) {
 		t.Fatalf("empty: %v", err)
+	}
+}
+
+func TestIsWhitespaceAndContainsWhitespace(t *testing.T) {
+	ws := []rune{' ', '\t', '\n', '\r', '\f', '\v', '\u3000', '\u00A0', '\u2003'}
+	for _, r := range ws {
+		if !validation.IsWhitespace(r) {
+			t.Errorf("IsWhitespace(%U) = false, want true", r)
+		}
+		if !validation.ContainsWhitespace("a" + string(r) + "b") {
+			t.Errorf("ContainsWhitespace(%U) = false, want true", r)
+		}
+	}
+	nonWS := []rune{'a', 'あ', '\x00', '\u200B'}
+	for _, r := range nonWS {
+		if validation.IsWhitespace(r) {
+			t.Errorf("IsWhitespace(%U) = true, want false", r)
+		}
+		if validation.ContainsWhitespace("a" + string(r) + "b") {
+			t.Errorf("ContainsWhitespace(%U) = true, want false", r)
+		}
 	}
 }

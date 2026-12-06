@@ -27,4 +27,4 @@ Check a new dependency's known vulnerabilities before adding it (see `01-develop
 
 ## 6. Text Input Validation
 - Gateway string parameters strip CR/LF and legacy `decode_pt` combining marks (`validation.StripLegacyText`) and reject unsafe characters (`validation.CheckText`) before decoding; REST and non-HTTP callers MUST apply `StripLegacyText` at the service boundary (except approved verbatim fields such as login messages).
-- Legacy prohibited-character sets MUST come from the `internal/validation` profiles, chosen at the service boundary so non-HTTP callers get them too. Enforced by `internal/architecture/prohibited_chars_lint_test.go`.
+- Legacy prohibited-character sets and named-field whitespace checks MUST come from the `internal/validation` profiles and `validation.IsWhitespace`/`ContainsWhitespace` (Unicode whitespace), chosen at the service boundary so non-HTTP callers get them too. Prohibited-character sets are enforced by `internal/architecture/prohibited_chars_lint_test.go`.

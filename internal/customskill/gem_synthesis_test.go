@@ -217,3 +217,52 @@ func TestSetCustomSkillRejectsInvalidNameAndLimits(t *testing.T) {
 		t.Fatalf("expected gem not owned rejection, got %v", err)
 	}
 }
+
+func TestSetCustomSkill_WhitespaceStripAndSafety(t *testing.T) {
+	repo := &synthesisRepo{}
+	inst, err := coreitem.NewInstance("ruby", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxRepo := &synthesisGemBox{
+		box: gemstore.GemBox{
+			CharacterID: "char-1",
+			Capacity:    10,
+			Items:       []coreitem.Instance{inst},
+		},
+	}
+	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
+		"char-1": {ID: "char-1", Stats: corecharacter.Stats{MaxMP: 20}},
+	}}
+	service, err := customskill.NewService(repo, chars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.ConfigureGemSynthesis(synthesisGems{
+		"ruby": {ID: "ruby", SlotCost: 1, MPCost: 4},
+	}, boxRepo, nil)
+
+	for _, badName := range []string{
+		"炎\u00A0舞", "炎\u2003舞", "\r\n",
+		"炎\x00舞", "炎\u200B舞", "炎\u202E舞", "炎\u20D0\u20D1\u20D2舞",
+	} {
+		if _, err := service.SetCustomSkill(context.Background(), "char-1", badName, "", [3]string{}); err != customskill.ErrInvalidSkillName {
+			t.Errorf("name %q: got %v, want ErrInvalidSkillName", badName, err)
+		}
+	}
+	for _, badComment := range []string{
+		"いく\x00ぞ", "いく\u200Bぞ", "いく\u202Eぞ", "い\u20D0\u20D1\u20D2くぞ",
+	} {
+		if _, err := service.SetCustomSkill(context.Background(), "char-1", "炎舞", badComment, [3]string{}); err != customskill.ErrInvalidSkillComment {
+			t.Errorf("comment %q: got %v, want ErrInvalidSkillComment", badComment, err)
+		}
+	}
+
+	got, err := service.SetCustomSkill(context.Background(), "char-1", "Ka\u0301\r\n炎舞", "い\r\nKa\u0301くぞ", [3]string{"ruby", "", ""})
+	if err != nil {
+		t.Fatalf("SetCustomSkill stripped failed: %v", err)
+	}
+	if got.Name != "Ka炎舞" || got.Comment != "いKaくぞ" {
+		t.Fatalf("stripped skill = %+v, want Name=Ka炎舞 Comment=いKaくぞ", got)
+	}
+}

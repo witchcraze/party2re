@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/witchcraze/party2re/internal/validation"
@@ -181,6 +180,10 @@ func ValidateInteriorName(name string) error {
 }
 
 func validLegacyName(name string, maxLen int, forbidden string) bool {
+	name = validation.StripLegacyText(name)
 	n := utf8.RuneCountInString(name)
-	return n > 0 && n <= maxLen && !strings.ContainsAny(name, forbidden) && !strings.ContainsFunc(name, unicode.IsSpace)
+	return n > 0 && n <= maxLen &&
+		!validation.ContainsWhitespace(name) &&
+		validation.CheckText(name) == nil &&
+		!strings.ContainsAny(name, forbidden)
 }
