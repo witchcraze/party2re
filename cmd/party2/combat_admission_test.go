@@ -338,10 +338,10 @@ func TestCombatAdmissionProduction_Stage26OncePerWake(t *testing.T) {
 		}
 	}
 	// Leaving does not restore the quota for either entry route.
-	if _, err := combat.party.CreateParty(ctx, leader.ID, stage26); !errors.Is(err, adventure.ErrDailyOnceAlreadyUsed) {
+	if _, err := combat.party.CreateParty(ctx, leader.ID, stage26); !errors.Is(err, timer.ErrOnceQuotaUsed) {
 		t.Fatalf("leader re-created stage-26 party: %v", err)
 	}
-	if _, err := combat.normal.Enroll(ctx, leader.PlayerID, "s26-blocked", runhost.Admission{ActorID: leader.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3}); !errors.Is(err, adventure.ErrDailyOnceAlreadyUsed) {
+	if _, err := combat.normal.Enroll(ctx, leader.PlayerID, "s26-blocked", runhost.Admission{ActorID: leader.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3}); !errors.Is(err, timer.ErrOnceQuotaUsed) {
 		t.Fatalf("leader entered stage-26 solo: %v", err)
 	}
 	// Waking at Home releases the quota.
@@ -401,7 +401,7 @@ func TestCombatAdmissionProduction_Stage26ConcurrentSoloAndParty(t *testing.T) {
 		switch {
 		case err == nil:
 			admitted++
-		case errors.Is(err, adventure.ErrDailyOnceAlreadyUsed), errors.Is(err, party.ErrAlreadyInParty),
+		case errors.Is(err, timer.ErrOnceQuotaUsed), errors.Is(err, party.ErrAlreadyInParty),
 			errors.Is(err, party.ErrMemberBusy), errors.Is(err, runhost.ErrBusy):
 		default:
 			t.Errorf("unexpected admission error (deadlock=%v): %v", testutil.IsDeadlockError(err), err)

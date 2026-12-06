@@ -18,6 +18,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 	coreskill "github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -223,6 +224,7 @@ func newCmbtServices(
 		return nil, err
 	}
 	partyRepo := party.NewValkeyRepository(valkeyClient)
+	onceQuota := timer.NewOnceQuota(soc.timer)
 	dungeonStages := &dungeonLobbyStages{}
 	partyService, err := party.NewService(
 		partyRepo,
@@ -234,7 +236,7 @@ func newCmbtServices(
 			return err
 		})),
 		party.WithLifetimeActorBuilder(battleAdapter),
-		party.WithTimerService(soc.timer),
+		party.WithOnceQuota(onceQuota),
 		party.WithIdleSweep(partyRepo, soc.timer),
 		party.WithChallengeStages(challengeLobbyStages{tiers: challengeTiers, hof: challengeHOF}),
 		party.WithDungeonStages(dungeonStages),
@@ -318,7 +320,7 @@ func newCmbtServices(
 		Stages: adventureStages, Monsters: adventureMonsters, Admission: lobbyAdmissionAdapter{service: partyService, store: partyRepo},
 		Jobs:    core.jobCatalog,
 		Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{}, CheckEntry: admission.busy,
-		EntryLocks: soc.timer, Unsealed: unseal,
+		OnceQuota: onceQuota, Unsealed: unseal,
 		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	})
 	if err != nil {
@@ -447,7 +449,7 @@ func newCmbtServices(
 	gvgService.SetEntryCheck(runEntry)
 	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) })
 	dungeonRuns, err := newDungeonRuns(db, core, econ, battleAdapter, lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon},
-		normalPenaltyAdapter{timers: soc.timer}, soc.timer, func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }, helperToolNumbers(helperRepo))
+		normalPenaltyAdapter{timers: soc.timer}, onceQuota, func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }, helperToolNumbers(helperRepo))
 	if err != nil {
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -26,18 +27,25 @@ type DungeonService interface {
 func WithDungeon(d DungeonService) Option {
 	return func(h *Handler) {
 		h.dungeons = d
-		registerRunCommand(h, "dungeon_start", func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
+		registerRunCommandWithRejection(h, "dungeon_start", func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
 			if p.CommandID == "" {
 				return nil, errInvalidRunParams
 			}
 			receipt, err := d.Enroll(ctx, player, p.CommandID, p.admission(actor, ""))
 			return toRunReceipt(receipt), err
-		}, soloStartReplay(d.ReplaySolo, ""))
-		registerRunCommand(h, "dungeon_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
+		}, soloStartReplay(d.ReplaySolo, ""), dungeonStartRejection)
+		registerRunCommandWithRejection(h, "dungeon_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := d.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(d.ReplayParty, "party_id"))
+		}, partyStartReplay(d.ReplayParty, "party_id"), dungeonStartRejection)
 	}
+}
+
+func dungeonStartRejection(err error) (int, ErrorDetail) {
+	if status, detail := dungeonRunRejection(err); status != 0 {
+		return status, detail
+	}
+	return runRejection(err)
 }
 
 // dungeonRunRejection maps the Dungeon room's entry and command errors with
@@ -51,7 +59,7 @@ func dungeonRunRejection(err error) (int, ErrorDetail) {
 		return http.StatusBadRequest, ErrorDetail{Code: "DUNGEON_INVALID_NAME", Message: "Room name must be 1 to 50 characters without whitespace or prohibited characters."}
 	case errors.Is(err, dungeon.ErrDungeonNotFound), errors.Is(err, dungeon.ErrJobLevelRequired):
 		return unprocessable("DUNGEON_STAGE_UNAVAILABLE", "冒険場所が異常です")
-	case errors.Is(err, dungeon.ErrOnceQuotaUsed):
+	case errors.Is(err, timer.ErrOnceQuotaUsed):
 		return unprocessable("DUNGEON_ONCE_USED", "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます")
 	case errors.Is(err, dungeon.ErrLeaderOnly):
 		return http.StatusForbidden, ErrorDetail{Code: "RUN_FORBIDDEN", Message: "一番始めの ＠すすむ をすることができるのはリーダーのみです"}

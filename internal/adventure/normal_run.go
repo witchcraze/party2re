@@ -7,6 +7,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -59,7 +60,7 @@ type NormalRunConfig struct {
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
 	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
-	EntryLocks  TimerService
+	OnceQuota   *timer.OnceQuota
 	// Unsealed runs after a command's stage19 treasure creation commits.
 	Unsealed UnsealHook
 

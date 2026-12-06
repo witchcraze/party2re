@@ -66,13 +66,12 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 
 	var createdParty Party
 	var createdMember Member
-	var lockToken string
-	var lockAcquired bool
+	var releaseQuota func(context.Context) error
 	var published bool
 	var committed bool
 
 	defer func() {
-		if committed || !lockAcquired || s.timer == nil {
+		if committed || releaseQuota == nil {
 			return
 		}
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -90,7 +89,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			}
 		}
 		//lint:ignore error-swallow compensatory unlock on aborted transaction
-		_, _ = s.timer.ReleaseLockWithToken(cleanupCtx, timer.CategoryDungeonOnce, leaderCharID, lockToken)
+		_ = releaseQuota(cleanupCtx)
 	}()
 
 	err = s.runInTx(ctx, func(txCtx context.Context) error {
@@ -124,16 +123,14 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 				return err
 			}
 		}
-		if once && s.timer != nil {
-			lockToken = id.New()
-			acquired, err := s.timer.TryLockWithToken(txCtx, timer.CategoryDungeonOnce, leaderChar.ID, lockToken, 0)
+		if once && s.onceQuota != nil {
+			releaseQuota, err = s.onceQuota.Acquire(txCtx, leaderChar.ID, id.New())
 			if err != nil {
+				if errors.Is(err, timer.ErrOnceQuotaUsed) {
+					return fmt.Errorf("%w: %sはすでに本日の限定ダンジョン探索を終えています。自宅で睡眠をとると再度挑戦できます", timer.ErrOnceQuotaUsed, leaderChar.Name)
+				}
 				return err
 			}
-			if !acquired {
-				return fmt.Errorf("%w: %sはすでに本日の限定ダンジョン探索を終えています。自宅で睡眠をとると再度挑戦できます", ErrDailyOnceAlreadyUsed, leaderChar.Name)
-			}
-			lockAcquired = true
 		}
 		if req.NeedJoin != "" {
 			if err := ValidateNeedJoin(req.NeedJoin, leaderChar); err != nil {

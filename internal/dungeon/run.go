@@ -7,6 +7,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -54,7 +55,7 @@ type RunConfig struct {
 	CheckEntry  func(context.Context, string) error
 	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
 	// Quota is the leader's once quota for a Once map (timer.CategoryDungeonOnce).
-	Quota OnceQuota
+	Quota *timer.OnceQuota
 	// Dungeons overrides the shipped catalog.
 	Dungeons []Dungeon
 

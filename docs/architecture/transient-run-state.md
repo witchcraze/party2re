@@ -252,7 +252,9 @@ Conditional Try stock and the committed penalty are never touched by this claim.
 
 A failed pre-commit write rolls back all effects, including history and receipt.
 A lost commit acknowledgement is resolved by reading the owned receipt under the
-same serialization boundary, never by rerolling. SQL-commit-before-cleanup failure
+same serialization boundary, never by rerolling. A solo start that claims a
+once-quota releases only its own run-ID token on a confirmed rollback and retains
+it when the receipt commits or cannot be read. SQL-commit-before-cleanup failure
 retries only matching cleanup; mandatory penalties remain durable pending work.
 Unsupported encodings and store errors fail closed, without memory fallback.
 Replay/scene publication is optional, must not repeat committed effects and follows

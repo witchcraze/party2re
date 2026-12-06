@@ -291,7 +291,7 @@ func (f *nativeFixture) setFloor(variant, x, y int) {
 func withMaps(maps ...dungeon.Dungeon) func(*dungeon.RunConfig) {
 	return func(c *dungeon.RunConfig) {
 		c.Dungeons = append(dungeon.DefaultDungeonCatalog(), maps...)
-		c.Quota = timer.NewMemoryService()
+		c.Quota = timer.NewOnceQuota(timer.NewMemoryService())
 	}
 }
 

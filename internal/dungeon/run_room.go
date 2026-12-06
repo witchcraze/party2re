@@ -6,12 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
-
-const onceCategory = timer.CategoryDungeonOnce
 
 // mapRoom is the Dungeon room library (vs_dungeon.cgi and the selected map
 // file) the run host consults inside its command transaction.
@@ -70,24 +67,13 @@ func (room mapRoom) Open(ctx context.Context, r *Run) (func(context.Context) err
 	}
 	var release func(context.Context) error
 	if d.Once && r.Admission.PartyID == "" {
-		quota, leader := s.cfg.Quota, r.Admission.ActorID
-		if quota == nil {
+		if s.cfg.Quota == nil {
 			return nil, errOnceQuotaUnavailable
 		}
 		// A failed earlier attempt may own this token but no committed receipt.
-		if _, err := quota.ReleaseLockWithToken(ctx, onceCategory, leader, r.ID); err != nil {
+		var err error
+		if release, err = s.cfg.Quota.Reacquire(ctx, r.Admission.ActorID, r.ID); err != nil {
 			return nil, err
-		}
-		ok, err := quota.TryLockWithToken(ctx, onceCategory, leader, r.ID, 0)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, ErrOnceQuotaUsed
-		}
-		release = func(ctx context.Context) error {
-			_, err := quota.ReleaseLockWithToken(ctx, onceCategory, leader, r.ID)
-			return err
 		}
 	}
 	initial := d.Initial

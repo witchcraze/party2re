@@ -1,9 +1,7 @@
 package dungeon
 
 import (
-	"context"
 	"errors"
-	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
@@ -47,18 +45,7 @@ type ChannelTarget struct {
 // ErrActorFallen rejects a fallen member's map command (_battle.cgi:654–663).
 var ErrActorFallen = errors.New("a fallen character cannot act")
 
-// ErrOnceQuotaUsed rejects a once-quota map while the leader's quota is consumed.
-var ErrOnceQuotaUsed = errors.New("the leader has already used today's limited dungeon; sleep at home to enter again")
-
 var errOnceQuotaUnavailable = errors.New("once quota is not configured")
-
-// OnceQuota is the leader's once quota shared with Adventure
-// (timer.CategoryDungeonOnce); Home wake resets it.
-type OnceQuota interface {
-	IsLocked(ctx context.Context, category, targetID string) (bool, error)
-	TryLockWithToken(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error)
-	ReleaseLockWithToken(ctx context.Context, category, targetID, token string) (bool, error)
-}
 
 // randomSourceAdapter lends a map event's draws to the shared battle effects.
 type randomSourceAdapter struct{ src RandomSource }

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 // Option configures optional parameters on Service.
@@ -34,19 +35,10 @@ func WithClock(clock func() time.Time) Option {
 	}
 }
 
-// TimerService manages daily dungeon once locks for party admission.
-type TimerService interface {
-	IsLocked(ctx context.Context, category, targetID string) (bool, error)
-	TryLock(ctx context.Context, category, targetID string, duration time.Duration) (bool, error)
-	TryLockWithToken(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error)
-	ReleaseLockWithToken(ctx context.Context, category, targetID, token string) (bool, error)
-	ReleaseLock(ctx context.Context, category, targetID string) error
-}
-
-// WithTimerService configures the TimerService.
-func WithTimerService(timer TimerService) Option {
+// WithOnceQuota configures the shared once-dungeon quota.
+func WithOnceQuota(quota *timer.OnceQuota) Option {
 	return func(s *Service) {
-		s.timer = timer
+		s.onceQuota = quota
 	}
 }
 

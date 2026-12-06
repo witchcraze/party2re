@@ -19,22 +19,23 @@ func TestNormalRunDailyAdmissionRollbackAndRetry(t *testing.T) {
 	}
 	f.actors[0] = c
 	locks := timer.NewMemoryService()
-	f.cfg.EntryLocks = locks
+	quota := timer.NewOnceQuota(locks)
+	f.cfg.OnceQuota = quota
 	f.restart(t)
 	for _, badName := range []string{"", "   ", "bad space", "全角　空白", "bad@name", "＠冒険", "bad/name"} {
 		if _, err := f.svc.Enroll(context.Background(), c.PlayerID, "bad-name", runhost.Admission{ActorID: c.ID, Name: badName, StageID: "stage-26", Mode: "normal", Speed: 3}); !errors.Is(err, adventure.ErrInvalidQuestName) {
 			t.Fatalf("bad name %q: got %v, want ErrInvalidQuestName", badName, err)
 		}
-		if locked, err := locks.IsLocked(context.Background(), timer.CategoryDungeonOnce, c.ID); err != nil || locked {
-			t.Fatalf("invalid quest name %q acquired daily lock: locked=%v err=%v", badName, locked, err)
+		if used, err := quota.Used(context.Background(), c.ID); err != nil || used {
+			t.Fatalf("invalid quest name %q acquired daily lock: used=%v err=%v", badName, used, err)
 		}
 	}
 	f.store.failWrite.Store(true)
 	if _, err := f.svc.Enroll(context.Background(), c.PlayerID, "daily", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3}); err == nil {
 		t.Fatal("failed admission succeeded")
 	}
-	if locked, err := locks.IsLocked(context.Background(), timer.CategoryDungeonOnce, c.ID); err != nil || locked {
-		t.Fatal("aborted admission retained daily claim", locked, err)
+	if used, err := quota.Used(context.Background(), c.ID); err != nil || used {
+		t.Fatal("aborted admission retained daily claim", used, err)
 	}
 	f.store.failWrite.Store(false)
 	entry, err := f.svc.Enroll(context.Background(), c.PlayerID, "daily", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3})
@@ -47,7 +48,7 @@ func TestNormalRunDailyAdmissionRollbackAndRetry(t *testing.T) {
 	}
 	f.send(t, entry.Command.RunID, 0, "exit", "")
 	for _, stage := range []string{"stage-26", " stage-26 "} {
-		if _, err := f.svc.Enroll(context.Background(), c.PlayerID, "another", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: stage, Mode: "normal", Speed: 3}); !errors.Is(err, adventure.ErrDailyOnceAlreadyUsed) {
+		if _, err := f.svc.Enroll(context.Background(), c.PlayerID, "another", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: stage, Mode: "normal", Speed: 3}); !errors.Is(err, timer.ErrOnceQuotaUsed) {
 			t.Fatal(stage, err)
 		}
 	}

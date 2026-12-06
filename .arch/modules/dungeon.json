@@ -7,8 +7,8 @@
     {
       "name": "once_quota",
       "target_module": "core/timer",
-      "relation_type": "consumer_interface",
-      "source_ref": "internal/dungeon/exploration.go#OnceQuota"
+      "relation_type": "contract_interface",
+      "source_ref": "internal/core/timer/once_quota.go#OnceQuota"
     },
     {
       "name": "run_host",
@@ -23,7 +23,7 @@
       "source_ref": "internal/dungeon/run_room.go#mapRoom.Open",
       "transaction_type": "Delegated",
       "lock_sequence": [],
-      "note": "Inside runhost enrollment: draws the initial layout and claims a Once map's leader quota (Valkey timer) with the run ID as token; the host releases it when the enrollment does not commit."
+      "note": "Inside runhost enrollment: draws the initial layout and claims a Once map's leader quota (Valkey timer) with the run ID as token; the host releases it on a confirmed enrollment rollback."
     },
     {
       "method": "Act",

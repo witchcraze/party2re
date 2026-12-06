@@ -8,6 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/party"
@@ -40,7 +41,7 @@ func lobbyStageErr(err error) error {
 // newDungeonRuns composes the Dungeon room library on the shared run host;
 // lobby starts hand off a Dungeon room's roster.
 func newDungeonRuns(db *sql.DB, core *coreServices, econ *econServices, builder *battle.Service, lobby runhost.Lobby, penalty runhost.Penalty,
-	quota dungeon.OnceQuota, checkEntry func(context.Context, string) error, helpers func(context.Context) ([]int, error)) (*dungeon.RunService, error) {
+	quota *timer.OnceQuota, checkEntry func(context.Context, string) error, helpers func(context.Context) ([]int, error)) (*dungeon.RunService, error) {
 	store, err := database.NewRunRepository[dungeon.Run](db)
 	if err != nil {
 		return nil, err
