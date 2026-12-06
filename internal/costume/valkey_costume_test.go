@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -120,7 +121,7 @@ func TestValkeyCostumeRepository_SaveActiveCostume(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	expectedPrefix := []string{"SET", "party2:daily:costume:char-123"}
+	expectedPrefix := []string{"SET", "party2:costume:active:char-123"}
 	if len(recordedCmd) != 3 || !reflect.DeepEqual(recordedCmd[:2], expectedPrefix) {
 		t.Fatalf("unexpected commands recorded (expected persistent SET without TTL): %v", recordedCmd)
 	}
@@ -141,7 +142,7 @@ func TestValkeyCostumeRepository_ClearActiveCostume(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	expectedCmd := []string{"DEL", "party2:daily:costume:char-123"}
+	expectedCmd := []string{"DEL", "party2:costume:active:char-123"}
 	if !reflect.DeepEqual(recordedCmd, expectedCmd) {
 		t.Fatalf("expected %v, got %v", expectedCmd, recordedCmd)
 	}
@@ -171,13 +172,18 @@ func TestValkeyCostumeRepository_ClearActiveCostumeWithClaim(t *testing.T) {
 	}
 
 	// 3. Successful atomic deletion (Lua returns 1)
+	var recordedCmd []string
 	clientOK := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		recordedCmd = cmd.Commands()
 		return valkeytest.MakeIntResult(1)
 	}))
 	repoOK := costume.NewValkeyCostumeRepository(clientOK)
 	reset, err = repoOK.ClearActiveCostumeWithClaim(ctx, "char-123", "waking", "token-match")
 	if err != nil || !reset {
 		t.Fatalf("expected true, nil on token match, got: %v, %v", reset, err)
+	}
+	if !slices.Contains(recordedCmd, "party2:timer:waking:char-123") || !slices.Contains(recordedCmd, "party2:costume:active:char-123") {
+		t.Fatalf("unexpected Lua keys in command: %v", recordedCmd)
 	}
 
 	// 4. Token mismatch (Lua returns 0)

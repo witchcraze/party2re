@@ -110,50 +110,6 @@ func TestMemoryTimer_LockLifecycle(t *testing.T) {
 	}
 }
 
-func TestMemoryTimer_DailyQuota(t *testing.T) {
-	ctx := context.Background()
-	svc := NewMemoryService()
-
-	charID := "char-456"
-	action := "chapel_pray"
-	now := time.Date(2026, 11, 22, 23, 58, 59, 0, JST)
-	midnight := time.Date(2026, 11, 23, 0, 0, 0, 0, JST)
-
-	if ok, err := svc.ConsumeDailyQuota(ctx, action, charID, now); err != nil || !ok {
-		t.Fatalf("expected consumption success, got ok=%v, err=%v", ok, err)
-	}
-	if ok, err := svc.ConsumeDailyQuota(ctx, action, charID, now.Add(time.Minute)); err != nil || ok {
-		t.Fatalf("expected consumption denied before midnight, got ok=%v, err=%v", ok, err)
-	}
-	if ok, err := svc.ConsumeDailyQuota(ctx, action, charID, midnight); err != nil || !ok {
-		t.Fatalf("expected consumption at midnight, got ok=%v, err=%v", ok, err)
-	}
-}
-
-func TestMemoryTimer_ResetDailyQuota(t *testing.T) {
-	ctx := context.Background()
-	svc := NewMemoryService()
-	charID := "char-456"
-	action := "chapel_pray"
-
-	if used, err := svc.HasUsedDailyQuota(ctx, action, charID); err != nil || used {
-		t.Fatalf("expected unused quota initially, got used=%v, err=%v", used, err)
-	}
-	// Use tomorrow's quota so a midnight rollover cannot expire the fixture.
-	if ok, err := svc.ConsumeDailyQuota(ctx, action, charID, time.Now().Add(24*time.Hour)); err != nil || !ok {
-		t.Fatalf("expected consumption success, got ok=%v, err=%v", ok, err)
-	}
-	if used, err := svc.HasUsedDailyQuota(ctx, action, charID); err != nil || !used {
-		t.Fatalf("expected used=true, got used=%v, err=%v", used, err)
-	}
-	if err := svc.ResetDailyQuota(ctx, action, charID); err != nil {
-		t.Fatalf("failed to reset quota: %v", err)
-	}
-	if used, err := svc.HasUsedDailyQuota(ctx, action, charID); err != nil || used {
-		t.Fatalf("expected quota cleared after reset, got used=%v, err=%v", used, err)
-	}
-}
-
 func TestTimer_ValidationErrors(t *testing.T) {
 	ctx := context.Background()
 	svc := NewMemoryService()
@@ -187,30 +143,6 @@ func TestTimer_ValidationErrors(t *testing.T) {
 		t.Fatalf("expected ErrInvalidCategory, got %v", err)
 	}
 	if err := svc.ReleaseLock(ctx, "cat", ""); !errors.Is(err, ErrEmptyID) {
-		t.Fatalf("expected ErrEmptyID, got %v", err)
-	}
-
-	// ConsumeDailyQuota
-	if _, err := svc.ConsumeDailyQuota(ctx, "", "id", time.Now()); !errors.Is(err, ErrInvalidAction) {
-		t.Fatalf("expected ErrInvalidAction, got %v", err)
-	}
-	if _, err := svc.ConsumeDailyQuota(ctx, "act", "", time.Now()); !errors.Is(err, ErrEmptyID) {
-		t.Fatalf("expected ErrEmptyID, got %v", err)
-	}
-
-	// HasUsedDailyQuota
-	if _, err := svc.HasUsedDailyQuota(ctx, "", "id"); !errors.Is(err, ErrInvalidAction) {
-		t.Fatalf("expected ErrInvalidAction, got %v", err)
-	}
-	if _, err := svc.HasUsedDailyQuota(ctx, "act", ""); !errors.Is(err, ErrEmptyID) {
-		t.Fatalf("expected ErrEmptyID, got %v", err)
-	}
-
-	// ResetDailyQuota
-	if err := svc.ResetDailyQuota(ctx, "", "id"); !errors.Is(err, ErrInvalidAction) {
-		t.Fatalf("expected ErrInvalidAction, got %v", err)
-	}
-	if err := svc.ResetDailyQuota(ctx, "act", ""); !errors.Is(err, ErrEmptyID) {
 		t.Fatalf("expected ErrEmptyID, got %v", err)
 	}
 }
@@ -354,113 +286,6 @@ func TestValkeyTimer_LockErrors(t *testing.T) {
 	}
 	if err := svc.ReleaseLock(ctx, CategorySleep, charID); !errors.Is(err, expectedErr) {
 		t.Fatalf("expected ReleaseLock to return expectedErr, got %v", err)
-	}
-}
-
-func TestValkeyTimer_DailyQuota(t *testing.T) {
-	ctx := context.Background()
-	charID := "char-daily-123"
-	action := "chapel_pray"
-	now := time.Date(2026, 9, 21, 12, 0, 0, 0, JST)
-	expectedKey := PrefixDaily + action + ":" + charID
-
-	var lastCmd []string
-	mock := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		lastCmd = cmd.Commands()
-		name := cmd.Commands()[0]
-		switch name {
-		case "SET":
-			return valkeytest.MakeOKResult()
-		case "EXISTS":
-			return valkeytest.MakeIntResult(1)
-		case "DEL":
-			return valkeytest.MakeOKResult()
-		default:
-			return valkeytest.MakeOKResult()
-		}
-	}))
-	svc := NewService(mock)
-
-	// 1. ConsumeDailyQuota success
-	ok, err := svc.ConsumeDailyQuota(ctx, action, charID, now)
-	if err != nil || !ok {
-		t.Fatalf("expected success, got ok=%v, err=%v", ok, err)
-	}
-	// SET party2:daily:chapel_pray:char-daily-123 1 NX EX 43200
-	if len(lastCmd) < 6 || lastCmd[0] != "SET" || lastCmd[1] != expectedKey || lastCmd[2] != "1" || lastCmd[3] != "NX" || lastCmd[4] != "EX" {
-		t.Fatalf("unexpected SET NX command: %v", lastCmd)
-	}
-
-	// 2. Boundary: now right before midnight JST (< 1s -> secs = 1)
-	almostMidnight := NextMidnightJST(now).Add(-500 * time.Millisecond)
-	ok, err = svc.ConsumeDailyQuota(ctx, action, charID, almostMidnight)
-	if err != nil || !ok {
-		t.Fatalf("expected success, got ok=%v, err=%v", ok, err)
-	}
-	if len(lastCmd) < 6 || lastCmd[5] != "1" {
-		t.Fatalf("expected EX 1 for sub-second remaining time, got: %v", lastCmd)
-	}
-
-	// 3. ConsumeDailyQuota when already consumed (Valkey returns Nil)
-	mockNil := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeNilResult()
-	}))
-	svcNil := NewService(mockNil)
-	ok, err = svcNil.ConsumeDailyQuota(ctx, action, charID, now)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if ok {
-		t.Fatal("expected ok=false when quota already consumed")
-	}
-
-	// 4. HasUsedDailyQuota -> true
-	used, err := svc.HasUsedDailyQuota(ctx, action, charID)
-	if err != nil || !used {
-		t.Fatalf("expected used=true, got %v, err=%v", used, err)
-	}
-	if len(lastCmd) < 2 || lastCmd[0] != "EXISTS" || lastCmd[1] != expectedKey {
-		t.Fatalf("unexpected EXISTS command: %v", lastCmd)
-	}
-
-	// 5. HasUsedDailyQuota -> false
-	mockNotUsed := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeIntResult(0)
-	}))
-	svcNotUsed := NewService(mockNotUsed)
-	used, err = svcNotUsed.HasUsedDailyQuota(ctx, action, charID)
-	if err != nil || used {
-		t.Fatalf("expected used=false, got %v, err=%v", used, err)
-	}
-
-	// 6. ResetDailyQuota
-	if err := svc.ResetDailyQuota(ctx, action, charID); err != nil {
-		t.Fatalf("unexpected error on ResetDailyQuota: %v", err)
-	}
-	if len(lastCmd) < 2 || lastCmd[0] != "DEL" || lastCmd[1] != expectedKey {
-		t.Fatalf("unexpected DEL command: %v", lastCmd)
-	}
-}
-
-func TestValkeyTimer_DailyQuotaErrors(t *testing.T) {
-	ctx := context.Background()
-	charID := "char-daily-err"
-	action := "chapel_pray"
-	expectedErr := errors.New("valkey daily error")
-
-	mockErr := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeErrorResult(expectedErr)
-	}))
-	svc := NewService(mockErr)
-
-	if _, err := svc.ConsumeDailyQuota(ctx, action, charID, time.Now()); !errors.Is(err, expectedErr) {
-		t.Fatalf("expected ConsumeDailyQuota to return expectedErr, got %v", err)
-	}
-	if _, err := svc.HasUsedDailyQuota(ctx, action, charID); !errors.Is(err, expectedErr) {
-		t.Fatalf("expected HasUsedDailyQuota to return expectedErr, got %v", err)
-	}
-	if err := svc.ResetDailyQuota(ctx, action, charID); !errors.Is(err, expectedErr) {
-		t.Fatalf("expected ResetDailyQuota to return expectedErr, got %v", err)
 	}
 }
 

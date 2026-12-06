@@ -21,7 +21,7 @@ var restoreIfCurrentLua string
 var restoreIfCurrentScript = valkey.NewLuaScript(restoreIfCurrentLua)
 
 const (
-	valkeyCostumeKeyPrefix = "party2:daily:costume:"
+	valkeyCostumeKeyPrefix = "party2:costume:active:"
 )
 
 // ValkeyCostumeRepository stores active character costume state in Valkey Master.

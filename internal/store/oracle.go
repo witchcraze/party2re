@@ -347,16 +347,10 @@ func (s *Service) ResetCostumeWithClaim(ctx context.Context, characterID, claimC
 	}
 
 	if s.costumeRepo != nil {
-		reset, err := s.costumeRepo.ClearActiveCostumeWithClaim(ctx, characterID, claimCategory, claimToken)
-		if err != nil || !reset {
-			return false, err
-		}
-		// Reset daily quota in timer as well (in Valkey, costume and quota share the key; in memory, resets timer map)
-		_, _ = s.timer.ResetDailyQuotaWithClaim(ctx, "costume", characterID, claimCategory, claimToken)
-		return true, nil
+		return s.costumeRepo.ClearActiveCostumeWithClaim(ctx, characterID, claimCategory, claimToken)
 	}
 
-	return s.timer.ResetDailyQuotaWithClaim(ctx, "costume", characterID, claimCategory, claimToken)
+	return s.timer.ExecuteWithClaim(ctx, claimCategory, characterID, claimToken, nil)
 }
 
 // BuyHomeWallpaper purchases a wallpaper for the character's private home.

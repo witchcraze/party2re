@@ -127,7 +127,7 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 		t.Fatal("expected member party creation on stage-26 to succeed")
 	}
 
-	// 4. 起床後許可: Simulating wake reset at Home (ResetDungeonOnceWithClaim)
+	// 4. 起床後許可: Simulating wake reset at Home (ReleaseLockWithClaim)
 	if err := timerSvc.ReleaseLock(ctx, timer.CategoryDungeonOnce, leader.ID); err != nil {
 		t.Fatal(err)
 	}

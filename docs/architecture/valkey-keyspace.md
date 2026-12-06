@@ -4,18 +4,6 @@ This inventory describes current storage names and lifetimes. Mandatory rules
 are in [05-database-and-caching.md](../../.agents/rules/05-database-and-caching.md).
 Storage choices do not define game behavior; legacy Party2 remains authoritative.
 
-## Storage authority
-
-- MariaDB owns durable wealth, inventory, progression, and audit records.
-- Valkey owns ephemeral sessions, lobbies, run buffers, locks, and scheduled work.
-- Valkey caches SQL-backed maintenance state and JSON ranking snapshots.
-
-A TTL or explicit cleanup lifecycle must be specified. Unfinished scheduled
-work deliberately has no TTL; it remains Pending/Processing until terminal
-processing or cancellation. Deadlines do not imply completion. Valkey loss is
-not generally harmless: active sessions/work may be lost, and financial
-settlement needs its own verified idempotency and recovery boundary.
-
 ## Naming and Cluster Hash Tag
 
 Keys use `party2:<namespace>:<entity>[:<identifier>]`; identifiers can contain
@@ -31,7 +19,7 @@ standalone deployment and would require co-location for Cluster.
 
 | Key Pattern / Template | Storage Tier | Data Type | Expiration Policy (TTL) | Value / Serialization Format | Owner Module | Mutating Operations & Invalidation Hooks |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `party2:playercontext:navigation:<character_id>` | Valkey Master | `String` | 7 days (`604800s`), renewed only by navigation writes | JSON (ephemeral navigation selection) | `internal/playercontext` | Ephemeral primary interaction state (#1047; no SQL table); missing or expired selection defaults to town without writing, last write wins, and authoritative room/run/sleep keys stay separate. |
+| `party2:playercontext:navigation:<character_id>` | Valkey Master | `String` | 7 days (`604800s`), renewed only by navigation writes | JSON (ephemeral navigation selection) | `internal/playercontext` | Ephemeral primary interaction state (no SQL table); missing or expired selection defaults to town without writing, last write wins, and authoritative room/run/sleep keys stay separate. |
 | `party2:session:<token>` | Valkey Master | String | Fixed at login, normally 7 days | Session JSON | `internal/player` | Removed on logout, ban, or account deletion. |
 | `party2:player:sessions:<player_id>` | Valkey Master | Sorted set | Retained through the longest indexed token lifetime | Tokens scored by expiry | `internal/player` | Discovers sessions for account-wide cleanup. |
 | `party2:maintenance:status` | SQL-backed projection | `String` | None (Persistent / Admin managed) | JSON | `internal/maintenance` | Backed by `system_maintenance` in MariaDB. |
@@ -49,8 +37,7 @@ standalone deployment and would require co-location for Cluster.
 | `party2:placelog:<kind>:<id>` | Valkey Master | `List` | Idle TTL (`PARTY2_PLACE_LOG_TTL_HOURS`, default 7 days), refreshed on append | JSON rows, newest first, capped (`PARTY2_PLACE_LOG_LIMIT`, default 30) | `internal/placelog` | Display-only place log; loss on Valkey failure is accepted. Contract: [place log](place-log.md). |
 | `party2:placemember:{<kind>:<id>}:joined` / `:expiry` / `:profile` / `:token`; `party2:placemember:character:<character_id>` | Valkey Master | `ZSet` (arrival) / `ZSet` (expiry) / `Hash` (appearance JSON) / `Hash` (ownership token); `String` (current place + token) | Member TTL + 1 s (`PARTY2_PLACE_MEMBER_SECONDS` + 1 s, default 301 s so keys survive the inclusive 300 s boundary), refreshed on refresh | Per-place member list | `internal/placelog` | Token-checked cleanup preserves newer refreshes; display-only, loss accepted. Contract: [members](place-log.md#members). |
 | `party2:timer:waking:<character_id>` | Distributed coordination | String | 30-second safety TTL, renewed during Home Sleep and Wake | Lock token | `internal/home` | Serializes per-character sleep publication and recovery. Claim-bound writes and cleanup verify the owner token before changing state. |
-| `party2:daily:<action>:<id>` | Valkey Master | String | Until next midnight JST | Flag | `internal/core/timer` | Explicit reset deletes the key. |
-| `party2:daily:costume:<character_id>` | Valkey Master | `String` | None (cleared on sleep recovery or job change; `daily` prefix retained from former TTL) | JSON | `internal/costume` | Cleared on sleep recovery or job change; Home, Job, and Celestial Wish resets undo on root-transaction rollback under the character lock. |
+| `party2:costume:active:<character_id>` | Valkey Master | `String` | None (cleared on sleep recovery or job change) | JSON | `internal/costume` | Cleared on sleep recovery or job change; Home, Job, and Celestial Wish resets undo on root-transaction rollback under the character lock. |
 | `party2:pvp:room:<room_id>` | Valkey Master | `String` | 30 minutes (`1800s`) from `last_activity_at` (joins/retries use remaining TTL, minimum `1s` through the inclusive `1800s` boundary) | JSON | `internal/pvp` | Round-0 Colosseum lobby; the first `かいし` hands the match to the SQL run host and deletes it. |
 | `party2:pvp:character:<character_id>` | Valkey Master | `String` | 30 minutes (`1800s`) from `last_activity_at`, refreshed alongside room-log activity (minimum `1s` through inclusive `1800s`) | Room ID (`string`) | `internal/pvp` | Live reverse mapping (room-ID-checked cleanup); SQL participation claims own financial admission. |
 | `party2:pvp:rooms:active` | Valkey Master | `Sorted Set (ZSet)` | None (Dynamic index) | Member: `room_id`, Score: `LastActivityAt.Unix()` (fallback `UpdatedAt.Unix()`) | `internal/pvp` | Active Colosseum rooms list with lazy strict `<` expiry pruning. |
@@ -96,13 +83,3 @@ instead score last activity and purge entries older than the owner's TTL.
 Do not confuse these expiration indices with `party2:scheduled:pending`, whose
 score is **execution time**, or with the unfinished-action actor Set. Purging
 overdue scheduled work as if it expired would lose pending actions.
-
-Casino room persistence, secondary-sync boundaries (`party2:casino:rooms:active`
-and `party2:casino:character:<character_id>`) and SQL-first departure recovery
-belong to [transient run state](transient-run-state.md#casino-financial-and-departure-publication).
-
-## Mechanical verification
-
-Run the Valkey lints in `internal/architecture` after editing the keyspace.
-Key lifetimes, cluster colocation, crash recovery, and Lua execution cost need
-their own verification. See the [project testing procedure](../development/testing.md).

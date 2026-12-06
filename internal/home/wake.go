@@ -302,33 +302,10 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 			}
 		} else {
 			if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-				if s.timer == nil {
-					return ErrWakeInProgress
-				}
-				reset, err := s.timer.ResetDailyQuotaWithClaim(claimCtx, "costume", characterID, timer.CategoryWaking, claimToken)
-				if err != nil {
-					return err
-				}
-				if !reset {
-					return ErrWakeInProgress
-				}
 				return s.costume.ResetCostume(claimCtx, characterID)
 			}); err != nil {
 				return WakeResult{}, err
 			}
-		}
-	} else if s.timer != nil {
-		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-			reset, err := s.timer.ResetDailyQuotaWithClaim(claimCtx, "costume", characterID, timer.CategoryWaking, claimToken)
-			if err != nil {
-				return err
-			}
-			if !reset {
-				return ErrWakeInProgress
-			}
-			return nil
-		}); err != nil {
-			return WakeResult{}, err
 		}
 	}
 
@@ -339,7 +316,7 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 	if err := s.checkNotSleeping(ctx, characterID); err != nil {
 		return WakeResult{}, err
 	}
-	reset, err := s.timer.ResetDungeonOnceWithClaim(ctx, characterID, timer.CategoryWaking, claimToken)
+	reset, err := s.timer.ReleaseLockWithClaim(ctx, timer.CategoryDungeonOnce, characterID, timer.CategoryWaking, claimToken)
 	if err != nil {
 		return WakeResult{}, err
 	}

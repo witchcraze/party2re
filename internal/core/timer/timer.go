@@ -24,7 +24,6 @@ var (
 
 const (
 	PrefixTimer = "party2:timer:"
-	PrefixDaily = "party2:daily:"
 
 	CategorySleep  = "sleep"
 	CategoryAsleep = "asleep"
@@ -39,7 +38,7 @@ const (
 
 var (
 	ErrInvalidCategory = errors.New("invalid timer category")
-	ErrInvalidAction   = errors.New("invalid daily action")
+	ErrInvalidAction   = errors.New("invalid timer action")
 	ErrEmptyID         = errors.New("target id cannot be empty")
 	ErrEmptyToken      = errors.New("lock token cannot be empty")
 	ErrClaimLost       = errors.New("lock claim ownership lost")
@@ -69,19 +68,9 @@ type LockService interface {
 	ExecuteWithClaim(ctx context.Context, category, targetID, token string, fn func() error) (bool, error)
 }
 
-// DailyQuotaService defines daily quota tracking and reset operations.
-type DailyQuotaService interface {
-	ConsumeDailyQuota(ctx context.Context, action, targetID string, now time.Time) (bool, error)
-	HasUsedDailyQuota(ctx context.Context, action, targetID string) (bool, error)
-	ResetDailyQuota(ctx context.Context, action, targetID string) error
-	ResetDailyQuotaWithClaim(ctx context.Context, action, targetID, claimCategory, claimToken string) (bool, error)
-	ResetDungeonOnceWithClaim(ctx context.Context, targetID, claimCategory, claimToken string) (bool, error)
-}
-
-// Service defines ephemeral timer locks and daily quota operations.
+// Service defines ephemeral timer lock and deadline operations.
 type Service interface {
 	LockService
-	DailyQuotaService
 	DeadlineLockService
 }
 
