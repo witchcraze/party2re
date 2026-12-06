@@ -175,7 +175,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 			return progression.ApplyTailLevel(c, def, rng, held, pending)
 		})
 	}
-	fx.Operation = r.loggedOperation(parsed, cmd.FollowUpTargetID)
+	fx.Operation = r.loggedOperation(parsed)
 	hadEnemies := r.LivingEnemies()
 	consumed := consumedCounts(*state)
 	result, err := state.ApplyPlayerOperation(&op, s.cfg.RNG)

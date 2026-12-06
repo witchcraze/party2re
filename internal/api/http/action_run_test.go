@@ -369,6 +369,7 @@ func TestRunGatewayRoomLog(t *testing.T) {
 	}{
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: foe}}), "Hero", "＠こうげき>@スライムA"},
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "にげる"}}), "Hero", "＠にげる"},
+		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "どうぐ", Input: &runhost.LoggedName{Name: "ほのお"}}}), "Hero", "＠どうぐ>ほのお"},
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "やみ"}, FollowUp: &runhost.LoggedStep{Name: "こうげき", Target: foe}, Second: &runhost.LoggedStep{Name: "ぼうぎょ", Target: &runhost.LoggedName{Name: "Hero"}, Input: &runhost.LoggedName{Name: "7"}}}), "Hero", "＠やみ>＠こうげき @スライムA ＠ぼうぎょ>Hero 7"},
 		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}}), "@スライムA", ""},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "しかし、宝箱の中身はからっぽだった…"},

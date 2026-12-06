@@ -17,8 +17,10 @@ type parsedOperation struct {
 	Kind   OperationKind
 	First  parsedAction
 	Second *parsedAction
-	// FollowUp is the typed darkness continuation's label.
-	FollowUp string
+	// FollowUp and FollowUpTarget are the submitted continuation as the log
+	// shows it: a typed follow-up's label, or the `＠name` of legacy `>` text,
+	// and its target.
+	FollowUp, FollowUpTarget string
 }
 
 type parsedAction struct {
@@ -76,6 +78,14 @@ func (ops *operations) parse(cmd Command) (parsedOperation, error) {
 		return parsedOperation{}, err
 	}
 	result := parsedOperation{Kind: c.Kind, First: first}
+	// `＠name` text in the `>` slot is a continuation whose target is `$3`;
+	// the double pattern's `$3` is the second command instead (_battle.cgi:563).
+	if name, ok := strings.CutPrefix(matches[2], "＠"); ok {
+		result.FollowUp = name
+		if len(matches) == 4 {
+			result.FollowUpTarget = ops.continuationTarget(matches[3])
+		}
+	}
 	if c.Kind == OperationBattle && len(matches) == 5 {
 		secondKey := skill.OperationNameKey(matches[3])
 		second, listed := ops.byKey[secondKey]
@@ -89,7 +99,7 @@ func (ops *operations) parse(cmd Command) (parsedOperation, error) {
 			}
 			// The extended counter still sees a whitelisted name without an
 			// eligible second callback (_battle.cgi:1084–1089).
-			result.Second = &parsedAction{PlayerAction: corebattle.PlayerAction{Whitelisted: true}}
+			result.Second = &parsedAction{Name: matches[3], PlayerAction: corebattle.PlayerAction{Whitelisted: true}}
 		}
 	}
 	return result, nil
@@ -113,7 +123,7 @@ func (ops *operations) parseTyped(cmd Command) (parsedOperation, error) {
 		return parsedOperation{}, ErrConflict
 	}
 	result, err := ops.parseFirst(c, cmd.TargetID, cmd.Input)
-	result.FollowUp = followUp
+	result.FollowUp, result.FollowUpTarget = followUp, cmd.FollowUpTargetID
 	if err != nil || cmd.SecondAction == "" {
 		if err == nil && cmd.SecondTargetID != "" {
 			err = ErrConflict

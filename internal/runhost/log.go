@@ -173,14 +173,16 @@ func (r *State) loggedStep(name, target, input string) LoggedStep {
 	return LoggedStep{Name: name, Target: r.loggedName(target), Input: r.loggedName(input)}
 }
 
-// loggedOperation is a parsed combat submission's actor-row facts.
-func (r *State) loggedOperation(p parsedOperation, followUpTarget string) *LoggedOperation {
+// loggedOperation is a parsed combat submission's actor-row facts, alike for
+// typed and legacy text submissions.
+func (r *State) loggedOperation(p parsedOperation) *LoggedOperation {
 	op := &LoggedOperation{First: r.loggedStep(p.First.Name, p.First.TargetID, p.First.Input)}
 	if p.FollowUp != "" {
-		step := r.loggedStep(p.FollowUp, followUpTarget, "")
+		// The continuation fills the first step's `>` slot.
+		op.First.Target = nil
+		step := r.loggedStep(p.FollowUp, p.FollowUpTarget, "")
 		op.FollowUp = &step
 	}
-	// A whitelisted name without a callback has no step of its own.
 	if p.Second != nil && p.Second.Name != "" {
 		step := r.loggedStep(p.Second.Name, p.Second.TargetID, p.Second.Input)
 		op.Second = &step

@@ -47,13 +47,16 @@ func runLoggedName(n *runhost.LoggedName) string {
 	return n.Name
 }
 
+// runStepText is `＠A`, `＠A>target`, `＠A>target input` or, for an input-only
+// operation, `＠A>input`: legacy text puts the first argument after `>`.
 func runStepText(s runhost.LoggedStep) string {
 	text := "＠" + s.Name
-	if s.Target != nil {
-		text += ">" + runLoggedName(s.Target)
-	}
-	if s.Input != nil {
-		text += " " + runLoggedName(s.Input)
+	sep := ">"
+	for _, arg := range []*runhost.LoggedName{s.Target, s.Input} {
+		if arg != nil {
+			text += sep + runLoggedName(arg)
+			sep = " "
+		}
 	}
 	return text
 }
