@@ -7,6 +7,7 @@ import (
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 )
 
@@ -28,23 +29,14 @@ type Scheduler interface {
 	RequeuePending(ctx context.Context, action core_scheduling.ScheduledAction) error
 }
 
-// NextMidnightJST returns the next 00:00:00 in Japan Standard Time (UTC+9) after t.
-func NextMidnightJST(t time.Time) time.Time {
-	jst := time.FixedZone("JST", 9*60*60)
-	tJST := t.In(jst)
-	return time.Date(tJST.Year(), tJST.Month(), tJST.Day()+1, 0, 0, 0, 0, jst)
-}
-
 // DailyInactivityCheckActionID returns the deterministic scheduled action ID for a given JST date.
 func DailyInactivityCheckActionID(targetTime time.Time) string {
-	jst := time.FixedZone("JST", 9*60*60)
-	return "guild_inactivity_check:" + targetTime.In(jst).Format("2006-01-02")
+	return "guild_inactivity_check:" + targetTime.In(timer.JST).Format("2006-01-02")
 }
 
 // DailyPointDecayActionID returns the deterministic scheduled action ID for a given JST date.
 func DailyPointDecayActionID(targetTime time.Time) string {
-	jst := time.FixedZone("JST", 9*60*60)
-	return "guild_point_decay:" + targetTime.In(jst).Format("2006-01-02")
+	return "guild_point_decay:" + targetTime.In(timer.JST).Format("2006-01-02")
 }
 
 type dailySchedule struct {
@@ -74,7 +66,7 @@ func (d *dailySchedule) Reconcile(ctx context.Context) error {
 		return nil
 	}
 	now := d.nowFunc()
-	return d.ensure(ctx, now, NextMidnightJST(now))
+	return d.ensure(ctx, now, timer.NextMidnightJST(now))
 }
 
 func (d *dailySchedule) ensure(ctx context.Context, now, next time.Time) error {
@@ -182,7 +174,7 @@ func (h *InactivityCheckHandler) Handle(ctx context.Context, action core_schedul
 	if err != nil {
 		return err
 	}
-	return h.schedule.ensure(ctx, now, NextMidnightJST(now))
+	return h.schedule.ensure(ctx, now, timer.NextMidnightJST(now))
 }
 
 // PointDecayOption configures a PointDecayHandler.
@@ -224,5 +216,5 @@ func (h *PointDecayHandler) Handle(ctx context.Context, action core_scheduling.S
 	if err := h.service.DecayGuildPoints(ctx, DefaultPointDecayFactor); err != nil {
 		return err
 	}
-	return h.schedule.ensure(ctx, now, NextMidnightJST(now))
+	return h.schedule.ensure(ctx, now, timer.NextMidnightJST(now))
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 )
 
@@ -25,8 +26,7 @@ type Scheduler interface {
 
 // DrawActionID returns the date prefix shared by reservations for a JST draw time.
 func DrawActionID(targetTime time.Time) string {
-	jst := time.FixedZone("JST", 9*60*60)
-	return "takarakuji_draw:" + targetTime.In(jst).Format("2006-01-02")
+	return "takarakuji_draw:" + targetTime.In(timer.JST).Format("2006-01-02")
 }
 
 // DrawOption configures a DrawHandler.

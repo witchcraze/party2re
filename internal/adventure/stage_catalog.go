@@ -11,6 +11,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
@@ -20,8 +21,6 @@ var (
 	ErrJobLevelRequirementNotMet = errors.New("character job level requirement not met for stage")
 	ErrStageNotAvailable         = errors.New("stage is not currently available")
 )
-
-var jstZone = time.FixedZone("JST", 9*60*60)
 
 // SeasonalStageData defines monster encounters and loot pools for a seasonal variant of Stage 26.
 type SeasonalStageData struct {
@@ -210,7 +209,7 @@ func IsStageInSeason(stageID string, t time.Time) bool {
 	if !ok {
 		return true
 	}
-	inJST := t.In(jstZone)
+	inJST := t.In(timer.JST)
 	month := inJST.Month()
 
 	switch num {

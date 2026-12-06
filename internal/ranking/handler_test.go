@@ -8,28 +8,9 @@ import (
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
-
-func TestNextMidnightJST(t *testing.T) {
-	jst := time.FixedZone("Asia/Tokyo", 9*60*60)
-
-	midday := time.Date(2026, 11, 26, 15, 0, 0, 0, jst)
-	wantNext := time.Date(2026, 11, 27, 0, 0, 0, 0, jst).UTC()
-	if got := ranking.NextMidnightJST(midday); !got.Equal(wantNext) {
-		t.Fatalf("midday next = %v, want %v", got, wantNext)
-	}
-
-	atMidnight := time.Date(2026, 11, 26, 0, 0, 0, 0, jst)
-	if got := ranking.NextMidnightJST(atMidnight); !got.Equal(wantNext) {
-		t.Fatalf("midnight next = %v, want %v", got, wantNext)
-	}
-
-	beforeMidnight := time.Date(2026, 11, 26, 23, 59, 59, 0, jst)
-	if got := ranking.NextMidnightJST(beforeMidnight); !got.Equal(wantNext) {
-		t.Fatalf("23:59:59 next = %v, want %v", got, wantNext)
-	}
-}
 
 func TestDailyRefreshActionIDUsesJSTDate(t *testing.T) {
 	utc := time.Date(2026, 11, 26, 15, 0, 0, 0, time.UTC) // 2026-11-27 00:00 JST
@@ -89,7 +70,7 @@ func TestRefreshHandler_HandleAll(t *testing.T) {
 	if sched.writes != 1 || len(sched.actions) != 1 {
 		t.Fatalf("expected 1 scheduled next daily refresh, got writes=%d len=%d", sched.writes, len(sched.actions))
 	}
-	if !sched.actions[0].ExecuteAt.Equal(ranking.NextMidnightJST(now)) || sched.actions[0].ActorID != "ranking:daily" {
+	if !sched.actions[0].ExecuteAt.Equal(timer.NextMidnightJST(now).UTC()) || sched.actions[0].ActorID != "ranking:daily" {
 		t.Fatalf("unexpected scheduled action: %+v", sched.actions[0])
 	}
 }
@@ -105,7 +86,7 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dueToday := ranking.NextMidnightJST(yesterday) // 2026-11-26 00:00 JST
+	dueToday := timer.NextMidnightJST(yesterday).UTC() // 2026-11-26 00:00 JST
 	sched := &weeklyScheduler{
 		actions: []core_scheduling.ScheduledAction{
 			{
@@ -282,7 +263,7 @@ func TestRefreshHandler_ReconcileLifecycle(t *testing.T) {
 	}
 
 	// 4. Restart after missing one or more daily boundaries: republishes immediately and schedules next JST midnight.
-	now = ranking.NextMidnightJST(now).Add(3 * time.Hour) // next day 03:00 JST
+	now = timer.NextMidnightJST(now).UTC().Add(3 * time.Hour) // next day 03:00 JST
 	sched.actions = nil
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatalf("overdue Reconcile: %v", err)
@@ -308,7 +289,7 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 		t.Fatal(err)
 	}
 
-	next := ranking.NextMidnightJST(now)
+	next := timer.NextMidnightJST(now).UTC()
 	uncertain := core_scheduling.ScheduledAction{
 		ID:         ranking.DailyRefreshActionID(next),
 		ActionType: ranking.RankingActionTypeRefresh,

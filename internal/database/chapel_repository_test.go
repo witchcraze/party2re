@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/chapel"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -23,7 +24,7 @@ func TestChapelRepository_LifecycleAndQuota(t *testing.T) {
 	}
 
 	// 1. Initial unprayed state
-	currentTime := time.Date(2026, 10, 9, 10, 0, 0, 0, chapel.JST)
+	currentTime := time.Date(2026, 10, 9, 10, 0, 0, 0, timer.JST)
 	repo, err := database.NewChapelRepository(db, database.WithChapelNowFunc(func() time.Time {
 		return currentTime
 	}))
@@ -55,14 +56,14 @@ func TestChapelRepository_LifecycleAndQuota(t *testing.T) {
 	}
 
 	// 3. Double-prayer rejection while active
-	currentTime = time.Date(2026, 10, 9, 10, 30, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 9, 10, 30, 0, 0, timer.JST)
 	_, err = repo.SelectBlessing(ctx, char.ID, chapel.BlessingExp)
 	if !errors.Is(err, chapel.ErrAlreadyPrayed) {
 		t.Fatalf("expected ErrAlreadyPrayed, got %v", err)
 	}
 
 	// 4. Same-day sleep at 14:00 JST: active blessing cleared, prayer record kept
-	currentTime = time.Date(2026, 10, 9, 14, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 9, 14, 0, 0, 0, timer.JST)
 	if err := repo.ClearBlessing(ctx, char.ID); err != nil {
 		t.Fatalf("ClearBlessing failed: %v", err)
 	}
@@ -78,21 +79,21 @@ func TestChapelRepository_LifecycleAndQuota(t *testing.T) {
 	}
 
 	// 5. Attempt re-prayer on same day at 15:00 JST -> must be REJECTED
-	currentTime = time.Date(2026, 10, 9, 15, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 9, 15, 0, 0, 0, timer.JST)
 	_, err = repo.SelectBlessing(ctx, char.ID, chapel.BlessingGold)
 	if !errors.Is(err, chapel.ErrAlreadyPrayed) {
 		t.Fatalf("expected ErrAlreadyPrayed on same-day re-prayer after sleep, got %v", err)
 	}
 
 	// 6. Midnight rollover to Day 2 08:00 JST without sleep: prayer still rejected
-	currentTime = time.Date(2026, 10, 10, 8, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 8, 0, 0, 0, timer.JST)
 	_, err = repo.SelectBlessing(ctx, char.ID, chapel.BlessingGold)
 	if !errors.Is(err, chapel.ErrAlreadyPrayed) {
 		t.Fatalf("expected ErrAlreadyPrayed on Day 2 before sleep, got %v", err)
 	}
 
 	// 7. Sleep at Day 2 08:30 JST: clears prayer record from yesterday
-	currentTime = time.Date(2026, 10, 10, 8, 30, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 8, 30, 0, 0, timer.JST)
 	if err := repo.ClearBlessing(ctx, char.ID); err != nil {
 		t.Fatalf("ClearBlessing on Day 2 failed: %v", err)
 	}
@@ -108,7 +109,7 @@ func TestChapelRepository_LifecycleAndQuota(t *testing.T) {
 	}
 
 	// 8. Re-prayer at Day 2 09:00 JST succeeds
-	currentTime = time.Date(2026, 10, 10, 9, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 9, 0, 0, 0, timer.JST)
 	b, err = repo.SelectBlessing(ctx, char.ID, chapel.BlessingCasino)
 	if err != nil {
 		t.Fatalf("SelectBlessing on Day 2 after sleep failed: %v", err)
@@ -192,7 +193,7 @@ func TestChapelRepository_ConcurrentSelectAndClear(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	today := time.Date(2026, 10, 9, 12, 0, 0, 0, chapel.JST)
+	today := time.Date(2026, 10, 9, 12, 0, 0, 0, timer.JST)
 	repo, err := database.NewChapelRepository(db, database.WithChapelNowFunc(func() time.Time {
 		return today
 	}))

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/chapel"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 )
 
@@ -21,7 +22,7 @@ func TestChapelServiceDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	currentTime := time.Date(2026, 10, 9, 10, 0, 0, 0, chapel.JST)
+	currentTime := time.Date(2026, 10, 9, 10, 0, 0, 0, timer.JST)
 	nowFunc := func() time.Time { return currentTime }
 
 	chapelRepo, err := database.NewChapelRepository(db, database.WithChapelNowFunc(nowFunc))
@@ -62,7 +63,7 @@ func TestChapelServiceDatabaseIntegration(t *testing.T) {
 	}
 
 	// 5. Sleep on same day: clears active blessing effect, retains prayer quota record
-	currentTime = time.Date(2026, 10, 9, 14, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 9, 14, 0, 0, 0, timer.JST)
 	if err := svc.ClearBlessing(ctx, char.ID); err != nil {
 		t.Fatalf("ClearBlessing failed: %v", err)
 	}
@@ -79,27 +80,27 @@ func TestChapelServiceDatabaseIntegration(t *testing.T) {
 	}
 
 	// Re-prayer on same day after sleep must be REJECTED
-	currentTime = time.Date(2026, 10, 9, 15, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 9, 15, 0, 0, 0, timer.JST)
 	_, err = svc.Pray(ctx, char.ID, chapel.BlessingMonster)
 	if !errors.Is(err, chapel.ErrAlreadyPrayed) {
 		t.Fatalf("expected ErrAlreadyPrayed on same day after sleep, got %v", err)
 	}
 
 	// 6. Midnight passes to next day without sleep: prayer still rejected
-	currentTime = time.Date(2026, 10, 10, 8, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 8, 0, 0, 0, timer.JST)
 	_, err = svc.Pray(ctx, char.ID, chapel.BlessingMonster)
 	if !errors.Is(err, chapel.ErrAlreadyPrayed) {
 		t.Fatalf("expected ErrAlreadyPrayed on Day 2 before sleep, got %v", err)
 	}
 
 	// 7. Sleep on Day 2: clears yesterday's prayer record
-	currentTime = time.Date(2026, 10, 10, 8, 30, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 8, 30, 0, 0, timer.JST)
 	if err := svc.ClearBlessing(ctx, char.ID); err != nil {
 		t.Fatalf("ClearBlessing on Day 2 failed: %v", err)
 	}
 
 	// 8. Re-prayer on Day 2 after sleep succeeds!
-	currentTime = time.Date(2026, 10, 10, 9, 0, 0, 0, chapel.JST)
+	currentTime = time.Date(2026, 10, 10, 9, 0, 0, 0, timer.JST)
 	b, err = svc.Pray(ctx, char.ID, chapel.BlessingMonster)
 	if err != nil {
 		t.Fatalf("Pray on Day 2 failed: %v", err)

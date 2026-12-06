@@ -7,6 +7,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
@@ -66,8 +67,8 @@ func TestGuildHandlers_RealValkey_OverduePendingRepairAndDelivery_Integration(t 
 
 		// Use an early fixed date so FetchDue ranks this fixture ahead of any residual queue entries.
 		now := time.Date(2005, 1, 2, 14, 59, 0, 0, time.UTC) // 2005-01-02 23:59:00 JST
-		midnight := guild.NextMidnightJST(now)               // 2005-01-03 00:00:00 JST
-		tomorrow := guild.NextMidnightJST(midnight)          // 2005-01-04 00:00:00 JST
+		midnight := timer.NextMidnightJST(now)               // 2005-01-03 00:00:00 JST
+		tomorrow := timer.NextMidnightJST(midnight)          // 2005-01-04 00:00:00 JST
 
 		actor := "guild-test-decay:" + id.New()
 		isolated := &isolatedGuildSchedRepo{
@@ -239,7 +240,7 @@ func TestGuildHandlers_RealValkey_OverduePendingRepairAndDelivery_Integration(t 
 			t.Fatal(err)
 		}
 		midnight := now.Add(-time.Minute) // 2005-01-03 00:00:00 JST
-		tomorrow := guild.NextMidnightJST(now)
+		tomorrow := timer.NextMidnightJST(now)
 
 		actor := "guild-test-inactivity:" + id.New()
 		isolated := &isolatedGuildSchedRepo{

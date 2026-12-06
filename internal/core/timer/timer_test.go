@@ -26,6 +26,18 @@ func TestNextMidnightJST(t *testing.T) {
 	if !nextLate.Equal(expected) {
 		t.Fatalf("expected %v, got %v", expected, nextLate)
 	}
+
+	// Exact midnight 2026-09-09 00:00:00 JST -> strictly after -> 2026-09-10 00:00:00 JST
+	atMidnight := time.Date(2026, 9, 9, 0, 0, 0, 0, JST)
+	if got := NextMidnightJST(atMidnight); !got.Equal(expected) {
+		t.Fatalf("at midnight: expected %v, got %v", expected, got)
+	}
+
+	// Non-JST input location (2026-09-09 14:59:59 UTC == 2026-09-09 23:59:59 JST)
+	utc := time.Date(2026, 9, 9, 14, 59, 59, 0, time.UTC)
+	if got := NextMidnightJST(utc); !got.Equal(expected) {
+		t.Fatalf("utc input: expected %v, got %v", expected, got)
+	}
 }
 
 func TestNewService_NilClientPanics(t *testing.T) {

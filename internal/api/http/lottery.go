@@ -8,6 +8,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -20,8 +21,6 @@ type LotteryService interface {
 	BuyTakarakujiTicket(ctx context.Context, characterID string) (lottery.TakarakujiPurchaseResult, error)
 	HasPurchasedTakarakuji(ctx context.Context, characterID string) (bool, error)
 }
-
-var jst = time.FixedZone("JST", 9*60*60)
 
 // RafflePrizeRow is one ＠しょうひん row (lot.cgi shouhin).
 type RafflePrizeRow struct {
@@ -99,7 +98,7 @@ func WithLottery(service LotteryService) Option {
 
 // drawDateLabel is the legacy unpadded JST year/month/day.
 func drawDateLabel(t time.Time) string {
-	d := t.In(jst)
+	d := t.In(timer.JST)
 	return fmt.Sprintf("%d/%d/%d", d.Year(), int(d.Month()), d.Day())
 }
 
@@ -120,7 +119,7 @@ func (h *Handler) lotterySceneData(ctx context.Context, r playercontext.Result) 
 	}
 	special := tickets >= lottery.SpecialRaffleCost
 	return LotterySceneData{Parent: "town", Tickets: tickets, Special: special, Cost: raffleCost(tickets),
-		Prizes: rafflePrizeRows(special, int(time.Now().In(jst).Weekday()))}, nil
+		Prizes: rafflePrizeRows(special, int(time.Now().In(timer.JST).Weekday()))}, nil
 }
 
 // rafflePrizeRows mirrors lot.cgi shouhin: the 4th tier's seeds share one row.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/chapel"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 type mockScheduler struct {
@@ -114,20 +115,17 @@ func TestResetHandler_HandleResidualSingle_PreservesBlessings(t *testing.T) {
 	}
 }
 
-func TestNextMidnightJST_And_DailyResetActionID(t *testing.T) {
-	jst := time.FixedZone("JST", 9*60*60)
+func TestDailyResetActionID(t *testing.T) {
 	// 2026-09-09 15:30:00 JST
-	refTime := time.Date(2026, 9, 9, 15, 30, 0, 0, jst)
-	next := chapel.NextMidnightJST(refTime)
-
-	expected := time.Date(2026, 9, 10, 0, 0, 0, 0, jst)
-	if !next.Equal(expected) {
-		t.Errorf("NextMidnightJST = %v, want %v", next, expected)
-	}
+	refTime := time.Date(2026, 9, 9, 15, 30, 0, 0, timer.JST)
+	next := timer.NextMidnightJST(refTime)
 
 	actionID := chapel.DailyResetActionID(next)
 	expectedID := "chapel_reset:2026-09-10"
 	if actionID != expectedID {
 		t.Errorf("DailyResetActionID = %s, want %s", actionID, expectedID)
+	}
+	if utcID := chapel.DailyResetActionID(next.UTC()); utcID != expectedID {
+		t.Errorf("DailyResetActionID(UTC) = %s, want %s", utcID, expectedID)
 	}
 }

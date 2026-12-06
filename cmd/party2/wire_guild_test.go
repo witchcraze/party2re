@@ -9,6 +9,7 @@ import (
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/ranking"
@@ -204,7 +205,7 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 
 func TestGuildPeriodicReconciliationWired(t *testing.T) {
 	now := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
-	wantNext := guild.NextMidnightJST(now)
+	wantNext := timer.NextMidnightJST(now)
 	repo := &wireGuildRepoStub{}
 	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
 	if err != nil {
@@ -266,7 +267,7 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 
 func TestGuildWorker_RecoversPostDecayEnqueueFailureWithoutDuplicateDecay(t *testing.T) {
 	now := time.Date(2026, 11, 26, 15, 0, 5, 0, time.UTC) // 2026-11-27 00:00:05 JST
-	wantNext := guild.NextMidnightJST(now)
+	wantNext := timer.NextMidnightJST(now)
 	repo := &wireGuildRepoStub{}
 	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
 	if err != nil {

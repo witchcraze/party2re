@@ -5,6 +5,7 @@ import (
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 const (
@@ -17,17 +18,9 @@ type Scheduler interface {
 	ScheduleWithID(ctx context.Context, id, actionType, actorID string, params map[string]string, executeAt time.Time) error
 }
 
-// NextMidnightJST returns the next 00:00:00 in Japan Standard Time (UTC+9) after t.
-func NextMidnightJST(t time.Time) time.Time {
-	jst := time.FixedZone("JST", 9*60*60)
-	tJST := t.In(jst)
-	return time.Date(tJST.Year(), tJST.Month(), tJST.Day()+1, 0, 0, 0, 0, jst)
-}
-
 // DailyResetActionID returns the deterministic scheduled action ID for a given JST midnight time.
 func DailyResetActionID(targetTime time.Time) string {
-	jst := time.FixedZone("JST", 9*60*60)
-	return "chapel_reset:" + targetTime.In(jst).Format("2006-01-02")
+	return "chapel_reset:" + targetTime.In(timer.JST).Format("2006-01-02")
 }
 
 // ResetOption configures a ResetHandler.

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 )
 
@@ -23,12 +24,12 @@ const (
 
 // DailyRefreshActionID generates the deterministic JST date prefix for daily refresh wake-up IDs.
 func DailyRefreshActionID(t time.Time) string {
-	return fmt.Sprintf("ranking:daily_refresh:%s", t.In(jstLocation).Format("2006-01-02"))
+	return fmt.Sprintf("ranking:daily_refresh:%s", t.In(timer.JST).Format("2006-01-02"))
 }
 
 // WeeklyRotateActionID generates the deterministic JST date prefix for weekly wake-up IDs.
 func WeeklyRotateActionID(t time.Time) string {
-	return fmt.Sprintf("ranking:weekly_rotate:%s", t.In(jstLocation).Format("2006-01-02"))
+	return fmt.Sprintf("ranking:weekly_rotate:%s", t.In(timer.JST).Format("2006-01-02"))
 }
 
 // RefreshOption configures optional dependencies for RefreshHandler.
@@ -85,7 +86,7 @@ func (h *RefreshHandler) Reconcile(ctx context.Context) error {
 
 	now := h.service.nowFunc().UTC()
 	boundary := currentDailyBoundaryJST(now)
-	next := NextMidnightJST(now)
+	next := timer.NextMidnightJST(now).UTC()
 
 	hasPendingNext, err := hasPendingRankingSchedule(ctx, h.scheduler, dailyRefreshActorID, RankingActionTypeRefresh, next)
 	if err != nil {

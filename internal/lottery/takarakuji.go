@@ -9,6 +9,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 const (
@@ -127,17 +128,16 @@ type TakarakujiDrawResult struct {
 // NextDrawDateJST calculates the next drawing date in Japan Standard Time (UTC+9).
 // In authentic party2 (lib/takarakuzi.cgi), drawings occur on the 1st, 11th, and 21st of each month at 00:00:00 JST.
 func NextDrawDateJST(t time.Time) time.Time {
-	jst := time.FixedZone("JST", 9*60*60)
-	inJST := t.In(jst)
+	inJST := t.In(timer.JST)
 	year, month, day := inJST.Date()
 
 	if day >= 1 && day < 11 {
-		return time.Date(year, month, 11, 0, 0, 0, 0, jst)
+		return time.Date(year, month, 11, 0, 0, 0, 0, timer.JST)
 	} else if day >= 11 && day < 21 {
-		return time.Date(year, month, 21, 0, 0, 0, 0, jst)
+		return time.Date(year, month, 21, 0, 0, 0, 0, timer.JST)
 	} else {
-		firstOfNextMonth := time.Date(year, month, 1, 0, 0, 0, 0, jst).AddDate(0, 1, 0)
-		return time.Date(firstOfNextMonth.Year(), firstOfNextMonth.Month(), 1, 0, 0, 0, 0, jst)
+		firstOfNextMonth := time.Date(year, month, 1, 0, 0, 0, 0, timer.JST).AddDate(0, 1, 0)
+		return time.Date(firstOfNextMonth.Year(), firstOfNextMonth.Month(), 1, 0, 0, 0, 0, timer.JST)
 	}
 }
 
