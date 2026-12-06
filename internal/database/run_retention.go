@@ -4,19 +4,22 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// retirable matches a run disposed more than ? microseconds ago that keeps no enrollment.
-const retirable = `disposed_at < UTC_TIMESTAMP(6) - INTERVAL ? MICROSECOND AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=runs.run_id)`
+// retirable matches an empty coordination row or disposed run past retention with no enrollment.
+const retirable = `state_json IS NULL AND disposed_at < UTC_TIMESTAMP(6) - INTERVAL ? MICROSECOND AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=runs.run_id)`
 
 // claimableEarnings matches a recipient row FindRetainedEarnings could still pay.
 const claimableEarnings = `(COALESCE(JSON_EXTRACT(recipient_json,'$.pending.experience'),0)>0 OR COALESCE(JSON_EXTRACT(recipient_json,'$.pending.gold'),0)>0 OR COALESCE(JSON_EXTRACT(recipient_json,'$.pending.crystals'),0)>0)`
 
-// RetireDisposedRuns removes the oldest runs disposed more than retention ago that
-// keep no enrollment. One call deletes at most limit receipts; once a batch has none
-// left it deletes the batch's recipient rows without claimable earnings or a penalty
-// in effect, then the run rows. Surviving recipient rows are deleted by the claim that
-// pays them. The tables are shared, so any kind's sweep retires any kind's run.
+// RetireDisposedRuns removes the oldest empty coordination rows and runs disposed
+// more than retention ago that keep no enrollment. One call deletes at most limit
+// receipts; once a batch has none left it deletes the batch's recipient rows without
+// claimable earnings or a penalty in effect, then the run rows. Surviving recipient
+// rows are deleted by the claim that pays them. The tables are shared, so any kind's
+// sweep retires any kind's run.
 // Transaction: RunInTx. Lock Order: runs(0, ascending) -> recipients(8).
 func (r *RunRepository[R, P]) RetireDisposedRuns(ctx context.Context, retention time.Duration, limit int) error {
 	return RunInTx(ctx, r.db, func(ctx context.Context) error {
@@ -67,4 +70,95 @@ func (r *RunRepository[R, P]) runIDs(ctx context.Context, query string, args ...
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+const idleCutoffLayout = "2006-01-02T15:04:05.000000000"
+
+func formatIdleCursor(timedOut bool, activity, runID string) string {
+	phase := "0"
+	if timedOut {
+		phase = "1"
+	}
+	return phase + "|" + activity + "|" + runID
+}
+
+func parseIdleCursor(cursor string) (timedOut bool, activity, runID string, ok bool) {
+	phase, rest, found := strings.Cut(cursor, "|")
+	if !found || (phase != "0" && phase != "1") {
+		return false, "", "", false
+	}
+	activity, runID, found = strings.Cut(rest, "|")
+	if !found {
+		return false, "", "", false
+	}
+	return phase == "1", activity, runID, true
+}
+
+// ListIdleCandidates streams up to limit due runs of kind after afterCursor in
+// index order without decoding state_json or triggering a filesort.
+func (r *RunRepository[R, P]) ListIdleCandidates(ctx context.Context, kind string, cutoff time.Time, afterCursor string, limit int) ([]runhost.IdleCandidate, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	timedOutCursor, actCursor, idCursor, hasCursor := parseIdleCursor(afterCursor)
+	var candidates []runhost.IdleCandidate
+	if !hasCursor || timedOutCursor {
+		query := `SELECT run_id, COALESCE(last_activity_utc, ''), has_members, retained FROM runs
+WHERE run_kind=? AND timed_out=1 AND has_members=1`
+		args := []any{kind}
+		if hasCursor {
+			if actCursor == "" {
+				query += ` AND ((last_activity_utc IS NULL AND run_id>?) OR last_activity_utc IS NOT NULL)`
+				args = append(args, idCursor)
+			} else {
+				query += ` AND (last_activity_utc, run_id) > (?, ?)`
+				args = append(args, actCursor, idCursor)
+			}
+		}
+		query += ` ORDER BY last_activity_utc, run_id LIMIT ?`
+		args = append(args, limit)
+		phase1, err := r.scanIdleCandidates(ctx, true, query, args...)
+		if err != nil {
+			return nil, err
+		}
+		candidates = append(candidates, phase1...)
+		if len(candidates) == limit {
+			return candidates, nil
+		}
+	}
+
+	rem := limit - len(candidates)
+	query := `SELECT run_id, last_activity_utc, has_members, retained FROM runs
+WHERE run_kind=? AND timed_out=0 AND last_activity_utc<? AND (has_members=1 OR retained=1)`
+	args := []any{kind, cutoff.UTC().Format(idleCutoffLayout)}
+	if hasCursor && !timedOutCursor {
+		query += ` AND (last_activity_utc, run_id) > (?, ?)`
+		args = append(args, actCursor, idCursor)
+	}
+	query += ` ORDER BY last_activity_utc, run_id LIMIT ?`
+	args = append(args, rem)
+	phase0, err := r.scanIdleCandidates(ctx, false, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	return append(candidates, phase0...), nil
+}
+
+func (r *RunRepository[R, P]) scanIdleCandidates(ctx context.Context, timedOut bool, query string, args ...any) ([]runhost.IdleCandidate, error) {
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []runhost.IdleCandidate
+	for rows.Next() {
+		var c runhost.IdleCandidate
+		var activity string
+		if err := rows.Scan(&c.ID, &activity, &c.HasMembers, &c.Retained); err != nil {
+			return nil, err
+		}
+		c.Cursor = formatIdleCursor(timedOut, activity, c.ID)
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }

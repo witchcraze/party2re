@@ -3,6 +3,8 @@ package runhost_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -115,13 +117,22 @@ func TestHostsRouteByRunKind(t *testing.T) {
 
 type cancelSweepStore struct {
 	runhost.Store[sysRun]
-	runs   []runhost.State
-	cancel context.CancelFunc
-	calls  int
+	candidates []runhost.IdleCandidate
+	cancel     context.CancelFunc
+	calls      int
 }
 
-func (s *cancelSweepStore) ListRuns(context.Context, string) ([]runhost.State, error) {
-	return s.runs, nil
+func (s *cancelSweepStore) ListIdleCandidates(_ context.Context, _ string, _ time.Time, afterRunID string, limit int) ([]runhost.IdleCandidate, error) {
+	var out []runhost.IdleCandidate
+	for _, c := range s.candidates {
+		if c.ID > afterRunID {
+			out = append(out, c)
+			if len(out) == limit {
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 func (s *cancelSweepStore) WithRunForUpdate(ctx context.Context, _ string, _ bool, _ func(context.Context) error) error {
@@ -142,11 +153,10 @@ func TestSweepIdleStopsOnCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	clock := &sysClock{}
 	clock.nanos.Store(time.Unix(3600, 0).UnixNano())
-	stale := time.Unix(0, 0)
 	store := &cancelSweepStore{
-		runs: []runhost.State{
-			{ID: "run-1", Roster: []string{"char-1"}, LastActivity: stale},
-			{ID: "run-2", Roster: []string{"char-2"}, LastActivity: stale},
+		candidates: []runhost.IdleCandidate{
+			{ID: "run-1", HasMembers: true},
+			{ID: "run-2", HasMembers: true},
 		},
 		cancel: cancel,
 	}
@@ -181,7 +191,9 @@ type retireStore struct {
 	err       error
 }
 
-func (s *retireStore) ListRuns(context.Context, string) ([]runhost.State, error) { return nil, nil }
+func (s *retireStore) ListIdleCandidates(context.Context, string, time.Time, string, int) ([]runhost.IdleCandidate, error) {
+	return nil, nil
+}
 
 func (s *retireStore) RetireDisposedRuns(_ context.Context, retention time.Duration, limit int) error {
 	s.retention, s.limit = retention, limit
@@ -204,5 +216,100 @@ func TestSweepIdleRetiresDisposedRuns(t *testing.T) {
 	}
 	if store.retention != 24*time.Hour || store.limit <= 0 {
 		t.Fatalf("retire(%v, %d), want 24h and a positive bound", store.retention, store.limit)
+	}
+}
+
+type cursorSweepStore struct {
+	runhost.Store[sysRun]
+	candidates []runhost.IdleCandidate
+	failing    map[string]bool
+	queries    []string
+	swept      []string
+}
+
+func (s *cursorSweepStore) ListIdleCandidates(_ context.Context, _ string, _ time.Time, afterRunID string, limit int) ([]runhost.IdleCandidate, error) {
+	s.queries = append(s.queries, afterRunID)
+	var out []runhost.IdleCandidate
+	for _, c := range s.candidates {
+		if c.ID > afterRunID {
+			out = append(out, c)
+			if len(out) == limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (s *cursorSweepStore) WithRunForUpdate(_ context.Context, id string, _ bool, _ func(context.Context) error) error {
+	if s.failing[id] {
+		return errors.New("persistent candidate failure")
+	}
+	s.swept = append(s.swept, id)
+	return nil
+}
+
+func (s *cursorSweepStore) RetireDisposedRuns(context.Context, time.Duration, int) error { return nil }
+
+// A full batch of persistently failing candidates must advance the cursor so later due rooms are not starved.
+func TestSweepIdleCursorProgressesPastFailingBatch(t *testing.T) {
+	ctx := context.Background()
+	store := &cursorSweepStore{failing: map[string]bool{}}
+	for i := 1; i <= 55; i++ {
+		id := fmt.Sprintf("run-%03d", i)
+		if i <= 50 {
+			store.failing[id] = true
+		}
+		store.candidates = append(store.candidates, runhost.IdleCandidate{
+			ID:         id,
+			HasMembers: i != 55,
+			Retained:   i == 55,
+		})
+	}
+	deps := &noopSweepDeps{}
+	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
+		Kind: "normal", Store: store, Characters: deps, Builder: deps, Settler: deps,
+		Clock: &sysClock{}, Penalty: sysPenalty{}, Room: sysRoom{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.SweepIdle(ctx); err == nil {
+		t.Fatal("first tick hid failing batch")
+	}
+	if len(store.swept) != 0 {
+		t.Fatalf("first tick swept %v, want none", store.swept)
+	}
+
+	if err := svc.SweepIdle(ctx); err != nil {
+		t.Fatalf("second tick error = %v", err)
+	}
+	wantSwept := []string{"run-051", "run-051", "run-052", "run-052", "run-053", "run-053", "run-054", "run-054", "run-055"}
+	if fmt.Sprint(store.swept) != fmt.Sprint(wantSwept) {
+		t.Fatalf("second tick swept = %v, want %v", store.swept, wantSwept)
+	}
+
+	// Simulate those 55->50 drained tail candidates being removed; next tick wraps cleanly from ""
+	// even if cursor was still at a tail boundary.
+	if err := svc.SweepIdle(ctx); err == nil {
+		t.Fatal("third tick did not wrap back to failing head")
+	}
+	wantQueries := []string{"", "run-050", ""}
+	if fmt.Sprint(store.queries) != fmt.Sprint(wantQueries) {
+		t.Fatalf("queries = %v, want %v", store.queries, wantQueries)
+	}
+
+	// Tick 3 left the cursor at "run-050". Drop the tail so the next tick sees
+	// an empty page after "run-050" and wraps immediately to "" in the same tick.
+	store.candidates = store.candidates[:1]
+	store.failing["run-001"] = false
+	store.swept = nil
+	store.queries = nil
+	if err := svc.SweepIdle(ctx); err != nil {
+		t.Fatalf("wraparound tick error = %v", err)
+	}
+	if !slices.Equal(store.queries, []string{"run-050", ""}) || !slices.Equal(store.swept, []string{"run-001", "run-001"}) {
+		t.Fatalf("wraparound queries=%q swept=%q", store.queries, store.swept)
 	}
 }
