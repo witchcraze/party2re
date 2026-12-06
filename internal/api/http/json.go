@@ -3,11 +3,12 @@ package http
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -16,9 +17,11 @@ import (
 // No legitimate game API call requires more than this.
 const maxRequestBodyBytes = 64 * 1024
 
-// decodeJSON decodes a required JSON request body into dst.
-// It enforces Content-Type: application/json, limits body size to 64 KiB,
-// disallows unknown fields, and ensures exactly one JSON document is present.
+// decodeJSON decodes a required JSON request body into dst using RFC 7493
+// semantics: Content-Type must be application/json, body size is capped at
+// 64 KiB, duplicate member names and invalid UTF-8 are rejected, field matching
+// is exact and case-sensitive, unknown fields are disallowed, and exactly one
+// JSON document must be present.
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	ct := r.Header.Get("Content-Type")
 	if ct != "application/json" {
@@ -26,13 +29,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 		return false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON body"))
-		return false
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
+	if err := jsonv2.UnmarshalRead(r.Body, dst, jsonv2.RejectUnknownMembers(true)); err != nil {
 		writeError(w, http.StatusBadRequest, errors.New("invalid JSON body"))
 		return false
 	}
@@ -42,7 +39,8 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 // decodeOptionalJSON decodes an optional JSON request body into dst.
 // If no body was provided (nil, http.NoBody, or 0 content length), it returns true without modifying dst.
 // If a body is provided, it enforces Content-Type: application/json, maximum body size (64 KiB),
-// disallows unknown fields, and verifies that the body contains exactly one valid JSON document.
+// RFC 7493 validity (unique member names, valid UTF-8), exact unknown-field rejection,
+// and verifies that the body contains exactly one valid JSON document.
 // On decoding failure, it writes an appropriate error response (415 or 400) and returns false.
 func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 {
@@ -66,14 +64,14 @@ func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 // decodeActionParams uses the same strict typed decoding as request bodies.
-// Checking raw required values prevents JSON null from silently becoming a Go
-// zero value. Actor identity is supplied separately from the authenticated path.
+// Checking raw fields prevents JSON null from silently becoming a Go zero
+// value. Actor identity is supplied separately from the authenticated path.
 func decodeActionParams(raw json.RawMessage, required []string, dst any) error {
 	if len(raw) == 0 {
 		raw = json.RawMessage(`{}`)
 	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+	var fields map[string]jsontext.Value
+	if err := jsonv2.Unmarshal(raw, &fields); err != nil || fields == nil {
 		return errors.New("params must be an object")
 	}
 	for name, value := range fields {
@@ -81,136 +79,64 @@ func decodeActionParams(raw json.RawMessage, required []string, dst any) error {
 			return errors.New("actor overrides are forbidden")
 		}
 		// No command schema declares a nullable input.
-		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+		if value.Kind() == 'n' {
 			return errors.New("null action parameter")
 		}
 	}
 	for _, name := range required {
-		value, exists := fields[name]
-		if !exists || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+		if _, exists := fields[name]; !exists {
 			return errors.New("missing required action parameter")
 		}
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	return dec.Decode(dst)
+	return jsonv2.Unmarshal(raw, dst, jsonv2.RejectUnknownMembers(true))
 }
 
 // cleanTextParams strips legacy decode_pt characters (CR/LF and combining-mark
 // runs) from every string value token in params (nested values included), checks
-// the cleaned strings for remaining unsafe characters, and rejects invalid UTF-8,
-// case-insensitive duplicate keys, or trailing data. It returns the cleaned JSON.
+// the cleaned strings for remaining unsafe characters, and relies on jsontext
+// to reject invalid UTF-8, duplicate member names, or trailing data. It returns
+// the cleaned JSON.
 func cleanTextParams(raw json.RawMessage) (json.RawMessage, error) {
 	if len(raw) == 0 {
 		return raw, nil
 	}
-	if !utf8.Valid(raw) {
-		return nil, errors.New("params are not valid UTF-8")
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
+	dec := jsontext.NewDecoder(bytes.NewReader(raw))
 	var buf bytes.Buffer
-	changed, err := cleanTextValue(dec, &buf)
-	if err != nil {
-		return nil, err
+	enc := jsontext.NewEncoder(&buf)
+	changed := false
+	for {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return nil, err
+		}
+		if tok.Kind() == '"' && !isObjectName(dec) {
+			s := tok.String()
+			cleaned := validation.StripLegacyText(s)
+			if err := validation.CheckText(cleaned); err != nil {
+				return nil, err
+			}
+			if cleaned != s {
+				changed = true
+			}
+			tok = jsontext.String(cleaned)
+		}
+		if err := enc.WriteToken(tok); err != nil {
+			return nil, err
+		}
+		if dec.StackDepth() == 0 {
+			break
+		}
 	}
-	if _, err := dec.Token(); err != io.EOF {
+	if _, err := dec.ReadToken(); err != io.EOF {
 		return nil, errors.New("trailing data in params")
 	}
 	if !changed {
 		return raw, nil
 	}
-	return buf.Bytes(), nil
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }
 
-// cleanTextValue reads one JSON value, normalizing and checking string values.
-func cleanTextValue(dec *json.Decoder, buf *bytes.Buffer) (bool, error) {
-	tok, err := dec.Token()
-	if err != nil {
-		return false, err
-	}
-	switch t := tok.(type) {
-	case string:
-		cleaned := validation.StripLegacyText(t)
-		if err := validation.CheckText(cleaned); err != nil {
-			return false, err
-		}
-		writeJSONString(buf, cleaned)
-		return cleaned != t, nil
-	case json.Number:
-		buf.WriteString(t.String())
-		return false, nil
-	case bool:
-		if t {
-			buf.WriteString("true")
-		} else {
-			buf.WriteString("false")
-		}
-		return false, nil
-	case nil:
-		buf.WriteString("null")
-		return false, nil
-	case json.Delim:
-		if t != '{' && t != '[' {
-			return false, errors.New("unexpected JSON delimiter")
-		}
-		buf.WriteByte(byte(t))
-		seen := map[string]bool{}
-		changed := false
-		first := true
-		for dec.More() {
-			if !first {
-				buf.WriteByte(',')
-			}
-			first = false
-			if t == '{' {
-				key, err := dec.Token()
-				if err != nil {
-					return false, err
-				}
-				name, ok := key.(string)
-				if !ok {
-					return false, errors.New("expected JSON string key")
-				}
-				// Typed decoding matches field names case-insensitively, keeping the last.
-				folded := strings.ToLower(name)
-				if seen[folded] {
-					return false, errors.New("duplicate action parameter")
-				}
-				seen[folded] = true
-				writeJSONString(buf, name)
-				buf.WriteByte(':')
-			}
-			elemChanged, err := cleanTextValue(dec, buf)
-			if err != nil {
-				return false, err
-			}
-			if elemChanged {
-				changed = true
-			}
-		}
-		end, err := dec.Token()
-		if err != nil {
-			return false, err
-		}
-		endDelim, ok := end.(json.Delim)
-		if !ok {
-			return false, errors.New("expected closing JSON delimiter")
-		}
-		buf.WriteByte(byte(endDelim))
-		return changed, nil
-	default:
-		return false, errors.New("unexpected JSON token")
-	}
-}
-
-func writeJSONString(buf *bytes.Buffer, s string) {
-	enc := json.NewEncoder(buf)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(s)
-	// json.Encoder.Encode appends a trailing newline.
-	b := buf.Bytes()
-	if len(b) > 0 && b[len(b)-1] == '\n' {
-		buf.Truncate(len(b) - 1)
-	}
+func isObjectName(dec *jsontext.Decoder) bool {
+	kind, length := dec.StackIndex(dec.StackDepth())
+	return kind == '{' && length%2 == 1
 }

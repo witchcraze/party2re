@@ -6,7 +6,9 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -60,7 +62,7 @@ func TestAST_NoIgnoredJSONDecodingInHTTPHandlers(t *testing.T) {
 				}
 			}
 
-			// 2. Detect bare expression statements discarding decodeJSON / decodeOptionalJSON boolean result
+			// 2. Detect bare expression statements discarding decodeJSON / decodeOptionalJSON / decoder results
 			if exprStmt, ok := n.(*ast.ExprStmt); ok {
 				if isDecoderCall(exprStmt.X) {
 					pos := fset.Position(exprStmt.Pos())
@@ -110,13 +112,15 @@ func TestAST_NoRawJSONNewDecoderInHTTPHandlers(t *testing.T) {
 			t.Fatalf("failed to parse file %s: %v", file, err)
 		}
 
+		imports := importNamesByAlias(node.Imports)
+
 		ast.Inspect(node, func(n ast.Node) bool {
-			if isJSONNewDecoderCall(n) {
+			if desc, bad := rawJSONDecoderViolation(n, imports); bad {
 				pos := fset.Position(n.Pos())
 				violations = append(violations, jsonDecodeViolation{
 					file: file,
 					line: pos.Line,
-					desc: "raw json.NewDecoder call is prohibited in HTTP handlers; use decodeJSON or decodeOptionalJSON",
+					desc: desc,
 				})
 			}
 			return true
@@ -125,7 +129,7 @@ func TestAST_NoRawJSONNewDecoderInHTTPHandlers(t *testing.T) {
 
 	if len(violations) > 0 {
 		var sb strings.Builder
-		sb.WriteString(fmt.Sprintf("found %d raw json.NewDecoder violation(s) in internal/api/http:\n", len(violations)))
+		sb.WriteString(fmt.Sprintf("found %d raw JSON decoder violation(s) in internal/api/http:\n", len(violations)))
 		for _, v := range violations {
 			sb.WriteString(fmt.Sprintf("  %s:%d: %s\n", v.file, v.line, v.desc))
 		}
@@ -133,23 +137,58 @@ func TestAST_NoRawJSONNewDecoderInHTTPHandlers(t *testing.T) {
 	}
 }
 
-func isJSONNewDecoderCall(n ast.Node) bool {
+func importNamesByAlias(specs []*ast.ImportSpec) map[string]string {
+	aliases := make(map[string]string, len(specs))
+	for _, imp := range specs {
+		pkgPath, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			continue
+		}
+		name := path.Base(pkgPath)
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		if name == "_" || name == "." {
+			continue
+		}
+		aliases[name] = pkgPath
+	}
+	return aliases
+}
+
+func rawJSONDecoderViolation(n ast.Node, imports map[string]string) (string, bool) {
 	call, ok := n.(*ast.CallExpr)
 	if !ok {
-		return false
+		return "", false
 	}
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
-		return false
+		return "", false
 	}
 	ident, ok := sel.X.(*ast.Ident)
 	if !ok {
-		return false
+		return "", false
 	}
-	return ident.Name == "json" && sel.Sel.Name == "NewDecoder"
+	pkgPath := imports[ident.Name]
+	switch pkgPath {
+	case "encoding/json":
+		if sel.Sel.Name == "NewDecoder" {
+			return "raw json.NewDecoder call is prohibited in HTTP handlers; use decodeJSON or decodeOptionalJSON", true
+		}
+	case "encoding/json/v2":
+		if sel.Sel.Name == "UnmarshalRead" || sel.Sel.Name == "UnmarshalDecode" {
+			return fmt.Sprintf("raw encoding/json/v2.%s call is prohibited in HTTP handlers; use decodeJSON or decodeOptionalJSON", sel.Sel.Name), true
+		}
+	case "encoding/json/jsontext":
+		if sel.Sel.Name == "NewDecoder" {
+			return "raw jsontext.NewDecoder call is prohibited in HTTP handlers; use decodeJSON or decodeOptionalJSON", true
+		}
+	}
+	return "", false
 }
 
-// isDecoderCall checks if an expression is a call to decodeJSON, decodeOptionalJSON, or (*json.Decoder).Decode
+// isDecoderCall checks if an expression is a call to decodeJSON, decodeOptionalJSON,
+// (*json.Decoder).Decode, (*jsontext.Decoder).Decode, or jsonv2.UnmarshalRead/UnmarshalDecode.
 func isDecoderCall(expr ast.Expr) bool {
 	call, ok := expr.(*ast.CallExpr)
 	if !ok {
@@ -163,9 +202,10 @@ func isDecoderCall(expr ast.Expr) bool {
 		}
 	}
 
-	// Case B: call to `dec.Decode(...)` or `json.NewDecoder(...).Decode(...)`
+	// Case B: call to `dec.Decode(...)`, `UnmarshalRead(...)`, or `UnmarshalDecode(...)`
 	if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
-		if sel.Sel.Name == "Decode" {
+		switch sel.Sel.Name {
+		case "Decode", "UnmarshalRead", "UnmarshalDecode":
 			return true
 		}
 	}
