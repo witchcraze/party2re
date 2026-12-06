@@ -22,11 +22,9 @@ var (
 	ErrStageNotAvailable         = errors.New("stage is not currently available")
 )
 
-// SeasonalStageData defines monster encounters and loot pools for a seasonal variant of Stage 26.
+// SeasonalStageData defines seasonal loot overrides and ordinary tables for a seasonal variant of Stage 26.
 type SeasonalStageData struct {
 	Season          string         `json:"season"`
-	BossIDs         []string       `json:"boss_ids"`
-	MonsterIDs      []string       `json:"monster_ids"`
 	TreasureWeapons []string       `json:"treasure_weapons"`
 	TreasureArmors  []string       `json:"treasure_armors"`
 	TreasureItems   []string       `json:"treasure_items"`
@@ -52,12 +50,10 @@ type EXStage struct {
 	FixedTreasure string   `json:"fixed_treasure,omitempty"`
 }
 
-// Stage defines an adventure destination with normal monsters, boss encounters, and treasure pools.
+// Stage defines an adventure destination with its ordinary encounter table, seasonal variants, traits, and treasure pools.
 type Stage struct {
 	ID              string              `json:"id"`
 	Name            string              `json:"name"`
-	MonsterIDs      []string            `json:"monster_ids"`
-	BossIDs         []string            `json:"boss_ids,omitempty"`
 	TreasureWeapons []string            `json:"treasure_weapons,omitempty"`
 	TreasureArmors  []string            `json:"treasure_armors,omitempty"`
 	TreasureItems   []string            `json:"treasure_items,omitempty"`
@@ -73,8 +69,6 @@ func (s Stage) ForSeason(season string) Stage {
 		if strings.EqualFold(sd.Season, season) {
 			cp := s
 			cp.Season = sd.Season
-			cp.MonsterIDs = sd.MonsterIDs
-			cp.BossIDs = sd.BossIDs
 			cp.TreasureWeapons = sd.TreasureWeapons
 			cp.TreasureArmors = sd.TreasureArmors
 			cp.TreasureItems = sd.TreasureItems
@@ -104,50 +98,6 @@ func (s Stage) SelectSeason(rng func(n int) int) Stage {
 	return s.ForSeason(chosenSeason)
 }
 
-type stageJSON struct {
-	ID         string              `json:"id"`
-	Name       string              `json:"name"`
-	MonsterIDs []string            `json:"monster_ids"`
-	BossIDs    []string            `json:"boss_ids,omitempty"`
-	Seasons    []SeasonalStageData `json:"seasons,omitempty"`
-	StageTraits
-}
-
-// NewStage creates a Stage definition without duration (purging the fictional timer).
-func NewStage(id, name string, monsterIDs []string) (Stage, error) { //lint:ignore production-deadcode tracked in #3016
-	return NewStageWithBosses(id, name, monsterIDs, nil)
-}
-
-// NewStageWithBosses creates a Stage definition with explicit stage boss monster IDs.
-func NewStageWithBosses(id, name string, monsterIDs []string, bossIDs []string) (Stage, error) {
-	id = strings.TrimSpace(id)
-	name = strings.TrimSpace(name)
-	if id == "" || name == "" || len(monsterIDs) == 0 {
-		return Stage{}, ErrInvalidStage
-	}
-	cleanedMonsters := make([]string, 0, len(monsterIDs))
-	for _, m := range monsterIDs {
-		m = strings.TrimSpace(m)
-		if m == "" {
-			return Stage{}, ErrInvalidStage
-		}
-		cleanedMonsters = append(cleanedMonsters, m)
-	}
-	cleanedBosses := make([]string, 0, len(bossIDs))
-	for _, b := range bossIDs {
-		b = strings.TrimSpace(b)
-		if b != "" {
-			cleanedBosses = append(cleanedBosses, b)
-		}
-	}
-	return Stage{
-		ID:         id,
-		Name:       name,
-		MonsterIDs: cleanedMonsters,
-		BossIDs:    cleanedBosses,
-	}, nil
-}
-
 type StageCatalog struct {
 	stages  map[string]Stage
 	nowFunc func() time.Time
@@ -158,7 +108,7 @@ func NewStageCatalog(stages []Stage) (*StageCatalog, error) {
 	for _, s := range stages {
 		s.ID = strings.TrimSpace(s.ID)
 		s.Name = strings.TrimSpace(s.Name)
-		if s.ID == "" || s.Name == "" || len(s.MonsterIDs) == 0 {
+		if s.ID == "" || s.Name == "" {
 			return nil, ErrInvalidStage
 		}
 		if _, exists := catalog.stages[s.ID]; exists {
@@ -363,32 +313,29 @@ func InitialStageCatalog() (*StageCatalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	var rawList []stageJSON
-	if err := json.Unmarshal(stagesCatalogData, &rawList); err != nil {
+	var stages []Stage
+	if err := json.Unmarshal(stagesCatalogData, &stages); err != nil {
 		return nil, fmt.Errorf("decode stage catalog: %w", err)
 	}
-	stages := make([]Stage, 0, len(rawList))
-	for _, raw := range rawList {
-		stage, err := NewStageWithBosses(raw.ID, raw.Name, raw.MonsterIDs, raw.BossIDs)
-		if err != nil {
-			return nil, fmt.Errorf("invalid stage %s: %w", raw.ID, err)
+	for i := range stages {
+		stages[i].ID = strings.TrimSpace(stages[i].ID)
+		stages[i].Name = strings.TrimSpace(stages[i].Name)
+		if stages[i].ID == "" || stages[i].Name == "" {
+			return nil, fmt.Errorf("invalid stage %s: %w", stages[i].ID, ErrInvalidStage)
 		}
-		t := treasures[stage.ID]
-		stage.TreasureWeapons, stage.TreasureArmors, stage.TreasureItems = t.Weapons, t.Armors, t.Items
-		stage.Seasons = raw.Seasons
-		stage.StageTraits = raw.StageTraits
-		if encounter, ok := encounters[stage.ID]; ok {
-			stage.Ordinary = &encounter
+		t := treasures[stages[i].ID]
+		stages[i].TreasureWeapons, stages[i].TreasureArmors, stages[i].TreasureItems = t.Weapons, t.Armors, t.Items
+		if encounter, ok := encounters[stages[i].ID]; ok {
+			stages[i].Ordinary = &encounter
 		}
-		for i := range stage.Seasons {
-			key := stage.ID + "-" + stage.Seasons[i].Season
+		for j := range stages[i].Seasons {
+			key := stages[i].ID + "-" + stages[i].Seasons[j].Season
 			if encounter, ok := encounters[key]; ok {
-				stage.Seasons[i].Ordinary = &encounter
+				stages[i].Seasons[j].Ordinary = &encounter
 			}
 			t := treasures[key]
-			stage.Seasons[i].TreasureWeapons, stage.Seasons[i].TreasureArmors, stage.Seasons[i].TreasureItems = t.Weapons, t.Armors, t.Items
+			stages[i].Seasons[j].TreasureWeapons, stages[i].Seasons[j].TreasureArmors, stages[i].Seasons[j].TreasureItems = t.Weapons, t.Armors, t.Items
 		}
-		stages = append(stages, stage)
 	}
 	return NewStageCatalog(stages)
 }

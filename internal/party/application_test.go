@@ -322,9 +322,8 @@ func setupTestService(t *testing.T, opts ...Option) (*Service, *mockPartyReposit
 	stages := &mockStageProvider{
 		stages: map[string]adventure.Stage{
 			"forest": {
-				ID:         "forest",
-				Name:       "はじまりの森",
-				MonsterIDs: []string{"slime", "goblin"},
+				ID:   "forest",
+				Name: "はじまりの森",
 			},
 		},
 	}

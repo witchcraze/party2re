@@ -21,8 +21,8 @@ func (r *chronicleRepositoryStub) GetAggregatedStats(_ context.Context, _ string
 
 func TestGetChronicle(t *testing.T) {
 	stages, err := NewStageCatalog([]Stage{
-		{ID: "stage-01", Name: "平原", MonsterIDs: []string{"mon-01"}},
-		{ID: "stage-02", Name: "森林", MonsterIDs: []string{"mon-02"}},
+		{ID: "stage-01", Name: "平原"},
+		{ID: "stage-02", Name: "森林"},
 	})
 	if err != nil {
 		t.Fatalf("create stage catalog: %v", err)

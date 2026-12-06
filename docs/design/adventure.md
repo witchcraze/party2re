@@ -110,7 +110,7 @@ An EX room continues 11→12→13, where 13 is terminal; a room without EX ends 
 
 **Pitfall (fixed chests).** `shiraberu` marks a fixed chest (`over_lv`) in `$ms{$m}{is_get_fixed}`, but that key is not in `@battle_datas` (`config.cgi_origin:102–104`), so it is lost when the request ends. Fixed chests therefore have no lasting per-actor limit and never consume item215. They also leave the ordinary allowance untouched (`_npc_action.cgi:42–54`). The reconstruction reproduces this rather than repairing it.
 
-## Stage admission and clean-room enemy data
+## Stage admission
 
 - **Stage admission (#1194, #2840).** Where the legacy creation form (`quest.cgi` `tsukuru` / `get_limited_stages`) and `check_create_quest` / `exclude_job_lv_stage` diverged, party2re applies the form's rules to both listing and admission, as players experienced them. This means the form's job-level and JST seasonal rules for stages 22, 23, 25 and 27. Stages 15–21 are never created: the form never lists them and players reach them only by [combat travel](#combat-travel-and-encounter-replacement), although `check_create_quest` accepted them at `stage <= job_lv + 2`. There is no character-level gate. Gates apply only to the room's creator (solo start or Party creation); legacy `add_member` and the first `すすむ` never re-check members (`vs_monster.cgi:56–82`).
 - **Once-daily lock** (stage26, dungeon16; `quest.cgi:594–599` `$m{once}=1`). The quota is consumed at party creation or solo start, only for the creator/leader, and is not restored by leaving or start failure. It clears only on waking at Home.
