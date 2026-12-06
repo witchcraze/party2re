@@ -56,7 +56,7 @@ func (s *Service) stageName(kind, id string) string {
 		}
 		return st.Name
 	}
-	st, err := s.stages.FindByID(id)
+	st, err := s.stages.FindLobbyStage(id)
 	if err != nil {
 		return ""
 	}

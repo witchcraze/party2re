@@ -96,15 +96,9 @@ Battle engine operates independently of callers (adventures, arena, GvG, bosses,
 
 ### Adventure / Quest
 
-**Responsibility:** Define and execute adventure-oriented game flows, dungeon crawl loops, encounter progressions, and stage reward distributions.
-
-Adventure's `NormalRunService` is the stage room library on the run host: stage
-admission, explicit progress and encounters, exit effects, records and the stage's
-combat seams. Party owns waiting admission; its roster writers serialize with
-the one-way SQL handoff. Core battle supplies serializable effects, the battle
-adapter supplies character binding and asset application, Home enforces durable
-sleep deadlines, PlayerContext reads owned run facts and the Gateway's
-[run commands](client-agent-api.md#normal-run-commands-and-recovery) drive it.
+Adventure supplies stage rules for normal runs. Party owns waiting lobbies and
+takes stage facts through lobby ports wired at startup. The run host owns durable
+execution after the [lobby handoff](transient-run-state.md#authority-and-ownership).
 
 ### Common Foundation Packages
 

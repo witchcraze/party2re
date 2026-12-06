@@ -11,6 +11,17 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
+type testAdventureStages struct{ *adventure.StageCatalog }
+
+func (s testAdventureStages) FindLobbyStage(id string) (LobbyStage, error) {
+	stage, err := s.FindByID(id)
+	lobbyStage := LobbyStage{ID: stage.ID, Name: stage.Name, DailyOnce: stage.DailyOnce}
+	if len(stage.Seasons) > 0 {
+		lobbyStage.SelectSeason = func(rng func(int) int) string { return stage.SelectSeason(rng).Season }
+	}
+	return lobbyStage, err
+}
+
 func setupPartyAdventureTestService(t *testing.T, opts ...Option) (*Service, *mockPartyRepository, *mockCharacterRepository) {
 	t.Helper()
 	partyRepo := newMockPartyRepository()
@@ -19,7 +30,7 @@ func setupPartyAdventureTestService(t *testing.T, opts ...Option) (*Service, *mo
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewService(partyRepo, charRepo, stages, opts...)
+	svc, err := NewService(partyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +116,7 @@ func TestPartyAdmission_MatchesStageCatalogAndAvailableStages(t *testing.T) {
 	}
 	partyRepo := newMockPartyRepository()
 	charRepo := newMockCharacterRepository()
-	svc, err := NewService(partyRepo, charRepo, stages)
+	svc, err := NewService(partyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatal(err)
 	}

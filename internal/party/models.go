@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -182,11 +181,10 @@ func ValidatePartyName(name string) error {
 // unrecognized mode strings return ErrInvalidMode.
 func ValidatePartyMode(mode string) (string, error) {
 	trimmed := strings.ToLower(strings.TrimSpace(mode))
-	if trimmed == "" || trimmed == adventure.CrawlModeNormal {
-		return adventure.CrawlModeNormal, nil
-	}
 	switch trimmed {
-	case adventure.CrawlModeCalm, adventure.CrawlModeTry, adventure.CrawlModeHard:
+	case "", "normal":
+		return "normal", nil
+	case "calm", "try", "hard":
 		return "", fmt.Errorf("%w: %s", ErrUnsupportedMode, trimmed)
 	default:
 		return "", fmt.Errorf("%w: %s", ErrInvalidMode, trimmed)
@@ -227,9 +225,17 @@ type CharacterRepository interface {
 	Update(ctx context.Context, value corecharacter.Character) error
 }
 
-// StageProvider resolves stage definitions.
+// LobbyStage holds the stage facts used by waiting lobbies.
+type LobbyStage struct {
+	ID           string
+	Name         string
+	DailyOnce    bool
+	SelectSeason func(rng func(n int) int) string // nil for stages without variants
+}
+
+// StageProvider resolves Adventure lobby stages and checks creator access.
 type StageProvider interface {
-	FindByID(id string) (adventure.Stage, error)
+	FindLobbyStage(id string) (LobbyStage, error)
 	CanAccessStage(c corecharacter.Character, stageID string) error
 }
 

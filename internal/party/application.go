@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pagination"
@@ -19,6 +18,7 @@ type Service struct {
 	repo                 Repository
 	charRepo             CharacterRepository
 	stages               StageProvider
+	exitFatigue          func(round int, mode string) int
 	news                 NewsPublisher
 	txProvider           TransactionProvider
 	lifetimeActorBuilder LifetimeActorBuilder
@@ -37,6 +37,7 @@ func NewService(
 	repo Repository,
 	charRepo CharacterRepository,
 	stages StageProvider,
+	exitFatigue func(round int, mode string) int,
 	opts ...Option,
 ) (*Service, error) {
 	if repo == nil {
@@ -48,8 +49,11 @@ func NewService(
 	if stages == nil {
 		return nil, errors.New("stage provider is nil")
 	}
+	if exitFatigue == nil {
+		return nil, errors.New("exit fatigue function is nil")
+	}
 
-	s := &Service{repo: repo, charRepo: charRepo, stages: stages}
+	s := &Service{repo: repo, charRepo: charRepo, stages: stages, exitFatigue: exitFatigue}
 
 	for _, opt := range opts {
 		opt(s)
@@ -294,7 +298,7 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 			hp, mp = leaving.BattleActor.HP, leaving.BattleActor.MP
 		}
 		char.ApplyCombatSurvival(hp, mp, hp <= 0)
-		char.AddTired(adventure.CalculateExitFatigue(0, p.Mode))
+		char.AddTired(s.exitFatigue(0, p.Mode))
 		if err := s.charRepo.Update(txCtx, char); err != nil {
 			return err
 		}

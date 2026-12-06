@@ -170,6 +170,10 @@ func (f *multiPartyGatewayFixture) GetSleepStatus(context.Context, string) (home
 
 type partyTestStageCatalog struct{}
 
+func (s partyTestStageCatalog) FindLobbyStage(id string) (party.LobbyStage, error) {
+	stage, err := s.FindByID(id)
+	return party.LobbyStage{ID: stage.ID, Name: stage.Name}, err
+}
 func (partyTestStageCatalog) FindByID(id string) (adventure.Stage, error) {
 	return adventure.Stage{ID: id, Name: "はじまりの森"}, nil
 }
@@ -188,7 +192,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 		},
 	}
 	repo := party.NewMemoryRepository()
-	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{})
+	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -406,7 +410,7 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 
 	baseRepo := party.NewMemoryRepository()
 	faultRepo := &gatewayJoinFaultRepo{Repository: baseRepo, readErr: errors.New("valkey roster read failure")}
-	partySvc, err := party.NewService(faultRepo, f, partyTestStageCatalog{})
+	partySvc, err := party.NewService(faultRepo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -63,8 +63,8 @@ func (r failingRemovePartyRepo) DeleteParty(context.Context, string) error {
 
 type leaveTestStageProvider struct{}
 
-func (leaveTestStageProvider) FindByID(stageID string) (adventure.Stage, error) {
-	return adventure.Stage{ID: stageID, Name: "はじまりの森"}, nil
+func (leaveTestStageProvider) FindLobbyStage(stageID string) (party.LobbyStage, error) {
+	return party.LobbyStage{ID: stageID, Name: "はじまりの森"}, nil
 }
 
 func (leaveTestStageProvider) CanAccessStage(corecharacter.Character, string) error { return nil }
@@ -111,7 +111,7 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 		party.WithLobbiesIndexKey(indexKey),
 	)
 
-	svc, err := party.NewService(repo, chars, leaveTestStageProvider{},
+	svc, err := party.NewService(repo, chars, leaveTestStageProvider{}, adventure.CalculateExitFatigue,
 		party.WithLifetimeActorBuilder(adapter),
 		party.WithTransactionProvider(tx),
 	)
@@ -175,7 +175,7 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 
 		// Character write failure rolls back SQL and keeps Valkey membership.
 		writeErr := errors.New("injected character update failure")
-		failCharSvc, err := party.NewService(repo, failingUpdateCharRepo{CharacterRepository: chars, err: writeErr}, leaveTestStageProvider{},
+		failCharSvc, err := party.NewService(repo, failingUpdateCharRepo{CharacterRepository: chars, err: writeErr}, leaveTestStageProvider{}, adventure.CalculateExitFatigue,
 			party.WithTransactionProvider(tx),
 		)
 		if err != nil {
@@ -190,7 +190,7 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 
 		// Valkey removal failure rolls back the SQL character write.
 		valkeyErr := errors.New("injected valkey remove failure")
-		failRepoSvc, err := party.NewService(failingRemovePartyRepo{Repository: repo, err: valkeyErr}, chars, leaveTestStageProvider{},
+		failRepoSvc, err := party.NewService(failingRemovePartyRepo{Repository: repo, err: valkeyErr}, chars, leaveTestStageProvider{}, adventure.CalculateExitFatigue,
 			party.WithTransactionProvider(tx),
 		)
 		if err != nil {
@@ -290,7 +290,7 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 		tavernExit := testTavernExitAdapter{svc: tavernSvc}
-		leaveSvc, err := party.NewService(repo, chars, leaveTestStageProvider{},
+		leaveSvc, err := party.NewService(repo, chars, leaveTestStageProvider{}, adventure.CalculateExitFatigue,
 			party.WithLifetimeActorBuilder(adapter),
 			party.WithTransactionProvider(tx),
 			party.WithTavernExitSettler(tavernExit),
@@ -333,7 +333,7 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 
 		// Valkey removal failure rolls back ResetFullness and ClaimDelivery too.
 		valkeyErr := errors.New("injected valkey failure")
-		failLeaveSvc, err := party.NewService(failingRemovePartyRepo{Repository: repo, err: valkeyErr}, chars, leaveTestStageProvider{},
+		failLeaveSvc, err := party.NewService(failingRemovePartyRepo{Repository: repo, err: valkeyErr}, chars, leaveTestStageProvider{}, adventure.CalculateExitFatigue,
 			party.WithTransactionProvider(tx),
 			party.WithTavernExitSettler(tavernExit),
 		)
