@@ -65,7 +65,7 @@ func (f *gemStoreGatewayFixture) SendGem(ctx context.Context, actor, recipientID
 func (f *gemStoreGatewayFixture) SynthesizeGem(ctx context.Context, actor, recipeID string) (gemstore.SynthesizeResult, error) {
 	f.inputs = []string{recipeID}
 	_, err := f.execute(ctx, actor, 0)
-	return gemstore.SynthesizeResult{GemBox: gemstore.GemBox{CharacterID: actor, Capacity: 5}, CreatedGem: gemstore.Gem{ID: "gem_atk_2"}, Recipe: gemstore.Recipe{ID: recipeID, ResultName: "攻撃の天珠Ⅱ", Material1Name: "攻撃の天珠Ⅰ", Material2Name: "天馬のたづな"}}, err
+	return gemstore.SynthesizeResult{Character: f.char, GemBox: gemstore.GemBox{CharacterID: actor, Capacity: 5}, CreatedGem: gemstore.Gem{ID: "gem_atk_2"}, Recipe: gemstore.Recipe{ID: recipeID, ResultName: "攻撃の天珠Ⅱ", Material1Name: "攻撃の天珠Ⅰ", Material2Name: "天馬のたづな"}}, err
 }
 
 func (f *gemStoreGatewayFixture) AppraiseItem(ctx context.Context, actor, itemID string) (gemstore.AppraiseResult, error) {
@@ -135,6 +135,10 @@ func TestGemStoreGatewayMissingMaterialsNames(t *testing.T) {
 	if status != 200 || len(log.rows) != 2 || log.rows[0].Text != "攻撃の天珠Ⅱ と 天馬のたづな をお持ちでないようですね" || log.rows[1].Text != "＠かこう>攻撃の天珠Ⅱ×天馬のたづな" {
 		t.Fatalf("status=%d %s rows %+v", status, got, log.rows)
 	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(got["result"], &fields); err != nil || fields["character"] != nil {
+		t.Fatalf("missing-materials reply should omit character: %s (%v)", got["result"], err)
+	}
 }
 
 func TestGemStoreGatewayOutcomes(t *testing.T) {
@@ -159,6 +163,10 @@ func TestGemStoreGatewayOutcomes(t *testing.T) {
 					if rejected {
 						assertGatewayError(t, got, "GEMSTORE_ITEM_NOT_OWNED")
 					} else {
+						switch input.action {
+						case "gemstore_buy", "gemstore_sell", "gemstore_synthesize", "gemstore_appraise":
+							assertGatewayResultCharacter(t, got["result"], f.char)
+						}
 						var result struct {
 							Payout      int
 							Cost        int

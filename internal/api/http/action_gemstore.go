@@ -13,26 +13,30 @@ import (
 // GemStoreAppraiseResult adds the appraiser's reply.
 type GemStoreAppraiseResult struct {
 	gemstore.AppraiseResult
-	Message string `json:"message"`
+	Character characterResponse `json:"character"`
+	Message   string            `json:"message"`
 	commandEcho
 }
 
 // The other Gem Store results add the clerk's reply (gem_store.cgi:150,191,238,279,303).
 type GemStoreBuyResult struct {
 	gemstore.BuyResult
-	Message string `json:"message"`
+	Character characterResponse `json:"character"`
+	Message   string            `json:"message"`
 	commandEcho
 }
 
 type GemStoreSellResult struct {
 	gemstore.SellResult
-	Message string `json:"message"`
+	Character characterResponse `json:"character"`
+	Message   string            `json:"message"`
 	commandEcho
 }
 
 type GemStoreSynthesizeResult struct {
 	gemstore.SynthesizeResult
-	Message string `json:"message"`
+	Character *characterResponse `json:"character,omitempty"`
+	Message   string             `json:"message"`
 	commandEcho
 }
 
@@ -47,7 +51,8 @@ func gemStoreAppraiseReply(res gemstore.AppraiseResult) GemStoreAppraiseResult {
 	if res.IsGem {
 		msg += "。" + res.Character.Name + "さんの宝石箱に入れておきました"
 	}
-	return GemStoreAppraiseResult{res, msg, commandEcho{target: res.ItemName, reply: msg}}
+	return GemStoreAppraiseResult{AppraiseResult: res, Character: toCharacterResponse(res.Character), Message: msg,
+		commandEcho: commandEcho{target: res.ItemName, reply: msg}}
 }
 
 // GemStoreService is the Gem Store surface used by the scene and its commands.
@@ -110,7 +115,8 @@ func WithGemStore(service GemStoreService) Option {
 				return GemStoreBuyResult{}, err
 			}
 			msg := res.Gem.Name + " を " + res.Character.Name + "さんの宝石箱に入れておきました"
-			return GemStoreBuyResult{res, msg, commandEcho{target: res.Gem.Name, reply: msg}}, nil
+			return GemStoreBuyResult{BuyResult: res, Character: toCharacterResponse(res.Character), Message: msg,
+				commandEcho: commandEcho{target: res.Gem.Name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
 		withEchoCommand("gemstore_sell", func(ctx context.Context, actor string, p gemStoreItemRequest) (GemStoreSellResult, error) {
 			res, err := service.SellGem(ctx, actor, p.ItemID)
@@ -118,7 +124,8 @@ func WithGemStore(service GemStoreService) Option {
 				return GemStoreSellResult{}, err
 			}
 			msg := fmt.Sprintf("%s の代金%d Gです", res.Gem.Name, res.Payout)
-			return GemStoreSellResult{res, msg, commandEcho{target: res.Gem.Name, reply: msg}}, nil
+			return GemStoreSellResult{SellResult: res, Character: toCharacterResponse(res.Character), Message: msg,
+				commandEcho: commandEcho{target: res.Gem.Name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
 		withEchoCommand("gemstore_send", func(ctx context.Context, actor string, p gemStoreSendRequest) (gemStoreSendResponse, error) {
 			res, err := service.SendGem(ctx, actor, p.RecipientCharacterID, p.ItemID)
@@ -137,14 +144,16 @@ func WithGemStore(service GemStoreService) Option {
 				// Missing materials are a logged $npc_com that changes nothing (gem_store.cgi:312-315).
 				r := missing.Recipe
 				msg := fmt.Sprintf("%s と %s をお持ちでないようですね", r.Material1Name, r.Material2Name)
-				return GemStoreSynthesizeResult{gemstore.SynthesizeResult{Recipe: r}, msg, commandEcho{target: r.Material1Name + "×" + r.Material2Name, reply: msg}}, nil
+				return GemStoreSynthesizeResult{SynthesizeResult: gemstore.SynthesizeResult{Recipe: r}, Message: msg,
+					commandEcho: commandEcho{target: r.Material1Name + "×" + r.Material2Name, reply: msg}}, nil
 			}
 			if err != nil {
 				return GemStoreSynthesizeResult{}, err
 			}
 			r := res.Recipe
 			msg := r.ResultName + " が完成しました。宝石箱に入れておきました"
-			return GemStoreSynthesizeResult{res, msg, commandEcho{target: r.Material1Name + "×" + r.Material2Name, reply: msg}}, nil
+			return GemStoreSynthesizeResult{SynthesizeResult: res, Character: new(toCharacterResponse(res.Character)), Message: msg,
+				commandEcho: commandEcho{target: r.Material1Name + "×" + r.Material2Name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
 		withEchoCommand("gemstore_appraise", func(ctx context.Context, actor string, p gemStoreItemRequest) (GemStoreAppraiseResult, error) {
 			res, err := service.AppraiseItem(ctx, actor, p.ItemID)

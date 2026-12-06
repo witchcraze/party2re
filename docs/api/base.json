@@ -473,62 +473,6 @@
         ],
         "type": "object"
       },
-      "Character": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "exp": {
-            "type": "integer"
-          },
-          "gold": {
-            "type": "integer"
-          },
-          "hp": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "level": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "mp": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "player_id": {
-            "type": "string"
-          },
-          "sp": {
-            "type": "integer"
-          },
-          "stats": {
-            "$ref": "#/components/schemas/CharacterStats"
-          }
-        },
-        "required": [
-          "id",
-          "player_id",
-          "name",
-          "level",
-          "hp",
-          "max_hp",
-          "mp",
-          "max_mp",
-          "gold"
-        ],
-        "type": "object"
-      },
       "CharacterJobMastery": {
         "properties": {
           "all_jobs_mastered": {
@@ -646,29 +590,6 @@
           "money",
           "sp",
           "stats"
-        ],
-        "type": "object"
-      },
-      "CharacterStats": {
-        "properties": {
-          "agility": {
-            "type": "integer"
-          },
-          "intelligence": {
-            "type": "integer"
-          },
-          "luck": {
-            "type": "integer"
-          },
-          "strength": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "strength",
-          "agility",
-          "intelligence",
-          "luck"
         ],
         "type": "object"
       },

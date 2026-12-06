@@ -31,7 +31,8 @@ type GodSceneData struct {
 // godWishResponse adds the god's HTTP-owned reply to the service result.
 type godWishResponse struct {
 	god.WishResult
-	NPCSpeech string `json:"npc_speech"`
+	Character characterResponse `json:"character"`
+	NPCSpeech string            `json:"npc_speech"`
 }
 
 // WithGod configures the god scenes and the god_wish command.
@@ -47,7 +48,7 @@ func WithGod(service GodService) Option {
 			if err != nil {
 				return nil, err
 			}
-			return godWishResponse{WishResult: res, NPCSpeech: godWishNPCSpeech(res)}, nil
+			return godWishResponse{WishResult: res, Character: toCharacterResponse(res.Character), NPCSpeech: godWishNPCSpeech(res)}, nil
 		}, godActionRejection)(h)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +42,27 @@ type gatewayFixture struct {
 
 func newGatewayFixture(t *testing.T) *gatewayFixture {
 	return &gatewayFixture{t: t, char: corecharacter.Character{ID: "hero", PlayerID: "owner", Money: 100, Stats: corecharacter.Stats{HP: 50}}}
+}
+
+func assertGatewayResultCharacter(t *testing.T, result json.RawMessage, char corecharacter.Character) {
+	t.Helper()
+	var envelope struct {
+		Character map[string]any `json:"character"`
+	}
+	if err := json.Unmarshal(result, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(toCharacterResponse(char))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]any
+	if err := json.Unmarshal(data, &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(envelope.Character, want) {
+		t.Fatalf("result character = %v, want %v", envelope.Character, want)
+	}
 }
 
 func (f *gatewayFixture) checkContext(ctx context.Context) {

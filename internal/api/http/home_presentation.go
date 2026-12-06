@@ -21,7 +21,8 @@ type wakeResponse struct {
 
 type homeItemUseResponse struct {
 	*home.UseHomeItemResult
-	Message string `json:"message"`
+	Character *characterResponse `json:"character,omitempty"`
+	Message   string             `json:"message"`
 }
 
 func newHomeSleepResponse(r home.SleepResult) homeSleepResponse {
@@ -45,6 +46,10 @@ func sleepingMessage(remainingSeconds int) string {
 // "<item>をつかった！" before a committed held or Depot category-2 callback,
 // never before a Depot category-4 one or a no-effect reply (lib/home.cgi:287,323,329–333).
 func newHomeItemUseResponse(r *home.UseHomeItemResult) homeItemUseResponse {
+	response := homeItemUseResponse{UseHomeItemResult: r}
+	if r.Character != nil {
+		response.Character = new(toCharacterResponse(*r.Character))
+	}
 	var msg string
 	switch {
 	case r.Inspection != nil:
@@ -55,15 +60,16 @@ func newHomeItemUseResponse(r *home.UseHomeItemResult) homeItemUseResponse {
 		msg = fmt.Sprintf("%s：%s / 強さ：%d / 重さ：%d / 価格：%dG", label, r.ItemName, r.Inspection.Power, r.Inspection.Weight, r.Inspection.Price)
 	case r.Outcome != nil:
 		var actor string
-		if r.Character != nil {
-			actor = r.Character.Name
+		if response.Character != nil {
+			actor = response.Character.Name
 		}
 		msg = homeItemEffectText(actor, r.ItemName, *r.Outcome)
 		if r.Action == "consumed" && !r.Deferred {
 			msg = r.ItemName + "をつかった！" + msg
 		}
 	}
-	return homeItemUseResponse{UseHomeItemResult: r, Message: msg}
+	response.Message = msg
+	return response
 }
 
 var homeStatLabels = map[string]string{

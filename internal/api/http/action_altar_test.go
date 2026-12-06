@@ -54,7 +54,7 @@ func (f *faithGatewayFixture) Wish(ctx context.Context, actor, itemID string) (a
 func (f *faithGatewayFixture) Exchange(ctx context.Context, req wishingwell.ExchangeRequest) (wishingwell.ExchangeResult, error) {
 	f.inputs = []any{req.CharacterID, req.Stat, req.SP}
 	_, err := f.execute(ctx, req.CharacterID, 0)
-	return wishingwell.ExchangeResult{CharacterID: req.CharacterID, StatName: "ＨＰ", SPConsumed: req.SP, StatIncrease: 6}, err
+	return wishingwell.ExchangeResult{CharacterID: req.CharacterID, StatName: "ＨＰ", SPConsumed: req.SP, StatIncrease: 6, Character: f.char}, err
 }
 
 func (f *faithGatewayFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
@@ -109,6 +109,9 @@ func TestFaithGatewayForwardsExplicitInputs(t *testing.T) {
 				status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(input.action, input.params), nil)
 				if status != 200 || f.executions != 1 || string(got["success"]) != "true" || fmt.Sprint(f.inputs) != fmt.Sprint(want[input.action]) {
 					t.Fatalf("lost outcome or inputs: %d %s %v", status, got, f.inputs)
+				}
+				if input.action == "wishingwell_exchange" {
+					assertGatewayResultCharacter(t, got["result"], f.char)
 				}
 				if refreshFailure {
 					assertLoopRefreshFailure(t, got)
