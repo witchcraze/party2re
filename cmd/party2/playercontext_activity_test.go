@@ -2,18 +2,25 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
 	"testing"
 	"time"
 
+	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/runhost"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -414,5 +421,81 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 	}
 	if facts, err := readers.read(ctx, "owner-"+leader, leader); facts != nil || !errors.Is(err, casino.ErrInvalidRoomMapping) {
 		t.Fatalf("blank mapping should error, got facts=%+v err=%v", facts, err)
+	}
+}
+
+type countingRunPort struct {
+	apihttp.RunService
+	obs   *runhost.Observation
+	calls int
+	err   error
+}
+
+func (p *countingRunPort) ObserveRun(_ context.Context, owner, actor string) (*runhost.Observation, error) {
+	p.calls++
+	if owner != "owner" || actor != "hero" {
+		return nil, runhost.ErrForbidden
+	}
+	return p.obs, p.err
+}
+
+func TestContextActivityReadersShareRunObservation(t *testing.T) {
+	ctx := context.Background()
+	chars := &casinoActivityCharStub{chars: map[string]corecharacter.Character{
+		"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
+	}}
+	runs := &countingRunPort{
+		obs: &runhost.Observation{
+			ActorRun: runhost.ActorRun{RunID: "run-1", Version: 7, Round: 3, LeaderID: "hero", Role: "leader"},
+			Choices: []runhost.OperationChoice{
+				{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true},
+				{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true},
+			},
+		},
+	}
+	f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
+	readers := contextActivityReaders{runs: runs, party: f, pvp: pv, gvg: gv, casino: f}
+
+	pc := playercontext.NewService(chars, depotGatewayObservation{}, timer.NewMemoryService(),
+		playercontext.WithRunObserver(readers.observeRun),
+		playercontext.WithActivities(readers.readOther),
+	)
+	h, err := apihttp.NewHandler(depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars},
+		&struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{},
+		apihttp.WithRunHosts(runs), apihttp.WithPlayerContext(pc),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil)
+	req.Header.Set("Authorization", "Bearer session")
+	rec := httptest.NewRecorder()
+	h.Router().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || runs.calls != 1 {
+		t.Fatalf("GET context: status=%d calls=%d body=%s", rec.Code, runs.calls, rec.Body.String())
+	}
+	var resp apihttp.PlayerContextResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(resp.Scene.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scene apihttp.ActivitySceneData
+	if err := json.Unmarshal(raw, &scene); err != nil {
+		t.Fatal(err)
+	}
+	if scene.Run == nil || scene.Run.Version != 7 || scene.Run.Round != 3 {
+		t.Fatalf("unexpected run scene: %+v", scene.Run)
+	}
+
+	if kinds, err := readers.ActivityKinds(ctx, "owner", "hero"); err != nil || !slices.Equal(kinds, []string{"adventure"}) {
+		t.Fatalf("ActivityKinds=%v err=%v", kinds, err)
+	}
+	runs.err = errors.New("run reader down")
+	if _, err := readers.ActivityKinds(ctx, "owner", "hero"); !errors.Is(err, runs.err) {
+		t.Fatalf("ActivityKinds error not propagated: %v", err)
 	}
 }

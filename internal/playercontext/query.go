@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // CharacterReader provides the persisted character state used by the query.
@@ -28,10 +29,13 @@ type TimerReader interface {
 }
 
 // Result shares the already-read state with presentation callers alongside ActionIDs.
+// Run carries the owned run observation read during the query so HTTP scene
+// composition does not repeat ObserveRun.
 type Result struct {
 	Snapshot         Snapshot
 	AvailableActions []string
 	Navigation       *NavigationObservation
+	Run              *runhost.Observation
 }
 
 // Service builds uncached player observations using existing read contracts.
@@ -41,6 +45,7 @@ type Service struct {
 	timers           TimerReader
 	navigation       NavigationRepository
 	scenes           map[string]SceneDefinition
+	observeRun       RunObserver
 	readActivities   ActivityReader
 	publicActivities PublicActivityReader
 	waitWriter       ActionWaitWriter
@@ -110,18 +115,29 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 		CanWake:        remaining <= 0 && asleep,
 		LocationID:     LocationTown,
 	}
+	var run *runhost.Observation
+	if s.observeRun != nil {
+		run, err = s.observeRun(ctx, char.PlayerID, charID)
+		if err != nil {
+			return Result{}, fmt.Errorf("load context run activity: %w", err)
+		}
+		if run != nil {
+			snapshot.Activities = append(snapshot.Activities, RunActivity(run))
+		}
+	}
 	if s.readActivities != nil {
-		snapshot.Activities, err = s.readActivities(ctx, char.PlayerID, charID)
+		activities, err := s.readActivities(ctx, char.PlayerID, charID)
 		if err != nil {
 			return Result{}, fmt.Errorf("load context activities: %w", err)
 		}
-		if slices.ContainsFunc(snapshot.Activities, func(a Activity) bool { return a.BlocksWake }) {
-			snapshot.CanWake = false
-		}
+		snapshot.Activities = append(snapshot.Activities, activities...)
+	}
+	if slices.ContainsFunc(snapshot.Activities, func(a Activity) bool { return a.BlocksWake }) {
+		snapshot.CanWake = false
 	}
 	if location := activityLocation(snapshot.ActiveActivities()); location != "" {
 		snapshot.LocationID = location
-		return Result{Snapshot: snapshot, AvailableActions: Evaluate(snapshot)}, nil
+		return Result{Snapshot: snapshot, AvailableActions: Evaluate(snapshot), Run: run}, nil
 	}
 	navigation, err := s.observeNavigation(ctx, char)
 	if err != nil {

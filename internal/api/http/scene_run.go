@@ -91,13 +91,17 @@ type RunOperationView struct {
 }
 
 func (h *Handler) runActivityData(ctx context.Context, result playercontext.Result) (*RunSceneData, error) {
-	if h.runs == nil {
-		return nil, nil
-	}
-	c := result.Snapshot.Character
-	obs, err := h.runs.ObserveRun(ctx, c.PlayerID, c.ID)
-	if err != nil || obs == nil {
-		return nil, err
+	obs := result.Run
+	if obs == nil {
+		if h.runs == nil {
+			return nil, nil
+		}
+		c := result.Snapshot.Character
+		var err error
+		obs, err = h.runs.ObserveRun(ctx, c.PlayerID, c.ID)
+		if err != nil || obs == nil {
+			return nil, err
+		}
 	}
 	data := &RunSceneData{RunID: obs.RunID, Version: obs.Version, Round: obs.Round, LeaderID: obs.LeaderID, Speed: obs.Speed,
 		ReadyAt: obs.ReadyAt.UTC(), IdleAt: obs.IdleAt.UTC(), ServerTime: obs.Now.UTC(),
