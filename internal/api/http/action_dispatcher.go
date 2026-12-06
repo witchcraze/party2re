@@ -313,6 +313,12 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				h.appendNPCLog(r.Context(), current, row, name, reply, "")
 			}
 		}
+		if npc, ok := result.(NPCResult); ok && npc.Private {
+			// A private $mes reply writes no log and starts no wait (lib/system.cgi:651).
+			if releaseErr := claim.Release(r.Context()); releaseErr != nil {
+				slog.WarnContext(r.Context(), "action wait not released", slog.String("action", req.Action), slog.String("error", releaseErr.Error()))
+			}
+		}
 		h.writeActionSuccess(w, r, player.ID, char.ID, req.Action, result)
 	})
 }
