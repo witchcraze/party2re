@@ -456,6 +456,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "character_id": {
                     "type": "string"

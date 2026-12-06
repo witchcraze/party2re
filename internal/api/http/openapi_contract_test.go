@@ -189,6 +189,14 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 				schema, _ = root.Components.Schemas[strings.TrimPrefix(ref, "#/components/schemas/")].(map[string]any)
 			}
 			if obj, ok := payload.(map[string]any); ok {
+				if extra := schema["additionalProperties"]; schema["properties"] != nil && (extra == nil || extra == false) {
+					const undocumented = "_undocumented_response_field"
+					obj[undocumented] = true
+					if err := checkOpenAPIPayload(root.Components.Schemas, schema, obj); err == nil || !strings.Contains(err.Error(), "undocumented property "+undocumented) {
+						t.Errorf("expected the contract to reject an undocumented response property, got %v", err)
+					}
+					delete(obj, undocumented)
+				}
 				if required, _ := schema["required"].([]any); len(required) > 0 {
 					delete(obj, required[0].(string))
 					if checkOpenAPIPayload(root.Components.Schemas, schema, obj) == nil {
@@ -235,6 +243,7 @@ func TestOpenAPIConstraintBoundaries(t *testing.T) {
 		{"AlchemyCompendium", "entries", `[]`, true},
 		{"AlchemyCompendium", "entries", `[{}]`, false},
 		{"CasinoRoomView", "room", `{"password_hash":"secret"}`, false},
+		{"CharacterResponse", "stats", `{"agility":1,"attack":1,"defense":1,"hp":1,"max_hp":1,"max_mp":1,"mp":1,"undocumented":true}`, false},
 	} {
 		t.Run(tc.schema+"/"+tc.field+"/"+tc.payload, func(t *testing.T) {
 			schema := schemas[tc.schema].(map[string]any)

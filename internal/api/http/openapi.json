@@ -196,6 +196,7 @@
         "type": "object"
       },
       "AdminBanPlayerResponse": {
+        "additionalProperties": false,
         "properties": {
           "message": {
             "type": "string"
@@ -222,6 +223,7 @@
         "type": "object"
       },
       "AdminDecayGuildPointsResponse": {
+        "additionalProperties": false,
         "properties": {
           "factor": {
             "example": 0.8,
@@ -240,6 +242,7 @@
         "type": "object"
       },
       "AdminPlayerResponse": {
+        "additionalProperties": false,
         "properties": {
           "banned_at": {
             "format": "date-time",
@@ -280,6 +283,7 @@
         "type": "object"
       },
       "AdminPlayersListResponse": {
+        "additionalProperties": false,
         "properties": {
           "players": {
             "items": {
@@ -298,6 +302,7 @@
         "type": "object"
       },
       "AdminUnstuckCharacterResponse": {
+        "additionalProperties": false,
         "properties": {
           "character_id": {
             "type": "string"
@@ -890,6 +895,7 @@
         "type": "object"
       },
       "BattleTurnLog": {
+        "additionalProperties": false,
         "properties": {
           "action_name": {
             "type": "string"
@@ -999,6 +1005,7 @@
         "type": "object"
       },
       "BazaarItem": {
+        "additionalProperties": false,
         "properties": {
           "category": {
             "type": "string"
@@ -1034,6 +1041,7 @@
         "type": "object"
       },
       "BazaarItemsResponse": {
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -9258,6 +9266,7 @@
         "type": "object"
       },
       "CharacterResponse": {
+        "additionalProperties": false,
         "properties": {
           "experience": {
             "type": "integer"
@@ -9381,6 +9390,7 @@
         "type": "object"
       },
       "CharacterStatsResponse": {
+        "additionalProperties": false,
         "properties": {
           "agility": {
             "type": "integer"
@@ -9678,6 +9688,7 @@
         "type": "object"
       },
       "ContestLegend": {
+        "additionalProperties": false,
         "properties": {
           "capture": {
             "$ref": "#/components/schemas/ScreenshotCapture"
@@ -11642,6 +11653,7 @@
         "type": "object"
       },
       "HealthResponse": {
+        "additionalProperties": false,
         "properties": {
           "status": {
             "example": "ok",
@@ -12854,6 +12866,7 @@
         "type": "object"
       },
       "MaintenanceStatus": {
+        "additionalProperties": false,
         "properties": {
           "enabled": {
             "type": "boolean"
@@ -13018,6 +13031,7 @@
         "type": "object"
       },
       "NewsItem": {
+        "additionalProperties": false,
         "properties": {
           "author": {
             "type": "string"
@@ -13055,6 +13069,7 @@
         "type": "object"
       },
       "Notification": {
+        "additionalProperties": false,
         "properties": {
           "body": {
             "type": "string"
@@ -13137,6 +13152,7 @@
         "type": "object"
       },
       "OpenAPIDocument": {
+        "additionalProperties": false,
         "properties": {
           "components": {
             "additionalProperties": true,
@@ -13273,6 +13289,7 @@
         "type": "object"
       },
       "PageContestLegend": {
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -13302,6 +13319,7 @@
         "type": "object"
       },
       "PageNewsItem": {
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -13331,6 +13349,7 @@
         "type": "object"
       },
       "PageNotification": {
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -13360,6 +13379,7 @@
         "type": "object"
       },
       "PageScreenshotFeedEntry": {
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -14136,6 +14156,7 @@
         "description": "Public location only: quest category, home owner, or registered scene and title. Never includes activity identity, phase, roster, selected product or pagination."
       },
       "PlayerResponse": {
+        "additionalProperties": false,
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -14156,6 +14177,7 @@
         "type": "object"
       },
       "PlazaStatus": {
+        "additionalProperties": false,
         "properties": {
           "active_participants": {
             "description": "Displayed count after expiry and same-name cleanup, including the merchant when retained. It does not determine merchant_tier.",
@@ -15293,6 +15315,7 @@
         "type": "object"
       },
       "ReplayHeader": {
+        "additionalProperties": false,
         "properties": {
           "combat_type": {
             "type": "string"
@@ -18399,6 +18422,7 @@
         "type": "object"
       },
       "SessionResponse": {
+        "additionalProperties": false,
         "properties": {
           "expires_at": {
             "format": "date-time",
@@ -20874,6 +20898,7 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "character_id": {
                       "type": "string"
@@ -21648,6 +21673,7 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "entries": {
                       "items": {
@@ -22049,6 +22075,7 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "status": {
                       "example": "ok",
@@ -23258,9 +23285,11 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "tokens": {
                       "items": {
+                        "additionalProperties": false,
                         "properties": {
                           "created_at": {
                             "format": "date-time",
@@ -23381,6 +23410,7 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "created_at": {
                       "format": "date-time",
@@ -23498,6 +23528,7 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "revoked": {
                       "type": "boolean"
@@ -23684,6 +23715,7 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "deleted": {
                       "type": "boolean"
@@ -23776,6 +23808,7 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "deleted": {
                       "type": "boolean"
@@ -24397,6 +24430,7 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": false,
                   "properties": {
                     "status": {
                       "type": "string"

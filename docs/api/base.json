@@ -86,7 +86,8 @@
           "status",
           "factor"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "AdminUnstuckCharacterResponse": {
         "properties": {
@@ -101,7 +102,8 @@
           "character_id",
           "message"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "BattleReplay": {
         "properties": {
@@ -272,7 +274,8 @@
           "is_critical",
           "message",
           "remaining_hp"
-        ]
+        ],
+        "additionalProperties": false
       },
       "BazaarItem": {
         "properties": {
@@ -307,7 +310,8 @@
           "description",
           "item_definition_id"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "BazaarItemsResponse": {
         "properties": {
@@ -329,7 +333,8 @@
           "merchant_tier_name",
           "items"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "BlackMarketPrize": {
         "properties": {
@@ -594,7 +599,8 @@
           "sp",
           "stats"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "CharacterStatsResponse": {
         "properties": {
@@ -629,7 +635,8 @@
           "defense",
           "agility"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "CursorPageReplayHeader": {
         "properties": {
@@ -694,7 +701,8 @@
         "required": [
           "status"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "AdminBanPlayerResponse": {
         "properties": {
@@ -709,7 +717,8 @@
           "message",
           "player_id"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "AdminPlayerResponse": {
         "properties": {
@@ -749,7 +758,8 @@
           "last_ip",
           "is_banned"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "AdminPlayersListResponse": {
         "properties": {
@@ -767,7 +777,8 @@
           "players",
           "total"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "MaintenanceError": {
         "properties": {
@@ -819,7 +830,8 @@
           "message",
           "updated_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "PageScreenshotFeedEntry": {
         "properties": {
@@ -848,7 +860,8 @@
           "limit",
           "offset"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "PageContestLegend": {
         "properties": {
@@ -877,7 +890,8 @@
           "limit",
           "offset"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "PageNewsItem": {
         "properties": {
@@ -906,7 +920,8 @@
           "limit",
           "offset"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "PageNotification": {
         "properties": {
@@ -935,7 +950,8 @@
           "limit",
           "offset"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "ParticipantSnapshot": {
         "properties": {
@@ -991,7 +1007,8 @@
           "username",
           "created_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "PlazaStatus": {
         "properties": {
@@ -1020,7 +1037,8 @@
           "merchant_tier_name",
           "next_tier_threshold"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "PurchaseBazaarItemRequest": {
         "properties": {
@@ -1082,7 +1100,8 @@
           "total_turns",
           "created_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "SecretShopItem": {
         "properties": {
@@ -12071,7 +12090,8 @@
           "capture",
           "settled_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "FleaMarketListing": {
         "properties": {
@@ -12243,7 +12263,8 @@
           "published_at",
           "created_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "Notification": {
         "properties": {
@@ -12289,7 +12310,8 @@
           "is_read",
           "created_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "ItemInstance": {
         "properties": {
@@ -12465,7 +12487,8 @@
           "player_id",
           "expires_at"
         ],
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false
       },
       "BlacksmithSeal": {
         "properties": {
@@ -16276,7 +16299,8 @@
           "openapi",
           "info",
           "paths"
-        ]
+        ],
+        "additionalProperties": false
       },
       "ChapelSceneData": {
         "type": "object",

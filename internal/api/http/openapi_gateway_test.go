@@ -23,6 +23,9 @@ func TestOpenAPIPayloadComposition(t *testing.T) {
 		{"oneOf multiple matches", `{"oneOf":[{"type":"integer"},{"minimum":1}]}`, `0`, `1`},
 		{"oneOf siblings", `{"type":"integer","oneOf":[{"const":1},{"const":"1"}]}`, `1`, `"1"`},
 		{"anyOf siblings", `{"type":"integer","anyOf":[{"const":1},{"const":"1"}]}`, `1`, `"1"`},
+		{"open by default", `{"type":"object","properties":{"id":{"type":"string"}}}`, `{"id":"1","extra":true}`, `{"id":1,"extra":true}`},
+		{"explicitly open", `{"type":"object","properties":{"id":{"type":"string"}},"additionalProperties":true}`, `{"id":"1","extra":true}`, `{"id":1,"extra":true}`},
+		{"typed additional properties", `{"type":"object","additionalProperties":{"type":"integer"}}`, `{"extra":1}`, `{"extra":true}`},
 		{"conditional siblings", `{"properties":{"kind":{"const":"selected"},"id":{"type":"string"}},"additionalProperties":false,"if":{"properties":{"kind":{"const":"selected"}}},"then":{"required":["id"],"properties":{"id":{"minLength":1}}}}`, `{"kind":"selected","id":"1"}`, `{"kind":"selected","id":""}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

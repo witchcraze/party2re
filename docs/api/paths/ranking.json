@@ -502,6 +502,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "status": {
                     "type": "string"
