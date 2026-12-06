@@ -16,7 +16,7 @@ type UnsealClockWriter interface {
 }
 
 // ParticipantStrong computes combat strength for a battle participant matching legacy strong() (_battle.cgi:1380-1383).
-func ParticipantStrong(p corebattle.Participant) int {
+func ParticipantStrong(p corebattle.Participant) int { //lint:ignore production-deadcode tracked in #3374
 	mhp := p.MaxHP
 	if mhp <= 0 {
 		mhp = p.HP
@@ -30,7 +30,7 @@ func ParticipantStrong(p corebattle.Participant) int {
 
 // CountStrongPvPKills returns per-actor kill_p increments for non-revived combat defeats
 // where the defeated opponent satisfies IsStrongEnemy (_battle.cgi:231-232).
-func CountStrongPvPKills(participants []corebattle.Participant, defeats []corebattle.PartyBattleDefeat) map[string]int {
+func CountStrongPvPKills(participants []corebattle.Participant, defeats []corebattle.PartyBattleDefeat) map[string]int { //lint:ignore production-deadcode tracked in #3374
 	if len(defeats) == 0 {
 		return nil
 	}
@@ -59,7 +59,7 @@ func CountStrongPvPKills(participants []corebattle.Participant, defeats []coreba
 }
 
 // MergeKillCounts returns a combined copy of base plus delta kill counts.
-func MergeKillCounts(base, delta map[string]int) map[string]int {
+func MergeKillCounts(base, delta map[string]int) map[string]int { //lint:ignore production-deadcode tracked in #3374
 	if len(base) == 0 && len(delta) == 0 {
 		return nil
 	}
@@ -81,7 +81,7 @@ func MergeKillCounts(base, delta map[string]int) map[string]int {
 }
 
 // SortedPositiveKillIDs returns character IDs with positive kill counts in ascending order for Rank 2 locking.
-func SortedPositiveKillIDs(kills map[string]int) []string {
+func SortedPositiveKillIDs(kills map[string]int) []string { //lint:ignore production-deadcode tracked in #3374
 	var ids []string
 	for id, count := range kills {
 		if id != "" && count > 0 {

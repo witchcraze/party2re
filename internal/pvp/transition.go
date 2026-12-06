@@ -273,7 +273,7 @@ type MemoryTransitionRepository struct {
 	claims map[string]string
 }
 
-func NewMemoryTransitionRepository() *MemoryTransitionRepository {
+func NewMemoryTransitionRepository() *MemoryTransitionRepository { //lint:ignore production-deadcode tracked in #3408
 	return &MemoryTransitionRepository{states: make(map[string][]byte), claims: make(map[string]string)}
 }
 
@@ -282,7 +282,7 @@ func CanTransitionFrom(prevStatus, kind string) bool {
 	return prevStatus != StatusDisbanded
 }
 
-func (r *MemoryTransitionRepository) FindTransition(_ context.Context, roomID string) (Transition, error) {
+func (r *MemoryTransitionRepository) FindTransition(_ context.Context, roomID string) (Transition, error) { //lint:ignore production-deadcode tracked in #3408
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var t Transition
@@ -300,13 +300,13 @@ func (r *MemoryTransitionRepository) FindTransition(_ context.Context, roomID st
 	return t, nil
 }
 
-func (r *MemoryTransitionRepository) FindCharacterClaim(_ context.Context, characterID string) (string, error) {
+func (r *MemoryTransitionRepository) FindCharacterClaim(_ context.Context, characterID string) (string, error) { //lint:ignore production-deadcode tracked in #3408
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.claims[characterID], nil
 }
 
-func (r *MemoryTransitionRepository) CommitTransition(ctx context.Context, t Transition, mutate func(context.Context) error) error {
+func (r *MemoryTransitionRepository) CommitTransition(ctx context.Context, t Transition, mutate func(context.Context) error) error { //lint:ignore production-deadcode tracked in #3408
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var previous Transition
@@ -342,7 +342,7 @@ func (r *MemoryTransitionRepository) CommitTransition(ctx context.Context, t Tra
 	return nil
 }
 
-func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff time.Time, limit int) ([]string, error) {
+func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff time.Time, limit int) ([]string, error) { //lint:ignore production-deadcode tracked in #3408
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var due []Transition
@@ -373,7 +373,7 @@ func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff 
 	return ids, nil
 }
 
-func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, roomID string, version int) error {
+func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, roomID string, version int) error { //lint:ignore production-deadcode tracked in #3408
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var t Transition

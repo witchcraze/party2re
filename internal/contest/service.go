@@ -44,7 +44,7 @@ func WithServiceScheduler(scheduler Scheduler) Option {
 	}
 }
 
-func WithSettlementActorID(actorID string) Option {
+func WithSettlementActorID(actorID string) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.settlementActorID = actorID
 	}
@@ -82,7 +82,7 @@ func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 	}
 }
 
-func WithNowFunc(fn func() time.Time) Option {
+func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.nowFunc = fn
 	}

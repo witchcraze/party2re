@@ -159,7 +159,7 @@ func SaveConsumptionResult(
 
 // ConsumeDualSource locks Inventory and Depot in deterministic Rank 3 -> Rank 5 order,
 // consumes the requested item, and saves the modified storage container.
-func ConsumeDualSource(
+func ConsumeDualSource( //lint:ignore production-deadcode tracked in #3415
 	ctx context.Context,
 	invRepo InventoryDeliveryRepository,
 	depotRepo DepotDeliveryRepository,

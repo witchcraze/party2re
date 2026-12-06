@@ -78,7 +78,7 @@ func ApplyHappySeed(value *character.Character) error {
 }
 
 // ApplyExperience awards cumulative experience and applies every earned level.
-func ApplyExperience(value *character.Character, amount int) (int, error) {
+func ApplyExperience(value *character.Character, amount int) (int, error) { //lint:ignore production-deadcode tracked in #3414
 	result, err := ApplyExperienceWithJob(value, amount, job.Definition{}, zeroRandomSource{}, false, nil)
 	return result.LevelsGained, err
 }
@@ -104,7 +104,7 @@ type ApplyExperienceOptions struct {
 	StatOrbItems map[string]bool
 }
 
-func ApplyExperienceWithProvider(value *character.Character, amount int, provider job.DefinitionProvider, random character.RandomSource) (int, error) {
+func ApplyExperienceWithProvider(value *character.Character, amount int, provider job.DefinitionProvider, random character.RandomSource) (int, error) { //lint:ignore production-deadcode tracked in #3414
 	if value == nil {
 		return 0, ErrNilCharacter
 	}
@@ -126,7 +126,7 @@ func ApplyExperienceWithProvider(value *character.Character, amount int, provide
 // earned level. Current HP and MP are intentionally not restored.
 //
 // Deprecated: prefer ApplyExperienceWithJobFull for SP / skill-learning support.
-func ApplyExperienceWithJob(value *character.Character, amount int, definition job.Definition, random character.RandomSource, hasSkillOrb bool, jobSkills []skill.Definition) (LevelUpResult, error) {
+func ApplyExperienceWithJob(value *character.Character, amount int, definition job.Definition, random character.RandomSource, hasSkillOrb bool, jobSkills []skill.Definition) (LevelUpResult, error) { //lint:ignore production-deadcode tracked in #3414
 	return ApplyExperienceWithJobFull(value, amount, definition, random, ApplyExperienceOptions{
 		HasSkillOrb: hasSkillOrb,
 		JobSkills:   jobSkills,
@@ -340,6 +340,6 @@ func growthValue(max float64, roll growthRoll, statOrb bool) (int, error) {
 
 type zeroRandomSource struct{}
 
-func (zeroRandomSource) Intn(int) (int, error) {
+func (zeroRandomSource) Intn(int) (int, error) { //lint:ignore production-deadcode tracked in #3414
 	return 0, nil
 }

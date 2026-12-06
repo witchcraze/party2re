@@ -111,7 +111,7 @@ type RewardModifiers struct {
 }
 
 // ComputeRewardModifiers returns calculated bonus multipliers for a given blessing type.
-func ComputeRewardModifiers(blessing BlessingType, roll float64) RewardModifiers {
+func ComputeRewardModifiers(blessing BlessingType, roll float64) RewardModifiers { //lint:ignore production-deadcode tracked in #3414
 	mods := RewardModifiers{
 		ExpMultiplier:           1.0,
 		GoldMultiplier:          1.0,
@@ -165,7 +165,7 @@ type Repository interface {
 type Option func(*Service)
 
 // WithNowFunc configures a custom time generator.
-func WithNowFunc(fn func() time.Time) Option {
+func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.nowFunc = fn
 	}

@@ -104,7 +104,7 @@ func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, con
 
 type LegendInductorFunc func(ctx context.Context, category, characterID string) error
 
-func (f LegendInductorFunc) RecordLegend(ctx context.Context, category, characterID string) error {
+func (f LegendInductorFunc) RecordLegend(ctx context.Context, category, characterID string) error { //lint:ignore production-deadcode tracked in #3413
 	return f(ctx, category, characterID)
 }
 
@@ -116,13 +116,13 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	}
 }
 
-func WithLegendInductor(inductor LegendInductor) Option {
+func WithLegendInductor(inductor LegendInductor) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.legend = inductor
 	}
 }
 
-func WithNowFunc(fn func() time.Time) Option {
+func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.nowFunc = fn
 	}
@@ -143,7 +143,7 @@ type Service struct {
 	rng        random.Generator
 }
 
-func WithRNG(rng random.Generator) Option {
+func WithRNG(rng random.Generator) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.rng = rng
 	}

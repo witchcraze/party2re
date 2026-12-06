@@ -79,7 +79,7 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 }
 
 // WithEventDispatcher sets the in-process domain event dispatcher.
-func WithEventDispatcher(dispatcher *event.Dispatcher) Option {
+func WithEventDispatcher(dispatcher *event.Dispatcher) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.dispatcher = dispatcher
 	}

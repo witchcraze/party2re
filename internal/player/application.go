@@ -107,7 +107,7 @@ func WithMaxPlayers(limit int) Option {
 }
 
 // WithNow sets the time provider function for deterministic testing.
-func WithNow(now func() time.Time) Option {
+func WithNow(now func() time.Time) Option { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		if now != nil {
 			s.now = now

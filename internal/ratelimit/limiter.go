@@ -52,7 +52,7 @@ type MemoryLimiter struct {
 }
 
 // NewMemoryLimiter creates a new in-memory rate limiter.
-func NewMemoryLimiter() *MemoryLimiter {
+func NewMemoryLimiter() *MemoryLimiter { //lint:ignore production-deadcode tracked in #3410
 	return &MemoryLimiter{
 		entries: make(map[string]memoryEntry),
 		nowFunc: time.Now,
@@ -60,7 +60,7 @@ func NewMemoryLimiter() *MemoryLimiter {
 }
 
 // Allow checks if an action under key is permitted within the limit and window.
-func (m *MemoryLimiter) Allow(_ context.Context, key string, limit int64, window time.Duration) (Result, error) {
+func (m *MemoryLimiter) Allow(_ context.Context, key string, limit int64, window time.Duration) (Result, error) { //lint:ignore production-deadcode tracked in #3410
 	if limit <= 0 {
 		return Result{}, ErrInvalidLimit
 	}
@@ -146,14 +146,14 @@ type ValkeyLimiter struct {
 type ValkeyOption func(*ValkeyLimiter)
 
 // WithKeyPrefix overrides the default key prefix in Valkey.
-func WithKeyPrefix(prefix string) ValkeyOption {
+func WithKeyPrefix(prefix string) ValkeyOption { //lint:ignore production-deadcode tracked in #3412
 	return func(v *ValkeyLimiter) {
 		v.keyPrefix = prefix
 	}
 }
 
 // WithFailOpen specifies whether the limiter should allow requests when Valkey is down.
-func WithFailOpen(failOpen bool) ValkeyOption {
+func WithFailOpen(failOpen bool) ValkeyOption { //lint:ignore production-deadcode tracked in #3412
 	return func(v *ValkeyLimiter) {
 		v.failOpen = failOpen
 	}

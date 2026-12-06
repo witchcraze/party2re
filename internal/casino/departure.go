@@ -48,7 +48,7 @@ func WithDepartureRepository(repo DepartureRepository) Option {
 	return func(s *Service) { s.departures = repo }
 }
 
-func WithActionWait(writer ActionWaitWriter) Option {
+func WithActionWait(writer ActionWaitWriter) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) { s.actionWait = writer }
 }
 

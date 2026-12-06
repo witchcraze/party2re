@@ -22,7 +22,7 @@ func WithTimerService(t TimerService) Option {
 }
 
 // WithClock overrides the service clock for deterministic boundary testing.
-func WithClock(now func() time.Time) Option {
+func WithClock(now func() time.Time) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) { s.clock = now }
 }
 

@@ -38,7 +38,7 @@ func Intn(n int) int {
 }
 
 // IntN returns a non-negative pseudo-random number in the half-open interval [0,n) using the default generator.
-func IntN(n int) int {
+func IntN(n int) int { //lint:ignore production-deadcode tracked in #3415
 	return rand.IntN(n)
 }
 
@@ -54,25 +54,25 @@ type deterministicGenerator struct {
 }
 
 // NewDeterministic creates a thread-safe deterministic Generator seeded with the given value.
-func NewDeterministic(seed uint64) Generator {
+func NewDeterministic(seed uint64) Generator { //lint:ignore production-deadcode tracked in #3415
 	return &deterministicGenerator{
 		rng: rand.New(rand.NewPCG(seed, seed^0x5DEECE66D)),
 	}
 }
 
-func (g *deterministicGenerator) Intn(n int) int {
+func (g *deterministicGenerator) Intn(n int) int { //lint:ignore production-deadcode tracked in #3415
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.rng.IntN(n)
 }
 
-func (g *deterministicGenerator) IntN(n int) int {
+func (g *deterministicGenerator) IntN(n int) int { //lint:ignore production-deadcode tracked in #3415
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.rng.IntN(n)
 }
 
-func (g *deterministicGenerator) Float64() float64 {
+func (g *deterministicGenerator) Float64() float64 { //lint:ignore production-deadcode tracked in #3415
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.rng.Float64()

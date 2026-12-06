@@ -474,7 +474,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 }, casinoCatalog...), exileCatalog...), continuationCatalog...)
 
 // AllActions returns a slice copy of the canonical default action catalog.
-func AllActions() []ActionDefinition {
+func AllActions() []ActionDefinition { //lint:ignore production-deadcode tracked in #3417
 	actions := make([]ActionDefinition, len(DefaultCatalog))
 	copy(actions, DefaultCatalog)
 	return actions

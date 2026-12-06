@@ -25,7 +25,7 @@ type Definition struct {
 	Effect         corebattle.Effect
 }
 
-func NewDefinition(id, name string, jobs []string, requiredSP, mpCost int, effect corebattle.Effect) (Definition, error) {
+func NewDefinition(id, name string, jobs []string, requiredSP, mpCost int, effect corebattle.Effect) (Definition, error) { //lint:ignore production-deadcode tracked in #3415
 	if strings.TrimSpace(id) == "" || strings.TrimSpace(name) == "" || requiredSP < 1 ||
 		mpCost < 0 || strings.TrimSpace(effect.Kind) == "" || effect.Power < 0 {
 		return Definition{}, ErrInvalidDefinition

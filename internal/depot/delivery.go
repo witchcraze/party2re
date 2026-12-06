@@ -51,7 +51,7 @@ type DepotDeliveryRepository interface {
 
 // DeliverRewardItem delivers a single reward item for a character using the specified delivery policy.
 // It constructs an item instance from itemDefID and quantity, then delegates to DeliverRewardItems.
-func DeliverRewardItem(
+func DeliverRewardItem( //lint:ignore production-deadcode tracked in #3415
 	ctx context.Context,
 	invRepo InventoryDeliveryRepository,
 	depotRepo DepotDeliveryRepository,

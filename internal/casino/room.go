@@ -115,7 +115,7 @@ func validateRoomName(name string) (string, error) {
 }
 
 // ValidateRoomName validates a casino room name against legacy rules.
-func ValidateRoomName(name string) error {
+func ValidateRoomName(name string) error { //lint:ignore production-deadcode tracked in #3415
 	_, err := validateRoomName(name)
 	return err
 }

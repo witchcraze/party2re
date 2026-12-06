@@ -249,7 +249,7 @@ func ValidMatchStage(stage, jobLevel int) bool {
 
 // ValidateStarterJob verifies and normalizes starter job ID.
 // Accepts numeric 1..12 or canonical job-01..job-12.
-func ValidateStarterJob(jobID string) (string, error) {
+func ValidateStarterJob(jobID string) (string, error) { //lint:ignore production-deadcode tracked in #3415
 	trimmed := strings.ToLower(strings.TrimSpace(jobID))
 	if trimmed == "" {
 		return "", ErrInvalidStarterJob

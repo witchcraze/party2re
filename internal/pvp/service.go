@@ -59,14 +59,14 @@ func WithPostBattleSettler(settler PostBattleSettler) Option {
 }
 
 // WithPostExitHook configures the post-exit hook (e.g., tavern fullness reset and delivery claim).
-func WithPostExitHook(hook PostExitHook) Option {
+func WithPostExitHook(hook PostExitHook) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.postExitHook = hook
 	}
 }
 
 // WithActionWait configures the kick wait writer.
-func WithActionWait(writer ActionWaitWriter) Option {
+func WithActionWait(writer ActionWaitWriter) Option { //lint:ignore production-deadcode tracked in #3411
 	return func(s *Service) {
 		s.actionWait = writer
 	}

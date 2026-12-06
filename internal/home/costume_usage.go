@@ -22,7 +22,7 @@ func (s *Service) SetCostumeApplier(a CostumeApplier) {
 }
 
 // WithCostumeApplier configures the costume applier on Service initialization.
-func WithCostumeApplier(a CostumeApplier) ServiceOption {
+func WithCostumeApplier(a CostumeApplier) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.costumeApplier = a
 	}

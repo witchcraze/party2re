@@ -18,7 +18,7 @@ type MemoryRoomRepository struct {
 }
 
 // NewMemoryRoomRepository creates a new in-memory room repository.
-func NewMemoryRoomRepository() *MemoryRoomRepository {
+func NewMemoryRoomRepository() *MemoryRoomRepository { //lint:ignore production-deadcode tracked in #3409
 	return &MemoryRoomRepository{
 		rooms:     make(map[string]Room),
 		members:   make(map[string]map[string]RoomMember),
@@ -50,7 +50,7 @@ func (m *MemoryRoomRepository) checkCharacterAdmissionAvailableLocked(roomID, ch
 	return nil
 }
 
-func (m *MemoryRoomRepository) CreateRoom(_ context.Context, room Room, leader RoomMember) error {
+func (m *MemoryRoomRepository) CreateRoom(_ context.Context, room Room, leader RoomMember) error { //lint:ignore production-deadcode tracked in #3409
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -67,7 +67,7 @@ func (m *MemoryRoomRepository) CreateRoom(_ context.Context, room Room, leader R
 	return nil
 }
 
-func (m *MemoryRoomRepository) GetRoom(_ context.Context, roomID string) (*Room, error) {
+func (m *MemoryRoomRepository) GetRoom(_ context.Context, roomID string) (*Room, error) { //lint:ignore production-deadcode tracked in #3409
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -79,7 +79,7 @@ func (m *MemoryRoomRepository) GetRoom(_ context.Context, roomID string) (*Room,
 	return &cpy, nil
 }
 
-func (m *MemoryRoomRepository) GetRoomByName(_ context.Context, name string) (*Room, error) {
+func (m *MemoryRoomRepository) GetRoomByName(_ context.Context, name string) (*Room, error) { //lint:ignore production-deadcode tracked in #3409
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -93,11 +93,11 @@ func (m *MemoryRoomRepository) GetRoomByName(_ context.Context, name string) (*R
 	return nil, ErrRoomNotFound
 }
 
-func (m *MemoryRoomRepository) GetRoomForUpdate(ctx context.Context, roomID string) (*Room, error) {
+func (m *MemoryRoomRepository) GetRoomForUpdate(ctx context.Context, roomID string) (*Room, error) { //lint:ignore production-deadcode tracked in #3409
 	return m.GetRoom(ctx, roomID)
 }
 
-func (m *MemoryRoomRepository) ListActiveRooms(_ context.Context) ([]RoomDetail, error) {
+func (m *MemoryRoomRepository) ListActiveRooms(_ context.Context) ([]RoomDetail, error) { //lint:ignore production-deadcode tracked in #3409
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -116,7 +116,7 @@ func (m *MemoryRoomRepository) ListActiveRooms(_ context.Context) ([]RoomDetail,
 	return list, nil
 }
 
-func (m *MemoryRoomRepository) UpdateRoom(_ context.Context, room Room) error {
+func (m *MemoryRoomRepository) UpdateRoom(_ context.Context, room Room) error { //lint:ignore production-deadcode tracked in #3409
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -131,7 +131,7 @@ func (m *MemoryRoomRepository) UpdateRoom(_ context.Context, room Room) error {
 	return nil
 }
 
-func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, roomID string) error {
+func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, roomID string) error { //lint:ignore production-deadcode tracked in #3409
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -148,7 +148,7 @@ func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, roomID string) erro
 	return nil
 }
 
-func (m *MemoryRoomRepository) ListIdleRoomIDs(_ context.Context, cutoff time.Time) ([]string, error) {
+func (m *MemoryRoomRepository) ListIdleRoomIDs(_ context.Context, cutoff time.Time) ([]string, error) { //lint:ignore production-deadcode tracked in #3409
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -161,7 +161,7 @@ func (m *MemoryRoomRepository) ListIdleRoomIDs(_ context.Context, cutoff time.Ti
 	return ids, nil
 }
 
-func (m *MemoryRoomRepository) GetRoomForPurge(_ context.Context, roomID string) (*RoomDetail, error) {
+func (m *MemoryRoomRepository) GetRoomForPurge(_ context.Context, roomID string) (*RoomDetail, error) { //lint:ignore production-deadcode tracked in #3409
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	room, ok := m.rooms[roomID]
@@ -175,7 +175,7 @@ func (m *MemoryRoomRepository) GetRoomForPurge(_ context.Context, roomID string)
 	return detail, nil
 }
 
-func (m *MemoryRoomRepository) AddMember(_ context.Context, member RoomMember) error {
+func (m *MemoryRoomRepository) AddMember(_ context.Context, member RoomMember) error { //lint:ignore production-deadcode tracked in #3409
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -190,7 +190,7 @@ func (m *MemoryRoomRepository) AddMember(_ context.Context, member RoomMember) e
 	return nil
 }
 
-func (m *MemoryRoomRepository) GetMember(_ context.Context, roomID string, characterID string) (*RoomMember, error) {
+func (m *MemoryRoomRepository) GetMember(_ context.Context, roomID string, characterID string) (*RoomMember, error) { //lint:ignore production-deadcode tracked in #3409
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -206,11 +206,11 @@ func (m *MemoryRoomRepository) GetMember(_ context.Context, roomID string, chara
 	return &cpy, nil
 }
 
-func (m *MemoryRoomRepository) GetMemberForUpdate(ctx context.Context, roomID string, characterID string) (*RoomMember, error) {
+func (m *MemoryRoomRepository) GetMemberForUpdate(ctx context.Context, roomID string, characterID string) (*RoomMember, error) { //lint:ignore production-deadcode tracked in #3409
 	return m.GetMember(ctx, roomID, characterID)
 }
 
-func (m *MemoryRoomRepository) ListMembers(_ context.Context, roomID string) ([]RoomMember, error) {
+func (m *MemoryRoomRepository) ListMembers(_ context.Context, roomID string) ([]RoomMember, error) { //lint:ignore production-deadcode tracked in #3409
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -225,11 +225,11 @@ func (m *MemoryRoomRepository) ListMembers(_ context.Context, roomID string) ([]
 	return list, nil
 }
 
-func (m *MemoryRoomRepository) ListMembersForUpdate(ctx context.Context, roomID string) ([]RoomMember, error) {
+func (m *MemoryRoomRepository) ListMembersForUpdate(ctx context.Context, roomID string) ([]RoomMember, error) { //lint:ignore production-deadcode tracked in #3409
 	return m.ListMembers(ctx, roomID)
 }
 
-func (m *MemoryRoomRepository) UpdateMember(_ context.Context, member RoomMember) error {
+func (m *MemoryRoomRepository) UpdateMember(_ context.Context, member RoomMember) error { //lint:ignore production-deadcode tracked in #3409
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -239,7 +239,7 @@ func (m *MemoryRoomRepository) UpdateMember(_ context.Context, member RoomMember
 	return nil
 }
 
-func (m *MemoryRoomRepository) RemoveMember(_ context.Context, roomID string, characterID string) error {
+func (m *MemoryRoomRepository) RemoveMember(_ context.Context, roomID string, characterID string) error { //lint:ignore production-deadcode tracked in #3409
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -252,7 +252,7 @@ func (m *MemoryRoomRepository) RemoveMember(_ context.Context, roomID string, ch
 	return nil
 }
 
-func (m *MemoryRoomRepository) GetCharacterRoom(_ context.Context, characterID string) (string, error) {
+func (m *MemoryRoomRepository) GetCharacterRoom(_ context.Context, characterID string) (string, error) { //lint:ignore production-deadcode tracked in #3409
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -268,7 +268,7 @@ func (m *MemoryRoomRepository) GetCharacterRoom(_ context.Context, characterID s
 
 // WithRoomLock executes fn inside an exclusive lock for roomID.
 // It supports reentrant calls within the same context.
-func (m *MemoryRoomRepository) WithRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error {
+func (m *MemoryRoomRepository) WithRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error { //lint:ignore production-deadcode tracked in #3409
 	if roomID == "" {
 		return fn(ctx)
 	}

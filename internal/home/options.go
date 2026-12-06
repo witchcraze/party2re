@@ -85,23 +85,23 @@ type HomePetReader interface {
 	ListHomePets(ctx context.Context, characterID string) ([]HomePet, error)
 }
 
-func WithHomePetReader(r HomePetReader) ServiceOption {
+func WithHomePetReader(r HomePetReader) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) { s.petReader = r }
 }
 
 type ServiceOption func(*Service)
 
-func WithVisitorLimiter(_ Limiter, _ time.Duration) ServiceOption {
+func WithVisitorLimiter(_ Limiter, _ time.Duration) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {}
 }
 
-func WithNowFunc(fn func() time.Time) ServiceOption {
+func WithNowFunc(fn func() time.Time) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.nowFunc = fn
 	}
 }
 
-func WithRNG(rng random.Generator) ServiceOption {
+func WithRNG(rng random.Generator) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.rng = rng
 	}
@@ -113,7 +113,7 @@ func WithTimer(t TimerService) ServiceOption {
 	}
 }
 
-func WithJobStateRestorer(r JobStateRestorer) ServiceOption {
+func WithJobStateRestorer(r JobStateRestorer) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.jobRestorer = r
 	}
@@ -149,25 +149,25 @@ func WithItemCatalog(c ItemCatalog) ServiceOption {
 	}
 }
 
-func WithFullnessResetter(f FullnessResetter) ServiceOption {
+func WithFullnessResetter(f FullnessResetter) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.fullness = f
 	}
 }
 
-func WithBlessingCleaner(b BlessingCleaner) ServiceOption {
+func WithBlessingCleaner(b BlessingCleaner) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.chapel = b
 	}
 }
 
-func WithAlchemyCompleter(a AlchemyCompleter) ServiceOption {
+func WithAlchemyCompleter(a AlchemyCompleter) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.alchemy = a
 	}
 }
 
-func WithCostumeResetter(c CostumeResetter) ServiceOption {
+func WithCostumeResetter(c CostumeResetter) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.costume = c
 	}
@@ -186,7 +186,7 @@ func WithBaseSleepDuration(d time.Duration) ServiceOption {
 }
 
 // WithWakeClaimTTL configures the safety TTL and renewal interval for Wake exclusive claims.
-func WithWakeClaimTTL(ttl, renewInterval time.Duration) ServiceOption {
+func WithWakeClaimTTL(ttl, renewInterval time.Duration) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.wakeClaimTTL = ttl
 		s.wakeClaimRenewInterval = renewInterval
@@ -194,7 +194,7 @@ func WithWakeClaimTTL(ttl, renewInterval time.Duration) ServiceOption {
 }
 
 // WithTransactionRunner sets the transaction runner for atomic operations.
-func WithTransactionRunner(runner TransactionRunner) ServiceOption {
+func WithTransactionRunner(runner TransactionRunner) ServiceOption { //lint:ignore production-deadcode tracked in #3412
 	return func(s *Service) {
 		s.runner = runner
 	}

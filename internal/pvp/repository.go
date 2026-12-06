@@ -56,7 +56,7 @@ type MemoryRoomRepository struct {
 }
 
 // NewMemoryRoomRepository creates a new in-memory room repository.
-func NewMemoryRoomRepository() *MemoryRoomRepository {
+func NewMemoryRoomRepository() *MemoryRoomRepository { //lint:ignore production-deadcode tracked in #3408
 	return &MemoryRoomRepository{
 		rooms:     make(map[string]RoomDetail),
 		charRooms: make(map[string]string),
@@ -75,7 +75,7 @@ func cloneIntMap(m map[string]int) map[string]int {
 	return out
 }
 
-func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room ColosseumRoom, members []RoomMember) error {
+func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room ColosseumRoom, members []RoomMember) error { //lint:ignore production-deadcode tracked in #3408
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -91,7 +91,7 @@ func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room ColosseumRoom, m
 	return nil
 }
 
-func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail, error) {
+func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail, error) { //lint:ignore production-deadcode tracked in #3408
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -107,7 +107,7 @@ func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail
 	return RoomDetail{Room: roomCopy, Members: membersCopy}, nil
 }
 
-func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, id string) error {
+func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, id string) error { //lint:ignore production-deadcode tracked in #3408
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -122,7 +122,7 @@ func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, id string) error {
 	return nil
 }
 
-func (m *MemoryRoomRepository) ListRooms(_ context.Context) ([]RoomSummary, error) {
+func (m *MemoryRoomRepository) ListRooms(_ context.Context) ([]RoomSummary, error) { //lint:ignore production-deadcode tracked in #3408
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -139,7 +139,7 @@ func (m *MemoryRoomRepository) ListRooms(_ context.Context) ([]RoomSummary, erro
 	return summaries, nil
 }
 
-func (m *MemoryRoomRepository) GetCharacterRoom(_ context.Context, characterID string) (string, error) {
+func (m *MemoryRoomRepository) GetCharacterRoom(_ context.Context, characterID string) (string, error) { //lint:ignore production-deadcode tracked in #3408
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -150,7 +150,7 @@ func (m *MemoryRoomRepository) GetCharacterRoom(_ context.Context, characterID s
 	return roomID, nil
 }
 
-func (m *MemoryRoomRepository) SetCharacterRoom(_ context.Context, characterID string, roomID string) error {
+func (m *MemoryRoomRepository) SetCharacterRoom(_ context.Context, characterID string, roomID string) error { //lint:ignore production-deadcode tracked in #3408
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -158,7 +158,7 @@ func (m *MemoryRoomRepository) SetCharacterRoom(_ context.Context, characterID s
 	return nil
 }
 
-func (m *MemoryRoomRepository) DeleteCharacterRoom(_ context.Context, characterID string, roomID string) error {
+func (m *MemoryRoomRepository) DeleteCharacterRoom(_ context.Context, characterID string, roomID string) error { //lint:ignore production-deadcode tracked in #3408
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -170,7 +170,7 @@ func (m *MemoryRoomRepository) DeleteCharacterRoom(_ context.Context, characterI
 
 // WithRoomLock executes fn inside an exclusive lock for roomID.
 // It supports reentrant calls within the same context.
-func (m *MemoryRoomRepository) WithRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error {
+func (m *MemoryRoomRepository) WithRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error { //lint:ignore production-deadcode tracked in #3408
 	if roomID == "" {
 		return fn(ctx)
 	}

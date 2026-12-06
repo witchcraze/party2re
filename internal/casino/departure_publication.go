@@ -40,7 +40,7 @@ func (v *ValkeyRoomRepository) PublishDeparture(ctx context.Context, d Departure
 	})
 }
 
-func (m *MemoryRoomRepository) PublishDeparture(ctx context.Context, d Departure) error {
+func (m *MemoryRoomRepository) PublishDeparture(ctx context.Context, d Departure) error { //lint:ignore production-deadcode tracked in #3409
 	d.Detail.Room.PasswordHash = d.PasswordHash
 	d.Detail.Room.DepartureVersion = d.Version
 	elapsed := time.Since(d.Detail.Room.UpdatedAt)

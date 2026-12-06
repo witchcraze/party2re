@@ -27,7 +27,7 @@ import (
 
 // OpenTestDB opens the shared database selected by PARTY2_DB_DSN and closes it
 // after fixture cleanup. Missing configuration skips; opening errors fail.
-func OpenTestDB(t testing.TB) *sql.DB {
+func OpenTestDB(t testing.TB) *sql.DB { //lint:ignore production-deadcode shared database setup for external test packages
 	t.Helper()
 	if os.Getenv("PARTY2_DB_DSN") == "" {
 		t.Skip("PARTY2_DB_DSN is not configured")
@@ -48,7 +48,7 @@ func OpenTestDB(t testing.TB) *sql.DB {
 // database and drops it on cleanup. It skips without PARTY2_DB_DSN, but requires
 // PARTY2_TEST_DB_ADMIN_DSN when DB tests are enabled; it never uses the shared DB
 // for writes. An empty table list creates an empty database.
-func CreateTestDatabase(t testing.TB, tables ...string) *sql.DB {
+func CreateTestDatabase(t testing.TB, tables ...string) *sql.DB { //lint:ignore production-deadcode shared database setup for external test packages
 	t.Helper()
 	if os.Getenv("PARTY2_DB_DSN") == "" {
 		t.Skip("PARTY2_DB_DSN is not configured")
@@ -199,14 +199,14 @@ var testPlayerTemplate = sync.OnceValues(func() (coreplayer.Player, error) {
 })
 
 // CreateTestPlayer creates and persists a player for testing purposes.
-func CreateTestPlayer(ctx context.Context, db *sql.DB) (coreplayer.Player, error) {
+func CreateTestPlayer(ctx context.Context, db *sql.DB) (coreplayer.Player, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	username := fmt.Sprintf("tp_%s", id.New()[:12])
 	return CreateTestPlayerWithUsername(ctx, db, username)
 }
 
 // CreateTestPlayerWithUsername creates and persists a player with a designated username.
 // Domain constraints (max length 32 chars, valid password hashing, UTC timestamp) are enforced.
-func CreateTestPlayerWithUsername(ctx context.Context, db *sql.DB, username string) (coreplayer.Player, error) {
+func CreateTestPlayerWithUsername(ctx context.Context, db *sql.DB, username string) (coreplayer.Player, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	p, err := testPlayerTemplate()
 	if err != nil {
 		return coreplayer.Player{}, err
@@ -224,14 +224,14 @@ func CreateTestPlayerWithUsername(ctx context.Context, db *sql.DB, username stri
 }
 
 // CreateTestCharacter creates and persists a character owned by a newly created test player.
-func CreateTestCharacter(ctx context.Context, db *sql.DB, name string) (corecharacter.Character, error) {
+func CreateTestCharacter(ctx context.Context, db *sql.DB, name string) (corecharacter.Character, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	return CreateTestCharacterWithFunds(ctx, db, name, corecharacter.InitialMoney)
 }
 
 // CreateTestCharacterWithFunds creates and persists a character with specified initial funds.
 // Automatically ensures the name adheres to the <= 8 char constraint.
 // If the sanitized label is taken, retries with a fresh eight-character name.
-func CreateTestCharacterWithFunds(ctx context.Context, db *sql.DB, name string, money int) (corecharacter.Character, error) {
+func CreateTestCharacterWithFunds(ctx context.Context, db *sql.DB, name string, money int) (corecharacter.Character, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	repo, err := NewCharacterRepository(db)
 	if err != nil {
 		return corecharacter.Character{}, err
@@ -268,7 +268,7 @@ func CreateTestCharacterWithFunds(ctx context.Context, db *sql.DB, name string, 
 }
 
 // CreateTestGuildWithLeader creates and persists a guild with an associated leader character.
-func CreateTestGuildWithLeader(ctx context.Context, db *sql.DB, guildName string, leaderMoney int) (guild.Guild, corecharacter.Character, error) {
+func CreateTestGuildWithLeader(ctx context.Context, db *sql.DB, guildName string, leaderMoney int) (guild.Guild, corecharacter.Character, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	guildRepo, err := NewGuildRepository(db)
 	if err != nil {
 		return guild.Guild{}, corecharacter.Character{}, err
@@ -314,7 +314,7 @@ func CreateTestGuildWithLeader(ctx context.Context, db *sql.DB, guildName string
 }
 
 // CreateTestInventoryWithItems creates and persists an inventory populated with items for a character.
-func CreateTestInventoryWithItems(ctx context.Context, db *sql.DB, charID string, items []coreitem.Instance) (coreinventory.Inventory, error) {
+func CreateTestInventoryWithItems(ctx context.Context, db *sql.DB, charID string, items []coreitem.Instance) (coreinventory.Inventory, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	inv, err := coreinventory.New(charID)
 	if err != nil {
 		return coreinventory.Inventory{}, err
@@ -335,7 +335,7 @@ func CreateTestInventoryWithItems(ctx context.Context, db *sql.DB, charID string
 }
 
 // CreateTestDepot creates and persists a depot with initial exDepot and items for a character.
-func CreateTestDepot(ctx context.Context, db *sql.DB, charID string, exDepot int, items []coreitem.Instance) (depot.Depot, error) {
+func CreateTestDepot(ctx context.Context, db *sql.DB, charID string, exDepot int, items []coreitem.Instance) (depot.Depot, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	dep, err := depot.NewDepot(charID)
 	if err != nil {
 		return depot.Depot{}, err
@@ -361,7 +361,7 @@ func CreateTestDepot(ctx context.Context, db *sql.DB, charID string, exDepot int
 // characters (with their auto-created depots and feature rows) via CharacterRepository.Delete,
 // then deletes any owning test players that no longer have remaining characters.
 // Callers must register db.Close() via t.Cleanup before calling this helper so db remains open.
-func RegisterCharacterCleanup(t testing.TB, db *sql.DB, chars ...corecharacter.Character) {
+func RegisterCharacterCleanup(t testing.TB, db *sql.DB, chars ...corecharacter.Character) { //lint:ignore production-deadcode shared database setup for external test packages
 	t.Helper()
 	t.Cleanup(func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

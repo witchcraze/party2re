@@ -70,7 +70,7 @@ type NamingHallDialogue struct {
 }
 
 // ValidateName verifies character name constraints.
-func ValidateName(name string) error {
+func ValidateName(name string) error { //lint:ignore production-deadcode tracked in #3415
 	if _, err := validation.ValidateCharacterName(name); err != nil {
 		return ErrInvalidName
 	}

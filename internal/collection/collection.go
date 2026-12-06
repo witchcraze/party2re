@@ -117,7 +117,7 @@ type LegendInductor interface {
 
 type LegendInductorFunc func(ctx context.Context, category, characterID string) error
 
-func (f LegendInductorFunc) RecordLegend(ctx context.Context, category, characterID string) error {
+func (f LegendInductorFunc) RecordLegend(ctx context.Context, category, characterID string) error { //lint:ignore production-deadcode tracked in #3413
 	return f(ctx, category, characterID)
 }
 
@@ -135,7 +135,7 @@ func WithCharacterRepository(repo CharacterRepository) Option {
 	}
 }
 
-func WithLegendInductor(inductor LegendInductor) Option {
+func WithLegendInductor(inductor LegendInductor) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.legend = inductor
 	}
@@ -148,13 +148,13 @@ func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 	}
 }
 
-func WithTotalWeapons(n int) Option {
+func WithTotalWeapons(n int) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.totalWeapons = n
 	}
 }
 
-func WithTotalArmors(n int) Option {
+func WithTotalArmors(n int) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.totalArmors = n
 	}

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func (r *MemoryRepository) DueLobbies(_ context.Context, now time.Time, limit int) ([]string, error) {
+func (r *MemoryRepository) DueLobbies(_ context.Context, now time.Time, limit int) ([]string, error) { //lint:ignore production-deadcode tracked in #3408
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	var ids []string
@@ -24,7 +24,7 @@ func (r *MemoryRepository) DueLobbies(_ context.Context, now time.Time, limit in
 	return ids[:min(limit, len(ids))], nil
 }
 
-func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now time.Time) ([]Member, time.Time, error) {
+func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now time.Time) ([]Member, time.Time, error) { //lint:ignore production-deadcode tracked in #3408
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	p, ok := r.memLobbies[id]
@@ -61,7 +61,7 @@ func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now t
 	return members, time.UnixMilli(p.sleepUntil).UTC(), nil
 }
 
-func (r *MemoryRepository) RetryLobbyTimeout(_ context.Context, id string, now time.Time) error {
+func (r *MemoryRepository) RetryLobbyTimeout(_ context.Context, id string, now time.Time) error { //lint:ignore production-deadcode tracked in #3408
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if score, ok := r.memLobbyDue[id]; ok && score < now.UnixMilli() {

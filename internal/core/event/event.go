@@ -29,7 +29,7 @@ type Dispatcher struct {
 }
 
 // NewDispatcher creates an initialized Dispatcher instance.
-func NewDispatcher() *Dispatcher {
+func NewDispatcher() *Dispatcher { //lint:ignore production-deadcode tracked in #3415
 	return &Dispatcher{
 		syncHandlers:  make(map[string][]Handler),
 		asyncHandlers: make(map[string][]Handler),

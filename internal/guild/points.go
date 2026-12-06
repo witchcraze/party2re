@@ -8,7 +8,7 @@ import (
 // CalculateDecayedPoints calculates the new points after applying the decay factor.
 // Formula: floor(points * factor). Returns 0 if points or factor is <= 0.
 // Authentic legacy parity: login.cgi:448 ($gpoint = int($gpoint * 0.8)).
-func CalculateDecayedPoints(points int64, factor float64) int64 {
+func CalculateDecayedPoints(points int64, factor float64) int64 { //lint:ignore production-deadcode tracked in #3415
 	if points <= 0 || factor <= 0 {
 		return 0
 	}

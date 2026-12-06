@@ -20,7 +20,7 @@ func New() string {
 }
 
 // Generate generates a cryptographically secure 16-byte random hex string and returns an error if CSPRNG fails.
-func Generate() (string, error) {
+func Generate() (string, error) { //lint:ignore production-deadcode tracked in #3415
 	return NewLength(DefaultByteLength)
 }
 
@@ -47,7 +47,7 @@ func Sort2(a, b string) (first, second string) {
 }
 
 // Sort returns a slice of identifiers sorted in deterministic ascending alphanumeric order.
-func Sort(ids ...string) []string {
+func Sort(ids ...string) []string { //lint:ignore production-deadcode tracked in #3415
 	res := make([]string, len(ids))
 	copy(res, ids)
 	for i := 0; i < len(res)-1; i++ {
