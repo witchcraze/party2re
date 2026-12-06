@@ -117,13 +117,8 @@ func (s *LifetimeState) validateRainbow(c *NamedFieldContext, rng random.Generat
 			states = append(states, cured)
 		}
 		for _, p := range states {
-			admission := statUpAdmission{mayReplace: make(map[string]float64)}
-			for _, id := range c.PartyIDs {
-				e := controlEffect(id, 1, CategoryUntyped)
-				if err := p.validateStatUp(&c.EffectContext, e, stat, rng, admission); err != nil {
-					return err
-				}
-				p.recordStatUp205(&c.EffectContext, e, stat, &admission)
+			if err := p.ValidatePartyStat(&c.EffectContext, 1, CategoryUntyped, stat, false, rng); err != nil {
+				return err
 			}
 		}
 	}

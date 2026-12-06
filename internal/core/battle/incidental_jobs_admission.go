@@ -38,11 +38,7 @@ func (s *LifetimeState) ValidateIncidentalJob(c *IncidentalJobContext, id string
 	case "job-7-entry-1":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.ActorID, .4, CategoryPhysical), StatDefense, rng)
 	case "job-7-entry-3":
-		for _, target := range child.EnemyIDs {
-			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryBreath), StatHit, rng); err != nil {
-				return err
-			}
-		}
+		return p.ValidatePartyStat(&child.EffectContext, .2, CategoryBreath, StatHit, true, rng)
 	case "job-7-entry-5", "job-9-entry-7":
 		power := float64(a.Defense) * 1.6
 		if id == "job-9-entry-7" {

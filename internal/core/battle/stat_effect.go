@@ -16,6 +16,10 @@ const (
 
 func (k BattleStat) canRaise() bool { return k == StatAttack || k == StatDefense || k == StatAgility }
 
+func (k BattleStat) canLower() bool {
+	return k.canRaise() || k == StatHP || k == StatMP || k == StatCMP || k == StatHit
+}
+
 func (a *LifetimeActor) currentStat(k BattleStat) *int {
 	switch k {
 	case StatAttack:
@@ -235,7 +239,7 @@ func (s *LifetimeState) ValidateStatDown(c *EffectContext, e TargetEffect, stat 
 	if err := s.validateRecovery(c, e, rng); err != nil {
 		return err
 	}
-	if !stat.canRaise() && stat != StatHP && stat != StatMP && stat != StatCMP && stat != StatHit {
+	if !stat.canLower() {
 		return ErrUnsupportedEffect
 	}
 	_, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
@@ -248,7 +252,7 @@ func (s *LifetimeState) ApplyStatDown(c *EffectContext, e TargetEffect, stat Bat
 	if err := s.validateRecovery(c, e, rng); err != nil {
 		return r, err
 	}
-	if !stat.canRaise() && stat != StatHP && stat != StatMP && stat != StatCMP && stat != StatHit {
+	if !stat.canLower() {
 		return r, ErrUnsupportedEffect
 	}
 	target, err := s.ResolveEnemyTarget(c.TargetContext, e, rng)
@@ -292,24 +296,36 @@ func (s *LifetimeState) ApplyStatDown(c *EffectContext, e TargetEffect, stat Bat
 	return r, nil
 }
 
-func (s *LifetimeState) ApplyPartyStat(c *EffectContext, coefficient float64, category CallbackCategory, stat BattleStat, down bool, rng random.Generator) ([]EffectApplication, error) {
-	e := TargetEffect{Category: category, Payload: CallbackPayload{Number: coefficient}}
+// ValidatePartyStat admits the stat change before execution rolls category seals.
+func (s *LifetimeState) ValidatePartyStat(c *EffectContext, coefficient float64, category CallbackCategory, stat BattleStat, down bool, rng random.Generator) error {
+	e := controlEffect("", coefficient, category)
 	if err := s.validateRecovery(c, e, rng); err != nil {
-		return nil, err
+		return err
 	}
 	if down {
-		if !stat.canRaise() && stat != StatHP && stat != StatMP && stat != StatCMP && stat != StatHit {
-			return nil, ErrUnsupportedEffect
+		if !stat.canLower() {
+			return ErrUnsupportedEffect
 		}
-	} else {
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, id := range c.PartyIDs {
-			e.TargetID = id
-			if err := s.validateStatUp(c, e, stat, rng, admission); err != nil {
-				return nil, err
-			}
-			s.recordStatUp205(c, e, stat, &admission)
+		return nil
+	}
+	admission := statUpAdmission{mayReplace: make(map[string]float64)}
+	return s.validatePartyStatUp(c, e, stat, rng, &admission)
+}
+
+func (s *LifetimeState) validatePartyStatUp(c *EffectContext, e TargetEffect, stat BattleStat, rng random.Generator, admission *statUpAdmission) error {
+	for _, id := range c.PartyIDs {
+		e.TargetID = id
+		if err := s.validateStatUp(c, e, stat, rng, *admission); err != nil {
+			return err
 		}
+		s.recordStatUp205(c, e, stat, admission)
+	}
+	return nil
+}
+
+func (s *LifetimeState) ApplyPartyStat(c *EffectContext, coefficient float64, category CallbackCategory, stat BattleStat, down bool, rng random.Generator) ([]EffectApplication, error) {
+	if err := s.ValidatePartyStat(c, coefficient, category, stat, down, rng); err != nil {
+		return nil, err
 	}
 	allowed, err := s.actor(c.ActorID).CheckCategorySeal(category, rng)
 	if err != nil || !allowed {
@@ -319,6 +335,7 @@ func (s *LifetimeState) ApplyPartyStat(c *EffectContext, coefficient float64, ca
 	if down {
 		ids = c.EnemyIDs
 	}
+	e := controlEffect("", coefficient, category)
 	var results []EffectApplication
 	for _, id := range ids {
 		e.TargetID = id

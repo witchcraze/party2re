@@ -34,12 +34,7 @@ func (s *LifetimeState) ValidateRitualDance(c *RitualDanceContext, id string, rn
 		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "forbidden", CategoryMagic), false)
 		return err
 	case "job-76-entry-0":
-		for _, target := range child.EnemyIDs {
-			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryMagic), StatHit, rng); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, .2, CategoryMagic, StatHit, true, rng)
 	case "job-76-entry-1":
 		return p.ValidateAreaStatus(&StatusContext{EffectContext: child.EffectContext}, controlSymbol("", StatusSleep, CategorySong), 50, false, false, rng)
 	case "job-76-entry-2":

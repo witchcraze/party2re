@@ -56,19 +56,19 @@ func (s *LifetimeState) ValidateResource(c *DamageContext, id, targetID string, 
 			e.Payload.Number = 100
 		}
 		return s.validatePartyTarget(c.TargetContext, e, rng)
-	case 27, 97:
+	case 27:
 		e.Payload.Number = .2
 		_, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
 		if err != nil {
 			return err
 		}
-		if entry.SourceID == 27 {
-			p := s.callbackCopy()
-			if p.actor(c.ActorID).categorySealed(CategoryMagic) {
-				p.actor(c.ActorID).Status = ""
-			}
-			return p.validatePartyTarget(c.TargetContext, controlEffect(c.ActorID, 1, CategoryMagic), rng)
+		p := s.callbackCopy()
+		if p.actor(c.ActorID).categorySealed(CategoryMagic) {
+			p.actor(c.ActorID).Status = ""
 		}
+		return p.validatePartyTarget(c.TargetContext, controlEffect(c.ActorID, 1, CategoryMagic), rng)
+	case 97:
+		return s.ValidatePartyStat(&c.EffectContext, .2, CategoryMagic, StatMP, true, rng)
 	case 98, 99:
 		e.Payload.Number = float64(s.actor(c.ActorID).MP) * 1.5
 		if entry.SourceID == 99 {

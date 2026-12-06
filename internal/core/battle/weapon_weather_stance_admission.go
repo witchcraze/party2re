@@ -31,12 +31,7 @@ func (s *LifetimeState) ValidateWeaponWeatherStance(c *WeaponWeatherStanceContex
 		if id == "job-27-entry-2" {
 			coefficient, category, stat = .3, CategoryMagic, StatAgility
 		}
-		for _, target := range child.EnemyIDs {
-			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, coefficient, category), stat, rng); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, coefficient, category, stat, true, rng)
 	case "job-27-entry-4", "job-27-entry-8":
 		for _, target := range child.PartyIDs {
 			// Both helpers retain explicit loop targets even after an earlier

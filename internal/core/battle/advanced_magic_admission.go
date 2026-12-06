@@ -89,7 +89,7 @@ func (s *LifetimeState) ValidateAdvancedMagic(c *AdvancedMagicContext, id string
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.shift(), power, CategoryMagic), rng)
 	case "job-19-entry-0":
-		return p.ValidateStatDown(&child.EffectContext, controlEffect("", .25, CategoryMagic), StatDefense, rng)
+		return p.ValidatePartyStat(&child.EffectContext, .25, CategoryMagic, StatDefense, true, rng)
 	case "job-19-entry-5":
 		return p.validateAreaDamage(&child.DamageContext, dualAgilityEffect("", 125, CategoryMagic, true), rng)
 	case "job-19-entry-8":

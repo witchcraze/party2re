@@ -64,22 +64,9 @@ func (s *LifetimeState) ValidateBeastClone(c *BeastCloneContext, id string, rng 
 		child.AdditionalEffect = true
 		return p.validateBeastParalysis(&child, child.shift(), rng)
 	case "job-26-entry-2":
-		for _, target := range child.EnemyIDs {
-			if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryMagic), StatHit, rng); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, .2, CategoryMagic, StatHit, true, rng)
 	case "job-26-entry-4":
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		for _, target := range child.PartyIDs {
-			e := controlEffect(target, .25, CategoryMagic)
-			if err := p.validateStatUp(&child.EffectContext, e, StatAgility, rng, admission); err != nil {
-				return err
-			}
-			p.recordStatUp205(&child.EffectContext, e, StatAgility, &admission)
-		}
-		return nil
+		return p.ValidatePartyStat(&child.EffectContext, .25, CategoryMagic, StatAgility, false, rng)
 	case "job-26-entry-7":
 		high := HighPowerContext{DamageContext: child.DamageContext, Arguments: child.Arguments}
 		return p.ValidateHighPower(&high, "job-52-entry-2", rng)

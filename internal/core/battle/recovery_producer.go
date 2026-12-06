@@ -63,15 +63,7 @@ func (s *LifetimeState) applyRecoveryStatGem(sourceID int, c *EffectContext, tar
 		e.Payload.Number = 1
 		r, err = s.ApplyStatUp(c, e, stat, rng)
 	case 93, 94, 95, 96:
-		coefficient := .25
-		switch sourceID {
-		case 94:
-			stat = StatDefense
-		case 95:
-			stat = StatAgility
-		case 96:
-			stat, coefficient = StatHit, .2
-		}
+		stat, coefficient := recoveryGemPartyStatDown(sourceID)
 		return s.ApplyPartyStat(c, coefficient, CategoryMagic, stat, true, rng)
 	case 54, 69:
 		ids := c.PartyIDs
@@ -135,6 +127,18 @@ func (s *LifetimeState) applyRecoveryStatGem(sourceID int, c *EffectContext, tar
 	return []EffectApplication{r}, err
 }
 
+func recoveryGemPartyStatDown(sourceID int) (BattleStat, float64) {
+	switch sourceID {
+	case 94:
+		return StatDefense, .25
+	case 95:
+		return StatAgility, .25
+	case 96:
+		return StatHit, .2
+	}
+	return StatAttack, .25
+}
+
 // TargetCursor represents only the two verified package-cursor setters or an
 // absent cursor in the current request. Submitted/helper/loop targets are not
 // provenance. The roster owner must supply the resolved named/fallback helper.
@@ -184,13 +188,10 @@ func (s *LifetimeState) validateDistributedAttack(c *EffectContext, helperID str
 	if helper != nil && helper.HP > 0 {
 		// Earlier205 tails can change both later power and target resolution.
 		admission := statUpAdmission{mayReplace: make(map[string]float64)}
+		e := controlEffect("", .5, CategoryDance)
 		for _, stat := range []BattleStat{StatAttack, StatDefense, StatAgility} {
-			for _, id := range c.PartyIDs {
-				e := TargetEffect{TargetID: id, Category: CategoryDance, Payload: CallbackPayload{Number: .5}}
-				if err := s.validateStatUp(c, e, stat, rng, admission); err != nil {
-					return r, err
-				}
-				s.recordStatUp205(c, e, stat, &admission)
+			if err := s.validatePartyStatUp(c, e, stat, rng, &admission); err != nil {
+				return r, err
 			}
 		}
 	}

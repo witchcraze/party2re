@@ -3,10 +3,99 @@ package battle
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/core/random"
 )
+
+func TestValidatePartyStat(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		stat       BattleStat
+		down       bool
+		status     string
+		prepare    func(*LifetimeState, *EffectContext)
+		wantErr    error
+		wantTarget string
+		wantAttack int
+	}{
+		{name: "raise party", stat: StatAttack, wantTarget: "ally", wantAttack: 175},
+		{name: "lower enemies", stat: StatAttack, down: true, wantTarget: "enemy", wantAttack: 113},
+		{name: "unsupported raise", stat: StatMP, wantErr: ErrUnsupportedEffect},
+		{name: "unsupported reduction", stat: "unknown", down: true, wantErr: ErrUnsupportedEffect},
+		{name: "sealed raise", stat: StatAttack, status: StatusMagicSeal},
+		{name: "sealed reduction", stat: StatAttack, down: true, status: StatusMagicSeal},
+		{name: "empty enemies", stat: StatAttack, down: true, prepare: func(_ *LifetimeState, c *EffectContext) {
+			c.MemberOnlyIDs, c.EnemyIDs = c.EnemyIDs, nil
+		}},
+		{name: "empty swapped party", stat: StatAttack, prepare: func(_ *LifetimeState, c *EffectContext) {
+			c.sideSwapOriginID = c.ActorID
+			c.MemberOnlyIDs, c.EnemyIDs, c.PartyIDs = c.EnemyIDs, c.PartyIDs, nil
+		}},
+		{name: "missing caster side", stat: StatAttack, wantErr: ErrInvalidParticipant, prepare: func(_ *LifetimeState, c *EffectContext) {
+			c.PartyIDs = nil
+		}},
+		{name: "reachable item201 hook", stat: StatAgility, prepare: func(s *LifetimeState, c *EffectContext) {
+			s.actor("ally").ItemDefinitionIDs = []string{"item-201"}
+			c.Damage = func(TargetContext, TargetEffect, random.Generator) error {
+				t.Fatal("admission called damage hook")
+				return nil
+			}
+		}},
+		{name: "missing context for reachable item205", stat: StatDefense, wantErr: ErrUnsupportedEffect, prepare: func(s *LifetimeState, _ *EffectContext) {
+			s.actor("ally").ItemDefinitionIDs = []string{"item-205"}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, c := recoveryFixture()
+			s.actor(c.ActorID).Status = tc.status
+			s.actor("fallen").ItemDefinitionIDs = []string{"item-166"}
+			c.DamageCalls, c.HealCalls, c.TensionCalls = 2, 3, 4
+			if tc.prepare != nil {
+				tc.prepare(&s, &c)
+			}
+			beforeState := reloadLifetime(t, s)
+			beforeContext := c
+			beforeContext.PartyIDs, beforeContext.EnemyIDs = slices.Clone(c.PartyIDs), slices.Clone(c.EnemyIDs)
+			beforeContext.MemberOnlyIDs = slices.Clone(c.MemberOnlyIDs)
+			beforeContext.Damage = nil
+			c.targetResources = func(TargetResolution) { t.Fatal("admission wrote resources") }
+			rng := &targetRNG{t: t}
+
+			err := s.ValidatePartyStat(&c, .25, CategoryMagic, tc.stat, tc.down, rng)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("admission error = %v, want %v", err, tc.wantErr)
+			}
+			rng.done()
+			afterContext := c
+			afterContext.Damage, afterContext.targetResources = nil, nil
+			if !reflect.DeepEqual(s, beforeState) || !reflect.DeepEqual(afterContext, beforeContext) {
+				t.Fatal("admission changed state or context")
+			}
+			if c.Damage != nil {
+				return
+			}
+
+			c.targetResources = nil
+			if tc.status != "" {
+				rng.draws = []float64{.25}
+			}
+			results, err := s.ApplyPartyStat(&c, .25, CategoryMagic, tc.stat, tc.down, rng)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("apply error = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantTarget == "" {
+				if len(results) != 0 {
+					t.Fatalf("expected no effects, got %v", results)
+				}
+			} else if got := s.actor(tc.wantTarget).Attack; got != tc.wantAttack {
+				t.Fatalf("%s attack = %d, want %d", tc.wantTarget, got, tc.wantAttack)
+			}
+			rng.done()
+		})
+	}
+}
 
 func TestStatUpAdmissionFollowsReachableTargets(t *testing.T) {
 	for _, item := range []string{"item-201", "item-205"} {
