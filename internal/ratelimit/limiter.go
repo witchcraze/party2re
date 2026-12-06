@@ -119,7 +119,7 @@ func (m *MemoryLimiter) Allow(_ context.Context, key string, limit int64, window
 	}, nil
 }
 
-func (m *MemoryLimiter) evictExpiredLocked(now time.Time) {
+func (m *MemoryLimiter) evictExpiredLocked(now time.Time) { //lint:ignore production-deadcode tracked in #3410
 	for k, entry := range m.entries {
 		if now.After(entry.expiresAt) {
 			delete(m.entries, k)

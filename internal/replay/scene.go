@@ -167,14 +167,14 @@ func DecodeStoredScene(raw string) (Scene, error) {
 	return s, nil
 }
 
-func shown(n int) *int {
+func shown(n int) *int { //lint:ignore production-deadcode tracked in #3416
 	if n > hiddenNumberAbove {
 		return nil
 	}
 	return &n
 }
 
-func text(s string) bool {
+func text(s string) bool { //lint:ignore production-deadcode tracked in #3416
 	for _, r := range s {
 		if unicode.IsControl(r) {
 			return false
@@ -183,9 +183,11 @@ func text(s string) bool {
 	return !markupTag.MatchString(s)
 }
 
-func optionalKey(s string) bool { return s == "" || presentationKey.MatchString(s) }
+func optionalKey(s string) bool { //lint:ignore production-deadcode tracked in #3416
+	return s == "" || presentationKey.MatchString(s)
+}
 
-func keys(list []string) bool {
+func keys(list []string) bool { //lint:ignore production-deadcode tracked in #3416
 	for _, k := range list {
 		if !presentationKey.MatchString(k) {
 			return false

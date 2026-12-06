@@ -161,40 +161,15 @@ type Repository interface {
 	ClearBlessing(ctx context.Context, characterID string) error
 }
 
-// Option configures a chapel Service.
-type Option func(*Service)
-
-// WithNowFunc configures a custom time generator.
-func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.nowFunc = fn
-	}
-}
-
 type Service struct {
-	repo    Repository
-	nowFunc func() time.Time
+	repo Repository
 }
 
-func (s *Service) now() time.Time {
-	if s.nowFunc != nil {
-		return s.nowFunc()
-	}
-	return time.Now()
-}
-
-func NewService(repo Repository, opts ...Option) (*Service, error) {
+func NewService(repo Repository) (*Service, error) {
 	if repo == nil {
 		return nil, errors.New("repository is required")
 	}
-	s := &Service{
-		repo:    repo,
-		nowFunc: time.Now,
-	}
-	for _, opt := range opts {
-		opt(s)
-	}
-	return s, nil
+	return &Service{repo: repo}, nil
 }
 
 func (s *Service) GetBlessing(ctx context.Context, characterID string) (CharacterBlessing, error) {

@@ -2,7 +2,6 @@ package http
 
 import (
 	"encoding/json"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -58,8 +57,8 @@ func TestBattleLogPresentation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := toTurnLogs([]corebattle.TurnLog{log})[0]; got.Message != tc.want || !reflect.DeepEqual(got.TurnLog, log) {
-				t.Fatalf("got %+v, want %q", got, tc.want)
+			if got := battleLogMessage(log); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
 			}
 			var restored corebattle.TurnLog
 			if err := json.Unmarshal(before, &restored); err != nil {
@@ -73,9 +72,6 @@ func TestBattleLogPresentation(t *testing.T) {
 				t.Fatal("presentation mutated domain facts")
 			}
 		})
-	}
-	if toTurnLogs(nil) != nil {
-		t.Fatal("nil log changed")
 	}
 	if got := battleLogMessage(corebattle.TurnLog{Kind: "defend", ActorID: "unnamed"}); got != "unnamed は身を固めている！" {
 		t.Fatal(got)

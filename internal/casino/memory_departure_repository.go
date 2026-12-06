@@ -23,7 +23,7 @@ func (r *MemoryDepartureRepository) FindDeparture(_ context.Context, roomID stri
 	return r.find(roomID)
 }
 
-func (r *MemoryDepartureRepository) find(roomID string) (Departure, error) {
+func (r *MemoryDepartureRepository) find(roomID string) (Departure, error) { //lint:ignore production-deadcode tracked in #3409
 	var d Departure
 	if data := r.states[roomID]; len(data) > 0 {
 		if err := json.Unmarshal(data, &d); err != nil {

@@ -200,7 +200,7 @@ func TestService_SameDaySleep_RejectsRePrayer(t *testing.T) {
 	nowFunc := func() time.Time { return currentTime }
 
 	repo := &mockChapelRepo{nowFunc: nowFunc}
-	svc, err := chapel.NewService(repo, chapel.WithNowFunc(nowFunc))
+	svc, err := chapel.NewService(repo)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -247,7 +247,7 @@ func TestService_MidnightRolloverWithoutSleep_PreservesBlessingAndBlocksRePrayer
 	nowFunc := func() time.Time { return currentTime }
 
 	repo := &mockChapelRepo{nowFunc: nowFunc}
-	svc, err := chapel.NewService(repo, chapel.WithNowFunc(nowFunc))
+	svc, err := chapel.NewService(repo)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -287,7 +287,7 @@ func TestService_MidnightRolloverWithSleep_ClearsBlessingAndAllowsRePrayer(t *te
 	nowFunc := func() time.Time { return currentTime }
 
 	repo := &mockChapelRepo{nowFunc: nowFunc}
-	svc, err := chapel.NewService(repo, chapel.WithNowFunc(nowFunc))
+	svc, err := chapel.NewService(repo)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}

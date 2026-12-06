@@ -396,9 +396,7 @@ error propagation and unused-definition checks. `make arch-lint`, `make lock-lin
 and `make check` run the relevant suites. Their source owns the exact scope and
 exceptions; passing AST checks do not certify runtime locks or legacy parity.
 
-Legitimate best-effort/compensatory persistence calls use
-`//lint:ignore error-swallow <reason>` immediately before or on the statement.
-New checks use standard Go AST packages, synthetic positive/negative cases, and
+New checks use Go AST or isolated pinned Go analysis tools, synthetic positive/negative cases, and
 actionable file/line diagnostics. Avoid duplicating the checks' implementation in prose.
 
 ## 7. Continuous Performance Verification & Benchmarking

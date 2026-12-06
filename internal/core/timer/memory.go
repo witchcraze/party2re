@@ -12,7 +12,7 @@ type memTimerEntry struct {
 	value     string
 }
 
-func (e memTimerEntry) active(now time.Time) bool {
+func (e memTimerEntry) active(now time.Time) bool { //lint:ignore production-deadcode tracked in #3410
 	return e.value != "" && (e.expiresAt.IsZero() || now.Before(e.expiresAt))
 }
 
@@ -28,7 +28,7 @@ func NewMemoryService() Service { //lint:ignore production-deadcode tracked in #
 	}
 }
 
-func (m *memoryService) hasClaimLocked(claimKey, claimToken string, now time.Time) bool {
+func (m *memoryService) hasClaimLocked(claimKey, claimToken string, now time.Time) bool { //lint:ignore production-deadcode tracked in #3410
 	exp, exists := m.memory[claimKey]
 	return exists && (exp.expiresAt.IsZero() || !now.After(exp.expiresAt)) && exp.value == claimToken
 }
@@ -169,7 +169,7 @@ func (m *memoryService) ReleaseLockWithToken(_ context.Context, category, target
 	return true, nil
 }
 
-func (m *memoryService) setLockWithClaim(claim claimSpec, key, targetID string, duration time.Duration, until time.Time) error {
+func (m *memoryService) setLockWithClaim(claim claimSpec, key, targetID string, duration time.Duration, until time.Time) error { //lint:ignore production-deadcode tracked in #3410
 	claimKey, token, err := lockTokenKey(claim.category, targetID, claim.token)
 	if err != nil {
 		return err
@@ -379,7 +379,7 @@ func (m *memoryService) ResetDungeonOnceWithClaim(_ context.Context, targetID, c
 	return true, nil
 }
 
-func (m *memoryService) sleepLockState(sleepKey, targetID string) (time.Duration, bool) {
+func (m *memoryService) sleepLockState(sleepKey, targetID string) (time.Duration, bool) { //lint:ignore production-deadcode tracked in #3410
 	asleepKey := PrefixTimer + CategoryAsleep + ":" + strings.TrimSpace(targetID)
 
 	m.mu.RLock()

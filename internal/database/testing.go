@@ -144,19 +144,12 @@ var (
 	RunRace                 = testutil.RunRace
 	RunRace2                = testutil.RunRace2
 	IsDeadlockError         = testutil.IsDeadlockError
-	isDeadlockError         = testutil.IsDeadlockError
 )
-
-// getStressConfig provides compatibility for tests expecting (workers, opsPerWorker) tuple.
-func getStressConfig() (int, int) {
-	cfg := GetStressConfig()
-	return cfg.Workers, cfg.OpsPerWorker
-}
 
 // sanitizeTestName ensures the name obeys domain length and character constraints (<= maxLen runes, no whitespace).
 // If empty or whitespace-only, a default name with a unique suffix is generated.
 // If overly long, it is safely truncated to maxLen Unicode code points (runes).
-func sanitizeTestName(name string, maxLen int, defaultPrefix string) string {
+func sanitizeTestName(name string, maxLen int, defaultPrefix string) string { //lint:ignore production-deadcode shared database setup for external test packages
 	var b strings.Builder
 	for _, r := range name {
 		if !unicode.IsSpace(r) && r != '\u3000' {

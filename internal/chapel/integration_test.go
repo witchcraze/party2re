@@ -30,7 +30,7 @@ func TestChapelServiceDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc, err := chapel.NewService(chapelRepo, chapel.WithNowFunc(nowFunc))
+	svc, err := chapel.NewService(chapelRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

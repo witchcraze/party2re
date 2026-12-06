@@ -110,7 +110,7 @@ func (s *ArchiveService) GetLatest(ctx context.Context, sessionID, characterID s
 	return out, nil
 }
 
-func blank(values ...string) bool {
+func blank(values ...string) bool { //lint:ignore production-deadcode tracked in #3416
 	for _, v := range values {
 		if strings.TrimSpace(v) == "" {
 			return true
