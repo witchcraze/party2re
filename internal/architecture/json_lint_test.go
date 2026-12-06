@@ -145,6 +145,9 @@ func importNamesByAlias(specs []*ast.ImportSpec) map[string]string {
 			continue
 		}
 		name := path.Base(pkgPath)
+		if pkgPath == "encoding/json/v2" {
+			name = "json"
+		}
 		if imp.Name != nil {
 			name = imp.Name.Name
 		}
@@ -154,6 +157,59 @@ func importNamesByAlias(specs []*ast.ImportSpec) map[string]string {
 		aliases[name] = pkgPath
 	}
 	return aliases
+}
+
+func TestRawJSONDecoderViolation(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		src      string
+		wantHits int
+	}{
+		{
+			name:     "unaliased encoding/json/v2 UnmarshalRead and UnmarshalDecode",
+			src:      "package p\nimport \"encoding/json/v2\"\nfunc f() { _ = json.UnmarshalRead(nil, nil); _ = json.UnmarshalDecode(nil, nil) }\n",
+			wantHits: 2,
+		},
+		{
+			name:     "aliased encoding/json/v2 UnmarshalRead",
+			src:      "package p\nimport jsonv2 \"encoding/json/v2\"\nfunc f() { _ = jsonv2.UnmarshalRead(nil, nil) }\n",
+			wantHits: 1,
+		},
+		{
+			name:     "jsontext NewDecoder",
+			src:      "package p\nimport \"encoding/json/jsontext\"\nfunc f() { _ = jsontext.NewDecoder(nil) }\n",
+			wantHits: 1,
+		},
+		{
+			name:     "encoding/json NewDecoder",
+			src:      "package p\nimport \"encoding/json\"\nfunc f() { _ = json.NewDecoder(nil) }\n",
+			wantHits: 1,
+		},
+		{
+			name:     "non-streaming json.Unmarshal allowed",
+			src:      "package p\nimport \"encoding/json/v2\"\nfunc f() { _ = json.Unmarshal(nil, nil) }\n",
+			wantHits: 0,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+			node, err := parser.ParseFile(fset, "test.go", tc.src, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			imports := importNamesByAlias(node.Imports)
+			hits := 0
+			ast.Inspect(node, func(n ast.Node) bool {
+				if _, bad := rawJSONDecoderViolation(n, imports); bad {
+					hits++
+				}
+				return true
+			})
+			if hits != tc.wantHits {
+				t.Fatalf("hits = %d, want %d", hits, tc.wantHits)
+			}
+		})
+	}
 }
 
 func rawJSONDecoderViolation(n ast.Node, imports map[string]string) (string, bool) {
