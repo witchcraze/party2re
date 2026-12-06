@@ -353,7 +353,9 @@ func (r *RunRepository[R, P]) FindActorRun(ctx context.Context, actor string) (*
 // system room holding its slot. Disposed history is never scanned,
 // so the scheduled idle sweep and quest listing stay bounded by live rooms.
 func (r *RunRepository[R, P]) ListRuns(ctx context.Context, kind string) ([]runhost.State, error) {
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `SELECT state_json FROM runs WHERE run_kind=? AND state_json IS NOT NULL`, kind)
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `SELECT state_json FROM runs
+WHERE run_kind=? AND state_json IS NOT NULL
+AND (EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=runs.run_id) OR slot IS NOT NULL)`, kind)
 	if err != nil {
 		return nil, err
 	}
