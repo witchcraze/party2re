@@ -1,8 +1,10 @@
 package adventure_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -10,44 +12,32 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
-func TestStageCreation(t *testing.T) {
-	st, err := adventure.NewStage("s-1", "Meadow", []string{"m-1"})
-	if err != nil {
-		t.Fatalf("NewStage() error = %v", err)
-	}
-	if st.ID != "s-1" || st.Name != "Meadow" {
-		t.Errorf("NewStage() = %#v", st)
-	}
-}
-
-func TestStageCreationValidation(t *testing.T) {
+func TestNewStageCatalogValidation(t *testing.T) {
 	tests := []struct {
-		name      string
-		id        string
-		stageName string
-		monsters  []string
+		name   string
+		stages []adventure.Stage
 	}{
-		{name: "empty id", id: "", stageName: "Meadow", monsters: []string{"m-1"}},
-		{name: "empty name", id: "s-1", stageName: "", monsters: []string{"m-1"}},
-		{name: "empty monsters", id: "s-1", stageName: "Meadow", monsters: []string{}},
-		{name: "nil monsters", id: "s-1", stageName: "Meadow", monsters: nil},
+		{name: "empty id", stages: []adventure.Stage{{ID: "", Name: "Meadow"}}},
+		{name: "whitespace id", stages: []adventure.Stage{{ID: "   ", Name: "Meadow"}}},
+		{name: "empty name", stages: []adventure.Stage{{ID: "s-1", Name: ""}}},
+		{name: "whitespace name", stages: []adventure.Stage{{ID: "s-1", Name: "   "}}},
+		{name: "duplicate id", stages: []adventure.Stage{{ID: "s-1", Name: "Meadow"}, {ID: " s-1 ", Name: "Cave"}}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := adventure.NewStage(tt.id, tt.stageName, tt.monsters)
-			if err == nil {
-				t.Errorf("NewStage(%s) expected error, got nil", tt.name)
+			if _, err := adventure.NewStageCatalog(tt.stages); !errors.Is(err, adventure.ErrInvalidStage) {
+				t.Errorf("NewStageCatalog(%s) error = %v, want ErrInvalidStage", tt.name, err)
 			}
 		})
 	}
 }
 
 func TestStageCatalogOperations(t *testing.T) {
-	s1, _ := adventure.NewStage("s-1", "Meadow", []string{"m-1", "m-boss"})
-	s2, _ := adventure.NewStageWithBosses("s-2", "Cave", []string{"m-2"}, []string{"m-boss2"})
-
-	cat, err := adventure.NewStageCatalog([]adventure.Stage{s1, s2})
+	cat, err := adventure.NewStageCatalog([]adventure.Stage{
+		{ID: "s-1", Name: "Meadow"},
+		{ID: "s-2", Name: "Cave"},
+	})
 	if err != nil {
 		t.Fatalf("NewStageCatalog() error = %v", err)
 	}
@@ -213,16 +203,19 @@ func TestStage26Seasons(t *testing.T) {
 		wantBoss   string
 		wantWeapon string
 	}{
-		"spring": {wantBoss: "monster-279", wantWeapon: "weapon-01"},
-		"summer": {wantBoss: "monster-287", wantWeapon: "weapon-06"},
-		"autumn": {wantBoss: "monster-016", wantWeapon: "weapon-01"},
-		"winter": {wantBoss: "monster-289", wantWeapon: "weapon-01"},
+		"spring": {wantBoss: "ordinary-26-boss-632", wantWeapon: "weapon-01"},
+		"summer": {wantBoss: "ordinary-26-boss-782", wantWeapon: "weapon-06"},
+		"autumn": {wantBoss: "ordinary-26-boss-928", wantWeapon: "weapon-01"},
+		"winter": {wantBoss: "ordinary-26-boss-1076", wantWeapon: "weapon-01"},
 	}
 
 	for season, expected := range seasonsExpected {
 		seasonal := stage26.ForSeason(season)
-		if len(seasonal.BossIDs) == 0 || seasonal.BossIDs[0] != expected.wantBoss {
-			t.Errorf("season %s boss = %v, want %s", season, seasonal.BossIDs, expected.wantBoss)
+		if seasonal.Season != season {
+			t.Errorf("season = %q, want %q", seasonal.Season, season)
+		}
+		if seasonal.Ordinary == nil || len(seasonal.Ordinary.BossRosters) == 0 || len(seasonal.Ordinary.BossRosters[0]) == 0 || seasonal.Ordinary.BossRosters[0][0] != expected.wantBoss {
+			t.Errorf("season %s ordinary boss = %v, want %s", season, seasonal.Ordinary, expected.wantBoss)
 		}
 		if len(seasonal.TreasureWeapons) == 0 || seasonal.TreasureWeapons[0] != expected.wantWeapon {
 			t.Errorf("season %s weapon = %v, want %s", season, seasonal.TreasureWeapons, expected.wantWeapon)
@@ -231,6 +224,35 @@ func TestStage26Seasons(t *testing.T) {
 }
 
 func TestInitialStageCatalogValid(t *testing.T) {
+	rawData, err := os.ReadFile("data/stages.json")
+	if err != nil {
+		t.Fatalf("read data/stages.json: %v", err)
+	}
+	var rawStages []map[string]any
+	if err := json.Unmarshal(rawData, &rawStages); err != nil {
+		t.Fatalf("decode raw data/stages.json: %v", err)
+	}
+	for _, entry := range rawStages {
+		for _, forbidden := range []string{"monster_ids", "boss_ids"} {
+			if _, ok := entry[forbidden]; ok {
+				t.Errorf("stages.json entry %v still carries %s", entry["id"], forbidden)
+			}
+		}
+		if seasons, ok := entry["seasons"].([]any); ok {
+			for _, rawSeason := range seasons {
+				seasonMap, ok := rawSeason.(map[string]any)
+				if !ok {
+					continue
+				}
+				for _, forbidden := range []string{"monster_ids", "boss_ids"} {
+					if _, ok := seasonMap[forbidden]; ok {
+						t.Errorf("stages.json entry %v season %v still carries %s", entry["id"], seasonMap["season"], forbidden)
+					}
+				}
+			}
+		}
+	}
+
 	cat, err := adventure.InitialStageCatalog()
 	if err != nil {
 		t.Fatalf("InitialStageCatalog() error = %v", err)
@@ -259,13 +281,34 @@ func TestInitialStageCatalogValid(t *testing.T) {
 		if s.Name == "" {
 			t.Errorf("stage %s has empty Name", s.ID)
 		}
-		if len(s.MonsterIDs) == 0 {
-			t.Errorf("stage %s has no monsters", s.ID)
-		}
 
-		for _, monsterID := range s.MonsterIDs {
-			if _, err := monsterCat.FindByID(monsterID); err != nil {
-				t.Errorf("stage %s references unknown monster %s: %v", s.ID, monsterID, err)
+		variants := []adventure.Stage{s}
+		if len(s.Seasons) > 0 {
+			variants = make([]adventure.Stage, 0, len(s.Seasons))
+			for _, sd := range s.Seasons {
+				variants = append(variants, s.ForSeason(sd.Season))
+			}
+		}
+		for _, v := range variants {
+			if v.Ordinary == nil {
+				t.Errorf("stage %s (season %q) has no ordinary table", v.ID, v.Season)
+				continue
+			}
+			if !v.Ordinary.PartyCopy {
+				if len(v.Ordinary.MonsterIDs) == 0 {
+					t.Errorf("stage %s (season %q) ordinary table has no monsters", v.ID, v.Season)
+				}
+				if len(v.Ordinary.BossRosters) == 0 {
+					t.Errorf("stage %s (season %q) ordinary table has no boss rosters", v.ID, v.Season)
+				}
+			}
+			groups := append([][]string{v.Ordinary.MonsterIDs, v.Ordinary.EXRoster, v.Ordinary.EXXRoster}, v.Ordinary.BossRosters...)
+			for _, group := range groups {
+				for _, monsterID := range group {
+					if _, err := monsterCat.FindByID(monsterID); err != nil {
+						t.Errorf("stage %s (season %q) references unknown monster %s: %v", v.ID, v.Season, monsterID, err)
+					}
+				}
 			}
 		}
 	}

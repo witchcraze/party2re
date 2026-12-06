@@ -27,7 +27,7 @@ func TestSummonPoolUsesCurrentSeasonAndCompleteOrderedPayload(t *testing.T) {
 	if pool := stage.SummonPool(catalog); len(pool) != 0 {
 		t.Fatalf("incomplete table returned a pool: %v", pool)
 	}
-	if pool := (Stage{MonsterIDs: []string{"ordinary"}}).SummonPool(catalog); len(pool) != 0 {
+	if pool := (Stage{ID: "no-ordinary", Name: "No Ordinary"}).SummonPool(catalog); len(pool) != 0 {
 		t.Fatalf("missing ordinary table returned a pool: %v", pool)
 	}
 }

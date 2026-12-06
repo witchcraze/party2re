@@ -203,7 +203,7 @@ The script-level pointers below remain navigation for the parent cluster. **Reco
 
 | Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| `lib/vs_monster.cgi`, `lib/adventure.cgi`, `lib/adventure_record.cgi` | 冒険・階層探索 (Adventure) | `internal/adventure/`<br/>`internal/runhost/` | [design/adventure.md](../design/adventure.md) | Review against source | 通常ランは共有ランホスト上の明示action・対象・行動間隔・個別退出（Gateway `run_*`）。開始一要求で全戦闘を自動完了する旧一括クロールを根拠にしない（撤去は#2474）。 |
+| `lib/vs_monster.cgi`, `lib/adventure.cgi`, `lib/adventure_record.cgi` | 冒険・階層探索 (Adventure) | `internal/adventure/`<br/>`internal/runhost/` | [design/adventure.md](../design/adventure.md) | Review against source | 通常ランは共有ランホスト上の明示action・対象・行動間隔・個別退出（Gateway `run_*`）。 |
 | `lib/vs_king.cgi`, `lib/_win_vs_king.cgi` | 封印の魔王 (Boss) | `internal/boss/` | [design/boss.md](../design/boss.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
 | `lib/_battle.cgi` | コア戦闘エンジン | `internal/core/battle/` | [design/battle.md](../design/battle.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
 | `lib/_skill.cgi` | スキル発動エンジン | `internal/core/skill/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
@@ -245,7 +245,7 @@ The script-level pointers below remain navigation for the parent cluster. **Reco
 
 | Script / Directory | Contents | Target Implementation in Go | Migration Status |
 | :--- | :--- | :--- | :---: |
-| `party2/stage/0.cgi` .. `27.cgi` | 28の通常冒険ステージ構成・敵出現テーブル・宝テーブル | `internal/stagedata/` (敵・`@treasures`), `internal/adventure/data/stages.json` (名称・特性)<br/>[design/adventure.md](../design/adventure.md#stage-admission-and-clean-room-enemy-data) | Compliant |
+| `party2/stage/0.cgi` .. `27.cgi` | 28の通常冒険ステージ構成・敵出現テーブル・宝テーブル | `internal/stagedata/` (敵・`@treasures`), `internal/adventure/data/stages.json` (名称・特性)<br/>[design/adventure.md](../design/adventure.md#stage-admission) | Compliant |
 | `party2/stage/king1.cgi` .. `king99.cgi` | 10体の封印魔王ステージ構成・耐性テーブル | `internal/boss/catalog.go`<br/>[design/boss.md](../design/boss.md) | Compliant |
 | `party2/challenge/0.cgi` .. `8.cgi` | 9段階の連戦チャレンジステージ構成 | `internal/challenge/data/challenge_tiers.json`<br/>[design/challenge.md](../design/challenge.md) | Compliant |
 | `party2/map/0` .. `17` | ダンジョンマップ・イベント | `internal/dungeon/catalog.go`, `internal/dungeon/native_map*.go`<br/>[native contract](../design/dungeon.md#native-map-contract) | Per map: [restoration units](../design/dungeon.md#map-events-and-restoration-units) |
