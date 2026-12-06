@@ -229,7 +229,8 @@ func newCmbtServices(
 	partyService, err := party.NewService(
 		partyRepo,
 		core.charRepo,
-		adventureStages,
+		adventureLobbyStages{adventureStages},
+		adventure.CalculateExitFatigue,
 		party.WithTransactionProvider(core.txProvider),
 		party.WithNewsPublisher(party.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
 			_, err := soc.notification.PublishNews(ctx, cat, title, content, author, pubAt)

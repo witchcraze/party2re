@@ -29,6 +29,13 @@ type normalPartyAdmission struct {
 	fail    atomic.Bool
 }
 
+type normalPartyStages struct{ *adventure.StageCatalog }
+
+func (s normalPartyStages) FindLobbyStage(id string) (party.LobbyStage, error) {
+	stage, err := s.FindByID(id)
+	return party.LobbyStage{ID: stage.ID, Name: stage.Name, DailyOnce: stage.DailyOnce}, err
+}
+
 func (a *normalPartyAdmission) CheckSoloAdmission(ctx context.Context, actor string) error {
 	_, _, err := a.service.GetActiveParty(ctx, actor)
 	if errors.Is(err, party.ErrNotFound) {
@@ -72,7 +79,7 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	if builder, ok := f.cfg.Builder.(*battle.Service); ok {
 		opts = append(opts, party.WithLifetimeActorBuilder(builder))
 	}
-	svc, err := party.NewService(repo, f.chars, f.cfg.Stages, opts...)
+	svc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +561,8 @@ func setupCapturedPartyMembers(t *testing.T, f *normalFixture) (*normalPartyAdmi
 	}
 
 	repo := party.NewValkeyRepository(client)
-	svc, err := party.NewService(repo, f.chars, f.cfg.Stages, party.WithLifetimeActorBuilder(f.cfg.Builder.(*battle.Service)))
+	svc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue,
+		party.WithLifetimeActorBuilder(f.cfg.Builder.(*battle.Service)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -715,7 +723,7 @@ func TestNormalRunPartyLegacyLobbyFallback(t *testing.T) {
 
 	repo := party.NewValkeyRepository(client)
 	// Legacy party service without ParticipantBuilder simulates pre-cutover lobbies in Valkey without BattleActor.
-	legacySvc, err := party.NewService(repo, f.chars, f.cfg.Stages)
+	legacySvc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatal(err)
 	}

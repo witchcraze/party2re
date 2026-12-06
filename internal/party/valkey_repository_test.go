@@ -716,8 +716,8 @@ func (r *liveTestCharRepo) Update(_ context.Context, value corecharacter.Charact
 
 type liveTestStageProvider struct{}
 
-func (liveTestStageProvider) FindByID(id string) (adventure.Stage, error) {
-	return adventure.Stage{ID: id, Name: "草原"}, nil
+func (liveTestStageProvider) FindLobbyStage(id string) (party.LobbyStage, error) {
+	return party.LobbyStage{ID: id, Name: "草原"}, nil
 }
 
 func (liveTestStageProvider) CanAccessStage(corecharacter.Character, string) error {
@@ -865,7 +865,7 @@ func TestValkeyRepository_PasswordHash_LiveValkey(t *testing.T) {
 		},
 	}
 
-	svc, err := party.NewService(repo, charRepo, liveTestStageProvider{})
+	svc, err := party.NewService(repo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -1040,7 +1040,7 @@ func TestValkeyRepository_JoinPartyPreservesMembershipOnPostWriteReadFailure_Liv
 		},
 	}
 
-	healthySvc, err := party.NewService(healthyRepo, charRepo, liveTestStageProvider{})
+	healthySvc, err := party.NewService(healthyRepo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatalf("NewService(healthy) failed: %v", err)
 	}
@@ -1056,7 +1056,7 @@ func TestValkeyRepository_JoinPartyPreservesMembershipOnPostWriteReadFailure_Liv
 		Repository: healthyRepo,
 		readErr:    errors.New("injected post-write roster read failure"),
 	}
-	faultSvc, err := party.NewService(faultRepo, charRepo, liveTestStageProvider{})
+	faultSvc, err := party.NewService(faultRepo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatalf("NewService(fault) failed: %v", err)
 	}

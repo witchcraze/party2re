@@ -324,6 +324,11 @@ func TestCombatAdmissionProduction_Stage26OncePerWake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	switch lobby.Party.Season {
+	case "spring", "summer", "autumn", "winter":
+	default:
+		t.Fatalf("stage-26 lobby did not retain a catalog season: %q", lobby.Party.Season)
+	}
 	if _, err := combat.party.JoinParty(ctx, lobby.Party.ID, member.ID, ""); err != nil {
 		t.Fatal(err)
 	}

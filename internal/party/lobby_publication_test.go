@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
@@ -87,7 +88,7 @@ func TestLiveLobbyRenewalKeepsAllLookups(t *testing.T) {
 	chars := &liveTestCharRepo{chars: map[string]corecharacter.Character{
 		"leader": {ID: "leader", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 	}}
-	service, err := party.NewService(repo, chars, liveTestStageProvider{})
+	service, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatal(err)
 	}

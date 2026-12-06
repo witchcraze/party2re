@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -18,7 +17,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	if err := ValidatePartyName(req.Name); err != nil {
 		return PartyDetail{}, err
 	}
-	var stage adventure.Stage
+	var stage LobbyStage
 	mode, maxMembers := "", req.MaxMembers
 	switch req.Kind {
 	case "":
@@ -26,7 +25,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		if mode, err = ValidatePartyMode(req.Mode); err != nil {
 			return PartyDetail{}, err
 		}
-		if stage, err = s.stages.FindByID(req.StageID); err != nil {
+		if stage, err = s.stages.FindLobbyStage(req.StageID); err != nil {
 			return PartyDetail{}, ErrStageNotFound
 		}
 	case KindChallenge:
@@ -35,7 +34,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		if err != nil {
 			return PartyDetail{}, err
 		}
-		stage = adventure.Stage{ID: req.StageID, Name: cs.Name}
+		stage = LobbyStage{ID: req.StageID, Name: cs.Name}
 		maxMembers, req.NeedJoin = cs.MaxMembers, cs.NeedJoin
 	case KindDungeon:
 		// The form chooses the map, cap and join condition (quest.cgi:532–541).
@@ -43,7 +42,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		if err != nil {
 			return PartyDetail{}, err
 		}
-		stage = adventure.Stage{ID: req.StageID, Name: name}
+		stage = LobbyStage{ID: req.StageID, Name: name}
 	default:
 		return PartyDetail{}, ErrStageNotFound
 	}
@@ -162,8 +161,8 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		partyID := id.New()
 
 		chosenSeason := ""
-		if len(stage.Seasons) > 0 {
-			chosenSeason = stage.SelectSeason(s.rng).Season
+		if stage.SelectSeason != nil {
+			chosenSeason = stage.SelectSeason(s.rng)
 		}
 
 		createdParty = Party{
