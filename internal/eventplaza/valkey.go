@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,13 +88,9 @@ func (t *ValkeyPresenceTracker) update(ctx context.Context, change func([]Presen
 			slices.SortStableFunc(values, func(a, b valkey.ZScore) int { return strings.Compare(a.Member, b.Member) })
 			rows := make([]Presence, 0, len(values))
 			for _, value := range values {
-				name := value.Member
-				if strings.HasPrefix(name, "v1:") {
-					parts := strings.SplitN(name, ":", 3)
-					if len(parts) != 3 {
-						return fmt.Errorf("invalid plaza presence member %q", name)
-					}
-					name = parts[2]
+				name, err := parsePresenceMember(value.Member)
+				if err != nil {
+					return err
 				}
 				rows = append(rows, Presence{Name: name, Marker: time.Unix(int64(value.Score), 0).UTC()})
 			}
@@ -141,4 +138,19 @@ func (t *ValkeyPresenceTracker) update(ctx context.Context, change func([]Presen
 		return PresenceSnapshot{}, err
 	}
 	return snapshot, nil
+}
+
+func parsePresenceMember(member string) (string, error) {
+	rest, ok := strings.CutPrefix(member, "v1:")
+	if !ok {
+		return "", fmt.Errorf("invalid plaza presence member %q", member)
+	}
+	ordinal, name, ok := strings.Cut(rest, ":")
+	if !ok || ordinal == "" || name == "" {
+		return "", fmt.Errorf("invalid plaza presence member %q", member)
+	}
+	if _, err := strconv.ParseUint(ordinal, 10, 64); err != nil {
+		return "", fmt.Errorf("invalid plaza presence member %q", member)
+	}
+	return name, nil
 }
