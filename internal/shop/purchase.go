@@ -18,6 +18,7 @@ type PurchaseResult struct {
 	Inventory          coreinventory.Inventory
 	Depot              *depot.Depot
 	ItemInstance       item.Instance
+	ItemName           string
 	TotalPrice         int
 	TransferredToDepot bool
 }
@@ -31,6 +32,7 @@ type BatchPurchaseResult struct {
 	Character  corecharacter.Character `json:"character"`
 	Depot      depot.Depot             `json:"depot"`
 	Purchased  []item.Instance         `json:"purchased"`
+	ItemNames  map[string]string       `json:"-"`
 	TotalPrice int                     `json:"total_price"`
 }
 
@@ -165,6 +167,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 				Character:          updatedChar,
 				Inventory:          res.Inventory,
 				ItemInstance:       *res.GrantedItem,
+				ItemName:           definition.Name,
 				TotalPrice:         totalPrice,
 				TransferredToDepot: false,
 			}
@@ -210,6 +213,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 			Inventory:          inv,
 			Depot:              &dep,
 			ItemInstance:       inst,
+			ItemName:           definition.Name,
 			TotalPrice:         totalPrice,
 			TransferredToDepot: true,
 		}
@@ -267,6 +271,7 @@ func (s *Service) BatchPurchase(ctx context.Context, characterID string, shopTyp
 
 		totalPrice := 0
 		var instances []item.Instance
+		names := make(map[string]string, len(items))
 		for _, it := range items {
 			if !slices.Contains(salesIDs, it.ItemDefinitionID) {
 				return ErrItemNotFound
@@ -298,6 +303,7 @@ func (s *Service) BatchPurchase(ctx context.Context, characterID string, shopTyp
 				return err
 			}
 			instances = append(instances, inst)
+			names[it.ItemDefinitionID] = def.Name
 		}
 
 		if char.Money < totalPrice {
@@ -334,6 +340,7 @@ func (s *Service) BatchPurchase(ctx context.Context, characterID string, shopTyp
 			Character:  res.Character,
 			Depot:      dep,
 			Purchased:  instances,
+			ItemNames:  names,
 			TotalPrice: totalPrice,
 		}
 		return nil

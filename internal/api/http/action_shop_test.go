@@ -68,7 +68,10 @@ type shopCommandService struct {
 
 func (s *shopCommandService) BatchPurchase(_ context.Context, _ string, kind shop.ShopType, items []shop.BatchPurchaseItemRequest) (shop.BatchPurchaseResult, error) {
 	s.batch = items
-	return shop.BatchPurchaseResult{TotalPrice: 40, Purchased: make([]coreitem.Instance, len(items))}, s.err
+	return shop.BatchPurchaseResult{
+		Character: corecharacter.Character{Name: "Hero"}, TotalPrice: 40,
+		Purchased: make([]coreitem.Instance, len(items)), ItemNames: map[string]string{"item-001": "薬草"},
+	}, s.err
 }
 
 func (s *shopCommandService) Synthesize(_ context.Context, _ string, target string) (shop.SynthesisResult, error) {

@@ -153,7 +153,7 @@ func TestBlacksmithIntegration(t *testing.T) {
 	}
 
 	// 5. Withdraw weapon from storage
-	if err := svc.WithdrawWeapon(ctx, char.ID, 1); err != nil {
+	if _, err := svc.WithdrawWeapon(ctx, char.ID, 1); err != nil {
 		t.Fatalf("WithdrawWeapon: %v", err)
 	}
 

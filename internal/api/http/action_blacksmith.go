@@ -27,8 +27,8 @@ type withdrawWeaponRequest struct {
 type BlacksmithService interface {
 	ApplySeal(ctx context.Context, characterID string, sealID int) (blacksmith.Seal, error)
 	NameEquipment(ctx context.Context, characterID string, target string, customName string) error
-	DepositWeapon(ctx context.Context, characterID string) (blacksmith.Deposit, error)
-	WithdrawWeapon(ctx context.Context, characterID string, slot int) error
+	DepositWeapon(ctx context.Context, characterID string) (blacksmith.StoredWeapon, error)
+	WithdrawWeapon(ctx context.Context, characterID string, slot int) (string, error)
 	Observe(ctx context.Context, characterID string) (blacksmith.Observation, error)
 }
 
@@ -63,34 +63,15 @@ func WithBlacksmith(service BlacksmithService) Option {
 			return blacksmithNameResult{p.Target, p.Name, message, commandEcho{target: label + "＠なまえ>" + p.Name, reply: message}}, nil
 		}, blacksmithActionRejection)(h)
 		withEchoCommand("blacksmith_deposit", func(ctx context.Context, actor string, _ struct{}) (blacksmithDepositResult, error) {
-			// Read the display name before mutation (blacksmith.cgi:177 get_weapon_name).
-			seen, err := service.Observe(ctx, actor)
-			if err != nil {
-				return blacksmithDepositResult{}, err
-			}
 			deposit, err := service.DepositWeapon(ctx, actor)
 			if err != nil {
 				return blacksmithDepositResult{}, err
 			}
-			name := ""
-			if seen.Weapon != nil {
-				name = seen.Weapon.Name // effective name
-			}
-			message := name + "をお預かっておくぜ"
-			return blacksmithDepositResult{deposit, message, commandEcho{target: "武器", reply: message}}, nil
+			message := deposit.Name + "をお預かっておくぜ"
+			return blacksmithDepositResult{deposit.Deposit, message, commandEcho{target: "武器", reply: message}}, nil
 		}, blacksmithActionRejection)(h)
 		withEchoCommand("blacksmith_withdraw", func(ctx context.Context, actor string, p withdrawWeaponRequest) (blacksmithWithdrawResult, error) {
-			seen, err := service.Observe(ctx, actor)
-			if err != nil {
-				return blacksmithWithdrawResult{}, err
-			}
-			name := ""
-			for _, stored := range seen.Deposits {
-				if stored.Slot == p.Slot {
-					name = stored.Name
-				}
-			}
-			err = service.WithdrawWeapon(ctx, actor, p.Slot)
+			name, err := service.WithdrawWeapon(ctx, actor, p.Slot)
 			if errors.Is(err, blacksmith.ErrWeaponSlotOccupied) && name != "" {
 				// Legacy answers a held weapon with a logged $npc_com that changes nothing (blacksmith.cgi:206-209).
 				const message = "おっと、武器を外してからにしてくれ！"

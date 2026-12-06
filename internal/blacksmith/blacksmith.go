@@ -1,6 +1,7 @@
 package blacksmith
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -242,18 +243,18 @@ func (s *Service) NameEquipment(ctx context.Context, characterID string, target 
 }
 
 // DepositWeapon deposits the equipped weapon into the dedicated 3-slot blacksmith storage (party2/lib/blacksmith.cgi:144-188).
-func (s *Service) DepositWeapon(ctx context.Context, characterID string) (Deposit, error) {
+func (s *Service) DepositWeapon(ctx context.Context, characterID string) (StoredWeapon, error) {
 	if strings.TrimSpace(characterID) == "" {
-		return Deposit{}, ErrInvalidCharacterID
+		return StoredWeapon{}, ErrInvalidCharacterID
 	}
 	if s.storage == nil {
-		return Deposit{}, errors.New("storage repository not configured")
+		return StoredWeapon{}, errors.New("storage repository not configured")
 	}
 	if s.equipment == nil {
-		return Deposit{}, errors.New("equipment repository not configured")
+		return StoredWeapon{}, errors.New("equipment repository not configured")
 	}
 
-	var dep Deposit
+	var result StoredWeapon
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
@@ -294,10 +295,7 @@ func (s *Service) DepositWeapon(ctx context.Context, characterID string) (Deposi
 			return err
 		}
 
-		effectiveName := char.WeaponCustomName
-		if effectiveName == "" {
-			effectiveName = def.Name
-		}
+		effectiveName := cmp.Or(char.WeaponCustomName, def.Name)
 
 		for _, item := range stored {
 			sName := item.CustomName
@@ -321,7 +319,7 @@ func (s *Service) DepositWeapon(ctx context.Context, characterID string) (Deposi
 			freeSlot++
 		}
 
-		dep = Deposit{
+		dep := Deposit{
 			ID:               id.New(),
 			CharacterID:      characterID,
 			Slot:             freeSlot,
@@ -348,30 +346,33 @@ func (s *Service) DepositWeapon(ctx context.Context, characterID string) (Deposi
 		if err := s.inventories.Save(txCtx, inv); err != nil {
 			return err
 		}
+		result = StoredWeapon{Deposit: dep, Name: effectiveName}
 		return s.characters.Update(txCtx, char)
 	})
 	if err != nil {
-		return Deposit{}, err
+		return StoredWeapon{}, err
 	}
-	return dep, nil
+	return result, nil
 }
 
 // WithdrawWeapon retrieves a stored weapon from the blacksmith storage into the character's main hand (party2/lib/blacksmith.cgi:192-238).
-func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot int) error {
+// It also returns the target name with ErrWeaponSlotOccupied if the slot contains a deposit.
+func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot int) (string, error) {
 	if strings.TrimSpace(characterID) == "" {
-		return ErrInvalidCharacterID
+		return "", ErrInvalidCharacterID
 	}
 	if slot < 1 || slot > MaxStorageSlots {
-		return ErrInvalidSlot
+		return "", ErrInvalidSlot
 	}
 	if s.storage == nil {
-		return errors.New("storage repository not configured")
+		return "", errors.New("storage repository not configured")
 	}
 	if s.equipment == nil {
-		return errors.New("equipment repository not configured")
+		return "", errors.New("equipment repository not configured")
 	}
 
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	var name string
+	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err
@@ -382,13 +383,13 @@ func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot i
 			return err
 		}
 
-		if _, ok := equip.Equipped(item.SlotMainHand); ok {
-			return ErrWeaponSlotOccupied
-		}
-
-		inv, err := s.inventories.FindByCharacterIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
+		_, occupied := equip.Equipped(item.SlotMainHand)
+		var inv coreinventory.Inventory
+		if !occupied {
+			inv, err = s.inventories.FindByCharacterIDForUpdate(txCtx, characterID)
+			if err != nil {
+				return err
+			}
 		}
 
 		stored, err := s.storage.ListByCharacterIDForUpdate(txCtx, characterID)
@@ -402,6 +403,15 @@ func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot i
 				targetDep = &stored[i]
 				break
 			}
+		}
+		if occupied {
+			if targetDep != nil {
+				name, err = s.effectiveName(targetDep.ItemDefinitionID, targetDep.CustomName)
+				if err != nil {
+					return err
+				}
+			}
+			return ErrWeaponSlotOccupied
 		}
 		if targetDep == nil {
 			return ErrDepositNotFound
@@ -437,8 +447,13 @@ func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot i
 		if err := s.equipment.Save(txCtx, equip); err != nil {
 			return err
 		}
+		name = cmp.Or(targetDep.CustomName, def.Name)
 		return s.characters.Update(txCtx, char)
 	})
+	if err != nil && !errors.Is(err, ErrWeaponSlotOccupied) {
+		return "", err
+	}
+	return name, err
 }
 
 // ListDeposits returns all stored weapons for the character in the blacksmith storage.

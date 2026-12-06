@@ -35,8 +35,7 @@ observation for that prompt, so there is no reset to the catalog name.
 
 Commands and observation follow the
 [shared Gateway contract](../architecture/client-agent-api.md#input-and-execution-boundary).
-Each success logs the legacy `＠verb>target` row and the smith's reply. The four
-additions to `@actions`/`%actions` (`blacksmith.cgi:24–31`) map as follows:
+The four additions to `@actions`/`%actions` (`blacksmith.cgi:24–31`) map as follows:
 
 | Legacy dispatch | Gateway action | Mapping decision |
 | --- | --- | --- |

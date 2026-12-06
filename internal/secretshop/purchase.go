@@ -15,6 +15,7 @@ import (
 // PurchaseResult contains outcome of a secret shop purchase.
 type PurchaseResult struct {
 	CharacterID         string `json:"character_id"`
+	ActorName           string `json:"-"`
 	Item                Item   `json:"item"`
 	TotalPrice          int    `json:"total_price"`
 	RemainingGold       int    `json:"remaining_gold"`
@@ -103,6 +104,7 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 
 			result = &PurchaseResult{
 				CharacterID:         char.ID,
+				ActorName:           char.Name,
 				Item:                shopItem,
 				TotalPrice:          totalPrice,
 				RemainingGold:       res.Character.Money,
@@ -148,6 +150,7 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 
 		result = &PurchaseResult{
 			CharacterID:         char.ID,
+			ActorName:           char.Name,
 			Item:                shopItem,
 			TotalPrice:          totalPrice,
 			RemainingGold:       res.Character.Money,
