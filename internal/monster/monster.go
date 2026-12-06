@@ -205,7 +205,7 @@ func (s *Service) TameMonster(ctx context.Context, characterID, monsterID, custo
 		return MonsterInstance{}, errors.New("monster_id cannot be empty")
 	}
 
-	customName = strings.TrimSpace(customName)
+	customName = strings.Trim(customName, " ")
 	if customName == "" {
 		customName = monsterID
 	}

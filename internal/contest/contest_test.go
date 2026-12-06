@@ -1479,6 +1479,11 @@ func TestValidateTitleAndComment(t *testing.T) {
 	}
 	for bad, wantErr := range map[string]error{
 		"bad\x00":             validation.ErrControlCharacter,
+		"\t良い写真":              validation.ErrControlCharacter,
+		"良い写真\t":              validation.ErrControlCharacter,
+		"\v良い写真":              validation.ErrControlCharacter,
+		"\f良い写真":              validation.ErrControlCharacter,
+		"\u0085良い写真":          validation.ErrControlCharacter,
 		"bad\u200B":           validation.ErrZeroWidth,
 		"bad\u202E":           validation.ErrBidiOverride,
 		"Z\u20D0\u20D1\u20D2": validation.ErrZalgo,
@@ -1509,12 +1514,14 @@ func TestValidateTitleAndComment(t *testing.T) {
 	round.Status = contest.StatusActive
 	_ = repo.SaveRound(ctx, round)
 
-	for _, bad := range []string{"bad\x00", "bad\u200B", "bad\u202E", "Z\u20D0\u20D1\u20D2"} {
-		if _, err := svc.Vote(ctx, "voter", entry.ID, bad); err == nil {
+	for _, bad := range []string{"bad\x00", "\t良い写真", "良い写真\t", "\v良い写真", "\f良い写真", "\u0085良い写真", "bad\u200B", "bad\u202E", "Z\u20D0\u20D1\u20D2"} {
+		if _, err := svc.Vote(ctx, "voter", entry.ID, bad); !errors.Is(err, validation.ErrControlCharacter) && bad != "bad\u200B" && bad != "bad\u202E" && bad != "Z\u20D0\u20D1\u20D2" {
+			t.Errorf("Vote(%q) = %v, want ErrControlCharacter", bad, err)
+		} else if err == nil {
 			t.Errorf("Vote(%q) succeeded, want error", bad)
 		}
 	}
-	vote, err := svc.Vote(ctx, "voter", entry.ID, "いい\r\nKa\u0301写真")
+	vote, err := svc.Vote(ctx, "voter", entry.ID, "  いい\r\nKa\u0301写真  ")
 	if err != nil {
 		t.Fatalf("Vote stripped failed: %v", err)
 	}

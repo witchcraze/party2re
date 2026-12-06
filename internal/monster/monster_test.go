@@ -343,10 +343,16 @@ func TestMonsterService_TameMonster_Whitespace(t *testing.T) {
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
 	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
 
-	if inst, err := svc.TameMonster(ctx, "c1", "king_slime", "King Slime"); err != nil || inst.CustomName != "King Slime" {
-		t.Fatalf("ordinary space in encounter name should be allowed: inst=%+v, err=%v", inst, err)
+	if inst, err := svc.TameMonster(ctx, "c1", "king_slime", " King Slime "); err != nil || inst.CustomName != "King Slime" {
+		t.Fatalf("ordinary space in encounter name should be allowed and trimmed: inst=%+v, err=%v", inst, err)
 	}
-	for _, bad := range []string{"King\u00A0Slime", "King\u2003Slime", "King　Slime", "King\tSlime"} {
+	if inst, err := svc.TameMonster(ctx, "c1", "king_slime", "   "); err != nil || inst.CustomName != "king_slime" {
+		t.Fatalf("ordinary-space-only encounter name should fall back to monsterID: inst=%+v, err=%v", inst, err)
+	}
+	for _, bad := range []string{
+		"King\u00A0Slime", "King\u2003Slime", "King　Slime", "King\tSlime",
+		"\u00A0King Slime", "King Slime\u2003", "\u00A0", "\tKing Slime", "　King Slime",
+	} {
 		if _, err := svc.TameMonster(ctx, "c1", "king_slime", bad); !errors.Is(err, monster.ErrInvalidName) {
 			t.Errorf("TameMonster(%q) = %v, want ErrInvalidName", bad, err)
 		}

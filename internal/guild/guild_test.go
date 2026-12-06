@@ -732,6 +732,30 @@ func TestService_Kick(t *testing.T) {
 			t.Error("expected member to be kicked")
 		}
 	})
+
+	for _, rawTitle := range []string{"追\n放", "追放\r\n", "追\u0301放"} {
+		t.Run("Leader can kick with stripped RemovalTitle "+rawTitle, func(t *testing.T) {
+			kicked := false
+			retitled := false
+			repo.removeMemberFn = func(_ context.Context, guildID, charID string) error {
+				if charID == "member1" {
+					kicked = true
+				}
+				return nil
+			}
+			repo.assignCustomRoleFn = func(_ context.Context, _, _, _ string) error {
+				retitled = true
+				return nil
+			}
+			outcome, err := svc.Assign(ctx, "g1", "leader1", "member1", rawTitle)
+			if err != nil || outcome != guild.AssignExpelled {
+				t.Fatalf("Assign(%q) = %q, %v; want %q, nil", rawTitle, outcome, err, guild.AssignExpelled)
+			}
+			if !kicked || retitled {
+				t.Fatalf("kicked=%v retitled=%v, want kicked=true retitled=false", kicked, retitled)
+			}
+		})
+	}
 }
 
 func TestService_AssignCustomRole(t *testing.T) {

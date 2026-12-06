@@ -193,12 +193,12 @@ func ValidateTitle(title string) error {
 
 // ValidateComment checks comment length and text-safety constraints.
 func ValidateComment(comment string) error {
-	trimmed := strings.TrimSpace(validation.StripLegacyText(comment))
-	if utf8.RuneCountInString(trimmed) > MaxCommentLength {
-		return ErrCommentTooLong
-	}
-	if err := validation.CheckText(trimmed); err != nil {
+	stripped := validation.StripLegacyText(comment)
+	if err := validation.CheckText(stripped); err != nil {
 		return err
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(stripped)) > MaxCommentLength {
+		return ErrCommentTooLong
 	}
 	return nil
 }

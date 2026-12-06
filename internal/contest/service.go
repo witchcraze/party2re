@@ -281,7 +281,7 @@ func (s *Service) Vote(
 ) (ContestVote, error) {
 	voterCharacterID = strings.TrimSpace(voterCharacterID)
 	entryID = strings.TrimSpace(entryID)
-	comment = strings.TrimSpace(validation.StripLegacyText(comment))
+	comment = validation.StripLegacyText(comment)
 
 	if voterCharacterID == "" {
 		return ContestVote{}, ErrCharacterNotFound
@@ -292,6 +292,7 @@ func (s *Service) Vote(
 	if err := ValidateComment(comment); err != nil {
 		return ContestVote{}, err
 	}
+	comment = strings.TrimSpace(comment)
 
 	var vote ContestVote
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
