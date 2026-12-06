@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
@@ -86,13 +87,21 @@ func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 	type roomParams struct {
 		RoomID string `json:"room_id"`
 	}
-	exec := func(ctx context.Context, actor string, p roomParams) (any, error) {
+	startExec := func(ctx context.Context, actor string, p roomParams) (any, error) {
 		if p.RoomID != "room" {
 			t.Fatal("lost explicit room")
 		}
-		return f.execute(ctx, actor, 0)
+		_, err := f.execute(ctx, actor, 0)
+		return RunReceiptResponse{RunID: "run", CommandID: "enroll", Version: 1, Inspections: []runhost.Inspection{}, Tames: []monsterTameResponse{}}, err
 	}
-	router := f.router("rescue_request", timers, WithPlayerContext(pc), withActionCommand("gvg_start", exec, gatewayRejection), withActionCommand("gvg_leave", exec, gatewayRejection))
+	leaveExec := func(ctx context.Context, actor string, p roomParams) (any, error) {
+		if p.RoomID != "room" {
+			t.Fatal("lost explicit room")
+		}
+		_, err := f.execute(ctx, actor, 0)
+		return leaveResponse{Message: escapeMessage}, err
+	}
+	router := f.router("rescue_request", timers, WithPlayerContext(pc), withActionCommand("gvg_start", startExec, gatewayRejection), withActionCommand("gvg_leave", leaveExec, gatewayRejection))
 	status, obs := navigationGET(t, router)
 	if status != 200 || len(obs.AvailableActions) != 3 || obs.AvailableActions[1].ParamsTemplate["room_id"] != "room" {
 		t.Fatalf("continuation schema: %d %+v", status, obs)

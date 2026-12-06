@@ -10102,6 +10102,405 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "adventure_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "challenge_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PartyLobby"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "challenge_party_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "challenge_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "gvg_leave"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RoomLeaveResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "gvg_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "party_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PartyLobby"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "party_join"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PartyLobby"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "party_kick"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/KickResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "party_leave"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RoomLeaveResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "party_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "pvp_invite"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "pvp_kick"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/KickResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "pvp_leave"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RoomLeaveResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "pvp_start"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "run_chest"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "run_exit"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "run_operation"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunReceipt"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "run_recover"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/RunRecoverResult"
+                }
+              }
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only."
@@ -19439,7 +19838,7 @@
             "description": "Battle status that prevented the room action, treasure inspection or exit even if the status cleared during the command. Omitted when the command was not blocked by a status."
           },
           "box": {
-            "$ref": "#/components/schemas/RunBoxView"
+            "$ref": "#/components/schemas/RunTreasureBox"
           },
           "recipient": {
             "$ref": "#/components/schemas/RunRecipient"
@@ -19447,17 +19846,7 @@
           "inspections": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": true,
-              "properties": {
-                "target_id": {
-                  "type": "string"
-                },
-                "target_name": {
-                  "type": "string"
-                }
-              },
-              "description": "An inspection this command revealed to the actor."
+              "$ref": "#/components/schemas/RunInspection"
             }
           },
           "monster_tames": {
@@ -19521,11 +19910,11 @@
       "PartyLobby": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The created waiting room and its roster, leader first.",
+        "description": "Waiting room and its roster, leader first; password hashes and private battle actor state are never exposed.",
         "properties": {
           "party": {
             "type": "object",
-            "additionalProperties": true,
+            "additionalProperties": false,
             "properties": {
               "id": {
                 "type": "string"
@@ -19542,6 +19931,12 @@
               "stage_id": {
                 "type": "string"
               },
+              "season": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string"
+              },
               "speed": {
                 "type": "integer"
               },
@@ -19556,15 +19951,38 @@
               },
               "status": {
                 "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
               }
-            }
+            },
+            "required": [
+              "id",
+              "leader_character_id",
+              "name",
+              "stage_id",
+              "speed",
+              "max_members",
+              "allow_spectators",
+              "status",
+              "created_at",
+              "updated_at"
+            ]
           },
           "members": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": true,
+              "additionalProperties": false,
               "properties": {
+                "party_id": {
+                  "type": "string"
+                },
                 "character_id": {
                   "type": "string"
                 },
@@ -19585,8 +20003,23 @@
                 },
                 "is_leader": {
                   "type": "boolean"
+                },
+                "joined_at": {
+                  "type": "string",
+                  "format": "date-time"
                 }
-              }
+              },
+              "required": [
+                "party_id",
+                "character_id",
+                "character_name",
+                "job_id",
+                "level",
+                "hp",
+                "max_hp",
+                "is_leader",
+                "joined_at"
+              ]
             }
           }
         },
@@ -19665,6 +20098,168 @@
               "candidates"
             ]
           }
+        ]
+      },
+      "RoomLeaveResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Gateway room ＠にげる result in CharacterActionSuccess.result. On PvP pre-start departure, message appends the refunded bet notice.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "delivery_notice": {
+            "type": "string",
+            "description": "Formatted standing Tavern delivery notice rendered on room departure; omitted when no standing delivery was settled."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "RunRecoverResult": {
+        "description": "Committed timeout cleanup receipt (RunReceipt), or null when a fresh run_recover only resumed a previously committed cleanup's pending timeout penalty projection.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RunReceipt"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "RunTreasureBox": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Opened treasure chest returned by run_chest; combat internals are never exposed.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opened_by": {
+            "type": "string"
+          },
+          "defeated": {
+            "type": "boolean"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "delivered_to": {
+            "type": "string",
+            "enum": [
+              "inventory",
+              "depot",
+              "lost"
+            ]
+          },
+          "fixed": {
+            "type": "boolean"
+          },
+          "allowance_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "RunInspection": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One inspection body's facts in execution order: the requester's operation, then a responding NPC's.",
+        "properties": {
+          "actor_id": {
+            "type": "string"
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunInspectionFact"
+            }
+          }
+        },
+        "required": [
+          "actor_id",
+          "entry_id",
+          "facts"
+        ]
+      },
+      "RunInspectionFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Presentation-neutral observation emitted by an inspection callback.",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "reward_kind": {
+            "type": "integer"
+          },
+          "empty": {
+            "type": "boolean"
+          },
+          "flavor": {
+            "type": "integer"
+          },
+          "band": {
+            "type": "integer"
+          },
+          "definition_id": {
+            "type": "string"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "hp": {
+            "type": "integer"
+          },
+          "max_hp": {
+            "type": "integer"
+          },
+          "mp": {
+            "type": "integer"
+          },
+          "max_mp": {
+            "type": "integer"
+          },
+          "base_stats": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "Attack": {
+                "type": "integer"
+              },
+              "Defense": {
+                "type": "integer"
+              },
+              "Agility": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "Attack",
+              "Defense",
+              "Agility"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "base_stats"
         ]
       }
     },
