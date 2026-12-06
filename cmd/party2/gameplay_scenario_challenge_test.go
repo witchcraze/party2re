@@ -39,11 +39,14 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 	find := func(token, id string) (scenarioContext, questPartyRow) {
 		t.Helper()
 		quest := a.enter(token, id, a.context(token, id), "quest")
-		i := slices.IndexFunc(quest.Scene.Data.Parties, func(p questPartyRow) bool { return p.Name == "trial" })
+		parties := sceneData[struct {
+			Parties []questPartyRow `json:"parties"`
+		}](t, quest).Parties
+		i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == "trial" })
 		if i < 0 {
-			t.Fatalf("room not listed: %+v", quest.Scene.Data.Parties)
+			t.Fatalf("room not listed: %+v", parties)
 		}
-		return quest, quest.Scene.Data.Parties[i]
+		return quest, parties[i]
 	}
 	quest, row := find(memberToken, member)
 	if row.Kind != "challenge" || row.StageName != "怒羊牧場" || row.MaxMembers != 2 || row.NeedJoin != "hp_400_u" {
@@ -79,7 +82,9 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 	if err := a.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE JSON_VALUE(state_json, '$.leader_id') = ?`, leader).Scan(&runs); err != nil {
 		t.Fatal(err)
 	}
-	list := a.command(thirdToken, third, "scene_back", map[string]any{}, http.StatusOK).Context.Scene.Data.Parties
+	list := sceneData[struct {
+		Parties []questPartyRow `json:"parties"`
+	}](t, a.command(thirdToken, third, "scene_back", map[string]any{}, http.StatusOK).Context).Parties
 	if i := slices.IndexFunc(list, func(p questPartyRow) bool { return p.Name == "trial" }); runs != 0 || i < 0 || len(list[i].MemberNames) != 2 {
 		t.Fatalf("rejected start changed state: runs=%d rooms=%+v", runs, list)
 	}
@@ -280,11 +285,14 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
 	a.offered(leaderToken, leader, a.context(leaderToken, leader), "challenge_create", map[string]any{"name": "trial", "stage_id": "1", "speed": 3}, http.StatusOK)
 	quest := a.enter(memberToken, member, a.context(memberToken, member), "quest")
-	i := slices.IndexFunc(quest.Scene.Data.Parties, func(p questPartyRow) bool { return p.Name == "trial" })
+	parties := sceneData[struct {
+		Parties []questPartyRow `json:"parties"`
+	}](t, quest).Parties
+	i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == "trial" })
 	if i < 0 {
-		t.Fatalf("room not listed: %+v", quest.Scene.Data.Parties)
+		t.Fatalf("room not listed: %+v", parties)
 	}
-	a.offered(memberToken, member, quest, "scene_select", quest.Scene.Data.Parties[i].SelectParams, http.StatusOK)
+	a.offered(memberToken, member, quest, "scene_select", parties[i].SelectParams, http.StatusOK)
 	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)

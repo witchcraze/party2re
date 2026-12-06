@@ -22,13 +22,11 @@ func TestHomeImageProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	observed := a.context(token, actor)
-	if !slices.ContainsFunc(observed.Scene.Data.Destinations, func(d struct {
-		ID          string          `json:"id"`
-		EnterParams json.RawMessage `json:"enter_params"`
-	}) bool {
+	destinations := observed.nav(t).Destinations
+	if !slices.ContainsFunc(destinations, func(d scenarioDestination) bool {
 		return d.ID == "home_image"
 	}) {
-		t.Fatalf("home_image not offered: %+v", observed.Scene.Data.Destinations)
+		t.Fatalf("home_image not offered: %+v", destinations)
 	}
 	a.command(token, actor, "scene_enter", map[string]any{"destination": "home_image"}, http.StatusOK)
 	out := a.command(token, actor, "home_image_update", map[string]any{"aura_effect": 5, "avatar_id": "Ab3de"}, http.StatusOK)

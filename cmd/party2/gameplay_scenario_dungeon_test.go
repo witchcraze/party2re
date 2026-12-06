@@ -60,11 +60,14 @@ func (a *scenarioApp) dungeonParty(leaderToken, leader, memberToken, member, sta
 	a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
 	a.offered(leaderToken, leader, a.context(leaderToken, leader), "dungeon_create", map[string]any{"name": name, "stage_id": stageID, "speed": 3, "max_members": 4}, http.StatusOK)
 	quest := a.enter(memberToken, member, a.context(memberToken, member), "quest")
-	i := slices.IndexFunc(quest.Scene.Data.Parties, func(p questPartyRow) bool { return p.Name == name })
-	if i < 0 || quest.Scene.Data.Parties[i].Kind != "dungeon" {
-		a.t.Fatalf("Dungeon lobby not listed: %+v", quest.Scene.Data.Parties)
+	parties := sceneData[struct {
+		Parties []questPartyRow `json:"parties"`
+	}](a.t, quest).Parties
+	i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == name })
+	if i < 0 || parties[i].Kind != "dungeon" {
+		a.t.Fatalf("Dungeon lobby not listed: %+v", parties)
 	}
-	a.offered(memberToken, member, quest, "scene_select", quest.Scene.Data.Parties[i].SelectParams, http.StatusOK)
+	a.offered(memberToken, member, quest, "scene_select", parties[i].SelectParams, http.StatusOK)
 	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)

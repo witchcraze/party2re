@@ -7,6 +7,24 @@ import (
 	"testing"
 )
 
+type casinoSceneData struct {
+	Menu struct {
+		Coins int64 `json:"coins"`
+	} `json:"menu"`
+	Rooms []struct {
+		ID           string          `json:"id"`
+		SelectParams json.RawMessage `json:"select_params"`
+	} `json:"rooms"`
+	JoinParams json.RawMessage `json:"join_params"`
+	Casino     *struct {
+		Coins    int64 `json:"coins"`
+		Controls struct {
+			Role    string   `json:"role"`
+			Actions []string `json:"actions"`
+		} `json:"controls"`
+	} `json:"casino"`
+}
+
 // TestGameplayScenario_CasinoDoppelRoom plays a Doppel round between two
 // accounts: both buy coins, one opens a room, the other selects and joins it,
 // the leader starts, both choose marks and the round settles.
@@ -21,8 +39,8 @@ func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 		t.Helper()
 		casino := a.enter(token, characterID, a.context(token, characterID), "casino")
 		bought := a.offered(token, characterID, casino, "casino_exchange", map[string]any{"coins": 10}, http.StatusOK)
-		if bought.Context.Character.Gold != 0 || bought.Context.Scene.Data.Menu.Coins != 10 {
-			t.Fatalf("exchange: gold %d coins %d", bought.Context.Character.Gold, bought.Context.Scene.Data.Menu.Coins)
+		if bought.Context.Character.Gold != 0 || sceneData[casinoSceneData](t, bought.Context).Menu.Coins != 10 {
+			t.Fatalf("exchange: gold %d coins %d", bought.Context.Character.Gold, sceneData[casinoSceneData](t, bought.Context).Menu.Coins)
 		}
 		return bought.Context
 	}
@@ -43,22 +61,23 @@ func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 
 	a.elapseActionWait(child)
 	childLobby := a.context(childToken, child)
-	if len(childLobby.Scene.Data.Rooms) != 1 || childLobby.Scene.Data.Rooms[0].ID != room.RoomID {
-		t.Fatalf("lobby rooms: %+v", childLobby.Scene.Data.Rooms)
+	childLobbyData := sceneData[casinoSceneData](t, childLobby)
+	if len(childLobbyData.Rooms) != 1 || childLobbyData.Rooms[0].ID != room.RoomID {
+		t.Fatalf("lobby rooms: %+v", childLobbyData.Rooms)
 	}
-	selected := a.command(childToken, child, "scene_select", childLobby.Scene.Data.Rooms[0].SelectParams, http.StatusOK).Context
-	if string(selected.Scene.Data.JoinParams) != `{"room_id":"`+room.RoomID+`"}` {
-		t.Fatalf("selected room: %s", selected.Scene.Data.JoinParams)
+	selected := a.command(childToken, child, "scene_select", childLobbyData.Rooms[0].SelectParams, http.StatusOK).Context
+	if joinParams := sceneData[casinoSceneData](t, selected).JoinParams; string(joinParams) != `{"room_id":"`+room.RoomID+`"}` {
+		t.Fatalf("selected room: %s", joinParams)
 	}
 	a.offered(childToken, child, selected, "casino_room_join", nil, http.StatusOK)
 
 	// The leader's create wait still runs: starting now is rejected and changes nothing.
 	waiting := a.context(leaderToken, leader)
-	if waiting.Scene.Data.Casino == nil || waiting.Scene.Data.Casino.Controls.Role != "leader" {
+	if w := sceneData[casinoSceneData](t, waiting).Casino; w == nil || w.Controls.Role != "leader" {
 		t.Fatalf("leader room: %+v", waiting.Scene)
 	}
 	rejected := a.command(leaderToken, leader, "casino_room_start", map[string]any{"room_id": room.RoomID}, http.StatusConflict)
-	if rejected.Error.Code != "ACTION_WAIT" || rejected.Context.Scene.Data.Casino == nil || len(rejected.Context.Scene.Data.Casino.Controls.Actions) != 0 {
+	if rc := sceneData[casinoSceneData](t, rejected.Context).Casino; rejected.Error.Code != "ACTION_WAIT" || rc == nil || len(rc.Controls.Actions) != 0 {
 		t.Fatalf("start during wait: %+v", rejected)
 	}
 	a.elapseActionWait(leader)
@@ -69,7 +88,7 @@ func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 	}
 	a.elapseActionWait(leader)
 	turn := a.context(leaderToken, leader)
-	marks := turn.Scene.Data.Casino.Controls.Actions
+	marks := sceneData[casinoSceneData](t, turn).Casino.Controls.Actions
 	if len(marks) != 3 {
 		t.Fatalf("two players choose from three marks: %v", marks)
 	}
@@ -81,10 +100,10 @@ func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 	// No child matched the leader's mark, so the leader takes both wagers; the
 	// child, left with no coins, is ejected (casino_doppel.cgi).
 	settled := a.context(leaderToken, leader)
-	if settled.Scene.Data.Casino == nil || settled.Scene.Data.Casino.Coins != 20 {
+	if sc := sceneData[casinoSceneData](t, settled).Casino; sc == nil || sc.Coins != 20 {
 		t.Fatalf("leader after settlement: %+v", settled.Scene)
 	}
-	if out := a.context(childToken, child); out.Scene.Data.Casino != nil || out.Scene.Data.Menu.Coins != 0 {
+	if out := a.context(childToken, child); sceneData[casinoSceneData](t, out).Casino != nil || sceneData[casinoSceneData](t, out).Menu.Coins != 0 {
 		t.Fatalf("child after settlement: %+v", out.Scene)
 	}
 	var total int64
@@ -96,8 +115,8 @@ func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 	a.elapseActionWait(leader)
 	settled = a.context(leaderToken, leader)
 	left := a.offered(leaderToken, leader, settled, "casino_room_leave", nil, http.StatusOK).Context
-	if left.Character.Tired != settled.Character.Tired+1 || left.Scene.Data.Casino != nil || len(left.Scene.Data.Rooms) != 0 {
-		t.Fatalf("leave: tired %d->%d %+v", settled.Character.Tired, left.Character.Tired, left.Scene.Data)
+	if leftData := sceneData[casinoSceneData](t, left); left.Character.Tired != settled.Character.Tired+1 || leftData.Casino != nil || len(leftData.Rooms) != 0 {
+		t.Fatalf("leave: tired %d->%d %+v", settled.Character.Tired, left.Character.Tired, leftData)
 	}
 }
 
@@ -137,7 +156,7 @@ func TestGameplayScenario_CasinoKickWait(t *testing.T) {
 	}
 
 	childCtx := a.context(childToken, child)
-	if childCtx.Scene.Data.Casino != nil || childCtx.Character.ActionWaitMS <= 50000 {
+	if sceneData[casinoSceneData](t, childCtx).Casino != nil || childCtx.Character.ActionWaitMS <= 50000 {
 		t.Fatalf("kicked child context: wait=%d scene=%+v", childCtx.Character.ActionWaitMS, childCtx.Scene)
 	}
 	rejected := a.command(childToken, child, "scene_enter", map[string]any{"destination": "town"}, http.StatusConflict)

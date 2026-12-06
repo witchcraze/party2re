@@ -21,14 +21,12 @@ import (
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
+	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/fleamarket"
-	"github.com/witchcraze/party2re/internal/helperquest"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -37,7 +35,6 @@ import (
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
-	"github.com/witchcraze/party2re/internal/town"
 )
 
 // Gameplay scenarios drive the production composition (wireApp) through its
@@ -360,107 +357,52 @@ type questPartyRow struct {
 	SelectParams map[string]any `json:"select_params"`
 }
 
+type scenarioDestination struct {
+	ID          string          `json:"id"`
+	EnterParams json.RawMessage `json:"enter_params"`
+}
+
+type scenarioNav struct {
+	Parent       string                `json:"parent"`
+	Destinations []scenarioDestination `json:"destinations"`
+	Page         struct {
+		Next json.RawMessage `json:"next"`
+	} `json:"page"`
+}
+
+func (n scenarioNav) hasNext() bool {
+	return len(n.Page.Next) != 0 && string(n.Page.Next) != "null"
+}
+
 type scenarioContext struct {
-	Character struct {
-		Gold         int   `json:"gold"`
-		Tired        int   `json:"tired"`
-		ActionWaitMS int64 `json:"action_wait_ms"`
-		HP           int   `json:"hp"`
-		MaxHP        int   `json:"max_hp"`
-		MP           int   `json:"mp"`
-		MaxMP        int   `json:"max_mp"`
-		IsDead       bool  `json:"is_dead"`
-		IsSleeping   bool  `json:"is_sleeping"`
-	} `json:"character"`
-	Scene struct {
-		LocationID string `json:"location_id"`
-		Title      string `json:"title"`
-		Data       struct {
-			Destinations []struct {
-				ID          string          `json:"id"`
-				EnterParams json.RawMessage `json:"enter_params"`
-			} `json:"destinations"`
-			Page struct {
-				Next json.RawMessage `json:"next"`
-			} `json:"page"`
-			// Town district, Home, mailbox and Home record scenes.
-			Town         town.Town                `json:"town"`
-			Houses       []home.TownHouse         `json:"houses"`
-			View         home.HomeView            `json:"view"`
-			ColorSamples []struct{ Color string } `json:"color_samples"`
-			Letters      []home.Letter            `json:"letters"`
-			OwnerID      string                   `json:"owner_id"`
-			Mastery      struct {
-				CharacterID string `json:"character_id"`
-			} `json:"mastery"`
-			CustomSkill *customskill.CustomSkill `json:"custom_skill"`
-			Parties     []questPartyRow          `json:"parties"`
-			Runs        []struct {
-				Name        string   `json:"name"`
-				StageName   string   `json:"stage_name"`
-				MemberNames []string `json:"member_names"`
-				MaxMembers  int      `json:"max_members"`
-			} `json:"runs"`
-			Deposit   int64 `json:"deposit"`
-			SaleOffer *struct {
-				ItemInstanceID   string `json:"item_instance_id"`
-				ItemDefinitionID string `json:"item_definition_id"`
-			} `json:"sale_offer"`
-			PendingRemittances []struct {
-				Amount int `json:"amount"`
-			} `json:"pending_remittances"`
-			Listings      []fleamarket.Listing `json:"listings"`
-			OwnedListings []fleamarket.Listing `json:"owned_listings"`
-			Quests        []helperquest.Quest  `json:"quests"`
-			// Medal castle balance and prize tiers.
-			SmallMedals int `json:"small_medals"`
-			Rewards     []struct {
-				Cost   int    `json:"cost"`
-				ItemID string `json:"item_id"`
-			} `json:"rewards"`
-			// Shop wares and Depot contents share the key.
-			Items []struct {
-				ID             string         `json:"id"`
-				RetailPrice    int            `json:"retail_price"`
-				PurchaseParams map[string]any `json:"purchase_params"`
-				DefinitionID   string         `json:"definition_id"`
-				Quantity       int            `json:"quantity"`
-			} `json:"items"`
-			ItemCount int                           `json:"item_count"`
-			RoundID   int                           `json:"round_id"`
-			SoldCount int                           `json:"sold_count"`
-			DrawDate  time.Time                     `json:"draw_date"`
-			Purchased bool                          `json:"purchased"`
-			Prizes    []lottery.TakarakujiPrizeItem `json:"prizes"`
-			// Casino lobby, selected room and room activity.
-			Menu struct {
-				Coins int64 `json:"coins"`
-			} `json:"menu"`
-			Rooms []struct {
-				ID           string          `json:"id"`
-				SelectParams json.RawMessage `json:"select_params"`
-			} `json:"rooms"`
-			JoinParams json.RawMessage `json:"join_params"`
-			Casino     *struct {
-				Coins    int64 `json:"coins"`
-				Controls struct {
-					Role    string   `json:"role"`
-					Actions []string `json:"actions"`
-				} `json:"controls"`
-			} `json:"casino"`
-		} `json:"data"`
+	Character apihttp.CharacterSnapshot `json:"character"`
+	Scene     struct {
+		Kind       string                `json:"kind"`
+		LocationID string                `json:"location_id"`
+		Title      string                `json:"title"`
+		Data       json.RawMessage       `json:"data"`
+		Support    apihttp.SceneSupport  `json:"support"`
+		Members    []apihttp.PlaceMember `json:"members"`
 	} `json:"scene"`
-	AvailableActions []struct {
-		Action         string         `json:"action"`
-		ParamsTemplate map[string]any `json:"params_template"`
-	} `json:"available_actions"`
-	OngoingActions []struct {
-		ID               string    `json:"id"`
-		ActionType       string    `json:"action_type"`
-		ExecuteAt        time.Time `json:"execute_at"`
-		RemainingSeconds int64     `json:"remaining_seconds"`
-		IsReady          bool      `json:"is_ready"`
-	} `json:"ongoing_actions"`
+	AvailableActions []apihttp.ContextAction         `json:"available_actions"`
+	OngoingActions   []apihttp.OngoingActionSnapshot `json:"ongoing_actions"`
+}
+
+func sceneData[T any](t testing.TB, c scenarioContext) T {
+	t.Helper()
+	var data T
+	if len(c.Scene.Data) == 0 || string(c.Scene.Data) == "null" {
+		return data
+	}
+	if err := json.Unmarshal(c.Scene.Data, &data); err != nil {
+		t.Fatalf("decode %s scene data: %v: %s", c.Scene.LocationID, err, c.Scene.Data)
+	}
+	return data
+}
+
+func (c scenarioContext) nav(t testing.TB) scenarioNav {
+	t.Helper()
+	return sceneData[scenarioNav](t, c)
 }
 
 func (c scenarioContext) offers(action string) bool {
@@ -574,12 +516,15 @@ func (a *scenarioApp) homeNotices(token, characterID string, town scenarioContex
 	a.t.Helper()
 	a.elapseActionWait(characterID)
 	observed := a.enter(token, characterID, town, "home")
-	if observed.Scene.Data.View.Private == nil {
+	view := sceneData[struct {
+		View home.HomeView `json:"view"`
+	}](a.t, observed).View
+	if view.Private == nil {
 		a.t.Fatalf("own home lacks private facts: %+v", observed.Scene)
 	}
 	back := a.command(token, characterID, "scene_back", map[string]any{}, http.StatusOK).Context
 	a.enter(token, characterID, back, returnTo)
-	return observed.Scene.Data.View.Private.Notices
+	return view.Private.Notices
 }
 
 // enter follows a destination the current observation offers, paging hubs when needed.
@@ -589,22 +534,21 @@ func (a *scenarioApp) enter(token, characterID string, observed scenarioContext,
 		if !observed.offers("scene_enter") {
 			a.t.Fatalf("scene_enter is not offered: %+v", observed.AvailableActions)
 		}
-		for _, d := range observed.Scene.Data.Destinations {
+		nav := observed.nav(a.t)
+		for _, d := range nav.Destinations {
 			if d.ID == destination {
 				return a.command(token, characterID, "scene_enter", d.EnterParams, http.StatusOK).Context
 			}
 		}
-		if len(observed.Scene.Data.Page.Next) == 0 || string(observed.Scene.Data.Page.Next) == "null" {
-			break
+		if !nav.hasNext() {
+			a.t.Fatalf("destination %s is not offered: %+v", destination, nav.Destinations)
 		}
 		if !observed.offers("scene_page") {
 			a.t.Fatalf("scene_page is not offered: %+v", observed.AvailableActions)
 		}
 		a.elapseActionWait(characterID)
-		observed = a.command(token, characterID, "scene_page", observed.Scene.Data.Page.Next, http.StatusOK).Context
+		observed = a.command(token, characterID, "scene_page", nav.Page.Next, http.StatusOK).Context
 	}
-	a.t.Fatalf("destination %s is not offered: %+v", destination, observed.Scene.Data.Destinations)
-	return scenarioContext{}
 }
 
 func TestGameplayScenario_RegistrationIgnoresUnrelatedPopulation(t *testing.T) {
@@ -641,18 +585,21 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 		t.Fatalf("unexpected first observation: %+v", town)
 	}
 
+	type bankData struct {
+		Deposit int64 `json:"deposit"`
+	}
 	bank := a.enter(token, hero, town, "bank")
 	if !bank.offers("bank_deposit") {
 		t.Fatalf("bank does not offer deposit: %+v", bank.AvailableActions)
 	}
 	deposited := a.command(token, hero, "bank_deposit", map[string]any{"amount": 10}, http.StatusOK).Context
-	if deposited.Character.Gold != startingGold-10 || deposited.Scene.Data.Deposit != 10 {
+	if deposited.Character.Gold != startingGold-10 || sceneData[bankData](t, deposited).Deposit != 10 {
 		t.Fatalf("deposit did not conserve assets: %+v", deposited)
 	}
 
 	// The production action wait rejects the next command without changing assets.
 	waiting := a.command(token, hero, "bank_deposit", map[string]any{"amount": 10}, http.StatusConflict)
-	if waiting.Error.Code != "ACTION_WAIT" || waiting.Context.Character.Gold != startingGold-10 || waiting.Context.Scene.Data.Deposit != 10 {
+	if waiting.Error.Code != "ACTION_WAIT" || waiting.Context.Character.Gold != startingGold-10 || sceneData[bankData](t, waiting.Context).Deposit != 10 {
 		t.Fatalf("action wait did not reject cleanly: %+v", waiting)
 	}
 
@@ -664,17 +611,28 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 	a.elapseActionWait(hero)
 	// Facilities sit under town, so the town observation still lists them after a restart.
 	a.restart()
-	if recovered := a.context(token, hero); recovered.Scene.LocationID != "bank" || recovered.Character.Gold != startingGold-10 || recovered.Scene.Data.Deposit != 10 {
+	if recovered := a.context(token, hero); recovered.Scene.LocationID != "bank" || recovered.Character.Gold != startingGold-10 || sceneData[bankData](t, recovered).Deposit != 10 {
 		t.Fatalf("restart lost session, scene or assets: %+v", recovered)
 	}
 	// The town hub pages its destinations only while it is the current scene.
 	town = a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK).Context
+	type shopData struct {
+		Items []struct {
+			ID          string `json:"id"`
+			RetailPrice int    `json:"retail_price"`
+		} `json:"items"`
+		SaleOffer *struct {
+			ItemInstanceID   string `json:"item_instance_id"`
+			ItemDefinitionID string `json:"item_definition_id"`
+		} `json:"sale_offer"`
+	}
 	shop := a.enter(token, hero, town, "shop_weapon")
-	if !shop.offers("shop_purchase") || len(shop.Scene.Data.Items) == 0 || shop.Scene.Data.SaleOffer != nil {
+	shopState := sceneData[shopData](t, shop)
+	if !shop.offers("shop_purchase") || len(shopState.Items) == 0 || shopState.SaleOffer != nil {
 		t.Fatalf("unexpected weapon shop: %+v", shop)
 	}
-	item := shop.Scene.Data.Items[0]
-	params := shopPurchaseParams(shop)
+	item := shopState.Items[0]
+	params := shopPurchaseParams(t, shop)
 
 	gold := startingGold - 10
 	// Legacy purchase: the first item goes to the empty hand, later ones to the Depot.
@@ -689,7 +647,7 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 			t.Fatal(err)
 		}
 		gold -= item.RetailPrice
-		offer := bought.Context.Scene.Data.SaleOffer
+		offer := sceneData[shopData](t, bought.Context).SaleOffer
 		if result.TotalCost != item.RetailPrice || result.TransferredToDepot != wantDepot || bought.Context.Character.Gold != gold ||
 			offer == nil || offer.ItemDefinitionID != item.ID {
 			t.Fatalf("purchase (depot=%t) lost price, destination or equipped item: %s %+v", wantDepot, bought.Result, bought.Context)
@@ -698,8 +656,15 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 
 	// The Depot itself holds exactly the second purchase; the first stayed in the hand.
 	a.elapseActionWait(hero)
+	type depotData struct {
+		ItemCount int `json:"item_count"`
+		Items     []struct {
+			DefinitionID string `json:"definition_id"`
+			Quantity     int    `json:"quantity"`
+		} `json:"items"`
+	}
 	stored := func(c scenarioContext) bool {
-		d := c.Scene.Data
+		d := sceneData[depotData](t, c)
 		return c.Character.Gold == gold && d.ItemCount == 1 && len(d.Items) == 1 && d.Items[0].DefinitionID == item.ID && d.Items[0].Quantity == 1
 	}
 	if depot := a.enter(token, hero, town, "depot"); !stored(depot) {
@@ -713,17 +678,22 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 	}
 }
 
-func shopPurchaseParams(shop scenarioContext) map[string]any {
-	item := shop.Scene.Data.Items[0]
-	params := map[string]any{}
-	for _, action := range shop.AvailableActions {
-		if action.Action == "shop_purchase" {
-			for k, v := range action.ParamsTemplate {
-				params[k] = v
-			}
-		}
+func shopPurchaseParams(t testing.TB, shop scenarioContext) map[string]any {
+	t.Helper()
+	type shopItems struct {
+		Items []struct {
+			PurchaseParams map[string]any `json:"purchase_params"`
+		} `json:"items"`
 	}
-	for k, v := range item.PurchaseParams {
+	items := sceneData[shopItems](t, shop).Items
+	if len(items) == 0 {
+		t.Fatalf("shop has no items: %s", shop.Scene.Data)
+	}
+	params, ok := shop.template("shop_purchase")
+	if !ok {
+		params = map[string]any{}
+	}
+	for k, v := range items[0].PurchaseParams {
 		params[k] = v
 	}
 	return params
@@ -764,27 +734,36 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 	a.restart()
 
 	// Account A holds a bank deposit and a Depot item before logout and self-deletion.
+	type bankData struct {
+		Deposit int64 `json:"deposit"`
+	}
+	type shopData struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	type depotData struct {
+		ItemCount int `json:"item_count"`
+	}
 	playerA, nameA, tokenA, charA := a.registerAccountViaHTTP(false)
 	townA := a.context(tokenA, charA)
 	a.enter(tokenA, charA, townA, "bank")
 	deposited := a.command(tokenA, charA, "bank_deposit", map[string]any{"amount": 10}, http.StatusOK).Context
-	if deposited.Scene.Data.Deposit != 10 {
-		t.Fatalf("expected bank deposit 10, got %+v", deposited.Scene.Data)
+	if sceneData[bankData](t, deposited).Deposit != 10 {
+		t.Fatalf("expected bank deposit 10, got %s", deposited.Scene.Data)
 	}
 	a.elapseActionWait(charA)
 	townA = a.command(tokenA, charA, "scene_back", map[string]any{}, http.StatusOK).Context
 	shopA := a.enter(tokenA, charA, townA, "shop_weapon")
-	if !shopA.offers("shop_purchase") || len(shopA.Scene.Data.Items) == 0 {
+	if !shopA.offers("shop_purchase") || len(sceneData[shopData](t, shopA).Items) == 0 {
 		t.Fatalf("unexpected weapon shop: %+v", shopA)
 	}
-	buyParams := shopPurchaseParams(shopA)
+	buyParams := shopPurchaseParams(t, shopA)
 	for range 2 {
 		a.elapseActionWait(charA)
 		a.command(tokenA, charA, "shop_purchase", buyParams, http.StatusOK)
 	}
 	a.elapseActionWait(charA)
-	if depot := a.enter(tokenA, charA, townA, "depot"); depot.Scene.Data.ItemCount != 1 {
-		t.Fatalf("expected 1 depot item before deletion, got %+v", depot.Scene.Data)
+	if depot := a.enter(tokenA, charA, townA, "depot"); sceneData[depotData](t, depot).ItemCount != 1 {
+		t.Fatalf("expected 1 depot item before deletion, got %s", depot.Scene.Data)
 	}
 
 	// Logout invalidates the session for both observation and commands; a new login succeeds.
@@ -800,7 +779,7 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 		t.Fatalf("expected fresh session token on relogin, got %+v", reloginResp)
 	}
 	tokenA = reloginResp.ID
-	if recovered := a.context(tokenA, charA); recovered.Scene.LocationID != "depot" || recovered.Scene.Data.ItemCount != 1 {
+	if recovered := a.context(tokenA, charA); recovered.Scene.LocationID != "depot" || sceneData[depotData](t, recovered).ItemCount != 1 {
 		t.Fatalf("relogin did not preserve depot state: %+v", recovered)
 	}
 
@@ -920,20 +899,35 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	type takarakujiData struct {
+		RoundID   int                           `json:"round_id"`
+		SoldCount int                           `json:"sold_count"`
+		DrawDate  time.Time                     `json:"draw_date"`
+		Purchased bool                          `json:"purchased"`
+		Prizes    []lottery.TakarakujiPrizeItem `json:"prizes"`
+	}
+	type depotData struct {
+		ItemCount int `json:"item_count"`
+		Items     []struct {
+			DefinitionID string `json:"definition_id"`
+			Quantity     int    `json:"quantity"`
+		} `json:"items"`
+	}
 	town := a.context(token, hero)
 	takScene := a.enter(token, hero, town, "takarakuji")
 	if !takScene.offers("takarakuji_buy") {
 		t.Fatalf("takarakuji scene did not offer takarakuji_buy: %+v", takScene.AvailableActions)
 	}
-	roundID := takScene.Scene.Data.RoundID
-	if roundID <= 0 || takScene.Scene.Data.Purchased || len(takScene.Scene.Data.Prizes) != 3 {
-		t.Fatalf("unexpected initial takarakuji scene: %+v", takScene.Scene.Data)
+	tak := sceneData[takarakujiData](t, takScene)
+	roundID := tak.RoundID
+	if roundID <= 0 || tak.Purchased || len(tak.Prizes) != 3 {
+		t.Fatalf("unexpected initial takarakuji scene: %+v", tak)
 	}
 	wantPrizeID := lottery.IttoPrizeCandidates[0]
-	if takScene.Scene.Data.Prizes[0].ItemID != wantPrizeID {
-		t.Fatalf("1st prize item = %s, want %s under deterministic roll", takScene.Scene.Data.Prizes[0].ItemID, wantPrizeID)
+	if tak.Prizes[0].ItemID != wantPrizeID {
+		t.Fatalf("1st prize item = %s, want %s under deterministic roll", tak.Prizes[0].ItemID, wantPrizeID)
 	}
-	wantPrizeName := takScene.Scene.Data.Prizes[0].ItemName
+	wantPrizeName := tak.Prizes[0].ItemName
 	wantNoticeMsg := fmt.Sprintf("預かり所に%sから%sが届いています", lottery.TakarakujiNPCName, wantPrizeName)
 
 	a.elapseActionWait(hero)
@@ -981,9 +975,9 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 	}
 
 	// Before the worker runs, GET shows the purchase and settles nothing even past the deadline.
-	beforeWorker := a.context(token, hero)
-	if beforeWorker.Scene.Data.RoundID != roundID || !beforeWorker.Scene.Data.Purchased || beforeWorker.Scene.Data.SoldCount != 1 {
-		t.Fatalf("GET before worker unexpectedly settled or lost purchase: %+v", beforeWorker.Scene.Data)
+	beforeWorker := sceneData[takarakujiData](t, a.context(token, hero))
+	if beforeWorker.RoundID != roundID || !beforeWorker.Purchased || beforeWorker.SoldCount != 1 {
+		t.Fatalf("GET before worker unexpectedly settled or lost purchase: %+v", beforeWorker)
 	}
 	noticesBefore := a.homeNotices(token, hero, town, "takarakuji")
 	if len(noticesBefore) != 0 {
@@ -1013,14 +1007,14 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 	afterRun := time.Now().UTC()
 
 	// Observe the settled draw and next round through Gateway GET.
-	afterWorker := a.context(token, hero)
-	nextRoundID := afterWorker.Scene.Data.RoundID
-	if nextRoundID != roundID+1 || afterWorker.Scene.Data.Purchased || afterWorker.Scene.Data.SoldCount != 0 {
-		t.Fatalf("expected settled round and clean next round in GET context, got %+v", afterWorker.Scene.Data)
+	afterWorker := sceneData[takarakujiData](t, a.context(token, hero))
+	nextRoundID := afterWorker.RoundID
+	if nextRoundID != roundID+1 || afterWorker.Purchased || afterWorker.SoldCount != 0 {
+		t.Fatalf("expected settled round and clean next round in GET context, got %+v", afterWorker)
 	}
 	wantNextA := lottery.NextDrawDateJST(beforeRun)
 	wantNextB := lottery.NextDrawDateJST(afterRun)
-	gotNext := afterWorker.Scene.Data.DrawDate
+	gotNext := afterWorker.DrawDate
 	if !gotNext.Equal(wantNextA) && !gotNext.Equal(wantNextB) {
 		t.Fatalf("next round DrawDate = %v, want %v (or %v)", gotNext, wantNextA, wantNextB)
 	}
@@ -1033,10 +1027,10 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 
 	// Verify the prize landed in Depot and produced one @クラゲ Home delivery notice.
 	a.elapseActionWait(hero)
-	depotCtx := a.enter(token, hero, town, "depot")
-	if depotCtx.Scene.Data.ItemCount != 1 || len(depotCtx.Scene.Data.Items) != 1 ||
-		depotCtx.Scene.Data.Items[0].DefinitionID != wantPrizeID || depotCtx.Scene.Data.Items[0].Quantity != 1 {
-		t.Fatalf("expected 1 prize %s in depot, got %+v", wantPrizeID, depotCtx.Scene.Data)
+	depotCtx := sceneData[depotData](t, a.enter(token, hero, town, "depot"))
+	if depotCtx.ItemCount != 1 || len(depotCtx.Items) != 1 ||
+		depotCtx.Items[0].DefinitionID != wantPrizeID || depotCtx.Items[0].Quantity != 1 {
+		t.Fatalf("expected 1 prize %s in depot, got %+v", wantPrizeID, depotCtx)
 	}
 	noticesAfter := a.homeNotices(token, hero, town, "depot")
 	if len(noticesAfter) != 1 || noticesAfter[0].NoticeType != depot.NoticeItemTransfer || noticesAfter[0].Message != wantNoticeMsg {
@@ -1046,10 +1040,10 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 	// Re-processing the same action through the worker must credit prize and notice only once.
 	a.worker.ProcessAction(ctx, dueDraw)
 
-	depotAgain := a.context(token, hero)
-	if depotAgain.Scene.Data.ItemCount != 1 || len(depotAgain.Scene.Data.Items) != 1 ||
-		depotAgain.Scene.Data.Items[0].DefinitionID != wantPrizeID || depotAgain.Scene.Data.Items[0].Quantity != 1 {
-		t.Fatalf("re-processing worker action duplicated depot prize: %+v", depotAgain.Scene.Data)
+	depotAgain := sceneData[depotData](t, a.context(token, hero))
+	if depotAgain.ItemCount != 1 || len(depotAgain.Items) != 1 ||
+		depotAgain.Items[0].DefinitionID != wantPrizeID || depotAgain.Items[0].Quantity != 1 {
+		t.Fatalf("re-processing worker action duplicated depot prize: %+v", depotAgain)
 	}
 	noticesAgain := a.homeNotices(token, hero, town, "depot")
 	if len(noticesAgain) != 1 {
