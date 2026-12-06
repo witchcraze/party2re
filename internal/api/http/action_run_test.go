@@ -143,7 +143,7 @@ func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
 	f := &runGatewayFixture{gatewayFixture: newGatewayFixture(t), runs: &runStub{t: t}}
 	f.char.Level = 10
 	f.runs.obs = &runhost.Observation{
-		ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "participant"},
+		ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "member"},
 		Speed:    18,
 		Actors:   []runhost.ObservedActor{{ID: "hero", Name: "Hero", TeamID: "allies", HP: 40, MaxHP: 50, Leader: true}, {ID: "foe", Name: "Slime", TeamID: "enemies", HP: 9, MaxHP: 9, NPC: true, Enemy: true}},
 		Boxes:    []runhost.ObservedBox{{ID: "box-open", Name: "宝箱", OpenedBy: "hero", ItemName: "やくそう"}, {ID: "box-closed", Name: "宝箱"}},
@@ -154,7 +154,7 @@ func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
 			{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true},
 		},
 	}
-	f.facts = []playercontext.Activity{{Kind: "adventure", ID: "run", Revision: 3, Role: "participant", Phase: "active", Round: 2, Actions: []string{"run_operation", "run_exit"}}}
+	f.facts = []playercontext.Activity{{Kind: "adventure", ID: "run", Revision: 3, Role: "member", Phase: "active", Round: 2, Actions: []string{"run_operation", "run_exit"}}}
 	return f
 }
 
@@ -772,7 +772,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 		{
 			name: "adventure",
 			first: &runhost.Observation{
-				ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "participant"},
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "member"},
 				Actors:   []runhost.ObservedActor{{ID: "hero", Name: "Hero"}, {ID: "foe-1", Name: "Slime", Enemy: true}},
 				Boxes:    []runhost.ObservedBox{{ID: "box-1", Name: "宝箱"}},
 				Choices: []runhost.OperationChoice{
@@ -782,7 +782,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 				},
 			},
 			second: &runhost.Observation{
-				ActorRun: runhost.ActorRun{RunID: "run", Version: 9, Round: 9, LeaderID: "hero", Role: "participant"},
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 9, Round: 9, LeaderID: "hero", Role: "member"},
 				Actors:   []runhost.ObservedActor{{ID: "hero", Name: "Hero"}, {ID: "foe-2", Name: "Dragon", Enemy: true}},
 				Boxes:    []runhost.ObservedBox{{ID: "box-2", Name: "宝箱"}},
 				Choices:  []runhost.OperationChoice{{Action: "defend", Name: "defend", Kind: runhost.OperationBattle, Submittable: true}},
@@ -795,7 +795,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 		{
 			name: "challenge",
 			first: &runhost.Observation{
-				ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 2, LeaderID: "hero", Role: "participant"},
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 2, LeaderID: "hero", Role: "member"},
 				Room:     challenge.StageObservation{StageName: "初級試練"},
 				Actors:   []runhost.ObservedActor{{ID: "hero", Name: "Hero"}, {ID: "chal-1", Name: "Golem", Enemy: true}},
 				Choices: []runhost.OperationChoice{
@@ -804,7 +804,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 				},
 			},
 			second: &runhost.Observation{
-				ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 3, LeaderID: "hero", Role: "participant"},
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 3, LeaderID: "hero", Role: "member"},
 				Room:     challenge.StageObservation{StageName: "上級試練"},
 				Choices:  []runhost.OperationChoice{{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true}},
 			},
@@ -862,7 +862,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 	t.Run("post-command refresh", func(t *testing.T) {
 		f, router := newSharedRouter(t)
 		preflight := &runhost.Observation{
-			ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "participant"},
+			ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "member"},
 			Room:     challenge.StageObservation{StageName: "初級試練"},
 			Choices: []runhost.OperationChoice{
 				{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true},
@@ -870,7 +870,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 			},
 		}
 		refresh := &runhost.Observation{
-			ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 3, LeaderID: "hero", Role: "participant"},
+			ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 3, LeaderID: "hero", Role: "member"},
 			Room:     challenge.StageObservation{StageName: "中級試練"},
 			Boxes:    []runhost.ObservedBox{{ID: "box-new", Name: "宝箱"}},
 			Choices: []runhost.OperationChoice{
@@ -879,7 +879,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 			},
 		}
 		decoy := &runhost.Observation{
-			ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 4, LeaderID: "hero", Role: "participant"},
+			ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 4, LeaderID: "hero", Role: "member"},
 			Room:     challenge.StageObservation{StageName: "上級試練"},
 			Choices:  []runhost.OperationChoice{{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true}},
 		}
@@ -911,16 +911,16 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 		f.runs.err = runhost.ErrConflict
 		f.runs.obsQueue = []*runhost.Observation{
 			{
-				ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "participant"},
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 3, Round: 2, LeaderID: "hero", Role: "member"},
 				Choices:  []runhost.OperationChoice{{Action: "attack", Name: "attack", Kind: runhost.OperationBattle, Submittable: true}},
 			},
 			{
-				ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 3, LeaderID: "hero", Role: "participant"},
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 4, Round: 3, LeaderID: "hero", Role: "member"},
 				Room:     challenge.StageObservation{StageName: "中級試練"},
 				Choices:  []runhost.OperationChoice{{Action: "exit", Name: "exit", Kind: runhost.OperationRoom, Submittable: true}},
 			},
 			{
-				ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 4, LeaderID: "hero", Role: "participant"},
+				ActorRun: runhost.ActorRun{RunID: "run", Version: 5, Round: 4, LeaderID: "hero", Role: "member"},
 				Room:     challenge.StageObservation{StageName: "上級試練"},
 			},
 		}

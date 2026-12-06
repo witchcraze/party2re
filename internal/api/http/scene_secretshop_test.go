@@ -45,8 +45,8 @@ type emptyItemShop struct{ ShopService }
 func (emptyItemShop) GetCatalog(_ context.Context, kind shop.ShopType, _ string) (shop.ShopCatalog, error) {
 	return shop.ShopCatalog{ShopType: kind}, nil
 }
-func (emptyItemShop) InspectNPC(context.Context, shop.ShopType, string) (shop.NPCInspectResult, error) {
-	return shop.NPCInspectResult{}, nil
+func (emptyItemShop) InspectNPC(_ context.Context, kind shop.ShopType, _ string) (shop.NPCInspectResult, error) {
+	return shop.NPCInspectResult{ShopType: kind}, nil
 }
 func (emptyItemShop) GetSaleOffer(context.Context, shop.ShopType, string) (*shop.SaleOffer, error) {
 	return nil, nil

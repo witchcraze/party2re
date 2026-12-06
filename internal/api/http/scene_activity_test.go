@@ -44,7 +44,12 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}), playercontext.WithActivities(read))
 			opts := []Option{WithPlayerContext(pc)}
 			if kind == "casino" {
-				opts = append(opts, WithCasino(&casinoActivityProjection{view: &casino.RoomView{Room: casino.RoomObservation{RoomSummary: casino.RoomSummary{ID: "active", GameType: casino.GameTypeIndian, Status: casino.RoomStatusInProgress}}, Members: []casino.MemberObservation{{CharacterID: "hero", Action: "fold"}}}}))
+				opts = append(opts, WithCasino(&casinoActivityProjection{view: &casino.RoomView{
+					Room: casino.RoomObservation{RoomSummary: casino.RoomSummary{
+						ID: "active", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusInProgress,
+					}},
+					Members: []casino.MemberObservation{{CharacterID: "hero", Action: "fold"}},
+				}}))
 			}
 			router := f.router("rescue_request", timer.NewMemoryService(), opts...)
 			status, observed := navigationGET(t, router)

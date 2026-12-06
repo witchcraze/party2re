@@ -106,6 +106,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "entries": {
                     "items": {

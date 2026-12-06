@@ -18,6 +18,9 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/rescue"
+	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 )
 
 type gatewayFixture struct {
@@ -163,11 +166,13 @@ func (f *gatewayFixture) router(action string, timers playercontext.TimerReader,
 	} else if action == "rescue_request" {
 		command = withActionCommand(action, func(ctx context.Context, id string, p rescueActionParams) (any, error) {
 			f.lastReason = p.Reason
-			return f.execute(ctx, id, 0)
+			_, err := f.execute(ctx, id, 0)
+			return rescue.RescueRecord{ID: "rescue", CharacterID: id, Reason: p.Reason}, err
 		}, gatewayRejection)
 	} else if action == "pvp_create" {
 		command = withActionCommand(action, func(ctx context.Context, id string, p pvpCreateParams) (any, error) {
-			return f.execute(ctx, id, 0)
+			_, err := f.execute(ctx, id, 0)
+			return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "room", LeaderCharacterID: id, Name: p.Name, Bet: p.Bet}}, err
 		}, gatewayRejection)
 	} else {
 		command = withActionCommand(action, func(ctx context.Context, id string, p struct{}) (any, error) { return f.execute(ctx, id, 0) }, gatewayRejection)
@@ -193,6 +198,7 @@ func gatewayRequest(t *testing.T, router http.Handler, path, token, contentType,
 	r.Header.Set("Content-Type", contentType)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, r)
+	openapitest.AssertGatewayResponse(t, openapiJSON, r, w, body)
 	var result map[string]json.RawMessage
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 		t.Fatalf("status=%d body=%s: %v", w.Code, w.Body.String(), err)

@@ -7,9 +7,11 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "tokens": {
                     "items": {
+                      "additionalProperties": false,
                       "properties": {
                         "created_at": {
                           "format": "date-time",
@@ -130,6 +132,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "created_at": {
                     "format": "date-time",
@@ -247,6 +250,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "revoked": {
                     "type": "boolean"
@@ -351,6 +355,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "deleted": {
                     "type": "boolean"
@@ -443,6 +448,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "deleted": {
                     "type": "boolean"

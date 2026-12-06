@@ -112,6 +112,7 @@ func TestBlacksmithSceneRequiredReadFailureAndGETRecovery(t *testing.T) {
 		t.Fatalf("refresh failure: %s %v", raw, err)
 	}
 	service.err = nil
+	service.observation = blacksmith.Observation{AvailableSealIDs: []int{}, Deposits: []blacksmith.StoredWeapon{}}
 	if status, _ := navigationGET(t, router); status != 200 || service.mutations != 1 || store.writes != 0 || f.executions != 0 {
 		t.Fatalf("GET recovery replayed: %d", status)
 	}

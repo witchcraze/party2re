@@ -36,7 +36,7 @@ func TestSceneExceptionSupport(t *testing.T) {
 				}
 			}
 			if state == "active" || state == "conflict" {
-				facts = []playercontext.Activity{{Kind: "gvg", ID: "room", Actions: []string{"gvg_start", "gvg_leave"}}}
+				facts = []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}}}
 				want = map[string]offer{"rescue_request": {mode: "recovery"}, "presence_refresh": {entry: true}, "gvg_leave": {mode: "recovery"}}
 				if state == "conflict" {
 					f.actions = []scheduling.ScheduledAction{{State: scheduling.StateProcessing}}

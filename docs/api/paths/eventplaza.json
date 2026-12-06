@@ -224,6 +224,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "status": {
                     "example": "ok",

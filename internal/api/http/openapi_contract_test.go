@@ -37,8 +37,8 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 	}
 
 	skipped := map[string]string{
-		"POST /api/v1/characters/{id}/actions": "Gateway coverage is tracked by #3090",
-		"GET /api/v1/characters/{id}/context":  "Gateway coverage is tracked by #3090",
+		"POST /api/v1/characters/{id}/actions": "covered by the shared Gateway request helpers",
+		"GET /api/v1/characters/{id}/context":  "covered by the shared Gateway request helpers",
 	}
 
 	const credentials = `{"username":"alice","password":"test-password"}`
@@ -189,6 +189,14 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 				schema, _ = root.Components.Schemas[strings.TrimPrefix(ref, "#/components/schemas/")].(map[string]any)
 			}
 			if obj, ok := payload.(map[string]any); ok {
+				if extra := schema["additionalProperties"]; schema["properties"] != nil && (extra == nil || extra == false) {
+					const undocumented = "_undocumented_response_field"
+					obj[undocumented] = true
+					if err := checkOpenAPIPayload(root.Components.Schemas, schema, obj); err == nil || !strings.Contains(err.Error(), "undocumented property "+undocumented) {
+						t.Errorf("expected the contract to reject an undocumented response property, got %v", err)
+					}
+					delete(obj, undocumented)
+				}
 				if required, _ := schema["required"].([]any); len(required) > 0 {
 					delete(obj, required[0].(string))
 					if checkOpenAPIPayload(root.Components.Schemas, schema, obj) == nil {
@@ -235,6 +243,7 @@ func TestOpenAPIConstraintBoundaries(t *testing.T) {
 		{"AlchemyCompendium", "entries", `[]`, true},
 		{"AlchemyCompendium", "entries", `[{}]`, false},
 		{"CasinoRoomView", "room", `{"password_hash":"secret"}`, false},
+		{"CharacterResponse", "stats", `{"agility":1,"attack":1,"defense":1,"hp":1,"max_hp":1,"max_mp":1,"mp":1,"undocumented":true}`, false},
 	} {
 		t.Run(tc.schema+"/"+tc.field+"/"+tc.payload, func(t *testing.T) {
 			schema := schemas[tc.schema].(map[string]any)
@@ -342,11 +351,23 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 					if !ok {
 						continue
 					}
-					if declared["$ref"] != "#/components/responses/"+tc.response {
+					response := shared
+					if tc.status == http.StatusTooManyRequests && label == "POST /api/v1/characters/{id}/actions" {
+						// Action throttling shares 429 with middleware, but has a rejection body and no rate-limit headers.
+						response = declared
+						headers, _ := declared["headers"].(map[string]any)
+						for _, name := range tc.headers {
+							header, _ := headers[name].(map[string]any)
+							schema, _ := header["schema"].(map[string]any)
+							if header["required"] == true || schema["$ref"] != "#/components/responses/RateLimitExceeded/headers/"+name+"/schema" {
+								t.Errorf("%s must declare optional middleware header %s", label, name)
+							}
+						}
+					} else if declared["$ref"] != "#/components/responses/"+tc.response {
 						t.Errorf("%s %s: reference #/components/responses/%s, got %v", label, status, tc.response, declared)
 						continue
 					}
-					schema := shared["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+					schema := response["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
 					var payload any
 					body := json.NewDecoder(rec.Body)
 					body.UseNumber()

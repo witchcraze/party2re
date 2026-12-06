@@ -101,7 +101,7 @@ func TestPvPRecoveryGateway(t *testing.T) {
 				if err != nil || claim == "" {
 					return nil, err
 				}
-				return []playercontext.Activity{{Kind: "pvp", ID: claim, Phase: "recovery_pending", Actions: []string{"pvp_leave"}}}, nil
+				return []playercontext.Activity{{Kind: "pvp", ID: claim, Role: "member", Phase: "recovery_pending", Actions: []string{"pvp_leave"}}}, nil
 			}))
 			router := f.gatewayFixture.router("rescue_request", timer.NewMemoryService(), WithPvP(f), WithPlayerContext(pc))
 			status, observed := navigationGET(t, router)

@@ -190,9 +190,9 @@ is published as an empty icon rather than blocking presence. Observation recheck
 each stored public field and fails as a whole on unsafe data. Initial deployment
 publishes no fabricated activity; restart preserves eligible records. Character
 deletion removes these records. The [API boundary](../architecture/client-agent-api.md#public-presence-and-message-boundary)
-defines the planned whitelist and owned update path; the
+defines the anonymous read and owned commands. The
 [API/save-boundary integration](https://github.com/witchcraze/party2re/issues/1804)
-owns runtime delivery and save-boundary wiring.
+tracks the public response whitelist and runtime wiring.
 
 ---
 

@@ -17,8 +17,8 @@ import (
 )
 
 var tavernTestMenu = []tavern.MenuItem{
-	{ID: "tavern_water", Name: "癒しの湧き水", Price: 20, HPHeal: 40, Tickets: 1},
-	{ID: "tavern_course", Name: "フルコース料理", Price: 3000, HPHeal: 999, MPHeal: 999, Tickets: 15},
+	{ID: "tavern_water", Name: "癒しの湧き水", Category: "Drink", Price: 20, HPHeal: 40, Tickets: 1},
+	{ID: "tavern_course", Name: "フルコース料理", Category: "Course", Price: 3000, HPHeal: 999, MPHeal: 999, Tickets: 15},
 }
 
 type tavernFixture struct {

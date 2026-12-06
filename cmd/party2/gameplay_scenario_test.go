@@ -35,6 +35,7 @@ import (
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 )
 
 // Gameplay scenarios drive the production composition (wireApp) through its
@@ -282,6 +283,7 @@ func (a *scenarioApp) callWithHeaders(token, method, path, body string, headers 
 	if w.Code != wantStatus {
 		a.t.Fatalf("%s %s %s: want status %d, got %d: %s", method, path, body, wantStatus, w.Code, w.Body.String())
 	}
+	openapitest.AssertGatewayResponse(a.t, apihttp.OpenAPISpec(), r, w, body)
 	if out != nil {
 		if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
 			a.t.Fatalf("%s %s: %v: %s", method, path, err, w.Body.String())
