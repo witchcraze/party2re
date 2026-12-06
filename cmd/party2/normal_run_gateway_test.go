@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -13,7 +14,10 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/adventure"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -602,5 +606,717 @@ func TestGatewayReplaysPreSpectatorAndFlaggedSoloStarts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func (a *scenarioApp) readNormalRun(runID string) (int, *adventure.NormalRun) {
+	a.t.Helper()
+	var version int
+	var raw sql.NullString
+	if err := a.db.QueryRowContext(context.Background(), `SELECT version, state_json FROM runs WHERE run_id = ?`, runID).Scan(&version, &raw); err != nil {
+		a.t.Fatal(err)
+	}
+	if !raw.Valid || raw.String == "" {
+		return version, nil
+	}
+	var run adventure.NormalRun
+	if err := json.Unmarshal([]byte(raw.String), &run); err != nil {
+		a.t.Fatal(err)
+	}
+	return version, &run
+}
+
+func (a *scenarioApp) readRecipient(runID, actor string) runhost.Recipient {
+	a.t.Helper()
+	var raw []byte
+	if err := a.db.QueryRowContext(context.Background(), `SELECT recipient_json FROM run_recipients WHERE run_id = ? AND character_id = ?`, runID, actor).Scan(&raw); err != nil {
+		a.t.Fatal(err)
+	}
+	var p runhost.Recipient
+	if err := json.Unmarshal(raw, &p); err != nil {
+		a.t.Fatal(err)
+	}
+	return p
+}
+
+func (a *scenarioApp) queryItemDefs(table, actor string) []string {
+	a.t.Helper()
+	var query string
+	switch table {
+	case "inventory_items":
+		query = `SELECT definition_id FROM inventory_items WHERE character_id = ? ORDER BY definition_id`
+	case "depot_items":
+		query = `SELECT definition_id FROM depot_items WHERE character_id = ? ORDER BY definition_id`
+	default:
+		a.t.Fatalf("unsupported item table %q", table)
+	}
+	rows, err := a.db.QueryContext(context.Background(), query, actor)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	defer rows.Close()
+	var defs []string
+	for rows.Next() {
+		var def string
+		if err := rows.Scan(&def); err != nil {
+			a.t.Fatal(err)
+		}
+		defs = append(defs, def)
+	}
+	if err := rows.Err(); err != nil {
+		a.t.Fatal(err)
+	}
+	return defs
+}
+
+func (a *scenarioApp) insertInventoryItem(actor, defID string, qty int) {
+	a.t.Helper()
+	if _, err := a.db.ExecContext(context.Background(),
+		`INSERT INTO inventory_items (id, character_id, definition_id, quantity) VALUES (?, ?, ?, ?)`,
+		id.New(), actor, defID, qty,
+	); err != nil {
+		a.t.Fatal(err)
+	}
+}
+
+func normalRunEnemy(enemyID string, hp, attack, hit int) map[string]any {
+	return map[string]any{
+		"ID":        enemyID,
+		"Name":      enemyID,
+		"TeamID":    "enemies",
+		"HP":        hp,
+		"MaxHP":     hp,
+		"Attack":    attack,
+		"BaseStats": map[string]any{"Attack": attack},
+		"Gear":      map[string]any{},
+		"npc":       true,
+		"tension":   1,
+		"hit":       hit,
+		"jobs":      map[string]any{"JobID": "starter", "OldJobID": "starter"},
+	}
+}
+
+func (a *scenarioApp) exitRunCleanup(token, actor, runID string) {
+	a.t.Helper()
+	a.t.Cleanup(func() {
+		var enrolled int
+		if err := a.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor).Scan(&enrolled); err != nil {
+			a.t.Errorf("cleanup check enrollments for %s: %v", actor, err)
+			return
+		}
+		if enrolled == 0 {
+			return
+		}
+		a.resetRateLimits(token)
+		a.elapseActionWait(actor)
+		a.expireRunInterval(runID, actor)
+		a.runCommand(token, actor, a.runContext(token, actor), "run_exit", map[string]any{"command_id": "cleanup-exit"}, http.StatusOK)
+	})
+}
+
+func TestNormalRunGatewayIdleCleanupAndWakeRecovery(t *testing.T) {
+	t.Parallel()
+	a := newScenarioApp(t)
+	token, actor := a.register()
+	ctx := context.Background()
+	sleepKey := timer.PrefixTimer + timer.CategorySleep + ":" + actor
+	t.Cleanup(func() {
+		_ = a.valkey.Do(context.Background(), a.valkey.B().Del().Key(sleepKey).Build()).Error()
+	})
+
+	a.enter(token, actor, a.context(token, actor), "quest")
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "idle-recover", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	runID := started.Result.RunID
+	a.exitRunCleanup(token, actor, runID)
+	a.elapseActionWait(actor)
+
+	if _, err := a.db.ExecContext(ctx, `UPDATE characters SET hp = 1, max_hp = 30, mp = 1, max_mp = 6, tired = 20 WHERE id = ?`, actor); err != nil {
+		t.Fatal(err)
+	}
+	var initMoney, initExp, initCrystal int
+	if err := a.db.QueryRowContext(ctx, `SELECT money, experience, crystal FROM characters WHERE id = ?`, actor).Scan(&initMoney, &initExp, &initCrystal); err != nil {
+		t.Fatal(err)
+	}
+
+	stock := runhost.Earnings{EXP: 3, Gold: 5, Crystals: 1}
+	a.editRun(runID, func(state map[string]any) {
+		state["last_activity"] = time.Now().UTC().Add(-29 * time.Minute).Format(time.RFC3339Nano)
+		state["recipients"].(map[string]any)[actor].(map[string]any)["pending"] = stock
+	})
+
+	// Before the 30-minute threshold (quest.cgi:80–91), run_recover is neither offered nor accepted.
+	obs := a.runContext(token, actor)
+	for _, act := range obs.AvailableActions {
+		if act.Action == "run_recover" {
+			t.Fatalf("run_recover offered before 30-minute threshold: %+v", obs.AvailableActions)
+		}
+	}
+	beforeVer := obs.Scene.Data.Run.Version
+	early := a.command(token, actor, "run_recover", map[string]any{"run_id": runID, "version": beforeVer, "command_id": "recover-early"}, http.StatusConflict)
+	if early.Error.Code != "ACTION_UNAVAILABLE" {
+		t.Fatalf("pre-threshold run_recover = %+v, want ACTION_UNAVAILABLE", early.Error)
+	}
+	gotVer, _ := a.readNormalRun(runID)
+	if gotVer != beforeVer {
+		t.Fatalf("pre-threshold rejection changed version %d -> %d", beforeVer, gotVer)
+	}
+	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 1)
+	a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ?`, runID, 1)
+	if rem, err := timer.NewService(a.valkey).GetRemainingLock(ctx, timer.CategorySleep, actor); err != nil || rem != 0 {
+		t.Fatalf("sleep timer set on pre-threshold rejection: rem=%v err=%v", rem, err)
+	}
+
+	// Past 30 minutes, inject a Valkey failure during penalty projection; a second run_recover resumes it.
+	a.editRun(runID, func(state map[string]any) {
+		state["last_activity"] = time.Now().UTC().Add(-31 * time.Minute).Format(time.RFC3339Nano)
+	})
+	obs = a.runContext(token, actor)
+	client := a.valkey
+	a.valkey = failValkeySet{Client: client, key: sleepKey}
+	a.restart()
+	beforeRecover := time.Now().UTC()
+	failed := a.runCommand(token, actor, obs, "run_recover", map[string]any{"command_id": "recover-1"}, http.StatusInternalServerError)
+	a.valkey = client
+	a.restart()
+	if failed.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("failed penalty projection = %+v, want EXECUTION_FAILED", failed.Error)
+	}
+	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 1)
+	pendingRec := a.readRecipient(runID, actor)
+	if pendingRec.Disposition != "timeout" || !pendingRec.TimerPending || pendingRec.Pending != stock || pendingRec.Applied != (runhost.Earnings{}) ||
+		pendingRec.PenaltyUntil.Before(beforeRecover.Add(59*time.Minute)) || pendingRec.PenaltyUntil.After(time.Now().UTC().Add(61*time.Minute)) {
+		t.Fatalf("unexpected phase-1 recipient state: %+v", pendingRec)
+	}
+	var hp, mp, tired, money, exp, crystal int
+	var pendingWake bool
+	if err := a.db.QueryRowContext(ctx, `SELECT hp, mp, tired, pending_wake, money, experience, crystal FROM characters WHERE id = ?`, actor).
+		Scan(&hp, &mp, &tired, &pendingWake, &money, &exp, &crystal); err != nil {
+		t.Fatal(err)
+	}
+	if !pendingWake || money != initMoney || exp != initExp || crystal != initCrystal {
+		t.Fatalf("unexpected character state after phase-1 timeout: pendingWake=%t money=%d exp=%d crystal=%d", pendingWake, money, exp, crystal)
+	}
+	if rem, err := timer.NewService(a.valkey).GetRemainingLock(ctx, timer.CategorySleep, actor); err != nil || rem != 0 {
+		t.Fatalf("sleep penalty projected despite failure: rem=%v err=%v", rem, err)
+	}
+
+	pendingObs := a.runContext(token, actor)
+	for _, act := range pendingObs.AvailableActions {
+		if act.Action == "home_wake" {
+			t.Fatalf("home_wake offered while penalty projection pending: %+v", pendingObs.AvailableActions)
+		}
+	}
+	a.runCommand(token, actor, pendingObs, "run_recover", map[string]any{"command_id": "recover-2"}, http.StatusOK)
+
+	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 0)
+	if _, disposed := a.readNormalRun(runID); disposed != nil {
+		t.Fatalf("disposed run still retained state_json: %+v", disposed)
+	}
+	settledRec := a.readRecipient(runID, actor)
+	if settledRec.TimerPending || settledRec.Disposition != "timeout" || !settledRec.PenaltyUntil.Equal(pendingRec.PenaltyUntil) ||
+		settledRec.Pending != stock || settledRec.Applied != (runhost.Earnings{}) {
+		t.Fatalf("unexpected resumed recipient state: %+v vs %+v", settledRec, pendingRec)
+	}
+	deadlineMs, err := a.valkey.Do(ctx, a.valkey.B().Pexpiretime().Key(sleepKey).Build()).AsInt64()
+	if err != nil || deadlineMs != settledRec.PenaltyUntil.UnixMilli() {
+		t.Fatalf("Valkey sleep deadline = %d, want %d; err=%v", deadlineMs, settledRec.PenaltyUntil.UnixMilli(), err)
+	}
+
+	// During the 1-hour penalty, home_wake is rejected and vitality/assets stay unchanged.
+	sleeping := a.context(token, actor)
+	if !sleeping.Character.IsSleeping || sleeping.offers("home_wake") || sleeping.offers("adventure_start") ||
+		len(sleeping.OngoingActions) != 1 || sleeping.OngoingActions[0].IsReady {
+		t.Fatalf("unexpected sleeping context: %+v", sleeping)
+	}
+	earlyWake := a.command(token, actor, "home_wake", map[string]any{}, http.StatusConflict)
+	if earlyWake.Error.Code != "HOME_STILL_SLEEPING" {
+		t.Fatalf("early home_wake = %+v, want HOME_STILL_SLEEPING", earlyWake.Error)
+	}
+	if err := a.db.QueryRowContext(ctx, `SELECT hp, mp, tired, pending_wake, money, experience, crystal FROM characters WHERE id = ?`, actor).
+		Scan(&hp, &mp, &tired, &pendingWake, &money, &exp, &crystal); err != nil {
+		t.Fatal(err)
+	}
+	if !pendingWake || hp != 1 || mp != 1 || tired != 20 || money != initMoney || exp != initExp || crystal != initCrystal {
+		t.Fatalf("early wake mutated state: hp=%d mp=%d tired=%d pending=%t money=%d exp=%d crystal=%d", hp, mp, tired, pendingWake, money, exp, crystal)
+	}
+
+	// Expire the sleep timer and durable penalty deadline, then complete Wake recovery; retained earnings remain pending.
+	if err := timer.NewService(a.valkey).ReleaseLock(ctx, timer.CategorySleep, actor); err != nil {
+		t.Fatal(err)
+	}
+	expiredRec := settledRec
+	expiredRec.PenaltyUntil = time.Now().UTC().Add(-time.Second)
+	rawRec, err := json.Marshal(expiredRec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.ExecContext(ctx, `UPDATE run_recipients SET recipient_json = ? WHERE run_id = ? AND character_id = ?`, rawRec, runID, actor); err != nil {
+		t.Fatal(err)
+	}
+	a.restart()
+	ready := a.context(token, actor)
+	if !ready.Character.IsSleeping || !ready.offers("home_wake") || len(ready.OngoingActions) != 1 || !ready.OngoingActions[0].IsReady {
+		t.Fatalf("ready wake not offered: %+v", ready)
+	}
+	woke := a.offered(token, actor, ready, "home_wake", nil, http.StatusOK)
+	if woke.Context.Character.IsSleeping || woke.Context.offers("home_wake") {
+		t.Fatalf("wake left character sleeping: %+v", woke.Context)
+	}
+	if err := a.db.QueryRowContext(ctx, `SELECT hp, mp, tired, pending_wake, money, experience, crystal FROM characters WHERE id = ?`, actor).
+		Scan(&hp, &mp, &tired, &pendingWake, &money, &exp, &crystal); err != nil {
+		t.Fatal(err)
+	}
+	if pendingWake || hp != 30 || mp != 6 || tired != 0 || money != initMoney || exp != initExp || crystal != initCrystal {
+		t.Fatalf("wake did not restore vitality or leaked retained stock: hp=%d mp=%d tired=%d pending=%t money=%d exp=%d crystal=%d", hp, mp, tired, pendingWake, money, exp, crystal)
+	}
+	if afterWakeRec := a.readRecipient(runID, actor); afterWakeRec.Pending != stock || afterWakeRec.Applied != (runhost.Earnings{}) {
+		t.Fatalf("wake released retained stock prematurely: %+v", afterWakeRec)
+	}
+	a.elapseActionWait(actor)
+	quest := a.context(token, actor)
+	if !quest.offers("adventure_start") {
+		quest = a.enter(token, actor, quest, "quest")
+	}
+	if !quest.offers("adventure_start") {
+		t.Fatalf("adventure_start still withheld after wake: %+v", quest.AvailableActions)
+	}
+}
+
+func TestNormalRunGatewayDarknessContinuationAndGuaranteedHit(t *testing.T) {
+	t.Parallel()
+	setupDarkness := func(t *testing.T, enemyAttack int, extra bool) (a *scenarioApp, token, actor, runID string, obs runObserved) {
+		t.Helper()
+		a = newScenarioApp(t)
+		token, actor = a.register()
+		a.enter(token, actor, a.context(token, actor), "quest")
+		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "darkness-run", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+		runID = started.Result.RunID
+		a.exitRunCleanup(token, actor, runID)
+		a.elapseActionWait(actor)
+		a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{"command_id": "advance", "operation": "advance"}, http.StatusOK)
+
+		a.editRun(runID, func(state map[string]any) {
+			battle := state["battle"].(map[string]any)
+			var kept []any
+			for _, raw := range battle["actors"].([]any) {
+				entry := raw.(map[string]any)
+				if entry["ID"] != actor {
+					continue
+				}
+				entry["HP"], entry["MaxHP"] = 500, 500
+				entry["MP"], entry["MaxMP"] = 39, 39
+				entry["Attack"], entry["Defense"], entry["Agility"] = 20, 10, 8
+				entry["BaseStats"] = map[string]any{"Attack": 20, "Defense": 10, "Agility": 8}
+				entry["Gear"] = map[string]any{}
+				entry["jobs"] = map[string]any{"JobID": "job-22", "SP": 140}
+				entry["ItemDefinitionIDs"] = []string{"item-240"}
+				if extra {
+					entry["extended"] = corebattle.ExtendedAdditional
+					entry["extended_turns"] = 2
+				}
+				kept = append(kept, entry)
+			}
+			// hit=-1 guarantees normal physical attacks miss, isolating $is_hit=1 from RNG.
+			kept = append(kept, normalRunEnemy("foe", 900, enemyAttack, -1))
+			battle["actors"] = kept
+			state["enemies"] = []string{"foe"}
+			if last, _ := state["last_actions"].(map[string]any); last != nil {
+				delete(last, "foe")
+			}
+		})
+		a.expireRunInterval(runID, actor)
+		obs = a.runContext(token, actor)
+		if !slices.Contains(offeredEnum(t, obs, "run_operation", "operation"), "job-22-entry-5") {
+			t.Fatalf("darkness entry not offered: %+v", obs.Scene.Data.Run.Operations)
+		}
+		return a, token, actor, runID, obs
+	}
+
+	t.Run("field_only", func(t *testing.T) {
+		t.Parallel()
+		a, token, actor, runID, obs := setupDarkness(t, 60, false)
+		res := a.runCommand(token, actor, obs, "run_operation", map[string]any{
+			"command_id": "dark-field",
+			"operation":  "job-22-entry-5",
+		}, http.StatusOK)
+		if res.Result.Version != obs.Scene.Data.Run.Version+1 {
+			t.Fatalf("unexpected version: %+v", res.Result)
+		}
+		_, run := a.readNormalRun(runID)
+		me := run.Actor(actor)
+		if run.Battle.Fields.Current() != "darkness" || me.MP != 32 || me.Attack != 30 || me.HP != 500 || run.LastActions["foe"].IsZero() {
+			t.Fatalf("field-only outcome: field=%q mp=%d atk=%d hp=%d foeLast=%v", run.Battle.Fields.Current(), me.MP, me.Attack, me.HP, run.LastActions["foe"])
+		}
+	})
+
+	t.Run("typed_follow_up", func(t *testing.T) {
+		t.Parallel()
+		a, token, actor, runID, obs := setupDarkness(t, 60, false)
+		if !slices.Contains(offeredEnum(t, obs, "run_operation", "follow_up_operation"), "job-22-entry-1") ||
+			!slices.Contains(offeredEnum(t, obs, "run_operation", "follow_up_target_id"), "foe") {
+			t.Fatalf("darkness follow-up or target not offered: %+v", obs.AvailableActions)
+		}
+		a.runCommand(token, actor, obs, "run_operation", map[string]any{
+			"command_id":          "dark-follow",
+			"operation":           "job-22-entry-5",
+			"follow_up_operation": "job-22-entry-1",
+			"follow_up_target_id": "foe",
+		}, http.StatusOK)
+		_, run := a.readNormalRun(runID)
+		me := run.Actor(actor)
+		if run.Battle.Fields.Current() != "darkness" || me.MP != 32 || me.HP >= 250 || run.LastActions["foe"].IsZero() {
+			t.Fatalf("follow-up guaranteed-hit outcome: field=%q mp=%d hp=%d foeLast=%v", run.Battle.Fields.Current(), me.MP, me.HP, run.LastActions["foe"])
+		}
+		if n := len(run.Log); n < 2 || run.Log[n-2].Operation == nil ||
+			run.Log[n-2].Operation.First.Name != "インヴァイトダーク" ||
+			run.Log[n-2].Operation.FollowUp == nil || run.Log[n-2].Operation.FollowUp.Name != "めいやく" ||
+			run.Log[n-2].Operation.FollowUp.Target == nil || run.Log[n-2].Operation.FollowUp.Target.Name != "foe" ||
+			run.Log[n-1].Name != "foe" {
+			t.Fatalf("unexpected log rows: %+v", run.Log)
+		}
+
+		// $is_hit expires before the next command: foe's hit=-1 attack misses again.
+		afterHitHP := me.HP
+		a.editRun(runID, func(state map[string]any) {
+			delete(state["last_actions"].(map[string]any), "foe")
+		})
+		a.expireRunInterval(runID, actor)
+		a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{
+			"command_id": "after-defend",
+			"operation":  "defend",
+		}, http.StatusOK)
+		_, nextRun := a.readNormalRun(runID)
+		if nextRun.Actor(actor).HP != afterHitHP || nextRun.LastActions["foe"].IsZero() {
+			t.Fatalf("next command did not clear hit flag: hp=%d want=%d foeLast=%v", nextRun.Actor(actor).HP, afterHitHP, nextRun.LastActions["foe"])
+		}
+	})
+
+	t.Run("follow_up_with_kaigo", func(t *testing.T) {
+		t.Parallel()
+		a, token, actor, runID, obs := setupDarkness(t, 120, true)
+		if !slices.Contains(offeredEnum(t, obs, "run_operation", "follow_up_operation"), "job-22-entry-1") ||
+			!slices.Contains(offeredEnum(t, obs, "run_operation", "second_operation"), "defend") {
+			t.Fatalf("kaigo follow-up or second operation not offered: %+v", obs.AvailableActions)
+		}
+		a.runCommand(token, actor, obs, "run_operation", map[string]any{
+			"command_id":          "dark-kaigo",
+			"operation":           "job-22-entry-5",
+			"follow_up_operation": "job-22-entry-1",
+			"second_operation":    "defend",
+		}, http.StatusOK)
+		_, run := a.readNormalRun(runID)
+		me := run.Actor(actor)
+		// Neither インヴァイトダーク nor ぼうぎょ is in the 7-skill whitelist (_battle.cgi:780–785),
+		// so defend is logged and passed as $3 without executing.
+		if run.Battle.Fields.Current() != "darkness" || me.MP != 32 || me.Temporary != "" ||
+			me.ExtendedTurns != 2 || me.HP >= 250 || run.LastActions["foe"].IsZero() {
+			t.Fatalf("kaigo outcome: field=%q mp=%d temp=%q ext=%d hp=%d foeLast=%v",
+				run.Battle.Fields.Current(), me.MP, me.Temporary, me.ExtendedTurns, me.HP, run.LastActions["foe"])
+		}
+		if n := len(run.Log); n < 2 || run.Log[n-2].Operation == nil ||
+			run.Log[n-2].Operation.First.Name != "インヴァイトダーク" ||
+			run.Log[n-2].Operation.FollowUp == nil || run.Log[n-2].Operation.FollowUp.Name != "めいやく" ||
+			run.Log[n-2].Operation.Second == nil || run.Log[n-2].Operation.Second.Name != "ぼうぎょ" ||
+			run.Log[n-1].Name != "foe" {
+			t.Fatalf("unexpected kaigo log rows: %+v", run.Log)
+		}
+	})
+
+	t.Run("rejection_conserves_state", func(t *testing.T) {
+		t.Parallel()
+		a, token, actor, runID, obs := setupDarkness(t, 60, false)
+		beforeVer, _ := a.readNormalRun(runID)
+		rejected := a.runCommand(token, actor, obs, "run_operation", map[string]any{
+			"command_id":          "dark-reject",
+			"operation":           "job-22-entry-5",
+			"follow_up_operation": "job-22-entry-4",
+			"follow_up_target_id": "foe",
+		}, http.StatusUnprocessableEntity)
+		if rejected.Error.Code != "RUN_OPERATION_UNAVAILABLE" {
+			t.Fatalf("unaffordable follow-up error = %+v, want RUN_OPERATION_UNAVAILABLE", rejected.Error)
+		}
+		gotVer, run := a.readNormalRun(runID)
+		me := run.Actor(actor)
+		if gotVer != beforeVer || run.Battle.Fields.Current() != "" || me.MP != 39 || me.HP != 500 || !run.LastActions["foe"].IsZero() {
+			t.Fatalf("rejected follow-up mutated state: ver=%d->%d field=%q mp=%d hp=%d foeLast=%v",
+				beforeVer, gotVer, run.Battle.Fields.Current(), me.MP, me.HP, run.LastActions["foe"])
+		}
+		a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ? AND command_id = 'dark-reject'`, runID, 0)
+	})
+}
+
+func TestNormalRunGatewayExtraTreasureBoxes(t *testing.T) {
+	t.Parallel()
+	a := newScenarioApp(t)
+	token, actor := a.register()
+	a.insertInventoryItem(actor, runhost.ItemTreasurePocket, 1)
+
+	a.enter(token, actor, a.context(token, actor), "quest")
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "extra-boxes", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	runID := started.Result.RunID
+	a.exitRunCleanup(token, actor, runID)
+	a.elapseActionWait(actor)
+
+	a.editRun(runID, func(state map[string]any) {
+		state["round"], state["enemies"] = 11, []any{}
+		state["boxes"] = []any{
+			map[string]any{"id": "box-1", "name": "宝箱A", "item_id": "item-001"},
+			map[string]any{"id": "box-2", "name": "宝箱B", "item_id": "item-002"},
+			map[string]any{"id": "box-3", "name": "宝箱C", "item_id": "item-003"},
+		}
+	})
+
+	// First box is free; because the hand holds item-215, box-1 delivers to the depot.
+	a.expireRunInterval(runID, actor)
+	obs := a.runContext(token, actor)
+	if boxes := offeredEnum(t, obs, "run_chest", "box_id"); !slices.Equal(boxes, []string{"box-1", "box-2", "box-3"}) {
+		t.Fatalf("offered boxes before first open: %v", boxes)
+	}
+	first := a.runCommand(token, actor, obs, "run_chest", map[string]any{"command_id": "open-1", "box_id": "box-1"}, http.StatusOK)
+	if first.Result.Box == nil || first.Result.Box.OpenedBy != actor || first.Result.Box.ItemID != "item-001" ||
+		first.Result.Box.DeliveredTo != "depot" || first.Result.Recipient.Inspected != 1 {
+		t.Fatalf("first box result: %+v", first.Result)
+	}
+	if inv := a.queryItemDefs("inventory_items", actor); !slices.Equal(inv, []string{runhost.ItemTreasurePocket}) {
+		t.Fatalf("first box consumed pocket or changed hand: %v", inv)
+	}
+	if dep := a.queryItemDefs("depot_items", actor); !slices.Equal(dep, []string{"item-001"}) {
+		t.Fatalf("first box depot contents: %v", dep)
+	}
+
+	// Second box consumes item-215 first, freeing the hand to receive item-002.
+	a.expireRunInterval(runID, actor)
+	obs = a.runContext(token, actor)
+	if boxes := offeredEnum(t, obs, "run_chest", "box_id"); !slices.Equal(boxes, []string{"box-2", "box-3"}) {
+		t.Fatalf("offered boxes before second open: %v", boxes)
+	}
+	second := a.runCommand(token, actor, obs, "run_chest", map[string]any{"command_id": "open-2", "box_id": "box-2"}, http.StatusOK)
+	if second.Result.Box == nil || second.Result.Box.OpenedBy != actor || second.Result.Box.ItemID != "item-002" ||
+		second.Result.Box.DeliveredTo != "inventory" || second.Result.Recipient.Inspected != 2 {
+		t.Fatalf("second box result: %+v", second.Result)
+	}
+	if inv := a.queryItemDefs("inventory_items", actor); !slices.Equal(inv, []string{"item-002"}) {
+		t.Fatalf("second box hand contents: %v", inv)
+	}
+	if dep := a.queryItemDefs("depot_items", actor); !slices.Equal(dep, []string{"item-001"}) {
+		t.Fatalf("second box depot contents: %v", dep)
+	}
+
+	// Third box is rejected without item-215 and conserves run version, hand, depot and receipts.
+	a.expireRunInterval(runID, actor)
+	obs = a.runContext(token, actor)
+	if boxes := offeredEnum(t, obs, "run_chest", "box_id"); !slices.Equal(boxes, []string{"box-3"}) {
+		t.Fatalf("offered boxes before third open: %v", boxes)
+	}
+	beforeVer := obs.Scene.Data.Run.Version
+	rejected := a.runCommand(token, actor, obs, "run_chest", map[string]any{"command_id": "open-3", "box_id": "box-3"}, http.StatusUnprocessableEntity)
+	if rejected.Error.Code != "RUN_TREASURE_LIMIT" {
+		t.Fatalf("third box error = %+v, want RUN_TREASURE_LIMIT", rejected.Error)
+	}
+	gotVer, run := a.readNormalRun(runID)
+	if gotVer != beforeVer || run.Boxes[2].OpenedBy != "" || run.Recipients[actor].Inspected != 2 {
+		t.Fatalf("rejected third box mutated run: ver=%d->%d box=%+v rec=%+v", beforeVer, gotVer, run.Boxes[2], run.Recipients[actor])
+	}
+	if inv := a.queryItemDefs("inventory_items", actor); !slices.Equal(inv, []string{"item-002"}) {
+		t.Fatalf("rejected third box altered hand: %v", inv)
+	}
+	if dep := a.queryItemDefs("depot_items", actor); !slices.Equal(dep, []string{"item-001"}) {
+		t.Fatalf("rejected third box altered depot: %v", dep)
+	}
+	a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ? AND command_id = 'open-3'`, runID, 0)
+}
+
+func TestNormalRunGatewayCombatTravelWithInput(t *testing.T) {
+	t.Parallel()
+	t.Run("explicit_floor_item150", func(t *testing.T) {
+		t.Parallel()
+		a := newScenarioApp(t)
+		token, actor := a.register()
+		a.insertInventoryItem(actor, "item-150", 1)
+
+		a.enter(token, actor, a.context(token, actor), "quest")
+		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "travel-floor", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+		runID := started.Result.RunID
+		a.exitRunCleanup(token, actor, runID)
+		a.elapseActionWait(actor)
+		a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{"command_id": "advance", "operation": "advance"}, http.StatusOK)
+
+		// Put round-1 enemies on cooldown so the replaced floor-10 encounter is retained.
+		a.editRun(runID, func(state map[string]any) {
+			last, _ := state["last_actions"].(map[string]any)
+			if last == nil {
+				last = map[string]any{}
+			}
+			future := time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)
+			for _, id := range state["enemies"].([]any) {
+				last[id.(string)] = future
+			}
+			state["last_actions"] = last
+		})
+		a.expireRunInterval(runID, actor)
+		obs := a.runContext(token, actor)
+		if !slices.Contains(offeredEnum(t, obs, "run_operation", "operation"), "tool") {
+			t.Fatalf("tool operation not offered for item-150: %+v", obs.Scene.Data.Run.Operations)
+		}
+		beforeVer, beforeRun := a.readNormalRun(runID)
+
+		bad := a.runCommand(token, actor, obs, "run_operation", map[string]any{
+			"command_id": "floor-bad",
+			"operation":  "tool",
+			"input":      `{"floor":11}`,
+		}, http.StatusUnprocessableEntity)
+		if bad.Error.Code != "RUN_OPERATION_UNAVAILABLE" {
+			t.Fatalf("invalid floor error = %+v, want RUN_OPERATION_UNAVAILABLE", bad.Error)
+		}
+		gotVer, afterBad := a.readNormalRun(runID)
+		if gotVer != beforeVer || afterBad.Round != 1 {
+			t.Fatalf("rejected floor travel mutated run: ver=%d->%d round=%d", beforeVer, gotVer, afterBad.Round)
+		}
+		if inv := a.queryItemDefs("inventory_items", actor); !slices.Equal(inv, []string{"item-150"}) {
+			t.Fatalf("rejected floor travel consumed tool: %v", inv)
+		}
+		a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ? AND command_id = 'floor-bad'`, runID, 0)
+
+		ok := a.runCommand(token, actor, obs, "run_operation", map[string]any{
+			"command_id": "floor-10",
+			"operation":  "tool",
+			"input":      `{"floor":10}`,
+		}, http.StatusOK)
+		if ok.Result.Version != beforeVer+1 || ok.Result.Round != 10 {
+			t.Fatalf("accepted floor travel result = %+v", ok.Result)
+		}
+		_, afterOK := a.readNormalRun(runID)
+		if afterOK.Round != 10 || !afterOK.ClearPending || len(afterOK.Enemies) == 0 || afterOK.Enemies[0] == beforeRun.Enemies[0] || len(afterOK.EncounterPool) == 0 {
+			t.Fatalf("floor-10 travel state: round=%d clearPending=%t enemies=%v pool=%d", afterOK.Round, afterOK.ClearPending, afterOK.Enemies, len(afterOK.EncounterPool))
+		}
+		if inv := a.queryItemDefs("inventory_items", actor); len(inv) != 0 {
+			t.Fatalf("floor-10 travel did not consume item-150: %v", inv)
+		}
+	})
+
+	t.Run("explicit_stage_item184", func(t *testing.T) {
+		t.Parallel()
+		a := newScenarioApp(t)
+		token, actor := a.register()
+		a.insertInventoryItem(actor, "item-184", 1)
+
+		a.enter(token, actor, a.context(token, actor), "quest")
+		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "travel-stage", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+		runID := started.Result.RunID
+		a.exitRunCleanup(token, actor, runID)
+		a.elapseActionWait(actor)
+		a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{"command_id": "advance", "operation": "advance"}, http.StatusOK)
+
+		a.expireRunInterval(runID, actor)
+		obs := a.runContext(token, actor)
+		if !slices.Contains(offeredEnum(t, obs, "run_operation", "operation"), "tool") {
+			t.Fatalf("tool operation not offered for item-184: %+v", obs.Scene.Data.Run.Operations)
+		}
+		beforeVer, _ := a.readNormalRun(runID)
+
+		bad := a.runCommand(token, actor, obs, "run_operation", map[string]any{
+			"command_id": "stage-bad",
+			"operation":  "tool",
+			"input":      `{"destination_stage_id":"stage-01"}`,
+		}, http.StatusConflict)
+		if bad.Error.Code != "RUN_CONFLICT" {
+			t.Fatalf("invalid stage error = %+v, want RUN_CONFLICT", bad.Error)
+		}
+		gotVer, afterBad := a.readNormalRun(runID)
+		if gotVer != beforeVer || afterBad.Stage.ID != "stage-00" {
+			t.Fatalf("rejected stage travel mutated run: ver=%d->%d stage=%s", beforeVer, gotVer, afterBad.Stage.ID)
+		}
+		if inv := a.queryItemDefs("inventory_items", actor); !slices.Equal(inv, []string{"item-184"}) {
+			t.Fatalf("rejected stage travel consumed tool: %v", inv)
+		}
+		a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ? AND command_id = 'stage-bad'`, runID, 0)
+
+		ok := a.runCommand(token, actor, obs, "run_operation", map[string]any{
+			"command_id": "stage-23",
+			"operation":  "tool",
+			"input":      `{"destination_stage_id":"stage-23"}`,
+		}, http.StatusOK)
+		if ok.Result.Version != beforeVer+1 {
+			t.Fatalf("accepted stage travel result = %+v", ok.Result)
+		}
+		_, afterOK := a.readNormalRun(runID)
+		if afterOK.Stage.ID != "stage-23" || afterOK.EncounterStageID != "stage-00" || afterOK.Round != 1 {
+			t.Fatalf("stage-23 travel coordinates: stage=%s encounter=%s round=%d", afterOK.Stage.ID, afterOK.EncounterStageID, afterOK.Round)
+		}
+		if inv := a.queryItemDefs("inventory_items", actor); len(inv) != 0 {
+			t.Fatalf("stage-23 travel did not consume item-184: %v", inv)
+		}
+	})
+}
+
+func TestNormalRunGatewayBoundedNPCResponse(t *testing.T) {
+	t.Parallel()
+	a := newScenarioApp(t)
+	token, actor := a.register()
+
+	a.enter(token, actor, a.context(token, actor), "quest")
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "bounded-npc", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	runID := started.Result.RunID
+	a.exitRunCleanup(token, actor, runID)
+	a.elapseActionWait(actor)
+	a.runCommand(token, actor, a.runContext(token, actor), "run_operation", map[string]any{"command_id": "advance", "operation": "advance"}, http.StatusOK)
+
+	headTime := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	a.editRun(runID, func(state map[string]any) {
+		battle := state["battle"].(map[string]any)
+		var kept []any
+		for _, raw := range battle["actors"].([]any) {
+			entry := raw.(map[string]any)
+			if entry["ID"] != actor {
+				continue
+			}
+			entry["HP"], entry["MaxHP"] = 500, 500
+			kept = append(kept, entry)
+		}
+		for _, enemyID := range []string{"foe-a", "foe-b", "foe-c"} {
+			kept = append(kept, normalRunEnemy(enemyID, 900, 10, 95))
+		}
+		battle["actors"] = kept
+		state["enemies"] = []string{"foe-a", "foe-b", "foe-c"}
+		last, _ := state["last_actions"].(map[string]any)
+		if last == nil {
+			last = map[string]any{}
+		}
+		last["foe-a"] = headTime.Format(time.RFC3339Nano)
+		delete(last, "foe-b")
+		delete(last, "foe-c")
+		state["last_actions"] = last
+	})
+	a.expireRunInterval(runID, actor)
+
+	// Observation never advances NPC responses or roster order (_npc_action.cgi:89–100).
+	obs := a.runContext(token, actor)
+	again := a.runContext(token, actor)
+	beforeVer, beforeRun := a.readNormalRun(runID)
+	if again.Scene.Data.Run.Version != beforeVer || !slices.Equal(beforeRun.Enemies, []string{"foe-a", "foe-b", "foe-c"}) ||
+		!beforeRun.LastActions["foe-b"].IsZero() || !beforeRun.LastActions["foe-c"].IsZero() {
+		t.Fatalf("observation mutated NPC state: ver=%d enemies=%v last=%v", beforeVer, beforeRun.Enemies, beforeRun.LastActions)
+	}
+	if !slices.Contains(offeredEnum(t, obs, "run_operation", "operation"), "defend") {
+		t.Fatalf("defend not offered: %+v", obs.Scene.Data.Run.Operations)
+	}
+
+	acted := a.runCommand(token, actor, obs, "run_operation", map[string]any{"command_id": "defend-1", "operation": "defend"}, http.StatusOK)
+	if acted.Result.Version != beforeVer+1 {
+		t.Fatalf("unexpected version after defend: %+v", acted.Result)
+	}
+	_, run := a.readNormalRun(runID)
+	if run.Actor(actor).Temporary != corebattle.TemporaryDefense {
+		t.Fatalf("defend temporary effect not persisted: %q", run.Actor(actor).Temporary)
+	}
+	if !run.LastActions["foe-a"].Equal(headTime) || run.LastActions["foe-b"].IsZero() || !run.LastActions["foe-c"].IsZero() {
+		t.Fatalf("expected only first ready NPC (foe-b) to answer: %v", run.LastActions)
+	}
+	if !slices.Equal(run.Enemies, []string{"foe-b", "foe-c", "foe-a"}) {
+		t.Fatalf("expected source head rotation [foe-b foe-c foe-a], got %v", run.Enemies)
+	}
+	if n := len(run.Log); n < 2 || run.Log[n-2].Operation == nil || run.Log[n-2].Operation.First.Name != "ぼうぎょ" ||
+		run.Log[n-1].Name != "foe-b" {
+		t.Fatalf("expected actor row followed by single foe-b NPC row, got %+v", run.Log)
 	}
 }

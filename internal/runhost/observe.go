@@ -174,9 +174,19 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if err != nil {
 		return nil, err
 	}
+	tool := false
+	if slices.ContainsFunc(obs.Choices, func(c OperationChoice) bool { return c.Action == "tool" && c.Gated }) {
+		if tool, err = r.toolAdmitted(actor, op, su.choices, su.room.ToolProbeInputs); err != nil {
+			return nil, err
+		}
+	}
 	// Whisper, screenshot and kick stay listed unexecuted; the Gateway's
 	// run_invite writes invite outside the run.
 	for i, c := range obs.Choices {
+		if c.Action == "tool" && tool {
+			obs.Choices[i].Gated = false
+			c.Gated = false
+		}
 		obs.Choices[i].Submittable = c.Kind == OperationBattle && !c.Gated || (c.Action == "exit" || c.Action == "invite") && !c.Gated || c.Action == "chest" && chest ||
 			c.Kind == OperationRoom && !c.Gated && slices.Contains(s.cfg.Room.Actions(), c.Action)
 	}
@@ -222,6 +232,28 @@ func (r *State) chestAdmitted(actor string, ctx OperationContext, room []Choice)
 			continue
 		}
 		if _, err := ops.bind(c, b.ID, "", false); err == nil {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// toolAdmitted reports whether どうぐ admits at least one valid input when
+// untargeted discovery gated an input-requiring held tool.
+func (r *State) toolAdmitted(actor string, ctx OperationContext, room []Choice, probeInputs map[string][]string) (bool, error) {
+	if len(probeInputs) == 0 {
+		return false, nil
+	}
+	ops, err := r.operations(Command{ActorID: actor}, ctx, room)
+	if err != nil {
+		return false, err
+	}
+	c, ok := ops.typed("tool")
+	if !ok {
+		return false, nil
+	}
+	for _, input := range probeInputs[c.heldTool] {
+		if _, err := ops.bind(c, "", input, false); err == nil {
 			return true, nil
 		}
 	}
