@@ -500,3 +500,20 @@ func TestRunCombatCosmicFieldFirstUseSuppressesResponse(t *testing.T) {
 		t.Fatal("a later cosmic field still suppressed the NPC response")
 	}
 }
+
+// An NPC custom command writes its own name as the response line
+// (_npc_action.cgi:214–216,313–314).
+func TestRunCombatNPCCustomCommandNamesItsResponseLine(t *testing.T) {
+	f := combatFixture(t, 1)
+	foe := runEnemy("foe-a", 900)
+	foe.CMP = 100
+	foe.NPCLoadout = &corebattle.NPCLoadout{Source: "test", CustomName: "はちのじのまい", Gems: [3]string{"gem_buff_atk_1"}, GemCosts: [3]int{16}, CustomCost: 16}
+	cmd := combatRoom(t, f, f.actors[0], nil, foe)
+	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "defend", "defend", "", "")); err != nil {
+		t.Fatal(err)
+	}
+	r := readStockRoom(t, f, cmd.RunID)
+	if len(r.Log) != 2 || r.Log[1].Operation == nil || r.Log[1].Operation.First.Name != "はちのじのまい" {
+		t.Fatalf("log = %+v", r.Log)
+	}
+}

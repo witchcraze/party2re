@@ -258,7 +258,7 @@ var nm14Pools = [3]EncounterPool{
 			},
 			nm14Helmfish,
 			map14Diver(corebattle.NPCLoadout{
-				Source: "ff97fc5:map/14/_data.cgi:74", CustomName: "custom-gem_sky_atk_1",
+				Source: "ff97fc5:map/14/_data.cgi:74", CustomName: "ダイビングクロスチョップ",
 				Gems: [3]string{"gem_sky_atk_1"}, GemCosts: [3]int{29},
 			}),
 			nm14Turtle,
@@ -275,7 +275,7 @@ var nm14Pools = [3]EncounterPool{
 			},
 			nm14Helmfish,
 			map14Diver(corebattle.NPCLoadout{
-				Source: "ff97fc5:map/14/_dataP.cgi:98", CustomName: "custom-gem_sky_atk_1-gem_regen_1",
+				Source: "ff97fc5:map/14/_dataP.cgi:98", CustomName: "スーパーダイビングクロスチョップ",
 				Gems: [3]string{"gem_sky_atk_1", "gem_regen_1"}, GemCosts: [3]int{29, 16},
 			}),
 			nm14Turtle,
@@ -308,7 +308,7 @@ var nm14Pools = [3]EncounterPool{
 				}),
 			},
 			map14Diver(corebattle.NPCLoadout{
-				Source: "ff97fc5:map/14/_dataK.cgi:141", CustomName: "custom-gem_sky_atk_1-gem_crisis_strike",
+				Source: "ff97fc5:map/14/_dataK.cgi:141", CustomName: "ウルトラダイビングクロスチョップ",
 				Gems: [3]string{"gem_sky_atk_1", "gem_crisis_strike"}, GemCosts: [3]int{29, 22},
 			}),
 			{ID: "nm14-light-jaws-shell", Name: "ライトジョーズシェル", HP: 320, Attack: 170, Defense: 200, Agility: 10, ExpReward: 62, GoldReward: 90,

@@ -214,7 +214,7 @@ func TestOrdinaryConditionalStages(t *testing.T) {
 		if err != nil || len(actors) != 1 || actors[0].Hit != 150 {
 			t.Fatalf("%s: %+v %v", season, actors, err)
 		}
-		if season == "summer" && actors[0].NPCLoadout.CustomName != "wild-claw" {
+		if season == "summer" && actors[0].NPCLoadout.CustomName != "ワイルドクロー" {
 			t.Fatal("custom/source job88 name identity diverged")
 		}
 	}

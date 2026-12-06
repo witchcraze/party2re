@@ -16,6 +16,9 @@ type NPCChoice = corebattle.NPCChoice
 
 // NPCDefaultSeed belongs to the request's mode, independently of job0's SP gates.
 // A repeated response in the same request receives the previous table as seed.
+// npcCustomID marks the choice built from an NPC loadout's custom command.
+const npcCustomID = "npc-custom"
+
 func NPCDefaultSeed() []corebattle.CallbackBinding {
 	return []corebattle.CallbackBinding{{CallbackEntry: corebattle.CallbackEntry{ID: "npc-normal-attack", Name: "normal-attack"}}}
 }
@@ -123,7 +126,7 @@ func (d BattleDefinitions) npcChoicePool(s *corebattle.LifetimeState, c *corebat
 			}
 		}
 		if a.CMP >= load.CustomCost {
-			choice := NPCChoice{Custom: true, ChargeCustom: true, CallbackBinding: corebattle.CallbackBinding{CallbackEntry: corebattle.CallbackEntry{ID: "npc-custom", Name: load.CustomName}}}
+			choice := NPCChoice{Custom: true, ChargeCustom: true, CallbackBinding: corebattle.CallbackBinding{CallbackEntry: corebattle.CallbackEntry{ID: npcCustomID, Name: load.CustomName}}}
 			for _, id := range load.Gems {
 				if id != "" {
 					choice.Invocations = append(choice.Invocations, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})

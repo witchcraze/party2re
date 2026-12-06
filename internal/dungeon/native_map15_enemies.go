@@ -12,7 +12,7 @@ var nm15Pool = EncounterPool{
 		nativeEnemy("nm15-private", "PR-4", 200, 180, 150, 97, 54, 20, corebattle.LifetimeActor{
 			Participant: corebattle.Participant{MP: 140, CMP: 40},
 			Jobs:        npcJobs("job-30", 999, "", 0),
-			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/15/__data.cgi:75", CustomName: "custom-gem_summon_sky",
+			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/15/__data.cgi:75", CustomName: "しゅつげきいらい",
 				Gems: [3]string{"gem_summon_sky"}, GemCosts: [3]int{18}},
 		}),
 		nativeEnemy("nm15-roughneck", "RA-28", 480, 330, 160, 190, 98, 120, corebattle.LifetimeActor{
@@ -27,7 +27,7 @@ var nm15Pool = EncounterPool{
 		nativeEnemy("nm15-assailant", "PO-45", 500, 320, 250, 160, 100, 100, corebattle.LifetimeActor{
 			Participant: corebattle.Participant{MP: 421, CMP: 70},
 			Jobs:        npcJobs("job-24", 999, "job-01", 999),
-			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/15/__data.cgi:127", CustomName: "custom-gem_buff_atk_1-gem_atk_2-gem_atk_2",
+			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/15/__data.cgi:127", CustomName: "ツインアサルト",
 				Gems: [3]string{"gem_buff_atk_1", "gem_atk_2", "gem_atk_2"}, GemCosts: [3]int{16, 10, 10}},
 		}),
 		nativeEnemy("nm15-goost", "GA-67", 370, 480, 380, 350, 128, 77, corebattle.LifetimeActor{
@@ -94,7 +94,7 @@ var nm15Main2 = [2][]DungeonMonster{
 			Jobs:          npcJobs("job-54", 999, "job-84", 999),
 			Hit:           1000,
 			CrystalReward: 3,
-			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/15/1.cgi:80", CustomName: "custom-gem_buff_atk_1-gem_sky_atk_2",
+			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/15/1.cgi:80", CustomName: "インフェルノバスター",
 				Gems: [3]string{"gem_buff_atk_1", "gem_sky_atk_2"}, GemCosts: [3]int{16, 40}},
 		})),
 	nm15Flanked(
@@ -108,7 +108,7 @@ var nm15Main2 = [2][]DungeonMonster{
 			Jobs:          npcJobs("job-54", 999, "job-47", 999),
 			Hit:           1000,
 			CrystalReward: 3,
-			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/15/1.cgi:148", CustomName: "custom-gem_buff_atk_1-gem_divine_tension_sky",
+			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/15/1.cgi:148", CustomName: "ブレイズチャージ",
 				Gems: [3]string{"gem_buff_atk_1", "gem_divine_tension_sky"}, GemCosts: [3]int{16, 57}},
 		})),
 }
