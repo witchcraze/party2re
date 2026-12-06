@@ -1432,30 +1432,19 @@ func TestCleanupHelperReportsValkeyErrors(t *testing.T) {
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(context.Context, valkey.Completed) valkey.ValkeyResult {
 		return valkey.NewErrorResult(errors.New("injected cleanup failure"))
 	}))
-	spy := &cleanupSpyTB{TB: t}
+	spy := &testutil.SpyTB{TB: t}
 	cleanupValkeyActor(context.Background(), spy, client, "actor1", "act1")
 	if got := len(client.RecordedCommands()); got != 6 {
 		t.Fatalf("cleanup attempted %d commands, want all 6 despite failures", got)
 	}
-	if len(spy.errs) != 6 {
-		t.Fatalf("cleanup reported %d errors, want 6: %q", len(spy.errs), spy.errs)
+	if len(spy.Errors) != 6 {
+		t.Fatalf("cleanup reported %d errors, want 6: %q", len(spy.Errors), spy.Errors)
 	}
 	for i, key := range []string{"SMEMBERS party2:scheduled:actor:actor1", "DEL party2:scheduled:action:act1", "DEL party2:scheduled:lock:act1", "ZREM party2:scheduled:pending act1", "SREM party2:scheduled:actor:actor1 act1", "DEL party2:scheduled:actor:actor1"} {
-		if !strings.Contains(spy.errs[i], key) || !strings.Contains(spy.errs[i], "injected cleanup failure") {
-			t.Errorf("error %d = %q, want key %q and cause", i, spy.errs[i], key)
+		if !strings.Contains(spy.Errors[i], key) || !strings.Contains(spy.Errors[i], "injected cleanup failure") {
+			t.Errorf("error %d = %q, want key %q and cause", i, spy.Errors[i], key)
 		}
 	}
-}
-
-type cleanupSpyTB struct {
-	testing.TB
-	errs []string
-}
-
-func (s *cleanupSpyTB) Helper() {}
-
-func (s *cleanupSpyTB) Errorf(format string, args ...any) {
-	s.errs = append(s.errs, fmt.Sprintf(format, args...))
 }
 
 func TestCaptureScreenshot_DatabaseConcurrencyAndFeedCap(t *testing.T) {

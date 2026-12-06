@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/god"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/monster"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 func openMonsterTestDB(t *testing.T) (*sql.DB, *CharacterRepository, *MonsterRepository, *monster.Service) {
@@ -1064,32 +1065,16 @@ func TestMonsterFixtureCleanup(t *testing.T) {
 		if err := brokenDB.Close(); err != nil {
 			t.Fatalf("close brokenDB: %v", err)
 		}
-		spy := &cleanupSpyTB{TB: t}
+		spy := &testutil.SpyTB{TB: t}
 		RegisterCharacterCleanup(spy, brokenDB, corecharacter.Character{
 			ID:       "missing-" + id.New(),
 			PlayerID: "missing-" + id.New(),
 		})
-		for i := len(spy.cleanups) - 1; i >= 0; i-- {
-			spy.cleanups[i]()
+		for i := len(spy.Cleanups) - 1; i >= 0; i-- {
+			spy.Cleanups[i]()
 		}
-		if len(spy.errs) == 0 {
+		if len(spy.Errors) == 0 {
 			t.Fatal("expected cleanup on closed db to report an error, got 0")
 		}
 	})
-}
-
-type cleanupSpyTB struct {
-	testing.TB
-	cleanups []func()
-	errs     []string
-}
-
-func (s *cleanupSpyTB) Helper() {}
-
-func (s *cleanupSpyTB) Cleanup(fn func()) {
-	s.cleanups = append(s.cleanups, fn)
-}
-
-func (s *cleanupSpyTB) Errorf(format string, args ...any) {
-	s.errs = append(s.errs, fmt.Sprintf(format, args...))
 }
