@@ -18,8 +18,8 @@ func (s *Service) publishDissolutionNews(ctx context.Context, guildName string, 
 }
 
 // Disband allows the guild master to disband the guild (join_guild.cgi:kaisan).
-// Transaction: RunInTx (authorization under Rank-7 lock and dissolution; news follows success).
-// Lock Order: guilds(7) -> guild_members(7).
+// Transaction: RunInTx (Rank 2 leader lock, Rank 7 authorization and dissolution; news follows success).
+// Lock Order: characters(2) -> guilds(7) -> guild_members(7).
 func (s *Service) Disband(ctx context.Context, guildID string, leaderCharID string) error {
 	guildID = strings.TrimSpace(guildID)
 	if guildID == "" {
