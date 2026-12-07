@@ -22,6 +22,7 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 			}
 		}
 		var text strings.Builder
+		text.WriteString(r.Text)
 		if op := r.Operation; op != nil {
 			text.WriteString(runOperationText(*op))
 		}

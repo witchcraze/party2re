@@ -25,7 +25,7 @@ import (
 func TestGatewayReplaysSoloStart(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ action, stage, initialTitle, advancedTitle string }{
-		{"adventure_start", "stage-00", "冒険", "冒険"},
+		{"adventure_start", "stage-00", "プニプニ平原 0階", "プニプニ平原 1階"},
 		{"challenge_start", "0", "最弱逆襲 Lv.0", "最弱逆襲 Lv.1"},
 	} {
 		t.Run(tc.action, func(t *testing.T) {

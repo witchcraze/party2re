@@ -23,6 +23,7 @@ type RunService interface {
 	GetRunReceipt(ctx context.Context, player, actor, runID, key string) (*runhost.Receipt, error)
 	ObserveRun(ctx context.Context, player, actor string) (*runhost.Observation, error)
 	RecoverTimeout(ctx context.Context, player, actor, runID string) error
+	Speak(context.Context, runhost.Speech) error
 }
 
 // NormalRunService adds normal-adventure enrollment to the run port.
@@ -130,8 +131,8 @@ func WithNormalRuns(runs NormalRunService) Option {
 			return toRunReceipt(receipt), err
 		}, partyStartReplay(runs.ReplayParty, "party_id"))
 		registerInRunCommand(h, "run_operation", func(player, actor string, p runOperationParams) (runhost.Command, bool) {
-			// chest, exit, invite and cleanup have their own strict commands.
-			if p.Operation == "" || slices.Contains([]string{"chest", "exit", "invite", "cleanup", "enroll", "join"}, p.Operation) {
+			// These have their own strict commands.
+			if p.Operation == "" || slices.Contains([]string{"chest", "exit", "invite", "comment", "whisper", "screenshot", "cleanup", "enroll", "join"}, p.Operation) {
 				return runhost.Command{}, false
 			}
 			cmd := p.command(player, actor, p.Operation, p.TargetID)

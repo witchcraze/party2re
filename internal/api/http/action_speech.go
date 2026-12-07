@@ -57,7 +57,7 @@ func speechRejection(err error) (int, ErrorDetail) {
 		return gvgLeaveRejection(err)
 	case errors.Is(err, party.ErrCharacterNotInParty):
 		return partyLobbyRejection(err)
-	case errors.Is(err, runhost.ErrNotParticipant):
+	case errors.Is(err, runhost.ErrNotParticipant), errors.Is(err, runhost.ErrNotFound), errors.Is(err, runhost.ErrCooldown):
 		return runRejection(err)
 	}
 	return 0, ErrorDetail{}
@@ -232,6 +232,10 @@ func (h *Handler) writeSpeech(ctx context.Context, current playercontext.Result,
 			return SpeechResult{}, err
 		}
 		recipientID = recipient.ID
+	}
+	if place.Kind == placeKindRunRoom {
+		err := h.runs.Speak(ctx, runhost.Speech{PlayerID: char.PlayerID, ActorID: char.ID, RoomID: place.ID, Text: text, RecipientID: recipientID})
+		return SpeechResult{Text: text, Private: recipientID != ""}, err
 	}
 	row := placelog.Entry{OccurredAt: time.Now().UTC(), SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: char.ID,
 		Name: char.Name, Color: char.Color, Text: text, RecipientCharacterID: recipientID}

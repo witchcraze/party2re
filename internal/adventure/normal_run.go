@@ -34,6 +34,9 @@ type NormalRun struct {
 
 func (r *NormalRun) Host() *runhost.State { return &r.State }
 
+// StageObservation is the room's current stage, which travel can change.
+type StageObservation struct{ StageName string }
+
 // PostBattleSettler applies post-battle state, rewards, and item drops.
 type PostBattleSettler interface {
 	ApplyPostBattleResult(ctx context.Context, req battle.ApplyPostBattleRequest) (battle.ApplyPostBattleResponse, error)
@@ -93,6 +96,7 @@ func NewNormalRunService(cfg NormalRunConfig) (*NormalRunService, error) {
 		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
 		Blessings: cfg.Blessings, JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
 		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment, Unsealed: cfg.Unsealed,
+		ObserveRoom: func(r *NormalRun, _ string) any { return StageObservation{StageName: r.Stage.Name} },
 	})
 	if err != nil {
 		return nil, err

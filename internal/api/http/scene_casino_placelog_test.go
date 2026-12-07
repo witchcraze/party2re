@@ -172,6 +172,52 @@ func TestCasinoRoomSpeechRejectsEndedRoomsAndFormerMembers(t *testing.T) {
 	}
 }
 
+// Players and spectators capture the room's title, players and public rows
+// without renewing it (_casino.cgi:10-33).
+func TestCasinoRoomScreenshot(t *testing.T) {
+	for _, spectating := range []bool{false, true} {
+		f := newCasinoSceneFixture(t)
+		shots := newContestFixture(t)
+		shots.gatewayFixture = f.gatewayFixture
+		log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{casinoRoomPlace("room"): {
+			{SpeakerKind: placelog.SpeakerCharacter, Name: "X", Text: "secret", RecipientCharacterID: "hero"}, {SpeakerKind: placelog.SpeakerCharacter, Name: "X", Text: "1"}, {SpeakerKind: placelog.SpeakerCharacter, Name: "X", Text: "2"}, {SpeakerKind: placelog.SpeakerCharacter, Name: "X", Text: "3"}, {SpeakerKind: placelog.SpeakerCharacter, Name: "X", Text: "4"},
+		}}}
+		router := f.router(WithPlaceLog(log), WithContest(shots))
+		f.room("room", casino.GameTypeDoppel, !spectating)
+		players := 2
+		if spectating {
+			players = 1
+			if _, err := f.service.SpectateRoom(context.Background(), "room", "hero", "secret"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ageRoom(t, f, "room", 20*time.Minute)
+		before := roomUpdatedAt(t, f, "room")
+
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_screenshot"}`, nil)
+		if status != 200 || len(shots.captured) != 1 {
+			t.Fatalf("screenshot: %d %s", status, raw["error"])
+		}
+		got := shots.captured[0]
+		if got.Title != "room 賭けコイン10枚" || len(got.Members) != players || len(got.Logs) != 3 || got.Logs[0].Text != "1" || got.Logs[2].Text != "3" {
+			t.Fatalf("capture: %+v", got)
+		}
+		if !roomUpdatedAt(t, f, "room").Equal(before) {
+			t.Fatal("screenshot renewed the room")
+		}
+
+		// A stale activity fact: the actor left the room, then the room ended.
+		f.room("left", casino.GameTypeIndian, false)
+		for _, room := range []string{"left", "gone"} {
+			f.facts = []playercontext.Activity{{Kind: "casino", ID: room, Role: "member", Phase: string(casino.RoomStatusWaiting), Actions: []string{"casino_room_leave", "place_screenshot"}}}
+			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_screenshot"}`, nil)
+			if code := actionErrorCode(t, raw); status != http.StatusConflict || code != "ACTION_UNAVAILABLE" || len(shots.captured) != 1 {
+				t.Fatalf("%s: %d %s", room, status, code)
+			}
+		}
+	}
+}
+
 // Room entry leaves the lobby member list (casino.cgi:376,469,513).
 func TestCasinoRoomEntryLeavesTheLobbyMembers(t *testing.T) {
 	f, _, members, router := casinoLogRouter(t)

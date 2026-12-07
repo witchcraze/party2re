@@ -67,7 +67,7 @@ func TestNormalRunSpectatingFromLobbyIntoRun(t *testing.T) {
 	for _, c := range view.Choices {
 		actions = append(actions, c.Action)
 	}
-	if !reflect.DeepEqual(actions, []string{"whisper", "exit", "screenshot"}) {
+	if !reflect.DeepEqual(actions, []string{"whisper", "exit", "screenshot", "comment"}) {
 		t.Fatalf("spectator choices %v", actions)
 	}
 	if member, err := f.svc.SpectateRoom(ctx, leader.ID, lobby); err != nil || member != nil {
@@ -96,6 +96,13 @@ func TestNormalRunSpectatingRejectsClosedRooms(t *testing.T) {
 	}
 	if view, err := f.svc.SpectateRoom(ctx, "viewer", lobby); err != nil || view != nil {
 		t.Fatalf("closed spectation: %+v %v", view, err)
+	}
+	viewer, err := database.CreateTestCharacterWithFunds(ctx, f.db, id.New()[:8], 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Speak(ctx, runhost.Speech{PlayerID: viewer.PlayerID, ActorID: viewer.ID, RoomID: lobby, Text: "x"}); !errors.Is(err, runhost.ErrNotParticipant) {
+		t.Fatalf("outsider spoke in a closed room: %v", err)
 	}
 }
 

@@ -86,8 +86,19 @@ func (r *RunRepository[R, P]) FindAdmission(ctx context.Context, id string) (*ru
 }
 
 func (r *RunRepository[R, P]) SaveRun(ctx context.Context, value R, expected int) error {
+	if P(&value).Host().Version != expected+1 {
+		return runhost.ErrConflict
+	}
+	return r.updateRun(ctx, value, expected)
+}
+
+func (r *RunRepository[R, P]) SaveRunLog(ctx context.Context, value R) error {
+	return r.updateRun(ctx, value, P(&value).Host().Version)
+}
+
+func (r *RunRepository[R, P]) updateRun(ctx context.Context, value R, expected int) error {
 	run := P(&value).Host()
-	if ctx.Value(runLock{}) != run.ID || run.Version != expected+1 || run.Encoding != 1 {
+	if ctx.Value(runLock{}) != run.ID || run.Encoding != 1 {
 		return runhost.ErrConflict
 	}
 	if !run.LastActivity.IsZero() {

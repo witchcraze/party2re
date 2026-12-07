@@ -41,15 +41,17 @@ func PasswordMatches(hash, input string) bool {
 
 // Spectation is a non-member's read-only view of a run (legacy ＠けんがく):
 // what every member sees, never ledgers or action timing. Its choices are the
-// spectator's ささやき, にげる and すくしょ (_skill.cgi:22–31), none of them a
-// run command.
+// spectator's ささやき, にげる and すくしょ (_skill.cgi:22–31) and a comment, none
+// of them a run command.
 type Spectation struct {
 	RunID, Name, StageID, Mode string
 	Round, Speed               int
 	Actors                     []ObservedActor
 	Boxes                      []ObservedBox
 	Choices                    []OperationChoice
-	Room                       any
+	// Log is the room log the spectator may see, newest first.
+	Log  []LogRow
+	Room any
 }
 
 // roomRun finds roomID's live run of this kind: a solo run by its own ID, a
@@ -113,13 +115,16 @@ func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID stri
 	}
 	a := r.Admission
 	view := &Spectation{RunID: r.ID, Name: a.Name, StageID: a.StageID, Mode: a.Mode, Round: r.Round, Speed: a.Speed,
-		Actors: observedActors(r), Boxes: observedBoxes(r), Choices: []OperationChoice{}}
+		Actors: observedActors(r), Boxes: observedBoxes(r), Choices: []OperationChoice{}, Log: r.visibleLog(spectator)}
 	if s.cfg.ObserveRoom != nil {
 		view.Room = s.cfg.ObserveRoom(run, "")
 	}
 	if !r.TimedOut {
 		if view.Choices, err = r.DiscoverOperations(Command{ActorID: spectator}, OperationContext{}, nil); err != nil {
 			return nil, err
+		}
+		for i, c := range view.Choices {
+			view.Choices[i].Submittable = c.Kind.Talk()
 		}
 	}
 	return view, nil

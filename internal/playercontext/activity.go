@@ -70,6 +70,12 @@ func RunActivity(run *runhost.Observation) Activity {
 			id = "run_exit"
 		case "invite":
 			id = "run_invite"
+		case "comment":
+			id = "place_say"
+		case "whisper":
+			id = "place_whisper"
+		case "screenshot":
+			id = "place_screenshot"
 		}
 		if c.Submittable && !slices.Contains(a.Actions, id) {
 			a.Actions = append(a.Actions, id)

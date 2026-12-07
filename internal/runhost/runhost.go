@@ -223,12 +223,20 @@ type SystemStore[R any] interface {
 	JoinRun(ctx context.Context, runID, actor string, order int, recipient Recipient) (Recipient, error)
 }
 
+// LogStore saves room talk.
+type LogStore[R any] interface {
+	// SaveRunLog saves the locked run under its unchanged version, so talk never
+	// conflicts with a command a member has prepared.
+	SaveRunLog(ctx context.Context, run R) error
+}
+
 // Store keeps receipts and recipient dispositions beyond active state
 // disposal. WithRunForUpdate must start before any ambient character transaction.
 type Store[R any] interface {
 	RetainedEarningsStore
 	SystemStore[R]
 	RoomStore
+	LogStore[R]
 	WithRunForUpdate(context.Context, string, bool, func(context.Context) error) error
 	FindRun(context.Context, string) (*R, error)
 	SaveRun(context.Context, R, int) error

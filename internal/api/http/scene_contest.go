@@ -8,10 +8,13 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -135,58 +138,56 @@ func (h *Handler) registerScreenshot() {
 	}
 }
 
+// executePlaceScreenshot captures the scene the actor observes now: its title,
+// members and newest public log rows.
 func (h *Handler) executePlaceScreenshot(ctx context.Context, _ string, actorID string, current playercontext.Result) (any, error) {
-	n := playercontext.Selection{Destination: "town"}
-	unavailable := false
-	if current.Navigation != nil {
-		n, unavailable = current.Navigation.Selection, current.Navigation.Unavailable
+	observation, err := h.playerContextResponse(ctx, current, time.Now().UTC())
+	if err != nil {
+		return nil, err
 	}
-	if unavailable {
+	scene := observation.Scene
+	if scene.Kind == "selection_unavailable" {
 		return nil, playercontext.ErrSelectionNotFound
 	}
-	adapter, registered := h.sceneAdapters[n.Destination]
-	if !registered || adapter.read == nil || !adapter.placeLog {
-		return nil, playercontext.ErrSceneAccessDenied
+	members := scene.Members
+	switch data := scene.Data.(type) {
+	case ActivitySceneData:
+		if run := data.Run; run != nil {
+			// A member's すくしょ waits for its action interval (_battle.cgi:641).
+			if run.ServerTime.Before(run.ReadyAt) {
+				return nil, runhost.ErrCooldown
+			}
+			members, err = h.roomMembers(ctx, run.Actors)
+		} else if room := data.Casino; room != nil {
+			var players []RunActorView
+			for _, m := range room.View.Members {
+				if !m.IsSpectator {
+					players = append(players, RunActorView{ID: m.CharacterID, Name: m.CharacterName})
+				}
+			}
+			members, err = h.roomMembers(ctx, players)
+		}
+	case *SpectateSceneData:
+		if data.Run == nil {
+			return nil, playercontext.ErrSceneAccessDenied
+		}
+		members, err = h.roomMembers(ctx, data.Run.Actors)
 	}
-	resolved, err := h.resolveSelectedScene(ctx, current, adapter)
 	if err != nil {
 		return nil, err
 	}
-	members, err := h.readPlaceMembers(ctx, current, resolved.presentation.members)
-	if err != nil {
-		return nil, err
-	}
-	place, err := h.scenePlace(ctx, current)
-	if err != nil {
-		return nil, err
-	}
-	logRows, err := h.placeLog.Read(ctx, place, "")
-	if err != nil {
-		return nil, err
-	}
-	capture := contest.ScreenshotCapture{
-		Title:   resolved.title,
-		Members: make([]contest.ScreenshotMember, 0, len(members)),
-		Logs:    make([]contest.ScreenshotLogEntry, 0, min(contest.MaxScreenshotLogLines, len(logRows))),
-	}
+	capture := contest.ScreenshotCapture{Title: scene.Title, Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}
 	for _, m := range members {
-		capture.Members = append(capture.Members, contest.ScreenshotMember{
-			Kind:       m.Kind,
-			Name:       m.Name,
-			Color:      m.Color,
-			IconURL:    m.IconURL,
-			AuraEffect: m.AuraEffect,
-		})
+		capture.Members = append(capture.Members, contest.ScreenshotMember(m))
 	}
-	for i := 0; i < len(logRows) && i < contest.MaxScreenshotLogLines; i++ {
-		row := logRows[i]
-		capture.Logs = append(capture.Logs, contest.ScreenshotLogEntry{
-			OccurredAt:  row.OccurredAt.UTC(),
-			SpeakerKind: string(row.SpeakerKind),
-			Name:        row.Name,
-			Color:       row.Color,
-			Text:        row.Text,
-		})
+	for _, row := range scene.PlaceLog {
+		if row.Private {
+			continue
+		}
+		if len(capture.Logs) == contest.MaxScreenshotLogLines {
+			break
+		}
+		capture.Logs = append(capture.Logs, contest.ScreenshotLogEntry{OccurredAt: row.OccurredAt, SpeakerKind: row.SpeakerKind, Name: row.Name, Color: row.Color, Text: row.Text})
 	}
 	photo, err := h.contest.CaptureScreenshot(ctx, actorID, capture)
 	if err != nil {
@@ -202,6 +203,27 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, _ string, actorID 
 		Photo:   photo,
 		Message: "スクリーンショットをとりました",
 	}, nil
+}
+
+// roomMembers shows a room's actors as place members. A match's team color
+// replaces the character's own.
+func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView) ([]PlaceMember, error) {
+	members := make([]PlaceMember, 0, len(actors))
+	for _, a := range actors {
+		m := PlaceMember{Kind: "npc", Name: "@" + a.Name, Color: npcColor}
+		if !a.NPC {
+			profile, err := h.characters.GetProfile(ctx, a.ID)
+			if err != nil {
+				return nil, err
+			}
+			m = PlaceMember{Kind: "character", Name: a.Name, Color: profile.Character.Color, IconURL: profile.Profile.AvatarURL, AuraEffect: profile.Profile.AuraEffect}
+		}
+		if strings.HasPrefix(a.TeamID, "#") {
+			m.Color = a.TeamID
+		}
+		members = append(members, m)
+	}
+	return members, nil
 }
 
 func entryMessage(e contest.ContestEntry) string {
@@ -267,7 +289,10 @@ func contestRejection(err error) (int, ErrorDetail) {
 		return http.StatusBadRequest, ErrorDetail{Code: "CONTEST_COMMENT_TOO_LONG", Message: "The comment is too long."}
 	case errors.Is(err, contest.ErrCharacterNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
-	case errors.Is(err, playercontext.ErrSelectionNotFound), errors.Is(err, playercontext.ErrSceneAccessDenied):
+	case errors.Is(err, runhost.ErrCooldown):
+		return runRejection(err)
+	case errors.Is(err, casino.ErrRoomNotFound), errors.Is(err, casino.ErrRoomViewForbidden),
+		errors.Is(err, playercontext.ErrSelectionNotFound), errors.Is(err, playercontext.ErrSceneAccessDenied):
 		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."}
 	default:
 		return 0, ErrorDetail{}

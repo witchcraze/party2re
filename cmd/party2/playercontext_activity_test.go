@@ -137,7 +137,7 @@ func TestFeatureActivityComposition(t *testing.T) {
 	if err != nil || len(facts) != 4 {
 		t.Fatalf("all facts: %+v %v", facts, err)
 	}
-	for i, want := range [][]string{{"party_leave", "party_invite", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}, {"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "gvg_kick"}, {"casino_room_leave", "place_say"}} {
+	for i, want := range [][]string{{"party_leave", "party_invite", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}, {"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "gvg_kick"}, {"casino_room_leave", "place_say", "place_screenshot"}} {
 		if !slices.Equal(facts[i].Actions, want) {
 			t.Fatalf("%s actions=%v want=%v", facts[i].Kind, facts[i].Actions, want)
 		}
@@ -217,10 +217,10 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start"}},
 		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "gvg_kick"}},
 		{"gvg", gvg.StatusRecruiting, "member", 0, []string{"gvg_leave", "player_inspect", "gvg_invite", "gvg_start"}},
-		{"casino", string(casino.RoomStatusWaiting), "leader", 0, []string{"casino_room_leave", "place_say", "casino_room_start", "casino_room_kick", "casino_room_invite"}},
-		{"casino", string(casino.RoomStatusWaiting), "member", 0, []string{"casino_room_leave", "place_say", "casino_room_invite"}},
-		{"casino", string(casino.RoomStatusWaiting), "spectator", 0, []string{"casino_room_leave", "place_say"}},
-		{"casino", string(casino.RoomStatusInProgress), "member", 1, []string{"casino_room_leave", "place_say", "casino_room_action"}},
+		{"casino", string(casino.RoomStatusWaiting), "leader", 0, []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_start", "casino_room_kick", "casino_room_invite"}},
+		{"casino", string(casino.RoomStatusWaiting), "member", 0, []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_invite"}},
+		{"casino", string(casino.RoomStatusWaiting), "spectator", 0, []string{"casino_room_leave", "place_say", "place_screenshot"}},
+		{"casino", string(casino.RoomStatusInProgress), "member", 1, []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_action"}},
 	} {
 		t.Run(tc.kind+"/"+tc.phase+"/"+tc.role, func(t *testing.T) {
 			f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}

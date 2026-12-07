@@ -3,9 +3,11 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -36,8 +38,7 @@ type RunSceneData struct {
 	// Dungeon is the actor's room view: its own ちず, the floor and the round limit.
 	Dungeon *dungeon.RoomObservation `json:"dungeon,omitempty"`
 
-	challengeStageName string
-	sealingRoomName    string
+	title string
 	// log is the viewer's room log, which the activity scene shows as place_log.
 	log []PlaceLogEntry
 }
@@ -79,9 +80,9 @@ type RunBoxView struct {
 	Defeated bool   `json:"defeated"`
 }
 
-// RunOperationView is one discovered operation. Submittable ones are the
-// run_operation/run_chest/run_exit inputs; the rest stay visible but belong
-// to other owners or are gated in the current state.
+// RunOperationView is one discovered operation. Submittable ones run through
+// run_operation or their own command; the rest stay visible but are gated in
+// the current state or have no command yet.
 type RunOperationView struct {
 	Operation   string `json:"operation"`
 	Name        string `json:"name"`
@@ -106,16 +107,12 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 	data := &RunSceneData{RunID: obs.RunID, Version: obs.Version, Round: obs.Round, LeaderID: obs.LeaderID, Speed: obs.Speed,
 		ReadyAt: obs.ReadyAt.UTC(), IdleAt: obs.IdleAt.UTC(), ServerTime: obs.Now.UTC(),
 		Actors: []RunActorView{}, Boxes: []RunBoxView{}, Operations: []RunOperationView{},
-		Recipient: runRecipient(obs.Recipient), log: runLogEntries(obs.Log)}
+		Recipient: runRecipient(obs.Recipient), title: runTitle(obs.Room, obs.Round), log: runLogEntries(obs.Log)}
 	switch room := obs.Room.(type) {
 	case pvp.MatchObservation:
 		data.PvP = newMatchView(room.Name, room.TargetWins, room.Wins)
 	case gvg.MatchObservation:
 		data.GvG = newMatchView(room.Name, room.TargetWins, room.Wins)
-	case challenge.StageObservation:
-		data.challengeStageName = room.StageName
-	case boss.RoomObservation:
-		data.sealingRoomName = room.Name
 	case dungeon.RoomObservation:
 		data.Dungeon = &room
 	}
@@ -131,6 +128,28 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 	return data, nil
 }
 
+// runTitle is get_header_data's title for the room's mode, or empty when the
+// room states none.
+func runTitle(room any, round int) string {
+	switch room := room.(type) {
+	case adventure.StageObservation: // vs_monster.cgi:32
+		return fmt.Sprintf("%s %d階", room.StageName, round)
+	case challenge.StageObservation:
+		return fmt.Sprintf("%s Lv.%d", room.StageName, round)
+	case pvp.MatchObservation:
+		return matchTitle(room.Name, room.TargetWins, round)
+	case gvg.MatchObservation:
+		return matchTitle(room.Name, room.TargetWins, round)
+	case boss.RoomObservation:
+		return room.Name
+	case dungeon.RoomObservation:
+		if room.FloorName != "" { // vs_dungeon.cgi:27
+			return fmt.Sprintf("%s 限界ターン %d/%d", room.FloorName, room.Round, room.RoundLimit)
+		}
+	}
+	return ""
+}
+
 func runActorView(a runhost.ObservedActor) RunActorView {
 	return RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader}
 }
@@ -143,8 +162,8 @@ func (d *RunSceneData) runInputEnums(id string) map[string][]string {
 	}
 	var operations, boxes, targets []string
 	for _, o := range d.Operations {
-		// chest, exit and invite have their own commands.
-		if o.Submittable && !slices.Contains([]string{"chest", "exit", "invite"}, o.Operation) && !slices.Contains(operations, o.Operation) {
+		// chest, exit, invite and talk have their own commands.
+		if o.Submittable && !runhost.OperationKind(o.Kind).Talk() && !slices.Contains([]string{"chest", "exit", "invite"}, o.Operation) && !slices.Contains(operations, o.Operation) {
 			operations = append(operations, o.Operation)
 		}
 	}

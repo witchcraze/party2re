@@ -8,21 +8,27 @@ import (
 	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
 func (s *Service[R, P]) authorize(ctx context.Context, player, actor string) error {
+	_, err := s.ownedCharacter(ctx, player, actor)
+	return err
+}
+
+func (s *Service[R, P]) ownedCharacter(ctx context.Context, player, actor string) (corecharacter.Character, error) {
 	if player == "" || actor == "" {
-		return ErrForbidden
+		return corecharacter.Character{}, ErrForbidden
 	}
 	c, err := s.cfg.Characters.FindByID(ctx, actor)
 	if err != nil {
-		return err
+		return corecharacter.Character{}, err
 	}
 	if c.ID != actor || c.PlayerID != player {
-		return ErrForbidden
+		return corecharacter.Character{}, ErrForbidden
 	}
-	return nil
+	return c, nil
 }
 
 // Enroll enrolls a.ActorID alone without creating an encounter. The caller

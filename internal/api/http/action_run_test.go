@@ -43,6 +43,15 @@ type runStub struct {
 	blocked      string
 	delivery     *runhost.DeliveryOutcome
 	after        func()
+	speeches     []runhost.Speech
+}
+
+func (s *runStub) Speak(_ context.Context, speech runhost.Speech) error {
+	if s.err != nil {
+		return s.err
+	}
+	s.speeches = append(s.speeches, speech)
+	return nil
 }
 
 func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Receipt, error) {
@@ -315,6 +324,9 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	for _, params := range []string{
 		`{"run_id":"run","version":3,"command_id":"c2","operation":"exit"}`,
 		`{"run_id":"run","version":3,"command_id":"c2","operation":"chest"}`,
+		`{"run_id":"run","version":3,"command_id":"c2","operation":"comment"}`,
+		`{"run_id":"run","version":3,"command_id":"c2","operation":"whisper"}`,
+		`{"run_id":"run","version":3,"command_id":"c2","operation":"screenshot"}`,
 		`{"run_id":"run","version":3,"command_id":"c2","operation":""}`,
 		`{"run_id":"run","version":3,"command_id":"c2","operation":"attack","target_id":null}`,
 		`{"run_id":"run","version":3,"command_id":"c2","operation":"attack","extra":1}`,
