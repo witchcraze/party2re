@@ -147,6 +147,77 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted house_build without expires_at")
 		}
 	})
+
+	t.Run("shops and crafting conditions", func(t *testing.T) {
+		gemSend := decodeGatewayFixture(t, `{"success":true,"action":"gemstore_send","result":{"gem_box":{"character_id":"hero","capacity":5,"items":[]},"gem":{"id":"gem_atk_1","name":"攻撃の天珠Ⅰ","price":300,"slot_cost":1,"mp_cost":2,"description":"desc"},"recipient_character_id":"friend","recipient_character_name":"Friend","message":"送りました"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, gemSend); err != nil {
+			t.Fatalf("valid gemstore_send result: %v", err)
+		}
+		gemSend["result"].(map[string]any)["recipient_gem_box"] = map[string]any{}
+		if err := checkOpenAPIPayload(schemas, schema, gemSend); err == nil {
+			t.Fatal("accepted recipient_gem_box on GemStoreSendResult")
+		}
+
+		gemSynth := decodeGatewayFixture(t, `{"success":true,"action":"gemstore_synthesize","result":{"gem_box":{"character_id":"hero","capacity":5,"items":[]},"created_gem":{"id":"","name":"","price":0,"slot_cost":0,"mp_cost":0,"description":""},"recipe":{"id":"r1","result_name":"res","material_1":"m1","material_2":"m2","result_id":"res_id","material_1_name":"M1","material_2_name":"M2"},"item_instance":{"ID":"","DefinitionID":"","Quantity":0,"EnhancementLevel":0},"message":"お持ちでないようですね"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, gemSynth); err != nil {
+			t.Fatalf("valid gemstore_synthesize missing-materials result: %v", err)
+		}
+		gemSynth["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, gemSynth); err == nil {
+			t.Fatal("accepted undocumented property on GemStoreSynthesizeResult")
+		}
+
+		shopSynth := decodeGatewayFixture(t, `{"success":true,"action":"shop_synthesize","result":{"recipe":{"id":"recipe-01","target":"t","product_name":"P","product_definition_id":"item-152","material1_name":"M1","material1_definition_id":"item-016","material2_name":"M2","material2_definition_id":"item-064","success_rate":30},"success":false,"used_hiyaku":false,"consumed_materials":null,"depot":{"character_id":"","ex_depot":0,"capacity":0,"items":null},"npc_message":"預り所にないみたいよ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, shopSynth); err != nil {
+			t.Fatalf("valid shop_synthesize missing-materials result: %v", err)
+		}
+		delete(shopSynth["result"].(map[string]any), "npc_message")
+		if err := checkOpenAPIPayload(schemas, schema, shopSynth); err == nil {
+			t.Fatal("accepted shop_synthesize without npc_message")
+		}
+
+		deposit := decodeGatewayFixture(t, `{"success":true,"action":"blacksmith_deposit","result":{"deposit":{"id":"d1","character_id":"hero","slot":1,"item_definition_id":"weapon-01","seal_id":2,"custom_name":"名剣","created_at":"2026-01-01T00:00:00Z"},"message":"お預かっておくぜ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, deposit); err != nil {
+			t.Fatalf("valid blacksmith_deposit result: %v", err)
+		}
+		deposit["result"].(map[string]any)["deposit"].(map[string]any)["name"] = "名剣"
+		if err := checkOpenAPIPayload(schemas, schema, deposit); err == nil {
+			t.Fatal("accepted scene name property on BlacksmithDeposit")
+		}
+
+		bmTrade := decodeGatewayFixture(t, `{"success":true,"action":"blackmarket_trade","result":{"character_id":"hero","prize_id":"bm_prize_087","item_definition_id":"item-087","item_name":"時の砂","cost":1,"is_u_rare":false,"remaining_rare":9,"remaining_u_rare":2,"message":"取引成立だ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, bmTrade); err != nil {
+			t.Fatalf("valid blackmarket_trade result without depot_instance_id: %v", err)
+		}
+		bmTrade["result"].(map[string]any)["depot_instance_id"] = "inst-1"
+		if err := checkOpenAPIPayload(schemas, schema, bmTrade); err != nil {
+			t.Fatalf("valid blackmarket_trade result with depot_instance_id: %v", err)
+		}
+		bmTrade["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, bmTrade); err == nil {
+			t.Fatal("accepted undocumented property on BlackMarketTradeResult")
+		}
+
+		for _, action := range []string{"oracle_blackmarket", "shop_secretshop"} {
+			hidden := decodeGatewayFixture(t, `{"success":true,"action":"`+action+`","result":{"selection":{"destination":"blackmarket","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20},"message":"見つけました！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+			if err := checkOpenAPIPayload(schemas, schema, hidden); err != nil {
+				t.Fatalf("valid %s result: %v", action, err)
+			}
+			delete(hidden["result"].(map[string]any), "selection")
+			if err := checkOpenAPIPayload(schemas, schema, hidden); err == nil {
+				t.Fatalf("accepted %s without selection", action)
+			}
+		}
+
+		skill := decodeGatewayFixture(t, `{"success":true,"action":"custom_skill_set","result":{"character_id":"hero","name":"ひっさつ","comment":"くらえ","cmp":5,"gems":["gem-1","",""],"updated_at":"2026-01-01T00:00:00Z"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, skill); err != nil {
+			t.Fatalf("valid custom_skill_set result: %v", err)
+		}
+		skill["result"].(map[string]any)["gems"] = []any{"gem-1"}
+		if err := checkOpenAPIPayload(schemas, schema, skill); err == nil {
+			t.Fatal("accepted custom_skill_set with wrong gems length")
+		}
+	})
 }
 
 func TestOpenAPIDungeonRunObservation(t *testing.T) {

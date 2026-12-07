@@ -166,7 +166,7 @@ rechecks the same rule. Legacy `＠いどう` is a base action of every place
 `scene_enter`. Facility destinations have `town` as parent
 unless registered otherwise. A `ParentOnly` destination is entered only from its
 parent: the [Black Market](../design/black-market.md#access) from the Oracle shop
-and the [secret shop](../design/shops.md#7-secret-shop) from the item shop.
+and the [secret shop](../design/shops.md#secret-shop) from the item shop.
 The schema never lists these two: only their NPC's
 [inspection](place-log.md#npc-interaction) offers the way in.
 The feature owner validates selected subjects against its public read contract.
@@ -175,7 +175,7 @@ target while preserving the actor and viewer. Owner-only Home sub-scenes require
 entry from one's own Home. A destination that inherits its parent's subject keeps
 it on entry and back and offers no subject selection.
 [Home](../design/home.md#observation-visibility-and-navigation) and
-[Shops](../design/shops.md#10-shop-scenes-and-commands) own feature-specific visibility.
+[Shops](../design/shops.md) own feature-specific visibility.
 Town and the `scene_enter` input schema omit destinations the character cannot
 enter without reading their catalogs.
 Enter rechecks qualification against the owned query snapshot and returns
@@ -191,7 +191,7 @@ saved destination. Home inbox/outbox use the owning service's keyset cursors.
 Other lists use offsets. Cursor pages expose the service's next token without
 inventing totals or a cross-page snapshot.
 
-GET and command refresh share the HTTP selected-scene composer, which produces `town`, `facility`, `subject` or `selection_unavailable` variants. Each facility scene projects only its owner's facts, with field shapes in OpenAPI and rules in the facility's design document ([Home](../design/home.md#observation-visibility-and-navigation), [Shops](../design/shops.md#10-shop-scenes-and-commands), [Bank](../design/bank.md#observation-and-retained-routes), [Chapel](../design/chapel.md), [Depot](../design/depot.md#gateway-observation-and-retained-operations), [SecretShop](../design/shops.md#7-secret-shop), [Store](../design/store.md#town-scenes-and-commands)). Facility rules shared by every scene, stated once here:
+GET and command refresh share the HTTP selected-scene composer, which produces `town`, `facility`, `subject` or `selection_unavailable` variants. Each facility scene projects only its owner's facts, with field shapes in OpenAPI and rules in the facility's design document ([Home](../design/home.md#observation-visibility-and-navigation), [Shops](../design/shops.md), [Bank](../design/bank.md#observation-and-retained-routes), [Chapel](../design/chapel.md), [Depot](../design/depot.md#gateway-observation-and-retained-operations), [SecretShop](../design/shops.md#secret-shop), [Store](../design/store.md#town-scenes-and-commands)). Facility rules shared by every scene, stated once here:
 
 - Required reads fail the whole observation; missing configuration returns 501. A missing optional store yields an empty in-memory view that GET never persists.
 - GET and refresh never invoke NPC talk/inspect, purchases, deliveries, collection writes, scheduling or other mutations, and never renew selection.
@@ -258,9 +258,6 @@ reconcile as follows; facility-specific gameplay/actions retain their owners.
 Home visibility, the explicit Wake decision and the render-time notice
 acknowledgment departure are in [Home design](../design/home.md#observation-visibility-and-navigation);
 it is not a formula parity claim.
-The [Shop reconciliation](../design/shops.md#scoped-legacy-actioncall-path-reconciliation)
-maps every registered Shop action to its Gateway command or navigation and lists
-the deferred differences.
 
 Subject selection and paging are the approved typed Gateway controls, not claims of new gameplay or formula parity. A selected ID (for example a catalog product) is an identifier, not an inventory instance or authorization; a disappeared subject is explicit and does not rewrite selection.
 
@@ -337,7 +334,7 @@ Wake/Rescue rules. Contradictory exclusive activity facts produce an authorized
 recovery/conflict scene, suppress new entries and expose verified recovery/leave
 choices; do not select an arbitrary winner or discard unfinished sessions.
 Entry itself is a command and may carry a feature-owned effect only where legacy
-requires it: [Alchemy delivery](../design/alchemy.md#4-delivery-on-entry-scene_enter-with-destinationalchemy)
+requires it: [Alchemy delivery](../design/alchemy.md#delivery-on-entry)
 is the current case. GET never performs it.
 
 A confined scene is entered only by its verified feature command and left only by
@@ -431,7 +428,7 @@ Feature commands send explicit targets: instance IDs from the observation, recip
 
 ### Feature command contracts
 
-Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands keep their feature owners' rules ([Bank](../design/bank.md), [Shop](../design/shops.md#10-shop-scenes-and-commands), [SecretShop](../design/shops.md#7-secret-shop), [Adventure](../design/adventure.md), [Rescue](../design/rescue-and-helper.md#emergency-rescue), [Home recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi)). Cross-cutting points:
+Bank, Shop, SecretShop, stage adventure, rescue and Home sleep/wake commands keep their feature owners' rules ([Bank](../design/bank.md), [Shop](../design/shops.md), [SecretShop](../design/shops.md#secret-shop), [Adventure](../design/adventure.md), [Rescue](../design/rescue-and-helper.md#emergency-rescue), [Home recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi)). Cross-cutting points:
 
 - `rescue_request` bypasses ordinary entry and Sleep/CanWake gates and does not guarantee that sleep is removed.
 - An early Wake reaches the service and returns its known rejection; an awake character has no eligible Wake.

@@ -89,19 +89,19 @@ graph TD
 
 ### 4. Commerce, Storage & Economy
 - [`depot.md`](depot.md) — Central storage hub (up to 500 slots), tiered expansion, direct item delivery, dual-source consumption, and player `おくる` (also offered at the Auction venue).
-- [`shops.md`](shops.md) — Standard NPC shops (Weapon, Armor, Item) at 2x price / 50% resale, and Secret Underground Shop (@ヒミツジ, JobLv 7 gate, 3x price, puff-puff).
+- [`shops.md`](shops.md) — Helper quest exclusion pitfalls, batch repetition, synthesis probability equivalence, and Secret Shop rules.
 - [`store.md`](store.md) — Player boutique real-estate (50,000G in towns 1–4, 90-day cycle), 50 wallpapers, 15 furnitures, and depot barter/gold sales.
 - [`fleamarket.md`](fleamarket.md) — Player-to-player free market stalls (server-wide 120 listing ceiling, direct depot transfer).
 - [`bank.md`](bank.md) — Gold savings deposits and withdrawals with 999,999G wallet clamp.
-- [`black-market.md`](black-market.md) — Rare item sacrifice for Rare/U-Rare points and Depot-delivered prizes.
+- [`black-market.md`](black-market.md) — Oracle-only Black Market access and legacy departures.
 - [`gemstore.md`](gemstore.md) — Gem box capacity, sales tiers, synthesis and appraisal departures from legacy.
 - [`medal.md`](medal.md) — Medal castle: Small Medal exchange and clean-room names.
 
 ### 5. Living, Towns & Crafting
 - [`home.md`](home.md) — Private town estate construction (towns 1–4), companion phrase training, player mailbox (independent deletion), and free sleep recovery (`sleep.cgi`).
 - [`tavern.md`](tavern.md) — Adventurer's Tavern clean-room naming.
-- [`alchemy.md`](alchemy.md) — 114 crafting recipes consuming depot materials, recipe compendium, and overnight home sleep synthesis.
-- [`blacksmith.md`](blacksmith.md) — 12 authentic crystal weapon seals, equipment naming, and 3-slot dedicated weapon storage.
+- [`alchemy.md`](alchemy.md) — Overnight sleep/Wake timing, entry delivery, `comp_alc` award decision, and recipe-book odds pitfall.
+- [`blacksmith.md`](blacksmith.md) — Seal replacement/eligibility findings, `#2060` naming decision, and dedicated storage cleanup rules.
 - [`monster.md`](monster.md) — Monster Grandpa ranch capacity: Home limit equal to the box, gifts limited by the sender's capacity.
 - [`plantation.md`](plantation.md) — Seed garden plot, fertilizer and harvest rules.
 - [`chapel.md`](chapel.md) — 5 town church blessings with single-active prayer constraint and daily reset.

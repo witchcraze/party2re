@@ -475,6 +475,22 @@
         ],
         "type": "object"
       },
+      "AlchemyRecipeListResult": {
+        "additionalProperties": false,
+        "properties": {
+          "comp_alc_awarded": {
+            "type": "boolean"
+          },
+          "compendium": {
+            "$ref": "#/components/schemas/AlchemyCompendium"
+          }
+        },
+        "required": [
+          "compendium",
+          "comp_alc_awarded"
+        ],
+        "type": "object"
+      },
       "AlchemyRecipeView": {
         "additionalProperties": false,
         "description": "Recipe as observed by the character. name, result_item_definition_id and result_quantity are present only after the character has crafted the recipe once.",
@@ -571,6 +587,7 @@
       },
       "AlchemySynthesisResult": {
         "additionalProperties": false,
+        "description": "Result of alchemy_synthesize. Missing materials or an unlearned recipe returns message with zero-value recipe, state and started_at and changes nothing.",
         "properties": {
           "message": {
             "type": "string"
@@ -1228,6 +1245,7 @@
         "type": "object"
       },
       "BlackMarketSacrificeResult": {
+        "additionalProperties": false,
         "properties": {
           "character_id": {
             "type": "string"
@@ -1352,6 +1370,7 @@
         "type": "object"
       },
       "BlackMarketTradeResult": {
+        "additionalProperties": false,
         "properties": {
           "character_id": {
             "type": "string"
@@ -1402,6 +1421,85 @@
           "is_u_rare",
           "remaining_rare",
           "remaining_u_rare",
+          "message"
+        ],
+        "type": "object"
+      },
+      "BlacksmithDeposit": {
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "custom_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "item_definition_id": {
+            "type": "string"
+          },
+          "seal_id": {
+            "type": "integer"
+          },
+          "slot": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "character_id",
+          "slot",
+          "item_definition_id",
+          "seal_id",
+          "custom_name",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "BlacksmithDepositResult": {
+        "additionalProperties": false,
+        "properties": {
+          "deposit": {
+            "$ref": "#/components/schemas/BlacksmithDeposit"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deposit",
+          "message"
+        ],
+        "type": "object"
+      },
+      "BlacksmithNameResult": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "enum": [
+              "weapon",
+              "armor"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "name",
           "message"
         ],
         "type": "object"
@@ -1588,6 +1686,41 @@
           "attack_bonus",
           "weight_bonus",
           "description"
+        ],
+        "type": "object"
+      },
+      "BlacksmithSealResult": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "seal": {
+            "$ref": "#/components/schemas/BlacksmithSeal"
+          }
+        },
+        "required": [
+          "seal",
+          "message"
+        ],
+        "type": "object"
+      },
+      "BlacksmithWithdrawResult": {
+        "additionalProperties": false,
+        "description": "Result of blacksmith_withdraw. Withdrawing while a weapon is equipped returns the smith's refusal message and changes nothing.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "slot": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot",
+          "message"
         ],
         "type": "object"
       },
@@ -10048,6 +10181,510 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "alchemy_recipes"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/AlchemyRecipeListResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "alchemy_synthesize"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/AlchemySynthesisResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "blackmarket_sacrifice"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/BlackMarketSacrificeResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "blackmarket_trade"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/BlackMarketTradeResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "blacksmith_deposit"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/BlacksmithDepositResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "blacksmith_name"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/BlacksmithNameResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "blacksmith_seal"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/BlacksmithSealResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "blacksmith_withdraw"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/BlacksmithWithdrawResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "custom_skill_set"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CustomSkill"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gemstore_appraise"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GemStoreAppraiseResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gemstore_buy"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GemStoreBuyResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gemstore_sell"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GemStoreSellResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gemstore_send"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GemStoreSendResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gemstore_sort"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GemStoreSortResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gemstore_synthesize"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GemStoreSynthesizeResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "oracle_blackmarket"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HiddenEntryResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "oracle_buy"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/OracleBuyResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "oracle_wallpaper"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/OracleWallpaperResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "secretshop_purchase"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/SecretShopPurchaseResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "shop_batch_purchase"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ShopBatchPurchaseResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "shop_purchase"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ShopPurchaseResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "shop_secretshop"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HiddenEntryResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "shop_sell"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ShopSaleResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "shop_synthesize"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ShopSynthesizeResult"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -11494,6 +12131,37 @@
         ],
         "type": "object"
       },
+      "DepotSnapshot": {
+        "additionalProperties": false,
+        "description": "Embedded Depot snapshot returned in gemstore_appraise and shop_synthesize results.",
+        "properties": {
+          "capacity": {
+            "type": "integer"
+          },
+          "character_id": {
+            "type": "string"
+          },
+          "ex_depot": {
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemInstance"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "character_id",
+          "ex_depot",
+          "capacity",
+          "items"
+        ],
+        "type": "object"
+      },
       "DepotWithdrawResult": {
         "additionalProperties": false,
         "description": "Result of depot_withdraw. Held gold is collected into collected_remittances before any item withdrawal; omitted when no held gold was collected. Enhancement facts remain in refreshed context.",
@@ -11946,6 +12614,81 @@
         ],
         "type": "object"
       },
+      "GemStoreAppraiseResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "depot": {
+            "$ref": "#/components/schemas/DepotSnapshot"
+          },
+          "gem_box": {
+            "$ref": "#/components/schemas/GemStoreGemBox"
+          },
+          "identified_gem": {
+            "$ref": "#/components/schemas/GemStoreGem"
+          },
+          "identified_name": {
+            "type": "string"
+          },
+          "is_gem": {
+            "type": "boolean"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character",
+          "gem_box",
+          "depot",
+          "is_gem",
+          "identified_name",
+          "item_name",
+          "message"
+        ],
+        "type": "object"
+      },
+      "GemStoreBuyResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "cost": {
+            "type": "integer"
+          },
+          "gem": {
+            "$ref": "#/components/schemas/GemStoreGem"
+          },
+          "gem_box": {
+            "$ref": "#/components/schemas/GemStoreGemBox"
+          },
+          "inventory": {
+            "$ref": "#/components/schemas/InventoryInventory"
+          },
+          "item_instance": {
+            "$ref": "#/components/schemas/ItemInstance"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character",
+          "gem_box",
+          "inventory",
+          "gem",
+          "cost",
+          "item_instance",
+          "message"
+        ],
+        "type": "object"
+      },
       "GemStoreGem": {
         "additionalProperties": false,
         "properties": {
@@ -12073,6 +12816,115 @@
           "gem_box",
           "catalog",
           "recipes"
+        ],
+        "type": "object"
+      },
+      "GemStoreSellResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "gem": {
+            "$ref": "#/components/schemas/GemStoreGem"
+          },
+          "gem_box": {
+            "$ref": "#/components/schemas/GemStoreGemBox"
+          },
+          "inventory": {
+            "$ref": "#/components/schemas/InventoryInventory"
+          },
+          "message": {
+            "type": "string"
+          },
+          "payout": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "character",
+          "gem_box",
+          "inventory",
+          "gem",
+          "payout",
+          "message"
+        ],
+        "type": "object"
+      },
+      "GemStoreSendResult": {
+        "additionalProperties": false,
+        "description": "Result of gemstore_send. Returns only the sender's gem_box, the sent gem and the recipient's public identity; the recipient's character state and gem box are never returned.",
+        "properties": {
+          "gem": {
+            "$ref": "#/components/schemas/GemStoreGem"
+          },
+          "gem_box": {
+            "$ref": "#/components/schemas/GemStoreGemBox"
+          },
+          "message": {
+            "type": "string"
+          },
+          "recipient_character_id": {
+            "type": "string"
+          },
+          "recipient_character_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gem_box",
+          "gem",
+          "recipient_character_id",
+          "recipient_character_name",
+          "message"
+        ],
+        "type": "object"
+      },
+      "GemStoreSortResult": {
+        "additionalProperties": false,
+        "properties": {
+          "gem_box": {
+            "$ref": "#/components/schemas/GemStoreGemBox"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gem_box",
+          "message"
+        ],
+        "type": "object"
+      },
+      "GemStoreSynthesizeResult": {
+        "additionalProperties": false,
+        "description": "Result of gemstore_synthesize. A missing-materials reply changes nothing and omits character.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "created_gem": {
+            "$ref": "#/components/schemas/GemStoreGem"
+          },
+          "gem_box": {
+            "$ref": "#/components/schemas/GemStoreGemBox"
+          },
+          "item_instance": {
+            "$ref": "#/components/schemas/ItemInstance"
+          },
+          "message": {
+            "type": "string"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/GemStoreRecipe"
+          }
+        },
+        "required": [
+          "gem_box",
+          "created_gem",
+          "recipe",
+          "item_instance",
+          "message"
         ],
         "type": "object"
       },
@@ -12874,6 +13726,23 @@
         "required": [
           "parent",
           "quests"
+        ],
+        "type": "object"
+      },
+      "HiddenEntryResult": {
+        "additionalProperties": false,
+        "description": "Result of entering a hidden facility through an NPC-offered action (oracle_blackmarket, shop_secretshop).",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/NavigationSelection"
+          }
+        },
+        "required": [
+          "selection",
+          "message"
         ],
         "type": "object"
       },
@@ -14348,6 +15217,38 @@
         ],
         "type": "object"
       },
+      "OracleBuyResult": {
+        "additionalProperties": false,
+        "properties": {
+          "delivered_to": {
+            "enum": [
+              "inventory",
+              "depot"
+            ],
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "item_no": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_no",
+          "item_name",
+          "price",
+          "delivered_to",
+          "message"
+        ],
+        "type": "object"
+      },
       "OracleSceneData": {
         "additionalProperties": false,
         "description": "The actor's costume catalog (gated by job level, minus helper-requested items), the wallpapers and the worn costume. oracle_blackmarket is offered only to characters who qualify for the black market. NPC dialogue comes from npc_talk/npc_inspect. Observation never buys.",
@@ -14394,6 +15295,22 @@
           "available_costumes",
           "available_wallpapers",
           "active_costume"
+        ],
+        "type": "object"
+      },
+      "OracleWallpaperResult": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "wallpaper": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "wallpaper",
+          "message"
         ],
         "type": "object"
       },
@@ -19476,6 +20393,7 @@
         "type": "object"
       },
       "SecretShopItem": {
+        "additionalProperties": false,
         "properties": {
           "category": {
             "type": "string"
@@ -19616,6 +20534,42 @@
         ],
         "type": "object"
       },
+      "SecretShopPurchaseResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "inventory_instance_id": {
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/SecretShopItem"
+          },
+          "npc_message": {
+            "type": "string"
+          },
+          "remaining_gold": {
+            "type": "integer"
+          },
+          "total_price": {
+            "type": "integer"
+          },
+          "transferred_to_depot": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "character_id",
+          "item",
+          "total_price",
+          "remaining_gold",
+          "inventory_instance_id",
+          "transferred_to_depot",
+          "npc_message"
+        ],
+        "type": "object"
+      },
       "SelectedSceneSubject": {
         "additionalProperties": false,
         "properties": {
@@ -19751,6 +20705,26 @@
           "voters_rewarded",
           "entry_count",
           "message"
+        ],
+        "type": "object"
+      },
+      "ShopBatchPurchaseResult": {
+        "additionalProperties": false,
+        "properties": {
+          "npc_message": {
+            "type": "string"
+          },
+          "purchased_count": {
+            "type": "integer"
+          },
+          "total_price": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_price",
+          "purchased_count",
+          "npc_message"
         ],
         "type": "object"
       },
@@ -20045,6 +21019,30 @@
         ],
         "type": "object"
       },
+      "ShopPurchaseResult": {
+        "additionalProperties": false,
+        "properties": {
+          "item_definition_id": {
+            "type": "string"
+          },
+          "npc_message": {
+            "type": "string"
+          },
+          "total_cost": {
+            "type": "integer"
+          },
+          "transferred_to_depot": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "item_definition_id",
+          "total_cost",
+          "transferred_to_depot",
+          "npc_message"
+        ],
+        "type": "object"
+      },
       "ShopQuantityBounds": {
         "additionalProperties": false,
         "description": "Bounds for one shop_batch_purchase line's quantity; ordinary purchase buys one unit.",
@@ -20061,6 +21059,30 @@
         "required": [
           "minimum",
           "maximum"
+        ],
+        "type": "object"
+      },
+      "ShopSaleResult": {
+        "additionalProperties": false,
+        "properties": {
+          "item_instance_id": {
+            "type": "string"
+          },
+          "npc_message": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "total_payout": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_instance_id",
+          "quantity",
+          "total_payout",
+          "npc_message"
         ],
         "type": "object"
       },
@@ -20168,6 +21190,51 @@
           "material2_name",
           "material2_definition_id",
           "success_rate"
+        ],
+        "type": "object"
+      },
+      "ShopSynthesizeResult": {
+        "additionalProperties": false,
+        "description": "Result of shop_synthesize. A missing-materials reply changes nothing and returns success=false with null consumed_materials and an empty depot.",
+        "properties": {
+          "consumed_hiyaku_item": {
+            "$ref": "#/components/schemas/ItemInstance"
+          },
+          "consumed_materials": {
+            "items": {
+              "$ref": "#/components/schemas/ItemInstance"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "created_item": {
+            "$ref": "#/components/schemas/ItemInstance"
+          },
+          "depot": {
+            "$ref": "#/components/schemas/DepotSnapshot"
+          },
+          "npc_message": {
+            "type": "string"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/ShopSynthesisRecipe"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "used_hiyaku": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipe",
+          "success",
+          "used_hiyaku",
+          "consumed_materials",
+          "depot",
+          "npc_message"
         ],
         "type": "object"
       },
@@ -21582,7 +22649,7 @@
                 }
               }
             },
-            "description": "Command-specific details for results awaiting schemas. home_sleep returns sleeping, duration_seconds, remaining_seconds, home_character_id, character_name and message; home_wake returns recovered (false when already awake), message and character. home_color returns the color set; home_item_use returns action (inspect, consumed or no_effect), item_name, kind, consumed, deferred (a Depot category-4 use), inspection (power, weight, price) or outcome (effect plus stat, amount, items, recipe, god_visit or personality), message and character; home_phrase_teach returns the stored phrase; home_phrase_forget returns phrase_id; home_notice_ack returns the submitted notice_ids. home_letter_send returns the stored Letter; home_letter_read and home_letter_delete return letter_id. npc_talk in a home answers with a random resident's taught phrase, an empty dialogue when none is taught, or a private reply when nobody is home. npc_inspect may add offered_action, a ContextAction with fixed params_template for a hidden command that no scene lists (the Heaven god's maid wish, the item shop's shop_secretshop, the Oracle's oracle_blackmarket); it is offered to every inspecting character and admitted only when it runs. Navigation returns the selected location, subject and paging inputs. gemstore_buy, gemstore_sell, gemstore_synthesize and gemstore_appraise return character and gem_box. Buy includes gem and cost, sell includes gem and payout, synthesis includes created_gem and recipe, and appraisal includes is_gem, identified_name, any identified_gem and message. A synthesis reply for missing materials omits character. gemstore_send returns only the sender's gem_box, the sent gem and the recipient's recipient_character_id/recipient_character_name; the recipient's character state and gem box are never returned. altar_pray returns message, ramia_awakened and expires_at; altar_wish returns item_id, item_name, delivered_to (inventory or depot) and message. wishingwell_exchange returns stat, stat_name, sp_consumed, stat_increase, remaining_sp, message and character. god_wish returns character, wish, refused and npc_speech; a refused wish (legacy refusal) changes nothing and keeps the visit. tavern_order returns full (the legacy already-full refusal, no effect), the ordered item_id/item_name (order name), hp_healed, mp_healed, current_hp, current_mp, remaining_gold, tickets_awarded, total_tickets and the barkeep's message; tavern_delivery_reserve returns the delivery and message; tavern_delivery_cancel returns a null delivery and message. lottery_raffle returns raffle_type, tickets_used, roll, prize, transferred_to_depot, remaining_tickets and the clerk's message; takarakuji_buy returns purchased (false for the legacy sold-out and one-per-person replies, no effect), ticket, remaining_gold and message. plantation_sow and plantation_fertilize return the plot and the gardener's message; plantation_harvest returns withered, the yields delivered to the Depot and the message. oracle_buy returns item_no, item_name, price, delivered_to (inventory or depot) and the shopkeeper's message; oracle_wallpaper returns the wallpaper and message; oracle_blackmarket and the item shop's shop_secretshop return the entered selection and message. contest_enter returns the entry and the host's message (warning set when the entry committed but settlement scheduling failed); contest_vote returns the vote and message; contest_photo_delete returns the message. medal_claim returns the prize cost, item_id and item_name, the remaining small_medals and the keeper's message; helper_complete returns completed_quest (null when only expired requests were exchanged), the exchanged expired requests in renewed and the clerk's message. job_change, job_recall, job_restore and job_future_recall return character, its job state and the priest's message. Guild commands return GuildResult: the replying NPC and message, guild_assign's outcome, the paid character for guild_create, guild_mark and guild_wallpaper, and for guild_create the new guild and the room selection when the founder moved in. guild_assign returns outcome stale_application_removed when it clears an application for a character who has already joined another guild."
+            "description": "Command-specific details for results awaiting schemas. home_sleep returns sleeping, duration_seconds, remaining_seconds, home_character_id, character_name and message; home_wake returns recovered (false when already awake), message and character. home_color returns the color set; home_item_use returns action (inspect, consumed or no_effect), item_name, kind, consumed, deferred (a Depot category-4 use), inspection (power, weight, price) or outcome (effect plus stat, amount, items, recipe, god_visit or personality), message and character; home_phrase_teach returns the stored phrase; home_phrase_forget returns phrase_id; home_notice_ack returns the submitted notice_ids. home_letter_send returns the stored Letter; home_letter_read and home_letter_delete return letter_id. npc_talk in a home answers with a random resident's taught phrase, an empty dialogue when none is taught, or a private reply when nobody is home. npc_inspect may add offered_action, a ContextAction with fixed params_template for a hidden command that no scene lists (the Heaven god's maid wish, the item shop's shop_secretshop, the Oracle's oracle_blackmarket); it is offered to every inspecting character and admitted only when it runs. Navigation returns the selected location, subject and paging inputs. altar_pray returns message, ramia_awakened and expires_at; altar_wish returns item_id, item_name, delivered_to (inventory or depot) and message. wishingwell_exchange returns stat, stat_name, sp_consumed, stat_increase, remaining_sp, message and character. god_wish returns character, wish, refused and npc_speech; a refused wish (legacy refusal) changes nothing and keeps the visit. tavern_order returns full (the legacy already-full refusal, no effect), the ordered item_id/item_name (order name), hp_healed, mp_healed, current_hp, current_mp, remaining_gold, tickets_awarded, total_tickets and the barkeep's message; tavern_delivery_reserve returns the delivery and message; tavern_delivery_cancel returns a null delivery and message. lottery_raffle returns raffle_type, tickets_used, roll, prize, transferred_to_depot, remaining_tickets and the clerk's message; takarakuji_buy returns purchased (false for the legacy sold-out and one-per-person replies, no effect), ticket, remaining_gold and message. plantation_sow and plantation_fertilize return the plot and the gardener's message; plantation_harvest returns withered, the yields delivered to the Depot and the message. contest_enter returns the entry and the host's message (warning set when the entry committed but settlement scheduling failed); contest_vote returns the vote and message; contest_photo_delete returns the message. medal_claim returns the prize cost, item_id and item_name, the remaining small_medals and the keeper's message; helper_complete returns completed_quest (null when only expired requests were exchanged), the exchanged expired requests in renewed and the clerk's message. job_change, job_recall, job_restore and job_future_recall return character, its job state and the priest's message. Guild commands return GuildResult: the replying NPC and message, guild_assign's outcome, the paid character for guild_create, guild_mark and guild_wallpaper, and for guild_create the new guild and the room selection when the founder moved in. guild_assign returns outcome stale_application_removed when it clears an application for a character who has already joined another guild."
           },
           "400": {
             "content": {
