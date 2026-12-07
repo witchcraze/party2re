@@ -16,7 +16,7 @@ import (
 const StockLevelAction = "stock-level"
 
 // Command serializes one explicit operation; observation never calls it.
-// Transaction: WithRunForUpdate. Lock Order: runs(0) -> all characters(2, sorted) -> settler(3/4/5/8) -> room records (Effects.Settled) -> retained recipients(8) -> exit effects(8).
+// Transaction: WithRunForUpdate. Lock Order: runs(0) -> all characters(2, sorted) -> settler(3/4/5/8) -> room records (Effects.Settled) -> retained recipients(8) -> exit effects(8) -> Replay source.
 func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, error) {
 	if err := s.authorize(ctx, cmd.PlayerID, cmd.ActorID); err != nil {
 		return Receipt{}, err
@@ -106,6 +106,8 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			return err
 		}
 		now := s.cfg.Clock.Now()
+		scene := s.beginScene(run, cmd.ID, cmd.ActorID)
+		replayCopy := ""
 		releaseStock := !s.cfg.Room.Conditional(run)
 		effects := Effects{}
 		// Releases credit EXP without growth; only an action tail levels (get_stock).
@@ -275,6 +277,12 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			r.releasePuppets()
 			if exited {
 				var err error
+				// nigeru copies before its own rows and scene.
+				if s.cfg.Scenes != nil {
+					if replayCopy, err = s.cfg.Scenes.StageExitCopy(ctx, r.ID, cmd.ID, cmd.ActorID); err != nil {
+						return err
+					}
+				}
 				if delivery, err = s.finishExit(ctx, run, cmd.ActorID); err != nil {
 					return err
 				}
@@ -286,6 +294,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				op = effects.Operation
 			}
 			r.logCommand(now, requester, op, effects, box, exited && wasLeader)
+			if err := s.stageScene(ctx, r, scene); err != nil {
+				return err
+			}
 		}
 		r.PruneFallenNPCs(cmd.ActorID)
 		if effects.UnsealDemonKing {
@@ -321,7 +332,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, WallBump: effects.WallBump}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, WallBump: effects.WallBump, ReplayCopy: replayCopy}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	if err == nil && len(unsealers) > 0 && s.cfg.Unsealed != nil {
@@ -331,6 +342,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		committed(ctx)
 	}
 	result, err = s.resolveReceipt(ctx, cmd, result, err)
+	if err == nil {
+		s.publishReplay(ctx, &result)
+	}
 	if err == nil && cmd.Action == "cleanup" {
 		err = s.RecoverTimeout(ctx, cmd.PlayerID, cmd.ActorID, cmd.RunID)
 	}

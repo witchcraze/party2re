@@ -10,19 +10,7 @@ import (
 )
 
 func TestParticipantSnapshot_Constructors(t *testing.T) {
-	// 1. Explicit constructor
-	snap1 := replay.NewParticipantSnapshot("p1", "Hero", 100, 20, 15, 10, "job-01", 5)
-	if snap1.ID != "p1" || snap1.Name != "Hero" || snap1.MaxHP != 100 || snap1.Attack != 20 || snap1.Defense != 15 || snap1.Agility != 10 || snap1.JobID != "job-01" || snap1.Level != 5 {
-		t.Errorf("unexpected snap1: %+v", snap1)
-	}
-
-	// Fallback name to ID when empty
-	snap1EmptyName := replay.NewParticipantSnapshot("p1", "", 100, 20, 15, 10, "job-01", 5)
-	if snap1EmptyName.Name != "p1" {
-		t.Errorf("expected name to fallback to id %q, got %q", "p1", snap1EmptyName.Name)
-	}
-
-	// 2. Character constructor
+	// Character constructor
 	char := corecharacter.Character{
 		ID:    "char-1",
 		Name:  "Warrior",
@@ -55,7 +43,7 @@ func TestParticipantSnapshot_Constructors(t *testing.T) {
 		t.Errorf("expected MaxHP to fallback to HP 80, got %d", snapFallback.MaxHP)
 	}
 
-	// 3. Battle Participant constructor
+	// Battle Participant constructor
 	p := corebattle.Participant{
 		ID:      "part-1",
 		HP:      120,
@@ -67,7 +55,7 @@ func TestParticipantSnapshot_Constructors(t *testing.T) {
 		t.Errorf("unexpected snapPart: %+v", snapPart)
 	}
 
-	// 4. Monster constructor
+	// Monster constructor
 	snapMonster := replay.NewParticipantSnapshotFromMonster("mon-1", "Goblin Chief", 300, 50, 20)
 	if snapMonster.ID != "mon-1" || snapMonster.Name != "Goblin Chief" || snapMonster.MaxHP != 300 || snapMonster.Attack != 50 || snapMonster.Defense != 20 {
 		t.Errorf("unexpected snapMonster: %+v", snapMonster)
@@ -82,8 +70,8 @@ func TestRecordMatchFromResult_Success(t *testing.T) {
 		t.Fatalf("NewService: %v", err)
 	}
 
-	initSnap := replay.NewParticipantSnapshot("hero", "Hero", 100, 25, 10, 12, "warrior", 5)
-	oppSnap := replay.NewParticipantSnapshot("slime", "Slime", 60, 15, 5, 8, "", 1)
+	initSnap := replay.ParticipantSnapshot{ID: "hero", Name: "Hero", MaxHP: 100, Attack: 25, Defense: 10, Agility: 12, JobID: "warrior", Level: 5}
+	oppSnap := replay.ParticipantSnapshot{ID: "slime", Name: "Slime", MaxHP: 60, Attack: 15, Defense: 5, Agility: 8, Level: 1}
 	battleResult := corebattle.Result{
 		Outcome:  corebattle.OutcomeWin,
 		WinnerID: "hero",

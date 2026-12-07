@@ -99,6 +99,8 @@ type RunReceiptResponse struct {
 	BlockedByStatus string                `json:"blocked_by_status,omitempty"`
 	DeliveryNotice  string                `json:"delivery_notice,omitempty"`
 	WallBumpNotice  string                `json:"wall_bump_notice,omitempty"`
+	// Replay is whether the personal Replay an exit copied is readable yet.
+	Replay string `json:"replay,omitempty"`
 }
 
 // RunRecipientResponse is the actor's own earnings ledger.
@@ -291,6 +293,12 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	}
 	if r.Delivery != nil {
 		out.DeliveryNotice = deliveryNoticeText(r.Delivery.ItemName, r.Delivery.Paid)
+	}
+	switch {
+	case r.ReplayPending:
+		out.Replay = "pending"
+	case r.ReplayCopy != "":
+		out.Replay = "saved"
 	}
 	if bump := r.WallBump; bump != nil {
 		out.WallBumpNotice = bump.ActorName + " は壁にぶつかった！" + bump.Face

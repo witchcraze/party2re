@@ -111,7 +111,8 @@ func (s *Service[R, P]) resolveRolledBackRelease(ctx context.Context, cmd Comman
 	return *saved, nil
 }
 
-// GetRunReceipt waits for an in-flight commit without advancing any game state.
+// GetRunReceipt waits for an in-flight commit without advancing any game state
+// and resumes an exit's pending Replay publication.
 // Transaction: WithRunForUpdate. Lock Order: run(0), no asset mutation.
 func (s *Service[R, P]) GetRunReceipt(ctx context.Context, player, actor, runID, key string) (*Receipt, error) {
 	if err := s.authorize(ctx, player, actor); err != nil {
@@ -129,6 +130,7 @@ func (s *Service[R, P]) GetRunReceipt(ctx context.Context, player, actor, runID,
 	if receipt.Command.PlayerID != player || receipt.Command.ActorID != actor {
 		return nil, ErrForbidden
 	}
+	s.publishReplay(ctx, receipt)
 	return receipt, nil
 }
 

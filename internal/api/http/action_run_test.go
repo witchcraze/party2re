@@ -1050,3 +1050,11 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 		}
 	})
 }
+
+func TestRunReceiptReportsReplayCopy(t *testing.T) {
+	for want, r := range map[string]runhost.Receipt{"": {}, "saved": {ReplayCopy: "copy"}, "pending": {ReplayCopy: "copy", ReplayPending: true}} {
+		if got := toRunReceipt(r).Replay; got != want {
+			t.Fatalf("%+v replay = %q, want %q", r, got, want)
+		}
+	}
+}

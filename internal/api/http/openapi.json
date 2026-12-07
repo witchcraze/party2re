@@ -19794,6 +19794,14 @@
           "recipient": {
             "$ref": "#/components/schemas/RunRecipient"
           },
+          "replay": {
+            "description": "Present when this exit copied the run's Replay for the character: saved replaced the latest personal Replay; pending keeps the previous one, and retrying the same command resumes the copy without repeating the exit.",
+            "enum": [
+              "saved",
+              "pending"
+            ],
+            "type": "string"
+          },
           "round": {
             "type": "integer"
           },

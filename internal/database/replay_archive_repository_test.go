@@ -9,15 +9,15 @@ import (
 	"sync/atomic"
 	"testing"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/replay"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
-
-const archiveAlly = "#FFCC00"
 
 // archiveIdentity: session tokens are player IDs and every character belongs to player "owner".
 type archiveIdentity struct{}
@@ -95,14 +95,14 @@ func (f *archiveFixture) service(repo replay.ArchiveRepository) *replay.ArchiveS
 func (f *archiveFixture) run() string { r := "run-" + id.New(); f.runs = append(f.runs, r); return r }
 func (f *archiveFixture) rec() string { r := "chr-" + id.New(); f.recs = append(f.recs, r); return r }
 
-func sceneCapture(title string) replay.SceneCapture {
-	return replay.SceneCapture{Title: title, ActorColor: archiveAlly,
-		Members: []replay.MemberCapture{{Name: "a", Color: archiveAlly, HP: 5, MaxHP: 10}}}
+func sceneFacts(run, cmd, title string) runhost.SceneFacts {
+	return runhost.SceneFacts{RunID: run, CommandID: cmd, ActorID: "actor", SceneView: runhost.SceneView{Title: title}, Team: "allies",
+		Actors: []corebattle.LifetimeActor{{Participant: corebattle.Participant{Name: "a", TeamID: "allies", HP: 5, MaxHP: 10}}}}
 }
 
 func (f *archiveFixture) scene(run, cmd, title string) bool {
 	f.t.Helper()
-	ok, err := f.svc.StageScene(context.Background(), run, cmd, "actor", sceneCapture(title))
+	ok, err := f.svc.StageScene(context.Background(), sceneFacts(run, cmd, title))
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestReplayArchiveByteBudgetCountsPersistedUTF8(t *testing.T) {
 	f := newArchiveFixture(t)
 	ctx := context.Background()
 	run := f.run()
-	empty, err := replay.Project(sceneCapture(""))
+	empty, err := replay.Project(sceneFacts(run, "big", ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestReplayArchiveRollbackFailureAndRecovery(t *testing.T) {
 	rolled := f.run()
 	errAbort := errors.New("command aborted")
 	err := database.RunInTx(ctx, f.db, func(txCtx context.Context) error {
-		if _, err := f.svc.StageScene(txCtx, rolled, "c1", "actor", sceneCapture("never")); err != nil {
+		if _, err := f.svc.StageScene(txCtx, sceneFacts(rolled, "c1", "never")); err != nil {
 			return err
 		}
 		if _, err := f.svc.StageExitCopy(txCtx, rolled, "c2", rec); err != nil {
@@ -285,7 +285,7 @@ func TestReplayArchiveRollbackFailureAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.service(restarted).Recover(ctx, "owner", rec); err != nil {
+	if err := f.service(restarted).Publish(ctx, rec); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.latest(rec); titles(got) != "new" || got.Pending {
@@ -299,7 +299,7 @@ func TestReplayArchiveRollbackFailureAndRecovery(t *testing.T) {
 	if err := f.service(failingPublish{ReplayRepository: f.repo, afterCommit: true}).Publish(ctx, rec); err == nil {
 		t.Fatal("expected lost acknowledgement")
 	}
-	if err := f.svc.Recover(ctx, "owner", rec); err != nil {
+	if err := f.svc.Publish(ctx, rec); err != nil {
 		t.Fatal(err)
 	}
 	var copies int
@@ -322,7 +322,7 @@ func TestReplayArchiveRollbackFailureAndRecovery(t *testing.T) {
 	if _, err := f.db.ExecContext(ctx, `UPDATE replay_archive_copies SET status = 'pending' WHERE id = ?`, olderCopy); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.Recover(ctx, "owner", rec); err != nil {
+	if err := f.svc.Publish(ctx, rec); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.latest(rec); titles(got) != "newer" || got.Pending {
@@ -336,7 +336,7 @@ func TestReplayArchiveRollbackFailureAndRecovery(t *testing.T) {
 	if _, err := f.db.ExecContext(ctx, `DELETE FROM replay_scenes WHERE run_id = ?`, broken); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.Recover(ctx, "owner", rec); !errors.Is(err, replay.ErrArchiveSourceUnavailable) {
+	if err := f.svc.Publish(ctx, rec); !errors.Is(err, replay.ErrArchiveSourceUnavailable) {
 		t.Fatalf("broken source err = %v", err)
 	}
 	if got := f.latest(rec); titles(got) != "newer" || !got.Pending {
@@ -409,15 +409,15 @@ func TestReplayArchivePublicationRejectsUndecodableScenes(t *testing.T) {
 			if got := f.latest(rec); titles(got) != "good" || !got.Pending {
 				t.Fatalf("old slot not kept: %+v", got)
 			}
-			// Once the source is readable again, owner recovery publishes the same frozen copy.
-			fixed, err := replay.EncodeScene(replay.Scene{Version: replay.SceneVersion, Title: "second", Members: []replay.SceneMember{}, Comments: []replay.SceneComment{}})
+			// Once the source is readable again, a retry publishes the same frozen copy.
+			fixed, err := replay.EncodeScene(replay.Scene{Version: replay.SceneVersion, Title: "second", Members: []replay.SceneMember{}, Comments: []runhost.LogRow{}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if _, err := f.db.ExecContext(ctx, `UPDATE replay_scenes SET scene_json = ? WHERE run_id = ? AND seq = 2`, fixed, broken); err != nil {
 				t.Fatal(err)
 			}
-			if err := f.svc.Recover(ctx, "owner", rec); err != nil {
+			if err := f.svc.Publish(ctx, rec); err != nil {
 				t.Fatal(err)
 			}
 			if got := f.latest(rec); titles(got) != "first,second" || got.Pending {
@@ -486,7 +486,7 @@ func TestReplayArchiveUnreadableCopiesDoNotBlockOtherExits(t *testing.T) {
 		later := f.run()
 		f.scene(later, "c1", "later")
 		f.exit(later, "c2", rec)
-		if err := f.svc.Recover(ctx, "owner", rec); err != nil {
+		if err := f.svc.Publish(ctx, rec); err != nil {
 			t.Fatal(err)
 		}
 		if got := f.latest(rec); titles(got) != "later" || got.Pending {

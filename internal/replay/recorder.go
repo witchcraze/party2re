@@ -18,23 +18,6 @@ type ReplayRecorder interface {
 	RecordParticipantVsParticipant(ctx context.Context, combatType string, initiator corebattle.Participant, initiatorName string, opponent corebattle.Participant, opponentName string, result corebattle.Result) (string, error)
 }
 
-// NewParticipantSnapshot creates a ParticipantSnapshot from explicit stats and attributes.
-func NewParticipantSnapshot(id, name string, maxHP, attack, defense, agility int, jobID string, level int) ParticipantSnapshot { //lint:ignore production-deadcode tracked in #3416
-	if name == "" {
-		name = id
-	}
-	return ParticipantSnapshot{
-		ID:      id,
-		Name:    name,
-		MaxHP:   maxHP,
-		Attack:  attack,
-		Defense: defense,
-		Agility: agility,
-		JobID:   jobID,
-		Level:   level,
-	}
-}
-
 // NewParticipantSnapshotFromCharacter creates a ParticipantSnapshot from a Core Character entity.
 func NewParticipantSnapshotFromCharacter(c corecharacter.Character) ParticipantSnapshot {
 	maxHP := c.Stats.MaxHP

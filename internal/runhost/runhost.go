@@ -179,6 +179,10 @@ type Receipt struct {
 	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
 	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
 	WallBump        *WallBump        `json:"wall_bump,omitempty"`
+	// ReplayCopy is the personal Replay copy an exit froze; ReplayPending
+	// reports that its publication has not completed.
+	ReplayCopy    string `json:"replay_copy,omitempty"`
+	ReplayPending bool   `json:"-"`
 }
 
 type ActorRun struct {
@@ -391,6 +395,10 @@ type Config[R any] struct {
 	// SystemRoom enables Open, Join and retained empty runs; nil disables them.
 	SystemRoom SystemRoom[R]
 	Blessings  Blessings
+	// Scenes records the room's operations for Replay under SceneView's title;
+	// nil records none, as for every kind legacy does not record.
+	Scenes    SceneRecorder
+	SceneView func(*R) SceneView
 	// Unsealed runs after a command's stage19 treasure creation commits, never
 	// on receipt replay; it receives the run name and the party, leader first.
 	Unsealed func(ctx context.Context, name string, unsealers []corebattle.LifetimeActor)

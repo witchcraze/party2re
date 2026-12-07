@@ -71,6 +71,7 @@ type runOutcome struct {
 		Round          int    `json:"round"`
 		Disposition    string `json:"disposition"`
 		WallBumpNotice string `json:"wall_bump_notice"`
+		Replay         string `json:"replay"`
 		Box            *struct {
 			OpenedBy    string `json:"opened_by"`
 			ItemID      string `json:"item_id"`

@@ -37,8 +37,8 @@ func TestReplayIntegrationFlow(t *testing.T) {
 	}
 
 	// 2. Record Battle Replay using standardized recording helper
-	initSnap := replay.NewParticipantSnapshot("warrior-01", "Legendary Warrior", 120, 35, 15, 12, "warrior", 20)
-	oppSnap := replay.NewParticipantSnapshot("dragon-boss", "Red Fire Dragon", 200, 30, 10, 8, "boss", 25)
+	initSnap := replay.ParticipantSnapshot{ID: "warrior-01", Name: "Legendary Warrior", MaxHP: 120, Attack: 35, Defense: 15, Agility: 12, JobID: "warrior", Level: 20}
+	oppSnap := replay.ParticipantSnapshot{ID: "dragon-boss", Name: "Red Fire Dragon", MaxHP: 200, Attack: 30, Defense: 10, Agility: 8, JobID: "boss", Level: 25}
 	replayID, err := service.RecordMatchFromResult(ctx, replay.CombatTypeBoss, initSnap, oppSnap, battleRes)
 	if err != nil {
 		t.Fatalf("RecordMatchFromResult failed: %v", err)

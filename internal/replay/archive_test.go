@@ -27,7 +27,7 @@ func (f *fakeArchiveRepo) FindLatest(context.Context, string) (replay.StoredArch
 }
 
 // replayIdentity: every character belongs to player "owner".
-func TestArchiveAuthorizationPrecedesPayloadReadsAndRecovery(t *testing.T) {
+func TestArchiveAuthorizationPrecedesPayloadReads(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
 		session string
@@ -44,9 +44,6 @@ func TestArchiveAuthorizationPrecedesPayloadReadsAndRecovery(t *testing.T) {
 		}
 		if _, err := svc.GetLatest(ctx, tc.session, "recipient"); !errors.Is(err, tc.want) {
 			t.Fatalf("%q GetLatest err = %v", tc.session, err)
-		}
-		if err := svc.Recover(ctx, tc.session, "recipient"); !errors.Is(err, tc.want) {
-			t.Fatalf("%q Recover err = %v", tc.session, err)
 		}
 		if repo.reads != 0 || repo.publishes != 0 {
 			t.Fatalf("%q reached storage: %+v", tc.session, repo)
@@ -79,7 +76,9 @@ func TestArchiveStagingRejectsMissingIdentities(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err := svc.StageScene(ctx, "run", "", "actor", baseCapture()); !errors.Is(err, replay.ErrInvalidScene) {
+	f := baseFacts()
+	f.CommandID = ""
+	if _, err := svc.StageScene(ctx, f); !errors.Is(err, replay.ErrInvalidScene) {
 		t.Fatalf("scene err = %v", err)
 	}
 	if _, err := svc.StageExitCopy(ctx, "run", "cmd", " "); !errors.Is(err, replay.ErrInvalidReplay) {
