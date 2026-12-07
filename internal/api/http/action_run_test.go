@@ -40,7 +40,6 @@ type runStub struct {
 	recovered    int
 	tames        []battle.MonsterTameResult
 	box          *runhost.TreasureBox
-	inspections  []runhost.Inspection
 	blocked      string
 	delivery     *runhost.DeliveryOutcome
 	after        func()
@@ -60,7 +59,7 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 	if s.receipts == nil {
 		s.receipts = map[string]runhost.Receipt{}
 	}
-	r := runhost.Receipt{Command: cmd, Version: cmd.Version + 1, Round: 1, Disposition: "", Box: s.box, MonsterTames: s.tames, Inspections: s.inspections, BlockedByStatus: s.blocked}
+	r := runhost.Receipt{Command: cmd, Version: cmd.Version + 1, Round: 1, Disposition: "", Box: s.box, MonsterTames: s.tames, BlockedByStatus: s.blocked}
 	if cmd.Action == "exit" && s.blocked == "" {
 		r.Disposition = "exit"
 		r.Delivery = s.delivery
@@ -546,26 +545,7 @@ func (s challengeRunStub) ReplayParty(ctx context.Context, player, actor, partyI
 	return s.runs.ReplayParty(ctx, player, actor, partyID)
 }
 
-func TestRunGatewayStartCommandsAndInspections(t *testing.T) {
-	t.Run("run_operation inspections", func(t *testing.T) {
-		f := newRunGatewayFixture(t)
-		f.runs.inspections = []runhost.Inspection{{
-			ActorID: "hero",
-			EntryID: "job-9-entry-6",
-			Facts: []corebattle.InspectionFact{{
-				Kind:      "stats",
-				TargetID:  "foe",
-				HP:        9,
-				MaxHP:     9,
-				BaseStats: corebattle.BattleBaseStats{Attack: 5, Defense: 3, Agility: 4},
-			}},
-		}}
-		status, got := f.post(f.router(), "run_operation", `{"run_id":"run","version":3,"command_id":"inspect-1","operation":"attack","target_id":"foe"}`)
-		if r := decodeRunReceipt(t, got); status != 200 || len(r.Inspections) != 1 || r.Inspections[0].EntryID != "job-9-entry-6" || r.Inspections[0].Facts[0].BaseStats.Attack != 5 {
-			t.Fatalf("inspections: %d %s", status, got)
-		}
-	})
-
+func TestRunGatewayStartCommands(t *testing.T) {
 	t.Run("challenge_start", func(t *testing.T) {
 		f := newRunGatewayFixture(t)
 		f.facts = nil

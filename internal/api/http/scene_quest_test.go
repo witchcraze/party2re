@@ -423,7 +423,7 @@ func TestQuestSceneListsSealingRooms(t *testing.T) {
 	if status != 200 || !reflect.DeepEqual(data.SealingRooms, want) || !slices.Contains(actionIDs(obs.AvailableActions), "sealing_join") {
 		t.Fatalf("sealing rows: %d %+v %v", status, data.SealingRooms, actionIDs(obs.AvailableActions))
 	}
-	if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"sealing_join","params":{"run_id":"open","command_id":"j"}}`, nil); status != 200 || !slices.Equal(rooms.joins, []string{"open/j"}) || strings.Contains(string(raw["result"]), "inspections") {
+	if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"sealing_join","params":{"run_id":"open","command_id":"j"}}`, nil); status != 200 || !slices.Equal(rooms.joins, []string{"open/j"}) || strings.Contains(string(raw["result"]), "monster_tames") {
 		t.Fatalf("join: %d %s %v", status, raw, rooms.joins)
 	}
 

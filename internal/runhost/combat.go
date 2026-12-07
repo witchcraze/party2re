@@ -193,7 +193,6 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		return fx, ErrUnavailable
 	}
 	fx.Consumed = addConsumed(fx.Consumed, *state, consumed)
-	fx.Inspections = appendInspections(nil, cmd.ActorID, contexts.Tools.Results)
 	fx.Narration = loggedNarration(state)
 	if err := r.ReconcileCombat(*state, result.Target); err != nil {
 		return fx, err
@@ -269,7 +268,6 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 		// Encounter payloads store the NPC's hand as its accessory, including an empty slot.
 		actor.HeldToolID = new(actor.Gear.AccessoryID)
 	}
-	var tools *corebattle.OrdinaryToolContext
 	burn := false
 	register := func(d *skill.BattleDefinitions, work *corebattle.LifetimeState, f *corebattle.CallbackContext) {
 		p := runPorts{damage: *f.Damage, defeat: f.Defeat, status: &corebattle.StatusContext{EffectContext: f.Damage.EffectContext, Defeat: f.Defeat}, requesterID: requesterID}
@@ -279,7 +277,6 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 			inspection[a.ID] = corebattle.InspectionContent{Empty: true}
 		}
 		callbacks := p.callbacks(room, work, requester, inspection)
-		tools = callbacks.Tools
 		// Selection keys job-84-entry-2 by this flag; its line must match.
 		burn = callbacks.LateBreathSong != nil && callbacks.LateBreathSong.BurnStrike
 		callbacks.JobEncounters = s.npcEncounters(r, work, f, room.NormalStage)
@@ -302,9 +299,6 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	}
 	fx.ResponseNarration = loggedNarration(&saved)
 	r.Battle = saved
-	if tools != nil {
-		fx.Inspections = appendInspections(fx.Inspections, npc, tools.Results)
-	}
 	for id, items := range res.Consumed {
 		if r.Actor(id).NPC {
 			continue // An NPC line's item is battle-local (_battle.cgi:66–69): no inventory to settle.

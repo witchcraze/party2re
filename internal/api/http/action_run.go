@@ -94,7 +94,6 @@ type RunReceiptResponse struct {
 	Disposition     string                `json:"disposition"`
 	Box             *runhost.TreasureBox  `json:"box,omitempty"`
 	Recipient       RunRecipientResponse  `json:"recipient"`
-	Inspections     []runhost.Inspection  `json:"inspections"`
 	Tames           []monsterTameResponse `json:"monster_tames"`
 	BlockedByStatus string                `json:"blocked_by_status,omitempty"`
 	DeliveryNotice  string                `json:"delivery_notice,omitempty"`
@@ -283,8 +282,8 @@ func registerRunCommandWithRejection[P any](h *Handler, id string, execute func(
 
 func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	out := RunReceiptResponse{RunID: r.Command.RunID, CommandID: r.Command.ID, Version: r.Version, Round: r.Round, Disposition: r.Disposition, Box: r.Box,
-		Recipient:   runRecipient(r.Recipient),
-		Inspections: append([]runhost.Inspection{}, r.Inspections...), Tames: toMonsterTames(map[string][]battle.MonsterTameResult{r.Command.ActorID: r.MonsterTames})[r.Command.ActorID], BlockedByStatus: r.BlockedByStatus}
+		Recipient: runRecipient(r.Recipient),
+		Tames:     toMonsterTames(map[string][]battle.MonsterTameResult{r.Command.ActorID: r.MonsterTames})[r.Command.ActorID], BlockedByStatus: r.BlockedByStatus}
 	if !r.Recipient.PenaltyUntil.IsZero() {
 		until := r.Recipient.PenaltyUntil.UTC()
 		out.Recipient.PenaltyUntil = &until

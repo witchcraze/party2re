@@ -71,7 +71,7 @@ func TestOrdinaryToolWholeAdmissionIsInert(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !errors.Is(discoveryErr, corebattle.ErrUnsupportedEffect) || !errors.Is(runErr, corebattle.ErrUnsupportedEffect) || string(before) != string(after) || !reflect.DeepEqual(args, []string(c.Arguments)) || c.Results != nil || c.DamageCalls != 0 || c.TensionCalls != 0 {
+			if !errors.Is(discoveryErr, corebattle.ErrUnsupportedEffect) || !errors.Is(runErr, corebattle.ErrUnsupportedEffect) || string(before) != string(after) || !reflect.DeepEqual(args, []string(c.Arguments)) || s.TakeNarration() != nil || c.DamageCalls != 0 || c.TensionCalls != 0 {
 				t.Fatal(discoveryErr, runErr, s, c)
 			}
 		})
@@ -86,7 +86,7 @@ func TestOrdinaryToolDirectExecutorsRejectWrongFamily(t *testing.T) {
 	if err := s.ApplyInspection(c, "tool-130", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
-	if len(c.Results) != 0 || len(c.Arguments) != 0 {
+	if s.TakeNarration() != nil || len(c.Arguments) != 0 {
 		t.Fatal(c)
 	}
 }
@@ -98,8 +98,8 @@ func TestOrdinaryToolSelectionErrorVersusAcceptedNoEffect(t *testing.T) {
 		c.EnemyIDs = nil
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 		_, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t})
-		if !errors.Is(err, corebattle.ErrNoBattleTarget) || len(c.Results) != 0 {
-			t.Fatal(id, err, c.Results)
+		if !errors.Is(err, corebattle.ErrNoBattleTarget) || s.TakeNarration() != nil {
+			t.Fatal(id, err)
 		}
 	}
 	// A fallen enemy is an accepted helper no-effect, and failed capture executes without error.
@@ -111,8 +111,8 @@ func TestOrdinaryToolSelectionErrorVersusAcceptedNoEffect(t *testing.T) {
 			draws = []float64{0}
 		}
 		executeOrdinaryTool(t, &s, c, d, id, []string{"enemy"}, draws...)
-		if len(c.Results) != 0 || s.Actors[1].HP != 0 || s.Actors[1].Temporary != "" || s.Actors[1].Status != "" {
-			t.Fatal(id, c.Results, s.Actors)
+		if s.Actors[1].HP != 0 || s.Actors[1].Temporary != "" || s.Actors[1].Status != "" {
+			t.Fatal(id, s.Actors)
 		}
 	}
 	// tenshon's absent recipient defaults after binding, unlike a resolved ally.
@@ -163,17 +163,16 @@ func TestOrdinaryToolReset188PassPrecedesRefill(t *testing.T) {
 	}
 }
 
-func TestOrdinaryToolReloadFrozenInputAndReceipt(t *testing.T) {
+func TestOrdinaryToolReloadFrozenInput(t *testing.T) {
 	type snapshot struct {
-		State   corebattle.LifetimeState
-		Input   corebattle.OrdinaryToolInput
-		Results []corebattle.OrdinaryToolResult
-		Cursor  corebattle.TargetCursor
+		State  corebattle.LifetimeState
+		Input  corebattle.OrdinaryToolInput
+		Cursor corebattle.TargetCursor
 	}
 	s, c, d := ordinaryToolFixture()
-	c.Inspection["enemy"] = corebattle.InspectionContent{Treasure: true, RewardKind: 2, DefinitionID: "armor-1", Price: 10000}
+	c.Inspection["enemy"] = corebattle.InspectionContent{Treasure: true, DefinitionID: "armor-1", Price: 10000}
 	executeOrdinaryTool(t, &s, c, d, "tool-151", nil)
-	encoded, err := json.Marshal(snapshot{s, c.OrdinaryToolInput, c.Results, c.Cursor})
+	encoded, err := json.Marshal(snapshot{s, c.OrdinaryToolInput, c.Cursor})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,23 +180,17 @@ func TestOrdinaryToolReloadFrozenInputAndReceipt(t *testing.T) {
 	if err := json.Unmarshal(encoded, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(c.Results, saved.Results) || !reflect.DeepEqual(c.OrdinaryToolInput, saved.Input) {
+	if !reflect.DeepEqual(c.OrdinaryToolInput, saved.Input) {
 		t.Fatal(saved)
-	}
-	// A receipt returns its saved inspection facts. It does not invoke
-	// a rebuilt callback, draw again, or mutate the saved reward definitions.
-	receipt := saved.Results[0]
-	if len(receipt.Facts) != 1 || receipt.Facts[0].DefinitionID != "armor-1" {
-		t.Fatal(receipt)
 	}
 	// Resuming the next operation reuses frozen input and reconstructed ports.
 	_, reload, _ := ordinaryToolFixture()
-	reload.OrdinaryToolInput, reload.Results, reload.Cursor = saved.Input, saved.Results, saved.Cursor
+	reload.OrdinaryToolInput, reload.Cursor = saved.Input, saved.Cursor
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterOrdinaryTools(reload)
 	executeOrdinaryTool(t, &saved.State, reload, rebuilt, "tool-213", []string{"enemy"})
 	executeOrdinaryTool(t, &s, c, d, "tool-213", []string{"enemy"})
-	if !reflect.DeepEqual(saved.State, s) || !reflect.DeepEqual(reload.Results, c.Results) {
-		t.Fatal(saved, reload.Results, s, c.Results)
+	if !reflect.DeepEqual(saved.State, s) {
+		t.Fatal(saved, s)
 	}
 }

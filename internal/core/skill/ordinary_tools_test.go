@@ -26,7 +26,7 @@ func ordinaryToolFixture() (corebattle.LifetimeState, *corebattle.OrdinaryToolCo
 	return s, c, d
 }
 
-func executeOrdinaryTool(t *testing.T, s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext, d BattleDefinitions, id string, args []string, draws ...float64) corebattle.OrdinaryToolResult {
+func executeOrdinaryTool(t *testing.T, s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext, d BattleDefinitions, id string, args []string, draws ...float64) []corebattle.Narration {
 	t.Helper()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
 	ops, err := d.InvocationAction(s, &f, []string{id}, noArithmeticDraws{t})
@@ -40,10 +40,7 @@ func executeOrdinaryTool(t *testing.T, s *corebattle.LifetimeState, c *corebattl
 	if rng.used != len(draws) || !reflect.DeepEqual(f.Arguments, args) {
 		t.Fatal(id, rng.used, len(draws), f.Arguments, args)
 	}
-	if len(c.Results) == 0 {
-		return corebattle.OrdinaryToolResult{}
-	}
-	return c.Results[len(c.Results)-1]
+	return s.TakeNarration()
 }
 
 func TestOrdinaryToolRegistration(t *testing.T) {
@@ -68,8 +65,8 @@ func TestOrdinaryToolRegistration(t *testing.T) {
 	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Results) != 0 || s.Actors[0].MP != 80 {
-		t.Fatal(c.Results, s.Actors)
+	if s.Actors[0].MP != 80 {
+		t.Fatal(s.Actors)
 	}
 }
 

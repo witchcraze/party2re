@@ -91,7 +91,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on RoomLeaveResult")
 		}
 
-		receiptPayload := decodeGatewayFixture(t, `{"success":true,"action":"run_chest","result":{"run_id":"run","command_id":"c1","version":2,"round":1,"disposition":"","box":{"id":"box-1","name":"宝箱","combat":{"hp":1000}},"recipient":{"pending":{"experience":0,"gold":0,"crystals":0},"conditional":{"experience":0,"gold":0,"crystals":0},"applied":{"experience":0,"gold":0,"crystals":0},"inspected":0},"inspections":[],"monster_tames":[]},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		receiptPayload := decodeGatewayFixture(t, `{"success":true,"action":"run_chest","result":{"run_id":"run","command_id":"c1","version":2,"round":1,"disposition":"","box":{"id":"box-1","name":"宝箱","combat":{"hp":1000}},"recipient":{"pending":{"experience":0,"gold":0,"crystals":0},"conditional":{"experience":0,"gold":0,"crystals":0},"applied":{"experience":0,"gold":0,"crystals":0},"inspected":0},"monster_tames":[]},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, receiptPayload); err == nil {
 			t.Fatal("accepted internal combat field on RunTreasureBox")
 		}

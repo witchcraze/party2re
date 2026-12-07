@@ -357,9 +357,6 @@ func TestProjectileVariants(t *testing.T) {
 				if err := s.ApplyOrdinaryTool(&tool, "tool-248", rng); err != nil {
 					t.Fatal(err)
 				}
-				if len(tool.Results) != 0 {
-					t.Fatal(tool.Results)
-				}
 			} else {
 				c.Arguments = []string{"enemy"}
 				if err := s.ApplyEquippedExtension(&c, "extension-248", rng); err != nil {

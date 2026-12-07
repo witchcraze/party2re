@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -30,6 +31,13 @@ var runReflectText = map[corebattle.CallbackCategory]string{
 var runNullifyText = map[corebattle.CallbackCategory]string{
 	corebattle.CategoryPhysical: "攻撃をうけつけない！", corebattle.CategoryMagic: "魔法をうけつけない！",
 }
+
+var runScents = [...]string{"いい", "おいしそうな", "バラの", "あまい", "変な", "やばい", "さわやかな", "ワイルドな"}
+
+var runCharacters = [...]string{"かっこいい", "優秀な", "キザな", "たくましい", "変な", "やばい", "さわやかな", "ワイルドな"}
+
+// runChestValues names the price bands; the lowest keeps its legacy space.
+var runChestValues = [...]string{" お金にならない", "まあまあの", "それなりの", "なかなかの", "高額な", "とても高額な"}
 
 // runNarrationFact is one fact's text, or "" for a kind it does not know.
 func runNarrationFact(f runhost.LoggedNarration) string {
@@ -120,6 +128,24 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return target + "の最期のいちげき！"
 	case corebattle.NarrateInheritAnger:
 		return fmt.Sprintf("%sは%sの無念を継いだ！", actor, target)
+	case corebattle.NarrateInspectContent:
+		return fmt.Sprintf("宝箱の中身は %s のようだ…", cmp.Or(f.Item, "からっぽ"))
+	case corebattle.NarrateInspectBox:
+		return fmt.Sprintf("%sの中身は %s のようだ…", target, cmp.Or(f.Item, "からっぽ"))
+	case corebattle.NarrateInspectScent:
+		return fmt.Sprintf("%sは %s においがする", target, runScents[f.Amount])
+	case corebattle.NarrateInspectStats:
+		// The legacy <br /> becomes a line break.
+		s := f.Stats
+		return fmt.Sprintf("\n%s ＨＰ:%d/%d, ＭＰ:%d/%d, 攻撃力:%d, 守備力:%d, 素早さ:%d", target, s.HP, s.MaxHP, s.MP, s.MaxMP, s.Base.Attack, s.Base.Defense, s.Base.Agility)
+	case corebattle.NarrateInspectValue:
+		return "宝箱の中身は" + runChestValues[f.Amount] + "アイテムのようだ…"
+	case corebattle.NarrateInspectCharacter:
+		return fmt.Sprintf("%sは %s やつと見た!", target, runCharacters[f.Amount])
+	case corebattle.NarrateSearchFound:
+		return fmt.Sprintf("宝箱の中には%sはあるようだ…", cmp.Or(target, f.Item))
+	case corebattle.NarrateSearchMissing:
+		return fmt.Sprintf("宝箱の中には%sはないようだ…", cmp.Or(target, f.Item))
 	}
 	return ""
 }

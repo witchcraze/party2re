@@ -175,28 +175,10 @@ type Receipt struct {
 	Box          *TreasureBox               `json:"box,omitempty"`
 	Recipient    Recipient                  `json:"recipient"`
 	MonsterTames []battle.MonsterTameResult `json:"monster_tames,omitempty"`
-	Inspections  []Inspection               `json:"inspections,omitempty"`
 	// BlockedByStatus identifies the status that prevented room dispatch, even if it cleared.
 	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
 	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
 	WallBump        *WallBump        `json:"wall_bump,omitempty"`
-}
-
-// Inspection is one inspection body's facts in execution order: the
-// requester's operation, then a responding NPC's.
-type Inspection struct {
-	ActorID string                      `json:"actor_id"`
-	EntryID string                      `json:"entry_id"`
-	Facts   []corebattle.InspectionFact `json:"facts"`
-}
-
-func appendInspections(dst []Inspection, actor string, results []corebattle.OrdinaryToolResult) []Inspection {
-	for _, r := range results {
-		if len(r.Facts) > 0 {
-			dst = append(dst, Inspection{ActorID: actor, EntryID: r.ID, Facts: r.Facts})
-		}
-	}
-	return dst
 }
 
 type ActorRun struct {
@@ -355,7 +337,6 @@ type Effects struct {
 	ReleaseStock    bool
 	UnsealDemonKing bool
 	Defeats         []battle.ExplicitDefeat
-	Inspections     []Inspection
 	WallBump        *WallBump
 	// Operation, Narration, Responder, Response, ResponseNarration and Round
 	// are the command's log facts: the parsed submission and its narration,

@@ -3,6 +3,7 @@ package skill
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -27,29 +28,28 @@ func TestInspectionEntriesContentAndFlavor(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"job-7-entry-4", "job-9-entry-4", "job-81-entry-1", "tool-151"} {
-		for _, kind := range []int{0, 1, 2, 3} {
-			for _, empty := range []bool{false, true} {
-				s, c, d := ordinaryToolFixture()
-				content := corebattle.InspectionContent{Treasure: true, Empty: empty, RewardKind: kind, DefinitionID: "item-200", Price: 5000}
-				c.Inspection["enemy"] = content
-				result := executeOrdinaryTool(t, &s, c, d, id, []string{"enemy", "tail"})
-				wantID, wantKind := content.DefinitionID, kind
-				if empty {
-					wantID, wantKind = "", 0
-				}
-				if len(result.Facts) != 1 || result.Facts[0].Kind != "content" || result.Facts[0].TargetID != "enemy" || result.Facts[0].DefinitionID != wantID || result.Facts[0].RewardKind != wantKind || result.Facts[0].Empty != empty {
-					t.Fatal(id, result)
-				}
-				if s.Actors[1].HP != 1000 || len(s.Actors[0].ConsumedItems) != 0 {
-					t.Fatal(s.Actors)
-				}
+		for _, empty := range []bool{false, true} {
+			s, c, d := ordinaryToolFixture()
+			c.Inspection["enemy"] = corebattle.InspectionContent{Treasure: true, Empty: empty, DefinitionID: "item-200", Price: 5000}
+			want := corebattle.Narration{Kind: corebattle.NarrateInspectContent, Target: "enemy", Item: "item-200"}
+			if id == "tool-151" {
+				want.Kind = corebattle.NarrateInspectBox
+			}
+			if empty {
+				want.Item = ""
+			}
+			if got := executeOrdinaryTool(t, &s, c, d, id, []string{"enemy", "tail"}); !slices.Equal(got, []corebattle.Narration{want}) {
+				t.Fatal(id, got)
+			}
+			if s.Actors[1].HP != 1000 || len(s.Actors[0].ConsumedItems) != 0 {
+				t.Fatal(s.Actors)
 			}
 		}
 		for flavor := range 8 {
 			s, c, d := ordinaryToolFixture()
-			result := executeOrdinaryTool(t, &s, c, d, id, []string{"enemy"}, float64(flavor)/8)
-			if fact := result.Facts[0]; fact.Kind != "scent" || fact.Flavor != flavor || fact.DefinitionID != "" {
-				t.Fatal(id, fact)
+			got := executeOrdinaryTool(t, &s, c, d, id, []string{"enemy"}, float64(flavor)/8)
+			if !slices.Equal(got, []corebattle.Narration{{Kind: corebattle.NarrateInspectScent, Target: "enemy", Amount: flavor}}) {
+				t.Fatal(id, got)
 			}
 		}
 	}
@@ -70,14 +70,14 @@ func TestInspectionFallbackIncludesFallenAndStatsUseBaselines(t *testing.T) {
 				draws = append(draws, .99)
 			}
 			result := executeOrdinaryTool(t, &s, c, d, id, []string{target, "tail"}, draws...)
-			fact := result.Facts[0]
-			if fact.TargetID != "fallen" {
+			if len(result) != 1 || result[0].Target != "fallen" {
 				t.Fatal(id, target, result)
 			}
-			if stats && (fact.Kind != "stats" || fact.HP != 0 || fact.MaxHP != 200 || fact.MaxMP != 100 || fact.BaseStats.Attack != 100) {
+			fact := result[0]
+			if stats && (fact.Kind != corebattle.NarrateInspectStats || *fact.Stats != (corebattle.InspectedStats{HP: 0, MaxHP: 200, MP: s.Actors[2].MP, MaxMP: 100, Base: s.Actors[2].BaseStats})) {
 				t.Fatal(fact)
 			}
-			if !stats && (fact.Kind != "scent" || fact.Flavor != 7) {
+			if !stats && (fact.Kind != corebattle.NarrateInspectScent || fact.Amount != 7) {
 				t.Fatal(fact)
 			}
 		}
@@ -86,7 +86,7 @@ func TestInspectionFallbackIncludesFallenAndStatsUseBaselines(t *testing.T) {
 	for _, id := range []string{"job-9-entry-6", "job-16-entry-1"} {
 		s, c, d := ordinaryToolFixture()
 		result := executeOrdinaryTool(t, &s, c, d, id, []string{"enemy"})
-		if result.Facts[0].TargetID != "enemy" {
+		if len(result) != 1 || result[0].Target != "enemy" {
 			t.Fatal(result)
 		}
 	}
@@ -102,31 +102,28 @@ func TestInspectionToolTenCapAndNoLoot(t *testing.T) {
 		a.ID, a.TeamID = fmt.Sprintf("chest-%d", i), "enemy"
 		s.Actors = append(s.Actors, a)
 		c.EnemyIDs = append(c.EnemyIDs, a.ID)
-		c.Inspection[a.ID] = corebattle.InspectionContent{Treasure: true, Empty: i == 0, RewardKind: i % 4, DefinitionID: fmt.Sprintf("item-%d", i), Price: 999}
+		c.Inspection[a.ID] = corebattle.InspectionContent{Treasure: true, Empty: i == 0, DefinitionID: fmt.Sprintf("item-%d", i), Price: 999}
 	}
 	before := s
 	delete(c.Inspection, "chest-10")
 	delete(c.Inspection, "chest-11")
 	result := executeOrdinaryTool(t, &s, c, d, "tool-151", nil)
-	if len(result.Facts) != 10 || !result.Facts[0].Empty || result.Facts[9].TargetID != "chest-9" || !reflect.DeepEqual(s, before) {
+	if len(result) != 10 || result[0].Item != "" || result[9].Target != "chest-9" || result[9].Item != "item-9" || !reflect.DeepEqual(s, before) {
 		t.Fatal(result, s)
 	}
 }
 
 func TestInspectionValuationThresholdsAndBranches(t *testing.T) {
 	for _, row := range []struct{ price, band int }{{0, 0}, {999, 0}, {1000, 1}, {4999, 1}, {5000, 2}, {9999, 2}, {10000, 3}, {14999, 3}, {15000, 4}, {19999, 4}, {20000, 5}} {
-		for _, kind := range []int{0, 1, 2, 3} {
-			s, c, d := ordinaryToolFixture()
-			c.Inspection["enemy"] = corebattle.InspectionContent{Treasure: true, Empty: row.price == 0, RewardKind: kind, DefinitionID: "item-200", Price: row.price}
-			result := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{"enemy"})
-			if fact := result.Facts[0]; fact.Kind != "valuation" || fact.Band != row.band || fact.DefinitionID != "" {
-				t.Fatal(row, kind, result)
-			}
-			// Omitted selector first draws a member and then values its chest.
-			result = executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", nil, .4)
-			if fact := result.Facts[0]; fact.Kind != "valuation" || fact.Band != row.band {
-				t.Fatal(row, result)
-			}
+		s, c, d := ordinaryToolFixture()
+		c.Inspection["enemy"] = corebattle.InspectionContent{Treasure: true, Empty: row.price == 0, DefinitionID: "item-200", Price: row.price}
+		want := []corebattle.Narration{{Kind: corebattle.NarrateInspectValue, Target: "enemy", Amount: row.band}}
+		if got := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{"enemy"}); !slices.Equal(got, want) {
+			t.Fatal(row, got)
+		}
+		// Omitted selector first draws a member and then values its chest.
+		if got := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", nil, .4); !slices.Equal(got, want) {
+			t.Fatal(row, got)
 		}
 	}
 	s, c, d := ordinaryToolFixture()
@@ -134,18 +131,20 @@ func TestInspectionValuationThresholdsAndBranches(t *testing.T) {
 	other.ID = "other"
 	s.Actors = append(s.Actors, other)
 	c.EnemyIDs = append(c.EnemyIDs, "other")
-	// Search includes nonchest enemies and preserves first duplicate match.
+	// Search includes nonchest enemies; an enemy selector is searched by name.
 	for _, target := range []string{"enemy", "other"} {
-		c.Inspection[target] = corebattle.InspectionContent{RewardKind: 1, DefinitionID: "weapon-1", Price: 100}
+		c.Inspection[target] = corebattle.InspectionContent{DefinitionID: "weapon-1", Price: 100}
 	}
 	for _, row := range []struct {
 		selector string
-		found    bool
-		target   string
-	}{{"weapon-1", true, "enemy"}, {"invalid", false, ""}, {"enemy", false, ""}} {
-		result := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{row.selector})
-		if f := result.Facts[0]; f.Kind != "reward-search" || f.Found != row.found || f.TargetID != row.target {
-			t.Fatal(row, f)
+		want     corebattle.Narration
+	}{
+		{"weapon-1", corebattle.Narration{Kind: corebattle.NarrateSearchFound, Item: "weapon-1"}},
+		{"invalid", corebattle.Narration{Kind: corebattle.NarrateSearchMissing, Item: "invalid"}},
+		{"enemy", corebattle.Narration{Kind: corebattle.NarrateSearchMissing, Target: "enemy"}},
+	} {
+		if got := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{row.selector}); !slices.Equal(got, []corebattle.Narration{row.want}) {
+			t.Fatal(row, got)
 		}
 	}
 	for _, selector := range []string{"self", "fallen", "", "  "} {
@@ -154,14 +153,14 @@ func TestInspectionValuationThresholdsAndBranches(t *testing.T) {
 			draws = []float64{.6, .5}
 		}
 		result := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{selector}, draws...)
-		if f := result.Facts[0]; f.Kind != "character" || f.Flavor != 4 {
-			t.Fatal(selector, f)
+		if len(result) != 1 || result[0].Kind != corebattle.NarrateInspectCharacter || result[0].Amount != 4 {
+			t.Fatal(selector, result)
 		}
 	}
 	// A treasure selector wins over nonparty item search, without any draw.
 	c.Inspection["enemy"] = corebattle.InspectionContent{Treasure: true, Empty: true}
 	result := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{"enemy"})
-	if result.Facts[0].Kind != "valuation" || result.Facts[0].Band != 0 {
+	if len(result) != 1 || result[0].Kind != corebattle.NarrateInspectValue || result[0].Amount != 0 {
 		t.Fatal(result)
 	}
 }
@@ -173,7 +172,7 @@ func TestInspectionCallbackContextOverlayPreservesPortDefaults(t *testing.T) {
 		TargetContext: c.TargetContext,
 		Arguments:     []string{"enemy"},
 		Inspection: map[string]corebattle.InspectionContent{
-			"enemy": {Treasure: true, RewardKind: 3, DefinitionID: "item-200", Price: 15000},
+			"enemy": {Treasure: true, DefinitionID: "item-200", Price: 15000},
 		},
 	}
 	ops, err := d.InvocationAction(&s, &f, []string{"job-78-entry-1"}, noArithmeticDraws{t})
@@ -183,19 +182,19 @@ func TestInspectionCallbackContextOverlayPreservesPortDefaults(t *testing.T) {
 	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Results) != 1 || len(c.Results[0].Facts) != 1 || c.Results[0].Facts[0].Kind != "valuation" || c.Results[0].Facts[0].Band != 4 {
-		t.Fatalf("unexpected overlay inspection result: %+v", c.Results)
+	if got := s.TakeNarration(); len(got) != 1 || got[0].Kind != corebattle.NarrateInspectValue || got[0].Amount != 4 {
+		t.Fatalf("unexpected overlay inspection result: %+v", got)
 	}
 }
 
 func TestInspectionCallbackContextEmptyPlaceholderPreservesExistingRewards(t *testing.T) {
 	s, c, d := ordinaryToolFixture()
-	c.Inspection["enemy"] = corebattle.InspectionContent{RewardKind: 1, DefinitionID: "weapon-1", Price: 100}
+	c.Inspection["enemy"] = corebattle.InspectionContent{DefinitionID: "weapon-1", Price: 100}
 	chest := s.Actors[1]
 	chest.ID = "box-1"
 	s.Actors = append(s.Actors, chest)
 	c.EnemyIDs = append(c.EnemyIDs, "box-1")
-	c.Inspection["box-1"] = corebattle.InspectionContent{Treasure: true, RewardKind: 3, DefinitionID: "item-1", Price: 50}
+	c.Inspection["box-1"] = corebattle.InspectionContent{Treasure: true, DefinitionID: "item-1", Price: 50}
 
 	f := corebattle.CallbackContext{
 		TargetContext: c.TargetContext,
@@ -214,12 +213,8 @@ func TestInspectionCallbackContextEmptyPlaceholderPreservesExistingRewards(t *te
 	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Results) != 1 || len(c.Results[0].Facts) != 1 {
-		t.Fatalf("unexpected inspection results: %+v", c.Results)
-	}
-	fact := c.Results[0].Facts[0]
-	if fact.Kind != "reward-search" || !fact.Found || fact.TargetID != "enemy" {
-		t.Fatalf("expected enemy reward search hit, got %+v", fact)
+	if got := s.TakeNarration(); len(got) != 1 || got[0].Kind != corebattle.NarrateSearchFound {
+		t.Fatalf("expected enemy reward search hit, got %+v", got)
 	}
 	if got := c.Inspection["enemy"]; got.DefinitionID != "weapon-1" || got.Empty {
 		t.Fatalf("ordinary enemy inspection overwritten: %+v", got)
