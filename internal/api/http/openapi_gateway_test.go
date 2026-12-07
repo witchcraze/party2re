@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	gamehttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 )
@@ -534,6 +535,47 @@ func TestOpenAPIDungeonRunObservation(t *testing.T) {
 			delete(payload, "map")
 			if err := checkOpenAPIPayload(schemas, schema, payload); err == nil {
 				t.Fatal("accepted a Dungeon observation without its map field")
+			}
+		})
+	}
+}
+
+func TestOpenAPICasinoRoomObservation(t *testing.T) {
+	schemas := gatewayFixtureSchemas(t)
+	schema := schemas["CasinoRoomObservation"].(map[string]any)
+	base := casino.RoomObservation{
+		RoomSummary: casino.RoomSummary{
+			ID: "r1", Name: "table", GameType: casino.GameTypeDoppel, Speed: casino.SpeedFast,
+			MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusWaiting, ParticipantCount: 2,
+		},
+		LeaderCharacterID: "hero",
+		CurrentBet:        10,
+		MaxBet:            10,
+	}
+	for _, tc := range []struct {
+		name  string
+		count int
+		valid bool
+	}{
+		{"omitted when zero", 0, true},
+		{"in-progress doppel count", 2, true},
+		{"below minimum", 1, false},
+		{"above maximum", 9, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			obs := base
+			obs.StartingPlayerCount = tc.count
+			if tc.count > 0 {
+				obs.Status = casino.RoomStatusInProgress
+				obs.Round = 1
+			}
+			body, err := json.Marshal(obs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			payload := decodeGatewayFixture(t, string(body)).(map[string]any)
+			if err := checkOpenAPIPayload(schemas, schema, payload); (err == nil) != tc.valid {
+				t.Fatalf("count=%d valid=%t: %v", tc.count, tc.valid, err)
 			}
 		})
 	}

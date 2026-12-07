@@ -51,8 +51,7 @@ func (v RoomView) Controls(characterID string, coins int64) (RoomControls, error
 			}
 			c.Actions = append(c.Actions, string(HighLowActionFold))
 		case GameTypeDoppel:
-			marks := min(max(int(v.Room.CurrentBet)+1, 0), len(AuthenticDoppelMarks))
-			for _, mark := range AuthenticDoppelMarks[:marks] {
+			for _, mark := range doppelMarks(v.Room.StartingPlayerCount) {
 				c.Actions = append(c.Actions, string(mark))
 			}
 		}

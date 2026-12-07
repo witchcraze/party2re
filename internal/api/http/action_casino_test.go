@@ -241,7 +241,7 @@ func TestCasinoGatewayRoomGame(t *testing.T) {
 	post("casino_room_kick", `{"room_id":"`+room+`","target_character_id":"hero"}`, 403)
 	post("casino_room_start", `{"room_id":"`+room+`"}`, 200)
 	ids, data = offered()
-	if data == nil || len(data.Controls.Actions) != 3 || !slices.Contains(ids, "casino_room_action") || slices.Contains(ids, "casino_room_kick") {
+	if data == nil || len(data.Controls.Actions) != 3 || data.View.Room.CurrentBet != 10 || data.View.Room.StartingPlayerCount != 2 || !slices.Contains(ids, "casino_room_action") || slices.Contains(ids, "casino_room_kick") {
 		t.Fatalf("started room: %v %+v", ids, data)
 	}
 	mine, theirs := data.Controls.Actions[0], data.Controls.Actions[1]

@@ -121,25 +121,26 @@ func ValidateRoomName(name string) error { //lint:ignore production-deadcode tra
 }
 
 type Room struct {
-	ID                string     `json:"id"`
-	Name              string     `json:"name"`
-	GameType          GameType   `json:"game_type"`
-	LeaderCharacterID string     `json:"leader_character_id"`
-	Speed             RoomSpeed  `json:"speed"`
-	MaxPlayers        int        `json:"max_players"`
-	Rate              int64      `json:"rate"`
-	PasswordHash      string     `json:"-"`
-	HasPassword       bool       `json:"has_password"`
-	AllowSpectators   bool       `json:"allow_spectators"`
-	Status            RoomStatus `json:"status"`
-	Round             int        `json:"round"`
-	CurrentBet        int64      `json:"current_bet"`
-	MaxBet            int64      `json:"max_bet"`
-	Pot               int64      `json:"pot"`
-	WinnerCharacterID *string    `json:"winner_character_id,omitempty"`
-	CreatedAt         time.Time  `json:"created_at"`
-	UpdatedAt         time.Time  `json:"updated_at"`
-	DepartureVersion  int        `json:"-"`
+	ID                  string     `json:"id"`
+	Name                string     `json:"name"`
+	GameType            GameType   `json:"game_type"`
+	LeaderCharacterID   string     `json:"leader_character_id"`
+	Speed               RoomSpeed  `json:"speed"`
+	MaxPlayers          int        `json:"max_players"`
+	Rate                int64      `json:"rate"`
+	PasswordHash        string     `json:"-"`
+	HasPassword         bool       `json:"has_password"`
+	AllowSpectators     bool       `json:"allow_spectators"`
+	Status              RoomStatus `json:"status"`
+	Round               int        `json:"round"`
+	CurrentBet          int64      `json:"current_bet"`
+	MaxBet              int64      `json:"max_bet"`
+	Pot                 int64      `json:"pot"`
+	StartingPlayerCount int        `json:"starting_player_count,omitempty"`
+	WinnerCharacterID   *string    `json:"winner_character_id,omitempty"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+	DepartureVersion    int        `json:"-"`
 }
 
 type RoomMember struct {

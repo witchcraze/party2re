@@ -330,6 +330,9 @@ func TestCasinoActualRoomMaskingRolesAndConflicts(t *testing.T) {
 					t.Fatal(err)
 				}
 				r.Round, r.Status = 1, casino.RoomStatusInProgress
+				if game == casino.GameTypeDoppel {
+					r.StartingPlayerCount = 2
+				}
 				if role == "member" {
 					r.LeaderCharacterID = "peer"
 				}

@@ -27,12 +27,13 @@ type RoomSummary struct {
 
 type RoomObservation struct {
 	RoomSummary
-	LeaderCharacterID string  `json:"leader_character_id"`
-	Round             int     `json:"round"`
-	CurrentBet        int64   `json:"current_bet"`
-	MaxBet            int64   `json:"max_bet"`
-	Pot               int64   `json:"pot"`
-	WinnerCharacterID *string `json:"winner_character_id,omitempty"`
+	LeaderCharacterID   string  `json:"leader_character_id"`
+	Round               int     `json:"round"`
+	CurrentBet          int64   `json:"current_bet"`
+	MaxBet              int64   `json:"max_bet"`
+	Pot                 int64   `json:"pot"`
+	StartingPlayerCount int     `json:"starting_player_count,omitempty"`
+	WinnerCharacterID   *string `json:"winner_character_id,omitempty"`
 }
 
 type MemberObservation struct {
@@ -101,7 +102,7 @@ func (s *Service) GetRoomView(ctx context.Context, roomID, playerID, characterID
 			return ErrRoomViewForbidden
 		}
 		r := detail.Room
-		view = &RoomView{Room: RoomObservation{RoomSummary: summarizeRoom(*detail), LeaderCharacterID: r.LeaderCharacterID, Round: r.Round, CurrentBet: r.CurrentBet, MaxBet: r.MaxBet, Pot: r.Pot, WinnerCharacterID: r.WinnerCharacterID}, Members: make([]MemberObservation, 0, len(detail.Members))}
+		view = &RoomView{Room: RoomObservation{RoomSummary: summarizeRoom(*detail), LeaderCharacterID: r.LeaderCharacterID, Round: r.Round, CurrentBet: r.CurrentBet, MaxBet: r.MaxBet, Pot: r.Pot, StartingPlayerCount: r.StartingPlayerCount, WinnerCharacterID: r.WinnerCharacterID}, Members: make([]MemberObservation, 0, len(detail.Members))}
 		for _, m := range detail.Members {
 			view.Members = append(view.Members, MemberObservation{CharacterID: m.CharacterID, CharacterName: m.CharacterName, IsSpectator: m.IsSpectator, Action: m.Action, Card: m.Card, CardDisplay: m.CardDisplay})
 		}

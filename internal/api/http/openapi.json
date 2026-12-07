@@ -2144,6 +2144,12 @@
             ],
             "type": "integer"
           },
+          "starting_player_count": {
+            "description": "Participants present when an in-progress Doppel round started; fixes the selectable mark range.",
+            "maximum": 8,
+            "minimum": 2,
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "waiting",

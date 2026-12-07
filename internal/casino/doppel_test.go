@@ -101,6 +101,9 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 	if startedDetail.Room.Round != 1 || startedDetail.Room.Status != casino.RoomStatusInProgress {
 		t.Fatalf("unexpected room state: round=%d status=%s", startedDetail.Room.Round, startedDetail.Room.Status)
 	}
+	if startedDetail.Room.StartingPlayerCount != 3 || startedDetail.Room.CurrentBet != 20 {
+		t.Fatalf("expected StartingPlayerCount=3 and CurrentBet=20, got %+v", startedDetail.Room)
+	}
 
 	// 4. P1 chooses mark index 0 ("★"). Coins deducted: 20, Pot = 20.
 	if _, err := svc.PlayDoppelAction(ctx, roomID, p1, 0); err != nil {
@@ -152,6 +155,9 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 	// Leadership transfers to P2!
 	if finalDetail.Room.Round != 0 {
 		t.Errorf("expected round reset to 0, got %d", finalDetail.Room.Round)
+	}
+	if finalDetail.Room.StartingPlayerCount != 0 || finalDetail.Room.CurrentBet != 20 {
+		t.Errorf("expected StartingPlayerCount=0 and CurrentBet=20 after showdown, got %+v", finalDetail.Room)
 	}
 	if finalDetail.Room.WinnerCharacterID == nil || *finalDetail.Room.WinnerCharacterID != p2 {
 		t.Errorf("expected winner P2, got %v", finalDetail.Room.WinnerCharacterID)
@@ -270,12 +276,91 @@ func TestMultiplayerDoppel_MarkOutOfRange(t *testing.T) {
 	})
 	roomID := detail.Room.ID
 	_, _ = svc.JoinRoom(ctx, roomID, p2, "", 0)
-	_, _ = svc.StartDoppel(ctx, roomID, p1)
+	started, err := svc.StartDoppel(ctx, roomID, p1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.Room.StartingPlayerCount != 2 || started.Room.CurrentBet != 10 {
+		t.Fatalf("expected StartingPlayerCount=2 and CurrentBet=10, got %+v", started.Room)
+	}
 
 	// For party of 2, available marks are 0..min(2, 7) = 0..2 (indices 0, 1, 2)
 	// Choosing index 3 should return ErrInvalidDoppelMarkIndex
 	_, err = svc.PlayDoppelAction(ctx, roomID, p1, 3)
 	if !errors.Is(err, casino.ErrInvalidDoppelMarkIndex) {
 		t.Errorf("expected ErrInvalidDoppelMarkIndex, got %v", err)
+	}
+}
+
+func TestMultiplayerDoppel_EightPlayersCapAndMissingCountFailClosed(t *testing.T) {
+	ctx := context.Background()
+	casinoRepo := newMockPrizeCasinoRepo()
+	roomRepo := newMockMemoryRoomRepo()
+	charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
+
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	players := []string{"dp8-1", "dp8-2", "dp8-3", "dp8-4", "dp8-5", "dp8-6", "dp8-7", "dp8-8"}
+	for _, p := range players {
+		charRepo.chars[p] = corecharacter.Character{ID: p, PlayerID: "owner-" + p}
+		casinoRepo.accounts[p] = casino.Account{CharacterID: p, Coins: 100}
+	}
+
+	detail, err := svc.CreateRoom(ctx, players[0], casino.CreateRoomRequest{
+		Name:       "EightPlayerDoppel",
+		GameType:   casino.GameTypeDoppel,
+		Speed:      casino.SpeedFast,
+		MaxPlayers: 8,
+		Rate:       10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	roomID := detail.Room.ID
+	for _, p := range players[1:] {
+		if _, err := svc.JoinRoom(ctx, roomID, p, "", 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started, err := svc.StartDoppel(ctx, roomID, players[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.Room.StartingPlayerCount != 8 || started.Room.CurrentBet != 10 {
+		t.Fatalf("expected StartingPlayerCount=8 and CurrentBet=10, got %+v", started.Room)
+	}
+
+	view, err := svc.GetRoomView(ctx, roomID, "owner-dp8-1", players[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	controls, err := view.Controls(players[0], 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(controls.Actions) != len(casino.AuthenticDoppelMarks) {
+		t.Fatalf("expected 8 marks in controls, got %d (%v)", len(controls.Actions), controls.Actions)
+	}
+	if _, err := svc.PlayDoppelAction(ctx, roomID, players[0], 8); !errors.Is(err, casino.ErrInvalidDoppelMarkIndex) {
+		t.Fatalf("expected ErrInvalidDoppelMarkIndex for mark 8, got %v", err)
+	}
+	if _, err := svc.PlayDoppelAction(ctx, roomID, players[0], 7); err != nil {
+		t.Fatalf("expected mark 7 to be accepted, got %v", err)
+	}
+
+	// Zero StartingPlayerCount on an in-progress room fails closed even when CurrentBet is populated.
+	room, err := roomRepo.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	room.StartingPlayerCount = 0
+	if err := roomRepo.UpdateRoom(ctx, *room); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.PlayDoppelAction(ctx, roomID, players[1], 0); !errors.Is(err, casino.ErrInvalidDoppelMarkIndex) {
+		t.Fatalf("expected ErrInvalidDoppelMarkIndex when StartingPlayerCount is 0, got %v", err)
 	}
 }

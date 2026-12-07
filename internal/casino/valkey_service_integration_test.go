@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"sort"
 	"strconv"
 	stdstrings "strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -463,5 +465,108 @@ func TestValkeyService_PasswordVerifierRoundTrip(t *testing.T) {
 	rooms, err := svc2.ListRooms(ctx)
 	if err != nil || len(rooms) != 1 || !rooms[0].HasPassword {
 		t.Fatalf("ListRooms = %+v, err=%v", rooms, err)
+	}
+}
+
+func TestValkeyService_DoppelStartingPlayerCountRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	client := newInMemoryValkeyClient()
+	repo1, err := casino.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo2, err := casino.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	casinoRepo := newMockPrizeCasinoRepo()
+	charRepo := &inMemoryCharRepo{chars: map[string]corecharacter.Character{}}
+	for _, actor := range []string{"dp-p1", "dp-p2", "dp-p3", "dp-p4"} {
+		charRepo.chars[actor] = corecharacter.Character{ID: actor, PlayerID: "owner-" + actor, Name: actor}
+		casinoRepo.accounts[actor] = casino.Account{CharacterID: actor, Coins: 500}
+	}
+
+	departures := casino.NewMemoryDepartureRepository()
+	svc1, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo1), casino.WithCharacterRepository(charRepo), casino.WithDepartureRepository(departures))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc2, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo2), casino.WithCharacterRepository(charRepo), casino.WithDepartureRepository(departures))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := svc1.CreateRoom(ctx, "dp-p1", casino.CreateRoomRequest{
+		Name: "DoppelRoundTrip", GameType: casino.GameTypeDoppel, Speed: casino.SpeedFast, MaxPlayers: 4, Rate: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	roomID := created.Room.ID
+	for _, p := range []string{"dp-p2", "dp-p3"} {
+		if _, err := svc1.JoinRoom(ctx, roomID, p, "", 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := svc1.StartDoppel(ctx, roomID, "dp-p1"); err != nil {
+		t.Fatal(err)
+	}
+
+	assertBounds := func(svc *casino.Service, stage string) {
+		t.Helper()
+		view, err := svc.GetRoomView(ctx, roomID, "owner-dp-p1", "dp-p1")
+		if err != nil {
+			t.Fatalf("%s GetRoomView: %v", stage, err)
+		}
+		if view.Room.StartingPlayerCount != 3 || view.Room.CurrentBet != 10 {
+			t.Fatalf("%s room = %+v, want StartingPlayerCount=3 CurrentBet=10", stage, view.Room)
+		}
+		controls, err := view.Controls("dp-p1", 500)
+		if err != nil {
+			t.Fatalf("%s Controls: %v", stage, err)
+		}
+		wantMarks := []string{"★", "●", "◆", "♪"}
+		if !reflect.DeepEqual(controls.Actions, wantMarks) {
+			t.Fatalf("%s actions = %v, want %v", stage, controls.Actions, wantMarks)
+		}
+		if _, err := svc.PlayDoppelAction(ctx, roomID, "dp-p1", 4); !errors.Is(err, casino.ErrInvalidDoppelMarkIndex) {
+			t.Fatalf("%s mark 4 = %v, want ErrInvalidDoppelMarkIndex", stage, err)
+		}
+	}
+
+	assertBounds(svc2, "after start")
+
+	// Mid-game entrant keeps starting count fixed at 3.
+	if _, err := svc2.JoinRoom(ctx, roomID, "dp-p4", "", 0); err != nil {
+		t.Fatal(err)
+	}
+	assertBounds(svc1, "after mid-game join")
+
+	// Mid-game departure keeps starting count fixed at 3.
+	if err := svc2.LeaveRoom(ctx, roomID, "dp-p3"); err != nil {
+		t.Fatal(err)
+	}
+	assertBounds(svc1, "after mid-game leave")
+
+	if _, err := svc1.PlayDoppelAction(ctx, roomID, "dp-p1", 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc2.PlayDoppelAction(ctx, roomID, "dp-p2", 3); err != nil {
+		t.Fatal(err)
+	}
+
+	afterShowdown, err := svc1.GetRoomView(ctx, roomID, "owner-dp-p1", "dp-p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterShowdown.Room.Round != 0 || afterShowdown.Room.StartingPlayerCount != 0 || afterShowdown.Room.CurrentBet != 10 {
+		t.Fatalf("after showdown room = %+v", afterShowdown.Room)
+	}
+	raw, err := json.Marshal(afterShowdown.Room)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stdstrings.Contains(string(raw), "starting_player_count") {
+		t.Fatalf("expected starting_player_count omitted after showdown, got %s", raw)
 	}
 }
