@@ -34,7 +34,7 @@
               }
             }
           },
-          "description": "Command-specific details for results awaiting schemas. npc_talk in a home answers with a random resident's taught phrase, an empty dialogue when none is taught, or a private reply when nobody is home. npc_inspect may add offered_action, a ContextAction with fixed params_template for a hidden command that no scene lists (the Heaven god's maid wish, the item shop's shop_secretshop, the Oracle's oracle_blackmarket); it is offered to every inspecting character and admitted only when it runs. Navigation returns the selected location, subject and paging inputs. helper_complete returns completed_quest (null when only expired requests were exchanged), the exchanged expired requests in renewed and the clerk's message."
+          "description": "Action succeeded; CharacterActionSuccess selects the command's result schema by action."
         },
         "400": {
           "content": {

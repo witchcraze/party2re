@@ -17,9 +17,7 @@ Recipe books (`home.cgi:524–554`) choose in two stages: first a base item unif
 
 ## Gateway and Observation
 
-Known differences from `lib/alchemy.cgi`:
+Known differences from `lib/alchemy.cgi` (entry-delivery logging rules live in [place log](../architecture/place-log.md#writers)):
 
-- Automatic `finish` on load (17, 183–202) runs at `scene_enter`; GET never claims, so a saved selection delivers on the next entry.
 - `れんきん` (99–144) takes an explicit `recipe_id` instead of base and material names.
-- Entry delivery logs `finish`'s fixed `＠れんきんでかんせいしたものをうけとる` row and reply without starting a wait, because that line is no registered action (17, 185; `party.cgi:20–25`).
 - Unlearned-recipe attempts log bare `＠れんきん` rather than typed names so they do not disclose combinations; `れしぴ` sets `$mes`, so it never logs even when it awards `comp_alc`.

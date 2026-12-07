@@ -9,20 +9,9 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
-// resultPending lists Gateway commands whose results are still described only
-// in the executeCharacterAction 200 description. It may only shrink: new
-// commands ship with a CharacterActionSuccess result condition.
-var resultPending = []string{
-	"scene_back", "scene_enter", "scene_page", "scene_select",
-	"npc_inspect", "npc_talk", "park_divinate", "secretshop_puffpuff",
-	"casino_room_action", "casino_room_create", "casino_room_invite", "casino_room_join", "casino_room_kick", "casino_room_leave",
-	"casino_room_spectate", "casino_room_start", "exile_approve", "exile_oppose", "exile_petition", "helper_complete",
-	"place_say", "place_whisper", "presence_refresh",
-}
-
 // verifyGatewayResults checks that each Gateway command has exactly one
 // CharacterActionSuccess condition referencing a named result schema.
-func verifyGatewayResults(spec *openAPISpec, pending []string) []string {
+func verifyGatewayResults(spec *openAPISpec) []string {
 	var errs []string
 	count := make(map[string]int)
 	for i, condition := range spec.Components.Schemas["CharacterActionSuccess"].AllOf {
@@ -48,13 +37,12 @@ func verifyGatewayResults(spec *openAPISpec, pending []string) []string {
 			continue
 		}
 		gateway[act.ID] = true
-		switch exempt := slices.Contains(pending, act.ID); {
-		case count[act.ID] > 1:
-			errs = append(errs, fmt.Sprintf("found %d result conditions for %q; require exactly one", count[act.ID], act.ID))
-		case count[act.ID] == 1 && exempt:
-			errs = append(errs, fmt.Sprintf("remove %q from resultPending: its result condition exists", act.ID))
-		case count[act.ID] == 0 && !exempt:
+		switch count[act.ID] {
+		case 1:
+		case 0:
 			errs = append(errs, fmt.Sprintf("missing result condition for %q", act.ID))
+		default:
+			errs = append(errs, fmt.Sprintf("found %d result conditions for %q; require exactly one", count[act.ID], act.ID))
 		}
 	}
 	for id := range count {
@@ -62,16 +50,11 @@ func verifyGatewayResults(spec *openAPISpec, pending []string) []string {
 			errs = append(errs, fmt.Sprintf("result condition for unknown Gateway command %q", id))
 		}
 	}
-	for _, id := range pending {
-		if !gateway[id] {
-			errs = append(errs, fmt.Sprintf("resultPending lists unknown Gateway command %q", id))
-		}
-	}
 	return errs
 }
 
 func TestCatalog_GatewayResultContracts(t *testing.T) {
-	for _, err := range verifyGatewayResults(loadOpenAPISpec(t), resultPending) {
+	for _, err := range verifyGatewayResults(loadOpenAPISpec(t)) {
 		t.Error(err)
 	}
 }
@@ -79,40 +62,38 @@ func TestCatalog_GatewayResultContracts(t *testing.T) {
 func TestCatalog_GatewayResultDiagnostics(t *testing.T) {
 	tests := []struct {
 		name, want string
-		mutate     func(*openAPISpec, *[]string)
+		mutate     func(*openAPISpec)
 	}{
-		{"duplicate", `found 2 result conditions for "rescue_request"`, func(s *openAPISpec, _ *[]string) {
+		{"duplicate", `found 2 result conditions for "rescue_request"`, func(s *openAPISpec) {
 			schema := s.Components.Schemas["CharacterActionSuccess"]
 			schema.AllOf = append(schema.AllOf, schema.AllOf...)
 			s.Components.Schemas["CharacterActionSuccess"] = schema
 		}},
-		{"exempt with condition", `remove "rescue_request" from resultPending`, func(_ *openAPISpec, p *[]string) {
-			*p = append(*p, "rescue_request")
+		{"missing", `missing result condition for "scene_back"`, func(s *openAPISpec) {
+			schema := s.Components.Schemas["CharacterActionSuccess"]
+			schema.AllOf = slices.DeleteFunc(slices.Clone(schema.AllOf), func(c openAPISchema) bool {
+				return c.If != nil && string(c.If.Properties["action"].Const) == `"scene_back"`
+			})
+			s.Components.Schemas["CharacterActionSuccess"] = schema
 		}},
-		{"missing", `missing result condition for "scene_back"`, func(_ *openAPISpec, p *[]string) {
-			*p = slices.DeleteFunc(slices.Clone(*p), func(id string) bool { return id == "scene_back" })
-		}},
-		{"unknown pending", `resultPending lists unknown Gateway command "no_such_action"`, func(_ *openAPISpec, p *[]string) {
-			*p = append(*p, "no_such_action")
-		}},
-		{"unknown condition", `unknown Gateway command "no_such_action"`, func(s *openAPISpec, _ *[]string) {
+		{"unknown condition", `unknown Gateway command "no_such_action"`, func(s *openAPISpec) {
 			s.Components.Schemas["CharacterActionSuccess"].AllOf[0].If.Properties["action"] = openAPISchema{Const: []byte(`"no_such_action"`)}
 		}},
-		{"malformed", "malformed action discriminator", func(s *openAPISpec, _ *[]string) {
+		{"malformed", "malformed action discriminator", func(s *openAPISpec) {
 			s.Components.Schemas["CharacterActionSuccess"].AllOf[0].If = nil
 		}},
-		{"inline result", "must reference a result schema", func(s *openAPISpec, _ *[]string) {
+		{"inline result", "must reference a result schema", func(s *openAPISpec) {
 			s.Components.Schemas["CharacterActionSuccess"].AllOf[0].Then.Properties["result"] = openAPISchema{Type: "object"}
 		}},
-		{"unresolved", "unresolved schema reference", func(s *openAPISpec, _ *[]string) {
+		{"unresolved", "unresolved schema reference", func(s *openAPISpec) {
 			s.Components.Schemas["CharacterActionSuccess"].AllOf[0].Then.Properties["result"] = openAPISchema{Ref: "#/components/schemas/Missing"}
 		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			spec, pending := loadOpenAPISpec(t), slices.Clone(resultPending)
-			tc.mutate(spec, &pending)
-			errs := verifyGatewayResults(spec, pending)
+			spec := loadOpenAPISpec(t)
+			tc.mutate(spec)
+			errs := verifyGatewayResults(spec)
 			if !slices.ContainsFunc(errs, func(e string) bool { return strings.Contains(e, tc.want) }) {
 				t.Fatalf("want %q, got %v", tc.want, errs)
 			}

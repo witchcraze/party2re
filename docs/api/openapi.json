@@ -2189,6 +2189,19 @@
         ],
         "type": "object"
       },
+      "CasinoRoomResult": {
+        "additionalProperties": false,
+        "description": "Casino room command acknowledgement; members' cards and marks are observed through the masked casino activity scene.",
+        "properties": {
+          "room_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id"
+        ],
+        "type": "object"
+      },
       "CasinoRoomSceneData": {
         "additionalProperties": false,
         "properties": {
@@ -11936,6 +11949,489 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "scene_enter"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/SceneEnterResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "scene_select"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NavigationSelection"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "scene_page"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NavigationSelection"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "scene_back"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NavigationSelection"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "npc_inspect"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NPCResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "npc_talk"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NPCResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "park_divinate"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NPCResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "secretshop_puffpuff"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NPCResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_room_action"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoRoomResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_room_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoRoomResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_room_invite"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/InviteResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_room_join"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoRoomResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_room_kick"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoRoomResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_room_leave"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoRoomResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_room_spectate"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoRoomResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_room_start"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoRoomResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "exile_approve"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ExileVoteResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "exile_oppose"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ExileVoteResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "exile_petition"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ExilePetition"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "helper_complete"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HelperCompleteResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "place_say"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/SpeechResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "place_whisper"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/SpeechResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "presence_refresh"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PresenceRefreshResult"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -15106,6 +15602,37 @@
         ],
         "type": "object"
       },
+      "HelperCompleteResult": {
+        "additionalProperties": false,
+        "description": "Result of helper_complete: completed_quest is null when only expired requests were exchanged; renewed lists exchanged expired requests; message is the clerk's reply.",
+        "properties": {
+          "completed_quest": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HelperQuest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "renewed": {
+            "items": {
+              "$ref": "#/components/schemas/HelperRenewedQuest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "completed_quest",
+          "renewed",
+          "message"
+        ],
+        "type": "object"
+      },
       "HelperQuest": {
         "additionalProperties": false,
         "properties": {
@@ -15171,6 +15698,71 @@
           "expires_at",
           "created_at",
           "reward_name"
+        ],
+        "type": "object"
+      },
+      "HelperRenewedQuest": {
+        "additionalProperties": false,
+        "description": "Expired helper request exchanged during helper_complete (omits the scene's reward_name display field).",
+        "properties": {
+          "completed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_guild": {
+            "type": "boolean"
+          },
+          "is_rare": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "integer"
+          },
+          "required_count": {
+            "type": "integer"
+          },
+          "reward_item_id": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "target_id",
+          "target_name",
+          "required_count",
+          "reward_item_id",
+          "is_rare",
+          "is_guild",
+          "expires_at",
+          "created_at"
         ],
         "type": "object"
       },
@@ -16107,7 +16699,7 @@
         "type": "object"
       },
       "InviteResult": {
-        "description": "＠さそう result: the private quest-lobby row written with recipient_name, or the characters present in the lobby without it.",
+        "description": "＠さそう result: the private lobby row written with recipient_name, or the characters present in the lobby without it.",
         "oneOf": [
           {
             "additionalProperties": false,
@@ -16773,6 +17365,30 @@
           "location",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "NPCResult": {
+        "additionalProperties": false,
+        "description": "NPC reply for npc_talk, npc_inspect, park_divinate and secretshop_puffpuff. Private replies (private: true, legacy $mes) are shown only to the actor, not logged and release the action wait. In a home, npc_talk answers with a random resident's taught phrase, empty dialogue when none is taught, or a private reply when nobody is home. secretshop_puffpuff logs privately to the actor while keeping private: false and the wait. npc_inspect may add offered_action (a ContextAction with fixed params_template) for a hidden command no scene lists (god_wish maid wish, shop_secretshop, oracle_blackmarket), offered to every inspecting character and admitted only when run.",
+        "properties": {
+          "dialogue": {
+            "type": "string"
+          },
+          "npc_name": {
+            "type": "string"
+          },
+          "offered_action": {
+            "$ref": "#/components/schemas/ContextAction"
+          },
+          "private": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "npc_name",
+          "dialogue",
+          "private"
         ],
         "type": "object"
       },
@@ -18121,6 +18737,12 @@
           "merchant_tier_name",
           "next_tier_threshold"
         ],
+        "type": "object"
+      },
+      "PresenceRefreshResult": {
+        "additionalProperties": false,
+        "description": "Empty result for presence_refresh; preflight refreshes the actor in the current place member list.",
+        "properties": {},
         "type": "object"
       },
       "PurchaseBazaarItemRequest": {
@@ -20019,7 +20641,7 @@
       },
       "SceneEnterResult": {
         "additionalProperties": false,
-        "description": "Gateway scene_enter result in CharacterActionSuccess.result. Entering alchemy delivers a completed synthesis to the Depot regardless of its capacity; alchemy_claim carries the delivery. Entering home_adventure_record in the actor's own home saves eligible unlocks; adventure_record reports saved permissions and newly unlocked items. Visitor entry, GET and scene_back do not unlock.",
+        "description": "Selected destination plus any entry-time delivery (alchemy_claim when entering alchemy with a completed synthesis; adventure_record when entering one's own home_adventure_record).",
         "properties": {
           "adventure_record": {
             "$ref": "#/components/schemas/RecordEntryResult"
@@ -20028,28 +20650,26 @@
             "$ref": "#/components/schemas/AlchemyClaimResult"
           },
           "cursor": {
+            "maxLength": 512,
+            "pattern": "^[a-zA-Z0-9_=-]{0,512}$",
             "type": "string"
           },
           "destination": {
+            "pattern": "^[a-zA-Z0-9_-]{1,128}$",
             "type": "string"
           },
           "limit": {
+            "maximum": 100,
+            "minimum": 0,
             "type": "integer"
           },
           "offset": {
+            "maximum": 1000000,
+            "minimum": 0,
             "type": "integer"
           },
           "subject": {
-            "additionalProperties": false,
-            "properties": {
-              "target_id": {
-                "type": "string"
-              },
-              "target_kind": {
-                "type": "string"
-              }
-            },
-            "type": "object"
+            "$ref": "#/components/schemas/NavigationSubject"
           }
         },
         "required": [
@@ -23126,6 +23746,23 @@
         ],
         "type": "object"
       },
+      "SpeechResult": {
+        "additionalProperties": false,
+        "description": "Echoes the stored place-log row for place_say (private: false) or place_whisper (private: true).",
+        "properties": {
+          "private": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "private"
+        ],
+        "type": "object"
+      },
       "Store": {
         "additionalProperties": false,
         "properties": {
@@ -24610,7 +25247,7 @@
                 }
               }
             },
-            "description": "Command-specific details for results awaiting schemas. npc_talk in a home answers with a random resident's taught phrase, an empty dialogue when none is taught, or a private reply when nobody is home. npc_inspect may add offered_action, a ContextAction with fixed params_template for a hidden command that no scene lists (the Heaven god's maid wish, the item shop's shop_secretshop, the Oracle's oracle_blackmarket); it is offered to every inspecting character and admitted only when it runs. Navigation returns the selected location, subject and paging inputs. helper_complete returns completed_quest (null when only expired requests were exchanged), the exchanged expired requests in renewed and the clerk's message."
+            "description": "Action succeeded; CharacterActionSuccess selects the command's result schema by action."
           },
           "400": {
             "content": {
