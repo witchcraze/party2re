@@ -270,7 +270,7 @@ func testConcurrentJoinRoomStress(t *testing.T, roomRepo pvp.RoomRepository) {
 	}
 
 	// Verify room state
-	detail, err := svc.GetRoom(ctx, roomID)
+	detail, err := roomRepo.GetRoom(ctx, roomID)
 	if err != nil {
 		t.Fatalf("failed to get room: %v", err)
 	}

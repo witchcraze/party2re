@@ -213,7 +213,7 @@ func TestRecruitingMutationsRecoverCommittedDeparture(t *testing.T) {
 
 func TestLeaveRoom_PreStartLeaderHandoverAndUnclampedGP(t *testing.T) {
 	ctx := context.Background()
-	svc, _, chars, _, roomID := setupTwoGuildRoom(t)
+	svc, rooms, chars, _, roomID := setupTwoGuildRoom(t)
 
 	// Initial 2 + c2(+1) + c3(+1) = 4 GP. Leader c1 leaves -> transfers leadership to c2, deducts 2 GP -> 2 GP.
 	if _, err := svc.LeaveRoom(ctx, "c1", roomID); err != nil {
@@ -226,7 +226,7 @@ func TestLeaveRoom_PreStartLeaderHandoverAndUnclampedGP(t *testing.T) {
 		t.Fatalf("pre-start exit side-effects mismatch: %+v", chars.characters["c1"])
 	}
 
-	detail, err := svc.GetRoom(ctx, roomID)
+	detail, err := rooms.GetRoom(ctx, roomID)
 	if err != nil {
 		t.Fatalf("room should remain open after leader handover: %v", err)
 	}
@@ -246,7 +246,7 @@ func TestLeaveRoom_PreStartLeaderHandoverAndUnclampedGP(t *testing.T) {
 			t.Fatalf("re-leave failed: %v", err)
 		}
 	}
-	detail, err = svc.GetRoom(ctx, roomID)
+	detail, err = rooms.GetRoom(ctx, roomID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -533,7 +533,7 @@ func TestLeaveRoom_SaveFailurePreservesMappingAndBlocksSecondRoom(t *testing.T) 
 	if settler.calls != 1 {
 		t.Fatalf("settler calls = %d, want 1", settler.calls)
 	}
-	detail, err := svc.GetRoom(ctx, room1.Room.ID)
+	detail, err := repo.GetRoom(ctx, room1.Room.ID)
 	if err != nil {
 		t.Fatalf("GetRoom failed: %v", err)
 	}

@@ -367,7 +367,7 @@ func TestPvPFinancialPublicationIntegration(t *testing.T) {
 					}
 					f.assertOutcome(t, kind)
 					if kind == "handover" {
-						rm, err := f.service.GetRoom(context.Background(), f.room.Room.ID)
+						rm, err := f.rooms.GetRoom(context.Background(), f.room.Room.ID)
 						if err != nil || rm.Room.LeaderCharacterID != f.member.ID {
 							t.Fatalf("expected member promoted to leader, got %+v err=%v", rm.Room, err)
 						}

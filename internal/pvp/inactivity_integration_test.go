@@ -351,7 +351,7 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 				if len(joined.Members) != 2 || joined.Room.PrizePool != 200 {
 					t.Fatalf("unexpected joined room: %+v", joined)
 				}
-				live, err := f.service.GetRoom(ctx, room.Room.ID)
+				live, err := f.rooms.GetRoom(ctx, room.Room.ID)
 				if err != nil || len(live.Members) != 2 {
 					t.Fatalf("GetRoom after join: %+v err=%v", live, err)
 				}
@@ -400,7 +400,7 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 			if claim, err := f.service.GetCharacterClaim(ctx, f.leader.ID); err != nil || claim != "" {
 				t.Fatalf("leader retained claim %q err=%v", claim, err)
 			}
-			if _, err := f.service.GetRoom(ctx, room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
+			if _, err := f.rooms.GetRoom(ctx, room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
 				t.Fatalf("expected Valkey room deleted, got %v", err)
 			}
 		})
@@ -536,7 +536,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 				t.Fatalf("actor %s retained reverse mapping: %v", actor, err)
 			}
 		}
-		if _, err := svc.GetRoom(ctx, room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
+		if _, err := f.rooms.GetRoom(ctx, room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
 			t.Fatalf("expected live room deleted, got %v", err)
 		}
 	})
@@ -642,7 +642,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 					t.Fatalf("actor %s retained reverse mapping after recovery: %v", actor, err)
 				}
 			}
-			if _, err := restarted.GetRoom(ctx, room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
+			if _, err := f.rooms.GetRoom(ctx, room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
 				t.Fatalf("expected room deleted after recovery, got %v", err)
 			}
 		})

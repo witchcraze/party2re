@@ -29,7 +29,7 @@ func (f failPvPRoomDelete) Do(ctx context.Context, cmd valkey.Completed) valkey.
 // Two accounts meet in a Colosseum lobby. Only the leader's first かいし
 // hands the match to the run host (vs_player.cgi:75–93); members then act with
 // explicit commands, and the winning color's かいし pays the pool once
-// (vs_player.cgi:94–216). Lobby creation, join and colors stay REST routes.
+// (vs_player.cgi:94–216).
 func TestGameplayScenario_PvPMatch(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
@@ -67,6 +67,9 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatalf("member's first かいし: %+v", early.Error)
 	}
 	lobby := a.runContext(leaderToken, leader)
+	if room := lobby.Scene.Data.PvP; lobby.Scene.Title != "arena(2先勝) 0回戦目" || room == nil || len(room.Actors) != 2 || room.Actors[0].ID != leader || !room.Actors[0].Leader || room.Actors[0].TeamID != pvp.ColorRed || room.Actors[1].TeamID != pvp.ColorBlue {
+		t.Fatalf("lobby: %+v", lobby.Scene)
+	}
 	client := a.valkey
 	a.valkey = failPvPRoomDelete{Client: client, key: pvp.DefaultRoomKeyPrefix + roomID}
 	a.restart()

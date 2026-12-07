@@ -17,52 +17,9 @@ import (
 
 type stubGvGService struct {
 	apihttp.GvGService
-	getRoomFn     func(ctx context.Context, roomID string) (gvg.RoomDetail, error)
-	listRoomsFn   func(ctx context.Context) ([]gvg.RoomSummary, error)
-	getStandingFn func(ctx context.Context, guildID string) (gvg.GvGStanding, error)
 }
 
-func (s *stubGvGService) GetRoom(ctx context.Context, roomID string) (gvg.RoomDetail, error) {
-	if s.getRoomFn != nil {
-		return s.getRoomFn(ctx, roomID)
-	}
-	if roomID != "gvg-room-1" {
-		return gvg.RoomDetail{}, gvg.ErrRoomNotFound
-	}
-	return gvg.RoomDetail{
-		Room: gvg.GvGRoom{
-			ID:                roomID,
-			Name:              "Test GvG Room",
-			LeaderCharacterID: "c1",
-			LeaderName:        "Hero",
-			Status:            gvg.StatusRecruiting,
-		},
-	}, nil
-}
-
-func (s *stubGvGService) ListRooms(ctx context.Context) ([]gvg.RoomSummary, error) {
-	if s.listRoomsFn != nil {
-		return s.listRoomsFn(ctx)
-	}
-	return []gvg.RoomSummary{
-		{
-			ID:                "gvg-room-1",
-			Name:              "Test GvG Room",
-			LeaderCharacterID: "c1",
-			LeaderName:        "Hero",
-			MemberNames:       []string{"Hero"},
-			CurrentMembers:    1,
-			MaxMembers:        8,
-			PrizePool:         2,
-			Status:            gvg.StatusRecruiting,
-		},
-	}, nil
-}
-
-func (s *stubGvGService) GetStanding(ctx context.Context, guildID string) (gvg.GvGStanding, error) {
-	if s.getStandingFn != nil {
-		return s.getStandingFn(ctx, guildID)
-	}
+func (s *stubGvGService) GetStanding(_ context.Context, guildID string) (gvg.GvGStanding, error) {
 	if guildID != "g1" {
 		return gvg.GvGStanding{}, gvg.ErrGuildNotFound
 	}
@@ -100,21 +57,13 @@ func TestGvGEndpoints(t *testing.T) {
 	)
 	router := h.Router()
 
-	t.Run("GET /gvg/rooms retired", func(t *testing.T) {
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/gvg/rooms", nil))
-		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
-			t.Fatalf("expected retired route, got %d", rec.Code)
-		}
-	})
-
-	t.Run("GET /gvg/rooms/{room_id} - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/gvg/rooms/gvg-room-1", nil)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+	t.Run("room reads are retired", func(t *testing.T) {
+		for _, path := range []string{"/gvg/rooms", "/gvg/rooms/gvg-room-1", "/pvp/rooms", "/pvp/rooms/room-1"} {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+				t.Fatalf("%s: expected retired route, got %d", path, rec.Code)
+			}
 		}
 	})
 
@@ -205,21 +154,10 @@ func (r gvgHTTPCharRepo) Update(_ context.Context, c corecharacter.Character) er
 	return nil
 }
 
-func TestGvGHTTPRoomReadsHideVerifier(t *testing.T) {
-	player := coreplayer.Player{ID: "p1", Username: "hero"}
+func TestGvGRoomListHidesVerifier(t *testing.T) {
 	chars := map[string]corecharacter.Character{
 		"c1": {ID: "c1", PlayerID: "p1", Name: "Leader", JobID: "warrior", Level: 10, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}},
 		"c2": {ID: "c2", PlayerID: "p1", Name: "Joiner", JobID: "mage", Level: 10, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}},
-	}
-	pService := &stubPlayerService{authenticateFn: alwaysAuthPlayer(player)}
-	cService := &stubCharacterService{
-		getFn: func(_ context.Context, id string) (corecharacter.Character, error) {
-			c, ok := chars[id]
-			if !ok {
-				return corecharacter.Character{}, corecharacter.ErrNotFound
-			}
-			return c, nil
-		},
 	}
 	guildRepo := gvgHTTPGuildRepo{
 		guilds: map[string]guild.Guild{
@@ -237,24 +175,10 @@ func TestGvGHTTPRoomReadsHideVerifier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	router := newTestHandler(t, pService, cService, &stubAdventureService{}, &stubShopService{}, apihttp.WithGvG(svc)).Router()
-
-	assertNoSecret := func(label, body, hash string) {
-		t.Helper()
-		if strings.Contains(body, "password_hash") || strings.Contains(body, `"secret"`) || (hash != "" && strings.Contains(body, hash)) {
-			t.Fatalf("%s exposed secret verifier in HTTP JSON: %s", label, body)
-		}
-	}
-
 	created, err := svc.CreateRoom(context.Background(), "c1", gvg.CreateRoomRequest{Name: "SecretWar", Password: "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	gotRoom, err := svc.GetRoom(context.Background(), created.Room.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	// The quest scene embeds ListRooms as its guild_battles rows.
 	rooms, err := svc.ListRooms(context.Background())
 	if err != nil {
@@ -267,12 +191,7 @@ func TestGvGHTTPRoomReadsHideVerifier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertNoSecret("list", string(listJSON), gotRoom.Room.PasswordHash)
-
-	getRec := httptest.NewRecorder()
-	router.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, "/gvg/rooms/"+created.Room.ID, nil))
-	if getRec.Code != http.StatusOK {
-		t.Fatalf("get status=%d body=%s", getRec.Code, getRec.Body.String())
+	if body := string(listJSON); strings.Contains(body, "password_hash") || strings.Contains(body, `"secret"`) || strings.Contains(body, created.Room.PasswordHash) {
+		t.Fatalf("list exposed the room verifier: %s", body)
 	}
-	assertNoSecret("get", getRec.Body.String(), gotRoom.Room.PasswordHash)
 }

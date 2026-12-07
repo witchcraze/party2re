@@ -223,7 +223,7 @@ func TestPvPKickMember(t *testing.T) {
 		if !waits.waits[peer.ID].Equal(now.Add(pvp.KickActionWait)) {
 			t.Fatalf("peer wait = %v, want %v", waits.waits[peer.ID], now.Add(pvp.KickActionWait))
 		}
-		detail, err := svc.GetRoom(ctx, room.Room.ID)
+		detail, err := roomRepo.GetRoom(ctx, room.Room.ID)
 		if err != nil || len(detail.Members) != 1 || detail.Room.PrizePool != 200 {
 			t.Fatalf("expected prize pool 200 and 1 member, got %+v err=%v", detail, err)
 		}

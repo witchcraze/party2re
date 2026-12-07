@@ -23,6 +23,13 @@ type runObserved struct {
 				ID      string   `json:"id"`
 				Actions []string `json:"actions"`
 			} `json:"activities"`
+			PvP, GvG *struct {
+				Actors []struct {
+					ID     string `json:"id"`
+					TeamID string `json:"team_id"`
+					Leader bool   `json:"leader"`
+				} `json:"actors"`
+			}
 			Run *struct {
 				RunID    string `json:"run_id"`
 				Version  int    `json:"version"`

@@ -106,7 +106,7 @@ func TestPvPSweepInactiveRoomsIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertSweptTimeout(t, f, timeoutAt)
-	if _, err := f.service.GetRoom(ctx, f.room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
+	if _, err := f.rooms.GetRoom(ctx, f.room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
 		t.Fatalf("swept room still published: %v", err)
 	}
 

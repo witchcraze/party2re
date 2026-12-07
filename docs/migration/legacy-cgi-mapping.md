@@ -207,7 +207,7 @@ The script-level pointers below remain navigation for the parent cluster. **Reco
 | `lib/vs_king.cgi`, `lib/_win_vs_king.cgi` | 封印の魔王 (Boss) | `internal/boss/` | [design/boss.md](../design/boss.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
 | `lib/_battle.cgi` | コア戦闘エンジン | `internal/core/battle/` | [design/battle.md](../design/battle.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
 | `lib/_skill.cgi` | スキル発動エンジン | `internal/core/skill/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/vs_player.cgi` | 闘技場 (PvP Arena) | `internal/pvp/` | [design/pvp.md](../design/pvp.md)<br/>[api/paths/pvp.json](../api/paths/pvp.json) | Review against source | |
+| `lib/vs_player.cgi` | 闘技場 (PvP Arena) | `internal/pvp/` | [design/pvp.md](../design/pvp.md) | Review against source | |
 | `lib/vs_guild.cgi` | ギルド戦 (GvG Arena) | `internal/gvg/` | [design/gvg.md](../design/gvg.md) | Review against source | 5勝ごとのトロフィー昇格（銅杯〜優勝杯）、ラウンドGP(+3)、参加GP(+4)、賞金精算準拠。非同期Eloは完全撤廃済 |
 | `lib/vs_dungeon.cgi`, `party2/dungeon.cgi` | ダンジョン探索 | `internal/dungeon/` | [design/dungeon.md](../design/dungeon.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
 | `lib/vs_challenge.cgi`, `party2/challenge.cgi` | 連戦チャレンジ | `internal/challenge/` | [design/challenge.md](../design/challenge.md)<br/>[api/paths/challenge.json](../api/paths/challenge.json) | Review against source | 原典9ステージ(0最弱逆襲..8真最強王者) |

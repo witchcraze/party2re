@@ -14,6 +14,27 @@ type ActivitySceneData struct {
 	Activities []playercontext.Activity `json:"activities"`
 	Casino     *CasinoRoomSceneData     `json:"casino,omitempty"`
 	Run        *RunSceneData            `json:"run,omitempty"`
+	PvP        *MatchRoomView           `json:"pvp,omitempty"`
+	GvG        *MatchRoomView           `json:"gvg,omitempty"`
+}
+
+// MatchRoomView is the member's PvP or GvG waiting room, with members shown as
+// in the match's run.
+type MatchRoomView struct {
+	RoomName   string         `json:"room_name"`
+	TargetWins int            `json:"target_wins"`
+	Actors     []RunActorView `json:"actors"`
+}
+
+func newMatchRoomView(room *playercontext.MatchRoom) *MatchRoomView {
+	if room == nil {
+		return nil
+	}
+	view := &MatchRoomView{RoomName: room.Name, TargetWins: room.TargetWins, Actors: []RunActorView{}}
+	for _, a := range room.Actors {
+		view.Actors = append(view.Actors, runActorView(a))
+	}
+	return view
 }
 
 var activitySceneTitles = map[string]string{
@@ -28,15 +49,24 @@ var activitySceneTitles = map[string]string{
 	"activity_conflict": "活動の状態を確認してください",
 }
 
+// matchTitle is get_header_data's title (vs_player.cgi, vs_guild.cgi:24–27).
+func matchTitle(roomName string, targetWins, round int) string {
+	return fmt.Sprintf("%s(%d先勝) %d回戦目", roomName, targetWins, round)
+}
+
 func activitySceneTitle(kind string, data ActivitySceneData) string {
-	if kind == "adventure" && data.Run != nil {
-		// get_header_data's title (vs_player.cgi, vs_guild.cgi:24–27).
+	switch {
+	case kind == "pvp" && data.PvP != nil:
+		return matchTitle(data.PvP.RoomName, data.PvP.TargetWins, 0)
+	case kind == "gvg" && data.GvG != nil:
+		return matchTitle(data.GvG.RoomName, data.GvG.TargetWins, 0)
+	case kind == "adventure" && data.Run != nil:
 		match := data.Run.PvP
 		if match == nil {
 			match = data.Run.GvG
 		}
 		if match != nil {
-			return fmt.Sprintf("%s(%d先勝) %d回戦目", match.RoomName, match.TargetWins, data.Run.Round)
+			return matchTitle(match.RoomName, match.TargetWins, data.Run.Round)
 		}
 		if name := data.Run.challengeStageName; name != "" {
 			return fmt.Sprintf("%s Lv.%d", name, data.Run.Round)
@@ -65,6 +95,10 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 			data.Casino, err = h.casinoActivityData(ctx, result, facts[i])
 		case "adventure":
 			data.Run, err = h.runActivityData(ctx, result)
+		case "pvp":
+			data.PvP = newMatchRoomView(facts[i].MatchRoom)
+		case "gvg":
+			data.GvG = newMatchRoomView(facts[i].MatchRoom)
 		}
 		if err != nil {
 			return true, err

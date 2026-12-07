@@ -167,7 +167,6 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		gamehttp.WithGvG(&stubGvGService{}),
 		gamehttp.WithHome(&mockHomeService{}),
 		gamehttp.WithNotification(&mockNotificationService{}),
-		gamehttp.WithPvP(&stubColosseumPvPService{}),
 		gamehttp.WithRanking(restContractRankings(now)),
 		gamehttp.WithReplay(restContractReplays(now)),
 	)

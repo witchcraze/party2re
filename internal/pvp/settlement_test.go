@@ -165,7 +165,7 @@ func TestSettlement_LeaveRoom_LeaderDisband_RollbackOnFailure(t *testing.T) {
 	}
 
 	// Verify room is NOT deleted or modified
-	roomDetail, err := svc.GetRoom(ctx, detail.Room.ID)
+	roomDetail, err := roomRepo.GetRoom(ctx, detail.Room.ID)
 	if err != nil {
 		t.Fatalf("expected room to still exist after failed refund, got %v", err)
 	}
@@ -231,7 +231,7 @@ func TestSettlement_LeaveRoom_NonLeader_RollbackOnFailure(t *testing.T) {
 	}
 
 	// Room must still retain c2 as member and prize pool 200G
-	r, err := svc.GetRoom(ctx, detail.Room.ID)
+	r, err := roomRepo.GetRoom(ctx, detail.Room.ID)
 	if err != nil {
 		t.Fatalf("failed to get room: %v", err)
 	}

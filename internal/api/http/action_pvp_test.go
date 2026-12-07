@@ -329,7 +329,7 @@ func TestPvPKickGateway(t *testing.T) {
 		t.Fatalf("peer wait = %v, want ~60s", rem)
 	}
 	// PrizePool remains intact (40G = 20G + 20G).
-	updated, err := svc.GetRoom(ctx, room.Room.ID)
+	updated, err := rooms.GetRoom(ctx, room.Room.ID)
 	if err != nil || updated.Room.PrizePool != 40 || len(updated.Members) != 1 {
 		t.Fatalf("expected PrizePool 40 and 1 member, got %+v err=%v", updated, err)
 	}

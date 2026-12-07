@@ -11908,10 +11908,41 @@
           },
           "run": {
             "$ref": "#/components/schemas/RunSceneData"
+          },
+          "pvp": {
+            "$ref": "#/components/schemas/MatchRoomView"
+          },
+          "gvg": {
+            "$ref": "#/components/schemas/MatchRoomView"
           }
         },
         "required": [
           "activities"
+        ]
+      },
+      "MatchRoomView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The member's PvP or GvG waiting room (round 0). Actors show what the match's run shows; team_id is the team or guild color, empty until a PvP member chooses one.",
+        "properties": {
+          "room_name": {
+            "type": "string"
+          },
+          "target_wins": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "actors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunActorView"
+            }
+          }
+        },
+        "required": [
+          "room_name",
+          "target_wins",
+          "actors"
         ]
       },
       "CasinoPrize": {

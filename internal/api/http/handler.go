@@ -344,8 +344,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /challenges/hall-of-fame", h.handleListChallengeHallOfFame)
 	mux.HandleFunc("GET /challenges/hall-of-fame/{tier_id}", h.handleGetChallengeHallOfFame)
 
-	mux.HandleFunc("GET /pvp/rooms/{room_id}", h.handleGetPvPRoom)
-	mux.HandleFunc("GET /gvg/rooms/{room_id}", h.handleGetGvGRoom)
 	mux.HandleFunc("GET /gvg/standings/{guild_id}", h.handleGetGvGStanding)
 
 	// Battle Replays
