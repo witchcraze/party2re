@@ -279,6 +279,12 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 		callbacks := p.callbacks(room, work, requester, inspection)
 		// Selection keys job-84-entry-2 by this flag; its line must match.
 		burn = callbacks.LateBreathSong != nil && callbacks.LateBreathSong.BurnStrike
+		callbacks.RequesterKills = requester.MonsterKills
+		for _, defeat := range fx.Defeats {
+			if defeat.StrongKill && !defeat.PvP {
+				callbacks.RequesterKills++ // settled after the command
+			}
+		}
 		callbacks.JobEncounters = s.npcEncounters(r, work, f, room.NormalStage)
 		if f.Assets != nil {
 			callbacks.JobAssets = &corebattle.JobAssetContext{DamageContext: p.damage, DefeatContext: p.defeat, Roster: callbacks.Roster}

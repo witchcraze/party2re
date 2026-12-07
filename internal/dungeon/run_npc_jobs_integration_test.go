@@ -1,0 +1,102 @@
+package dungeon_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/dungeon"
+)
+
+// Listed maps' NPC-only jobs answer a committed run-host command: every entry
+// their SP and MP allow is admitted before one is drawn.
+func TestRunListedMapNPCJobsRespond(t *testing.T) {
+	carrying := func(job string, pool dungeon.EncounterPool) dungeon.DungeonMonster {
+		t.Helper()
+		i := slices.IndexFunc(pool.Monsters, func(m dungeon.DungeonMonster) bool {
+			jobs := m.EnemyCombatForTest().Jobs
+			return jobs.JobID == job && jobs.SP == 999
+		})
+		if i < 0 {
+			t.Fatal("no monster carries", job)
+		}
+		return pool.Monsters[i]
+	}
+	map15 := mapDef(t, dungeon.NativeMap15ID)
+	summons := map15.SummonPool
+	map11 := mapDef(t, "native-map-11")
+	for _, row := range []struct {
+		job     string
+		monster *dungeon.DungeonMonster // nil: the staged route meets it
+		d       dungeon.Dungeon
+		stage   func(*dungeon.Run)
+		move    string
+	}{
+		{job: "job-100", monster: new(carrying("job-100", map11.Variants[0].Pools[0]))},
+		{job: "job-501", monster: new(carrying("job-501", summons))},
+		{job: "job-502", monster: new(carrying("job-502", summons))},
+		{job: "job-507", d: map15, move: "north", stage: func(r *dungeon.Run) { // __1's X
+			r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 4, 90, 2, 3
+		}},
+		{job: "job-506", d: mapDef(t, dungeon.NativeMap17ID), move: "west", stage: func(r *dungeon.Run) { // w
+			r.PosX, r.PosY = 10, 9
+			r.ConsumedEvents = append(r.ConsumedEvents, "Z")
+		}},
+	} {
+		t.Run(row.job, func(t *testing.T) {
+			f := newRunFixture(t, 1)
+			d := row.d
+			if row.monster != nil {
+				d = testDungeon()
+				d.Variants[0].Pools[0].Monsters[0] = *row.monster
+				row.move = "north"
+			}
+			runID := f.enterMap(t, d)
+			if row.stage != nil {
+				f.stage(t, runID, row.stage)
+			}
+			f.send(t, runID, 0, row.move, "")
+			f.stage(t, runID, func(r *dungeon.Run) {
+				toughen(r.Actor(f.actors[0].ID))
+				// Only the first enemy is due.
+				for _, id := range r.Enemies[1:] {
+					f.hold(r, id)
+				}
+			})
+			npc := enemyAt(t, f.run(t, runID), 0)
+			if npc.Jobs.JobID != row.job {
+				t.Fatalf("met %s on %s", npc.Name, npc.Jobs.JobID)
+			}
+			f.reseed(t, drawRNG{f: .5})
+			f.send(t, runID, 0, "defend", "")
+			if at := f.run(t, runID).LastActions[npc.ID]; !at.Equal(f.clock.Now()) {
+				t.Fatalf("%s did not respond (last action %v)", npc.Name, at)
+			}
+		})
+	}
+}
+
+// Job 100's みんなのうらみ scales with the requester's kill count: 1000 kills are
+// power 100, halved by the defense, rolled at 0.9 + 0.3 × 0.5.
+func TestRunJob100UsesRequesterKills(t *testing.T) {
+	f := newRunFixture(t, 1)
+	c := f.character(t, 0)
+	c.MonsterKills = 1000
+	if err := f.chars.Update(context.Background(), c); err != nil {
+		t.Fatal(err)
+	}
+	d := testDungeon()
+	d.Variants[0].Pools[0].Monsters[0] = dungeon.DungeonMonster{ID: "test-imp", Name: "Imp", HP: 500, Attack: 1}.WithCombatForTest(corebattle.LifetimeActor{
+		Participant: corebattle.Participant{MP: 200},
+		Jobs:        corebattle.BattleJobs{JobID: "job-100"},
+	})
+	runID := f.enterMap(t, d)
+	f.send(t, runID, 0, "north", "")
+	f.stage(t, runID, func(r *dungeon.Run) { toughen(r.Actor(c.ID)) })
+	f.reseed(t, drawRNG{f: .5}) // the second of three choices
+	f.send(t, runID, 0, "defend", "")
+	if hp := f.run(t, runID).Actor(c.ID).HP; hp != 5000-52 {
+		t.Fatalf("HP %d after 1000 kills", hp)
+	}
+}

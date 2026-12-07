@@ -25,10 +25,10 @@ func npc406Pick(target string) TargetEffect {
 	return controlSymbol(target, "snowfall", CategoryUntyped)
 }
 
-// npc406Target is the body's own target check. Later helpers receive its pick,
-// or no target when it fell or was blocked, and resolve it again.
-func (s *LifetimeState) npc406Target(c *DamageContext, target string, rng random.Generator) (string, error) {
-	r, err := s.ResolveEnemyTarget(c.TargetContext, npc406Pick(target), rng)
+// npcPick is a body's own target check. Later helpers receive its pick, or no
+// target when it fell or was blocked, and resolve it again.
+func (s *LifetimeState) npcPick(c *DamageContext, e TargetEffect, rng random.Generator) (string, error) {
+	r, err := s.ResolveEnemyTarget(c.TargetContext, e, rng)
 	if err != nil {
 		return "", err
 	}
@@ -128,7 +128,7 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 	}
 	switch id {
 	case "npc-job-406-position-0":
-		target, err := s.npc406Target(damage, npcFrameTarget(f), rng)
+		target, err := s.npcPick(damage, npc406Pick(npcFrameTarget(f)), rng)
 		if err != nil || rng.Float64()*10 >= 7 {
 			return err
 		}
@@ -158,7 +158,7 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 			if s.actor(f.ActorID).HP <= 0 {
 				break
 			}
-			target, err := s.npc406Target(damage, "", rng)
+			target, err := s.npcPick(damage, npc406Pick(""), rng)
 			if err != nil {
 				return err
 			}

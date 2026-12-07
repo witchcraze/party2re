@@ -44,6 +44,8 @@ type PlayerCallbackContexts struct {
 	Books               *corebattle.BookContext
 	JobAssets           *corebattle.JobAssetContext
 	JobEncounters       *corebattle.JobEncounterContext
+	// RequesterKills is the requesting player's strong-monster kill count (kill_m).
+	RequesterKills int
 }
 
 // RegisterPlayerCallbacks assembles all 608 source positions, retaining missing
