@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/bank"
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
@@ -161,7 +162,11 @@ func (f *gatewayFixture) router(action string, timers playercontext.TimerReader,
 	var command Option
 	if action == "bank_deposit" {
 		command = withActionCommand(action, func(ctx context.Context, id string, p gatewayParams) (any, error) {
-			return f.execute(ctx, id, p.Amount)
+			_, err := f.execute(ctx, id, p.Amount)
+			return BankDepositResult{
+				DepositResult: bank.DepositResult{CharacterID: id, Money: f.char.Money, Deposit: int64(p.Amount), Amount: int64(p.Amount)},
+				Message:       "kept",
+			}, err
 		}, gatewayRejection)
 	} else if action == "rescue_request" {
 		command = withActionCommand(action, func(ctx context.Context, id string, p rescueActionParams) (any, error) {
@@ -376,7 +381,7 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 				}
 				if rejection {
 					assertGatewayError(t, got, "DOMAIN_REJECTED")
-				} else if string(got["success"]) != "true" || string(got["action"]) != `"bank_deposit"` || !strings.Contains(string(got["result"]), `"receipt":"kept"`) {
+				} else if string(got["success"]) != "true" || string(got["action"]) != `"bank_deposit"` || !strings.Contains(string(got["result"]), `"message":"kept"`) {
 					t.Fatalf("lost success: %s", got)
 				}
 				if failure == "" {

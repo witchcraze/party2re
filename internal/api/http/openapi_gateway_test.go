@@ -96,6 +96,57 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted internal combat field on RunTreasureBox")
 		}
 	})
+
+	t.Run("bank, depot, fleamarket and store conditions", func(t *testing.T) {
+		withdraw := decodeGatewayFixture(t, `{"success":true,"action":"bank_withdraw","result":{"character_id":"hero","money":999999,"deposit":500,"amount":100,"actual_withdrawn":10,"refunded":90,"message":"100 Gお返しいたします"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, withdraw); err != nil {
+			t.Fatalf("valid bank_withdraw result: %v", err)
+		}
+		delete(withdraw["result"].(map[string]any), "refunded")
+		if err := checkOpenAPIPayload(schemas, schema, withdraw); err == nil {
+			t.Fatal("accepted bank_withdraw without refunded")
+		}
+
+		depotWithdraw := decodeGatewayFixture(t, `{"success":true,"action":"depot_withdraw","result":{"character_id":"hero","capacity":10,"ex_depot":1,"item_count":0,"items":[]},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, depotWithdraw); err != nil {
+			t.Fatalf("valid depot_withdraw result without remittances: %v", err)
+		}
+		depotWithdraw["result"].(map[string]any)["collected_remittances"] = []any{map[string]any{"amount": json.Number("150"), "source": "depot_transfer", "sender_name": "Ann"}}
+		if err := checkOpenAPIPayload(schemas, schema, depotWithdraw); err != nil {
+			t.Fatalf("valid depot_withdraw result with remittances: %v", err)
+		}
+		depotWithdraw["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, depotWithdraw); err == nil {
+			t.Fatal("accepted undocumented property on DepotWithdrawResult")
+		}
+
+		purchase := decodeGatewayFixture(t, `{"success":true,"action":"fleamarket_purchase","result":{"listing":{"id":"l1","number":3,"seller_character_id":"seller","seller_name":"Seller","item_id":"weapon-01","item_name":"はやぶさの剣","item_category":"weapon","enhancement_level":0,"price":300,"status":"sold","created_at":"2026-01-01T00:00:00Z"},"buyer_gold":700,"item_instance":{"ID":"item-1","DefinitionID":"weapon-01","Quantity":1,"EnhancementLevel":0}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, purchase); err != nil {
+			t.Fatalf("valid fleamarket_purchase result: %v", err)
+		}
+		purchase["result"].(map[string]any)["seller_gold"] = json.Number("999")
+		if err := checkOpenAPIPayload(schemas, schema, purchase); err == nil {
+			t.Fatal("accepted seller_gold on FleaMarketPurchaseResult")
+		}
+
+		clean := decodeGatewayFixture(t, `{"success":true,"action":"store_interior_clean","result":{},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, clean); err != nil {
+			t.Fatalf("valid store_interior_clean result: %v", err)
+		}
+		clean["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, clean); err == nil {
+			t.Fatal("accepted non-empty object on StoreInteriorCleanResult")
+		}
+
+		house := decodeGatewayFixture(t, `{"success":true,"action":"house_build","result":{"character_id":"hero","owner_name":"Hero","town_id":"town1","house_style":"001","expires_at":"2026-12-31T16:00:00Z"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, house); err != nil {
+			t.Fatalf("valid house_build result: %v", err)
+		}
+		delete(house["result"].(map[string]any), "expires_at")
+		if err := checkOpenAPIPayload(schemas, schema, house); err == nil {
+			t.Fatal("accepted house_build without expires_at")
+		}
+	})
 }
 
 func TestOpenAPIDungeonRunObservation(t *testing.T) {

@@ -10502,6 +10502,531 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "bank_deposit"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/BankDepositResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "bank_withdraw"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/BankWithdrawResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "depot_deposit"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/DepotResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "depot_expand"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/DepotResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "depot_sell"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/DepotSaleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "depot_sell_batch"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/DepotSaleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "depot_send_item"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/DepotSendItemResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "depot_send_money"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/DepotSendMoneyResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "depot_sort"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/DepotResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "depot_withdraw"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/DepotWithdrawResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "fleamarket_cancel"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FleaMarketListing"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "fleamarket_list"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FleaMarketListing"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "fleamarket_purchase"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FleaMarketPurchaseResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "house_build"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TownHouse"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_build"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreBuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_buy"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreSaleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_interior_add"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreInterior"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_interior_clean"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreInteriorCleanResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_interior_rename"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreInteriorRenameResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_list_barter"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreSale"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_list_gold"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreSale"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_rename"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreRenameResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_trade"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreSaleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_wallpaper"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreWallpaperResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "store_withdraw"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/StoreSaleResult"
+                }
+              }
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only."
@@ -15126,24 +15651,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "SendItemRequest": {
-        "properties": {
-          "item_id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "recipient_character_id": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "type": "object",
-        "required": [
-          "recipient_character_id",
-          "item_id"
-        ],
-        "additionalProperties": false
-      },
       "DungeonMapView": {
         "properties": {
           "bonus_reason": {
@@ -15222,6 +15729,7 @@
         "additionalProperties": false
       },
       "FleaMarketPurchaseResult": {
+        "description": "Result of fleamarket_purchase. The seller's wallet balance and other seller state are never returned.",
         "properties": {
           "buyer_gold": {
             "type": "integer"
@@ -15267,35 +15775,226 @@
         "type": "object",
         "additionalProperties": false
       },
-      "DepotDepot": {
+      "BankDepositResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Result of bank_deposit. When the savings limit is already reached, legacy returns a logged success reply without moving gold (amount is 0).",
         "properties": {
-          "capacity": {
-            "type": "integer"
-          },
           "character_id": {
             "type": "string"
           },
-          "ex_depot": {
+          "money": {
             "type": "integer"
           },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ItemInstance"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
+          "deposit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
           }
         },
         "required": [
           "character_id",
-          "ex_depot",
-          "capacity",
-          "items"
-        ],
+          "money",
+          "deposit",
+          "amount",
+          "message"
+        ]
+      },
+      "BankWithdrawResult": {
         "type": "object",
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Result of bank_withdraw. actual_withdrawn is the gold kept in the wallet and refunded is any wallet overflow returned to savings; message still names the requested amount.",
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "money": {
+            "type": "integer"
+          },
+          "deposit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "actual_withdrawn": {
+            "type": "integer"
+          },
+          "refunded": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "money",
+          "deposit",
+          "amount",
+          "actual_withdrawn",
+          "refunded",
+          "message"
+        ]
+      },
+      "DepotResultItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Depot item summary returned in Depot Gateway command results; enhancement facts remain in refreshed context.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "definition_id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "definition_id",
+          "quantity"
+        ]
+      },
+      "DepotResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Updated Depot snapshot returned by depot_deposit, depot_expand and depot_sort, and embedded in Depot sale/send results. Enhancement facts remain in refreshed context.",
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "ex_depot": {
+            "type": "integer"
+          },
+          "item_count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepotResultItem"
+            }
+          }
+        },
+        "required": [
+          "character_id",
+          "capacity",
+          "ex_depot",
+          "item_count",
+          "items"
+        ]
+      },
+      "DepotWithdrawResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Result of depot_withdraw. Held gold is collected into collected_remittances before any item withdrawal; omitted when no held gold was collected. Enhancement facts remain in refreshed context.",
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "ex_depot": {
+            "type": "integer"
+          },
+          "item_count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepotResultItem"
+            }
+          },
+          "collected_remittances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepotRemittance"
+            }
+          }
+        },
+        "required": [
+          "character_id",
+          "capacity",
+          "ex_depot",
+          "item_count",
+          "items"
+        ]
+      },
+      "DepotSaleResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Result of depot_sell and depot_sell_batch. Enhancement facts remain in refreshed context.",
+        "properties": {
+          "depot": {
+            "$ref": "#/components/schemas/DepotResult"
+          },
+          "gold_earned": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "depot",
+          "gold_earned"
+        ]
+      },
+      "DepotSendItemResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Result of depot_send_item; exposes only the sender's updated Depot, recipient ID and sent item ID.",
+        "properties": {
+          "depot": {
+            "$ref": "#/components/schemas/DepotResult"
+          },
+          "recipient_character_id": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "depot",
+          "recipient_character_id",
+          "item_id"
+        ]
+      },
+      "DepotSendMoneyResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Result of depot_send_money; exposes only the sender's updated Depot, recipient ID and sent amount.",
+        "properties": {
+          "depot": {
+            "$ref": "#/components/schemas/DepotResult"
+          },
+          "recipient_character_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "depot",
+          "recipient_character_id",
+          "amount"
+        ]
       },
       "GemStoreGem": {
         "properties": {
@@ -16602,6 +17301,64 @@
           "expires_at",
           "message"
         ]
+      },
+      "StoreSaleResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Result of store_withdraw, store_buy and store_trade identifying the acted-on sale.",
+        "properties": {
+          "sale_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sale_id"
+        ]
+      },
+      "StoreRenameResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "store_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_name"
+        ]
+      },
+      "StoreWallpaperResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "wallpaper": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "wallpaper"
+        ]
+      },
+      "StoreInteriorRenameResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "interior_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "interior_id",
+          "name"
+        ]
+      },
+      "StoreInteriorCleanResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Empty object returned by store_interior_clean."
       },
       "StoreDetails": {
         "properties": {

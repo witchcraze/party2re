@@ -6,7 +6,7 @@ The Depot (預かり所) stores item instances outside the inventory (`depot.cgi
 
 ## Capacity Formula
 
-Capacity grows with job level, paid expansions (+5 each, at most 20) and god limit breaks (+50 each, at most 5), between 5 and 500 slots (`system.cgi:1267–1291`). Capacity is computed from current values, not the value stored at character creation.
+Capacity grows with job level, paid expansions and god limit breaks (`system.cgi:1267–1291`). Capacity is computed from current values, not a value stored at character creation.
 
 ### Delivery Capacity by Caller
 
@@ -60,44 +60,12 @@ append separate instances without stacking (`AppendDelivery`).
 ## Operations & Invariants
 
 ### 1. Item Deposit & Withdrawal
-- **Deposit** (`depot.cgi:167–207`) is rejected at capacity. Only unenhanced stackable items merge into an existing stack; equipment and enhanced items always occupy their own slot.
-- **Withdraw Item (`hikidasu`)**: Swaps one unit of the selected depot row into
-  the matching [legacy hand field](items-and-equipment.md#legacy-hand-fields)
-  (`depot.cgi:208–288`).
-  - Invariant: The row exists in depot storage, and its definition and every held
-    definition resolve to a canonical legacy kind; otherwise the withdrawal fails
-    without guessing. Two held rows in the same field are rejected
-    (`ErrInventoryFull`) without change.
-  - Swap: A held occupant of the same field is unequipped and returns to storage at
-    the withdrawn row's position, or merges into an eligible stack. Legacy rewrites
-    one row in place and never checks capacity, so the swap is never rejected for a
-    full depot; when a stack split adds the returned row, the slot count may exceed
-    capacity by one.
-  - Stack splitting: Withdrawing from a stack of $N \ge 2$ leaves $N - 1$ units in
-    the same row and gives the hand a quantity-1 instance with a new ID. A row of
-    $N = 1$ moves with its instance ID.
-  - Equipment: Withdrawn gear is equipped in its slot. A weapon withdrawal clears
-    the weapon name and seal; an armor withdrawal clears the armor name. Held-item
-    swaps leave customization unchanged. The returned instance keeps identity,
-    definition and enhancement, but no customization.
-  - Side effect: Records the withdrawn definition in the Collection book
-    (`_add_collection.cgi`).
-  - Atomicity: Equipment is locked with the inventory before the Depot. The swap
-    unlinks the occupant before its inventory row is deleted and links new gear
-    after its row exists; any failure rolls back hand, equipment, customization,
-    storage and collection together.
-  - Held gold is collected before any item ([§6](#6-held-gold)). Legacy selects
-    rows by name; Go selects an explicit instance ID.
-
-Depositing or sending an equipped instance unlinks its equipment slots before
-removing it from inventory. Removing main-hand equipment clears the sender's
-weapon name and seal; removing body armor clears the armor name. Other slots and
-unequipped instances leave those character fields unchanged. Instance ID,
-definition, quantity and enhancement are preserved; customization is not mailed
-or stored on the Depot instance. Legacy `depot.cgi:167–207,334–405` removes the
-held item, and `party.cgi:22–29` then calls `system.cgi:write_user` (`80–87`) to
-clear customization for empty weapon/armor fields. Failure, including full
-storage or a later save error, rolls back equipment, customization and ownership.
+- **Deposit** (`depot.cgi:167–207`) rejects at capacity.
+- **Withdraw (`hikidasu`, `depot.cgi:208–288`)**: swaps one unit of the selected depot row into the matching [legacy hand field](items-and-equipment.md#legacy-hand-fields).
+  - Unresolvable definitions or multiple held occupants in the same field fail without guessing.
+  - Legacy rewrites one row in place and never checks capacity, so the swap is never rejected for a full depot; when a stack split adds the returned row, the slot count may exceed capacity by one.
+  - Held gold is collected before any item ([§6](#6-held-gold)). Legacy selects rows by name; Go selects an explicit instance ID.
+- **Equipment & customization**: withdrawing, depositing or sending a weapon clears weapon name and seal, and armor clears armor name (`depot.cgi:167–207,208–288,334–405`, `party.cgi:22–29`, `system.cgi:80–87`). Held-item swaps leave customization unchanged; stored Depot instances preserve enhancement but do not store customization.
 
 ### 2. Depot Expansion (`かくちょう`)
 
@@ -105,20 +73,11 @@ storage or a later save error, rolls back equipment, customization and ownership
 
 ### 3. Depot Item Sales (`うる` / `まとめてうる`)
 
-Stored items sell at floor(base price × 0.5) per unit without withdrawal. Legacy `depot.cgi:105–164,420–519` sells individual stored rows; the reconstruction sells whole selected instances, including every unit of a stack, ignoring enhancement. A batch validates every selected item first and changes nothing if any is missing, repeated or unpriceable; a successfully read 0G definition stays sellable.
+Legacy `depot.cgi:105–164,420–519` sells individual stored rows; the reconstruction sells whole selected instances, including every unit of a stack, ignoring enhancement. Prices and batch validation are owned by code.
 
 ### 4. Depot Sorting (`せいとん`)
-- Legacy `depot.cgi:313–332` sorts each stored row by its kind, then by its numeric
-  item number. `azukeru` (`167–207`) stores weapons as kind 1, armor as kind 2 and
-  every entry of the item catalog as kind 3, so shields and accessories sort with
-  consumables by catalog number, not with armor.
-- Go uses the same key from catalog identity (`weapon-NN` → (1, NN), `armor-NN` → (2, NN), `item-NNN` → (3, NNN)), independent of slot grouping; equal keys keep their relative order.
-- Legacy rows always carry a kind and number, so a definition that is missing from
-  the catalog, is not a canonical identity, or has no configured definition provider
-  has no legacy behavior. By approved decision (#1288) the sort then fails with the
-  wrapped catalog error and the transaction leaves the depot unchanged; no
-  classification is guessed.
-- Only an explicit sort reorders the Depot; reads and ordinary saves keep stored order.
+- Legacy `depot.cgi:313–332` sorts stored rows by kind then numeric item number. `azukeru` (`167–207`) stores weapons as kind 1, armor as kind 2 and every entry of the item catalog as kind 3, so shields and accessories sort with consumables by catalog number, not with armor.
+- Legacy rows always carry a kind and number, so a definition missing from the catalog or lacking a canonical legacy identity has no legacy behavior. By approved decision (#1288) the sort then fails without changing the depot; no classification is guessed.
 
 ### 5. Mailing Items and Money (`おくる`)
 
@@ -132,6 +91,6 @@ Approved departure (#1109): collection takes entries oldest first only up to the
 
 ## Gateway Observation and Retained Operations
 
-Depot is a pageable town destination observed through character context (`depot.cgi:49–99`; capacity and occupied-row rule `system.cgi:1267–1288`). A stack occupies one slot. GET never creates or saves a Depot, sorts it or moves items.
+Depot is a pageable town destination observed through character context (`depot.cgi:49–99`; `system.cgi:1267–1288`); a stack occupies one slot regardless of quantity. Command inputs and results are owned by [OpenAPI](../api/openapi.json).
 
-Each success logs the legacy `＠verb>target` row and the keeper's `$npc_com`. Prompts and `$mes` refusals log nothing, and neither does a withdrawal that collects held gold, which legacy answers privately (`depot.cgi:211–215`). `かくちょう` logs the confirmed `＠かくちょう>はい` (`depot.cgi:527–534`). `まとめてうる` logs the checked names joined by `<>` and a multi-line sale list (`depot.cgi:497–504`). A sale names the whole instance's price ([§3](#3-depot-item-sales-うる--まとめてうる)).
+Each success logs its legacy `＠verb>target` row and keeper reply. Prompts, `$mes` refusals and a withdrawal that collects held gold log nothing (`depot.cgi:211–215`).

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Flea Market (`party2/lib/free.cgi`) lets players list items from their Depot for fixed-price purchase by other players.
+The Flea Market (`party2/lib/free.cgi`) lets players list items from their Depot for fixed-price purchase by other players. Command inputs, results and observation shapes are owned by code and [OpenAPI](../api/openapi.json).
 
 ## 1. Legacy `@actions` Reconciliation Table
 
@@ -21,10 +21,5 @@ Commands select a listing by its opaque ID; the legacy display number (`number_s
 ## 2. Rules
 
 - **Server-wide capacity lock**: creators serialize on the single-row `fleamarket_capacity_lock` before reading the active listings for the 120-listing ceiling (`$MAX = 120` in `free.cgi`) and the free display number. Locking listing rows cannot do this because `READ COMMITTED` has no gap locks; purchase and cancel only free slots and numbers, so they skip it. The lock row stores no game state and is recreated if missing.
-- **Listing collection (`free.cgi:130–131`)**: listing runs `add_collection` on the lister's held hand items (`inventory_items`), not the listed Depot item.
 - **Instance enhancement preservation**: a listing escrows the unit's enhancement level, and purchase or cancellation delivers an instance with the same level. Legacy rows hold only kind and number, so this is the current instance-preservation contract rather than a legacy rule; pre-column rows read as level 0.
-- Deliveries ignore Depot capacity ([delivery capacity](depot.md#delivery-capacity-by-caller)).
-
-## 3. Observation
-
-Listings follow legacy `list_sort` (`free.cgi:367-404`): item kind (weapon, armor, item), item number, price, then age, with the listing ID keeping pages stable.
+- Deliveries ignore Depot capacity ([delivery capacity](depot.md#delivery-capacity-by-caller)); listing-time item discovery is owned by [Collection](collection.md#completion-and-induction).
