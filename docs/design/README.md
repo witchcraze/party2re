@@ -85,7 +85,7 @@ graph TD
 - [`boss.md`](boss.md) — 6-player king1–10 / 4-player king99 sealing battles, eligibility, Dejon banishment, and victory celebration crowds.
 - [`pvp.md`](pvp.md) — Colosseum real-time 2..8 player Bet & Split arena, 9 team colors, and multi-round combat resolution.
 - [`gvg.md`](gvg.md) — Guild vs Guild 2..8 player live matches, GP prize pools, target wins, and 7-tier championship medals.
-- [`replay.md`](replay.md) — Adventure scene capture, personal archive copies and the public-read boundary.
+- [`replay.md`](replay.md) — Adventure scene capture, personal archive copies and who may read them.
 
 ### 4. Commerce, Storage & Economy
 - [`depot.md`](depot.md) — Central storage hub (up to 500 slots), tiered expansion, direct item delivery, dual-source consumption, and player `おくる` (also offered at the Auction venue).

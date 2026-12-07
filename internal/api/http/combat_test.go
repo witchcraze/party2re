@@ -201,6 +201,19 @@ func TestCombatEndpoints(t *testing.T) {
 		})
 	}
 
+	// The replay scene replaced the personal reads; no global replay has a publisher.
+	for _, path := range []string{"/replays/recent", "/replays/rep-1", "/characters/c1/replays"} {
+		for _, token := range []string{"", "Bearer valid-token"} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Authorization", token)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("GET %s: expected retired route, got %d", path, rec.Code)
+			}
+		}
+	}
+
 	t.Run("GET /challenges/hall-of-fame", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodGet, "/challenges/hall-of-fame", nil)
 		rec := httptest.NewRecorder()

@@ -11,8 +11,19 @@ import (
 	"github.com/witchcraze/party2re/internal/replay"
 )
 
-// Staging locks only the run's source row, after the caller's run/character locks. Publication runs
-// after commit and serializes per recipient on the slot row.
+// ReplayRepository stores Replay scenes and archive copies. Staging locks only the run's source row,
+// after the caller's run/character locks. Publication runs after commit and serializes per recipient
+// on the slot row.
+type ReplayRepository struct {
+	db *sql.DB
+}
+
+func NewReplayRepository(db *sql.DB) (*ReplayRepository, error) {
+	if db == nil {
+		return nil, errors.New("database is nil")
+	}
+	return &ReplayRepository{db: db}, nil
+}
 
 func (r *ReplayRepository) AppendScene(ctx context.Context, runID, commandID, actorID, encoded string, limit int64) (bool, error) {
 	appended := false
@@ -148,7 +159,7 @@ func (r *ReplayRepository) PublishPending(ctx context.Context, recipientID strin
 
 // checkPrefix verifies that every frozen scene of the copy decodes as a supported version.
 func (r *ReplayRepository) checkPrefix(ctx context.Context, p pendingCopy) error {
-	scenes, err := r.framePrefix(ctx, p.runID, p.prefixLen)
+	scenes, err := r.frames(ctx, p.runID, 0, p.prefixLen)
 	if err != nil {
 		return fmt.Errorf("copy %s: %w", p.id, err)
 	}
@@ -199,7 +210,7 @@ func (r *ReplayRepository) pendingCopies(ctx context.Context, recipientID string
 	return list, rows.Err()
 }
 
-func (r *ReplayRepository) FindLatest(ctx context.Context, recipientID string) (replay.StoredArchive, error) {
+func (r *ReplayRepository) FindLatest(ctx context.Context, recipientID string, offset, limit int) (replay.StoredArchive, error) {
 	exec := ExecutorFromContext(ctx, r.db)
 	var out replay.StoredArchive
 	if err := exec.QueryRowContext(ctx,
@@ -210,26 +221,26 @@ func (r *ReplayRepository) FindLatest(ctx context.Context, recipientID string) (
 		return replay.StoredArchive{}, err
 	}
 	var runID string
-	var prefixLen int
 	err := exec.QueryRowContext(ctx,
 		`SELECT c.id, c.run_id, c.prefix_len FROM replay_latest_slots s
-		 JOIN replay_archive_copies c ON c.id = s.copy_id WHERE s.recipient_id = ?`, recipientID).Scan(&out.CopyID, &runID, &prefixLen)
+		 JOIN replay_archive_copies c ON c.id = s.copy_id WHERE s.recipient_id = ?`, recipientID).Scan(&out.CopyID, &runID, &out.Total)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, nil
 	}
 	if err != nil {
 		return replay.StoredArchive{}, err
 	}
-	if out.Scenes, err = r.framePrefix(ctx, runID, prefixLen); err != nil {
+	from := min(offset, out.Total)
+	if out.Scenes, err = r.frames(ctx, runID, from, min(from+limit, out.Total)); err != nil {
 		return replay.StoredArchive{}, err
 	}
 	return out, nil
 }
 
-// framePrefix reads a copy's frozen scenes oldest first; scenes are immutable, so no snapshot is needed.
-func (r *ReplayRepository) framePrefix(ctx context.Context, runID string, prefixLen int) ([]string, error) {
+// frames reads a run's scenes after from up to to, oldest first; scenes are immutable, so no snapshot is needed.
+func (r *ReplayRepository) frames(ctx context.Context, runID string, from, to int) ([]string, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx,
-		`SELECT scene_json FROM replay_scenes WHERE run_id = ? AND seq <= ? ORDER BY seq`, runID, prefixLen)
+		`SELECT scene_json FROM replay_scenes WHERE run_id = ? AND seq > ? AND seq <= ? ORDER BY seq`, runID, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +256,7 @@ func (r *ReplayRepository) framePrefix(ctx context.Context, runID string, prefix
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if len(scenes) != prefixLen {
+	if len(scenes) != to-from {
 		return nil, replay.ErrArchiveSourceUnavailable
 	}
 	return scenes, nil

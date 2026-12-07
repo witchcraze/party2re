@@ -36,7 +36,7 @@ type cmbtServices struct {
 	gvgRuns     *gvg.RunService
 	boss        *boss.RunService
 	dungeon     *dungeon.RunService
-	replay      *replay.Service
+	replay      *replay.ArchiveService
 	challenge   *challenge.RunService
 	customSkill *customskill.Service
 	party       *party.Service
@@ -180,12 +180,7 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	replayService, err := replay.NewService(replayRepo, core.playerService, core.charRepo)
-	if err != nil {
-		return nil, err
-	}
-
-	replayArchive, err := replay.NewArchiveService(replayRepo, core.playerService, core.charRepo)
+	replayArchive, err := replay.NewArchiveService(replayRepo, core.charRepo)
 	if err != nil {
 		return nil, err
 	}
@@ -466,7 +461,7 @@ func newCmbtServices(
 		gvg:         gvgService,
 		boss:        bossService,
 		dungeon:     dungeonRuns,
-		replay:      replayService,
+		replay:      replayArchive,
 		challenge:   challengeRuns,
 		customSkill: customSkillService,
 		party:       partyService,

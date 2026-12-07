@@ -236,6 +236,45 @@ func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
 	if replayed.Result != exited.Result || replayed.Context.Character.Tired != exited.Context.Character.Tired {
 		t.Fatalf("exit replay: %+v / %+v", replayed.Result, exited.Result)
 	}
+
+	// The exit's [> Replay window shows its owner the copied run, and nobody else's.
+	if exited.Result.Replay != "saved" {
+		t.Fatalf("exit saved no replay: %+v", exited.Result)
+	}
+	type replayData struct {
+		CopyID  string `json:"copy_id"`
+		Pending bool   `json:"pending"`
+		Total   int    `json:"total"`
+		Scenes  []struct {
+			Title   string `json:"title"`
+			Members []struct {
+				Name string `json:"name"`
+			} `json:"members"`
+			Comments []struct {
+				Text string `json:"text"`
+			} `json:"comments"`
+		} `json:"scenes"`
+	}
+	watch := func(token, actor string) replayData {
+		t.Helper()
+		a.elapseActionWait(actor)
+		return sceneData[replayData](t, a.enter(token, actor, a.context(token, actor), "replay"))
+	}
+	watched := watch(token, hero)
+	if watched.CopyID == "" || watched.Pending || watched.Total != len(watched.Scenes) || watched.Total < 2 {
+		t.Fatalf("replay: %+v", watched)
+	}
+	for _, s := range watched.Scenes {
+		if s.Title == "" || len(s.Members) == 0 || len(s.Comments) == 0 || s.Comments[0].Text == "" {
+			t.Fatalf("replay scene: %+v", s)
+		}
+	}
+	otherToken, other := a.register()
+	a.enter(otherToken, other, a.context(otherToken, other), "quest")
+	if got := watch(otherToken, other); got.CopyID != "" || got.Total != 0 || len(got.Scenes) != 0 {
+		t.Fatalf("another character's replay: %+v", got)
+	}
+	a.call(otherToken, http.MethodGet, "/api/v1/characters/"+hero+"/context", "", http.StatusForbidden, nil)
 }
 
 // A ready Party enrolls through the leader's Gateway start. Only the leader

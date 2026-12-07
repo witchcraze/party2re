@@ -11,7 +11,6 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/replay"
@@ -19,15 +18,8 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
-// archiveIdentity: session tokens are player IDs and every character belongs to player "owner".
+// archiveIdentity: every character belongs to player "owner".
 type archiveIdentity struct{}
-
-func (archiveIdentity) Authenticate(_ context.Context, token string) (coreplayer.Player, error) {
-	if token == "" {
-		return coreplayer.Player{}, coreplayer.ErrAuthentication
-	}
-	return coreplayer.Player{ID: token}, nil
-}
 
 func (archiveIdentity) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
 	return corecharacter.Character{ID: id, PlayerID: "owner"}, nil
@@ -85,7 +77,7 @@ func newArchiveFixture(t *testing.T) *archiveFixture {
 }
 
 func (f *archiveFixture) service(repo replay.ArchiveRepository) *replay.ArchiveService {
-	svc, err := replay.NewArchiveService(repo, archiveIdentity{}, archiveIdentity{})
+	svc, err := replay.NewArchiveService(repo, archiveIdentity{})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -120,7 +112,7 @@ func (f *archiveFixture) exit(run, cmd, rec string) string {
 
 func (f *archiveFixture) latest(rec string) replay.LatestArchive {
 	f.t.Helper()
-	got, err := f.svc.GetLatest(context.Background(), "owner", rec)
+	got, err := f.svc.GetLatest(context.Background(), "owner", rec, 0, 100)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -222,18 +214,18 @@ func TestReplayArchiveExitPrefixesAndLatestReplacement(t *testing.T) {
 	if titles(got) != "next" || got.CopyID == copyA || got.Pending {
 		t.Fatalf("replacement = %+v", got)
 	}
-	// Superseded copy IDs are not replay IDs and never reach detail or history reads.
-	reads, err := replay.NewService(f.repo, archiveIdentity{}, archiveIdentity{})
-	if err != nil {
-		t.Fatal(err)
+	// A page is a range of the frozen copy, never of the run's later scenes.
+	f.scene(run, "c5", "after-b")
+	for _, tc := range []struct {
+		offset, limit int
+		want          string
+	}{{0, 2, "s1,s2"}, {2, 2, "a-exit"}, {3, 2, ""}, {9, 2, ""}} {
+		got, err := f.svc.GetLatest(ctx, "owner", b, tc.offset, tc.limit)
+		if err != nil || titles(got) != tc.want || got.Total != 3 {
+			t.Fatalf("page %+v = %+v, %v", tc, got, err)
+		}
 	}
-	if _, err := reads.GetReplay(ctx, "owner", copyA); !errors.Is(err, replay.ErrReplayNotFound) {
-		t.Fatalf("superseded copy detail err = %v", err)
-	}
-	if h, err := reads.GetCharacterHistory(ctx, "owner", a, "", 10); err != nil || len(h) != 0 {
-		t.Fatalf("history = %v, %v", h, err)
-	}
-	if _, err := f.svc.GetLatest(ctx, "participant", b); !errors.Is(err, replay.ErrReplayNotFound) {
+	if _, err := f.svc.GetLatest(ctx, "participant", b, 0, 20); !errors.Is(err, replay.ErrReplayNotFound) {
 		t.Fatalf("foreign read err = %v", err)
 	}
 }

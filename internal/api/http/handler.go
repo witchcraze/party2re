@@ -164,7 +164,7 @@ type Handler struct {
 	altar            AltarService
 	bank             BankService
 	blacksmith       BlacksmithService
-	replay           ReplayService
+	replay           ReplayArchive
 	maintenance      MaintenanceService
 	limiter          RateLimiter
 	rateLimitCfg     RateLimitConfig
@@ -345,11 +345,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /challenges/hall-of-fame/{tier_id}", h.handleGetChallengeHallOfFame)
 
 	mux.HandleFunc("GET /gvg/standings/{guild_id}", h.handleGetGvGStanding)
-
-	// Battle Replays
-	mux.HandleFunc("GET /replays/{id}", h.handleGetReplay)
-	mux.HandleFunc("GET /replays/recent", h.handleGetRecentReplays)
-	mux.HandleFunc("GET /characters/{id}/replays", h.handleGetCharacterReplays)
 
 	// Photo Contest & Gallery
 	mux.HandleFunc("GET /contest/venue", h.handleGetContestVenue)

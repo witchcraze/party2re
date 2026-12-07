@@ -5,11 +5,16 @@ import (
 	"errors"
 	"strings"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// ErrArchiveSourceUnavailable distinguishes missing/undecodable frozen scenes from an empty archive.
-var ErrArchiveSourceUnavailable = errors.New("replay archive source unavailable")
+var (
+	ErrReplayNotFound = errors.New("replay not found")
+	ErrInvalidReplay  = errors.New("invalid replay data")
+	// ErrArchiveSourceUnavailable distinguishes missing/undecodable frozen scenes from an empty archive.
+	ErrArchiveSourceUnavailable = errors.New("replay archive source unavailable")
+)
 
 // ArchiveRepository persists scene sources, frozen copy intent and per-recipient latest slots.
 // Staging methods MUST join the caller's ambient transaction so rollback leaves no source or copy.
@@ -23,33 +28,40 @@ type ArchiveRepository interface {
 	// pass DecodeStoredScene, superseding older pending copies. Newer unreadable copies stay pending
 	// and are reported as ErrArchiveSourceUnavailable after the committed progress.
 	PublishPending(ctx context.Context, recipientID string) error
-	FindLatest(ctx context.Context, recipientID string) (StoredArchive, error)
+	// FindLatest reads up to limit scenes after the first offset ones.
+	FindLatest(ctx context.Context, recipientID string, offset, limit int) (StoredArchive, error)
+}
+
+type CharacterRepository interface {
+	FindByID(context.Context, string) (corecharacter.Character, error)
 }
 
 // StoredArchive is the recipient's published slot; CopyID is empty when none was published.
 type StoredArchive struct {
 	CopyID  string
+	Total   int
 	Scenes  []string
 	Pending bool
 }
 
-// LatestArchive is the owner's personal latest replay with decoded scenes, oldest first.
+// LatestArchive is one page of the owner's personal latest replay, oldest scene first.
 type LatestArchive struct {
 	CopyID  string
+	Total   int // scenes in the whole archive
 	Scenes  []Scene
 	Pending bool
 }
 
 type ArchiveService struct {
-	repo ArchiveRepository
-	auth recipientAuth
+	repo       ArchiveRepository
+	characters CharacterRepository
 }
 
-func NewArchiveService(repo ArchiveRepository, players PlayerAuthenticator, characters CharacterRepository) (*ArchiveService, error) {
-	if repo == nil || players == nil || characters == nil {
-		return nil, errors.New("replay archive repository, authentication and characters are required")
+func NewArchiveService(repo ArchiveRepository, characters CharacterRepository) (*ArchiveService, error) {
+	if repo == nil || characters == nil {
+		return nil, errors.New("replay archive repository and characters are required")
 	}
-	return &ArchiveService{repo: repo, auth: recipientAuth{players: players, characters: characters}}, nil
+	return &ArchiveService{repo: repo, characters: characters}, nil
 }
 
 // StageScene projects one eligible operation inside the caller's command transaction.
@@ -84,16 +96,21 @@ func (s *ArchiveService) Publish(ctx context.Context, recipientID string) error 
 	return s.repo.PublishPending(ctx, recipientID)
 }
 
-// GetLatest reads the owner's latest slot without publishing pending work.
-func (s *ArchiveService) GetLatest(ctx context.Context, sessionID, characterID string) (LatestArchive, error) { //lint:ignore production-deadcode the archive observation (#3362) reads it
-	if err := s.auth.history(ctx, sessionID, characterID); err != nil {
-		return LatestArchive{}, err
+// GetLatest reads the latest slot without publishing pending work. Only the recipient
+// character's owner may; anyone else gets the same result as for a missing character.
+func (s *ArchiveService) GetLatest(ctx context.Context, playerID, characterID string, offset, limit int) (LatestArchive, error) {
+	char, err := s.characters.FindByID(ctx, characterID)
+	if errors.Is(err, corecharacter.ErrNotFound) || (err == nil && (playerID == "" || char.PlayerID != playerID)) {
+		return LatestArchive{}, ErrReplayNotFound
 	}
-	stored, err := s.repo.FindLatest(ctx, characterID)
 	if err != nil {
 		return LatestArchive{}, err
 	}
-	out := LatestArchive{CopyID: stored.CopyID, Pending: stored.Pending}
+	stored, err := s.repo.FindLatest(ctx, characterID, offset, limit)
+	if err != nil {
+		return LatestArchive{}, err
+	}
+	out := LatestArchive{CopyID: stored.CopyID, Total: stored.Total, Pending: stored.Pending}
 	for _, raw := range stored.Scenes {
 		scene, err := DecodeStoredScene(raw)
 		if err != nil {

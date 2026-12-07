@@ -320,48 +320,6 @@ func TestIDCursorEncodeDecode(t *testing.T) {
 	}
 }
 
-func TestParseCursor(t *testing.T) {
-	p := pagination.ParseCursor("some-cursor", "50")
-	if p.Cursor != "some-cursor" || p.Limit != 50 {
-		t.Errorf("ParseCursor() = %+v, want Cursor: 'some-cursor', Limit: 50", p)
-	}
-
-	pDefault := pagination.ParseCursor("", "")
-	if pDefault.Cursor != "" || pDefault.Limit != pagination.DefaultLimit {
-		t.Errorf("ParseCursor() = %+v, want defaults", pDefault)
-	}
-
-	pClamp := pagination.ParseCursor("c", "999")
-	if pClamp.Limit != pagination.MaxLimit {
-		t.Errorf("ParseCursor() limit = %d, want %d", pClamp.Limit, pagination.MaxLimit)
-	}
-}
-
-func TestParseCursorRequest(t *testing.T) {
-	t.Run("nil request", func(t *testing.T) {
-		p := pagination.ParseCursorRequest(nil)
-		if p.Cursor != "" || p.Limit != pagination.DefaultLimit {
-			t.Errorf("ParseCursorRequest(nil) = %+v, want defaults", p)
-		}
-	})
-
-	t.Run("valid query parameters", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/posts?cursor=tok123&limit=30", nil)
-		p := pagination.ParseCursorRequest(req)
-		if p.Cursor != "tok123" || p.Limit != 30 {
-			t.Errorf("ParseCursorRequest(req) = %+v, want Cursor: 'tok123', Limit: 30", p)
-		}
-	})
-
-	t.Run("custom bounds", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/posts?cursor=tok123&limit=150", nil)
-		p := pagination.ParseCursorRequestWithDefaults(req, 25, 200)
-		if p.Cursor != "tok123" || p.Limit != 150 {
-			t.Errorf("ParseCursorRequestWithDefaults() = %+v, want Limit: 150", p)
-		}
-	})
-}
-
 func TestNewCursorPage(t *testing.T) {
 	t.Run("normal construction", func(t *testing.T) {
 		items := []string{"p1", "p2"}

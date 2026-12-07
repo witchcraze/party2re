@@ -103,8 +103,8 @@ func EncodeScene(s Scene) (string, error) {
 // DecodeStoredScene is the single read/publish check for a persisted scene: corrupt or
 // unsupported encodings are source failures, never an empty or partial archive.
 func DecodeStoredScene(raw string) (Scene, error) {
-	s, err := DecodeJSON[Scene](raw)
-	if err != nil || s.Version != SceneVersion {
+	var s Scene
+	if err := json.Unmarshal([]byte(raw), &s); err != nil || s.Version != SceneVersion {
 		return Scene{}, ErrArchiveSourceUnavailable
 	}
 	return s, nil

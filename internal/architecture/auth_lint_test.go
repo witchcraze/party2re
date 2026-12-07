@@ -98,8 +98,6 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		regexp.MustCompile(`^GET /challenges/hall-of-fame$`),
 		regexp.MustCompile(`^GET /challenges/hall-of-fame/\{tier_id\}$`),
 		regexp.MustCompile(`^GET /gvg/standings/\{guild_id\}$`),
-		regexp.MustCompile(`^GET /replays/\{id\}$`),
-		regexp.MustCompile(`^GET /replays/recent$`),
 		regexp.MustCompile(`^GET /naming-hall/dialogue$`),
 		regexp.MustCompile(`^GET /characters/\{id\}/profile$`),
 		regexp.MustCompile(`^GET /characters/\{id\}/trajectory$`),
