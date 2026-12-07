@@ -23,6 +23,16 @@ type Activity struct {
 	BlocksWake bool     `json:"-"`
 	// Pace is the wait each successful continuation starts (ActionPace).
 	Pace time.Duration `json:"-"`
+	// MatchRoom is the PvP or GvG waiting room the fact was read from.
+	MatchRoom *MatchRoom `json:"-"`
+}
+
+// MatchRoom is what every member of a PvP or GvG waiting room sees. An actor's
+// TeamID is its team color, empty until a PvP member chooses one.
+type MatchRoom struct {
+	Name       string
+	TargetWins int
+	Actors     []runhost.ObservedActor
 }
 
 // ActivityReader adapts public feature services at the composition root.

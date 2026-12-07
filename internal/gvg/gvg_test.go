@@ -436,7 +436,7 @@ func TestJoinAndLeaveRoom(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		afterLeave, err := svc.GetRoom(ctx, detail.Room.ID)
+		afterLeave, err := roomRepo.GetRoom(ctx, detail.Room.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -453,7 +453,7 @@ func TestJoinAndLeaveRoom(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = svc.GetRoom(ctx, detail.Room.ID)
+		_, err = roomRepo.GetRoom(ctx, detail.Room.ID)
 		if !errors.Is(err, gvg.ErrRoomNotFound) {
 			t.Fatalf("expected ErrRoomNotFound after disband, got %v", err)
 		}
@@ -518,7 +518,7 @@ func TestJoinRoom_GuildMemberLimit(t *testing.T) {
 	}
 
 	// 3. 拒否時membership不変: Verify membership and prize pool unchanged after rejection
-	afterReject, err := svc.GetRoom(ctx, roomID)
+	afterReject, err := roomRepo.GetRoom(ctx, roomID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func TestJoinRoom_GuildMemberLimit(t *testing.T) {
 	}
 
 	// Verify all 8 members are enrolled (4 from Guild 1, 4 from Guild 2)
-	roomFinal, err := svc.GetRoom(ctx, roomID)
+	roomFinal, err := roomRepo.GetRoom(ctx, roomID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
@@ -72,6 +73,44 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 			status, _ = gatewayRequest(t, router, "other", "session", "application/json", `{"action":"rescue_request","params":{"reason":"stuck"}}`, nil)
 			if status != 403 || reads != before {
 				t.Fatalf("unowned feature read: %d reads=%d", status, reads-before)
+			}
+		})
+	}
+}
+
+func TestWaitingRoomScene(t *testing.T) {
+	for _, kind := range []string{"pvp", "gvg"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newGatewayFixture(t)
+			room := &playercontext.MatchRoom{Name: "arena", TargetWins: 2, Actors: []runhost.ObservedActor{
+				{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: 30, MaxHP: 40, MP: 5, MaxMP: 6},
+				{ID: "peer", Name: "Peer", HP: 10, MaxHP: 10, Leader: true},
+			}}
+			facts := []playercontext.Activity{{Kind: kind, ID: "room", Role: "member", Phase: "recruiting", Actions: []string{}, MatchRoom: room}}
+			timers := timer.NewMemoryService()
+			pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+			router := f.router("rescue_request", timers, WithPlayerContext(pc))
+
+			status, observed := navigationGET(t, router)
+			data := decodeSceneData[ActivitySceneData](t, observed)
+			got, other := data.PvP, data.GvG
+			if kind == "gvg" {
+				got, other = other, got
+			}
+			want := &MatchRoomView{RoomName: "arena", TargetWins: 2, Actors: []RunActorView{
+				{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: 30, MaxHP: 40, MP: 5, MaxMP: 6},
+				{ID: "peer", Name: "Peer", HP: 10, MaxHP: 10, Leader: true},
+			}}
+			if status != 200 || observed.Scene.Title != "arena(2先勝) 0回戦目" || other != nil || !reflect.DeepEqual(got, want) {
+				t.Fatalf("waiting room: %d %q %+v", status, observed.Scene.Title, data)
+			}
+
+			// A room pending recovery is no longer observable.
+			facts[0].Phase, facts[0].MatchRoom = "recovery_pending", nil
+			status, observed = navigationGET(t, router)
+			data = decodeSceneData[ActivitySceneData](t, observed)
+			if status != 200 || data.PvP != nil || data.GvG != nil || observed.Scene.Title != activitySceneTitles[kind] {
+				t.Fatalf("recovery: %d %q %+v", status, observed.Scene.Title, data)
 			}
 		})
 	}

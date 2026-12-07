@@ -87,7 +87,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 
 	// GETs never refresh LastActivityAt.
 	*now = t0.Add(20 * time.Minute)
-	if _, err := svc.GetRoom(ctx, room.Room.ID); err != nil {
+	if _, err := svc.GetCharacterRoom(ctx, bob.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.ListRooms(ctx); err != nil {

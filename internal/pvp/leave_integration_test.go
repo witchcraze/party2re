@@ -126,7 +126,7 @@ func TestPvPKickIntegration(t *testing.T) {
 	if gotC2.Money != 400 || gotC2.Tired != 0 {
 		t.Fatalf("kicked c2 money=%d tired=%d, want 400/0", gotC2.Money, gotC2.Tired)
 	}
-	detail, err := svc.GetRoom(ctx, room.Room.ID)
+	detail, err := rooms.GetRoom(ctx, room.Room.ID)
 	if err != nil || detail.Room.PrizePool != 200 || len(detail.Members) != 1 {
 		t.Fatalf("unexpected room after kick: %+v err=%v", detail, err)
 	}

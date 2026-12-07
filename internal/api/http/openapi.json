@@ -186,6 +186,12 @@
           "casino": {
             "$ref": "#/components/schemas/CasinoRoomSceneData"
           },
+          "gvg": {
+            "$ref": "#/components/schemas/MatchRoomView"
+          },
+          "pvp": {
+            "$ref": "#/components/schemas/MatchRoomView"
+          },
           "run": {
             "$ref": "#/components/schemas/RunSceneData"
           }
@@ -13292,6 +13298,31 @@
         ],
         "type": "object"
       },
+      "MatchRoomView": {
+        "additionalProperties": false,
+        "description": "The member's PvP or GvG waiting room (round 0). Actors show what the match's run shows; team_id is the team or guild color, empty until a PvP member chooses one.",
+        "properties": {
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/RunActorView"
+            },
+            "type": "array"
+          },
+          "room_name": {
+            "type": "string"
+          },
+          "target_wins": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "room_name",
+          "target_wins",
+          "actors"
+        ],
+        "type": "object"
+      },
       "MedalReward": {
         "additionalProperties": false,
         "properties": {
@@ -22702,61 +22733,6 @@
         ]
       }
     },
-    "/gvg/rooms/{room_id}": {
-      "get": {
-        "operationId": "getGvgRoomsRoomId",
-        "parameters": [
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GvGRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [],
-        "summary": "Get GvGRoom",
-        "tags": [
-          "Gvg"
-        ]
-      }
-    },
     "/gvg/standings/{guild_id}": {
       "get": {
         "operationId": "getGvgStandingsGuildId",
@@ -24366,61 +24342,6 @@
         "summary": "Delete player account by ID",
         "tags": [
           "Player"
-        ]
-      }
-    },
-    "/pvp/rooms/{room_id}": {
-      "get": {
-        "operationId": "getPvpRoomsRoomId",
-        "parameters": [
-          {
-            "description": "room_id parameter",
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PvPRoomDetail"
-                }
-              }
-            },
-            "description": "Successful operation"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Found"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [],
-        "summary": "Get PvPRoom",
-        "tags": [
-          "Combat"
         ]
       }
     },

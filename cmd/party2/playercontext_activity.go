@@ -95,6 +95,16 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 	return append(facts, other...), nil
 }
 
+// matchActor maps a waiting-room member to the actor its match's run shows.
+func matchActor(id, name, color, leaderID string, hp, maxHP int, mp, maxMP *int) runhost.ObservedActor {
+	a := runhost.ObservedActor{ID: id, Name: name, TeamID: color, HP: hp, MaxHP: maxHP, Leader: id == leaderID}
+	// Rooms saved before MP was kept omit it.
+	if mp != nil && maxMP != nil {
+		a.MP, a.MaxMP = *mp, *maxMP
+	}
+	return a
+}
+
 func (r contextActivityReaders) readOther(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 	facts := []playercontext.Activity{}
 	p, member, err := r.party.GetActiveParty(ctx, actor)
@@ -143,6 +153,10 @@ func (r contextActivityReaders) readOther(ctx context.Context, owner, actor stri
 			a.Role = "leader"
 		}
 		if pv.Room.Status == pvp.StatusRecruiting {
+			a.MatchRoom = &playercontext.MatchRoom{Name: pv.Room.Name, TargetWins: pv.Room.TargetWins}
+			for _, m := range pv.Members {
+				a.MatchRoom.Actors = append(a.MatchRoom.Actors, matchActor(m.CharacterID, m.CharacterName, m.TeamColor, pv.Room.LeaderCharacterID, m.HP, m.MaxHP, m.MP, m.MaxMP))
+			}
 			// かいし is offered to every member; only the leader's first one starts (vs_player.cgi:40–41,89–92).
 			a.Actions = append(a.Actions, "pvp_team", "player_inspect", "pvp_invite", "pvp_start")
 			if a.Role == "leader" {
@@ -187,6 +201,10 @@ func (r contextActivityReaders) readOther(ctx context.Context, owner, actor stri
 			a.Role = "leader"
 		}
 		if gv.Room.Status == gvg.StatusRecruiting {
+			a.MatchRoom = &playercontext.MatchRoom{Name: gv.Room.Name, TargetWins: gv.Room.TargetWins}
+			for _, m := range gv.Members {
+				a.MatchRoom.Actors = append(a.MatchRoom.Actors, matchActor(m.CharacterID, m.CharacterName, m.GuildColor, gv.Room.LeaderCharacterID, m.HP, m.MaxHP, m.MP, m.MaxMP))
+			}
 			// しらべる, さそう and かいし are offered to every member; only the leader's first かいし starts (vs_guild.cgi:31–58).
 			a.Actions = append(a.Actions, "player_inspect", "gvg_invite", "gvg_start")
 			if a.Role == "leader" {

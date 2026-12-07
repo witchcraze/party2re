@@ -376,7 +376,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		t.Fatalf("JoinRoom lookup error = %v, want %v", err, lookupErr)
 	}
 	roomRepo.getCharErr = nil
-	if gotRoom1, err := svc.GetRoom(ctx, room1.Room.ID); err != nil || len(gotRoom1.Members) != 2 {
+	if gotRoom1, err := baseRooms.GetRoom(ctx, room1.Room.ID); err != nil || len(gotRoom1.Members) != 2 {
 		t.Fatalf("room1 mutated after aborted JoinRoom: %+v err=%v", gotRoom1, err)
 	}
 	if _, err := baseRooms.GetCharacterRoom(ctx, c3.ID); !errors.Is(err, gvg.ErrRoomNotFound) {
@@ -422,7 +422,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		t.Fatalf("KickMember expected exit claim lookup failure, got %v", err)
 	}
 	claimRepo.findErr = nil
-	if stale, err := svc.GetRoom(ctx, room1.Room.ID); err != nil || len(stale.Members) != 3 || stale.Room.LeaderCharacterID != c1.ID {
+	if stale, err := baseRooms.GetRoom(ctx, room1.Room.ID); err != nil || len(stale.Members) != 3 || stale.Room.LeaderCharacterID != c1.ID {
 		t.Fatalf("failed recovery changed the roster: %+v err=%v", stale, err)
 	}
 
@@ -443,7 +443,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		t.Fatalf("departure recovery stress: %+v", stress)
 	}
 
-	afterSave, err := svc.GetRoom(ctx, room1.Room.ID)
+	afterSave, err := baseRooms.GetRoom(ctx, room1.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -495,7 +495,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		t.Fatalf("c2 LeaveRoom expected DeleteCharacterRoom failure, got %v", err)
 	}
 	roomRepo.failDeleteChar.Store(false)
-	if _, err := svc.GetRoom(ctx, room1.Room.ID); !errors.Is(err, gvg.ErrRoomNotFound) {
+	if _, err := baseRooms.GetRoom(ctx, room1.Room.ID); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatalf("room1 should be deleted before DeleteCharacterRoom, got %v", err)
 	}
 	if mapped, err := baseRooms.GetCharacterRoom(ctx, c2.ID); err != nil || mapped != room1.Room.ID {

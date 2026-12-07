@@ -227,7 +227,7 @@ func TestColosseum_AdmissionRunLookupErrors(t *testing.T) {
 
 func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 	ctx := context.Background()
-	svc, charRepo, _ := setupService()
+	svc, charRepo, rooms := setupService()
 
 	c1 := createTestCharacter("char-1", "Alice", 500)
 	c2 := createTestCharacter("char-2", "Bob", 300)
@@ -280,7 +280,7 @@ func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 		t.Errorf("expected Bob money refunded to 300, got %d", updatedC2.Money)
 	}
 
-	updatedDetail, _ := svc.GetRoom(ctx, detail.Room.ID)
+	updatedDetail, _ := rooms.GetRoom(ctx, detail.Room.ID)
 	if len(updatedDetail.Members) != 1 {
 		t.Errorf("expected 1 member remaining, got %d", len(updatedDetail.Members))
 	}
@@ -296,7 +296,7 @@ func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 	if updatedC1.Money != 500 {
 		t.Errorf("expected Alice money refunded to 500, got %d", updatedC1.Money)
 	}
-	_, err = svc.GetRoom(ctx, detail.Room.ID)
+	_, err = rooms.GetRoom(ctx, detail.Room.ID)
 	if !errors.Is(err, pvp.ErrRoomNotFound) {
 		t.Errorf("expected ErrRoomNotFound after disband, got %v", err)
 	}
@@ -326,7 +326,7 @@ func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 	if updatedC1.Money != 500 || updatedC2.Money != 200 || updatedC3.Money != 400 {
 		t.Fatalf("expected only Alice refunded to 500 (Bob=200, Charlie=400), got %d/%d/%d", updatedC1.Money, updatedC2.Money, updatedC3.Money)
 	}
-	handed, err := svc.GetRoom(ctx, detail2.Room.ID)
+	handed, err := rooms.GetRoom(ctx, detail2.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,14 +346,14 @@ func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 	if _, err := svc.LeaveRoom(ctx, c2.ID, detail2.Room.ID); err != nil {
 		t.Fatal(err)
 	}
-	handed2, err := svc.GetRoom(ctx, detail2.Room.ID)
+	handed2, err := rooms.GetRoom(ctx, detail2.Room.ID)
 	if err != nil || handed2.Room.LeaderCharacterID != c3.ID || handed2.Room.LeaderName != c3.Name {
 		t.Fatalf("expected Charlie (%s) promoted to leader, got %+v err=%v", c3.Name, handed2.Room, err)
 	}
 	if _, err := svc.LeaveRoom(ctx, c3.ID, detail2.Room.ID); err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.GetRoom(ctx, detail2.Room.ID)
+	_, err = rooms.GetRoom(ctx, detail2.Room.ID)
 	if !errors.Is(err, pvp.ErrRoomNotFound) {
 		t.Errorf("expected ErrRoomNotFound after final disband, got %v", err)
 	}

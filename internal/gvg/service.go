@@ -402,14 +402,6 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 	return result, err
 }
 
-// GetRoom retrieves details of a specific GvG room.
-func (s *Service) GetRoom(ctx context.Context, roomID string) (RoomDetail, error) {
-	if strings.TrimSpace(roomID) == "" {
-		return RoomDetail{}, ErrRoomNotFound
-	}
-	return s.repo.GetRoom(ctx, roomID)
-}
-
 // ListRooms lists all active recruiting GvG rooms.
 func (s *Service) ListRooms(ctx context.Context) ([]RoomSummary, error) {
 	return s.repo.ListRooms(ctx)

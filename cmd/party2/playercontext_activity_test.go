@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -247,6 +249,72 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 			got, err := r.read(context.Background(), "owner", "hero")
 			if err != nil || len(got) != 1 || got[0].Role != tc.role || !slices.Equal(got[0].Actions, tc.want) {
 				t.Fatalf("role/phase: %+v %v want=%v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
+	mp, maxMP := 5, 6
+	want := apihttp.MatchRoomView{RoomName: "secretwar", TargetWins: 2, Actors: []apihttp.RunActorView{
+		{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: 30, MaxHP: 40, MP: 5, MaxMP: 6},
+		{ID: "peer", Name: "Peer", TeamID: "#33CCFF", HP: 10, MaxHP: 10, Leader: true},
+	}}
+	for _, kind := range []string{"pvp", "gvg"} {
+		t.Run(kind, func(t *testing.T) {
+			f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
+			readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, casino: f}
+			chars := &casinoActivityCharStub{chars: map[string]corecharacter.Character{"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 30, MaxHP: 40}}}}
+			pc := playercontext.NewService(chars, depotGatewayObservation{}, timer.NewMemoryService(), playercontext.WithActivities(readers.readOther))
+			h, err := apihttp.NewHandler(depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, &struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{}, apihttp.WithPlayerContext(pc))
+			if err != nil {
+				t.Fatal(err)
+			}
+			observe := func() (string, apihttp.ActivitySceneData) {
+				t.Helper()
+				req := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil)
+				req.Header.Set("Authorization", "Bearer session")
+				rec := httptest.NewRecorder()
+				h.Router().ServeHTTP(rec, req)
+				var resp struct {
+					Scene struct {
+						Data apihttp.ActivitySceneData `json:"data"`
+					} `json:"scene"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || rec.Code != http.StatusOK {
+					t.Fatalf("context: %d %v %s", rec.Code, err, rec.Body)
+				}
+				return rec.Body.String(), resp.Scene.Data
+			}
+
+			if body, data := observe(); data.PvP != nil || data.GvG != nil || strings.Contains(body, "secretwar") {
+				t.Fatalf("non-member sees a room: %s", body)
+			}
+			switch kind {
+			case "pvp":
+				pv.room = pvp.RoomDetail{
+					Room: pvp.ColosseumRoom{ID: "room", Name: "secretwar", TargetWins: 2, Status: pvp.StatusRecruiting, LeaderCharacterID: "peer", PasswordHash: "verifier"},
+					Members: []pvp.RoomMember{
+						{CharacterID: "hero", CharacterName: "Hero", TeamColor: "#FF3333", HP: 30, MaxHP: 40, MP: &mp, MaxMP: &maxMP},
+						{CharacterID: "peer", CharacterName: "Peer", TeamColor: "#33CCFF", HP: 10, MaxHP: 10},
+					},
+				}
+			case "gvg":
+				gv.room = gvg.RoomDetail{
+					Room: gvg.GvGRoom{ID: "room", Name: "secretwar", TargetWins: 2, Status: gvg.StatusRecruiting, LeaderCharacterID: "peer", PasswordHash: "verifier"},
+					Members: []gvg.GvGMember{
+						{CharacterID: "hero", CharacterName: "Hero", GuildColor: "#FF3333", HP: 30, MaxHP: 40, MP: &mp, MaxMP: &maxMP},
+						{CharacterID: "peer", CharacterName: "Peer", GuildColor: "#33CCFF", HP: 10, MaxHP: 10},
+					},
+				}
+			}
+			body, data := observe()
+			got := data.PvP
+			if kind == "gvg" {
+				got = data.GvG
+			}
+			if got == nil || !reflect.DeepEqual(*got, want) || strings.Contains(body, "verifier") {
+				t.Fatalf("member's room: %s", body)
 			}
 		})
 	}

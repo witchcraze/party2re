@@ -2,8 +2,6 @@ package http
 
 import (
 	"context"
-	"errors"
-	"net/http"
 
 	"github.com/witchcraze/party2re/internal/pvp"
 )
@@ -11,7 +9,6 @@ import (
 // PvPService defines Colosseum operations exposed over HTTP.
 type PvPService interface {
 	CreateRoom(ctx context.Context, leaderID string, req pvp.CreateRoomRequest) (pvp.RoomDetail, error)
-	GetRoom(ctx context.Context, roomID string) (pvp.RoomDetail, error)
 	ListRooms(ctx context.Context) ([]pvp.RoomSummary, error)
 	JoinRoom(ctx context.Context, characterID string, roomID string, password string) (pvp.RoomDetail, error)
 	LeaveRoom(ctx context.Context, characterID string, roomID string) (pvp.LeaveResult, error)
@@ -31,39 +28,6 @@ func WithPvP(p PvPService) Option {
 	}
 }
 
-// -------------------------------------------------------------------
-// Request & Response Types
-// -------------------------------------------------------------------
-
 type pvpMessageResponse struct {
 	Message string `json:"message"`
-}
-
-// -------------------------------------------------------------------
-// Colosseum Room HTTP Handlers
-// -------------------------------------------------------------------
-
-func (h *Handler) handleGetPvPRoom(w http.ResponseWriter, r *http.Request) {
-	if h.pvp == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("pvp service not configured"))
-		return
-	}
-
-	roomID := r.PathValue("room_id")
-	if roomID == "" {
-		writeError(w, http.StatusBadRequest, errors.New("room_id is required"))
-		return
-	}
-
-	room, err := h.pvp.GetRoom(r.Context(), roomID)
-	if err != nil {
-		if errors.Is(err, pvp.ErrRoomNotFound) {
-			writeError(w, http.StatusNotFound, err)
-			return
-		}
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, room)
 }

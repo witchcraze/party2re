@@ -127,7 +127,7 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 	}
 	assertNoSecretLeak("CreateRoom(protected)", created, wantHash)
 
-	reloaded, err := svc2.GetRoom(ctx, created.Room.ID)
+	reloaded, err := repo2.GetRoom(ctx, created.Room.ID)
 	if err != nil {
 		t.Fatalf("GetRoom(protected): %v", err)
 	}
@@ -262,7 +262,7 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 	if err := repo1.SetCharacterRoom(ctx, legacyLeaderID, legacyRoomID); err != nil {
 		t.Fatalf("seed legacy char room: %v", err)
 	}
-	if gotLegacy, err := svc2.GetRoom(ctx, legacyRoomID); err != nil || gotLegacy.Room.PasswordHash != "" {
+	if gotLegacy, err := repo2.GetRoom(ctx, legacyRoomID); err != nil || gotLegacy.Room.PasswordHash != "" {
 		t.Fatalf("GetRoom(legacy) got %+v, err=%v", gotLegacy, err)
 	}
 	if listedLegacy, err := svc2.ListRooms(ctx); err != nil {

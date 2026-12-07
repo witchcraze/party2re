@@ -138,10 +138,12 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	if early.Error.Code != "GVG_NOT_LEADER" {
 		t.Fatalf("member's first かいし: %+v", early.Error)
 	}
-	var lobby gvg.RoomDetail
-	a.call(leaderToken, http.MethodGet, "/gvg/rooms/"+roomID, "", http.StatusOK, &lobby)
-	if lobby.Room.LeaderCharacterID != leader || len(lobby.Members) != 2 || lobby.Room.PrizePool != 2+1+1-gvg.LeavePrizeGP {
+	lobby := a.runContext(leaderToken, leader).Scene
+	if room := lobby.Data.GvG; lobby.Title != "clanwar(1先勝) 0回戦目" || room == nil || len(room.Actors) != 2 || room.Actors[0].ID != leader || !room.Actors[0].Leader || room.Actors[1].ID != rival || room.Actors[0].TeamID == room.Actors[1].TeamID {
 		t.Fatalf("recovered lobby: %+v", lobby)
+	}
+	if outside := a.runContext(leaverToken, leaver).Scene.Data.GvG; outside != nil {
+		t.Fatalf("departed member sees the lobby: %+v", outside)
 	}
 
 	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "gvg_start", nil, http.StatusOK)
@@ -243,7 +245,8 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	afterBlow := a.runContext(rivalToken, rival)
 	pay := map[string]any{"command_id": "pay", "operation": "start"}
 	paid := a.runCommand(rivalToken, rival, afterBlow, "run_operation", pay, http.StatusOK)
-	want := [2]int64{before[0] + int64(lobby.Room.PrizePool+gvg.MatchParticipantGP), before[1] + gvg.MatchParticipantGP}
+	pool := int64(gvg.InitialPrizeGP + 2*gvg.JoinPrizeGP - gvg.LeavePrizeGP)
+	want := [2]int64{before[0] + pool + gvg.MatchParticipantGP, before[1] + gvg.MatchParticipantGP}
 	if got := points(); got != want {
 		t.Fatalf("guild GP %v, want %v", got, want)
 	}

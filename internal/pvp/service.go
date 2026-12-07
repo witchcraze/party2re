@@ -454,10 +454,6 @@ func memberHasTeamColor(members []RoomMember, characterID, teamColor string) boo
 	return false
 }
 
-func (s *Service) GetRoom(ctx context.Context, roomID string) (RoomDetail, error) {
-	return s.repo.GetRoom(ctx, roomID)
-}
-
 func (s *Service) ListRooms(ctx context.Context) ([]RoomSummary, error) {
 	return s.repo.ListRooms(ctx)
 }
