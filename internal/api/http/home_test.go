@@ -50,10 +50,6 @@ func (m *mockHomeService) ListTownHouses(context.Context, string) ([]home.TownHo
 
 func (m *mockHomeService) SetCharacterColor(context.Context, string, string) error { return nil }
 
-func (m *mockHomeService) ListHomeItems(context.Context, string) ([]home.HomeUsableItem, error) {
-	return nil, nil
-}
-
 func (m *mockHomeService) UseHomeItem(context.Context, string, string, string) (*home.UseHomeItemResult, error) {
 	return &home.UseHomeItemResult{}, nil
 }

@@ -13,9 +13,7 @@ import (
 // ChapelService defines the chapel blessings operations exposed over HTTP.
 type ChapelService interface {
 	GetBlessing(ctx context.Context, characterID string) (chapel.CharacterBlessing, error)
-	GetStatus(ctx context.Context, characterID, characterName string) (chapel.ChapelStatus, error)
 	SelectBlessing(ctx context.Context, characterID string, blessing chapel.BlessingType) (chapel.CharacterBlessing, error)
-	ClearBlessing(ctx context.Context, characterID string) error
 }
 
 // WithChapel configures the chapel service for the Handler.

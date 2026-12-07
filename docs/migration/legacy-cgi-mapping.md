@@ -76,16 +76,15 @@ owns the approved lifecycle and delivery policies.
 #### CL-02A: Home & Mail
 
 - **Scope / Legacy**: `lib/home.cgi`の公開/本人表示、Home設定、`てがみをかく` / `てがみをよむ`、`からー`、`ことばをおしえる` / `ことばをわすれさせる`、ペット表示/会話、配送通知。共有`lib/system.cgi`の手紙・ログ処理まで追う。
-- **Go / HTTP**: `internal/home/service.go`、`internal/home/estate.go`の色設定、`internal/api/http/scene_home.go`・`action_home.go` (Homeシーンと本人コマンド)、`internal/api/http/home.go` (手紙・公開表示)。
-- **Contracts**: [design/home.md](../design/home.md)、[api/paths/home.json](../api/paths/home.json)。
-- **Open follow-ups**: [#2162](https://github.com/witchcraze/party2re/issues/2162) (手紙のGateway移行)。
+- **Go / HTTP**: `internal/home/service.go`、`internal/home/estate.go`の色設定、`internal/api/http/scene_home*.go`・`action_home.go` (Homeシーン・手紙・本人コマンド)、`internal/api/http/home.go` (匿名の公開表示)。
+- **Contracts**: [design/home.md](../design/home.md)、[api/paths/home.json](../api/paths/home.json) (匿名の公開表示)、[api/paths/character.json](../api/paths/character.json) (Gateway)。
 - **Boundary**: Homeからの図鑑・ジョブマスター・プロフィール・冒険記録・特技設定・画像設定は遷移先と対象identityを確認する。遷移先の全仕様はCL-01/04/06/07の担当範囲。壁紙等の表示はここ、使用による変更はCL-02E。
 
 #### CL-02B: Sleep & Recovery
 
 - **Scope / Legacy**: `lib/home.cgi`の`ねる`、`lib/sleep.cgi`、共有dispatchの睡眠中操作制限。睡眠時間、訪問先の前提、起床回復、各機能のreset/完了と長期不在・再試行を追う。
 - **Go / HTTP**: `internal/home/sleep.go`、`internal/core/timer/`、`internal/api/http/action_home.go`、`internal/api/http/auth_helper.go`、`cmd/party2/wire.go`の回復連動配線。
-- **Contracts**: [design/home.md](../design/home.md)、[design/action-preconditions.md](../design/action-preconditions.md)、[api/paths/home.json](../api/paths/home.json)。
+- **Contracts**: [design/home.md](../design/home.md)、[design/action-preconditions.md](../design/action-preconditions.md)、[api/paths/character.json](../api/paths/character.json)。
 - **Boundary**: 満腹・祝福・錬金等は睡眠からの呼出し/失敗時整合を確認し、各機能全体の監査へ広げない。explicit Wakeとread-only GETの承認済み契約を維持する。
 
 #### CL-02C: Depot & Transfers
@@ -124,8 +123,8 @@ The script-level pointers below remain navigation for the parent cluster. **Reco
 
 | Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| `lib/home.cgi` | 自宅拠点 (@自宅ペット) | `internal/home/` | [design/home.md](../design/home.md)<br/>[api/paths/home.json](../api/paths/home.json) | Reconciling | CL-02A/B/E。未解決の所有・更新・睡眠・使用差分は各監査単位および所有文書を参照。 |
-| `lib/sleep.cgi` | 睡眠 (無料全快・日次リセット) | `internal/home/` | [design/home.md](../design/home.md)<br/>[api/paths/home.json](../api/paths/home.json) | Reconciling | CL-02B (#1117〜#1119)。有料宿屋は非存在。時間/人数・起床義務・訪問条件の契約は CL-02B および [design/home.md](../design/home.md) 参照。 |
+| `lib/home.cgi` | 自宅拠点 (@自宅ペット) | `internal/home/` | [design/home.md](../design/home.md)<br/>[api/paths/home.json](../api/paths/home.json) (匿名の公開表示)<br/>[api/paths/character.json](../api/paths/character.json) | Reconciling | CL-02A/B/E。未解決の所有・更新・睡眠・使用差分は各監査単位および所有文書を参照。 |
+| `lib/sleep.cgi` | 睡眠 (無料全快・日次リセット) | `internal/home/` | [design/home.md](../design/home.md)<br/>[api/paths/character.json](../api/paths/character.json) | Reconciling | CL-02B (#1117〜#1119)。有料宿屋は非存在。時間/人数・起床義務・訪問条件の契約は CL-02B および [design/home.md](../design/home.md) 参照。 |
 | `lib/park.cgi` | 交流広場 (@町娘) = town hub | `internal/api/http/scene_town.go` (NPC文言)<br/>`internal/api/http/action_npc.go` | [architecture/place-log.md](../architecture/place-log.md) | Review against source | 発言/ささやきは共有place log、`はなす`/`しらべる`/`うらない`はNPC Gateway。10G回復は非存在。 |
 | `lib/depot.cgi` | 預かり所 (@ニキータ) | `internal/depot/` | [design/depot.md](../design/depot.md) | Reconciling | CL-02C。容量・拡張・売却・整頓・配送・引出しを操作ごとに監査する。 |
 | `lib/town1.cgi` .. `town4.cgi`, `lib/_town.cgi` | 町1〜町4の探索・建設 | `internal/home/` (住宅建設)<br/>`internal/town/`<br/>`internal/store/` (商店建設)<br/>Client Presentation | [design/home.md](../design/home.md)<br/>[design/store.md](../design/store.md) | Review against source | CL-02D。住宅・商店は町シーン内で一覧・建設する。 |
@@ -223,9 +222,9 @@ The script-level pointers below remain navigation for the parent cluster. **Reco
 - **Key Testing / Linter Focus**: ギルド寄付レベル上げの排除、宝くじ20枚上限・キャリーオーバー、商人3倍価格、8人共有カジノ
 
 | Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
-| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
+| :--- | :--- | :--- | :--- | :---: | :--- |
 | `lib/guild.cgi`, `lib/join_guild.cgi`, `party2/guild_list.cgi` | ギルド協会 (@支配人)・ギルドの部屋・ギルド勢力 | `internal/guild/`<br/>`internal/api/http/action_guild.go` | [design/guild.md](../design/guild.md) | Review against source | `join_guild` シーン: `つくる`/`さんか`/`まーく`/`かべがみ`/`だったい`/`かいさん` → `guild_create`/`guild_apply`/`guild_mark`/`guild_wallpaper`/`guild_leave`/`guild_disband`、ギルド一覧・選択 → シーン観測。`guild` シーン（所属メンバーのみ）: `よびかける`/`からー`/`めっせーじ`/`あたえる` → `guild_callout`/`guild_color`/`guild_message`/`guild_assign`（役職`追放`で拒否・追放）、`めんばー` → シーン観測。公開ページ `guild_list.cgi` → 匿名 `GET /guilds`。 |
-| `lib/photo.cgi`, `party2/contest.cgi`, `party2/screen_shot.cgi` | 写真館・コンテスト | `internal/contest/`<br/>`internal/api/http/scene_contest.go` | [design/photo-contest.md](../design/photo-contest.md)<br/>[api/paths/contest.json](../api/paths/contest.json) | Prizes aligned (#1250); place-log `すくしょ` & feed (#2638) | `contest` シーンで `contest_enter`/`contest_vote`/`contest_photo_delete` と個人アルバム観測、place log ありのシーンで `place_screenshot`。公開ページは `contest.cgi` 系と `GET /screenshots`。 |
+| `lib/photo.cgi`, `party2/contest.cgi`, `party2/screen_shot.cgi` | 写真館・コンテスト | `internal/contest/`<br/>`internal/api/http/scene_contest.go` | [design/photo-contest.md](../design/photo-contest.md)<br/>[api/paths/contest.json](../api/paths/contest.json) | Review against source | `contest` シーンで `contest_enter`/`contest_vote`/`contest_photo_delete` と個人アルバム観測、place log ありのシーンで `place_screenshot`。公開ページは `contest.cgi` 系と `GET /screenshots`。 |
 | `lib/event.cgi`, `lib/_win_vs_king.cgi` | イベント広場 (@旅の商人)・封印祝賀会 | `internal/eventplaza/` | [祝賀会の原典根拠・採用契約](../design/eventplaza.md#3-victory-celebrations-legacy-contract-and-implementation-gaps)<br/>[api/paths/eventplaza.json](../api/paths/eventplaza.json) | Reconciled for listed actions (#1248) | `かう` → `ListAvailableBazaarItems` / `PurchaseBazaarItem`。商人の3倍価格・ヘルパー除外・預かり所配送、封印祝賀会の群衆・商人判定契約は [design/eventplaza.md](../design/eventplaza.md#3-victory-celebrations-legacy-contract-and-implementation-gaps) 参照（#1248承認）。全体parityは未認定。 |
 | `lib/takarakuzi.cgi` | 宝くじ (@クラゲ) | `internal/lottery/`<br/>`internal/api/http/lottery.go` | [design/lottery.md](../design/lottery.md) | Intentional draw departure approved (#1249); full parity not certified | `takarakuji` シーン。`かう` → `takarakuji_buy`、`しょうひん` → シーン観測。末尾参加枠除外を採用せず全枠抽選を明示承認（#1249承認）。確率は [Design](../design/lottery.md#prize-lineup-and-winner-selection) が所有。倉庫満杯時は [design/depot.md](../design/depot.md#delivery-capacity-by-caller)。 |
 | `lib/lot.cgi` | 福引 (@フクスケ) | `internal/lottery/`<br/>`internal/api/http/lottery.go` | [design/depot.md](../design/depot.md#delivery-capacity-by-caller) | Review against source | `lottery` シーン。`ふくびき` → `lottery_raffle`、`しょうひん` → シーン観測。 |

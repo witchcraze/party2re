@@ -20,8 +20,8 @@ import (
 type chapelGatewayFixture struct {
 	*gatewayFixture
 	ChapelService
-	blessing               chapel.CharacterBlessing
-	blessingErr, statusErr error
+	blessing    chapel.CharacterBlessing
+	blessingErr error
 }
 
 func (f *chapelGatewayFixture) GetBlessing(ctx context.Context, actor string) (chapel.CharacterBlessing, error) {
@@ -30,14 +30,6 @@ func (f *chapelGatewayFixture) GetBlessing(ctx context.Context, actor string) (c
 		f.t.Fatal("wrong Chapel reader")
 	}
 	return f.blessing, f.blessingErr
-}
-
-func (f *chapelGatewayFixture) GetStatus(ctx context.Context, actor, name string) (chapel.ChapelStatus, error) {
-	f.checkContext(ctx)
-	if actor != f.char.ID || name != f.char.Name {
-		f.t.Fatal("wrong Chapel status actor")
-	}
-	return chapel.ChapelStatus{AvailableBlessings: chapel.AvailableBlessings, ActiveBlessing: f.blessing.ActiveBlessing}, f.statusErr
 }
 
 func (f *chapelGatewayFixture) SelectBlessing(ctx context.Context, actor string, kind chapel.BlessingType) (chapel.CharacterBlessing, error) {
@@ -89,14 +81,14 @@ func TestChapelGatewayObservationAndPrayer(t *testing.T) {
 			f, store, _, router := chapelGatewayRouter(t, true)
 			status, observed := navigationGET(t, router)
 			data := decodeSceneData[ChapelSceneData](t, observed)
-			if status != 200 || data.Parent != "town" || data.Blessing.CharacterID != "hero" || len(data.Status.AvailableBlessings) != 5 || observed.Scene.Support.Observation != "details" {
+			if status != 200 || data.Parent != "town" || data.Blessing.CharacterID != "hero" || len(data.AvailableBlessings) != 5 || observed.Scene.Support.Observation != "details" {
 				t.Fatalf("missing owned Chapel: %d %+v", status, observed)
 			}
 			idx := slices.IndexFunc(observed.AvailableActions, func(a ContextAction) bool { return a.Action == "chapel_pray" })
 			if idx < 0 || !slices.Equal(observed.AvailableActions[idx].RequiredParams, []string{"blessing"}) || !strings.Contains(string(observed.AvailableActions[idx].ParamsSchema), `"additionalProperties":false`) {
 				t.Fatalf("missing strict free prayer choice: %+v", observed.AvailableActions)
 			}
-			for i, info := range data.Status.AvailableBlessings {
+			for i, info := range data.AvailableBlessings {
 				if info.Type != chapel.AvailableBlessings[i].Type {
 					t.Fatalf("lost explicit blessing value: %+v", info)
 				}
@@ -203,7 +195,7 @@ func TestChapelGatewayInputsAndGuards(t *testing.T) {
 
 func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 	for _, rejected := range []bool{false, true} {
-		for _, failure := range []string{"", "query", "blessing", "status"} {
+		for _, failure := range []string{"", "query", "blessing"} {
 			t.Run(fmt.Sprintf("%t/%s", rejected, failure), func(t *testing.T) {
 				f, store, _, router := chapelGatewayRouter(t, true)
 				want := 200
@@ -217,8 +209,6 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 						f.queryErr = errors.New("private query")
 					case "blessing":
 						f.blessingErr = errors.New("private blessing")
-					case "status":
-						f.statusErr = errors.New("private status")
 					}
 				}
 				status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"chapel_pray","params":{"blessing":"DROP"}}`, nil)
@@ -244,7 +234,7 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 				} else {
 					assertLoopRefreshFailure(t, got)
 				}
-				f.queryErr, f.blessingErr, f.statusErr = nil, nil, nil
+				f.queryErr, f.blessingErr = nil, nil
 				status, observed := navigationGET(t, router)
 				data := decodeSceneData[ChapelSceneData](t, observed)
 				if status != 200 || f.executions != 1 || store.writes != 0 || data.Blessing.ActiveBlessing != f.blessing.ActiveBlessing {
@@ -253,17 +243,11 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 			})
 		}
 	}
-	for _, source := range []string{"blessing", "status"} {
-		f, store, _, router := chapelGatewayRouter(t, true)
-		if source == "blessing" {
-			f.blessingErr = errors.New("private blessing")
-		} else {
-			f.statusErr = errors.New("private status")
-		}
-		status, observed := navigationGET(t, router)
-		if status != 500 || observed.Scene.Data != nil || f.executions != 0 || store.writes != 0 {
-			t.Fatalf("partial scene on read error: %d %+v", status, observed)
-		}
+	f, store, _, router := chapelGatewayRouter(t, true)
+	f.blessingErr = errors.New("private blessing")
+	status, observed := navigationGET(t, router)
+	if status != 500 || observed.Scene.Data != nil || f.executions != 0 || store.writes != 0 {
+		t.Fatalf("partial scene on read error: %d %+v", status, observed)
 	}
 	for _, tc := range []struct {
 		err    error

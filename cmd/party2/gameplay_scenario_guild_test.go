@@ -13,7 +13,8 @@ import (
 )
 
 // TestGameplayScenario_GuildMembership founds a guild, approves a second
-// account's application, calls out from the room, then expels the member.
+// account's application, calls out from the room, expels the member, then
+// readmits it, lets it leave and dissolves the guild.
 func TestGameplayScenario_GuildMembership(t *testing.T) {
 	t.Parallel()
 	// Guild listing, color uniqueness and dissolution news are server-wide.
@@ -275,6 +276,47 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 			t.Fatalf("expelled member after restart: %s", c.Scene.LocationID)
 		}
 	}
+
+	// Readmitted, the member leaves by itself (join_guild.cgi:dattai).
+	a.elapseActionWait(applicant)
+	list = a.enter(applicantToken, applicant, a.context(applicantToken, applicant), "join_guild")
+	a.elapseActionWait(applicant)
+	selected = a.offered(applicantToken, applicant, list, "scene_select", map[string]any{"target_id": guildID}, http.StatusOK).Context
+	a.elapseActionWait(applicant)
+	a.offered(applicantToken, applicant, selected, "guild_apply", nil, http.StatusOK)
+	a.elapseActionWait(master)
+	room, view = look(masterToken, master)
+	a.offered(masterToken, master, room, "guild_assign", map[string]any{"member_id": view.View.Members[1].CharacterID, "title": "団員"}, http.StatusOK)
+	want.rows = master + ":ギルマス:0," + applicant + ":団員:0"
+	if got := load(); got != want {
+		t.Fatalf("after readmission: %+v; want %+v", got, want)
+	}
+	a.elapseActionWait(applicant)
+	member, _ := look(applicantToken, applicant)
+	if member.offers("guild_disband") {
+		t.Fatalf("member offered dissolution: %+v", member.AvailableActions)
+	}
+	a.offered(applicantToken, applicant, member, "guild_leave", nil, http.StatusOK)
+	want.rows = master + ":ギルマス:0"
+	if got := load(); got != want {
+		t.Fatalf("after leaving: %+v; want %+v", got, want)
+	}
+
+	// The master dissolves the guild (join_guild.cgi:kaisan).
+	a.elapseActionWait(master)
+	room, _ = look(masterToken, master)
+	town = a.offered(masterToken, master, room, "scene_back", nil, http.StatusOK).Context
+	a.elapseActionWait(master)
+	association = a.enter(masterToken, master, town, "join_guild")
+	a.elapseActionWait(master)
+	a.offered(masterToken, master, association, "guild_disband", nil, http.StatusOK)
+	a.elapseActionWait(master)
+	gone, _ := look(masterToken, master)
+	if gone.offers("guild_disband") || !gone.offers("guild_create") {
+		t.Fatalf("association after dissolution: %+v", gone.AvailableActions)
+	}
+	a.assertRowCount(`SELECT COUNT(*) FROM guilds WHERE id = ?`, guildID, 0)
+	a.assertRowCount(`SELECT COUNT(*) FROM guild_members WHERE guild_id = ?`, guildID, 0)
 }
 
 func TestGameplayScenario_GuildClearsStaleApplication(t *testing.T) {

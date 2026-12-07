@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,7 @@ func TestRetiredChapelRoutesDoNotReadOrExecute(t *testing.T) {
 	}
 }
 
-func TestChapelContextPreservesStatusFieldsWithoutMutation(t *testing.T) {
+func TestChapelContextPreservesBlessingWithoutMutation(t *testing.T) {
 	stamp := time.Date(2026, 10, 9, 23, 30, 0, 0, timer.JST).UTC()
 	for _, kind := range []chapel.BlessingType{chapel.BlessingNone, chapel.BlessingGold, chapel.BlessingExp, chapel.BlessingMonster, chapel.BlessingDrop, chapel.BlessingCasino} {
 		for _, prayed := range []bool{false, true} {
@@ -91,15 +92,6 @@ func TestChapelContextPreservesStatusFieldsWithoutMutation(t *testing.T) {
 					repo.blessing.PrayedAt, repo.blessing.UpdatedAt = stamp, stamp.Add(time.Minute)
 				}
 				before := repo.blessing
-				svc, err := chapel.NewService(repo)
-				if err != nil {
-					t.Fatal(err)
-				}
-				want, err := svc.GetStatus(context.Background(), "hero", f.char.Name)
-				if err != nil {
-					t.Fatal(err)
-				}
-				repo.reads = 0
 				f.expectedContext = context.WithValue(context.Background(), struct{}{}, "Chapel read")
 				for range 2 {
 					r := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil).WithContext(f.expectedContext)
@@ -115,11 +107,11 @@ func TestChapelContextPreservesStatusFieldsWithoutMutation(t *testing.T) {
 						t.Fatal(err)
 					}
 					data := decodeSceneData[ChapelSceneData](t, observed)
-					if data.Parent != "town" || !reflect.DeepEqual(data.Blessing, before) || !reflect.DeepEqual(data.Status, want) {
-						t.Fatalf("lost Chapel fields: %+v; blessing=%+v status=%+v", data, before, want)
+					if data.Parent != "town" || !reflect.DeepEqual(data.Blessing, before) || !slices.Equal(data.AvailableBlessings, chapel.AvailableBlessings) {
+						t.Fatalf("lost Chapel fields: %+v; blessing=%+v", data, before)
 					}
 				}
-				if repo.reads != 4 || repo.blessing != before || store.writes != 0 || f.executions != 0 {
+				if repo.reads != 2 || repo.blessing != before || store.writes != 0 || f.executions != 0 {
 					t.Fatal("GET mutated prayer, quota or navigation")
 				}
 			})
@@ -128,7 +120,7 @@ func TestChapelContextPreservesStatusFieldsWithoutMutation(t *testing.T) {
 }
 
 func TestChapelContextReadBoundary(t *testing.T) {
-	for _, condition := range []string{"anonymous", "foreign", "missing", "snapshot owner", "profile owner", "blessing error", "status error", "unconfigured", "sleep", "work"} {
+	for _, condition := range []string{"anonymous", "foreign", "missing", "snapshot owner", "profile owner", "blessing error", "unconfigured", "sleep", "work"} {
 		t.Run(condition, func(t *testing.T) {
 			f, repo, store, router := chapelReadRouter(t, condition != "unconfigured")
 			actor, token, want, reads := "hero", "session", 403, 0
@@ -146,8 +138,6 @@ func TestChapelContextReadBoundary(t *testing.T) {
 				want = 500
 			case "blessing error":
 				repo.failAt, want, reads = 1, 500, 1
-			case "status error":
-				repo.failAt, want, reads = 2, 500, 2
 			case "unconfigured":
 				want = 501
 			case "sleep":
@@ -187,16 +177,6 @@ func TestOpenAPIChapelRetirementKeepsGateway(t *testing.T) {
 	}
 	if _, exists := spec.Components.Schemas["GetChapelResponse"]; exists {
 		t.Error("orphan Chapel GET schema remains")
-	}
-	var result struct {
-		Required    []string
-		Description string
-	}
-	if err := json.Unmarshal(spec.Components.Schemas["ChapelBlessingResponse"], &result); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(result.Required, []string{"blessing", "message"}) || !strings.Contains(result.Description, "chapel_pray") {
-		t.Fatalf("missing Gateway confirmation contract: %+v", result)
 	}
 	for _, route := range []struct{ method, path string }{{"get", "/api/v1/characters/{id}/context"}, {"post", "/api/v1/characters/{id}/actions"}} {
 		if len(spec.Paths[route.path][route.method]) == 0 {

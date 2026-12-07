@@ -3,7 +3,6 @@ package chapel
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -21,12 +20,7 @@ const (
 	BlessingCasino  BlessingType = "CASINO"  // コインがほしい (Casino bonus luck)
 )
 
-const (
-	LocationName     = "礼拝堂"
-	NPCName          = "@シスター"
-	BackgroundImage  = "bgimg/chapel.gif"
-	MsgAlreadyPrayed = "祈りに大事なのは、数でなく気持ちなのです"
-)
+const MsgAlreadyPrayed = "祈りに大事なのは、数でなく気持ちなのです"
 
 var ValidBlessings = map[BlessingType]bool{
 	BlessingNone:    true,
@@ -58,12 +52,6 @@ var AvailableBlessings = []BlessingInfo{
 	{Number: 5, Type: BlessingCasino, Name: "コインがほしい", Description: "コインが増えるかも？"},
 }
 
-var SisterDialogues = []string{
-	"%sに神のご加護があらんことを",
-	"待つだけでは祈りは叶いません…",
-	"%sが力を尽くすとき、祈りは叶うことでしょう",
-}
-
 // ParseBlessingType parses canonical keys, Japanese names, or numbers into a BlessingType.
 func ParseBlessingType(s string) (BlessingType, error) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
@@ -89,18 +77,6 @@ type CharacterBlessing struct {
 	ActiveBlessing BlessingType `json:"active_blessing"`
 	PrayedAt       time.Time    `json:"prayed_at"`
 	UpdatedAt      time.Time    `json:"updated_at"`
-}
-
-type ChapelStatus struct {
-	LocationName       string         `json:"location_name"`
-	NPCName            string         `json:"npc_name"`
-	BackgroundImage    string         `json:"background_image"`
-	HasActiveBlessing  bool           `json:"has_active_blessing"`
-	ActiveBlessing     BlessingType   `json:"active_blessing"`
-	ActiveBlessingName string         `json:"active_blessing_name,omitempty"`
-	PrayedAt           *time.Time     `json:"prayed_at,omitempty"`
-	AvailableBlessings []BlessingInfo `json:"available_blessings"`
-	Dialogues          []string       `json:"dialogues"`
 }
 
 type RewardModifiers struct {
@@ -177,51 +153,6 @@ func (s *Service) GetBlessing(ctx context.Context, characterID string) (Characte
 		return CharacterBlessing{}, ErrInvalidCharacterID
 	}
 	return s.repo.GetBlessing(ctx, characterID)
-}
-
-func (s *Service) GetStatus(ctx context.Context, characterID, characterName string) (ChapelStatus, error) {
-	if characterID == "" {
-		return ChapelStatus{}, ErrInvalidCharacterID
-	}
-	b, err := s.repo.GetBlessing(ctx, characterID)
-	if err != nil {
-		return ChapelStatus{}, err
-	}
-
-	hasActive := b.ActiveBlessing != BlessingNone && b.ActiveBlessing != ""
-	var blessingName string
-	for _, info := range AvailableBlessings {
-		if info.Type == b.ActiveBlessing {
-			blessingName = info.Name
-			break
-		}
-	}
-
-	formattedDialogues := make([]string, len(SisterDialogues))
-	name := characterName
-	if name == "" {
-		name = "冒険者"
-	}
-	for i, d := range SisterDialogues {
-		formattedDialogues[i] = fmt.Sprintf(d, name)
-	}
-
-	var prayedAt *time.Time
-	if !b.PrayedAt.IsZero() {
-		prayedAt = &b.PrayedAt
-	}
-
-	return ChapelStatus{
-		LocationName:       LocationName,
-		NPCName:            NPCName,
-		BackgroundImage:    BackgroundImage,
-		HasActiveBlessing:  hasActive,
-		ActiveBlessing:     b.ActiveBlessing,
-		ActiveBlessingName: blessingName,
-		PrayedAt:           prayedAt,
-		AvailableBlessings: AvailableBlessings,
-		Dialogues:          formattedDialogues,
-	}, nil
 }
 
 func (s *Service) SelectBlessing(ctx context.Context, characterID string, blessing BlessingType) (CharacterBlessing, error) {

@@ -234,9 +234,22 @@ func TestPlaceScreenshotCapturesServerPlaceAndRejectsInvalidScenes(t *testing.T)
 	}}
 	_, router := f.router(t, "contest", WithPlaceLog(log), WithPlaceMembers(members))
 
-	// Rejects client-supplied content parameters.
-	if status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_screenshot","params":{"title":"fake"}}`, nil); status != 400 {
-		t.Fatalf("expected 400 on extra params, got %d %s", status, got)
+	// Rejects client-supplied scene content and unsafe or overlong titles.
+	for _, params := range []string{`{"logs":[]}`, `{"members":[]}`, `{"title":"a\u202eb"}`, `{"title":"` + strings.Repeat("あ", 501) + `"}`} {
+		if status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("place_screenshot", params), nil); status != 400 {
+			t.Fatalf("%s: expected 400, got %d %s", params, status, got)
+		}
+	}
+
+	// ＠すくしょ>題名 replaces only the title (lib/system.cgi:165-183); a blank one keeps the place's.
+	for params, want := range map[string]string{`{"title":"思い出"}`: "思い出", `{"title":" "}`: "フォトコン会場", `{}`: "フォトコン会場"} {
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("place_screenshot", params), nil)
+		if status != 200 {
+			t.Fatalf("%s: %d %s", params, status, raw)
+		}
+		if c := tavernResult[ScreenshotResult](t, raw).Photo.Capture; c.Title != want || len(c.Members) != 2 || len(c.Logs) != 3 {
+			t.Fatalf("%s: unexpected capture %+v", params, c)
+		}
 	}
 
 	// Captures title, ordered members (NPC first), and last 3 non-whisper log rows.
