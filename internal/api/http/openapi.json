@@ -2652,6 +2652,22 @@
         ],
         "type": "object"
       },
+      "ChapelPrayResult": {
+        "additionalProperties": false,
+        "properties": {
+          "blessing": {
+            "$ref": "#/components/schemas/ChapelCharacterBlessing"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blessing",
+          "message"
+        ],
+        "type": "object"
+      },
       "ChapelSceneData": {
         "additionalProperties": false,
         "description": "Owned Chapel blessing and status; available_blessings[].type supplies the explicit chapel_pray blessing value. GET never prays or resets the prayer record. Required reads fail the whole observation.",
@@ -11437,6 +11453,489 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "chapel_pray"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ChapelPrayResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_apply"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_assign"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_callout"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_color"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_create"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_disband"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_leave"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_mark"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_message"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "guild_wallpaper"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_color"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeColorResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_image_update"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CharacterProfile"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_item_use"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeItemUseResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_letter_delete"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeLetterResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_letter_read"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeLetterResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_letter_send"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/Letter"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_notice_ack"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeNoticeAckResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_phrase_forget"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeForgetResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_phrase_teach"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeCompanionPhrase"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_profile_update"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CharacterProfile"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_sleep"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeSleepResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "home_wake"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeWakeResult"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -14193,6 +14692,43 @@
         ],
         "type": "object"
       },
+      "GuildResult": {
+        "additionalProperties": false,
+        "description": "Guild command reply. Includes outcome for guild_assign (stale_application_removed when clearing an application for a character who has already joined another guild), the paid character for guild_create, guild_mark and guild_wallpaper, and the created guild plus room selection when guild_create moved the founder in. A plain guild_assign retitle emits an empty message.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "guild": {
+            "$ref": "#/components/schemas/Guild"
+          },
+          "message": {
+            "type": "string"
+          },
+          "npc_name": {
+            "type": "string"
+          },
+          "outcome": {
+            "description": "Roster change for guild_assign; stale_application_removed clears an application for a character who has already joined another guild.",
+            "enum": [
+              "approved",
+              "retitled",
+              "rejected",
+              "expelled",
+              "stale_application_removed"
+            ],
+            "type": "string"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/NavigationSelection"
+          }
+        },
+        "required": [
+          "npc_name",
+          "message"
+        ],
+        "type": "object"
+      },
       "GuildRoomSceneData": {
         "additionalProperties": false,
         "description": "The actor's own guild room, entered only by active members: the roster with pending applicants and decorations. guild_color, guild_message and guild_assign are offered to the guild master, who also receives the colour samples. Observation never mutates; commands in the room keep the guild active.",
@@ -14756,6 +15292,18 @@
         ],
         "type": "object"
       },
+      "HomeColorResult": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "color"
+        ],
+        "type": "object"
+      },
       "HomeCompanionPhrase": {
         "additionalProperties": false,
         "properties": {
@@ -14838,6 +15386,18 @@
         ],
         "type": "object"
       },
+      "HomeForgetResult": {
+        "additionalProperties": false,
+        "properties": {
+          "phrase_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phrase_id"
+        ],
+        "type": "object"
+      },
       "HomeImageSceneData": {
         "additionalProperties": false,
         "description": "The actor's own image (legacy いめーじ), offered in their own home after the adventure record's image unlock, with home_image_update.",
@@ -14885,6 +15445,143 @@
         ],
         "type": "object"
       },
+      "HomeItemInspection": {
+        "additionalProperties": false,
+        "properties": {
+          "power": {
+            "type": "integer"
+          },
+          "price": {
+            "type": "integer"
+          },
+          "weight": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "power",
+          "weight",
+          "price"
+        ],
+        "type": "object"
+      },
+      "HomeItemOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "integer"
+          },
+          "effect": {
+            "enum": [
+              "none",
+              "no_effect",
+              "stat_gain",
+              "level_up_reserved",
+              "tired_reset",
+              "god_visit",
+              "orb_offered",
+              "orb_already_offered",
+              "small_medal",
+              "seal_removed",
+              "future_memory_saved",
+              "future_memory_full",
+              "veteran_reward",
+              "personality_changed",
+              "costume_worn",
+              "transform_scroll_read",
+              "recipe_learned",
+              "recipe_exhausted",
+              "reward_items",
+              "sealed_box_opened",
+              "no_sealed_box"
+            ],
+            "type": "string"
+          },
+          "god_visit": {
+            "enum": [
+              "heaven",
+              "underworld"
+            ],
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "personality": {
+            "type": "string"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/HomeLearnedRecipe"
+          },
+          "stat": {
+            "enum": [
+              "max_hp",
+              "max_mp",
+              "attack",
+              "defense",
+              "agility",
+              "sp"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "effect",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "HomeItemUseResult": {
+        "additionalProperties": false,
+        "description": "Outcome of inspecting or using a Home item. Equipment returns action=inspect with inspection; consumables return action=consumed or no_effect with outcome. A Depot category-4 use sets deferred=true and omits the announced-use prefix; a kept callback (such as item 237 at non-positive EXP delta) commits its mutation with action=no_effect and consumed=false.",
+        "properties": {
+          "action": {
+            "enum": [
+              "inspect",
+              "consumed",
+              "no_effect"
+            ],
+            "type": "string"
+          },
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "consumed": {
+            "type": "boolean"
+          },
+          "deferred": {
+            "description": "True for a Depot category-4 use whose callback runs after the Depot rewrite without the announced-use prefix.",
+            "type": "boolean"
+          },
+          "inspection": {
+            "$ref": "#/components/schemas/HomeItemInspection"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/HomeItemOutcome"
+          }
+        },
+        "required": [
+          "action",
+          "item_name",
+          "kind",
+          "consumed",
+          "deferred",
+          "message"
+        ],
+        "type": "object"
+      },
       "HomeJobMasterSceneData": {
         "additionalProperties": false,
         "description": "The observed home owner's job mastery. Visitors see the owner's mastery.",
@@ -14899,6 +15596,34 @@
         "required": [
           "parent",
           "mastery"
+        ],
+        "type": "object"
+      },
+      "HomeLearnedRecipe": {
+        "additionalProperties": false,
+        "properties": {
+          "base_name": {
+            "type": "string"
+          },
+          "material_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_name",
+          "material_name"
+        ],
+        "type": "object"
+      },
+      "HomeLetterResult": {
+        "additionalProperties": false,
+        "properties": {
+          "letter_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "letter_id"
         ],
         "type": "object"
       },
@@ -14955,6 +15680,21 @@
           "owner_id",
           "entries",
           "progress"
+        ],
+        "type": "object"
+      },
+      "HomeNoticeAckResult": {
+        "additionalProperties": false,
+        "properties": {
+          "notice_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "notice_ids"
         ],
         "type": "object"
       },
@@ -15148,6 +15888,38 @@
         ],
         "type": "object"
       },
+      "HomeSleepResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character_name": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": "integer"
+          },
+          "home_character_id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "remaining_seconds": {
+            "type": "integer"
+          },
+          "sleeping": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sleeping",
+          "duration_seconds",
+          "remaining_seconds",
+          "home_character_id",
+          "character_name",
+          "message"
+        ],
+        "type": "object"
+      },
       "HomeUsableItem": {
         "additionalProperties": false,
         "properties": {
@@ -15260,6 +16032,27 @@
           "owner",
           "home",
           "is_owner"
+        ],
+        "type": "object"
+      },
+      "HomeWakeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "recovered": {
+            "description": "False when the character was already awake and nothing changed.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recovered",
+          "message",
+          "character"
         ],
         "type": "object"
       },
@@ -23817,7 +24610,7 @@
                 }
               }
             },
-            "description": "Command-specific details for results awaiting schemas. home_sleep returns sleeping, duration_seconds, remaining_seconds, home_character_id, character_name and message; home_wake returns recovered (false when already awake), message and character. home_color returns the color set; home_item_use returns action (inspect, consumed or no_effect), item_name, kind, consumed, deferred (a Depot category-4 use), inspection (power, weight, price) or outcome (effect plus stat, amount, items, recipe, god_visit or personality), message and character; home_phrase_teach returns the stored phrase; home_phrase_forget returns phrase_id; home_notice_ack returns the submitted notice_ids. home_letter_send returns the stored Letter; home_letter_read and home_letter_delete return letter_id. npc_talk in a home answers with a random resident's taught phrase, an empty dialogue when none is taught, or a private reply when nobody is home. npc_inspect may add offered_action, a ContextAction with fixed params_template for a hidden command that no scene lists (the Heaven god's maid wish, the item shop's shop_secretshop, the Oracle's oracle_blackmarket); it is offered to every inspecting character and admitted only when it runs. Navigation returns the selected location, subject and paging inputs. helper_complete returns completed_quest (null when only expired requests were exchanged), the exchanged expired requests in renewed and the clerk's message. Guild commands return GuildResult: the replying NPC and message, guild_assign's outcome, the paid character for guild_create, guild_mark and guild_wallpaper, and for guild_create the new guild and the room selection when the founder moved in. guild_assign returns outcome stale_application_removed when it clears an application for a character who has already joined another guild."
+            "description": "Command-specific details for results awaiting schemas. npc_talk in a home answers with a random resident's taught phrase, an empty dialogue when none is taught, or a private reply when nobody is home. npc_inspect may add offered_action, a ContextAction with fixed params_template for a hidden command that no scene lists (the Heaven god's maid wish, the item shop's shop_secretshop, the Oracle's oracle_blackmarket); it is offered to every inspecting character and admitted only when it runs. Navigation returns the selected location, subject and paging inputs. helper_complete returns completed_quest (null when only expired requests were exchanged), the exchanged expired requests in renewed and the clerk's message."
           },
           "400": {
             "content": {
