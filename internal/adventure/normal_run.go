@@ -30,6 +30,8 @@ type NormalRun struct {
 	EncounterFloor   int                        `json:"encounter_floor"`
 	EncounterStageID string                     `json:"encounter_stage_id"`
 	EncounterPool    []corebattle.LifetimeActor `json:"encounter_pool,omitempty"`
+	// Color is every member's display color: the leader's (quest.cgi add_member).
+	Color string `json:"color,omitempty"`
 }
 
 func (r *NormalRun) Host() *runhost.State { return &r.State }
@@ -66,6 +68,8 @@ type NormalRunConfig struct {
 	OnceQuota   *timer.OnceQuota
 	// Unsealed runs after a command's stage19 treasure creation commits.
 	Unsealed UnsealHook
+	// Scenes records operations and exits for Replay.
+	Scenes runhost.SceneRecorder
 
 	JobAssetRunner    economy.TransactionRunner
 	JobAssetHelpers   func(context.Context) ([]int, error)
@@ -97,6 +101,7 @@ func NewNormalRunService(cfg NormalRunConfig) (*NormalRunService, error) {
 		Blessings: cfg.Blessings, JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
 		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment, Unsealed: cfg.Unsealed,
 		ObserveRoom: func(r *NormalRun, _ string) any { return StageObservation{StageName: r.Stage.Name} },
+		Scenes:      cfg.Scenes, SceneView: sceneView,
 	})
 	if err != nil {
 		return nil, err

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // ErrArchiveSourceUnavailable distinguishes missing/undecodable frozen scenes from an empty archive.
@@ -43,7 +45,7 @@ type ArchiveService struct {
 	auth recipientAuth
 }
 
-func NewArchiveService(repo ArchiveRepository, players PlayerAuthenticator, characters CharacterRepository) (*ArchiveService, error) { //lint:ignore production-deadcode tracked in #3416
+func NewArchiveService(repo ArchiveRepository, players PlayerAuthenticator, characters CharacterRepository) (*ArchiveService, error) {
 	if repo == nil || players == nil || characters == nil {
 		return nil, errors.New("replay archive repository, authentication and characters are required")
 	}
@@ -51,11 +53,11 @@ func NewArchiveService(repo ArchiveRepository, players PlayerAuthenticator, char
 }
 
 // StageScene projects one eligible operation inside the caller's command transaction.
-func (s *ArchiveService) StageScene(ctx context.Context, runID, commandID, actorID string, c SceneCapture) (bool, error) { //lint:ignore production-deadcode tracked in #3416
-	if blank(runID, commandID, actorID) {
+func (s *ArchiveService) StageScene(ctx context.Context, f runhost.SceneFacts) (bool, error) {
+	if blank(f.RunID, f.CommandID, f.ActorID) {
 		return false, ErrInvalidScene
 	}
-	scene, err := Project(c)
+	scene, err := Project(f)
 	if err != nil {
 		return false, err
 	}
@@ -63,35 +65,27 @@ func (s *ArchiveService) StageScene(ctx context.Context, runID, commandID, actor
 	if err != nil {
 		return false, err
 	}
-	return s.repo.AppendScene(ctx, runID, commandID, actorID, encoded, MaxSourceBytes)
+	return s.repo.AppendScene(ctx, f.RunID, f.CommandID, f.ActorID, encoded, MaxSourceBytes)
 }
 
 // StageExitCopy freezes the exiting participant's prefix; call it before that exit's own scene.
-func (s *ArchiveService) StageExitCopy(ctx context.Context, runID, commandID, recipientID string) (string, error) { //lint:ignore production-deadcode tracked in #3416
+func (s *ArchiveService) StageExitCopy(ctx context.Context, runID, commandID, recipientID string) (string, error) {
 	if blank(runID, commandID, recipientID) {
 		return "", ErrInvalidReplay
 	}
 	return s.repo.StageCopy(ctx, runID, commandID, recipientID)
 }
 
-// Publish is the trusted post-commit materialization for an already-authorized command outcome.
-func (s *ArchiveService) Publish(ctx context.Context, recipientID string) error { //lint:ignore production-deadcode tracked in #3416
+// Publish materializes pending copies of an already-authorized, committed exit; it is idempotent.
+func (s *ArchiveService) Publish(ctx context.Context, recipientID string) error {
 	if blank(recipientID) {
 		return ErrInvalidReplay
 	}
 	return s.repo.PublishPending(ctx, recipientID)
 }
 
-// Recover lets the archive owner retry pending publication; it never reruns gameplay.
-func (s *ArchiveService) Recover(ctx context.Context, sessionID, characterID string) error { //lint:ignore production-deadcode tracked in #3416
-	if err := s.auth.history(ctx, sessionID, characterID); err != nil {
-		return err
-	}
-	return s.repo.PublishPending(ctx, characterID)
-}
-
 // GetLatest reads the owner's latest slot without publishing pending work.
-func (s *ArchiveService) GetLatest(ctx context.Context, sessionID, characterID string) (LatestArchive, error) { //lint:ignore production-deadcode tracked in #3416
+func (s *ArchiveService) GetLatest(ctx context.Context, sessionID, characterID string) (LatestArchive, error) { //lint:ignore production-deadcode the archive observation (#3362) reads it
 	if err := s.auth.history(ctx, sessionID, characterID); err != nil {
 		return LatestArchive{}, err
 	}
@@ -110,7 +104,7 @@ func (s *ArchiveService) GetLatest(ctx context.Context, sessionID, characterID s
 	return out, nil
 }
 
-func blank(values ...string) bool { //lint:ignore production-deadcode tracked in #3416
+func blank(values ...string) bool {
 	for _, v := range values {
 		if strings.TrimSpace(v) == "" {
 			return true

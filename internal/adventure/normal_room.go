@@ -49,6 +49,10 @@ func (room stageRoom) Open(ctx context.Context, r *NormalRun) (func(context.Cont
 	if err != nil {
 		return nil, err
 	}
+	leader, err := s.cfg.Characters.FindByID(ctx, a.ActorID)
+	if err != nil {
+		return nil, err
+	}
 	var release func(context.Context) error
 	if stage.DailyOnce && a.PartyID == "" {
 		if s.cfg.OnceQuota == nil {
@@ -65,7 +69,7 @@ func (room stageRoom) Open(ctx context.Context, r *NormalRun) (func(context.Cont
 		// Solo room creation selects its season here; Party selected it at lobby creation.
 		season = stage.SelectSeason(s.cfg.RNG.Intn).Season
 	}
-	r.Mode = a.Mode
+	r.Mode, r.Color = a.Mode, leader.Color
 	r.Stage = stage.OrdinarySeason(season)
 	r.RecordSeason = r.Stage.Season
 	// quest.cgi:596–600: one EX draw after season selection, never repeated by travel.
@@ -102,6 +106,15 @@ func (room stageRoom) Record(ctx context.Context, r *NormalRun, actor, dispositi
 		outcome, winner = corebattle.OutcomeWin, actor
 	}
 	return room.s.cfg.History.Save(ctx, Adventure{ID: room.s.ID(r.ID + ":" + actor), CharacterID: actor, Type: r.Admission.StageID, StageID: r.Admission.StageID, Season: r.RecordSeason, SeasonalSubID: SeasonToSubID(r.RecordSeason), StartedAt: r.StartedAt, FloorsCleared: r.FloorsCleared, IsCleared: r.StageCleared, PartySize: len(r.Admission.CharacterIDs), ExperienceReward: p.Applied.EXP, Resolved: true, BattleResult: corebattle.Result{Outcome: outcome, WinnerID: winner, Reward: runhost.Reward(p.Applied)}})
+}
+
+// sceneView is get_header_data (vs_monster.cgi:19–33).
+func sceneView(r *NormalRun) runhost.SceneView {
+	background := r.Stage.ID
+	if r.Stage.Season != "" {
+		background += "-" + r.Stage.Season
+	}
+	return runhost.SceneView{Title: r.Stage.Name, Floor: r.Round, Background: background, Color: r.Color}
 }
 
 func (stageRoom) Conditional(r *NormalRun) bool { return r.Mode == CrawlModeTry }

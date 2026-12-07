@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/placelog"
 )
 
@@ -26,7 +27,7 @@ type Speech struct {
 // Speak writes a row to the room's log, which renews the room (write_comment).
 // A member's whisper waits for its action interval; a comment never does
 // (_battle.cgi:640–649).
-// Transaction: WithRunForUpdate. Lock Order: runs(0); no character locks.
+// Transaction: WithRunForUpdate. Lock Order: runs(0) -> Replay source; no character locks.
 func (s *Service[R, P]) Speak(ctx context.Context, speech Speech) error {
 	speaker, err := s.ownedCharacter(ctx, speech.PlayerID, speech.ActorID)
 	if err != nil {
@@ -61,9 +62,13 @@ func (s *Service[R, P]) Speak(ctx context.Context, speech Speech) error {
 				return err
 			}
 		}
+		scene := s.beginScene(run, id.New(), speaker.ID)
 		r.writeLog(LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: speaker.ID,
 			Name: speaker.Name, Color: speaker.Color, Text: speech.Text, RecipientCharacterID: speech.RecipientID}})
 		r.LastActivity = now
+		if err := s.stageScene(ctx, r, scene); err != nil {
+			return err
+		}
 		return s.cfg.Store.SaveRunLog(ctx, *run)
 	})
 }

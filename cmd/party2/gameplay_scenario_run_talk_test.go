@@ -151,4 +151,15 @@ func TestGameplayScenario_RunRoomTalk(t *testing.T) {
 	if got := a.runContext(token, hero).Scene.Data.Run.Version; got != version {
 		t.Fatalf("talk moved the run version %d to %d", version, got)
 	}
+
+	// The exit copies the Replay: the advance, every comment and every whisper, but no screenshot.
+	a.resetRateLimits(token)
+	a.expireRunInterval(runID, hero)
+	if got := a.runCommand(token, hero, a.runContext(token, hero), "run_exit", map[string]any{"command_id": "exit"}, http.StatusOK).Result.Replay; got != "saved" {
+		t.Fatalf("exit replay = %q", got)
+	}
+	var scenes int
+	if err := a.db.QueryRow(`SELECT c.prefix_len FROM replay_latest_slots s JOIN replay_archive_copies c ON c.id = s.copy_id WHERE s.recipient_id = ?`, hero).Scan(&scenes); err != nil || scenes != 8 {
+		t.Fatalf("replay holds %d scenes, %v", scenes, err)
+	}
 }

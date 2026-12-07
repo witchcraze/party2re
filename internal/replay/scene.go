@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"regexp"
-	"unicode"
+
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // SceneVersion identifies the persisted scene encoding; old scenes are never re-encoded.
@@ -14,140 +15,82 @@ const SceneVersion = 1
 // MaxSourceBytes is the accumulated encoded size above which capture stops (docs/design/replay.md).
 const MaxSourceBytes int64 = 2097152
 
-const hiddenNumberAbove = 999
+const (
+	hiddenNumberAbove = 999
+	sceneComments     = 3
+)
 
 var ErrInvalidScene = errors.New("invalid replay scene")
 
-var (
-	presentationKey = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	displayColor    = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
-	markupTag       = regexp.MustCompile(`<[A-Za-z!/?]`)
-)
-
-// SceneCapture is the trusted producer's view of one eligible operation. It may hold raw facts
-// (exact HP, defeated/substitute flags, whispers); Project removes everything outside the allowlist.
-type SceneCapture struct {
-	Title      string
-	Floor      int
-	Background string
-	Field      string
-	Overlays   []string
-	ActorColor string
-	Members    []MemberCapture
-	Log        []LogEntry // newest first
-}
-
-type MemberCapture struct {
-	Name          string
-	Color         string
-	Appearance    string
-	Effects       []string
-	HP            int
-	MaxHP         int
-	Substitute    bool
-	State         string
-	Temporary     string
-	Extended      string
-	ExtendedTurns int
-	Tension       string
-}
-
-type LogEntry struct {
-	Speaker string
-	Color   string
-	Text    string
-	Date    string
-	Whisper bool
-}
-
-// Scene is the versioned display projection persisted and returned to the archive owner.
+// Scene is the versioned display projection persisted and returned to the archive owner. Like the
+// room log, it holds facts that HTTP renders.
 type Scene struct {
-	Version    int            `json:"v"`
-	Title      string         `json:"title"`
-	Floor      int            `json:"floor,omitempty"`
-	Background string         `json:"background,omitempty"`
-	Field      string         `json:"field,omitempty"`
-	Overlays   []string       `json:"overlays,omitempty"`
-	Members    []SceneMember  `json:"members"`
-	Comments   []SceneComment `json:"comments"`
+	Version    int           `json:"v"`
+	Title      string        `json:"title"`
+	Floor      int           `json:"floor,omitempty"`
+	Background string        `json:"background,omitempty"`
+	Field      string        `json:"field,omitempty"`
+	Color      string        `json:"color,omitempty"` // the party's; NPCs have $npc_color
+	Members    []SceneMember `json:"members"`
+	// Comments are the newest public room-log rows, newest first, without character IDs.
+	Comments []runhost.LogRow `json:"comments"`
 }
 
 type SceneMember struct {
-	Name          string   `json:"name"`
-	Color         string   `json:"color"`
-	Appearance    string   `json:"appearance,omitempty"`
-	Effects       []string `json:"effects,omitempty"`
-	Fallen        bool     `json:"fallen,omitempty"`
-	HP            *int     `json:"hp,omitempty"`     // absent when displayed as hidden
-	MaxHP         *int     `json:"max_hp,omitempty"` // absent when displayed as hidden
-	HPPercent     int      `json:"hp_percent"`
-	State         string   `json:"state,omitempty"`
-	Temporary     string   `json:"temporary,omitempty"`
-	Extended      string   `json:"extended,omitempty"`
-	ExtendedTurns int      `json:"extended_turns,omitempty"`
-	Tension       string   `json:"tension,omitempty"`
+	Name          string                     `json:"name"`
+	NPC           bool                       `json:"npc,omitempty"`
+	Team          string                     `json:"team"`
+	Icon          string                     `json:"icon,omitempty"` // absent when fallen
+	Fallen        bool                       `json:"fallen,omitempty"`
+	HP            *int                       `json:"hp,omitempty"`     // absent when displayed as hidden
+	MaxHP         *int                       `json:"max_hp,omitempty"` // absent when displayed as hidden
+	HPPercent     int                        `json:"hp_percent"`
+	Status        string                     `json:"status,omitempty"`
+	Temporary     corebattle.TemporaryEffect `json:"temporary,omitempty"`
+	Extended      corebattle.ExtendedEffect  `json:"extended,omitempty"`
+	ExtendedTurns int                        `json:"extended_turns,omitempty"`
+	Tension       float64                    `json:"tension,omitempty"` // absent at rest or behind a state
 }
 
-type SceneComment struct {
-	Speaker string `json:"speaker"`
-	Color   string `json:"color"`
-	Text    string `json:"text"`
-	Date    string `json:"date"`
-}
-
-// Project builds the allowlisted display scene from the capturing actor's perspective.
-func Project(c SceneCapture) (Scene, error) { //lint:ignore production-deadcode tracked in #3416
-	s := Scene{Version: SceneVersion, Title: c.Title, Floor: c.Floor, Background: c.Background, Field: c.Field,
-		Overlays: c.Overlays, Members: []SceneMember{}, Comments: []SceneComment{}}
-	if !text(c.Title) || !optionalKey(c.Background) || !optionalKey(c.Field) || !keys(c.Overlays) || !displayColor.MatchString(c.ActorColor) {
-		return Scene{}, ErrInvalidScene
-	}
-	for _, m := range c.Members {
-		if m.MaxHP <= 0 || !text(m.Name) || !displayColor.MatchString(m.Color) {
+// Project keeps what member_html and _sukusho_mes show the acting character (_battle.cgi:409–445,
+// system.cgi:194–208); everything else in the facts is dropped.
+func Project(f runhost.SceneFacts) (Scene, error) {
+	s := Scene{Version: SceneVersion, Title: f.Title, Floor: f.Floor, Background: f.Background, Field: f.Field, Color: f.Color,
+		Members: []SceneMember{}, Comments: []runhost.LogRow{}}
+	for _, a := range f.Actors {
+		if a.MaxHP <= 0 || a.Name == "" {
 			return Scene{}, ErrInvalidScene
 		}
-		fallen := m.HP <= 0
-		if fallen && (m.Color != c.ActorColor || m.Substitute) {
+		fallen := a.HP <= 0
+		if fallen && (a.TeamID != f.Team || a.NPC) {
 			continue // defeated opponents and substitutes leave the actor's view
 		}
-		sm := SceneMember{Name: m.Name, Color: m.Color, Fallen: fallen, HPPercent: m.HP * 100 / m.MaxHP,
-			HP: shown(m.HP), MaxHP: shown(m.MaxHP)}
+		m := SceneMember{Name: a.Name, NPC: a.NPC, Team: a.TeamID, Fallen: fallen, HP: shown(a.HP), MaxHP: shown(a.MaxHP), HPPercent: a.HP * 100 / a.MaxHP}
 		if !fallen {
-			if !optionalKey(m.Appearance) || !keys(m.Effects) {
-				return Scene{}, ErrInvalidScene
-			}
-			sm.Appearance, sm.Effects = m.Appearance, m.Effects
+			m.Icon = a.Icon
 		}
-		if m.State != "" || m.Temporary != "" || m.Extended != "" {
-			sm.State, sm.Temporary = m.State, m.Temporary
-			if m.Extended != "" || m.ExtendedTurns > 0 {
-				sm.Extended, sm.ExtendedTurns = m.Extended, m.ExtendedTurns
-			}
-		} else {
-			sm.Tension = m.Tension
+		if a.Status != "" || a.Temporary != "" || a.Extended != "" {
+			m.Status, m.Temporary, m.Extended, m.ExtendedTurns = a.Status, a.Temporary, a.Extended, a.ExtendedTurns
+		} else if a.Tension != 1 {
+			m.Tension = a.Tension
 		}
-		if !text(sm.State) || !text(sm.Temporary) || !text(sm.Extended) || !text(sm.Tension) {
-			return Scene{}, ErrInvalidScene
-		}
-		s.Members = append(s.Members, sm)
+		s.Members = append(s.Members, m)
 	}
-	for _, e := range c.Log {
-		if len(s.Comments) == 3 {
+	for _, row := range f.Log {
+		if len(s.Comments) == sceneComments {
 			break
 		}
-		if e.Whisper {
+		if row.RecipientCharacterID != "" {
 			continue
 		}
-		if !text(e.Speaker) || !text(e.Text) || !text(e.Date) || !displayColor.MatchString(e.Color) {
-			return Scene{}, ErrInvalidScene
-		}
-		s.Comments = append(s.Comments, SceneComment{Speaker: e.Speaker, Color: e.Color, Text: e.Text, Date: e.Date})
+		row.SpeakerCharacterID = ""
+		s.Comments = append(s.Comments, row)
 	}
 	return s, nil
 }
 
 // EncodeScene returns the stable persisted UTF-8 encoding whose length counts toward MaxSourceBytes.
-func EncodeScene(s Scene) (string, error) { //lint:ignore production-deadcode tracked in #3416
+func EncodeScene(s Scene) (string, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -167,31 +110,9 @@ func DecodeStoredScene(raw string) (Scene, error) {
 	return s, nil
 }
 
-func shown(n int) *int { //lint:ignore production-deadcode tracked in #3416
+func shown(n int) *int {
 	if n > hiddenNumberAbove {
 		return nil
 	}
 	return &n
-}
-
-func text(s string) bool { //lint:ignore production-deadcode tracked in #3416
-	for _, r := range s {
-		if unicode.IsControl(r) {
-			return false
-		}
-	}
-	return !markupTag.MatchString(s)
-}
-
-func optionalKey(s string) bool { //lint:ignore production-deadcode tracked in #3416
-	return s == "" || presentationKey.MatchString(s)
-}
-
-func keys(list []string) bool { //lint:ignore production-deadcode tracked in #3416
-	for _, k := range list {
-		if !presentationKey.MatchString(k) {
-			return false
-		}
-	}
-	return true
 }
