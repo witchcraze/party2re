@@ -47,6 +47,8 @@ type scenePresentation struct {
 	hide      []string
 	templates map[string]map[string]any
 	members   []PlaceMember
+	// log is the place_log of a scene whose own service keeps it.
+	log []PlaceLogEntry
 }
 
 type sceneAdapter struct {
@@ -318,6 +320,9 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 					templates["scene_page"]["offset"] = p.Offset
 				}
 			}
+		}
+		if presentation.log != nil {
+			scene.PlaceLog = presentation.log
 		}
 		if adapter.placeLog {
 			var err error

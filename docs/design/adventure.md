@@ -18,8 +18,6 @@ These are source-inspected requirements, not a claim of full CGI execution or co
 
 The state between operations must be enough to resume the same encounter: roster and roles, living/fallen participants, resources, statuses/effects and lifetimes, chosen encounter, field state, consumed items, actor/NPC timing, progression and earned-reward/exit facts. Persisting only HP/MP and re-resolving the floor loses these facts; Party lobbies and adventure audit rows cannot resume combat.
 
-Open: comments, whispers (`ささやき`) and manual screenshots (`すくしょ`) have no native normal-adventure command contract yet ([#3361](https://github.com/witchcraze/party2re/issues/3361)). Private whispers and manual screenshots are not automatic Replay payloads.
-
 ## Resumable normal-run transitions
 
 **Decision (#1325, 2026-10-11):** SQL is the run authority ([run host boundary](../architecture/transient-run-state.md#run-host-durable-command-boundary-1325)), with the idle-cleanup timing below. The [interaction contract](#original-interaction-contract-and-reconstruction-target) above owns the preconditions of advancing, acting, inspecting and exiting; each transition adds these facts:
@@ -42,8 +40,6 @@ Evidence: `quest.cgi:579–586`; `vs_monster.cgi:37–82,89–109`; `_battle.cgi
 **Decision (#1327, 2026-10-12):** normal-run discovery follows original behavior. The [Battle action matrix](battle.md#normal-adventure-action-and-target-matrix) owns shared targeting and effect rules. The legacy free-text path supplies the optional second command; its typed Gateway form is `run_operation`'s additional submission.
 
 **Decision ([#2528](https://github.com/witchcraze/party2re/pull/2528), 2026-11-21):** although original `lib/_battle.cgi:28–275` passes defeated chests into `defeat`, intentionally suppress chest defeat rewards, monster capture, and monster-book registration; defeating a box makes it fallen and removes it from the next request's opposing pool without opening it or granting defeat drops (approved departure from the `get_exp`/`get_money` field-overload side effect).
-
-Whisper recipients can be outside the encounter, and an omitted recipient makes a public comment (`system.cgi:251–262,622–630`). Manual screenshots capture the owned scene and public lines while omitting private lines (`system.cgi:165–207`). [#3361](https://github.com/witchcraze/party2re/issues/3361) tracks the remaining room dispatch and [Replay](replay.md#capture-and-display-projection) owns capture.
 
 ### Earnings and inactivity evidence
 

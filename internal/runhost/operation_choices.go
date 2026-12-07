@@ -31,8 +31,8 @@ type OperationChoice struct {
 	Kind         OperationKind
 	MPCost       int
 	Gated        bool
-	// Submittable marks an ungated choice Command, or run_invite for invite,
-	// executes; ObserveRun sets it.
+	// Submittable marks an ungated choice that Command, talk (Kind.Talk) or
+	// run_invite executes; the observation sets it.
 	Submittable bool
 }
 
@@ -95,7 +95,7 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 		}
 		choices = append(choices, choice)
 	}
-	return choices, nil
+	return append(choices, OperationChoice{Action: "comment", Name: commentLabel, Kind: OperationComment}), nil
 }
 
 func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*operations, error) {

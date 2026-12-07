@@ -320,13 +320,13 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 		t.Fatal("handoff retry after a later command", again, err)
 	}
 
-	// The fallen loser is offered only かいし and にげる (_battle.cgi:654–662).
+	// The fallen loser is offered only かいし, にげる and talk (_battle.cgi:646–662).
 	obs, err := f.svc.ObserveRun(ctx, f.actors[1].PlayerID, b)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range obs.Choices {
-		if c.Submittable != (c.Action == "start" || c.Action == "exit") {
+		if c.Submittable != (c.Action == "start" || c.Action == "exit" || c.Kind.Talk()) {
 			t.Fatal("fallen choice", c)
 		}
 	}

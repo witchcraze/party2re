@@ -19,8 +19,8 @@ const (
 
 // LogRow is one quest-room log row (write_comment, system.cgi:660–677). The
 // embedded Entry holds the speaker snapshot, time and private recipient; its
-// Text stays empty because HTTP renders the facts. An NPC row's Name is the
-// responding NPC, or empty for the default speaker.
+// Text is what a character said, empty on rows whose facts HTTP renders. An NPC
+// row's Name is the responding NPC, or empty for the default speaker.
 type LogRow struct {
 	placelog.Entry
 	Operation *LoggedOperation `json:"operation,omitempty"`

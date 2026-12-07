@@ -145,12 +145,12 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 		return obs, nil
 	}
 	if r.Watching(actor) {
-		// A watcher sees a spectator's choices; only its にげる is a run command.
+		// A watcher has a spectator's choices; its にげる is a run command.
 		if obs.Choices, err = r.DiscoverOperations(Command{ActorID: actor}, OperationContext{}, nil); err != nil {
 			return nil, err
 		}
 		for i, c := range obs.Choices {
-			obs.Choices[i].Submittable = c.Action == "exit"
+			obs.Choices[i].Submittable = c.Action == "exit" || c.Kind.Talk()
 		}
 		return obs, nil
 	}
@@ -180,14 +180,14 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 			return nil, err
 		}
 	}
-	// Whisper, screenshot and kick stay listed unexecuted; the Gateway's
-	// run_invite writes invite outside the run.
+	// Kick stays listed unexecuted; the Gateway's run_invite writes invite
+	// outside the run.
 	for i, c := range obs.Choices {
 		if c.Action == "tool" && tool {
 			obs.Choices[i].Gated = false
 			c.Gated = false
 		}
-		obs.Choices[i].Submittable = c.Kind == OperationBattle && !c.Gated || (c.Action == "exit" || c.Action == "invite") && !c.Gated || c.Action == "chest" && chest ||
+		obs.Choices[i].Submittable = c.Kind.Talk() || c.Kind == OperationBattle && !c.Gated || (c.Action == "exit" || c.Action == "invite") && !c.Gated || c.Action == "chest" && chest ||
 			c.Kind == OperationRoom && !c.Gated && slices.Contains(s.cfg.Room.Actions(), c.Action)
 	}
 	return obs, nil

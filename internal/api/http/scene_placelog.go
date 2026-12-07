@@ -32,14 +32,22 @@ func WithPlaceLog(reader PlaceLog) Option {
 	return func(h *Handler) { h.placeLog = reader }
 }
 
-// placeKindCasinoRoom is a casino room's own log (_casino.cgi:5), keyed by room ID.
-const placeKindCasinoRoom = "casino_room"
+const (
+	// placeKindCasinoRoom is a casino room's own log (_casino.cgi:5), keyed by room ID.
+	placeKindCasinoRoom = "casino_room"
+	// placeKindRunRoom is a quest room, whose log the run host keeps, keyed by
+	// the member's run ID or the spectator's room ID.
+	placeKindRunRoom = "run_room"
+)
 
 func (h *Handler) scenePlace(ctx context.Context, current playercontext.Result) (placelog.Place, error) {
 	destination := current.Snapshot.LocationID
 	// The room activity shares the lobby's location ID but is its own place.
 	if room, ok := activityFact(current, "casino"); ok {
 		return placelog.Place{Kind: placeKindCasinoRoom, ID: room.ID}, nil
+	}
+	if run, ok := activityFact(current, "adventure"); ok {
+		return placelog.Place{Kind: placeKindRunRoom, ID: run.ID}, nil
 	}
 	if resolve := h.sceneAdapters[destination].place; resolve != nil {
 		return resolve(h, ctx, current)

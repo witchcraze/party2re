@@ -11,6 +11,7 @@ type Host interface {
 	OwnsRun(ctx context.Context, runID string) (bool, error)
 	AdmitSpectator(ctx context.Context, roomID, password string) error
 	SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error)
+	Speak(context.Context, Speech) error
 }
 
 // Hosts routes the mode-neutral run commands to the host of the run's kind.

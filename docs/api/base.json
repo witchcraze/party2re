@@ -3630,7 +3630,7 @@
                     "text"
                   ],
                   "additionalProperties": false,
-                  "description": "Uses the current place log. A place without a log returns 409 ACTION_UNAVAILABLE."
+                  "description": "Uses the current place log. A place without a log returns 409 ACTION_UNAVAILABLE; a run member whose action interval has not elapsed gets 409 RUN_COOLDOWN."
                 }
               },
               "required": [
@@ -3656,6 +3656,7 @@
               "properties": {
                 "params": {
                   "type": "object",
+                  "description": "A run member whose action interval has not elapsed gets 409 RUN_COOLDOWN.",
                   "properties": {},
                   "additionalProperties": false,
                   "required": []
@@ -5114,7 +5115,7 @@
                     "operation": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A submittable operation from the run scene."
+                      "description": "A submittable operation from the run scene that has no command of its own; the observed schema enumerates them."
                     },
                     "target_id": {
                       "type": "string",

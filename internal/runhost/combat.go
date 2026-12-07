@@ -115,7 +115,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	if err != nil {
 		return fx, err
 	}
-	// Room, comment, whisper and screenshot dispatch belong to other owners.
+	// Room actions and talk have their own paths.
 	if parsed.Kind != OperationBattle || parsed.First.EntryID == StockLevelAction {
 		return fx, ErrUnavailable
 	}

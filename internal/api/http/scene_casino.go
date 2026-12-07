@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -101,7 +102,7 @@ func CasinoRoomActivity(view *casino.RoomView, controls casino.RoomControls) pla
 		Round: view.Room.Round,
 		Role:  controls.Role,
 		// Rooms register no ＠ささやき (_casino.cgi:10–33).
-		Actions: []string{"casino_room_leave", "place_say"},
+		Actions: []string{"casino_room_leave", "place_say", "place_screenshot"},
 		// Room commands use the room speed as their wait (_casino.cgi:57,114).
 		Pace: time.Duration(view.Room.Speed) * time.Second,
 	}
@@ -116,6 +117,14 @@ func CasinoRoomActivity(view *casino.RoomView, controls casino.RoomControls) pla
 		activity.Actions = append(activity.Actions, "casino_room_action")
 	}
 	return activity
+}
+
+// casinoRoomTitle is the room's $this_title (_casino.cgi:69–70).
+func casinoRoomTitle(r casino.RoomObservation) string {
+	if r.GameType == casino.GameTypeDoppel {
+		return fmt.Sprintf("%s 賭けコイン%d枚", r.Name, r.Rate)
+	}
+	return fmt.Sprintf("%s ★レート%d枚 ★現在のレート%d枚 ★最大レート%d枚", r.Name, r.Rate, r.CurrentBet, r.MaxBet)
 }
 
 func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.Result, fact playercontext.Activity) (*CasinoRoomSceneData, error) {

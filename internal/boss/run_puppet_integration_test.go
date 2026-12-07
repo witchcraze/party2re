@@ -42,13 +42,13 @@ func TestSealingDollMasterPuppetsMember(t *testing.T) {
 		t.Fatalf("roster %v enemies %v recipient %+v", r.Roster, r.Enemies, r.Recipients[a.ID])
 	}
 
-	// The watcher sees the room with a spectator's choices; only にげる is submittable.
+	// The watcher sees the room with a spectator's choices; talk and にげる are submittable.
 	obs, err := f.svc.ObserveRun(ctx, a.PlayerID, a.ID)
 	if err != nil || obs == nil || obs.Role != "spectator" {
 		t.Fatalf("observation %+v, error %v", obs, err)
 	}
 	for _, c := range obs.Choices {
-		if c.Submittable != (c.Action == "exit") {
+		if c.Submittable != (c.Action == "exit" || c.Kind.Talk()) {
 			t.Fatalf("watcher choice %+v", c)
 		}
 	}

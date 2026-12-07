@@ -16,7 +16,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - Logs are display context with no gameplay, asset or progression authority; losing them on a Valkey failure or restart is accepted, with no MariaDB copy.
 - **Row content & observation**
   - Rows snapshot speaker name, colour and rendered text at write time and are never re-rendered; private rows are visible only to their sender and recipient (`lib/system.cgi:618-633,660-676`).
-  - Facility scenes with a legacy log, the town hub, the four towns, casino room activities and run activities expose `scene.place_log` newest first, viewer-filtered, without character IDs (`[]` elsewhere). A store failure fails observation; GET never writes.
+  - Facility scenes with a legacy log, the town hub, the four towns, casino room activities, run activities and spectated runs expose `scene.place_log` newest first, viewer-filtered, without character IDs (`[]` elsewhere). A store failure fails observation; GET never writes.
 
 ### Writers
 
@@ -74,13 +74,14 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 
 - **Storage (departure from the Valkey place log)**
   - The newest 30 rows (private rows included) are written in the [command transaction](transient-run-state.md#one-command-one-bounded-sql-transaction) with no TTL and disposed with the run; rows land in commit order under the run lock, Replay freezes its [comment window](../design/replay.md#capture-and-display-projection) in the same transaction, and write failure aborts the command.
+  - Speech and whispers lock the run the same way but keep its version, so anyone talking in the room never invalidates a command a member has prepared.
 - **Rows** (`system.cgi:660–677`)
   - Accepted non-`$mes` operations write the actor row and then, when legacy sets `$npc_com`, the NPC row (newest). Rejections, retries, GETs, idle cleanup and the last participant's exit write nothing; that exit points at the quest lobby but sets `$mes` (`_battle.cgi:762,1330–1335`). A recipient makes both rows private.
 - **Narration**
   - Facts record what the operation actually did, in execution order, during the transaction; never derived from post-commit state or turn logs. Shared battle effects record them where they run; admission and a rejected or restored operation record none.
   - The actor row's operation line is followed by its narration; the responding NPC's row carries its operation line and narration (`_npc_action.cgi:89–155`). Every exported battle effect records narration or is listed in `narration_lint_test.go` under its owning Issue.
   - HTTP renders the legacy look from snapshotted names (rule 00 §1 for text; [display labels and catalog names](content-data.md#display-names) under rule 00 §3).
-- **Gaps**: narration of healing, MP, revival, status and stat routines ([#3462](https://github.com/witchcraze/party2re/issues/3462)), the battle loop's turn, field, earnings, level-up and tame text ([#3463](https://github.com/witchcraze/party2re/issues/3463)), job skills ([#3154](https://github.com/witchcraze/party2re/issues/3154)) and tools, books and gems ([#3155](https://github.com/witchcraze/party2re/issues/3155)). Room comments and whispers write through this log under [#948](https://github.com/witchcraze/party2re/issues/948).
+- **Gaps**: narration of healing, MP, revival, status and stat routines ([#3462](https://github.com/witchcraze/party2re/issues/3462)), the battle loop's turn, field, earnings, level-up and tame text ([#3463](https://github.com/witchcraze/party2re/issues/3463)), job skills ([#3154](https://github.com/witchcraze/party2re/issues/3154)) and tools, books and gems ([#3155](https://github.com/witchcraze/party2re/issues/3155)).
 
 ## Alternatives rejected
 

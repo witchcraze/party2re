@@ -2570,7 +2570,7 @@
               "properties": {
                 "params": {
                   "additionalProperties": false,
-                  "description": "Uses the current place log. A place without a log returns 409 ACTION_UNAVAILABLE.",
+                  "description": "Uses the current place log. A place without a log returns 409 ACTION_UNAVAILABLE; a run member whose action interval has not elapsed gets 409 RUN_COOLDOWN.",
                   "properties": {
                     "recipient_name": {
                       "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND.",
@@ -2613,6 +2613,7 @@
               "properties": {
                 "params": {
                   "additionalProperties": false,
+                  "description": "A run member whose action interval has not elapsed gets 409 RUN_COOLDOWN.",
                   "properties": {},
                   "required": [],
                   "type": "object"
@@ -4072,7 +4073,7 @@
                       "type": "string"
                     },
                     "operation": {
-                      "description": "A submittable operation from the run scene.",
+                      "description": "A submittable operation from the run scene that has no command of its own; the observed schema enumerates them.",
                       "minLength": 1,
                       "type": "string"
                     },

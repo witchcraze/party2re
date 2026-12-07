@@ -25,7 +25,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 		{"pvp", "対戦部屋"},
 		{"gvg", "ギルド戦"},
 		{"challenge", "試練"},
-		{"casino", "カジノ"},
+		{"casino", "卓 ★レート10枚 ★現在のレート0枚 ★最大レート0枚"},
 	} {
 		kind := tc.kind
 		t.Run(kind, func(t *testing.T) {
@@ -47,7 +47,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 			if kind == "casino" {
 				opts = append(opts, WithCasino(&casinoActivityProjection{view: &casino.RoomView{
 					Room: casino.RoomObservation{RoomSummary: casino.RoomSummary{
-						ID: "active", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusInProgress,
+						ID: "active", Name: "卓", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusInProgress,
 					}},
 					Members: []casino.MemberObservation{{CharacterID: "hero", Action: "fold"}},
 				}}))

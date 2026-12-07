@@ -75,7 +75,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	))
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
 		WithNormalRuns(&runStub{t: t}), WithParty(&partyLobbyStub{}), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),
-		WithSpectating(runs, lobbies), WithPlayerContext(service))
+		WithSpectating(runs, lobbies), WithPlayerContext(service), WithPlaceLog(&fakePlaceLog{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	status, obs := navigationGET(t, router)
 	data := decodeSceneData[SpectateSceneData](t, obs)
 	if status != 200 || obs.Scene.LocationID != "spectate" || obs.Scene.Title != "Quest" || data.Run == nil || data.Lobby != nil ||
-		len(data.Run.Actors) != 2 || data.Run.StageName != "はじまりの森" || len(data.Operations) != 2 || data.Operations[1].Submittable {
+		len(data.Run.Actors) != 2 || data.Run.StageName != "はじまりの森" || len(data.Operations) != 2 || data.Operations[1].Submittable || !offered(obs, "place_say") {
 		t.Fatalf("spectate scene: %d %+v", status, data)
 	}
 	// Only にげる (scene_back) leaves; no run command or other entry is offered.
@@ -128,7 +128,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	if status, raw := spectate(`{"room_id":"lobby-1"}`); status != 200 {
 		t.Fatalf("lobby spectate: %d %s", status, raw)
 	}
-	if _, obs = navigationGET(t, router); decodeSceneData[SpectateSceneData](t, obs).Lobby == nil {
-		t.Fatalf("lobby scene: %+v", obs.Scene)
+	if _, obs = navigationGET(t, router); decodeSceneData[SpectateSceneData](t, obs).Lobby == nil || offered(obs, "place_say") {
+		t.Fatalf("lobby scene: %+v %v", obs.Scene, actionIDs(obs.AvailableActions))
 	}
 }

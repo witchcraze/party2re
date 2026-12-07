@@ -60,6 +60,14 @@ func (h *routedHost) SpectateRoom(_ context.Context, _, roomID string) (*runhost
 	return &runhost.Spectation{RunID: roomID}, nil
 }
 
+func (h *routedHost) Speak(_ context.Context, speech runhost.Speech) error {
+	if !h.runs[speech.RoomID] {
+		return runhost.ErrNotFound
+	}
+	h.calls = append(h.calls, "speak:"+speech.RoomID)
+	return nil
+}
+
 // Spectating asks each kind's host in turn; the host holding the room decides.
 func TestHostsRouteSpectatingByRoom(t *testing.T) {
 	ctx := context.Background()
@@ -78,6 +86,12 @@ func TestHostsRouteSpectatingByRoom(t *testing.T) {
 	}
 	if view, err := hosts.SpectateRoom(ctx, "viewer", "gone"); err != nil || view != nil {
 		t.Fatalf("spectate gone: %+v %v", view, err)
+	}
+	if err := hosts.Speak(ctx, runhost.Speech{RoomID: "p"}); err != nil || !slices.Equal(hosts[1].(*routedHost).calls, []string{"speak:p"}) {
+		t.Fatalf("speak p: %v", err)
+	}
+	if err := hosts.Speak(ctx, runhost.Speech{RoomID: "gone"}); !errors.Is(err, runhost.ErrNotFound) {
+		t.Fatalf("speak gone: %v", err)
 	}
 }
 

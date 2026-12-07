@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -25,8 +27,7 @@ type LobbySpectating interface {
 }
 
 // SpectateSceneData is a spectated room: the run once it started, else the
-// waiting lobby. にげる is scene_back; ささやき and すくしょ stay listed but
-// unconnected, like a member's.
+// waiting lobby. にげる is scene_back.
 type SpectateSceneData struct {
 	Parent     string              `json:"parent"`
 	RoomID     string              `json:"room_id"`
@@ -34,6 +35,10 @@ type SpectateSceneData struct {
 	Run        *SpectatedRunView   `json:"run,omitempty"`
 	Lobby      *party.PartySummary `json:"lobby,omitempty"`
 	Operations []RunOperationView  `json:"operations"`
+
+	title string
+	// log is the spectator's room log, which the scene shows as place_log.
+	log []PlaceLogEntry
 }
 
 // SpectatedRunView carries what every member sees, never a ledger or timing.
@@ -129,10 +134,10 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string) (*Spe
 		return nil, err
 	}
 	if run != nil {
-		data.Name = run.Name
+		data.Name, data.title, data.log = run.Name, cmp.Or(runTitle(run.Room, run.Round), run.Name), runLogEntries(run.Log)
 		data.Run = h.spectatedRunView(run)
 		for _, o := range run.Choices {
-			data.Operations = append(data.Operations, RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost})
+			data.Operations = append(data.Operations, RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost, Submittable: o.Submittable})
 		}
 		return data, nil
 	}
@@ -143,7 +148,7 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string) (*Spe
 	if err != nil {
 		return nil, err
 	}
-	data.Name, data.Lobby = lobby.Name, lobby
+	data.Name, data.title, data.Lobby = lobby.Name, lobby.Name, lobby
 	return data, nil
 }
 
@@ -166,10 +171,16 @@ func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
 	return view
 }
 
+var spectatorTalk = []string{"place_say", "place_whisper", "place_screenshot"}
+
 // spectateFacility is a spectated quest room; navigation confines the actor
 // to it until にげる (scene_back).
 var spectateFacility = facility{
-	title: "見学",
+	title: "見学", commands: spectatorTalk,
+	// A started run keeps the room's log; a waiting lobby has none.
+	place: func(_ *Handler, _ context.Context, r playercontext.Result) (placelog.Place, error) {
+		return placelog.Place{Kind: placeKindRunRoom, ID: r.Navigation.Selection.Subject.ID}, nil
+	},
 	read: func(h *Handler, ctx context.Context, r playercontext.Result) (any, error) {
 		if h.spectatedRuns == nil || h.spectatedLobbies == nil {
 			return nil, errSceneNotConfigured
@@ -177,10 +188,15 @@ var spectateFacility = facility{
 		return h.spectatedRoom(ctx, r.Snapshot.Character.ID, r.Navigation.Selection.Subject.ID)
 	},
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
-		if d, ok := data.(*SpectateSceneData); ok {
-			return scenePresentation{title: &d.Name}
+		d, ok := data.(*SpectateSceneData)
+		if !ok {
+			return scenePresentation{}
 		}
-		return scenePresentation{}
+		p := scenePresentation{title: &d.title, log: d.log}
+		if d.Run == nil {
+			p.hide = spectatorTalk
+		}
+		return p
 	},
 }
 

@@ -60,24 +60,10 @@ func activitySceneTitle(kind string, data ActivitySceneData) string {
 		return matchTitle(data.PvP.RoomName, data.PvP.TargetWins, 0)
 	case kind == "gvg" && data.GvG != nil:
 		return matchTitle(data.GvG.RoomName, data.GvG.TargetWins, 0)
-	case kind == "adventure" && data.Run != nil:
-		match := data.Run.PvP
-		if match == nil {
-			match = data.Run.GvG
-		}
-		if match != nil {
-			return matchTitle(match.RoomName, match.TargetWins, data.Run.Round)
-		}
-		if name := data.Run.challengeStageName; name != "" {
-			return fmt.Sprintf("%s Lv.%d", name, data.Run.Round)
-		}
-		if name := data.Run.sealingRoomName; name != "" {
-			return name
-		}
-		// get_header_data's title (vs_dungeon.cgi:30–35).
-		if d := data.Run.Dungeon; d != nil && d.FloorName != "" {
-			return fmt.Sprintf("%s 限界ターン %d/%d", d.FloorName, d.Round, d.RoundLimit)
-		}
+	case kind == "adventure" && data.Run != nil && data.Run.title != "":
+		return data.Run.title
+	case kind == "casino" && data.Casino != nil:
+		return casinoRoomTitle(data.Casino.View.Room)
 	}
 	return activitySceneTitles[kind]
 }

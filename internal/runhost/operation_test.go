@@ -415,7 +415,7 @@ func TestDiscoverFallenAndSpectatorOperations(t *testing.T) {
 	for _, c := range choices {
 		actions = append(actions, c.Action)
 	}
-	if !slices.Equal(actions, []string{"whisper", "exit", "screenshot"}) {
+	if !slices.Equal(actions, []string{"whisper", "exit", "screenshot", "comment"}) {
 		t.Fatalf("unexpected spectator actions %v", actions)
 	}
 }
