@@ -190,6 +190,9 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if view.Room.StartingPlayerCount != 3 || view.Room.CurrentBet != 10 {
+			t.Fatalf("expected StartingPlayerCount=3 and CurrentBet=10 after departure, got %+v", view.Room)
+		}
 		controls, err := view.Controls("p2", 500)
 		if err != nil {
 			t.Fatal(err)
@@ -201,8 +204,8 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Room.Round != 0 || res.Room.WinnerCharacterID == nil || *res.Room.WinnerCharacterID != "p2" {
-			t.Fatalf("expected p2 child win, got %+v", res.Room)
+		if res.Room.Round != 0 || res.Room.StartingPlayerCount != 0 || res.Room.CurrentBet != 10 || res.Room.WinnerCharacterID == nil || *res.Room.WinnerCharacterID != "p2" {
+			t.Fatalf("expected p2 child win with reset StartingPlayerCount, got %+v", res.Room)
 		}
 		acc2, _ := casinoRepo.GetAccount(ctx, "p2")
 		ch2, _ := charRepo.FindByID(ctx, "p2")

@@ -13283,6 +13283,12 @@
           "pot": {
             "type": "integer"
           },
+          "starting_player_count": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 8,
+            "description": "Participants present when an in-progress Doppel round started; fixes the selectable mark range."
+          },
           "winner_character_id": {
             "type": "string"
           }

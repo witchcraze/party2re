@@ -81,13 +81,14 @@ func (s *Service) startCardGame(ctx context.Context, roomID string, leaderID str
 
 			room.Round = 1
 			room.Status = RoomStatusInProgress
+			room.CurrentBet = room.Rate
 			if dealDeck {
-				room.CurrentBet = room.Rate
 				room.MaxBet = room.Rate * 5
+				room.StartingPlayerCount = 0
 			} else {
-				// Legacy stores the starting participant count in $now_bet for mark bounds (casino_doppel.cgi:76).
-				room.CurrentBet = int64(participantCount)
 				room.MaxBet = room.Rate
+				// Legacy fixes Doppel mark bounds at kaishi using the starting participant count (party2/lib/casino_doppel.cgi:76).
+				room.StartingPlayerCount = participantCount
 			}
 			room.Pot = 0
 			room.WinnerCharacterID = nil
@@ -210,6 +211,7 @@ func (s *Service) finalizeShowdown(txCtx context.Context, room *Room, members *[
 	room.Status = RoomStatusWaiting
 	room.CurrentBet = room.Rate
 	room.Pot = 0
+	room.StartingPlayerCount = 0
 	if len(winnerIDs) > 0 {
 		joined := strings.Join(winnerIDs, ",")
 		room.WinnerCharacterID = &joined

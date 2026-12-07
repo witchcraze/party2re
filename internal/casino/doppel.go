@@ -54,6 +54,15 @@ func ParseDoppelMark(s string) (int, error) {
 	return -1, ErrInvalidDoppelMark
 }
 
+// doppelMarks returns the selectable marks for a Doppel round started with startingPlayers.
+// Legacy registers indices 0..min(startingPlayers, len-1) (party2/lib/casino_doppel.cgi:13-17,76).
+func doppelMarks(startingPlayers int) []DoppelMark {
+	if startingPlayers <= 0 {
+		return nil
+	}
+	return AuthenticDoppelMarks[:min(startingPlayers+1, len(AuthenticDoppelMarks))]
+}
+
 // StartDoppel initializes a Doppelganger round (party2/lib/casino_doppel.cgi:58-80).
 func (s *Service) StartDoppel(ctx context.Context, roomID string, leaderID string) (*RoomDetail, error) {
 	return s.startCardGame(ctx, roomID, leaderID, false)
@@ -69,19 +78,14 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 			return nil, time.Time{}, ErrAlreadyActed
 		}
 
+		marks := doppelMarks(room.StartingPlayerCount)
+		if markIndex < 0 || markIndex >= len(marks) {
+			return nil, time.Time{}, ErrInvalidDoppelMarkIndex
+		}
+
 		members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
 		if err != nil {
 			return nil, time.Time{}, err
-		}
-
-		// Available marks: 0..min(now_bet, 7); now_bet is fixed in CurrentBet at kaishi
-		// (party2/lib/casino_doppel.cgi:13-17, 76), so mid-game joins/leaves keep it unchanged.
-		maxAllowed := int(room.CurrentBet)
-		if maxAllowed > len(AuthenticDoppelMarks)-1 {
-			maxAllowed = len(AuthenticDoppelMarks) - 1
-		}
-		if markIndex < 0 || markIndex > maxAllowed {
-			return nil, time.Time{}, ErrInvalidDoppelMarkIndex
 		}
 
 		// Deduct bet if this is the first selection for this player in this round

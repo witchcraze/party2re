@@ -13,24 +13,26 @@ func TestRoomViewControls(t *testing.T) {
 	}
 	v.Room.Round, v.Room.Status = 1, RoomStatusInProgress
 	for _, tc := range []struct {
-		actor, role string
-		game        GameType
-		currentBet  int64
-		actions     []string
+		actor, role         string
+		game                GameType
+		currentBet          int64
+		startingPlayerCount int
+		actions             []string
 	}{
-		{"hero", "leader", GameTypeIndian, 10, []string{"call", "showdown", "fold"}},
-		{"peer", "member", GameTypeHighLow, 10, []string{"call", "high", "fold"}},
-		{"hero", "leader", GameTypeDoppel, 2, []string{"★", "●", "◆"}},
-		{"watcher", "spectator", GameTypeIndian, 10, []string{}},
+		{"hero", "leader", GameTypeIndian, 10, 0, []string{"call", "showdown", "fold"}},
+		{"peer", "member", GameTypeHighLow, 10, 0, []string{"call", "high", "fold"}},
+		{"hero", "leader", GameTypeDoppel, 10, 2, []string{"★", "●", "◆"}},
+		{"watcher", "spectator", GameTypeIndian, 10, 0, []string{}},
 	} {
 		v.Room.GameType = tc.game
 		v.Room.CurrentBet = tc.currentBet
+		v.Room.StartingPlayerCount = tc.startingPlayerCount
 		c, err := v.Controls(tc.actor, 1000)
 		if err != nil || c.Role != tc.role || c.CanStart || len(c.KickTargets) != 0 || !reflect.DeepEqual(c.Actions, tc.actions) {
 			t.Fatalf("%s/%s: %+v %v", tc.game, tc.actor, c, err)
 		}
 	}
-	v.Room.GameType, v.Room.ParticipantCount = GameTypeHighLow, 3
+	v.Room.GameType, v.Room.ParticipantCount, v.Room.StartingPlayerCount = GameTypeHighLow, 3, 0
 	c, _ = v.Controls("hero", 1000)
 	if !reflect.DeepEqual(c.Actions, []string{"call", "high", "low", "fold"}) {
 		t.Fatalf("low choices: %+v", c)
@@ -40,10 +42,20 @@ func TestRoomViewControls(t *testing.T) {
 	if len(c.Actions) != 0 {
 		t.Fatal("acted member can act again")
 	}
-	v.Room.GameType, v.Room.CurrentBet = GameTypeDoppel, 3
+	v.Room.GameType, v.Room.CurrentBet, v.Room.StartingPlayerCount = GameTypeDoppel, 10, 3
 	c, _ = v.Controls("hero", 1000)
 	if len(c.Actions) != 4 {
 		t.Fatal("existing Doppel mark reselection was hidden")
+	}
+	v.Room.StartingPlayerCount = 8
+	c, _ = v.Controls("hero", 1000)
+	if len(c.Actions) != len(AuthenticDoppelMarks) {
+		t.Fatalf("expected 8 marks for 8 starting players, got %d (%v)", len(c.Actions), c.Actions)
+	}
+	v.Room.StartingPlayerCount = 0
+	c, _ = v.Controls("hero", 1000)
+	if len(c.Actions) != 0 {
+		t.Fatalf("expected no Doppel marks when StartingPlayerCount is 0, got %v", c.Actions)
 	}
 	if _, err := v.Controls("outsider", 1000); err != ErrRoomViewForbidden {
 		t.Fatalf("outsider: %v", err)
@@ -51,7 +63,7 @@ func TestRoomViewControls(t *testing.T) {
 
 	// つづける needs now_bet < max_bet && coin >= now_bet (casino_highlow.cgi:13-16).
 	v.Members[0].Action = ""
-	v.Room.GameType, v.Room.CurrentBet = GameTypeHighLow, 10
+	v.Room.GameType, v.Room.CurrentBet, v.Room.StartingPlayerCount = GameTypeHighLow, 10, 0
 	for _, tc := range []struct {
 		bet, coins int64
 		call       bool
@@ -63,9 +75,9 @@ func TestRoomViewControls(t *testing.T) {
 		}
 	}
 
-	// A mid-game entrant sits out every game and adds no Doppel mark; departures keep CurrentBet fixed.
+	// A mid-game entrant sits out every game and adds no Doppel mark; departures keep StartingPlayerCount fixed.
 	v.Members = append(v.Members, MemberObservation{CharacterID: "late", Action: "待機中"})
-	v.Room.ParticipantCount, v.Room.CurrentBet = 3, 2
+	v.Room.ParticipantCount, v.Room.CurrentBet, v.Room.StartingPlayerCount = 3, 10, 2
 	for _, game := range []GameType{GameTypeIndian, GameTypeHighLow, GameTypeDoppel} {
 		v.Room.GameType = game
 		if c, _ = v.Controls("late", 1000); len(c.Actions) != 0 {
@@ -75,7 +87,7 @@ func TestRoomViewControls(t *testing.T) {
 	if c, _ = v.Controls("hero", 1000); !reflect.DeepEqual(c.Actions, []string{"★", "●", "◆"}) {
 		t.Fatalf("waiting entrant widened Doppel marks: %v", c.Actions)
 	}
-	v.Room.ParticipantCount, v.Room.CurrentBet = 2, 3
+	v.Room.ParticipantCount, v.Room.CurrentBet, v.Room.StartingPlayerCount = 2, 10, 3
 	if c, _ = v.Controls("hero", 1000); !reflect.DeepEqual(c.Actions, []string{"★", "●", "◆", "♪"}) {
 		t.Fatalf("departure shrank Doppel marks: %v", c.Actions)
 	}

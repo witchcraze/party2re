@@ -153,6 +153,11 @@ func TestFeatureActivityComposition(t *testing.T) {
 	} {
 		f.casino.Members = []casino.MemberObservation{{CharacterID: "hero", IsSpectator: tc.spectator, Action: tc.action}}
 		f.casino.Room.GameType = tc.game
+		if tc.game == casino.GameTypeDoppel {
+			f.casino.Room.StartingPlayerCount = 2
+		} else {
+			f.casino.Room.StartingPlayerCount = 0
+		}
 		got, err := r.read(ctx, "owner", "hero")
 		if err != nil || slices.Contains(got[3].Actions, "casino_room_action") != tc.want {
 			t.Fatalf("turn %+v: %+v %v", tc, got, err)

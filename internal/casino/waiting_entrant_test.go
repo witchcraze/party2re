@@ -144,12 +144,19 @@ func TestHighLowWaitingEntrantSitsOut(t *testing.T) {
 // Doppel registers no marks for a member with an action, and is_all_select
 // and battle skip it (casino_doppel.cgi:11-12,41-42,93-111).
 func TestDoppelWaitingEntrantSitsOut(t *testing.T) {
-	svc, accounts, _, id := waitingRoom(t, casino.GameTypeDoppel, nil)
+	svc, accounts, rooms, id := waitingRoom(t, casino.GameTypeDoppel, nil)
 	ctx := context.Background()
+	room, err := rooms.GetRoom(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if room.StartingPlayerCount != 2 || room.CurrentBet != 10 {
+		t.Fatalf("expected StartingPlayerCount=2 and CurrentBet=10, got %+v", room)
+	}
 	if _, err := svc.PlayDoppelAction(ctx, id, "w3", 0); !errors.Is(err, casino.ErrAlreadyActed) {
 		t.Fatalf("waiting entrant mark: %v", err)
 	}
-	// Mark count stays at the starting two members + 1 (now_bet = @members at start).
+	// Mark count stays at the starting two members + 1 (fixed at start).
 	if _, err := svc.PlayDoppelAction(ctx, id, "w1", 3); !errors.Is(err, casino.ErrInvalidDoppelMarkIndex) {
 		t.Fatalf("waiting entrant widened the mark range: %v", err)
 	}
@@ -160,8 +167,8 @@ func TestDoppelWaitingEntrantSitsOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Room.Round != 0 || d.Room.WinnerCharacterID == nil || *d.Room.WinnerCharacterID != "w1" {
-		t.Fatalf("waiting entrant held up the showdown: round=%d winner=%v", d.Room.Round, d.Room.WinnerCharacterID)
+	if d.Room.Round != 0 || d.Room.StartingPlayerCount != 0 || d.Room.CurrentBet != 10 || d.Room.WinnerCharacterID == nil || *d.Room.WinnerCharacterID != "w1" {
+		t.Fatalf("waiting entrant held up the showdown: round=%d starting=%d bet=%d winner=%v", d.Room.Round, d.Room.StartingPlayerCount, d.Room.CurrentBet, d.Room.WinnerCharacterID)
 	}
 	if acc, _ := accounts.GetAccount(ctx, "w3"); acc.Coins != 500 {
 		t.Fatalf("waiting entrant paid: %d", acc.Coins)
