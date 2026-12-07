@@ -410,6 +410,95 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted unknown outcome enum on GuildResult")
 		}
 	})
+
+	t.Run("navigation, npc and social conditions", func(t *testing.T) {
+		sceneEnterAlchemy := decodeGatewayFixture(t, `{"success":true,"action":"scene_enter","result":{"destination":"alchemy","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20,"alchemy_claim":{"recipe":{"id":"r1","name":"エリクサー","result_item_definition_id":"item-001","result_quantity":1,"ingredients":[{"definition_id":"item-002","quantity":1}]},"created_item":{"ID":"i1","DefinitionID":"item-001","Quantity":1,"EnhancementLevel":0},"total_crafts":1,"message":"完成したぞい！"}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, sceneEnterAlchemy); err != nil {
+			t.Fatalf("valid scene_enter alchemy_claim result: %v", err)
+		}
+		sceneEnterRecord := decodeGatewayFixture(t, `{"success":true,"action":"scene_enter","result":{"destination":"home_adventure_record","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20,"adventure_record":{"total_clears":100,"unlocks":{"try":true,"calm":false,"hard":false,"image":true,"avatar":false},"newly_unlocked":["try","image"]}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, sceneEnterRecord); err != nil {
+			t.Fatalf("valid scene_enter adventure_record result: %v", err)
+		}
+
+		npcInspect := decodeGatewayFixture(t, `{"success":true,"action":"npc_inspect","result":{"npc_name":"@道具屋","dialogue":"奥に秘密の扉があるようだ…","private":true,"offered_action":{"action":"scene_enter","label":"秘密の店","category":"navigation","style":"secondary","required_params":["destination"],"params_schema":{"type":"object","additionalProperties":false,"properties":{"destination":{"const":"secretshop"}},"required":["destination"]},"params_template":{"destination":"secretshop"}}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, npcInspect); err != nil {
+			t.Fatalf("valid npc_inspect result: %v", err)
+		}
+
+		casinoInviteWhisper := decodeGatewayFixture(t, `{"success":true,"action":"casino_room_invite","result":{"text":"＠さそう>peer play","private":true},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, casinoInviteWhisper); err != nil {
+			t.Fatalf("valid casino_room_invite whisper result: %v", err)
+		}
+		casinoInviteWhisper["result"].(map[string]any)["private"] = false
+		if err := checkOpenAPIPayload(schemas, schema, casinoInviteWhisper); err == nil {
+			t.Fatal("accepted private: false on InviteResult")
+		}
+		casinoInviteCandidates := decodeGatewayFixture(t, `{"success":true,"action":"casino_room_invite","result":{"message":"誰をさそいますか？","candidates":[{"kind":"character","name":"peer","color":"#FFFFFF","icon_url":"","aura_effect":0}]},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, casinoInviteCandidates); err != nil {
+			t.Fatalf("valid casino_room_invite candidates result: %v", err)
+		}
+
+		helperRenewOnly := decodeGatewayFixture(t, `{"success":true,"action":"helper_complete","result":{"completed_quest":null,"renewed":[],"message":""},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, helperRenewOnly); err != nil {
+			t.Fatalf("valid helper_complete renew-only result: %v", err)
+		}
+		helperResolved := decodeGatewayFixture(t, `{"success":true,"action":"helper_complete","result":{"completed_quest":{"id":"q1","title":"依頼1","kind":3,"target_id":"item-001","target_name":"やくそう","required_count":1,"reward_item_id":"item-128","is_rare":false,"is_guild":false,"expires_at":"2026-01-07T00:00:00Z","completed_at":"2026-01-02T00:00:00Z","completed_by":"hero","created_at":"2026-01-01T00:00:00Z","reward_name":"応用錬金レシピ"},"renewed":[{"id":"q2","title":"古い依頼","kind":3,"target_id":"item-002","target_name":"上薬草","required_count":1,"reward_item_id":"item-130","is_rare":false,"is_guild":false,"expires_at":"2026-01-01T00:00:00Z","created_at":"2025-12-26T00:00:00Z"}],"message":"受け取りました"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, helperResolved); err != nil {
+			t.Fatalf("valid helper_complete resolved result: %v", err)
+		}
+		helperResolved["result"].(map[string]any)["renewed"].([]any)[0].(map[string]any)["reward_name"] = "extra"
+		if err := checkOpenAPIPayload(schemas, schema, helperResolved); err == nil {
+			t.Fatal("accepted reward_name on HelperRenewedQuest")
+		}
+
+		for _, tc := range []struct {
+			name, payload, dropField string
+		}{
+			{"scene_enter", `{"success":true,"action":"scene_enter","result":{"destination":"bank","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "destination"},
+			{"scene_select", `{"success":true,"action":"scene_select","result":{"destination":"home","subject":{"target_kind":"home","target_id":"other"},"offset":0,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "subject"},
+			{"scene_page", `{"success":true,"action":"scene_page","result":{"destination":"shop_weapon","subject":{"target_kind":"","target_id":""},"offset":20,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "offset"},
+			{"scene_back", `{"success":true,"action":"scene_back","result":{"destination":"town","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "limit"},
+			{"npc_talk", `{"success":true,"action":"npc_talk","result":{"npc_name":"@町娘","dialogue":"こんにちは","private":false},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "dialogue"},
+			{"park_divinate", `{"success":true,"action":"park_divinate","result":{"npc_name":"@町娘","dialogue":"大吉です","private":false},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "npc_name"},
+			{"secretshop_puffpuff", `{"success":true,"action":"secretshop_puffpuff","result":{"npc_name":"@お姉さん","dialogue":"ぱふぱふ","private":false},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "private"},
+			{"casino_room_create", `{"success":true,"action":"casino_room_create","result":{"room_id":"r1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "room_id"},
+			{"casino_room_join", `{"success":true,"action":"casino_room_join","result":{"room_id":"r1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "room_id"},
+			{"casino_room_spectate", `{"success":true,"action":"casino_room_spectate","result":{"room_id":"r1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "room_id"},
+			{"casino_room_start", `{"success":true,"action":"casino_room_start","result":{"room_id":"r1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "room_id"},
+			{"casino_room_action", `{"success":true,"action":"casino_room_action","result":{"room_id":"r1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "room_id"},
+			{"casino_room_kick", `{"success":true,"action":"casino_room_kick","result":{"room_id":"r1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "room_id"},
+			{"casino_room_leave", `{"success":true,"action":"casino_room_leave","result":{"room_id":"r1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "room_id"},
+			{"exile_petition", `{"success":true,"action":"exile_petition","result":{"id":"p1","applicant_id":"hero","applicant_name":"Hero","target_id":"bad","target_name":"Bad","reason":"暴言","created_at":"2026-01-01T00:00:00Z","votes":[]},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "reason"},
+			{"exile_approve", `{"success":true,"action":"exile_approve","result":{"withdrawn":[],"petition":{"id":"p1","applicant_id":"a1","applicant_name":"Ann","target_id":"bad","target_name":"Bad","reason":"暴言","created_at":"2026-01-01T00:00:00Z","votes":[]},"approvals":2,"oppositions":0},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "withdrawn"},
+			{"exile_oppose", `{"success":true,"action":"exile_oppose","result":{"withdrawn":[],"approvals":1,"oppositions":10,"verdict":"acquitted"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "oppositions"},
+			{"place_say", `{"success":true,"action":"place_say","result":{"text":"hello","private":false},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "text"},
+			{"place_whisper", `{"success":true,"action":"place_whisper","result":{"text":"＠ささやき>Bob hi","private":true},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "private"},
+		} {
+			valid := decodeGatewayFixture(t, tc.payload).(map[string]any)
+			if err := checkOpenAPIPayload(schemas, schema, valid); err != nil {
+				t.Fatalf("valid %s result: %v", tc.name, err)
+			}
+			valid["result"].(map[string]any)["extra"] = true
+			if err := checkOpenAPIPayload(schemas, schema, valid); err == nil {
+				t.Fatalf("accepted undocumented property on %s", tc.name)
+			}
+			delete(valid["result"].(map[string]any), "extra")
+			delete(valid["result"].(map[string]any), tc.dropField)
+			if err := checkOpenAPIPayload(schemas, schema, valid); err == nil {
+				t.Fatalf("accepted %s missing %s", tc.name, tc.dropField)
+			}
+		}
+
+		presenceRefresh := decodeGatewayFixture(t, `{"success":true,"action":"presence_refresh","result":{},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, presenceRefresh); err != nil {
+			t.Fatalf("valid presence_refresh result: %v", err)
+		}
+		presenceRefresh["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, presenceRefresh); err == nil {
+			t.Fatal("accepted undocumented property on PresenceRefreshResult")
+		}
+	})
 }
 
 func TestOpenAPIDungeonRunObservation(t *testing.T) {
