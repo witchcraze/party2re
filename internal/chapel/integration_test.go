@@ -36,15 +36,15 @@ func TestChapelServiceDatabaseIntegration(t *testing.T) {
 	}
 
 	// 2. Initial state
-	status, err := svc.GetStatus(ctx, char.ID, char.Name)
+	status, err := svc.GetBlessing(ctx, char.ID)
 	if err != nil {
-		t.Fatalf("GetStatus failed: %v", err)
+		t.Fatalf("GetBlessing failed: %v", err)
 	}
-	if status.HasActiveBlessing {
+	if status.ActiveBlessing != chapel.BlessingNone {
 		t.Errorf("expected no active blessing initially")
 	}
-	if status.PrayedAt != nil {
-		t.Errorf("expected nil PrayedAt initially, got %v", status.PrayedAt)
+	if !status.PrayedAt.IsZero() {
+		t.Errorf("expected zero PrayedAt initially, got %v", status.PrayedAt)
 	}
 
 	// 3. Select Blessing (Drop)

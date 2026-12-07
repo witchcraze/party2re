@@ -2,6 +2,8 @@ package http_test
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,4 +60,53 @@ func TestOpenAPIReferencesAndSecuritySchemes(t *testing.T) {
 		}
 	}
 	walk(root)
+}
+
+// unreachableSchemas lists the component schemas no operation leads to.
+func unreachableSchemas(root map[string]any) []string {
+	components := root["components"].(map[string]any)
+	unreached := maps.Clone(components["schemas"].(map[string]any))
+	visited := make(map[string]bool)
+	var walk func(any)
+	walk = func(value any) {
+		switch node := value.(type) {
+		case map[string]any:
+			if ref, ok := node["$ref"].(string); ok && !visited[ref] {
+				visited[ref] = true
+				kind, name, _ := strings.Cut(strings.TrimPrefix(ref, "#/components/"), "/")
+				if kind == "schemas" {
+					delete(unreached, name)
+				}
+				if group, ok := components[kind].(map[string]any); ok {
+					walk(group[name])
+				}
+			}
+			for _, child := range node {
+				walk(child)
+			}
+		case []any:
+			for _, child := range node {
+				walk(child)
+			}
+		}
+	}
+	walk(root["paths"])
+	return slices.Sorted(maps.Keys(unreached))
+}
+
+func TestOpenAPISchemasAreReachable(t *testing.T) {
+	// Only ever remove entries.
+	pending := []string{"BattleResult", "BattleReward", "ParticipantSnapshot"} // #3374
+	var root map[string]any
+	if err := json.Unmarshal(gamehttp.OpenAPISpec(), &root); err != nil {
+		t.Fatal(err)
+	}
+	if got := unreachableSchemas(root); !slices.Equal(got, pending) {
+		t.Errorf("schemas no operation leads to: %q; want only the pending %q", got, pending)
+	}
+	schemas := root["components"].(map[string]any)["schemas"].(map[string]any)
+	schemas["Orphan"] = map[string]any{"$ref": "#/components/schemas/Orphan"}
+	if got := unreachableSchemas(root); !slices.Contains(got, "Orphan") {
+		t.Errorf("an orphan schema went unreported: %q", got)
+	}
 }

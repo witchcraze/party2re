@@ -140,22 +140,13 @@ func TestChapelService(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	// 1. Initial State & Status
-	status, err := svc.GetStatus(ctx, "char1", "勇者アルス")
+	// 1. Initial state
+	initial, err := svc.GetBlessing(ctx, "char1")
 	if err != nil {
-		t.Fatalf("GetStatus failed: %v", err)
+		t.Fatalf("GetBlessing failed: %v", err)
 	}
-	if status.LocationName != "礼拝堂" || status.NPCName != "@シスター" || status.BackgroundImage != "bgimg/chapel.gif" {
-		t.Errorf("unexpected status facility info: %+v", status)
-	}
-	if status.HasActiveBlessing {
+	if initial.ActiveBlessing != chapel.BlessingNone {
 		t.Errorf("expected no active blessing initially")
-	}
-	if len(status.AvailableBlessings) != 5 {
-		t.Errorf("expected 5 available blessings, got %d", len(status.AvailableBlessings))
-	}
-	if len(status.Dialogues) != 3 || status.Dialogues[0] != "勇者アルスに神のご加護があらんことを" {
-		t.Errorf("unexpected dialogues: %v", status.Dialogues)
 	}
 
 	// 2. Select Monster Blessing
@@ -173,13 +164,9 @@ func TestChapelService(t *testing.T) {
 		t.Fatalf("expected ErrAlreadyPrayed, got %v", err)
 	}
 
-	// 4. Status reflects active blessing
-	status, err = svc.GetStatus(ctx, "char1", "勇者アルス")
-	if err != nil {
-		t.Fatalf("GetStatus failed: %v", err)
-	}
-	if !status.HasActiveBlessing || status.ActiveBlessing != chapel.BlessingMonster || status.ActiveBlessingName != "モンスターと仲良くしたい" {
-		t.Errorf("unexpected active blessing in status: %+v", status)
+	// 4. The rejected prayer leaves the first one standing
+	if got, err := svc.GetBlessing(ctx, "char1"); err != nil || got.ActiveBlessing != chapel.BlessingMonster {
+		t.Errorf("active blessing = %+v, %v; want MONSTER", got, err)
 	}
 
 	// 5. Validation errors
@@ -221,14 +208,14 @@ func TestService_SameDaySleep_RejectsRePrayer(t *testing.T) {
 	}
 
 	// Active blessing must be cleared (NONE), but prayer quota record remains
-	status, err := svc.GetStatus(ctx, "char1", "アルス")
+	status, err := svc.GetBlessing(ctx, "char1")
 	if err != nil {
-		t.Fatalf("GetStatus failed: %v", err)
+		t.Fatalf("GetBlessing failed: %v", err)
 	}
-	if status.HasActiveBlessing {
-		t.Errorf("expected HasActiveBlessing = false after sleep, got true")
+	if status.ActiveBlessing != chapel.BlessingNone {
+		t.Errorf("expected no active blessing after sleep, got true")
 	}
-	if status.PrayedAt == nil {
+	if status.PrayedAt.IsZero() {
 		t.Errorf("expected PrayedAt to be retained after same-day sleep")
 	}
 
@@ -265,11 +252,11 @@ func TestService_MidnightRolloverWithoutSleep_PreservesBlessingAndBlocksRePrayer
 	currentTime = time.Date(2026, 10, 10, 1, 0, 0, 0, timer.JST)
 
 	// Blessing must REMAIN active! Date rollover does not wipe active blessing without sleep.
-	status, err := svc.GetStatus(ctx, "char1", "アルス")
+	status, err := svc.GetBlessing(ctx, "char1")
 	if err != nil {
-		t.Fatalf("GetStatus failed: %v", err)
+		t.Fatalf("GetBlessing failed: %v", err)
 	}
-	if !status.HasActiveBlessing || status.ActiveBlessing != chapel.BlessingExp {
+	if status.ActiveBlessing != chapel.BlessingExp {
 		t.Errorf("expected blessing to remain active across midnight, got %+v", status)
 	}
 
@@ -305,14 +292,14 @@ func TestService_MidnightRolloverWithSleep_ClearsBlessingAndAllowsRePrayer(t *te
 	}
 
 	// Both active blessing and quota record must be cleared
-	status, err := svc.GetStatus(ctx, "char1", "アルス")
+	status, err := svc.GetBlessing(ctx, "char1")
 	if err != nil {
-		t.Fatalf("GetStatus failed: %v", err)
+		t.Fatalf("GetBlessing failed: %v", err)
 	}
-	if status.HasActiveBlessing {
+	if status.ActiveBlessing != chapel.BlessingNone {
 		t.Errorf("expected no active blessing after next-day sleep")
 	}
-	if status.PrayedAt != nil {
+	if !status.PrayedAt.IsZero() {
 		t.Errorf("expected PrayedAt to be cleared after next-day sleep, got %v", status.PrayedAt)
 	}
 
@@ -335,15 +322,15 @@ func TestService_NeverPrayed_CanPray(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	status, err := svc.GetStatus(ctx, "char-new", "新人")
+	status, err := svc.GetBlessing(ctx, "char-new")
 	if err != nil {
-		t.Fatalf("GetStatus failed: %v", err)
+		t.Fatalf("GetBlessing failed: %v", err)
 	}
-	if status.HasActiveBlessing {
-		t.Errorf("expected HasActiveBlessing = false for unprayed character")
+	if status.ActiveBlessing != chapel.BlessingNone {
+		t.Errorf("expected no active blessing for unprayed character")
 	}
-	if status.PrayedAt != nil {
-		t.Errorf("expected PrayedAt = nil for unprayed character, got %v", status.PrayedAt)
+	if !status.PrayedAt.IsZero() {
+		t.Errorf("expected no prayer record for unprayed character, got %v", status.PrayedAt)
 	}
 
 	b, err := svc.SelectBlessing(ctx, "char-new", chapel.BlessingExp)

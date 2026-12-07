@@ -863,68 +863,6 @@
         ],
         "type": "object"
       },
-      "BattleReplay": {
-        "properties": {
-          "combat_type": {
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "initial_participants": {
-            "items": {
-              "$ref": "#/components/schemas/ParticipantSnapshot"
-            },
-            "type": "array"
-          },
-          "initiator_id": {
-            "type": "string"
-          },
-          "initiator_name": {
-            "type": "string"
-          },
-          "loser_id": {
-            "type": "string"
-          },
-          "opponent_id": {
-            "type": "string"
-          },
-          "opponent_name": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "total_turns": {
-            "type": "integer"
-          },
-          "turn_logs": {
-            "items": {
-              "$ref": "#/components/schemas/BattleTurnLog"
-            },
-            "type": "array"
-          },
-          "winner_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "combat_type",
-          "initiator_id",
-          "opponent_id",
-          "outcome",
-          "total_turns",
-          "initial_participants",
-          "turn_logs",
-          "created_at"
-        ],
-        "type": "object"
-      },
       "BattleResult": {
         "additionalProperties": false,
         "properties": {
@@ -2570,81 +2508,6 @@
         ],
         "type": "object"
       },
-      "ChapelBlessingResponse": {
-        "additionalProperties": false,
-        "description": "Gateway chapel_pray result in CharacterActionSuccess.result: the accepted blessing and HTTP-owned prayer confirmation. Both survive a failed context refresh; recover with GET only.",
-        "properties": {
-          "blessing": {
-            "$ref": "#/components/schemas/ChapelCharacterBlessing"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "blessing",
-          "message"
-        ],
-        "type": "object"
-      },
-      "ChapelChapelStatus": {
-        "additionalProperties": false,
-        "properties": {
-          "active_blessing": {
-            "type": "string"
-          },
-          "active_blessing_name": {
-            "type": "string"
-          },
-          "available_blessings": {
-            "items": {
-              "$ref": "#/components/schemas/ChapelBlessingInfo"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "background_image": {
-            "type": "string"
-          },
-          "dialogues": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "has_active_blessing": {
-            "type": "boolean"
-          },
-          "location_name": {
-            "type": "string"
-          },
-          "npc_name": {
-            "type": "string"
-          },
-          "prayed_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "location_name",
-          "npc_name",
-          "background_image",
-          "has_active_blessing",
-          "active_blessing",
-          "available_blessings",
-          "dialogues"
-        ],
-        "type": "object"
-      },
       "ChapelCharacterBlessing": {
         "additionalProperties": false,
         "properties": {
@@ -2689,23 +2552,26 @@
       },
       "ChapelSceneData": {
         "additionalProperties": false,
-        "description": "Owned Chapel blessing and status; available_blessings[].type supplies the explicit chapel_pray blessing value. GET never prays or resets the prayer record. Required reads fail the whole observation.",
+        "description": "Owned Chapel blessing and the prayers to choose from; available_blessings[].type supplies the explicit chapel_pray blessing value. GET never prays or resets the prayer record. Required reads fail the whole observation.",
         "properties": {
+          "available_blessings": {
+            "items": {
+              "$ref": "#/components/schemas/ChapelBlessingInfo"
+            },
+            "type": "array"
+          },
           "blessing": {
             "$ref": "#/components/schemas/ChapelCharacterBlessing"
           },
           "parent": {
             "const": "town",
             "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ChapelChapelStatus"
           }
         },
         "required": [
           "parent",
           "blessing",
-          "status"
+          "available_blessings"
         ],
         "type": "object"
       },
@@ -3017,7 +2883,12 @@
                 "params": {
                   "additionalProperties": false,
                   "description": "A run member whose action interval has not elapsed gets 409 RUN_COOLDOWN.",
-                  "properties": {},
+                  "properties": {
+                    "title": {
+                      "description": "Optional capture title; blank or omitted uses the place title. It follows place_say text rules.",
+                      "type": "string"
+                    }
+                  },
                   "required": [],
                   "type": "object"
                 }
@@ -12593,34 +12464,6 @@
         ],
         "type": "object"
       },
-      "CharacterJobMemory": {
-        "additionalProperties": false,
-        "properties": {
-          "job_id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "old_job_id": {
-            "type": "string"
-          },
-          "old_sp": {
-            "type": "integer"
-          },
-          "sp": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "job_id",
-          "sp",
-          "old_job_id",
-          "old_sp"
-        ],
-        "type": "object"
-      },
       "CharacterNamingHallDialogue": {
         "additionalProperties": false,
         "properties": {
@@ -13475,201 +13318,6 @@
         ],
         "type": "object"
       },
-      "CoreCharacter": {
-        "additionalProperties": false,
-        "properties": {
-          "ArmorCustomName": {
-            "type": "string"
-          },
-          "CasinoWins": {
-            "type": "integer"
-          },
-          "Color": {
-            "type": "string"
-          },
-          "Crystal": {
-            "type": "integer"
-          },
-          "Deposit": {
-            "type": "integer"
-          },
-          "Experience": {
-            "type": "integer"
-          },
-          "Gender": {
-            "type": "string"
-          },
-          "HelpCount": {
-            "type": "integer"
-          },
-          "HeroCount": {
-            "type": "integer"
-          },
-          "ID": {
-            "type": "string"
-          },
-          "JobID": {
-            "type": "string"
-          },
-          "JobLevel": {
-            "type": "integer"
-          },
-          "JobMemory": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CharacterJobMemory"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "Level": {
-            "type": "integer"
-          },
-          "MaoCount": {
-            "type": "integer"
-          },
-          "Money": {
-            "type": "integer"
-          },
-          "MonsterKills": {
-            "type": "integer"
-          },
-          "Name": {
-            "type": "string"
-          },
-          "OldJobID": {
-            "type": "string"
-          },
-          "OldSP": {
-            "type": "integer"
-          },
-          "Orb": {
-            "type": "string"
-          },
-          "OverDepot": {
-            "type": "integer"
-          },
-          "OverFlea": {
-            "type": "integer"
-          },
-          "OverFuture": {
-            "type": "integer"
-          },
-          "OverLevel": {
-            "type": "boolean"
-          },
-          "OverMonster": {
-            "type": "integer"
-          },
-          "OverStore": {
-            "type": "integer"
-          },
-          "PendingWake": {
-            "type": "boolean"
-          },
-          "PlayerID": {
-            "type": "string"
-          },
-          "PvPWins": {
-            "type": "integer"
-          },
-          "SP": {
-            "type": "integer"
-          },
-          "SmallMedals": {
-            "type": "integer"
-          },
-          "Stats": {
-            "$ref": "#/components/schemas/CoreCharacterStats"
-          },
-          "Tired": {
-            "type": "integer"
-          },
-          "WeaponCustomName": {
-            "type": "string"
-          },
-          "WeaponSeal": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "ID",
-          "PlayerID",
-          "Name",
-          "JobID",
-          "Gender",
-          "Stats",
-          "Money",
-          "Level",
-          "Experience",
-          "SP",
-          "JobLevel",
-          "OldJobID",
-          "OldSP",
-          "JobMemory",
-          "SmallMedals",
-          "HelpCount",
-          "HeroCount",
-          "PvPWins",
-          "CasinoWins",
-          "MonsterKills",
-          "MaoCount",
-          "Orb",
-          "Tired",
-          "OverLevel",
-          "OverDepot",
-          "OverMonster",
-          "OverFuture",
-          "OverFlea",
-          "OverStore",
-          "Color",
-          "Deposit",
-          "Crystal",
-          "WeaponSeal",
-          "WeaponCustomName",
-          "ArmorCustomName",
-          "PendingWake"
-        ],
-        "type": "object"
-      },
-      "CoreCharacterStats": {
-        "additionalProperties": false,
-        "properties": {
-          "Agility": {
-            "type": "integer"
-          },
-          "Attack": {
-            "type": "integer"
-          },
-          "Defense": {
-            "type": "integer"
-          },
-          "HP": {
-            "type": "integer"
-          },
-          "MP": {
-            "type": "integer"
-          },
-          "MaxHP": {
-            "type": "integer"
-          },
-          "MaxMP": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "MaxHP",
-          "MaxMP",
-          "HP",
-          "MP",
-          "Attack",
-          "Defense",
-          "Agility"
-        ],
-        "type": "object"
-      },
       "CostumeActiveCostume": {
         "additionalProperties": false,
         "properties": {
@@ -13696,38 +13344,6 @@
           "item_name",
           "icon",
           "rented_at"
-        ],
-        "type": "object"
-      },
-      "CursorPageReplayHeader": {
-        "properties": {
-          "has_more": {
-            "description": "Whether additional records exist beyond the current page",
-            "type": "boolean"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ReplayHeader"
-            },
-            "type": "array"
-          },
-          "limit": {
-            "description": "Page size limit",
-            "type": "integer"
-          },
-          "next_cursor": {
-            "description": "Opaque cursor token for retrieving the next page of results",
-            "type": "string"
-          },
-          "prev_cursor": {
-            "description": "Opaque cursor token for retrieving the previous page of results",
-            "type": "string"
-          }
-        },
-        "required": [
-          "items",
-          "limit",
-          "has_more"
         ],
         "type": "object"
       },
@@ -14127,46 +13743,6 @@
           "tiles",
           "formatted",
           "scouting_bonus_active"
-        ],
-        "type": "object"
-      },
-      "DungeonMonster": {
-        "additionalProperties": false,
-        "properties": {
-          "agility": {
-            "type": "integer"
-          },
-          "attack": {
-            "type": "integer"
-          },
-          "defense": {
-            "type": "integer"
-          },
-          "exp_reward": {
-            "type": "integer"
-          },
-          "gold_reward": {
-            "type": "integer"
-          },
-          "hp": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "hp",
-          "attack",
-          "defense",
-          "agility",
-          "exp_reward",
-          "gold_reward"
         ],
         "type": "object"
       },

@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,10 @@ type contestVoteRequest struct {
 
 type contestPhotoRequest struct {
 	PhotoID string `json:"photo_id"`
+}
+
+type screenshotRequest struct {
+	Title string `json:"title"`
 }
 
 // ContestSceneData is the round state, the entries open for voting and the
@@ -129,18 +134,24 @@ func (h *Handler) registerScreenshot() {
 	h.actionCommands["place_screenshot"] = actionCommand{
 		reject: contestRejection,
 		prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
-			var none struct{}
-			if err := decodeActionParams(raw, def.RequiredParams, &none); err != nil {
+			var p screenshotRequest
+			if err := decodeActionParams(raw, def.RequiredParams, &p); err != nil {
 				return nil, err
 			}
-			return h.executePlaceScreenshot, nil
+			title, err := validation.ValidateLegacyComment(p.Title, maxSpeechLength)
+			if err != nil && !errors.Is(err, validation.ErrEmpty) {
+				return nil, err
+			}
+			return func(ctx context.Context, _, actorID string, current playercontext.Result) (any, error) {
+				return h.executePlaceScreenshot(ctx, actorID, title, current)
+			}, nil
 		},
 	}
 }
 
-// executePlaceScreenshot captures the scene the actor observes now: its title,
-// members and newest public log rows.
-func (h *Handler) executePlaceScreenshot(ctx context.Context, _ string, actorID string, current playercontext.Result) (any, error) {
+// executePlaceScreenshot captures the scene the actor observes now: its title
+// unless the actor gives one, members and newest public log rows.
+func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title string, current playercontext.Result) (any, error) {
 	observation, err := h.playerContextResponse(ctx, current, time.Now().UTC())
 	if err != nil {
 		return nil, err
@@ -176,7 +187,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, _ string, actorID 
 	if err != nil {
 		return nil, err
 	}
-	capture := contest.ScreenshotCapture{Title: scene.Title, Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}
+	capture := contest.ScreenshotCapture{Title: cmp.Or(title, scene.Title), Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}
 	for _, m := range members {
 		capture.Members = append(capture.Members, contest.ScreenshotMember(m))
 	}

@@ -59,7 +59,7 @@ Inspected sources: `party2/party.cgi:14–30`, `lib/system.cgi:9–24,267–318,
 | `いどう` → `idou`, `@places`, `@towns` | Gateway `scene_enter`/`scene_back` for registered destinations in [OpenAPI](../api/openapi.json) (towns `town1`..`town4`, [Store](../design/store.md#town-scenes-and-commands), [Home](../design/home.md#1-town-house-estate)). Remaining facilities belong to #948 and #950. |
 | Reload dispatch: sleep before `$m{lib}`, default `park` | Town hub is that park (`交流広場`, `@町娘`). Shared GET/refresh derives activity/recovery before selection; expired sleep requires explicit Wake, and selectors never end activities. |
 | `ろぐあうと` → `roguauto` (`system.cgi:944–961`) | `DELETE /sessions` supersedes the old redirect, removes the account's characters from [place member lists](place-log.md#members), and writes no navigation state. |
-| `すくしょ` → `sukusho` (`system.cgi:165–196`); `br` separator | `place_screenshot` captures place title, members, and up to 3 public log rows; `GET /screenshots` serves the public feed; client rendering belongs to #140. Separator superseded by structured actions. |
+| `すくしょ` → `sukusho` (`system.cgi:165–196`); `br` separator | `place_screenshot` captures the observed scene; `GET /screenshots` serves the public feed; client rendering belongs to #140. Separator superseded by structured actions. |
 | Movement → `leave_member`, reload/log/presence | Deliberately excluded from selector writes; place logs, action wait, and per-place members follow the [place-log contract](place-log.md). |
 
 Home visibility, explicit Wake, and render-time notice acknowledgment departure live in [Home design](../design/home.md#observation-visibility-and-navigation).

@@ -8,25 +8,20 @@ import (
 )
 
 type ChapelSceneData struct {
-	Parent   string                   `json:"parent"`
-	Blessing chapel.CharacterBlessing `json:"blessing"`
-	Status   chapel.ChapelStatus      `json:"status"`
+	Parent             string                   `json:"parent"`
+	Blessing           chapel.CharacterBlessing `json:"blessing"`
+	AvailableBlessings []chapel.BlessingInfo    `json:"available_blessings"`
 }
 
 func (h *Handler) chapelSceneData(ctx context.Context, r playercontext.Result) (any, error) {
 	if h.chapel == nil {
 		return nil, errSceneNotConfigured
 	}
-	actor := r.Snapshot.Character
-	blessing, err := h.chapel.GetBlessing(ctx, actor.ID)
+	blessing, err := h.chapel.GetBlessing(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
 	}
-	status, err := h.chapel.GetStatus(ctx, actor.ID, actor.Name)
-	if err != nil {
-		return nil, err
-	}
-	return ChapelSceneData{Parent: "town", Blessing: blessing, Status: status}, nil
+	return ChapelSceneData{Parent: "town", Blessing: blessing, AvailableBlessings: chapel.AvailableBlessings}, nil
 }
 
 var chapelFacility = facility{
