@@ -13,8 +13,6 @@ import (
 // in the executeCharacterAction 200 description. It may only shrink: new
 // commands ship with a CharacterActionSuccess result condition.
 var resultPending = []string{
-	"alchemy_recipes", "alchemy_synthesize", "blacksmith_deposit", "blacksmith_name", "blacksmith_seal", "blacksmith_withdraw",
-	"custom_skill_set",
 	"casino_exchange", "casino_prize_exchange", "casino_slot", "contest_enter", "contest_photo_delete", "contest_vote",
 	"lottery_raffle", "takarakuji_buy", "tavern_delivery_cancel", "tavern_delivery_reserve", "tavern_order",
 	"altar_pray", "altar_wish", "farm_bring_home", "farm_deposit", "farm_release", "farm_rename",
@@ -27,9 +25,6 @@ var resultPending = []string{
 	"home_wake",
 	"scene_back", "scene_enter", "scene_page", "scene_select",
 	"npc_inspect", "npc_talk", "park_divinate", "secretshop_puffpuff",
-	"blackmarket_sacrifice", "blackmarket_trade", "gemstore_appraise", "gemstore_buy", "gemstore_sell", "gemstore_send",
-	"gemstore_sort", "gemstore_synthesize", "oracle_blackmarket", "oracle_buy", "oracle_wallpaper", "secretshop_purchase",
-	"shop_batch_purchase", "shop_purchase", "shop_secretshop", "shop_sell", "shop_synthesize",
 	"casino_room_action", "casino_room_create", "casino_room_invite", "casino_room_join", "casino_room_kick", "casino_room_leave",
 	"casino_room_spectate", "casino_room_start", "exile_approve", "exile_oppose", "exile_petition", "helper_complete",
 	"place_say", "place_whisper", "presence_refresh",
@@ -104,8 +99,8 @@ func TestCatalog_GatewayResultDiagnostics(t *testing.T) {
 		{"exempt with condition", `remove "rescue_request" from resultPending`, func(_ *openAPISpec, p *[]string) {
 			*p = append(*p, "rescue_request")
 		}},
-		{"missing", `missing result condition for "alchemy_recipes"`, func(_ *openAPISpec, p *[]string) {
-			*p = slices.DeleteFunc(slices.Clone(*p), func(id string) bool { return id == "alchemy_recipes" })
+		{"missing", `missing result condition for "casino_exchange"`, func(_ *openAPISpec, p *[]string) {
+			*p = slices.DeleteFunc(slices.Clone(*p), func(id string) bool { return id == "casino_exchange" })
 		}},
 		{"unknown pending", `resultPending lists unknown Gateway command "no_such_action"`, func(_ *openAPISpec, p *[]string) {
 			*p = append(*p, "no_such_action")

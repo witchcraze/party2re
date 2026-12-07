@@ -1,10 +1,6 @@
 # Blacksmith (鍛冶屋): Weapon Seals, Naming, and Dedicated Storage
 
-The Blacksmith (`party2/lib/blacksmith.cgi`) engraves weapon seals for crystals,
-names equipped weapons and armor, and keeps up to three weapons with their seals
-and names. Code and tests in `internal/blacksmith` own the seal catalog,
-validation and storage rules; this document keeps decisions and non-obvious
-legacy findings.
+The Blacksmith (`party2/lib/blacksmith.cgi`) seal catalog, validation, storage rules, and command contracts live in `internal/blacksmith` and [OpenAPI](../api/openapi.json); this document keeps decisions and non-obvious legacy findings.
 
 ## 1. Weapon Seals (こくいん)
 
@@ -30,19 +26,3 @@ observation for that prompt, so there is no reset to the catalog name.
 - Withdrawal checks only the main-hand slot and does not reject a full
   inventory (`blacksmith.cgi:192–237`). Withdrawing while a weapon is held is a
   logged reply that changes nothing (`blacksmith.cgi:206–209`).
-
-## 4. Gateway Commands
-
-Commands and observation follow the
-[shared Gateway contract](../architecture/client-agent-api.md#input-and-execution-boundary).
-The four additions to `@actions`/`%actions` (`blacksmith.cgi:24–31`) map as follows:
-
-| Legacy dispatch | Gateway action | Mapping decision |
-| --- | --- | --- |
-| `こくいん` → `kokuin` | `blacksmith_seal` → `ApplySeal` | Seal ID replaces the seal-name text |
-| `なづける` → `nazukeru` | `blacksmith_name` → `NameEquipment` | Explicit `target` |
-| `あずける` → `azukeru` | `blacksmith_deposit` → `DepositWeapon` | The equipped main-hand weapon is the target |
-| `ひきだす` → `hikidasu` | `blacksmith_withdraw` → `WithdrawWeapon` | Owned `slot` replaces legacy effective-name selection |
-
-The shared `system.cgi` actions, including `はなす` and NPC `しらべる`, follow the
-[navigation reconciliation](../architecture/client-agent-api.md#scoped-legacy-navigation-reconciliation).
