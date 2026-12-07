@@ -304,6 +304,112 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted non-integer value in mastered_job_sp")
 		}
 	})
+
+	t.Run("home and guild conditions", func(t *testing.T) {
+		const charJSON = `{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-01","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}}`
+
+		chapelPray := decodeGatewayFixture(t, `{"success":true,"action":"chapel_pray","result":{"blessing":{"character_id":"hero","active_blessing":"GOLD","prayed_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},"message":"Heroは「お金がほしい」と祈るのですね…"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, chapelPray); err != nil {
+			t.Fatalf("valid chapel_pray result: %v", err)
+		}
+		chapelPray["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, chapelPray); err == nil {
+			t.Fatal("accepted undocumented property on ChapelPrayResult")
+		}
+
+		homeSleep := decodeGatewayFixture(t, `{"success":true,"action":"home_sleep","result":{"sleeping":true,"duration_seconds":300,"remaining_seconds":300,"home_character_id":"hero","character_name":"Hero","message":"Heroはベッドにもぐりこんだ！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, homeSleep); err != nil {
+			t.Fatalf("valid home_sleep result: %v", err)
+		}
+		delete(homeSleep["result"].(map[string]any), "message")
+		if err := checkOpenAPIPayload(schemas, schema, homeSleep); err == nil {
+			t.Fatal("accepted home_sleep without message")
+		}
+
+		homeWake := decodeGatewayFixture(t, `{"success":true,"action":"home_wake","result":{"recovered":false,"message":"Heroはすでに目覚めています","character":`+charJSON+`},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, homeWake); err != nil {
+			t.Fatalf("valid home_wake result: %v", err)
+		}
+		homeWake["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, homeWake); err == nil {
+			t.Fatal("accepted undocumented property on HomeWakeResult")
+		}
+
+		itemInspect := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"inspect","item_name":"はやぶさの剣","kind":1,"consumed":false,"deferred":false,"inspection":{"power":10,"weight":3,"price":500},"character":`+charJSON+`,"message":"武器名：はやぶさの剣 / 強さ：10 / 重さ：3 / 価格：500G"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, itemInspect); err != nil {
+			t.Fatalf("valid home_item_use inspect result: %v", err)
+		}
+		itemDeferred := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"consumed","item_name":"基本錬金レシピ","kind":3,"consumed":true,"deferred":true,"outcome":{"effect":"recipe_learned","amount":0,"recipe":{"base_name":"薬草","material_name":"水"}},"character":`+charJSON+`,"message":"Hero は錬金レシピを読んだ！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, itemDeferred); err != nil {
+			t.Fatalf("valid home_item_use recipe_learned result: %v", err)
+		}
+		itemRewards := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"consumed","item_name":"太古の財宝","kind":3,"consumed":true,"deferred":true,"outcome":{"effect":"reward_items","amount":0,"items":["薬草"]},"character":`+charJSON+`,"message":"なんと、太古の財宝 は 薬草 だった！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, itemRewards); err != nil {
+			t.Fatalf("valid home_item_use reward_items result: %v", err)
+		}
+		itemVeteranNegative := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"no_effect","item_name":"歴戦の褒章","kind":3,"consumed":false,"deferred":false,"outcome":{"effect":"no_effect","amount":-50},"character":`+charJSON+`,"message":"しかし、何も起こらなかった…"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, itemVeteranNegative); err != nil {
+			t.Fatalf("valid home_item_use negative amount result: %v", err)
+		}
+		itemRewards["result"].(map[string]any)["action"] = "invalid"
+		if err := checkOpenAPIPayload(schemas, schema, itemRewards); err == nil {
+			t.Fatal("accepted invalid action enum on HomeItemUseResult")
+		}
+		itemDeferred["result"].(map[string]any)["outcome"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, itemDeferred); err == nil {
+			t.Fatal("accepted undocumented property on HomeItemOutcome")
+		}
+
+		for _, tc := range []struct {
+			name, payload, dropField string
+		}{
+			{"home_color", `{"success":true,"action":"home_color","result":{"color":"#FF3333"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "color"},
+			{"home_phrase_forget", `{"success":true,"action":"home_phrase_forget","result":{"phrase_id":"p1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "phrase_id"},
+			{"home_notice_ack", `{"success":true,"action":"home_notice_ack","result":{"notice_ids":["n1"]},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "notice_ids"},
+			{"home_letter_read", `{"success":true,"action":"home_letter_read","result":{"letter_id":"l1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "letter_id"},
+			{"home_letter_delete", `{"success":true,"action":"home_letter_delete","result":{"letter_id":"l1"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "letter_id"},
+			{"home_phrase_teach", `{"success":true,"action":"home_phrase_teach","result":{"id":"p1","character_id":"hero","phrase":"こんにちは","created_at":"2026-01-01T00:00:00Z"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "phrase"},
+			{"home_letter_send", `{"success":true,"action":"home_letter_send","result":{"id":"l1","sender_character_id":"hero","sender_name":"Hero","recipient_character_id":"mage","recipient_name":"Mage","content":"やあ","color":"#FFFFFF","is_read":false,"read_at":null,"is_deleted_by_sender":false,"is_deleted_by_recipient":false,"created_at":"2026-01-01T00:00:00Z"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "content"},
+			{"home_image_update", `{"success":true,"action":"home_image_update","result":{"character_id":"hero","avatar_url":"","aura_effect":1,"updated_at":"2026-01-01T00:00:00Z"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "aura_effect"},
+			{"home_profile_update", `{"success":true,"action":"home_profile_update","result":{"character_id":"hero","avatar_url":"","aura_effect":0,"bio_data":{"hobby":"散歩"},"updated_at":"2026-01-01T00:00:00Z"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "character_id"},
+		} {
+			valid := decodeGatewayFixture(t, tc.payload).(map[string]any)
+			if err := checkOpenAPIPayload(schemas, schema, valid); err != nil {
+				t.Fatalf("valid %s result: %v", tc.name, err)
+			}
+			valid["result"].(map[string]any)["extra"] = true
+			if err := checkOpenAPIPayload(schemas, schema, valid); err == nil {
+				t.Fatalf("accepted undocumented property on %s", tc.name)
+			}
+			delete(valid["result"].(map[string]any), "extra")
+			delete(valid["result"].(map[string]any), tc.dropField)
+			if err := checkOpenAPIPayload(schemas, schema, valid); err == nil {
+				t.Fatalf("accepted %s missing %s", tc.name, tc.dropField)
+			}
+		}
+
+		guildCreate := decodeGatewayFixture(t, `{"success":true,"action":"guild_create","result":{"npc_name":"@支配人","message":"＠新ギルド 新月の設立を許可します！","character":`+charJSON+`,"guild":{"id":"g1","name":"新月","leader_character_id":"hero","points":0,"notice":"","color":"#FFFFFF","bgimg":"none.gif","mark":"0","last_active_at":"2026-01-01T00:00:00Z","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},"selection":{"destination":"guild","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, guildCreate); err != nil {
+			t.Fatalf("valid guild_create result: %v", err)
+		}
+		guildCreate["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, guildCreate); err == nil {
+			t.Fatal("accepted undocumented property on GuildResult")
+		}
+
+		guildAssignStale := decodeGatewayFixture(t, `{"success":true,"action":"guild_assign","result":{"npc_name":"@銀の盾","message":"勇者はすでに別のギルドに加入しています","outcome":"stale_application_removed"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, guildAssignStale); err != nil {
+			t.Fatalf("valid guild_assign stale result: %v", err)
+		}
+		guildAssignRetitle := decodeGatewayFixture(t, `{"success":true,"action":"guild_assign","result":{"npc_name":"@銀の盾","message":"","outcome":"retitled"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, guildAssignRetitle); err != nil {
+			t.Fatalf("valid guild_assign retitled result: %v", err)
+		}
+		guildAssignRetitle["result"].(map[string]any)["outcome"] = "unknown"
+		if err := checkOpenAPIPayload(schemas, schema, guildAssignRetitle); err == nil {
+			t.Fatal("accepted unknown outcome enum on GuildResult")
+		}
+	})
 }
 
 func TestOpenAPIDungeonRunObservation(t *testing.T) {

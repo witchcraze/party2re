@@ -160,7 +160,8 @@ func gatewayRejection(err error) (int, ErrorDetail) {
 
 func (f *gatewayFixture) router(action string, timers playercontext.TimerReader, options ...Option) http.Handler {
 	var command Option
-	if action == "bank_deposit" {
+	switch action {
+	case "bank_deposit":
 		command = withActionCommand(action, func(ctx context.Context, id string, p gatewayParams) (any, error) {
 			_, err := f.execute(ctx, id, p.Amount)
 			return BankDepositResult{
@@ -168,18 +169,28 @@ func (f *gatewayFixture) router(action string, timers playercontext.TimerReader,
 				Message:       "kept",
 			}, err
 		}, gatewayRejection)
-	} else if action == "rescue_request" {
+	case "home_sleep":
+		command = withActionCommand(action, func(ctx context.Context, id string, _ sleepRequest) (any, error) {
+			_, err := f.execute(ctx, id, 0)
+			return newHomeSleepResponse(home.SleepResult{Sleeping: true, DurationSeconds: 300, RemainingSeconds: 300, HomeCharacterID: id, CharacterName: f.char.Name}), err
+		}, gatewayRejection)
+	case "home_wake":
+		command = withActionCommand(action, func(ctx context.Context, id string, _ struct{}) (any, error) {
+			_, err := f.execute(ctx, id, 0)
+			return newWakeResponse(home.WakeResult{Recovered: true, Character: f.char}), err
+		}, gatewayRejection)
+	case "rescue_request":
 		command = withActionCommand(action, func(ctx context.Context, id string, p rescueActionParams) (any, error) {
 			f.lastReason = p.Reason
 			_, err := f.execute(ctx, id, 0)
 			return rescue.RescueRecord{ID: "rescue", CharacterID: id, Reason: p.Reason}, err
 		}, gatewayRejection)
-	} else if action == "pvp_create" {
+	case "pvp_create":
 		command = withActionCommand(action, func(ctx context.Context, id string, p pvpCreateParams) (any, error) {
 			_, err := f.execute(ctx, id, 0)
 			return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "room", LeaderCharacterID: id, Name: p.Name, Bet: p.Bet}}, err
 		}, gatewayRejection)
-	} else {
+	default:
 		command = withActionCommand(action, func(ctx context.Context, id string, p struct{}) (any, error) { return f.execute(ctx, id, 0) }, gatewayRejection)
 	}
 	opts := []Option{WithPlayerContext(playercontext.NewService(f, f, gatewayTimers{TimerReader: timers, check: f.checkContext})), command, func(h *Handler) { h.homes = f }}

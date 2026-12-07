@@ -12122,6 +12122,489 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "chapel_pray"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ChapelPrayResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_apply"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_assign"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_callout"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_color"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_create"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_disband"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_leave"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_mark"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_message"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "guild_wallpaper"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GuildResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_color"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeColorResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_image_update"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CharacterProfile"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_item_use"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeItemUseResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_letter_delete"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeLetterResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_letter_read"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeLetterResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_letter_send"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/Letter"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_notice_ack"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeNoticeAckResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_phrase_forget"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeForgetResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_phrase_teach"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeCompanionPhrase"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_profile_update"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CharacterProfile"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_sleep"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeSleepResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_wake"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeWakeResult"
+                }
+              }
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only."
@@ -23186,6 +23669,316 @@
         "required": [
           "delivery",
           "message"
+        ]
+      },
+      "ChapelPrayResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "blessing": {
+            "$ref": "#/components/schemas/ChapelCharacterBlessing"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blessing",
+          "message"
+        ]
+      },
+      "GuildResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Guild command reply. Includes outcome for guild_assign (stale_application_removed when clearing an application for a character who has already joined another guild), the paid character for guild_create, guild_mark and guild_wallpaper, and the created guild plus room selection when guild_create moved the founder in. A plain guild_assign retitle emits an empty message.",
+        "properties": {
+          "npc_name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "retitled",
+              "rejected",
+              "expelled",
+              "stale_application_removed"
+            ],
+            "description": "Roster change for guild_assign; stale_application_removed clears an application for a character who has already joined another guild."
+          },
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "guild": {
+            "$ref": "#/components/schemas/Guild"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/NavigationSelection"
+          }
+        },
+        "required": [
+          "npc_name",
+          "message"
+        ]
+      },
+      "HomeColorResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "color"
+        ]
+      },
+      "HomeForgetResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phrase_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phrase_id"
+        ]
+      },
+      "HomeItemInspection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "power": {
+            "type": "integer"
+          },
+          "weight": {
+            "type": "integer"
+          },
+          "price": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "power",
+          "weight",
+          "price"
+        ]
+      },
+      "HomeLearnedRecipe": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base_name": {
+            "type": "string"
+          },
+          "material_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_name",
+          "material_name"
+        ]
+      },
+      "HomeItemOutcome": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "effect": {
+            "type": "string",
+            "enum": [
+              "none",
+              "no_effect",
+              "stat_gain",
+              "level_up_reserved",
+              "tired_reset",
+              "god_visit",
+              "orb_offered",
+              "orb_already_offered",
+              "small_medal",
+              "seal_removed",
+              "future_memory_saved",
+              "future_memory_full",
+              "veteran_reward",
+              "personality_changed",
+              "costume_worn",
+              "transform_scroll_read",
+              "recipe_learned",
+              "recipe_exhausted",
+              "reward_items",
+              "sealed_box_opened",
+              "no_sealed_box"
+            ]
+          },
+          "stat": {
+            "type": "string",
+            "enum": [
+              "max_hp",
+              "max_mp",
+              "attack",
+              "defense",
+              "agility",
+              "sp"
+            ]
+          },
+          "amount": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/HomeLearnedRecipe"
+          },
+          "god_visit": {
+            "type": "string",
+            "enum": [
+              "heaven",
+              "underworld"
+            ]
+          },
+          "personality": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "effect",
+          "amount"
+        ]
+      },
+      "HomeItemUseResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Outcome of inspecting or using a Home item. Equipment returns action=inspect with inspection; consumables return action=consumed or no_effect with outcome. A Depot category-4 use sets deferred=true and omits the announced-use prefix; a kept callback (such as item 237 at non-positive EXP delta) commits its mutation with action=no_effect and consumed=false.",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "inspect",
+              "consumed",
+              "no_effect"
+            ]
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "integer"
+          },
+          "consumed": {
+            "type": "boolean"
+          },
+          "deferred": {
+            "type": "boolean",
+            "description": "True for a Depot category-4 use whose callback runs after the Depot rewrite without the announced-use prefix."
+          },
+          "inspection": {
+            "$ref": "#/components/schemas/HomeItemInspection"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/HomeItemOutcome"
+          },
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "item_name",
+          "kind",
+          "consumed",
+          "deferred",
+          "message"
+        ]
+      },
+      "HomeLetterResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "letter_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "letter_id"
+        ]
+      },
+      "HomeNoticeAckResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "notice_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "notice_ids"
+        ]
+      },
+      "HomeSleepResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sleeping": {
+            "type": "boolean"
+          },
+          "duration_seconds": {
+            "type": "integer"
+          },
+          "remaining_seconds": {
+            "type": "integer"
+          },
+          "home_character_id": {
+            "type": "string"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sleeping",
+          "duration_seconds",
+          "remaining_seconds",
+          "home_character_id",
+          "character_name",
+          "message"
+        ]
+      },
+      "HomeWakeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "recovered": {
+            "type": "boolean",
+            "description": "False when the character was already awake and nothing changed."
+          },
+          "message": {
+            "type": "string"
+          },
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          }
+        },
+        "required": [
+          "recovered",
+          "message",
+          "character"
         ]
       }
     },
