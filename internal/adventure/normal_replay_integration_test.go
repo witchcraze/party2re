@@ -247,6 +247,20 @@ func TestNormalRunReplayPartyViewsAndExitPrefixes(t *testing.T) {
 	}
 }
 
+// Timeout is not an exit: the idle cleanup records and copies nothing.
+func TestNormalRunReplayIgnoresTimeout(t *testing.T) {
+	f := newReplayFixture(t, 2)
+	runID := f.timeoutParty(t, "normal")
+	if n := f.staged(t, runID); n != 1 {
+		t.Fatalf("staged %d scenes, want the one operation", n)
+	}
+	for _, c := range f.actors {
+		if got := f.latest(t, c); got.CopyID != "" || got.Pending {
+			t.Fatalf("timeout copied %+v", got)
+		}
+	}
+}
+
 func TestNormalRunReplayFailuresKeepGameplayConsistent(t *testing.T) {
 	f := newReplayFixture(t, 1)
 	c := f.actors[0]
