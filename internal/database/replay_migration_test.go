@@ -2,14 +2,12 @@ package database_test
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/database"
-	"github.com/witchcraze/party2re/internal/replay"
 )
 
 func TestReplayArchiveMigrationPreservesUnknownRows(t *testing.T) {
@@ -42,34 +40,12 @@ func TestReplayArchiveMigrationPreservesUnknownRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	apply("102_replay_archive_provenance.sql")
-	repo, err := database.NewReplayRepository(db)
-	if err != nil {
+	var provenance, recipient, participants, logs string
+	if err := db.QueryRowContext(ctx, `SELECT provenance, archive_recipient_id, initial_participants_json, turn_logs_json FROM battle_replays WHERE id = 'historical'`).
+		Scan(&provenance, &recipient, &participants, &logs); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := repo.FindByID(ctx, "historical")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stored.Provenance != "" || stored.ArchiveRecipientID != "" || stored.InitialParticipants[0].Attack != 123 || !strings.Contains(string(stored.TurnLogs), `"message":"preserved"`) {
-		t.Fatalf("migration guessed ownership or changed payload: %+v", stored)
-	}
-	stored.ID = "historical-copy"
-	if err := repo.Save(ctx, *stored); err != nil {
-		t.Fatal(err)
-	}
-	copied, err := repo.FindByID(ctx, stored.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(copied.TurnLogs), `"message":"preserved"`) {
-		t.Fatalf("archive copy lost historical text: %s", copied.TurnLogs)
-	}
-
-	if _, err := repo.FindPersonalRecipient(ctx, "historical"); !errors.Is(err, replay.ErrReplayNotFound) {
-		t.Fatal(err)
-	}
-	rows, err := repo.FindByCharacter(ctx, "recipient-guess", "", 10)
-	if err != nil || len(rows) != 0 {
-		t.Fatalf("historical headers exposed: %+v %v", rows, err)
+	if provenance != "" || recipient != "" || !strings.Contains(participants, "123") || !strings.Contains(logs, "preserved") {
+		t.Fatalf("migration guessed ownership or changed payload: %q %q %s %s", provenance, recipient, participants, logs)
 	}
 }

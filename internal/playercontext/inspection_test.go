@@ -24,6 +24,7 @@ func TestInspectLocation(t *testing.T) {
 		{"visited home", Selection{Destination: "home", Subject: Subject{Kind: "home", ID: "host"}}, false, PublicLocation{Kind: "home", HomeOwnerCharacterID: "host", HomeOwnerName: "家主"}},
 		{"inbox", Selection{Destination: "home_inbox"}, false, PublicLocation{Kind: "home", HomeOwnerCharacterID: "peer", HomeOwnerName: "相手"}},
 		{"outbox", Selection{Destination: "home_outbox"}, false, PublicLocation{Kind: "home", HomeOwnerCharacterID: "peer", HomeOwnerName: "相手"}},
+		{"replay window", Selection{Destination: "replay"}, false, PublicLocation{Kind: "scene", SceneID: "bank"}},
 		{"visited home record", Selection{Destination: "home_collection", Subject: Subject{Kind: "home", ID: "host"}}, false, PublicLocation{Kind: "home", HomeOwnerCharacterID: "host", HomeOwnerName: "家主"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -35,7 +36,7 @@ func TestInspectLocation(t *testing.T) {
 			chars := &queryReaders{character: owner, ctx: ctx}
 			nav := &navigationStore{selection: tc.selection}
 			s := NewService(chars, nil, nil, WithNavigation(nav,
-				SceneDefinition{ID: "town"}, SceneDefinition{ID: "bank", Parent: "town"},
+				SceneDefinition{ID: "town"}, SceneDefinition{ID: "bank", Parent: "town"}, SceneDefinition{ID: "replay", Parent: "bank", Pageable: true},
 				SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: func(context.Context, string, string) (bool, error) {
 					t.Fatal("public inspection validated home admission")
 					return false, nil

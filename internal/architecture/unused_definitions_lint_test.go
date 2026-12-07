@@ -18,8 +18,6 @@ import (
 // No new unused constants may be added to this map without explicit review;
 // use //lint:ignore <reason> directly on the definition for intentional schema compatibility.
 var knownLegacyUnusedConstants = map[string]string{
-	"replay.CombatTypeGvG":                       "reserved for future GvG combat replay recording",
-	"replay.CombatTypeDungeon":                   "reserved for future dungeon exploration replay recording",
 	"notification.MaxCategoryLen":                "schema constraint constant for news categories",
 	"notification.MaxAuthorLen":                  "schema constraint constant for news author",
 	"notification.MaxLinkLen":                    "schema constraint constant for news link",

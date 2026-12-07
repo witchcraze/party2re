@@ -99,6 +99,7 @@ type QuestSceneData struct {
 	SealingRooms    []QuestSealingRoom `json:"sealing_rooms"`
 	Arenas          []pvp.RoomSummary  `json:"arenas"`
 	GuildBattles    []gvg.RoomSummary  `json:"guild_battles"`
+	Destinations    []SceneDestination `json:"destinations"`
 	Page            ScenePage          `json:"page"`
 	// inGuild shows the ＠ギルドバトル form, offered only to guild members (quest.cgi:449).
 	inGuild bool
@@ -170,7 +171,7 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 			dungeonStages = append(dungeonStages, QuestStage{ID: d.ID, Name: d.Name})
 		}
 	}
-	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, MatchStages: h.matchStages(r.Snapshot.Character.JobLevel), Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: scenePage}
+	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, MatchStages: h.matchStages(r.Snapshot.Character.JobLevel), Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Destinations: []SceneDestination{}, Page: scenePage}
 	if h.guild != nil {
 		affiliation, err := h.affiliation(ctx, r.Snapshot.Character.ID)
 		if err != nil {
@@ -180,6 +181,9 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 	}
 	// Only Party lobbies page; the other rooms are few and listed on the first page.
 	if n.Offset == 0 {
+		if adapter, ok := h.sceneAdapters["replay"]; ok {
+			data.Destinations = append(data.Destinations, SceneDestination{ID: "replay", Title: adapter.title, Supported: adapter.read != nil, EnterParams: sceneEnterParams{Destination: "replay"}})
+		}
 		if err := h.questOtherRooms(ctx, &data); err != nil {
 			return nil, err
 		}

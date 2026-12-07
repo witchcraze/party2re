@@ -91,6 +91,8 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, SubjectAvailable: func(ctx context.Context, actor, target string) (bool, error) {
 			return http.SpectatedRoomAvailable(ctx, cmbt.runHosts(), cmbt.party, actor, target)
 		}},
+		// The exit result's [> Replay window (_battle.cgi:1269-1277).
+		{ID: "replay", Parent: "quest", Pageable: true},
 		{ID: "casino", Parent: "town", SubjectKind: "room", Pageable: true, SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
 			rooms, err := misc.casino.ListRooms(ctx)
 			if err != nil {

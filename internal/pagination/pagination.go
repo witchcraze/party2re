@@ -170,12 +170,6 @@ func SlicePage[T any](all []T, limit, offset int) Page[T] { //lint:ignore produc
 	}
 }
 
-// CursorParams encapsulates standardized keyset / cursor pagination parameters.
-type CursorParams struct {
-	Cursor string `json:"cursor"`
-	Limit  int    `json:"limit"`
-}
-
 // CursorPage is the standardized generic cursor-paginated response container.
 type CursorPage[T any] struct {
 	Items      []T    `json:"items"`
@@ -241,40 +235,6 @@ func DecodeIDCursor(token string) (string, error) {
 		}
 	}
 	return string(data), nil
-}
-
-// ParseCursor extracts and validates cursor pagination parameters with default limits.
-func ParseCursor(cursorStr, limitStr string) CursorParams { //lint:ignore production-deadcode tracked in #3415
-	return ParseCursorWithDefaults(cursorStr, limitStr, DefaultLimit, MaxLimit)
-}
-
-// ParseCursorWithDefaults extracts and validates cursor pagination parameters with custom limits.
-func ParseCursorWithDefaults(cursorStr, limitStr string, defaultLimit, maxLimit int) CursorParams {
-	limit := defaultLimit
-	if limitStr != "" {
-		if val, err := strconv.Atoi(limitStr); err == nil {
-			limit = val
-		}
-	}
-	limit, _ = NormalizeWithDefaults(limit, 0, defaultLimit, maxLimit)
-	return CursorParams{
-		Cursor: strings.TrimSpace(cursorStr),
-		Limit:  limit,
-	}
-}
-
-// ParseCursorRequest extracts cursor parameters from an HTTP request query string.
-func ParseCursorRequest(r *http.Request) CursorParams {
-	return ParseCursorRequestWithDefaults(r, DefaultLimit, MaxLimit)
-}
-
-// ParseCursorRequestWithDefaults extracts cursor parameters from an HTTP request query string with custom limits.
-func ParseCursorRequestWithDefaults(r *http.Request, defaultLimit, maxLimit int) CursorParams {
-	if r == nil || r.URL == nil {
-		return ParseCursorWithDefaults("", "", defaultLimit, maxLimit)
-	}
-	q := r.URL.Query()
-	return ParseCursorWithDefaults(q.Get("cursor"), q.Get("limit"), defaultLimit, maxLimit)
 }
 
 // NewCursorPage constructs a CursorPage container ensuring non-nil items slice and valid metadata.

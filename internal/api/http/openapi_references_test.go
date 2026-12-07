@@ -95,14 +95,12 @@ func unreachableSchemas(root map[string]any) []string {
 }
 
 func TestOpenAPISchemasAreReachable(t *testing.T) {
-	// Only ever remove entries.
-	pending := []string{"BattleResult", "BattleReward", "ParticipantSnapshot"} // #3374
 	var root map[string]any
 	if err := json.Unmarshal(gamehttp.OpenAPISpec(), &root); err != nil {
 		t.Fatal(err)
 	}
-	if got := unreachableSchemas(root); !slices.Equal(got, pending) {
-		t.Errorf("schemas no operation leads to: %q; want only the pending %q", got, pending)
+	if got := unreachableSchemas(root); len(got) != 0 {
+		t.Errorf("schemas no operation leads to: %q", got)
 	}
 	schemas := root["components"].(map[string]any)["schemas"].(map[string]any)
 	schemas["Orphan"] = map[string]any{"$ref": "#/components/schemas/Orphan"}

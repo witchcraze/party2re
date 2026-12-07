@@ -12,7 +12,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
@@ -42,12 +41,6 @@ func (r *replayScenes) Publish(ctx context.Context, recipient string) error {
 	return r.ArchiveService.Publish(ctx, recipient)
 }
 
-type playerTokens struct{}
-
-func (playerTokens) Authenticate(_ context.Context, token string) (coreplayer.Player, error) {
-	return coreplayer.Player{ID: token}, nil
-}
-
 type replayFixture struct {
 	*normalFixture
 	scenes *replayScenes
@@ -60,7 +53,7 @@ func newReplayFixture(t *testing.T, count int) *replayFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	archive, err := replay.NewArchiveService(repo, playerTokens{}, f.chars)
+	archive, err := replay.NewArchiveService(repo, f.chars)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +74,7 @@ func (f *replayFixture) staged(t *testing.T, runID string) int {
 
 func (f *replayFixture) latest(t *testing.T, c corecharacter.Character) replay.LatestArchive {
 	t.Helper()
-	got, err := f.scenes.GetLatest(t.Context(), c.PlayerID, c.ID)
+	got, err := f.scenes.GetLatest(t.Context(), c.PlayerID, c.ID, 0, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

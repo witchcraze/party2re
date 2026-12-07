@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/replay"
 )
 
@@ -21,57 +21,62 @@ func (f *fakeArchiveRepo) StageCopy(context.Context, string, string, string) (st
 	return "copy", nil
 }
 func (f *fakeArchiveRepo) PublishPending(context.Context, string) error { f.publishes++; return nil }
-func (f *fakeArchiveRepo) FindLatest(context.Context, string) (replay.StoredArchive, error) {
+func (f *fakeArchiveRepo) FindLatest(context.Context, string, int, int) (replay.StoredArchive, error) {
 	f.reads++
 	return f.stored, nil
 }
 
-// replayIdentity: every character belongs to player "owner".
+type replayOwners map[string]string
+
+func (o replayOwners) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
+	owner, ok := o[id]
+	if !ok {
+		return corecharacter.Character{}, corecharacter.ErrNotFound
+	}
+	return corecharacter.Character{ID: id, PlayerID: owner}, nil
+}
+
+var owners = replayOwners{"recipient": "owner", "ownerless": ""}
+
 func TestArchiveAuthorizationPrecedesPayloadReads(t *testing.T) {
-	ctx := context.Background()
-	for _, tc := range []struct {
-		session string
-		want    error
-	}{
-		{"participant", replay.ErrReplayNotFound},
-		{"invalid", coreplayer.ErrAuthentication},
-		{"", coreplayer.ErrAuthentication},
+	for _, tc := range []struct{ player, character string }{
+		{"participant", "recipient"}, {"", "recipient"}, {"", "ownerless"}, {"owner", "missing"},
 	} {
 		repo := &fakeArchiveRepo{}
-		svc, err := replay.NewArchiveService(repo, replayIdentity{}, replayIdentity{})
+		svc, err := replay.NewArchiveService(repo, owners)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := svc.GetLatest(ctx, tc.session, "recipient"); !errors.Is(err, tc.want) {
-			t.Fatalf("%q GetLatest err = %v", tc.session, err)
+		if _, err := svc.GetLatest(t.Context(), tc.player, tc.character, 0, 20); !errors.Is(err, replay.ErrReplayNotFound) {
+			t.Fatalf("%+v GetLatest err = %v", tc, err)
 		}
 		if repo.reads != 0 || repo.publishes != 0 {
-			t.Fatalf("%q reached storage: %+v", tc.session, repo)
+			t.Fatalf("%+v reached storage: %+v", tc, repo)
 		}
 	}
 }
 
 func TestArchiveGetLatestDoesNotPublishAndRejectsUndecodableScenes(t *testing.T) {
 	ctx := context.Background()
-	repo := &fakeArchiveRepo{stored: replay.StoredArchive{CopyID: "c", Scenes: []string{`{"v":1,"title":"t","members":[],"comments":[]}`}, Pending: true}}
-	svc, err := replay.NewArchiveService(repo, replayIdentity{}, replayIdentity{})
+	repo := &fakeArchiveRepo{stored: replay.StoredArchive{CopyID: "c", Total: 7, Scenes: []string{`{"v":1,"title":"t","members":[],"comments":[]}`}, Pending: true}}
+	svc, err := replay.NewArchiveService(repo, owners)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := svc.GetLatest(ctx, "owner", "recipient")
-	if err != nil || got.CopyID != "c" || len(got.Scenes) != 1 || got.Scenes[0].Title != "t" || !got.Pending || repo.publishes != 0 {
+	got, err := svc.GetLatest(ctx, "owner", "recipient", 0, 20)
+	if err != nil || got.CopyID != "c" || got.Total != 7 || len(got.Scenes) != 1 || got.Scenes[0].Title != "t" || !got.Pending || repo.publishes != 0 {
 		t.Fatalf("got %+v, %v, publishes=%d", got, err, repo.publishes)
 	}
 	for _, raw := range []string{`{`, `{"v":2,"title":"t"}`} {
 		repo.stored.Scenes = []string{raw}
-		if _, err := svc.GetLatest(ctx, "owner", "recipient"); !errors.Is(err, replay.ErrArchiveSourceUnavailable) {
+		if _, err := svc.GetLatest(ctx, "owner", "recipient", 0, 20); !errors.Is(err, replay.ErrArchiveSourceUnavailable) {
 			t.Fatalf("%s err = %v", raw, err)
 		}
 	}
 }
 
 func TestArchiveStagingRejectsMissingIdentities(t *testing.T) {
-	svc, err := replay.NewArchiveService(&fakeArchiveRepo{}, replayIdentity{}, replayIdentity{})
+	svc, err := replay.NewArchiveService(&fakeArchiveRepo{}, owners)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -34,7 +34,7 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 	}{
 		"list": {"QuestSceneData", gamehttp.QuestSceneData{Parent: "town", Stages: []gamehttp.QuestStage{}, ChallengeStages: []gamehttp.QuestStage{{ID: "1", Name: "S"}}, DungeonStages: []gamehttp.QuestStage{}, MatchStages: []gamehttp.QuestMatchStage{{Stage: 0, Name: "S"}},
 			Parties: []gamehttp.QuestParty{{PartySummary: row, SelectParams: subject}, {PartySummary: challenge, SelectParams: subject}},
-			Runs:    []gamehttp.QuestRun{}, SealingRooms: []gamehttp.QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Page: gamehttp.ScenePage{Mode: "offset", Limit: 20}}},
+			Runs:    []gamehttp.QuestRun{}, SealingRooms: []gamehttp.QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Destinations: []gamehttp.SceneDestination{}, Page: gamehttp.ScenePage{Mode: "offset", Limit: 20}}},
 		"selected": {"QuestSelectedSceneData", gamehttp.QuestSelectedSceneData{Parent: "town", Party: challenge, JoinParams: gamehttp.QuestPartyParams{PartyID: "p"}}},
 		"spectated run": {"SpectateSceneData", gamehttp.SpectateSceneData{Parent: "quest", RoomID: "r", Name: "Q", Operations: []gamehttp.RunOperationView{{Operation: "exit", Name: "にげる", Kind: "room"}},
 			Run: &gamehttp.SpectatedRunView{RunID: "r", StageID: "1", StageName: "S", Round: 2, Speed: 3, Actors: []gamehttp.RunActorView{{ID: "a", Name: "A"}}, Boxes: []gamehttp.RunBoxView{}}}},

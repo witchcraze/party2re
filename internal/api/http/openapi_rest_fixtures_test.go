@@ -2,7 +2,6 @@ package http_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/collection"
 	"github.com/witchcraze/party2re/internal/contest"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/eventplaza"
@@ -20,7 +18,6 @@ import (
 	"github.com/witchcraze/party2re/internal/maintenance"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/ranking"
-	"github.com/witchcraze/party2re/internal/replay"
 )
 
 func newRESTContractRouter(t *testing.T) http.Handler {
@@ -168,7 +165,6 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		gamehttp.WithHome(&mockHomeService{}),
 		gamehttp.WithNotification(&mockNotificationService{}),
 		gamehttp.WithRanking(restContractRankings(now)),
-		gamehttp.WithReplay(restContractReplays(now)),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -205,39 +201,6 @@ func restContractRankings(now time.Time) *mockHTTPRankingService {
 			category: {Category: category, Total: 1, Entries: []ranking.LegendEntry{
 				{ID: 1, Category: category, CharacterID: "c1", CharacterName: "Hero", InductedAt: now},
 			}},
-		},
-	}
-}
-
-func restContractReplays(now time.Time) *stubReplayService {
-	header := replay.ReplayHeader{
-		ID: "replay-1", CombatType: replay.CombatTypePvP, InitiatorID: "c1", InitiatorName: "Hero",
-		OpponentID: "c2", OpponentName: "Rival", Outcome: corebattle.OutcomeWin, WinnerID: "c1", TotalTurns: 1, CreatedAt: now,
-	}
-	return &stubReplayService{
-		getReplayFn: func(_ context.Context, _, id string) (*replay.BattleReplay, error) {
-			logs := json.RawMessage(replay.EncodeJSON([]corebattle.TurnLog{
-				{Turn: 1, Kind: "damage", ActorID: "c1", TargetID: "c2", ActionName: "こうげき", DamageDealt: 80, RemainingHP: map[string]int{"c1": 100, "c2": 0}},
-			}))
-			if id == "historical" {
-				logs = json.RawMessage(`[{"turn":1,"message":"保存された戦闘記録"}]`)
-			}
-			return &replay.BattleReplay{
-				ID: id, CombatType: header.CombatType, InitiatorID: header.InitiatorID, InitiatorName: header.InitiatorName,
-				OpponentID: header.OpponentID, OpponentName: header.OpponentName, Outcome: header.Outcome,
-				WinnerID: header.WinnerID, TotalTurns: header.TotalTurns, CreatedAt: header.CreatedAt,
-				InitialParticipants: []replay.ParticipantSnapshot{{ID: "c1", Name: "Hero", MaxHP: 100}, {ID: "c2", Name: "Rival", MaxHP: 80}},
-				TurnLogs:            logs,
-			}, nil
-		},
-		getCharacterHistoryFn: func(context.Context, string, string, int) ([]replay.ReplayHeader, error) {
-			return []replay.ReplayHeader{header}, nil
-		},
-		getCharacterHistoryByCursorFn: func(_ context.Context, _, _ string, limit int, _ string) (pagination.CursorPage[replay.ReplayHeader], error) {
-			return pagination.NewCursorPage([]replay.ReplayHeader{header}, "", "", limit, false), nil
-		},
-		getRecentReplaysByCursorFn: func(_ context.Context, _ string, limit int, _ string) (pagination.CursorPage[replay.ReplayHeader], error) {
-			return pagination.NewCursorPage([]replay.ReplayHeader{}, "", "", limit, false), nil
 		},
 	}
 }

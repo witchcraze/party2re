@@ -844,255 +844,6 @@
         ],
         "type": "object"
       },
-      "BattleConsumedItem": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "instance_id": {
-            "type": "string"
-          },
-          "quantity": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "quantity"
-        ],
-        "type": "object"
-      },
-      "BattleResult": {
-        "additionalProperties": false,
-        "properties": {
-          "LoserID": {
-            "type": "string"
-          },
-          "Outcome": {
-            "type": "string"
-          },
-          "Reward": {
-            "$ref": "#/components/schemas/BattleReward"
-          },
-          "Turns": {
-            "type": "integer"
-          },
-          "WinnerID": {
-            "type": "string"
-          },
-          "logs": {
-            "items": {
-              "$ref": "#/components/schemas/BattleTurnLog"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "Outcome",
-          "WinnerID",
-          "LoserID",
-          "Turns",
-          "Reward"
-        ],
-        "type": "object"
-      },
-      "BattleRevivalResult": {
-        "additionalProperties": false,
-        "properties": {
-          "agility_buff": {
-            "type": "integer"
-          },
-          "attack_buff": {
-            "type": "integer"
-          },
-          "consumed_item": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BattleConsumedItem"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "cursed": {
-            "type": "boolean"
-          },
-          "defense_buff": {
-            "type": "integer"
-          },
-          "hp": {
-            "type": "integer"
-          },
-          "revived": {
-            "type": "boolean"
-          },
-          "source": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "revived",
-          "hp",
-          "source",
-          "cursed",
-          "status",
-          "attack_buff",
-          "defense_buff",
-          "agility_buff",
-          "consumed_item"
-        ],
-        "type": "object"
-      },
-      "BattleReward": {
-        "additionalProperties": false,
-        "properties": {
-          "Crystals": {
-            "type": "integer"
-          },
-          "Currency": {
-            "type": "integer"
-          },
-          "Experience": {
-            "type": "integer"
-          },
-          "ItemDefinitionID": {
-            "type": "string"
-          },
-          "ItemQuantity": {
-            "type": "integer"
-          },
-          "SmallMedals": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "Experience",
-          "Currency",
-          "ItemDefinitionID",
-          "ItemQuantity",
-          "SmallMedals",
-          "Crystals"
-        ],
-        "type": "object"
-      },
-      "BattleTurnLog": {
-        "additionalProperties": false,
-        "properties": {
-          "action_name": {
-            "type": "string"
-          },
-          "actor_id": {
-            "type": "string"
-          },
-          "actor_name": {
-            "type": "string"
-          },
-          "buff_amount": {
-            "type": "integer"
-          },
-          "buff_stat": {
-            "type": "string"
-          },
-          "buffs_reset": {
-            "type": "boolean"
-          },
-          "crystals": {
-            "type": "integer"
-          },
-          "damage_dealt": {
-            "type": "integer"
-          },
-          "element": {
-            "type": "string"
-          },
-          "healing_done": {
-            "type": "integer"
-          },
-          "immunity": {
-            "type": "string"
-          },
-          "incantation": {
-            "type": "string"
-          },
-          "is_critical": {
-            "type": "boolean"
-          },
-          "kind": {
-            "enum": [
-              "defend",
-              "miss",
-              "damage",
-              "heal",
-              "buff",
-              "buff_blocked",
-              "status",
-              "banish",
-              "field",
-              "anti_field",
-              "magic_sealed",
-              "confused",
-              "immobilized",
-              "status_cured",
-              "status_damage",
-              "crystals"
-            ],
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "remaining_hp": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "revival": {
-            "$ref": "#/components/schemas/BattleRevivalResult"
-          },
-          "source": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "status_cured": {
-            "type": "boolean"
-          },
-          "target_id": {
-            "type": "string"
-          },
-          "target_name": {
-            "type": "string"
-          },
-          "turn": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "turn",
-          "actor_id",
-          "action_name",
-          "target_id",
-          "damage_dealt",
-          "healing_done",
-          "is_critical",
-          "message",
-          "remaining_hp"
-        ],
-        "type": "object"
-      },
       "BazaarItem": {
         "additionalProperties": false,
         "properties": {
@@ -3985,6 +3736,7 @@
                         "home_image",
                         "casino",
                         "quest",
+                        "replay",
                         "secretshop",
                         "town1",
                         "town2",
@@ -4143,6 +3895,7 @@
                         "home_image",
                         "casino",
                         "quest",
+                        "replay",
                         "secretshop",
                         "town1",
                         "town2",
@@ -17454,74 +17207,6 @@
         ],
         "type": "object"
       },
-      "PaginationCursorPageReplayReplayHeader": {
-        "additionalProperties": false,
-        "properties": {
-          "has_more": {
-            "type": "boolean"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ReplayHeader"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "limit": {
-            "type": "integer"
-          },
-          "next_cursor": {
-            "type": "string"
-          },
-          "prev_cursor": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "items",
-          "limit",
-          "has_more"
-        ],
-        "type": "object"
-      },
-      "ParticipantSnapshot": {
-        "properties": {
-          "agility": {
-            "type": "integer"
-          },
-          "attack": {
-            "type": "integer"
-          },
-          "defense": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "job_id": {
-            "type": "string"
-          },
-          "level": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "max_hp",
-          "attack",
-          "defense"
-        ],
-        "type": "object"
-      },
       "PartyLobby": {
         "additionalProperties": false,
         "description": "Waiting room and its roster, leader first; password hashes and private battle actor state are never exposed.",
@@ -18824,6 +18509,13 @@
             },
             "type": "array"
           },
+          "destinations": {
+            "items": {
+              "$ref": "#/components/schemas/SceneDestination"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
           "dungeon_stages": {
             "description": "Maps the ＠ダンジョン form offers (job level 1 and up): those whose leader job level the actor meets; dungeon_create and dungeon_start apply the map's gate.",
             "items": {
@@ -18887,6 +18579,7 @@
           "sealing_rooms",
           "arenas",
           "guild_battles",
+          "destinations",
           "page",
           "dungeon_stages",
           "match_stages"
@@ -19364,159 +19057,135 @@
         },
         "type": "object"
       },
-      "ReplayBattleReplay": {
+      "ReplayScene": {
         "additionalProperties": false,
         "properties": {
-          "combat_type": {
+          "background": {
             "type": "string"
           },
-          "created_at": {
-            "format": "date-time",
+          "color": {
+            "description": "The party's display color.",
             "type": "string"
           },
-          "id": {
-            "type": "string"
-          },
-          "initial_participants": {
+          "comments": {
+            "description": "Newest first.",
             "items": {
-              "$ref": "#/components/schemas/ReplayParticipantSnapshot"
+              "$ref": "#/components/schemas/PlaceLogEntry"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "maxItems": 3,
+            "type": "array"
           },
-          "initiator_id": {
+          "field": {
             "type": "string"
           },
-          "initiator_name": {
-            "type": "string"
-          },
-          "loser_id": {
-            "type": "string"
-          },
-          "opponent_id": {
-            "type": "string"
-          },
-          "opponent_name": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "total_turns": {
-            "type": "integer"
-          },
-          "turn_logs": {
+          "members": {
             "items": {
-              "$ref": "#/components/schemas/BattleTurnLog"
+              "$ref": "#/components/schemas/ReplaySceneMember"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
-          "winner_id": {
+          "title": {
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "combat_type",
-          "initiator_id",
-          "initiator_name",
-          "opponent_id",
-          "opponent_name",
-          "outcome",
-          "total_turns",
-          "initial_participants",
-          "turn_logs",
-          "created_at"
+          "title",
+          "members",
+          "comments"
         ],
         "type": "object"
       },
-      "ReplayHeader": {
+      "ReplaySceneData": {
         "additionalProperties": false,
+        "description": "A page of the actor's latest personal Replay, oldest scene first; total counts the whole Replay.",
         "properties": {
-          "combat_type": {
+          "copy_id": {
+            "description": "Identifies the Replay so pages of different ones are not mixed; empty when the character has none.",
             "type": "string"
           },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
+          "page": {
+            "$ref": "#/components/schemas/ScenePage"
           },
-          "id": {
-            "type": "string"
+          "parent": {
+            "const": "quest"
           },
-          "initiator_id": {
-            "type": "string"
+          "pending": {
+            "description": "A newer exit's copy is not readable yet; see RunReceipt.replay.",
+            "type": "boolean"
           },
-          "initiator_name": {
-            "type": "string"
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/ReplayScene"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
-          "opponent_id": {
-            "type": "string"
-          },
-          "opponent_name": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "total_turns": {
+          "total": {
+            "minimum": 0,
             "type": "integer"
-          },
-          "winner_id": {
-            "type": "string"
           }
         },
         "required": [
-          "id",
-          "combat_type",
-          "initiator_id",
-          "initiator_name",
-          "opponent_id",
-          "opponent_name",
-          "outcome",
-          "total_turns",
-          "created_at"
+          "parent",
+          "copy_id",
+          "pending",
+          "total",
+          "scenes",
+          "page"
         ],
         "type": "object"
       },
-      "ReplayParticipantSnapshot": {
+      "ReplaySceneMember": {
         "additionalProperties": false,
         "properties": {
-          "agility": {
-            "type": "integer"
-          },
-          "attack": {
-            "type": "integer"
-          },
-          "defense": {
-            "type": "integer"
-          },
-          "id": {
+          "extended": {
             "type": "string"
           },
-          "job_id": {
-            "type": "string"
-          },
-          "level": {
+          "extended_turns": {
             "type": "integer"
+          },
+          "fallen": {
+            "type": "boolean"
+          },
+          "hp": {
+            "description": "Absent when displayed as hidden.",
+            "type": "integer"
+          },
+          "hp_percent": {
+            "type": "integer"
+          },
+          "icon": {
+            "description": "Absent when fallen.",
+            "type": "string"
           },
           "max_hp": {
+            "description": "Absent when displayed as hidden.",
             "type": "integer"
           },
           "name": {
             "type": "string"
+          },
+          "npc": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "temporary": {
+            "type": "string"
+          },
+          "tension": {
+            "description": "Absent at rest or behind a state.",
+            "type": "number"
           }
         },
         "required": [
-          "id",
           "name",
-          "max_hp",
-          "attack",
-          "defense"
+          "team",
+          "hp_percent"
         ],
         "type": "object"
       },
@@ -19795,7 +19464,7 @@
             "$ref": "#/components/schemas/RunRecipient"
           },
           "replay": {
-            "description": "Present when this exit copied the run's Replay for the character: saved replaced the latest personal Replay; pending keeps the previous one, and retrying the same command resumes the copy without repeating the exit.",
+            "description": "Present when this exit copied the run's Replay for the character: saved replaced the latest personal Replay; pending keeps the previous one, and retrying the same command resumes the copy without repeating the exit. Read it with scene_enter replay.",
             "enum": [
               "saved",
               "pending"
@@ -20182,6 +19851,7 @@
                   "home_image",
                   "casino",
                   "quest",
+                  "replay",
                   "secretshop",
                   "town1",
                   "town2",
@@ -20397,6 +20067,7 @@
               "home_image",
               "casino",
               "quest",
+              "replay",
               "secretshop",
               "town1",
               "town2",
@@ -20469,6 +20140,36 @@
               "properties": {
                 "kind": {
                   "const": "facility"
+                },
+                "location_id": {
+                  "const": "replay"
+                }
+              },
+              "required": [
+                "location_id",
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/ReplaySceneData"
+                },
+                "support": {
+                  "properties": {
+                    "observation": {
+                      "const": "details"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "facility"
                 }
               },
               "required": [
@@ -20498,6 +20199,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/HomeNoticesSceneData"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReplaySceneData"
                     },
                     {
                       "$ref": "#/components/schemas/HomeCollectionSceneData"
@@ -25801,145 +25505,6 @@
         ]
       }
     },
-    "/characters/{id}/replays": {
-      "get": {
-        "description": "Returns explicitly classified personal archives for the requested recipient character, with ownership verified by session at both HTTP and Replay service boundaries. Combat header appearances do not confer ownership. Filtering precedes pagination. Retained archive history is separate from the original latest-copy slot; no producer or latest-copy lifecycle is enabled here.",
-        "operationId": "getCharacterReplays",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional combat type filter (e.g. pvp, gvg, boss, dungeon, adventure, challenge)",
-            "in": "query",
-            "name": "combat_type",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Maximum number of replays to return",
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Opaque cursor for keyset pagination",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/PaginationCursorPageReplayReplayHeader"
-                    },
-                    {
-                      "items": {
-                        "$ref": "#/components/schemas/ReplayHeader"
-                      },
-                      "type": [
-                        "array",
-                        "null"
-                      ]
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Owned recipient archive history"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden - character does not belong to authenticated player"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Character not found"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Retrieve character match history with optional combat_type filter and cursor pagination",
-        "tags": [
-          "Character",
-          "Replay"
-        ]
-      }
-    },
     "/characters/{id}/trajectory": {
       "get": {
         "description": "Public view of a character's milestone log and collection completion rates (legacy player.cgi). Returns the newest 999 entries, newest first. Each entry carries the character's name, guild, colour, level, job, gender and SP as they were when it was written. Rates are whole percentages rounded down and capped at 100.",
@@ -29090,207 +28655,6 @@
         ]
       }
     },
-    "/replays/recent": {
-      "get": {
-        "description": "Only proven global records with verified safe display content may be published. No such publisher or payload support currently exists, so this endpoint returns an empty feed for every viewer. Personal and unclassified headers never appear, including through cursors.",
-        "operationId": "getRecentReplays",
-        "parameters": [
-          {
-            "description": "Optional combat type filter (e.g. pvp, gvg, boss, dungeon, adventure, challenge)",
-            "in": "query",
-            "name": "combat_type",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Maximum number of replays to return",
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Opaque cursor for keyset pagination",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/PaginationCursorPageReplayReplayHeader"
-                    },
-                    {
-                      "items": {
-                        "$ref": "#/components/schemas/ReplayHeader"
-                      },
-                      "type": [
-                        "array",
-                        "null"
-                      ]
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Recent public battle replays"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [],
-        "summary": "Retrieve global public recent match feed with limit and cursor pagination",
-        "tags": [
-          "Replay"
-        ]
-      }
-    },
-    "/replays/{id}": {
-      "get": {
-        "description": "Personal archive detail requires a valid Bearer session owning the persisted archive recipient. Combat participation and UUID possession grant no access. Unknown/unclassified records and unauthorized IDs return the same 404. Invalid supplied credentials return authentication errors. Global display payloads remain unavailable until a verified publisher and safe scene contract exist. Anonymous reads are supported. Supplying Authorization requires a valid player credential; replay visibility is still enforced by the service.",
-        "operationId": "getReplay",
-        "parameters": [
-          {
-            "description": "Unique battle replay UUID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ReplayBattleReplay"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Structured battle replay document with participant snapshots and turn logs"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request - invalid replay id"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid supplied session"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Player is banned"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Replay absent, unclassified, unsupported public payload, or viewer does not own the personal archive recipient"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {},
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Retrieve an owned personal replay archive by ID",
-        "tags": [
-          "Replay"
-        ]
-      }
-    },
     "/screenshots": {
       "get": {
         "description": "Public page (legacy screen_shot.cgi and index.cgi latest entry): returns recent server-captured screenshots (bounded to 999 entries) without character IDs.",
@@ -29522,10 +28886,6 @@
     {
       "description": "Town event plaza and traveling merchant bazaar",
       "name": "EventPlaza"
-    },
-    {
-      "description": "Step-by-step combat battle replay playback and match history",
-      "name": "Replay"
     }
   ]
 }
