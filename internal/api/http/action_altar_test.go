@@ -54,7 +54,7 @@ func (f *faithGatewayFixture) Wish(ctx context.Context, actor, itemID string) (a
 func (f *faithGatewayFixture) Exchange(ctx context.Context, req wishingwell.ExchangeRequest) (wishingwell.ExchangeResult, error) {
 	f.inputs = []any{req.CharacterID, req.Stat, req.SP}
 	_, err := f.execute(ctx, req.CharacterID, 0)
-	return wishingwell.ExchangeResult{CharacterID: req.CharacterID, StatName: "ＨＰ", SPConsumed: req.SP, StatIncrease: 6, Character: f.char}, err
+	return wishingwell.ExchangeResult{CharacterID: req.CharacterID, Stat: corecharacter.SPExchangeStat(req.Stat), StatName: "ＨＰ", SPConsumed: req.SP, StatIncrease: 6, Character: f.char}, err
 }
 
 func (f *faithGatewayFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {

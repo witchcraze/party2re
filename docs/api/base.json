@@ -11534,6 +11534,594 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "altar_pray"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/AltarPrayResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "altar_wish"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/AltarWishResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "casino_exchange"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoExchangeResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "casino_prize_exchange"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoPrizeExchangeResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "casino_slot"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoSlotResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "contest_enter"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ContestResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "contest_photo_delete"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ContestResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "contest_vote"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ContestResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "farm_bring_home"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "farm_deposit"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "farm_release"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "farm_rename"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "farm_send"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "god_wish"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GodWishResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "job_change"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/JobTempleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "job_future_recall"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/JobTempleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "job_recall"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/JobTempleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "job_restore"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/JobTempleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "lottery_raffle"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/LotteryRaffleResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "medal_claim"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/MedalClaimResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "plantation_fertilize"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PlantationResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "plantation_harvest"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PlantationResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "plantation_sow"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PlantationResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "takarakuji_buy"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TakarakujiBuyResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "tavern_delivery_cancel"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TavernDeliveryResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "tavern_delivery_reserve"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TavernDeliveryResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "tavern_order"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TavernOrderResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "wishingwell_exchange"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/WishingWellExchangeResult"
+                }
+              }
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only."
@@ -16927,21 +17515,33 @@
         "additionalProperties": false
       },
       "LotteryRaffleResult": {
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
-          "prize": {
-            "$ref": "#/components/schemas/LotteryRafflePrize"
-          },
           "raffle_type": {
-            "type": "string"
-          },
-          "roll": {
-            "type": "integer"
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "SPECIAL"
+            ]
           },
           "tickets_used": {
             "type": "integer"
           },
+          "roll": {
+            "type": "integer"
+          },
+          "prize": {
+            "$ref": "#/components/schemas/LotteryRafflePrize"
+          },
           "transferred_to_depot": {
             "type": "boolean"
+          },
+          "remaining_tickets": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
           }
         },
         "required": [
@@ -16949,10 +17549,10 @@
           "tickets_used",
           "roll",
           "prize",
-          "transferred_to_depot"
-        ],
-        "type": "object",
-        "additionalProperties": false
+          "transferred_to_depot",
+          "remaining_tickets",
+          "message"
+        ]
       },
       "LotteryRafflePrize": {
         "properties": {
@@ -22018,6 +22618,574 @@
         "required": [
           "id",
           "name"
+        ]
+      },
+      "AltarPrayResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "ramia_awakened": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "ramia_awakened",
+          "expires_at",
+          "message"
+        ]
+      },
+      "AltarWishResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "delivered_to": {
+            "type": "string",
+            "enum": [
+              "inventory",
+              "depot"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "item_id",
+          "item_name",
+          "delivered_to",
+          "message"
+        ]
+      },
+      "WishingWellExchangeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "stat": {
+            "type": "string",
+            "enum": [
+              "mhp",
+              "mmp",
+              "at",
+              "df",
+              "ag"
+            ]
+          },
+          "stat_name": {
+            "type": "string"
+          },
+          "sp_consumed": {
+            "type": "integer"
+          },
+          "stat_increase": {
+            "type": "integer"
+          },
+          "remaining_sp": {
+            "type": "integer"
+          },
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "stat",
+          "stat_name",
+          "sp_consumed",
+          "stat_increase",
+          "remaining_sp",
+          "character",
+          "message"
+        ]
+      },
+      "FarmResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Monster Grandpa command outcome with @モンジィ's reply.",
+        "properties": {
+          "monster": {
+            "$ref": "#/components/schemas/MonsterMonsterInstance"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "monster",
+          "message"
+        ]
+      },
+      "GodWishResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Outcome of a Heaven or Underworld wish with the god's reply. When refused is true (legacy refusal), nothing changes and the visit remains active.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "wish": {
+            "$ref": "#/components/schemas/GodWish"
+          },
+          "refused": {
+            "type": "boolean"
+          },
+          "npc_speech": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character",
+          "wish",
+          "refused",
+          "npc_speech"
+        ]
+      },
+      "CharacterJobChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from_job_id": {
+            "type": "string"
+          },
+          "to_job_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_job_id",
+          "to_job_id"
+        ]
+      },
+      "CharacterJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "current_job_id": {
+            "type": "string"
+          },
+          "history": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CharacterJobChange"
+            }
+          },
+          "mastered_jobs": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "mastered_job_sp": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "recorded_job_sp": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "recorded_job_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "all_jobs_mastered": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "character_id",
+          "current_job_id",
+          "history",
+          "mastered_jobs",
+          "mastered_job_sp",
+          "all_jobs_mastered"
+        ]
+      },
+      "JobTempleResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "job": {
+            "$ref": "#/components/schemas/CharacterJob"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character",
+          "job",
+          "message"
+        ]
+      },
+      "MedalClaimResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "type": "integer"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "small_medals": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cost",
+          "item_id",
+          "item_name",
+          "small_medals",
+          "message"
+        ]
+      },
+      "PlantationResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Seed garden command outcome with the gardener's reply. plantation_sow and plantation_fertilize return plot; plantation_harvest returns withered when the crop failed or yields delivered to the Depot.",
+        "properties": {
+          "plot": {
+            "$ref": "#/components/schemas/PlantationPlot"
+          },
+          "withered": {
+            "type": "boolean"
+          },
+          "yields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantationHarvestYield"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "CasinoSlotResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "bet_coins": {
+            "type": "integer"
+          },
+          "reels": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "enum": [
+                "Cherry",
+                "Note",
+                "Dagger",
+                "Star",
+                "Seven"
+              ]
+            }
+          },
+          "is_win": {
+            "type": "boolean"
+          },
+          "multiplier": {
+            "type": "integer"
+          },
+          "payout_coins": {
+            "type": "integer"
+          },
+          "net_coins": {
+            "type": "integer"
+          },
+          "bonus_coins": {
+            "type": "integer"
+          },
+          "coins": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bet_coins",
+          "reels",
+          "is_win",
+          "multiplier",
+          "payout_coins",
+          "net_coins",
+          "coins",
+          "message"
+        ]
+      },
+      "CasinoExchangeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "coins": {
+            "type": "integer"
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "npc_speech": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "coins",
+          "gold",
+          "npc_speech"
+        ]
+      },
+      "CasinoPrizeExchangeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prize": {
+            "$ref": "#/components/schemas/CasinoPrize"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "total_cost_coins": {
+            "type": "integer"
+          },
+          "transferred_to_depot": {
+            "type": "boolean"
+          },
+          "remaining_coins": {
+            "type": "integer"
+          },
+          "npc_speech": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prize",
+          "count",
+          "total_cost_coins",
+          "transferred_to_depot",
+          "remaining_coins",
+          "npc_speech"
+        ]
+      },
+      "ContestVote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "voter_character_id": {
+            "type": "string"
+          },
+          "voter_character_name": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "round",
+          "entry_id",
+          "voter_character_id",
+          "voter_character_name",
+          "created_at"
+        ]
+      },
+      "ContestResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Contest hall command outcome with the host's reply. contest_enter returns entry (and warning when the entry committed but settlement scheduling failed); contest_vote returns vote; contest_photo_delete returns message only.",
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/ContestContestEntry"
+          },
+          "vote": {
+            "$ref": "#/components/schemas/ContestVote"
+          },
+          "message": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "TakarakujiBuyResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Outcome of buying a takarakuji ticket. purchased is false for the legacy sold-out and one-per-person replies, which change nothing, return ticket: null and omit remaining_gold.",
+        "properties": {
+          "purchased": {
+            "type": "boolean"
+          },
+          "ticket": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LotteryTakarakujiTicket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remaining_gold": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchased",
+          "ticket",
+          "message"
+        ]
+      },
+      "TavernOrderResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Outcome of ordering a meal at the tavern. full is true for the legacy already-full refusal, which changes nothing and omits item_id and item_name. item_name is the order name (the character's like_food for the full course).",
+        "properties": {
+          "full": {
+            "type": "boolean"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "hp_healed": {
+            "type": "integer"
+          },
+          "mp_healed": {
+            "type": "integer"
+          },
+          "current_hp": {
+            "type": "integer"
+          },
+          "current_mp": {
+            "type": "integer"
+          },
+          "remaining_gold": {
+            "type": "integer"
+          },
+          "tickets_awarded": {
+            "type": "integer"
+          },
+          "total_tickets": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "full",
+          "hp_healed",
+          "mp_healed",
+          "current_hp",
+          "current_mp",
+          "remaining_gold",
+          "tickets_awarded",
+          "total_tickets",
+          "message"
+        ]
+      },
+      "TavernDeliveryResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Outcome of reserving or canceling a tavern delivery. delivery is null after cancellation.",
+        "properties": {
+          "delivery": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TavernDeliveryReservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery",
+          "message"
         ]
       }
     },

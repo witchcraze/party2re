@@ -13,11 +13,6 @@ import (
 // in the executeCharacterAction 200 description. It may only shrink: new
 // commands ship with a CharacterActionSuccess result condition.
 var resultPending = []string{
-	"casino_exchange", "casino_prize_exchange", "casino_slot", "contest_enter", "contest_photo_delete", "contest_vote",
-	"lottery_raffle", "takarakuji_buy", "tavern_delivery_cancel", "tavern_delivery_reserve", "tavern_order",
-	"altar_pray", "altar_wish", "farm_bring_home", "farm_deposit", "farm_release", "farm_rename",
-	"farm_send", "god_wish", "job_change", "job_future_recall", "job_recall", "job_restore",
-	"medal_claim", "plantation_fertilize", "plantation_harvest", "plantation_sow", "wishingwell_exchange",
 	"guild_apply", "guild_assign", "guild_callout", "guild_color", "guild_create", "guild_disband",
 	"guild_leave", "guild_mark", "guild_message", "guild_wallpaper",
 	"chapel_pray", "home_color", "home_image_update", "home_item_use", "home_letter_delete", "home_letter_read",
@@ -99,8 +94,8 @@ func TestCatalog_GatewayResultDiagnostics(t *testing.T) {
 		{"exempt with condition", `remove "rescue_request" from resultPending`, func(_ *openAPISpec, p *[]string) {
 			*p = append(*p, "rescue_request")
 		}},
-		{"missing", `missing result condition for "casino_exchange"`, func(_ *openAPISpec, p *[]string) {
-			*p = slices.DeleteFunc(slices.Clone(*p), func(id string) bool { return id == "casino_exchange" })
+		{"missing", `missing result condition for "guild_apply"`, func(_ *openAPISpec, p *[]string) {
+			*p = slices.DeleteFunc(slices.Clone(*p), func(id string) bool { return id == "guild_apply" })
 		}},
 		{"unknown pending", `resultPending lists unknown Gateway command "no_such_action"`, func(_ *openAPISpec, p *[]string) {
 			*p = append(*p, "no_such_action")

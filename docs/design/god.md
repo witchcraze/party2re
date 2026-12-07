@@ -1,10 +1,10 @@
 # Endgame Wishes & Limit Breaks Design (天界・裏天界)
 
-The God system (`internal/god`, legacy `god.cgi` and `u_god.cgi`) grants one wish per audience in Heaven (`@神`, reached with item059) or the Underworld (`@神?`, reached with item262). The wish catalog, costs and effects are owned by `internal/god`; this document keeps decisions and non-obvious legacy findings. Guild display entries follow the [decoration ownership decision](guild.md#decorations).
+The God system (`internal/god`, legacy `god.cgi` and `u_god.cgi`) grants one wish per audience in Heaven (`@神`, reached with item059) or the Underworld (`@神?`, reached with item262). The wish catalog, costs, effects and transport are owned by `internal/god` and [OpenAPI](../api/openapi.json); this document keeps decisions and non-obvious legacy findings. Guild display entries follow the [decoration ownership decision](guild.md#decorations).
 
 ## Visit
 
-- Using the reins from either Home source records the realm on the character (`god_visit`, the legacy `$m{lib}`) and consumes one in the same transaction. A wish is granted in the recorded realm, and granting clears the visit in the wish's transaction. A rejected wish, or one the god refuses (legacy `$mes`: `wish_lover`, `wish_stats` while limit-broken, `wish_celestial_dragon` for a celestial dragon, an Underworld wish at tier 5), mutates nothing and the visit continues. A guild wish outside a guild is granted with no effect (`god.cgi:38,46`).
+- Using the reins from either Home source records the realm on the character (`god_visit`, the legacy `$m{lib}`) and consumes one in the same transaction. A wish is granted in the recorded realm, and granting clears the visit in the wish's transaction. A rejected or legacy-refused wish mutates nothing and keeps the visit; a guild wish outside a guild is granted with no effect (`god.cgi:38,46`).
 - **Decision:** reins used while a visit is recorded have no effect and are kept. Legacy cannot reach this because items are used only at Home.
 - The visit is the character's place, as legacy reins set `$m{lib}` (`_data.cgi:961,2074`): while it is recorded, context shows the realm's scene whatever the saved selection says. Legacy `＠いどう`/`＠まち`/`＠ほーむ` replace `$m{lib}` (`system.cgi:266–330,416–421`), so any navigation that leaves the scene forfeits the visit. **Decision:** a granted wish returns to the saved selection instead of forcing Home (`god.cgi:176`); the reins are used at own Home, which is normally that selection.
 

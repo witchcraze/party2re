@@ -103,7 +103,6 @@ graph TD
 - [`alchemy.md`](alchemy.md) — Overnight sleep/Wake timing, entry delivery, `comp_alc` award decision, and recipe-book odds pitfall.
 - [`blacksmith.md`](blacksmith.md) — Seal replacement/eligibility findings, `#2060` naming decision, and dedicated storage cleanup rules.
 - [`monster.md`](monster.md) — Monster Grandpa ranch capacity: Home limit equal to the box, gifts limited by the sender's capacity.
-- [`plantation.md`](plantation.md) — Seed garden plot, fertilizer and harvest rules.
 - [`chapel.md`](chapel.md) — 5 town church blessings with single-active prayer constraint and daily reset.
 - [`altar-of-rebirth.md`](altar-of-rebirth.md) — Orb offering source, phoenix awakening and otherworld travel item wishes.
 

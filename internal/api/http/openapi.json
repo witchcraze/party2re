@@ -611,6 +611,31 @@
         ],
         "type": "object"
       },
+      "AltarPrayResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "ramia_awakened": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "character_id",
+          "ramia_awakened",
+          "expires_at",
+          "message"
+        ],
+        "type": "object"
+      },
       "AltarSceneData": {
         "additionalProperties": false,
         "description": "The actor's offered orbs and Ramia's awakening, plus whether a Ramia awakened by anyone is still present (30 minutes). Orbs are offered by Home item use; NPC dialogue comes from npc_talk/npc_inspect. Observation never prays or wishes.",
@@ -675,6 +700,38 @@
           "ramia_awakened",
           "ramia_present",
           "available_items"
+        ],
+        "type": "object"
+      },
+      "AltarWishResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "delivered_to": {
+            "enum": [
+              "inventory",
+              "depot"
+            ],
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "item_id",
+          "item_name",
+          "delivered_to",
+          "message"
         ],
         "type": "object"
       },
@@ -1724,6 +1781,26 @@
         ],
         "type": "object"
       },
+      "CasinoExchangeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "coins": {
+            "type": "integer"
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "npc_speech": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "coins",
+          "gold",
+          "npc_speech"
+        ],
+        "type": "object"
+      },
       "CasinoLobbyRoom": {
         "additionalProperties": false,
         "properties": {
@@ -1933,6 +2010,38 @@
           "item_id",
           "item_name",
           "category"
+        ],
+        "type": "object"
+      },
+      "CasinoPrizeExchangeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "npc_speech": {
+            "type": "string"
+          },
+          "prize": {
+            "$ref": "#/components/schemas/CasinoPrize"
+          },
+          "remaining_coins": {
+            "type": "integer"
+          },
+          "total_cost_coins": {
+            "type": "integer"
+          },
+          "transferred_to_depot": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "prize",
+          "count",
+          "total_cost_coins",
+          "transferred_to_depot",
+          "remaining_coins",
+          "npc_speech"
         ],
         "type": "object"
       },
@@ -2226,6 +2335,61 @@
           "room",
           "join_params",
           "spectate_params"
+        ],
+        "type": "object"
+      },
+      "CasinoSlotResult": {
+        "additionalProperties": false,
+        "properties": {
+          "bet_coins": {
+            "type": "integer"
+          },
+          "bonus_coins": {
+            "type": "integer"
+          },
+          "coins": {
+            "type": "integer"
+          },
+          "is_win": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "multiplier": {
+            "type": "integer"
+          },
+          "net_coins": {
+            "type": "integer"
+          },
+          "payout_coins": {
+            "type": "integer"
+          },
+          "reels": {
+            "items": {
+              "enum": [
+                "Cherry",
+                "Note",
+                "Dagger",
+                "Star",
+                "Seven"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "bet_coins",
+          "reels",
+          "is_win",
+          "multiplier",
+          "payout_coins",
+          "net_coins",
+          "coins",
+          "message"
         ],
         "type": "object"
       },
@@ -10685,6 +10849,594 @@
               },
               "type": "object"
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "altar_pray"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/AltarPrayResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "altar_wish"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/AltarWishResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_exchange"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoExchangeResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_prize_exchange"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoPrizeExchangeResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "casino_slot"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/CasinoSlotResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "contest_enter"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ContestResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "contest_photo_delete"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ContestResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "contest_vote"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/ContestResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "farm_bring_home"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "farm_deposit"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "farm_release"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "farm_rename"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "farm_send"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/FarmResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "god_wish"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/GodWishResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "job_change"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/JobTempleResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "job_future_recall"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/JobTempleResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "job_recall"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/JobTempleResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "job_restore"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/JobTempleResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "lottery_raffle"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/LotteryRaffleResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "medal_claim"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/MedalClaimResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "plantation_fertilize"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PlantationResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "plantation_harvest"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PlantationResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "plantation_sow"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PlantationResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "takarakuji_buy"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TakarakujiBuyResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "tavern_delivery_cancel"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TavernDeliveryResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "tavern_delivery_reserve"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TavernDeliveryResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "tavern_order"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/TavernOrderResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "wishingwell_exchange"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/WishingWellExchangeResult"
+                }
+              },
+              "type": "object"
+            }
           }
         ],
         "description": "Known success is preserved, including result and HTTP 200, when refresh fails. Context is then null with CONTEXT_REFRESH_FAILED; re-fetch GET context only.",
@@ -10717,6 +11469,84 @@
           "action",
           "result",
           "context"
+        ],
+        "type": "object"
+      },
+      "CharacterJob": {
+        "additionalProperties": false,
+        "properties": {
+          "all_jobs_mastered": {
+            "type": "boolean"
+          },
+          "character_id": {
+            "type": "string"
+          },
+          "current_job_id": {
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterJobChange"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "mastered_job_sp": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "mastered_jobs": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "recorded_job_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "recorded_job_sp": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "character_id",
+          "current_job_id",
+          "history",
+          "mastered_jobs",
+          "mastered_job_sp",
+          "all_jobs_mastered"
+        ],
+        "type": "object"
+      },
+      "CharacterJobChange": {
+        "additionalProperties": false,
+        "properties": {
+          "from_job_id": {
+            "type": "string"
+          },
+          "to_job_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_job_id",
+          "to_job_id"
         ],
         "type": "object"
       },
@@ -11400,6 +12230,28 @@
         ],
         "type": "object"
       },
+      "ContestResult": {
+        "additionalProperties": false,
+        "description": "Contest hall command outcome with the host's reply. contest_enter returns entry (and warning when the entry committed but settlement scheduling failed); contest_vote returns vote; contest_photo_delete returns message only.",
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/ContestContestEntry"
+          },
+          "message": {
+            "type": "string"
+          },
+          "vote": {
+            "$ref": "#/components/schemas/ContestVote"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
       "ContestSceneData": {
         "additionalProperties": false,
         "description": "The contest round state, the active entries open for voting and the actor's own photos. NPC dialogue comes from npc_talk/npc_inspect. Observation never enters, votes or settles.",
@@ -11509,6 +12361,42 @@
           "entry_count",
           "min_entries",
           "is_postponed"
+        ],
+        "type": "object"
+      },
+      "ContestVote": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "voter_character_id": {
+            "type": "string"
+          },
+          "voter_character_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "round",
+          "entry_id",
+          "voter_character_id",
+          "voter_character_name",
+          "created_at"
         ],
         "type": "object"
       },
@@ -12436,6 +13324,23 @@
         ],
         "type": "object"
       },
+      "FarmResult": {
+        "additionalProperties": false,
+        "description": "Monster Grandpa command outcome with @モンジィ's reply.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "monster": {
+            "$ref": "#/components/schemas/MonsterMonsterInstance"
+          }
+        },
+        "required": [
+          "monster",
+          "message"
+        ],
+        "type": "object"
+      },
       "FarmSceneData": {
         "additionalProperties": false,
         "description": "The actor's boxed monsters, home monsters and home companions (location box or home) with their counts. Home capacity equals the box capacity (docs/design/monster.md). NPC dialogue comes from npc_talk/npc_inspect.",
@@ -12992,6 +13897,31 @@
           "realm",
           "description",
           "available"
+        ],
+        "type": "object"
+      },
+      "GodWishResult": {
+        "additionalProperties": false,
+        "description": "Outcome of a Heaven or Underworld wish with the god's reply. When refused is true (legacy refusal), nothing changes and the visit remains active.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "npc_speech": {
+            "type": "string"
+          },
+          "refused": {
+            "type": "boolean"
+          },
+          "wish": {
+            "$ref": "#/components/schemas/GodWish"
+          }
+        },
+        "required": [
+          "character",
+          "wish",
+          "refused",
+          "npc_speech"
         ],
         "type": "object"
       },
@@ -14541,6 +15471,26 @@
         ],
         "type": "object"
       },
+      "JobTempleResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "job": {
+            "$ref": "#/components/schemas/CharacterJob"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character",
+          "job",
+          "message"
+        ],
+        "type": "object"
+      },
       "JobTempleSceneData": {
         "additionalProperties": false,
         "description": "The job temple: the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; job_restore applies to persistent). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
@@ -14694,11 +15644,21 @@
       "LotteryRaffleResult": {
         "additionalProperties": false,
         "properties": {
+          "message": {
+            "type": "string"
+          },
           "prize": {
             "$ref": "#/components/schemas/LotteryRafflePrize"
           },
           "raffle_type": {
+            "enum": [
+              "STANDARD",
+              "SPECIAL"
+            ],
             "type": "string"
+          },
+          "remaining_tickets": {
+            "type": "integer"
           },
           "roll": {
             "type": "integer"
@@ -14715,7 +15675,9 @@
           "tickets_used",
           "roll",
           "prize",
-          "transferred_to_depot"
+          "transferred_to_depot",
+          "remaining_tickets",
+          "message"
         ],
         "type": "object"
       },
@@ -14907,6 +15869,34 @@
           "room_name",
           "target_wins",
           "actors"
+        ],
+        "type": "object"
+      },
+      "MedalClaimResult": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "type": "integer"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "small_medals": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost",
+          "item_id",
+          "item_name",
+          "small_medals",
+          "message"
         ],
         "type": "object"
       },
@@ -15914,6 +16904,31 @@
           "matures_at",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "PlantationResult": {
+        "additionalProperties": false,
+        "description": "Seed garden command outcome with the gardener's reply. plantation_sow and plantation_fertilize return plot; plantation_harvest returns withered when the crop failed or yields delivered to the Depot.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "plot": {
+            "$ref": "#/components/schemas/PlantationPlot"
+          },
+          "withered": {
+            "type": "boolean"
+          },
+          "yields": {
+            "items": {
+              "$ref": "#/components/schemas/PlantationHarvestYield"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "message"
         ],
         "type": "object"
       },
@@ -21695,6 +22710,37 @@
         ],
         "type": "object"
       },
+      "TakarakujiBuyResult": {
+        "additionalProperties": false,
+        "description": "Outcome of buying a takarakuji ticket. purchased is false for the legacy sold-out and one-per-person replies, which change nothing, return ticket: null and omit remaining_gold.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "purchased": {
+            "type": "boolean"
+          },
+          "remaining_gold": {
+            "type": "integer"
+          },
+          "ticket": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LotteryTakarakujiTicket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "purchased",
+          "ticket",
+          "message"
+        ],
+        "type": "object"
+      },
       "TakarakujiSceneData": {
         "additionalProperties": false,
         "description": "The current takarakuji round. Reading it provisions the round when none is open; observation never draws or delivers.",
@@ -21799,6 +22845,30 @@
         ],
         "type": "object"
       },
+      "TavernDeliveryResult": {
+        "additionalProperties": false,
+        "description": "Outcome of reserving or canceling a tavern delivery. delivery is null after cancellation.",
+        "properties": {
+          "delivery": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TavernDeliveryReservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery",
+          "message"
+        ],
+        "type": "object"
+      },
       "TavernMenuItem": {
         "additionalProperties": false,
         "properties": {
@@ -21854,6 +22924,57 @@
           "tickets",
           "description",
           "order_name"
+        ],
+        "type": "object"
+      },
+      "TavernOrderResult": {
+        "additionalProperties": false,
+        "description": "Outcome of ordering a meal at the tavern. full is true for the legacy already-full refusal, which changes nothing and omits item_id and item_name. item_name is the order name (the character's like_food for the full course).",
+        "properties": {
+          "current_hp": {
+            "type": "integer"
+          },
+          "current_mp": {
+            "type": "integer"
+          },
+          "full": {
+            "type": "boolean"
+          },
+          "hp_healed": {
+            "type": "integer"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "mp_healed": {
+            "type": "integer"
+          },
+          "remaining_gold": {
+            "type": "integer"
+          },
+          "tickets_awarded": {
+            "type": "integer"
+          },
+          "total_tickets": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "full",
+          "hp_healed",
+          "mp_healed",
+          "current_hp",
+          "current_mp",
+          "remaining_gold",
+          "tickets_awarded",
+          "total_tickets",
+          "message"
         ],
         "type": "object"
       },
@@ -22025,6 +23146,53 @@
         },
         "required": [
           "unread_count"
+        ],
+        "type": "object"
+      },
+      "WishingWellExchangeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "character_id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "remaining_sp": {
+            "type": "integer"
+          },
+          "sp_consumed": {
+            "type": "integer"
+          },
+          "stat": {
+            "enum": [
+              "mhp",
+              "mmp",
+              "at",
+              "df",
+              "ag"
+            ],
+            "type": "string"
+          },
+          "stat_increase": {
+            "type": "integer"
+          },
+          "stat_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "stat",
+          "stat_name",
+          "sp_consumed",
+          "stat_increase",
+          "remaining_sp",
+          "character",
+          "message"
         ],
         "type": "object"
       },
@@ -22649,7 +23817,7 @@
                 }
               }
             },
-            "description": "Command-specific details for results awaiting schemas. home_sleep returns sleeping, duration_seconds, remaining_seconds, home_character_id, character_name and message; home_wake returns recovered (false when already awake), message and character. home_color returns the color set; home_item_use returns action (inspect, consumed or no_effect), item_name, kind, consumed, deferred (a Depot category-4 use), inspection (power, weight, price) or outcome (effect plus stat, amount, items, recipe, god_visit or personality), message and character; home_phrase_teach returns the stored phrase; home_phrase_forget returns phrase_id; home_notice_ack returns the submitted notice_ids. home_letter_send returns the stored Letter; home_letter_read and home_letter_delete return letter_id. npc_talk in a home answers with a random resident's taught phrase, an empty dialogue when none is taught, or a private reply when nobody is home. npc_inspect may add offered_action, a ContextAction with fixed params_template for a hidden command that no scene lists (the Heaven god's maid wish, the item shop's shop_secretshop, the Oracle's oracle_blackmarket); it is offered to every inspecting character and admitted only when it runs. Navigation returns the selected location, subject and paging inputs. altar_pray returns message, ramia_awakened and expires_at; altar_wish returns item_id, item_name, delivered_to (inventory or depot) and message. wishingwell_exchange returns stat, stat_name, sp_consumed, stat_increase, remaining_sp, message and character. god_wish returns character, wish, refused and npc_speech; a refused wish (legacy refusal) changes nothing and keeps the visit. tavern_order returns full (the legacy already-full refusal, no effect), the ordered item_id/item_name (order name), hp_healed, mp_healed, current_hp, current_mp, remaining_gold, tickets_awarded, total_tickets and the barkeep's message; tavern_delivery_reserve returns the delivery and message; tavern_delivery_cancel returns a null delivery and message. lottery_raffle returns raffle_type, tickets_used, roll, prize, transferred_to_depot, remaining_tickets and the clerk's message; takarakuji_buy returns purchased (false for the legacy sold-out and one-per-person replies, no effect), ticket, remaining_gold and message. plantation_sow and plantation_fertilize return the plot and the gardener's message; plantation_harvest returns withered, the yields delivered to the Depot and the message. contest_enter returns the entry and the host's message (warning set when the entry committed but settlement scheduling failed); contest_vote returns the vote and message; contest_photo_delete returns the message. medal_claim returns the prize cost, item_id and item_name, the remaining small_medals and the keeper's message; helper_complete returns completed_quest (null when only expired requests were exchanged), the exchanged expired requests in renewed and the clerk's message. job_change, job_recall, job_restore and job_future_recall return character, its job state and the priest's message. Guild commands return GuildResult: the replying NPC and message, guild_assign's outcome, the paid character for guild_create, guild_mark and guild_wallpaper, and for guild_create the new guild and the room selection when the founder moved in. guild_assign returns outcome stale_application_removed when it clears an application for a character who has already joined another guild."
+            "description": "Command-specific details for results awaiting schemas. home_sleep returns sleeping, duration_seconds, remaining_seconds, home_character_id, character_name and message; home_wake returns recovered (false when already awake), message and character. home_color returns the color set; home_item_use returns action (inspect, consumed or no_effect), item_name, kind, consumed, deferred (a Depot category-4 use), inspection (power, weight, price) or outcome (effect plus stat, amount, items, recipe, god_visit or personality), message and character; home_phrase_teach returns the stored phrase; home_phrase_forget returns phrase_id; home_notice_ack returns the submitted notice_ids. home_letter_send returns the stored Letter; home_letter_read and home_letter_delete return letter_id. npc_talk in a home answers with a random resident's taught phrase, an empty dialogue when none is taught, or a private reply when nobody is home. npc_inspect may add offered_action, a ContextAction with fixed params_template for a hidden command that no scene lists (the Heaven god's maid wish, the item shop's shop_secretshop, the Oracle's oracle_blackmarket); it is offered to every inspecting character and admitted only when it runs. Navigation returns the selected location, subject and paging inputs. helper_complete returns completed_quest (null when only expired requests were exchanged), the exchanged expired requests in renewed and the clerk's message. Guild commands return GuildResult: the replying NPC and message, guild_assign's outcome, the paid character for guild_create, guild_mark and guild_wallpaper, and for guild_create the new guild and the room selection when the founder moved in. guild_assign returns outcome stale_application_removed when it clears an application for a character who has already joined another guild."
           },
           "400": {
             "content": {
