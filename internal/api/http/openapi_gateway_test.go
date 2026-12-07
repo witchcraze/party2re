@@ -218,6 +218,92 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted custom_skill_set with wrong gems length")
 		}
 	})
+
+	t.Run("growth and entertainment conditions", func(t *testing.T) {
+		godWish := decodeGatewayFixture(t, `{"success":true,"action":"god_wish","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-01","gender":"m","level":10,"experience":0,"money":100,"sp":5,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"wish":{"id":"wish_lover","name":"恋人がほしい","realm":"heaven","description":"desc","available":true},"refused":true,"npc_speech":"それは無理な願いだ…"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, godWish); err != nil {
+			t.Fatalf("valid refused god_wish result: %v", err)
+		}
+		delete(godWish["result"].(map[string]any), "npc_speech")
+		if err := checkOpenAPIPayload(schemas, schema, godWish); err == nil {
+			t.Fatal("accepted god_wish without npc_speech")
+		}
+
+		tavernFull := decodeGatewayFixture(t, `{"success":true,"action":"tavern_order","result":{"full":true,"hp_healed":0,"mp_healed":0,"current_hp":0,"current_mp":0,"remaining_gold":0,"tickets_awarded":0,"total_tickets":0,"message":"お腹がこわれちゃうわよ？"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, tavernFull); err != nil {
+			t.Fatalf("valid full tavern_order result: %v", err)
+		}
+		tavernFull["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, tavernFull); err == nil {
+			t.Fatal("accepted undocumented property on TavernOrderResult")
+		}
+
+		tavernCancel := decodeGatewayFixture(t, `{"success":true,"action":"tavern_delivery_cancel","result":{"delivery":null,"message":"でりばりーをキャンセルしたわ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, tavernCancel); err != nil {
+			t.Fatalf("valid tavern_delivery_cancel result: %v", err)
+		}
+
+		takarakujiRefused := decodeGatewayFixture(t, `{"success":true,"action":"takarakuji_buy","result":{"purchased":false,"ticket":null,"message":"完売したよー"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, takarakujiRefused); err != nil {
+			t.Fatalf("valid refused takarakuji_buy result: %v", err)
+		}
+		takarakujiBought := decodeGatewayFixture(t, `{"success":true,"action":"takarakuji_buy","result":{"purchased":true,"ticket":{"id":"t1","round_id":1,"character_id":"hero","purchased_at":"2026-01-01T00:00:00Z","won_rank":0},"remaining_gold":0,"message":"ありがとー"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, takarakujiBought); err != nil {
+			t.Fatalf("valid purchased takarakuji_buy result: %v", err)
+		}
+		takarakujiBought["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, takarakujiBought); err == nil {
+			t.Fatal("accepted undocumented property on TakarakujiBuyResult")
+		}
+
+		slot := decodeGatewayFixture(t, `{"success":true,"action":"casino_slot","result":{"bet_coins":10,"reels":["Cherry","Note","Seven"],"is_win":false,"multiplier":0,"payout_coins":0,"net_coins":-10,"coins":990,"message":"ハズレ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, slot); err != nil {
+			t.Fatalf("valid casino_slot result: %v", err)
+		}
+		slot["result"].(map[string]any)["reels"] = []any{"Cherry", "Note"}
+		if err := checkOpenAPIPayload(schemas, schema, slot); err == nil {
+			t.Fatal("accepted casino_slot with wrong reels length")
+		}
+		slot["result"].(map[string]any)["reels"] = []any{"Cherry", "Note", "Invalid"}
+		if err := checkOpenAPIPayload(schemas, schema, slot); err == nil {
+			t.Fatal("accepted casino_slot with invalid reel symbol")
+		}
+
+		withered := decodeGatewayFixture(t, `{"success":true,"action":"plantation_harvest","result":{"withered":true,"message":"金の種は芽が出なかったよ…"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, withered); err != nil {
+			t.Fatalf("valid withered plantation_harvest result: %v", err)
+		}
+		yields := decodeGatewayFixture(t, `{"success":true,"action":"plantation_harvest","result":{"yields":[{"item_id":"item-001","item_name":"薬草","quantity":1}],"message":"収穫したよ！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, yields); err != nil {
+			t.Fatalf("valid yield plantation_harvest result: %v", err)
+		}
+		yields["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, yields); err == nil {
+			t.Fatal("accepted undocumented property on PlantationResult")
+		}
+
+		contestEnter := decodeGatewayFixture(t, `{"success":true,"action":"contest_enter","result":{"entry":{"id":"e1","round":4,"character_id":"hero","character_name":"Hero","title":"春光","photo_id":"p1","capture":{"title":"広場","members":[],"logs":[]},"votes":0,"ranking":0,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},"message":"エントリーしました","warning":"entry saved, but settlement scheduling failed"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, contestEnter); err != nil {
+			t.Fatalf("valid contest_enter result: %v", err)
+		}
+		contestEnter["result"].(map[string]any)["extra"] = true
+		if err := checkOpenAPIPayload(schemas, schema, contestEnter); err == nil {
+			t.Fatal("accepted undocumented property on ContestResult")
+		}
+
+		jobNull := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","history":null,"mastered_jobs":null,"mastered_job_sp":null,"all_jobs_mastered":false},"message":"僧侶となり新たな道を歩むが良い"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, jobNull); err != nil {
+			t.Fatalf("valid job_change result with null slices/maps: %v", err)
+		}
+		jobPopulated := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","history":[{"from_job_id":"job-01","to_job_id":"job-05"}],"mastered_jobs":["job-01"],"mastered_job_sp":{"job-01":10},"recorded_job_sp":{"job-01":10},"recorded_job_ids":["job-01"],"all_jobs_mastered":false},"message":"僧侶となり新たな道を歩むが良い"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		if err := checkOpenAPIPayload(schemas, schema, jobPopulated); err != nil {
+			t.Fatalf("valid job_change result with populated maps: %v", err)
+		}
+		jobPopulated["result"].(map[string]any)["job"].(map[string]any)["mastered_job_sp"] = map[string]any{"job-01": "bad"}
+		if err := checkOpenAPIPayload(schemas, schema, jobPopulated); err == nil {
+			t.Fatal("accepted non-integer value in mastered_job_sp")
+		}
+	})
 }
 
 func TestOpenAPIDungeonRunObservation(t *testing.T) {

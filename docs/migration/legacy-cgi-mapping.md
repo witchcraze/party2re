@@ -190,7 +190,7 @@ The script-level pointers below remain navigation for the parent cluster. **Reco
 | :--- | :--- | :--- | :--- | :---: | :--- |
 | `lib/alchemy.cgi`, `lib/_alchemy_recipe.cgi` | 錬金堂 (@トロデ) | `internal/alchemy/` | [design/alchemy.md](../design/alchemy.md)<br/>[api/openapi.json](../api/openapi.json) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
 | `lib/farm.cgi` | モンスター牧場 (@モンジィ) | `internal/monster/`<br/>`internal/api/http/farm.go` | [design/monster.md](../design/monster.md) | Review against source | `farm` シーン。`つれてく`/`なづける`/`あずける`/`おくる`/`わかれる` → `farm_bring_home`/`farm_rename`/`farm_deposit`/`farm_send`/`farm_release`。捕獲は戦闘サービス内の効果でコマンドなし。 |
-| `lib/plantation.cgi` | 種菜園 (@ロータス) | `internal/plantation/`<br/>`internal/api/http/plantation.go` | [design/plantation.md](../design/plantation.md) | Review against source | `plantation` シーン。`たねをまく`/`ひりょう`/`しゅうかく` → `plantation_sow`/`plantation_fertilize`/`plantation_harvest`。 |
+| `lib/plantation.cgi` | 種菜園 (@ロータス) | `internal/plantation/`<br/>`internal/api/http/plantation.go` | [design/depot.md](../design/depot.md#delivery-capacity-by-caller)<br/>[api/openapi.json](../api/openapi.json) | Review against source | `plantation` シーン。`たねをまく`/`ひりょう`/`しゅうかく` → `plantation_sow`/`plantation_fertilize`/`plantation_harvest`。 |
 
 ---
 

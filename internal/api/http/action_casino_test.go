@@ -109,7 +109,7 @@ func TestCasinoSlotStartsNoActionWait(t *testing.T) {
 	f := newCasinoSceneFixture(t)
 	waits := timer.NewMemoryService()
 	f.waits = &waits
-	counter := &casinoCounter{CasinoService: f.service}
+	counter := &casinoCounter{CasinoService: f.service, spin: casino.SpinResult{Reels: [3]casino.SlotSymbol{casino.SymbolCherry, casino.SymbolNote, casino.SymbolSeven}}}
 	f.reads.CasinoService = counter
 	router := f.router()
 	slot := `{"action":"casino_slot","params":{"bet":1}}`

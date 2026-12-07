@@ -58,7 +58,7 @@ func (f *contestFixture) EnterContest(ctx context.Context, actor, photoID, title
 	if err != nil && !errors.Is(err, contest.ErrScheduleFailed) {
 		return contest.ContestEntry{}, err
 	}
-	return contest.ContestEntry{ID: "e1", Round: 4, PhotoID: photoID, Title: title}, f.entryErr
+	return contest.ContestEntry{ID: "e1", Round: 4, PhotoID: photoID, Title: title, Capture: contest.ScreenshotCapture{Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}}, f.entryErr
 }
 func (f *contestFixture) Vote(ctx context.Context, actor, entryID, comment string) (contest.ContestVote, error) {
 	_, err := f.execute(ctx, actor, 0)
