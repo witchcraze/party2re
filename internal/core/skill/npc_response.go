@@ -30,7 +30,14 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 	puppet := corebattle.NPCJobEntries(96)
 	d.Invocations.JobTables[96] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{puppet}}
 	d.Invocations.Entries[puppet[0].ID], d.Invocations.Entries[puppet[1].ID] = corebattle.NPCJob96Puppet, d.Invocations.Entries["job-8-entry-8"]
-	for job, definition := range map[int]func(string) corebattle.CallbackDefinition{406: corebattle.NPCJob406Definition, 408: corebattle.NPCJob408Definition} {
+	for job, definition := range map[int]func(string) corebattle.CallbackDefinition{
+		100: func(id string) corebattle.CallbackDefinition {
+			return corebattle.NPCJob100Definition(id, shared.RequesterKills)
+		},
+		406: corebattle.NPCJob406Definition, 408: corebattle.NPCJob408Definition,
+		501: corebattle.NPCJob501Definition, 502: corebattle.NPCJob502Definition,
+		506: corebattle.NPCJob506Definition, 507: corebattle.NPCJob507Definition,
+	} {
 		entries := corebattle.NPCJobEntries(job)
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {

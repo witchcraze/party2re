@@ -22,6 +22,11 @@ func NPCJobEntries(job int) []CallbackEntry {
 		}
 	case 99:
 		return []CallbackEntry{{ID: "npc-job-99-position-0", Name: "escape"}}
+	case 100:
+		return []CallbackEntry{
+			{ID: "npc-job-100-position-0", Name: "shared-grudge", MPCost: 99},
+			{ID: "npc-job-100-position-1", Name: "kitchen-knife", MPCost: 99},
+		}
 	case 101:
 		// Evidence: _skill.cgi:7424–7463; positions share job95's name.
 		return []CallbackEntry{
@@ -86,6 +91,32 @@ func NPCJobEntries(job int) []CallbackEntry {
 			{ID: "npc-job-408-position-0", Name: "divine-aura", MPCost: 75},
 			{ID: "npc-job-408-position-1", Name: "crystal-storm", MPCost: 89},
 			{ID: "npc-job-408-position-2", Name: "freezing-wave", MPCost: 87},
+		}
+	case 501:
+		return []CallbackEntry{
+			{ID: "npc-job-501-position-0", Name: "line-laser", RequiredSP: 10, MPCost: 33},
+			{ID: "npc-job-501-position-1", Name: "energy-charge", RequiredSP: 50, MPCost: 22},
+			{ID: "npc-job-501-position-2", Name: "electromagnetic-barrier", RequiredSP: 100, MPCost: 40},
+			{ID: "npc-job-501-position-3", Name: "break-shock", RequiredSP: 150, MPCost: 26},
+			{ID: "npc-job-501-position-4", Name: "meltdown-burst", RequiredSP: 200, MPCost: 67},
+		}
+	case 502:
+		return []CallbackEntry{
+			{ID: "npc-job-502-position-0", Name: "jet-smash", MPCost: 16},
+			{ID: "npc-job-502-position-1", Name: "death-chase", RequiredSP: 50, MPCost: 24},
+			{ID: "npc-job-502-position-2", Name: "napalm-rain", RequiredSP: 100, MPCost: 22},
+		}
+	case 506:
+		return []CallbackEntry{
+			{ID: "npc-job-506-position-0", Name: "catastrophe"},
+			{ID: "npc-job-506-position-1", Name: "uraeus-form"},
+		}
+	case 507:
+		return []CallbackEntry{
+			{ID: "npc-job-507-position-0", Name: "jamming-wave"},
+			{ID: "npc-job-507-position-1", Name: "shock-shield"},
+			{ID: "npc-job-507-position-2", Name: "purge-shot"},
+			{ID: "npc-job-507-position-3", Name: "repair-device"},
 		}
 	case 403:
 		return []CallbackEntry{
