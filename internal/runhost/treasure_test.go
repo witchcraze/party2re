@@ -66,7 +66,7 @@ func TestNormalRunTreasureProjectCombatStatsAndReconcile(t *testing.T) {
 	if !slices.Equal(frame.PartyIDs, []string{"a"}) || !slices.Equal(frame.EnemyIDs, []string{"box-1", "box-3"}) || len(frame.MemberOnlyIDs) != 0 {
 		t.Fatalf("unexpected projected target context: %+v", frame)
 	}
-	if !inspection["box-1"].Treasure || inspection["box-1"].DefinitionID != "item-001" || inspection["box-1"].RewardKind != 3 ||
+	if !inspection["box-1"].Treasure || inspection["box-1"].DefinitionID != "item-001" ||
 		!inspection["box-3"].Treasure || inspection["box-3"].DefinitionID != "item-267" || inspection["box-2"].Treasure {
 		t.Fatalf("unexpected inspection projection: %+v", inspection)
 	}
@@ -229,7 +229,7 @@ func TestNormalRunMixedEnemyAndTreasureInspectionPreservesEnemyReward(t *testing
 		OrdinaryToolInput: corebattle.OrdinaryToolInput{
 			Inspection: map[string]corebattle.InspectionContent{
 				"a":       {Empty: true},
-				"enemy-1": {RewardKind: 1, DefinitionID: "weapon-01", Price: 500},
+				"enemy-1": {DefinitionID: "weapon-01", Price: 500},
 			},
 		},
 	}
@@ -266,13 +266,14 @@ func TestNormalRunMixedEnemyAndTreasureInspectionPreservesEnemyReward(t *testing
 		}
 	}
 
-	if len(tools.Results) != 2 || len(tools.Results[0].Facts) != 1 || len(tools.Results[1].Facts) != 1 {
-		t.Fatalf("unexpected inspection results: %+v", tools.Results)
+	facts := loggedNarration(&state)
+	if len(facts) != 2 {
+		t.Fatalf("unexpected inspection facts: %+v", facts)
 	}
-	if f := tools.Results[0].Facts[0]; f.Kind != "reward-search" || !f.Found || f.TargetID != "enemy-1" {
+	if f := facts[0]; f.Kind != corebattle.NarrateSearchFound || f.Item != itemName("weapon-01") || f.Item == "weapon-01" {
 		t.Fatalf("ordinary enemy reward lost during mixed inspection: %+v", f)
 	}
-	if f := tools.Results[1].Facts[0]; f.Kind != "valuation" || f.TargetID != "box-1" {
+	if f := facts[1]; f.Kind != corebattle.NarrateInspectValue || *f.Target != (LoggedName{Name: "普通の宝箱A", NPC: true}) {
 		t.Fatalf("projected box valuation failed: %+v", f)
 	}
 	if got := tools.Inspection["enemy-1"]; got.DefinitionID != "weapon-01" || got.Empty {

@@ -19843,12 +19843,6 @@
           "recipient": {
             "$ref": "#/components/schemas/RunRecipient"
           },
-          "inspections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RunInspection"
-            }
-          },
           "monster_tames": {
             "type": [
               "array",
@@ -19903,7 +19897,6 @@
           "round",
           "disposition",
           "recipient",
-          "inspections",
           "monster_tames"
         ]
       },
@@ -20169,97 +20162,6 @@
         "required": [
           "id",
           "name"
-        ]
-      },
-      "RunInspection": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "One inspection body's facts in execution order: the requester's operation, then a responding NPC's.",
-        "properties": {
-          "actor_id": {
-            "type": "string"
-          },
-          "entry_id": {
-            "type": "string"
-          },
-          "facts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RunInspectionFact"
-            }
-          }
-        },
-        "required": [
-          "actor_id",
-          "entry_id",
-          "facts"
-        ]
-      },
-      "RunInspectionFact": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "Presentation-neutral observation emitted by an inspection callback.",
-        "properties": {
-          "kind": {
-            "type": "string"
-          },
-          "target_id": {
-            "type": "string"
-          },
-          "reward_kind": {
-            "type": "integer"
-          },
-          "empty": {
-            "type": "boolean"
-          },
-          "flavor": {
-            "type": "integer"
-          },
-          "band": {
-            "type": "integer"
-          },
-          "definition_id": {
-            "type": "string"
-          },
-          "found": {
-            "type": "boolean"
-          },
-          "hp": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "mp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "base_stats": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "Attack": {
-                "type": "integer"
-              },
-              "Defense": {
-                "type": "integer"
-              },
-              "Agility": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "Attack",
-              "Defense",
-              "Agility"
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "base_stats"
         ]
       }
     },

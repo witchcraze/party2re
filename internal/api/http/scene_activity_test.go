@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
-	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
@@ -92,7 +91,7 @@ func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 			t.Fatal("lost explicit room")
 		}
 		_, err := f.execute(ctx, actor, 0)
-		return RunReceiptResponse{RunID: "run", CommandID: "enroll", Version: 1, Inspections: []runhost.Inspection{}, Tames: []monsterTameResponse{}}, err
+		return RunReceiptResponse{RunID: "run", CommandID: "enroll", Version: 1, Tames: []monsterTameResponse{}}, err
 	}
 	leaveExec := func(ctx context.Context, actor string, p roomParams) (any, error) {
 		if p.RoomID != "room" {

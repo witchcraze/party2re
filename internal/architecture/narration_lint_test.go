@@ -67,7 +67,6 @@ var narrationPending = map[string]string{
 	"ApplyHighPower":           "#3154",
 	"ApplyHybridBreath":        "#3154",
 	"ApplyIncidentalJob":       "#3154",
-	"ApplyInspection":          "#3154",
 	"ApplyJobAssets":           "#3154",
 	"ApplyJobEncounter":        "#3154",
 	"ApplyLateBreathSong":      "#3154",

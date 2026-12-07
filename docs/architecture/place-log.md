@@ -80,7 +80,6 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
   - Facts record what the operation actually did, in execution order, during the transaction; never derived from post-commit state or turn logs. Shared battle effects record them where they run; admission and a rejected or restored operation record none.
   - The actor row's operation line is followed by its narration; the responding NPC's row carries its operation line and narration (`_npc_action.cgi:89–155`). Every exported battle effect records narration or is listed in `narration_lint_test.go` under its owning Issue.
   - HTTP renders the legacy look from snapshotted names (rule 00 §1 for text; [display labels and catalog names](content-data.md#display-names) under rule 00 §3).
-  - Results legacy writes to the room log are not actor-only: battle inspection (`_skill.cgi:1822`) replaces its current receipt stand-in.
 - **Gaps**: narration of healing, MP, revival, status and stat routines ([#3462](https://github.com/witchcraze/party2re/issues/3462)), the battle loop's turn, field, earnings, level-up and tame text ([#3463](https://github.com/witchcraze/party2re/issues/3463)), job skills ([#3154](https://github.com/witchcraze/party2re/issues/3154)) and tools, books and gems ([#3155](https://github.com/witchcraze/party2re/issues/3155)). Room comments and whispers write through this log under [#948](https://github.com/witchcraze/party2re/issues/948).
 
 ## Alternatives rejected

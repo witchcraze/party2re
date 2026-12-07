@@ -234,7 +234,6 @@ func (r *State) ProjectCombat(actorID string) (corebattle.LifetimeState, corebat
 		}
 		inspection[box.ID] = corebattle.InspectionContent{
 			Treasure:     true,
-			RewardKind:   def.Kind(),
 			DefinitionID: def.ID,
 			Price:        def.Price,
 		}

@@ -15987,97 +15987,6 @@
         ],
         "type": "object"
       },
-      "RunInspection": {
-        "additionalProperties": false,
-        "description": "One inspection body's facts in execution order: the requester's operation, then a responding NPC's.",
-        "properties": {
-          "actor_id": {
-            "type": "string"
-          },
-          "entry_id": {
-            "type": "string"
-          },
-          "facts": {
-            "items": {
-              "$ref": "#/components/schemas/RunInspectionFact"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "actor_id",
-          "entry_id",
-          "facts"
-        ],
-        "type": "object"
-      },
-      "RunInspectionFact": {
-        "additionalProperties": false,
-        "description": "Presentation-neutral observation emitted by an inspection callback.",
-        "properties": {
-          "band": {
-            "type": "integer"
-          },
-          "base_stats": {
-            "additionalProperties": false,
-            "properties": {
-              "Agility": {
-                "type": "integer"
-              },
-              "Attack": {
-                "type": "integer"
-              },
-              "Defense": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "Attack",
-              "Defense",
-              "Agility"
-            ],
-            "type": "object"
-          },
-          "definition_id": {
-            "type": "string"
-          },
-          "empty": {
-            "type": "boolean"
-          },
-          "flavor": {
-            "type": "integer"
-          },
-          "found": {
-            "type": "boolean"
-          },
-          "hp": {
-            "type": "integer"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "mp": {
-            "type": "integer"
-          },
-          "reward_kind": {
-            "type": "integer"
-          },
-          "target_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "base_stats"
-        ],
-        "type": "object"
-      },
       "RunJoinResult": {
         "additionalProperties": false,
         "description": "＠さんか into a sealing room's running battle (quest.cgi add_member, type 6). The actor is now a member and plays with the run commands.",
@@ -16166,12 +16075,6 @@
           "disposition": {
             "type": "string"
           },
-          "inspections": {
-            "items": {
-              "$ref": "#/components/schemas/RunInspection"
-            },
-            "type": "array"
-          },
           "monster_tames": {
             "items": {
               "additionalProperties": false,
@@ -16235,7 +16138,6 @@
           "round",
           "disposition",
           "recipient",
-          "inspections",
           "monster_tames"
         ],
         "type": "object"

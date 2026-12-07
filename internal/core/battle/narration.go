@@ -50,7 +50,24 @@ const (
 	NarrateCursed       NarrationKind = "cursed"
 	NarrateLastStrike   NarrationKind = "last_strike"
 	NarrateInheritAnger NarrationKind = "inherit_anger" // Actor inherits Target's anger.
+	// Inspection skills (_skill.cgi:1306–1323,1490–1499,6015–6114) and tool 151
+	// (_data.cgi:1641–1669). An empty chest has no Item.
+	NarrateInspectContent   NarrationKind = "inspect_content"
+	NarrateInspectBox       NarrationKind = "inspect_box"       // Tool 151's content, naming Target.
+	NarrateInspectScent     NarrationKind = "inspect_scent"     // Amount: wording index 0–7.
+	NarrateInspectStats     NarrationKind = "inspect_stats"     // Stats of Target.
+	NarrateInspectValue     NarrationKind = "inspect_value"     // Amount: price band 0–5.
+	NarrateInspectCharacter NarrationKind = "inspect_character" // Amount: wording index 0–7.
+	// The searched name: a member's as Target, else Item.
+	NarrateSearchFound   NarrationKind = "search_found"
+	NarrateSearchMissing NarrationKind = "search_missing"
 )
+
+// InspectedStats are current resources and equipment-free baselines.
+type InspectedStats struct {
+	HP, MaxHP, MP, MaxMP int
+	Base                 BattleBaseStats
+}
 
 // Narration is one fact in execution order. Actor and Target are participant
 // IDs; Item is an item definition ID; Category qualifies reflect and nullify.
@@ -62,6 +79,7 @@ type Narration struct {
 	Item     string
 	Stat     BattleStat
 	Category CallbackCategory
+	Stats    *InspectedStats
 }
 
 // narrate records a fact on this state. Copies may share the backing array,

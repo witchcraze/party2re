@@ -64,6 +64,7 @@ type LoggedNarration struct {
 	Item     string                      `json:"item,omitempty"`
 	Stat     corebattle.BattleStat       `json:"stat,omitempty"`
 	Category corebattle.CallbackCategory `json:"category,omitempty"`
+	Stats    *corebattle.InspectedStats  `json:"stats,omitempty"`
 }
 
 // loggedNarration takes the facts state recorded and names them from state,
@@ -83,7 +84,7 @@ func loggedNarration(state *corebattle.LifetimeState) []LoggedNarration {
 	}
 	out := make([]LoggedNarration, len(facts))
 	for i, f := range facts {
-		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category}
+		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Stats: f.Stats}
 		if f.Item != "" {
 			out[i].Item = itemName(f.Item)
 		}
