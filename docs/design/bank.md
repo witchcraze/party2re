@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Bank (銀行, teller `@タクシード`, `party2/lib/bank.cgi`) stores gold per character (`Character.Deposit`), not per account. It charges no fees, pays no interest and holds at most 99,999,999,999,999 G. It has no player-to-player transfer; players send gold through the [Depot](depot.md#5-mailing-items-and-money-おくる). Savings count toward the wealth ranking.
+The Bank (銀行, `party2/lib/bank.cgi`) stores gold per character, not per account, with no fees or interest, and counts toward the wealth ranking. It has no player-to-player transfer; players send gold through the [Depot](depot.md#5-mailing-items-and-money-おくる). Limits, shapes and transport are owned by code and [OpenAPI](../api/openapi.json).
 
 ## Rules
 
@@ -11,9 +11,8 @@ The Bank (銀行, teller `@タクシード`, `party2/lib/bank.cgi`) stores gold 
 
 ## Observation and retained routes
 
-Selecting `bank` exposes the wallet, savings, savings limit and NPC name through character context ([context and recovery contract](../architecture/client-agent-api.md)).
+Selecting `bank` observes savings state through the [context and recovery contract](../architecture/client-agent-api.md); NPC talk and inspection use the shared [NPC commands](../architecture/place-log.md#npc-interaction).
 
 | Legacy action | Disposition |
 | --- | --- |
-| `あずける` / `ひきだす` (`bank.cgi:31–34`) | `bank_deposit` / `bank_withdraw` with explicit `params.amount`. A success logs `＠あずける>NG` / `＠ひきだす>NG` and the teller's reply. An amount that is missing or over the wallet or savings was a private prompt (`$mes`), so it is a rejection and logs nothing. |
-| Common `はなす`, NPC `しらべる` | `npc_talk` / `npc_inspect` ([NPC commands](../architecture/place-log.md#npc-interaction)) |
+| `あずける` / `ひきだす` (`bank.cgi:31–34`) | `bank_deposit` / `bank_withdraw`. A success logs `＠あずける>NG` / `＠ひきだす>NG` and the teller's reply; a missing or out-of-range amount was a private prompt (`$mes`), so it rejects and logs nothing. |

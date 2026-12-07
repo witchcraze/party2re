@@ -15,11 +15,6 @@ import (
 var resultPending = []string{
 	"alchemy_recipes", "alchemy_synthesize", "blacksmith_deposit", "blacksmith_name", "blacksmith_seal", "blacksmith_withdraw",
 	"custom_skill_set",
-	"bank_deposit", "bank_withdraw", "depot_deposit", "depot_expand", "depot_sell", "depot_sell_batch",
-	"depot_send_item", "depot_send_money", "depot_sort", "depot_withdraw", "fleamarket_cancel", "fleamarket_list",
-	"fleamarket_purchase", "house_build", "store_build", "store_buy", "store_interior_add", "store_interior_clean",
-	"store_interior_rename", "store_list_barter", "store_list_gold", "store_rename", "store_trade", "store_wallpaper",
-	"store_withdraw",
 	"casino_exchange", "casino_prize_exchange", "casino_slot", "contest_enter", "contest_photo_delete", "contest_vote",
 	"lottery_raffle", "takarakuji_buy", "tavern_delivery_cancel", "tavern_delivery_reserve", "tavern_order",
 	"altar_pray", "altar_wish", "farm_bring_home", "farm_deposit", "farm_release", "farm_rename",
@@ -109,8 +104,8 @@ func TestCatalog_GatewayResultDiagnostics(t *testing.T) {
 		{"exempt with condition", `remove "rescue_request" from resultPending`, func(_ *openAPISpec, p *[]string) {
 			*p = append(*p, "rescue_request")
 		}},
-		{"missing", `missing result condition for "bank_deposit"`, func(_ *openAPISpec, p *[]string) {
-			*p = slices.DeleteFunc(slices.Clone(*p), func(id string) bool { return id == "bank_deposit" })
+		{"missing", `missing result condition for "alchemy_recipes"`, func(_ *openAPISpec, p *[]string) {
+			*p = slices.DeleteFunc(slices.Clone(*p), func(id string) bool { return id == "alchemy_recipes" })
 		}},
 		{"unknown pending", `resultPending lists unknown Gateway command "no_such_action"`, func(_ *openAPISpec, p *[]string) {
 			*p = append(*p, "no_such_action")
