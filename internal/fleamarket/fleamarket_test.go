@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -170,14 +171,54 @@ func (m *mockInvRepo) FindByCharacterIDForUpdate(_ context.Context, charID strin
 	return coreinventory.New(charID)
 }
 
+type noopCollectionRepo struct{}
+
+func (noopCollectionRepo) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) error {
+	return nil
+}
+
+func (noopCollectionRepo) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
+	return nil, nil
+}
+
+func (noopCollectionRepo) GetMonsterBookCount(context.Context, string) (int, error) {
+	return 0, nil
+}
+
+func (noopCollectionRepo) GetItemCollection(context.Context, string, string) ([]collection.ItemCollectionEntry, error) {
+	return nil, nil
+}
+
+func (noopCollectionRepo) MarkCompleted(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func (noopCollectionRepo) IsCompleted(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
 type mockCollectionRecorder struct {
-	calls []struct {
+	noopCollectionRepo
+	catalog coreitem.DefinitionProvider
+	calls   []struct {
 		charID   string
 		itemID   string
 		itemName string
 		category string
 	}
 	err error
+}
+
+func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+	var opts []collection.Option
+	if m.catalog != nil {
+		opts = append(opts, collection.WithItemDefinitionProvider(m.catalog))
+	}
+	svc, err := collection.NewService(m, 0, 0, opts...)
+	if err != nil {
+		return err
+	}
+	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
 func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error {
@@ -345,7 +386,7 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	invRepo := newMockInvRepo()
 	itemDefs := &mockItemDefs{}
-	recorder := &mockCollectionRecorder{}
+	recorder := &mockCollectionRecorder{catalog: itemDefs}
 
 	svc, _ := fleamarket.NewService(
 		repo,

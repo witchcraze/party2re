@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
+	"github.com/witchcraze/party2re/internal/collection"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -26,6 +28,38 @@ type collectionLog struct {
 }
 
 var errCollection = errors.New("collection unavailable")
+
+func (c *collectionLog) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) error {
+	return nil
+}
+
+func (c *collectionLog) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
+	return nil, nil
+}
+
+func (c *collectionLog) GetMonsterBookCount(context.Context, string) (int, error) {
+	return 0, nil
+}
+
+func (c *collectionLog) GetItemCollection(context.Context, string, string) ([]collection.ItemCollectionEntry, error) {
+	return nil, nil
+}
+
+func (c *collectionLog) MarkCompleted(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func (c *collectionLog) IsCompleted(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func (c *collectionLog) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+	svc, err := collection.NewService(c, 0, 0)
+	if err != nil {
+		return err
+	}
+	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
+}
 
 func (c *collectionLog) RecordItemDiscovered(_ context.Context, characterID, itemID, _, _ string) error {
 	c.mu.Lock()

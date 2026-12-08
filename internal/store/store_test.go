@@ -1045,7 +1045,6 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 	charRepo := &mockCharRepo{chars: make(map[string]corecharacter.Character)}
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
 	invRepo := &mockInvRepo{inventories: make(map[string]coreinventory.Inventory)}
-	collector := &mockCollectionRecorder{}
 	catalog := &mockCatalog{items: map[string]coreitem.Definition{
 		"wpn_001":   {ID: "wpn_001", Name: "ひのきのぼう", Price: 100, Slot: coreitem.SlotMainHand},
 		"weapon-02": {ID: "weapon-02", Name: "どうのつるぎ", Price: 500, Slot: coreitem.SlotMainHand},
@@ -1053,6 +1052,7 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 		"item-071":  {ID: "item-071", Name: "天上の盾と兜", Price: 5000, Slot: coreitem.SlotOffHand},
 		"item-012":  {ID: "item-012", Name: "祈りの指輪", Price: 2000, Slot: coreitem.SlotAccessory},
 	}}
+	collector := &mockCollectionRecorder{catalog: catalog}
 
 	c1, _ := corecharacter.New("Seller")
 	c1.ID = "c1"

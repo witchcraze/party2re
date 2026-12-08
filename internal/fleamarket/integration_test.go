@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -21,9 +22,18 @@ import (
 )
 
 type testFleaCollectionRecorder struct {
+	noopCollectionRepo
 	mu      sync.Mutex
 	err     error
 	records []string
+}
+
+func (r *testFleaCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+	svc, err := collection.NewService(r, 0, 0)
+	if err != nil {
+		return err
+	}
+	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
 func (r *testFleaCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID, itemName, category string) error {

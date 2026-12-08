@@ -80,7 +80,7 @@ type InventoryRepository interface {
 }
 
 type CollectionRecorder interface {
-	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
+	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error
 }
 
 type HelperProvider interface {

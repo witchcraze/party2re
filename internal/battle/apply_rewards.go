@@ -107,24 +107,11 @@ func (s *Service) applyRewardsForCharacter(
 // recordHeldCollection is add_collection after a treasure tool entered the
 // empty tool hand (_npc_action.cgi:66–71): every held hand item is registered.
 // Depot and lost deliveries register nothing.
-func (s *Service) recordHeldCollection(ctx context.Context, inv coreinventory.Inventory, handDrops []coreitem.Instance) error {
+func (s *Service) recordHeldCollection(ctx context.Context, characterID string, inv coreinventory.Inventory, handDrops []coreitem.Instance) error {
 	if s.collectionRecorder == nil || len(handDrops) == 0 {
 		return nil
 	}
-	catalog, err := coreitem.DefaultCatalog()
-	if err != nil {
-		return err
-	}
-	for _, held := range inv.Items {
-		def, err := catalog.FindByID(held.DefinitionID)
-		if err != nil {
-			return err
-		}
-		if err := s.collectionRecorder.RecordItemDiscovered(ctx, inv.CharacterID, def.ID, def.Name, coreitem.LegacyCollectionCategory(def.LegacyHandKind())); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.collectionRecorder.RecordHeldItems(ctx, characterID, inv)
 }
 
 func (req ApplyPostBattleRequest) rewardForCharacter(charID string) corebattle.Reward {

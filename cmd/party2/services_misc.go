@@ -192,6 +192,9 @@ func newMiscServices(
 		return nil, err
 	}
 	colOpts := []collection.Option{collection.WithMemoryRecorder(core.memories.AppendMemory)}
+	if core.itemCatalog != nil {
+		colOpts = append(colOpts, collection.WithItemDefinitionProvider(core.itemCatalog))
+	}
 	if core.charRepo != nil {
 		colOpts = append(colOpts, collection.WithCharacterRepository(core.charRepo))
 	}

@@ -160,12 +160,20 @@ func WithTotalArmors(n int) Option { //lint:ignore production-deadcode tracked i
 	}
 }
 
+// WithItemDefinitionProvider sets the item catalog used when resolving held hand items.
+func WithItemDefinitionProvider(provider item.DefinitionProvider) Option {
+	return func(s *Service) {
+		s.itemDefs = provider
+	}
+}
+
 type Service struct {
 	repo          Repository
 	totalMonsters int
 	totalItems    int
 	totalWeapons  int
 	totalArmors   int
+	itemDefs      item.DefinitionProvider
 	newsPub       NewsPublisher
 	charRepo      CharacterRepository
 	legend        LegendInductor
