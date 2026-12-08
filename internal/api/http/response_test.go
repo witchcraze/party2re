@@ -90,3 +90,11 @@ func TestWriteError(t *testing.T) {
 		})
 	}
 }
+
+func TestWithLoggerIgnoresNil(t *testing.T) {
+	h := &Handler{logger: logging.Nop()}
+	WithLogger(nil)(h)
+	if h.logger == nil {
+		t.Fatal("nil logger replaced the default")
+	}
+}

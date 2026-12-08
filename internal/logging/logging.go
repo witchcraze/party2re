@@ -105,7 +105,13 @@ var sensitiveKeys = map[string]struct{}{
 	"token":            {},
 }
 
-var sensitiveText = regexp.MustCompile(`(?i)(password|passwd|session(?:[_-]?id)?|credential(?:s)?|access[_-]?token|refresh[_-]?token|api[_-]?key|authorization|secret|dsn)\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)`)
+// sensitiveText hides Authorization and Cookie to the end of the line because
+// those headers hold several space-separated parts.
+var sensitiveText = regexp.MustCompile(`(?i)(authorization|cookie)\s*[:=].*|(password|passwd|session(?:[_-]?id)?|credential(?:s)?|token|api[_-]?key|secret|dsn)\s*[:=]\s*(?:"[^"]*"|'[^']*'|(?:bearer|basic)\s+\S+|\S+)`)
+
+func redactCredentials(text string) string {
+	return sensitiveText.ReplaceAllString(text, "$1$2=[REDACTED]")
+}
 
 // quotedText runs to the last quote because a quoted value may itself contain
 // quotes, or to the end when a driver truncated the closing one.
@@ -114,7 +120,7 @@ var quotedText = regexp.MustCompile("(?s)(?:'|\"|`).*(?:'|\"|`)|(?:'|\"|`).*")
 // redactText keeps the wording of an error and hides the values that drivers
 // quote into it, such as a duplicate key or a connection user.
 func redactText(text string) string {
-	return sensitiveText.ReplaceAllString(quotedText.ReplaceAllString(text, "'[REDACTED]'"), "$1=[REDACTED]")
+	return redactCredentials(quotedText.ReplaceAllString(text, "'[REDACTED]'"))
 }
 
 func sanitizeAttr(attr slog.Attr) (slog.Attr, bool) {
@@ -133,7 +139,7 @@ func sanitizeAttr(attr slog.Attr) (slog.Attr, bool) {
 		return attr, true
 	}
 	if attr.Value.Kind() == slog.KindString {
-		attr.Value = slog.StringValue(sensitiveText.ReplaceAllString(attr.Value.String(), "$1=[REDACTED]"))
+		attr.Value = slog.StringValue(redactCredentials(attr.Value.String()))
 	}
 	return attr, true
 }

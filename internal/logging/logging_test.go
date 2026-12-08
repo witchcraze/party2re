@@ -92,6 +92,12 @@ func TestLoggerRedactsErrorCauseUnlessDebug(t *testing.T) {
 		{"Duplicate entry 'secret-value cut by the driver", "Duplicate entry '[REDACTED]'"},
 		{"parse \"redis://u:secret-value@h\": invalid port", "parse '[REDACTED]': invalid port"},
 		{"connect: dsn=secret-value failed", "connect: dsn=[REDACTED] failed"},
+		{"call: Authorization: Bearer secret-value", "call: Authorization=[REDACTED]"},
+		{"call: authorization=Basic secret-value", "call: authorization=[REDACTED]"},
+		{"call: Cookie: theme=dark; sid=secret-value", "call: Cookie=[REDACTED]"},
+		{"call: cookie=secret-value\nretry failed", "call: cookie=[REDACTED]\nretry failed"},
+		{"lookup token=secret-value failed", "lookup token=[REDACTED] failed"},
+		{"lookup refresh_token: Bearer secret-value failed", "lookup refresh_token=[REDACTED] failed"},
 		{"Error 1040 (08004): Too many connections", "Error 1040 (08004): Too many connections"},
 	} {
 		for level, want := range map[slog.Level]string{slog.LevelInfo: tt.want, slog.LevelDebug: tt.text} {

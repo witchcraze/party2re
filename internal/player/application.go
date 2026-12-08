@@ -310,7 +310,7 @@ func (s *Service) RevokeAPIToken(ctx context.Context, playerID, tokenID string) 
 		return errors.New("api token repository not configured")
 	}
 	if err := s.apiTokens.Revoke(ctx, playerID, tokenID); err != nil {
-		s.logger.Warn(ctx, "player.revoke_token", slog.String("player_id", playerID), slog.String("pat_id", tokenID), slog.String("reason", err.Error()))
+		s.logger.Warn(ctx, "player.revoke_token", slog.String("player_id", playerID), slog.String("pat_id", tokenID), slog.String("reason", "revoke_failed"))
 		return err
 	}
 	s.logger.Info(ctx, "player.revoke_token", slog.String("player_id", playerID), slog.String("pat_id", tokenID))
@@ -356,7 +356,7 @@ func (s *Service) DeleteAccount(ctx context.Context, playerID, password string) 
 	// Valkey sessions are outside the SQL transaction, so they are dropped only after commit.
 	// A session surviving a failure here no longer resolves to a player.
 	if err := s.sessions.DeleteByPlayerID(ctx, playerID); err != nil {
-		s.logger.Warn(ctx, "player.delete.sessions", slog.String("player_id", playerID), slog.String("reason", err.Error()))
+		s.logger.Error(ctx, "player.delete.sessions", err, slog.String("player_id", playerID))
 	}
 
 	s.logger.Info(ctx, "player.delete", slog.String("player_id", playerID))
@@ -413,7 +413,7 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 
 	// Valkey sessions are dropped after commit; banned players are rejected at authentication anyway.
 	if err := s.sessions.DeleteByPlayerID(ctx, playerID); err != nil {
-		s.logger.Warn(ctx, "player.ban.sessions", slog.String("player_id", playerID), slog.String("reason", err.Error()))
+		s.logger.Error(ctx, "player.ban.sessions", err, slog.String("player_id", playerID))
 	}
 
 	s.logger.Info(ctx, "player.ban", slog.String("player_id", playerID))

@@ -180,7 +180,9 @@ type Option func(*Handler)
 // WithLogger records the internal cause of each 5xx response.
 func WithLogger(logger logging.Logger) Option {
 	return func(h *Handler) {
-		h.logger = logger
+		if logger != nil {
+			h.logger = logger
+		}
 	}
 }
 
