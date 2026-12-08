@@ -46,13 +46,18 @@ func nativeMap4() Dungeon {
 	}
 }
 
+// randomSourceAdapter lends a map event's draws to the shared battle effects.
+type randomSourceAdapter struct{ src RandomSource }
+
+func (a randomSourceAdapter) Intn(n int) int   { return a.src.Intn(n) }
+func (a randomSourceAdapter) IntN(n int) int   { return a.src.Intn(n) }
+func (a randomSourceAdapter) Float64() float64 { return a.src.Float64() }
+
 // attritionLoss is int(MaxHP × 0.02 + 0.5), exact in integers.
-func attritionLoss(exp *ActiveExpedition, actor *corecharacter.Character) int {
+func attritionLoss(r *Run, actor *corecharacter.Character) int {
 	maxHP := actor.Stats.MaxHP
-	for _, m := range exp.Members {
-		if m.CharacterID == actor.ID {
-			maxHP = m.MaxHP
-		}
+	if a := r.Actor(actor.ID); a != nil {
+		maxHP = a.MaxHP
 	}
 	return (2*maxHP + 50) / 100
 }
@@ -61,9 +66,9 @@ func attritionLoss(exp *ActiveExpedition, actor *corecharacter.Character) int {
 // target, which _check_party treats as unspecified: a uniform roster member,
 // fallen ones redirected to the actor (vs_dungeon.cgi:75,101;
 // _skill.cgi:9635–9638). Half the time HP, otherwise MP, base 40.
-func recoverOne(exp *ActiveExpedition, actor *corecharacter.Character, rng RandomSource) (hp, mp map[string]int, err error) {
+func recoverOne(r *Run, actor *corecharacter.Character, rng RandomSource) error {
 	healHP := rng.Float64() < .5
-	return rosterHeal(exp, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
+	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
 		effect := corebattle.TargetEffect{Payload: corebattle.CallbackPayload{Number: 40}}
 		apply := state.ApplyMPHealing
 		if healHP {
@@ -76,17 +81,16 @@ func recoverOne(exp *ActiveExpedition, actor *corecharacter.Character, rng Rando
 
 // partyHeal is _heals(base, '無'): every living member through the shared
 // party-heal routine with the actor's modifiers (map6).
-func partyHeal(exp *ActiveExpedition, actor *corecharacter.Character, base float64, rng RandomSource) (map[string]int, error) {
-	hp, _, err := rosterHeal(exp, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
+func partyHeal(r *Run, actor *corecharacter.Character, base float64, rng RandomSource) error {
+	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
 		_, err := state.ApplyPartyHealing(c, base, corebattle.CategoryUntyped, g)
 		return err
 	}, rng)
-	return hp, err
 }
 
 // partyMPHeal is _mp_hs(base, '無'): _mp_h on every roster member in order.
-func partyMPHeal(exp *ActiveExpedition, actor *corecharacter.Character, base float64, rng RandomSource) (map[string]int, error) {
-	_, mp, err := rosterHeal(exp, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
+func partyMPHeal(r *Run, actor *corecharacter.Character, base float64, rng RandomSource) error {
+	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
 		for _, id := range c.PartyIDs {
 			effect := corebattle.TargetEffect{TargetID: id, Category: corebattle.CategoryUntyped, Payload: corebattle.CallbackPayload{Number: base}}
 			if _, err := state.ApplyMPHealing(c, effect, g); err != nil {
@@ -95,37 +99,37 @@ func partyMPHeal(exp *ActiveExpedition, actor *corecharacter.Character, base flo
 		}
 		return nil
 	}, rng)
-	return mp, err
 }
 
 // rosterState builds a LifetimeState and ordered member IDs from the saved roster.
-func rosterState(exp *ActiveExpedition) (corebattle.LifetimeState, []string) {
-	state := corebattle.LifetimeState{Actors: make([]corebattle.LifetimeActor, len(exp.Members))}
-	ids := make([]string, len(exp.Members))
-	for i, m := range exp.Members {
-		ids[i] = m.CharacterID
-		p := corebattle.Participant{ID: m.CharacterID, Name: m.Name, TeamID: "allies", HP: m.CurrentHP, MaxHP: m.MaxHP, MP: m.CurrentMP, MaxMP: m.MaxMP, ItemDefinitionIDs: m.ItemIDs}
-		state.Actors[i] = corebattle.LifetimeActor{Participant: p, Tension: 1, Hit: 95}
-	}
-	return state, ids
+func rosterState(r *Run) (corebattle.LifetimeState, []string, []*corebattle.LifetimeActor) {
+	var actors []corebattle.LifetimeActor
+	var ids []string
+	var refs []*corebattle.LifetimeActor
+	r.eachAlly(func(a *corebattle.LifetimeActor) {
+		ids = append(ids, a.ID)
+		refs = append(refs, a)
+		p := corebattle.Participant{ID: a.ID, Name: a.Name, TeamID: "allies", HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, ItemDefinitionIDs: a.ItemDefinitionIDs}
+		actors = append(actors, corebattle.LifetimeActor{Participant: p, Tension: 1, Hit: 95})
+	})
+	return corebattle.LifetimeState{Actors: actors}, ids, refs
 }
 
-// rosterHeal runs one healing effect on the saved roster and returns the
-// per-member HP and MP changes.
-func rosterHeal(exp *ActiveExpedition, actor *corecharacter.Character, heal func(*corebattle.LifetimeState, *corebattle.EffectContext, randomSourceAdapter) error, rng RandomSource) (hp, mp map[string]int, err error) {
-	state, ids := rosterState(exp)
+// rosterHeal runs one healing effect on the saved roster and saves the
+// per-member HP and MP changes back to r.
+func rosterHeal(r *Run, actor *corecharacter.Character, heal func(*corebattle.LifetimeState, *corebattle.EffectContext, randomSourceAdapter) error, rng RandomSource) error {
+	state, ids, refs := rosterState(r)
 	c := &corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: actor.ID, PartyIDs: ids}}
 	if err := heal(&state, c, randomSourceAdapter{rng}); err != nil {
-		return nil, nil, err
+		return err
 	}
-	hp, mp = map[string]int{}, map[string]int{}
-	for i, m := range exp.Members {
-		if d := state.Actors[i].HP - m.CurrentHP; d != 0 {
-			hp[m.CharacterID] = d
+	for i, a := range refs {
+		if d := state.Actors[i].HP - a.HP; d != 0 {
+			a.HP = min(max(a.HP+d, 0), max(a.MaxHP, a.HP))
 		}
-		if d := state.Actors[i].MP - m.CurrentMP; d != 0 {
-			mp[m.CharacterID] = d
+		if d := state.Actors[i].MP - a.MP; d != 0 {
+			a.MP = min(max(a.MP+d, 0), max(a.MaxMP, a.MP))
 		}
 	}
-	return hp, mp, nil
+	return nil
 }

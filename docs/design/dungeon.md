@@ -24,14 +24,23 @@ formula (`quest.cgi:526–537`). Only the leader is checked; joiners are not gat
 (`add_member`, `quest.cgi:928–1079`). The listing shows only maps the viewer may
 start as leader, and a start the listing would hide is rejected.
 
-## Retired synthetic catalog
-
-**Decision (#1958).** The synthetic `dungeon-01`–`dungeon-03` catalog had no legacy counterpart and was removed, together with its per-character record table.
-
 ## Native map contract
 
 **Decision (#1202).** It extends the existing Dungeon owner and ports, without a
 script engine, legacy runtime or a second run store.
+
+- **Exhaustion and party wipe:** legacy never ends a quest because every ally
+  fell (`_trap_d` sets HP to 0 without ending it).
+- **Floor changes:** the selected map, round, position and flags are one saved
+  header (`_battle.cgi:464,521`); the next request loads the new map file with its
+  own `$max_round` (`vs_dungeon.cgi:23–28`). A map change resets none of them, so
+  the party keeps its coordinate, the round continues under the destination's
+  limit, and flags stay run-wide across floors. As with a warp, the landing cell
+  dispatches nothing until a later move enters it.
+- **Hidden passages (`I`):** on map0, `I` is displayed as a wall when in view,
+  including after traversal (the current cell displays the party marker); there
+  is no permanent reveal flag (`map/0/1.cgi:14–16`, `vs_dungeon.cgi:114–129`).
+  Map5's lever reveals its `I` (`map/5/1.cgi:18–20`).
 
 ### Per-request stage loads
 
@@ -42,47 +51,6 @@ encounter or treasure. Native draws the stage only when an encounter, boss,
 treasure or treasure retry uses it. Players see no difference: each CGI request
 runs in a new process with its own seed, and a request's stage serves only that
 request. Draws are uniform either way.
-
-### Native schema and transition boundary
-
-Semantic requirements, not fixed Go types; each map adds only the facts it
-needs. Command atomicity, receipts, explicit combat, personal exit and idle
-cleanup belong to the [run host](../architecture/transient-run-state.md#dungeon-on-the-run-host-2121);
-a map event changes the room's state and never resolves a battle.
-
-- **Map definition.** Keep movement eligibility, visible appearance and event
-  behavior separate: a displayed wall may be traversable, and `D` does not
-  globally mean stairs.
-- **Event state.** Typed per-map run state distinguishes one-time triggers,
-  keys/doors, reversible switches, selected routes and counters, never a legacy
-  flag string. Shared cross-floor events reuse one state identity. Accepted
-  random choices are saved with the step, so reload and stale requests never
-  redraw them.
-- **Exhaustion.** Derived from the round and the selected map's limit. A
-  rejected limit move changes nothing and draws no RNG; the run stays active
-  with Escape and required combat/inspection continuations. Legacy never ends a
-  quest because every ally fell (`_trap_d` sets HP to 0 without ending it).
-
-**Floor changes.** The selected map, round, position and flags are one saved
-header (`_battle.cgi:464,521`); the next request loads the new map file with its
-own `$max_round` (`vs_dungeon.cgi:23–28`). A map change resets none of them, so
-the party keeps its coordinate, the round continues under the destination's
-limit, and flags stay run-wide across floors. As with a warp, the landing cell
-dispatches nothing until a later move enters it.
-
-### Observation and API ownership
-
-Map observations expose only the actor-authorized projection: visible cells,
-current position/round/limit, movement availability and verified continuations.
-They must not expose hidden traversability, undiscovered event identifiers,
-future routes or the full private event-state map. GET/refresh performs no event
-dispatch, RNG draw, reward delivery or exploration mutation. For map0, `I` is
-displayed as a wall when in view, including after traversal; being the current
-position displays the party marker. There is no source-backed permanent reveal
-flag (`map/0/1.cgi:14–16`, `vs_dungeon.cgi:114–129`); map5's lever reveals its
-`I` (`map/5/1.cgi:18–20`).
-
-Map16 mining is the only map-owned command.
 
 ### Treasure inspection and delivery
 
@@ -120,11 +88,6 @@ command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-t
   stats exclude equipment (`depot.cgi:87` adds the weapon separately).
 
 ## Map events and restoration units
-
-Each section records one map's decisions and non-obvious findings. A restored
-map without a section has none beyond its code and tests; unrestored maps are
-tracked by their own Issues. Numeric and letter identifiers here are evidence
-pointers, not native enums.
 
 Narration belongs to the Dungeon log ([#948](https://github.com/witchcraze/party2re/issues/948)).
 

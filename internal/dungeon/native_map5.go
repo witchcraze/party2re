@@ -48,16 +48,14 @@ func nativeMap5() Dungeon {
 }
 
 // fullRestore is map5 event_H: every roster member, fallen included, returns
-// to full HP and MP. Unknown maxima (older buffers) are left unchanged.
-func fullRestore(exp *ActiveExpedition) (hp, mp map[string]int) {
-	hp, mp = map[string]int{}, map[string]int{}
-	for _, m := range exp.Members {
-		if d := m.MaxHP - m.CurrentHP; d > 0 {
-			hp[m.CharacterID] = d
+// to full HP and MP.
+func fullRestore(r *Run) {
+	r.eachAlly(func(a *corebattle.LifetimeActor) {
+		if a.MaxHP > a.HP {
+			a.HP = a.MaxHP
 		}
-		if d := m.MaxMP - m.CurrentMP; d > 0 {
-			mp[m.CharacterID] = d
+		if a.MaxMP > a.MP {
+			a.MP = a.MaxMP
 		}
-	}
-	return hp, mp
+	})
 }

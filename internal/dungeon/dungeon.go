@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
@@ -16,20 +15,8 @@ var (
 	ErrMovementExhausted = errors.New("movement limit reached; escape to leave the dungeon")
 	ErrNoMiningSite      = errors.New("there is no mining site here")
 	ErrJobLevelRequired  = errors.New("leader job level is too low for this dungeon")
-)
-
-// ExpeditionStatus is the exploration view's run phase; the room only explores.
-type ExpeditionStatus string
-
-const StatusExploring ExpeditionStatus = "exploring"
-
-// TileEventType classifies a map event's encounter in the exploration view.
-type TileEventType string
-
-const (
-	EventBattle   TileEventType = "battle"
-	EventTreasure TileEventType = "treasure"
-	EventBoss     TileEventType = "boss"
+	// ErrActorFallen rejects a fallen member's map command (_battle.cgi:654–663).
+	ErrActorFallen = errors.New("a fallen character cannot act")
 )
 
 type Direction string
@@ -117,7 +104,7 @@ type Dungeon struct {
 	// newState draws the map's run state in the accepted start (map14 points).
 	newState func(RandomSource) json.RawMessage
 	// disclosure projects the map's disclosed puzzle target (map13 altar).
-	disclosure func(*ActiveExpedition) (*ChannelTarget, error)
+	disclosure func(*Run) (*ChannelTarget, error)
 }
 
 func (f Floor) floorNumber() int {
@@ -139,42 +126,6 @@ func (d Dungeon) floorName(f Floor) string {
 		return f.Name
 	}
 	return d.Name
-}
-
-// ActiveExpedition is the map events' view of a run (Run.exploration).
-type ActiveExpedition struct {
-	Encounter      *ActiveEncounter   `json:"encounter,omitempty"`
-	ID             string             `json:"id"`
-	CharacterID    string             `json:"character_id"`
-	Members        []ExpeditionMember `json:"members,omitempty"`
-	DungeonID      string             `json:"dungeon_id"`
-	MapVariant     int                `json:"-"`
-	PosX           int                `json:"pos_x"`
-	PosY           int                `json:"pos_y"`
-	CurrentHP      int                `json:"current_hp"`
-	Round          int                `json:"round"`
-	RoundLimit     int                `json:"round_limit"`
-	ConsumedEvents []string           `json:"consumed_events,omitempty"`
-	MapState       json.RawMessage    `json:"-"`
-	Status         ExpeditionStatus   `json:"status"`
-}
-
-// StepParams is one map event's outcome, which Run.applyStep saves.
-type StepParams struct {
-	Encounter      *ActiveEncounter
-	NewX           int
-	NewY           int
-	HPDelta        int
-	MemberHPDeltas map[string]int
-	MemberMPDeltas map[string]int
-	RoundDelta     int
-	// MapVariant, when nonzero, moves the run to that floor with its RoundLimit.
-	MapVariant int
-	RoundLimit int
-	EventKey   string
-	// MapState, when non-nil, replaces the run's map state.
-	MapState json.RawMessage
-	Now      time.Time
 }
 
 // decodeMapState decodes a map-owned JSON state, returning the zero value when raw is empty.

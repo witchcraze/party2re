@@ -63,18 +63,18 @@ func drawMap13Target(rng RandomSource) uint8 { return uint8(rng.Intn(15)) + 1 }
 type map13Channel struct{}
 
 func (map13Channel) apply(n *nativeStep) error {
-	st, err := decodeMapState[map13State](n.exp.MapState, "map13")
+	st, err := decodeMapState[map13State](n.run.MapState, "map13")
 	if err != nil {
 		return err
 	}
 	st.Channels ^= map13Bit(n.cell)
-	n.step.MapState = encodeMapState(st)
+	n.run.MapState = encodeMapState(st)
 	return nil
 }
 
 // mark shows an active channel by its color (1.cgi:41–44).
-func (map13Channel) mark(exp *ActiveExpedition, cell byte) (string, error) {
-	st, err := decodeMapState[map13State](exp.MapState, "map13")
+func (map13Channel) mark(r *Run, cell byte) (string, error) {
+	st, err := decodeMapState[map13State](r.MapState, "map13")
 	if err != nil || st.Channels&map13Bit(cell) == 0 {
 		return "☆", err
 	}
@@ -91,12 +91,12 @@ func (map13Channel) mark(exp *ActiveExpedition, cell byte) (string, error) {
 type map13Reroll struct{}
 
 func (map13Reroll) apply(n *nativeStep) error {
-	st, err := decodeMapState[map13State](n.exp.MapState, "map13")
+	st, err := decodeMapState[map13State](n.run.MapState, "map13")
 	if err != nil {
 		return err
 	}
 	st.Target, st.Rerolled = drawMap13Target(n.rng), st.Disclosed != 0
-	n.step.MapState = encodeMapState(st)
+	n.run.MapState = encodeMapState(st)
 	return nil
 }
 
@@ -107,7 +107,7 @@ func (map13Reroll) apply(n *nativeStep) error {
 type map13Altar struct{}
 
 func (map13Altar) apply(n *nativeStep) error {
-	st, err := decodeMapState[map13State](n.exp.MapState, "map13")
+	st, err := decodeMapState[map13State](n.run.MapState, "map13")
 	if err != nil {
 		return err
 	}
@@ -117,10 +117,9 @@ func (map13Altar) apply(n *nativeStep) error {
 	if st.Channels != st.Target {
 		st.Disclosed, st.Rerolled = st.Target, false
 	} else {
-		n.step.MapVariant = map13Route(bits.OnesCount8(st.Channels), n.partySize(), n.rng)
-		n.step.RoundLimit = n.dungeon.limitOf(n.dungeon.Variants[n.step.MapVariant-1])
+		n.setFloor(map13Route(bits.OnesCount8(st.Channels), n.partySize(), n.rng))
 	}
-	n.step.MapState = encodeMapState(st)
+	n.run.MapState = encodeMapState(st)
 	return nil
 }
 
@@ -135,11 +134,11 @@ func map13Route(k, n int, rng RandomSource) int {
 }
 
 // map13Disclosure projects the disclosed target on the main floor only.
-func map13Disclosure(exp *ActiveExpedition) (*ChannelTarget, error) {
-	if exp.MapVariant != 1 {
+func map13Disclosure(r *Run) (*ChannelTarget, error) {
+	if r.MapVariant != 1 {
 		return nil, nil
 	}
-	st, err := decodeMapState[map13State](exp.MapState, "map13")
+	st, err := decodeMapState[map13State](r.MapState, "map13")
 	if err != nil || st.Disclosed == 0 {
 		return nil, err
 	}
@@ -226,9 +225,9 @@ var nm13Envoy = DungeonMonster{ID: "nm13-phantom-envoy", Name: "幻魔のつか�
 // map13Level is L, the non-digit flags at request start (_1.cgi:21–25): 3 + k
 // from the main floor plus every destination event consumed, the run's only
 // once flags.
-func map13Level(exp *ActiveExpedition) (int, error) {
-	st, err := decodeMapState[map13State](exp.MapState, "map13")
-	return 3 + bits.OnesCount8(st.Channels) + len(exp.ConsumedEvents), err
+func map13Level(r *Run) (int, error) {
+	st, err := decodeMapState[map13State](r.MapState, "map13")
+	return 3 + bits.OnesCount8(st.Channels) + len(r.ConsumedEvents), err
 }
 
 // map13AltBoss is Z: once, the first single boss iff rand(10) > L − 1, else
@@ -239,7 +238,7 @@ func (map13AltBoss) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	l, err := map13Level(n.exp)
+	l, err := map13Level(n.run)
 	if err != nil {
 		return err
 	}
@@ -259,7 +258,7 @@ func (map13Recovery) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	l, err := map13Level(n.exp)
+	l, err := map13Level(n.run)
 	if err != nil {
 		return err
 	}
@@ -291,13 +290,13 @@ var nm13Treasure = treasureEvent{pools: legacyTreasures(
 
 func (map13Treasure) treasure() (treasureEvent, bool) { return nm13Treasure, true }
 
-func (ev map13Treasure) visible(exp *ActiveExpedition, _ byte) (bool, error) {
-	st, err := decodeMapState[map13State](exp.MapState, "map13")
+func (ev map13Treasure) visible(r *Run, _ byte) (bool, error) {
+	st, err := decodeMapState[map13State](r.MapState, "map13")
 	return err == nil && ev.open(st), err
 }
 
 func (ev map13Treasure) apply(n *nativeStep) error {
-	if ok, err := ev.visible(n.exp, n.cell); !ok {
+	if ok, err := ev.visible(n.run, n.cell); !ok {
 		return err
 	}
 	return nm13Treasure.apply(n)

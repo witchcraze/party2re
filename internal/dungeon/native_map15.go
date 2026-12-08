@@ -38,7 +38,7 @@ func (ev exclusiveEvent) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	st, err := decodeMapState[map15State](n.exp.MapState, "map15")
+	st, err := decodeMapState[map15State](n.run.MapState, "map15")
 	if err != nil {
 		return err
 	}
@@ -48,13 +48,13 @@ func (ev exclusiveEvent) apply(n *nativeStep) error {
 			left = append(left, o)
 		}
 	}
-	n.step.EventKey = n.key
+	n.consume(n.key)
 	if len(left) == 0 {
 		return nil // unreachable: each floor has as many triggers as outcomes
 	}
 	pick := left[n.rng.Intn(len(left))]
 	st.Outcomes = append(st.Outcomes, pick)
-	n.step.MapState = encodeMapState(st)
+	n.run.MapState = encodeMapState(st)
 	return ev.outcomes[pick].apply(n)
 }
 
@@ -63,15 +63,16 @@ func (ev exclusiveEvent) apply(n *nativeStep) error {
 // (_1.cgi:30–37, _2.cgi:31–38).
 type gateEvent struct{ open func(map15State) bool }
 
-func (ev gateEvent) visible(exp *ActiveExpedition, _ byte) (bool, error) {
-	st, err := decodeMapState[map15State](exp.MapState, "map15")
+func (ev gateEvent) visible(r *Run, _ byte) (bool, error) {
+	st, err := decodeMapState[map15State](r.MapState, "map15")
 	return !ev.open(st), err
 }
 
 func (ev gateEvent) apply(n *nativeStep) error {
-	closed, err := ev.visible(n.exp, n.cell)
+	closed, err := ev.visible(n.run, n.cell)
 	if closed {
-		n.step.NewX, n.step.NewY, n.step.RoundDelta = n.exp.PosX, n.exp.PosY, 0
+		n.run.PosX, n.run.PosY = n.prevX, n.prevY
+		n.run.Round--
 	}
 	return err
 }
@@ -89,17 +90,13 @@ func (o recoveryOutcome) apply(n *nativeStep) error {
 // recoverParty spends the event on _heals then _mp_hs with element none,
 // evaluating base just before each routine, as a drawn argument is (map13 Q).
 func (n *nativeStep) recoverParty(base func() float64) error {
-	hp, err := partyHeal(n.exp, n.actor, base(), n.rng)
-	if err != nil {
+	if err := partyHeal(n.run, n.actor, base(), n.rng); err != nil {
 		return err
 	}
-	mp, err := partyMPHeal(n.exp, n.actor, base(), n.rng)
-	if err != nil {
+	if err := partyMPHeal(n.run, n.actor, base(), n.rng); err != nil {
 		return err
 	}
-	n.step.EventKey = n.key
-	n.step.MemberHPDeltas, n.step.MemberMPDeltas, n.step.HPDelta = hp, mp, hp[n.leader.ID]
-	n.recovery = true
+	n.consume(n.key)
 	return nil
 }
 
@@ -111,7 +108,7 @@ func (ev fortressBoss) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	n.defaultField = "fortress"
+	n.run.Battle.Fields.Default = "fortress"
 	return fixedBoss(ev.roster...).apply(n)
 }
 
@@ -124,7 +121,7 @@ func (ev crossBossEvent) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	st, err := decodeMapState[map15State](n.exp.MapState, "map15")
+	st, err := decodeMapState[map15State](n.run.MapState, "map15")
 	if err != nil {
 		return err
 	}
@@ -132,7 +129,7 @@ func (ev crossBossEvent) apply(n *nativeStep) error {
 	if n.cell == 'K' {
 		other = "J"
 	}
-	bothFired := slices.Contains(n.exp.ConsumedEvents, other)
+	bothFired := slices.Contains(n.run.ConsumedEvents, other)
 	if st.Killed == "" && !bothFired {
 		st.Killed = "j"
 		if 2*n.rng.Float64() >= 1 {
@@ -149,20 +146,20 @@ func (ev crossBossEvent) apply(n *nativeStep) error {
 	if 2*n.rng.Float64() >= 1 {
 		pick++
 	}
-	n.step.MapState = encodeMapState(st)
+	n.run.MapState = encodeMapState(st)
 	return fixedBoss(ev.groups[pick]...).apply(n)
 }
 
 // liveTreasure is a _2 treasure that the first boss may have killed.
 type liveTreasure struct{ treasureEvent }
 
-func (liveTreasure) visible(exp *ActiveExpedition, cell byte) (bool, error) {
-	st, err := decodeMapState[map15State](exp.MapState, "map15")
+func (liveTreasure) visible(r *Run, cell byte) (bool, error) {
+	st, err := decodeMapState[map15State](r.MapState, "map15")
 	return st.Killed != string(cell), err
 }
 
 func (ev liveTreasure) apply(n *nativeStep) error {
-	live, err := ev.visible(n.exp, n.cell)
+	live, err := ev.visible(n.run, n.cell)
 	if err != nil || !live {
 		return err
 	}

@@ -2,6 +2,8 @@ package dungeon
 
 import (
 	"slices"
+
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
 // NativeMap17ID is the pharaoh's tomb (legacy map/17).
@@ -30,15 +32,15 @@ type map17State struct {
 type nm17Spawn struct{}
 
 func (nm17Spawn) apply(n *nativeStep) error {
-	t := 1 + nm17Visits(n.exp)
-	if slices.Contains(n.exp.ConsumedEvents, "Y") {
+	t := 1 + nm17Visits(n.run)
+	if slices.Contains(n.run.ConsumedEvents, "Y") {
 		t = 0
 	}
 	if 5*n.rng.Float64() > float64(t) {
 		return nil
 	}
 	pool := nm17Outer
-	if slices.Contains(n.exp.ConsumedEvents, "b") {
+	if slices.Contains(n.run.ConsumedEvents, "b") {
 		pool = nm17Inner
 	}
 	n.fightGroup(pool, "")
@@ -46,9 +48,9 @@ func (nm17Spawn) apply(n *nativeStep) error {
 }
 
 // nm17Visits counts the j/k treasures visited, whatever they held.
-func nm17Visits(exp *ActiveExpedition) int {
+func nm17Visits(r *Run) int {
 	t := 0
-	for _, k := range exp.ConsumedEvents {
+	for _, k := range r.ConsumedEvents {
 		if k == "j" || k == "k" {
 			t++
 		}
@@ -62,20 +64,20 @@ type nm17Raisable struct{}
 
 func (nm17Raisable) apply(*nativeStep) error { return nil }
 
-func (nm17Raisable) closed(exp *ActiveExpedition) (bool, error) {
-	st, err := decodeMapState[map17State](exp.MapState, "map17")
+func (nm17Raisable) closed(r *Run) (bool, error) {
+	st, err := decodeMapState[map17State](r.MapState, "map17")
 	return st.Raised, err
 }
 
-func (ev nm17Raisable) wallShown(exp *ActiveExpedition) (bool, error) { return ev.closed(exp) }
+func (ev nm17Raisable) wallShown(r *Run) (bool, error) { return ev.closed(r) }
 
 // nm17Gate is B: its boss once, then after b a wall that puts the party one
 // row north (--$py) with the round spent (1.cgi:117–131).
 type nm17Gate struct{ roster []DungeonMonster }
 
 func (ev nm17Gate) apply(n *nativeStep) error {
-	if slices.Contains(n.exp.ConsumedEvents, "b") {
-		n.step.NewY--
+	if slices.Contains(n.run.ConsumedEvents, "b") {
+		n.run.PosY--
 		return nil
 	}
 	if n.consumed {
@@ -84,8 +86,8 @@ func (ev nm17Gate) apply(n *nativeStep) error {
 	return fixedBoss(ev.roster...).apply(n)
 }
 
-func (nm17Gate) wallShown(exp *ActiveExpedition) (bool, error) {
-	return slices.Contains(exp.ConsumedEvents, "b"), nil
+func (nm17Gate) wallShown(r *Run) (bool, error) {
+	return slices.Contains(r.ConsumedEvents, "b"), nil
 }
 
 // nm17Seal is b: once, it installs den as the run's default field (1.cgi:133).
@@ -93,8 +95,8 @@ type nm17Seal struct{}
 
 func (nm17Seal) apply(n *nativeStep) error {
 	if !n.consumed {
-		n.defaultField = "den"
-		n.step.EventKey = n.key
+		n.run.Battle.Fields.Default = "den"
+		n.consume(n.key)
 	}
 	return nil
 }
@@ -104,16 +106,15 @@ func (nm17Seal) apply(n *nativeStep) error {
 type nm17Stairs struct{}
 
 func (nm17Stairs) apply(n *nativeStep) error {
-	st, err := decodeMapState[map17State](n.exp.MapState, "map17")
+	st, err := decodeMapState[map17State](n.run.MapState, "map17")
 	if err != nil {
 		return err
 	}
 	if st.Under == 0 {
 		st.Under = 1 + n.rng.Intn(3)
-		n.step.MapState = encodeMapState(st)
+		n.run.MapState = encodeMapState(st)
 	}
-	n.step.MapVariant = 1 + st.Under
-	n.step.RoundLimit = n.dungeon.limitOf(n.dungeon.Variants[n.step.MapVariant-1])
+	n.setFloor(1 + st.Under)
 	return nil
 }
 
@@ -125,11 +126,11 @@ func (ev nm17Switch) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	st, err := decodeMapState[map17State](n.exp.MapState, "map17")
+	st, err := decodeMapState[map17State](n.run.MapState, "map17")
 	if err != nil {
 		return err
 	}
-	n.step.EventKey = n.key
+	n.consume(n.key)
 	switch {
 	case st.Raised && 2*n.rng.Float64() < 1:
 		st.Raised = false
@@ -137,12 +138,12 @@ func (ev nm17Switch) apply(n *nativeStep) error {
 	case !st.Raised && 4*n.rng.Float64() < 1:
 		st.Raised = true
 	case 2*n.rng.Float64() < 1:
-		n.step.NewX, n.step.NewY = ev.x, ev.y
+		n.run.PosX, n.run.PosY = ev.x, ev.y
 	default:
 		n.treasure = nm17OuterTreasure.draw(n.cell, n.rng)
-		n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
+		n.treasure.count = treasureCount(n.run, n.actor.JobID, n.rng)
 	}
-	n.step.MapState = encodeMapState(st)
+	n.run.MapState = encodeMapState(st)
 	return nil
 }
 
@@ -179,7 +180,7 @@ func (ev nm17Pair) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	if 2*n.rng.Float64() < 1 || slices.Contains(n.exp.ConsumedEvents, ev.partner) {
+	if 2*n.rng.Float64() < 1 || slices.Contains(n.run.ConsumedEvents, ev.partner) {
 		return nm17OuterTreasure.apply(n)
 	}
 	return fixedBoss(ev.boss).apply(n)
@@ -196,11 +197,11 @@ type nm17Ambush struct {
 }
 
 func (ev nm17Ambush) apply(n *nativeStep) error {
-	if ev.needKey && !slices.Contains(n.exp.ConsumedEvents, "Y") {
+	if ev.needKey && !slices.Contains(n.run.ConsumedEvents, "Y") {
 		return nil
 	}
 	if ev.odds*n.rng.Float64() < 1 {
-		partyTrap(&n.step, n.exp, n.leader.ID, 100, n.rng)
+		partyTrap(n.run, 100, n.rng)
 	}
 	n.fightRoster([]DungeonMonster{ev.boss}, "")
 	return nil
@@ -213,47 +214,42 @@ func (ev nm17Rest) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	hp, err := partyHeal(n.exp, n.actor, ev.base, n.rng)
-	if err != nil {
+	if err := partyHeal(n.run, n.actor, ev.base, n.rng); err != nil {
 		return err
 	}
-	n.step.EventKey = n.key
-	n.step.MemberHPDeltas, n.step.MemberMPDeltas, n.step.HPDelta = hp, itemMPHeal(n.exp, ev.base, n.rng), hp[n.leader.ID]
-	n.recovery = true
+	itemMPHeal(n.run, ev.base, n.rng)
+	n.consume(n.key)
 	return nil
 }
 
 // itemMPHeal is _item_mp_heals(base) without an element: each living member
 // regains int(base × (0.9 + rand(0.3))) MP up to max, with no field or status
 // processing, unlike _mp_hs (lib/_skill.cgi:10570–10586).
-func itemMPHeal(exp *ActiveExpedition, base float64, rng RandomSource) map[string]int {
-	out := make(map[string]int, len(exp.Members))
-	for _, m := range exp.Members {
-		if m.CurrentHP <= 0 {
-			continue
+func itemMPHeal(r *Run, base float64, rng RandomSource) {
+	r.eachAlly(func(a *corebattle.LifetimeActor) {
+		if a.HP <= 0 {
+			return
 		}
 		v := int(base * (0.9 + 0.3*rng.Float64()))
-		if d := min(m.CurrentMP+v, m.MaxMP) - m.CurrentMP; d > 0 {
-			out[m.CharacterID] = d
+		if m := min(a.MP+v, a.MaxMP); m > a.MP {
+			a.MP = m
 		}
-	}
-	return out
+	})
 }
 
 // nm17Ascent is w: after Z, its boss and the move to the secret room at the
 // same coordinate, saved together (1.cgi:153–160).
 type nm17Ascent struct{}
 
-func (nm17Ascent) visible(exp *ActiveExpedition, _ byte) (bool, error) {
-	return slices.Contains(exp.ConsumedEvents, "Z"), nil
+func (nm17Ascent) visible(r *Run, _ byte) (bool, error) {
+	return slices.Contains(r.ConsumedEvents, "Z"), nil
 }
 
 func (nm17Ascent) apply(n *nativeStep) error {
-	if !slices.Contains(n.exp.ConsumedEvents, "Z") {
+	if !slices.Contains(n.run.ConsumedEvents, "Z") {
 		return nil
 	}
-	n.step.MapVariant = 5
-	n.step.RoundLimit = n.dungeon.limitOf(n.dungeon.Variants[4])
+	n.setFloor(5)
 	n.fightRoster([]DungeonMonster{nm17Necro}, "")
 	return nil
 }
@@ -262,12 +258,12 @@ func (nm17Ascent) apply(n *nativeStep) error {
 // opened only from `open`; a closed one stays shown and unspent (__1.cgi:32–55).
 type nm17Vault struct{ open, show int }
 
-func (ev nm17Vault) visible(exp *ActiveExpedition, _ byte) (bool, error) {
-	return nm17Visits(exp) >= ev.show, nil
+func (ev nm17Vault) visible(r *Run, _ byte) (bool, error) {
+	return nm17Visits(r) >= ev.show, nil
 }
 
 func (ev nm17Vault) apply(n *nativeStep) error {
-	if n.consumed || nm17Visits(n.exp) < ev.open {
+	if n.consumed || nm17Visits(n.run) < ev.open {
 		return nil
 	}
 	return nm17RoomTreasure.apply(n)

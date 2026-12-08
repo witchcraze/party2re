@@ -53,35 +53,35 @@ func (ev mapEvent) stateKey(cell byte, x, y int) string {
 
 // conditionalWall blocks movement like a wall while closed (map17 9).
 type conditionalWall interface {
-	closed(*ActiveExpedition) (bool, error)
+	closed(*Run) (bool, error)
 }
 
-func (ev mapEvent) tileSymbol(exp *ActiveExpedition, cell byte, x, y int, mark, wall string) (string, error) {
+func (ev mapEvent) tileSymbol(r *Run, cell byte, x, y int, mark, wall string) (string, error) {
 	if shown, ok := ev.action.(interface {
-		wallShown(*ActiveExpedition) (bool, error)
+		wallShown(*Run) (bool, error)
 	}); ok {
-		if isWall, err := shown.wallShown(exp); err != nil || isWall {
+		if isWall, err := shown.wallShown(r); err != nil || isWall {
 			return wall, err
 		}
 	}
 	if dynamic, ok := ev.action.(interface {
-		mark(*ActiveExpedition, byte) (string, error)
+		mark(*Run, byte) (string, error)
 	}); ok {
-		return dynamic.mark(exp, cell)
+		return dynamic.mark(r, cell)
 	}
 	if gated, ok := ev.action.(interface {
-		visible(*ActiveExpedition, byte) (bool, error)
+		visible(*Run, byte) (bool, error)
 	}); ok {
-		visible, err := gated.visible(exp, cell)
+		visible, err := gated.visible(r, cell)
 		if err != nil || !visible {
 			return "□", err
 		}
 	}
 	hidden, isHidden := ev.action.(hiddenEvent)
 	switch {
-	case cell == cellWall || isHidden && (hidden.key == 0 || !slices.Contains(exp.ConsumedEvents, string(hidden.key))):
+	case cell == cellWall || isHidden && (hidden.key == 0 || !slices.Contains(r.ConsumedEvents, string(hidden.key))):
 		return wall, nil
-	case mark != "" && (ev.keepMark || !slices.Contains(exp.ConsumedEvents, ev.stateKey(cell, x, y))):
+	case mark != "" && (ev.keepMark || !slices.Contains(r.ConsumedEvents, ev.stateKey(cell, x, y))):
 		return mark, nil
 	default:
 		return "□", nil
@@ -92,14 +92,13 @@ type passageEvent struct{}
 
 func (passageEvent) apply(n *nativeStep) error {
 	if to, ok := n.floor.Warps[n.cell]; ok {
-		n.step.NewX, n.step.NewY = to[0], to[1]
+		n.run.PosX, n.run.PosY = to[0], to[1]
 	}
 	if exit, ok := n.floor.Exits[n.cell]; ok {
 		// The destination is drawn first, then each member's damage (map/2 event_T).
-		n.step.MapVariant = exit.Variants[n.rng.Intn(len(exit.Variants))]
-		n.step.RoundLimit = n.dungeon.limitOf(n.dungeon.Variants[n.step.MapVariant-1])
+		n.setFloor(exit.Variants[n.rng.Intn(len(exit.Variants))])
 		if exit.Trap > 0 {
-			partyTrap(&n.step, n.exp, n.leader.ID, float64(exit.Trap), n.rng)
+			partyTrap(n.run, float64(exit.Trap), n.rng)
 		}
 	}
 	return nil
@@ -143,7 +142,10 @@ func (ev partyStatus) treasure() (treasureEvent, bool) {
 }
 
 func (ev partyStatus) apply(n *nativeStep) error {
-	n.status = ev.status
+	// Status is set on every @partys member, fallen included, whether or not
+	// the event spawns (map/9 and map/10 event subs, map3/5/7 event_T); the
+	// next move's reset_status_all clears it.
+	n.run.eachAlly(func(a *corebattle.LifetimeActor) { a.Status = ev.status })
 	return ev.nativeEvent.apply(n)
 }
 
@@ -175,7 +177,7 @@ type keyEvent struct{}
 
 func (keyEvent) apply(n *nativeStep) error {
 	if !n.consumed {
-		n.step.EventKey = n.key
+		n.consume(n.key)
 	}
 	return nil
 }
@@ -191,11 +193,11 @@ func (ev doorEvent) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	if slices.Contains(ev.jobs, n.actor.JobID) || slices.Contains(n.exp.ConsumedEvents, string(ev.key)) {
-		n.step.EventKey = n.key
+	if slices.Contains(ev.jobs, n.actor.JobID) || slices.Contains(n.run.ConsumedEvents, string(ev.key)) {
+		n.consume(n.key)
 	} else {
 		// Locked: the round is spent and the party returns to its only approach.
-		n.step.NewX, n.step.NewY = n.exp.PosX, n.exp.PosY
+		n.run.PosX, n.run.PosY = n.prevX, n.prevY
 	}
 	return nil
 }
@@ -242,9 +244,9 @@ func (ev treasureEvent) retry(cell byte, rng RandomSource) *nativeTreasure {
 
 func (ev treasureEvent) apply(n *nativeStep) error {
 	if !n.consumed {
-		n.step.EventKey = n.key
+		n.consume(n.key)
 		n.treasure = ev.draw(n.cell, n.rng)
-		n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
+		n.treasure.count = treasureCount(n.run, n.actor.JobID, n.rng)
 	}
 	return nil
 }
@@ -263,19 +265,17 @@ func (ev fixedTreasureEvent) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	n.step.EventKey = n.key
-	n.step.Encounter = &ActiveEncounter{EventType: EventTreasure, X: n.step.NewX, Y: n.step.NewY, Chests: make([]TreasureChest, max(1, len(n.exp.Members)))}
-	n.treasure = &nativeTreasure{key: string(n.cell), fixed: true, item: ev.item}
+	n.consume(n.key)
+	n.treasure = &nativeTreasure{key: string(n.cell), fixed: true, item: ev.item, count: n.partySize()}
 	return nil
 }
 
 type attritionEvent struct{}
 
 func (attritionEvent) apply(n *nativeStep) error {
-	if loss := attritionLoss(n.exp, n.actor); loss > 0 {
-		n.step.MemberHPDeltas = map[string]int{n.actor.ID: -loss}
-		if n.actor.ID == n.leader.ID {
-			n.step.HPDelta = -loss
+	if loss := attritionLoss(n.run, n.actor); loss > 0 {
+		if a := n.run.Actor(n.actor.ID); a != nil {
+			a.HP = max(a.HP-loss, 0)
 		}
 	}
 	return nil
@@ -287,14 +287,10 @@ func (recoveryEvent) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	hp, mp, err := recoverOne(n.exp, n.actor, n.rng)
-	if err != nil {
+	if err := recoverOne(n.run, n.actor, n.rng); err != nil {
 		return err
 	}
-	n.step.EventKey = n.key
-	n.step.MemberHPDeltas, n.step.MemberMPDeltas = hp, mp
-	n.step.HPDelta = hp[n.leader.ID]
-	n.recovery = true
+	n.consume(n.key)
 	return nil
 }
 
@@ -308,7 +304,7 @@ func (ev trapEvent) apply(n *nativeStep) error {
 	if ev.random {
 		base *= n.rng.Float64()
 	}
-	partyTrap(&n.step, n.exp, n.leader.ID, base, n.rng)
+	partyTrap(n.run, base, n.rng)
 	return nil
 }
 
@@ -318,10 +314,8 @@ func (remedyEvent) apply(n *nativeStep) error {
 	if n.consumed || n.actor.JobID != jobRemedy {
 		return nil
 	}
-	n.step.EventKey = n.key
-	n.step.MemberHPDeltas, n.step.MemberMPDeltas = fullRestore(n.exp)
-	n.step.HPDelta = n.step.MemberHPDeltas[n.leader.ID]
-	n.recovery = true
+	fullRestore(n.run)
+	n.consume(n.key)
 	return nil
 }
 
@@ -347,7 +341,7 @@ func (ev choiceEvent) apply(n *nativeStep) error {
 	if ev.odds > 0 && float64(ev.odds)*n.rng.Float64() >= 1 {
 		outcome = ev.outcomes[1]
 	}
-	n.step.EventKey = n.key
+	n.consume(n.key)
 	if outcome != nil {
 		return outcome.apply(n)
 	}
@@ -383,13 +377,7 @@ func (o bossOutcome) apply(n *nativeStep) error {
 type healOutcome struct{ base int }
 
 func (o healOutcome) apply(n *nativeStep) error {
-	hp, err := partyHeal(n.exp, n.actor, float64(o.base)*n.rng.Float64(), n.rng)
-	if err != nil {
-		return err
-	}
-	n.step.MemberHPDeltas, n.step.HPDelta = hp, hp[n.leader.ID]
-	n.recovery = true
-	return nil
+	return partyHeal(n.run, n.actor, float64(o.base)*n.rng.Float64(), n.rng)
 }
 
 // goldOutcome is map6's pickup (+1) or loss (-1) of int(rand(2000)) gold,
