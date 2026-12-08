@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -15,8 +17,6 @@ const (
 	lobbyIdleSleep     = time.Hour
 	lobbyIdleBatchSize = 50
 )
-
-var errIdleSweepDone = errors.New("lobby sweep completed using Valkey")
 
 type SleepTimer interface {
 	ExtendLockUntil(ctx context.Context, category, actor string, until time.Time) error
@@ -71,31 +71,45 @@ func (s *Service) sweepLobby(ctx context.Context, id string) error {
 			return err
 		}
 
-		err = s.withWaitingLobby(ctx, id, func(ctx context.Context) error {
+		var timedOut bool
+		err = s.withWaitingLobbyTx(ctx, id, func(ctx context.Context) error {
 			members, until, err := s.idleStore.BeginLobbyTimeout(ctx, id, s.now())
-			if err != nil {
+			if err != nil || until.IsZero() {
 				return err
 			}
-			if until.IsZero() {
-				return errIdleSweepDone
-			}
-			// Waiting rosters contain only characters. Reuse the same absolute
-			// deadline after a partial write to preserve any longer sleep.
-			for _, member := range members {
-				if err := s.sleep.ExtendLockUntil(ctx, timer.CategorySleep, member.CharacterID, until); err != nil {
-					return err
-				}
-			}
-			if err := s.repo.DeleteParty(ctx, id); err != nil {
-				return err
-			}
-			// The SQL handoff lock may provision an empty coordination row.
-			// Roll that back because the timeout only persists to Valkey.
-			return errIdleSweepDone
+			timedOut = true
+			return s.sleepTimedOutMembers(ctx, members, until)
 		})
-		if errors.Is(err, errIdleSweepDone) {
-			return nil
+		if err != nil || !timedOut {
+			return err
 		}
-		return err
+		// The frozen roster is the retry evidence, so it outlives the SQL commit.
+		return s.repo.DeleteParty(ctx, id)
+	})
+}
+
+// sleepTimedOutMembers records each member's wake obligation and publishes the
+// sleep while the row lock still hides that obligation from an early Wake.
+// Transaction: withWaitingLobbyTx. Lock Order: run(0) -> characters(2, sorted).
+func (s *Service) sleepTimedOutMembers(ctx context.Context, members []Member, until time.Time) error {
+	// Waiting rosters contain only characters.
+	ids := make([]string, len(members))
+	for i, member := range members {
+		ids[i] = member.CharacterID
+	}
+	return economy.LockInOrder(ctx, ids, func(ctx context.Context, id string) error {
+		c, err := s.charRepo.FindByIDForUpdate(ctx, id)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			return nil // a deleted member is skipped (system.cgi regist_you_data)
+		}
+		if err != nil {
+			return err
+		}
+		c.PendingWake = true
+		if err := s.charRepo.Update(ctx, c); err != nil {
+			return err
+		}
+		// Retries reuse the same absolute deadline; a longer sleep is preserved.
+		return s.sleep.ExtendLockUntil(ctx, timer.CategorySleep, id, until)
 	})
 }
