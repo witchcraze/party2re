@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"os"
 	"testing"
 	"time"
@@ -272,6 +273,14 @@ func TestConfigHomeSleepBase(t *testing.T) {
 		t.Setenv("PARTY2_HOME_SLEEP_BASE_SECONDS", raw)
 		if _, err := ConfigFromEnv(); err == nil {
 			t.Errorf("%q: expected startup error", raw)
+		}
+	}
+}
+
+func TestResolveLogLevel(t *testing.T) {
+	for raw, want := range map[string]slog.Level{"": slog.LevelInfo, " debug ": slog.LevelDebug, "ERROR": slog.LevelError, "verbose": slog.LevelInfo} {
+		if got := resolveLogLevel(raw); got != want {
+			t.Errorf("resolveLogLevel(%q) = %v, want %v", raw, got, want)
 		}
 	}
 }

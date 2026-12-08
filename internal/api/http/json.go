@@ -28,7 +28,11 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 		writeError(w, http.StatusUnsupportedMediaType, errors.New("Content-Type must be application/json"))
 		return false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+	server := w
+	if fw, ok := w.(*failureWriter); ok {
+		server = fw.ResponseWriter // MaxBytesReader closes the connection only through net/http's own writer
+	}
+	r.Body = http.MaxBytesReader(server, r.Body, maxRequestBodyBytes)
 	if err := jsonv2.UnmarshalRead(r.Body, dst, jsonv2.RejectUnknownMembers(true)); err != nil {
 		writeError(w, http.StatusBadRequest, errors.New("invalid JSON body"))
 		return false

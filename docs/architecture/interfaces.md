@@ -42,11 +42,16 @@ candidates and before the worker acquires a lock. See the
 ## Application logging contract
 
 Services use an injected structured logger and record each operation failure
-once. Repositories propagate failures to the caller for logging.
+once. Repositories propagate failures to the caller for logging. HTTP records
+the cause of a 5xx response once per request with its route pattern and status,
+and no other request data. Services add a record only for business context.
 
-The application logger redacts sensitive data and records error types. Supply safe
-identifiers and outcome categories, and keep raw secrets and secret-bearing
-objects out of log inputs.
+Error text stays in the log because most services have no other failure record.
+Quoted values and credentials in it are redacted unless
+[`PARTY2_LOG_LEVEL`](../development/environment-variables.md#optional-variables)
+enables debug output, which is for development only. Redaction is a safeguard:
+keep secrets out of errors and log inputs, and supply safe identifiers and
+outcome categories.
 
 ## Personal Access Tokens and dual authentication
 

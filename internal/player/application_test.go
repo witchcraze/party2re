@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -187,7 +188,7 @@ func (r *sessionRepositoryStub) DeleteByPlayerID(context.Context, string) error 
 func TestRegisterLogsStructuredSafeOperation(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
-	logger := logging.NewJSON(&output)
+	logger := logging.NewJSON(&output, slog.LevelInfo)
 	service, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithLogger(logger))
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +221,7 @@ func TestLoginFailureDoesNotLogAuthenticationValues(t *testing.T) {
 	t.Parallel()
 	value := newPrehashedTestPlayer(t, "alice", time.Now())
 	var output bytes.Buffer
-	logger := logging.NewJSON(&output)
+	logger := logging.NewJSON(&output, slog.LevelInfo)
 	service, err := NewService(&playerRepositoryStub{value: value}, &sessionRepositoryStub{}, WithLogger(logger))
 	if err != nil {
 		t.Fatal(err)
@@ -246,7 +247,7 @@ func TestLoginFailureDoesNotLogAuthenticationValues(t *testing.T) {
 func TestLogoutDoesNotLogSessionValue(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
-	logger := logging.NewJSON(&output)
+	logger := logging.NewJSON(&output, slog.LevelInfo)
 	service, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithLogger(logger))
 	if err != nil {
 		t.Fatal(err)
@@ -494,7 +495,8 @@ func TestAPITokenServiceLifecycleAndDualAuthentication(t *testing.T) {
 	}
 	tokenRepo := newAPITokenRepositoryStub()
 
-	service, err := NewService(players, sessions, WithAPITokenRepository(tokenRepo))
+	var logs bytes.Buffer
+	service, err := NewService(players, sessions, WithAPITokenRepository(tokenRepo), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -512,6 +514,9 @@ func TestAPITokenServiceLifecycleAndDualAuthentication(t *testing.T) {
 	}
 	if token.Name != "Agent Token" {
 		t.Errorf("expected name 'Agent Token', got %q", token.Name)
+	}
+	if !strings.Contains(logs.String(), token.ID) || strings.Contains(logs.String(), plaintext) {
+		t.Errorf("token log must hold the ID and not the secret: %s", logs.String())
 	}
 
 	// 2. Dual Authenticate with API Token

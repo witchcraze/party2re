@@ -147,10 +147,3 @@ implemented and documented in [OpenAPI](../api/openapi.json). The versioned cont
 presentation (#140) and further facility migration remain separate work.
 See [client-agent-api.md](client-agent-api.md) for migration sequencing; API
 availability must not be confused with a completed browser client.
-
-## Application logging
-
-Application services may receive the injectable logging contract described in
-[interfaces.md](interfaces.md#application-logging-contract). Logging is structured JSON infrastructure, not a
-Core or Feature Module responsibility. It carries operation and optional
-correlation fields while filtering authentication and credential data.

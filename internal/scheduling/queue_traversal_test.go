@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -47,7 +48,7 @@ func TestWorker_QueueTraversal_StarvationPrevention(t *testing.T) {
 	fault := &terminalFaultClient{Client: client}
 	repo := scheduling.NewValkeyRepository(fault)
 	handler := &terminalCountingHandler{}
-	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard))
+	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard, slog.LevelInfo))
 	worker.RegisterHandler("test:action", handler)
 
 	// Step 1: Schedule 50 valid, uniquely identified due actions with earlier ExecuteAt values.
@@ -169,7 +170,7 @@ func TestWorker_QueueTraversal_MultiPage(t *testing.T) {
 	fault := &terminalFaultClient{Client: client}
 	repo := scheduling.NewValkeyRepository(fault)
 	handler := &terminalCountingHandler{}
-	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard))
+	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard, slog.LevelInfo))
 	worker.RegisterHandler("test:action", handler)
 
 	// 120 blocked actions (exceeds multiple pages of 50)
@@ -252,7 +253,7 @@ func TestWorker_QueueTraversal_HealthyContrast(t *testing.T) {
 
 	repo := scheduling.NewValkeyRepository(client)
 	handler := &terminalCountingHandler{}
-	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard))
+	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard, slog.LevelInfo))
 	worker.RegisterHandler("test:action", handler)
 
 	const count = 50
@@ -323,7 +324,7 @@ func TestWorker_QueueTraversal_MixedStatesAndTerminalCleanup(t *testing.T) {
 	fault := &terminalFaultClient{Client: client}
 	repo := scheduling.NewValkeyRepository(fault)
 	handler := &terminalCountingHandler{}
-	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard))
+	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard, slog.LevelInfo))
 	worker.RegisterHandler("test:action", handler)
 
 	baseTime := time.Now().Add(-15 * time.Minute)
@@ -525,7 +526,7 @@ func TestWorker_QueueTraversal_ScanBudgetProgressAcrossTicks(t *testing.T) {
 
 	repo := scheduling.NewValkeyRepository(client)
 	handler := &terminalCountingHandler{}
-	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard))
+	worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard, slog.LevelInfo))
 	worker.RegisterHandler("test:action", handler)
 
 	// Step 1: Schedule 1000 distinct valid test:action records in StateProcessing with ExecuteAt=now-1h,

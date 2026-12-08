@@ -1,9 +1,11 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -18,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/rescue"
@@ -424,7 +427,8 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 func TestActionGatewayUnexpectedExecutionFailure(t *testing.T) {
 	f := newGatewayFixture(t)
 	f.executionErr = errors.New("secret ambiguous mutation")
-	status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService()), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, nil)
+	var output bytes.Buffer
+	status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService(), WithLogger(logging.NewJSON(&output, slog.LevelInfo))), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, nil)
 	if status != 500 || f.executions != 1 || f.queryCalls != 1 || f.profileCalls != 0 {
 		t.Fatalf("status=%d response=%s", status, got)
 	}
@@ -434,6 +438,9 @@ func TestActionGatewayUnexpectedExecutionFailure(t *testing.T) {
 	}
 	if strings.Contains(string(got["error"]), "secret") {
 		t.Fatal("internal execution error leaked")
+	}
+	if !strings.Contains(output.String(), `"cause":"bank_deposit: secret ambiguous mutation"`) {
+		t.Fatalf("execution cause not logged: %s", output.String())
 	}
 }
 

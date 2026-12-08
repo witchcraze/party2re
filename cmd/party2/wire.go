@@ -79,7 +79,7 @@ func wireApp(
 		return nil, err
 	}
 
-	apiHandler, err := newHTTPHandler(cfg, core, econ, cmbt, soc, misc)
+	apiHandler, err := newHTTPHandler(cfg, logger, core, econ, cmbt, soc, misc)
 	if err != nil {
 		return nil, err
 	}
@@ -247,6 +247,7 @@ func wireHooks(
 
 func newHTTPHandler(
 	cfg Config,
+	logger logging.Logger,
 	core *coreServices,
 	econ *econServices,
 	cmbt *cmbtServices,
@@ -254,6 +255,7 @@ func newHTTPHandler(
 	misc *miscServices,
 ) (*http.Handler, error) {
 	opts := []http.Option{
+		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),
 		http.WithAdminAPIKey(cfg.Admin.APIKey),
 		http.WithAllowedOrigins(http.ParseCORSOrigins(cfg.CORS.AllowedOrigins)...),

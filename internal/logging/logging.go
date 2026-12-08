@@ -25,22 +25,23 @@ func WithCorrelationID(ctx context.Context, id string) context.Context { //lint:
 	return context.WithValue(ctx, correlationIDKey{}, id)
 }
 
-// NewJSON creates a structured logger that writes safe JSON records to w.
-// A nil writer discards output.
-func NewJSON(w io.Writer) Logger {
+// NewJSON creates a structured logger that writes JSON records at or above level
+// to w. Error text is redacted unless level enables debug records. A nil writer
+// discards output.
+func NewJSON(w io.Writer, level slog.Level) Logger {
 	if w == nil {
 		w = io.Discard
 	}
 	return &slogLogger{
 		logger: slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{
-			Level: slog.LevelInfo,
+			Level: level,
 		})),
 	}
 }
 
 // Nop creates a logger that discards records.
 func Nop() Logger {
-	return NewJSON(io.Discard)
+	return NewJSON(io.Discard, slog.LevelInfo)
 }
 
 type slogLogger struct {
@@ -73,9 +74,11 @@ func (l *slogLogger) log(ctx context.Context, level slog.Level, operation string
 	}
 	record = append(record, safe...)
 	if err != nil {
-		// Error messages can accidentally contain a DSN or a credential.
-		// The concrete error type preserves diagnostics without copying it.
-		record = append(record, slog.String("error", reflect.TypeOf(err).String()))
+		cause := err.Error()
+		if !l.logger.Enabled(ctx, slog.LevelDebug) {
+			cause = redactText(cause)
+		}
+		record = append(record, slog.String("error", reflect.TypeOf(err).String()), slog.String("cause", cause))
 	}
 	l.logger.LogAttrs(ctx, level, operation, record...)
 }
@@ -103,6 +106,16 @@ var sensitiveKeys = map[string]struct{}{
 }
 
 var sensitiveText = regexp.MustCompile(`(?i)(password|passwd|session(?:[_-]?id)?|credential(?:s)?|access[_-]?token|refresh[_-]?token|api[_-]?key|authorization|secret|dsn)\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)`)
+
+// quotedText runs to the last quote because a quoted value may itself contain
+// quotes, or to the end when a driver truncated the closing one.
+var quotedText = regexp.MustCompile("(?s)(?:'|\"|`).*(?:'|\"|`)|(?:'|\"|`).*")
+
+// redactText keeps the wording of an error and hides the values that drivers
+// quote into it, such as a duplicate key or a connection user.
+func redactText(text string) string {
+	return sensitiveText.ReplaceAllString(quotedText.ReplaceAllString(text, "'[REDACTED]'"), "$1=[REDACTED]")
+}
 
 func sanitizeAttr(attr slog.Attr) (slog.Attr, bool) {
 	if isSensitiveKey(attr.Key) {

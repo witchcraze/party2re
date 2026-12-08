@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -202,7 +203,7 @@ func TestWorkerTerminalRecoveryWithoutReplay(t *testing.T) {
 				if handlerFails {
 					handler.err = errors.New("feature failed")
 				}
-				worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard))
+				worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard, slog.LevelInfo))
 				worker.RegisterHandler(action.ActionType, handler)
 				fault.fail = func(cmd []string) bool {
 					if cmd[0] != failure {
@@ -288,7 +289,7 @@ func TestWorkerExpiredTerminalCleanupRecovery(t *testing.T) {
 			assertTerminalStorage(t, client, action, core.StateCompleted, ttl, true, false, false)
 			fault.fail = nil
 			handler := &terminalCountingHandler{}
-			worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard))
+			worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard, slog.LevelInfo))
 			worker.RegisterHandler(action.ActionType, handler)
 			due, err := repo.FetchDue(ctx, time.Now(), 1000)
 			if err != nil {
@@ -353,7 +354,7 @@ func TestConcurrentProcessingFetchPreservesTerminalCleanup(t *testing.T) {
 				if handlerFails {
 					handler.err = errors.New("feature failed")
 				}
-				worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard))
+				worker := scheduling.NewWorker(repo, time.Minute, logging.NewJSON(io.Discard, slog.LevelInfo))
 				worker.RegisterHandler(action.ActionType, handler)
 				fault.fail = func(cmd []string) bool { return cmd[0] == "SREM" }
 

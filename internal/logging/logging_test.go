@@ -13,7 +13,7 @@ import (
 
 func TestNewJSONWritesStructuredOperationAndCorrelationFields(t *testing.T) {
 	var output bytes.Buffer
-	logger := NewJSON(&output)
+	logger := NewJSON(&output, slog.LevelInfo)
 	ctx := WithCorrelationID(context.Background(), "request-123")
 
 	logger.Info(ctx, "player.register", slog.String("username", "alice"))
@@ -38,7 +38,7 @@ func TestNewJSONWritesStructuredOperationAndCorrelationFields(t *testing.T) {
 
 func TestLoggerOmitsSensitiveAttributesAndRedactsSensitiveText(t *testing.T) {
 	var output bytes.Buffer
-	logger := NewJSON(&output)
+	logger := NewJSON(&output, slog.LevelInfo)
 
 	logger.Info(context.Background(), "player.login",
 		slog.String("username", "alice"),
@@ -65,9 +65,9 @@ func TestLoggerOmitsSensitiveAttributesAndRedactsSensitiveText(t *testing.T) {
 	}
 }
 
-func TestLoggerRecordsErrorTypeWithoutErrorMessage(t *testing.T) {
+func TestLoggerRecordsErrorTypeWithoutSecrets(t *testing.T) {
 	var output bytes.Buffer
-	logger := NewJSON(&output)
+	logger := NewJSON(&output, slog.LevelInfo)
 
 	logger.Error(context.Background(), "player.login", errors.New("password=password-value session=session-value credential=credential-value"))
 
@@ -85,6 +85,29 @@ func TestLoggerRecordsErrorTypeWithoutErrorMessage(t *testing.T) {
 	}
 }
 
+func TestLoggerRedactsErrorCauseUnlessDebug(t *testing.T) {
+	for _, tt := range []struct{ text, want string }{
+		{"save player: Error 1062 (23000): Duplicate entry 'secret-value' for key 'name'", "save player: Error 1062 (23000): Duplicate entry '[REDACTED]'"},
+		{"Duplicate entry 'O'Neil secret-value' for key", "Duplicate entry '[REDACTED]' for key"},
+		{"Duplicate entry 'secret-value cut by the driver", "Duplicate entry '[REDACTED]'"},
+		{"parse \"redis://u:secret-value@h\": invalid port", "parse '[REDACTED]': invalid port"},
+		{"connect: dsn=secret-value failed", "connect: dsn=[REDACTED] failed"},
+		{"Error 1040 (08004): Too many connections", "Error 1040 (08004): Too many connections"},
+	} {
+		for level, want := range map[slog.Level]string{slog.LevelInfo: tt.want, slog.LevelDebug: tt.text} {
+			var output bytes.Buffer
+			NewJSON(&output, level).Error(context.Background(), "http.request", errors.New(tt.text))
+			var record map[string]any
+			if err := json.Unmarshal(output.Bytes(), &record); err != nil {
+				t.Fatal(err)
+			}
+			if record["cause"] != want {
+				t.Errorf("%v cause = %q, want %q", level, record["cause"], want)
+			}
+		}
+	}
+}
+
 func TestNopLoggerDiscardsOutput(t *testing.T) {
 	logger := Nop()
 	ctx := context.Background()
@@ -94,7 +117,7 @@ func TestNopLoggerDiscardsOutput(t *testing.T) {
 }
 
 func TestNewJSONNilWriterDiscardsOutput(t *testing.T) {
-	logger := NewJSON(nil)
+	logger := NewJSON(nil, slog.LevelInfo)
 	ctx := context.Background()
 	logger.Info(ctx, "test.op", slog.String("key", "val"))
 	logger.Warn(ctx, "test.op", slog.String("key", "val"))
@@ -103,7 +126,7 @@ func TestNewJSONNilWriterDiscardsOutput(t *testing.T) {
 
 func TestLoggerWarnLevel(t *testing.T) {
 	var output bytes.Buffer
-	logger := NewJSON(&output)
+	logger := NewJSON(&output, slog.LevelInfo)
 
 	logger.Warn(context.Background(), "player.warning", slog.Int("attempts", 3))
 
@@ -124,7 +147,7 @@ func TestLoggerWarnLevel(t *testing.T) {
 
 func TestLoggerPreservesSafeNonStringAndNestedGroupAttributes(t *testing.T) {
 	var output bytes.Buffer
-	logger := NewJSON(&output)
+	logger := NewJSON(&output, slog.LevelInfo)
 
 	logger.Info(context.Background(), "character.action",
 		slog.Int("level", 5),
