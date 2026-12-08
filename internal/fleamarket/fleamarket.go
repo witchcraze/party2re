@@ -97,7 +97,7 @@ type InventoryRepository interface {
 }
 
 type CollectionRecorder interface {
-	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
+	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error
 }
 
 // PaymentHolder holds a Flea Market sale payment for the seller at the Depot
@@ -327,18 +327,8 @@ func (s *Service) CreateListing(
 		}
 		// Legacy free.cgi:130-131 calls add_collection, which registers the lister's held hand items, not the listed Depot item.
 		if s.collectionRecorder != nil {
-			for _, held := range inv.Items {
-				heldName := held.DefinitionID
-				handKind := coreitem.LegacyHandKindByID(held.DefinitionID)
-				if s.itemDefs != nil {
-					if def, defErr := s.itemDefs.FindByID(held.DefinitionID); defErr == nil {
-						heldName = def.Name
-						handKind = def.LegacyHandKind()
-					}
-				}
-				if err := s.collectionRecorder.RecordItemDiscovered(txCtx, seller.ID, held.DefinitionID, heldName, coreitem.LegacyCollectionCategory(handKind)); err != nil {
-					return err
-				}
+			if err := s.collectionRecorder.RecordHeldItems(txCtx, seller.ID, inv); err != nil {
+				return err
 			}
 		}
 		return nil

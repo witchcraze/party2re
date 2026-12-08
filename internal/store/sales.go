@@ -102,8 +102,10 @@ func (s *Service) ListGoldItem(ctx context.Context, characterID, depotItemInstan
 		if err := s.repo.SaveSale(txCtx, saleObj); err != nil {
 			return err
 		}
-		if err := s.recordHeldCollection(txCtx, characterID, inv); err != nil {
-			return err
+		if s.collection != nil {
+			if err := s.collection.RecordHeldItems(txCtx, characterID, inv); err != nil {
+				return err
+			}
 		}
 
 		createdSale = &saleObj
@@ -219,8 +221,10 @@ func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInst
 		if err := s.repo.SaveSale(txCtx, saleObj); err != nil {
 			return err
 		}
-		if err := s.recordHeldCollection(txCtx, characterID, inv); err != nil {
-			return err
+		if s.collection != nil {
+			if err := s.collection.RecordHeldItems(txCtx, characterID, inv); err != nil {
+				return err
+			}
 		}
 
 		createdSale = &saleObj
@@ -230,33 +234,6 @@ func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInst
 		return nil, err
 	}
 	return createdSale, nil
-}
-
-// recordHeldCollection mirrors legacy add_collection (store.cgi:175-176, 276-277;
-// goods.cgi:78-79): registers all held hand items rather than a Depot-delivered item.
-func (s *Service) recordHeldCollection(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
-	if s.collection == nil {
-		return nil
-	}
-	for _, held := range inv.Items {
-		itemName := held.DefinitionID
-		handKind := coreitem.LegacyHandKindByID(held.DefinitionID)
-		if s.itemCatalog != nil {
-			if def, err := s.itemCatalog.FindByID(held.DefinitionID); err == nil {
-				itemName = def.Name
-				handKind = def.LegacyHandKind()
-			}
-		}
-		if itemName == held.DefinitionID && len(fallbackNames) > 0 {
-			if name, ok := fallbackNames[0][held.DefinitionID]; ok && name != "" {
-				itemName = name
-			}
-		}
-		if err := s.collection.RecordItemDiscovered(ctx, characterID, held.DefinitionID, itemName, coreitem.LegacyCollectionCategory(handKind)); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // WithdrawListing withdraws a listed item back to the owner's depot.

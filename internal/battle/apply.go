@@ -146,7 +146,7 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 		if err := s.recordUnsealClock(tc.Context, req); err != nil {
 			return err
 		}
-		if err := s.recordHeldCollection(tc.Context, tc.Inventory, resp.InventoryDrops[charID]); err != nil {
+		if err := s.recordHeldCollection(tc.Context, charID, tc.Inventory, resp.InventoryDrops[charID]); err != nil {
 			return err
 		}
 
@@ -294,7 +294,7 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 			return err
 		}
 		for _, id := range sortedIDs {
-			if err := s.recordHeldCollection(txCtx, invs[id], resp.InventoryDrops[id]); err != nil {
+			if err := s.recordHeldCollection(txCtx, id, invs[id], resp.InventoryDrops[id]); err != nil {
 				return err
 			}
 		}

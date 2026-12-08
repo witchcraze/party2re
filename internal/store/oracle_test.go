@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -43,6 +44,7 @@ func (m *mockInvRepo) Save(_ context.Context, inv coreinventory.Inventory) error
 }
 
 type mockCollectionRecorder struct {
+	catalog coreitem.DefinitionProvider
 	records []string
 	calls   []collectionRecordCall
 	err     error
@@ -53,6 +55,42 @@ type collectionRecordCall struct {
 	ItemID      string
 	ItemName    string
 	Category    string
+}
+
+func (m *mockCollectionRecorder) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) error {
+	return nil
+}
+
+func (m *mockCollectionRecorder) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
+	return nil, nil
+}
+
+func (m *mockCollectionRecorder) GetMonsterBookCount(context.Context, string) (int, error) {
+	return 0, nil
+}
+
+func (m *mockCollectionRecorder) GetItemCollection(context.Context, string, string) ([]collection.ItemCollectionEntry, error) {
+	return nil, nil
+}
+
+func (m *mockCollectionRecorder) MarkCompleted(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func (m *mockCollectionRecorder) IsCompleted(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+	var opts []collection.Option
+	if m.catalog != nil {
+		opts = append(opts, collection.WithItemDefinitionProvider(m.catalog))
+	}
+	svc, err := collection.NewService(m, 0, 0, opts...)
+	if err != nil {
+		return err
+	}
+	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
 func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID, itemName, category string) error {
@@ -377,14 +415,15 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 
 	invRepo := &mockInvRepo{inventories: make(map[string]coreinventory.Inventory)}
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
-	collector := &mockCollectionRecorder{}
+	catalog := &mockCatalog{items: make(map[string]coreitem.Definition)}
+	collector := &mockCollectionRecorder{catalog: catalog}
 	helper := &mockHelperProvider{activeItemIDs: []string{"item-045"}}
 
 	svc := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		depotRepo,
-		&mockCatalog{items: make(map[string]coreitem.Definition)},
+		catalog,
 		&mockTxProvider{},
 		store.WithInventoryRepository(invRepo),
 		store.WithCollectionRecorder(collector),
@@ -556,7 +595,7 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 	invRepo.inventories["char-occupied"] = occupiedInv
 
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
-	collector := &mockCollectionRecorder{}
+	collector := &mockCollectionRecorder{catalog: catalog}
 	svc := store.NewService(
 		newMockStoreRepo(),
 		charRepo,

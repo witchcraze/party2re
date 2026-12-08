@@ -267,7 +267,7 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			if err != nil {
 				return err
 			}
-			if err := s.recordHeldCollection(txCtx, characterID, inv, map[string]string{defID: selected.Name}); err != nil {
+			if err := s.collection.RecordHeldItems(txCtx, characterID, inv, map[string]string{defID: selected.Name}); err != nil {
 				return err
 			}
 		}
