@@ -65,14 +65,13 @@ type runObserved struct {
 
 type runOutcome struct {
 	Result struct {
-		RunID          string `json:"run_id"`
-		CommandID      string `json:"command_id"`
-		Version        int    `json:"version"`
-		Round          int    `json:"round"`
-		Disposition    string `json:"disposition"`
-		WallBumpNotice string `json:"wall_bump_notice"`
-		Replay         string `json:"replay"`
-		Box            *struct {
+		RunID       string `json:"run_id"`
+		CommandID   string `json:"command_id"`
+		Version     int    `json:"version"`
+		Round       int    `json:"round"`
+		Disposition string `json:"disposition"`
+		Replay      string `json:"replay"`
+		Box         *struct {
 			OpenedBy    string `json:"opened_by"`
 			ItemID      string `json:"item_id"`
 			DeliveredTo string `json:"delivered_to"`

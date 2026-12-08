@@ -33,6 +33,9 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 			}
 			text.WriteString(runNarrationText(r.Narration))
 		}
+		if r.WallBump != "" {
+			fmt.Fprintf(&text, " %s は壁にぶつかった！%s", r.Name, r.WallBump)
+		}
 		if t := r.Treasure; t != nil {
 			text.WriteString(runTreasureText(*t))
 		}

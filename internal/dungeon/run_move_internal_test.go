@@ -149,9 +149,19 @@ func TestRunMoveChestsBlockAndStairsChangeFloor(t *testing.T) {
 		t.Fatal("floor change", r.MapVariant, r.RoundLimit, r.PosX, r.Round)
 	}
 	bump, err := s.move(context.Background(), r, "a", DirectionNorth)
-	if err != nil || bump.WallBump == nil || bump.WallBump.Face != "＞＜" ||
+	if err != nil || bump.WallBump != "＞＜" ||
 		r.Actor("a").Face != "＞＜" || r.Actor("b").Face != "" || r.Round != 3 || r.PosX != 4 || r.PosY != 0 {
-		t.Fatalf("boundary bump: %+v, err=%v, state=%+v", bump.WallBump, err, r)
+		t.Fatalf("boundary bump: %q, err=%v, state=%+v", bump.WallBump, err, r)
+	}
+}
+
+// Map8's scatter moves the party without dropping the bump's log fact.
+func TestMap8WallBumpRecordsTheFace(t *testing.T) {
+	d := nativeMap8()
+	r := adapterRun(d, 0, 3, [2]int{100, 100})
+	bump, err := adapterService(d).move(context.Background(), r, "a", DirectionWest)
+	if err != nil || bump.WallBump != "＞＜" || r.PosX != 3 || r.PosY != 3 {
+		t.Fatalf("scatter bump: %q, err=%v, at (%d,%d)", bump.WallBump, err, r.PosX, r.PosY)
 	}
 }
 

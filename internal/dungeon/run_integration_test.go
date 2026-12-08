@@ -304,9 +304,12 @@ func TestRunExpeditionWithExplicitCommands(t *testing.T) {
 	f.rejects(t, runID, 0, "advance", dungeon.ErrAlreadyAdvanced)
 	bump := f.send(t, runID, 0, "east", "")
 	committed, err := f.store.FindRunReceipt(ctx, runID, bump.ID)
-	if err != nil || committed == nil || committed.Version != bump.Version+1 || committed.Round != 1 ||
-		committed.WallBump == nil || committed.WallBump.ActorName != c.Name || committed.WallBump.Face != "＞＜" {
+	if err != nil || committed == nil || committed.Version != bump.Version+1 || committed.Round != 1 {
 		t.Fatalf("wall receipt: %+v, err=%v", committed, err)
+	}
+	log := f.run(t, runID).Log
+	if n := len(log); n != 2 || log[1].Name != c.Name || log[1].Operation.First.Name != "ひがし" || log[1].WallBump != "＞＜" {
+		t.Fatalf("wall row: %+v", log)
 	}
 	f.restart(t)
 	if r := f.run(t, runID); r.PosX != 1 || r.PosY != 2 || r.Actor(c.ID).Face != "＞＜" ||
@@ -316,14 +319,15 @@ func TestRunExpeditionWithExplicitCommands(t *testing.T) {
 	if _, err := f.command(t, runID, 0, "north", ""); !errors.Is(err, runhost.ErrCooldown) {
 		t.Fatal("wall did not start the interval", err)
 	}
-	if replay, err := f.svc.Command(ctx, bump); err != nil || !reflect.DeepEqual(replay, *committed) || f.run(t, runID).Version != committed.Version {
+	if replay, err := f.svc.Command(ctx, bump); err != nil || !reflect.DeepEqual(replay, *committed) || f.run(t, runID).Version != committed.Version || !reflect.DeepEqual(f.run(t, runID).Log, log) {
 		t.Fatalf("wall replay: %+v, err=%v", replay, err)
 	}
 
 	f.send(t, runID, 0, "north", "")
 	r := f.run(t, runID)
 	enemy := f.enemy(t, runID)
-	if r.Round != 2 || r.PosY != 1 || r.Actor(enemy).HP != 1 || r.Actor(c.ID).HP != f.character(t, 0).Stats.HP || r.Actor(c.ID).Face != "" {
+	if r.Round != 2 || r.PosY != 1 || r.Actor(enemy).HP != 1 || r.Actor(c.ID).HP != f.character(t, 0).Stats.HP || r.Actor(c.ID).Face != "" ||
+		len(r.Log) != 3 || !reflect.DeepEqual(r.Log[:2], log) || r.Log[2].WallBump != "" {
 		t.Fatal("move resolved combat or skipped the event", r.Round, r.PosY, r.Actor(enemy).HP)
 	}
 	if _, err := f.command(t, runID, 0, "attack", enemy); !errors.Is(err, runhost.ErrCooldown) {

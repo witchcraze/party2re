@@ -27,9 +27,11 @@ type LogRow struct {
 	Operation *LoggedOperation `json:"operation,omitempty"`
 	// Narration follows the operation line, in execution order.
 	Narration []LoggedNarration `json:"narration,omitempty"`
-	Treasure  *TreasureResult   `json:"treasure,omitempty"`
-	Leader    *LeaderChange     `json:"leader,omitempty"`
-	Round     *RoundResult      `json:"round,omitempty"`
+	// WallBump is the face a Dungeon wall gave the speaker.
+	WallBump string          `json:"wall_bump,omitempty"`
+	Treasure *TreasureResult `json:"treasure,omitempty"`
+	Leader   *LeaderChange   `json:"leader,omitempty"`
+	Round    *RoundResult    `json:"round,omitempty"`
 }
 
 // LoggedOperation is an actor row's submitted operation: the first step, the
@@ -192,7 +194,7 @@ func (r *State) visibleLog(viewer string) []LogRow {
 // an NPC's response, a warp, a team room's round, a box's content or nigeru's
 // leader handover.
 func (r *State) logCommand(now time.Time, actor corecharacter.Character, op *LoggedOperation, fx Effects, box *TreasureBox, leaderChanged bool) {
-	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op, Narration: fx.Narration}}
+	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op, Narration: fx.Narration, WallBump: fx.WallBump}}
 	npc := LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerNPC, Name: fx.Responder}, Operation: fx.Response, Narration: fx.ResponseNarration, Round: fx.Round}
 	if box != nil {
 		npc.Treasure = &TreasureResult{Opener: actor.Name, Item: box.ItemName, DeliveredTo: box.DeliveredTo}

@@ -404,6 +404,11 @@ func TestRunGatewayRoomLog(t *testing.T) {
 			return row
 		}(), "Hero", "＠こうげき>@スライムA 会心の一撃！！@スライムAに 30 のダメージ！@スライムAをたおした！"},
 		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}, Operation: &runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき"}}, Narration: []runhost.LoggedNarration{{Kind: corebattle.NarrateMiss, Target: &runhost.LoggedName{Name: "Hero"}}}}), "@スライムA", "＠こうげき ミス！Heroはかわした！"},
+		{func() runhost.LogRow {
+			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "きた"}})
+			row.WallBump = "＞＜"
+			return row
+		}(), "Hero", "＠きた Hero は壁にぶつかった！＞＜"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "しかし、宝箱の中身はからっぽだった…"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory"}}), "＠", "宝箱の中身は… やくそう でした！やくそうを手に入れました！"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱の中身は… こんぼう でした！こんぼうは預かり所に送られました"},
