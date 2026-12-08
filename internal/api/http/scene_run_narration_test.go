@@ -49,6 +49,7 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateDeathImmune, Target: foe}, "@スライムにはきかなかった…"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateShieldRaise, Target: foe, Item: "闘気の盾"}, "@スライムは闘気の盾をかざした！ "},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateDied, Target: foe}, "@スライムは死んでしまった！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateDeathMark, Target: hero}, "Heroに死の刻印が浮かびあがった！ "},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateDodged, Target: foe}, "@スライムはかわした！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateRevived, Target: foe}, "@スライムは瀕死でよみがえった！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateUndying, Target: foe}, "@スライムは不死の呪いでよみがえった！"},

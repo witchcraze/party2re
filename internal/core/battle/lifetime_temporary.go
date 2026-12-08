@@ -26,6 +26,8 @@ const (
 	TemporaryNullMagic     TemporaryEffect = "null_magic"
 	TemporaryPhantom       TemporaryEffect = "phantom"
 	TemporaryRage          TemporaryEffect = "rage"
+	// TemporaryDeathMark (死刻) survives its holder's defeat.
+	TemporaryDeathMark TemporaryEffect = "death_mark"
 	// TemporaryNullBreath (息無効) has no legacy tmp handler; only its presence counts.
 	TemporaryNullBreath TemporaryEffect = "null_breath"
 )
