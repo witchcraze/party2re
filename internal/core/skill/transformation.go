@@ -22,26 +22,26 @@ func (d *BattleDefinitions) RegisterTransformations(c *corebattle.Transformation
 	}
 }
 
-func (d BattleDefinitions) TransformationAction(s *corebattle.LifetimeState, c *corebattle.TransformationContext, id, targetID string, rng random.Generator) (corebattle.TransformationEntry, error) {
+func (d BattleDefinitions) TransformationAction(s *corebattle.LifetimeState, c *corebattle.TransformationContext, id, targetID string, rng random.Generator) (corebattle.CallbackEntry, error) {
 	if s == nil || c == nil {
-		return corebattle.TransformationEntry{}, corebattle.ErrInvalidRequest
+		return corebattle.CallbackEntry{}, corebattle.ErrInvalidRequest
 	}
 	if !d.TransformationSkills[id] {
-		return corebattle.TransformationEntry{}, corebattle.ErrUnsupportedEffect
+		return corebattle.CallbackEntry{}, corebattle.ErrUnsupportedEffect
 	}
 	for _, table := range transformationTables(c) {
 		for _, entries := range table.Variants {
 			for _, entry := range entries {
 				if entry.ID == id {
 					if err := s.ValidateTransformation(c, id, targetID, rng); err != nil {
-						return corebattle.TransformationEntry{}, err
+						return corebattle.CallbackEntry{}, err
 					}
-					return corebattle.TransformationEntry{ID: id, Name: entry.Name, RequiredSP: entry.RequiredSP, MPCost: entry.MPCost}, nil
+					return entry, nil
 				}
 			}
 		}
 	}
-	return corebattle.TransformationEntry{}, corebattle.ErrUnsupportedEffect
+	return corebattle.CallbackEntry{}, corebattle.ErrUnsupportedEffect
 }
 
 // TransformationInvocation preserves captured variant identity; rebuilding a

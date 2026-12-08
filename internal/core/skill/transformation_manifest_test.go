@@ -63,7 +63,7 @@ func TestTransformationManifestIntrinsicResults(t *testing.T) {
 				target = "ally"
 			}
 			entry, err := d.TransformationAction(&s, &c, tc.id, target, noArithmeticDraws{t})
-			if err != nil || entry.Name != tc.name || entry.RequiredSP != tc.sp || entry.MPCost != tc.mp {
+			if err != nil || entry.ID != tc.id || entry.Name != tc.name || entry.RequiredSP != tc.sp || entry.MPCost != tc.mp || entry.Extended {
 				t.Fatal(tc.span, entry, err)
 			}
 			variant := 0
@@ -71,8 +71,8 @@ func TestTransformationManifestIntrinsicResults(t *testing.T) {
 				variant = 1
 			}
 			registered := d.Invocations.JobTables[tc.job].Variants[variant][tc.pos]
-			if registered.ID != tc.id {
-				t.Fatal("wrong source position", tc.span)
+			if registered != entry {
+				t.Fatal("wrong source position", tc.span, registered)
 			}
 			if got := BindingLabel(corebattle.CallbackBinding{CallbackEntry: registered}, false); got != tc.label {
 				t.Fatalf("label = %q, want %q", got, tc.label)

@@ -29,7 +29,7 @@ func CounterResetEntries(job int) []CallbackEntry {
 			{ID: "job-36-entry-1", Name: "breath-counter", RequiredSP: 20, MPCost: 5},
 			{ID: "job-36-entry-2", Name: "magic-counter", RequiredSP: 40, MPCost: 5},
 			{ID: "job-36-entry-3", Name: "attack-counter", RequiredSP: 60, MPCost: 5},
-			{ID: "job-36-copy", Name: "copy-form", RequiredSP: 100, MPCost: 50},
+			TransformationEntries(36)[0],
 		}
 	case 37:
 		return []CallbackEntry{

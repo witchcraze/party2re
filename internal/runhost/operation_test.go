@@ -108,6 +108,10 @@ func TestDiscoverNormalOperationGates(t *testing.T) {
 		{"between encounters survival", "between-encounter-survival", func(r *State, _ *OperationContext) {
 			r.Actor("c").HP, r.Actor("a").Jobs.JobID, r.Actor("a").Jobs.SP = 0, "job-78", 55
 		}, true, 10},
+		{"between encounters form uses current job SP", "job-82-form", func(r *State, _ *OperationContext) {
+			r.Actor("c").HP = 0
+			r.Actor("a").Jobs = corebattle.BattleJobs{JobID: "job-82", SP: 111, OldJobID: "job-01", OldSP: 0}
+		}, true, 10},
 		{"between encounters reverse form wins", "job-300-form", func(r *State, _ *OperationContext) {
 			r.Actor("c").HP = 0
 			r.Actor("a").Jobs = corebattle.BattleJobs{JobID: "job-82", SP: 111, OldJobID: "job-300"}
