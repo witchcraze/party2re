@@ -34,14 +34,10 @@ func (d BattleDefinitions) RosterInvocation(c *corebattle.RosterContext, id stri
 			}
 			child := *c
 			child.TargetContext = frame.TargetContext
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
 			if !d.RosterSkills[id] {
 				return corebattle.ErrUnsupportedEffect
 			}
-			return s.ValidateRoster(&child, id, target, random.Default())
+			return s.ValidateRoster(&child, id, frameTarget(frame), random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
@@ -51,16 +47,13 @@ func (d BattleDefinitions) RosterInvocation(c *corebattle.RosterContext, id stri
 			rollbackContext(frame, c.Death)
 			rollbackStageLoaded(frame, c.StageLoaded)
 			c.TargetContext = frame.TargetContext
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
+			target := frameTarget(frame)
 			if err := d.RosterAction(s, c, id, target, rng); err != nil {
 				return err
 			}
 			result, err := s.ApplyRoster(c, id, target, rng)
-			if result.TargetConsumed && len(frame.Arguments) > 0 {
-				frame.Arguments = frame.Arguments[1:]
+			if result.TargetConsumed {
+				consumeFrameTarget(frame)
 			}
 			frame.TargetContext = c.TargetContext
 			if err == nil && result.Delegation.Kind != "" {

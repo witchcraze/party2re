@@ -15,12 +15,6 @@ func (d *BattleDefinitions) RegisterResources(c *corebattle.DamageContext) {
 }
 
 func resourceInvocation(c *corebattle.DamageContext, e corebattle.ResourceEntry) corebattle.CallbackDefinition {
-	target := func(f *corebattle.CallbackContext) string {
-		if len(f.Arguments) > 0 {
-			return f.Arguments[0]
-		}
-		return ""
-	}
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if c == nil {
@@ -28,7 +22,7 @@ func resourceInvocation(c *corebattle.DamageContext, e corebattle.ResourceEntry)
 			}
 			child := *c
 			child.TargetContext = f.TargetContext
-			return s.ValidateResource(&child, e.ID, target(f), random.Default())
+			return s.ValidateResource(&child, e.ID, frameTarget(f), random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
@@ -36,9 +30,9 @@ func resourceInvocation(c *corebattle.DamageContext, e corebattle.ResourceEntry)
 			}
 			rollbackContext(f, c)
 			c.TargetContext = f.TargetContext
-			_, err := s.ApplyResource(c, e.ID, target(f), rng)
-			if err == nil && len(f.Arguments) > 0 && (e.TargetScope == corebattle.TargetScopeSingleAlly || e.TargetScope == corebattle.TargetScopeSingleEnemy) {
-				f.Arguments = f.Arguments[1:]
+			_, err := s.ApplyResource(c, e.ID, frameTarget(f), rng)
+			if err == nil && (e.TargetScope == corebattle.TargetScopeSingleAlly || e.TargetScope == corebattle.TargetScopeSingleEnemy) {
+				consumeFrameTarget(f)
 			}
 			f.TargetContext = c.TargetContext
 			return err

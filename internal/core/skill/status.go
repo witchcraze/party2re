@@ -55,8 +55,8 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 		return child
 	}
 	consume := func(frame *corebattle.CallbackContext) {
-		if (id == "gem_cure_all_abnormal" || id == "gem_instant_death_1") && len(frame.Arguments) > 0 {
-			frame.Arguments = frame.Arguments[1:]
+		if id == "gem_cure_all_abnormal" || id == "gem_instant_death_1" {
+			consumeFrameTarget(frame)
 		}
 	}
 	write := func(frame *corebattle.CallbackContext, child corebattle.StatusContext) {
@@ -78,11 +78,7 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 				return corebattle.ErrUnsupportedEffect
 			}
 			child := context(frame)
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
-			_, err := d.StatusAction(s, &child, reset, id, target, random.Default())
+			_, err := d.StatusAction(s, &child, reset, id, frameTarget(frame), random.Default())
 			return err
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
@@ -91,10 +87,7 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 			}
 			rollbackContext(frame, c)
 			*c = context(frame)
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
+			target := frameTarget(frame)
 			_, err := d.StatusAction(s, c, reset, id, target, rng)
 			if err != nil {
 				return err

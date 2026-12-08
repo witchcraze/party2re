@@ -67,8 +67,8 @@ func (d BattleDefinitions) RecoveryStatInvocation(c *corebattle.EffectContext, i
 		return child
 	}
 	consume := func(frame *corebattle.CallbackContext, entries []corebattle.RecoveryStatGemEntry) {
-		if len(frame.Arguments) > 0 && (frame.Custom || len(entries) > 1 || entries[0].TargetScope == corebattle.TargetScopeSingleAlly || entries[0].TargetScope == corebattle.TargetScopeSingleEnemy) {
-			frame.Arguments = frame.Arguments[1:]
+		if frame.Custom || len(entries) > 1 || entries[0].TargetScope == corebattle.TargetScopeSingleAlly || entries[0].TargetScope == corebattle.TargetScopeSingleEnemy {
+			consumeFrameTarget(frame)
 		}
 	}
 	return corebattle.CallbackDefinition{
@@ -77,11 +77,7 @@ func (d BattleDefinitions) RecoveryStatInvocation(c *corebattle.EffectContext, i
 				return corebattle.ErrUnsupportedEffect
 			}
 			child := context(frame)
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
-			_, err := d.RecoveryStatAction(s, &child, ids, target, random.Default())
+			_, err := d.RecoveryStatAction(s, &child, ids, frameTarget(frame), random.Default())
 			return err
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
@@ -90,10 +86,7 @@ func (d BattleDefinitions) RecoveryStatInvocation(c *corebattle.EffectContext, i
 			}
 			rollbackContext(frame, c)
 			*c = context(frame)
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
+			target := frameTarget(frame)
 			entries, err := d.RecoveryStatAction(s, c, ids, target, rng)
 			if err != nil {
 				return err

@@ -53,11 +53,7 @@ func (d BattleDefinitions) TransformationInvocation(c *corebattle.Transformation
 		}
 		child := *c
 		child.TargetContext = frame.TargetContext
-		target := ""
-		if len(frame.Arguments) > 0 {
-			target = frame.Arguments[0]
-		}
-		return child, target, nil
+		return child, frameTarget(frame), nil
 	}
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
@@ -84,8 +80,8 @@ func (d BattleDefinitions) TransformationInvocation(c *corebattle.Transformation
 				err = corebattle.ErrUnsupportedEffect
 			}
 			frame.TargetContext = c.TargetContext
-			if (id == "job-36-copy" || id == "job-300-strike" || id == "job-300-burst") && len(frame.Arguments) > 0 {
-				frame.Arguments = frame.Arguments[1:]
+			if id == "job-36-copy" || id == "job-300-strike" || id == "job-300-burst" {
+				consumeFrameTarget(frame)
 			}
 			return err
 		},

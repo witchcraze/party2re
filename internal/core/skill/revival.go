@@ -56,11 +56,7 @@ func (d BattleDefinitions) RevivalInvocation(c *corebattle.RevivalContext, id st
 				return corebattle.ErrUnsupportedEffect
 			}
 			child := context(frame)
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
-			return s.ValidateRevival(&child, id, target, random.Default())
+			return s.ValidateRevival(&child, id, frameTarget(frame), random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil || !d.RevivalSkills[id] {
@@ -68,13 +64,9 @@ func (d BattleDefinitions) RevivalInvocation(c *corebattle.RevivalContext, id st
 			}
 			rollbackContext(frame, c)
 			*c = context(frame)
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
-			r, err := s.ApplyRevival(c, id, target, rng)
-			if r.TargetConsumed && len(frame.Arguments) > 0 {
-				frame.Arguments = frame.Arguments[1:]
+			r, err := s.ApplyRevival(c, id, frameTarget(frame), rng)
+			if r.TargetConsumed {
+				consumeFrameTarget(frame)
 			}
 			frame.TargetContext = c.TargetContext
 			if c.Defeat != nil {

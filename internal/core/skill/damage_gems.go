@@ -44,11 +44,7 @@ func (d BattleDefinitions) DamageGemInvocation(c *corebattle.DamageContext, id s
 			}
 			child := *c
 			child.TargetContext = frame.TargetContext
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
-			_, err := d.DamageGemAction(s, &child, id, target, random.Default())
+			_, err := d.DamageGemAction(s, &child, id, frameTarget(frame), random.Default())
 			return err
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
@@ -57,17 +53,14 @@ func (d BattleDefinitions) DamageGemInvocation(c *corebattle.DamageContext, id s
 			}
 			rollbackContext(frame, c)
 			c.TargetContext = frame.TargetContext
-			target := ""
-			if len(frame.Arguments) > 0 {
-				target = frame.Arguments[0]
-			}
+			target := frameTarget(frame)
 			entry, err := d.DamageGemAction(s, c, id, target, rng)
 			if err != nil {
 				return err
 			}
 			_, err = s.ApplyDamageGem(entry.SourceID, c, target, rng)
-			if entry.TargetScope == corebattle.TargetScopeSingleEnemy && len(frame.Arguments) > 0 {
-				frame.Arguments = frame.Arguments[1:]
+			if entry.TargetScope == corebattle.TargetScopeSingleEnemy {
+				consumeFrameTarget(frame)
 			}
 			frame.TargetContext = c.TargetContext
 			return err

@@ -57,10 +57,7 @@ func (d BattleDefinitions) DefenseGemAction(s *corebattle.LifetimeState, c coreb
 func (d BattleDefinitions) DefenseGemInvocation(ids []string) corebattle.CallbackDefinition {
 	ids = slices.Clone(ids)
 	bind := func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) ([]int, string, error) {
-		target := ""
-		if len(f.Arguments) > 0 {
-			target = f.Arguments[0]
-		}
+		target := frameTarget(f)
 		entries, err := d.DefenseGemAction(s, f.TargetContext, ids, target, rng)
 		var sources []int
 		for _, e := range entries {
@@ -71,8 +68,8 @@ func (d BattleDefinitions) DefenseGemInvocation(ids []string) corebattle.Callbac
 	consume := func(f *corebattle.CallbackContext, sources []int) {
 		e := corebattle.DefenseGemEntries()
 		for _, entry := range e {
-			if entry.SourceID == sources[0] && len(f.Arguments) > 0 && (f.Custom || len(sources) > 1 || entry.TargetScope == corebattle.TargetScopeSingleAlly) {
-				f.Arguments = f.Arguments[1:]
+			if entry.SourceID == sources[0] && (f.Custom || len(sources) > 1 || entry.TargetScope == corebattle.TargetScopeSingleAlly) {
+				consumeFrameTarget(f)
 				break
 			}
 		}

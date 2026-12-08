@@ -75,3 +75,16 @@ func rollbackStageLoaded(f *corebattle.CallbackContext, loaded *bool) {
 	saved := *loaded
 	f.OnRollback(func() { *loaded = saved })
 }
+
+func frameTarget(f *corebattle.CallbackContext) string {
+	if len(f.Arguments) > 0 {
+		return f.Arguments[0]
+	}
+	return ""
+}
+
+func consumeFrameTarget(f *corebattle.CallbackContext) {
+	if len(f.Arguments) > 0 {
+		f.Arguments = f.Arguments[1:]
+	}
+}

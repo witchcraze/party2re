@@ -39,11 +39,7 @@ func (d BattleDefinitions) ArithmeticInvocation(c *corebattle.ArithmeticContext,
 		}
 		child := *c
 		child.TargetContext, child.Divisor = frame.TargetContext, frame.ArithmeticDivisor
-		target := ""
-		if len(frame.Arguments) > 0 {
-			target = frame.Arguments[0]
-		}
-		return child, target, nil
+		return child, frameTarget(frame), nil
 	}
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
@@ -74,8 +70,8 @@ func (d BattleDefinitions) ArithmeticInvocation(c *corebattle.ArithmeticContext,
 			}
 			result, err := s.ApplyArithmetic(&child, id, target, rng)
 			frame.ArithmeticDivisor = child.Divisor
-			if result.TargetConsumed && len(frame.Arguments) > 0 {
-				frame.Arguments = frame.Arguments[1:]
+			if result.TargetConsumed {
+				consumeFrameTarget(frame)
 			}
 			return err
 		},
