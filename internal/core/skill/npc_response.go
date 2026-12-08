@@ -34,7 +34,7 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 		100: func(id string) corebattle.CallbackDefinition {
 			return corebattle.NPCJob100Definition(id, shared.RequesterKills)
 		},
-		406: corebattle.NPCJob406Definition, 408: corebattle.NPCJob408Definition,
+		400: corebattle.NPCJob400Definition, 406: corebattle.NPCJob406Definition, 408: corebattle.NPCJob408Definition,
 		501: corebattle.NPCJob501Definition, 502: corebattle.NPCJob502Definition,
 		506: corebattle.NPCJob506Definition, 507: corebattle.NPCJob507Definition,
 	} {
