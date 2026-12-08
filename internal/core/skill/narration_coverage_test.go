@@ -240,3 +240,23 @@ func TestJobMemoryToolRejectsAnUnknownJob(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Alone in the room the scroll has nobody to show, which keeps the tool; a
+// member it fails to copy still uses it up.
+func TestFormScrollRejectsOnlyWhenAlone(t *testing.T) {
+	for _, alone := range []bool{true, false} {
+		s, f, d := narrationFixture()
+		s.Actors = s.Actors[:2] // The other member has fallen, so the copy fails.
+		f.PartyIDs, f.EnemyIDs = []string{"self", "fallen"}, nil
+		if alone {
+			s.Actors, f.PartyIDs = s.Actors[:1], []string{"self"}
+		}
+		ops, err := d.InvocationAction(&s, &f, []string{"tool-214"}, lowDraws{})
+		if err != nil {
+			t.Fatal(alone, err)
+		}
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); errors.Is(err, corebattle.ErrUnsupportedEffect) != alone || !alone && err != nil {
+			t.Fatal(alone, err)
+		}
+	}
+}

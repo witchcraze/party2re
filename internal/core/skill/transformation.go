@@ -78,8 +78,9 @@ func (d BattleDefinitions) TransformationInvocation(c *corebattle.Transformation
 				return err
 			}
 			r, err := s.ApplyTransformation(c, id, target, rng)
-			if err == nil && id == "tool-168-memory" && !r.Applied {
-				// Legacy asks which job instead, which keeps the tool (_data.cgi:1716–1748).
+			// Legacy answers these privately ($mes), which keeps the tool: no recallable
+			// job, and nobody else in the room (_data.cgi:1716–1748,1888–1892).
+			if err == nil && (id == "tool-168-memory" && !r.Applied || id == "tool-214-copy" && r.TargetID == "") {
 				err = corebattle.ErrUnsupportedEffect
 			}
 			frame.TargetContext = c.TargetContext
