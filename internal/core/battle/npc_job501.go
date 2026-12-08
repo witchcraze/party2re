@@ -28,7 +28,9 @@ func npcBody(
 		Execute: func(s *LifetimeState, f *CallbackContext, rng random.Generator) error {
 			damage, restore := s.ownNPCDamage(f)
 			defer restore()
-			return apply(s, damage, npcFrameTarget(f), rng)
+			err := apply(s, damage, npcFrameTarget(f), rng)
+			f.TargetContext = damage.TargetContext // A summoned member joins the response's sides.
+			return err
 		},
 	}
 }

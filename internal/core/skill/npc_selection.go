@@ -37,7 +37,7 @@ func npcActor(s *corebattle.LifetimeState, c *corebattle.CallbackContext) (*core
 
 func (d BattleDefinitions) npcTable(s *corebattle.LifetimeState, c *corebattle.CallbackContext, id string) ([]corebattle.CallbackBinding, error) {
 	job := 0
-	if id != "starter" {
+	if id != "" && id != "starter" { // Both are legacy job 0; a summoned helper holds none.
 		var err error
 		job, err = strconv.Atoi(strings.TrimPrefix(id, "job-"))
 		if err != nil || id != fmt.Sprintf("job-%02d", job) {

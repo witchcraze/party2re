@@ -304,9 +304,22 @@ func TestNPCFormChoiceIgnoresNativeCustomNameAliases(t *testing.T) {
 	}
 }
 
+// _add_party leaves a helper's jobs 0, whose table its NPC response draws from.
+func TestNPCSummonedHelperResponds(t *testing.T) {
+	s, f, d := npc404Fixture(t, false)
+	d.RegisterCallingJobs(&corebattle.RosterContext{DamageContext: *f.Damage})
+	executeNPC408(t, &s, &f, d, "job-61-summon", 0, 0, 0, 0, 0)
+	helper := s.Actors[len(s.Actors)-1]
+	f.ActorID, f.Damage.TargetContext = helper.ID, f.TargetContext
+	f.Damage.ActorID = helper.ID
+	if choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t}); err != nil || len(choices) == 0 {
+		t.Fatal(choices, err)
+	}
+}
+
 func TestNPCJobWithoutTableRemainsWholeActionGate(t *testing.T) {
 	s, _, f, d := npcSelectionFixture()
-	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-404", SP: 1000, OldJobID: "starter"}
+	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-999", SP: 1000, OldJobID: "starter"}
 	before, _ := json.Marshal(s)
 	rng := &npcSelectionRNG{}
 	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
