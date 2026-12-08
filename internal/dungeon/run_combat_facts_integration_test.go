@@ -250,6 +250,43 @@ func TestRunNPCRespondsFromSavedJobSkills(t *testing.T) {
 	}
 }
 
+// Every eligible entry of a responding NPC must be supported, so each job-400
+// boss answering a command admits its whole table. A .99 draw picks the lord's
+// last entry, ゼロフェイク, whose anti field outlives the command.
+func TestRunMap13MainBossesRespond(t *testing.T) {
+	f := newRunFixture(t, 1)
+	hero := f.actors[0].ID
+	runID := f.enterMap(t, dungeon.NativeMap13())
+	f.stage(t, runID, func(r *dungeon.Run) {
+		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 2, 80, 4, 4
+		r.ConsumedEvents = []string{"Z", "Q"}
+	})
+	f.send(t, runID, 0, "north", "")
+	f.reseed(t, drawRNG{f: .99})
+	bosses := slices.Clone(f.run(t, runID).Enemies)
+	if len(bosses) != 3 {
+		t.Fatal("main bosses", bosses)
+	}
+	for _, boss := range bosses {
+		f.stage(t, runID, func(r *dungeon.Run) {
+			toughen(r.Actor(hero))
+			for _, id := range bosses {
+				if id != boss {
+					f.hold(r, id)
+				}
+			}
+			delete(r.LastActions, boss)
+		})
+		f.send(t, runID, 0, "defend", "")
+		r := f.run(t, runID)
+		a := r.Actor(boss)
+		if !r.LastActions[boss].Equal(f.clock.Now()) || (a.Name == "エクキュイス") != (r.Battle.Fields.AntiTurns == 11) {
+			t.Fatal(a.Name, r.LastActions[boss], f.clock.Now(), r.Battle.Fields)
+		}
+		f.stage(t, runID, func(r *dungeon.Run) { r.Battle.Fields.AntiTurns = 0 })
+	}
+}
+
 // Map13's V spawns its three bosses, then the special boss field caps the
 // party's maxima and baselines and resets their statuses (_1.cgi:39–45,
 // createExBossField, _battle.cgi:1476–1532). The marker and caps survive a
