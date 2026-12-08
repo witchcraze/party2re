@@ -90,6 +90,8 @@ func TestPartyIdleTimeoutWakeProductionWiring(t *testing.T) {
 	until := deadline(actors[0])
 
 	fault.before = nil
+	// The failed lobby is due again only after the millisecond of its retry score.
+	time.Sleep(time.Millisecond)
 	if err := f.cmbt.party.SweepIdle(ctx); err != nil {
 		t.Fatal(err)
 	}

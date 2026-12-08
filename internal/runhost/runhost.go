@@ -160,12 +160,6 @@ type DeliveryOutcome struct {
 	Paid     bool   `json:"paid"`
 }
 
-// WallBump records the mover and expression as they appeared when the command ran.
-type WallBump struct {
-	ActorName string `json:"actor_name"`
-	Face      string `json:"face"`
-}
-
 // Receipt contains only the executing actor's result, including after exit.
 type Receipt struct {
 	Command      Command                    `json:"command"`
@@ -178,7 +172,6 @@ type Receipt struct {
 	// BlockedByStatus identifies the status that prevented room dispatch, even if it cleared.
 	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
 	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
-	WallBump        *WallBump        `json:"wall_bump,omitempty"`
 	// ReplayCopy is the personal Replay copy an exit froze; ReplayPending
 	// reports that its publication has not completed.
 	ReplayCopy    string `json:"replay_copy,omitempty"`
@@ -349,13 +342,13 @@ type Effects struct {
 	ReleaseStock    bool
 	UnsealDemonKing bool
 	Defeats         []battle.ExplicitDefeat
-	WallBump        *WallBump
-	// Operation, Narration, Responder, Response, ResponseNarration and Round
-	// are the command's log facts: the parsed submission and its narration,
-	// the NPC that responded with its operation and narration, and a team
+	// Operation, Narration, WallBump, Responder, Response, ResponseNarration and
+	// Round are the command's log facts: the parsed submission, its narration and
+	// the mover's face, the NPC that responded with its operation and narration, and a team
 	// room's round announcement.
 	Operation         *LoggedOperation
 	Narration         []LoggedNarration
+	WallBump          string
 	Responder         string
 	Response          *LoggedOperation
 	ResponseNarration []LoggedNarration

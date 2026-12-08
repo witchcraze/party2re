@@ -98,7 +98,6 @@ type RunReceiptResponse struct {
 	Tames           []monsterTameResponse `json:"monster_tames"`
 	BlockedByStatus string                `json:"blocked_by_status,omitempty"`
 	DeliveryNotice  string                `json:"delivery_notice,omitempty"`
-	WallBumpNotice  string                `json:"wall_bump_notice,omitempty"`
 	// Replay is whether the personal Replay an exit copied is readable yet.
 	Replay string `json:"replay,omitempty"`
 }
@@ -299,9 +298,6 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 		out.Replay = "pending"
 	case r.ReplayCopy != "":
 		out.Replay = "saved"
-	}
-	if bump := r.WallBump; bump != nil {
-		out.WallBumpNotice = bump.ActorName + " は壁にぶつかった！" + bump.Face
 	}
 	return out
 }

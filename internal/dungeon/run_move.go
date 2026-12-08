@@ -87,7 +87,7 @@ func (s *RunService) bumpWall(r *Run, actorID string, floor Floor) runhost.Effec
 	if ev, ok := floor.event(cellWall).action.(scatterEvent); ok {
 		r.PosX, r.PosY = ev.landing(s.cfg.RNG)
 	}
-	return runhost.Effects{WallBump: &runhost.WallBump{ActorName: actor.Name, Face: actor.Face}}
+	return runhost.Effects{WallBump: actor.Face}
 }
 
 // mine is map16's さいくつ at the active site: it spends no round, ignores
