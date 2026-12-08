@@ -17,6 +17,7 @@ Set a value under the `environment` key of the `app` service:
 services:
   app:
     environment:
+      PARTY2_LOG_LEVEL: "info"
       PARTY2_MAX_PLAYERS: "999"
       PARTY2_HOME_COMPANION_PHRASE_LIMIT: "30"
       PARTY2_HOME_LETTER_LOG_LIMIT: "30"
@@ -42,6 +43,7 @@ services:
 | `PARTY2_ADMIN_API_KEY` | Administrative API key. Falls back to the alias `ADMIN_API_KEY`. Without either, administrative endpoints return `403`. | `<admin-api-key>` |
 | `PARTY2_CORS_ORIGINS` | Comma-separated origins granted CORS access. When unset, responses grant no cross-origin browser access. Requests that reach the server still follow the route's [authorization policy](../architecture/interfaces.md#application-api-boundary). | `https://app.party2.game,http://localhost:3000` |
 | `PARTY2_TRUSTED_PROXIES` | Comma-separated trusted reverse proxy CIDRs or IPs. When unset, `X-Forwarded-For` and `X-Real-IP` are not trusted and `RemoteAddr` identifies the client, which is safe for direct exposure. Set this behind a proxy so rate limits use the real client IP. An invalid value is a startup error. | `127.0.0.1/32,10.0.0.0/8` |
+| `PARTY2_LOG_LEVEL` | Minimum application log level: `debug`, `info`, `warn` or `error` (default `info`). `debug` also writes error text unredacted, so use it only in development; the development stack sets it. An invalid value uses `info` and logs a warning. See the [logging contract](../architecture/interfaces.md#application-logging-contract). | `debug` |
 | `PARTY2_MAX_PLAYERS` | Player account limit (default `999`). `0` or a negative value means unlimited. A non-integer value is a startup error. See [registration limits](../design/player-and-character.md#28-registration-population-limit--capacity-reconciliation-1105). | `999` |
 | `PARTY2_HOME_COMPANION_PHRASE_LIMIT` | Companion phrases kept per character (default `30`). The oldest phrases are removed beyond the limit. An unset, empty, non-integer, overflowing, zero or negative value uses `30`, and an invalid value logs a warning. See [Home design](../design/home.md#3-companion-greeting-phrases--resident-companions-character_companion_phrases-home_members). | `50` |
 | `PARTY2_HOME_LETTER_LOG_LIMIT` | Letters kept in each inbox and outbox (default `30`). The oldest letters leave a box beyond the limit on its next send. An unset, empty, non-integer, overflowing, zero or negative value uses `30`, and an invalid value logs a warning. See [Home design](../design/home.md#letter-settings). | `50` |

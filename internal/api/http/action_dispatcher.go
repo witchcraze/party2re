@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -131,6 +132,12 @@ type actionRejectionResponse struct {
 	ContextError *ErrorDetail           `json:"context_error,omitempty"`
 }
 
+// writeActionError reports a 5xx whose cause is logged but never sent to the client.
+func writeActionError(w http.ResponseWriter, status int, code, message, action string, cause error) {
+	recordFailure(w, status, fmt.Errorf("%s: %w", action, cause))
+	writeActionFailure(w, status, code, message)
+}
+
 func writeActionFailure(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, actionFailureResponse{Error: ErrorDetail{Code: code, Message: message}})
 }
@@ -156,7 +163,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		}
 		command := h.actionCommands[req.Action]
 		if command.prepare == nil || h.playerContext == nil {
-			writeActionFailure(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.")
+			writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, errors.New("action service not configured"))
 			return
 		}
 		params, err := cleanTextParams(req.Params)
@@ -175,7 +182,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
 					return
 				}
-				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.")
+				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.", req.Action, err)
 				return
 			}
 			if result != nil {
@@ -185,13 +192,13 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		}
 		if h.casino != nil {
 			if err := h.casino.RecoverCharacterDeparture(r.Context(), char.ID); err != nil {
-				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.")
+				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
 				return
 			}
 		}
 		if rec, ok := h.pvp.(pvpDepartureRecoverer); ok {
 			if err := rec.RecoverCharacterDeparture(r.Context(), char.ID); err != nil {
-				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.")
+				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
 				return
 			}
 		}
@@ -206,7 +213,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		if err == nil {
 			if rec, ok := h.pvp.(pvpDepartureRecoverer); ok {
 				if pendingKick, penErr := rec.HasPendingKickWait(r.Context(), char.ID); penErr != nil {
-					writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.")
+					writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, penErr)
 					return
 				} else if pendingKick {
 					if err = rec.RecoverCharacterDeparture(r.Context(), char.ID); err == nil {
@@ -220,11 +227,11 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				writeError(w, http.StatusForbidden, err)
 				return
 			}
-			writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.")
+			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
 			return
 		}
 		if err := h.refreshPlaceMember(r.Context(), current); err != nil {
-			writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to refresh the place member list.")
+			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to refresh the place member list.", req.Action, err)
 			return
 		}
 		def, _ := actionDefinition(req.Action)
@@ -248,7 +255,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		if !def.ActivityExempt && !def.Recovery {
 			message, err := h.sleepingCharacterMessage(r.Context(), char.ID)
 			if err != nil {
-				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current sleep state.")
+				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current sleep state.", req.Action, err)
 				return
 			}
 			if message != "" {
@@ -267,7 +274,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			var claimed bool
 			claim, claimed, err = h.playerContext.ClaimActionWait(r.Context(), char.ID, pace)
 			if err != nil {
-				writeActionFailure(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify the action wait.")
+				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify the action wait.", req.Action, err)
 				return
 			}
 			if !claimed {
@@ -288,7 +295,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					return
 				}
 			}
-			writeActionFailure(w, http.StatusInternalServerError, "EXECUTION_FAILED", "Action outcome could not be confirmed. Do not automatically retry.")
+			writeActionError(w, http.StatusInternalServerError, "EXECUTION_FAILED", "Action outcome could not be confirmed. Do not automatically retry.", req.Action, err)
 			return
 		}
 		if echo, ok := result.(echoResult); ok && def.LegacyVerb != "" {

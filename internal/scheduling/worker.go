@@ -134,7 +134,7 @@ func (w *Worker) processAction(ctx context.Context, action core_scheduling.Sched
 	// Defense-in-depth: validate before acquiring any lock or dispatching.
 	// FetchDue already validates, but actions may arrive from other paths.
 	if err := action.Validate(); err != nil {
-		w.logger.Warn(ctx, "Skipping invalid scheduled action", slog.String("action_id", action.ID), slog.String("error_type", "validation"))
+		w.logger.Warn(ctx, "Skipping invalid scheduled action", slog.String("action_id", action.ID), slog.String("reason", "validation"))
 		return
 	}
 

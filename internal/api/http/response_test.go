@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/witchcraze/party2re/internal/logging"
 )
 
 func TestWriteAppError(t *testing.T) {
@@ -42,66 +43,58 @@ func TestWriteAppError(t *testing.T) {
 }
 
 func TestWriteError(t *testing.T) {
-	t.Run("4xx preserves original error message and does not log", func(t *testing.T) {
-		for _, status := range []int{http.StatusBadRequest, http.StatusUnprocessableEntity} {
-			var buf bytes.Buffer
-			prev := slog.Default()
-			slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-			t.Cleanup(func() { slog.SetDefault(prev) })
-
+	for _, tt := range []struct {
+		status   int
+		response string
+		logged   string
+	}{
+		{http.StatusBadRequest, "save 'secret-value': invalid", ""},
+		{http.StatusUnprocessableEntity, "save 'secret-value': invalid", ""},
+		{http.StatusInternalServerError, "internal server error", "save '[REDACTED]': invalid"},
+		{http.StatusNotImplemented, "internal server error", "save '[REDACTED]': invalid"},
+		{http.StatusServiceUnavailable, "internal server error", "save '[REDACTED]': invalid"},
+	} {
+		t.Run(http.StatusText(tt.status), func(t *testing.T) {
+			var output bytes.Buffer
+			h := &Handler{logger: logging.NewJSON(&output, slog.LevelInfo)}
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /things/{id}", func(w http.ResponseWriter, r *http.Request) {
+				writeError(w, tt.status, errors.New("save 'secret-value': invalid"))
+			})
 			rec := httptest.NewRecorder()
-			writeError(rec, status, errors.New("invalid character name"))
+			h.failureLogMiddleware(mux).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/things/private-id?token=secret-value", nil))
 
-			if rec.Code != status {
-				t.Fatalf("status = %d, want %d", rec.Code, status)
-			}
 			var resp errorResponse
 			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			if resp.Error != "invalid character name" {
-				t.Errorf("error = %q, want %q", resp.Error, "invalid character name")
+			if rec.Code != tt.status || resp.Error != tt.response {
+				t.Errorf("response = %d %q, want %d %q", rec.Code, resp.Error, tt.status, tt.response)
 			}
-			if buf.Len() != 0 {
-				t.Errorf("expected no server log for %d, got %s", status, buf.String())
+			if tt.logged == "" {
+				if output.Len() != 0 {
+					t.Errorf("unexpected log: %s", output.String())
+				}
+				return
 			}
-		}
-	})
+			var record map[string]any
+			if err := json.Unmarshal(output.Bytes(), &record); err != nil { // also rejects a second record
+				t.Fatalf("decode log %q: %v", output.String(), err)
+			}
+			if record["cause"] != tt.logged || record["route"] != "GET /things/{id}" || record["status"] != float64(tt.status) {
+				t.Errorf("log = %v", record)
+			}
+			if strings.Contains(output.String(), "secret-value") || strings.Contains(output.String(), "private-id") {
+				t.Errorf("log contains request or error values: %s", output.String())
+			}
+		})
+	}
+}
 
-	t.Run("5xx returns generic message and logs original error", func(t *testing.T) {
-		rawErr := errors.New(`pq: relation "players" does not exist`)
-		for _, status := range []int{
-			http.StatusInternalServerError,
-			http.StatusNotImplemented,
-			http.StatusServiceUnavailable,
-		} {
-			var buf bytes.Buffer
-			prev := slog.Default()
-			slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-			t.Cleanup(func() { slog.SetDefault(prev) })
-
-			rec := httptest.NewRecorder()
-			writeError(rec, status, rawErr)
-
-			if rec.Code != status {
-				t.Fatalf("status = %d, want %d", rec.Code, status)
-			}
-			var resp errorResponse
-			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-				t.Fatalf("decode response: %v", err)
-			}
-			if resp.Error != "internal server error" {
-				t.Errorf("error = %q, want %q", resp.Error, "internal server error")
-			}
-			if strings.Contains(rec.Body.String(), "players") {
-				t.Errorf("response body leaked internal error: %s", rec.Body.String())
-			}
-			logged := buf.String()
-			if !strings.Contains(logged, "http server error") ||
-				!strings.Contains(logged, fmt.Sprintf("status=%d", status)) ||
-				!strings.Contains(logged, "players") {
-				t.Errorf("expected server log with status=%d and raw error, got %q", status, logged)
-			}
-		}
-	})
+func TestWithLoggerIgnoresNil(t *testing.T) {
+	h := &Handler{logger: logging.Nop()}
+	WithLogger(nil)(h)
+	if h.logger == nil {
+		t.Fatal("nil logger replaced the default")
+	}
 }

@@ -147,6 +147,16 @@ func resolvePositiveInt(name, raw string, def int) int {
 	return parsed
 }
 
+func resolveLogLevel(raw string) slog.Level {
+	level := slog.LevelInfo
+	if val := strings.TrimSpace(raw); val != "" {
+		if err := level.UnmarshalText([]byte(val)); err != nil {
+			slog.Warn("invalid PARTY2_LOG_LEVEL; using default", slog.String("value", val), slog.String("default", level.String()))
+		}
+	}
+	return level
+}
+
 func resolveServerAddr() string {
 	if addr := os.Getenv("PARTY2_ADDR"); addr != "" {
 		return addr

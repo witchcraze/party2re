@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -187,7 +188,7 @@ func (r *sessionRepositoryStub) DeleteByPlayerID(context.Context, string) error 
 func TestRegisterLogsStructuredSafeOperation(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
-	logger := logging.NewJSON(&output)
+	logger := logging.NewJSON(&output, slog.LevelInfo)
 	service, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithLogger(logger))
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +221,7 @@ func TestLoginFailureDoesNotLogAuthenticationValues(t *testing.T) {
 	t.Parallel()
 	value := newPrehashedTestPlayer(t, "alice", time.Now())
 	var output bytes.Buffer
-	logger := logging.NewJSON(&output)
+	logger := logging.NewJSON(&output, slog.LevelInfo)
 	service, err := NewService(&playerRepositoryStub{value: value}, &sessionRepositoryStub{}, WithLogger(logger))
 	if err != nil {
 		t.Fatal(err)
@@ -246,7 +247,7 @@ func TestLoginFailureDoesNotLogAuthenticationValues(t *testing.T) {
 func TestLogoutDoesNotLogSessionValue(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
-	logger := logging.NewJSON(&output)
+	logger := logging.NewJSON(&output, slog.LevelInfo)
 	service, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithLogger(logger))
 	if err != nil {
 		t.Fatal(err)
@@ -494,7 +495,8 @@ func TestAPITokenServiceLifecycleAndDualAuthentication(t *testing.T) {
 	}
 	tokenRepo := newAPITokenRepositoryStub()
 
-	service, err := NewService(players, sessions, WithAPITokenRepository(tokenRepo))
+	var logs bytes.Buffer
+	service, err := NewService(players, sessions, WithAPITokenRepository(tokenRepo), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -512,6 +514,9 @@ func TestAPITokenServiceLifecycleAndDualAuthentication(t *testing.T) {
 	}
 	if token.Name != "Agent Token" {
 		t.Errorf("expected name 'Agent Token', got %q", token.Name)
+	}
+	if !strings.Contains(logs.String(), token.ID) || strings.Contains(logs.String(), plaintext) {
+		t.Errorf("token log must hold the ID and not the secret: %s", logs.String())
 	}
 
 	// 2. Dual Authenticate with API Token
@@ -913,14 +918,18 @@ func TestAPITokenServiceErrorBranches(t *testing.T) {
 	})
 
 	t.Run("RevokeAPIToken repository revoke error", func(t *testing.T) {
-		expectedErr := errors.New("revoke failure")
+		expectedErr := errors.New("revoke 'secret-value'")
 		tokens := newAPITokenRepositoryStub()
 		tokens.revokeErr = expectedErr
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithAPITokenRepository(tokens))
+		var logs bytes.Buffer
+		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithAPITokenRepository(tokens), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)))
 
 		err := svc.RevokeAPIToken(ctx, "p1", "t1")
 		if !errors.Is(err, expectedErr) {
 			t.Fatalf("expected %v, got %v", expectedErr, err)
+		}
+		if !strings.Contains(logs.String(), `"pat_id":"t1"`) || strings.Contains(logs.String(), "secret-value") {
+			t.Errorf("revoke log must hold the ID and not the error text: %s", logs.String())
 		}
 	})
 }
@@ -974,16 +983,23 @@ func TestDeleteAccountErrorBranches(t *testing.T) {
 	t.Run("session invalidation errors after commit are logged but not blocking", func(t *testing.T) {
 		t.Parallel()
 		players := &playerRepositoryStub{value: player}
-		sessions := &sessionRepositoryStub{deleteByIDErr: errors.New("valkey del error")}
+		sessions := &sessionRepositoryStub{deleteByIDErr: errors.New("valkey del 'secret-value'")}
 		chars := &charServiceStub{
 			chars: []corecharacter.Character{{ID: "c1", Name: "Hero"}},
 		}
 
-		svc, _ := NewService(players, sessions, WithCharacterService(chars))
+		var logs bytes.Buffer
+		svc, _ := NewService(players, sessions, WithCharacterService(chars), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)))
 
 		err := svc.DeleteAccount(ctx, player.ID, testPlayerPassword)
 		if err != nil {
 			t.Fatalf("expected success despite non-fatal warnings, got %v", err)
+		}
+		if err := svc.BanPlayer(ctx, player.ID); err != nil {
+			t.Fatalf("ban must not fail on session removal: %v", err)
+		}
+		if strings.Count(logs.String(), `"cause":"valkey del '[REDACTED]'"`) != 2 {
+			t.Errorf("each session failure must be logged redacted: %s", logs.String())
 		}
 		if len(chars.deleted) != 1 || chars.deleted[0] != "c1" {
 			t.Errorf("expected char c1 deleted, got %v", chars.deleted)

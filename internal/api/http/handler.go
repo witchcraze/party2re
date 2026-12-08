@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/ratelimit"
 	"github.com/witchcraze/party2re/internal/rescue"
@@ -171,10 +171,20 @@ type Handler struct {
 	allowedOrigins   map[string]struct{}
 	trustedProxies   []netip.Prefix
 	adminAPIKey      string
+	logger           logging.Logger
 }
 
 // Option configures optional parameters for the Handler.
 type Option func(*Handler)
+
+// WithLogger records the internal cause of each 5xx response.
+func WithLogger(logger logging.Logger) Option {
+	return func(h *Handler) {
+		if logger != nil {
+			h.logger = logger
+		}
+	}
+}
 
 // WithMaintenance configures the maintenance service for the Handler.
 func WithMaintenance(maintenance MaintenanceService) Option {
@@ -260,6 +270,7 @@ func NewHandler(
 		adventures:     adventures,
 		shops:          shops,
 		allowedOrigins: make(map[string]struct{}),
+		logger:         logging.Nop(),
 	}
 	for _, opt := range append([]Option{shopCommands(), homeProfileCommand(characters)}, opts...) {
 		if opt != nil {
@@ -354,7 +365,7 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("POST /contest/settle", h.handleSettleContest)
 	mux.HandleFunc("GET /screenshots", h.handleListScreenshots)
 
-	return securityHeadersMiddleware(h.corsMiddleware(h.rateLimitMiddleware(h.maintenanceMiddleware(mux))))
+	return h.failureLogMiddleware(securityHeadersMiddleware(h.corsMiddleware(h.rateLimitMiddleware(h.maintenanceMiddleware(mux)))))
 }
 
 // Health
@@ -640,7 +651,7 @@ type errorResponse struct {
 
 func writeError(w http.ResponseWriter, status int, err error) {
 	if status >= http.StatusInternalServerError {
-		slog.Error("http server error", slog.Int("status", status), slog.Any("error", err))
+		recordFailure(w, status, err)
 		writeJSON(w, status, errorResponse{Error: "internal server error"})
 		return
 	}

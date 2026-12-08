@@ -19,7 +19,7 @@ import (
 )
 
 func main() {
-	logger := logging.NewJSON(os.Stderr)
+	logger := logging.NewJSON(os.Stderr, resolveLogLevel(os.Getenv("PARTY2_LOG_LEVEL")))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
