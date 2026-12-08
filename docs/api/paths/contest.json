@@ -18,7 +18,18 @@
               }
             }
           },
-          "description": "Current contest entries retrieved successfully"
+          "description": "Current contest entries retrieved successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
@@ -73,7 +84,18 @@
               }
             }
           },
-          "description": "Contest legends retrieved successfully"
+          "description": "Contest legends retrieved successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
@@ -136,7 +158,18 @@
               }
             }
           },
-          "description": "Past contest results retrieved successfully"
+          "description": "Past contest results retrieved successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
@@ -188,7 +221,18 @@
               }
             }
           },
-          "description": "Contest round settled successfully"
+          "description": "Contest round settled successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "202": {
           "content": {
@@ -198,7 +242,18 @@
               }
             }
           },
-          "description": "Contest round settled successfully, but next settlement scheduling failed"
+          "description": "Contest round settled successfully, but next settlement scheduling failed",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
           "$ref": "#/components/responses/Error",
@@ -259,7 +314,18 @@
               }
             }
           },
-          "description": "Contest venue overview retrieved successfully"
+          "description": "Contest venue overview retrieved successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
@@ -314,7 +380,18 @@
               }
             }
           },
-          "description": "Public screenshot feed retrieved successfully"
+          "description": "Public screenshot feed retrieved successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"

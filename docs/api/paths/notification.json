@@ -31,49 +31,36 @@
               }
             }
           },
-          "description": "Notification list"
+          "description": "Notification list",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Unauthorized - missing or invalid session token"
         },
         "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Forbidden - player does not own requested character or lacks permission"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -100,49 +87,36 @@
       "operationId": "markAllNotificationsAsRead",
       "responses": {
         "204": {
-          "description": "No content"
+          "description": "No content",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Unauthorized - missing or invalid session token"
         },
         "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Forbidden - player does not own requested character or lacks permission"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -176,49 +150,36 @@
               }
             }
           },
-          "description": "Unread notification count"
+          "description": "Unread notification count",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Unauthorized - missing or invalid session token"
         },
         "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Forbidden - player does not own requested character or lacks permission"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -256,36 +217,29 @@
       ],
       "responses": {
         "204": {
-          "description": "No content"
+          "description": "No content",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Unauthorized - missing or invalid session token"
         },
         "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Forbidden - player does not own requested character or lacks permission"
         },
         "404": {
@@ -296,13 +250,7 @@
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -340,36 +288,29 @@
       ],
       "responses": {
         "204": {
-          "description": "No content"
+          "description": "No content",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Unauthorized - missing or invalid session token"
         },
         "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Forbidden - player does not own requested character or lacks permission"
         },
         "404": {
@@ -380,13 +321,7 @@
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {

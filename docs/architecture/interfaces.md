@@ -22,10 +22,9 @@ govern service authorization. Route schemas and security requirements are in
   affected check and leave the route's authorization in place. See the
   [approved reload policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure).
 - **Middleware responses.** Every OpenAPI operation declares the throttling
-  `429` and maintenance `503` responses its route can receive, so generated
-  clients see them;
-  [`TestOpenAPIMiddlewareResponses`](../../internal/api/http/openapi_contract_test.go)
-  derives the declarations from middleware behavior.
+  `429`, maintenance `503`, and optional `X-RateLimit-*` response headers its
+  route can emit so generated clients see them
+  ([`TestOpenAPIMiddlewareResponses`](../../internal/api/http/openapi_contract_test.go)).
 - **Registration capacity.** Account registration returns `409` at capacity. See the
   [approved capacity policy](../design/player-and-character.md#28-registration-population-limit--capacity-reconciliation-1105).
 

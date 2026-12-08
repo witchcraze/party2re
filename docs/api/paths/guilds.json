@@ -12,7 +12,18 @@
               }
             }
           },
-          "description": "Ranked guild list"
+          "description": "Ranked guild list",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"

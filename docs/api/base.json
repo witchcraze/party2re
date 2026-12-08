@@ -23965,9 +23965,46 @@
         "type": "http"
       }
     },
+    "headers": {
+      "X-RateLimit-Limit": {
+        "description": "Maximum requests allowed in the current window.",
+        "required": false,
+        "schema": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "X-RateLimit-Remaining": {
+        "description": "Remaining requests in the current window.",
+        "required": false,
+        "schema": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "X-RateLimit-Reset": {
+        "description": "Seconds until the current rate-limit window resets.",
+        "required": false,
+        "schema": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      }
+    },
     "responses": {
       "Error": {
         "description": "Request failed",
+        "headers": {
+          "X-RateLimit-Limit": {
+            "$ref": "#/components/headers/X-RateLimit-Limit"
+          },
+          "X-RateLimit-Remaining": {
+            "$ref": "#/components/headers/X-RateLimit-Remaining"
+          },
+          "X-RateLimit-Reset": {
+            "$ref": "#/components/headers/X-RateLimit-Reset"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -23991,24 +24028,21 @@
             "description": "Maximum requests allowed in the current window.",
             "required": true,
             "schema": {
-              "minimum": 1,
-              "type": "integer"
+              "$ref": "#/components/headers/X-RateLimit-Limit/schema"
             }
           },
           "X-RateLimit-Remaining": {
             "description": "Remaining requests in the current window.",
             "required": true,
             "schema": {
-              "minimum": 0,
-              "type": "integer"
+              "$ref": "#/components/headers/X-RateLimit-Remaining/schema"
             }
           },
           "X-RateLimit-Reset": {
             "description": "Seconds until the current rate-limit window resets.",
             "required": true,
             "schema": {
-              "minimum": 0,
-              "type": "integer"
+              "$ref": "#/components/headers/X-RateLimit-Reset/schema"
             }
           }
         },
@@ -24030,6 +24064,15 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          "X-RateLimit-Limit": {
+            "$ref": "#/components/headers/X-RateLimit-Limit"
+          },
+          "X-RateLimit-Remaining": {
+            "$ref": "#/components/headers/X-RateLimit-Remaining"
+          },
+          "X-RateLimit-Reset": {
+            "$ref": "#/components/headers/X-RateLimit-Reset"
           }
         },
         "content": {
@@ -24042,6 +24085,17 @@
       },
       "RunBusy": {
         "description": "Deletion was blocked by unfinished run work. The error code is RUN_BUSY.",
+        "headers": {
+          "X-RateLimit-Limit": {
+            "$ref": "#/components/headers/X-RateLimit-Limit"
+          },
+          "X-RateLimit-Remaining": {
+            "$ref": "#/components/headers/X-RateLimit-Remaining"
+          },
+          "X-RateLimit-Reset": {
+            "$ref": "#/components/headers/X-RateLimit-Reset"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {

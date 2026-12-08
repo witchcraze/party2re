@@ -17,19 +17,24 @@
               }
             }
           },
-          "description": "List of Hall of Fame categories with inductee counts"
+          "description": "List of Hall of Fame categories with inductee counts",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -70,29 +75,28 @@
               }
             }
           },
-          "description": "Hall of Fame category inductees sorted chronologically"
+          "description": "Hall of Fame category inductees sorted chronologically",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid category"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"mime"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	gamehttp "github.com/witchcraze/party2re/internal/api/http"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/maintenance"
 	"github.com/witchcraze/party2re/internal/ratelimit"
 )
@@ -284,12 +286,151 @@ func (denyAllLimiter) Allow(context.Context, string, int64, time.Duration) (rate
 	return ratelimit.Result{Limit: 1, ResetAfter: 30 * time.Second}, nil
 }
 
-// TestOpenAPIMiddlewareResponses derives each operation's 429/503 declaration from the middleware's actual behavior.
+type allowAllLimiter struct{}
+
+func (allowAllLimiter) Allow(_ context.Context, _ string, limit int64, window time.Duration) (ratelimit.Result, error) {
+	return ratelimit.Result{Allowed: true, Limit: limit, Remaining: limit - 1, ResetAfter: window}, nil
+}
+
+var rateLimitHeaderNames = []string{
+	"X-RateLimit-Limit",
+	"X-RateLimit-Remaining",
+	"X-RateLimit-Reset",
+}
+
+func resolveOpenAPIResponse(responses map[string]map[string]any, raw map[string]any) (map[string]any, error) {
+	ref, ok := raw["$ref"].(string)
+	if !ok {
+		return raw, nil
+	}
+	name := strings.TrimPrefix(ref, "#/components/responses/")
+	if name == ref {
+		return nil, fmt.Errorf("unexpected response $ref %q", ref)
+	}
+	target, ok := responses[name]
+	if !ok {
+		return nil, fmt.Errorf("unresolved response $ref %q", ref)
+	}
+	return target, nil
+}
+
+func resolveOpenAPIHeader(headers map[string]map[string]any, raw any) (map[string]any, error) {
+	hdr, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("header entry is %T, want object", raw)
+	}
+	if ref, ok := hdr["$ref"].(string); ok {
+		name := strings.TrimPrefix(ref, "#/components/headers/")
+		if name == ref {
+			return nil, fmt.Errorf("unexpected header $ref %q", ref)
+		}
+		target, ok := headers[name]
+		if !ok {
+			return nil, fmt.Errorf("unresolved header $ref %q", ref)
+		}
+		return target, nil
+	}
+	return hdr, nil
+}
+
+func resolveOpenAPIHeaderSchema(headers map[string]map[string]any, responses map[string]map[string]any, header map[string]any) (map[string]any, error) {
+	schema, ok := header["schema"].(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("header missing schema")
+	}
+	ref, ok := schema["$ref"].(string)
+	if !ok {
+		return schema, nil
+	}
+	if name, ok := strings.CutPrefix(ref, "#/components/headers/"); ok {
+		hdrName, suffix, hasSuffix := strings.Cut(name, "/")
+		if !hasSuffix || suffix != "schema" {
+			return nil, fmt.Errorf("unexpected header schema $ref %q", ref)
+		}
+		target, ok := headers[hdrName]
+		if !ok {
+			return nil, fmt.Errorf("unresolved header schema $ref %q", ref)
+		}
+		resolved, ok := target["schema"].(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("target header %q missing schema", hdrName)
+		}
+		return resolved, nil
+	}
+	if rest, ok := strings.CutPrefix(ref, "#/components/responses/"); ok {
+		parts := strings.Split(rest, "/")
+		if len(parts) != 4 || parts[1] != "headers" || parts[3] != "schema" {
+			return nil, fmt.Errorf("unexpected response header schema $ref %q", ref)
+		}
+		resp, ok := responses[parts[0]]
+		if !ok {
+			return nil, fmt.Errorf("unresolved response %q in %q", parts[0], ref)
+		}
+		respHeaders, _ := resp["headers"].(map[string]any)
+		hdr, ok := respHeaders[parts[2]].(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("unresolved header %q in %q", parts[2], ref)
+		}
+		return resolveOpenAPIHeaderSchema(headers, responses, hdr)
+	}
+	return nil, fmt.Errorf("unsupported header schema $ref %q", ref)
+}
+
+func checkAdmittedRateLimitHeaders(
+	headers map[string]map[string]any,
+	responses map[string]map[string]any,
+	schemas map[string]any,
+	opResponses map[string]map[string]any,
+	emitted http.Header,
+) error {
+	for status, rawResp := range opResponses {
+		if rawResp["$ref"] == "#/components/responses/RateLimitExceeded" {
+			continue
+		}
+		resp, err := resolveOpenAPIResponse(responses, rawResp)
+		if err != nil {
+			return fmt.Errorf("status %s: %w", status, err)
+		}
+		respHeaders, _ := resp["headers"].(map[string]any)
+		for _, name := range rateLimitHeaderNames {
+			val := emitted.Get(name)
+			if val == "" {
+				continue
+			}
+			entry, ok := respHeaders[name].(map[string]any)
+			if !ok {
+				return fmt.Errorf("status %s emitted %s without declaration", status, name)
+			}
+			wantRef := "#/components/headers/" + name
+			if entry["$ref"] != wantRef || len(entry) != 1 {
+				return fmt.Errorf("status %s header %s must reference %s, got %v", status, name, wantRef, entry)
+			}
+			shared, err := resolveOpenAPIHeader(headers, entry)
+			if err != nil {
+				return fmt.Errorf("status %s header %s: %w", status, name, err)
+			}
+			if shared["required"] == true {
+				return fmt.Errorf("status %s shared header %s must be optional", status, name)
+			}
+			hdrSchema, err := resolveOpenAPIHeaderSchema(headers, responses, shared)
+			if err != nil {
+				return fmt.Errorf("status %s header %s: %w", status, name, err)
+			}
+			if err := checkOpenAPIPayload(schemas, hdrSchema, json.Number(val)); err != nil {
+				return fmt.Errorf("status %s header %s=%q: %w", status, name, val, err)
+			}
+		}
+	}
+	return nil
+}
+
+// TestOpenAPIMiddlewareResponses derives each operation's 429/503 and rate-limit header declarations from middleware behavior.
 func TestOpenAPIMiddlewareResponses(t *testing.T) {
 	var root struct {
 		Paths      map[string]map[string]struct{ Responses map[string]map[string]any }
 		Components struct {
 			Schemas   map[string]any
+			Headers   map[string]map[string]any
 			Responses map[string]map[string]any
 		}
 	}
@@ -299,6 +440,19 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 		t.Fatal(err)
 	}
 	pathParam := regexp.MustCompile(`\{[^}]+\}`)
+
+	for _, name := range rateLimitHeaderNames {
+		hdr, ok := root.Components.Headers[name]
+		if !ok {
+			t.Fatalf("components.headers missing %s", name)
+		}
+		if hdr["required"] != false {
+			t.Errorf("components.headers.%s must declare required: false", name)
+		}
+		if _, ok := hdr["schema"].(map[string]any); !ok {
+			t.Errorf("components.headers.%s missing schema", name)
+		}
+	}
 
 	for _, tc := range []struct {
 		status   int
@@ -323,8 +477,24 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 			status := strconv.Itoa(tc.status)
 			declaredHeaders, _ := shared["headers"].(map[string]any)
 			for _, name := range tc.headers {
-				if header, _ := declaredHeaders[name].(map[string]any); header["required"] != true {
+				header, _ := declaredHeaders[name].(map[string]any)
+				if header["required"] != true {
 					t.Errorf("%s must declare required header %s", tc.response, name)
+				}
+				if tc.response == "RateLimitExceeded" && strings.HasPrefix(name, "X-RateLimit-") {
+					schema, _ := header["schema"].(map[string]any)
+					wantSchemaRef := "#/components/headers/" + name + "/schema"
+					if schema["$ref"] != wantSchemaRef {
+						t.Errorf("%s header %s schema $ref = %v, want %s", tc.response, name, schema["$ref"], wantSchemaRef)
+					}
+				}
+			}
+			if tc.response == "ServiceUnavailable" {
+				for _, name := range rateLimitHeaderNames {
+					entry, _ := declaredHeaders[name].(map[string]any)
+					if entry["$ref"] != "#/components/headers/"+name {
+						t.Errorf("ServiceUnavailable header %s must reference #/components/headers/%s, got %v", name, name, entry)
+					}
 				}
 			}
 			for path, operations := range root.Paths {
@@ -345,14 +515,18 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 					}
 					response := shared
 					if tc.status == http.StatusTooManyRequests && label == "POST /api/v1/characters/{id}/actions" {
-						// Action throttling shares 429 with middleware, but has a rejection body and no rate-limit headers.
+						// Action throttling shares 429 with middleware, but has a rejection body and optional middleware headers.
 						response = declared
 						headers, _ := declared["headers"].(map[string]any)
-						for _, name := range tc.headers {
-							header, _ := headers[name].(map[string]any)
-							schema, _ := header["schema"].(map[string]any)
-							if header["required"] == true || schema["$ref"] != "#/components/responses/RateLimitExceeded/headers/"+name+"/schema" {
-								t.Errorf("%s must declare optional middleware header %s", label, name)
+						retryHeader, _ := headers["Retry-After"].(map[string]any)
+						retrySchema, _ := retryHeader["schema"].(map[string]any)
+						if retryHeader["required"] == true || retrySchema["$ref"] != "#/components/responses/RateLimitExceeded/headers/Retry-After/schema" {
+							t.Errorf("%s must declare optional middleware header Retry-After", label)
+						}
+						for _, name := range rateLimitHeaderNames {
+							entry, _ := headers[name].(map[string]any)
+							if entry["$ref"] != "#/components/headers/"+name {
+								t.Errorf("%s must declare optional middleware header %s via $ref", label, name)
 							}
 						}
 					} else if declared["$ref"] != "#/components/responses/"+tc.response {
@@ -369,10 +543,26 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 					if err := checkOpenAPIPayload(root.Components.Schemas, schema, payload); err != nil {
 						t.Errorf("%s %s body: %v", label, status, err)
 					}
-					for name, raw := range declaredHeaders {
+					respHeaders, _ := response["headers"].(map[string]any)
+					for name, raw := range respHeaders {
+						hdr, err := resolveOpenAPIHeader(root.Components.Headers, raw)
+						if err != nil {
+							t.Errorf("%s %s header %s: %v", label, status, name, err)
+							continue
+						}
 						value := rec.Header().Get(name)
-						headerSchema := raw.(map[string]any)["schema"].(map[string]any)
-						if err := checkOpenAPIPayload(root.Components.Schemas, headerSchema, json.Number(value)); value == "" || err != nil {
+						if value == "" {
+							if hdr["required"] == true {
+								t.Errorf("%s %s missing required header %s", label, status, name)
+							}
+							continue
+						}
+						headerSchema, err := resolveOpenAPIHeaderSchema(root.Components.Headers, root.Components.Responses, hdr)
+						if err != nil {
+							t.Errorf("%s %s header %s: %v", label, status, name, err)
+							continue
+						}
+						if err := checkOpenAPIPayload(root.Components.Schemas, headerSchema, json.Number(value)); err != nil {
 							t.Errorf("%s %s header %s=%q: %v", label, status, name, value, err)
 						}
 					}
@@ -380,4 +570,117 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("AdmittedRateLimitHeaders", func(t *testing.T) {
+		rateCfg := gamehttp.RateLimitConfig{
+			PublicLimit: 10, PublicWindow: time.Minute, GeneralLimit: 60, GeneralWindow: time.Minute,
+		}
+		players := &stubPlayerService{
+			registerFn:     func(context.Context, string, string) (coreplayer.Player, error) { return coreplayer.Player{}, nil },
+			logoutFn:       func(context.Context, string) error { return nil },
+			authenticateFn: alwaysAuthPlayer(coreplayer.Player{ID: "p1", Username: "alice"}),
+		}
+		h, err := gamehttp.NewHandler(players, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+			gamehttp.WithRateLimiter(allowAllLimiter{}, rateCfg),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		router := h.Router()
+		for path, operations := range root.Paths {
+			for method, operation := range operations {
+				label := strings.ToUpper(method) + " " + path
+				req := httptest.NewRequest(strings.ToUpper(method), pathParam.ReplaceAllString(path, "x"), nil)
+				req.Header.Set("Authorization", "Bearer contract-session")
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+
+				if rec.Code == http.StatusTooManyRequests {
+					t.Fatalf("%s unexpectedly returned 429 under allowAllLimiter", label)
+				}
+				for _, name := range rateLimitHeaderNames {
+					if rec.Header().Get(name) == "" {
+						t.Fatalf("%s did not emit %s on admitted request", label, name)
+					}
+				}
+				if err := checkAdmittedRateLimitHeaders(root.Components.Headers, root.Components.Responses, root.Components.Schemas, operation.Responses, rec.Header()); err != nil {
+					t.Errorf("%s: %v", label, err)
+				}
+			}
+		}
+
+		// Rate-limited maintenance 503 also emits X-RateLimit-* alongside Retry-After.
+		mh, err := gamehttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+			gamehttp.WithRateLimiter(allowAllLimiter{}, rateCfg),
+			gamehttp.WithMaintenance(&stubMaintenanceService{status: maintenance.Status{Enabled: true}, isEnable: true}),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mRouter := mh.Router()
+		svcHeaders, _ := root.Components.Responses["ServiceUnavailable"]["headers"].(map[string]any)
+		for path, operations := range root.Paths {
+			for method, operation := range operations {
+				if _, ok := operation.Responses["503"]; !ok {
+					continue
+				}
+				label := strings.ToUpper(method) + " " + path
+				req := httptest.NewRequest(strings.ToUpper(method), pathParam.ReplaceAllString(path, "x"), nil)
+				req.Header.Set("Authorization", "Bearer contract-session")
+				rec := httptest.NewRecorder()
+				mRouter.ServeHTTP(rec, req)
+
+				if rec.Code != http.StatusServiceUnavailable {
+					t.Errorf("%s: got status %d, want 503", label, rec.Code)
+					continue
+				}
+				for _, name := range append([]string{"Retry-After"}, rateLimitHeaderNames...) {
+					val := rec.Header().Get(name)
+					if val == "" {
+						t.Errorf("%s 503 missing header %s", label, name)
+						continue
+					}
+					hdr, err := resolveOpenAPIHeader(root.Components.Headers, svcHeaders[name])
+					if err != nil {
+						t.Errorf("%s 503 header %s: %v", label, name, err)
+						continue
+					}
+					hdrSchema, err := resolveOpenAPIHeaderSchema(root.Components.Headers, root.Components.Responses, hdr)
+					if err != nil {
+						t.Errorf("%s 503 header %s: %v", label, name, err)
+						continue
+					}
+					if err := checkOpenAPIPayload(root.Components.Schemas, hdrSchema, json.Number(val)); err != nil {
+						t.Errorf("%s 503 header %s=%q: %v", label, name, val, err)
+					}
+				}
+			}
+		}
+
+		// Negative self-checks: undeclared headers and per-response copies must fail.
+		emitted := http.Header{
+			"X-Ratelimit-Limit":     []string{"60"},
+			"X-Ratelimit-Remaining": []string{"59"},
+			"X-Ratelimit-Reset":     []string{"60"},
+		}
+		missingDecl := map[string]map[string]any{
+			"200": {"description": "OK"},
+		}
+		if err := checkAdmittedRateLimitHeaders(root.Components.Headers, root.Components.Responses, root.Components.Schemas, missingDecl, emitted); err == nil {
+			t.Error("expected missing header declaration to fail")
+		}
+		inlineCopy := map[string]map[string]any{
+			"200": {
+				"description": "OK",
+				"headers": map[string]any{
+					"X-RateLimit-Limit":     map[string]any{"required": false, "schema": map[string]any{"type": "integer", "minimum": json.Number("1")}},
+					"X-RateLimit-Remaining": map[string]any{"$ref": "#/components/headers/X-RateLimit-Remaining"},
+					"X-RateLimit-Reset":     map[string]any{"$ref": "#/components/headers/X-RateLimit-Reset"},
+				},
+			},
+		}
+		if err := checkAdmittedRateLimitHeaders(root.Components.Headers, root.Components.Responses, root.Components.Schemas, inlineCopy, emitted); err == nil {
+			t.Error("expected inline header copy instead of shared $ref to fail")
+		}
+	})
 }
