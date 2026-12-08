@@ -20,9 +20,8 @@ One replacement is reused wherever the same term appears.
 
 Combat operation labels are keyed by native entry ID beside the operations'
 source-equality keys in
-[`operation_names.json`](../../internal/core/skill/operation_names.json). The
-run scene shows them as each operation's `name`. Fixed run actions show their
-legacy text, and command inputs stay native operation IDs.
+[`operation_names.json`](../../internal/core/skill/operation_names.json).
+Fixed run actions show their legacy text.
 
 ## Catalog validation
 

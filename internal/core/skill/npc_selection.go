@@ -86,7 +86,6 @@ func (d BattleDefinitions) npcChoicePool(s *corebattle.LifetimeState, c *corebat
 	burn := d.npcBurnStrike(s, a)
 	var positions []string
 	bindings := map[string]NPCChoice{}
-	byDisplay := map[string]string{}
 	appendEntry := func(e corebattle.CallbackBinding, sp int, job string) {
 		if e.RequiredSP > sp || e.MPCost > a.MP || (e.Extended && (!slices.Contains(a.ItemDefinitionIDs, "item-158") || job == "job-73")) {
 			return
@@ -97,11 +96,6 @@ func (d BattleDefinitions) npcChoicePool(s *corebattle.LifetimeState, c *corebat
 		}
 		positions = append(positions, key)
 		bindings[key] = NPCChoice{CallbackBinding: e}
-		if prev, ok := byDisplay[e.Name]; !ok {
-			byDisplay[e.Name] = key
-		} else if prev != key {
-			byDisplay[e.Name] = ""
-		}
 	}
 	current, err := d.npcTable(s, c, a.Jobs.JobID)
 	if err != nil {
@@ -120,11 +114,6 @@ func (d BattleDefinitions) npcChoicePool(s *corebattle.LifetimeState, c *corebat
 	customKey := ""
 	if load := a.NPCLoadout; load != nil && load.CustomName != "" {
 		customKey = OperationNameKey(load.CustomName)
-		if _, ok := bindings[customKey]; !ok {
-			if displayKey := byDisplay[load.CustomName]; displayKey != "" {
-				customKey = displayKey
-			}
-		}
 		if a.CMP >= load.CustomCost {
 			choice := NPCChoice{Custom: true, ChargeCustom: true, CallbackBinding: corebattle.CallbackBinding{CallbackEntry: corebattle.CallbackEntry{ID: npcCustomID, Name: load.CustomName}}}
 			for _, id := range load.Gems {

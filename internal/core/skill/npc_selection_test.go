@@ -258,25 +258,48 @@ func TestNPCUnsupportedProducerCannotBypassSelection(t *testing.T) {
 }
 
 func TestNPCCustomNameOverridesPriorBindingsWithoutLosingWeight(t *testing.T) {
-	// The source name matches by source key; the entry name by display.
-	for _, name := range []string{"こうげき", "normal-attack"} {
-		s, _, f, d := npcSelectionFixture()
-		d.RegisterDefenseGems()
-		s.Actors[0].Jobs.SP = 8
-		s.Actors[0].CMP = 100
-		s.Actors[0].NPCLoadout = &corebattle.NPCLoadout{CustomName: name, Gems: [3]string{"gem_guard_1"}, GemCosts: [3]int{20}, CustomCost: 20}
-		choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
-		if err != nil || len(choices) != 3 {
-			t.Fatal(name, choices, err)
+	s, _, f, d := npcSelectionFixture()
+	d.RegisterDefenseGems()
+	s.Actors[0].Jobs.SP = 8
+	s.Actors[0].CMP = 100
+	s.Actors[0].NPCLoadout = &corebattle.NPCLoadout{CustomName: "こうげき", Gems: [3]string{"gem_guard_1"}, GemCosts: [3]int{20}, CustomCost: 20}
+	choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	if err != nil || len(choices) != 3 {
+		t.Fatal(choices, err)
+	}
+	for _, choice := range choices {
+		if !choice.Custom {
+			t.Fatal("last custom binding lost", choices)
 		}
-		for _, choice := range choices {
-			if !choice.Custom {
-				t.Fatal(name, "last custom binding lost", choices)
-			}
+	}
+	result, err := applyNPCAction(d, &s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	if err != nil || !result.Custom || s.Actors[0].CMP != 80 || s.Actors[0].Temporary != corebattle.TemporaryDefense || f.Damage.DamageCalls != 0 {
+		t.Fatal(result, s.Actors[0], err)
+	}
+}
+
+func TestNPCFormChoiceIgnoresNativeCustomNameAliases(t *testing.T) {
+	s, _, f, d := npcSelectionFixture()
+	d.RegisterTransformations(&corebattle.TransformationContext{})
+	a := &s.Actors[0]
+	a.Jobs = corebattle.BattleJobs{JobID: "job-300", OldJobID: "starter"}
+	a.MP = 99
+	form := d.Invocations.JobTables[300].Variants[0][3]
+	for _, tc := range []struct {
+		name     string
+		cmp, len int
+	}{
+		{"形態切替", 100, 6},
+		{form.Name, 10, 5},
+	} {
+		a.CMP = tc.cmp
+		a.NPCLoadout = &corebattle.NPCLoadout{Source: "puppet", CustomName: tc.name, Gems: [3]string{"gem_guard_1"}, CustomCost: 20}
+		plan, err := d.npcChoicePool(&s, &f, NPCDefaultSeed())
+		if err != nil || len(plan.Choices) != tc.len || plan.Choices[4].ID != "job-300-form" || plan.Choices[4].ChargeCustom {
+			t.Fatalf("custom name %q, CMP %d: choices=%+v err=%v", tc.name, tc.cmp, plan.Choices, err)
 		}
-		result, err := applyNPCAction(d, &s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
-		if err != nil || !result.Custom || s.Actors[0].CMP != 80 || s.Actors[0].Temporary != corebattle.TemporaryDefense || f.Damage.DamageCalls != 0 {
-			t.Fatal(name, result, s.Actors[0], err)
+		if tc.cmp >= a.NPCLoadout.CustomCost && !plan.Choices[5].Custom {
+			t.Fatalf("custom command lost its own position: %+v", plan.Choices)
 		}
 	}
 }
@@ -458,7 +481,7 @@ func TestNPCDistinctSourceNamesWithSameDisplayStringStaySeparate(t *testing.T) {
 func TestNPCContextDependentSourceNamesAndCustomCollision(t *testing.T) {
 	// job-77 temporary variant switches source name and custom-name collision.
 	for _, temp := range []corebattle.TemporaryEffect{"", corebattle.TemporaryDefense} {
-		for _, customName := range []string{"triple-strike", "release-six-strikes"} {
+		for _, customName := range []string{"はやてぎり", "せいらんぎり"} {
 			s, c, f, d := npcSelectionFixture()
 			d.RegisterDualAgility(&corebattle.DualAgilityContext{DamageContext: c.DamageContext})
 			d.RegisterDefenseGems()
@@ -475,7 +498,7 @@ func TestNPCContextDependentSourceNamesAndCustomCollision(t *testing.T) {
 			if err != nil || len(choices) != 6 {
 				t.Fatalf("temp=%q custom=%q choices=%+v err=%v", temp, customName, choices, err)
 			}
-			wantCollide := (temp == "" && customName == "triple-strike") || (temp != "" && customName == "release-six-strikes")
+			wantCollide := (temp == "" && customName == "はやてぎり") || (temp != "" && customName == "せいらんぎり")
 			if choices[4].Custom != wantCollide || !choices[5].Custom {
 				t.Fatalf("temp=%q custom=%q wantCollide=%v got pos4=%+v pos5=%+v", temp, customName, wantCollide, choices[4], choices[5])
 			}
@@ -608,7 +631,7 @@ func TestNPCLateCMPSourceIdentitySettlement(t *testing.T) {
 		})
 	}
 
-	// Unambiguous display compatibility retains CMP deduction without custom binding.
+	// A native alias leaves CMP unchanged when the custom command is unaffordable.
 	s, _, f, d := npcSelectionFixture()
 	d.RegisterDefenseGems()
 	s.Actors[0].CMP = 10
@@ -619,8 +642,8 @@ func TestNPCLateCMPSourceIdentitySettlement(t *testing.T) {
 		CustomCost: 20,
 	}
 	res, err := applyNPCAction(d, &s, &f, NPCDefaultSeed(), &npcSelectionRNG{value: 0})
-	if err != nil || res.ID != "npc-normal-attack" || res.Custom || s.Actors[0].CMP != -10 {
-		t.Fatalf("unambiguous display fallback: res=%+v actor=%+v err=%v", res, s.Actors[0], err)
+	if err != nil || res.ID != "npc-normal-attack" || res.Custom || s.Actors[0].CMP != 10 {
+		t.Fatalf("native alias charged CMP: res=%+v actor=%+v err=%v", res, s.Actors[0], err)
 	}
 
 	// Ambiguous display name without custom binding leaves CMP unchanged on both entries.
