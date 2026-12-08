@@ -1,6 +1,8 @@
 package skill
 
 import (
+	"slices"
+
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -43,6 +45,11 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 		for _, entry := range entries {
 			d.Invocations.Entries[entry.ID] = definition(entry.ID)
 		}
+	}
+	phantom := corebattle.NPCJob404Variants()
+	d.Invocations.JobTables[404] = corebattle.CallbackTable{Variants: phantom[:], Select: corebattle.NPCJob404Variant}
+	for _, entry := range slices.Concat(phantom[:]...) {
+		d.Invocations.Entries[entry.ID] = corebattle.NPCJob404Definition(entry.ID, shared.Roster)
 	}
 	d.RegisterNPCOrderedReset(&corebattle.NPCOrderedResetContext{DamageContext: damage, EquipmentReset: reset})
 	d.RegisterGemCallbacks(shared, frame.Damage)

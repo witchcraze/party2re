@@ -3,6 +3,7 @@ package dungeon_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -284,6 +285,71 @@ func TestRunMap13MainBossesRespond(t *testing.T) {
 			t.Fatal(a.Name, r.LastActions[boss], f.clock.Now(), r.Battle.Fields)
 		}
 		f.stage(t, runID, func(r *dungeon.Run) { r.Battle.Fields.AntiTurns = 0 })
+	}
+}
+
+type intnRNG struct {
+	drawRNG
+	n int
+}
+
+func (r intnRNG) Intn(n int) int { return min(r.n, n-1) }
+
+// The envoy's シャドウコール adds a phantom of the hero, who has no old job. The
+// phantom answers the next command, and シャドウアウト later removes it, which
+// reopens the call.
+func TestRunMap13EnvoyCallsPhantomThatResponds(t *testing.T) {
+	f := newRunFixture(t, 1)
+	hero := f.actors[0].ID
+	runID := f.enterMap(t, dungeon.NativeMap13())
+	f.stage(t, runID, func(r *dungeon.Run) {
+		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 2, 80, 4, 5
+		r.ConsumedEvents = []string{"Z"}
+	})
+	f.reseed(t, intnRNG{n: 14}) // the envoy's appearance position
+	f.send(t, runID, 0, "south", "")
+	envoy := enemyAt(t, f.run(t, runID), 0)
+	if !strings.HasPrefix(envoy.Name, "幻魔のつかい") {
+		t.Fatal("encounter", envoy.Name)
+	}
+	answer := func(responder string, draw float64) *dungeon.Run {
+		t.Helper()
+		f.stage(t, runID, func(r *dungeon.Run) {
+			toughen(r.Actor(hero))
+			for _, id := range r.Enemies {
+				f.hold(r, id)
+			}
+			delete(r.LastActions, responder)
+		})
+		f.reseed(t, drawRNG{f: draw})
+		f.send(t, runID, 0, "defend", "")
+		r := f.run(t, runID)
+		if !r.LastActions[responder].Equal(f.clock.Now()) {
+			t.Fatal(responder, "did not respond", r.LastActions)
+		}
+		return r
+	}
+	phantoms := func(r *dungeon.Run) (ids []string) {
+		for _, id := range r.Enemies {
+			if a := r.Actor(id); a.RosterIdentity == "phantom" {
+				ids = append(ids, id)
+			}
+		}
+		return ids
+	}
+	// Job 404's entries follow the normal attack, so a low draw picks the first.
+	const first = .15
+	r := answer(envoy.ID, first)
+	called := phantoms(r)
+	if len(called) != 1 || r.Actor(called[0]).Jobs.JobID != "job-06" || r.Actor(envoy.ID).MP != envoy.MP-10 {
+		t.Fatal("shadow call", called, r.Enemies, r.Actor(envoy.ID).MP)
+	}
+	answer(called[0], 0)
+	if r = answer(envoy.ID, first); len(phantoms(r)) != 0 || r.Actor(envoy.ID).Temporary != corebattle.TemporaryStrongDefense {
+		t.Fatal("shadow out", r.Enemies, r.Actor(envoy.ID))
+	}
+	if r = answer(envoy.ID, first); len(phantoms(r)) != 1 {
+		t.Fatal("second call", r.Enemies)
 	}
 }
 
