@@ -83,7 +83,7 @@ func (s *LifetimeState) inspectMember(c *OrdinaryToolContext, target string, che
 	default:
 		n.Item = content.DefinitionID
 	}
-	s.narrate(n)
+	s.Narrate(n)
 }
 
 // ApplyInspection reports content, wording and stats without transferring
@@ -102,7 +102,7 @@ func (s *LifetimeState) ApplyInspection(c *OrdinaryToolContext, id string, rng r
 			target = s.randomMember(rng)
 		}
 		a := s.actor(target)
-		s.narrate(Narration{Kind: NarrateInspectStats, Target: target, Stats: &InspectedStats{HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, Base: a.BaseStats}})
+		s.Narrate(Narration{Kind: NarrateInspectStats, Target: target, Stats: &InspectedStats{HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, Base: a.BaseStats}})
 	case "job-78-entry-1":
 		if c.Inspection[target].Treasure || slices.Contains(c.PartyIDs, target) || strings.TrimSpace(target) == "" {
 			s.inspectMember(c, target, NarrateInspectValue, NarrateInspectCharacter, rng)
@@ -118,7 +118,7 @@ func (s *LifetimeState) ApplyInspection(c *OrdinaryToolContext, id string, rng r
 				break
 			}
 		}
-		s.narrate(n)
+		s.Narrate(n)
 	default:
 		s.inspectMember(c, target, NarrateInspectContent, NarrateInspectScent, rng)
 	}

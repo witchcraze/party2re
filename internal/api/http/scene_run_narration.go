@@ -20,7 +20,23 @@ func runNarrationText(facts []runhost.LoggedNarration) string {
 }
 
 var runStatLabels = map[corebattle.BattleStat]string{
-	corebattle.StatAttack: "攻撃力", corebattle.StatDefense: "守備力", corebattle.StatAgility: "素早さ", corebattle.StatMP: "ＭＰ",
+	corebattle.StatAttack: "攻撃力", corebattle.StatDefense: "守備力", corebattle.StatAgility: "素早さ",
+	corebattle.StatHP: "ＨＰ", corebattle.StatMP: "ＭＰ", corebattle.StatCMP: "ＣＭＰ", corebattle.StatHit: "命中率",
+}
+
+var runStatusLabels = map[string]string{
+	corebattle.StatusParalyze: "麻痺", corebattle.StatusSleep: "眠り", corebattle.StatusConfusion: "混乱",
+	corebattle.StatusPoison: "毒", corebattle.StatusDeadlyPoison: "猛毒", corebattle.StatusVirulentPoison: "劇毒",
+	corebattle.StatusDofuu: "動封", corebattle.StatusKinju: "禁呪", corebattle.StatusSabaku: "鎖縛", corebattle.StatusCapture: "捕縛",
+	corebattle.StatusPhysicalSeal: "攻封", corebattle.StatusMagicSeal: "魔封", corebattle.StatusDanceSeal: "踊封",
+}
+
+var runSealCuredText = map[corebattle.CallbackCategory]string{
+	corebattle.CategoryPhysical: "物理攻撃ができる", corebattle.CategoryMagic: "魔法が使える", corebattle.CategoryDance: "踊れる",
+}
+
+var runSealedText = map[corebattle.CallbackCategory]string{
+	corebattle.CategoryPhysical: "物理攻撃", corebattle.CategoryMagic: "魔法", corebattle.CategoryDance: "踊り",
 }
 
 var runReflectText = map[corebattle.CallbackCategory]string{
@@ -128,6 +144,156 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return target + "の最期のいちげき！"
 	case corebattle.NarrateInheritAnger:
 		return fmt.Sprintf("%sは%sの無念を継いだ！", actor, target)
+	case corebattle.NarrateSealCured:
+		return actor + "は" + runSealCuredText[f.Category] + "ようになりました！"
+	case corebattle.NarrateSealed:
+		return "しかし、" + actor + "は" + runSealedText[f.Category] + "が封じられていた"
+	case corebattle.NarrateRecoil:
+		return fmt.Sprintf("%sは反動で %d のダメージをうけた！", actor, f.Amount)
+	case corebattle.NarrateHealed:
+		return fmt.Sprintf("%sの%sが %d 回復した！", target, runStatLabels[f.Stat], f.Amount)
+	case corebattle.NarrateRageCleared:
+		return target + "の激昂が解除された！"
+	case corebattle.NarrateStatCapped:
+		return target + "にはこれ以上効果はないようだ…"
+	case corebattle.NarrateStatBound:
+		return target + "は鎖縛により" + runStatLabels[f.Stat] + "があがらない！"
+	case corebattle.NarrateStatFloored:
+		return target + "にはこれ以上効果がないようだ… "
+	case corebattle.NarrateStatus:
+		return target + "の状態が" + runStatusLabels[f.Status] + "になりました！"
+	case corebattle.NarrateStatusCured:
+		return target + "の" + runStatusLabels[f.Status] + "が治りました！"
+	case corebattle.NarrateNoEffect:
+		return target + "には効果がないようだ…"
+	case corebattle.NarrateRevival:
+		return "なんと、" + target + "が生き返りました！"
+	case corebattle.NarrateRevivalFailed:
+		return "しかし、" + target + "は生き返らなかった…"
+	case corebattle.NarrateBackToLife:
+		return target + "が生き返った！"
+	case corebattle.NarrateFullRecovery:
+		if f.Stat == corebattle.StatMP {
+			return target + "のＨＰとＭＰが全回復した！"
+		}
+		return target + "のＨＰが全回復した！"
+	case corebattle.NarrateLifeOffered:
+		return actor + "は自分の命をささげました！"
+	case corebattle.NarrateLifeDance:
+		return actor + "の命をかけた踊り！"
+	case corebattle.NarrateExhausted:
+		return actor + "は力尽きた…"
+	case corebattle.NarrateRebirthFlame:
+		return "＠転生の炎＠"
+	case corebattle.NarrateSelfDestruct:
+		return actor + "は自爆した！"
+	case corebattle.NarrateToolUsed:
+		return f.Item + " をつかった！"
+	case corebattle.NarrateToolDrawn:
+		return f.Item + " を引き出した！"
+	case corebattle.NarrateGolemGuard:
+		return target + "はゴーレムに守られている！"
+	case corebattle.NarrateMagicWall:
+		return target + "は魔法の壁で守られた！"
+	case corebattle.NarrateMagicWalled:
+		return target + "は魔法の壁に守られた！"
+	case corebattle.NarrateMagicLight:
+		return target + "は魔法の光で守られた！"
+	case corebattle.NarrateMysticLight:
+		return target + "は不思議な光に包まれた！"
+	case corebattle.NarrateMysticWind:
+		return target + "は不思議な風に包まれた！"
+	case corebattle.NarrateGentleLight:
+		return target + "は優しい光に包まれた！"
+	case corebattle.NarrateRevivalHerb:
+		return target + "は復活の草を食べた！"
+	case corebattle.NarrateWeakened:
+		return target + "は弱体化した！"
+	case corebattle.NarrateBraced:
+		return target + "は身を固めている"
+	case corebattle.NarrateGuardStance:
+		return target + "は守りのかまえをとった！"
+	case corebattle.NarrateFortified:
+		return target + "は守りを固めた！"
+	case corebattle.NarrateLight:
+		return target + "は光に包まれた！"
+	case corebattle.NarrateMagicProof:
+		return target + "は魔法をうけつけない体になった！"
+	case corebattle.NarrateCounterStance:
+		return target + "は反撃のかまえをとった！"
+	case corebattle.NarrateTailwind:
+		return target + "の周りに追い風が吹いている！"
+	case corebattle.NarrateAngelGuard:
+		return target + "は天使の加護がついた！"
+	case corebattle.NarrateCovering:
+		return fmt.Sprintf("%sは%sをかばっている", actor, target)
+	case corebattle.NarrateAwakened:
+		return target + "は新たな力に目覚めた！"
+	case corebattle.NarrateInterception:
+		return target + "は迎撃体勢をとった！"
+	case corebattle.NarrateIncense:
+		return target + "は御香を焚いていい香りにつつまれた！"
+	case corebattle.NarrateWarGod:
+		return target + "を凄まじい闘気がおおう！"
+	case corebattle.NarrateMirrorShare:
+		return fmt.Sprintf("%sに%sの状態を映した！", target, actor)
+	case corebattle.NarrateCalmed:
+		return fmt.Sprintf("%sは心が安らいだ。%sのテンションが元にもどりました！", target, target)
+	case corebattle.NarrateTensionReset:
+		return target + "のテンションをもとに戻した！"
+	case corebattle.NarrateTensionDrop:
+		return "全員のテンションが下がった…"
+	case corebattle.NarrateHitRestored:
+		return actor + "たちの命中率が回復した"
+	case corebattle.NarrateAgilityReset:
+		return actor + "の素早さが元に戻った！"
+	case corebattle.NarrateTimeRewound:
+		return "時がさかのぼり敵味方全員のＨＰ・ＭＰ、ステータスが回復した！"
+	case corebattle.NarrateRegret:
+		return fmt.Sprintf("%sは%sをにぎりしめた！………%sは後悔した…", actor, f.Item, actor)
+	case corebattle.NarrateNetted:
+		return target + "にネットがからまる！"
+	case corebattle.NarrateHurled:
+		return fmt.Sprintf("%sは%sを全力で投げた！ ", actor, f.Item)
+	case corebattle.NarrateHelperVanish:
+		return "しかし、" + f.Item + "は消滅した…"
+	case corebattle.NarrateHelperJoined:
+		return target + "が戦闘に参加した！"
+	case corebattle.NarrateHelperFailed:
+		return target + "を呼び出すのに失敗した…"
+	case corebattle.NarrateEnemyAppeared:
+		return target + "があらわれた！"
+	case corebattle.NarrateNothing:
+		return "しかし、何も起こらなかった…"
+	case corebattle.NarrateMonsterForm:
+		return actor + "はモンスターに姿を変えた！"
+	case corebattle.NarrateScrollImage:
+		return fmt.Sprintf("%sに%sの姿がうつる！ ", f.Item, target)
+	case corebattle.NarrateFormFailed:
+		return "しかし、姿を変えるのに失敗しました… "
+	case corebattle.NarrateTransformed:
+		return fmt.Sprintf("%sは%sに姿を変えました！", actor, target)
+	case corebattle.NarrateJobMemory:
+		return fmt.Sprintf("%sは%sの記憶を呼び起こした！", actor, f.Name)
+	case corebattle.NarrateTravelInto:
+		if f.Item != "" {
+			return fmt.Sprintf("%sたちは、%sの中へと吸い込まれた！", actor, f.Item)
+		}
+		return fmt.Sprintf("%sたちは、%sに吸い込まれた！", actor, f.Name)
+	case corebattle.NarrateTravelInvited:
+		return fmt.Sprintf("%sたちは、%sに招待された！", actor, f.Name)
+	case corebattle.NarrateTravelReached:
+		return fmt.Sprintf("%sたちは、%sにたどり着いた！", actor, f.Name)
+	case corebattle.NarrateTravelSky:
+		return actor + "たちは、不思議な光に包まれ空高くまいあがっていく…。"
+	case corebattle.NarrateKeyRaised:
+		return fmt.Sprintf("%sは%sをかざした！…鍵はまばゆい光を放ちあたり一面を包み込んでいく！", actor, f.Item)
+	case corebattle.NarrateWingThrown:
+		return fmt.Sprintf("%sは%sを空高く放り投げた！", actor, f.Item)
+	case corebattle.NarrateErased:
+		return "しかし、不思議な力にかきけされた！"
+	case corebattle.NarrateWarped:
+		return fmt.Sprintf("%sは %s の%d階にワープしました\n", actor, f.Name, f.Amount)
 	case corebattle.NarrateInspectContent:
 		return fmt.Sprintf("宝箱の中身は %s のようだ…", cmp.Or(f.Item, "からっぽ"))
 	case corebattle.NarrateInspectBox:

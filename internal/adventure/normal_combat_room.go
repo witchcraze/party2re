@@ -139,13 +139,14 @@ func (s *NormalRunService) heldTravelTools(ctx context.Context, r *NormalRun, ac
 				}
 				return s.validateCombatTravel(r, actor, tool, value, reset)
 			},
-			Execute: func(_ *corebattle.LifetimeState, f *corebattle.CallbackContext, _ random.Generator) error {
+			Execute: func(state *corebattle.LifetimeState, f *corebattle.CallbackContext, _ random.Generator) error {
 				value, err := input(f)
 				if err != nil {
 					return err
 				}
 				t, err := s.applyCombatTravel(ctx, r, actor, tool, value, reset)
 				*transition = t
+				state.Narrate(t.narration...)
 				return err
 			},
 		}

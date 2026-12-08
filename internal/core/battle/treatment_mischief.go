@@ -159,7 +159,7 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		}
 		return s.statTension(&c.EffectContext, s.actor(target), false, rng)
 	case "job-56-entry-1":
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil {
 			return err
 		}

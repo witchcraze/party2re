@@ -280,7 +280,7 @@ func TestBookReloadFrozenInputWithoutReplay(t *testing.T) {
 	rebuilt.RegisterBooks(resumed)
 	executeBook(t, &s, c, d, loaded.Entry, loaded.Arguments, 0)
 	executeBook(t, &loaded.State, resumed, rebuilt, loaded.Entry, loaded.Arguments, 0)
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[0].Defense != 128 || s.Actors[0].HP != 621 || resumed.HealCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || loaded.Arguments[0] != "self" {
+	if !samePersisted(s, loaded.State) || s.Actors[0].Defense != 128 || s.Actors[0].HP != 621 || resumed.HealCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || loaded.Arguments[0] != "self" {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

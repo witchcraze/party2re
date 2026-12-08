@@ -116,7 +116,7 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 		_, err := s.ApplyMPHealing(&c.EffectContext, controlEffect(a.ID, float64(before-a.HP)*.4+5, CategoryUntyped), rng)
 		return err
 	case "job-75-entry-6":
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil || !allowed {
 			return err
 		}

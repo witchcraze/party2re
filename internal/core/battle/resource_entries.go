@@ -145,5 +145,6 @@ func (s *LifetimeState) applyExactResource(c *DamageContext, id string) bool {
 	if a.Status != "" {
 		a.CMP = max(0, a.CMP+entry.CMPCost)
 	}
+	s.Narrate(Narration{Kind: NarrateStatus, Target: a.ID, Status: a.Status})
 	return true
 }

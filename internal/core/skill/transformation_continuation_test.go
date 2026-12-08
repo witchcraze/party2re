@@ -67,7 +67,7 @@ func TestTransformationContinuationRebuildsFromFrozenFactsWithoutReplay(t *testi
 		}
 		finals = append(finals, s)
 	}
-	if !reflect.DeepEqual(finals[0], finals[1]) {
+	if !samePersisted(finals[0], finals[1]) {
 		t.Fatal(finals)
 	}
 }

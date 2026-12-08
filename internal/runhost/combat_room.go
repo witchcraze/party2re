@@ -142,9 +142,9 @@ func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, fr
 		if room.StoredTravel != nil {
 			stored := *room.StoredTravel
 			apply := stored.Apply
-			stored.Apply = func(tool, target string, at corebattle.TargetContext) (corebattle.TargetContext, error) {
+			stored.Apply = func(s *corebattle.LifetimeState, tool, target string, at corebattle.TargetContext) (corebattle.TargetContext, error) {
 				return r.adoptRoom(work, at, func() error {
-					_, err := apply(tool, target, at)
+					_, err := apply(s, tool, target, at)
 					return err
 				})
 			}
@@ -227,11 +227,13 @@ func (rooms *roomPorts) reportSelection(action *corebattle.PlayerAction, assets 
 	}
 }
 
-// consumeHeld is dougu's tail: a normally returning held tool clears the hand
-// and consumes its instance (_skill.cgi:758–764).
+// consumeHeld is dougu around the tool's own callback: it names the tool and,
+// on a normal return, clears the hand and consumes the instance
+// (_skill.cgi:758–764).
 func consumeHeld(action *corebattle.PlayerAction, actorID, definitionID, instanceID string) {
 	execute := action.Execute
 	action.Execute = func(s *corebattle.LifetimeState, rng random.Generator) (corebattle.PlayerActionFacts, error) {
+		s.Narrate(corebattle.Narration{Kind: corebattle.NarrateToolUsed, Item: definitionID})
 		facts, err := execute(s, rng)
 		if err != nil || facts.Inert {
 			return facts, err

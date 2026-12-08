@@ -159,7 +159,9 @@ func (s *LifetimeState) ApplyEquippedExtension(c *EquippedExtensionContext, id s
 		if !a.Temporary.reflection() {
 			return nil
 		}
-		s.actor(s.mirrorRecipient(a, c.shift())).Temporary = a.Temporary
+		recipient := s.mirrorRecipient(a, c.shift())
+		s.actor(recipient).Temporary = a.Temporary
+		s.Narrate(Narration{Kind: NarrateMirrorShare, Actor: a.ID, Target: recipient})
 		count := 0
 		for _, member := range c.PartyIDs {
 			if s.actor(member).Temporary == a.Temporary {
@@ -170,14 +172,16 @@ func (s *LifetimeState) ApplyEquippedExtension(c *EquippedExtensionContext, id s
 		return err
 	case "extension-212":
 		a.Extended, a.ExtendedTurns = ExtendedInterception, 7
+		s.Narrate(Narration{Kind: NarrateInterception, Target: a.ID})
 	case "extension-247":
 		if a.HP > 0 {
 			a.Extended, a.ExtendedTurns = ExtendedIncense, 3+int(rng.Float64()*5)
+			s.Narrate(Narration{Kind: NarrateIncense, Target: a.ID})
 		}
 	case "extension-248":
 		return s.applyProjectile(&c.DamageContext, c.Death, c.shift(), extensionProjectile, rng)
 	case "extension-146":
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil || !allowed {
 			return err
 		}
@@ -194,9 +198,11 @@ func (s *LifetimeState) ApplyEquippedExtension(c *EquippedExtensionContext, id s
 		}
 		// The write keeps the first check's target when healing redirects.
 		s.actor(r.TargetID).Temporary = TemporaryRegeneration
+		s.Narrate(Narration{Kind: NarrateGentleLight, Target: r.TargetID})
 	case "extension-200":
 		if a.Extended != ExtendedWarGod {
 			a.Extended, a.ExtendedTurns = ExtendedWarGod, 2+int(rng.Float64()*3)
+			s.Narrate(Narration{Kind: NarrateWarGod, Target: a.ID})
 		}
 	}
 	return nil

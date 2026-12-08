@@ -65,7 +65,11 @@ func (s *LifetimeState) reloadStage(c *RosterContext, rng random.Generator) {
 // extended effects, custom costs and rewards. Only source-listed fields scale.
 func (s *LifetimeState) summonEnemy(c *RosterContext, id string, rng random.Generator) (RosterResult, error) {
 	r := RosterResult{}
-	if c.NoEnemySummon || len(s.Actors) >= 10 || id == "gem_summon_sky" && len(c.EnemyIDs) > 1 {
+	if id == "gem_summon_sky" && len(c.EnemyIDs) > 1 {
+		return r, nil
+	}
+	if c.NoEnemySummon || len(s.Actors) >= 10 {
+		s.Narrate(Narration{Kind: NarrateNothing})
 		return r, nil
 	}
 	s.reloadStage(c, rng)
@@ -90,6 +94,7 @@ func (s *LifetimeState) addEnemyAt(c *RosterContext, suffix, position int) Roste
 		key = identity((suffix + 17) % 18)
 	}
 	if s.rosterIdentity(key) != nil {
+		s.Narrate(Narration{Kind: NarrateNothing})
 		return RosterResult{}
 	}
 	hard := func(v int) int {
@@ -140,5 +145,6 @@ func (s *LifetimeState) addEnemyAt(c *RosterContext, suffix, position int) Roste
 	} else {
 		c.EnemyIDs = append(c.EnemyIDs, a.ID)
 	}
+	s.Narrate(Narration{Kind: NarrateEnemyAppeared, Target: a.ID})
 	return RosterResult{Applied: true, HelperID: a.ID}
 }

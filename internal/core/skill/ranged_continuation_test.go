@@ -63,7 +63,7 @@ func TestRangedReloadedContinuation(t *testing.T) {
 					left, right := *c, *resumed
 					left.Defeat, right.Defeat = nil, nil
 					left.Status.Defeat, right.Status.Defeat = nil, nil
-					if !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(left, right) || rngs[0].Float64() != rngs[1].Float64() {
+					if !samePersisted(s, loaded.State) || !reflect.DeepEqual(left, right) || rngs[0].Float64() != rngs[1].Float64() {
 						t.Fatal(s, loaded.State, left, right)
 					}
 					if (entry.ID == "job-11-entry-2" || entry.ID == "job-54-entry-2") && (s.Actors[0].MP != 94 || s.Actors[1].MP != 85) {

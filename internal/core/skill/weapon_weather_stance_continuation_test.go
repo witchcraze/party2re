@@ -92,7 +92,7 @@ func TestWeaponWeatherStanceReloadContinuesWithoutReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeWeaponWeatherStance(t, run.s, run.c, run.d, loaded.EntryID, loaded.Arguments)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].Attack != 40 || s.Actors[0].HP != 1000 || resumed.HealCalls != 2 || resumed.PartyHealCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
+	if !samePersisted(s, loaded.State) || s.Actors[1].Attack != 40 || s.Actors[0].HP != 1000 || resumed.HealCalls != 2 || resumed.PartyHealCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

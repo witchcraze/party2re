@@ -403,6 +403,11 @@ func TestRunCombatHeldTravelKeepsEncounterAndResponds(t *testing.T) {
 	if len(depotItems(t, depots, cmd.ActorID)) != 0 {
 		t.Fatal("held travel touched the depot")
 	}
+	// dougu names the tool before the tool's own text.
+	row := r.Log[slices.IndexFunc(r.Log, func(row runhost.LogRow) bool { return row.Operation != nil })]
+	if n := row.Narration; len(n) < 2 || n[0].Kind != corebattle.NarrateToolUsed || n[0].Item != "帰還の翼" || n[1].Kind != corebattle.NarrateWingThrown {
+		t.Fatalf("held travel text: %+v", n)
+	}
 }
 
 // Job86.5 uses the held book on two scoped participants, then returns it (_skill.cgi:6868–6897).

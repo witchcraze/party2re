@@ -66,7 +66,7 @@ func TestInvocationWrapperNativeCopyExtendedAndReload(t *testing.T) {
 			t.Fatal(err)
 		}
 		var loaded corebattle.LifetimeState
-		if err := json.Unmarshal(facts, &loaded); err != nil || !reflect.DeepEqual(input.State, loaded) {
+		if err := json.Unmarshal(facts, &loaded); err != nil || !samePersisted(input.State, loaded) {
 			t.Fatal("result facts did not survive reload", err)
 		}
 	}

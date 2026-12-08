@@ -59,7 +59,7 @@ func TestTransformationCopyBoundaries(t *testing.T) {
 				if a.OriginalJobs != before.Actors[0].OriginalJobs || !reflect.DeepEqual(a.JobHistory, before.Actors[0].JobHistory) || a.CMP != before.Actors[0].CMP || a.Tension != before.Actors[0].Tension {
 					t.Fatal("copied identity/resources outside payload", s)
 				}
-			} else if !reflect.DeepEqual(before, s) {
+			} else if !samePersisted(before, s) {
 				t.Fatal("failed copy changed state", s)
 			}
 			rng.done()
@@ -201,7 +201,7 @@ func TestJobMemoryAndCosmeticReload(t *testing.T) {
 		t.Fatal(r, err, s)
 	}
 	before.actor("self").Icon = c.MonsterIcons[107]
-	if !reflect.DeepEqual(s, before) {
+	if !samePersisted(s, before) {
 		t.Fatal("cosmetic changed combat state", s)
 	}
 	rng.done()

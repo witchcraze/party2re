@@ -77,7 +77,7 @@ func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string,
 		_, err := s.ApplyPartyHealing(&c.EffectContext, float64(a.HP), CategoryMagic, rng)
 		return err
 	case "job-31-entry-1":
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil || !allowed {
 			return err
 		}

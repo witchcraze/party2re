@@ -38,7 +38,7 @@ func (s *LifetimeState) ApplyNPCJob98(c *NPCJob98Context, id string, rng random.
 		c.Cursor, *c.EquipmentReset = reset.Cursor, reset
 		return err
 	case "npc-job-98-position-2":
-		allowed, err := s.actor(c.ActorID).CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(s.actor(c.ActorID), CategoryMagic, rng)
 		if err != nil || !allowed {
 			return err
 		}

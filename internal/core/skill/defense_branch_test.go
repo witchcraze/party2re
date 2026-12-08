@@ -67,7 +67,7 @@ func TestDefenseBranchesComposeRegisteredSealOutcomes(t *testing.T) {
 					t.Fatal(err)
 				}
 				var restored corebattle.LifetimeState
-				if err := json.Unmarshal(facts, &restored); err != nil || !reflect.DeepEqual(s, restored) {
+				if err := json.Unmarshal(facts, &restored); err != nil || !samePersisted(s, restored) {
 					t.Fatal("resulting facts changed across reload", err)
 				}
 			}

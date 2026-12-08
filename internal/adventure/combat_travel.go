@@ -47,10 +47,12 @@ type combatTravelTransition struct {
 	// ResponseEnemies retains the old enemy side for the enclosing player tail;
 	// generated members live in r.Battle. Collisions use the current run actor.
 	ResponseEnemies []corebattle.LifetimeActor
-	oldTimes        map[string]time.Time
-	oldFloor        int
-	oldStage        string
-	replaced        bool
+	// narration is the tool's own text, in order.
+	narration []corebattle.Narration
+	oldTimes  map[string]time.Time
+	oldFloor  int
+	oldStage  string
+	replaced  bool
 }
 
 // beginNPCResponse restores the old enemy list only when an old living member
@@ -190,6 +192,10 @@ func (s *NormalRunService) applyCombatTravel(ctx context.Context, r *NormalRun, 
 		return combatTravelTransition{}, err
 	}
 	t := combatTravelTransition{Consume: true, ResponseSuppressed: isTreasureFloor(r.Round)}
+	narrate := func(n corebattle.Narration) {
+		n.Actor = actor
+		t.narration = append(t.narration, n)
+	}
 	if stage := travelStage(tool, input); stage != "" {
 		destination, err := s.cfg.Stages.FindByID(stage)
 		if err != nil {
@@ -197,15 +203,20 @@ func (s *NormalRunService) applyCombatTravel(ctx context.Context, r *NormalRun, 
 		}
 		r.Stage = destination
 		r.Round = 1
+		narrate(stageTravel(tool, destination.Name))
 		return t, nil
 	}
 	switch tool {
 	case "item-083":
+		narrate(corebattle.Narration{Kind: corebattle.NarrateWingThrown, Item: tool})
 		if _, err := ValidateCrawlMode(r.Mode); err == nil && r.Round < 9 {
 			r.Round++
+		} else {
+			narrate(corebattle.Narration{Kind: corebattle.NarrateErased})
 		}
 	case "item-107":
 		r.Round = BossFloor
+		narrate(corebattle.Narration{Kind: corebattle.NarrateKeyRaised, Item: tool})
 	case "item-150":
 		frame := *reset
 		if err := battle.ResetAll(&r.Battle, &frame, s.cfg.RNG); err != nil {
@@ -217,9 +228,25 @@ func (s *NormalRunService) applyCombatTravel(ctx context.Context, r *NormalRun, 
 			return combatTravelTransition{}, err
 		}
 		replacement.Consume = true
+		replacement.narration = []corebattle.Narration{{Kind: corebattle.NarrateWarped, Place: r.Stage.Name, Amount: input.Floor}}
 		return replacement, nil
 	}
 	return t, nil
+}
+
+// stageTravel is a stage tool's own text.
+func stageTravel(tool, stage string) corebattle.Narration {
+	switch tool {
+	case "item-066", "item-069":
+		return corebattle.Narration{Kind: corebattle.NarrateTravelInto, Item: tool}
+	case "item-067":
+		return corebattle.Narration{Kind: corebattle.NarrateTravelInvited, Place: stage}
+	case "item-068", "item-070":
+		return corebattle.Narration{Kind: corebattle.NarrateTravelReached, Place: stage}
+	case "item-071":
+		return corebattle.Narration{Kind: corebattle.NarrateTravelSky}
+	}
+	return corebattle.Narration{Kind: corebattle.NarrateTravelInto, Place: stage}
 }
 
 func (s *NormalRunService) validateTravelEncounter(stage Stage) error {
@@ -298,7 +325,7 @@ func (s *NormalRunService) prepareStoredToolTravel(ctx context.Context, r *Norma
 			}
 			return s.validateCombatTravel(r, actor, tool, value, reset)
 		},
-		Apply: func(tool, target string, frame corebattle.TargetContext) (corebattle.TargetContext, error) {
+		Apply: func(state *corebattle.LifetimeState, tool, target string, frame corebattle.TargetContext) (corebattle.TargetContext, error) {
 			value, err := input(tool, target)
 			if err != nil {
 				return frame, err
@@ -307,6 +334,7 @@ func (s *NormalRunService) prepareStoredToolTravel(ctx context.Context, r *Norma
 			if err != nil {
 				return frame, err
 			}
+			state.Narrate(t.narration...)
 			t.Consume = false
 			*transition = t
 			frame.EnemyIDs, frame.MemberOnlyIDs = slices.Clone(r.Enemies), nil

@@ -24,7 +24,7 @@ func enhancedToolNumber(definitionID string) (int, bool) {
 	return number, err == nil && kind == 3 && slices.Contains(enhancedToolNumbers, number)
 }
 
-func enhancedToolID(number int) string { return fmt.Sprintf("item-%03d", number) }
+func toolDefinitionID(number int) string { return fmt.Sprintf("item-%03d", number) }
 
 // enhancedPurchaseCost is floor(base price×2.5).
 func enhancedPurchaseCost(number int) (int, error) {
@@ -32,7 +32,7 @@ func enhancedPurchaseCost(number int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	d, err := catalog.FindByID(enhancedToolID(number))
+	d, err := catalog.FindByID(toolDefinitionID(number))
 	if err != nil {
 		return 0, ErrUnsupportedEffect
 	}
@@ -90,7 +90,7 @@ func (s *LifetimeState) purchaseEnhancedTool(c *JobAssetContext, rng random.Gene
 		return err
 	}
 	a := s.actor(c.ActorID)
-	a.SetHeldTool(enhancedToolID(selected))
+	a.SetHeldTool(toolDefinitionID(selected))
 	if !a.NPC {
 		*c.Assets.HeldToolID = *a.HeldToolID
 	}

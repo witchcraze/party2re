@@ -66,7 +66,7 @@ func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id strin
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.shift(), 30, CategoryMagic), rng)
 		return err
 	case "job-17-entry-2":
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil || !allowed {
 			return err
 		}

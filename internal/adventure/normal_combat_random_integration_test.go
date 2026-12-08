@@ -312,12 +312,12 @@ func TestRunCombatTool151ConsumesHeldInstanceOnce(t *testing.T) {
 	if a.HeldToolID == nil || *a.HeldToolID != "" || len(heldItems(t, f, 0)) != 0 || len(a.ConsumedItems) != len(runActorByID(before, cmd.ActorID).ConsumedItems)+1 {
 		t.Fatalf("held=%v items=%+v consumed=%+v", a.HeldToolID, heldItems(t, f, 0), a.ConsumedItems)
 	}
-	var want []runhost.LoggedNarration
+	want := []runhost.LoggedNarration{{Kind: corebattle.NarrateToolUsed, Item: "盗賊の心得"}}
 	for _, e := range enemies {
 		if got, was := runActorByID(r, e.ID), runActorByID(before, e.ID); got.HP != was.HP || got.Status != was.Status {
 			t.Fatalf("%s changed: %+v", e.ID, got)
 		}
-		if len(want) < 10 {
+		if len(want) < 11 {
 			want = append(want, runhost.LoggedNarration{Kind: corebattle.NarrateInspectScent, Target: &runhost.LoggedName{Name: e.Name, NPC: e.NPC}, Amount: 4})
 		}
 	}

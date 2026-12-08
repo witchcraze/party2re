@@ -49,7 +49,7 @@ func TestRitualDanceFrozenCostAndReloadWithoutReplay(t *testing.T) {
 		}
 		executeRitualDance(t, run.s, run.c, run.d, loaded.EntryID, loaded.Arguments, 0, 0, 0, .25, 0, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[0].HP != 230 || c.DamageCalls != 2 || resumed.DamageCalls != 2 || !reflect.DeepEqual(loaded.Arguments, []string{"enemy", "tail"}) {
+	if !samePersisted(s, loaded.State) || s.Actors[0].HP != 230 || c.DamageCalls != 2 || resumed.DamageCalls != 2 || !reflect.DeepEqual(loaded.Arguments, []string{"enemy", "tail"}) {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

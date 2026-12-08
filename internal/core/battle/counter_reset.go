@@ -80,7 +80,7 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 	}
 	switch id {
 	case "job-35-entry-5", "job-37-entry-1":
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil || !allowed {
 			return err
 		}

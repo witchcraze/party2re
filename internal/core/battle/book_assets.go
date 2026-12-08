@@ -123,6 +123,7 @@ func (s *LifetimeState) applyBookAssets(c *JobAssetContext, id string, rng rando
 		assets.StoredOutcomes = append(assets.StoredOutcomes, StoredToolOutcome{InstanceID: row.InstanceID, Result: StoredToolExchanged})
 		a.SetHeldTool(row.DefinitionID)
 		*assets.HeldToolID = row.DefinitionID
+		s.Narrate(Narration{Kind: NarrateToolDrawn, Item: row.DefinitionID})
 		if id == "job-86-entry-0" {
 			return nil
 		}

@@ -80,7 +80,7 @@ func (s *LifetimeState) ApplyAutomaticRevival(c *AutomaticRevivalContext, target
 			if member.ID != targetID && member.Gear.WeaponID == "weapon-37" && member.Gear.ArmorID == "armor-38" {
 				raised := int(float64(a.Attack) * .5)
 				member.Attack = min(999, member.Attack+raised)
-				s.narrate(Narration{Kind: NarrateStatUp, Target: member.ID, Stat: StatAttack, Amount: raised})
+				s.Narrate(Narration{Kind: NarrateStatUp, Target: member.ID, Stat: StatAttack, Amount: raised})
 			}
 		}
 	}
@@ -92,22 +92,22 @@ func (s *LifetimeState) ApplyAutomaticRevival(c *AutomaticRevivalContext, target
 	switch branch {
 	case "temporary":
 		a.HP = int(float64(a.MaxHP) * (.1 + rng.Float64()*.1))
-		s.narrate(revived)
+		s.Narrate(revived)
 	case "pharaoh":
 		a.Status, a.HP = "", a.MaxHP
 		cost := a.MP / 2
 		a.MP -= cost
-		s.narrate(Narration{Kind: NarrateUndying, Target: targetID}, Narration{Kind: NarrateStatDown, Target: targetID, Stat: StatMP, Amount: cost})
+		s.Narrate(Narration{Kind: NarrateUndying, Target: targetID}, Narration{Kind: NarrateStatDown, Target: targetID, Stat: StatMP, Amount: cost})
 	case "half":
 		a.HP = a.MaxHP / 2
 		item := "item-193"
 		if !hasItem(a.ItemDefinitionIDs, item) {
 			item = "item-161"
 		}
-		s.narrate(Narration{Kind: NarrateItemShine, Target: targetID, Item: item}, revived)
+		s.Narrate(Narration{Kind: NarrateItemShine, Target: targetID, Item: item}, revived)
 	case "curse":
 		a.Status, a.HP = "", int(float64(a.MaxHP)*.3)
-		s.narrate(Narration{Kind: NarrateItemEerie, Target: targetID, Item: "item-260"}, revived, Narration{Kind: NarrateCursed, Target: targetID})
+		s.Narrate(Narration{Kind: NarrateItemEerie, Target: targetID, Item: "item-260"}, revived, Narration{Kind: NarrateCursed, Target: targetID})
 	}
 	if err := c.Reset(targetID); err != nil {
 		return r, err

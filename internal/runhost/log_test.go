@@ -41,11 +41,11 @@ func TestLoggedNarrationNamesFactsFromTheBattle(t *testing.T) {
 	if _, err := state.ApplyToolDamage(&c, "n", 50, true, true, random.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
-	got := loggedNarration(&state)
+	got := loggedNarration(&state, nil)
 	if len(got) != 1 || got[0].Kind != corebattle.NarrateDamage || *got[0].Target != (LoggedName{Name: "スライム", NPC: true}) || got[0].Amount <= 0 {
 		t.Fatalf("%+v", got)
 	}
-	if loggedNarration(&state) != nil {
+	if loggedNarration(&state, nil) != nil {
 		t.Fatal("facts must be taken once")
 	}
 }

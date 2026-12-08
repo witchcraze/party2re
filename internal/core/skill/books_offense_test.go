@@ -221,7 +221,7 @@ func TestBookOffenseReloadWithoutReplay(t *testing.T) {
 	rebuilt.RegisterBooks(resumed)
 	executeBook(t, &s, c, d, loaded.Entry, loaded.Arguments, 0)
 	executeBook(t, &loaded.State, resumed, rebuilt, loaded.Entry, loaded.Arguments, 0)
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].Status != corebattle.StatusMagicSeal || resumed.DamageCalls != c.DamageCalls || resumed.AreaDamageCalls != c.AreaDamageCalls || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) {
+	if !samePersisted(s, loaded.State) || s.Actors[1].Status != corebattle.StatusMagicSeal || resumed.DamageCalls != c.DamageCalls || resumed.AreaDamageCalls != c.AreaDamageCalls || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) {
 		t.Fatal(s, loaded.State, c, resumed)
 	}
 }

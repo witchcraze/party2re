@@ -133,6 +133,7 @@ func TestSummonAppearanceFrozenPayloadReloadAndRebuiltPorts(t *testing.T) {
 		if saved.State.RosterSequence != 1 || len(saved.State.Actors) != 3 || saved.State.Actors[2].RosterIdentity != "species-Z" || saved.State.Actors[0].Icon != tc.MonsterIcons[107] || saved.State.Actors[0].Temporary != corebattle.TemporaryDefense || saved.Input.DamageCalls != 7 || *saved.Input.Pool[0].Gear.WeaponAttack != 12 || *saved.Input.Pool[0].JobHistory["job-7"] != 17 {
 			t.Fatal(saved)
 		}
+		saved.State.TakeNarration() // a checkpoint persists no narration
 		finals = append(finals, saved)
 	}
 	if !reflect.DeepEqual(finals[0], finals[1]) {

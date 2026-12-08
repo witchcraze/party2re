@@ -12,6 +12,13 @@ func (r fixedFloatRNG) Float64() float64 { return r.val }
 func (r fixedFloatRNG) Intn(n int) int   { return int(r.val * float64(n)) }
 func (r fixedFloatRNG) IntN(n int) int   { return r.Intn(n) }
 
+// samePersisted compares the state a reload keeps, which has no narration.
+func samePersisted(a, b LifetimeState) bool {
+	a.TakeNarration()
+	b.TakeNarration()
+	return reflect.DeepEqual(a, b)
+}
+
 func reloadLifetime(t *testing.T, s LifetimeState) LifetimeState {
 	t.Helper()
 	b, err := json.Marshal(s)

@@ -82,6 +82,7 @@ func TestLifetimeRecordedJobPresenceDatabaseAndStateRoundTrip(t *testing.T) {
 			if r, err := s.ApplyTransformation(&c, "book-211-copy", "copy", random.Default()); err != nil || !r.Applied {
 				t.Fatal(r, err)
 			}
+			s.TakeNarration() // not persisted
 			encoded, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -35,6 +36,14 @@ func travelFixture(t *testing.T) (*NormalRunService, *NormalRun, *ordinaryRNG, c
 	s := &NormalRunService{cfg: NormalRunConfig{Stages: stages, Monsters: monsters, Characters: levelCharacters{}, RNG: rng}}
 	frame := corebattle.EquipmentResetContext{TargetContext: corebattle.TargetContext{ActorID: "a", PartyIDs: []string{"a", "b"}, Command: "tool"}}
 	return s, r, rng, frame
+}
+
+// travelKinds is each travel tool's own text (_data.cgi:1060–1130,1244–1640).
+var travelKinds = map[string]corebattle.NarrationKind{
+	"item-066": corebattle.NarrateTravelInto, "item-067": corebattle.NarrateTravelInvited, "item-068": corebattle.NarrateTravelReached,
+	"item-069": corebattle.NarrateTravelInto, "item-070": corebattle.NarrateTravelReached, "item-071": corebattle.NarrateTravelSky,
+	"item-083": corebattle.NarrateWingThrown, "item-104": corebattle.NarrateTravelInto, "item-107": corebattle.NarrateKeyRaised,
+	"item-184": corebattle.NarrateTravelInto,
 }
 
 func TestCombatTravelCoordinatesAndNoEffect(t *testing.T) {
@@ -87,6 +96,14 @@ func TestCombatTravelCoordinatesAndNoEffect(t *testing.T) {
 					t.Fatal(err)
 				}
 
+				var kinds []corebattle.NarrationKind
+				for _, fact := range result.narration {
+					kinds = append(kinds, fact.Kind)
+				}
+				want083 := tc.tool == "item-083" && tc.floor == tc.want
+				if erased := slices.Contains(kinds, corebattle.NarrateErased); len(kinds) == 0 || kinds[0] != travelKinds[tc.tool] || erased != want083 {
+					t.Fatal("wrong travel text", kinds)
+				}
 				if r.Stage.ID != tc.stage || r.Round != tc.want || !result.Consume || result.ResponseSuppressed != (tc.floor == 11) {
 					t.Fatal(r.Stage.ID, r.Round, result)
 				}

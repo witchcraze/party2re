@@ -317,7 +317,7 @@ func TestStatUpAdmissionNoEffectGuards(t *testing.T) {
 				} else if err != nil || r.Applied || r.Returned != (!tc.zero && !tc.additional) {
 					t.Fatal(r, err, c)
 				}
-				if !reflect.DeepEqual(s, before) {
+				if !samePersisted(s, before) {
 					t.Fatal("no-effect/rejection changed state", r, s)
 				}
 				rng.done()

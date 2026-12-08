@@ -70,6 +70,25 @@ func ordinaryToolTemporary(id string) TemporaryEffect {
 	return ""
 }
 
+// ordinaryToolStance is the text of ordinaryToolTemporary's effect.
+func ordinaryToolStance(id string) NarrationKind {
+	switch id {
+	case "tool-14":
+		return NarrateGolemGuard
+	case "tool-15":
+		return NarrateMagicWall
+	case "tool-80":
+		return NarrateMagicLight
+	case "tool-81":
+		return NarrateMysticLight
+	case "tool-82":
+		return NarrateWeakened
+	case "tool-102":
+		return NarrateGentleLight
+	}
+	return NarrateRevivalHerb
+}
+
 func ordinaryToolHealing(id string) float64 {
 	switch id {
 	case "tool-1":
@@ -96,6 +115,7 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
+	self := c.ActorID
 	if power := ordinaryToolMP(id); power != 0 {
 		if _, err := s.ApplyMPHealing(&c.EffectContext, controlEffect(c.toolTarget(), power, CategoryTool), rng); err != nil {
 			return err
@@ -123,6 +143,14 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 		c.targetResources(r)
 		if r.Resolved && (!(id == "tool-80" || id == "tool-81") || s.actor(r.TargetID).HP > 0) {
 			s.actor(r.TargetID).Temporary = tmp
+			// Legacy names the user, not the target, for tool 81.
+			target := r.TargetID
+			if id == "tool-81" {
+				target = self
+			}
+			s.Narrate(Narration{Kind: ordinaryToolStance(id), Target: target})
+		} else if id == "tool-82" {
+			s.Narrate(Narration{Kind: NarrateWeakened}) // Legacy names the missing target "".
 		}
 	} else {
 		switch id {
@@ -168,9 +196,12 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 			}
 			c.targetResources(r)
 			if id == "tool-75" {
+				calmed := ""
 				if r.Resolved {
-					s.actor(r.TargetID).Tension = 1
+					calmed = r.TargetID
+					s.actor(calmed).Tension = 1
 				}
+				s.Narrate(Narration{Kind: NarrateCalmed, Target: calmed})
 			} else if r.Resolved {
 				if err := s.statTension(&c.EffectContext, s.actor(r.TargetID), false, rng); err != nil {
 					return err
@@ -191,14 +222,21 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 			if err != nil {
 				return err
 			}
-			if id == "tool-79" && r.Returned {
-				s.actor(r.TargetID).Temporary = TemporaryReduceBreath
+			if id == "tool-79" {
+				wrapped := ""
+				if r.Returned {
+					wrapped = r.TargetID
+					s.actor(wrapped).Temporary = TemporaryReduceBreath
+				}
+				s.Narrate(Narration{Kind: NarrateMysticWind, Target: wrapped})
 			}
 		case "tool-87":
 			if err := s.resetToolMembers(c, rng); err != nil {
 				return err
 			}
+			s.Narrate(Narration{Kind: NarrateTimeRewound})
 		case "tool-130":
+			s.Narrate(Narration{Kind: NarrateRegret, Actor: self, Item: "item-130"})
 		case "tool-151":
 			for i, target := range c.EnemyIDs {
 				if i == 10 {
@@ -212,13 +250,19 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 				return err
 			}
 			c.targetResources(r)
-			if r.Resolved {
-				t := s.actor(r.TargetID)
-				if *c.RequesterMaxHP > t.HP || float64(t.MaxHP)*.2 > float64(t.HP) {
-					t.Status = "capture"
-				}
+			if !r.Resolved {
+				s.Narrate(Narration{Kind: NarrateNetted}) // Legacy nets the missing target "".
+				break
+			}
+			t := s.actor(r.TargetID)
+			if *c.RequesterMaxHP > t.HP || float64(t.MaxHP)*.2 > float64(t.HP) {
+				t.Status = StatusCapture
+				s.Narrate(Narration{Kind: NarrateNetted, Target: t.ID})
+			} else {
+				s.Narrate(Narration{Kind: NarrateMiss, Target: t.ID})
 			}
 		case "tool-248":
+			s.Narrate(Narration{Kind: NarrateHurled, Actor: self, Item: "item-248"})
 			defer bindDamageDefeat(&c.DamageContext, c.Death)()
 			if err := s.applyProjectile(&c.DamageContext, c.Death, c.toolTarget(), toolProjectile, rng); err != nil {
 				return err

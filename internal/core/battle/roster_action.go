@@ -216,7 +216,7 @@ func (s *LifetimeState) ApplyRoster(c *RosterContext, id, targetID string, rng r
 				}
 			}
 		}
-		return s.AddHelper(c, p, rng)
+		return s.addToolHelper(c, id, p, rng)
 	}
 	job, command, _ := rosterCommand(id)
 	if command == "summon" {

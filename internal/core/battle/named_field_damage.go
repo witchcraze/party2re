@@ -16,7 +16,7 @@ func (s *LifetimeState) applyNamedDamageTail(c *DamageContext, category Callback
 			c.targetResources(r)
 		}
 		if r.Resolved && s.actor(r.TargetID).HP > 0 {
-			s.narrate(Narration{Kind: NarrateMeteor})
+			s.Narrate(Narration{Kind: NarrateMeteor})
 			if _, err := s.ApplyToolDamage(c, r.TargetID, power*.9, true, false, rng); err != nil {
 				return err
 			}
@@ -26,12 +26,12 @@ func (s *LifetimeState) applyNamedDamageTail(c *DamageContext, category Callback
 		a := s.actor(c.ActorID)
 		if rng.Float64()*3 < 1 {
 			a.Status = StatusDofuu
-			s.narrate(Narration{Kind: NarrateStumble, Actor: a.ID})
+			s.Narrate(Narration{Kind: NarrateStumble, Actor: a.ID})
 		}
 		if rng.Float64()*2 < 1 {
 			lowered := int(float64(a.BaseStats.Defense) * .3)
 			a.Defense = max(int(float64(a.BaseStats.Defense)*.2), a.Defense-lowered)
-			s.narrate(Narration{Kind: NarrateStatDown, Target: a.ID, Stat: StatDefense, Amount: lowered})
+			s.Narrate(Narration{Kind: NarrateStatDown, Target: a.ID, Stat: StatDefense, Amount: lowered})
 		}
 	}
 	return nil
