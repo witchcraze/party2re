@@ -43,6 +43,16 @@ func (s *LifetimeState) statusTargetCandidates(c *DamageContext, e TargetEffect)
 	return candidates, nil
 }
 
+// foldFallenStats clears the stats of fallen members but the actor. No later hit
+// or death reads them, while item159 alone leaves each with eight variants.
+func (s *LifetimeState) foldFallenStats(actorID string) {
+	for i := range s.Actors {
+		if a := &s.Actors[i]; a.HP <= 0 && a.ID != actorID {
+			a.Attack, a.Defense, a.Agility = 0, 0, 0
+		}
+	}
+}
+
 // Each possible recipient keeps its own continuation. Combining mutually
 // exclusive hits would invent deaths; dropping survivors loses later lethal hits.
 // followed also projects the last reward/field tail before an enclosing effect.
@@ -97,6 +107,7 @@ func (s *LifetimeState) projectDeathTargets(c *StatusContext, e TargetEffect, ch
 					return nil, err
 				}
 				for _, continuation := range continuations {
+					continuation.foldFallenStats(c.ActorID)
 					next = appendDefeatState(next, continuation)
 				}
 			}

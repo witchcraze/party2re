@@ -3,6 +3,7 @@ package battle
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -459,17 +460,33 @@ func TestPlayerOperationTailBarriers(t *testing.T) {
 	}
 }
 
-// _battle.cgi:578–583,1155–1161: an ally fallen with a death mark at entry and
+// _battle.cgi:600–604,1155–1161: an ally fallen with a death mark at entry and
 // revived this operation is defeated again at the end of the eligible tail.
 func TestPlayerOperationDeathMark(t *testing.T) {
-	s, op, _ := playerOperationFixture()
-	s.Actors[1].HP, s.Actors[1].Temporary = 0, TemporaryEffect("death_mark")
-	op.First.Execute = func(s *LifetimeState, _ random.Generator) (PlayerActionFacts, error) {
-		s.actor("b").HP = 30
-		return PlayerActionFacts{}, nil
-	}
-	if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); err != nil || s.Actors[1].HP != 0 || s.Actors[1].Temporary != "" {
-		t.Fatal(err, s.Actors[1])
+	for _, tc := range []struct {
+		name          string
+		hp, healed    int
+		wantHP        int
+		wantTemporary TemporaryEffect
+	}{
+		{"revived", 0, 30, 0, ""},
+		{"still fallen", 0, 0, 0, TemporaryDeathMark},
+		{"never felled", 20, 30, 30, TemporaryDeathMark},
+	} {
+		s, op, _ := playerOperationFixture()
+		s.Actors[1].HP, s.Actors[1].Temporary = tc.hp, TemporaryDeathMark
+		op.First.Execute = func(s *LifetimeState, _ random.Generator) (PlayerActionFacts, error) {
+			s.actor("b").HP = tc.healed
+			return PlayerActionFacts{}, nil
+		}
+		s.TakeNarration()
+		if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); err != nil || s.Actors[1].HP != tc.wantHP || s.Actors[1].Temporary != tc.wantTemporary {
+			t.Fatal(tc.name, err, s.Actors[1])
+		}
+		marked := slices.ContainsFunc(s.TakeNarration(), func(n Narration) bool { return n.Kind == NarrateDeathMark && n.Target == "b" })
+		if marked != (tc.name == "revived") {
+			t.Fatal(tc.name, "narrated", marked)
+		}
 	}
 }
 

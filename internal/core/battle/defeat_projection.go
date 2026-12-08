@@ -80,7 +80,7 @@ func (s *LifetimeState) projectDefeatResetBranches(c *DefeatContext, id string) 
 					if err := reset(id); err != nil {
 						return nil, false, err
 					}
-					if tmp == TemporaryEffect("death_mark") {
+					if tmp == TemporaryDeathMark {
 						p.actor(id).Temporary = tmp
 					}
 					if hasItem(p.actor(id).ItemDefinitionIDs, "item-212") {

@@ -98,7 +98,7 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 		return r, err
 	}
 	a = s.actor(id)
-	if tmp == TemporaryEffect("death_mark") {
+	if tmp == TemporaryDeathMark {
 		a.Temporary = tmp
 	}
 	r.Defeated = true

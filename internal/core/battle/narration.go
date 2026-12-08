@@ -129,6 +129,8 @@ const (
 	NarrateCursed       NarrationKind = "cursed"
 	NarrateLastStrike   NarrationKind = "last_strike"
 	NarrateInheritAnger NarrationKind = "inherit_anger" // Actor inherits Target's anger.
+	// action's death mark, before its NarrateDied (_battle.cgi:1155–1161).
+	NarrateDeathMark NarrationKind = "death_mark"
 	// Inspection skills (_skill.cgi:1306–1323,1490–1499,6015–6114) and tool 151
 	// (_data.cgi:1641–1669). An empty chest has no Item.
 	NarrateInspectContent   NarrationKind = "inspect_content"

@@ -108,6 +108,7 @@ func (s *LifetimeState) validateNPCHits(c *DamageContext, death *DefeatContext, 
 				return err
 			}
 			for _, continuation := range continuations {
+				continuation.State.foldFallenStats(c.ActorID)
 				next = appendDamageContinuation(next, continuation.State, continuation.Context, "")
 			}
 		}

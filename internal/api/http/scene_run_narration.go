@@ -128,6 +128,8 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return fmt.Sprintf("%sは%sをかざした！ ", target, f.Item)
 	case corebattle.NarrateDied:
 		return target + "は死んでしまった！"
+	case corebattle.NarrateDeathMark:
+		return target + "に死の刻印が浮かびあがった！ "
 	case corebattle.NarrateDodged:
 		return target + "はかわした！"
 	case corebattle.NarrateRevived:

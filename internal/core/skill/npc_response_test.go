@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
+	"time"
 
 	battle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -580,5 +582,38 @@ func responseCallback(execute func(*battle.LifetimeState, *battle.CallbackContex
 	return battle.CallbackDefinition{
 		Validate: func(*battle.LifetimeState, *battle.CallbackContext) error { return nil },
 		Execute:  execute,
+	}
+}
+
+// Item159 rerolls three stats whenever its wearer falls; those variants must not
+// multiply across an area death's targets or repeated random hits.
+func TestNPCAdmissionOfRerollingWearersTerminates(t *testing.T) {
+	for _, id := range []string{"npc-job-93-position-1", "npc-job-94-position-0", "npc-job-402-position-0", "npc-job-444-position-0"} {
+		t.Run(id, func(t *testing.T) {
+			t.Parallel()
+			s, f, d := npc50xFixture(t)
+			for _, extra := range []string{"third", "fourth"} {
+				a := s.Actors[3].Clone()
+				a.ID = extra
+				s.Actors, f.EnemyIDs = append(s.Actors, a), append(f.EnemyIDs, extra)
+			}
+			for i := range s.Actors {
+				if a := &s.Actors[i]; slices.Contains(f.EnemyIDs, a.ID) {
+					gear := *a.Gear
+					gear.AccessoryID = "item-159"
+					a.HP, a.Gear, a.ItemDefinitionIDs = 100, &gear, []string{"item-159"}
+				}
+			}
+			done := make(chan error, 1)
+			go func() { done <- d.Invocations.Entries[id].Validate(&s, &f) }()
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Fatal(err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("admission did not finish")
+			}
+		})
 	}
 }

@@ -179,8 +179,8 @@ func TestDefeatRejectsMissingResetAndRecursiveFinalStrikeBeforeEffects(t *testin
 func TestDeathMarkAndFinalStrikeToolCategory(t *testing.T) {
 	s, c := statusFixture()
 	dc := nativeDefeatContext(c.TargetContext)
-	s.actor("enemy").Temporary = TemporaryEffect("death_mark")
-	if _, err := s.ApplyDefeat(dc, "enemy", &targetRNG{t: t}); err != nil || s.actor("enemy").Temporary != TemporaryEffect("death_mark") {
+	s.actor("enemy").Temporary = TemporaryDeathMark
+	if _, err := s.ApplyDefeat(dc, "enemy", &targetRNG{t: t}); err != nil || s.actor("enemy").Temporary != TemporaryDeathMark {
 		t.Fatal(s, err)
 	}
 	s, c = statusFixture()

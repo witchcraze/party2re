@@ -114,8 +114,38 @@ func applyNPCScythe(s *LifetimeState, c *DamageContext, target string, rng rando
 	return err
 }
 
-func npcCrossHit(a *LifetimeActor) TargetEffect {
-	return dualAgilityEffect("", float64(a.Attack)*1.4, CategoryPhysical, false)
+func npcCrossHit(a *LifetimeActor, category CallbackCategory) TargetEffect {
+	return dualAgilityEffect("", float64(a.Attack)*1.4, category, false)
+}
+
+func (p *LifetimeState) admitNPCCrossHit(c *DamageContext, category CallbackCategory, rng random.Generator) error {
+	return p.admitDamageHitWith(c, func(state *LifetimeState) (TargetEffect, float64) {
+		e := npcCrossHit(state.actor(c.ActorID), category)
+		return e, e.Payload.Number
+	}, rng)
+}
+
+// strikeNPCCross lands a cross's two hits while the caster stands, writing any
+// mark on each recipient, and returns them; a blocked hit has none.
+func (s *LifetimeState) strikeNPCCross(c *DamageContext, category CallbackCategory, mark TemporaryEffect, rng random.Generator) ([2]string, error) {
+	var struck [2]string
+	for i := range struck {
+		if s.actor(c.ActorID).HP <= 0 {
+			break
+		}
+		r, err := s.ApplyDamage(c, npcCrossHit(s.actor(c.ActorID), category), rng)
+		if err != nil {
+			return struck, err
+		}
+		if !r.Returned {
+			continue
+		}
+		struck[i] = r.TargetID
+		if t := s.actor(r.TargetID); t != nil && mark != "" {
+			t.Temporary = mark
+		}
+	}
+	return struck, nil
 }
 
 func validateNPCCross(p *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
@@ -123,10 +153,7 @@ func validateNPCCross(p *LifetimeState, c *DamageContext, _ string, rng random.G
 		if p.actor(c.ActorID).HP <= 0 {
 			return nil
 		}
-		if err := p.admitDamageHitWith(c, func(state *LifetimeState) (TargetEffect, float64) {
-			e := npcCrossHit(state.actor(c.ActorID))
-			return e, e.Payload.Number
-		}, rng); err != nil {
+		if err := p.admitNPCCrossHit(c, CategoryPhysical, rng); err != nil {
 			return err
 		}
 	}
@@ -140,22 +167,10 @@ func validateNPCCross(p *LifetimeState, c *DamageContext, _ string, rng random.G
 // applyNPCCross raises tension once for any landed hit and again when both
 // land on the same recipient.
 func applyNPCCross(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
-	var struck [2]string
-	for i := range struck {
-		if s.actor(c.ActorID).HP <= 0 {
-			return nil
-		}
-		r, err := s.ApplyDamage(c, npcCrossHit(s.actor(c.ActorID)), rng)
-		if err != nil {
-			return err
-		}
-		if r.Returned {
-			struck[i] = r.TargetID
-		}
-	}
+	struck, err := s.strikeNPCCross(c, CategoryPhysical, "", rng)
 	a := s.actor(c.ActorID)
-	if struck == [2]string{} || a.HP <= 0 {
-		return nil
+	if err != nil || struck == [2]string{} || a.HP <= 0 {
+		return err
 	}
 	if err := s.statTension(&c.EffectContext, a, false, rng); err != nil || struck[0] != struck[1] {
 		return err
@@ -163,15 +178,21 @@ func applyNPCCross(s *LifetimeState, c *DamageContext, _ string, rng random.Gene
 	return s.statTension(&c.EffectContext, a, false, rng)
 }
 
-// npcPhantomDancers lists each hit's dancer: the caster's phantoms, matched by
-// name and fallen ones included, then the caster once per enemy.
-func npcPhantomDancers(s *LifetimeState, c *DamageContext) []string {
-	var dancers []string
+// npcPhantoms lists the caster's phantoms, matched by name, fallen ones included.
+func npcPhantoms(s *LifetimeState, c *DamageContext) []string {
+	var phantoms []string
 	for _, id := range c.PartyIDs {
 		if strings.Contains(s.actor(id).Name, s.actor(c.ActorID).Name+"@ファントム") {
-			dancers = append(dancers, id)
+			phantoms = append(phantoms, id)
 		}
 	}
+	return phantoms
+}
+
+// npcPhantomDancers lists each hit's dancer: the caster's phantoms, then the
+// caster once per enemy.
+func npcPhantomDancers(s *LifetimeState, c *DamageContext) []string {
+	dancers := npcPhantoms(s, c)
 	for range c.EnemyIDs {
 		dancers = append(dancers, c.ActorID)
 	}
@@ -220,20 +241,31 @@ func validateNPCZeroFake(p *LifetimeState, c *DamageContext, _ string, rng rando
 // applyNPCZeroFake resets each enemy but its tension and deals 120% of the
 // reset stats less the former ones, leaving at least 1 HP.
 func applyNPCZeroFake(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
-	stats := func(a *LifetimeActor) float64 { return float64(a.Attack + a.Defense + a.Agility) }
 	for _, id := range c.EnemyIDs {
-		t := s.actor(id)
-		before, tension := stats(t), t.Tension
-		if err := s.applyDamageReset(c, id, rng); err != nil {
+		before, after, err := s.resetNPCEnemy(c, id, rng)
+		if err != nil {
 			return err
 		}
-		c.Cursor = c.Defeat.Cursor
-		t = s.actor(id)
-		t.Tension = tension
-		if loss := int(stats(t)*1.2 - before); loss > 0 {
+		if loss := int(float64(after)*1.2 - float64(before)); loss > 0 {
+			t := s.actor(id)
 			t.HP = max(1, t.HP-loss)
 		}
 	}
 	s.Fields.CreateAnti(11)
 	return nil
+}
+
+// resetNPCEnemy resets one enemy but its tension, returning its combat stat
+// totals before and after.
+func (s *LifetimeState) resetNPCEnemy(c *DamageContext, id string, rng random.Generator) (before, after int, err error) {
+	stats := func(a *LifetimeActor) int { return a.Attack + a.Defense + a.Agility }
+	t := s.actor(id)
+	before, tension := stats(t), t.Tension
+	if err := s.applyDamageReset(c, id, rng); err != nil {
+		return 0, 0, err
+	}
+	c.Cursor = c.Defeat.Cursor
+	t = s.actor(id)
+	t.Tension = tension
+	return before, stats(t), nil
 }

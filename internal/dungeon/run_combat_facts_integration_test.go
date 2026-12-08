@@ -288,6 +288,73 @@ func TestRunMap13MainBossesRespond(t *testing.T) {
 	}
 }
 
+// The EX group keeps job 444, its phantoms job 400 as old job at SP 0
+// (_data_EX.cgi:10–75). A .99 draw picks the lord's エクスティンクション and each
+// phantom's old-job dance.
+func TestRunMap13EXJobBossesRespond(t *testing.T) {
+	f := newRunFixture(t, 1)
+	hero := f.actors[0].ID
+	runID := f.enterMap(t, dungeon.NativeMap13())
+	f.stage(t, runID, func(r *dungeon.Run) {
+		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 2, 80, 4, 4
+		r.ConsumedEvents = []string{"Z", "Q"}
+	})
+	f.send(t, runID, 0, "north", "")
+	f.reseed(t, drawRNG{f: .99})
+	bosses := slices.Clone(f.run(t, runID).Enemies)
+	for _, boss := range bosses {
+		lord := false
+		f.stage(t, runID, func(r *dungeon.Run) {
+			toughen(r.Actor(hero))
+			for _, id := range bosses {
+				f.hold(r, id)
+			}
+			delete(r.LastActions, boss)
+			a := r.Actor(boss)
+			if lord = !strings.Contains(a.Name, "@"); lord {
+				a.Jobs = corebattle.BattleJobs{JobID: "job-444", SP: 999}
+			} else {
+				a.Jobs = corebattle.BattleJobs{JobID: "job-444", OldJobID: "job-400"}
+			}
+		})
+		mp := f.run(t, runID).Actor(boss).MP
+		f.send(t, runID, 0, "defend", "")
+		r := f.run(t, runID)
+		spent, anti := 48, 0 // ファントムダンス
+		if lord {
+			spent, anti = 99, 20
+		}
+		if a := r.Actor(boss); !r.LastActions[boss].Equal(f.clock.Now()) || mp-a.MP != spent || r.Battle.Fields.AntiTurns != anti {
+			t.Fatal(a.Name, r.LastActions[boss], f.clock.Now(), mp-a.MP, r.Battle.Fields)
+		}
+		f.stage(t, runID, func(r *dungeon.Run) { r.Battle.Fields.AntiTurns = 0 })
+	}
+}
+
+// A saved death mark defeats its fallen holder again after another member's
+// revival (_battle.cgi:600–604,1155–1161).
+func TestRunDeathMarkDefeatsRevivedMember(t *testing.T) {
+	for _, mark := range []corebattle.TemporaryEffect{"", corebattle.TemporaryDeathMark} {
+		f := newRunFixture(t, 2)
+		hero, ally := f.actors[0].ID, f.actors[1].ID
+		runID := f.enterParty(t)
+		f.send(t, runID, 0, "advance", "")
+		f.send(t, runID, 0, "north", "")
+		f.stage(t, runID, func(r *dungeon.Run) {
+			a := r.Actor(hero)
+			toughen(a)
+			a.Jobs.JobID, a.Jobs.SP = "job-17", 999
+			r.Actor(ally).HP, r.Actor(ally).Temporary = 0, mark
+			f.hold(r, r.Enemies[0])
+		})
+		f.restart(t)
+		f.send(t, runID, 0, "job-17-entry-6", ally)
+		if a := f.run(t, runID).Actor(ally); (a.HP > 0) != (mark == "") || a.Temporary != "" {
+			t.Fatal(mark, a.HP, a.Temporary)
+		}
+	}
+}
+
 type intnRNG struct {
 	drawRNG
 	n int

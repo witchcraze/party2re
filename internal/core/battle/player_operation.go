@@ -154,7 +154,7 @@ func (s *LifetimeState) applyPlayerOperation(op *PlayerOperation, rng random.Gen
 	}
 	var marked []string
 	for _, member := range c.PartyIDs {
-		if m := s.actor(member); m.HP <= 0 && m.Temporary == TemporaryEffect("death_mark") {
+		if m := s.actor(member); m.HP <= 0 && m.Temporary == TemporaryDeathMark {
 			marked = append(marked, member)
 		}
 	}
@@ -374,6 +374,7 @@ func (s *LifetimeState) finishPlayerOperation(op *PlayerOperation, result Player
 	}
 	for _, id := range marked {
 		if m := s.actor(id); m.HP > 0 {
+			s.Narrate(Narration{Kind: NarrateDeathMark, Target: id}, Narration{Kind: NarrateDied, Target: id})
 			m.Temporary = ""
 			if err := defeat(id); err != nil {
 				return result, err
