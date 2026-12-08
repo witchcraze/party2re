@@ -32,7 +32,8 @@ type ExchangeResult struct {
 
 // Exchange performs a compound atomic currency and inventory exchange following strict lock hierarchy.
 func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (*ExchangeResult, error) {
-	if strings.TrimSpace(req.CharacterID) == "" {
+	req.CharacterID = strings.TrimSpace(req.CharacterID)
+	if req.CharacterID == "" {
 		return nil, ErrInvalidCharacterID
 	}
 	if req.DeductGold < 0 || req.AddGold < 0 || req.DeductMedals < 0 || req.AddMedals < 0 {
@@ -46,7 +47,7 @@ func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (*ExchangeR
 
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		// 1. Lock Character first (Deterministic lock order: characters -> inventory_items)
-		char, err := s.findCharacter(txCtx, req.CharacterID)
+		char, err := s.characters.FindByIDForUpdate(txCtx, req.CharacterID)
 		if err != nil {
 			return characterLookupError(err)
 		}
@@ -84,18 +85,19 @@ func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (*ExchangeR
 		}
 
 		// 2. Lock Inventory next
-		needsInventory := req.ConsumeInstanceID != "" || req.GrantDefinitionID != ""
+		consumeItem := req.ConsumeInstanceID != "" && req.ConsumeInstanceQty > 0
+		grantItem := req.GrantDefinitionID != "" && req.GrantQuantity > 0
 		var inv coreinventory.Inventory
 		var grantedInst *coreitem.Instance
 
-		if needsInventory {
+		if consumeItem || grantItem {
 			inv, err = s.findInventory(txCtx, req.CharacterID)
 			if err != nil {
 				return err
 			}
 
 			// Validate and consume item instance if requested
-			if req.ConsumeInstanceID != "" && req.ConsumeInstanceQty > 0 {
+			if consumeItem {
 				inst, found := inv.Find(req.ConsumeInstanceID)
 				if !found {
 					return ErrItemNotFound
@@ -109,7 +111,7 @@ func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (*ExchangeR
 			}
 
 			// Grant item if requested
-			if req.GrantDefinitionID != "" && req.GrantQuantity > 0 {
+			if grantItem {
 				if inv.IsFull(req.GrantDefinitionID) {
 					return ErrInventoryFull
 				}

@@ -51,7 +51,6 @@ func SafeAdd(a, b int) (int, error) {
 
 // CharacterRepository defines character persistence for economy transactions.
 type CharacterRepository interface {
-	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
 	Update(ctx context.Context, character corecharacter.Character) error
 }
@@ -139,13 +138,6 @@ func characterLookupError(err error) error {
 		return ErrCharacterNotFound
 	}
 	return err
-}
-
-func (s *Service) findCharacter(ctx context.Context, characterID string) (corecharacter.Character, error) {
-	if s.txProvider != nil {
-		return s.characters.FindByIDForUpdate(ctx, characterID)
-	}
-	return s.characters.FindByID(ctx, characterID)
 }
 
 func (s *Service) findInventory(ctx context.Context, characterID string) (coreinventory.Inventory, error) {
