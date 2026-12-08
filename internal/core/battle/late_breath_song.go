@@ -120,7 +120,7 @@ func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string,
 		}
 		return err
 	case "job-84-entry-3":
-		allowed, err := a.CheckCategorySeal(CategoryDance, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryDance, rng)
 		if err != nil || !allowed {
 			return err
 		}

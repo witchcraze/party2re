@@ -70,15 +70,14 @@ func (s *LifetimeState) ApplyHealing(c *EffectContext, e TargetEffect, rng rando
 	if err != nil || v == 0 {
 		return r, err
 	}
-	if t.Temporary == TemporaryRage {
-		t.Temporary = ""
-	}
+	s.clearRage(t)
 	r.Returned = true
 	r.Amount = int(v * (.9 + rng.Float64()*.3) * a.Tension)
 	a.Tension = 1
 	before := t.HP
 	total := before + r.Amount
 	t.HP = min(t.MaxHP, total)
+	s.Narrate(Narration{Kind: NarrateHealed, Target: t.ID, Stat: StatHP, Amount: r.Amount})
 	if hasItem(a.ItemDefinitionIDs, "item-256") && c.PartyHealCalls == 0 && c.DamageCalls == 0 {
 		c.PartyHealCalls++
 		amount := min(r.Amount/2, int(float64(t.MaxHP)*.3))
@@ -89,15 +88,24 @@ func (s *LifetimeState) ApplyHealing(c *EffectContext, e TargetEffect, rng rando
 			}
 			old := other.HP
 			other.HP = min(other.MaxHP, other.HP+amount)
+			s.Narrate(Narration{Kind: NarrateHealed, Target: id, Stat: StatHP, Amount: amount})
 			r.IncidentalHealing = append(r.IncidentalHealing, HealingFact{TargetID: id, Amount: amount, Delta: other.HP - old})
 		}
 	}
 	if sanctuary && total > t.MaxHP {
 		t.HP = max(1, t.HP-(total-t.MaxHP))
+		s.Narrate(Narration{Kind: NarrateStatDown, Target: t.ID, Stat: StatHP, Amount: total - t.MaxHP})
 	}
 	r.Delta = t.HP - before
 	r.Applied = r.Delta != 0
 	return r, nil
+}
+
+func (s *LifetimeState) clearRage(t *LifetimeActor) {
+	if t.Temporary == TemporaryRage {
+		t.Temporary = ""
+		s.Narrate(Narration{Kind: NarrateRageCleared, Target: t.ID})
+	}
 }
 
 func (s *LifetimeState) ApplyPartyHealing(c *EffectContext, power float64, category CallbackCategory, rng random.Generator) ([]EffectApplication, error) {
@@ -115,7 +123,7 @@ func (s *LifetimeState) ApplyPartyHealing(c *EffectContext, power float64, categ
 			return nil, err
 		}
 	}
-	allowed, err := s.actor(c.ActorID).CheckCategorySeal(category, rng)
+	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), category, rng)
 	if err != nil || !allowed {
 		return nil, err
 	}
@@ -185,7 +193,7 @@ func (s *LifetimeState) applyToolRecovery(c TargetContext, targetID string, powe
 		if err != nil {
 			return r, err
 		}
-		s.narrate(tmp.Narration...)
+		s.Narrate(tmp.Narration...)
 		if tmp.TargetID != nil {
 			targetID = *tmp.TargetID
 		}
@@ -199,12 +207,13 @@ func (s *LifetimeState) applyToolRecovery(c TargetContext, targetID string, powe
 	r.TargetResolution = TargetResolution{TargetEffect: TargetEffect{TargetID: targetID, Payload: CallbackPayload{Number: power}}, Resolved: true}
 	r.Returned = true
 	r.Amount = int(power * (.9 + rng.Float64()*.3))
-	resource, maximum := &t.HP, t.MaxHP
+	resource, maximum, stat := &t.HP, t.MaxHP, StatHP
 	if mp {
-		resource, maximum = &t.MP, t.MaxMP
+		resource, maximum, stat = &t.MP, t.MaxMP, StatMP
 	}
 	before := *resource
 	*resource = min(maximum, *resource+r.Amount)
 	r.Delta, r.Applied = *resource-before, *resource != before
+	s.Narrate(Narration{Kind: NarrateHealed, Target: t.ID, Stat: stat, Amount: r.Amount})
 	return r, nil
 }

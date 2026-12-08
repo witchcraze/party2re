@@ -28,9 +28,7 @@ func (s *LifetimeState) ApplyMPHealing(c *EffectContext, e TargetEffect, rng ran
 	if err != nil || v == 0 {
 		return r, err
 	}
-	if t.Temporary == TemporaryRage {
-		t.Temporary = ""
-	}
+	s.clearRage(t)
 	r.Amount = int(v*(.9+rng.Float64()*.3)*a.Tension) + 1
 	if hasItem(t.ItemDefinitionIDs, "item-189") || hasItem(t.ItemDefinitionIDs, "item-202") || (hasItem(t.ItemDefinitionIDs, "item-198") && a.MP > int(float64(a.MaxMP)*.5)) {
 		r.Amount = 0
@@ -39,8 +37,10 @@ func (s *LifetimeState) ApplyMPHealing(c *EffectContext, e TargetEffect, rng ran
 	before := t.MP
 	total := before + r.Amount
 	t.MP = min(t.MaxMP, total)
+	s.Narrate(Narration{Kind: NarrateHealed, Target: t.ID, Stat: StatMP, Amount: r.Amount})
 	if s.Fields.Current() == "sanctuary" && target.Category == CategoryMagic && total > t.MaxMP {
 		t.MP = max(1, t.MP-(total-t.MaxMP))
+		s.Narrate(Narration{Kind: NarrateStatDown, Target: t.ID, Stat: StatMP, Amount: total - t.MaxMP})
 	}
 	r.Returned, r.Delta, r.Applied = true, t.MP-before, t.MP != before
 	return r, nil

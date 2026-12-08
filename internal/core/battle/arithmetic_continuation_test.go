@@ -21,7 +21,7 @@ func TestArithmeticMagicStateAndFailedCast(t *testing.T) {
 				t.Fatal(id, err)
 			}
 			rng.done()
-			if cure == .25 && !reflect.DeepEqual(s, before) || (s.actor("self").Status == "") != (cure < .25) {
+			if cure == .25 && !samePersisted(s, before) || (s.actor("self").Status == "") != (cure < .25) {
 				t.Fatal(id, cure, s)
 			}
 		}

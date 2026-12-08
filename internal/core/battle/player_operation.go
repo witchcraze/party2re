@@ -380,7 +380,9 @@ func (s *LifetimeState) finishPlayerOperation(op *PlayerOperation, result Player
 			}
 		}
 	}
-	c.End.Flush(s.actor(c.ActorID))
+	if c.End.Flush(s.actor(c.ActorID)) {
+		s.Narrate(Narration{Kind: NarrateRecoil, Actor: c.ActorID, Amount: *c.End.DarknessDebit})
+	}
 	result.ResponseReached = op.ResponseEnabled
 	return result, nil
 }

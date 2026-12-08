@@ -32,12 +32,16 @@ func (s *LifetimeState) ApplyRecoil(c *EffectContext, end *EndProcessing, power 
 	if hasItem(a.ItemDefinitionIDs, "item-160") {
 		r.Amount = min(r.Amount, int(float64(a.MaxHP)*.2))
 		a.HP = min(a.MaxHP, a.HP+r.Amount)
+		s.Narrate(Narration{Kind: NarrateHealed, Target: a.ID, Stat: StatHP, Amount: r.Amount})
 		if a.Status != "" && rng.Float64() < .5 {
+			raise := int(float64(a.BaseStats.Attack) * .7)
+			s.Narrate(Narration{Kind: NarrateStatusCured, Target: a.ID, Status: a.Status}, Narration{Kind: NarrateStatUp, Target: a.ID, Stat: StatAttack, Amount: raise})
 			a.Status = ""
-			a.Attack = min(999, a.Attack+int(float64(a.BaseStats.Attack)*.7))
+			a.Attack = min(999, a.Attack+raise)
 		}
 	} else if s.Fields.Current() != "darkness" {
 		a.HP = max(1, a.HP-r.Amount)
+		s.Narrate(Narration{Kind: NarrateRecoil, Actor: a.ID, Amount: r.Amount})
 	}
 	r.TargetResolution = TargetResolution{TargetEffect: TargetEffect{TargetID: a.ID}, Resolved: true}
 	r.Returned, r.Delta, r.Applied = true, a.HP-before, a.HP != before

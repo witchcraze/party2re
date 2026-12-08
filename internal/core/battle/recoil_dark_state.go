@@ -115,7 +115,7 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 		_, err = s.ApplyMPHealing(&c.EffectContext, controlEffect(c.ActorID, float64(r.Amount), CategoryMagic), rng)
 		return err
 	case "job-38-entry-2":
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err == nil && allowed {
 			a.Temporary = TemporaryNullMagic
 		}

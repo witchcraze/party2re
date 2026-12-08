@@ -102,7 +102,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		_, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), 300, CategoryPhysical, true), rng)
 		return err
 	case "job-45-entry-7":
-		allowed, err := s.actor(c.ActorID).CheckCategorySeal(CategoryDance, rng)
+		allowed, err := s.checkCategorySeal(s.actor(c.ActorID), CategoryDance, rng)
 		if err != nil || !allowed {
 			return err
 		}

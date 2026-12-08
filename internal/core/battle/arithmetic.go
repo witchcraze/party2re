@@ -162,7 +162,7 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 	if err := s.ValidateArithmetic(c, id, targetID, rng); err != nil {
 		return r, err
 	}
-	allowed, err := s.actor(c.ActorID).CheckCategorySeal(CategoryMagic, rng)
+	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), CategoryMagic, rng)
 	if err != nil || !allowed {
 		return r, err
 	}
@@ -176,7 +176,7 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 	}
 	if callback != id {
 		c.Divisor = divisor
-		allowed, err = s.actor(c.ActorID).CheckCategorySeal(CategoryMagic, rng)
+		allowed, err = s.checkCategorySeal(s.actor(c.ActorID), CategoryMagic, rng)
 		if err != nil || !allowed {
 			return r, err
 		}

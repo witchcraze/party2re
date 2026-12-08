@@ -259,6 +259,11 @@ func TestCombatTravelSQL150GeneratedAndOldResponse(t *testing.T) {
 			if (r.Enemies[0] == before.Enemies[0]) != ready || !r.ClearPending || r.Round != 10 || len(r.EncounterPool) == 0 {
 				t.Fatal("wrong persisted roster/generation flags", r)
 			}
+			// The warp is an NPC-row notice in the room's name, replaced by a response.
+			npc := r.Log[len(r.Log)-1]
+			if warped := len(npc.Narration) == 1 && npc.Narration[0].Kind == corebattle.NarrateWarped && npc.Narration[0].Amount == 10 && npc.Name == ""; warped == ready {
+				t.Fatalf("warp row: %+v", npc)
+			}
 			// Generated members are fresh but never answer the same operation.
 			if hp := runActorByID(r, cmd.ActorID).HP; !ready && hp != runActorByID(before, cmd.ActorID).HP {
 				t.Fatal("a generated member answered", hp)

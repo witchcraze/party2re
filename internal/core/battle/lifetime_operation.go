@@ -71,7 +71,9 @@ func (s *LifetimeState) CompleteOperation(c LifetimeCompletion, partyIDs []strin
 		}
 		// NPC flush is outside its normal-action block. Player flush is inside
 		// the eligible tail; suppression is not a universal poison/effect skip.
-		c.End.Flush(actor)
+		if c.End.Flush(actor) {
+			s.Narrate(Narration{Kind: NarrateRecoil, Actor: actor.ID, Amount: *c.End.DarknessDebit})
+		}
 	}
 	return result, nil
 }
@@ -112,11 +114,13 @@ func (e *EndProcessing) RecordDarkness(damage int) {
 	e.DarknessDebit = &debit
 }
 
-// Flush prefilters against immediate risk once, before execution. __risk does
+// Flush prefilters against immediate risk once, before execution, and reports
+// whether the debit ran. __risk does
 // not increment _risk's counter, and cannot kill/revive a living actor.
-func (e EndProcessing) Flush(a *LifetimeActor) {
+func (e EndProcessing) Flush(a *LifetimeActor) bool {
 	if e.DarknessDebit == nil || (!e.SkipPrefilter && e.ImmediateRiskCalls > 0) || a.HP <= 0 {
-		return
+		return false
 	}
 	a.HP = max(1, a.HP-*e.DarknessDebit)
+	return true
 }

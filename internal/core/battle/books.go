@@ -316,6 +316,7 @@ func (s *LifetimeState) ApplyBook(c *BookContext, id string, rng random.Generato
 		c.targetResources(r)
 		if r.Resolved {
 			s.actor(r.TargetID).Temporary = TemporaryReflectMagic
+			s.Narrate(Narration{Kind: NarrateMagicWall, Target: r.TargetID})
 		}
 		return nil
 	case bookCure:

@@ -297,7 +297,7 @@ func TestExtension146Regeneration(t *testing.T) {
 	c.Arguments = []string{"ally"}
 	before := reloadLifetime(t, s)
 	runExtension(t, &s, &c, "extension-146", .5)
-	if !reflect.DeepEqual(s, before) {
+	if !samePersisted(s, before) {
 		t.Fatal("sealed", s)
 	}
 	for draw, want := range map[float64]int{0: 187, .9999: 273} {

@@ -267,7 +267,7 @@ func TestTransformationSerializedContinuationAndReset(t *testing.T) {
 		}
 		final = append(final, s)
 	}
-	if !reflect.DeepEqual(final[0], final[1]) {
+	if !samePersisted(final[0], final[1]) {
 		t.Fatal(final)
 	}
 }

@@ -34,7 +34,7 @@ func (s *LifetimeState) applyCallingFairy(c *RosterContext, helperID string, rng
 		if err != nil {
 			return r, err
 		}
-		allowed, err := s.actor(c.ActorID).CheckCategorySeal(CategoryUntyped, rng)
+		allowed, err := s.checkCategorySeal(s.actor(c.ActorID), CategoryUntyped, rng)
 		if err != nil {
 			return r, err
 		}

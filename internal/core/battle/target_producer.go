@@ -38,7 +38,7 @@ func (s *LifetimeState) ApplyTemporaryGem(sourceID int, c TargetContext, targetI
 		return TemporaryApplication{Applied: entry.write(s, c, r.TargetID), MPRecovery: r.MPRecovery, MPRecoveryTarget: r.MPRecoveryTarget}, nil
 	}
 	if category != CategoryUntyped {
-		allowed, err := a.CheckCategorySeal(category, rng)
+		allowed, err := s.checkCategorySeal(a, category, rng)
 		if err != nil || !allowed {
 			return result, err
 		}

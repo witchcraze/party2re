@@ -84,6 +84,11 @@ func (s *LifetimeState) applyRecoveryStatGem(sourceID int, c *EffectContext, tar
 			}
 			results = append(results, EffectApplication{TargetResolution: TargetResolution{TargetEffect: TargetEffect{TargetID: id}, Resolved: true}, Returned: true, Applied: changed})
 		}
+		if sourceID == 54 {
+			s.Narrate(Narration{Kind: NarrateHitRestored, Actor: c.ActorID})
+		} else {
+			s.Narrate(Narration{Kind: NarrateTensionDrop})
+		}
 		return results, nil
 	case 67, 74:
 		target := TargetResolution{TargetEffect: TargetEffect{TargetID: c.ActorID}, Resolved: true}
@@ -121,6 +126,7 @@ func (s *LifetimeState) applyRecoveryStatGem(sourceID int, c *EffectContext, tar
 		t := s.actor(target.TargetID)
 		r.Returned, r.Applied = true, t.Tension != 1
 		t.Tension = 1
+		s.Narrate(Narration{Kind: NarrateTensionReset, Target: t.ID})
 	default:
 		return nil, ErrUnsupportedEffect
 	}
@@ -211,7 +217,7 @@ func (s *LifetimeState) ApplyDistributedAttack(c *EffectContext, helperID string
 		return r, err
 	}
 	helper := s.actor(helperID)
-	allowed, err := s.actor(c.ActorID).CheckCategorySeal(CategoryDance, rng)
+	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), CategoryDance, rng)
 	if err != nil || !allowed || helper == nil || helper.HP <= 0 {
 		return r, err
 	}

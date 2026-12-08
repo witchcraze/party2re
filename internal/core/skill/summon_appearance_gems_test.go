@@ -148,7 +148,7 @@ func TestAppearanceGemAllPositionsChangeOnlyIcon(t *testing.T) {
 		expected.Actors[0].Icon = want
 		frame := f
 		rng := &damageGemDraws{t: t, draws: []float64{(float64(position) + .5) / 108}}
-		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem-100-appearance"}}, rng); err != nil || rng.used != 1 || !reflect.DeepEqual(s, expected) || !reflect.DeepEqual(f, frame) {
+		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem-100-appearance"}}, rng); err != nil || rng.used != 1 || !samePersisted(s, expected) || !reflect.DeepEqual(f, frame) {
 			t.Fatal(position, err, rng, s)
 		}
 	}

@@ -131,6 +131,8 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 		}
 		if death {
 			s.narrateDeathImmune(t, c.AdditionalEffect)
+		} else if !c.AdditionalEffect {
+			s.Narrate(Narration{Kind: NarrateDeathImmune, Target: t.ID})
 		}
 		return r, nil
 	}
@@ -143,18 +145,20 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 		success = rng.Float64() < .5
 	}
 	if !success {
-		if death && !c.AdditionalEffect {
-			s.narrate(Narration{Kind: NarrateDodged, Target: t.ID})
+		if !c.AdditionalEffect {
+			s.Narrate(Narration{Kind: NarrateDodged, Target: t.ID})
 		}
 		return r, nil
 	}
 	if !death {
 		if hasItem(t.ItemDefinitionIDs, "item-161") && t.Tension >= 5 {
+			s.Narrate(Narration{Kind: NarrateShieldRaise, Target: t.ID, Item: "item-161"}, Narration{Kind: NarrateDeathImmune, Target: t.ID})
 			return r, nil
 		}
 		t.Status, t.Tension = target.Payload.Symbol, 1
+		s.Narrate(Narration{Kind: NarrateStatus, Target: t.ID, Status: t.Status})
 	} else {
-		s.narrate(Narration{Kind: NarrateDied, Target: t.ID})
+		s.Narrate(Narration{Kind: NarrateDied, Target: t.ID})
 		c.Defeat.TargetContext = c.TargetContext
 		if _, err := s.ApplyDefeat(c.Defeat, t.ID, rng); err != nil {
 			return r, err
@@ -168,9 +172,9 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 // target stays silent for an additional effect; item161 always shows.
 func (s *LifetimeState) narrateDeathImmune(t *LifetimeActor, additional bool) {
 	if t.HP <= 999 && t.BaseStats.Defense <= 999 {
-		s.narrate(Narration{Kind: NarrateShieldRaise, Target: t.ID, Item: "item-161"}, Narration{Kind: NarrateDeathImmune, Target: t.ID})
+		s.Narrate(Narration{Kind: NarrateShieldRaise, Target: t.ID, Item: "item-161"}, Narration{Kind: NarrateDeathImmune, Target: t.ID})
 	} else if !additional {
-		s.narrate(Narration{Kind: NarrateDeathImmune, Target: t.ID})
+		s.Narrate(Narration{Kind: NarrateDeathImmune, Target: t.ID})
 	}
 }
 
@@ -230,7 +234,7 @@ func (s *LifetimeState) ApplyAreaStatus(c *StatusContext, e TargetEffect, chance
 	if err := s.ValidateAreaStatus(c, e, chance, bypass, death, rng); err != nil {
 		return nil, err
 	}
-	allowed, err := s.actor(c.ActorID).CheckCategorySeal(e.Category, rng)
+	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), e.Category, rng)
 	if err != nil || !allowed {
 		return nil, err
 	}
@@ -265,8 +269,11 @@ func (s *LifetimeState) ApplyCure(c *StatusContext, e TargetEffect, rng random.G
 	}
 	r.Returned = true
 	if t.Status == target.Payload.Symbol || (target.Payload.Symbol == StatusDeadlyPoison && (t.Status == StatusPoison || t.Status == StatusVirulentPoison)) {
+		s.Narrate(Narration{Kind: NarrateStatusCured, Target: t.ID, Status: t.Status})
 		t.Status = ""
 		r.Applied = true
+	} else if !c.AdditionalEffect {
+		s.Narrate(Narration{Kind: NarrateNoEffect, Target: t.ID})
 	}
 	return r, nil
 }
@@ -284,7 +291,7 @@ func (s *LifetimeState) ApplyPartyCure(c *StatusContext, e TargetEffect, rng ran
 			return nil, err
 		}
 	}
-	allowed, err := s.actor(c.ActorID).CheckCategorySeal(e.Category, rng)
+	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), e.Category, rng)
 	if err != nil || !allowed {
 		return nil, err
 	}

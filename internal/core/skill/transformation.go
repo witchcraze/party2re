@@ -77,7 +77,11 @@ func (d BattleDefinitions) TransformationInvocation(c *corebattle.Transformation
 			if err := d.transformationGate(s, c, id, target, rng); err != nil {
 				return err
 			}
-			_, err = s.ApplyTransformation(c, id, target, rng)
+			r, err := s.ApplyTransformation(c, id, target, rng)
+			if err == nil && id == "tool-168-memory" && !r.Applied {
+				// Legacy asks which job instead, which keeps the tool (_data.cgi:1716–1748).
+				err = corebattle.ErrUnsupportedEffect
+			}
 			frame.TargetContext = c.TargetContext
 			if (id == "job-36-copy" || id == "job-300-strike" || id == "job-300-burst") && len(frame.Arguments) > 0 {
 				frame.Arguments = frame.Arguments[1:]
@@ -87,9 +91,11 @@ func (d BattleDefinitions) TransformationInvocation(c *corebattle.Transformation
 	}
 }
 
-// The copy book has no job table; its holder/cost gate belongs to its invoker.
+// The copy book and the tools have no job table; their holder/cost gate belongs
+// to their invoker.
 func (d BattleDefinitions) transformationGate(s *corebattle.LifetimeState, c *corebattle.TransformationContext, id, target string, rng random.Generator) error {
-	if id == "book-211-copy" {
+	switch id {
+	case "book-211-copy", "tool-168-memory", "tool-214-copy":
 		return s.ValidateTransformation(c, id, target, rng)
 	}
 	_, err := d.TransformationAction(s, c, id, target, rng)

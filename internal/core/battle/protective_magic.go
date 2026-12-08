@@ -97,7 +97,7 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 	defer s.ownTargetResources(&c.EffectContext)()
 	a := s.actor(c.ActorID)
 	if tmp := protectiveMagicTemporary(id); tmp != "" {
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil || !allowed {
 			return err
 		}

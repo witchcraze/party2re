@@ -69,7 +69,7 @@ func TestTemporaryGemGuardsAndRejection(t *testing.T) {
 		if applied.Applied != unconditional || (err != nil) != unsupported {
 			t.Fatal(id, applied, err)
 		}
-		if !unconditional && !reflect.DeepEqual(s, before) {
+		if !unconditional && !samePersisted(s, before) {
 			t.Fatal(id, "rejection mutated state")
 		}
 		rng.done()

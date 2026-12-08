@@ -38,7 +38,7 @@ type StoredToolOutcome struct {
 // consumes the stored instance; the outcome does.
 type StoredToolTravel struct {
 	Validate func(tool, target string) error
-	Apply    func(tool, target string, frame TargetContext) (TargetContext, error)
+	Apply    func(s *LifetimeState, tool, target string, frame TargetContext) (TargetContext, error)
 }
 
 // storedToolEntry maps a tool definition to its catalog callback identity.
@@ -147,10 +147,12 @@ func (s *LifetimeState) applyStoredTool(c *JobAssetContext, rng random.Generator
 		held := row.DefinitionID
 		a.SetHeldTool(held)
 		*assets.HeldToolID = held
+		s.Narrate(Narration{Kind: NarrateToolDrawn, Item: held})
 		assets.StoredOutcomes = append(assets.StoredOutcomes, outcome)
 		return nil
 	}
 	target := storedToolTarget(assets.StoredTarget)
+	s.Narrate(Narration{Kind: NarrateToolUsed, Item: row.DefinitionID})
 	if frame, ops := storedChild(c, row.DefinitionID, target); frame != nil {
 		if err := s.ApplyInvocations(frame, c.Catalog, ops, rng); err != nil {
 			return err
@@ -160,7 +162,7 @@ func (s *LifetimeState) applyStoredTool(c *JobAssetContext, rng random.Generator
 		return err
 	} else if err != nil {
 		assets.SelectionError = true
-	} else if c.TargetContext, err = c.Travel.Apply(row.DefinitionID, target, c.TargetContext); err != nil {
+	} else if c.TargetContext, err = c.Travel.Apply(s, row.DefinitionID, target, c.TargetContext); err != nil {
 		return err
 	}
 	// The source checks the operation-wide selection message, not only this child's.

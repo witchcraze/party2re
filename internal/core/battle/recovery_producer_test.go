@@ -125,7 +125,7 @@ func TestDistributionGuardsAndWholePreflight(t *testing.T) {
 	s.actor("ally").ItemDefinitionIDs = []string{"item-201"}
 	before := reloadLifetime(t, s)
 	_, err = s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+	if !errors.Is(err, ErrUnsupportedEffect) || !samePersisted(s, before) {
 		t.Fatal(err, s)
 	}
 	// No positive maximum is not a failure: tails still draw.

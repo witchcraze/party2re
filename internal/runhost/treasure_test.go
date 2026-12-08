@@ -266,7 +266,7 @@ func TestNormalRunMixedEnemyAndTreasureInspectionPreservesEnemyReward(t *testing
 		}
 	}
 
-	facts := loggedNarration(&state)
+	facts := loggedNarration(&state, nil)
 	if len(facts) != 2 {
 		t.Fatalf("unexpected inspection facts: %+v", facts)
 	}

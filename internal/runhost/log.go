@@ -8,6 +8,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/placelog"
 )
 
@@ -64,12 +65,15 @@ type LoggedNarration struct {
 	Item     string                      `json:"item,omitempty"`
 	Stat     corebattle.BattleStat       `json:"stat,omitempty"`
 	Category corebattle.CallbackCategory `json:"category,omitempty"`
-	Stats    *corebattle.InspectedStats  `json:"stats,omitempty"`
+	Status   string                      `json:"status,omitempty"`
+	// Name is a job's or place's display name.
+	Name  string                     `json:"name,omitempty"`
+	Stats *corebattle.InspectedStats `json:"stats,omitempty"`
 }
 
 // loggedNarration takes the facts state recorded and names them from state,
 // which still holds members the effects removed from the room.
-func loggedNarration(state *corebattle.LifetimeState) []LoggedNarration {
+func loggedNarration(state *corebattle.LifetimeState, jobs job.DefinitionProvider) []LoggedNarration {
 	facts := state.TakeNarration()
 	if len(facts) == 0 {
 		return nil
@@ -84,9 +88,17 @@ func loggedNarration(state *corebattle.LifetimeState) []LoggedNarration {
 	}
 	out := make([]LoggedNarration, len(facts))
 	for i, f := range facts {
-		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Stats: f.Stats}
+		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Status: f.Status, Name: f.Place, Stats: f.Stats}
 		if f.Item != "" {
 			out[i].Item = itemName(f.Item)
+		}
+		if f.Job != "" {
+			out[i].Name = f.Job
+			if jobs != nil {
+				if def, err := jobs.FindByID(f.Job); err == nil {
+					out[i].Name = def.Name
+				}
+			}
 		}
 	}
 	return out
@@ -177,8 +189,8 @@ func (r *State) visibleLog(viewer string) []LogRow {
 
 // logCommand writes an accepted command's actor row, with the actor's name
 // and colour as they are now, then the NPC row when the command produced one:
-// an NPC's response, a team room's round, a box's content or nigeru's leader
-// handover.
+// an NPC's response, a warp, a team room's round, a box's content or nigeru's
+// leader handover.
 func (r *State) logCommand(now time.Time, actor corecharacter.Character, op *LoggedOperation, fx Effects, box *TreasureBox, leaderChanged bool) {
 	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op, Narration: fx.Narration}}
 	npc := LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerNPC, Name: fx.Responder}, Operation: fx.Response, Narration: fx.ResponseNarration, Round: fx.Round}
@@ -191,7 +203,7 @@ func (r *State) logCommand(now time.Time, actor corecharacter.Character, op *Log
 			npc.Leader.Leader = a.Name
 		}
 	}
-	if npc.Name != "" || npc.Round != nil || npc.Treasure != nil || npc.Leader != nil {
+	if npc.Name != "" || len(npc.Narration) > 0 || npc.Round != nil || npc.Treasure != nil || npc.Leader != nil {
 		rows = append(rows, npc)
 	}
 	r.writeLog(rows...)

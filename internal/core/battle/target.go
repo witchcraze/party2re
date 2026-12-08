@@ -24,6 +24,7 @@ const (
 	StatusPhysicalSeal = "physical_seal"
 	StatusMagicSeal    = "magic_seal"
 	StatusDanceSeal    = "dance_seal"
+	StatusCapture      = "capture"
 )
 
 // CallbackPayload retains fractions until the consuming helper rounds them.
@@ -153,9 +154,9 @@ func (s *LifetimeState) validateTargetContext(c TargetContext, rng random.Genera
 	return nil
 }
 
-// CheckCategorySeal preserves each helper's fresh cure attempt. Song has no
+// checkCategorySeal is is_bad_state. It preserves each helper's fresh cure attempt. Song has no
 // matching seal predicate. This does not run action-incapacitation checks.
-func (a *LifetimeActor) CheckCategorySeal(category CallbackCategory, rng random.Generator) (bool, error) {
+func (s *LifetimeState) checkCategorySeal(a *LifetimeActor, category CallbackCategory, rng random.Generator) (bool, error) {
 	if err := (TargetEffect{Category: category}).validate(); err != nil {
 		return false, err
 	}
@@ -167,8 +168,10 @@ func (a *LifetimeActor) CheckCategorySeal(category CallbackCategory, rng random.
 	}
 	if rng.Float64() < 0.25 {
 		a.Status = ""
+		s.Narrate(Narration{Kind: NarrateSealCured, Actor: a.ID, Category: category})
 		return true, nil
 	}
+	s.Narrate(Narration{Kind: NarrateSealed, Actor: a.ID, Category: category})
 	return false, nil
 }
 
@@ -238,7 +241,7 @@ func (s *LifetimeState) activateConfusion(c TargetContext, chance float64, rng r
 	a := s.actor(c.ActorID)
 	if c.Item195Activated && a.Status == "" && rng.Float64() < chance {
 		a.Status = StatusConfusion
-		s.narrate(Narration{Kind: NarrateConfusionOnset, Actor: a.ID})
+		s.Narrate(Narration{Kind: NarrateConfusionOnset, Actor: a.ID})
 	}
 }
 
@@ -396,7 +399,7 @@ func (s *LifetimeState) ResolvePartyTarget(c TargetContext, e TargetEffect, rng 
 		return r, err
 	}
 	a := s.actor(c.ActorID)
-	allowed, err := a.CheckCategorySeal(e.Category, rng)
+	allowed, err := s.checkCategorySeal(a, e.Category, rng)
 	if err != nil || !allowed {
 		return r, err
 	}
@@ -439,7 +442,7 @@ func (s *LifetimeState) ResolveEnemyTarget(c TargetContext, e TargetEffect, rng 
 		return r, nil
 	}
 	a := s.actor(c.ActorID)
-	allowed, err := a.CheckCategorySeal(r.Category, rng)
+	allowed, err := s.checkCategorySeal(a, r.Category, rng)
 	if err != nil || !allowed {
 		return r, err
 	}
@@ -467,7 +470,7 @@ func (s *LifetimeState) ResolveEnemyTarget(c TargetContext, e TargetEffect, rng 
 		r.Resolved = true
 	}
 	if s.Fields.Current() == "phantom" && r.TargetID == c.PhantomTargetID && len(c.PhantomEnemyIDs) > 0 {
-		s.narrate(Narration{Kind: NarratePhantomSway, Target: r.TargetID})
+		s.Narrate(Narration{Kind: NarratePhantomSway, Target: r.TargetID})
 		r.TargetID = randomRoster(c.PhantomEnemyIDs, rng)
 	}
 	return r, nil
@@ -478,7 +481,7 @@ func (s *LifetimeState) applyTargetTemporary(c TargetContext, r TargetResolution
 	if err != nil {
 		return r, err
 	}
-	s.narrate(tmp.Narration...)
+	s.Narrate(tmp.Narration...)
 	if tmp.TargetID != nil {
 		r.TargetID = *tmp.TargetID
 	}

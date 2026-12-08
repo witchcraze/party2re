@@ -117,10 +117,11 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 	}
 	if b.mode == "party" {
 		if id == "job-32-entry-4" {
-			allowed, err := s.actor(c.ActorID).CheckCategorySeal(CategoryMagic, rng)
+			allowed, err := s.checkCategorySeal(s.actor(c.ActorID), CategoryMagic, rng)
 			if err != nil || !allowed {
 				return r, err
 			}
+			s.Narrate(Narration{Kind: NarrateRebirthFlame})
 		}
 		for _, target := range c.PartyIDs {
 			t := s.actor(target)
@@ -128,12 +129,19 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 				continue
 			}
 			if b.chance < 1 && rng.Float64() >= b.chance {
+				s.Narrate(Narration{Kind: NarrateRevivalFailed, Target: target})
 				continue
 			}
 			before := t.HP
 			t.HP = int(float64(t.MaxHP) * b.fraction)
-			if id == "extension-261" {
+			switch id {
+			case "extension-261":
 				t.Abilities = append(t.Abilities, "cursed")
+				s.Narrate(Narration{Kind: NarrateBackToLife, Target: target}, Narration{Kind: NarrateCursed, Target: target})
+			case "job-32-entry-4":
+				s.Narrate(Narration{Kind: NarrateBackToLife, Target: target})
+			default:
+				s.Narrate(Narration{Kind: NarrateRevival, Target: target})
 			}
 			r.Applications = append(r.Applications, arithmeticApplication(target, before, t.HP, 0))
 		}
@@ -141,16 +149,23 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 		if b.mode == "death-sacrifice" {
 			status := *c.Deaths
 			status.TargetContext = c.TargetContext
+			s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})
 			if _, err := s.ApplyAreaStatus(&status, sacrificeDeaths, 60, false, true, rng); err != nil {
 				return r, err
 			}
 		} else {
+			opening := NarrateLifeOffered
+			if lifeDance(id) {
+				opening = NarrateLifeDance
+			}
+			s.Narrate(Narration{Kind: opening, Actor: c.ActorID})
 			for _, target := range c.PartyIDs {
 				if target == c.ActorID {
 					continue
 				}
 				t := s.actor(target)
 				before := t.HP
+				s.narrateFullRecovery(t, StatHP)
 				t.HP = t.MaxHP
 				r.Applications = append(r.Applications, arithmeticApplication(target, before, t.HP, 0))
 			}
@@ -167,6 +182,8 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 			if t.ID == c.ActorID {
 				return r, nil
 			}
+			s.Narrate(Narration{Kind: NarrateLifeOffered, Actor: c.ActorID})
+			s.narrateFullRecovery(t, StatMP)
 			before := t.HP
 			t.HP, t.MP = t.MaxHP, t.MaxMP
 			r.Applications = append(r.Applications, arithmeticApplication(t.ID, before, t.HP, 0))
@@ -176,8 +193,10 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 			return r, nil
 		}
 		if b.chance < 1 && rng.Float64() >= b.chance {
+			s.Narrate(Narration{Kind: NarrateRevivalFailed, Target: t.ID})
 			return r, nil
 		}
+		s.Narrate(Narration{Kind: NarrateRevival, Target: t.ID})
 		before := t.HP
 		t.HP = int(float64(t.MaxHP) * b.fraction)
 		if b.mode == "mp" {
@@ -192,6 +211,16 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 	return r, nil
 }
 
+func lifeDance(id string) bool { return id == "job-14-entry-4" || id == "job-76-entry-3" }
+
+func (s *LifetimeState) narrateFullRecovery(t *LifetimeActor, stat BattleStat) {
+	if t.HP > 0 {
+		s.Narrate(Narration{Kind: NarrateFullRecovery, Target: t.ID, Stat: stat})
+	} else {
+		s.Narrate(Narration{Kind: NarrateBackToLife, Target: t.ID})
+	}
+}
+
 func (s *LifetimeState) finishSacrifice(c *RevivalContext, id string, r RevivalActionResult, rng random.Generator) (RevivalActionResult, error) {
 	// Do not clear HP first: defeat can prevent the sacrifice by reviving actor.
 	c.Defeat.TargetContext = c.TargetContext
@@ -201,6 +230,9 @@ func (s *LifetimeState) finishSacrifice(c *RevivalContext, id string, r RevivalA
 	s.actor(c.ActorID).MP = 1
 	if id == "gem_sacrifice_soul" {
 		s.actor(c.ActorID).MP = 0
+	}
+	if lifeDance(id) {
+		s.Narrate(Narration{Kind: NarrateExhausted, Actor: c.ActorID})
 	}
 	r.Applied = true
 	return r, nil
@@ -230,6 +262,7 @@ func (s *LifetimeState) applyHelperRevival(c *RevivalContext, targetID string, r
 		before, t.HP = t.HP, 1
 		a.MP -= 40
 	}
+	s.Narrate(Narration{Kind: NarrateRevival, Target: t.ID})
 	t.Status = StatusDofuu
 	h.HP /= 2
 	if s.SkillBans == nil {

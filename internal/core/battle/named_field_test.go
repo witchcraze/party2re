@@ -43,7 +43,7 @@ func TestNamedFieldProducerDurationsAndCreationBoundaries(t *testing.T) {
 			rng.done()
 			before := reloadLifetime(t, s)
 			// Duration is drawn before the same-name/anti creation predicate.
-			if err := s.ApplyNamedField(&c, row.id, &targetRNG{t: t, draws: []float64{0}}); err != nil || !reflect.DeepEqual(before, s) {
+			if err := s.ApplyNamedField(&c, row.id, &targetRNG{t: t, draws: []float64{0}}); err != nil || !samePersisted(before, s) {
 				t.Fatal(row, err, s)
 			}
 		}

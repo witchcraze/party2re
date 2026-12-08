@@ -24,7 +24,7 @@ func (s *LifetimeState) applyNPC405Renewal(c *NPCJob405Context, rng random.Gener
 		return err
 	}
 	// The party MP helper checks the seal once before its per-target calls.
-	allowed, err := s.actor(c.ActorID).CheckCategorySeal(CategoryMagic, rng)
+	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), CategoryMagic, rng)
 	if err == nil && allowed {
 		for _, id := range swapped.PartyIDs {
 			if _, err = s.ApplyMPHealing(&swapped, controlEffect(id, 100, CategoryMagic), rng); err != nil {

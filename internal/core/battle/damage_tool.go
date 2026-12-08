@@ -21,7 +21,7 @@ func (s *LifetimeState) ApplyToolDamage(c *DamageContext, targetID string, power
 		return r, ErrInvalidParticipant
 	}
 	if t.ConsumeOneHitDefense() {
-		s.narrate(Narration{Kind: NarrateGuard, Target: t.ID})
+		s.Narrate(Narration{Kind: NarrateGuard, Target: t.ID})
 		r.Returned = true
 		return r, nil
 	}
@@ -38,13 +38,13 @@ func (s *LifetimeState) ApplyToolDamage(c *DamageContext, targetID string, power
 	r.Amount = rollDamage(power, toolDefense(t), direct, t.BaseStats.Defense, rng)
 	before := t.HP
 	t.HP -= r.Amount
-	s.narrate(Narration{Kind: NarrateDamage, Target: t.ID, Amount: r.Amount})
+	s.Narrate(Narration{Kind: NarrateDamage, Target: t.ID, Amount: r.Amount})
 	if t.HP <= 0 {
 		if nonlethal {
 			t.HP = 1
 		} else {
 			t.HP = 0
-			s.narrate(Narration{Kind: NarrateDefeated, Target: t.ID})
+			s.Narrate(Narration{Kind: NarrateDefeated, Target: t.ID})
 			if err := s.applyDamageDefeat(c, t.ID, rng); err != nil {
 				return r, err
 			}

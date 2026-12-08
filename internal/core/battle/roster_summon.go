@@ -2,6 +2,7 @@ package battle
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -115,6 +116,26 @@ func toolHelper(id string) (HelperPayload, bool) {
 		return HelperPayload{}, false
 	}
 	return p, true
+}
+
+// addToolHelper is a helper tool's or extension's _add_party, refused when
+// the helper is already in the room.
+func (s *LifetimeState) addToolHelper(c *RosterContext, id string, p HelperPayload, rng random.Generator) (RosterResult, error) {
+	present := s.rosterIdentity(p.Identity)
+	r, err := s.AddHelper(c, p, rng)
+	switch {
+	case err != nil:
+	case id != "extension-244":
+		if present != nil {
+			n, _ := strconv.Atoi(strings.TrimPrefix(id, "tool-"))
+			s.Narrate(Narration{Kind: NarrateHelperVanish, Item: toolDefinitionID(n)})
+		}
+	case present != nil:
+		s.Narrate(Narration{Kind: NarrateHelperFailed, Target: present.ID})
+	default:
+		s.Narrate(Narration{Kind: NarrateHelperJoined, Target: r.HelperID})
+	}
+	return r, err
 }
 
 func (s *LifetimeState) duplicateHelper(c *RosterContext, rng random.Generator) (RosterResult, error) {

@@ -172,7 +172,7 @@ func TestToolRecoverySeparatePath(t *testing.T) {
 	if err != nil || !r.Returned || r.TargetID != "fallen" || r.Amount != 0 || s.actor("fallen").HP != 0 {
 		t.Fatal(r, err, s)
 	}
-	if facts := s.TakeNarration(); len(facts) != 1 || facts[0].Kind != NarrateCover || facts[0].Actor != "fallen" || facts[0].Target != "ally" {
+	if facts := s.TakeNarration(); len(facts) != 2 || facts[0].Kind != NarrateCover || facts[0].Actor != "fallen" || facts[0].Target != "ally" || facts[1].Kind != NarrateHealed || facts[1].Target != "fallen" {
 		t.Fatal("tool recovery must record the cover reaction", facts)
 	}
 	// Phantom can redirect to fallen AFTER the tool's sole living precheck.

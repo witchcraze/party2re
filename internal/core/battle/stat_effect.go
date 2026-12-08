@@ -167,10 +167,14 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 	value := t.currentStat(stat)
 	if float64(*value) >= cap {
 		r.Returned = !c.AdditionalEffect
+		if r.Returned {
+			s.Narrate(Narration{Kind: NarrateStatCapped, Target: t.ID})
+		}
 		return r, nil
 	}
 	if t.Status == StatusSabaku {
 		r.Returned = true
+		s.Narrate(Narration{Kind: NarrateStatBound, Target: t.ID, Stat: stat})
 		return r, nil
 	}
 	v, r.IncidentalHealing, err = s.ModifyEffect(c, target.TargetEffect, ModifierStatUp, stat, rng)
@@ -184,6 +188,7 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 	a.Tension = 1
 	before := *value
 	*value = min(int(cap), *value+r.Amount)
+	s.Narrate(Narration{Kind: NarrateStatUp, Target: t.ID, Stat: stat, Amount: r.Amount})
 	r.Returned, r.Delta, r.Applied = true, *value-before, *value != before
 	if stat == StatAgility && hasItem(t.ItemDefinitionIDs, "item-201") {
 		// Execute here: defeat/reset during this hit precedes the item205 test.
@@ -195,6 +200,7 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 	}
 	if stat != StatAttack && hasItem(t.ItemDefinitionIDs, "item-205") {
 		t.Attack = min(999, t.Attack+r.Amount)
+		s.Narrate(Narration{Kind: NarrateStatUp, Target: t.ID, Stat: StatAttack, Amount: r.Amount})
 		if err := s.statTension(c, t, false, rng); err != nil {
 			return r, err
 		}
@@ -206,7 +212,7 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 func (s *LifetimeState) statTension(c *EffectContext, t *LifetimeActor, recursive bool, rng random.Generator) error {
 	c.TensionCalls++
 	if t.Status == StatusSabaku {
-		s.narrate(Narration{Kind: NarrateTensionBound, Target: t.ID})
+		s.Narrate(Narration{Kind: NarrateTensionBound, Target: t.ID})
 		return nil
 	}
 	return s.statTensionAfterBinding(c, t, recursive, rng)
@@ -222,9 +228,9 @@ func (s *LifetimeState) statTensionAfterBinding(c *EffectContext, t *LifetimeAct
 		return err
 	}
 	if t.Tension == before {
-		s.narrate(Narration{Kind: NarrateTensionMax, Target: t.ID})
+		s.Narrate(Narration{Kind: NarrateTensionMax, Target: t.ID})
 	} else {
-		s.narrate(Narration{Kind: NarrateTension, Target: t.ID, Amount: tensionPercent(t.Tension)})
+		s.Narrate(Narration{Kind: NarrateTension, Target: t.ID, Amount: tensionPercent(t.Tension)})
 	}
 	a := s.actor(c.ActorID)
 	if hasItem(a.ItemDefinitionIDs, "item-145") && !recursive && rng.Float64() < 1.0/6 && t.ID == a.ID && !c.ActorNPC {
@@ -233,7 +239,7 @@ func (s *LifetimeState) statTensionAfterBinding(c *EffectContext, t *LifetimeAct
 		}
 	}
 	if hasItem(t.ItemDefinitionIDs, "item-161") && rng.Float64() < .25 && t.Temporary != TemporaryDefense && t.Temporary != TemporaryStrongDefense && t.Temporary != TemporaryOneHitDefense {
-		s.narrate(Narration{Kind: NarrateDefenseStance, Target: t.ID, Item: "item-161"})
+		s.Narrate(Narration{Kind: NarrateDefenseStance, Target: t.ID, Item: "item-161"})
 		t.Temporary = TemporaryDefense
 		if rng.Float64() < 1.0/6 && t.Tension >= 5 {
 			t.Temporary = TemporaryStrongDefense
@@ -293,11 +299,17 @@ func (s *LifetimeState) ApplyStatDown(c *EffectContext, e TargetEffect, stat Bat
 		return r, err
 	}
 	if t.BaseStats.Defense > 999 || ((stat == StatHP || stat == StatAttack) && t.HP > 999) || hasItem(t.ItemDefinitionIDs, "item-159") || (stat == StatHit && hasItem(t.ItemDefinitionIDs, "item-197")) || (stat == StatMP && hasAbility(t.Abilities, "curse")) {
+		if !c.AdditionalEffect {
+			s.Narrate(Narration{Kind: NarrateDeathImmune, Target: t.ID})
+		}
 		return r, nil
 	}
 	value := t.currentStat(stat)
 	floor := float64(t.baseStat(stat)) * .2
 	if float64(*value) <= floor || (stat == StatHit && *value <= 50) {
+		if !c.AdditionalEffect {
+			s.Narrate(Narration{Kind: NarrateStatFloored, Target: t.ID})
+		}
 		return r, nil
 	}
 	r.Amount = int(float64(*value) * v * a.Tension)
@@ -313,6 +325,7 @@ func (s *LifetimeState) ApplyStatDown(c *EffectContext, e TargetEffect, stat Bat
 	if stat == StatHit {
 		*value = max(50, *value)
 	}
+	s.Narrate(Narration{Kind: NarrateStatDown, Target: t.ID, Stat: stat, Amount: r.Amount})
 	r.Returned, r.Delta, r.Applied = true, *value-before, *value != before
 	return r, nil
 }
@@ -348,7 +361,7 @@ func (s *LifetimeState) ApplyPartyStat(c *EffectContext, coefficient float64, ca
 	if err := s.ValidatePartyStat(c, coefficient, category, stat, down, rng); err != nil {
 		return nil, err
 	}
-	allowed, err := s.actor(c.ActorID).CheckCategorySeal(category, rng)
+	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), category, rng)
 	if err != nil || !allowed {
 		return nil, err
 	}

@@ -38,7 +38,7 @@ func TestTreatmentChanceFrozenReloadWithoutReplay(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeChance(t, run.s, run.c, run.d, loaded.EntryID, loaded.Arguments, 0, 0, .99, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 851 || s.Actors[1].Attack != 60 || s.Actors[1].Defense != 48 || s.Actors[1].Icon != "assets/images/placeholders/battle/frog.svg" || resumed.End.ImmediateRiskCalls != 1 || !reflect.DeepEqual(loaded.Arguments, []string{"enemy", "tail"}) {
+	if !samePersisted(s, loaded.State) || s.Actors[1].HP != 851 || s.Actors[1].Attack != 60 || s.Actors[1].Defense != 48 || s.Actors[1].Icon != "assets/images/placeholders/battle/frog.svg" || resumed.End.ImmediateRiskCalls != 1 || !reflect.DeepEqual(loaded.Arguments, []string{"enemy", "tail"}) {
 		t.Fatal(s, loaded, c, resumed)
 	}
 }
@@ -106,7 +106,7 @@ func TestTreatmentChanceNativeCoinReloadWithoutNewPorts(t *testing.T) {
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeChance(t, run.s, run.c, run.d, "job-46-entry-5", loaded.Arguments, 0, 0, 0, 0)
 	}
-	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 0 || s.Actors[3].HP != 250 || c.DamageCalls != 1 || resumed.DamageCalls != 1 || s.Actors[0].Defense != 120 || !reflect.DeepEqual(loaded.Arguments, []string{"enemy", "tail"}) {
+	if !samePersisted(s, loaded.State) || s.Actors[1].HP != 0 || s.Actors[3].HP != 250 || c.DamageCalls != 1 || resumed.DamageCalls != 1 || s.Actors[0].Defense != 120 || !reflect.DeepEqual(loaded.Arguments, []string{"enemy", "tail"}) {
 		t.Fatal(s, loaded, c, resumed)
 	}
 }

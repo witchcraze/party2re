@@ -292,7 +292,7 @@ func TestNPCSummonFrozenReloadContinuation(t *testing.T) {
 	d2.RegisterNPCJobs(&c2)
 	applyNPCJob(t, &s, &c, d, "npc-job-95-position-1", &npcJobRNG{t: t, draws: []float64{0, .999}})
 	applyNPCJob(t, &loaded.State, &c2, d2, "npc-job-95-position-1", &npcJobRNG{t: t, draws: []float64{0, .999}})
-	if !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(c.TargetContext, c2.TargetContext) || !reflect.DeepEqual(c.EnemyPool, c2.EnemyPool) {
+	if !samePersisted(s, loaded.State) || !reflect.DeepEqual(c.TargetContext, c2.TargetContext) || !reflect.DeepEqual(c.EnemyPool, c2.EnemyPool) {
 		t.Fatal("reload changed continuation")
 	}
 }

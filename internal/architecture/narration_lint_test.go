@@ -25,34 +25,22 @@ var narrationPending = map[string]string{
 	"ApplyNPCOperation":        "delegates to the response's effects",
 	"ApplyEquipmentReset":      "reset_status writes no text",
 	"ApplyInvocations":         "delegates to the invoked callbacks",
-	"ApplyAreaStatus":          "#3462", // death narrates through ApplyStatus
-	"ApplyCure":                "#3462",
-	"ApplyPartyCure":           "#3462",
-	"ApplyHealing":             "#3462",
-	"ApplyPartyHealing":        "#3462",
-	"ApplyMPHealing":           "#3462",
-	"ApplyToolHealing":         "#3462",
-	"ApplyToolMPHealing":       "#3462",
-	"ApplyRevival":             "#3462",
-	"ApplyStatUp":              "#3462",
-	"ApplyStatDown":            "#3462",
-	"ApplyPartyStat":           "#3462",
-	"ApplyRecoil":              "#3462",
+	"ApplyAreaStatus":          "delegates to ApplyStatus",
+	"ApplyPartyCure":           "delegates to ApplyCure",
+	"ApplyPartyHealing":        "delegates to ApplyHealing",
+	"ApplyToolHealing":         "delegates to applyToolRecovery",
+	"ApplyToolMPHealing":       "delegates to applyToolRecovery",
+	"ApplyPartyStat":           "delegates to ApplyStatUp and ApplyStatDown",
 	"ApplyPartyPoison":         "#3463",
 	"ApplyIncenseHealing":      "#3463",
 	"ApplyNamedFieldTail":      "#3463",
 	"ApplySpecialBossField":    "#3463",
 	"ApplyEquipmentTail":       "#3463",
 	"ApplyPlayerTail":          "#3463",
-	"ApplyBook":                "#3155",
-	"ApplyDamageGem":           "#3155",
-	"ApplyDefenseGems":         "#3155",
-	"ApplyRecoveryStatGem":     "#3155",
-	"ApplyRecoveryStatGems":    "#3155",
-	"ApplyTemporaryGem":        "#3155",
-	"ApplyOrdinaryTool":        "#3155",
-	"ApplyEquippedExtension":   "#3155",
-	"ApplyExtension201":        "#3155",
+	"ApplyDefenseGems":         "delegates to DefenseGemEntry.write",
+	"ApplyRecoveryStatGem":     "delegates to applyRecoveryStatGem",
+	"ApplyRecoveryStatGems":    "delegates to ApplyRecoveryStatGem",
+	"ApplyTemporaryGem":        "delegates to DefenseGemEntry.write",
 	"ApplyAdvancedMagic":       "#3154",
 	"ApplyArithmetic":          "#3154",
 	"ApplyBaseGuard":           "#3154",
@@ -189,7 +177,7 @@ func callsNarrate(body *ast.BlockStmt) bool {
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
 		if c, ok := n.(*ast.CallExpr); ok {
-			if s, ok := c.Fun.(*ast.SelectorExpr); ok && s.Sel.Name == "narrate" {
+			if s, ok := c.Fun.(*ast.SelectorExpr); ok && s.Sel.Name == "Narrate" {
 				found = true
 			}
 		}

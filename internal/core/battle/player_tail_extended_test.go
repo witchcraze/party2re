@@ -254,7 +254,7 @@ func TestPlayerTailReloadFrozenInputAndReceiptRetryContract(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.CompleteOperation(c.Completion, c.PartyIDs); err != nil || !reflect.DeepEqual(receipt, s) {
+	if _, err := s.CompleteOperation(c.Completion, c.PartyIDs); err != nil || !samePersisted(receipt, s) {
 		t.Fatal(err, s)
 	}
 }

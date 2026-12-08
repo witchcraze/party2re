@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"slices"
 	"testing"
 
@@ -145,7 +144,7 @@ func TestNPCActualActionLateCostAndReload(t *testing.T) {
 		if err := json.Unmarshal(data, &saved); err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(s, saved) {
+		if !samePersisted(s, saved) {
 			t.Fatal("post-response reload changed result")
 		}
 	}

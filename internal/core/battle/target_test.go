@@ -115,7 +115,7 @@ func TestCategorySealAndActivationOrder(t *testing.T) {
 				if matching {
 					rng.draws = []float64{draw}
 				}
-				allowed, err := a.CheckCategorySeal(category, rng)
+				allowed, err := (&LifetimeState{}).checkCategorySeal(&a, category, rng)
 				if err != nil || allowed != (!matching || draw < 0.25) || (a.Status == "") != (matching && draw < 0.25) {
 					t.Fatal(category, status, draw, a, allowed, err)
 				}

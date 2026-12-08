@@ -100,13 +100,9 @@ func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, target
 	case "job-36-copy", "book-211-copy", "tool-214-copy":
 		return s.copyParticipant(c, id, targetID, rng)
 	case "tool-168-memory":
-		sp, recorded := a.JobHistory[targetID]
-		if targetID != "" && targetID != a.Jobs.JobID && targetID != a.Jobs.OldJobID && recorded {
-			a.Jobs.OldJobID, a.Jobs.OldSP = targetID, *sp
-			r.Applied = true
-		}
+		r.Applied = s.recallJob(a, targetID)
 	case "gem-100-appearance":
-		a.Icon = monsterAppearance(c.MonsterIcons[int(rng.Float64()*108)])
+		s.takeMonsterForm(a, c.MonsterIcons[int(rng.Float64()*108)])
 		r.Applied = true
 	case "job-82-form":
 		r.Applied = a.switchForm("job-82", "job-300")
@@ -149,6 +145,21 @@ func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, target
 	return r, nil
 }
 
+func (s *LifetimeState) recallJob(a *LifetimeActor, jobID string) bool {
+	sp, recorded := a.JobHistory[jobID]
+	if jobID == "" || jobID == a.Jobs.JobID || jobID == a.Jobs.OldJobID || !recorded {
+		return false
+	}
+	a.Jobs.OldJobID, a.Jobs.OldSP = jobID, *sp
+	s.Narrate(Narration{Kind: NarrateJobMemory, Actor: a.ID, Job: jobID})
+	return true
+}
+
+func (s *LifetimeState) takeMonsterForm(a *LifetimeActor, icon string) {
+	a.Icon = monsterAppearance(icon)
+	s.Narrate(Narration{Kind: NarrateMonsterForm, Actor: a.ID})
+}
+
 func monsterAppearance(icon string) string {
 	if icon == "" {
 		return "assets/images/placeholders/battle/monster-default.svg"
@@ -173,8 +184,9 @@ func (s *LifetimeState) copyParticipant(c *TransformationContext, id, targetID s
 			return r, nil
 		}
 		targetID = randomRoster(others, rng)
+		s.Narrate(Narration{Kind: NarrateScrollImage, Target: targetID, Item: "item-214"})
 	} else {
-		allowed, err := a.CheckCategorySeal(CategoryMagic, rng)
+		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil || !allowed {
 			return r, err
 		}
@@ -186,8 +198,12 @@ func (s *LifetimeState) copyParticipant(c *TransformationContext, id, targetID s
 	r.TargetID = targetID
 	r.Applied = a.copyTransformation(target, id != "tool-214-copy")
 	if !r.Applied {
+		if id == "tool-214-copy" {
+			s.Narrate(Narration{Kind: NarrateFormFailed})
+		}
 		return r, nil
 	}
+	s.Narrate(Narration{Kind: NarrateTransformed, Actor: a.ID, Target: targetID})
 	if id == "book-211-copy" {
 		a.Status = StatusDofuu
 		if s.SkillBans == nil {

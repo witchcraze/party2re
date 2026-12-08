@@ -193,7 +193,15 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		return fx, ErrUnavailable
 	}
 	fx.Consumed = addConsumed(fx.Consumed, *state, consumed)
-	fx.Narration = loggedNarration(state)
+	for _, f := range loggedNarration(state, s.cfg.Jobs) {
+		if f.Kind == corebattle.NarrateWarped {
+			// Legacy writes $npc_com, which a responding NPC's text replaces.
+			f.Actor = &LoggedName{Name: r.Admission.Name}
+			fx.ResponseNarration = append(fx.ResponseNarration, f)
+			continue
+		}
+		fx.Narration = append(fx.Narration, f)
+	}
 	if err := r.ReconcileCombat(*state, result.Target); err != nil {
 		return fx, err
 	}
@@ -303,7 +311,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	if label := skill.BindingLabel(res.Choice, burn); label != "" {
 		fx.Response = &LoggedOperation{First: LoggedStep{Name: label}}
 	}
-	fx.ResponseNarration = loggedNarration(&saved)
+	fx.ResponseNarration = loggedNarration(&saved, s.cfg.Jobs)
 	r.Battle = saved
 	for id, items := range res.Consumed {
 		if r.Actor(id).NPC {

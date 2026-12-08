@@ -42,6 +42,85 @@ const (
 	NarrateShieldRaise NarrationKind = "shield_raise"
 	NarrateDied        NarrationKind = "died"
 	NarrateDodged      NarrationKind = "dodged"
+	// is_bad_state (_skill.cgi:9575–9610), by Category.
+	NarrateSealCured NarrationKind = "seal_cured"
+	NarrateSealed    NarrationKind = "sealed"
+	// _risk to _st_h (_skill.cgi:9011–9420), also by _item_heal and _item_mp_heal.
+	NarrateRecoil      NarrationKind = "recoil"
+	NarrateHealed      NarrationKind = "healed" // Amount of Stat, as legacy prints it.
+	NarrateRageCleared NarrationKind = "rage_cleared"
+	NarrateStatCapped  NarrationKind = "stat_capped"
+	NarrateStatBound   NarrationKind = "stat_bound"
+	NarrateStatFloored NarrationKind = "stat_floored"
+	NarrateStatus      NarrationKind = "status"
+	NarrateStatusCured NarrationKind = "status_cured"
+	NarrateNoEffect    NarrationKind = "no_effect"
+	// Revival callbacks (_skill.cgi, _data.cgi).
+	NarrateRevival       NarrationKind = "revival"
+	NarrateRevivalFailed NarrationKind = "revival_failed"
+	NarrateBackToLife    NarrationKind = "back_to_life"
+	NarrateFullRecovery  NarrationKind = "full_recovery" // Stat MP: both HP and MP.
+	NarrateLifeOffered   NarrationKind = "life_offered"
+	NarrateLifeDance     NarrationKind = "life_dance"
+	NarrateExhausted     NarrationKind = "exhausted"
+	NarrateRebirthFlame  NarrationKind = "rebirth_flame"
+	NarrateSelfDestruct  NarrationKind = "self_destruct"
+	// dougu, exe_alacarte and _seach_book_to_depot (_skill.cgi:758–764,10433–10536).
+	NarrateToolUsed  NarrationKind = "tool_used"
+	NarrateToolDrawn NarrationKind = "tool_drawn"
+	// Protective stances of tools, books, gems and extensions on Target.
+	NarrateGolemGuard    NarrationKind = "golem_guard"
+	NarrateMagicWall     NarrationKind = "magic_wall"
+	NarrateMagicWalled   NarrationKind = "magic_walled" // gem48's own particle.
+	NarrateMagicLight    NarrationKind = "magic_light"
+	NarrateMysticLight   NarrationKind = "mystic_light"
+	NarrateMysticWind    NarrationKind = "mystic_wind"
+	NarrateGentleLight   NarrationKind = "gentle_light"
+	NarrateRevivalHerb   NarrationKind = "revival_herb"
+	NarrateWeakened      NarrationKind = "weakened"
+	NarrateBraced        NarrationKind = "braced"
+	NarrateGuardStance   NarrationKind = "guard_stance"
+	NarrateFortified     NarrationKind = "fortified"
+	NarrateLight         NarrationKind = "light"
+	NarrateMagicProof    NarrationKind = "magic_proof"
+	NarrateCounterStance NarrationKind = "counter_stance"
+	NarrateTailwind      NarrationKind = "tailwind"
+	NarrateAngelGuard    NarrationKind = "angel_guard"
+	NarrateCovering      NarrationKind = "covering" // Actor covers Target from now on.
+	NarrateAwakened      NarrationKind = "awakened"
+	NarrateInterception  NarrationKind = "interception"
+	NarrateIncense       NarrationKind = "incense"
+	NarrateWarGod        NarrationKind = "war_god"
+	NarrateMirrorShare   NarrationKind = "mirror_share" // Actor's state on Target.
+	// Other tool and gem callbacks (_data.cgi), extensions (_skill.cgi:321–477).
+	NarrateCalmed        NarrationKind = "calmed"
+	NarrateTensionReset  NarrationKind = "tension_reset"
+	NarrateTensionDrop   NarrationKind = "tension_drop"
+	NarrateHitRestored   NarrationKind = "hit_restored"
+	NarrateAgilityReset  NarrationKind = "agility_reset"
+	NarrateTimeRewound   NarrationKind = "time_rewound"
+	NarrateRegret        NarrationKind = "regret"
+	NarrateNetted        NarrationKind = "netted"
+	NarrateHurled        NarrationKind = "hurled"
+	NarrateHelperVanish  NarrationKind = "helper_vanish"
+	NarrateHelperJoined  NarrationKind = "helper_joined"
+	NarrateHelperFailed  NarrationKind = "helper_failed"
+	NarrateEnemyAppeared NarrationKind = "enemy_appeared"
+	NarrateNothing       NarrationKind = "nothing"
+	NarrateMonsterForm   NarrationKind = "monster_form"
+	NarrateScrollImage   NarrationKind = "scroll_image"
+	NarrateFormFailed    NarrationKind = "form_failed"
+	NarrateTransformed   NarrationKind = "transformed" // Actor becomes Target.
+	NarrateJobMemory     NarrationKind = "job_memory"  // Actor recalls Job.
+	// Travel tools (_data.cgi:1060–1130,1244–1640), to Place.
+	NarrateTravelInto    NarrationKind = "travel_into" // Into Item or, without one, Place.
+	NarrateTravelInvited NarrationKind = "travel_invited"
+	NarrateTravelReached NarrationKind = "travel_reached"
+	NarrateTravelSky     NarrationKind = "travel_sky"
+	NarrateKeyRaised     NarrationKind = "key_raised"
+	NarrateWingThrown    NarrationKind = "wing_thrown"
+	NarrateErased        NarrationKind = "erased"
+	NarrateWarped        NarrationKind = "warped" // Amount: the floor. An NPC-row notice.
 	// defeat up to its rewards (_battle.cgi:28–137).
 	NarrateRevived      NarrationKind = "revived"
 	NarrateUndying      NarrationKind = "undying"
@@ -70,7 +149,8 @@ type InspectedStats struct {
 }
 
 // Narration is one fact in execution order. Actor and Target are participant
-// IDs; Item is an item definition ID; Category qualifies reflect and nullify.
+// IDs; Item and Job are definition IDs; Place is a place's display name;
+// Category qualifies reflect, nullify and seals.
 type Narration struct {
 	Kind     NarrationKind
 	Actor    string
@@ -79,16 +159,19 @@ type Narration struct {
 	Item     string
 	Stat     BattleStat
 	Category CallbackCategory
+	Status   string
+	Job      string
+	Place    string
 	Stats    *InspectedStats
 }
 
-// narrate records a fact on this state. Copies may share the backing array,
+// Narrate records a fact on this state. Copies may share the backing array,
 // including spare capacity, and stay safe because every copy that narrates is
 // either discarded before its source narrates again (admission and projection
 // copies) or replaces its source (snapshot restore, NPC response work). Live
 // headers therefore share one prefix, and an append writes only past the
 // writer's length, never into facts a kept state still shows.
-func (s *LifetimeState) narrate(n ...Narration) {
+func (s *LifetimeState) Narrate(n ...Narration) {
 	s.narration = append(s.narration, n...)
 }
 

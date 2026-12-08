@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"slices"
 	"testing"
 
@@ -228,7 +227,7 @@ func TestNPC406ReloadedActorActsIdentically(t *testing.T) {
 	if err := json.Unmarshal(data, &again); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(s, loaded) || !reflect.DeepEqual(again, loaded) || loaded.Actors[3].Icon != "assets/images/placeholders/battle/snowman.svg#3" {
+	if !samePersisted(s, loaded) || !samePersisted(again, loaded) || loaded.Actors[3].Icon != "assets/images/placeholders/battle/snowman.svg#3" {
 		t.Fatal(s.Actors[3], loaded.Actors[3])
 	}
 }

@@ -118,7 +118,7 @@ func TestEnemySummonWeightsFallbackAndReloadContinuation(t *testing.T) {
 		t.Fatal(err)
 	}
 	r2, err := loaded.ApplyRoster(&c2, "tool-78", "", &targetRNG{t: t, draws: []float64{.4, .5}})
-	if err != nil || !reflect.DeepEqual(r1, r2) || !reflect.DeepEqual(s, loaded) {
+	if err != nil || !reflect.DeepEqual(r1, r2) || !samePersisted(s, loaded) {
 		t.Fatal(r1, r2, err)
 	}
 	// Missing certification/payload rejects before suffix/selection draws.

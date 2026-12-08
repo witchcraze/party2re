@@ -199,7 +199,7 @@ func TestStoredToolTravelSelectionErrorKeepsHistory(t *testing.T) {
 			var applied []travelCall
 			travel := &corebattle.StoredToolTravel{
 				Validate: func(tool, target string) error { return tc.err },
-				Apply: func(tool, target string, frame corebattle.TargetContext) (corebattle.TargetContext, error) {
+				Apply: func(_ *corebattle.LifetimeState, tool, target string, frame corebattle.TargetContext) (corebattle.TargetContext, error) {
 					applied = append(applied, travelCall{tool, target})
 					frame.EnemyIDs = []string{"replacement"}
 					return frame, nil

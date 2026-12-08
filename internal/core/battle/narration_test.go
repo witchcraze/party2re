@@ -183,7 +183,7 @@ func TestNarrationSurvivesOnlyPublishedEffects(t *testing.T) {
 		t.Fatal(err)
 	}
 	snap.restore(&s)
-	s.narrate(Narration{Kind: NarrateMiss, Target: "enemy"})
+	s.Narrate(Narration{Kind: NarrateMiss, Target: "enemy"})
 	wantKinds(t, s.TakeNarration(), NarrateCritical, NarrateMiss)
 }
 
@@ -217,5 +217,83 @@ func TestTemporaryReactionsReturnTheirNarration(t *testing.T) {
 				t.Fatal("resolution alone must record nothing")
 			}
 		})
+	}
+}
+
+// Recovery, stat and status routines narrate each branch in source order
+// (_skill.cgi:9011–9420); an additional effect stays silent on a refusal.
+func TestSharedRoutinesNarrateEachBranch(t *testing.T) {
+	heal := func(s *LifetimeState, c *EffectContext) error {
+		_, err := s.ApplyHealing(c, TargetEffect{TargetID: "ally", Category: CategoryMagic, Payload: CallbackPayload{Number: 100}}, fixedFloatRNG{0})
+		return err
+	}
+	up := func(s *LifetimeState, c *EffectContext) error {
+		_, err := s.ApplyStatUp(c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Number: .5}}, StatAttack, fixedFloatRNG{0})
+		return err
+	}
+	status := func(s *LifetimeState, c *EffectContext) error {
+		_, err := s.ApplyStatus(&StatusContext{EffectContext: *c}, TargetEffect{TargetID: "enemy", Payload: CallbackPayload{Symbol: string(StatusSleep)}}, 100, false, false, fixedFloatRNG{0})
+		return err
+	}
+	cure := func(s *LifetimeState, c *EffectContext) error {
+		_, err := s.ApplyCure(&StatusContext{EffectContext: *c}, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Symbol: string(StatusSleep)}}, fixedFloatRNG{0})
+		return err
+	}
+	for _, tc := range []struct {
+		name  string
+		setup func(*LifetimeState, *EffectContext)
+		run   func(*LifetimeState, *EffectContext) error
+		want  []NarrationKind
+	}{
+		{"heal", func(*LifetimeState, *EffectContext) {}, heal, []NarrationKind{NarrateHealed}},
+		{"heal calms rage first", func(s *LifetimeState, _ *EffectContext) { s.actor("ally").Temporary = TemporaryRage }, heal, []NarrationKind{NarrateRageCleared, NarrateHealed}},
+		{"heal splashes", func(s *LifetimeState, _ *EffectContext) { s.actor("self").ItemDefinitionIDs = []string{"item-256"} }, heal, []NarrationKind{NarrateHealed, NarrateHealed}},
+		{"sanctuary overflow", func(s *LifetimeState, _ *EffectContext) { s.Fields.Default, s.actor("ally").HP = "sanctuary", 999 }, heal, []NarrationKind{NarrateHealed, NarrateStatDown}},
+		{"seal cured", func(s *LifetimeState, _ *EffectContext) { s.actor("self").Status = StatusMagicSeal }, heal, []NarrationKind{NarrateSealCured, NarrateHealed}},
+		{"stat up", func(*LifetimeState, *EffectContext) {}, up, []NarrationKind{NarrateStatUp}},
+		{"stat capped", func(s *LifetimeState, _ *EffectContext) { s.actor("ally").Attack = 999 }, up, []NarrationKind{NarrateStatCapped}},
+		{"stat capped as an additional effect", func(s *LifetimeState, c *EffectContext) {
+			s.actor("ally").Attack, c.AdditionalEffect = 999, true
+		}, up, nil},
+		{"stat bound", func(s *LifetimeState, _ *EffectContext) { s.actor("ally").Status = StatusSabaku }, up, []NarrationKind{NarrateStatBound}},
+		{"status", func(*LifetimeState, *EffectContext) {}, status, []NarrationKind{NarrateStatus}},
+		{"status immune", func(s *LifetimeState, _ *EffectContext) { s.actor("enemy").MaxHP = 5000 }, status, []NarrationKind{NarrateDeathImmune}},
+		{"status immune as an additional effect", func(s *LifetimeState, c *EffectContext) {
+			s.actor("enemy").MaxHP, c.AdditionalEffect = 5000, true
+		}, status, nil},
+		{"cure", func(s *LifetimeState, _ *EffectContext) { s.actor("ally").Status = string(StatusSleep) }, cure, []NarrationKind{NarrateStatusCured}},
+		{"cure of nothing", func(*LifetimeState, *EffectContext) {}, cure, []NarrationKind{NarrateNoEffect}},
+		{"cure of nothing as an additional effect", func(_ *LifetimeState, c *EffectContext) { c.AdditionalEffect = true }, cure, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, c := recoveryFixture()
+			for i := range s.Actors {
+				s.Actors[i].Gear, s.Actors[i].MaxHP = &BattleGearStats{}, 999
+			}
+			s.actor("enemy").NPC = true
+			tc.setup(&s, &c)
+			if err := tc.run(&s, &c); err != nil {
+				t.Fatal(err)
+			}
+			wantKinds(t, s.TakeNarration(), tc.want...)
+		})
+	}
+	// A seal that holds reports itself and stops the party-wide effect.
+	s, c := recoveryFixture()
+	s.actor("self").Status = StatusMagicSeal
+	if _, err := s.ApplyPartyHealing(&c, 100, CategoryMagic, fixedFloatRNG{.25}); err != nil {
+		t.Fatal(err)
+	}
+	wantKinds(t, s.TakeNarration(), NarrateSealed)
+}
+
+// A helper extension reports a helper who is already in the room.
+func TestHelperExtensionNarration(t *testing.T) {
+	s, c := rosterFixture()
+	for _, want := range []NarrationKind{NarrateHelperJoined, NarrateHelperFailed} {
+		if _, err := s.ApplyRoster(&c, "extension-244", "", fixedFloatRNG{0}); err != nil {
+			t.Fatal(err)
+		}
+		wantKinds(t, s.TakeNarration(), want)
 	}
 }

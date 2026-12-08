@@ -3,7 +3,6 @@ package skill
 import (
 	"errors"
 	"math"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -35,7 +34,7 @@ func TestAdvancedMagicEveryPositionSealBoundary(t *testing.T) {
 					}
 					executeAdvancedMagic(t, &s, c, d, entry.ID, []string{"self"}, draws...)
 				}
-				if !reflect.DeepEqual(s, before) {
+				if !samePersisted(s, before) {
 					t.Fatal(s, before)
 				}
 			})
