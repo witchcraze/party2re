@@ -9,11 +9,11 @@ func transformationTables(c *corebattle.TransformationContext) map[int]corebattl
 		{ID: "job-79-entry-0", Name: "drain", RequiredSP: 11, MPCost: 2},
 		{ID: "job-79-entry-1", Name: "bite", RequiredSP: 33, MPCost: 8},
 		{ID: "job-79-entry-2", Name: "time", RequiredSP: 55, MPCost: 30},
-		{ID: "job-79-breath", Name: "翼形変化", RequiredSP: 77, MPCost: 21},
+		{ID: "job-79-breath", Name: "wing-shift", RequiredSP: 77, MPCost: 21},
 		{ID: "job-79-entry-4", Name: "tension-bite", RequiredSP: 99, MPCost: 27},
 	}
 	speed := append([]corebattle.CallbackEntry(nil), breath...)
-	speed[3].ID, speed[3].Name = "job-79-speed", "翼形解除"
+	speed[3].ID, speed[3].Name = "job-79-speed", "wing-release"
 	return map[int]corebattle.CallbackTable{
 		36: {Variants: [][]corebattle.CallbackEntry{corebattle.CounterResetEntries(36)}},
 		79: {Variants: [][]corebattle.CallbackEntry{breath, speed}, Select: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) int {
@@ -34,13 +34,13 @@ func transformationTables(c *corebattle.TransformationContext) map[int]corebattl
 			{ID: "job-82-entry-3", Name: "tune", RequiredSP: 65, MPCost: 3},
 			{ID: "job-82-entry-4", Name: "arrows", RequiredSP: 80, MPCost: 11},
 			{ID: "job-82-entry-5", Name: "cannon", RequiredSP: 111, MPCost: 20},
-			{ID: "job-82-form", Name: "形態切替", RequiredSP: 111, MPCost: 10},
+			{ID: "job-82-form", Name: "form-change", RequiredSP: 111, MPCost: 10},
 		}}},
 		300: {Variants: [][]corebattle.CallbackEntry{{
-			{ID: "job-300-tune", Name: "機構調整", MPCost: 30},
-			{ID: "job-300-strike", Name: "防護貫撃", MPCost: 48},
-			{ID: "job-300-burst", Name: "連装放射", MPCost: 99},
-			{ID: "job-300-form", Name: "形態切替"},
+			{ID: "job-300-tune", Name: "mechanical-tune", MPCost: 30},
+			{ID: "job-300-strike", Name: "piercing-strike", MPCost: 48},
+			{ID: "job-300-burst", Name: "mechanical-burst", MPCost: 99},
+			{ID: "job-300-form", Name: "form-change"},
 		}}},
 	}
 }

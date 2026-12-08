@@ -19,20 +19,20 @@ func nativeFormIcon(form, gender string) string {
 func (a LifetimeActor) TransformationEntries(jobID, requesterGender string) []TransformationEntry {
 	switch jobID {
 	case "job-36":
-		return []TransformationEntry{{"job-36-copy", "姿写し", 100, 50}}
+		return []TransformationEntry{{"job-36-copy", "copy-form", 100, 50}}
 	case "job-79":
 		if strings.Contains(a.Icon, nativeFormIcon("winged", requesterGender)) {
-			return []TransformationEntry{{"job-79-speed", "翼形解除", 77, 21}}
+			return []TransformationEntry{{"job-79-speed", "wing-release", 77, 21}}
 		}
-		return []TransformationEntry{{"job-79-breath", "翼形変化", 77, 21}}
+		return []TransformationEntry{{"job-79-breath", "wing-shift", 77, 21}}
 	case "job-82":
-		return []TransformationEntry{{"job-82-form", "形態切替", 111, 10}}
+		return []TransformationEntry{{"job-82-form", "form-change", 111, 10}}
 	case "job-300":
 		return []TransformationEntry{
-			{"job-300-tune", "機構調整", 0, 30},
-			{"job-300-strike", "防護貫撃", 0, 48},
-			{"job-300-burst", "連装放射", 0, 99},
-			{"job-300-form", "形態切替", 0, 0},
+			{"job-300-tune", "mechanical-tune", 0, 30},
+			{"job-300-strike", "piercing-strike", 0, 48},
+			{"job-300-burst", "mechanical-burst", 0, 99},
+			{"job-300-form", "form-change", 0, 0},
 		}
 	}
 	return nil

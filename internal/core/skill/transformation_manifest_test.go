@@ -13,18 +13,18 @@ import (
 // intrinsic body, not merely availability of its damage/stat descendant.
 func TestTransformationManifestIntrinsicResults(t *testing.T) {
 	for _, tc := range []struct {
-		id, span         string
-		job, pos, sp, mp int
-		draws            []float64
+		id, span, name, label string
+		job, pos, sp, mp      int
+		draws                 []float64
 	}{
-		{"job-36-copy", "2946–2964", 36, 4, 100, 50, nil},
-		{"job-79-breath", "6279–6287", 79, 3, 77, 21, nil},
-		{"job-79-speed", "6288–6292", 79, 3, 77, 21, nil},
-		{"job-82-form", "6596–6610", 82, 6, 111, 10, nil},
-		{"job-300-tune", "7470–7475", 300, 0, 0, 30, []float64{0, .99}},
-		{"job-300-strike", "7480–7486", 300, 1, 0, 48, nil},
-		{"job-300-burst", "7491–7515", 300, 2, 0, 99, []float64{0, 0}},
-		{"job-300-form", "7520–7530", 300, 3, 0, 0, nil},
+		{"job-36-copy", "2946–2964", "copy-form", "姿写し", 36, 4, 100, 50, nil},
+		{"job-79-breath", "6279–6287", "wing-shift", "翼形変化", 79, 3, 77, 21, nil},
+		{"job-79-speed", "6288–6292", "wing-release", "翼形解除", 79, 3, 77, 21, nil},
+		{"job-82-form", "6596–6610", "form-change", "フォームチェンジ", 82, 6, 111, 10, nil},
+		{"job-300-tune", "7470–7475", "mechanical-tune", "カラクリスーパーチューン", 300, 0, 0, 30, []float64{0, .99}},
+		{"job-300-strike", "7480–7486", "piercing-strike", "エクスカラクリバー", 300, 1, 0, 48, nil},
+		{"job-300-burst", "7491–7515", "mechanical-burst", "カラクリブラスター", 300, 2, 0, 99, []float64{0, 0}},
+		{"job-300-form", "7520–7530", "form-change", "フォームチェンジ", 300, 3, 0, 0, nil},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			s, c, d := transformationRegistryFixture()
@@ -63,15 +63,19 @@ func TestTransformationManifestIntrinsicResults(t *testing.T) {
 				target = "ally"
 			}
 			entry, err := d.TransformationAction(&s, &c, tc.id, target, noArithmeticDraws{t})
-			if err != nil || entry.RequiredSP != tc.sp || entry.MPCost != tc.mp {
+			if err != nil || entry.Name != tc.name || entry.RequiredSP != tc.sp || entry.MPCost != tc.mp {
 				t.Fatal(tc.span, entry, err)
 			}
 			variant := 0
 			if tc.id == "job-79-speed" {
 				variant = 1
 			}
-			if d.Invocations.JobTables[tc.job].Variants[variant][tc.pos].ID != tc.id {
+			registered := d.Invocations.JobTables[tc.job].Variants[variant][tc.pos]
+			if registered.ID != tc.id {
 				t.Fatal("wrong source position", tc.span)
+			}
+			if got := BindingLabel(corebattle.CallbackBinding{CallbackEntry: registered}, false); got != tc.label {
+				t.Fatalf("label = %q, want %q", got, tc.label)
 			}
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{target, "trailing"}}
 			rng := &damageGemDraws{t: t, draws: tc.draws}
