@@ -38,7 +38,7 @@ type scatterEvent struct{}
 
 func (ev scatterEvent) apply(n *nativeStep) error {
 	// The landing cell is not dispatched.
-	n.step.NewX, n.step.NewY = ev.landing(n.rng)
+	n.run.PosX, n.run.PosY = ev.landing(n.rng)
 	return nil
 }
 

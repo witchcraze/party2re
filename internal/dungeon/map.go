@@ -37,8 +37,8 @@ type mapBonus struct {
 }
 
 // projectMap renders the viewer's window around the party (vs_dungeon.cgi:114–127).
-func projectMap(exp *ActiveExpedition, floor Floor, b mapBonus) (MapView, error) {
-	if floor.Width <= 0 || floor.Height <= 0 || len(floor.Grid) != floor.Height || exp.PosX < 0 || exp.PosX >= floor.Width || exp.PosY < 0 || exp.PosY >= floor.Height {
+func projectMap(r *Run, floor Floor, b mapBonus) (MapView, error) {
+	if floor.Width <= 0 || floor.Height <= 0 || len(floor.Grid) != floor.Height || r.PosX < 0 || r.PosX >= floor.Width || r.PosY < 0 || r.PosY >= floor.Height {
 		return MapView{}, fmt.Errorf("invalid dungeon map geometry")
 	}
 	for _, row := range floor.Grid {
@@ -78,8 +78,8 @@ func projectMap(exp *ActiveExpedition, floor Floor, b mapBonus) (MapView, error)
 			if dx == 0 && dy == 0 {
 				symbol = "●" // player/party location
 			} else {
-				targetY := exp.PosY + dy
-				targetX := exp.PosX + dx
+				targetY := r.PosY + dy
+				targetX := r.PosX + dx
 				wall := "■"
 				if m := floor.Marks[cellWall]; m != "" {
 					wall = m // the map's own wall display (map8 $map_imgs{1})
@@ -89,7 +89,7 @@ func projectMap(exp *ActiveExpedition, floor Floor, b mapBonus) (MapView, error)
 				} else {
 					tileChar := floor.Grid[targetY][targetX]
 					var err error
-					symbol, err = floor.event(tileChar).tileSymbol(exp, tileChar, targetX, targetY, floor.Marks[tileChar], wall)
+					symbol, err = floor.event(tileChar).tileSymbol(r, tileChar, targetX, targetY, floor.Marks[tileChar], wall)
 					if err != nil {
 						return MapView{}, err
 					}
@@ -103,8 +103,8 @@ func projectMap(exp *ActiveExpedition, floor Floor, b mapBonus) (MapView, error)
 
 	return MapView{
 		Radius:              radius,
-		CenterX:             exp.PosX,
-		CenterY:             exp.PosY,
+		CenterX:             r.PosX,
+		CenterY:             r.PosY,
 		Tiles:               tiles,
 		Formatted:           strings.Join(formattedLines, "\n"),
 		ScoutingBonusActive: bonusActive,

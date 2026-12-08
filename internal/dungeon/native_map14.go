@@ -53,25 +53,28 @@ func drawMap14Sites(candidates string, count int, rng RandomSource) string {
 
 type routeEvent struct{}
 
-func (routeEvent) visible(exp *ActiveExpedition, cell byte) (bool, error) {
-	st, err := decodeMapState[routeState](exp.MapState, "map14 route")
+func (routeEvent) visible(r *Run, cell byte) (bool, error) {
+	st, err := decodeMapState[routeState](r.MapState, "map14 route")
 	return strings.IndexByte(st.Active, cell) >= 0, err
 }
 
 func (ev routeEvent) apply(n *nativeStep) error {
-	active, err := ev.visible(n.exp, n.cell)
+	active, err := ev.visible(n.run, n.cell)
 	if err != nil {
 		return err
 	}
 	if !active {
 		return baseEvents['0'].action.apply(n)
 	}
-	v, state, err := routeDestination(n.exp, n.cell, n.rng)
+	v, state, err := routeDestination(n.run, n.cell, n.rng)
 	if err != nil {
 		return err
 	}
 	// The coordinate is kept; every point is a passage on every destination.
-	n.step.MapVariant, n.step.RoundLimit, n.step.MapState = v, n.dungeon.limitOf(n.dungeon.Variants[v-1]), state
+	n.setFloor(v)
+	if state != nil {
+		n.run.MapState = state
+	}
 	return nil
 }
 
@@ -97,13 +100,13 @@ var (
 
 func (shipSiteEvent) treasure() (treasureEvent, bool) { return nm14ShipTreasure, true }
 
-func (shipSiteEvent) visible(exp *ActiveExpedition, cell byte) (bool, error) {
-	st, err := decodeMapState[routeState](exp.MapState, "map14 route")
+func (shipSiteEvent) visible(r *Run, cell byte) (bool, error) {
+	st, err := decodeMapState[routeState](r.MapState, "map14 route")
 	return strings.IndexByte(st.DisabledTreasure, cell) < 0, err
 }
 
 func (ev shipSiteEvent) apply(n *nativeStep) error {
-	active, err := ev.visible(n.exp, n.cell)
+	active, err := ev.visible(n.run, n.cell)
 	if err != nil || n.consumed || !active {
 		return err
 	}
@@ -121,8 +124,8 @@ func (ev shipSiteEvent) apply(n *nativeStep) error {
 // routeDestination returns the point's destination variant, drawing it on the
 // first visit uniformly from the types no point holds yet (get_sub_stage_num).
 // The first ship transfer also allocates its disabled sites.
-func routeDestination(exp *ActiveExpedition, cell byte, rng RandomSource) (int, json.RawMessage, error) {
-	st, err := decodeMapState[routeState](exp.MapState, "map14 route")
+func routeDestination(r *Run, cell byte, rng RandomSource) (int, json.RawMessage, error) {
+	st, err := decodeMapState[routeState](r.MapState, "map14 route")
 	if err != nil {
 		return 0, nil, err
 	}

@@ -71,6 +71,7 @@ type nativeTreasure struct {
 	fixed bool
 	item  string
 	reset bool
+	count int
 }
 
 // treasureHolder is an event one of whose outcomes is a treasure.
@@ -157,10 +158,7 @@ func (s *RunService) treasureRetry(ctx context.Context, r *Run, actorID string) 
 		if err != nil {
 			return err
 		}
-		count := 0
-		if enc := treasureEncounter(r.exploration(), actor.JobID, s.cfg.RNG, r.PosX, r.PosY); enc != nil {
-			count = len(enc.Chests)
-		}
+		count := treasureCount(r, actor.JobID, s.cfg.RNG)
 		return s.placeTreasure(ctx, r, actorID, *t, count)
 	}
 	return room

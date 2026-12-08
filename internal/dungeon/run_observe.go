@@ -1,5 +1,11 @@
 package dungeon
 
+// ChannelTarget is the channel combination the altar last disclosed (map13).
+type ChannelTarget struct {
+	Channels      []string `json:"channels"`
+	RerolledSince bool     `json:"rerolled_since"`
+}
+
 // RoomObservation is the actor's view of a Dungeon room: the shared header and
 // the actor's own ちず. It never exposes hidden traversability or private
 // event state.
@@ -24,17 +30,16 @@ func (room mapRoom) observe(r *Run, actor string) any {
 		return obs
 	}
 	obs.Floor, obs.FloorName = floor.floorNumber(), d.floorName(floor)
-	exp := r.exploration()
 	if a := r.Actor(actor); a != nil {
 		b := mapBonus{scout: isScoutingJob(a.Jobs.JobID), goggles: hasScopeGoggles(a.ItemDefinitionIDs),
 			scoutReason: "Scouting Job (" + a.Jobs.JobID + "): " + a.Name, goggleReason: "Item 197 (Scope Goggles): " + a.Name}
-		if view, err := projectMap(exp, floor, b); err == nil {
+		if view, err := projectMap(r, floor, b); err == nil {
 			obs.Map = &view
 		}
 	}
 	if d.disclosure != nil {
 		//lint:ignore error-swallow an undecodable map state leaves the shared target undisclosed
-		obs.ChannelTarget, _ = d.disclosure(exp)
+		obs.ChannelTarget, _ = d.disclosure(r)
 	}
 	return obs
 }

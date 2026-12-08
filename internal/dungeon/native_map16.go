@@ -43,28 +43,16 @@ type map16State struct {
 
 func (st map16State) depleted(site string) bool { return slices.Contains(st.Depleted, site) }
 
-// map16StateOf reads the state an earlier event of this step saved, or the run's.
-func map16StateOf(n *nativeStep) (map16State, error) {
-	if n.step.MapState != nil {
-		return decodeMapState[map16State](n.step.MapState, "map16")
-	}
-	return decodeMapState[map16State](n.exp.MapState, "map16")
-}
-
-func (st map16State) save(n *nativeStep) {
-	n.step.MapState = encodeMapState(st)
-}
-
 // nm16Site is a mining site (B–G): entering it activates the site (1.cgi:25,27,29).
 type nm16Site struct{}
 
 func (nm16Site) apply(n *nativeStep) error {
-	st, err := map16StateOf(n)
+	st, err := decodeMapState[map16State](n.run.MapState, "map16")
 	if err != nil {
 		return err
 	}
 	st.Site = string(n.cell)
-	st.save(n)
+	n.run.MapState = encodeMapState(st)
 	return nil
 }
 
@@ -72,13 +60,13 @@ func (nm16Site) apply(n *nativeStep) error {
 type nm16Leave struct{}
 
 func (nm16Leave) apply(n *nativeStep) error {
-	st, err := map16StateOf(n)
+	st, err := decodeMapState[map16State](n.run.MapState, "map16")
 	if err != nil {
 		return err
 	}
 	if st.Site == strings.ToUpper(string(n.cell)) {
 		st.Site = ""
-		st.save(n)
+		n.run.MapState = encodeMapState(st)
 	}
 	return nil
 }
@@ -106,19 +94,19 @@ func (r nm16Refill) apply(n *nativeStep) error {
 }
 
 func nm16RefillSprings(n *nativeStep) error {
-	if (n.exp.Round+n.step.RoundDelta)%20 != 0 {
+	if n.run.Round%20 != 0 {
 		return nil
 	}
 	return nm16Refilled(n)
 }
 
 func nm16Refilled(n *nativeStep) error {
-	st, err := map16StateOf(n)
+	st, err := decodeMapState[map16State](n.run.MapState, "map16")
 	if err != nil || !st.SpringUsed {
 		return err
 	}
 	st.SpringUsed = false
-	st.save(n)
+	n.run.MapState = encodeMapState(st)
 	return nil
 }
 
@@ -127,8 +115,8 @@ func nm16Refilled(n *nativeStep) error {
 // runs the check itself so its dynamic mark stays visible.
 type nm16Spring struct{}
 
-func (nm16Spring) mark(exp *ActiveExpedition, _ byte) (string, error) {
-	st, err := decodeMapState[map16State](exp.MapState, "map16")
+func (nm16Spring) mark(r *Run, _ byte) (string, error) {
+	st, err := decodeMapState[map16State](r.MapState, "map16")
 	if err != nil {
 		return "", err
 	}
@@ -142,22 +130,18 @@ func (nm16Spring) apply(n *nativeStep) error {
 	if err := nm16RefillSprings(n); err != nil {
 		return err
 	}
-	st, err := map16StateOf(n)
+	st, err := decodeMapState[map16State](n.run.MapState, "map16")
 	if err != nil || st.SpringUsed {
 		return err
 	}
-	hp, err := partyHeal(n.exp, n.actor, 100, n.rng)
-	if err != nil {
+	if err := partyHeal(n.run, n.actor, 100, n.rng); err != nil {
 		return err
 	}
-	mp, err := partyMPHeal(n.exp, n.actor, 100, n.rng)
-	if err != nil {
+	if err := partyMPHeal(n.run, n.actor, 100, n.rng); err != nil {
 		return err
 	}
 	st.SpringUsed = true
-	st.save(n)
-	n.step.MemberHPDeltas, n.step.MemberMPDeltas, n.step.HPDelta = hp, mp, hp[n.leader.ID]
-	n.recovery = true
+	n.run.MapState = encodeMapState(st)
 	return nil
 }
 
@@ -167,8 +151,8 @@ func (nm16Spring) apply(n *nativeStep) error {
 type nm16Field struct{}
 
 func (nm16Field) apply(n *nativeStep) error {
-	if slices.Contains(n.exp.ConsumedEvents, "Y") && 6*n.rng.Float64() < 1 {
-		st, err := map16StateOf(n)
+	if slices.Contains(n.run.ConsumedEvents, "Y") && 6*n.rng.Float64() < 1 {
+		st, err := decodeMapState[map16State](n.run.MapState, "map16")
 		if err != nil {
 			return err
 		}
@@ -179,7 +163,7 @@ func (nm16Field) apply(n *nativeStep) error {
 		}
 		kind := left[n.rng.Intn(len(left))]
 		st.Kinds = append(st.Kinds, kind)
-		st.save(n)
+		n.run.MapState = encodeMapState(st)
 		n.fightRoster([]DungeonMonster{nm16GemBosses[kind]}, "")
 		return nil
 	}
@@ -211,13 +195,13 @@ func (nm16Herald) apply(n *nativeStep) error {
 		return nil
 	}
 	roster := nm16Knights
-	if kind := nm16Weekday(n.step.Now, n.rng); kind != "" {
-		st, err := map16StateOf(n)
+	if kind := nm16Weekday(n.now, n.rng); kind != "" {
+		st, err := decodeMapState[map16State](n.run.MapState, "map16")
 		if err != nil {
 			return err
 		}
 		st.Kinds = append(st.Kinds, kind)
-		st.save(n)
+		n.run.MapState = encodeMapState(st)
 		roster = []DungeonMonster{nm16GemBosses[kind]}
 	}
 	n.fightRoster(roster, n.key)
@@ -243,7 +227,7 @@ func (nm16Gate) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	st, err := map16StateOf(n)
+	st, err := decodeMapState[map16State](n.run.MapState, "map16")
 	if err != nil {
 		return err
 	}
@@ -252,7 +236,7 @@ func (nm16Gate) apply(n *nativeStep) error {
 		return nil
 	}
 	st.Gate = true
-	st.save(n)
+	n.run.MapState = encodeMapState(st)
 	n.fightRoster([]DungeonMonster{nm16Morion}, n.key)
 	return nil
 }
@@ -261,8 +245,8 @@ func (nm16Gate) apply(n *nativeStep) error {
 // coordinate with sealed as the run's default field (__2.cgi:39–45).
 type nm16Seal struct{}
 
-func (nm16Seal) mark(exp *ActiveExpedition, _ byte) (string, error) {
-	st, err := decodeMapState[map16State](exp.MapState, "map16")
+func (nm16Seal) mark(r *Run, _ byte) (string, error) {
+	st, err := decodeMapState[map16State](r.MapState, "map16")
 	if err != nil || !st.Gate {
 		return "×", err
 	}
@@ -270,11 +254,11 @@ func (nm16Seal) mark(exp *ActiveExpedition, _ byte) (string, error) {
 }
 
 func (nm16Seal) apply(n *nativeStep) error {
-	st, err := map16StateOf(n)
+	st, err := decodeMapState[map16State](n.run.MapState, "map16")
 	if err != nil || !st.Gate {
 		return err
 	}
-	n.defaultField = "sealed"
+	n.run.Battle.Fields.Default = "sealed"
 	return passageEvent{}.apply(n)
 }
 
@@ -286,30 +270,9 @@ func (nm16SealBoss) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	n.defaultField = "sealed"
+	n.run.Battle.Fields.Default = "sealed"
 	n.fightRoster(nm16Hydras, n.key)
 	n.battle.specialField = true
-	return nil
-}
-
-// nm16Circle is Q: once, the party's HP and MP heals with base 300 (__1.cgi:30).
-type nm16Circle struct{}
-
-func (nm16Circle) apply(n *nativeStep) error {
-	if n.consumed {
-		return nil
-	}
-	hp, err := partyHeal(n.exp, n.actor, 300, n.rng)
-	if err != nil {
-		return err
-	}
-	mp, err := partyMPHeal(n.exp, n.actor, 300, n.rng)
-	if err != nil {
-		return err
-	}
-	n.step.EventKey = n.key
-	n.step.MemberHPDeltas, n.step.MemberMPDeltas, n.step.HPDelta = hp, mp, hp[n.leader.ID]
-	n.recovery = true
 	return nil
 }
 
@@ -339,7 +302,7 @@ type nm16Mine struct {
 func (m nm16Mine) treasure() (treasureEvent, bool) { return m.table, true }
 
 func (m nm16Mine) apply(n *nativeStep) error {
-	st, err := map16StateOf(n)
+	st, err := decodeMapState[map16State](n.run.MapState, "map16")
 	if err != nil {
 		return err
 	}
@@ -358,7 +321,7 @@ func (m nm16Mine) apply(n *nativeStep) error {
 	}
 	if odds*n.rng.Float64() < 1 {
 		st.Depleted = append(st.Depleted, st.Site)
-		st.save(n)
+		n.run.MapState = encodeMapState(st)
 	}
 	return nil
 }
@@ -369,7 +332,7 @@ func (m nm16Mine) apply(n *nativeStep) error {
 func (m nm16Mine) dig(n *nativeStep) {
 	n.treasure = m.table.draw(n.cell, n.rng)
 	n.treasure.reset = true
-	n.step.Encounter = treasureEncounter(n.exp, n.actor.JobID, n.rng, n.step.NewX, n.step.NewY)
+	n.treasure.count = treasureCount(n.run, n.actor.JobID, n.rng)
 }
 
 // nativeMap16 starts on the main floor; every floor has limit 150. Variant 2
@@ -420,7 +383,7 @@ func nativeMap16() Dungeon {
 		Marks:       map[byte]string{'Z': "◎", 'H': "★", 'Q': "○", '9': "宝"},
 		events: map[byte]mapEvent{
 			'H': {action: nm16Site{}}, 'h': {action: nm16Leave{}},
-			'Z': {action: nm16SealBoss{}, perSymbol: true}, 'Q': {action: nm16Circle{}, perSymbol: true},
+			'Z': {action: nm16SealBoss{}, perSymbol: true}, 'Q': {action: recoveryOutcome{base: 300}, perSymbol: true},
 			'9': {action: fixedTreasureEvent{item: "item-266", retry: nm16SealedTreasure}, perSymbol: true}, // @fixed_treasures
 		},
 	}

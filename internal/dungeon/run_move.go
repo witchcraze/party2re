@@ -54,12 +54,11 @@ func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direc
 	default:
 		return runhost.Effects{}, ErrInvalidDirection
 	}
-	exp := r.exploration()
 	if x < 0 || x >= floor.Width || y < 0 || y >= floor.Height || floor.Grid[y][x] == cellWall {
 		return s.bumpWall(r, actorID, floor), nil
 	}
 	if w, ok := floor.event(floor.Grid[y][x]).action.(conditionalWall); ok {
-		if closed, err := w.closed(exp); err != nil {
+		if closed, err := w.closed(r); err != nil {
 			return runhost.Effects{}, err
 		} else if closed {
 			return s.bumpWall(r, actorID, floor), nil
@@ -72,7 +71,7 @@ func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direc
 	r.Battle.Fields.ResetFloor()
 	r.DiscardEncounter()
 	n := s.nativeStep(r, d, floor, actor, x, y)
-	n.step.RoundDelta = 1
+	r.Round++
 	if err := floor.event(n.cell).action.apply(n); err != nil {
 		return runhost.Effects{}, err
 	}
@@ -172,75 +171,33 @@ func (s *RunService) resetAll(ctx context.Context, r *Run, actorID string) (core
 	return requester, battle.ResetAll(&r.Battle, &reset, s.cfg.RNG)
 }
 
-// exploration is the map events' view of the run: the saved header and
-// legacy @partys, every non-enemy actor in member order, fallen included.
-// shortcut: events still read the Valkey engine's ActiveExpedition; read the
-// run directly once #2890 deletes that engine.
-func (r *Run) exploration() *ActiveExpedition {
-	exp := &ActiveExpedition{
-		ID: r.ID, CharacterID: r.LeaderID, DungeonID: r.Admission.StageID, MapVariant: r.MapVariant,
-		PosX: r.PosX, PosY: r.PosY, Round: r.Round, RoundLimit: r.RoundLimit,
-		ConsumedEvents: slices.Clone(r.ConsumedEvents), MapState: r.MapState, Status: StatusExploring,
-	}
-	for _, a := range r.Battle.Actors {
-		if slices.Contains(r.Enemies, a.ID) {
-			continue
-		}
-		exp.Members = append(exp.Members, ExpeditionMember{
-			CharacterID: a.ID, Name: a.Name, JobID: a.Jobs.JobID, CurrentHP: a.HP, MaxHP: a.MaxHP,
-			CurrentMP: a.MP, MaxMP: a.MaxMP, ItemIDs: slices.Clone(a.ItemDefinitionIDs), mpKnown: true, itemsKnown: true,
-		})
-		if a.ID == r.LeaderID {
-			exp.CurrentHP = a.HP
+// eachAlly calls fn for every non-enemy actor in member order, fallen included (legacy @partys).
+func (r *Run) eachAlly(fn func(*corebattle.LifetimeActor)) {
+	for i := range r.Battle.Actors {
+		if a := &r.Battle.Actors[i]; !slices.Contains(r.Enemies, a.ID) {
+			fn(a)
 		}
 	}
-	return exp
 }
 
 func (s *RunService) nativeStep(r *Run, d Dungeon, floor Floor, actor corecharacter.Character, x, y int) *nativeStep {
-	exp := r.exploration()
+	prevX, prevY := r.PosX, r.PosY
+	r.PosX, r.PosY = x, y
 	cell := floor.Grid[y][x]
 	key := floor.event(cell).stateKey(cell, x, y)
 	return &nativeStep{
-		exp: exp, leader: &corecharacter.Character{ID: r.LeaderID}, actor: &actor, dungeon: d, floor: floor,
-		cell: cell, rng: s.cfg.RNG, key: key, consumed: slices.Contains(exp.ConsumedEvents, key),
-		step: StepParams{NewX: x, NewY: y, Now: s.cfg.Clock.Now().UTC()},
+		run: r, actor: &actor, dungeon: d, floor: floor,
+		cell: cell, prevX: prevX, prevY: prevY, rng: s.cfg.RNG, now: s.cfg.Clock.Now().UTC(),
+		key: key, consumed: slices.Contains(r.ConsumedEvents, key),
 	}
 }
 
-// applyStep saves one dispatched event into the run: header, flags, map
-// state, the party's HP/MP and status changes, the actor's wallet, the run's
-// default field, a treasure's chests and an encounter's enemies with the
-// special boss field.
+// applyStep finishes port-backed and post-spawn work for one dispatched event:
+// chest placement, the actor's wallet, spawned enemies and the special boss field.
 // Combat is never resolved here.
 func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error {
-	st := n.step
-	if st.MapVariant != 0 {
-		r.MapVariant, r.RoundLimit = st.MapVariant, st.RoundLimit
-	}
-	r.PosX, r.PosY = st.NewX, st.NewY
-	r.Round += st.RoundDelta
-	// A keyed encounter's event is spent when it spawns (event_B, vs_dungeon.cgi:109).
-	for _, key := range []string{st.EventKey, n.battleKey()} {
-		if key != "" && !slices.Contains(r.ConsumedEvents, key) {
-			r.ConsumedEvents = append(r.ConsumedEvents, key)
-		}
-	}
-	if st.MapState != nil {
-		r.MapState = st.MapState
-	}
-	for id, d := range st.MemberHPDeltas {
-		if a := r.Actor(id); a != nil {
-			a.HP = min(max(a.HP+d, 0), max(a.MaxHP, a.HP))
-		}
-	}
-	for id, d := range st.MemberMPDeltas {
-		if a := r.Actor(id); a != nil {
-			a.MP = min(max(a.MP+d, 0), max(a.MaxMP, a.MP))
-		}
-	}
-	if enc := st.Encounter; enc != nil && enc.EventType == EventTreasure {
-		if err := s.placeTreasure(ctx, r, n.actor.ID, *n.treasure, len(enc.Chests)); err != nil {
+	if n.treasure != nil && n.treasure.count > 0 {
+		if err := s.placeTreasure(ctx, r, n.actor.ID, *n.treasure, n.treasure.count); err != nil {
 			return err
 		}
 	}
@@ -253,16 +210,6 @@ func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error
 		if err := s.cfg.Characters.Update(ctx, c); err != nil {
 			return err
 		}
-	}
-	if n.status != "" {
-		for i := range r.Battle.Actors {
-			if a := &r.Battle.Actors[i]; !slices.Contains(r.Enemies, a.ID) {
-				a.Status = n.status
-			}
-		}
-	}
-	if n.defaultField != "" {
-		r.Battle.Fields.Default = n.defaultField
 	}
 	if b := n.battle; b != nil {
 		r.spawn(b.enemies)
@@ -278,9 +225,8 @@ func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error
 }
 
 // spawn enters an event's rolled group into the room's explicit combat.
-func (r *Run) spawn(enemies []DungeonMonster) {
-	for i, m := range enemies {
-		a := m.payload()
+func (r *Run) spawn(enemies []corebattle.LifetimeActor) {
+	for i, a := range enemies {
 		a.ID = fmt.Sprintf("%s-r%d-v%d-%d", r.ID, r.Round, r.Version+1, i)
 		if i < stagedata.MaxEncounterEnemies {
 			a.EncounterIdentity += string(rune('A' + i))
@@ -290,28 +236,4 @@ func (r *Run) spawn(enemies []DungeonMonster) {
 		r.Battle.Actors = append(r.Battle.Actors, a)
 		r.Enemies = append(r.Enemies, a.ID)
 	}
-}
-
-// payload is m's combat actor: the source or rolled stats with legacy
-// defaults, unscaled.
-func (m DungeonMonster) payload() corebattle.LifetimeActor {
-	a := *enemyCombat(corebattle.LifetimeActor{})
-	if m.combat != nil {
-		a = m.combat.Clone()
-	}
-	a.ID, a.Name, a.EncounterIdentity = m.ID, m.Name, m.ID
-	a.HP, a.Attack, a.Defense, a.Agility = m.HP, m.Attack, m.Defense, m.Agility
-	a.ExperienceReward, a.GoldReward = m.ExpReward, m.GoldReward
-	a.NPC = true
-	if a.Gear == nil {
-		a.Gear = &corebattle.BattleGearStats{}
-	}
-	return a
-}
-
-func (n *nativeStep) battleKey() string {
-	if n.battle == nil {
-		return ""
-	}
-	return n.battle.key
 }

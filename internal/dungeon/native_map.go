@@ -3,7 +3,9 @@ package dungeon
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -66,50 +68,58 @@ func variantFloors(tmpl Floor, grids [][]string) []Floor {
 var errInvalidFloor = errors.New("invalid floor index")
 
 type nativeStep struct {
-	exp           *ActiveExpedition
-	leader, actor *corecharacter.Character
-	dungeon       Dungeon
-	floor         Floor
-	cell          byte
-	rng           RandomSource
-	key           string
-	consumed      bool
-	step          StepParams
-	battle        *nativeBattle
-	recovery      bool
-	// status is set on every @partys member, fallen included, whether or not
-	// the event spawns (map/9 and map/10 event subs, map3/5/7 event_T); the
-	// next move's reset_status_all clears it.
-	status corebattle.StatusEffect
-	// defaultField is the run's default field the event installs (defaultField.cgi).
-	defaultField string
+	run          *Run
+	actor        *corecharacter.Character
+	dungeon      Dungeon
+	floor        Floor
+	cell         byte
+	prevX, prevY int
+	rng          RandomSource
+	now          time.Time
+	key          string
+	consumed     bool
+	battle       *nativeBattle
 	// treasure is the chest source every treasure outcome sets.
 	treasure *nativeTreasure
-	// wallet is the actor's signed gold change, applied in the command
-	// transaction; the Valkey engine drops it (#2890).
+	// wallet is the actor's signed gold change, applied in the command transaction.
 	wallet int
 }
 
 type nativeBattle struct {
-	enemies []DungeonMonster
-	kind    TileEventType
-	key     string
+	enemies []corebattle.LifetimeActor
 	// specialField applies the special boss field after the group spawns
 	// (createExBossField, _battle.cgi:1476–1532).
 	specialField bool
 }
 
 // partySize is legacy @partys: the whole roster, fallen members included.
-func (n *nativeStep) partySize() int { return max(1, len(n.exp.Members)) }
+func (n *nativeStep) partySize() int {
+	count := 0
+	n.run.eachAlly(func(*corebattle.LifetimeActor) { count++ })
+	return max(1, count)
+}
+
+func (n *nativeStep) consume(key string) {
+	if key != "" && !slices.Contains(n.run.ConsumedEvents, key) {
+		n.run.ConsumedEvents = append(n.run.ConsumedEvents, key)
+	}
+}
+
+func (n *nativeStep) setFloor(variant int) {
+	n.run.MapVariant = variant
+	n.run.RoundLimit = n.dungeon.limitOf(n.dungeon.Variants[variant-1])
+}
 
 // fightGroup spawns an ordinary group from pool (add_monster).
 func (n *nativeStep) fightGroup(pool EncounterPool, key string) {
-	n.battle = &nativeBattle{enemies: pool.group(n.partySize(), n.rng), kind: EventBattle, key: key}
+	n.consume(key)
+	n.battle = &nativeBattle{enemies: pool.group(n.partySize(), n.rng)}
 }
 
 // fightRoster spawns every member of a boss roster (add_boss).
 func (n *nativeStep) fightRoster(roster []DungeonMonster, key string) {
-	n.battle = &nativeBattle{enemies: spawnRoster(roster, n.partySize(), n.rng), kind: EventBoss, key: key}
+	n.consume(key)
+	n.battle = &nativeBattle{enemies: spawnRoster(roster, n.partySize(), n.rng)}
 }
 
 // trapRoll is _trap_d's per-member damage: int(base × (0.9 + rand(0.3))).
@@ -118,18 +128,11 @@ func trapRoll(base float64, rng RandomSource) int {
 	return int(base * (0.9 + 0.3*rng.Float64()))
 }
 
-// partyTrap hits every roster member; fallen members stay at 0. The run-level
-// HP mirrors the leader, as combat keeps it.
-func partyTrap(step *StepParams, exp *ActiveExpedition, leaderID string, base float64, rng RandomSource) {
-	if len(exp.Members) == 0 {
-		step.HPDelta = -trapRoll(base, rng)
-		return
-	}
-	step.MemberHPDeltas = make(map[string]int, len(exp.Members))
-	for _, m := range exp.Members {
-		step.MemberHPDeltas[m.CharacterID] = -trapRoll(base, rng)
-	}
-	step.HPDelta = step.MemberHPDeltas[leaderID]
+// partyTrap hits every roster member; fallen members stay at 0.
+func partyTrap(r *Run, base float64, rng RandomSource) {
+	r.eachAlly(func(a *corebattle.LifetimeActor) {
+		a.HP = max(a.HP-trapRoll(base, rng), 0)
+	})
 }
 
 // encounterPool draws the content pool for one event; a floor with no or one
@@ -148,39 +151,31 @@ func (n *nativeStep) encounterPool() EncounterPool {
 // group is add_monster: int(rand(2.5 + party × 0.6)) + 1 members, each drawn
 // through the weighted index list (an unknown index falls back to 0), rolled,
 // and named A..H in spawn order.
-func (p EncounterPool) group(party int, rng RandomSource) []DungeonMonster {
+func (p EncounterPool) group(party int, rng RandomSource) []corebattle.LifetimeActor {
 	templates := make([]corebattle.LifetimeActor, len(p.Monsters))
 	for i, m := range p.Monsters {
 		templates[i] = m.payload()
 	}
 	rolled := stagedata.EncounterGroup(templates, p.Appears, party, 1, rng.Float64, rng.Intn)
-	out := make([]DungeonMonster, len(rolled))
-	for i, a := range rolled {
+	for i := range rolled {
 		if i < stagedata.MaxEncounterEnemies {
-			a.Name += string(rune('A' + i))
+			rolled[i].Name += string(rune('A' + i))
 		}
-		out[i] = dungeonMonsterFromActor(a)
 	}
-	return out
+	return rolled
 }
 
-// treasureEncounter counts _add_treasure's chests: one per living member, plus
+// treasureCount counts _add_treasure's chests: one per living member, plus
 // 1–2 when the mover is job 78. The run host's boxes carry their contents.
-func treasureEncounter(exp *ActiveExpedition, actorJob string, rng RandomSource, x, y int) *ActiveEncounter {
+func treasureCount(r *Run, actorJob string, rng RandomSource) int {
 	count := 0
-	for _, m := range exp.Members {
-		if m.CurrentHP > 0 {
+	r.eachAlly(func(a *corebattle.LifetimeActor) {
+		if a.HP > 0 {
 			count++
 		}
-	}
-	if len(exp.Members) == 0 && exp.CurrentHP > 0 {
-		count = 1
-	}
+	})
 	if actorJob == treasureJob {
 		count += 1 + rng.Intn(2)
 	}
-	if count <= 0 {
-		return nil
-	}
-	return &ActiveEncounter{EventType: EventTreasure, X: x, Y: y, Chests: make([]TreasureChest, count)}
+	return count
 }

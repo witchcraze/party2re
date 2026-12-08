@@ -43,7 +43,7 @@ func TestDungeonEnemyCombatPayload(t *testing.T) {
 	}
 	// Party 2 at rand 0 scales by 0.9.
 	spawned := func(m DungeonMonster) corebattle.LifetimeActor {
-		return m.spawn(2, &drawRNG{}).payload()
+		return m.spawn(2, &drawRNG{})
 	}
 	if p := spawned(stage6); p.Status != corebattle.StatusSleep || p.MP != 54 || p.MaxMP != 54 {
 		t.Fatalf("stage 6 participant %+v", p)
@@ -128,10 +128,10 @@ func TestEnemySpawnRollBounds(t *testing.T) {
 		for i := range draws {
 			draws[i] = tc.r
 		}
-		m := src.spawn(tc.party, &drawRNG{floats: draws})
-		got := [6]int{m.HP, m.combat.MP, m.Attack, m.Defense, m.Agility, m.combat.CMP}
-		if got != tc.want || m.combat.MaxHP != m.HP || m.combat.MaxMP != 900 || m.combat.MaxCMP != m.combat.CMP {
-			t.Errorf("party %d rand %v: %v max %d/%d/%d, want %v", tc.party, tc.r, got, m.combat.MaxHP, m.combat.MaxMP, m.combat.MaxCMP, tc.want)
+		a := src.spawn(tc.party, &drawRNG{floats: draws})
+		got := [6]int{a.HP, a.MP, a.Attack, a.Defense, a.Agility, a.CMP}
+		if got != tc.want || a.MaxHP != a.HP || a.MaxMP != 900 || a.MaxCMP != a.CMP {
+			t.Errorf("party %d rand %v: %v max %d/%d/%d, want %v", tc.party, tc.r, got, a.MaxHP, a.MaxMP, a.MaxCMP, tc.want)
 		}
 	}
 	if src.HP != 1000 || src.combat.MP != 300 || src.combat.MaxHP != 0 {
@@ -146,7 +146,7 @@ func TestMap17NecroRollKeepsPresetMaximum(t *testing.T) {
 		r     float64
 		hp    int
 	}{{1, 0, 4800}, {4, rollMax, 8400}} {
-		p := spawnRoster([]DungeonMonster{nm17Necro}, tc.party, &drawRNG{floats: []float64{tc.r}})[0].payload()
+		p := spawnRoster([]DungeonMonster{nm17Necro}, tc.party, &drawRNG{floats: []float64{tc.r}})[0]
 		if p.HP != tc.hp || p.MaxHP != 12000 {
 			t.Errorf("party %d: HP %d/%d, want %d/12000", tc.party, p.HP, p.MaxHP, tc.hp)
 		}

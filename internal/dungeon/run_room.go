@@ -2,6 +2,7 @@ package dungeon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,6 +10,8 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
+
+var errOnceQuotaUnavailable = errors.New("once quota is not configured")
 
 // mapRoom is the Dungeon room library (vs_dungeon.cgi and the selected map
 // file) the run host consults inside its command transaction.
