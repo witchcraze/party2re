@@ -41,7 +41,7 @@ func TestSweepIdleRetriesWithFixedDeadline(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	repo := party.NewMemoryRepository(party.WithLobbyClock(func() time.Time { return now }))
 	start := now
-	sleep := &sleepRecorder{failActor: "ally", deadlines: make(map[string][]time.Time)}
+	sleep := &sleepRecorder{failActor: "leader", deadlines: make(map[string][]time.Time)}
 	service := newIdleService(t, repo, repo, sleep, func() time.Time { return now })
 	p := sampleTestParty("idle", "leader", "Lobby")
 	seedIdleLobby(t, repo, p, "ally")
@@ -81,7 +81,7 @@ func TestSweepIdleRetriesWithFixedDeadline(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	want := map[string][]time.Time{"leader": {until, until}, "ally": {until}, "other-leader": {until}}
+	want := map[string][]time.Time{"ally": {until, until}, "leader": {until}, "other-leader": {until}}
 	if !reflect.DeepEqual(sleep.deadlines, want) {
 		t.Fatalf("deadlines = %v, want %v", sleep.deadlines, want)
 	}
@@ -738,9 +738,18 @@ func seedLegacyLobby(t *testing.T, client valkey.Client, key, index, roomID, raw
 	}
 }
 
+// anyCharRepo knows every character.
+type anyCharRepo struct{ party.CharacterRepository }
+
+func (anyCharRepo) FindByIDForUpdate(_ context.Context, id string) (corecharacter.Character, error) {
+	return corecharacter.Character{ID: id}, nil
+}
+
+func (anyCharRepo) Update(context.Context, corecharacter.Character) error { return nil }
+
 func newIdleService(t *testing.T, repo party.Repository, idle party.LobbyTimeoutRepository, sleep party.SleepTimer, clock func() time.Time) *party.Service {
 	t.Helper()
-	svc, err := party.NewService(repo, &liveTestCharRepo{}, liveTestStageProvider{}, adventure.CalculateExitFatigue,
+	svc, err := party.NewService(repo, anyCharRepo{}, liveTestStageProvider{}, adventure.CalculateExitFatigue,
 		party.WithClock(clock), party.WithIdleSweep(idle, sleep))
 	if err != nil {
 		t.Fatal(err)

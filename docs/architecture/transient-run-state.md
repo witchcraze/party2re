@@ -17,13 +17,13 @@ Navigation.
 ### Party waiting lobbies
 
 Waiting-lobby idle deadlines follow the
-[room activity contract](../design/adventure.md#room-activity-contract). When
-due, the sweep checks the lobby under the roster and run-admission locks, freezes
-the roster with a fixed sleep deadline, extends each member's sleep without
-shortening longer locks, and deletes the lobby; failed sleep writes retain the
-frozen lobby for retries against the recorded deadline, bounded by Valkey's
-[safety TTL](valkey-keyspace.md#current-key-inventory) (#2998 tracks durable wake
-recovery).
+[room activity contract](../design/adventure.md#room-activity-contract).
+**Decision (#2998):** `characters.pending_wake` owns a timed-out member's
+[recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi), so it survives
+cache loss and restarts. The frozen Valkey roster and its fixed sleep deadline are
+the retry evidence: every sleep is published before the obligations commit, which
+rules out an early Wake, and the lobby is deleted only afterwards. A lobby lost
+from Valkey before that commit loses its unapplied penalties.
 
 Manual lobby writers publish the Valkey roster inside their SQL transaction, so
 a rollback or unknown Valkey reply after publication leaves the published roster.
