@@ -114,6 +114,17 @@ func TestScaffoldAndBundle(t *testing.T) {
 	if !ok || len(responses) < 5 {
 		t.Errorf("expected standard responses, got %v", postMap["responses"])
 	}
+	okHeaders, _ := responses["200"].(map[string]interface{})["headers"].(map[string]interface{})
+	for _, name := range []string{"X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"} {
+		if got, _ := okHeaders[name].(map[string]interface{})["$ref"].(string); got != "#/components/headers/"+name {
+			t.Errorf("expected 200 header %s to reference #/components/headers/%s, got %v", name, name, okHeaders[name])
+		}
+	}
+	for _, status := range []string{"400", "401", "403", "500"} {
+		if got, _ := responses[status].(map[string]interface{})["$ref"].(string); got != "#/components/responses/Error" {
+			t.Errorf("expected error response %s to reference #/components/responses/Error, got %v", status, responses[status])
+		}
+	}
 	for status, ref := range map[string]string{"429": "RateLimitExceeded", "503": "ServiceUnavailable"} {
 		if got, _ := responses[status].(map[string]interface{})["$ref"].(string); got != "#/components/responses/"+ref {
 			t.Errorf("expected middleware response %s to reference %s, got %v", status, ref, responses[status])

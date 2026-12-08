@@ -31,29 +31,28 @@
               }
             }
           },
-          "description": "Alchemy syntheses ranking (alc_c)"
+          "description": "Alchemy syntheses ranking (alc_c)",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -103,29 +102,28 @@
               }
             }
           },
-          "description": "Casino wins ranking (cas_c)"
+          "description": "Casino wins ranking (cas_c)",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -175,29 +173,28 @@
               }
             }
           },
-          "description": "Helper ranking"
+          "description": "Helper ranking",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -247,29 +244,28 @@
               }
             }
           },
-          "description": "Hero achievements ranking (hero_c)"
+          "description": "Hero achievements ranking (hero_c)",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -299,29 +295,28 @@
               }
             }
           },
-          "description": "Job popularity list"
+          "description": "Job popularity list",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -371,29 +366,28 @@
               }
             }
           },
-          "description": "Demon king defeats ranking (mao_c)"
+          "description": "Demon king defeats ranking (mao_c)",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -443,29 +437,28 @@
               }
             }
           },
-          "description": "Monster kills ranking (kill_m)"
+          "description": "Monster kills ranking (kill_m)",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -515,16 +508,21 @@
               }
             }
           },
-          "description": "Ranking snapshots refreshed"
+          "description": "Ranking snapshots refreshed",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "401": {
@@ -543,13 +541,7 @@
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -603,29 +595,28 @@
               }
             }
           },
-          "description": "Weekly job change ranking"
+          "description": "Weekly job change ranking",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -691,29 +682,28 @@
               }
             }
           },
-          "description": "Category ranking entries"
+          "description": "Category ranking entries",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request - invalid input or JSON syntax"
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {

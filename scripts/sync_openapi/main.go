@@ -409,6 +409,20 @@ func extractRegisteredRoutes(handlerFilePath string) ([]Route, error) {
 
 var pathParamRegex = regexp.MustCompile(`\{([a-zA-Z0-9_]+)\}`)
 
+func optionalRateLimitHeaders() map[string]interface{} {
+	return map[string]interface{}{
+		"X-RateLimit-Limit": map[string]interface{}{
+			"$ref": "#/components/headers/X-RateLimit-Limit",
+		},
+		"X-RateLimit-Remaining": map[string]interface{}{
+			"$ref": "#/components/headers/X-RateLimit-Remaining",
+		},
+		"X-RateLimit-Reset": map[string]interface{}{
+			"$ref": "#/components/headers/X-RateLimit-Reset",
+		},
+	}
+}
+
 func generateBoilerplateOperation(route Route, module string) map[string]interface{} {
 	op := make(map[string]interface{})
 	op["summary"] = fmt.Sprintf("%s %s endpoint", route.Method, route.Path)
@@ -438,20 +452,25 @@ func generateBoilerplateOperation(route Route, module string) map[string]interfa
 	op["responses"] = map[string]interface{}{
 		"200": map[string]interface{}{
 			"description": "Successful operation",
+			"headers":     optionalRateLimitHeaders(),
 		},
 		"400": map[string]interface{}{
+			"$ref":        "#/components/responses/Error",
 			"description": "Bad request",
 		},
 		"401": map[string]interface{}{
+			"$ref":        "#/components/responses/Error",
 			"description": "Unauthorized",
 		},
 		"403": map[string]interface{}{
+			"$ref":        "#/components/responses/Error",
 			"description": "Forbidden",
 		},
 		"429": map[string]interface{}{
 			"$ref": "#/components/responses/RateLimitExceeded",
 		},
 		"500": map[string]interface{}{
+			"$ref":        "#/components/responses/Error",
 			"description": "Internal server error",
 		},
 		"503": map[string]interface{}{

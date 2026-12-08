@@ -1,5 +1,31 @@
 {
   "components": {
+    "headers": {
+      "X-RateLimit-Limit": {
+        "description": "Maximum requests allowed in the current window.",
+        "required": false,
+        "schema": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "X-RateLimit-Remaining": {
+        "description": "Remaining requests in the current window.",
+        "required": false,
+        "schema": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "X-RateLimit-Reset": {
+        "description": "Seconds until the current rate-limit window resets.",
+        "required": false,
+        "schema": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      }
+    },
     "responses": {
       "Error": {
         "content": {
@@ -9,7 +35,18 @@
             }
           }
         },
-        "description": "Request failed"
+        "description": "Request failed",
+        "headers": {
+          "X-RateLimit-Limit": {
+            "$ref": "#/components/headers/X-RateLimit-Limit"
+          },
+          "X-RateLimit-Remaining": {
+            "$ref": "#/components/headers/X-RateLimit-Remaining"
+          },
+          "X-RateLimit-Reset": {
+            "$ref": "#/components/headers/X-RateLimit-Reset"
+          }
+        }
       },
       "RateLimitExceeded": {
         "content": {
@@ -33,24 +70,21 @@
             "description": "Maximum requests allowed in the current window.",
             "required": true,
             "schema": {
-              "minimum": 1,
-              "type": "integer"
+              "$ref": "#/components/headers/X-RateLimit-Limit/schema"
             }
           },
           "X-RateLimit-Remaining": {
             "description": "Remaining requests in the current window.",
             "required": true,
             "schema": {
-              "minimum": 0,
-              "type": "integer"
+              "$ref": "#/components/headers/X-RateLimit-Remaining/schema"
             }
           },
           "X-RateLimit-Reset": {
             "description": "Seconds until the current rate-limit window resets.",
             "required": true,
             "schema": {
-              "minimum": 0,
-              "type": "integer"
+              "$ref": "#/components/headers/X-RateLimit-Reset/schema"
             }
           }
         }
@@ -71,7 +105,18 @@
             }
           }
         },
-        "description": "Deletion was blocked by unfinished run work. The error code is RUN_BUSY."
+        "description": "Deletion was blocked by unfinished run work. The error code is RUN_BUSY.",
+        "headers": {
+          "X-RateLimit-Limit": {
+            "$ref": "#/components/headers/X-RateLimit-Limit"
+          },
+          "X-RateLimit-Remaining": {
+            "$ref": "#/components/headers/X-RateLimit-Remaining"
+          },
+          "X-RateLimit-Reset": {
+            "$ref": "#/components/headers/X-RateLimit-Reset"
+          }
+        }
       },
       "ServiceUnavailable": {
         "content": {
@@ -90,6 +135,15 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          "X-RateLimit-Limit": {
+            "$ref": "#/components/headers/X-RateLimit-Limit"
+          },
+          "X-RateLimit-Remaining": {
+            "$ref": "#/components/headers/X-RateLimit-Remaining"
+          },
+          "X-RateLimit-Reset": {
+            "$ref": "#/components/headers/X-RateLimit-Reset"
           }
         }
       }
@@ -23993,69 +24047,44 @@
                 }
               }
             },
-            "description": "Character unstuck successfully"
+            "description": "Character unstuck successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad Request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Character not found"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Feature activity remains; nothing was cleared"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -24099,36 +24128,29 @@
                 }
               }
             },
-            "description": "Guild points decayed successfully"
+            "description": "Guild points decayed successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Invalid decay factor"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Missing admin credentials"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Invalid admin credentials or admin operations disabled"
           },
           "415": {
@@ -24139,13 +24161,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -24189,26 +24205,25 @@
                 }
               }
             },
-            "description": "Maintenance mode configured successfully"
+            "description": "Maintenance mode configured successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Invalid input"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
@@ -24223,13 +24238,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -24271,26 +24280,25 @@
                 }
               }
             },
-            "description": "Maintenance mode configured successfully"
+            "description": "Maintenance mode configured successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Invalid input"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
@@ -24305,13 +24313,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -24363,39 +24365,32 @@
                 }
               }
             },
-            "description": "List of players retrieved successfully"
+            "description": "List of players retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Missing admin credentials"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Invalid admin credentials or admin operations disabled"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {
@@ -24436,59 +24431,40 @@
                 }
               }
             },
-            "description": "Player banned successfully and sessions invalidated"
+            "description": "Player banned successfully and sessions invalidated",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Invalid player ID"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Missing admin credentials"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Invalid admin credentials or admin operations disabled"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Player not found"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {
@@ -24541,7 +24517,18 @@
                 }
               }
             },
-            "description": "Action succeeded; CharacterActionSuccess selects the command's result schema by action."
+            "description": "Action succeeded; CharacterActionSuccess selects the command's result schema by action.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "content": {
@@ -24561,16 +24548,21 @@
                 }
               }
             },
-            "description": "Malformed JSON and invalid action parameters fail before execution. Known service rejections include RESCUE_INVALID_CHARACTER_ID, BANK_INVALID_CHARACTER_ID, BANK_INVALID_AMOUNT, BANK_INSUFFICIENT_FUNDS, BANK_INSUFFICIENT_BALANCE, INVALID_SELECTION, DEPOT_INVALID_CHARACTER_ID, DEPOT_INVALID_ITEM_INSTANCE_ID, DEPOT_EMPTY_ITEM_LIST, DEPOT_INVALID_AMOUNT and DEPOT_INVALID_QUANTITY."
+            "description": "Malformed JSON or missing action uses ErrorResponse, and invalid parameters return INVALID_ACTION_PARAMS without execution or context. Recognized domain rejections return CharacterActionRejection and refresh context when possible.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Missing or invalid session; no context."
           },
           "403": {
@@ -24588,7 +24580,18 @@
                 }
               }
             },
-            "description": "Authentication/ownership rejection exposes no context. Adventure service rejects job-level requirements with ADVENTURE_JOB_LEVEL_REQUIRED and refreshes when possible. Challenge ownership rejection uses CHALLENGE_FORBIDDEN."
+            "description": "Authentication or ownership rejection returns ErrorResponse without context. Recognized domain rejections return CharacterActionRejection and refresh context when possible.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "404": {
             "content": {
@@ -24608,7 +24611,18 @@
                 }
               }
             },
-            "description": "Unknown ActionID: ACTION_NOT_FOUND. Missing character uses transport error; Adventure/Rescue/Home/Bank service character-not-found returns CHARACTER_NOT_FOUND. Known service rejections refresh context when possible. An absent or unavailable product returns SELECTION_NOT_FOUND. Depot sale missing targets/storage or character return DEPOT_ITEM_NOT_FOUND, DEPOT_NOT_FOUND or CHARACTER_NOT_FOUND with refreshed context when possible. Missing Challenge runs use CHALLENGE_NOT_FOUND."
+            "description": "Missing character uses ErrorResponse, and an unknown action returns ACTION_NOT_FOUND without execution or context. Recognized domain rejections return CharacterActionRejection and refresh context when possible.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "409": {
             "content": {
@@ -24618,16 +24632,21 @@
                 }
               }
             },
-            "description": "Current entry or Sleep/CanWake exclusion: ACTION_UNAVAILABLE. Home service rejections: HOME_ALREADY_SLEEPING, HOME_STILL_SLEEPING (early Wake does not restore vitality), HOME_NOT_SLEEPING, HOME_WAKE_IN_PROGRESS. Preserves the recognized rejection and refreshes context when possible. Rescue returns RESCUE_ACTIVITY_REMAINING without changes while party, PvP (including unpublished claims), GvG, dungeon, challenge, casino or adventure activity remains."
+            "description": "Active action wait returns ACTION_WAIT, and current eligibility or bound-parameter exclusions return ACTION_UNAVAILABLE. Recognized domain conflicts also return CharacterActionRejection and refresh context when possible.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "415": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Content-Type must be application/json; no execution/context."
           },
           "422": {
@@ -24638,7 +24657,18 @@
                 }
               }
             },
-            "description": "Adventure service rejections: ADVENTURE_STAGE_NOT_FOUND, ADVENTURE_STAGE_NOT_AVAILABLE, ADVENTURE_UNCONSCIOUS, ADVENTURE_EXHAUSTED, ADVENTURE_DAILY_LIMIT. Rescue rejects empty/blank reason with RESCUE_INVALID_REASON. Preserves the mapped code and refreshes when possible; current catalog exclusion instead returns 409 ACTION_UNAVAILABLE."
+            "description": "Recognized domain validation rejections return CharacterActionRejection and refresh context when possible; preflight eligibility exclusions return 409 ACTION_UNAVAILABLE.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "content": {
@@ -24663,19 +24693,13 @@
                 }
               },
               "X-RateLimit-Limit": {
-                "schema": {
-                  "$ref": "#/components/responses/RateLimitExceeded/headers/X-RateLimit-Limit/schema"
-                }
+                "$ref": "#/components/headers/X-RateLimit-Limit"
               },
               "X-RateLimit-Remaining": {
-                "schema": {
-                  "$ref": "#/components/responses/RateLimitExceeded/headers/X-RateLimit-Remaining/schema"
-                }
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
               },
               "X-RateLimit-Reset": {
-                "schema": {
-                  "$ref": "#/components/responses/RateLimitExceeded/headers/X-RateLimit-Reset/schema"
-                }
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             }
           },
@@ -24694,7 +24718,18 @@
                 }
               }
             },
-            "description": "Authorization read failure uses transport error. ACTION_PREFLIGHT_FAILED stops execution on state-read failure. EXECUTION_FAILED leaves mutation outcome unknown; neither failure returns context."
+            "description": "Authorization read failure uses transport error. ACTION_PREFLIGHT_FAILED stops execution on state-read failure. EXECUTION_FAILED leaves mutation outcome unknown; neither failure returns context.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "501": {
             "content": {
@@ -24704,7 +24739,18 @@
                 }
               }
             },
-            "description": "Known unconnected ID or unconfigured dependency: ACTION_NOT_IMPLEMENTED; no execution/context."
+            "description": "Known unconnected ID or unconfigured dependency: ACTION_NOT_IMPLEMENTED; no execution/context.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -24745,63 +24791,44 @@
                 }
               }
             },
-            "description": "Character observation; arrays are empty when no entries exist."
+            "description": "Character observation; arrays are empty when no entries exist.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
             "description": "Bad Request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Missing or invalid session"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Character belongs to another player"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Character not found"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Required observation, activity, scene composition or profile read failed; no partial context is returned"
           },
           "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Player context service or selected scene adapter not configured; no partial observation"
           },
           "503": {
@@ -24837,19 +24864,24 @@
                 }
               }
             },
-            "description": "Hall of fame entries list"
+            "description": "Hall of fame entries list",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -24897,33 +24929,32 @@
                 }
               }
             },
-            "description": "Hall of fame entry"
+            "description": "Hall of fame entry",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
             "description": "Bad Request"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -24959,29 +24990,28 @@
                 }
               }
             },
-            "description": "Challenge tiers list"
+            "description": "Challenge tiers list",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -25052,36 +25082,29 @@
                 }
               }
             },
-            "description": "Character created successfully"
+            "description": "Character created successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized - missing or invalid session token"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
           "409": {
@@ -25100,13 +25123,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {
@@ -25160,7 +25177,18 @@
                 }
               }
             },
-            "description": "Character deleted successfully"
+            "description": "Character deleted successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -25224,16 +25252,21 @@
                 }
               }
             },
-            "description": "Character profile retrieved"
+            "description": "Character profile retrieved",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
@@ -25252,13 +25285,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {
@@ -25318,7 +25345,18 @@
                 }
               }
             },
-            "description": "Character gender updated successfully"
+            "description": "Character gender updated successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -25405,7 +25443,18 @@
                 }
               }
             },
-            "description": "Character renamed successfully"
+            "description": "Character renamed successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -25477,7 +25526,18 @@
                 }
               }
             },
-            "description": "Character profile retrieved successfully"
+            "description": "Character profile retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -25644,7 +25704,18 @@
                 }
               }
             },
-            "description": "Trajectory retrieved successfully"
+            "description": "Trajectory retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error",
@@ -25691,7 +25762,18 @@
                 }
               }
             },
-            "description": "Current contest entries retrieved successfully"
+            "description": "Current contest entries retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -25746,7 +25828,18 @@
                 }
               }
             },
-            "description": "Contest legends retrieved successfully"
+            "description": "Contest legends retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -25809,7 +25902,18 @@
                 }
               }
             },
-            "description": "Past contest results retrieved successfully"
+            "description": "Past contest results retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -25861,7 +25965,18 @@
                 }
               }
             },
-            "description": "Contest round settled successfully"
+            "description": "Contest round settled successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "202": {
             "content": {
@@ -25871,7 +25986,18 @@
                 }
               }
             },
-            "description": "Contest round settled successfully, but next settlement scheduling failed"
+            "description": "Contest round settled successfully, but next settlement scheduling failed",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -25932,7 +26058,18 @@
                 }
               }
             },
-            "description": "Contest venue overview retrieved successfully"
+            "description": "Contest venue overview retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -25969,19 +26106,24 @@
                 }
               }
             },
-            "description": "Event Plaza status retrieved successfully"
+            "description": "Event Plaza status retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26012,19 +26154,24 @@
                 }
               }
             },
-            "description": "List of available traveling merchant goods"
+            "description": "List of available traveling merchant goods",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26065,56 +26212,37 @@
                 }
               }
             },
-            "description": "Item purchased successfully"
+            "description": "Item purchased successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Insufficient gold or invalid purchase request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized - missing or invalid session token"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden - character belongs to another player or lacks permission"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Character or item not found"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Item unavailable (requested by active helper quest)"
           },
           "415": {
@@ -26125,13 +26253,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26192,46 +26314,33 @@
                 }
               }
             },
-            "description": "Presence recorded successfully"
+            "description": "Presence recorded successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized - missing or invalid session token"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden - character belongs to another player"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Character not found"
           },
           "409": {
@@ -26246,13 +26355,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26287,7 +26390,18 @@
                 }
               }
             },
-            "description": "Ranked guild list"
+            "description": "Ranked guild list",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -26334,7 +26448,18 @@
                 }
               }
             },
-            "description": "Successful operation"
+            "description": "Successful operation",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -26378,7 +26503,18 @@
                 }
               }
             },
-            "description": "Service is healthy"
+            "description": "Service is healthy",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -26437,29 +26573,28 @@
                 }
               }
             },
-            "description": "Public Home view"
+            "description": "Public Home view",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Home character not found"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26495,19 +26630,24 @@
                 }
               }
             },
-            "description": "List of Hall of Fame categories with inductee counts"
+            "description": "List of Hall of Fame categories with inductee counts",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26548,29 +26688,28 @@
                 }
               }
             },
-            "description": "Hall of Fame category inductees sorted chronologically"
+            "description": "Hall of Fame category inductees sorted chronologically",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid category"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26600,19 +26739,24 @@
                 }
               }
             },
-            "description": "System maintenance status retrieved"
+            "description": "System maintenance status retrieved",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           }
         },
@@ -26636,7 +26780,18 @@
                 }
               }
             },
-            "description": "Naming Hall dialogue retrieved successfully"
+            "description": "Naming Hall dialogue retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -26688,29 +26843,28 @@
                 }
               }
             },
-            "description": "List of news articles"
+            "description": "List of news articles",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26767,16 +26921,21 @@
                 }
               }
             },
-            "description": "News created successfully"
+            "description": "News created successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
@@ -26799,13 +26958,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26850,16 +27003,21 @@
                 }
               }
             },
-            "description": "News article details"
+            "description": "News article details",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "404": {
@@ -26870,13 +27028,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26926,49 +27078,36 @@
                 }
               }
             },
-            "description": "Notification list"
+            "description": "Notification list",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized - missing or invalid session token"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -26995,49 +27134,36 @@
         "operationId": "markAllNotificationsAsRead",
         "responses": {
           "204": {
-            "description": "No content"
+            "description": "No content",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized - missing or invalid session token"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -27071,49 +27197,36 @@
                 }
               }
             },
-            "description": "Unread notification count"
+            "description": "Unread notification count",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized - missing or invalid session token"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -27151,36 +27264,29 @@
         ],
         "responses": {
           "204": {
-            "description": "No content"
+            "description": "No content",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized - missing or invalid session token"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
           "404": {
@@ -27191,13 +27297,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -27235,36 +27335,29 @@
         ],
         "responses": {
           "204": {
-            "description": "No content"
+            "description": "No content",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized - missing or invalid session token"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden - player does not own requested character or lacks permission"
           },
           "404": {
@@ -27275,13 +27368,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -27315,7 +27402,18 @@
                 }
               }
             },
-            "description": "OpenAPI 3.1 JSON specification"
+            "description": "OpenAPI 3.1 JSON specification",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -27384,16 +27482,21 @@
                 }
               }
             },
-            "description": "List of active player tokens"
+            "description": "List of active player tokens",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
@@ -27404,13 +27507,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {
@@ -27502,26 +27599,25 @@
                 }
               }
             },
-            "description": "Personal access token created successfully"
+            "description": "Personal access token created successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Invalid token parameters"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
@@ -27536,13 +27632,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {
@@ -27596,59 +27686,40 @@
                 }
               }
             },
-            "description": "Token revoked successfully"
+            "description": "Token revoked successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Forbidden"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Token not found"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {
@@ -27700,16 +27771,21 @@
                 }
               }
             },
-            "description": "Player registered successfully"
+            "description": "Player registered successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "409": {
@@ -27728,13 +27804,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {
@@ -27783,7 +27853,18 @@
                 }
               }
             },
-            "description": "Player account deleted successfully"
+            "description": "Player account deleted successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -27876,7 +27957,18 @@
                 }
               }
             },
-            "description": "Player account deleted successfully"
+            "description": "Player account deleted successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -27955,29 +28047,28 @@
                 }
               }
             },
-            "description": "Alchemy syntheses ranking (alc_c)"
+            "description": "Alchemy syntheses ranking (alc_c)",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28027,29 +28118,28 @@
                 }
               }
             },
-            "description": "Casino wins ranking (cas_c)"
+            "description": "Casino wins ranking (cas_c)",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28099,29 +28189,28 @@
                 }
               }
             },
-            "description": "Helper ranking"
+            "description": "Helper ranking",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28171,29 +28260,28 @@
                 }
               }
             },
-            "description": "Hero achievements ranking (hero_c)"
+            "description": "Hero achievements ranking (hero_c)",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28223,29 +28311,28 @@
                 }
               }
             },
-            "description": "Job popularity list"
+            "description": "Job popularity list",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28295,29 +28382,28 @@
                 }
               }
             },
-            "description": "Demon king defeats ranking (mao_c)"
+            "description": "Demon king defeats ranking (mao_c)",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28367,29 +28453,28 @@
                 }
               }
             },
-            "description": "Monster kills ranking (kill_m)"
+            "description": "Monster kills ranking (kill_m)",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28439,16 +28524,21 @@
                 }
               }
             },
-            "description": "Ranking snapshots refreshed"
+            "description": "Ranking snapshots refreshed",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
@@ -28467,13 +28557,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28527,29 +28611,28 @@
                 }
               }
             },
-            "description": "Weekly job change ranking"
+            "description": "Weekly job change ranking",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28615,29 +28698,28 @@
                 }
               }
             },
-            "description": "Category ranking entries"
+            "description": "Category ranking entries",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "501": {
@@ -28686,7 +28768,18 @@
                 }
               }
             },
-            "description": "Public screenshot feed retrieved successfully"
+            "description": "Public screenshot feed retrieved successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
@@ -28715,26 +28808,25 @@
         "operationId": "logoutPlayer",
         "responses": {
           "204": {
-            "description": "No content"
+            "description": "No content",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request"
           },
           "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Unauthorized"
           },
           "429": {
@@ -28791,16 +28883,21 @@
                 }
               }
             },
-            "description": "Session created successfully"
+            "description": "Session created successfully",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Bad request - invalid input or JSON syntax"
           },
           "401": {
@@ -28819,13 +28916,7 @@
             "$ref": "#/components/responses/RateLimitExceeded"
           },
           "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
           "503": {

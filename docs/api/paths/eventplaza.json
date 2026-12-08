@@ -12,19 +12,24 @@
               }
             }
           },
-          "description": "Event Plaza status retrieved successfully"
+          "description": "Event Plaza status retrieved successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -55,19 +60,24 @@
               }
             }
           },
-          "description": "List of available traveling merchant goods"
+          "description": "List of available traveling merchant goods",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -108,56 +118,37 @@
               }
             }
           },
-          "description": "Item purchased successfully"
+          "description": "Item purchased successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Insufficient gold or invalid purchase request"
         },
         "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Unauthorized - missing or invalid session token"
         },
         "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Forbidden - character belongs to another player or lacks permission"
         },
         "404": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Character or item not found"
         },
         "409": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Item unavailable (requested by active helper quest)"
         },
         "415": {
@@ -168,13 +159,7 @@
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
@@ -235,46 +220,33 @@
               }
             }
           },
-          "description": "Presence recorded successfully"
+          "description": "Presence recorded successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "400": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Bad request"
         },
         "401": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Unauthorized - missing or invalid session token"
         },
         "403": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Forbidden - character belongs to another player"
         },
         "404": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Character not found"
         },
         "409": {
@@ -289,13 +261,7 @@
           "$ref": "#/components/responses/RateLimitExceeded"
         },
         "500": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErrorResponse"
-              }
-            }
-          },
+          "$ref": "#/components/responses/Error",
           "description": "Internal server error"
         },
         "501": {
