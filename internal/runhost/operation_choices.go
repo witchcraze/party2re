@@ -364,7 +364,9 @@ func (o *operations) addBetweenEncounter() {
 		o.addListed(corebattle.CallbackEntry{ID: "between-encounter-survival", Name: "survival", MPCost: 10}, j.OldSP)
 	}
 	if form, ok := a.BetweenEncounterForm(o.run.Round, 0); ok {
-		o.addListed(corebattle.CallbackEntry{ID: form.ID, Name: form.Name, MPCost: form.MPCost}, j.OldSP)
+		// BetweenEncounterForm has already checked SP against the matching job slot.
+		form.RequiredSP = 0
+		o.addListed(form, j.OldSP)
 	}
 	if !slices.Contains(a.ItemDefinitionIDs, "item-165") {
 		return

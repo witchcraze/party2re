@@ -9,6 +9,7 @@ import (
 )
 
 func TestTransformedTableAndAppearancePredicates(t *testing.T) {
+	wings := TransformationEntries(79)
 	for _, gender := range []string{"m", "f"} {
 		for _, npc := range []bool{false, true} {
 			s, c := transformationFixture()
@@ -28,27 +29,26 @@ func TestTransformedTableAndAppearancePredicates(t *testing.T) {
 					}
 					return nil
 				}
-				entry := a.TransformationEntries("job-79", gender)[0]
+				entry := wings[a.WingTransformationVariant(gender)]
 				r, err := s.ApplyTransformation(&c, entry.ID, "", &targetRNG{t: t})
 				if err != nil || r.Applied != matching || calls != 1 {
 					t.Fatal(r, err, calls)
 				}
 				if matching {
-					if a.TransformationEntries("job-79", gender)[0].ID != "job-79-speed" || a.TransformationEntries("job-79", map[string]string{"m": "f", "f": "m"}[gender])[0].ID != "job-79-breath" {
+					if wings[a.WingTransformationVariant(gender)].ID != "job-79-speed" || wings[a.WingTransformationVariant(map[string]string{"m": "f", "f": "m"}[gender])].ID != "job-79-breath" {
 						t.Fatal(a.Icon)
 					}
 					s = reloadLifetime(t, s)
 					r, err = s.ApplyTransformation(&c, "job-79-speed", "", &targetRNG{t: t})
 					a = s.actor("self")
-					if err != nil || !r.Applied || a.Agility != 250 || a.Icon != c.RequesterIcon || a.TransformationEntries("job-79", gender)[0].ID != "job-79-breath" {
+					if err != nil || !r.Applied || a.Agility != 250 || a.Icon != c.RequesterIcon || wings[a.WingTransformationVariant(gender)].ID != "job-79-breath" {
 						t.Fatal(r, err, a)
 					}
 				}
 			}
 		}
 	}
-	s, _ := transformationFixture()
-	entries := s.actor("self").TransformationEntries("job-300", "m")
+	entries := TransformationEntries(300)
 	if len(entries) != 4 {
 		t.Fatal(entries)
 	}
