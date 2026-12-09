@@ -11,7 +11,6 @@ import (
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
-	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -186,7 +185,7 @@ func partyKickCommand(service PartyService) Option {
 			if err != nil {
 				return nil, err
 			}
-			h.appendKickPlaceLog(ctx, placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, res.PartyName, res.LeaderName, p.TargetCharacterID)
+			h.appendKickPlaceLog(ctx, questLobbyPlace, res.PartyName, res.LeaderName, p.TargetCharacterID)
 			return partyMessageResponse{Message: kickMessage(res.TargetName)}, nil
 		}, partyKickRejection)(h)
 	}

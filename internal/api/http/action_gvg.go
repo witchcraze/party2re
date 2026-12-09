@@ -8,7 +8,6 @@ import (
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/gvg"
-	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 // WithGvGRuns connects gvg_start, the first かいし; later rounds use the run commands.
@@ -81,7 +80,7 @@ func gvgKickCommand(service GvGService) Option {
 			if err != nil {
 				return nil, err
 			}
-			h.appendKickPlaceLog(ctx, placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, res.RoomName, res.LeaderName, p.TargetCharacterID)
+			h.appendKickPlaceLog(ctx, questLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
 			return pvpMessageResponse{Message: kickMessage(res.TargetName)}, nil
 		}, gvgKickRejection)(h)
 	}

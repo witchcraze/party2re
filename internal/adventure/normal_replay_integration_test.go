@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/replay"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -185,6 +186,38 @@ func TestNormalRunReplaySoloCapture(t *testing.T) {
 	}
 	if after := f.latest(t, c); !reflect.DeepEqual(after, got) {
 		t.Fatalf("empty exit replaced the copy: %+v", after)
+	}
+}
+
+// A round-0 ＠さそう>name records a scene whose comment window is the quest
+// lobby's three newest public rows (_skill.cgi:769–777, system.cgi:194–208);
+// a started run records none.
+func TestNormalRunReplayInvitationShowsTheQuestLobby(t *testing.T) {
+	f := newReplayFixture(t, 1)
+	c := f.actors[0]
+	runID := f.enter(t, "normal").Command.RunID
+	f.speak(t, runID, c, "room", "")
+	lobby := []placelog.Entry{{Name: c.Name, Text: "＠さそう>Bob", SpeakerCharacterID: c.ID, RecipientCharacterID: "bob"}, {Name: "a", Text: "4"}, {Name: "b", Text: "3"}, {Name: "c", Text: "2"}, {Name: "d", Text: "1"}}
+	inv := runhost.Invite{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, Lobby: lobby}
+	if err := f.svc.RecordInvite(t.Context(), inv); err != nil {
+		t.Fatal(err)
+	}
+	f.send(t, runID, 0, "advance", "")
+	if err := f.svc.RecordInvite(t.Context(), inv); err != nil || f.staged(t, runID) != 3 {
+		t.Fatalf("started run: %v, staged %d", err, f.staged(t, runID))
+	}
+
+	f.command(t, f.exitCommand(t, runID, 0))
+	got := f.latest(t, c).Scenes
+	if len(got) != 3 {
+		t.Fatalf("scenes = %d", len(got))
+	}
+	var comments []string
+	for _, row := range got[1].Comments {
+		comments = append(comments, row.Name+":"+row.Text)
+	}
+	if strings.Join(comments, ",") != "a:4,b:3,c:2" || sceneNames(got[1]) != c.Name || got[1].Title != got[0].Title || got[0].Comments[0].Text != "room" {
+		t.Fatalf("invitation scene = %+v", got[1])
 	}
 }
 

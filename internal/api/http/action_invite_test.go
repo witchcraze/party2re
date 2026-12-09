@@ -13,8 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
-var questLobbyPlace = placelog.Place{Kind: placelog.KindFacility, ID: "quest"}
-
 func invite(t *testing.T, router http.Handler, action, params string) (int, map[string]json.RawMessage) {
 	t.Helper()
 	return gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"`+action+`","params":`+params+`}`, nil)
@@ -37,7 +35,7 @@ func pvpInviteRouter(t *testing.T, round int) (*fakePlaceLog, *fakePlaceMembers,
 
 // roomInviteRouter observes the actor as a member of room ROOM of kind; the
 // activity offers action only before round 1, as the composition root does.
-func roomInviteRouter(t *testing.T, kind, action string, round int) (*fakePlaceLog, *fakePlaceMembers, http.Handler) {
+func roomInviteRouter(t *testing.T, kind, action string, round int, opts ...Option) (*fakePlaceLog, *fakePlaceMembers, http.Handler) {
 	t.Helper()
 	f := newBankGatewayFixture(t)
 	timers := timer.NewMemoryService()
@@ -53,7 +51,7 @@ func roomInviteRouter(t *testing.T, kind, action string, round int) (*fakePlaceL
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{questLobbyPlace: {{CharacterID: "bob", Name: "Bob", Color: "#123456"}}}}
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithPlayerContext(pc), WithPlaceLog(log), WithPlaceMembers(members), WithCharacterNames(fakeCharacterNames{"Bob": "bob", "Carol": "carol"}))
+		append(opts, WithPlayerContext(pc), WithPlaceLog(log), WithPlaceMembers(members), WithCharacterNames(fakeCharacterNames{"Bob": "bob", "Carol": "carol"}))...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,6 +96,8 @@ func TestPvPInviteIsUnavailableAfterTheMatchStarts(t *testing.T) {
 
 // Party lobbies, round-0 runs and GvG rooms invite into the quest place like
 // PvP rooms (_skill.cgi:161-162, vs_guild.cgi:1); a started room offers none.
+// Only a run's accepted named invitation records a Replay scene, with the
+// lobby's public rows (_skill.cgi:769–777, party.cgi:20–27).
 func TestQuestRoomInvitesWhisperIntoTheQuestLobbyBeforeRoundOne(t *testing.T) {
 	for _, tc := range []struct{ kind, action, param, other, stale string }{
 		{"party", "party_invite", "party_id", "room_id", "PARTY_NOT_MEMBER"},
@@ -105,7 +105,8 @@ func TestQuestRoomInvitesWhisperIntoTheQuestLobbyBeforeRoundOne(t *testing.T) {
 		{"gvg", "gvg_invite", "room_id", "run_id", "GVG_NOT_IN_ROOM"},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
-			log, _, router := roomInviteRouter(t, tc.kind, tc.action, 0)
+			runs := &runStub{t: t}
+			log, _, router := roomInviteRouter(t, tc.kind, tc.action, 0, WithNormalRuns(runs))
 			status, raw := invite(t, router, tc.action, `{"`+tc.param+`":"ROOM"}`)
 			if c := inviteCandidates(t, raw); status != 200 || len(c.Candidates) != 1 || c.Candidates[0].Name != "Bob" || len(log.byPlace) != 0 {
 				t.Fatalf("listing: %d %s %+v", status, raw["error"], log.byPlace)
@@ -117,6 +118,10 @@ func TestQuestRoomInvitesWhisperIntoTheQuestLobbyBeforeRoundOne(t *testing.T) {
 			if rows := log.byPlace[questLobbyPlace]; len(log.byPlace) != 1 || len(rows) != 1 || rows[0].RecipientCharacterID != "carol" {
 				t.Fatalf("quest lobby rows: %+v", log.byPlace)
 			}
+			status, raw = invite(t, router, tc.action, `{"`+tc.param+`":"ROOM","recipient_name":"Nobody"}`)
+			if status != http.StatusNotFound || actionErrorCode(t, raw) != "RECIPIENT_NOT_FOUND" {
+				t.Fatalf("unknown recipient: %d %s", status, raw["error"])
+			}
 			status, raw = invite(t, router, tc.action, `{"`+tc.param+`":"OTHER","recipient_name":"Bob"}`)
 			if status != http.StatusForbidden && status != http.StatusUnprocessableEntity || actionErrorCode(t, raw) != tc.stale {
 				t.Fatalf("stale room: %d %s", status, raw["error"])
@@ -125,6 +130,19 @@ func TestQuestRoomInvitesWhisperIntoTheQuestLobbyBeforeRoundOne(t *testing.T) {
 			status, _ = invite(t, router, tc.action, `{"`+tc.param+`":"ROOM","recipient_name":"Bob","`+tc.other+`":"ROOM"}`)
 			if status != http.StatusBadRequest || len(log.byPlace[questLobbyPlace]) != 1 {
 				t.Fatalf("mixed room parameters: %d", status)
+			}
+			want := 0
+			if tc.kind == "adventure" {
+				want = 1
+			}
+			if len(runs.invites) != want {
+				t.Fatalf("recorded invites: %+v", runs.invites)
+			}
+			// The lobby is read as anyone sees it, so the whisper is not a comment.
+			if want == 1 {
+				if inv := runs.invites[0]; inv.ActorID != "hero" || inv.PlayerID == "" || inv.RunID != "ROOM" || len(inv.Lobby) != 0 {
+					t.Fatalf("recorded invite: %+v", inv)
+				}
 			}
 
 			log, _, router = roomInviteRouter(t, tc.kind, tc.action, 1)
