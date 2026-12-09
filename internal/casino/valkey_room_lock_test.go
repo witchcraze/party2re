@@ -308,6 +308,7 @@ func TestValkeyRoomLock_TokenCheckedRelease(t *testing.T) {
 type countingValkeyClient struct {
 	valkeygo.Client
 	lockSetNXCount atomic.Int64
+	watchRoomID    string
 }
 
 func (c *countingValkeyClient) Do(ctx context.Context, cmd valkeygo.Completed) valkeygo.ValkeyResult {
@@ -320,7 +321,112 @@ func (c *countingValkeyClient) Do(ctx context.Context, cmd valkeygo.Completed) v
 			}
 		}
 	}
+	if c.watchRoomID != "" && len(tokens) == 2 && tokens[0] == "GET" && tokens[1] == casino.DefaultRoomKeyPrefix+c.watchRoomID {
+		lockKey := casino.DefaultRoomLockKeyPrefix + c.watchRoomID
+		locked, err := c.Client.Do(ctx, c.Client.B().Exists().Key(lockKey).Build()).AsInt64()
+		if err != nil {
+			return valkeygo.NewErrorResult(err)
+		}
+		if locked != 1 {
+			return valkeygo.NewErrorResult(errors.New("room read outside the Valkey room lock"))
+		}
+	}
 	return c.Client.Do(ctx, cmd)
+}
+
+type countingDepartureRepository struct {
+	casino.DepartureRepository
+	characterReads int
+	roomReads      int
+}
+
+func (r *countingDepartureRepository) FindPendingDeparture(ctx context.Context, characterID string) (string, error) {
+	r.characterReads++
+	return r.DepartureRepository.FindPendingDeparture(ctx, characterID)
+}
+
+func (r *countingDepartureRepository) FindDeparture(ctx context.Context, roomID string) (casino.Departure, error) {
+	r.roomReads++
+	return r.DepartureRepository.FindDeparture(ctx, roomID)
+}
+
+func TestValkeyRoomLock_GameDispatch(t *testing.T) {
+	db := database.OpenTestDB(t)
+	raw := openIsolatedTestValkey(t, 11)
+	t.Cleanup(raw.Close)
+	ctx := context.Background()
+	f := departureFixture(t, ctx, db, raw)
+	for actor := range f.actors {
+		if err := f.play(ctx, actor, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, tc := range []struct {
+		name string
+		run  func(*casino.Service) (*casino.RoomDetail, error)
+	}{
+		{"start", func(s *casino.Service) (*casino.RoomDetail, error) {
+			return s.StartGame(ctx, f.roomID, f.actors[0])
+		}},
+		{"play", func(s *casino.Service) (*casino.RoomDetail, error) {
+			return s.PlayRoomAction(ctx, f.roomID, f.actors[0], "call")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &countingValkeyClient{Client: raw, watchRoomID: f.roomID}
+			departures := &countingDepartureRepository{DepartureRepository: f.accounts}
+			detail, err := tc.run(departureService(t, db, client, departures))
+			if err != nil || detail == nil {
+				t.Fatalf("dispatch returned %v, %v", detail, err)
+			}
+			if n := client.lockSetNXCount.Load(); n != 1 {
+				t.Errorf("acquired %d room locks, want 1", n)
+			}
+			if departures.characterReads != 1 || departures.roomReads != 1 {
+				t.Errorf("departure reads: character=%d room=%d, want 1 each", departures.characterReads, departures.roomReads)
+			}
+		})
+	}
+}
+
+func TestValkeyRoomLock_GameDispatchRecoversDeparture(t *testing.T) {
+	db := database.OpenTestDB(t)
+	raw := openIsolatedTestValkey(t, 11)
+	t.Cleanup(raw.Close)
+	ctx := context.Background()
+	for _, name := range []string{"target room", "different room"} {
+		t.Run(name, func(t *testing.T) {
+			f := departureFixture(t, ctx, db, raw)
+			fault := departureEvidenceFault{DepartureRepository: f.accounts, commitMode: "lost-ack"}
+			if err := departureService(t, db, raw, fault).LeaveRoom(ctx, f.roomID, f.actors[1]); !errors.Is(err, errDepartureFault) {
+				t.Fatalf("leave must leave pending SQL evidence: %v", err)
+			}
+			if roomID, err := f.accounts.FindPendingDeparture(ctx, f.actors[0]); err != nil || roomID != f.roomID {
+				t.Fatalf("pending departure = %q, %v, want %q", roomID, err, f.roomID)
+			}
+
+			target, want, locks, roomReads := f.roomID, casino.ErrInvalidAction, int64(1), 1
+			if name == "different room" {
+				target, want, locks, roomReads = id.New(), casino.ErrRoomNotFound, 2, 2
+			}
+			client := &countingValkeyClient{Client: raw, watchRoomID: target}
+			departures := &countingDepartureRepository{DepartureRepository: f.accounts}
+			svc := departureService(t, db, client, departures)
+			if _, err := svc.PlayRoomAction(ctx, target, f.actors[0], "invalid"); !errors.Is(err, want) {
+				t.Errorf("play: %v, want %v", err, want)
+			}
+			if n := client.lockSetNXCount.Load(); n != locks {
+				t.Errorf("acquired %d room locks, want %d", n, locks)
+			}
+			if departures.characterReads != 1 || departures.roomReads != roomReads {
+				t.Errorf("departure reads: character=%d room=%d, want 1 and %d", departures.characterReads, departures.roomReads, roomReads)
+			}
+			if roomID, err := f.accounts.FindPendingDeparture(ctx, f.actors[0]); err != nil || roomID != "" {
+				t.Errorf("kept pending departure %q: %v", roomID, err)
+			}
+		})
+	}
 }
 
 func TestRoomDetail_SingleLockAcquisitionPerAction(t *testing.T) {

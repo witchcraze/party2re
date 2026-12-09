@@ -263,7 +263,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	}
 
 	var detail *RoomDetail
-	if err := s.recoverCharacterDeparture(ctx, characterID); err != nil {
+	if err := s.RecoverCharacterDeparture(ctx, characterID); err != nil {
 		return nil, err
 	}
 	err = s.runInTx(ctx, func(txCtx context.Context) error {
@@ -362,61 +362,66 @@ func (s *Service) ListRooms(ctx context.Context) ([]RoomSummary, error) {
 
 // StartGame starts the round for the room's configured GameType (party2/lib/_casino.cgi:24-32).
 func (s *Service) StartGame(ctx context.Context, roomID string, leaderID string) (*RoomDetail, error) {
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
-	if err := s.withRoomMutationLock(ctx, roomID, leaderID, func(context.Context) error { return nil }); err != nil {
-		return nil, err
-	}
-	room, err := s.roomRepo.GetRoom(ctx, roomID)
-	if err != nil {
-		return nil, err
-	}
-	switch room.GameType {
-	case GameTypeIndian:
-		return s.StartIndianPoker(ctx, roomID, leaderID)
-	case GameTypeHighLow:
-		return s.StartHighLow(ctx, roomID, leaderID)
-	case GameTypeDoppel:
-		return s.StartDoppel(ctx, roomID, leaderID)
-	default:
-		return nil, ErrInvalidGameType
-	}
+	return s.withRoomGame(ctx, roomID, leaderID, func(ctx context.Context, gameType GameType) (*RoomDetail, error) {
+		switch gameType {
+		case GameTypeIndian:
+			return s.StartIndianPoker(ctx, roomID, leaderID)
+		case GameTypeHighLow:
+			return s.StartHighLow(ctx, roomID, leaderID)
+		case GameTypeDoppel:
+			return s.StartDoppel(ctx, roomID, leaderID)
+		default:
+			return nil, ErrInvalidGameType
+		}
+	})
 }
 
 // PlayRoomAction routes a player's action according to the room's GameType.
 // action is an Indian or High & Low action, or a Doppel mark.
 func (s *Service) PlayRoomAction(ctx context.Context, roomID string, characterID string, action string) (*RoomDetail, error) {
+	return s.withRoomGame(ctx, roomID, characterID, func(ctx context.Context, gameType GameType) (*RoomDetail, error) {
+		switch gameType {
+		case GameTypeIndian:
+			act := Action(action)
+			if !act.Valid() {
+				return nil, ErrInvalidAction
+			}
+			return s.PlayIndianPokerAction(ctx, roomID, characterID, act)
+		case GameTypeHighLow:
+			act, err := ParseHighLowAction(action)
+			if err != nil {
+				return nil, err
+			}
+			return s.PlayHighLowAction(ctx, roomID, characterID, act)
+		case GameTypeDoppel:
+			markIdx, err := ParseDoppelMark(action)
+			if err != nil {
+				return nil, err
+			}
+			return s.PlayDoppelAction(ctx, roomID, characterID, markIdx)
+		default:
+			return nil, ErrInvalidGameType
+		}
+	})
+}
+
+func (s *Service) withRoomGame(ctx context.Context, roomID, characterID string, dispatch func(context.Context, GameType) (*RoomDetail, error)) (*RoomDetail, error) {
 	if s.roomRepo == nil {
 		return nil, errors.New("room repository is required")
 	}
-	if err := s.withRoomMutationLock(ctx, roomID, characterID, func(context.Context) error { return nil }); err != nil {
-		return nil, err
-	}
-	room, err := s.roomRepo.GetRoom(ctx, roomID)
+	var detail *RoomDetail
+	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
+		room, err := s.roomRepo.GetRoom(lockedCtx, roomID)
+		if err != nil {
+			return err
+		}
+		// The selected handler can reuse this room lock and its completed departure recovery.
+		dispatchCtx := context.WithValue(lockedCtx, roomMutationContextKey{}, roomMutationScope{roomID, characterID})
+		detail, err = dispatch(dispatchCtx, room.GameType)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	switch room.GameType {
-	case GameTypeIndian:
-		act := Action(action)
-		if !act.Valid() {
-			return nil, ErrInvalidAction
-		}
-		return s.PlayIndianPokerAction(ctx, roomID, characterID, act)
-	case GameTypeHighLow:
-		act, err := ParseHighLowAction(action)
-		if err != nil {
-			return nil, err
-		}
-		return s.PlayHighLowAction(ctx, roomID, characterID, act)
-	case GameTypeDoppel:
-		markIdx, err := ParseDoppelMark(action)
-		if err != nil {
-			return nil, err
-		}
-		return s.PlayDoppelAction(ctx, roomID, characterID, markIdx)
-	default:
-		return nil, ErrInvalidGameType
-	}
+	return detail, nil
 }
