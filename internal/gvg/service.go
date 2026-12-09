@@ -236,7 +236,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 	if corecharacter.ValidateNeedJoin(req.NeedJoin, char) != nil {
 		return RoomDetail{}, ErrNeedJoinNotMet
 	}
-	passwordHash, err := hashPassword(req.Password)
+	passwordHash, err := runhost.HashPassword(req.Password)
 	if err != nil {
 		return RoomDetail{}, err
 	}
@@ -255,6 +255,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		TargetWins:        targetWins,
 		PrizePool:         InitialPrizeGP, // Leader seeds initial 2 GP
 		PasswordHash:      passwordHash,
+		AllowSpectators:   req.AllowSpectators,
 		NeedJoin:          req.NeedJoin,
 		Status:            StatusRecruiting,
 		Round:             0,
@@ -336,7 +337,7 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 			if len(detail.Members) >= detail.Room.MaxMembers {
 				return ErrRoomFull
 			}
-			if !passwordMatches(detail.Room.PasswordHash, password) {
+			if !runhost.PasswordMatches(detail.Room.PasswordHash, password) {
 				return ErrInvalidPassword
 			}
 			if corecharacter.ValidateNeedJoin(detail.Room.NeedJoin, char) != nil {

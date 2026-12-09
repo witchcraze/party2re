@@ -426,7 +426,7 @@ func TestColosseum_PasswordVerifierContract(t *testing.T) {
 		t.Fatalf("bet deducted despite password error: money=%d", got.Money)
 	}
 
-	// Protected room uses bcrypt cost 12, preserves spaces (StripLegacyText only), and hides verifier in public JSON.
+	// Protected room uses bcrypt cost 12, strips CR/LF and surrounding spaces like every room kind, and hides verifier in public JSON.
 	created, err := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{
 		Name: "SecretPvP", Bet: 50, MaxMembers: 4, TargetWins: 1, Password: " pw\r\n ",
 	})
@@ -444,15 +444,18 @@ func TestColosseum_PasswordVerifierContract(t *testing.T) {
 		t.Fatalf("public JSON exposed verifier: %s", raw)
 	}
 
-	// Trimmed or blank input fails; exact spaced input succeeds.
-	for _, bad := range []string{"", "pw", "wrong", strings.Repeat("a", 73)} {
+	// Blank or wrong input fails; the trimmed password matches with or without spaces.
+	for _, bad := range []string{"", "  ", "wrong", strings.Repeat("a", 73)} {
 		if _, err := svc.JoinRoom(ctx, c2.ID, created.Room.ID, bad); !errors.Is(err, pvp.ErrInvalidPassword) {
 			t.Fatalf("JoinRoom(%q) = %v, want ErrInvalidPassword", bad, err)
 		}
 	}
+	if !runhost.PasswordMatches(created.Room.PasswordHash, "pw") {
+		t.Fatal("run host spectating rejects the room's own password")
+	}
 	joined, err := svc.JoinRoom(ctx, c2.ID, created.Room.ID, " pw ")
 	if err != nil {
-		t.Fatalf("JoinRoom(exact spaced): %v", err)
+		t.Fatalf("JoinRoom(spaced): %v", err)
 	}
 
 	// Non-bcrypt stored verifier fails closed for new joiners while preserving room and bet refund on LeaveRoom.

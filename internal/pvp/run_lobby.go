@@ -36,7 +36,8 @@ func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start 
 			}
 		}
 		a := runhost.Admission{Generation: "party:" + roomID, PartyID: roomID, ActorID: actor, CharacterIDs: ids, StageID: strconv.Itoa(detail.Room.Stage), Speed: detail.Room.Speed, Name: detail.Room.Name,
-			MaxMembers: detail.Room.MaxMembers, NeedJoin: detail.Room.NeedJoin, Bet: detail.Room.Bet}
+			MaxMembers: detail.Room.MaxMembers, NeedJoin: detail.Room.NeedJoin, Bet: detail.Room.Bet,
+			AllowSpectators: detail.Room.AllowSpectators, PasswordHash: detail.Room.PasswordHash}
 		now := lobby.now()
 		handed := detail
 		handed.Room.Status, handed.Room.PrizePool, handed.Room.UpdatedAt = StatusDisbanded, 0, now

@@ -10,8 +10,8 @@ import (
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -127,26 +127,6 @@ func NewService(
 	return svc, nil
 }
 
-func hashPassword(pw string) (string, error) {
-	pw = validation.StripLegacyText(pw)
-	if pw == "" {
-		return "", nil
-	}
-	return coreplayer.HashPassword(pw)
-}
-
-func passwordMatches(hash, input string) bool {
-	if hash == "" {
-		return true
-	}
-	input = validation.StripLegacyText(input)
-	if input == "" {
-		return false
-	}
-	ok, err := coreplayer.VerifyPassword(input, hash)
-	return err == nil && ok
-}
-
 // CreateRoom creates a new colosseum room (quest.cgi:type=4).
 func (s *Service) CreateRoom(ctx context.Context, characterID string, req CreateRoomRequest) (RoomDetail, error) {
 	recovered, err := s.recoverCharacter(ctx, characterID)
@@ -209,7 +189,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	if corecharacter.ValidateNeedJoin(req.NeedJoin, char) != nil {
 		return RoomDetail{}, ErrNeedJoinNotMet
 	}
-	passwordHash, err := hashPassword(req.Password)
+	passwordHash, err := runhost.HashPassword(req.Password)
 	if err != nil {
 		return RoomDetail{}, err
 	}
@@ -237,6 +217,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 		Bet:               req.Bet,
 		PrizePool:         req.Bet,
 		PasswordHash:      passwordHash,
+		AllowSpectators:   req.AllowSpectators,
 		NeedJoin:          req.NeedJoin,
 		Status:            StatusRecruiting,
 		Round:             0,
@@ -334,7 +315,7 @@ func (s *Service) JoinRoom(ctx context.Context, characterID string, roomID strin
 			return err
 		}
 
-		if !passwordMatches(detail.Room.PasswordHash, password) {
+		if !runhost.PasswordMatches(detail.Room.PasswordHash, password) {
 			return ErrInvalidPassword
 		}
 		if corecharacter.ValidateNeedJoin(detail.Room.NeedJoin, char) != nil {

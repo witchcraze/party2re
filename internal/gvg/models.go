@@ -2,11 +2,7 @@ package gvg
 
 import (
 	"errors"
-	"strings"
 	"time"
-
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/validation"
 )
 
 const (
@@ -111,6 +107,8 @@ type GvGRoom struct {
 	TargetWins        int    `json:"target_wins"`
 	PrizePool         int    `json:"prize_pool"` // GP accumulated in room
 	PasswordHash      string `json:"-"`
+	// AllowSpectators is the room's 見学可 (quest.cgi:463).
+	AllowSpectators bool `json:"allow_spectators"`
 	// GuildColors is guild.cgi: each create and join records its color's guild, and leaving keeps it.
 	GuildColors map[string]MatchGuild `json:"-"`
 	NeedJoin    string                `json:"need_join,omitempty"`
@@ -186,13 +184,14 @@ type RoomSummary struct {
 
 // CreateRoomRequest specifies room initialization arguments.
 type CreateRoomRequest struct {
-	Name       string `json:"name"`
-	Password   string `json:"password,omitempty"`
-	Speed      int    `json:"speed,omitempty"`
-	Stage      int    `json:"stage,omitempty"`
-	MaxMembers int    `json:"max_members,omitempty"`
-	TargetWins int    `json:"target_wins,omitempty"`
-	NeedJoin   string `json:"need_join,omitempty"`
+	Name            string `json:"name"`
+	Password        string `json:"password,omitempty"`
+	Speed           int    `json:"speed,omitempty"`
+	Stage           int    `json:"stage,omitempty"`
+	MaxMembers      int    `json:"max_members,omitempty"`
+	TargetWins      int    `json:"target_wins,omitempty"`
+	NeedJoin        string `json:"need_join,omitempty"`
+	AllowSpectators bool   `json:"allow_spectators"`
 }
 
 func newRoomSummary(d RoomDetail) RoomSummary {
@@ -220,24 +219,4 @@ func newRoomSummary(d RoomDetail) RoomSummary {
 		Round:             d.Room.Round,
 		CreatedAt:         d.Room.CreatedAt,
 	}
-}
-
-func hashPassword(pw string) (string, error) {
-	pw = strings.TrimSpace(validation.StripLegacyText(pw))
-	if pw == "" {
-		return "", nil
-	}
-	return coreplayer.HashPassword(pw)
-}
-
-func passwordMatches(hash, input string) bool {
-	if hash == "" {
-		return true
-	}
-	input = strings.TrimSpace(validation.StripLegacyText(input))
-	if input == "" {
-		return false
-	}
-	ok, err := coreplayer.VerifyPassword(input, hash)
-	return err == nil && ok
 }

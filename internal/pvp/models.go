@@ -96,24 +96,26 @@ var (
 
 // ColosseumRoom represents a real-time multiplayer 8-player colosseum room (quest.cgi:type=4, vs_player.cgi).
 type ColosseumRoom struct {
-	ID                string    `json:"id"`
-	Name              string    `json:"name"`
-	LeaderCharacterID string    `json:"leader_character_id"`
-	LeaderName        string    `json:"leader_name"`
-	Speed             int       `json:"speed"`
-	Stage             int       `json:"stage"`
-	MaxMembers        int       `json:"max_members"`
-	TargetWins        int       `json:"target_wins"`
-	Bet               int       `json:"bet"`
-	PrizePool         int       `json:"prize_pool"`
-	PasswordHash      string    `json:"-"`
-	NeedJoin          string    `json:"need_join,omitempty"`
-	Status            string    `json:"status"`
-	Round             int       `json:"round"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
-	LastActivityAt    time.Time `json:"-"`
-	FinancialVersion  int       `json:"-"`
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	LeaderCharacterID string `json:"leader_character_id"`
+	LeaderName        string `json:"leader_name"`
+	Speed             int    `json:"speed"`
+	Stage             int    `json:"stage"`
+	MaxMembers        int    `json:"max_members"`
+	TargetWins        int    `json:"target_wins"`
+	Bet               int    `json:"bet"`
+	PrizePool         int    `json:"prize_pool"`
+	PasswordHash      string `json:"-"`
+	// AllowSpectators is the room's 見学可 (quest.cgi:445).
+	AllowSpectators  bool      `json:"allow_spectators"`
+	NeedJoin         string    `json:"need_join,omitempty"`
+	Status           string    `json:"status"`
+	Round            int       `json:"round"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+	LastActivityAt   time.Time `json:"-"`
+	FinancialVersion int       `json:"-"`
 }
 
 // RoomMember represents a participant in a colosseum room.
@@ -182,14 +184,15 @@ type RoomSummary struct {
 
 // CreateRoomRequest specifies room initialization arguments.
 type CreateRoomRequest struct {
-	Name       string `json:"name"`
-	Password   string `json:"password,omitempty"`
-	Speed      int    `json:"speed,omitempty"`
-	Stage      int    `json:"stage,omitempty"`
-	MaxMembers int    `json:"max_members,omitempty"`
-	TargetWins int    `json:"target_wins,omitempty"`
-	Bet        int    `json:"bet"`
-	NeedJoin   string `json:"need_join,omitempty"`
+	Name            string `json:"name"`
+	Password        string `json:"password,omitempty"`
+	Speed           int    `json:"speed,omitempty"`
+	Stage           int    `json:"stage,omitempty"`
+	MaxMembers      int    `json:"max_members,omitempty"`
+	TargetWins      int    `json:"target_wins,omitempty"`
+	Bet             int    `json:"bet"`
+	NeedJoin        string `json:"need_join,omitempty"`
+	AllowSpectators bool   `json:"allow_spectators"`
 }
 
 func newRoomSummary(d RoomDetail) RoomSummary {

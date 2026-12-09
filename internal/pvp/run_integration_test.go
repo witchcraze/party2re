@@ -58,6 +58,13 @@ type matchFixture struct {
 // member i's team color, "" leaving it unset.
 func newMatchFixture(t *testing.T, targetWins int, colors ...string) *matchFixture {
 	t.Helper()
+	return newRoomFixture(t, pvp.CreateRoomRequest{TargetWins: targetWins}, colors...)
+}
+
+// newRoomFixture is newMatchFixture with req's other creation inputs, such as
+// 見学可 and 合言葉; members join with req.Password.
+func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *matchFixture {
+	t.Helper()
 	ctx := context.Background()
 	f := &matchFixture{db: database.OpenTestDB(t), clock: &runClock{}, rooms: pvp.NewMemoryRoomRepository()}
 	f.clock.nanos.Store(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC).UnixNano())
@@ -114,14 +121,15 @@ func newMatchFixture(t *testing.T, targetWins int, colors ...string) *matchFixtu
 		}
 		f.actors = append(f.actors, c)
 	}
-	room, err := f.lobby.CreateRoom(ctx, f.actors[0].ID, pvp.CreateRoomRequest{Name: "arena", Speed: 3, Bet: runBet, MaxMembers: len(colors), TargetWins: targetWins})
+	req.Name, req.Speed, req.Bet, req.MaxMembers = "arena", 3, runBet, len(colors)
+	room, err := f.lobby.CreateRoom(ctx, f.actors[0].ID, req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.roomID = room.Room.ID
 	for i, c := range f.actors {
 		if i > 0 {
-			if _, err := f.lobby.JoinRoom(ctx, c.ID, f.roomID, ""); err != nil {
+			if _, err := f.lobby.JoinRoom(ctx, c.ID, f.roomID, req.Password); err != nil {
 				t.Fatal(err)
 			}
 		}

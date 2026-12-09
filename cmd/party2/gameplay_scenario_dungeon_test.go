@@ -144,7 +144,8 @@ func TestGameplayScenario_DungeonRun(t *testing.T) {
 	if _, err := a.db.ExecContext(context.Background(), `UPDATE characters SET job_level = 1 WHERE id = ?`, leader); err != nil {
 		t.Fatal(err)
 	}
-	runID := a.dungeonParty(leaderToken, leader, memberToken, member, "native-map-0", "delve"+id.New()[:6])
+	roomName := "delve" + id.New()[:6]
+	runID := a.dungeonParty(leaderToken, leader, memberToken, member, "native-map-0", roomName)
 
 	// GET and refresh never advance the room.
 	before := a.runContext(memberToken, member).Scene.Data.Run.Version
@@ -200,7 +201,7 @@ func TestGameplayScenario_DungeonRun(t *testing.T) {
 		t.Fatalf("stale command: %+v", stale)
 	}
 	a.command(outsiderToken, outsider, "run_operation", map[string]any{"run_id": runID, "version": version, "command_id": "foreign", "operation": "south"}, http.StatusConflict)
-	a.offered(outsiderToken, outsider, a.enter(outsiderToken, outsider, a.context(outsiderToken, outsider), "quest"), "run_spectate", map[string]any{"room_id": boss.Context.Scene.Data.Activities[0].ID}, http.StatusOK)
+	a.spectateQuestRow(outsiderToken, outsider, roomName, "")
 	a.command(outsiderToken, outsider, "run_operation", map[string]any{"run_id": runID, "version": version, "command_id": "spectator", "operation": "south"}, http.StatusConflict)
 	a.resetRateLimits(leaderToken)
 	replay := a.command(leaderToken, leader, "run_operation", map[string]any{"run_id": runID, "version": version - 1, "command_id": "to-boss", "operation": "north"}, http.StatusOK)
@@ -344,8 +345,11 @@ func TestGameplayScenario_DungeonHarpSummon(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.enter(token, hero, a.context(token, hero), "quest")
-	started := a.runCommand(token, hero, a.runContext(token, hero), "dungeon_start", map[string]any{"name": "harp" + id.New()[:6], "stage_id": "native-map-0", "speed": 3, "command_id": "start"}, http.StatusOK)
+	harp := "harp" + id.New()[:6]
+	started := a.runCommand(token, hero, a.runContext(token, hero), "dungeon_start", map[string]any{"name": harp, "stage_id": "native-map-0", "speed": 3, "command_id": "start", "allow_spectators": false}, http.StatusOK)
 	runID := started.Result.RunID
+	watcherToken, watcher := a.register()
+	a.refuseQuestRow(watcherToken, watcher, harp)
 	a.elapseActionWait(hero)
 	a.expireRunInterval(runID, hero)
 	a.runCommand(token, hero, a.runContext(token, hero), "run_operation", map[string]any{"command_id": "adv", "operation": "advance"}, http.StatusOK)
