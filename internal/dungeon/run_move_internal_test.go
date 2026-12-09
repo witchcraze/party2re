@@ -264,13 +264,13 @@ func TestSummonPool(t *testing.T) {
 
 	t.Run("every floor of every map", func(t *testing.T) {
 		catalog := DefaultDungeonCatalog()
-		if len(catalog) != 16 {
-			t.Fatalf("catalog len = %d, want 16", len(catalog))
+		if len(catalog) != 17 {
+			t.Fatalf("catalog len = %d, want 17", len(catalog))
 		}
-		all := append(slices.Clone(catalog), nativeMap13(), nativeMap16())
+		all := append(slices.Clone(catalog), nativeMap16())
 		wantFor := func(id string, variant int) (EncounterPool, bool) {
 			switch id {
-			case nativeMap13ID, NativeMap17ID:
+			case NativeMap13ID, NativeMap17ID:
 				return EncounterPool{}, true
 			case NativeMap14ID:
 				return nm14Pools[0], false

@@ -1,5 +1,3 @@
-//lint:file-ignore U1000 staged unlisted map awaiting #1961
-//lint:file-ignore production-deadcode staged unlisted map awaiting #1961
 package dungeon
 
 import (
@@ -9,12 +7,10 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-// nativeMap13ID is the channel puzzle (legacy map/13). It stays unlisted and
-// start-rejected until its EX destination events land (#1961).
-const nativeMap13ID = "native-map-13"
+// NativeMap13ID is the channel puzzle (legacy map/13).
+const NativeMap13ID = "native-map-13"
 
-// nativeMap13Floors transcribe map/13/1.cgi, _1.cgi and _EX.cgi. EX event
-// cells are passages until their unit lands.
+// nativeMap13Floors transcribe map/13/1.cgi, _1.cgi and _EX.cgi.
 var nativeMap13Floors = [3][]string{
 	{"111111111", "111101111", "11R000W11", "110000011", "1000C0001", "110000011", "11B0A0Y11", "1111S1111", "111111111"},
 	{"1111h1111", "111feg111", "111cdb111", "1111V1111", "1111Q1111", "1111Z1111", "111101111", "111111111", "111111111"},
@@ -125,7 +121,7 @@ func (map13Altar) apply(n *nativeStep) error {
 
 // map13Route is _is_EX for k active channels and an n-member roster, fallen
 // members included: EX when n ≥ 5 or k = 4, else with k ≥ rand(5) for n ≥ 2
-// (1.cgi:68–83). n ≥ 5 needs allied NPC members, which native rosters lack.
+// (1.cgi:68–83). n ≥ 5 needs allied NPC members.
 func map13Route(k, n int, rng RandomSource) int {
 	if n >= 5 || k == 4 || n >= 2 && float64(k) >= 5*rng.Float64() {
 		return map13EX
@@ -266,15 +262,22 @@ func (map13Recovery) apply(n *nativeStep) error {
 }
 
 // map13MainBoss is V: once, the boss group, then the special boss field for
-// the rest of the run (_1.cgi:39–45).
-type map13MainBoss struct{}
+// the rest of the run (_1.cgi:39–45). EX first installs the phantom default
+// field, whose redirect protects phantomLord (_EX.cgi:39–46).
+type map13MainBoss struct {
+	roster      []DungeonMonster
+	phantomLord string
+}
 
-func (map13MainBoss) apply(n *nativeStep) error {
+func (ev map13MainBoss) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	n.fightRoster(nm13Bosses, n.key)
-	n.battle.specialField = true
+	if ev.phantomLord != "" {
+		n.run.Battle.Fields.Default = "phantom"
+	}
+	n.fightRoster(ev.roster, n.key)
+	n.battle.specialField, n.battle.phantomLord = true, ev.phantomLord
 	return nil
 }
 
@@ -369,23 +372,23 @@ func nativeMap13() Dungeon {
 	for _, c := range map13Channels {
 		main.events[c.cell] = mapEvent{action: map13Channel{}}
 	}
-	normal := Floor{FloorNumber: 2, Pools: nm13Pools[:1],
-		Marks: map[byte]string{'Z': "◎", 'Q': "○", 'V': "◎", 'b': "宝", 'c': "宝", 'd': "宝", 'e': "宝", 'f': "宝", 'g': "宝", 'h': "宝"},
+	normal := Floor{FloorNumber: 2, Pools: nm13Pools[:1], Marks: map13Marks(),
 		events: map[byte]mapEvent{
 			'Z': {action: map13AltBoss{}, perSymbol: true}, 'Q': {action: map13Recovery{}, perSymbol: true},
-			'V': {action: map13MainBoss{}, perSymbol: true},
+			'V': {action: map13MainBoss{roster: nm13Bosses}, perSymbol: true},
 			'b': {action: map13Lit('B'), perSymbol: true}, 'c': {action: map13Lit('R'), perSymbol: true},
 			'd': {action: map13Lit('W'), perSymbol: true}, 'e': {action: map13Lit('Y'), perSymbol: true},
 			'f': {action: map13MoreThan(1), perSymbol: true}, 'g': {action: map13MoreThan(2), perSymbol: true},
 			'h': {action: map13MoreThan(3), perSymbol: true},
 		}}
-	floors := [3]Floor{main, normal, {FloorNumber: 2, Pools: nm13Pools[1:]}}
+	normal.Marks['Z'] = "◎"
+	floors := [3]Floor{main, normal, map13EXFloor()}
 	variants := make([]Floor, len(floors))
 	for i, f := range floors {
 		variants[i] = gridFloor(f, nativeMap13Floors[i])
 	}
 	return Dungeon{
-		ID:             nativeMap13ID,
+		ID:             NativeMap13ID,
 		Name:           "幻魔の広間",
 		RoundLimit:     80,
 		LeaderJobLevel: 80,

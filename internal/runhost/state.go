@@ -105,6 +105,23 @@ func (r *State) DiscardEncounter() {
 	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return slices.Contains(r.Enemies, a.ID) })
 	r.Enemies = nil
 	r.Boxes = nil
+	r.Phantom = nil
+}
+
+// phantomFrame supplies the redirect while the target and at least one of
+// its phantoms are on frame's enemy side; the field check stays in core.
+func (r *State) phantomFrame(frame *corebattle.TargetContext) {
+	if r.Phantom == nil || !slices.Contains(frame.EnemyIDs, r.Phantom.Target) {
+		return
+	}
+	for _, id := range r.Phantom.Copies {
+		if slices.Contains(frame.EnemyIDs, id) {
+			frame.PhantomEnemyIDs = append(frame.PhantomEnemyIDs, id)
+		}
+	}
+	if len(frame.PhantomEnemyIDs) > 0 {
+		frame.PhantomTargetID = r.Phantom.Target
+	}
 }
 
 func findActor(actors []corebattle.LifetimeActor, id string) *corebattle.LifetimeActor {

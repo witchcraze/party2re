@@ -252,7 +252,8 @@ func (ev treasureEvent) apply(n *nativeStep) error {
 }
 
 // fixedTreasureEvent is add_fixed_treasure: one chest of item per allied
-// player, fallen included, with no job-78 bonus (_npc_action.cgi:555–598).
+// player, fallen included, allied NPCs not, with no job-78 bonus
+// (_npc_action.cgi:555–598).
 // Job 78's retry is an ordinary _add_treasure from the floor's table.
 type fixedTreasureEvent struct {
 	item  string
@@ -266,7 +267,13 @@ func (ev fixedTreasureEvent) apply(n *nativeStep) error {
 		return nil
 	}
 	n.consume(n.key)
-	n.treasure = &nativeTreasure{key: string(n.cell), fixed: true, item: ev.item, count: n.partySize()}
+	count := 0
+	n.run.eachAlly(func(a *corebattle.LifetimeActor) {
+		if !a.NPC {
+			count++
+		}
+	})
+	n.treasure = &nativeTreasure{key: string(n.cell), fixed: true, item: ev.item, count: count}
 	return nil
 }
 

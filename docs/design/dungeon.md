@@ -101,12 +101,8 @@ are relative to `party2/map/13/` at the legacy revision above.
   never shows an undisclosed target or route odds.
 - **Colors become names.** Legacy marks an active channel only by coloring its
   star. The tile projection has no color, so it shows the color's name instead.
-- **L counts non-digit flags at request start** (`$len`, `_1.cgi:21–25`), not
-  channels: 3 + k plus every destination event already consumed.
 - **The normal route's top treasure is unreachable.** Its gate k > 3 needs k = 4,
   which always routes to EX (`_1.cgi:47–87`).
-- **The EX boss installs the phantom default field before its group** and the
-  special boss field after it. Both last for the run (`_EX.cgi:39–46`).
 
 ### Map16 crystal mine and sealed floors
 

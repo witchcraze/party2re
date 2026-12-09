@@ -257,7 +257,7 @@ func TestRunNPCRespondsFromSavedJobSkills(t *testing.T) {
 func TestRunMap13MainBossesRespond(t *testing.T) {
 	f := newRunFixture(t, 1)
 	hero := f.actors[0].ID
-	runID := f.enterMap(t, dungeon.NativeMap13())
+	runID := f.enterMap(t, mapDef(t, dungeon.NativeMap13ID))
 	f.stage(t, runID, func(r *dungeon.Run) {
 		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 2, 80, 4, 4
 		r.ConsumedEvents = []string{"Z", "Q"}
@@ -294,38 +294,31 @@ func TestRunMap13MainBossesRespond(t *testing.T) {
 func TestRunMap13EXJobBossesRespond(t *testing.T) {
 	f := newRunFixture(t, 1)
 	hero := f.actors[0].ID
-	runID := f.enterMap(t, dungeon.NativeMap13())
+	runID := f.enterMap(t, mapDef(t, dungeon.NativeMap13ID))
 	f.stage(t, runID, func(r *dungeon.Run) {
-		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 2, 80, 4, 4
-		r.ConsumedEvents = []string{"Z", "Q"}
+		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 3, 80, 4, 4
+		r.ConsumedEvents = []string{"Q"}
 	})
 	f.send(t, runID, 0, "north", "")
 	f.reseed(t, drawRNG{f: .99})
 	bosses := slices.Clone(f.run(t, runID).Enemies)
 	for _, boss := range bosses {
-		lord := false
 		f.stage(t, runID, func(r *dungeon.Run) {
 			toughen(r.Actor(hero))
 			for _, id := range bosses {
 				f.hold(r, id)
 			}
 			delete(r.LastActions, boss)
-			a := r.Actor(boss)
-			if lord = !strings.Contains(a.Name, "@"); lord {
-				a.Jobs = corebattle.BattleJobs{JobID: "job-444", SP: 999}
-			} else {
-				a.Jobs = corebattle.BattleJobs{JobID: "job-444", OldJobID: "job-400"}
-			}
 		})
-		mp := f.run(t, runID).Actor(boss).MP
+		before := f.run(t, runID).Actor(boss)
 		f.send(t, runID, 0, "defend", "")
 		r := f.run(t, runID)
 		spent, anti := 48, 0 // ファントムダンス
-		if lord {
+		if before.Name == "ディスキュイス" {
 			spent, anti = 99, 20
 		}
-		if a := r.Actor(boss); !r.LastActions[boss].Equal(f.clock.Now()) || mp-a.MP != spent || r.Battle.Fields.AntiTurns != anti {
-			t.Fatal(a.Name, r.LastActions[boss], f.clock.Now(), mp-a.MP, r.Battle.Fields)
+		if a := r.Actor(boss); !r.LastActions[boss].Equal(f.clock.Now()) || before.MP-a.MP != spent || r.Battle.Fields.AntiTurns != anti {
+			t.Fatal(a.Name, r.LastActions[boss], f.clock.Now(), before.MP-a.MP, r.Battle.Fields)
 		}
 		f.stage(t, runID, func(r *dungeon.Run) { r.Battle.Fields.AntiTurns = 0 })
 	}
@@ -368,7 +361,7 @@ func (r intnRNG) Intn(n int) int { return min(r.n, n-1) }
 func TestRunMap13EnvoyCallsPhantomThatResponds(t *testing.T) {
 	f := newRunFixture(t, 1)
 	hero := f.actors[0].ID
-	runID := f.enterMap(t, dungeon.NativeMap13())
+	runID := f.enterMap(t, mapDef(t, dungeon.NativeMap13ID))
 	f.stage(t, runID, func(r *dungeon.Run) {
 		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 2, 80, 4, 5
 		r.ConsumedEvents = []string{"Z"}
@@ -427,7 +420,7 @@ func TestRunMap13EnvoyCallsPhantomThatResponds(t *testing.T) {
 func TestRunMap13MainBossAppliesSpecialBossField(t *testing.T) {
 	f := newRunFixture(t, 1)
 	hero := f.actors[0].ID
-	runID := f.enterMap(t, dungeon.NativeMap13())
+	runID := f.enterMap(t, mapDef(t, dungeon.NativeMap13ID))
 	f.stage(t, runID, func(r *dungeon.Run) {
 		r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 2, 80, 4, 4
 		r.ConsumedEvents = []string{"Z", "Q"}

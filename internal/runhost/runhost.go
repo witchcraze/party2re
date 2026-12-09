@@ -72,6 +72,16 @@ type State struct {
 	Retained bool `json:"retained,omitempty"`
 	// Log is the room's log, oldest first (write_comment).
 	Log []LogRow `json:"log,omitempty"`
+	// Phantom is the current encounter's phantom-field redirect roster, which
+	// the room library records when it spawns the group.
+	Phantom *PhantomRoster `json:"phantom,omitempty"`
+}
+
+// PhantomRoster names the encounter member the phantom field protects and its
+// phantoms in member order (_skill.cgi:9706–9714).
+type PhantomRoster struct {
+	Target string   `json:"target"`
+	Copies []string `json:"copies"`
 }
 
 // Snapshot is a room library's run type: a pointer exposing its embedded State.

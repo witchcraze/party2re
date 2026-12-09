@@ -213,6 +213,17 @@ func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error
 	}
 	if b := n.battle; b != nil {
 		r.spawn(b.enemies)
+		if b.phantomLord != "" {
+			spawned := r.Enemies[len(r.Enemies)-len(b.enemies):]
+			r.Phantom = &runhost.PhantomRoster{}
+			for i, a := range b.enemies {
+				if a.EncounterIdentity == b.phantomLord {
+					r.Phantom.Target = spawned[i]
+				} else {
+					r.Phantom.Copies = append(r.Phantom.Copies, spawned[i])
+				}
+			}
+		}
 		if b.specialField {
 			reset, err := r.ResetContext(n.actor.ID, &n.actor.Level)
 			if err != nil {
