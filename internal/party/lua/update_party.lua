@@ -62,11 +62,7 @@ local function publish(removedKey, newMemberKey)
     local clock = redis.call('TIME')
     local expires = clock[1] * 1000 + math.floor(clock[2] / 1000) + ttl
     local updated = cjson.encode(state)
-    if state.party.status == 'completed' then
-        redis.call('ZREM', KEYS[2], id)
-    else
-        redis.call('ZADD', KEYS[2], state.idle_at_ms, id)
-    end
+    redis.call('ZADD', KEYS[2], state.idle_at_ms, id)
     redis.call('SET', KEYS[1], updated, 'PXAT', expires)
     for _, key in ipairs(keys) do
         redis.call('SET', key, id, 'PXAT', expires)

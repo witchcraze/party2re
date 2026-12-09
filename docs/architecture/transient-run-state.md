@@ -111,9 +111,9 @@ actor-owned receipts without resurrecting SQL waiting lobbies.
 Party admission takes the lobby lock, then serializes roster validation and the
 SQL handoff on the admission's durable run identity even when the Valkey lease
 expires, freezing private battle rows, visitor/password flags and Challenge
-record before round 0 without combat. Lobby cleanup runs after commit on reverse
-mappings only, and no lobby lock is kept between requests or acquired from an
-active-run transaction.
+record before round 0 without combat. Lobby cleanup runs after commit.
+No lobby lock is kept between requests or acquired from an active-run
+transaction.
 
 PlayerContext reads SQL ownership through the public reader and fails closed on
 read errors; private records never leak to another actor's combat projection.

@@ -78,11 +78,7 @@ func (r *MemoryRepository) touchLocked(p Party, renewIdle bool) { //lint:ignore 
 	}
 	r.memLobbies[p.ID] = p
 	r.memLobbyExp[p.ID] = now.Add(r.lobbyTTL)
-	if p.Status == StatusCompleted {
-		delete(r.memLobbyDue, p.ID)
-	} else {
-		r.memLobbyDue[p.ID] = p.idleAt
-	}
+	r.memLobbyDue[p.ID] = p.idleAt
 	for charID := range r.memMembers[p.ID] {
 		if owner := r.memCharParty[charID]; owner == "" || owner == p.ID {
 			r.memCharParty[charID] = p.ID
