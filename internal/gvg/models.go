@@ -2,11 +2,7 @@ package gvg
 
 import (
 	"errors"
-	"strings"
 	"time"
-
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/validation"
 )
 
 const (
@@ -223,24 +219,4 @@ func newRoomSummary(d RoomDetail) RoomSummary {
 		Round:             d.Room.Round,
 		CreatedAt:         d.Room.CreatedAt,
 	}
-}
-
-func hashPassword(pw string) (string, error) {
-	pw = strings.TrimSpace(validation.StripLegacyText(pw))
-	if pw == "" {
-		return "", nil
-	}
-	return coreplayer.HashPassword(pw)
-}
-
-func passwordMatches(hash, input string) bool {
-	if hash == "" {
-		return true
-	}
-	input = strings.TrimSpace(validation.StripLegacyText(input))
-	if input == "" {
-		return false
-	}
-	ok, err := coreplayer.VerifyPassword(input, hash)
-	return err == nil && ok
 }

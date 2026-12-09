@@ -91,6 +91,13 @@ type matchFixture struct {
 // guild with its own color; member 0 creates the room.
 func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 	t.Helper()
+	return newRoomFixture(t, gvg.CreateRoomRequest{TargetWins: targetWins}, teams...)
+}
+
+// newRoomFixture is newMatchFixture with req's other creation inputs, such as
+// 見学可 and 合言葉; members join with req.Password.
+func newRoomFixture(t *testing.T, req gvg.CreateRoomRequest, teams ...int) *matchFixture {
+	t.Helper()
 	ctx := context.Background()
 	f := &matchFixture{db: database.OpenTestDB(t), clock: &runClock{}, rooms: gvg.NewMemoryRoomRepository()}
 	f.clock.nanos.Store(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC).UnixNano())
@@ -182,7 +189,8 @@ func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 			}
 		}
 	})
-	room, err := f.lobby.CreateRoom(ctx, f.actors[0].ID, gvg.CreateRoomRequest{Name: "clanwar", Speed: 3, TargetWins: targetWins})
+	req.Name, req.Speed = "clanwar", 3
+	room, err := f.lobby.CreateRoom(ctx, f.actors[0].ID, req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +206,7 @@ func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 	}
 	f.restart(t)
 	for _, c := range f.actors[1:] {
-		if _, err := f.lobby.JoinRoom(ctx, c.ID, f.roomID, ""); err != nil {
+		if _, err := f.lobby.JoinRoom(ctx, c.ID, f.roomID, req.Password); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 var (
@@ -15,14 +16,20 @@ var (
 	ErrPasswordTooLong      = coreplayer.ErrPasswordTooLong
 )
 
-// HashPassword is the room password verifier Party lobbies and solo starts
-// share; an empty password means none.
+// HashPassword is the room password verifier every quest room kind shares; an
+// empty password means none. Surrounding spaces are trimmed: legacy commands
+// cut ＠あいことば at the first space (system.cgi:640–641), so a spaced password
+// could never be entered.
 func HashPassword(pass string) (string, error) {
-	pass = strings.TrimSpace(pass)
+	pass = normalizePassword(pass)
 	if pass == "" {
 		return "", nil
 	}
 	return coreplayer.HashPassword(pass)
+}
+
+func normalizePassword(pass string) string {
+	return strings.TrimSpace(validation.StripLegacyText(pass))
 }
 
 // PasswordMatches reports whether input passes a room's verifier.
@@ -31,7 +38,7 @@ func PasswordMatches(hash, input string) bool {
 	if hash == "" {
 		return true
 	}
-	input = strings.TrimSpace(input)
+	input = normalizePassword(input)
 	if input == "" {
 		return false
 	}

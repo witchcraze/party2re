@@ -54,7 +54,7 @@ type questPvPStub struct {
 func (s *questPvPStub) ListRooms(context.Context) ([]pvp.RoomSummary, error) { return s.rooms, nil }
 
 func (s *questPvPStub) CreateRoom(_ context.Context, leader string, r pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
-	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%d/%d/%d/%s", leader, r.Name, r.Password, r.Speed, r.Stage, r.MaxMembers, r.TargetWins, r.Bet, r.NeedJoin))
+	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%d/%d/%d/%s/%t", leader, r.Name, r.Password, r.Speed, r.Stage, r.MaxMembers, r.TargetWins, r.Bet, r.NeedJoin, r.AllowSpectators))
 	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "new", Name: r.Name, PasswordHash: "verifier"}}, s.err
 }
 
@@ -73,7 +73,7 @@ type questGvGStub struct {
 func (s *questGvGStub) ListRooms(context.Context) ([]gvg.RoomSummary, error) { return s.rooms, nil }
 
 func (s *questGvGStub) CreateRoom(_ context.Context, leader string, r gvg.CreateRoomRequest) (gvg.RoomDetail, error) {
-	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%d/%d/%s", leader, r.Name, r.Password, r.Speed, r.Stage, r.MaxMembers, r.TargetWins, r.NeedJoin))
+	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%d/%d/%s/%t", leader, r.Name, r.Password, r.Speed, r.Stage, r.MaxMembers, r.TargetWins, r.NeedJoin, r.AllowSpectators))
 	return gvg.RoomDetail{Room: gvg.GvGRoom{ID: "new", Name: r.Name, PasswordHash: "verifier"}}, s.err
 }
 
@@ -298,9 +298,12 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 		t.Fatalf("listed rooms, guild member: %v", got)
 	}
 	for _, tc := range []struct{ body, want string }{
-		{`{"action":"pvp_create","params":{"name":"Arena","password":"pw","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"need_join":"hp_100_o"}}`, "create/hero/Arena/pw/3/2/4/2/50/hp_100_o"},
+		// 見学可 defaults to checked (quest.cgi:445,463).
+		{`{"action":"pvp_create","params":{"name":"Arena","password":"pw","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"need_join":"hp_100_o"}}`, "create/hero/Arena/pw/3/2/4/2/50/hp_100_o/true"},
+		{`{"action":"pvp_create","params":{"name":"Arena","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"allow_spectators":false}}`, "create/hero/Arena//3/2/4/2/50//false"},
 		{`{"action":"pvp_join","params":{"room_id":"arena","password":"pw"}}`, "join/hero/arena/pw"},
-		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3}}`, "create/hero/War//25/1/6/3/"},
+		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3}}`, "create/hero/War//25/1/6/3//true"},
+		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3,"allow_spectators":false}}`, "create/hero/War//25/1/6/3//false"},
 		{`{"action":"gvg_join","params":{"room_id":"siege"}}`, "join/hero/siege/"},
 	} {
 		arenas.calls, battles.calls = nil, nil

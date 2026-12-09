@@ -345,8 +345,11 @@ func TestGameplayScenario_DungeonHarpSummon(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.enter(token, hero, a.context(token, hero), "quest")
-	started := a.runCommand(token, hero, a.runContext(token, hero), "dungeon_start", map[string]any{"name": "harp" + id.New()[:6], "stage_id": "native-map-0", "speed": 3, "command_id": "start"}, http.StatusOK)
+	harp := "harp" + id.New()[:6]
+	started := a.runCommand(token, hero, a.runContext(token, hero), "dungeon_start", map[string]any{"name": harp, "stage_id": "native-map-0", "speed": 3, "command_id": "start", "allow_spectators": false}, http.StatusOK)
 	runID := started.Result.RunID
+	watcherToken, watcher := a.register()
+	a.refuseQuestRow(watcherToken, watcher, harp)
 	a.elapseActionWait(hero)
 	a.expireRunInterval(runID, hero)
 	a.runCommand(token, hero, a.runContext(token, hero), "run_operation", map[string]any{"command_id": "adv", "operation": "advance"}, http.StatusOK)
