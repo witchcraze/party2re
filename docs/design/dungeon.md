@@ -108,6 +108,4 @@ are relative to `party2/map/13/` at the legacy revision above.
 
 Decision [#1777](https://github.com/witchcraze/party2re/issues/1777): reproduce the
 original without departures. The weekday is read in JST from the accepted
-step's time, as for the treasure orb. The map stays unlisted until NPC job 504, which every `__1`
-enemy carries, has a callback table
-([#3366](https://github.com/witchcraze/party2re/issues/3366)).
+step's time, as for the treasure orb.

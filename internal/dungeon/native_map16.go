@@ -1,5 +1,3 @@
-//lint:file-ignore U1000 staged unlisted map awaiting #3366
-//lint:file-ignore production-deadcode staged unlisted map awaiting #3366
 package dungeon
 
 import (
@@ -10,8 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-// nativeMap16ID is the crystal mine (legacy map/16), unlisted until NPC job
-// 504, which every __1 enemy carries, is bound (#3366).
+// nativeMap16ID is the crystal mine (legacy map/16).
 const nativeMap16ID = "native-map-16"
 
 // nativeMap16Floors transcribe map/16/1.cgi, _1.cgi, __2.cgi and __1.cgi.

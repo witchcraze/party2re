@@ -2,7 +2,6 @@ package dungeon_test
 
 import (
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -26,11 +25,11 @@ func map16Hero(id string) corecharacter.Character {
 // map16Monday is a Monday in JST.
 var map16Monday = time.Date(2026, 11, 30, 12, 0, 0, 0, timer.JST)
 
-// newMap16Fixture opens the unlisted map16 for id at its start after the
+// newMap16Fixture opens map16 for id at its start after the
 // first advance, with the room clock at now and a fresh once quota.
 func newMap16Fixture(t *testing.T, id string, now time.Time) *nativeFixture {
 	t.Helper()
-	f := newNativeFixture(t, map16Hero(id), withMaps(dungeon.NativeMap16()), func(c *dungeon.RunConfig) { c.Clock = clockAt(now) })
+	f := newNativeFixture(t, map16Hero(id), withQuota, func(c *dungeon.RunConfig) { c.Clock = clockAt(now) })
 	if err := f.open(t, dungeon.NativeMap16ID, 1, id); err != nil {
 		t.Fatal(err)
 	}
@@ -66,19 +65,33 @@ func (f *nativeFixture) setMap16State(t *testing.T, st map16State, round int) {
 	f.run.MapState, f.run.Round = raw, round
 }
 
-// Map16 stays unlisted until NPC job 504 is bound (#3366); every floor of
+// Map16 is listed at any job level while the viewer's once quota is free
+// (quest.cgi:1224–1228), and a lobby on it claims the quota; every floor of
 // the transcription is 8×9 and the first two are fully reachable.
-func TestNativeMap16_UnlistedAndLayout(t *testing.T) {
-	for _, d := range dungeon.DefaultDungeonCatalog() {
-		if d.ID == dungeon.NativeMap16ID {
-			t.Fatal("map16 listed before NPC job 504 is bound")
+func TestNativeMap16_ListedOnceAndLayout(t *testing.T) {
+	hero := map16Hero("lead")
+	f := newNativeFixture(t, hero, withQuota)
+	listed := func() bool {
+		t.Helper()
+		maps, err := f.room.ListDungeons(t.Context(), hero)
+		if err != nil {
+			t.Fatal(err)
 		}
+		return slices.ContainsFunc(maps, func(d dungeon.Dungeon) bool { return d.ID == dungeon.NativeMap16ID })
 	}
-	f := newNativeFixture(t, map16Hero("unlisted"))
-	if err := f.openRaw(dungeon.NativeMap16ID, "unlisted"); !errors.Is(err, dungeon.ErrDungeonNotFound) {
-		t.Fatalf("open err=%v", err)
+	if !listed() {
+		t.Fatal("map16 hidden at job level 0 with a free quota")
 	}
-	d := dungeon.NativeMap16()
+	if d, err := f.room.AdmitLeader(dungeon.NativeMap16ID, hero); err != nil || !d.Once {
+		t.Fatalf("lobby admission once=%v err=%v", d.Once, err)
+	}
+	if err := f.openRaw(dungeon.NativeMap16ID, hero.ID); err != nil {
+		t.Fatal(err)
+	}
+	if listed() {
+		t.Fatal("map16 listed after its start claimed the quota")
+	}
+	d := mapDef(t, dungeon.NativeMap16ID)
 	if d.RoundLimit != 150 || d.Initial != 1 || d.LeaderJobLevel != 0 || len(d.Variants) != 4 {
 		t.Fatalf("map16 %+v", d)
 	}
@@ -233,7 +246,7 @@ func TestNativeMap16_SpringFloorField(t *testing.T) {
 // One use empties all three springs; a _1 step landing on a multiple of 20
 // refills them before the spring check; a wall hit never refills.
 func TestNativeMap16_Springs(t *testing.T) {
-	f := newNativeFixture(t, map16Hero("lead"), withMaps(dungeon.NativeMap16()))
+	f := newNativeFixture(t, map16Hero("lead"), withQuota)
 	f.chars.chars["ally"] = map16Hero("ally")
 	f.startNativeParty(t, dungeon.NativeMap16ID, 1, 3, 6)
 	drink := func(round int, from [2]int, dir dungeon.Direction) (healed bool) {

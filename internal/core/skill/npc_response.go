@@ -38,7 +38,7 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 		},
 		400: corebattle.NPCJob400Definition, 406: corebattle.NPCJob406Definition, 408: corebattle.NPCJob408Definition,
 		444: corebattle.NPCJob444Definition,
-		501: corebattle.NPCJob501Definition, 502: corebattle.NPCJob502Definition,
+		501: corebattle.NPCJob501Definition, 502: corebattle.NPCJob502Definition, 504: corebattle.NPCJob504Definition,
 		506: corebattle.NPCJob506Definition, 507: corebattle.NPCJob507Definition,
 	} {
 		entries := corebattle.NPCJobEntries(job)

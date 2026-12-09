@@ -12,11 +12,10 @@ import (
 
 // Legacy dungeon 16 (quest.cgi:653,1224–1228): a solo opening consumes only
 // the leader's once quota, tokened by the run identity; joiners are not
-// checked. Map16 is not listed yet, so a quota copy of map0 stands in.
+// checked.
 func TestOnceQuota_LeaderOnlyAndJoiners(t *testing.T) {
 	ctx := context.Background()
-	quotaMap := mapDef(t, dungeon.NativeMap0ID)
-	quotaMap.ID, quotaMap.Once = "quota-map", true
+	quotaMap := mapDef(t, dungeon.NativeMap16ID)
 	timers := timer.NewMemoryService()
 	quota := timer.NewOnceQuota(timers)
 	f := newNativeFixture(t, createTestChar("lead", 1, 100, 10, 10), func(c *dungeon.RunConfig) {

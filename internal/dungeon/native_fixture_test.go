@@ -286,14 +286,8 @@ func (f *nativeFixture) setFloor(variant, x, y int) {
 	f.rng.intCalls, f.rng.floatCalls = 0, 0
 }
 
-// withMaps adds unlisted maps to the room's catalog, with a fresh once quota
-// for those that consume it.
-func withMaps(maps ...dungeon.Dungeon) func(*dungeon.RunConfig) {
-	return func(c *dungeon.RunConfig) {
-		c.Dungeons = append(dungeon.DefaultDungeonCatalog(), maps...)
-		c.Quota = timer.NewOnceQuota(timer.NewMemoryService())
-	}
-}
+// withQuota gives the room a fresh once quota, which map16 consumes.
+func withQuota(c *dungeon.RunConfig) { c.Quota = timer.NewOnceQuota(timer.NewMemoryService()) }
 
 // openBoxes marks every chest opened.
 func (f *nativeFixture) openBoxes() {

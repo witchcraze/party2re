@@ -341,16 +341,16 @@ func TestNativeMap3_LeaderJobLevelAdmission(t *testing.T) {
 		}
 		return out
 	}
-	if got := ids(listAt(t, 2)); !slices.Equal(got, []string{dungeon.NativeMap0ID}) {
+	if got := ids(listAt(t, 2)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap16ID}) {
 		t.Fatalf("job level 2 listing %v", got)
 	}
-	if got := ids(listAt(t, 4)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID}) {
+	if got := ids(listAt(t, 4)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap16ID}) {
 		t.Fatalf("job level 4 listing %v", got)
 	}
-	if got := ids(listAt(t, 6)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap2ID}) {
+	if got := ids(listAt(t, 6)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap2ID, dungeon.NativeMap16ID}) {
 		t.Fatalf("job level 6 listing %v", got)
 	}
-	if got := ids(listAt(t, 7)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap2ID, dungeon.NativeMap3ID}) {
+	if got := ids(listAt(t, 7)); !slices.Equal(got, []string{dungeon.NativeMap0ID, dungeon.NativeMap1ID, dungeon.NativeMap2ID, dungeon.NativeMap3ID, dungeon.NativeMap16ID}) {
 		t.Fatalf("job level 7 listing %v", got)
 	}
 

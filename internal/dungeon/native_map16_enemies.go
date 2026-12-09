@@ -1,4 +1,3 @@
-//lint:file-ignore U1000 staged unlisted map awaiting #3366
 package dungeon
 
 import corebattle "github.com/witchcraze/party2re/internal/core/battle"
