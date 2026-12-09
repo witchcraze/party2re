@@ -66,7 +66,7 @@ func (s *Service[R, P]) Speak(ctx context.Context, speech Speech) error {
 		r.writeLog(LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: speaker.ID,
 			Name: speaker.Name, Color: speaker.Color, Text: speech.Text, RecipientCharacterID: speech.RecipientID}})
 		r.LastActivity = now
-		if err := s.stageScene(ctx, r, scene); err != nil {
+		if err := s.stageScene(ctx, r, scene, r.visibleLog("")); err != nil {
 			return err
 		}
 		return s.cfg.Store.SaveRunLog(ctx, *run)
@@ -81,4 +81,50 @@ func (h Hosts) Speak(ctx context.Context, speech Speech) error {
 		}
 	}
 	return ErrNotFound
+}
+
+// Invite is a member's round-0 ＠さそう>name, which the Gateway has written to
+// the quest lobby; Lobby is that log, newest first.
+type Invite struct {
+	PlayerID, ActorID, RunID string
+	Lobby                    []placelog.Entry
+}
+
+// RecordInvite stages an invitation's scene. Legacy leaves the room's log
+// untouched but points the scene's comment window at the quest lobby
+// (_skill.cgi:769–777, system.cgi:194–208). A kind without Replay, or a run
+// the actor left or started since, records nothing.
+// Transaction: WithRunForUpdate. Lock Order: runs(0) -> Replay source; no character locks.
+func (s *Service[R, P]) RecordInvite(ctx context.Context, inv Invite) error {
+	if s.cfg.Scenes == nil {
+		return nil
+	}
+	speaker, err := s.ownedCharacter(ctx, inv.PlayerID, inv.ActorID)
+	if err != nil {
+		return err
+	}
+	return s.cfg.Store.WithRunForUpdate(ctx, inv.RunID, false, func(ctx context.Context) error {
+		run, err := s.cfg.Store.FindRun(ctx, inv.RunID)
+		if err != nil || run == nil {
+			return err
+		}
+		r := P(run).Host()
+		if r.TimedOut || r.Round != 0 || !r.Enrolled(speaker.ID) {
+			return nil
+		}
+		lobby := make([]LogRow, len(inv.Lobby))
+		for i, e := range inv.Lobby {
+			lobby[i] = LogRow{Entry: e}
+		}
+		return s.stageScene(ctx, r, s.beginScene(run, id.New(), speaker.ID), lobby)
+	})
+}
+
+// RecordInvite goes to the host of the run's kind.
+func (h Hosts) RecordInvite(ctx context.Context, inv Invite) error {
+	host, err := h.owner(ctx, inv.RunID)
+	if err != nil {
+		return err
+	}
+	return host.RecordInvite(ctx, inv)
 }

@@ -44,6 +44,12 @@ type runStub struct {
 	delivery     *runhost.DeliveryOutcome
 	after        func()
 	speeches     []runhost.Speech
+	invites      []runhost.Invite
+}
+
+func (s *runStub) RecordInvite(_ context.Context, inv runhost.Invite) error {
+	s.invites = append(s.invites, inv)
+	return nil
 }
 
 func (s *runStub) Speak(_ context.Context, speech runhost.Speech) error {

@@ -24,6 +24,7 @@ type RunService interface {
 	ObserveRun(ctx context.Context, player, actor string) (*runhost.Observation, error)
 	RecoverTimeout(ctx context.Context, player, actor, runID string) error
 	Speak(context.Context, runhost.Speech) error
+	RecordInvite(context.Context, runhost.Invite) error
 }
 
 // NormalRunService adds normal-adventure enrollment to the run port.

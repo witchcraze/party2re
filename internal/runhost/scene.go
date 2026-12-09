@@ -29,7 +29,8 @@ type SceneFacts struct {
 	Team string
 	// Actors are the room's members in order, unopened boxes last.
 	Actors []corebattle.LifetimeActor
-	// Log is the room's public log, newest first.
+	// Log is the log the scene's comment window reads, newest first: the
+	// room's, or the quest lobby's for an invitation.
 	Log []LogRow
 }
 
@@ -56,9 +57,9 @@ func (s *Service[R, P]) beginScene(run *R, commandID, actor string) *SceneFacts 
 	return f
 }
 
-// stageScene records the operation after its log rows: legacy appends a scene
-// exactly when it writes the log (party.cgi:20–27).
-func (s *Service[R, P]) stageScene(ctx context.Context, r *State, f *SceneFacts) error {
+// stageScene records the operation after its log rows, with log as the comment
+// window: legacy appends a scene exactly when it writes the log (party.cgi:20–27).
+func (s *Service[R, P]) stageScene(ctx context.Context, r *State, f *SceneFacts, log []LogRow) error {
 	if f == nil {
 		return nil
 	}
@@ -73,7 +74,7 @@ func (s *Service[R, P]) stageScene(ctx context.Context, r *State, f *SceneFacts)
 			f.Actors = append(f.Actors, b.combatActor())
 		}
 	}
-	f.Log = r.visibleLog("")
+	f.Log = log
 	_, err := s.cfg.Scenes.StageScene(ctx, *f)
 	return err
 }

@@ -18,6 +18,9 @@ import (
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
+// questLobbyPlace is the quest place, the lobby of every quest room kind.
+var questLobbyPlace = placelog.Place{Kind: placelog.KindFacility, ID: "quest"}
+
 // maxSpeechLength is the legacy $max_comment, counted after HTML escaping like
 // letters; the whisper recipient is taken separately.
 const maxSpeechLength = 500
@@ -115,11 +118,11 @@ func (h *Handler) registerSpeech() {
 			return h.speak(ctx, current, row, name)
 		}, nil
 	}}
-	h.registerInvite("pvp_invite", placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, pvp.ErrCharacterNotInRoom)
-	h.registerInvite("gvg_invite", placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, gvg.ErrCharacterNotInRoom)
-	h.registerInvite("party_invite", placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, party.ErrCharacterNotInParty)
-	h.registerInvite("run_invite", placelog.Place{Kind: placelog.KindFacility, ID: "quest"}, runhost.ErrNotParticipant)
-	h.registerInvite("casino_room_invite", placelog.Place{Kind: placelog.KindFacility, ID: "casino"}, casino.ErrMemberNotFound)
+	h.registerInvite("pvp_invite", questLobbyPlace, pvp.ErrCharacterNotInRoom, nil)
+	h.registerInvite("gvg_invite", questLobbyPlace, gvg.ErrCharacterNotInRoom, nil)
+	h.registerInvite("party_invite", questLobbyPlace, party.ErrCharacterNotInParty, nil)
+	h.registerInvite("run_invite", questLobbyPlace, runhost.ErrNotParticipant, h.recordRunInvite)
+	h.registerInvite("casino_room_invite", placelog.Place{Kind: placelog.KindFacility, ID: "casino"}, casino.ErrMemberNotFound, nil)
 }
 
 // whisperRow validates a whisper and renders its row as the legacy command
@@ -162,11 +165,12 @@ type InviteCandidates struct {
 
 // registerInvite connects a room's ＠さそう (_skill.cgi:769-791,
 // _casino.cgi:122-145): a whisper written to the lobby's log instead of the
-// room's, so the room is neither renewed nor touched. Eligibility (members
+// room's, so the room is not renewed and its log is untouched. Eligibility (members
 // before round 1) is the room activity's; notInRoom rejects a stale room ID.
 // Party lobbies, GvG rooms and round-0 runs invite from the quest place too
-// (_skill.cgi:161-162, vs_guild.cgi:1).
-func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom error) {
+// (_skill.cgi:161-162, vs_guild.cgi:1). A non-nil recorded runs after the
+// whisper is written.
+func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom error, recorded func(context.Context, playercontext.Result, string) error) {
 	def, _ := playercontext.GetAction(action)
 	verb := legacyVerb(action)
 	h.actionCommands[action] = actionCommand{reject: speechRejection, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
@@ -190,7 +194,11 @@ func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom 
 				return nil, notInRoom
 			}
 			if name != "" {
-				return h.writeSpeech(ctx, current, lobby, row, name)
+				out, err := h.writeSpeech(ctx, current, lobby, row, name)
+				if err == nil && recorded != nil {
+					err = recorded(ctx, current, roomID)
+				}
+				return out, err
 			}
 			out := InviteCandidates{Message: "誰をさそいますか？", Candidates: []PlaceMember{}}
 			if h.placeMembers == nil {
@@ -206,6 +214,17 @@ func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom 
 			return out, nil
 		}, nil
 	}}
+}
+
+// recordRunInvite stages the run's scene, whose comment window legacy points
+// at the quest lobby (_skill.cgi:769–777, party.cgi:20–27).
+func (h *Handler) recordRunInvite(ctx context.Context, current playercontext.Result, runID string) error {
+	lobby, err := h.placeLog.Read(ctx, questLobbyPlace, "")
+	if err != nil {
+		return err
+	}
+	char := current.Snapshot.Character
+	return h.runs.RecordInvite(ctx, runhost.Invite{PlayerID: char.PlayerID, ActorID: char.ID, RunID: runID, Lobby: lobby})
 }
 
 // speak appends one character row to the current place. A nonempty recipient

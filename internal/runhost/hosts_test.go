@@ -68,6 +68,11 @@ func (h *routedHost) Speak(_ context.Context, speech runhost.Speech) error {
 	return nil
 }
 
+func (h *routedHost) RecordInvite(_ context.Context, inv runhost.Invite) error {
+	h.calls = append(h.calls, "invite:"+inv.RunID)
+	return nil
+}
+
 // Spectating asks each kind's host in turn; the host holding the room decides.
 func TestHostsRouteSpectatingByRoom(t *testing.T) {
 	ctx := context.Background()
