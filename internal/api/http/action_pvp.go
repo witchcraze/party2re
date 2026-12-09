@@ -140,14 +140,15 @@ func pvpKickRejection(err error) (int, ErrorDetail) {
 
 // ＠とうぎじょう form fields (quest.cgi:432–448).
 type pvpCreateParams struct {
-	Name       string `json:"name"`
-	Password   string `json:"password"`
-	Speed      int    `json:"speed"`
-	Stage      int    `json:"stage"`
-	MaxMembers int    `json:"max_members"`
-	TargetWins int    `json:"target_wins"`
-	Bet        int    `json:"bet"`
-	NeedJoin   string `json:"need_join"`
+	Name            string `json:"name"`
+	Password        string `json:"password"`
+	Speed           int    `json:"speed"`
+	Stage           int    `json:"stage"`
+	MaxMembers      int    `json:"max_members"`
+	TargetWins      int    `json:"target_wins"`
+	Bet             int    `json:"bet"`
+	NeedJoin        string `json:"need_join"`
+	AllowSpectators *bool  `json:"allow_spectators"`
 }
 
 type pvpJoinParams struct {
@@ -166,7 +167,7 @@ func pvpCreateCommand(service PvPService) Option {
 	}
 	return withActionCommand("pvp_create", func(ctx context.Context, actor string, p pvpCreateParams) (any, error) {
 		return service.CreateRoom(ctx, actor, pvp.CreateRoomRequest{
-			Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, Bet: p.Bet, NeedJoin: p.NeedJoin,
+			Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, Bet: p.Bet, NeedJoin: p.NeedJoin, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
 	}, func(err error) (int, ErrorDetail) {
 		// Creation words the funds check without a room name (quest.cgi:488).

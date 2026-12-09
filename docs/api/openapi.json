@@ -4428,6 +4428,11 @@
                 "params": {
                   "additionalProperties": false,
                   "properties": {
+                    "allow_spectators": {
+                      "default": true,
+                      "description": "見学可 (quest.cgi:445): whether non-members may spectate the started match with run_spectate. Omitted means allowed.",
+                      "type": "boolean"
+                    },
                     "bet": {
                       "description": "Gold every member pays into the prize pool.",
                       "minimum": 10,
@@ -4951,6 +4956,11 @@
                 "params": {
                   "additionalProperties": false,
                   "properties": {
+                    "allow_spectators": {
+                      "default": true,
+                      "description": "見学可 (quest.cgi:463): whether non-members may spectate the started match with run_spectate. Omitted means allowed.",
+                      "type": "boolean"
+                    },
                     "max_members": {
                       "maximum": 8,
                       "minimum": 2,
@@ -14770,6 +14780,9 @@
       "GvGRoom": {
         "additionalProperties": false,
         "properties": {
+          "allow_spectators": {
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -14816,6 +14829,7 @@
           }
         },
         "required": [
+          "allow_spectators",
           "id",
           "name",
           "leader_character_id",
@@ -18120,6 +18134,9 @@
       "PvPColosseumRoom": {
         "additionalProperties": false,
         "properties": {
+          "allow_spectators": {
+            "type": "boolean"
+          },
           "bet": {
             "type": "integer"
           },
@@ -18169,6 +18186,7 @@
           }
         },
         "required": [
+          "allow_spectators",
           "id",
           "name",
           "leader_character_id",

@@ -255,6 +255,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		TargetWins:        targetWins,
 		PrizePool:         InitialPrizeGP, // Leader seeds initial 2 GP
 		PasswordHash:      passwordHash,
+		AllowSpectators:   req.AllowSpectators,
 		NeedJoin:          req.NeedJoin,
 		Status:            StatusRecruiting,
 		Round:             0,

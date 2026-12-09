@@ -100,14 +100,14 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	}
 
 	// ＠ギルドバトル and ＠さんか from the quest list.
-	created := a.offered(leaverToken, leaver, a.enter(leaverToken, leaver, a.context(leaverToken, leaver), "quest"), "gvg_create", map[string]any{"name": "clanwar", "target_wins": 1}, http.StatusOK)
+	created := a.offered(leaverToken, leaver, a.enter(leaverToken, leaver, a.context(leaverToken, leaver), "quest"), "gvg_create", map[string]any{"name": "clanwar", "password": "pw", "target_wins": 1}, http.StatusOK)
 	var room gvg.RoomDetail
 	if err := json.Unmarshal(created.Result, &room); err != nil {
 		t.Fatal(err)
 	}
 	roomID := room.Room.ID
 	for _, m := range []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}} {
-		a.offered(m.token, m.id, a.enter(m.token, m.id, a.context(m.token, m.id), "quest"), "gvg_join", map[string]any{"room_id": roomID}, http.StatusOK)
+		a.offered(m.token, m.id, a.enter(m.token, m.id, a.context(m.token, m.id), "quest"), "gvg_join", map[string]any{"room_id": roomID, "password": "pw"}, http.StatusOK)
 	}
 	// Any lobby member may しらべる before the first round (vs_guild.cgi:31–38).
 	a.elapseActionWait(rival)
@@ -160,6 +160,9 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	if started.Context.Scene.Title != "clanwar(1先勝) 1回戦目" {
 		t.Fatalf("match header: %q", started.Context.Scene.Title)
 	}
+	// 見学可 is on by default; the undecided かいし below proves the run unchanged.
+	watcherToken, watcher := a.register()
+	a.spectateQuestRow(watcherToken, watcher, roomID, "pw")
 	runID := run.RunID
 	members := []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}}
 	exitMatch := func(token, id string) {

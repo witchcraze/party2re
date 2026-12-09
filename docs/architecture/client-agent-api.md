@@ -75,7 +75,7 @@ Legacy activity-dispatch authority (`quest.cgi:189–199,1047–1075`, `vs_dunge
 | Legacy dispatch / actions | Current observation or retained execution / owner |
 | --- | --- |
 | `party.cgi:14–30` | Shared Query derives sleep/work/room/run facts before ordinary selection; explicit Wake/Rescue replaces GET auto-recovery. |
-| `quest.cgi` room list, `つくる`, `さんか`, `けんがく` | `quest` binds `party_join`, `sealing_join` while joinable, `run_spectate` when full/sealed, `pvp_*`/`gvg_*` (`gvg_create` guild-only), and solo/lobby starts (`#948`). |
+| `quest.cgi` room list, `つくる`, `さんか`, `けんがく` | `quest` binds `party_join`, `sealing_join` while joinable, `run_spectate` for 見学可 rooms in progress, full or sealed (full PvP/GvG waiting rooms: #3558), `pvp_*`/`gvg_*` (`gvg_create` guild-only), and solo/lobby starts (`#948`). |
 | `_skill.cgi:155–164`, `vs_monster.cgi:56–58`, `_battle.cgi:1184–1222,1330–1346` | Active Party roster supplies verified membership; no readiness or disband exists; `さそう` is `party_invite` in lobby and `run_invite` at round 0 ([place log](place-log.md#writers)). |
 | `vs_player.cgi:32–41`, `vs_guild.cgi:31–38`, `_skill.cgi:161–164` | Waiting room exposes `pvp_*`/`gvg_*` and `player_inspect`; `かいし` is `pvp_start`/`gvg_start` (leader-only at start), then `run_operation` `start` including fallen members. |
 | `_casino.cgi:10–32,100–111`, `casino_*.cgi` | Room observation masks private state by role/phase; `casino_room_*` handles play/control, `place_say` writes [room log](place-log.md#casino-rooms), `casino_room_invite` writes lobby log, `place_screenshot` handles `すくしょ`. |

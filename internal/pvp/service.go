@@ -237,6 +237,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 		Bet:               req.Bet,
 		PrizePool:         req.Bet,
 		PasswordHash:      passwordHash,
+		AllowSpectators:   req.AllowSpectators,
 		NeedJoin:          req.NeedJoin,
 		Status:            StatusRecruiting,
 		Round:             0,

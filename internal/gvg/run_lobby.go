@@ -119,6 +119,7 @@ func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
 		Generation: "party:" + d.Room.ID, PartyID: d.Room.ID, ActorID: actor, CharacterIDs: ids,
 		StageID: strconv.Itoa(d.Room.Stage), Speed: d.Room.Speed, Name: d.Room.Name, Lobby: raw,
 		MaxMembers: d.Room.MaxMembers, NeedJoin: d.Room.NeedJoin,
+		AllowSpectators: d.Room.AllowSpectators, PasswordHash: d.Room.PasswordHash,
 	}, nil
 }
 

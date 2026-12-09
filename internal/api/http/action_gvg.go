@@ -114,13 +114,14 @@ func gvgLeaveRejection(err error) (int, ErrorDetail) {
 
 // ＠ギルドバトル form fields (quest.cgi:451–467).
 type gvgCreateParams struct {
-	Name       string `json:"name"`
-	Password   string `json:"password"`
-	Speed      int    `json:"speed"`
-	Stage      int    `json:"stage"`
-	MaxMembers int    `json:"max_members"`
-	TargetWins int    `json:"target_wins"`
-	NeedJoin   string `json:"need_join"`
+	Name            string `json:"name"`
+	Password        string `json:"password"`
+	Speed           int    `json:"speed"`
+	Stage           int    `json:"stage"`
+	MaxMembers      int    `json:"max_members"`
+	TargetWins      int    `json:"target_wins"`
+	NeedJoin        string `json:"need_join"`
+	AllowSpectators *bool  `json:"allow_spectators"`
 }
 
 type gvgJoinParams struct {
@@ -134,7 +135,7 @@ func gvgCreateCommand(service GvGService) Option {
 	}
 	return withActionCommand("gvg_create", func(ctx context.Context, actor string, p gvgCreateParams) (any, error) {
 		return service.CreateRoom(ctx, actor, gvg.CreateRoomRequest{
-			Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, NeedJoin: p.NeedJoin,
+			Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, NeedJoin: p.NeedJoin, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
 	}, gvgEntryRejection)
 }

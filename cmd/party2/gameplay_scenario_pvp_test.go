@@ -47,13 +47,13 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	}
 
 	// ＠とうぎじょう and ＠さんか from the quest list, then ＠ぱーてぃー in the lobby.
-	created := a.offered(leaderToken, leader, a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest"), "pvp_create", map[string]any{"name": "arena", "bet": 100, "max_members": 2, "target_wins": 2}, http.StatusOK)
+	created := a.offered(leaderToken, leader, a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest"), "pvp_create", map[string]any{"name": "arena", "password": "pw", "bet": 100, "max_members": 2, "target_wins": 2}, http.StatusOK)
 	var room pvp.RoomDetail
 	if err := json.Unmarshal(created.Result, &room); err != nil {
 		t.Fatal(err)
 	}
 	roomID := room.Room.ID
-	a.offered(rivalToken, rival, a.enter(rivalToken, rival, a.context(rivalToken, rival), "quest"), "pvp_join", map[string]any{"room_id": roomID}, http.StatusOK)
+	a.offered(rivalToken, rival, a.enter(rivalToken, rival, a.context(rivalToken, rival), "quest"), "pvp_join", map[string]any{"room_id": roomID, "password": "pw"}, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(rival)
 	a.offered(leaderToken, leader, a.context(leaderToken, leader), "pvp_team", map[string]any{"room_id": roomID, "team_color": pvp.ColorRed}, http.StatusOK)
@@ -132,6 +132,9 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if started.Context.Scene.Title != "arena(2先勝) 1回戦目" || run.PvP == nil || run.PvP.RoomName != "arena" || run.PvP.TargetWins != 2 || run.PvP.Wins == nil || len(run.PvP.Wins) != 0 {
 		t.Fatalf("match header: %q / %+v", started.Context.Scene.Title, run.PvP)
 	}
+	// 見学可 is on by default; the undecided かいし below proves the run unchanged.
+	watcherToken, watcher := a.register()
+	a.spectateQuestRow(watcherToken, watcher, roomID, "pw")
 	for _, deletion := range []struct{ token, path, body string }{
 		{leaderToken, "/players/me", `{"password":"scenario-pass-1"}`},
 		{rivalToken, "/characters/" + rival, ""},
