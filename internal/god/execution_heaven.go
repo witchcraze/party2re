@@ -18,17 +18,14 @@ func (s *Service) executeHeavenWish(
 	wishID string,
 	res *WishResult,
 ) error {
-	var wishName string
-	var desc string
+	wish := heavenCatalogWish(*char, wishID)
 
 	switch wishID {
 	case WishStats:
 		if char.OverLevel {
-			refuse(char, catalogWish(buildHeavenWishes(*char, false), wishID), res)
+			refuse(char, wish, res)
 			return nil
 		}
-		wishName = "強くなりたい"
-		desc = "全ステータス 40 アップ"
 		char.Stats.MaxHP += 40
 		char.Stats.MaxMP += 40
 		char.Stats.Attack += 40
@@ -36,22 +33,16 @@ func (s *Service) executeHeavenWish(
 		char.Stats.Agility += 40
 
 	case WishSP:
-		wishName = "スキルを覚えたい"
-		desc = "Sp 50 アップ"
 		if err := char.AddSP(50); err != nil {
 			return err
 		}
 
 	case WishMoney:
-		wishName = "お金がほしい"
-		desc = "10 万G"
 		if err := char.AddMoney(100000); err != nil {
 			return err
 		}
 
 	case WishCasinoCoins:
-		wishName = "カジノコインがほしい"
-		desc = "5 万枚"
 		if s.casino != nil {
 			if _, err := s.casino.AdjustCoins(ctx, char.ID, 50000); err != nil {
 				return err
@@ -59,15 +50,11 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishSmallMedals:
-		wishName = "小さなメダルがほしい"
-		desc = "20 枚"
 		if err := char.AddSmallMedals(20); err != nil {
 			return err
 		}
 
 	case WishLotteryTickets:
-		wishName = "福引券がほしい"
-		desc = "1000 枚"
 		if s.lottery != nil {
 			if _, err := s.lottery.AddRaffleTickets(ctx, char.ID, 1000); err != nil {
 				return err
@@ -75,8 +62,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishGuildRank:
-		wishName = "ギルドランクをあげたい"
-		desc = "1000 ポイント"
 		if s.guilds == nil {
 			return ErrWishRequirement
 		}
@@ -90,8 +75,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishGuildGorgeous:
-		wishName = "ギルドをゴージャスにしたい"
-		desc = "ギルドが…"
 		if s.guilds == nil {
 			return ErrWishRequirement
 		}
@@ -100,20 +83,14 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishRefresh:
-		wishName = "元気いっぱいになりたい"
-		desc = "疲労度 -150 %"
 		char.ReduceTired(150)
 
 	case WishAllOrbs:
-		wishName = "新しい冒険場所に行きたい"
-		desc = "全オーブ"
 		char.SetAllOrbs()
 
 	case WishCelestialDragon:
-		wishName = "天竜人になりたい"
-		desc = "転職 (空竜の民)"
 		if char.JobID == "job-70" || char.OldJobID == "job-70" || char.JobID == "70" || char.OldJobID == "70" {
-			refuse(char, catalogWish(buildHeavenWishes(*char, false), wishID), res)
+			refuse(char, wish, res)
 			return nil
 		}
 		if s.jobs == nil {
@@ -126,8 +103,6 @@ func (s *Service) executeHeavenWish(
 		char.OverLevel = wasOverLevel
 
 	case WishGodOfNewWorld:
-		wishName = "新世界の神になりたい"
-		desc = "自分の家が…"
 		if s.profiles != nil {
 			if err := s.profiles.UpdateAvatar(ctx, char.ID, "chr/052.gif"); err != nil {
 				return err
@@ -140,8 +115,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishOrtega:
-		wishName = "オルテガを生き返らして"
-		desc = "自分の家に…"
 		if s.homeMembers != nil {
 			err := s.homeMembers.AddMember(ctx, HomeMember{
 				CharacterID: char.ID,
@@ -155,8 +128,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishSecretMaid:
-		wishName = "メイドを雇いたい"
-		desc = "お世話係"
 		if s.homeMembers != nil {
 			err := s.homeMembers.AddMember(ctx, HomeMember{
 				CharacterID: char.ID,
@@ -170,8 +141,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishCat:
-		wishName = "猫を飼いたい"
-		desc = "自分の家に…"
 		catName := "白猫"
 		catIcon := "chr/030.gif"
 		if s.randFloat() >= 0.5 {
@@ -191,8 +160,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishEroticBook:
-		wishName = "エッチな本がほしい"
-		desc = "アイテム (預かり所へ送致)"
 		if s.depots == nil {
 			return ErrNilDependency
 		}
@@ -216,8 +183,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishAlchemyRecipe:
-		wishName = "錬金レシピがほしい"
-		desc = "アイテム (預かり所へ送致)"
 		if s.depots == nil {
 			return ErrNilDependency
 		}
@@ -245,23 +210,19 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishLover:
-		refuse(char, catalogWish(buildHeavenWishes(*char, false), wishID), res)
+		refuse(char, wish, res)
 		return nil
 
 	case WishLimitBreakLevel:
 		if char.Level < 99 || char.OverLevel || char.JobMemory.IsTemporary() {
 			return fmt.Errorf("%w: Lv99に到達している必要があります", ErrWishRequirement)
 		}
-		wishName = "もっと強くなりたい"
-		desc = "Lv上限を上げる"
 		char.OverLevel = true
 
 	case WishRestoreLevelLimit:
 		if !char.OverLevel {
 			return fmt.Errorf("%w: 限界突破中ではありません", ErrWishRequirement)
 		}
-		wishName = "もとの強さに戻りたい"
-		desc = "Lv上限を元に戻す"
 		char.OverLevel = false
 
 	default:
@@ -274,15 +235,8 @@ func (s *Service) executeHeavenWish(
 		return err
 	}
 
-	*res = WishResult{
-		Character: *char,
-		Wish: Wish{
-			ID:          wishID,
-			Name:        wishName,
-			Realm:       RealmHeaven,
-			Description: desc,
-			Available:   true,
-		},
-	}
+	// Guild wishes can be granted with no effect even when unavailable in the list.
+	wish.Available = true
+	*res = WishResult{Character: *char, Wish: wish}
 	return nil
 }
