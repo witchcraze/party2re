@@ -27,7 +27,3 @@ func WithPvP(p PvPService) Option {
 		pvpTeamCommand(p)(h)
 	}
 }
-
-type pvpMessageResponse struct {
-	Message string `json:"message"`
-}
