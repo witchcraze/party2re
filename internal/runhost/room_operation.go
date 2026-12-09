@@ -1,0 +1,183 @@
+package runhost
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/witchcraze/party2re/internal/battle"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/random"
+)
+
+type roomOperation struct {
+	Effects
+	box             *TreasureBox
+	exited          bool
+	blockedByStatus string
+}
+
+func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, request *battle.ApplyPostBattleRequest, result *roomOperation) error {
+	r := P(run).Host()
+	switch cmd.Action {
+	case "chest":
+		if err := s.offered(run, cmd); err != nil {
+			return err
+		}
+		box, consumed, err := r.ClaimChest(ctx, s.cfg.Inventories, cmd.ActorID, cmd.TargetID)
+		if err != nil {
+			return err
+		}
+		opened := *box
+		result.box, result.Consumed, result.NPCComment = &opened, consumed, true
+		request.RecipientDrops = map[string][]string{cmd.ActorID: {box.ItemID}}
+		request.BattleResult.Outcome = corebattle.OutcomeWin
+	case "exit":
+		if err := s.prepareExit(run, cmd.ActorID, request); err != nil {
+			return err
+		}
+		result.exited = true
+	default:
+		var err error
+		result.Effects, err = s.cfg.Room.Act(ctx, run, cmd)
+		return err
+	}
+	return nil
+}
+
+func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Command, requester *corecharacter.Character, request *battle.ApplyPostBattleRequest, now time.Time) (roomOperation, error) {
+	r := P(run).Host()
+	result := roomOperation{}
+	actor := r.Actor(cmd.ActorID)
+	if actor == nil {
+		return result, ErrNotParticipant
+	}
+	if actor.HP <= 0 {
+		// Fallen かいし and にげる dispatch before the player operation.
+		err := s.roomAction(ctx, run, cmd, request, &result)
+		result.RoomActivity, result.ReleaseStock = true, true
+		return result, err
+	}
+
+	su, err := s.setupTurn(ctx, run, cmd.ActorID, requester, nil, &result.Effects)
+	if err != nil {
+		return result, err
+	}
+	conditional, hadEnemies := s.cfg.Room.Conditional(run), r.LivingEnemies()
+	status, frame := actor.Status, su.ports.damage.TargetContext
+	consumed := consumedCounts(su.state)
+	var newEnemies []string
+	op := su.playerOperation(s.responds(run))
+	op.First = corebattle.PlayerAction{
+		Validate: func(*corebattle.LifetimeState) error { return nil },
+		Execute: func(work *corebattle.LifetimeState, _ random.Generator) (corebattle.PlayerActionFacts, error) {
+			actors := work.Actors
+			next, err := r.adoptRoom(work, frame, func() error {
+				return s.roomAction(ctx, run, cmd, request, &result)
+			})
+			if err != nil || result.exited {
+				return corebattle.PlayerActionFacts{Inert: result.exited}, err
+			}
+			if result.box != nil {
+				// An opened chest is still in this turn's enemy array (_npc_action.cgi:56).
+				index := slices.IndexFunc(actors, func(a corebattle.LifetimeActor) bool { return a.ID == result.box.ID })
+				if index < 0 {
+					return corebattle.PlayerActionFacts{}, ErrConflict
+				}
+				box := actors[index]
+				box.HP = 0
+				work.Actors = slices.Insert(work.Actors, index, box)
+				at := slices.Index(frame.EnemyIDs, box.ID)
+				next.EnemyIDs = slices.Insert(next.EnemyIDs, min(at, len(next.EnemyIDs)), box.ID)
+			}
+			if result.NPCComment {
+				// Room transitions publish new opponents for the next turn.
+				next.EnemyIDs = slices.DeleteFunc(next.EnemyIDs, func(id string) bool {
+					if slices.Contains(frame.EnemyIDs, id) {
+						return false
+					}
+					next.MemberOnlyIDs = append(next.MemberOnlyIDs, id)
+					if !r.HasBox(id) {
+						newEnemies = append(newEnemies, id)
+					}
+					return true
+				})
+				next.PhantomTargetID, next.PhantomEnemyIDs = "", nil
+				r.phantomFrame(&next)
+			}
+			return corebattle.PlayerActionFacts{Target: next, ResponseDisabled: result.ResponseDisabled}, nil
+		},
+	}
+	op.NPCComment = func() bool { return result.NPCComment }
+	op.LevelUp = func(work *corebattle.LifetimeState, rng random.Generator) (bool, error) {
+		if result.box != nil {
+			// The chest's line already gates the late tail. Growth uses the delivered hand.
+			return false, nil
+		}
+		var released int
+		if !conditional {
+			_, due, err := s.retainedDue(ctx, cmd.ActorID, r.Recipients[cmd.ActorID].Pending)
+			if err != nil {
+				return false, err
+			}
+			released = due.EXP
+		}
+		// Room callbacks may have written the character before growth.
+		current, err := s.cfg.Characters.FindByID(ctx, cmd.ActorID)
+		if err != nil {
+			return false, err
+		}
+		grown, err := s.growTail(work, &current, nil, conditional, released, result.Earnings[cmd.ActorID].EXP, rng)
+		if err != nil || !grown {
+			return grown, err
+		}
+		*requester = current
+		return true, s.cfg.Characters.Update(ctx, current)
+	}
+	turn, err := su.state.ApplyPlayerOperation(&op, s.cfg.RNG)
+	if err != nil {
+		return result, err
+	}
+	result.RoomActivity, result.ActorActivity, result.ReleaseStock = true, true, true
+	if result.exited {
+		return result, nil
+	}
+	if !turn.Accepted {
+		return result, ErrUnavailable
+	}
+	if !turn.NormalAction {
+		if cmd.Action != "exit" {
+			if err := s.offered(run, cmd); err != nil {
+				return result, err
+			}
+		}
+		result.blockedByStatus = status
+	}
+	result.Consumed = addConsumed(result.Consumed, su.state, consumed)
+	result.Narration = append(result.Narration, loggedNarration(&su.state, s.cfg.Jobs)...)
+	if err := r.ReconcileCombat(su.state, turn.Target); err != nil {
+		return result, err
+	}
+	if turn.ResponseReached {
+		if npc := r.NextNPC(now); npc != "" {
+			if s.cfg.JobAssetRunner == nil {
+				err = s.answerNPC(run, npc, cmd, requester, su, nil, turn, now, &result.Effects)
+			} else {
+				err = s.withCombatAssets(ctx, r, cmd, func(assets *corebattle.JobAssets, current *corecharacter.Character) error {
+					return s.answerNPC(run, npc, cmd, current, su, assets, turn, now, &result.Effects)
+				})
+			}
+			if err != nil {
+				return result, err
+			}
+		}
+	}
+	r.Enemies = append(r.Enemies, newEnemies...)
+	if su.room.Settle != nil {
+		unseal, err := su.room.Settle(hadEnemies && result.box == nil && !r.LivingEnemies())
+		result.UnsealDemonKing = result.UnsealDemonKing || unseal
+		return result, err
+	}
+	return result, nil
+}

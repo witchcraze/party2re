@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -52,9 +53,12 @@ func TestNormalRoomActionIncapacitation(t *testing.T) {
 						r.Round = adventure.TreasureRoomFloor
 						r.Boxes = []runhost.TreasureBox{{ID: target, Name: "Box"}}
 					}
+					if action == "advance" && !tc.blocked {
+						r.Battle.Fields.Default = "burn"
+					}
 				})
 				before := readStockRoom(t, f, runID)
-				rng := &scriptRNG{draws: tc.draws}
+				rng := &scriptRNG{draws: append([]float64{.5}, tc.draws...)}
 				f.cfg.RNG = rng
 				f.restart(t)
 				receipt := f.send(t, runID, 0, action, target)
@@ -80,6 +84,19 @@ func TestNormalRoomActionIncapacitation(t *testing.T) {
 				}
 				if !tc.blocked && a.Temporary != "" {
 					t.Fatalf("normal action left defense: %s", a.Temporary)
+				}
+				if !tc.blocked && action == "advance" {
+					if len(after.Enemies) == 0 {
+						t.Fatal("advance created no encounter")
+					}
+					if a.HP != tc.wantHP || after.Battle.Fields.Default != "burn" {
+						t.Fatalf("advance exercised the default field: HP %d, field %q", a.HP, after.Battle.Fields.Default)
+					}
+					for _, id := range after.Enemies {
+						if !after.LastActions[id].IsZero() {
+							t.Fatalf("new encounter answered the advance: %v", after.LastActions)
+						}
+					}
 				}
 				if len(rng.draws) != 0 {
 					t.Fatalf("unconsumed status draws: %v", rng.draws)
@@ -133,5 +150,82 @@ func TestNormalRoomExitIncapacitation(t *testing.T) {
 				t.Fatalf("recovered actor could not exit: %+v", receipt)
 			}
 		})
+	}
+}
+
+func TestBlockedAdvanceRunsTailAndReplaysOnce(t *testing.T) {
+	f, c, cmd, _ := stockRun(t, 1, 0, false)
+	rng := &scriptRNG{draws: []float64{.5, .5}}
+	f.cfg.RNG = rng
+	f.restart(t)
+	cmd.Action = "advance"
+	before := editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
+		a := r.Actor(c.ID)
+		a.Status, a.Temporary = corebattle.StatusDofuu, corebattle.TemporaryDefense
+		a.SetHeldTool("item-164")
+		p := r.Recipients[c.ID]
+		p.Pending = runhost.Earnings{EXP: 40, Gold: 5}
+		r.Recipients[c.ID] = p
+	})
+	f.clock.add(3 * time.Second)
+	receipt := replayReceipt(t, f, cmd)
+	after := readStockRoom(t, f, cmd.RunID)
+	a := after.Actor(c.ID)
+	got, err := f.chars.FindByID(t.Context(), c.ID)
+	if err != nil || a.Status != "" || a.Temporary != "" || a.Tension != 1 || before.Round != after.Round ||
+		receipt.BlockedByStatus != corebattle.StatusDofuu || got.Level != 2 || got.Experience != 40 || got.Money != c.Money+5 {
+		t.Fatalf("blocked advance: actor=%+v character=%+v receipt=%+v err=%v", a, got, receipt, err)
+	}
+	if !after.LastActions[c.ID].Equal(f.clock.Now()) || receipt.Recipient.Pending != (runhost.Earnings{}) {
+		t.Fatalf("blocked advance did not renew time or release stock: %+v", receipt)
+	}
+	draws := rng.calls.Load()
+	f.restart(t)
+	if replay := replayReceipt(t, f, cmd); !reflect.DeepEqual(replay, receipt) || rng.calls.Load() != draws {
+		t.Fatalf("replay changed receipt or used RNG: %+v", replay)
+	}
+	if reloaded := readStockRoom(t, f, cmd.RunID); !reflect.DeepEqual(reloaded, after) {
+		t.Fatalf("receipt replay changed room: %+v", reloaded)
+	}
+}
+
+func TestBlockedExitRespondsFromCurrentEncounter(t *testing.T) {
+	f := combatFixture(t, 1)
+	withAssetSession(t, f)
+	f.restart(t)
+	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+		a := r.Actor(f.actors[0].ID)
+		a.Status, a.Temporary = corebattle.StatusDofuu, corebattle.TemporaryDefense
+		a.SetHeldTool("item-164")
+	}, runEnemy("first", 900), runEnemy("second", 900))
+	receipt := replayReceipt(t, f, combatCommand(cmd, "blocked-exit", "exit", "", ""))
+	after := readStockRoom(t, f, cmd.RunID)
+	if receipt.Disposition != "" || receipt.BlockedByStatus != corebattle.StatusDofuu ||
+		after.Actor(cmd.ActorID).Temporary != "" || !after.LastActions["first"].Equal(f.clock.Now()) ||
+		!after.LastActions["second"].IsZero() || !reflect.DeepEqual(after.Enemies, []string{"second", "first"}) {
+		t.Fatalf("blocked exit did not apply a single response: receipt=%+v times=%v enemies=%v", receipt, after.LastActions, after.Enemies)
+	}
+}
+
+func TestChestRunsFieldTailWithoutNPCResponse(t *testing.T) {
+	f := combatFixture(t, 1)
+	c := f.actors[0]
+	cmd := combatRoom(t, f, c, func(r *adventure.NormalRun) {
+		r.Round = adventure.TreasureRoomFloor
+		r.Boxes = []runhost.TreasureBox{{ID: "box", Name: "Box"}}
+		r.Battle.Fields.Temporary, r.Battle.Fields.Turns = "burn", 2
+	}, runEnemy("ready", 900))
+	before := readStockRoom(t, f, cmd.RunID)
+	bad := combatCommand(cmd, "bad-chest", "chest", "missing", "")
+	if _, err := f.svc.Command(t.Context(), bad); !errors.Is(err, runhost.ErrNoUnopenedTreasure) {
+		t.Fatalf("bad chest: %v", err)
+	}
+	assertStockUnchanged(t, f, bad, c, before)
+	receipt := replayReceipt(t, f, combatCommand(cmd, "chest", "chest", "box", ""))
+	after := readStockRoom(t, f, cmd.RunID)
+	if receipt.Box == nil || receipt.Box.OpenedBy != cmd.ActorID || after.Battle.Fields.Turns != 1 ||
+		after.Actor(cmd.ActorID).HP != before.Actor(cmd.ActorID).HP || !after.LastActions["ready"].IsZero() {
+		t.Fatalf("chest field/response: receipt=%+v field=%+v HP=%d times=%v",
+			receipt, after.Battle.Fields, after.Actor(cmd.ActorID).HP, after.LastActions)
 	}
 }

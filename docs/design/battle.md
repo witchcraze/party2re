@@ -34,7 +34,7 @@ Magic rules shared with the explicit engine (`_skill.cgi:8811–8823,9081–9135
 
 ## Explicit-action resumption requirements
 
-Normal Adventure needs a feature-independent explicit actor/action/target step with complete resumable effect state (#1325 decision). It does not change the batch contract for other producers. Adventure owns storage, admission, room progress, clock eligibility and reward settlement; core battle owns combat validation/effects and structured resulting facts.
+The [run host](../architecture/transient-run-state.md#run-host-durable-command-boundary-1325) owns storage, clock eligibility and settlement. Core battle runs the shared player step for combat and room actions. Room libraries supply their callbacks and response restrictions.
 
 | Concern | Legacy evidence and required continuation state |
 | --- | --- |

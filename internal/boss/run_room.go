@@ -71,7 +71,7 @@ func (room sealingRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (r
 	// delete_all_field(1) removes the temporary field only (_battle.cgi:1560–1566).
 	r.Battle.Fields.Temporary, r.Battle.Fields.Turns = "", 0
 	msg := fmt.Sprintf("勇者%sが%sを封印する", strings.Join(names, "、"), stage.Name)
-	fx := runhost.Effects{}
+	fx := runhost.Effects{NPCComment: true, ResponseDisabled: true}
 	if s.cfg.News != nil {
 		fx.Settled = func(ctx context.Context) error { return s.cfg.News.PublishNews(ctx, "boss", msg, msg, "System", now) }
 	}

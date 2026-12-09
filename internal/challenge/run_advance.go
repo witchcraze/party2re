@@ -27,7 +27,7 @@ func (s *RunService) advance(ctx context.Context, r *Run, actorID string) (runho
 	if err != nil {
 		return runhost.Effects{}, err
 	}
-	effects := runhost.Effects{}
+	effects := runhost.Effects{NPCComment: true, ResponseDisabled: true}
 	if r.Round > r.Record {
 		// update_record snapshots the members before the reset.
 		entry := s.recordEntry(r, a.TeamID, requester)

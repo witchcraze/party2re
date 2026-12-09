@@ -75,7 +75,7 @@ func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direc
 	if err := floor.event(n.cell).action.apply(n); err != nil {
 		return runhost.Effects{}, err
 	}
-	return runhost.Effects{}, s.applyStep(ctx, r, n)
+	return runhost.Effects{NPCComment: true, ResponseDisabled: true}, s.applyStep(ctx, r, n)
 }
 
 func (s *RunService) bumpWall(r *Run, actorID string, floor Floor) runhost.Effects {
@@ -87,7 +87,7 @@ func (s *RunService) bumpWall(r *Run, actorID string, floor Floor) runhost.Effec
 	if ev, ok := floor.event(cellWall).action.(scatterEvent); ok {
 		r.PosX, r.PosY = ev.landing(s.cfg.RNG)
 	}
-	return runhost.Effects{WallBump: actor.Face}
+	return runhost.Effects{WallBump: actor.Face, ResponseDisabled: true}
 }
 
 // mine is map16's さいくつ at the active site: it spends no round, ignores

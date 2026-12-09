@@ -9,7 +9,6 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -40,31 +39,6 @@ func (s *Service[R, P]) responds(run *R) bool {
 	return s.cfg.CombatRoom == nil || s.cfg.CombatRoom.Responds(run)
 }
 
-// resolveRoomActionDefeat runs the shared defeat effects when the status
-// check fells a room-action actor before the room callback.
-func (s *Service[R, P]) resolveRoomActionDefeat(ctx context.Context, run *R, requester *corecharacter.Character, fx *Effects) error {
-	r := P(run).Host()
-	su, err := s.setupCombat(ctx, run, requester.ID, requester, nil, fx)
-	if err != nil {
-		return err
-	}
-	hadEnemies := r.LivingEnemies()
-	consumed := consumedCounts(su.state)
-	if _, err := su.state.ApplyDefeat(su.ports.defeat, requester.ID, s.cfg.RNG); err != nil {
-		return err
-	}
-	fx.Consumed = addConsumed(fx.Consumed, su.state, consumed)
-	// The fall's text has no row yet (#3463); don't carry it into the run state.
-	su.state.TakeNarration()
-	if err := r.ReconcileCombat(su.state, su.ports.defeat.TargetContext); err != nil {
-		return err
-	}
-	if su.room.Settle != nil {
-		fx.UnsealDemonKing, err = su.room.Settle(hadEnemies && !r.LivingEnemies())
-	}
-	return err
-}
-
 // executeCombat runs one parsed submission through the source-ordered player
 // step, then at most one interval-ready NPC response, inside the requester's
 // asset session when one is configured. Any rejection or execution error is
@@ -72,7 +46,6 @@ func (s *Service[R, P]) resolveRoomActionDefeat(ctx context.Context, run *R, req
 // Transaction: delegated to Command. Lock Order: all party inventories(3)
 // before withJobAssets's requester depot(5), under Command's run and characters.
 func (s *Service[R, P]) executeCombat(ctx context.Context, run *R, cmd Command) (Effects, error) {
-	r := P(run).Host()
 	if s.cfg.JobAssetRunner == nil {
 		requester, err := s.cfg.Characters.FindByID(ctx, cmd.ActorID)
 		if err != nil {
@@ -85,21 +58,36 @@ func (s *Service[R, P]) executeCombat(ctx context.Context, run *R, cmd Command) 
 		}
 		return fx, err
 	}
-	if len(r.Roster) > 1 {
-		if err := economy.LockInOrder(ctx, r.Roster, func(ctx context.Context, id string) error {
-			_, err := s.cfg.Inventories.FindByCharacterIDForUpdate(ctx, id)
-			return err
-		}); err != nil {
-			return Effects{}, err
-		}
-	}
 	var fx Effects
-	err := s.withJobAssets(ctx, r, cmd, func(assets *corebattle.JobAssets, requester *corecharacter.Character) error {
+	err := s.withCombatAssets(ctx, P(run).Host(), cmd, func(assets *corebattle.JobAssets, requester *corecharacter.Character) error {
 		var err error
 		fx, err = s.execute(ctx, run, cmd, requester, assets)
 		return err
 	})
 	return fx, err
+}
+
+func (s *Service[R, P]) withCombatAssets(ctx context.Context, r *State, cmd Command, apply func(*corebattle.JobAssets, *corecharacter.Character) error) error {
+	if len(r.Roster) > 1 {
+		if err := economy.LockInOrder(ctx, r.Roster, func(ctx context.Context, id string) error {
+			_, err := s.cfg.Inventories.FindByCharacterIDForUpdate(ctx, id)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	return s.withJobAssets(ctx, r, cmd, apply)
+}
+
+func (su *combatSetup) playerOperation(responseEnabled bool) corebattle.PlayerOperation {
+	return corebattle.PlayerOperation{
+		Tail: corebattle.PlayerTailContext{DamageContext: su.ports.damage, DefeatContext: su.ports.defeat},
+		Field: corebattle.NamedFieldContext{
+			DamageContext: su.ports.damage, Death: su.ports.defeat, Roster: su.contexts.Roster, Catalog: su.defs.Invocations,
+			RequesterGender: su.contexts.Fields.RequesterGender, RequesterIcon: su.contexts.Fields.RequesterIcon,
+		},
+		ResponseEnabled: responseEnabled,
+	}
 }
 
 func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, requester *corecharacter.Character, assets *corebattle.JobAssets) (Effects, error) {
@@ -109,7 +97,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	if err != nil {
 		return fx, err
 	}
-	def, state, room, contexts, rooms, defs, callback := su.def, &su.state, su.room, &su.contexts, su.rooms, su.defs, su.callback
+	state, room, contexts, rooms, defs, callback := &su.state, su.room, &su.contexts, su.rooms, su.defs, su.callback
 	conditional := s.cfg.Room.Conditional(run)
 	parsed, err := r.parseOperation(cmd, su.operation(requester), su.choices)
 	if err != nil {
@@ -140,15 +128,8 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	}
 	rooms.reportSelection(&parsed.First.PlayerAction, assets)
 	reportFieldSuppression(&parsed.First.PlayerAction, contexts.Fields, rooms)
-	op := corebattle.PlayerOperation{
-		First: parsed.First.PlayerAction,
-		Tail:  corebattle.PlayerTailContext{DamageContext: su.ports.damage, DefeatContext: su.ports.defeat},
-		Field: corebattle.NamedFieldContext{
-			DamageContext: su.ports.damage, Death: su.ports.defeat, Roster: contexts.Roster, Catalog: defs.Invocations,
-			RequesterGender: contexts.Fields.RequesterGender, RequesterIcon: contexts.Fields.RequesterIcon,
-		},
-		ResponseEnabled: s.responds(run),
-	}
+	op := su.playerOperation(s.responds(run))
+	op.First = parsed.First.PlayerAction
 	if second := parsed.Second; second != nil {
 		if second.EntryID != "" {
 			bindRunAction(second, callback, defs)
@@ -165,17 +146,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		released = due.EXP
 	}
 	op.LevelUp = func(b *corebattle.LifetimeState, rng random.Generator) (bool, error) {
-		due, err := levelUpDue(b, *requester, conditional, released, fx.Earnings[requester.ID].EXP)
-		if err != nil || !due || requester.Level != su.level {
-			return false, err
-		}
-		pending := 0
-		if !conditional {
-			pending = released + fx.Earnings[requester.ID].EXP
-		}
-		return growRequester(b, cmd.ActorID, requester, func(c *corecharacter.Character, held string) ([]corecharacter.Stats, error) {
-			return progression.ApplyTailLevel(c, def, rng, held, pending)
-		})
+		return s.growTail(b, requester, su, conditional, released, fx.Earnings[requester.ID].EXP, rng)
 	}
 	fx.Operation = r.loggedOperation(parsed)
 	hadEnemies := r.LivingEnemies()
@@ -223,15 +194,9 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 			respond = room.Respond
 		}
 		if npc := respond(now); npc != "" {
-			fx.Responder = r.Actor(npc).Name
-			converted, err := s.respond(run, npc, cmd.ActorID, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, room, &fx)
-			if err != nil {
+			if err := s.answerNPC(run, npc, cmd, requester, su, assets, result, now, &fx); err != nil {
 				return fx, err
 			}
-			if err := r.RecordNPCResponse(npc, now); err != nil {
-				return fx, err
-			}
-			r.adoptConverted(converted, cmd.ActorID, now)
 		}
 	}
 	defeated := hadEnemies && len(memberOnly) == 0 && !r.LivingEnemies()
@@ -246,6 +211,20 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		}
 	}
 	return fx, nil
+}
+
+func (s *Service[R, P]) answerNPC(run *R, npc string, cmd Command, requester *corecharacter.Character, su *combatSetup, assets *corebattle.JobAssets, result corebattle.PlayerOperationResult, now time.Time, fx *Effects) error {
+	r := P(run).Host()
+	fx.Responder = r.Actor(npc).Name
+	converted, err := s.respond(run, npc, cmd.ActorID, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, su.room, fx)
+	if err != nil {
+		return err
+	}
+	if err := r.RecordNPCResponse(npc, now); err != nil {
+		return err
+	}
+	r.adoptConverted(converted, cmd.ActorID, now)
+	return nil
 }
 
 // respond runs the selected NPC's response on the saved state. Its opponents

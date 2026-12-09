@@ -30,6 +30,7 @@ type PlayerAction struct {
 type PlayerActionFacts struct {
 	Inert                  bool // source `$mes` return: the whole operation is inert
 	Suppressed             bool // source `$npc_turn_skip`
+	ResponseDisabled       bool // callback clears `$is_npc_action`
 	DamageCalls, HealCalls int
 	End                    EndProcessing
 	// Target is the context after the callback; the zero value keeps the
@@ -203,6 +204,7 @@ func (s *LifetimeState) applyPlayerNormalAction(op *PlayerOperation, defeat func
 	if err != nil || facts.Inert {
 		return facts.Inert, err
 	}
+	op.ResponseEnabled = op.ResponseEnabled && !facts.ResponseDisabled
 	s.recordPlayerFacts(c, facts)
 	c.BowEffect = op.First.Bow
 	charge := func(cost int) {
@@ -219,6 +221,7 @@ func (s *LifetimeState) applyPlayerNormalAction(op *PlayerOperation, defeat func
 		if err != nil {
 			return false, err
 		}
+		op.ResponseEnabled = op.ResponseEnabled && !facts.ResponseDisabled
 		s.recordPlayerFacts(c, facts)
 		charge(second.Cost)
 	}

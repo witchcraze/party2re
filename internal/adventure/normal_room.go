@@ -83,7 +83,7 @@ func (room stageRoom) Act(ctx context.Context, r *NormalRun, cmd runhost.Command
 	if err := room.s.advance(ctx, r, cmd.ActorID); err != nil {
 		return runhost.Effects{}, err
 	}
-	return runhost.Effects{UnsealDemonKing: r.Stage.UnsealsOnTreasure && r.Round == TreasureRoomFloor}, nil
+	return runhost.Effects{NPCComment: true, ResponseDisabled: true, UnsealDemonKing: r.Stage.UnsealsOnTreasure && r.Round == TreasureRoomFloor}, nil
 }
 
 func (room stageRoom) Exit(r *NormalRun, actor string) (runhost.Earnings, int, error) {
