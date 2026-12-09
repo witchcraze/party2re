@@ -75,16 +75,16 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 // RecoverCharacterDeparture finishes any pending room departure and kick wait
 // owned by a prior committed mutation for characterID.
 func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID string) error {
-	return s.recoverCharacterDeparture(ctx, characterID)
+	return s.recoverCharacterDeparture(ctx, characterID, "")
 }
 
 // Recover through commands only; owned observations must never publish or acknowledge.
-func (s *Service) recoverCharacterDeparture(ctx context.Context, characterID string) error {
+func (s *Service) recoverCharacterDeparture(ctx context.Context, characterID, targetRoomID string) error {
 	if s.departures == nil || s.roomRepo == nil {
 		return nil
 	}
 	roomID, err := s.departures.FindPendingDeparture(ctx, characterID)
-	if err != nil || roomID == "" {
+	if err != nil || roomID == "" || roomID == targetRoomID {
 		return err
 	}
 	return s.roomRepo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
@@ -106,8 +106,17 @@ func (s *Service) recoverRoomDeparture(ctx context.Context, roomID string) error
 	return nil
 }
 
+type roomMutationContextKey struct{}
+
+type roomMutationScope struct {
+	roomID, characterID string
+}
+
 func (s *Service) withRoomMutationLock(ctx context.Context, roomID, characterID string, fn func(context.Context) error) error {
-	if err := s.recoverCharacterDeparture(ctx, characterID); err != nil {
+	if scope, ok := ctx.Value(roomMutationContextKey{}).(roomMutationScope); ok && scope == (roomMutationScope{roomID, characterID}) {
+		return fn(ctx)
+	}
+	if err := s.recoverCharacterDeparture(ctx, characterID, roomID); err != nil {
 		return err
 	}
 	return s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
