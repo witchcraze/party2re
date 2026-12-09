@@ -137,7 +137,7 @@ func TestFeatureActivityComposition(t *testing.T) {
 	if err != nil || len(facts) != 4 {
 		t.Fatalf("all facts: %+v %v", facts, err)
 	}
-	for i, want := range [][]string{{"party_leave", "party_invite", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}, {"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "gvg_kick"}, {"casino_room_leave", "place_say", "place_screenshot"}} {
+	for i, want := range [][]string{{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot", "party_start", "party_kick"}, {"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "place_say", "place_whisper", "place_screenshot", "pvp_kick"}, {"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "place_say", "place_whisper", "place_screenshot", "gvg_kick"}, {"casino_room_leave", "place_say", "place_screenshot"}} {
 		if !slices.Equal(facts[i].Actions, want) {
 			t.Fatalf("%s actions=%v want=%v", facts[i].Kind, facts[i].Actions, want)
 		}
@@ -212,16 +212,16 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 		round             int
 		want              []string
 	}{
-		{"party", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_invite", "party_start", "party_kick"}},
-		{"party", party.StatusRecruiting, "member", 0, []string{"party_leave", "party_invite"}},
-		{"challenge-room", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_invite", "challenge_party_start", "party_kick"}},
-		{"dungeon-room", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_invite", "dungeon_party_start", "party_kick"}},
-		{"dungeon-room", party.StatusRecruiting, "member", 0, []string{"party_leave", "party_invite"}},
+		{"party", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot", "party_start", "party_kick"}},
+		{"party", party.StatusRecruiting, "member", 0, []string{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot"}},
+		{"challenge-room", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot", "challenge_party_start", "party_kick"}},
+		{"dungeon-room", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot", "dungeon_party_start", "party_kick"}},
+		{"dungeon-room", party.StatusRecruiting, "member", 0, []string{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot"}},
 		{"party", party.StatusInProgress, "member", 0, []string{"party_leave"}},
-		{"pvp", pvp.StatusRecruiting, "leader", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "pvp_kick"}},
-		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start"}},
-		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "gvg_kick"}},
-		{"gvg", gvg.StatusRecruiting, "member", 0, []string{"gvg_leave", "player_inspect", "gvg_invite", "gvg_start"}},
+		{"pvp", pvp.StatusRecruiting, "leader", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "place_say", "place_whisper", "place_screenshot", "pvp_kick"}},
+		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "place_say", "place_whisper", "place_screenshot"}},
+		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "place_say", "place_whisper", "place_screenshot", "gvg_kick"}},
+		{"gvg", gvg.StatusRecruiting, "member", 0, []string{"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "place_say", "place_whisper", "place_screenshot"}},
 		{"casino", string(casino.RoomStatusWaiting), "leader", 0, []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_start", "casino_room_kick", "casino_room_invite"}},
 		{"casino", string(casino.RoomStatusWaiting), "member", 0, []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_invite"}},
 		{"casino", string(casino.RoomStatusWaiting), "spectator", 0, []string{"casino_room_leave", "place_say", "place_screenshot"}},

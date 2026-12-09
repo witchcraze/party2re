@@ -563,3 +563,35 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 		}
 	})
 }
+
+// Talk renews a waiting room for its members, and for visitors only where
+// the room allows spectators.
+func TestPvPRenewRoom(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Now().UTC().Truncate(time.Second)
+	svc, chars, _, trans, _, now := newClockedService(t, corebattle.OutcomeWin, t0)
+	alice, bob := createTestCharacter("char-1", "Alice", 500), createTestCharacter("char-2", "Bob", 500)
+	chars.add(alice)
+	chars.add(bob)
+	closed, err := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Closed", Bet: 100, MaxMembers: 2, TargetWins: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, err := svc.CreateRoom(ctx, bob.ID, pvp.CreateRoomRequest{Name: "Open", Bet: 100, MaxMembers: 2, TargetWins: 1, AllowSpectators: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	*now = t0.Add(10 * time.Minute)
+	if err := svc.RenewRoom(ctx, closed.Room.ID, "outsider"); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
+		t.Fatalf("outsider renewed a closed room: %v", err)
+	}
+	for _, tc := range []struct{ room, actor string }{{closed.Room.ID, alice.ID}, {open.Room.ID, "outsider"}} {
+		if err := svc.RenewRoom(ctx, tc.room, tc.actor); err != nil {
+			t.Fatalf("renew %s by %s: %v", tc.room, tc.actor, err)
+		}
+		if tr, err := trans.FindTransition(ctx, tc.room); err != nil || !tr.LastActivityAt.Equal(*now) {
+			t.Fatalf("renew %s left LastActivityAt %s (err=%v)", tc.room, tr.LastActivityAt, err)
+		}
+	}
+}

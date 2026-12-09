@@ -186,6 +186,17 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		var run R
 		r := P(&run).Host()
 		*r = State{ID: cmd.RunID, Encoding: 1, Version: 1, Kind: s.cfg.Kind, Admission: a, LeaderID: a.ActorID, Roster: slices.Clone(a.CharacterIDs), LastActions: map[string]time.Time{}, Recipients: map[string]Recipient{}, StartedAt: s.cfg.Clock.Now(), LastActivity: s.cfg.Clock.Now()}
+		if a.PartyID != "" && s.cfg.WaitingLog != nil {
+			// Legacy keeps one log from round 0 (_battle.cgi:20): the waiting
+			// room's rows, newest first, open the run's log before the first かいし.
+			rows, err := s.cfg.WaitingLog(ctx, a.PartyID)
+			if err != nil {
+				return err
+			}
+			for i := len(rows) - 1; i >= 0; i-- {
+				r.writeLog(LogRow{Entry: rows[i]})
+			}
+		}
 		if err := economy.LockInOrder(ctx, ids, func(ctx context.Context, id string) error {
 			c, err := s.cfg.Characters.FindByIDForUpdate(ctx, id)
 			if err != nil {

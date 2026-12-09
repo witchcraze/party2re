@@ -45,6 +45,9 @@ func mapLuaError(err error) error {
 	if strings.Contains(errStr, "ERR_ALREADY_IN_PARTY") {
 		return ErrAlreadyInParty
 	}
+	if strings.Contains(errStr, "ERR_NOT_IN_PARTY") {
+		return ErrCharacterNotInParty
+	}
 	return err
 }
 

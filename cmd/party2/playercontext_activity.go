@@ -95,6 +95,10 @@ func (r contextActivityReaders) read(ctx context.Context, owner, actor string) (
 	return append(facts, other...), nil
 }
 
+// waitingRoomTalk is what every member of a round-0 room may do in its log
+// (_skill.cgi:163–168, party.cgi:20–27).
+var waitingRoomTalk = []string{"place_say", "place_whisper", "place_screenshot"}
+
 // matchActor maps a waiting-room member to the actor its match's run shows.
 func matchActor(id, name, color, leaderID string, hp, maxHP int, mp, maxMP *int) runhost.ObservedActor {
 	a := runhost.ObservedActor{ID: id, Name: name, TeamID: color, HP: hp, MaxHP: maxHP, Leader: id == leaderID}
@@ -121,6 +125,7 @@ func (r contextActivityReaders) readOther(ctx context.Context, owner, actor stri
 		}
 		if p.Status == party.StatusRecruiting {
 			a.Actions = append(a.Actions, "party_invite")
+			a.Actions = append(a.Actions, waitingRoomTalk...)
 		}
 		if p.Status == party.StatusRecruiting && a.Role == "leader" {
 			start := "party_start"
@@ -159,6 +164,7 @@ func (r contextActivityReaders) readOther(ctx context.Context, owner, actor stri
 			}
 			// かいし is offered to every member; only the leader's first one starts (vs_player.cgi:40–41,89–92).
 			a.Actions = append(a.Actions, "pvp_team", "player_inspect", "pvp_invite", "pvp_start")
+			a.Actions = append(a.Actions, waitingRoomTalk...)
 			if a.Role == "leader" {
 				a.Actions = append(a.Actions, "pvp_kick")
 			}
@@ -207,6 +213,7 @@ func (r contextActivityReaders) readOther(ctx context.Context, owner, actor stri
 			}
 			// しらべる, さそう and かいし are offered to every member; only the leader's first かいし starts (vs_guild.cgi:31–58).
 			a.Actions = append(a.Actions, "player_inspect", "gvg_invite", "gvg_start")
+			a.Actions = append(a.Actions, waitingRoomTalk...)
 			if a.Role == "leader" {
 				a.Actions = append(a.Actions, "gvg_kick")
 			}

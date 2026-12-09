@@ -40,3 +40,9 @@ func (r *ValkeyRepository) RetryLobbyTimeout(ctx context.Context, id string, now
 	cmd := r.client.B().Zadd().Key(r.lobbiesIndexKey).Xx().Gt().ScoreMember().ScoreMember(float64(now.UnixMilli()), id).Build()
 	return r.client.Do(ctx, cmd).Error()
 }
+
+// RenewLobby moves a waiting lobby's idle deadline to now plus the timeout for
+// a member, or for anyone when it allows spectators.
+func (r *ValkeyRepository) RenewLobby(ctx context.Context, id, characterID string, now time.Time) error {
+	return mapLuaError(r.mutateLobby(ctx, "renew", id, characterID, now).Error())
+}

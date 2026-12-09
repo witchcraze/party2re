@@ -26,6 +26,7 @@ type LobbyTimeoutRepository interface {
 	DueLobbies(ctx context.Context, now time.Time, limit int) ([]string, error)
 	BeginLobbyTimeout(ctx context.Context, id string, now time.Time) ([]Member, time.Time, error)
 	RetryLobbyTimeout(ctx context.Context, id string, now time.Time) error
+	RenewLobby(ctx context.Context, id, characterID string, now time.Time) error
 }
 
 func WithIdleSweep(store LobbyTimeoutRepository, sleep SleepTimer) Option {
@@ -112,4 +113,14 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, members []Member, un
 		// Retries reuse the same absolute deadline; a longer sleep is preserved.
 		return s.sleep.ExtendLockUntil(ctx, timer.CategorySleep, id, until)
 	})
+}
+
+// RenewLobby keeps a waiting lobby alive when a member, or a spectator of a
+// lobby open to visitors, talks in it: legacy times rooms out by their log's
+// last write (quest.cgi:86–91).
+func (s *Service) RenewLobby(ctx context.Context, partyID, characterID string) error {
+	if s.idleStore == nil {
+		return errors.New("party lobby idle store is not configured")
+	}
+	return s.idleStore.RenewLobby(ctx, partyID, characterID, s.now())
 }

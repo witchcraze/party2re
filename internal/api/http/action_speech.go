@@ -54,11 +54,12 @@ func speechRejection(err error) (int, ErrorDetail) {
 		return casinoActionRejection(err)
 	}
 	switch {
-	case errors.Is(err, pvp.ErrCharacterNotInRoom):
-		return pvpLeaveRejection(err)
-	case errors.Is(err, gvg.ErrCharacterNotInRoom):
-		return gvgLeaveRejection(err)
-	case errors.Is(err, party.ErrCharacterNotInParty):
+	case errors.Is(err, pvp.ErrCharacterNotInRoom), errors.Is(err, pvp.ErrRoomNotFound), errors.Is(err, pvp.ErrMatchAlreadyStarted),
+		errors.Is(err, pvp.ErrRoomInactive), errors.Is(err, pvp.ErrTransitionConflict):
+		return pvpRunRejection(err)
+	case errors.Is(err, gvg.ErrCharacterNotInRoom), errors.Is(err, gvg.ErrRoomNotFound), errors.Is(err, gvg.ErrMatchAlreadyStarted):
+		return gvgRunRejection(err)
+	case errors.Is(err, party.ErrCharacterNotInParty), errors.Is(err, party.ErrNotFound), errors.Is(err, party.ErrPartyNotRecruiting):
 		return partyLobbyRejection(err)
 	case errors.Is(err, runhost.ErrNotParticipant), errors.Is(err, runhost.ErrNotFound), errors.Is(err, runhost.ErrCooldown):
 		return runRejection(err)
@@ -265,8 +266,34 @@ func (h *Handler) writeSpeech(ctx context.Context, current playercontext.Result,
 			return SpeechResult{}, err
 		}
 	}
+	// So does a waiting quest room's (quest.cgi:86–91).
+	if place.Kind == placelog.KindQuestRoom {
+		if err := h.renewWaitingRoom(ctx, place.ID, char.ID); err != nil {
+			return SpeechResult{}, err
+		}
+	}
 	if err := h.placeLog.Append(ctx, place, row); err != nil {
 		return SpeechResult{}, err
 	}
 	return SpeechResult{Text: row.Text, Private: recipientID != ""}, nil
+}
+
+// renewWaitingRoom asks each kind's waiting rooms in turn; the kind holding
+// roomID renews it, or rejects a speaker who is neither a member nor a
+// spectator it admits.
+func (h *Handler) renewWaitingRoom(ctx context.Context, roomID, characterID string) error {
+	if h.parties != nil {
+		if err := h.parties.RenewLobby(ctx, roomID, characterID); !errors.Is(err, party.ErrNotFound) {
+			return err
+		}
+	}
+	if h.pvp != nil {
+		if err := h.pvp.RenewRoom(ctx, roomID, characterID); !errors.Is(err, pvp.ErrRoomNotFound) {
+			return err
+		}
+	}
+	if h.gvg != nil {
+		return h.gvg.RenewRoom(ctx, roomID, characterID)
+	}
+	return party.ErrNotFound
 }

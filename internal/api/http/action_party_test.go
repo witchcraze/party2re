@@ -76,6 +76,15 @@ func (s *partyLobbyStub) KickMember(_ context.Context, partyID, leader, target s
 	return party.KickResult{PartyName: "PartyOne", LeaderName: "Hero", TargetName: "Ally"}, s.err
 }
 
+func (s *partyLobbyStub) RenewLobby(_ context.Context, partyID, actor string) error {
+	s.calls = append(s.calls, "renew/"+partyID+"/"+actor)
+	return s.err
+}
+
+func (s *partyLobbyStub) GetParty(context.Context, string) (party.PartyDetail, error) {
+	return party.PartyDetail{}, party.ErrNotFound
+}
+
 func TestPartyLobbyGateway(t *testing.T) {
 	for _, tc := range []struct {
 		name, body, want string

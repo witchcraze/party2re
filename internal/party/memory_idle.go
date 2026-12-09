@@ -69,3 +69,21 @@ func (r *MemoryRepository) RetryLobbyTimeout(_ context.Context, id string, now t
 	}
 	return nil
 }
+
+func (r *MemoryRepository) RenewLobby(_ context.Context, id, characterID string, now time.Time) error { //lint:ignore production-deadcode tracked in #3408
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.memLobbies[id]
+	if !ok || !r.clock().Before(r.memLobbyExp[id]) {
+		return ErrNotFound
+	}
+	if p.Status != StatusRecruiting || p.sleepUntil != 0 {
+		return ErrPartyNotRecruiting
+	}
+	if _, member := r.memMembers[id][characterID]; !member && !p.AllowSpectators {
+		return ErrCharacterNotInParty
+	}
+	p.idleAt = now.Add(lobbyIdleTimeout).UnixMilli()
+	r.touchLocked(p, false)
+	return nil
+}

@@ -49,6 +49,9 @@ func (h *Handler) scenePlace(ctx context.Context, current playercontext.Result) 
 	if run, ok := activityFact(current, "adventure"); ok {
 		return placelog.Place{Kind: placeKindRunRoom, ID: run.ID}, nil
 	}
+	if room, ok := waitingRoom(current); ok {
+		return placelog.Place{Kind: placelog.KindQuestRoom, ID: room.ID}, nil
+	}
 	if resolve := h.sceneAdapters[destination].place; resolve != nil {
 		return resolve(h, ctx, current)
 	}
@@ -68,11 +71,16 @@ func (h *Handler) readPlaceLog(ctx context.Context, current playercontext.Result
 	if err != nil {
 		return nil, err
 	}
+	return placeLogEntries(rows), nil
+}
+
+func placeLogEntries(rows []placelog.Entry) []PlaceLogEntry {
+	out := []PlaceLogEntry{}
 	for _, r := range rows {
 		out = append(out, PlaceLogEntry{OccurredAt: r.OccurredAt.UTC(), SpeakerKind: string(r.SpeakerKind),
 			Name: r.Name, Color: r.Color, Text: r.Text, Private: r.RecipientCharacterID != ""})
 	}
-	return out, nil
+	return out
 }
 
 // appendKickPlaceLog posts the private legacy kick notice to the destination
@@ -92,6 +100,17 @@ func (h *Handler) appendKickPlaceLog(ctx context.Context, place placelog.Place, 
 	if err := h.placeLog.Append(ctx, place, row); err != nil {
 		slog.WarnContext(ctx, "place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
 	}
+}
+
+// waitingRoom returns the current round-0 Party, PvP or GvG room, which keeps
+// its own log until its run starts (_battle.cgi:20).
+func waitingRoom(current playercontext.Result) (playercontext.Activity, bool) {
+	for _, kind := range []string{"party", "pvp", "gvg"} {
+		if room, ok := activityFact(current, kind); ok && room.Phase == "recruiting" {
+			return room, true
+		}
+	}
+	return playercontext.Activity{}, false
 }
 
 // activityFact returns the current activity when it is of the given kind.

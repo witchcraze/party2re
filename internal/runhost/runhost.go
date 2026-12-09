@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 var (
@@ -389,6 +390,8 @@ type Config[R any] struct {
 	Settler     Settler
 	Jobs        job.DefinitionProvider
 	Lobby       Lobby
+	// WaitingLog reads a waiting room's whole log, newest first, by room ID.
+	WaitingLog  func(context.Context, string) ([]placelog.Entry, error)
 	Penalty     Penalty
 	Clock       Clock
 	RNG         random.Generator
@@ -447,6 +450,11 @@ func (s *Service[R, P]) SetExitEffects(apply func(context.Context, string) (*Del
 }
 
 func (s *Service[R, P]) SetBlessings(provider Blessings) { s.cfg.Blessings = provider }
+
+// SetWaitingLog connects the waiting rooms' logs that open their runs' logs.
+func (s *Service[R, P]) SetWaitingLog(read func(context.Context, string) ([]placelog.Entry, error)) {
+	s.cfg.WaitingLog = read
+}
 
 // ID derives a run identity from an admission generation.
 func (s *Service[R, P]) ID(generation string) string {

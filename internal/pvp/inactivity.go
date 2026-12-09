@@ -151,6 +151,27 @@ func (s *Service) checkInactiveLocked(lockedCtx context.Context, roomID string) 
 	return detail, nil
 }
 
+// RenewRoom keeps a waiting room alive when a member, or a spectator of a room
+// open to visitors, talks in it: legacy times rooms out by their log's last
+// write (quest.cgi:86–91).
+func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) error {
+	return s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
+		detail, err := s.checkInactiveLocked(lockedCtx, roomID)
+		if err != nil {
+			return err
+		}
+		if detail.Room.Round > 0 || detail.Room.Status != StatusRecruiting {
+			return ErrMatchAlreadyStarted
+		}
+		if !detail.Room.AllowSpectators && !slices.ContainsFunc(detail.Members, func(m RoomMember) bool { return m.CharacterID == characterID }) {
+			return ErrCharacterNotInRoom
+		}
+		now := s.now()
+		detail.Room.UpdatedAt, detail.Room.LastActivityAt = now, now
+		return s.commitActivityTransition(lockedCtx, lastTransitionFromContext(lockedCtx), Transition{Kind: "renew", ActorID: characterID, Detail: detail, LastActivityAt: now})
+	})
+}
+
 // GetPendingSleepPenalty returns any unacknowledged PvP inactivity penalty deadline.
 func (s *Service) GetPendingSleepPenalty(ctx context.Context, characterID string) (time.Time, bool, error) {
 	roomID, err := s.transitions.FindCharacterClaim(ctx, characterID)

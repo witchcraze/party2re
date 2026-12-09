@@ -710,7 +710,7 @@ func (a *scenarioApp) exitRunCleanup(token, actor, runID string) {
 		a.resetRateLimits(token)
 		a.elapseActionWait(actor)
 		a.expireRunInterval(runID, actor)
-		a.runCommand(token, actor, a.runContext(token, actor), "run_exit", map[string]any{"command_id": "cleanup-exit"}, http.StatusOK)
+		a.runCommand(token, actor, a.runContext(token, actor), "run_exit", map[string]any{"command_id": "cleanup-exit-" + actor}, http.StatusOK)
 	})
 }
 
