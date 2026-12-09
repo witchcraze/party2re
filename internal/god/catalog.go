@@ -146,8 +146,21 @@ func buildHeavenWishes(char corecharacter.Character, inGuild bool) []Wish {
 		})
 	}
 
-	// WishSecretMaid is never listed: only the god's inspection offers it.
 	return wishes
+}
+
+func heavenCatalogWish(char corecharacter.Character, id string) Wish {
+	// The god's inspection offers this wish outside the list.
+	if id == WishSecretMaid {
+		return Wish{
+			ID:          WishSecretMaid,
+			Name:        "メイドを雇いたい",
+			Realm:       RealmHeaven,
+			Description: "お世話係",
+			Available:   true,
+		}
+	}
+	return catalogWish(buildHeavenWishes(char, false), id)
 }
 
 // buildUnderworldWishes constructs the list of underworld wishes.

@@ -159,6 +159,45 @@ func setupHeavenService() (*god.Service, *mockCharacterRepo, *mockDepotRepo, *mo
 	return svc, charRepo, depotRepo, casinoRepo, lotteryRepo, guildRepo, homeMemberRepo, profileRepo, homeRepo
 }
 
+func TestGod_HeavenWishResultMatchesCatalog(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name      string
+		level     int
+		overLevel bool
+	}{
+		{"normal level limit", 99, false},
+		{"raised level limit", 100, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, repo, _, _, _, _, _, _, _ := setupHeavenService()
+			char := corecharacter.Character{ID: "hero", Name: "Hero", JobID: "job-01", Level: tc.level, OverLevel: tc.overLevel}
+			repo.characters[char.ID] = char
+			wishes, err := svc.GetWishes(ctx, char.ID, god.RealmHeaven)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, listed := range wishes {
+				t.Run(listed.ID, func(t *testing.T) {
+					repo.characters[char.ID] = char
+					res, err := svc.GrantWish(ctx, char.ID, listed.ID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					want := listed
+					refused := listed.ID == god.WishLover || (listed.ID == god.WishStats && tc.overLevel)
+					if !refused {
+						want.Available = true
+					}
+					if res.Refused != refused || res.Wish != want {
+						t.Errorf("got wish %+v (refused=%v), want %+v (refused=%v)", res.Wish, res.Refused, want, refused)
+					}
+				})
+			}
+		})
+	}
+}
+
 func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 	ctx := context.Background()
 
@@ -526,8 +565,12 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 			if m := members[i-1]; m.Name != "メイド" || m.Icon != "chr/026.gif" || !m.IsNPC {
 				t.Errorf("expected an NPC メイド with chr/026.gif, got %+v", m)
 			}
-			if res.Wish.Name != "メイドを雇いたい" {
-				t.Errorf("expected the maid wish name, got %q", res.Wish.Name)
+			want := god.Wish{
+				ID: god.WishSecretMaid, Name: "メイドを雇いたい", Realm: god.RealmHeaven,
+				Description: "お世話係", Available: true,
+			}
+			if res.Refused || res.Wish != want {
+				t.Errorf("got wish %+v (refused=%v), want %+v granted", res.Wish, res.Refused, want)
 			}
 		}
 	})
