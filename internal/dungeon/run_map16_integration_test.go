@@ -17,7 +17,8 @@ import (
 // On the real run host, open z takes the party to __1 with sealed installed;
 // Z then spawns the hydras under sealed and the special boss field. Both
 // fields survive a committed combat command and reloads, and a stale command
-// is rejected without touching the committed state. The solo start claims the
+// is rejected without touching the committed state; each hydra answers a
+// command through NPC job 504. The solo start claims the
 // leader's Valkey once quota with the run identity (quest.cgi:653).
 func TestRunMap16SealedFloorsKeepFieldsOnTheRunHost(t *testing.T) {
 	ctx := context.Background()
@@ -26,7 +27,7 @@ func TestRunMap16SealedFloorsKeepFieldsOnTheRunHost(t *testing.T) {
 	quota := timer.NewOnceQuota(timers)
 	f.cfg.Quota = quota
 	hero := f.actors[0].ID
-	runID := f.enterMap(t, dungeon.NativeMap16())
+	runID := f.enterMap(t, mapDef(t, dungeon.NativeMap16ID))
 	t.Cleanup(func() {
 		//lint:ignore error-swallow test cleanup of this run's quota token
 		_ = timers.ReleaseLock(context.Background(), timer.CategoryDungeonOnce, hero)
@@ -55,14 +56,8 @@ func TestRunMap16SealedFloorsKeepFieldsOnTheRunHost(t *testing.T) {
 		return r
 	}
 	sealed("spawn")
-	// Job 504 has no NPC table yet (#3366): hold the hydras so no response is due.
-	f.stage(t, runID, func(r *dungeon.Run) {
-		toughen(r.Actor(hero))
-		for _, e := range r.Enemies {
-			f.hold(r, e)
-		}
-	})
-	f.restart(t)
+	f.stage(t, runID, func(r *dungeon.Run) { toughen(r.Actor(hero)) })
+	f.reseed(t, drawRNG{f: .5})
 	stale := f.run(t, runID).Version
 	f.send(t, runID, 0, "defend", "")
 	f.restart(t)
@@ -79,6 +74,15 @@ func TestRunMap16SealedFloorsKeepFieldsOnTheRunHost(t *testing.T) {
 	if after := f.run(t, runID); !reflect.DeepEqual(*committed, *after) {
 		t.Fatal("stale command changed the run")
 	}
+	// One NPC answers each command, rotating the head.
+	f.send(t, runID, 0, "defend", "")
+	f.send(t, runID, 0, "defend", "")
+	r := sealed("hydra responses")
+	for _, id := range r.Enemies {
+		if r.LastActions[id].IsZero() {
+			t.Fatalf("job-504 %s never responded", r.Actor(id).Name)
+		}
+	}
 }
 
 // On the real run host, mining at __1's H generates ___data.cgi chests and
@@ -86,7 +90,7 @@ func TestRunMap16SealedFloorsKeepFieldsOnTheRunHost(t *testing.T) {
 // opener receives them once and holds H again. __1's 9 then holds item 266.
 func TestRunMap16TreasureKeepsContentsAndClearsAllowance(t *testing.T) {
 	f := newRunFixture(t, 1)
-	d := dungeon.NativeMap16()
+	d := mapDef(t, dungeon.NativeMap16ID)
 	d.Once = false // the quota is the sealed-floors test's concern
 	runID := f.enterMap(t, d)
 	hero := f.actors[0].ID

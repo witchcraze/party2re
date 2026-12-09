@@ -36,6 +36,7 @@ func TestRunListedMapNPCJobsRespond(t *testing.T) {
 		{job: "job-100", monster: new(carrying("job-100", map11.Variants[0].Pools[0]))},
 		{job: "job-501", monster: new(carrying("job-501", summons))},
 		{job: "job-502", monster: new(carrying("job-502", summons))},
+		{job: "job-504", monster: new(carrying("job-504", mapDef(t, dungeon.NativeMap16ID).Variants[3].SummonPool))}, // __1's summon
 		{job: "job-507", d: map15, move: "north", stage: func(r *dungeon.Run) { // __1's X
 			r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 4, 90, 2, 3
 		}},

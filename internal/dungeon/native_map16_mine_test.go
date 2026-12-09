@@ -123,7 +123,7 @@ func TestNativeMap16_MineDepletedSite(t *testing.T) {
 // Opened chests from an earlier treasure do not block mining, and mining
 // skips the pre-move reset (item 188's revival).
 func TestNativeMap16_MineAfterOpenedChestsWithoutReset(t *testing.T) {
-	f := newNativeFixture(t, map16Hero("lead"), withMaps(dungeon.NativeMap16()))
+	f := newNativeFixture(t, map16Hero("lead"), withQuota)
 	f.chars.chars["ally"] = map16Hero("ally")
 	f.items["lead"] = []string{"item-188"}
 	f.startNativeParty(t, dungeon.NativeMap16ID, 1, 6, 8)
