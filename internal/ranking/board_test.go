@@ -174,10 +174,10 @@ var pairedBoardCases = []pairedBoardCase{
 		leaderType:    ranking.RankingTypePvPVictory,
 		dependentType: ranking.RankingTypeMonsterKills,
 		setLeaders: func(m *mockRankingRepository, e []ranking.CharacterRankingEntry) {
-			m.pvpRankings, m.pvpTotal = e, len(e)
+			m.pvpRankings = e
 		},
 		setDependent: func(m *mockRankingRepository, e []ranking.CharacterRankingEntry) {
-			m.monsterKillsRankings, m.monsterKillsTotal = e, len(e)
+			m.monsterKillsRankings = e
 		},
 		getLeader:    (*ranking.Service).GetPvPVictoryRanking,
 		getDependent: (*ranking.Service).GetMonsterKillsRanking,
@@ -187,10 +187,10 @@ var pairedBoardCases = []pairedBoardCase{
 		leaderType:    ranking.RankingTypeMaoCount,
 		dependentType: ranking.RankingTypeHeroCount,
 		setLeaders: func(m *mockRankingRepository, e []ranking.CharacterRankingEntry) {
-			m.maoCountRankings, m.maoCountTotal = e, len(e)
+			m.maoCountRankings = e
 		},
 		setDependent: func(m *mockRankingRepository, e []ranking.CharacterRankingEntry) {
-			m.heroCountRankings, m.heroCountTotal = e, len(e)
+			m.heroCountRankings = e
 		},
 		getLeader:    (*ranking.Service).GetMaoCountRanking,
 		getDependent: (*ranking.Service).GetHeroCountRanking,
@@ -208,42 +208,42 @@ type interleavedPairRepo struct {
 	saveOrder       []ranking.RankingType
 }
 
-func (r *interleavedPairRepo) GetPvPVictoryRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (r *interleavedPairRepo) GetPvPVictoryRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	entries, total, err := r.mockRankingRepository.GetPvPVictoryRanking(ctx, limit, offset)
+	entries, err := r.mockRankingRepository.GetPvPVictoryRanking(ctx, limit)
 	if r.targetLeader == ranking.RankingTypePvPVictory {
 		r.leaderReadCount++
 		if r.leaderReadCount == 1 && r.onLeaderRead != nil {
 			r.onLeaderRead()
 		}
 	}
-	return entries, total, err
+	return entries, err
 }
 
-func (r *interleavedPairRepo) GetMaoCountRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (r *interleavedPairRepo) GetMaoCountRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	entries, total, err := r.mockRankingRepository.GetMaoCountRanking(ctx, limit, offset)
+	entries, err := r.mockRankingRepository.GetMaoCountRanking(ctx, limit)
 	if r.targetLeader == ranking.RankingTypeMaoCount {
 		r.leaderReadCount++
 		if r.leaderReadCount == 1 && r.onLeaderRead != nil {
 			r.onLeaderRead()
 		}
 	}
-	return entries, total, err
+	return entries, err
 }
 
-func (r *interleavedPairRepo) GetMonsterKillsRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (r *interleavedPairRepo) GetMonsterKillsRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.mockRankingRepository.GetMonsterKillsRanking(ctx, limit, offset)
+	return r.mockRankingRepository.GetMonsterKillsRanking(ctx, limit)
 }
 
-func (r *interleavedPairRepo) GetHeroCountRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (r *interleavedPairRepo) GetHeroCountRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.mockRankingRepository.GetHeroCountRanking(ctx, limit, offset)
+	return r.mockRankingRepository.GetHeroCountRanking(ctx, limit)
 }
 
 func (r *interleavedPairRepo) SaveSnapshot(ctx context.Context, snapshot ranking.RankingSnapshot) error {
@@ -456,10 +456,10 @@ func TestPairedBoards_ConcurrentScheduledAndManualRefreshConsistency(t *testing.
 		prefix := fmt.Sprintf("G%02d_", gen)
 		leaders := seqIDs(prefix+"L", 10)
 		candidates := append([]string{leaders[0], leaders[1]}, seqIDs(prefix+"M", 10)...)
-		base.pvpRankings, base.pvpTotal = rankedEntries(leaders...), 10
-		base.monsterKillsRankings, base.monsterKillsTotal = rankedEntries(candidates...), len(candidates)
-		base.maoCountRankings, base.maoCountTotal = rankedEntries(leaders...), 10
-		base.heroCountRankings, base.heroCountTotal = rankedEntries(candidates...), len(candidates)
+		base.pvpRankings = rankedEntries(leaders...)
+		base.monsterKillsRankings = rankedEntries(candidates...)
+		base.maoCountRankings = rankedEntries(leaders...)
+		base.heroCountRankings = rankedEntries(candidates...)
 	}
 	setPop(0)
 

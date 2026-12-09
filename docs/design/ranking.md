@@ -6,7 +6,7 @@ Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ran
 
 ## `ranking.cgi` boards
 
-**Decision (#2540): legacy board content.** Each of the seven boards holds only the top 10 characters; `kill_m` skips the characters on the `kill_p` board and `hero_c` skips those on the `mao_c` board so one leader never occupies both boards of a pair (with ten or fewer characters, `kill_m` and `hero_c` are empty). Legacy ties follow unspecified directory-read order, so Go's tie order is a native choice. Each exclusion pair is published atomically from one leader query, so single-board administrative refreshes (`POST /rankings/refresh`) update the whole pair together (`weekly_job_change` keeps its separate rotation owner).
+**Decision (#2540): legacy board content.** Each board holds up to 10 characters. `kill_m` excludes characters on `kill_p`, and `hero_c` excludes characters on `mao_c`. Legacy ties follow unspecified directory-read order, so Go's tie order is a native choice. Refreshing either board publishes the pair atomically.
 
 **Decision (#2801): daily JST midnight publication.** Legacy `party2/login.cgi:11,112–114` republishes the boards on login when `player_list.html` is at least one day old (`$update_cycle_day = 1`) and `ranking.cgi` reads only those files. Go deliberately departs from the login-driven trigger by publishing once a day at **00:00 JST** via `party2:ranking:refresh` (reconciling missing or pre-boundary snapshots on startup/recovery). Public reads return only published snapshots (empty before initial publication) and never query live counters.
 

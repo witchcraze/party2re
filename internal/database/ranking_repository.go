@@ -22,39 +22,53 @@ func NewRankingRepository(db *sql.DB) (*RankingRepository, error) {
 	return &RankingRepository{db: db}, nil
 }
 
-func (r *RankingRepository) countCharacters(ctx context.Context) (int, error) {
-	var total int
-	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, "SELECT COUNT(*) FROM characters").Scan(&total)
-	return total, err
+func (r *RankingRepository) GetPvPVictoryRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
+	return r.queryBoard(ctx, limit, "COALESCE(c.pvp_wins, 0)", "0", "")
 }
 
-func (r *RankingRepository) GetPvPVictoryRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
-	total, err := r.countCharacters(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
+func (r *RankingRepository) GetMonsterKillsRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
+	return r.queryBoard(ctx, limit, "c.monster_kills", "c.level", "")
+}
 
+func (r *RankingRepository) GetMaoCountRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
+	return r.queryBoard(ctx, limit, "c.mao_count", "c.level", "")
+}
+
+func (r *RankingRepository) GetHeroCountRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
+	return r.queryBoard(ctx, limit, "c.hero_count", "c.level", "")
+}
+
+func (r *RankingRepository) GetHelperRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
+	return r.queryBoard(ctx, limit, "c.help_count", "c.level", "")
+}
+
+func (r *RankingRepository) GetCasinoWinsRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
+	return r.queryBoard(ctx, limit, "c.casino_wins", "c.level", "")
+}
+
+func (r *RankingRepository) GetAlchemyRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
+	return r.queryBoard(ctx, limit, "COALESCE(ca.total_crafts, 0)", "c.level",
+		"LEFT JOIN character_alchemy ca ON c.id = ca.character_id")
+}
+
+// queryBoard accepts only repository-defined SQL fragments.
+func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, secondaryScore, extraJoin string) ([]ranking.CharacterRankingEntry, error) {
 	query := `
 		SELECT c.id, c.player_id, COALESCE(p.username, ''), c.name, c.job_id, c.gender,
-		       c.level, c.experience, c.sp,
-		       COALESCE(c.pvp_wins, 0) AS pvp_wins,
-		       0 AS rating
+		       c.level, c.experience, c.sp, ` + score + ` AS board_score, ` + secondaryScore + `
 		FROM characters c
 		LEFT JOIN players p ON c.player_id = p.id
-		ORDER BY pvp_wins DESC, c.level DESC, c.id ASC
-		LIMIT ? OFFSET ?
+		` + extraJoin + `
+		ORDER BY board_score DESC, c.level DESC, c.id ASC
+		LIMIT ?
 	`
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, limit, offset)
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, limit)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	defer rows.Close()
 
-	entries, err := scanCharacterRankingEntries(rows, offset)
-	if err != nil {
-		return nil, 0, err
-	}
-	return entries, total, nil
+	return scanCharacterRankingEntries(rows, 0)
 }
 
 func (r *RankingRepository) GetJobPopularityRanking(ctx context.Context) ([]ranking.JobPopularityEntry, error) {
@@ -122,33 +136,6 @@ func (r *RankingRepository) RecordJobPopularity(ctx context.Context, jobID strin
 	`
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, query, jobID, malePoints, femalePoints, points)
 	return err
-}
-
-func (r *RankingRepository) GetHelperRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
-	total, err := r.countCharacters(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	query := `
-		SELECT c.id, c.player_id, COALESCE(p.username, ''), c.name, c.job_id, c.gender,
-		       c.level, c.experience, c.sp, c.help_count AS score, c.level AS secondary_score
-		FROM characters c
-		LEFT JOIN players p ON c.player_id = p.id
-		ORDER BY c.help_count DESC, c.level DESC, c.id ASC
-		LIMIT ? OFFSET ?
-	`
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, limit, offset)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-
-	entries, err := scanCharacterRankingEntries(rows, offset)
-	if err != nil {
-		return nil, 0, err
-	}
-	return entries, total, nil
 }
 
 func (r *RankingRepository) SaveSnapshot(ctx context.Context, snapshot ranking.RankingSnapshot) error {

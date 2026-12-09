@@ -13,17 +13,17 @@ type ProgressionRankingRepository interface {
 
 // CombatRankingRepository defines queries for battle, PvP, and boss-sealing leaderboards.
 type CombatRankingRepository interface {
-	GetPvPVictoryRanking(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
-	GetMonsterKillsRanking(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
-	GetMaoCountRanking(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
-	GetHeroCountRanking(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
+	GetPvPVictoryRanking(ctx context.Context, limit int) ([]CharacterRankingEntry, error)
+	GetMonsterKillsRanking(ctx context.Context, limit int) ([]CharacterRankingEntry, error)
+	GetMaoCountRanking(ctx context.Context, limit int) ([]CharacterRankingEntry, error)
+	GetHeroCountRanking(ctx context.Context, limit int) ([]CharacterRankingEntry, error)
 }
 
 // ActivityRankingRepository defines queries for auxiliary activities and side-system leaderboards.
 type ActivityRankingRepository interface {
-	GetHelperRanking(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
-	GetCasinoWinsRanking(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
-	GetAlchemyRanking(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
+	GetHelperRanking(ctx context.Context, limit int) ([]CharacterRankingEntry, error)
+	GetCasinoWinsRanking(ctx context.Context, limit int) ([]CharacterRankingEntry, error)
+	GetAlchemyRanking(ctx context.Context, limit int) ([]CharacterRankingEntry, error)
 }
 
 // CharacterRankingRepository composes data access operations for individual character leaderboards.
@@ -31,11 +31,6 @@ type CharacterRankingRepository interface {
 	ProgressionRankingRepository
 	CombatRankingRepository
 	ActivityRankingRepository
-}
-
-// LeaderboardRepository composes ranking query operations.
-type LeaderboardRepository interface {
-	CharacterRankingRepository
 }
 
 // SnapshotRepository defines persistence and retrieval operations for ranking snapshots.
@@ -64,7 +59,7 @@ type WeeklyJobChangeRepository interface {
 
 // Repository composes leaderboard queries, snapshot persistence, and hall of fame operations.
 type Repository interface {
-	LeaderboardRepository
+	CharacterRankingRepository
 	SnapshotRepository
 	LegendRepository
 	WeeklyJobChangeRepository

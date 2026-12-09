@@ -12,7 +12,7 @@ import (
 )
 
 func TestRankingRepository_Integration(t *testing.T) {
-	db := OpenTestDB(t)
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "job_popularity_stats", "ranking_snapshots")
 
 	rankingRepo, err := NewRankingRepository(db)
 	if err != nil {
@@ -97,73 +97,33 @@ func TestRankingRepository_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// === Test PvP Victory Ranking (kill_p / 王者ランキング) ===
-	pvpRankings, total, err := rankingRepo.GetPvPVictoryRanking(ctx, 10000, 0)
-	if err != nil {
-		t.Fatalf("GetPvPVictoryRanking failed: %v", err)
-	}
-	if total < 2 {
-		t.Fatalf("expected total >= 2, got %d", total)
-	}
-	var c1Rank, c2Rank int
-	for _, entry := range pvpRankings {
-		if entry.CharacterID == c1.ID {
-			c1Rank = entry.Rank
-			if entry.Score != 25 {
-				t.Fatalf("expected c1 pvp_wins 25, got %d", entry.Score)
+	for _, tc := range []struct {
+		name      string
+		query     func(context.Context, int) ([]ranking.CharacterRankingEntry, error)
+		scores    [2]int64
+		secondary [2]int64
+	}{
+		{"pvp", rankingRepo.GetPvPVictoryRanking, [2]int64{25, 5}, [2]int64{0, 0}},
+		{"monster kills", rankingRepo.GetMonsterKillsRanking, [2]int64{88, 30}, [2]int64{80, 90}},
+		{"mao", rankingRepo.GetMaoCountRanking, [2]int64{5, 1}, [2]int64{80, 90}},
+		{"hero", rankingRepo.GetHeroCountRanking, [2]int64{14, 2}, [2]int64{80, 90}},
+		{"helper", rankingRepo.GetHelperRanking, [2]int64{10, 2}, [2]int64{80, 90}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entries, err := tc.query(ctx, 2)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-		if entry.CharacterID == c2.ID {
-			c2Rank = entry.Rank
-			if entry.Score != 5 {
-				t.Fatalf("expected c2 pvp_wins 5, got %d", entry.Score)
+			if len(entries) != 2 {
+				t.Fatalf("got %d entries, want 2", len(entries))
 			}
-		}
-	}
-	if c1Rank == 0 || c2Rank == 0 || c1Rank >= c2Rank {
-		t.Fatalf("expected c1 rank (%d) < c2 rank (%d)", c1Rank, c2Rank)
-	}
-
-	// === Test Monster Kills Ranking (kill_m / 英雄ランキング) ===
-	mkRankings, _, err := rankingRepo.GetMonsterKillsRanking(ctx, 10000, 0)
-	if err != nil {
-		t.Fatalf("GetMonsterKillsRanking failed: %v", err)
-	}
-	for _, entry := range mkRankings {
-		if entry.CharacterID == c1.ID && entry.Score != 88 {
-			t.Fatalf("expected c1 monster kills 88, got %d", entry.Score)
-		}
-		if entry.CharacterID == c2.ID && entry.Score != 30 {
-			t.Fatalf("expected c2 monster kills 30, got %d", entry.Score)
-		}
-	}
-
-	// === Test Mao Count Ranking (mao_c / 魔王ランキング) ===
-	maoRankings, _, err := rankingRepo.GetMaoCountRanking(ctx, 10000, 0)
-	if err != nil {
-		t.Fatalf("GetMaoCountRanking failed: %v", err)
-	}
-	for _, entry := range maoRankings {
-		if entry.CharacterID == c1.ID && entry.Score != 5 {
-			t.Fatalf("expected c1 mao count 5, got %d", entry.Score)
-		}
-		if entry.CharacterID == c2.ID && entry.Score != 1 {
-			t.Fatalf("expected c2 mao count 1, got %d", entry.Score)
-		}
-	}
-
-	// === Test Hero Count Ranking (hero_c / 勇者ランキング) ===
-	heroRankings, _, err := rankingRepo.GetHeroCountRanking(ctx, 10000, 0)
-	if err != nil {
-		t.Fatalf("GetHeroCountRanking failed: %v", err)
-	}
-	for _, entry := range heroRankings {
-		if entry.CharacterID == c1.ID && entry.Score != 14 {
-			t.Fatalf("expected c1 hero count 14, got %d", entry.Score)
-		}
-		if entry.CharacterID == c2.ID && entry.Score != 2 {
-			t.Fatalf("expected c2 hero count 2, got %d", entry.Score)
-		}
+			for i, id := range []string{c1.ID, c2.ID} {
+				e := entries[i]
+				if e.CharacterID != id || e.Rank != i+1 || e.Score != tc.scores[i] || e.SecondaryScore != tc.secondary[i] {
+					t.Errorf("entry %d = %+v, want character %s, rank %d, scores %d and %d", i, e, id, i+1, tc.scores[i], tc.secondary[i])
+				}
+			}
+		})
 	}
 
 	// === Test Job Popularity Ranking ===
@@ -206,17 +166,6 @@ func TestRankingRepository_Integration(t *testing.T) {
 	}
 	if foundB.Rank >= foundA.Rank {
 		t.Errorf("expected jobB (30 pts) to outrank jobA (20 pts): rankB=%d, rankA=%d", foundB.Rank, foundA.Rank)
-	}
-
-	// === Test Helper Ranking ===
-	helpRankings, _, err := rankingRepo.GetHelperRanking(ctx, 10000, 0)
-	if err != nil {
-		t.Fatalf("GetHelperRanking failed: %v", err)
-	}
-	for _, entry := range helpRankings {
-		if entry.CharacterID == c1.ID && entry.Score != 10 {
-			t.Fatalf("expected c1 help count 10, got %d", entry.Score)
-		}
 	}
 
 	// === Test Snapshots ===
