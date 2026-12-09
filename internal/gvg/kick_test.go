@@ -66,3 +66,30 @@ func TestKickMember(t *testing.T) {
 	}
 
 }
+
+// Talk renews a waiting room for its members, and for visitors only where
+// the room allows spectators.
+func TestRenewRoom(t *testing.T) {
+	ctx := context.Background()
+	svc, rooms, _, _, roomID := setupTwoGuildRoom(t)
+	if err := svc.RenewRoom(ctx, roomID, "outsider"); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+		t.Fatalf("outsider renewed a closed room: %v", err)
+	}
+	d, err := rooms.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Room.AllowSpectators, d.Room.UpdatedAt = true, time.Now().UTC().Add(-time.Hour)
+	if err := rooms.SaveRoom(ctx, d.Room, d.Members); err != nil {
+		t.Fatal(err)
+	}
+	for _, actor := range []string{"c2", "outsider"} {
+		before := time.Now().UTC().Add(-time.Second)
+		if err := svc.RenewRoom(ctx, roomID, actor); err != nil {
+			t.Fatalf("renew by %s: %v", actor, err)
+		}
+		if after, err := rooms.GetRoom(ctx, roomID); err != nil || after.Room.UpdatedAt.Before(before) || len(after.Members) != len(d.Members) {
+			t.Fatalf("renew by %s saved %+v (err=%v)", actor, after, err)
+		}
+	}
+}

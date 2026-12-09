@@ -14,6 +14,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/contest"
+	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -177,12 +178,20 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 				}
 			}
 			members, err = h.roomMembers(ctx, players)
+		} else if room := cmp.Or(data.PvP, data.GvG); room != nil {
+			members, err = h.roomMembers(ctx, room.Actors)
+		} else if lobby, ok := waitingRoom(current); ok {
+			members, err = h.partyLobbyMembers(ctx, lobby.ID)
 		}
 	case *SpectateSceneData:
-		if data.Run == nil {
+		switch {
+		case data.Run != nil:
+			members, err = h.roomMembers(ctx, data.Run.Actors)
+		case data.Lobby != nil:
+			members, err = h.partyLobbyMembers(ctx, data.RoomID)
+		default:
 			return nil, playercontext.ErrSceneAccessDenied
 		}
-		members, err = h.roomMembers(ctx, data.Run.Actors)
 	}
 	if err != nil {
 		return nil, err
@@ -214,6 +223,22 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 		Photo:   photo,
 		Message: "スクリーンショットをとりました",
 	}, nil
+}
+
+// partyLobbyMembers shows a waiting Party lobby's roster as place members.
+func (h *Handler) partyLobbyMembers(ctx context.Context, partyID string) ([]PlaceMember, error) {
+	if h.parties == nil {
+		return nil, errSceneNotConfigured
+	}
+	d, err := h.parties.GetParty(ctx, partyID)
+	if err != nil {
+		return nil, err
+	}
+	actors := make([]RunActorView, 0, len(d.Members))
+	for _, m := range d.Members {
+		actors = append(actors, RunActorView{ID: m.CharacterID, Name: m.CharacterName})
+	}
+	return h.roomMembers(ctx, actors)
 }
 
 // roomMembers shows a room's actors as place members. A match's team color
@@ -302,7 +327,7 @@ func contestRejection(err error) (int, ErrorDetail) {
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, runhost.ErrCooldown):
 		return runRejection(err)
-	case errors.Is(err, casino.ErrRoomNotFound), errors.Is(err, casino.ErrRoomViewForbidden),
+	case errors.Is(err, casino.ErrRoomNotFound), errors.Is(err, casino.ErrRoomViewForbidden), errors.Is(err, party.ErrNotFound),
 		errors.Is(err, playercontext.ErrSelectionNotFound), errors.Is(err, playercontext.ErrSceneAccessDenied):
 		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."}
 	default:

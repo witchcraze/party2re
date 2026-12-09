@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,6 +43,10 @@ type Place struct {
 }
 
 const KindFacility = "facility"
+
+// KindQuestRoom is a waiting Party, PvP or GvG room's own log, keyed by the
+// room ID, whose rows open the run's log at its start (_battle.cgi:20).
+const KindQuestRoom = "quest_room"
 
 // Entry is one log row. Name and Color are snapshots at write time and Text is
 // already rendered; rows are never re-rendered.
@@ -125,6 +130,12 @@ func (l *Log) Append(ctx context.Context, p Place, entries ...Entry) error {
 // Read returns the rows viewerID may see, newest first. A missing log is empty;
 // a store or decode failure is an error, never an empty success.
 func (l *Log) Read(ctx context.Context, p Place, viewerID string) ([]Entry, error) {
+	rows, err := l.ReadAll(ctx, p)
+	return slices.DeleteFunc(rows, func(e Entry) bool { return !e.VisibleTo(viewerID) }), err
+}
+
+// ReadAll returns every row, private ones included, newest first.
+func (l *Log) ReadAll(ctx context.Context, p Place) ([]Entry, error) {
 	k, err := key(p)
 	if err != nil {
 		return nil, err
@@ -139,9 +150,7 @@ func (l *Log) Read(ctx context.Context, p Place, viewerID string) ([]Entry, erro
 		if err := json.Unmarshal([]byte(raw), &e); err != nil {
 			return nil, fmt.Errorf("placelog: decode %s: %w", k, err)
 		}
-		if e.VisibleTo(viewerID) {
-			out = append(out, e)
-		}
+		out = append(out, e)
 	}
 	return out, nil
 }

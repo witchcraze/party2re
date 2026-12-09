@@ -96,7 +96,7 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 	if kind == "activity_conflict" {
 		scene.Kind = "activity_conflict"
 	}
-	if data.Casino != nil {
+	if _, waiting := waitingRoom(result); data.Casino != nil || waiting && data.Run == nil {
 		var err error
 		if scene.PlaceLog, err = h.readPlaceLog(ctx, result); err != nil {
 			return true, err

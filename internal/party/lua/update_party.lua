@@ -164,6 +164,18 @@ elseif op == 'remove' then
     end
 elseif op == 'update' then
     state.party = cjson.decode(value)
+elseif op == 'renew' then
+    -- Talk keeps a waiting room alive: its members' and, when visitors are allowed, spectators'.
+    if state.party.status ~= 'recruiting' then
+        return redis.error_reply('ERR_PARTY_NOT_RECRUITING')
+    end
+    local admitted = state.party.allow_spectators == true
+    for _, member in ipairs(state.members) do
+        admitted = admitted or member.character_id == value
+    end
+    if not admitted then
+        return redis.error_reply('ERR_NOT_IN_PARTY')
+    end
 end
 
 if op ~= 'add' then

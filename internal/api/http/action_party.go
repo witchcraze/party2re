@@ -22,6 +22,8 @@ type PartyService interface {
 	JoinParty(ctx context.Context, partyID, characterID, password string) (party.PartyDetail, error)
 	LeaveParty(ctx context.Context, partyID, characterID string) (party.LeaveResult, error)
 	KickMember(ctx context.Context, partyID, leaderCharID, targetCharID string) (party.KickResult, error)
+	RenewLobby(ctx context.Context, partyID, characterID string) error
+	GetParty(ctx context.Context, partyID string) (party.PartyDetail, error)
 }
 
 // WithParty connects the quest scene's lobby list and the lobby commands.

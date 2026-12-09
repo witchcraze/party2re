@@ -149,6 +149,13 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string) (*Spe
 		return nil, err
 	}
 	data.Name, data.title, data.Lobby = lobby.Name, lobby.Name, lobby
+	if h.placeLog != nil {
+		rows, err := h.placeLog.Read(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, actor)
+		if err != nil {
+			return nil, err
+		}
+		data.log = placeLogEntries(rows)
+	}
 	return data, nil
 }
 
@@ -177,9 +184,20 @@ var spectatorTalk = []string{"place_say", "place_whisper", "place_screenshot"}
 // to it until にげる (scene_back).
 var spectateFacility = facility{
 	title: "見学", commands: spectatorTalk,
-	// A started run keeps the room's log; a waiting lobby has none.
-	place: func(_ *Handler, _ context.Context, r playercontext.Result) (placelog.Place, error) {
-		return placelog.Place{Kind: placeKindRunRoom, ID: r.Navigation.Selection.Subject.ID}, nil
+	// A started run keeps the room's log; until then the waiting room keeps it.
+	place: func(h *Handler, ctx context.Context, r playercontext.Result) (placelog.Place, error) {
+		roomID := r.Navigation.Selection.Subject.ID
+		if h.spectatedRuns == nil {
+			return placelog.Place{}, errSceneNotConfigured
+		}
+		run, err := h.spectatedRuns.SpectateRoom(ctx, r.Snapshot.Character.ID, roomID)
+		if err != nil {
+			return placelog.Place{}, err
+		}
+		if run == nil {
+			return placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, nil
+		}
+		return placelog.Place{Kind: placeKindRunRoom, ID: roomID}, nil
 	},
 	read: func(h *Handler, ctx context.Context, r playercontext.Result) (any, error) {
 		if h.spectatedRuns == nil || h.spectatedLobbies == nil {
@@ -192,11 +210,7 @@ var spectateFacility = facility{
 		if !ok {
 			return scenePresentation{}
 		}
-		p := scenePresentation{title: &d.title, log: d.log}
-		if d.Run == nil {
-			p.hide = spectatorTalk
-		}
-		return p
+		return scenePresentation{title: &d.title, log: d.log}
 	},
 }
 

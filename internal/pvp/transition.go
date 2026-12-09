@@ -42,7 +42,7 @@ type TransitionRepository interface {
 
 // IsActivityTransitionKind reports whether kind is a room-activity writer subject to inactivity guards.
 func IsActivityTransitionKind(kind string) bool {
-	return kind == "select" || kind == "kick" || kind == "host"
+	return kind == "select" || kind == "kick" || kind == "host" || kind == "renew"
 }
 
 func WithTransitionRepository(repo TransitionRepository) Option {

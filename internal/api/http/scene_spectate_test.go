@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -64,6 +65,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	}
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	runs, lobbies := &spectatedRunStub{pwHash: pwHash}, spectatedLobbyStub{}
+	parties, placeLog := &partyLobbyStub{}, &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
@@ -74,8 +76,8 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 			}},
 	))
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
-		WithNormalRuns(&runStub{t: t}), WithParty(&partyLobbyStub{}), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),
-		WithSpectating(runs, lobbies), WithPlayerContext(service), WithPlaceLog(&fakePlaceLog{}))
+		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),
+		WithSpectating(runs, lobbies), WithPlayerContext(service), WithPlaceLog(placeLog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,11 +126,20 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		t.Fatalf("scene_back: %d %s %+v", status, raw, store.selection)
 	}
 
-	// A waiting lobby is watched until its run starts.
+	// A waiting lobby is watched until its run starts, talking in its own log,
+	// which renews the lobby.
 	if status, raw := spectate(`{"room_id":"lobby-1"}`); status != 200 {
 		t.Fatalf("lobby spectate: %d %s", status, raw)
 	}
-	if _, obs = navigationGET(t, router); decodeSceneData[SpectateSceneData](t, obs).Lobby == nil || offered(obs, "place_say") {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"watching"}}`, nil); status != 200 {
+		t.Fatalf("lobby place_say: %d %s", status, raw)
+	}
+	lobbyLog := placelog.Place{Kind: placelog.KindQuestRoom, ID: "lobby-1"}
+	if rows := placeLog.byPlace[lobbyLog]; len(rows) != 1 || rows[0].Text != "watching" || !slices.Contains(parties.calls, "renew/lobby-1/hero") {
+		t.Fatalf("lobby talk: %+v %v", placeLog.byPlace, parties.calls)
+	}
+	if _, obs = navigationGET(t, router); decodeSceneData[SpectateSceneData](t, obs).Lobby == nil || !offered(obs, "place_say") ||
+		len(obs.Scene.PlaceLog) != 1 || obs.Scene.PlaceLog[0].Text != "watching" {
 		t.Fatalf("lobby scene: %+v %v", obs.Scene, actionIDs(obs.AvailableActions))
 	}
 }

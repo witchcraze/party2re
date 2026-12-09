@@ -16,7 +16,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - Logs are display context with no gameplay, asset or progression authority; losing them on a Valkey failure or restart is accepted, with no MariaDB copy.
 - **Row content & observation**
   - Rows snapshot speaker name, colour and rendered text at write time and are never re-rendered; private rows are visible only to their sender and recipient (`lib/system.cgi:618-633,660-676`).
-  - Facility scenes with a legacy log, the town hub, the four towns, casino room activities, run activities and spectated runs expose `scene.place_log` newest first, viewer-filtered, without character IDs (`[]` elsewhere). A store failure fails observation; GET never writes.
+  - Facility scenes with a legacy log, the town hub, the four towns, casino room activities, waiting quest rooms, run activities and spectated rooms expose `scene.place_log` newest first, viewer-filtered, without character IDs (`[]` elsewhere). A store failure fails observation; GET never writes.
 
 ### Writers
 
@@ -67,6 +67,13 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 - **Speech**: offers `place_say` to participants and spectators; rooms register no `ささやき` (`_casino.cgi:10-33`), so typed `＠ささやき>name text` is public speech and `place_whisper` is not offered.
 - **Lifetime**: speech renews the room's idle lifetime (`casino.cgi:124-129`), checked first (`404` and no row if ended or unadmitted); only admitted members observe the log.
 - **Members**: rooms keep no member list (`_casino.cgi` replaces `read_member`); `scene.members` is `[]`, room commands do not refresh members, and room entry leaves the lobby's list.
+
+### Waiting quest rooms
+
+A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A waiting Party, PvP or GvG room is its own place, keyed by room ID, until its start.
+
+- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`), renewing the room under the [room activity contract](../design/adventure.md#room-activity-contract), checked first.
+- **Decision (#3485, 2026-12-10): one log.** The start copies every row, private ones included, into the run's log before its first row, as legacy keeps one file. A row written to the waiting room while the start commits may be lost (display-only).
 
 ### Quest rooms
 

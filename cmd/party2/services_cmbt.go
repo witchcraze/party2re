@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gemstore"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/replay"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -452,6 +453,17 @@ func newCmbtServices(
 		return nil, err
 	}
 	dungeonStages.runs = dungeonRuns
+	if soc.placeLog != nil {
+		// A waiting room's log opens its run's log (_battle.cgi:20).
+		waitingLog := func(ctx context.Context, roomID string) ([]placelog.Entry, error) {
+			return soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
+		}
+		normalService.SetWaitingLog(waitingLog)
+		challengeRuns.SetWaitingLog(waitingLog)
+		dungeonRuns.SetWaitingLog(waitingLog)
+		pvpRuns.SetWaitingLog(waitingLog)
+		gvgRuns.SetWaitingLog(waitingLog)
+	}
 
 	return &cmbtServices{
 		gems:        customSkillGemCatalog{catalog: gemCatalog},
