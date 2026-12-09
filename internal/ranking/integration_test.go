@@ -13,7 +13,7 @@ import (
 )
 
 func TestRankingServiceIntegration(t *testing.T) {
-	db := database.OpenTestDB(t)
+	db := database.CreateTestDatabase(t, "players", "characters", "character_alchemy", "job_popularity_stats", "ranking_snapshots", "legend_records")
 
 	ctx := context.Background()
 
@@ -93,8 +93,8 @@ func TestRankingServiceIntegration(t *testing.T) {
 	for _, e := range jobPopPage.Entries {
 		if e.JobID == "job-01" {
 			foundJob01 = true
-			if e.TotalCount < 20 || e.MaleCount < 15 || e.FemaleCount < 5 {
-				t.Errorf("expected job-01 counts >= (total 20, male 15, female 5), got total %d, male %d, female %d", e.TotalCount, e.MaleCount, e.FemaleCount)
+			if e.TotalCount != 20 || e.MaleCount != 15 || e.FemaleCount != 5 {
+				t.Errorf("expected job-01 counts (total 20, male 15, female 5), got total %d, male %d, female %d", e.TotalCount, e.MaleCount, e.FemaleCount)
 			}
 		}
 	}

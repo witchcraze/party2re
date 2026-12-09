@@ -11,34 +11,9 @@ import (
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
-func findRankingEntry(
-	ctx context.Context,
-	charID string,
-	fetch func(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error),
-) (*ranking.CharacterRankingEntry, int, error) {
-	const pageSize = 10
-	totalCount := 0
-	for offset := 0; ; offset += pageSize {
-		entries, total, err := fetch(ctx, pageSize, offset)
-		if err != nil {
-			return nil, 0, err
-		}
-		totalCount = total
-		for i := range entries {
-			if entries[i].CharacterID == charID {
-				entry := entries[i]
-				return &entry, totalCount, nil
-			}
-		}
-		if len(entries) == 0 || offset+len(entries) >= total {
-			break
-		}
-	}
-	return nil, totalCount, nil
-}
-
 func TestRankingExtraRepository_Integration(t *testing.T) {
-	db := OpenTestDB(t)
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "character_alchemy",
+		"weekly_job_changes", "ranking_snapshots", "legend_records", "guilds", "guild_members", "character_profiles")
 
 	rankingRepo, err := NewRankingRepository(db)
 	if err != nil {
@@ -48,11 +23,6 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	playerRepo, err := NewPlayerRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	ctx := context.Background()
 	now := time.Now().UTC()
 	prefix := fmt.Sprintf("rkx_%d_", time.Now().UnixNano()%1000000)
@@ -62,11 +32,6 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := playerRepo.Delete(ctx, p.ID); err != nil {
-			t.Errorf("cleanup player %s failed: %v", p.ID, err)
-		}
-	})
 
 	cName := fmt.Sprintf("rx_%05d", time.Now().UnixNano()%100000)
 	c, err := corecharacter.NewWithOptions(cName, "job-01", "m", nil)
@@ -82,23 +47,12 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	charID := c.ID
-	t.Cleanup(func() {
-		if err := charRepo.Delete(ctx, charID); err != nil {
-			t.Errorf("cleanup char %s failed: %v", charID, err)
-		}
-	})
 
-	// Seed interfering characters with higher/tied scores ahead of the test fixture to verify
-	// that ranking integration assertions succeed even when the fixture is pushed beyond the first page.
+	// Seed characters that outrank the fixture by score or level.
 	interferePlayer, err := CreateTestPlayer(ctx, db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := playerRepo.Delete(ctx, interferePlayer.ID); err != nil {
-			t.Errorf("cleanup interfere player %s failed: %v", interferePlayer.ID, err)
-		}
-	})
 
 	const numInterfering = 11
 	for i := 0; i < numInterfering; i++ {
@@ -120,11 +74,6 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		intCharID := intChar.ID
-		t.Cleanup(func() {
-			if err := charRepo.Delete(ctx, intCharID); err != nil {
-				t.Errorf("cleanup interfere char %s failed: %v", intCharID, err)
-			}
-		})
 
 		// Seed interfering alchemy crafts ahead of fixture's 42 (crafts = 50)
 		_, err = db.ExecContext(ctx, "INSERT INTO character_alchemy (character_id, total_crafts) VALUES (?, ?)", intCharID, 50)
@@ -139,62 +88,57 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 		}
 	}
 
-	// 1. Test GetCasinoWinsRanking
-	// Verify that page 0 does not contain our fixture because of the interfering rows.
-	firstPageCas, casTotal, err := rankingRepo.GetCasinoWinsRanking(ctx, 10, 0)
+	withoutCrafts, err := rankingRepo.GetAlchemyRanking(ctx, numInterfering+1)
 	if err != nil {
-		t.Fatalf("GetCasinoWinsRanking page 0 failed: %v", err)
+		t.Fatal(err)
 	}
-	if casTotal < numInterfering+1 {
-		t.Fatalf("expected casino total >= %d, got %d", numInterfering+1, casTotal)
+	if len(withoutCrafts) != numInterfering+1 || withoutCrafts[numInterfering].CharacterID != charID || withoutCrafts[numInterfering].Score != 0 {
+		t.Fatalf("expected fixture with no crafts to rank last with score 0, got %+v", withoutCrafts)
 	}
-	for _, entry := range firstPageCas {
-		if entry.CharacterID == charID {
-			t.Fatalf("expected fixture %s to be pushed past first page by interfering rows", charID)
-		}
-	}
-
-	// Verify that paginated search locates our fixture and validates its score.
-	casEntry, _, err := findRankingEntry(ctx, charID, rankingRepo.GetCasinoWinsRanking)
-	if err != nil {
-		t.Fatalf("findRankingEntry for casino wins failed: %v", err)
-	}
-	if casEntry == nil {
-		t.Fatalf("character %s not found in casino wins ranking across pages", charID)
-	}
-	if casEntry.Score != 15 {
-		t.Fatalf("expected casino wins score 15, got %d", casEntry.Score)
-	}
-
-	// 2. Test GetAlchemyRanking
-	// Insert character_alchemy record for the test fixture
-	_, err = db.ExecContext(ctx, "INSERT INTO character_alchemy (character_id, total_crafts) VALUES (?, ?) ON DUPLICATE KEY UPDATE total_crafts = ?", charID, 42, 42)
+	_, err = db.ExecContext(ctx, "INSERT INTO character_alchemy (character_id, total_crafts) VALUES (?, ?)", charID, 42)
 	if err != nil {
 		t.Fatalf("insert character_alchemy failed: %v", err)
 	}
 
-	firstPageAlc, alcTotal, err := rankingRepo.GetAlchemyRanking(ctx, 10, 0)
-	if err != nil {
-		t.Fatalf("GetAlchemyRanking page 0 failed: %v", err)
-	}
-	if alcTotal < numInterfering+1 {
-		t.Fatalf("expected alchemy total >= %d, got %d", numInterfering+1, alcTotal)
-	}
-	for _, entry := range firstPageAlc {
-		if entry.CharacterID == charID {
-			t.Fatalf("expected fixture %s to be pushed past first page in alchemy ranking", charID)
-		}
-	}
-
-	alcEntry, _, err := findRankingEntry(ctx, charID, rankingRepo.GetAlchemyRanking)
-	if err != nil {
-		t.Fatalf("findRankingEntry for alchemy ranking failed: %v", err)
-	}
-	if alcEntry == nil {
-		t.Fatalf("character %s not found in alchemy ranking across pages", charID)
-	}
-	if alcEntry.Score != 42 {
-		t.Fatalf("expected alchemy craft score 42, got %d", alcEntry.Score)
+	for _, tc := range []struct {
+		name  string
+		query func(context.Context, int) ([]ranking.CharacterRankingEntry, error)
+		score int64
+	}{
+		{"casino wins", rankingRepo.GetCasinoWinsRanking, 15},
+		{"alchemy", rankingRepo.GetAlchemyRanking, 42},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			top, err := tc.query(ctx, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(top) != 10 {
+				t.Fatalf("got %d top entries, want 10", len(top))
+			}
+			for i, e := range top {
+				if e.CharacterID == charID || e.Rank != i+1 {
+					t.Fatalf("unexpected entry at position %d: %+v", i+1, e)
+				}
+				if i > 0 {
+					prev := top[i-1]
+					if prev.Score == e.Score && prev.Level == e.Level && prev.CharacterID > e.CharacterID {
+						t.Fatalf("tied entries are out of ID order: %s, %s", prev.CharacterID, e.CharacterID)
+					}
+				}
+			}
+			all, err := tc.query(ctx, numInterfering+1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(all) != numInterfering+1 {
+				t.Fatalf("got %d entries, want %d", len(all), numInterfering+1)
+			}
+			last := all[numInterfering]
+			if last.CharacterID != charID || last.Score != tc.score || last.Rank != numInterfering+1 || last.SecondaryScore != int64(c.Level) {
+				t.Fatalf("unexpected last entry: %+v", last)
+			}
+		})
 	}
 
 	// 3. Test Weekly Job Changes
@@ -218,20 +162,15 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 		}
 	}
 
-	wjcEntry, _, err := findRankingEntry(ctx, charID, rankingRepo.GetActiveWeeklyJobChangeRanking)
+	wjcEntries, _, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 1, numInterfering)
 	if err != nil {
-		t.Fatalf("findRankingEntry for weekly job changes failed: %v", err)
+		t.Fatal(err)
 	}
-	if wjcEntry == nil {
-		t.Fatalf("character %s not found in active weekly job changes across pages", charID)
-	}
-	if wjcEntry.Score != 2 {
-		t.Fatalf("expected weekly job change count 2, got %d", wjcEntry.Score)
+	if len(wjcEntries) != 1 || wjcEntries[0].CharacterID != charID || wjcEntries[0].Score != 2 || wjcEntries[0].Rank != numInterfering+1 {
+		t.Fatalf("unexpected weekly job change entry: %+v", wjcEntries)
 	}
 
-	// Test ResetWeeklyJobChanges within an isolated rollback boundary so
-	// global Sunday-midnight rotation is verified against all active records
-	// without permanently deleting unrelated shared development/test data.
+	// Verify that a failed rotation restores the active counts.
 	errRollback := errors.New("rollback weekly reset")
 	err = RunInTx(ctx, db, func(txCtx context.Context) error {
 		if err := rankingRepo.ResetWeeklyJobChanges(txCtx); err != nil {
@@ -250,16 +189,12 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 		t.Fatalf("isolated ResetWeeklyJobChanges assertion failed: %v", err)
 	}
 
-	// Outside the isolated rollback transaction, verify that active records survived and were restored.
-	wjcRestored, _, err := findRankingEntry(ctx, charID, rankingRepo.GetActiveWeeklyJobChangeRanking)
+	wjcRestored, _, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 1, numInterfering)
 	if err != nil {
-		t.Fatalf("findRankingEntry after rollback failed: %v", err)
+		t.Fatal(err)
 	}
-	if wjcRestored == nil {
-		t.Fatalf("expected fixture %s to survive rollback of weekly reset", charID)
-	}
-	if wjcRestored.Score != 2 {
-		t.Fatalf("expected weekly job change count 2 after rollback, got %d", wjcRestored.Score)
+	if len(wjcRestored) != 1 || wjcRestored[0].CharacterID != charID || wjcRestored[0].Score != 2 {
+		t.Fatalf("fixture missing or changed after rollback: %+v", wjcRestored)
 	}
 
 	// 4. Test Hall of Fame (legend_records)
@@ -358,70 +293,5 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	}
 	if !foundMon {
 		t.Fatalf("legend record for minimal entry %s not found", charID)
-	}
-}
-
-func TestRankingExtraRepository_Integration_ResetIsolation(t *testing.T) {
-	db := OpenTestDB(t)
-
-	ctx := context.Background()
-	playerRepo, err := NewPlayerRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	charRepo, err := NewCharacterRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// 1. Seed sentinel player and character representing unrelated persisted data.
-	sentinelPlayer, err := CreateTestPlayer(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := playerRepo.Delete(ctx, sentinelPlayer.ID); err != nil {
-			t.Errorf("cleanup sentinel player %s failed: %v", sentinelPlayer.ID, err)
-		}
-	})
-
-	sentinelCharName := fmt.Sprintf("sn_%05d", time.Now().UnixNano()%100000)
-	sentinelChar, err := corecharacter.NewWithOptions(sentinelCharName, "job-01", "m", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sentinelChar.PlayerID = sentinelPlayer.ID
-	if err := charRepo.Save(ctx, sentinelChar); err != nil {
-		t.Fatal(err)
-	}
-	sentinelCharID := sentinelChar.ID
-	t.Cleanup(func() {
-		if err := charRepo.Delete(ctx, sentinelCharID); err != nil {
-			t.Errorf("cleanup sentinel char %s failed: %v", sentinelCharID, err)
-		}
-	})
-
-	const sentinelCount = 7
-	_, err = db.ExecContext(ctx, "INSERT INTO weekly_job_changes (character_id, change_count) VALUES (?, ?)", sentinelCharID, sentinelCount)
-	if err != nil {
-		t.Fatalf("insert sentinel weekly job change failed: %v", err)
-	}
-
-	// 2. Run the complete integration test across repeated executions to verify
-	// that unrelated persisted records are preserved across test runs and teardown paths.
-	for run := 1; run <= 2; run++ {
-		t.Run(fmt.Sprintf("CompleteIntegration_Run%d", run), func(subT *testing.T) {
-			TestRankingExtraRepository_Integration(subT)
-		})
-
-		// 3. Verify sentinel unrelated weekly count survives after the complete integration test and its cleanup.
-		var currentCount int
-		err = db.QueryRowContext(ctx, "SELECT change_count FROM weekly_job_changes WHERE character_id = ?", sentinelCharID).Scan(&currentCount)
-		if err != nil {
-			t.Fatalf("sentinel weekly job change record disappeared after run %d: %v", run, err)
-		}
-		if currentCount != sentinelCount {
-			t.Fatalf("expected sentinel count %d to survive after run %d, got %d", sentinelCount, run, currentCount)
-		}
 	}
 }

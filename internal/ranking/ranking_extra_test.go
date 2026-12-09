@@ -19,12 +19,10 @@ func TestService_CasinoWinsAndAlchemy(t *testing.T) {
 	repo.casinoWinsRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "c-gambler", CharacterName: "Lucky", Score: 50},
 	}
-	repo.casinoWinsTotal = 1
 
 	repo.alchemyRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "c-alchemist", CharacterName: "Brewer", Score: 120},
 	}
-	repo.alchemyTotal = 1
 
 	ctx := context.Background()
 

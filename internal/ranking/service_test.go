@@ -11,20 +11,13 @@ import (
 
 type mockRankingRepository struct {
 	monsterKillsRankings     []ranking.CharacterRankingEntry
-	monsterKillsTotal        int
 	maoCountRankings         []ranking.CharacterRankingEntry
-	maoCountTotal            int
 	heroCountRankings        []ranking.CharacterRankingEntry
-	heroCountTotal           int
 	pvpRankings              []ranking.CharacterRankingEntry
-	pvpTotal                 int
 	jobPopularityRankings    []ranking.JobPopularityEntry
 	helperRankings           []ranking.CharacterRankingEntry
-	helperTotal              int
 	casinoWinsRankings       []ranking.CharacterRankingEntry
-	casinoWinsTotal          int
 	alchemyRankings          []ranking.CharacterRankingEntry
-	alchemyTotal             int
 	weeklyJobChangeRankings  []ranking.CharacterRankingEntry
 	weeklyJobChangeTotal     int
 	activeWeeklyJobChanges   map[string]int
@@ -68,32 +61,32 @@ func (m *mockRankingRepository) RunInTx(ctx context.Context, fn func(ctx context
 	return nil
 }
 
-func (m *mockRankingRepository) GetMonsterKillsRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (m *mockRankingRepository) GetMonsterKillsRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	if m.err != nil {
-		return nil, 0, m.err
+		return nil, m.err
 	}
-	return paginateSlice(m.monsterKillsRankings, limit, offset), m.monsterKillsTotal, nil
+	return paginateSlice(m.monsterKillsRankings, limit, 0), nil
 }
 
-func (m *mockRankingRepository) GetMaoCountRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (m *mockRankingRepository) GetMaoCountRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	if m.err != nil {
-		return nil, 0, m.err
+		return nil, m.err
 	}
-	return paginateSlice(m.maoCountRankings, limit, offset), m.maoCountTotal, nil
+	return paginateSlice(m.maoCountRankings, limit, 0), nil
 }
 
-func (m *mockRankingRepository) GetHeroCountRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (m *mockRankingRepository) GetHeroCountRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	if m.err != nil {
-		return nil, 0, m.err
+		return nil, m.err
 	}
-	return paginateSlice(m.heroCountRankings, limit, offset), m.heroCountTotal, nil
+	return paginateSlice(m.heroCountRankings, limit, 0), nil
 }
 
-func (m *mockRankingRepository) GetPvPVictoryRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (m *mockRankingRepository) GetPvPVictoryRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	if m.err != nil {
-		return nil, 0, m.err
+		return nil, m.err
 	}
-	return paginateSlice(m.pvpRankings, limit, offset), m.pvpTotal, nil
+	return paginateSlice(m.pvpRankings, limit, 0), nil
 }
 
 func (m *mockRankingRepository) GetJobPopularityRanking(ctx context.Context) ([]ranking.JobPopularityEntry, error) {
@@ -133,11 +126,11 @@ func (m *mockRankingRepository) RecordJobPopularity(ctx context.Context, jobID s
 	return nil
 }
 
-func (m *mockRankingRepository) GetHelperRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (m *mockRankingRepository) GetHelperRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	if m.err != nil {
-		return nil, 0, m.err
+		return nil, m.err
 	}
-	return paginateSlice(m.helperRankings, limit, offset), m.helperTotal, nil
+	return paginateSlice(m.helperRankings, limit, 0), nil
 }
 
 func (m *mockRankingRepository) SaveSnapshot(ctx context.Context, snapshot ranking.RankingSnapshot) error {
@@ -179,18 +172,18 @@ func (m *mockRankingRepository) GetAllSnapshots(ctx context.Context) (map[rankin
 	return out, nil
 }
 
-func (m *mockRankingRepository) GetCasinoWinsRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (m *mockRankingRepository) GetCasinoWinsRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	if m.err != nil {
-		return nil, 0, m.err
+		return nil, m.err
 	}
-	return paginateSlice(m.casinoWinsRankings, limit, offset), m.casinoWinsTotal, nil
+	return paginateSlice(m.casinoWinsRankings, limit, 0), nil
 }
 
-func (m *mockRankingRepository) GetAlchemyRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
+func (m *mockRankingRepository) GetAlchemyRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
 	if m.err != nil {
-		return nil, 0, m.err
+		return nil, m.err
 	}
-	return paginateSlice(m.alchemyRankings, limit, offset), m.alchemyTotal, nil
+	return paginateSlice(m.alchemyRankings, limit, 0), nil
 }
 
 func (m *mockRankingRepository) IncrementJobChangeCount(ctx context.Context, characterID string) error {
@@ -290,17 +283,14 @@ func TestService_GetAuthenticCombatRankings(t *testing.T) {
 		{Rank: 1, CharacterID: "c1", CharacterName: "MonsterSlayer", Score: 150, Level: 30},
 		{Rank: 2, CharacterID: "c2", CharacterName: "Hunter", Score: 95, Level: 28},
 	}
-	repo.monsterKillsTotal = 2
 
 	repo.maoCountRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "c3", CharacterName: "DemonBane", Score: 5, Level: 50},
 	}
-	repo.maoCountTotal = 1
 
 	repo.heroCountRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "c4", CharacterName: "LegendaryHero", Score: 12, Level: 45},
 	}
-	repo.heroCountTotal = 1
 
 	svc, _ := ranking.NewService(repo)
 	ctx := context.Background()
@@ -376,7 +366,6 @@ func TestService_GetRankingByType(t *testing.T) {
 	repo.monsterKillsRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "c1", CharacterName: "Hero", Score: 99},
 	}
-	repo.monsterKillsTotal = 1
 
 	svc, _ := ranking.NewService(repo)
 	ctx := context.Background()
@@ -485,7 +474,6 @@ func TestService_SnapshotDatabaseFallback_OnCacheMiss(t *testing.T) {
 
 	// Empty live tables in repo to guarantee live query would return empty / different data
 	repo.monsterKillsRankings = nil
-	repo.monsterKillsTotal = 0
 	repo.jobPopularityRankings = nil
 
 	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))

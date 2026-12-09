@@ -44,7 +44,6 @@ func TestService_GetPvPVictoryRanking(t *testing.T) {
 	repo.pvpRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "c1", CharacterName: "Duelist", Score: 50},
 	}
-	repo.pvpTotal = 1
 
 	svc, err := ranking.NewService(repo)
 	if err != nil {
@@ -76,7 +75,6 @@ func TestService_GetHelperRanking(t *testing.T) {
 	repo.helperRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "c1", CharacterName: "GoodSamaritan", Score: 45},
 	}
-	repo.helperTotal = 1
 
 	svc, err := ranking.NewService(repo)
 	if err != nil {
@@ -108,7 +106,6 @@ func TestService_AdditionalCoverageBranches(t *testing.T) {
 	repo.monsterKillsRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "c1", Score: 10},
 	}
-	repo.monsterKillsTotal = 1
 
 	svc, err := ranking.NewService(repo)
 	if err != nil {

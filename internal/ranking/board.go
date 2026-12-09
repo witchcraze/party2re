@@ -5,7 +5,7 @@ import "context"
 // boardSize is the length of every ranking.cgi board (party2/login.cgi write_ranking).
 const boardSize = 10
 
-type boardQuery func(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
+type boardQuery func(ctx context.Context, limit int) ([]CharacterRankingEntry, error)
 
 type boardPairSpec struct {
 	leaderType    RankingType
@@ -93,7 +93,7 @@ func filterDependentBoard(leaders, candidates []CharacterRankingEntry) []Charact
 
 // loadPairedBoards computes a leader board and its dependent board from that single leader query.
 func (s *Service) loadPairedBoards(ctx context.Context, leaderQuery, dependentQuery boardQuery) ([]CharacterRankingEntry, []CharacterRankingEntry, error) {
-	leaders, _, err := leaderQuery(ctx, boardSize, 0)
+	leaders, err := leaderQuery(ctx, boardSize)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -101,7 +101,7 @@ func (s *Service) loadPairedBoards(ctx context.Context, leaderQuery, dependentQu
 		leaders = []CharacterRankingEntry{}
 	}
 	// At most boardSize candidates are excluded, so twice the board always fills it.
-	candidates, _, err := dependentQuery(ctx, 2*boardSize, 0)
+	candidates, err := dependentQuery(ctx, 2*boardSize)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -110,7 +110,7 @@ func (s *Service) loadPairedBoards(ctx context.Context, leaderQuery, dependentQu
 
 // loadSingleBoard computes an independent ranking.cgi board from current data.
 func (s *Service) loadSingleBoard(ctx context.Context, query boardQuery) ([]CharacterRankingEntry, error) {
-	entries, _, err := query(ctx, boardSize, 0)
+	entries, err := query(ctx, boardSize)
 	if err != nil {
 		return nil, err
 	}

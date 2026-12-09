@@ -128,26 +128,26 @@ func (r *wiringWeeklyRankingRepo) SaveSnapshot(_ context.Context, snap ranking.R
 	return nil
 }
 
-func (r *wiringWeeklyRankingRepo) GetPvPVictoryRanking(context.Context, int, int) ([]ranking.CharacterRankingEntry, int, error) {
-	return nil, 0, nil
+func (r *wiringWeeklyRankingRepo) GetPvPVictoryRanking(context.Context, int) ([]ranking.CharacterRankingEntry, error) {
+	return nil, nil
 }
-func (r *wiringWeeklyRankingRepo) GetMonsterKillsRanking(context.Context, int, int) ([]ranking.CharacterRankingEntry, int, error) {
-	return nil, 0, nil
+func (r *wiringWeeklyRankingRepo) GetMonsterKillsRanking(context.Context, int) ([]ranking.CharacterRankingEntry, error) {
+	return nil, nil
 }
-func (r *wiringWeeklyRankingRepo) GetMaoCountRanking(context.Context, int, int) ([]ranking.CharacterRankingEntry, int, error) {
-	return nil, 0, nil
+func (r *wiringWeeklyRankingRepo) GetMaoCountRanking(context.Context, int) ([]ranking.CharacterRankingEntry, error) {
+	return nil, nil
 }
-func (r *wiringWeeklyRankingRepo) GetHeroCountRanking(context.Context, int, int) ([]ranking.CharacterRankingEntry, int, error) {
-	return nil, 0, nil
+func (r *wiringWeeklyRankingRepo) GetHeroCountRanking(context.Context, int) ([]ranking.CharacterRankingEntry, error) {
+	return nil, nil
 }
-func (r *wiringWeeklyRankingRepo) GetHelperRanking(context.Context, int, int) ([]ranking.CharacterRankingEntry, int, error) {
-	return nil, 0, nil
+func (r *wiringWeeklyRankingRepo) GetHelperRanking(context.Context, int) ([]ranking.CharacterRankingEntry, error) {
+	return nil, nil
 }
-func (r *wiringWeeklyRankingRepo) GetCasinoWinsRanking(context.Context, int, int) ([]ranking.CharacterRankingEntry, int, error) {
-	return nil, 0, nil
+func (r *wiringWeeklyRankingRepo) GetCasinoWinsRanking(context.Context, int) ([]ranking.CharacterRankingEntry, error) {
+	return nil, nil
 }
-func (r *wiringWeeklyRankingRepo) GetAlchemyRanking(context.Context, int, int) ([]ranking.CharacterRankingEntry, int, error) {
-	return nil, 0, nil
+func (r *wiringWeeklyRankingRepo) GetAlchemyRanking(context.Context, int) ([]ranking.CharacterRankingEntry, error) {
+	return nil, nil
 }
 func (r *wiringWeeklyRankingRepo) GetJobPopularityRanking(context.Context) ([]ranking.JobPopularityEntry, error) {
 	return nil, nil

@@ -266,11 +266,9 @@ func TestService_ValkeyCache_HitAndInvalidation(t *testing.T) {
 	repo.pvpRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "char-0", CharacterName: "Leader", Level: 60, Score: 200},
 	}
-	repo.pvpTotal = 1
 	repo.monsterKillsRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "char-1", CharacterName: "Alice", Level: 50, Score: 100},
 	}
-	repo.monsterKillsTotal = 1
 
 	mockCache := newMockSnapshotCache()
 	fixedTime := time.Date(2026, 8, 28, 12, 0, 0, 0, time.UTC)
@@ -578,19 +576,15 @@ func TestService_ValkeyPairConsistency_RealOrNop(t *testing.T) {
 
 	repo := newMockRepo()
 	repo.pvpRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "a", Score: 10}}
-	repo.pvpTotal = 1
 	repo.monsterKillsRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "a", Score: 20},
 		{Rank: 2, CharacterID: "b", Score: 15},
 	}
-	repo.monsterKillsTotal = 2
 	repo.maoCountRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "a", Score: 10}}
-	repo.maoCountTotal = 1
 	repo.heroCountRankings = []ranking.CharacterRankingEntry{
 		{Rank: 1, CharacterID: "a", Score: 20},
 		{Rank: 2, CharacterID: "b", Score: 15},
 	}
-	repo.heroCountTotal = 2
 
 	now := time.Date(2026, 11, 28, 4, 0, 0, 0, time.UTC)
 	nowFn := func() time.Time { return now }
@@ -1023,14 +1017,11 @@ func TestService_ValkeyRepair_RealOrNop(t *testing.T) {
 		repo := newMockRepo()
 		// Gen 1 SQL state: leader=[a], dependent=[b] (from candidates [a, b]).
 		repo.pvpRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "a", Score: 10}}
-		repo.pvpTotal = 1
 		repo.monsterKillsRankings = []ranking.CharacterRankingEntry{
 			{Rank: 1, CharacterID: "a", Score: 20},
 			{Rank: 2, CharacterID: "b", Score: 15},
 		}
-		repo.monsterKillsTotal = 2
 		repo.helperRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "h1", Score: 10}}
-		repo.helperTotal = 1
 
 		writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
 		if err != nil {
