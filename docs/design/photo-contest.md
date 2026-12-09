@@ -6,8 +6,8 @@ Photo contests (`internal/contest`; legacy `photo.cgi`, `contest.cgi`, `screen_s
 
 ## Round lifecycle
 
-- **Postponement origin:** a postponed deadline is the **current check time** plus 10 days rather than the old end time (`contest.cgi:256`), preventing delayed settlements from scheduling deadlines in the past.
-- **Under-quorum termination:** an active round with 1–4 entries postpones alongside an under-quorum preparing round, but settles and awards entrants while skipping the hall of fame (`contest.cgi:186`) once the preparing round reaches quorum, so entries are never postponed forever.
+- Postponement uses the current check time (`contest.cgi:256`) so a delayed settlement still schedules a future deadline.
+- New submissions join the preparing round, so allowing settlement below quorum prevents the voting round from stalling. Hall of Fame eligibility still requires quorum (`contest.cgi:186`).
 
 ## Prizes
 
