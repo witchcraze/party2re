@@ -90,6 +90,9 @@ type nativeBattle struct {
 	// specialField applies the special boss field after the group spawns
 	// (createExBossField, _battle.cgi:1476–1532).
 	specialField bool
+	// phantomLord is the roster member ID the phantom field protects; the
+	// others are its phantoms.
+	phantomLord string
 }
 
 // partySize is legacy @partys: the whole roster, fallen members included.

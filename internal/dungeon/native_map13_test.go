@@ -23,10 +23,10 @@ func map13Hero(id string) corecharacter.Character {
 	return c
 }
 
-// newMap13Fixture opens the unlisted map13 for id at its start after the first advance.
+// newMap13Fixture opens map13 for id at its start after the first advance.
 func newMap13Fixture(t *testing.T, id string) *nativeFixture {
 	t.Helper()
-	f := newNativeFixture(t, map13Hero(id), withMaps(dungeon.NativeMap13()))
+	f := newNativeFixture(t, map13Hero(id))
 	if err := f.open(t, dungeon.NativeMap13ID, 1, id); err != nil {
 		t.Fatal(err)
 	}
@@ -68,18 +68,29 @@ var (
 	map13FromAltar = [2]int{4, 7}
 )
 
-func TestNativeMap13_UnlistedAndLayouts(t *testing.T) {
-	for _, d := range dungeon.DefaultDungeonCatalog() {
-		if d.ID == dungeon.NativeMap13ID {
-			t.Fatal("map13 listed before its destination events")
+func TestNativeMap13_ListedAndLayouts(t *testing.T) {
+	for _, level := range []int{79, 80} {
+		listed := slices.ContainsFunc(listAt(t, level), func(d dungeon.Dungeon) bool { return d.ID == dungeon.NativeMap13ID })
+		if listed != (level == 80) {
+			t.Fatalf("job level %d: listed=%t", level, listed)
 		}
 	}
-	f := newNativeFixture(t, map13Hero("unlisted"))
-	if err := f.openRaw(dungeon.NativeMap13ID, "unlisted"); !errors.Is(err, dungeon.ErrDungeonNotFound) {
-		t.Fatalf("open err=%v", err)
+	hero := map13Hero("gate")
+	hero.JobLevel = 79
+	f := newNativeFixture(t, hero)
+	if err := f.openRaw(dungeon.NativeMap13ID, hero.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.room.AdmitMemberForTest(t.Context(), f.run, hero.ID); !errors.Is(err, dungeon.ErrJobLevelRequired) {
+		t.Fatalf("leader at job level 79: %v", err)
+	}
+	hero.JobLevel = 80
+	f.chars.chars[hero.ID] = hero
+	if err := f.room.AdmitMemberForTest(t.Context(), f.run, hero.ID); err != nil || f.run.Round != 0 || f.run.MapVariant != 1 {
+		t.Fatalf("leader at job level 80: round %d floor %d err=%v", f.run.Round, f.run.MapVariant, err)
 	}
 
-	d := dungeon.NativeMap13()
+	d := mapDef(t, dungeon.NativeMap13ID)
 	if d.RoundLimit != 80 || d.LeaderJobLevel != 80 || d.Initial != 1 || len(d.Variants) != 3 {
 		t.Fatalf("map13 %+v", d)
 	}
@@ -141,7 +152,7 @@ func TestNativeMap13_ChannelsToggle(t *testing.T) {
 
 func newMap13Party(t *testing.T, x, y int) *nativeFixture {
 	t.Helper()
-	f := newNativeFixture(t, map13Hero("lead"), withMaps(dungeon.NativeMap13()))
+	f := newNativeFixture(t, map13Hero("lead"))
 	f.chars.chars["ally"] = map13Hero("ally")
 	f.startNativeParty(t, dungeon.NativeMap13ID, 1, x, y)
 	return f

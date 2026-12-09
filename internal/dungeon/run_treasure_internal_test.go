@@ -177,6 +177,7 @@ var treasureSites = []treasureSite{
 	{name: "map11", d: nativeMap11(), variant: 1, cell: '4', stages: [2]int{13, 21}, eventStage: true},
 	{name: "map12", d: nativeMap12(), variant: 1, cell: '4', stages: [2]int{14, 21}, eventStage: true},
 	{name: "map13 normal", d: nativeMap13(), variant: 2, cell: 'h', owned: [2]string{"weapon-30", "item-266"}, state: `{"channels":15}`},
+	{name: "map13 EX", d: nativeMap13(), variant: 3, cell: 'b', owned: [2]string{"weapon-30", "item-268"}},
 	{name: "map14 _P", d: nativeMap14(), variant: 2, cell: 'a', owned: [2]string{"weapon-18", "item-263"}},
 	{name: "map14 _K", d: nativeMap14(), variant: 3, cell: 't', owned: [2]string{"weapon-22", "item-264"}},
 	{name: "map14 _T", d: nativeMap14(), variant: 4, cell: 'k', owned: [2]string{"weapon-16", "item-263"}},
@@ -375,34 +376,37 @@ func TestMapOwnedTreasureTablesDrawEveryEnd(t *testing.T) {
 	}
 }
 
-// Map15's __1 z holds @fixed_treasures' item 265 and map16's __1 9 item 266 in
-// every chest, fallen members included, keyed by the symbol. Job 78's retry there is an ordinary _add_treasure
-// from the floor's table (_npc_action.cgi:555–598, _skill.cgi:6201–6212;
-// map/15/_data.cgi, map/16/___data.cgi:8).
+// Map15's __1 z holds @fixed_treasures' item 265, map16's __1 9 item 266 and
+// map13's EX h item 268 in every chest, fallen members included, keyed by the
+// symbol. Job 78's retry there is an ordinary _add_treasure from the floor's
+// table (_npc_action.cgi:555–598, _skill.cgi:6201–6212; map/15/_data.cgi,
+// map/16/___data.cgi:8, map/13/_data_EX.cgi).
 func TestNativeFixedTreasureHoldsItsItem(t *testing.T) {
 	for _, c := range []struct {
-		d     Dungeon
-		x, y  int
-		cell  byte
-		item  string
-		retry treasureEvent
+		d       Dungeon
+		variant int
+		x, y    int
+		cell    byte
+		item    string
+		retry   treasureEvent
 	}{
-		{nativeMap15(), 2, 1, 'z', "item-265", nm15FinalTreasure},
-		{nativeMap16(), 3, 0, '9', "item-266", nm16SealedTreasure},
+		{nativeMap15(), 4, 2, 1, 'z', "item-265", nm15FinalTreasure},
+		{nativeMap16(), 4, 3, 0, '9', "item-266", nm16SealedTreasure},
+		{nativeMap13(), 3, 4, 0, 'h', "item-268", nm13EXTreasure},
 	} {
-		t.Run(c.d.ID, func(t *testing.T) { checkFixedTreasure(t, c.d, c.x, c.y, c.cell, c.item, c.retry) })
+		t.Run(c.d.ID, func(t *testing.T) { checkFixedTreasure(t, c.d, c.variant, c.x, c.y, c.cell, c.item, c.retry) })
 	}
 }
 
-func checkFixedTreasure(t *testing.T, d Dungeon, x, y int, cell byte, item string, retry treasureEvent) {
+func checkFixedTreasure(t *testing.T, d Dungeon, variant, x, y int, cell byte, item string, retry treasureEvent) {
 	s := adapterService(d)
 	s.cfg.Blessings = blessing("DROP")
 	var r *Run
 	place := func(ev nativeEvent, item, key string) {
 		t.Helper()
 		r = adapterRun(d, x, y, [2]int{100, 100}, [2]int{0, 100})
-		r.MapVariant = 4
-		n := s.nativeStep(r, d, d.Variants[3], corecharacter.Character{ID: "a", JobID: treasureJob}, x, y)
+		r.MapVariant = variant
+		n := s.nativeStep(r, d, d.Variants[variant-1], corecharacter.Character{ID: "a", JobID: treasureJob}, x, y)
 		if err := ev.apply(n); err != nil {
 			t.Fatal(err)
 		}
@@ -415,7 +419,7 @@ func checkFixedTreasure(t *testing.T, d Dungeon, x, y int, cell byte, item strin
 			t.Fatal("fixed chests", r.Boxes)
 		}
 	}
-	place(d.Variants[3].event(cell).action, item, string(cell))
+	place(d.Variants[variant-1].event(cell).action, item, string(cell))
 	if err := s.treasureRetry(context.Background(), r, "a").Apply("job-78-entry-6"); err != nil {
 		t.Fatal(err)
 	}

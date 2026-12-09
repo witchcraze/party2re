@@ -367,14 +367,13 @@ func (zeroRNG) Intn(int) int     { return 0 }
 func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
 
-// listAt lists the maps a leader of jobLevel may start (LeaderJobLevel).
+// listAt is ListDungeons for a viewer at jobLevel whose once quota is unused.
 func listAt(t *testing.T, jobLevel int) []dungeon.Dungeon {
 	t.Helper()
-	var out []dungeon.Dungeon
-	for _, d := range dungeon.DefaultDungeonCatalog() {
-		if jobLevel >= d.LeaderJobLevel {
-			out = append(out, d)
-		}
+	room := dungeon.RoomForTest(dungeon.RunConfig{Quota: timer.NewOnceQuota(timer.NewMemoryService())})
+	out, err := room.ListDungeons(t.Context(), corecharacter.Character{ID: "viewer", JobLevel: jobLevel})
+	if err != nil {
+		t.Fatal(err)
 	}
 	return out
 }

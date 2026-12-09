@@ -216,6 +216,7 @@ func (r *State) ProjectCombat(actorID string) (corebattle.LifetimeState, corebat
 			frame.MemberOnlyIDs = append(frame.MemberOnlyIDs, member.ID)
 		}
 	}
+	r.phantomFrame(&frame)
 	inspection := make(map[string]corebattle.InspectionContent, len(state.Actors))
 	for _, member := range state.Actors {
 		inspection[member.ID] = corebattle.InspectionContent{Empty: true}
