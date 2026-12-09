@@ -194,7 +194,7 @@ func TestRunMap0TreasureDeliversOnce(t *testing.T) {
 	if _, err := f.command(t, runID, 1, "chest", "box-1"); !errors.Is(err, runhost.ErrNoUnopenedTreasure) {
 		t.Fatal("opened chest", err)
 	}
-	// A destroyed last chest frees movement (#3180).
+	// A destroyed last chest frees movement.
 	f.stage(t, runID, func(r *dungeon.Run) { r.Boxes[2].Defeated = true })
 	f.send(t, runID, 0, "west", "")
 
