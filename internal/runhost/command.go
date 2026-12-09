@@ -320,9 +320,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		}
 		slices.Sort(recipients)
 		for _, id := range recipients {
-			// After its removal the ledger row owns a Dejon recipient's stock: a retained
+			// After removal the ledger owns the recipient's stock: a retained
 			// claim or a rejoin changes the row, never this snapshot.
-			if r.Recipients[id].Disposition == "dejon" && !slices.Contains(left, id) {
+			if r.Recipients[id].Disposition == DispositionRemoved && !slices.Contains(left, id) {
 				continue
 			}
 			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {

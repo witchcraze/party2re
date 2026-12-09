@@ -202,7 +202,7 @@ func (r *RunRepository[R, P]) JoinRun(ctx context.Context, id, actor string, ord
 		if err := json.Unmarshal(data, &left); err != nil {
 			return runhost.Recipient{}, err
 		}
-		if left.Disposition != "exit" && left.Disposition != "dejon" || left.Conditional != (runhost.Earnings{}) {
+		if left.Disposition != "exit" && left.Disposition != runhost.DispositionRemoved || left.Conditional != (runhost.Earnings{}) {
 			return runhost.Recipient{}, runhost.ErrConflict
 		}
 		if recipient.Pending, err = runhost.AddEarnings(recipient.Pending, left.Pending); err != nil {
@@ -295,7 +295,7 @@ func (r *RunRepository[R, P]) SaveRunRecipient(ctx context.Context, id, actor st
 			return err
 		}
 	}
-	if recipient.Disposition == "exit" || recipient.Disposition == "dejon" || (recipient.Disposition == "timeout" && !recipient.TimerPending) {
+	if recipient.Disposition == "exit" || recipient.Disposition == runhost.DispositionRemoved || (recipient.Disposition == "timeout" && !recipient.TimerPending) {
 		if _, err := e.ExecContext(ctx, `DELETE FROM run_enrollments WHERE run_id=? AND character_id=?`, id, actor); err != nil {
 			return err
 		}
@@ -386,16 +386,16 @@ AND (EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=runs.run_id) OR slot
 	return runs, rows.Err()
 }
 
-// FindRetainedEarnings returns every released timeout or dejon ledger row of the actor
+// FindRetainedEarnings returns the actor's released timeout or removal rows
 // with unpaid unconditional earnings, oldest first; FindPenalty's latest-row read
 // cannot see older balances. It is a plain read that precedes settlement; the
 // rows are locked and re-verified by SaveRetainedRecipient after the settler.
 func (r *RunRepository[R, P]) FindRetainedEarnings(ctx context.Context, actor string) ([]runhost.RetainedEarnings, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `SELECT p.run_id,p.recipient_json FROM run_recipients p
-WHERE p.character_id=? AND p.disposition IN ('timeout','dejon')
+WHERE p.character_id=? AND p.disposition IN ('timeout',?)
 AND (JSON_EXTRACT(p.recipient_json,'$.pending.experience')>0 OR JSON_EXTRACT(p.recipient_json,'$.pending.gold')>0 OR JSON_EXTRACT(p.recipient_json,'$.pending.crystals')>0)
 AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.character_id=p.character_id AND e.run_id=p.run_id)
-ORDER BY p.penalty_until, p.run_id`, actor)
+ORDER BY p.penalty_until, p.run_id`, actor, runhost.DispositionRemoved)
 	if err != nil {
 		return nil, err
 	}
@@ -415,7 +415,7 @@ ORDER BY p.penalty_until, p.run_id`, actor)
 	return found, rows.Err()
 }
 
-// SaveRetainedRecipient rewrites only a released timeout or dejon ledger row, preserving
+// SaveRetainedRecipient rewrites only a released timeout or removal row, preserving
 // its disposition and committed penalty deadline. It locks the row and requires
 // the unpaid balance that was credited, so a changed ledger fails the command
 // instead of paying twice or losing stock. A row whose run was retired is deleted
@@ -428,9 +428,9 @@ func (r *RunRepository[R, P]) SaveRetainedRecipient(ctx context.Context, runID, 
 	e := ExecutorFromContext(ctx, r.db)
 	var current []byte
 	err := e.QueryRowContext(ctx, `SELECT p.recipient_json FROM run_recipients p
-WHERE p.run_id=? AND p.character_id=? AND p.disposition IN ('timeout','dejon')
+WHERE p.run_id=? AND p.character_id=? AND p.disposition IN ('timeout',?)
 AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.character_id=p.character_id AND e.run_id=p.run_id)
-FOR UPDATE`, runID, actor).Scan(&current)
+FOR UPDATE`, runID, actor, runhost.DispositionRemoved).Scan(&current)
 	if errors.Is(err, sql.ErrNoRows) {
 		return runhost.ErrConflict
 	}
@@ -458,7 +458,7 @@ FOR UPDATE`, runID, actor).Scan(&current)
 	if err != nil {
 		return err
 	}
-	_, err = e.ExecContext(ctx, `UPDATE run_recipients SET recipient_json=? WHERE run_id=? AND character_id=? AND disposition IN ('timeout','dejon')`, data, runID, actor)
+	_, err = e.ExecContext(ctx, `UPDATE run_recipients SET recipient_json=? WHERE run_id=? AND character_id=? AND disposition IN ('timeout',?)`, data, runID, actor, runhost.DispositionRemoved)
 	return err
 }
 

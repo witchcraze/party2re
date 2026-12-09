@@ -133,6 +133,9 @@ type Earnings struct {
 	Crystals int `json:"crystals"`
 }
 
+// DispositionRemoved marks banished recipients and puppets whose watch ended.
+const DispositionRemoved = "removed"
+
 type Recipient struct {
 	PlayerID    string   `json:"player_id"`
 	Pending     Earnings `json:"pending"`
@@ -140,7 +143,8 @@ type Recipient struct {
 	Applied     Earnings `json:"applied"`
 	Inspected   int      `json:"inspected"`
 	// TreasureKey is the allowance key of the recipient's last map-box opening.
-	TreasureKey  string    `json:"treasure_key,omitempty"`
+	TreasureKey string `json:"treasure_key,omitempty"`
+	// Disposition is empty for members, "puppet" for watchers, or "exit", "timeout", or DispositionRemoved for departures.
 	Disposition  string    `json:"disposition"`
 	PenaltyUntil time.Time `json:"penalty_until"`
 	TimerPending bool      `json:"timer_pending"`
@@ -201,7 +205,7 @@ type ActorRun struct {
 }
 
 // RetainedEarnings is an unpaid unconditional balance left in a recipient
-// ledger by a timed-out run after its room was disposed, or by a Dejon removal.
+// ledger by a disposed timeout or a removal without exit settlement.
 type RetainedEarnings struct {
 	RunID     string
 	Recipient Recipient
@@ -224,7 +228,7 @@ type SystemStore[R any] interface {
 	// FindSlot returns the live run holding slot, or "".
 	FindSlot(ctx context.Context, slot string) (string, error)
 	// JoinRun enrolls actor into the locked run, replacing a recipient row the
-	// actor left by exit or Dejon and adding that row's unreleased earnings to
+	// actor's exited or removed row and adding its unreleased earnings to
 	// recipient; it returns the stored recipient. It fails with ErrBusy when
 	// actor is enrolled elsewhere. Lock Order: after the actor's character row.
 	JoinRun(ctx context.Context, runID, actor string, order int, recipient Recipient) (Recipient, error)

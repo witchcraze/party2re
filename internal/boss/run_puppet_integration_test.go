@@ -76,7 +76,7 @@ func TestSealingDollMasterPuppetsMember(t *testing.T) {
 	}
 
 	receipt, err := f.command(a, runID, "exit", "")
-	if err != nil || receipt.Disposition != "dejon" {
+	if err != nil || receipt.Disposition != runhost.DispositionRemoved {
 		t.Fatalf("watcher exit %+v, error %v", receipt, err)
 	}
 	if run, err := f.svc.GetActorRun(ctx, a.PlayerID, a.ID); err != nil || run != nil {
@@ -111,7 +111,7 @@ func TestSealingIdleDisposalReleasesPuppetWatcher(t *testing.T) {
 		t.Fatalf("watcher outlived its room: %+v, error %v", run, err)
 	}
 	var disposition string
-	if err := f.db.QueryRowContext(ctx, `SELECT disposition FROM run_recipients WHERE run_id=? AND character_id=?`, runID, a.ID).Scan(&disposition); err != nil || disposition != "dejon" {
+	if err := f.db.QueryRowContext(ctx, `SELECT disposition FROM run_recipients WHERE run_id=? AND character_id=?`, runID, a.ID).Scan(&disposition); err != nil || disposition != runhost.DispositionRemoved {
 		t.Fatalf("ledger disposition %q, error %v", disposition, err)
 	}
 }

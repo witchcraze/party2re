@@ -205,7 +205,7 @@ func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 			return nil, err
 		}
 		p := r.Recipients[id]
-		p.Disposition, p.Conditional = "dejon", Earnings{}
+		p.Disposition, p.Conditional = DispositionRemoved, Earnings{}
 		r.Recipients[id] = p
 		delete(r.LastActions, id)
 	}
@@ -241,7 +241,7 @@ func (r *State) releaseWatchers() []string {
 	var ids []string
 	for id, p := range r.Recipients {
 		if p.Disposition == "puppet" {
-			p.Disposition = "dejon"
+			p.Disposition = DispositionRemoved
 			r.Recipients[id] = p
 			ids = append(ids, id)
 		}
@@ -257,7 +257,7 @@ func (r *State) leaveWatching(cmd Command) error {
 		return ErrInvalidAction
 	}
 	p := r.Recipients[cmd.ActorID]
-	p.Disposition = "dejon"
+	p.Disposition = DispositionRemoved
 	r.Recipients[cmd.ActorID] = p
 	return nil
 }

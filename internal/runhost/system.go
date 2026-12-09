@@ -115,9 +115,9 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 		if len(r.Roster) >= s.maxMembers() {
 			return ErrRoomFull
 		}
-		// A recipient left by exit or Dejon is replaced; JoinRun carries its
+		// JoinRun replaces exited or removed recipients and carries their
 		// unreleased earnings over (legacy stock.cgi outlives the room).
-		if left, ok := r.Recipients[actor]; ok && (left.Disposition != "exit" && left.Disposition != "dejon" || left.Conditional != (Earnings{})) {
+		if left, ok := r.Recipients[actor]; ok && (left.Disposition != "exit" && left.Disposition != DispositionRemoved || left.Conditional != (Earnings{})) {
 			return ErrConflict
 		}
 		c, err := s.cfg.Characters.FindByIDForUpdate(ctx, actor)
