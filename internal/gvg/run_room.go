@@ -23,7 +23,7 @@ func (matchRoom) Prepare(a *runhost.Admission) error {
 func (matchRoom) AdmitMember(context.Context, *Run, string) error { return nil }
 
 // Open adopts the lobby facts frozen in the admission: target wins, pool,
-// guild colors and guild.cgi. Then it starts round 1 as かいし does. Unlike
+// guild colors and guild.cgi. Then it runs the leader's first かいし. Unlike
 // vs_player, vs_guild neither doubles field durations nor exercises field
 // tails without an NPC turn (_battle.cgi:1615,1718).
 func (room matchRoom) Open(ctx context.Context, r *Run) (func(context.Context) error, error) {
@@ -40,9 +40,7 @@ func (room matchRoom) Open(ctx context.Context, r *Run) (func(context.Context) e
 		}
 		a.TeamID = color
 	}
-	// The leader's first かいし is its action (_battle.cgi:1176).
-	r.LastActions[r.Admission.ActorID] = room.s.cfg.Clock.Now()
-	return nil, room.s.StartTeamRound(ctx, &r.State, r.Admission.ActorID)
+	return nil, room.s.OpenTeamMatch(ctx, &r.State)
 }
 
 func (matchRoom) Actions() []string { return []string{"start"} }
@@ -65,7 +63,7 @@ func (matchRoom) Conditional(*Run) bool { return false }
 // Choices is add_battle_action's かいし (vs_guild.cgi:31–39): しらべる stays in
 // the round-0 lobby, and a fallen member may still call かいし (_battle.cgi:654–662).
 func (matchRoom) Choices(*Run, string) []runhost.Choice {
-	return []runhost.Choice{{Action: "start", Source: "かいし", Fallen: true}}
+	return []runhost.Choice{{Action: "start", Source: runhost.KaishiLabel, Fallen: true}}
 }
 
 // Responds is false: vs_guild disables npc_turn (vs_guild.cgi:238).

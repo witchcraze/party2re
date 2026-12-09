@@ -23,7 +23,7 @@ func (matchRoom) Prepare(a *runhost.Admission) error {
 func (matchRoom) AdmitMember(context.Context, *Run, string) error { return nil }
 
 // Open adopts the lobby room committed under the handoff lock: target wins,
-// bet escrow and team colors. Then it starts round 1 as かいし does.
+// bet escrow and team colors. Then it runs the leader's first かいし.
 func (room matchRoom) Open(ctx context.Context, r *Run) (func(context.Context) error, error) {
 	t, err := room.s.cfg.Lobby.transitions.FindTransition(ctx, r.Admission.PartyID)
 	if err != nil {
@@ -43,9 +43,7 @@ func (room matchRoom) Open(ctx context.Context, r *Run) (func(context.Context) e
 		}
 		a.TeamID = m.TeamColor
 	}
-	// The leader's first かいし is its action (_battle.cgi:1176).
-	r.LastActions[r.Admission.ActorID] = room.s.cfg.Clock.Now()
-	return nil, room.s.StartTeamRound(ctx, &r.State, r.Admission.ActorID)
+	return nil, room.s.OpenTeamMatch(ctx, &r.State)
 }
 
 func (matchRoom) Actions() []string { return []string{"start"} }
@@ -68,7 +66,7 @@ func (matchRoom) Conditional(*Run) bool { return false }
 // Choices is add_battle_action's かいし, offered in every round (vs_player.cgi:40–41);
 // a fallen member may still call it (_battle.cgi:654–662).
 func (matchRoom) Choices(*Run, string) []runhost.Choice {
-	return []runhost.Choice{{Action: "start", Source: "かいし", Fallen: true}}
+	return []runhost.Choice{{Action: "start", Source: runhost.KaishiLabel, Fallen: true}}
 }
 
 // Responds is false: vs_player disables npc_turn (vs_player.cgi:219).

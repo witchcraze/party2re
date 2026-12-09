@@ -6,7 +6,11 @@ import (
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
+
+// KaishiLabel is a team room's かいし as discovery lists it.
+const KaishiLabel = "かいし"
 
 // InRoom is legacy @members: the actors still in the room's roster arrays.
 func (r *State) InRoom() []corebattle.LifetimeActor {
@@ -34,7 +38,28 @@ func (s *Service[R, P]) StartTeamRound(ctx context.Context, r *State, actor stri
 	if err != nil {
 		return err
 	}
-	reset, err := r.ResetContext(actor, &requester.Level)
+	return s.startTeamRound(r, requester)
+}
+
+// OpenTeamMatch is the leader's first かいし, run when the round-0 lobby is
+// handed off: it is the leader's action (_battle.cgi:1176), starts round 1 and
+// writes the rows a later かいし writes through Command (party.cgi:20–27).
+func (s *Service[R, P]) OpenTeamMatch(ctx context.Context, r *State) error {
+	leader, err := s.cfg.Characters.FindByID(ctx, r.Admission.ActorID)
+	if err != nil {
+		return err
+	}
+	now := s.cfg.Clock.Now()
+	r.LastActions[leader.ID] = now
+	if err := s.startTeamRound(r, leader); err != nil {
+		return err
+	}
+	r.logCommand(now, leader, &LoggedOperation{First: LoggedStep{Name: KaishiLabel}}, Effects{Round: &RoundResult{Started: r.Round}}, nil, false)
+	return nil
+}
+
+func (s *Service[R, P]) startTeamRound(r *State, requester corecharacter.Character) error {
+	reset, err := r.ResetContext(requester.ID, &requester.Level)
 	if err != nil {
 		return err
 	}
