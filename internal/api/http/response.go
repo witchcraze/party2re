@@ -5,17 +5,18 @@ import (
 	"net/http"
 )
 
-// failureWriter carries the cause of a 5xx response from the response helpers to
+// failureWriter carries 5xx diagnostics from the response helpers to
 // failureLogMiddleware, which knows the route.
 type failureWriter struct {
 	http.ResponseWriter
 	status int
 	cause  error
+	action string
 }
 
-func recordFailure(w http.ResponseWriter, status int, cause error) {
+func recordFailure(w http.ResponseWriter, status int, cause error, action string) {
 	if fw, ok := w.(*failureWriter); ok {
-		fw.status, fw.cause = status, cause
+		fw.status, fw.cause, fw.action = status, cause, action
 	}
 }
 
@@ -25,7 +26,11 @@ func (h *Handler) failureLogMiddleware(next http.Handler) http.Handler {
 		fw := &failureWriter{ResponseWriter: w}
 		next.ServeHTTP(fw, r)
 		if fw.cause != nil {
-			h.logger.Error(r.Context(), "http.request", fw.cause, slog.String("route", r.Pattern), slog.Int("status", fw.status))
+			attrs := []slog.Attr{slog.String("route", r.Pattern), slog.Int("status", fw.status)}
+			if fw.action != "" {
+				attrs = append(attrs, slog.String("action", fw.action))
+			}
+			h.logger.Error(r.Context(), "http.request", fw.cause, attrs...)
 		}
 	})
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -134,7 +133,7 @@ type actionRejectionResponse struct {
 
 // writeActionError reports a 5xx whose cause is logged but never sent to the client.
 func writeActionError(w http.ResponseWriter, status int, code, message, action string, cause error) {
-	recordFailure(w, status, fmt.Errorf("%s: %w", action, cause))
+	recordFailure(w, status, cause, action)
 	writeActionFailure(w, status, code, message)
 }
 

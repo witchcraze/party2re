@@ -42,8 +42,9 @@ candidates and before the worker acquires a lock. See the
 
 Services use an injected structured logger and record each operation failure
 once. Repositories propagate failures to the caller for logging. HTTP records
-the cause of a 5xx response once per request with its route pattern and status,
-and no other request data. Services add a record only for business context.
+the cause and original error type of a 5xx response once per request with its
+route pattern and status. Gateway action failures also include the registered
+action name. Services add a record only for business context.
 
 Error text stays in the log because most services have no other failure record.
 Quoted values and credentials in it are redacted unless

@@ -651,7 +651,7 @@ type errorResponse struct {
 
 func writeError(w http.ResponseWriter, status int, err error) {
 	if status >= http.StatusInternalServerError {
-		recordFailure(w, status, err)
+		recordFailure(w, status, err, "")
 		writeJSON(w, status, errorResponse{Error: "internal server error"})
 		return
 	}

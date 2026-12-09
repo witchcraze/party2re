@@ -424,23 +424,64 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 	}
 }
 
+type gatewayExecutionError struct{}
+
+func (*gatewayExecutionError) Error() string {
+	return "bank write failed: token='fixture-secret-value'"
+}
+
 func TestActionGatewayUnexpectedExecutionFailure(t *testing.T) {
-	f := newGatewayFixture(t)
-	f.executionErr = errors.New("secret ambiguous mutation")
-	var output bytes.Buffer
-	status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService(), WithLogger(logging.NewJSON(&output, slog.LevelInfo))), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, nil)
-	if status != 500 || f.executions != 1 || f.queryCalls != 1 || f.profileCalls != 0 {
-		t.Fatalf("status=%d response=%s", status, got)
-	}
-	assertGatewayError(t, got, "EXECUTION_FAILED")
-	if _, ok := got["context"]; ok {
-		t.Fatal("refresh after unknown outcome")
-	}
-	if strings.Contains(string(got["error"]), "secret") {
-		t.Fatal("internal execution error leaked")
-	}
-	if !strings.Contains(output.String(), `"cause":"bank_deposit: secret ambiguous mutation"`) {
-		t.Fatalf("execution cause not logged: %s", output.String())
+	for _, tc := range []struct {
+		name  string
+		level slog.Level
+		cause string
+	}{
+		{"default redacts the cause", slog.LevelInfo, "bank write failed: token=[REDACTED]"},
+		{"debug keeps the cause", slog.LevelDebug, "bank write failed: token='fixture-secret-value'"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newGatewayFixture(t)
+			f.executionErr = &gatewayExecutionError{}
+			var output bytes.Buffer
+			status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService(), WithLogger(logging.NewJSON(&output, tc.level))), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, nil)
+			if status != 500 || f.executions != 1 || f.queryCalls != 1 || f.profileCalls != 0 {
+				t.Fatalf("status=%d response=%s", status, got)
+			}
+			assertGatewayError(t, got, "EXECUTION_FAILED")
+			if _, ok := got["context"]; ok {
+				t.Fatal("refresh after unknown outcome")
+			}
+			if strings.Contains(string(got["error"]), "fixture-secret-value") {
+				t.Fatal("internal execution error leaked")
+			}
+
+			type logRecord struct {
+				Operation string `json:"operation"`
+				Error     string `json:"error"`
+				Action    string `json:"action"`
+				Route     string `json:"route"`
+				Status    int    `json:"status"`
+				Cause     string `json:"cause"`
+			}
+			want := logRecord{
+				Operation: "http.request",
+				Error:     "*http.gatewayExecutionError",
+				Action:    "bank_deposit",
+				Route:     "POST /api/v1/characters/{id}/actions",
+				Status:    500,
+				Cause:     tc.cause,
+			}
+			var record logRecord
+			if err := json.Unmarshal(output.Bytes(), &record); err != nil {
+				t.Fatalf("expected exactly one JSON log record: %v\n%s", err, &output)
+			}
+			if tc.level == slog.LevelInfo && strings.Contains(output.String(), "fixture-secret-value") {
+				t.Error("quoted fixture value leaked into the default log")
+			}
+			if record != want {
+				t.Errorf("log record = %+v, want %+v", record, want)
+			}
+		})
 	}
 }
 
