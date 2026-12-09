@@ -6,7 +6,9 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/progression"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -103,28 +105,32 @@ func levelUpDue(s *corebattle.LifetimeState, requester corecharacter.Character, 
 	return exp >= threshold && err == nil, err
 }
 
-// tailLevel is the action tail's lv_up reached by room actions and treasure
-// inspection: at most one level from saved and released EXP (_battle.cgi:912,935–937).
-// Released EXP has already been accrued onto requester by the settler.
-func (s *Service[R, P]) tailLevel(ctx context.Context, r *State, requester corecharacter.Character) error {
-	due, err := levelUpDue(&r.Battle, requester, false, 0, 0)
-	if err != nil || !due {
-		return err
+// growTail applies at most one level using the EXP the command will settle.
+func (s *Service[R, P]) growTail(b *corebattle.LifetimeState, requester *corecharacter.Character, su *combatSetup, conditional bool, released, earned int, rng random.Generator) (bool, error) {
+	due, err := levelUpDue(b, *requester, conditional, released, earned)
+	if err != nil || !due || su != nil && requester.Level != su.level {
+		return false, err
 	}
-	if s.cfg.Jobs == nil {
-		return ErrUnavailable
+	var def job.Definition
+	if su != nil {
+		def = su.def
 	}
-	def, err := s.cfg.Jobs.FindByID(requester.JobID)
-	if err != nil {
-		return err
+	if def.ID == "" {
+		if s.cfg.Jobs == nil {
+			return false, ErrUnavailable
+		}
+		def, err = s.cfg.Jobs.FindByID(requester.JobID)
+		if err != nil {
+			return false, err
+		}
 	}
-	grown, err := growRequester(&r.Battle, requester.ID, &requester, func(c *corecharacter.Character, held string) ([]corecharacter.Stats, error) {
-		return progression.ApplyTailLevel(c, def, s.cfg.RNG, held, 0)
+	pending := 0
+	if !conditional {
+		pending = released + earned // levelUpDue checked the sum.
+	}
+	return growRequester(b, requester.ID, requester, func(c *corecharacter.Character, held string) ([]corecharacter.Stats, error) {
+		return progression.ApplyTailLevel(c, def, rng, held, pending)
 	})
-	if err != nil || !grown {
-		return err
-	}
-	return s.cfg.Characters.Update(ctx, requester)
 }
 
 // growRequester applies saved-EXP stock levels to the requester and mirrors the

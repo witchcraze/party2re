@@ -46,7 +46,9 @@ func (room matchRoom) Open(ctx context.Context, r *Run) (func(context.Context) e
 func (matchRoom) Actions() []string { return []string{"start"} }
 
 func (room matchRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (runhost.Effects, error) {
-	return room.s.kaishi(ctx, r, cmd.ActorID)
+	fx, err := room.s.kaishi(ctx, r, cmd.ActorID)
+	fx.NPCComment = true
+	return fx, err
 }
 
 // Exit is nigeru's GvG part. The pool stays: only a lobby departure before

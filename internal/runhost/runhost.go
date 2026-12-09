@@ -349,13 +349,15 @@ type SystemRoom[R any] interface {
 
 // Effects are one command's new earnings, consumption and settlement facts.
 type Effects struct {
-	Earnings        map[string]Earnings
-	Consumed        map[string][]corebattle.ConsumedItem
-	RoomActivity    bool
-	ActorActivity   bool
-	ReleaseStock    bool
-	UnsealDemonKing bool
-	Defeats         []battle.ExplicitDefeat
+	Earnings      map[string]Earnings
+	Consumed      map[string][]corebattle.ConsumedItem
+	RoomActivity  bool
+	ActorActivity bool
+	ReleaseStock  bool
+	// Room actions can write the room's own line or disable NPC actions.
+	NPCComment, ResponseDisabled bool
+	UnsealDemonKing              bool
+	Defeats                      []battle.ExplicitDefeat
 	// Operation, Narration, WallBump, Responder, Response, ResponseNarration and
 	// Round are the command's log facts: the parsed submission, its narration and
 	// the mover's face, the NPC that responded with its operation and narration, and a team
@@ -368,8 +370,7 @@ type Effects struct {
 	ResponseNarration []LoggedNarration
 	Round             *RoundResult
 	// Settled writes the room's own records after the settler and before the
-	// retained-earnings claim (Rank 8), so a guild write (Rank 7) follows no
-	// Rank 8 lock: room actions settle no tames.
+	// retained-earnings claim (Rank 8).
 	Settled func(context.Context) error
 	// Committed runs once after this command's own commit, never on replay
 	// or an unconfirmed commit (best-effort side effects outside SQL).

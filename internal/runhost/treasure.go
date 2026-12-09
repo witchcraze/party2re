@@ -275,6 +275,9 @@ func (r *State) ReconcileCombat(state corebattle.LifetimeState, frame corebattle
 	r.Enemies = enemies
 
 	for i := range r.Boxes {
+		if r.Boxes[i].OpenedBy != "" {
+			continue
+		}
 		a := findActor(state.Actors, r.Boxes[i].ID)
 		if a == nil {
 			continue

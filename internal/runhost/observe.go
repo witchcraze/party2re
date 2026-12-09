@@ -39,10 +39,23 @@ func (su *combatSetup) operation(requester *corecharacter.Character) OperationCo
 // setupCombat builds the ports for actor on run. Room callbacks mutate only
 // run; fx receives defeat earnings when the operation executes.
 func (s *Service[R, P]) setupCombat(ctx context.Context, run *R, actor string, requester *corecharacter.Character, assets *corebattle.JobAssets, fx *Effects) (*combatSetup, error) {
-	r := P(run).Host()
 	if s.cfg.Jobs == nil {
 		return nil, ErrUnavailable
 	}
+	def, err := s.cfg.Jobs.FindByID(requester.JobID)
+	if err != nil {
+		return nil, err
+	}
+	su, err := s.setupTurn(ctx, run, actor, requester, assets, fx)
+	if err != nil {
+		return nil, err
+	}
+	su.def = def
+	return su, nil
+}
+
+func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, requester *corecharacter.Character, assets *corebattle.JobAssets, fx *Effects) (*combatSetup, error) {
+	r := P(run).Host()
 	blessing := ""
 	if s.cfg.Blessings != nil {
 		var err error
@@ -50,11 +63,11 @@ func (s *Service[R, P]) setupCombat(ctx context.Context, run *R, actor string, r
 			return nil, err
 		}
 	}
-	su := &combatSetup{resetLevel: requester.Level, level: requester.Level}
-	var err error
-	if su.def, err = s.cfg.Jobs.FindByID(requester.JobID); err != nil {
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	su := &combatSetup{resetLevel: requester.Level, level: requester.Level}
+	var err error
 	var frame corebattle.TargetContext
 	var inspection map[string]corebattle.InspectionContent
 	if su.state, frame, inspection, err = r.ProjectCombat(actor); err != nil {

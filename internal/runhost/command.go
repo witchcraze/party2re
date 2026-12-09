@@ -116,7 +116,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		var tames []battle.MonsterTameResult
 		var blockedByStatus string
 		var delivery *DeliveryOutcome
-		tail, exited := false, false
+		exited := false
 		wasLeader := r.LeaderID == cmd.ActorID
 		var op *LoggedOperation
 		switch {
@@ -139,69 +139,13 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			}
 			// Names are taken before the operation changes the room.
 			op = &LoggedOperation{First: r.loggedStep(s.roomLabel(run, cmd.ActorID, cmd.Action), cmd.TargetID, cmd.Input)}
-			a := r.Actor(cmd.ActorID)
-			if a == nil {
-				return ErrNotParticipant
+			room, err := s.executeRoomOperation(ctx, run, cmd, &requester, &request, now)
+			if err != nil {
+				return err
 			}
-			// Fallen かいし and にげる use the early dispatch in _battle.cgi:654–665.
-			living := a.HP > 0
-			if living {
-				status := a.Status
-				decision, err := a.CheckPlayerIncapacitation(s.cfg.RNG)
-				if err != nil {
-					return err
-				}
-				if !decision.NormalAction {
-					if cmd.Action != "exit" {
-						if err := s.offered(run, cmd); err != nil {
-							return err
-						}
-					}
-					if decision.NeedsDefeat {
-						if err := s.resolveRoomActionDefeat(ctx, run, &requester, &effects); err != nil {
-							return err
-						}
-						request.RecipientCharacterID, request.ExplicitDefeats = cmd.ActorID, effects.Defeats
-						request.UnsealDemonKing = effects.UnsealDemonKing
-					}
-					blockedByStatus, tail = status, true
-					effects.RoomActivity, effects.ActorActivity, effects.ReleaseStock = true, true, true
-					break
-				}
-				// shortcut: skip expiry draws for an empty temporary until room actions use the shared turn tail.
-				if a.Temporary != "" {
-					if err := a.BeginPlayerNormalAction(false, s.cfg.RNG); err != nil {
-						return err
-					}
-				}
-			}
-			switch cmd.Action {
-			case "chest":
-				if err := s.offered(run, cmd); err != nil {
-					return err
-				}
-				var err error
-				box, effects.Consumed, err = r.ClaimChest(ctx, s.cfg.Inventories, cmd.ActorID, cmd.TargetID)
-				if err != nil {
-					return err
-				}
-				request.RecipientDrops = map[string][]string{cmd.ActorID: {box.ItemID}}
-				request.BattleResult.Outcome = corebattle.OutcomeWin
-				tail = true
-			case "exit":
-				if err := s.prepareExit(run, cmd.ActorID, &request); err != nil {
-					return err
-				}
-				exited = true
-			default:
-				var err error
-				if effects, err = s.cfg.Room.Act(ctx, run, cmd); err != nil {
-					return err
-				}
-				request.UnsealDemonKing = effects.UnsealDemonKing
-				tail = true
-			}
-			effects.RoomActivity, effects.ActorActivity, effects.ReleaseStock = true, living, true
+			effects, box, exited, blockedByStatus = room.Effects, room.box, room.exited, room.blockedByStatus
+			request.RecipientCharacterID, request.ExplicitDefeats = cmd.ActorID, effects.Defeats
+			request.UnsealDemonKing = effects.UnsealDemonKing
 		default:
 			var err error
 			effects, err = s.executeCombat(ctx, run, cmd)
@@ -240,18 +184,27 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				boxes := []TreasureBox{*box}
 				UpdateTreasureDeliveries(boxes, response)
 				*box = boxes[0]
+				for i := range r.Boxes {
+					if r.Boxes[i].ID == box.ID {
+						r.Boxes[i].DeliveredTo = box.DeliveredTo
+						break
+					}
+				}
 				if drops := response.InventoryDrops[cmd.ActorID]; len(drops) > 0 {
 					r.Actor(cmd.ActorID).SetHeldTool(drops[0].DefinitionID)
 				}
-			}
-			if tail {
-				if updated, ok := response.UpdatedCharacters[cmd.ActorID]; ok {
-					requester = updated
-				} else if requester, err = s.cfg.Characters.FindByID(ctx, cmd.ActorID); err != nil {
+				requester, err = s.cfg.Characters.FindByID(ctx, cmd.ActorID)
+				if err != nil {
 					return err
 				}
-				if err := s.tailLevel(ctx, r, requester); err != nil {
+				grown, err := s.growTail(&r.Battle, &requester, nil, false, 0, 0, s.cfg.RNG)
+				if err != nil {
 					return err
+				}
+				if grown {
+					if err := s.cfg.Characters.Update(ctx, requester); err != nil {
+						return err
+					}
 				}
 			}
 			if effects.Settled != nil {
