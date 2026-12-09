@@ -14,6 +14,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/contest"
+	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -326,7 +327,7 @@ func contestRejection(err error) (int, ErrorDetail) {
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, runhost.ErrCooldown):
 		return runRejection(err)
-	case errors.Is(err, casino.ErrRoomNotFound), errors.Is(err, casino.ErrRoomViewForbidden),
+	case errors.Is(err, casino.ErrRoomNotFound), errors.Is(err, casino.ErrRoomViewForbidden), errors.Is(err, party.ErrNotFound),
 		errors.Is(err, playercontext.ErrSelectionNotFound), errors.Is(err, playercontext.ErrSceneAccessDenied):
 		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."}
 	default:

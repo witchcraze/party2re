@@ -203,7 +203,16 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) err
 				return ErrCharacterNotInRoom
 			}
 			detail.Room.UpdatedAt = time.Now().UTC()
-			return s.repo.SaveRoom(ctx, detail.Room, detail.Members)
+			if err := s.repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
+				return err
+			}
+			// Members' reverse mappings share the room's sliding lifetime.
+			for _, m := range detail.Members {
+				if err := s.repo.SetCharacterRoom(ctx, m.CharacterID, roomID); err != nil {
+					return err
+				}
+			}
+			return nil
 		})
 	})
 	if errors.Is(err, errHandedOff) {

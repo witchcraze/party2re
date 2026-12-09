@@ -208,19 +208,31 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.elapseActionWait(gvgLeader)
-	gvgKey := gvg.DefaultRoomKeyPrefix + clanwar.Room.ID
+	// The room and its member's reverse mapping expire together.
+	gvgKeys := []string{gvg.DefaultRoomKeyPrefix + clanwar.Room.ID, gvg.DefaultCharacterKeyPrefix + gvgLeader}
 	ageGvG := func() {
-		if err := a.valkey.Do(ctx, a.valkey.B().Pexpire().Key(gvgKey).Milliseconds(60_000).Build()).Error(); err != nil {
-			t.Fatal(err)
+		for _, key := range gvgKeys {
+			if err := a.valkey.Do(ctx, a.valkey.B().Pexpire().Key(key).Milliseconds(60_000).Build()).Error(); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	gvgRenewed := func() bool {
 		t.Helper()
-		ttl, err := a.valkey.Do(ctx, a.valkey.B().Pttl().Key(gvgKey).Build()).AsInt64()
-		if err != nil {
-			t.Fatal(err)
+		renewed := 0
+		for _, key := range gvgKeys {
+			ttl, err := a.valkey.Do(ctx, a.valkey.B().Pttl().Key(key).Build()).AsInt64()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ttl > int64(5*time.Minute/time.Millisecond) {
+				renewed++
+			}
 		}
-		return ttl > int64(5*time.Minute/time.Millisecond)
+		if renewed != 0 && renewed != len(gvgKeys) {
+			t.Fatalf("gvg room and mapping lifetimes diverged: %d of %d renewed", renewed, len(gvgKeys))
+		}
+		return renewed == len(gvgKeys)
 	}
 	shot = talk("gvg", gvgLeaderToken, gvgLeader, leaderName, ageGvG, gvgRenewed)
 	if shot.Photo.Capture.Title != "clan-talk(1先勝) 0回戦目" || len(shot.Photo.Capture.Members) != 1 {

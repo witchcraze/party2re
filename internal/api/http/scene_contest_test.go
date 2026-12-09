@@ -282,3 +282,23 @@ func TestPlaceScreenshotCapturesServerPlaceAndRejectsInvalidScenes(t *testing.T)
 		t.Fatalf("expected 409 in home_inbox, got %d", status)
 	}
 }
+
+// A Party lobby that started or dissolved since observation leaves no roster
+// to capture: the screenshot is unavailable, not a server error.
+func TestPlaceScreenshotInVanishedPartyLobby(t *testing.T) {
+	f := newContestFixture(t)
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(),
+		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			return []playercontext.Activity{{Kind: "party", ID: "lobby-1", Phase: "recruiting", Role: "member", Actions: []string{"place_say", "place_whisper", "place_screenshot"}}}, nil
+		}))
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+		WithContest(f), WithPlayerContext(pc), WithParty(&partyLobbyStub{}), WithPlaceLog(&fakePlaceLog{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"place_screenshot"}`, nil)
+	if status != http.StatusConflict {
+		t.Fatalf("place_screenshot: %d %s", status, raw)
+	}
+	assertGatewayError(t, raw, "ACTION_UNAVAILABLE")
+}
