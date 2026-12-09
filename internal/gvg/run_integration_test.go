@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -327,6 +328,11 @@ func TestRunMatchHandsTheLobbyOffAndSettlesGuildsOnce(t *testing.T) {
 	}
 	if again, err := f.start(0); err != nil || again.Command != entry.Command {
 		t.Fatal("retried handoff", again, err)
+	}
+	// The leader's first かいし then round 1; the retry adds none.
+	if got := f.run(t, runID).Log; len(got) != 2 || got[1].SpeakerKind != placelog.SpeakerNPC || !reflect.DeepEqual(got[1].Round, &runhost.RoundResult{Started: 1}) ||
+		got[0].SpeakerCharacterID != a || got[0].Name != f.actors[0].Name || got[0].Operation.First.Name != "かいし" {
+		t.Fatalf("handoff rows: %+v", got)
 	}
 	if got := f.points(t); got[0] != 0 || got[1] != 0 {
 		t.Fatal("the handoff moved guild points", got)

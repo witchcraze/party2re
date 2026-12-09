@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -277,8 +278,14 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	if again, err := f.start(t, 0); err != nil || again.Command != entry.Command {
 		t.Fatal("retried handoff", again, err)
 	}
-	if f.run(t, runID).Version != r.Version || f.character(t, 0).Money != 1000-runBet {
+	if got := f.run(t, runID); got.Version != r.Version || len(got.Log) != 2 || f.character(t, 0).Money != 1000-runBet {
 		t.Fatal("retried handoff changed state")
+	}
+	// Every member observes the leader's first かいし and round 1, newest first.
+	if obs, err := f.svc.ObserveRun(ctx, f.actors[1].PlayerID, b); err != nil || len(obs.Log) != 2 ||
+		obs.Log[0].SpeakerKind != placelog.SpeakerNPC || !reflect.DeepEqual(obs.Log[0].Round, &runhost.RoundResult{Started: 1}) ||
+		obs.Log[1].SpeakerCharacterID != a || obs.Log[1].Name != f.actors[0].Name || obs.Log[1].Color != f.actors[0].Color || obs.Log[1].Operation.First.Name != "かいし" {
+		t.Fatalf("handoff rows: %+v / %v", obs, err)
 	}
 
 	// The leader's first かいし was its action.
@@ -420,7 +427,7 @@ func TestRunKaishiTallyAndRoundLimit(t *testing.T) {
 	}
 	// Every member observes the round rows, newest first.
 	obs, err := f.svc.ObserveRun(context.Background(), f.actors[1].PlayerID, b)
-	if err != nil || obs == nil || len(obs.Log) != 2 {
+	if err != nil || obs == nil || len(obs.Log) != 4 {
 		t.Fatalf("observe draw: %v / %v", obs, err)
 	}
 	if round := obs.Log[0].Round; round == nil || !reflect.DeepEqual(*round, runhost.RoundResult{Round: 1, Draw: true, Started: 2}) || obs.Log[1].Name != f.actors[0].Name {
