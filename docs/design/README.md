@@ -112,7 +112,7 @@ graph TD
 - [`eventplaza.md`](eventplaza.md) — Real-time 5-minute concurrency presence tracking, 3x markup traveling merchant bazaar, and victory celebration crowds.
 - [`casino.md`](casino.md) — Multi-player room lobby (2..8 players), Indian Poker, High & Low, Doppelganger, solo 3-reel slot machine, and 18 authentic prizes routed to depot.
 - [`lottery.md`](lottery.md) — Takarakuji prize-lineup and winner-selection departures from legacy.
-- [`photo-contest.md`](photo-contest.md) — 10-day seasonal cycles, screenshot submissions, community voting, prize delivery, and Hall of Fame.
+- [`photo-contest.md`](photo-contest.md) — contest lifecycle rationale, prize decisions, and screenshot findings.
 - [`collection.md`](collection.md) — Illustrated monster encyclopedia and item discovery compendium with auto-record.
 - [`ranking.md`](ranking.md) — 9 competitive leaderboards (7 `ranking.cgi` boards, job popularity, weekly job changes) and 6 hall-of-fame categories with Valkey snapshot caching.
 - [`rescue-and-helper.md`](rescue-and-helper.md) — Emergency unstuck rescue with cooldown penalty, and 4-category helper quest board.

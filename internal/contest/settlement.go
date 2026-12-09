@@ -60,29 +60,13 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 				return nil
 			}
 
-			// Preparing round reached quorum (5+ entries): promote to active
-			prepRound.Status = StatusActive
-			prepRound.StartTime = now
-			prepRound.EndTime = now.Add(ContestCycleDays * 24 * time.Hour)
-			prepRound.UpdatedAt = now
-			if err := s.contests.SaveRound(txCtx, prepRound); err != nil {
-				return err
-			}
-
-			nextPrep := ContestRound{
-				Round:     prepRound.Round + 1,
-				Status:    StatusPreparing,
-				StartTime: prepRound.EndTime,
-				EndTime:   prepRound.EndTime.Add(ContestCycleDays * 24 * time.Hour),
-				CreatedAt: now,
-				UpdatedAt: now,
-			}
-			if err := s.contests.SaveRound(txCtx, nextPrep); err != nil {
+			endTime, err := s.promotePreparingRound(txCtx, prepRound, now)
+			if err != nil {
 				return err
 			}
 
 			result.NextRound = prepRound.Round
-			result.NextRoundEndTime = prepRound.EndTime
+			result.NextRoundEndTime = endTime
 			result.EntryCount = len(entries)
 			return nil
 		}
@@ -124,51 +108,26 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 					return err
 				}
 
-				// Promote preparing round to active
-				prepRound.Status = StatusActive
-				prepRound.StartTime = now
-				prepRound.EndTime = now.Add(ContestCycleDays * 24 * time.Hour)
-				prepRound.UpdatedAt = now
-				if err := s.contests.SaveRound(txCtx, prepRound); err != nil {
-					return err
-				}
-
-				nextPrep := ContestRound{
-					Round:     prepRound.Round + 1,
-					Status:    StatusPreparing,
-					StartTime: prepRound.EndTime,
-					EndTime:   prepRound.EndTime.Add(ContestCycleDays * 24 * time.Hour),
-					CreatedAt: now,
-					UpdatedAt: now,
-				}
-				if err := s.contests.SaveRound(txCtx, nextPrep); err != nil {
+				endTime, err := s.promotePreparingRound(txCtx, prepRound, now)
+				if err != nil {
 					return err
 				}
 
 				result.NextRound = prepRound.Round
-				result.NextRoundEndTime = prepRound.EndTime
+				result.NextRoundEndTime = endTime
 				result.EntryCount = len(prepEntries)
 				return nil
 			}
 
-			// Preparing round also under quorum or absent: postpone and extend duration
-			activeRound.EndTime = now.Add(ContestCycleDays * 24 * time.Hour)
-			activeRound.UpdatedAt = now
-			if err := s.contests.SaveRound(txCtx, activeRound); err != nil {
+			endTime, err := s.postponeActiveRound(txCtx, activeRound, prepRound, prepErr == nil, now)
+			if err != nil {
 				return err
-			}
-			if prepErr == nil {
-				prepRound.EndTime = activeRound.EndTime
-				prepRound.UpdatedAt = now
-				if err := s.contests.SaveRound(txCtx, prepRound); err != nil {
-					return err
-				}
 			}
 
 			result.Postponed = true
-			result.ExtendedUntil = activeRound.EndTime
+			result.ExtendedUntil = endTime
 			result.NextRound = activeRound.Round
-			result.NextRoundEndTime = activeRound.EndTime
+			result.NextRoundEndTime = endTime
 			result.EntryCount = len(entries)
 			return nil
 		}
@@ -178,23 +137,15 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 			// If preparing round also under quorum or absent:
 			// Postpone and extend active round and preparing round, retaining submissions.
 			if prepErr != nil || len(prepEntries) < MinEntriesForContest {
-				activeRound.EndTime = now.Add(ContestCycleDays * 24 * time.Hour)
-				activeRound.UpdatedAt = now
-				if err := s.contests.SaveRound(txCtx, activeRound); err != nil {
+				endTime, err := s.postponeActiveRound(txCtx, activeRound, prepRound, prepErr == nil, now)
+				if err != nil {
 					return err
-				}
-				if prepErr == nil {
-					prepRound.EndTime = activeRound.EndTime
-					prepRound.UpdatedAt = now
-					if err := s.contests.SaveRound(txCtx, prepRound); err != nil {
-						return err
-					}
 				}
 
 				result.Postponed = true
-				result.ExtendedUntil = activeRound.EndTime
+				result.ExtendedUntil = endTime
 				result.NextRound = activeRound.Round
-				result.NextRoundEndTime = activeRound.EndTime
+				result.NextRoundEndTime = endTime
 				result.EntryCount = len(entries)
 				return nil
 			}
@@ -256,29 +207,13 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 		// Next round handling: check if preparing round reached quorum
 		if prepErr == nil {
 			if len(prepEntries) >= MinEntriesForContest {
-				// Promote preparing round to active round and create next preparing round
-				prepRound.Status = StatusActive
-				prepRound.StartTime = now
-				prepRound.EndTime = now.Add(ContestCycleDays * 24 * time.Hour)
-				prepRound.UpdatedAt = now
-				if err := s.contests.SaveRound(txCtx, prepRound); err != nil {
-					return err
-				}
-
-				nextPrep := ContestRound{
-					Round:     prepRound.Round + 1,
-					Status:    StatusPreparing,
-					StartTime: prepRound.EndTime,
-					EndTime:   prepRound.EndTime.Add(ContestCycleDays * 24 * time.Hour),
-					CreatedAt: now,
-					UpdatedAt: now,
-				}
-				if err := s.contests.SaveRound(txCtx, nextPrep); err != nil {
+				endTime, err := s.promotePreparingRound(txCtx, prepRound, now)
+				if err != nil {
 					return err
 				}
 
 				result.NextRound = prepRound.Round
-				result.NextRoundEndTime = prepRound.EndTime
+				result.NextRoundEndTime = endTime
 			} else {
 				// Less than quorum in preparing round: retain entries and extend deadline
 				prepRound.EndTime = now.Add(ContestCycleDays * 24 * time.Hour)
@@ -329,6 +264,45 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 	}
 
 	return result, nil
+}
+
+func (s *Service) promotePreparingRound(ctx context.Context, prepRound ContestRound, now time.Time) (time.Time, error) {
+	prepRound.Status = StatusActive
+	prepRound.StartTime = now
+	prepRound.EndTime = now.Add(ContestCycleDays * 24 * time.Hour)
+	prepRound.UpdatedAt = now
+	if err := s.contests.SaveRound(ctx, prepRound); err != nil {
+		return time.Time{}, err
+	}
+
+	nextPrep := ContestRound{
+		Round:     prepRound.Round + 1,
+		Status:    StatusPreparing,
+		StartTime: prepRound.EndTime,
+		EndTime:   prepRound.EndTime.Add(ContestCycleDays * 24 * time.Hour),
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := s.contests.SaveRound(ctx, nextPrep); err != nil {
+		return time.Time{}, err
+	}
+	return prepRound.EndTime, nil
+}
+
+func (s *Service) postponeActiveRound(ctx context.Context, activeRound, prepRound ContestRound, hasPreparingRound bool, now time.Time) (time.Time, error) {
+	activeRound.EndTime = now.Add(ContestCycleDays * 24 * time.Hour)
+	activeRound.UpdatedAt = now
+	if err := s.contests.SaveRound(ctx, activeRound); err != nil {
+		return time.Time{}, err
+	}
+	if hasPreparingRound {
+		prepRound.EndTime = activeRound.EndTime
+		prepRound.UpdatedAt = now
+		if err := s.contests.SaveRound(ctx, prepRound); err != nil {
+			return time.Time{}, err
+		}
+	}
+	return activeRound.EndTime, nil
 }
 
 // EnsurePreparingRound ensures a preparing round exists and returns it.
