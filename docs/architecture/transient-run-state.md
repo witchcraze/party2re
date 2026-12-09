@@ -135,10 +135,8 @@ release, and exit never spends already-debited items or awards unopened chests.
 
 ### Individual settlement and recovery
 
-Personal exit applies outstanding and exit effects, writes recipient disposition,
-removes the member from combat and room membership, promotes the next member in
-roster order, and releases enrollment; sorted lock order never changes
-leadership. Last exit clears active state unless a
+Personal exit settles the departing member and releases enrollment. Leadership
+follows roster order. Last exit clears active state unless a
 [system-opened room](#system-opened-rooms) retains it, and receipts remain private
 to their executing actor.
 
@@ -150,12 +148,10 @@ sleep deadline anchored to the committed cleanup. Pending timer projection keeps
 enrollment discoverable and entry-blocking until projected, and Home enforces SQL
 sleep state before Wake.
 
-Following the legacy rule that user-owned stock outlives the deleted room, the
-recipient ledger stays the authority for unpaid unconditional earnings of every
-disposed timeout or Dejon removal. A later stock-releasing command claims them in
-its ambient transaction without taking Rank 8 row locks before Rank 3–5 asset
-settlement, then locks and re-verifies each claimed row at Rank 8 so retries
-credit once without touching conditional stock or penalties.
+The recipient ledger owns unpaid unconditional earnings after a disposed timeout
+or a [room removal](#system-opened-rooms). A stock-releasing command settles
+assets before locking and rechecking ledger rows in the same transaction so
+retries credit each balance once.
 
 Pre-commit failures roll back all effects; lost commit acknowledgements resolve
 from the owned receipt under the run lock without rerolling. A solo start
@@ -182,10 +178,10 @@ slot so concurrent openings return the live run and reopening after disposal get
 a new identity. Characters join idempotently while the battle runs without
 renewing room activity, and last personal exit checks whether the run survives
 with its enemy state (`_battle.cgi:1331`); the idle sweep deletes surviving empty
-rooms after the idle timeout and times out occupied ones normally. Banished
-members (`vs_king.cgi` dejon) leave without exit settlement with retained stock,
-and puppeted members keep a spectator-only enrollment until にげる, room
-disposal, or timeout ends the watch without character write-back.
+rooms after the idle timeout and times out occupied ones normally. Banishment
+releases enrollment without exit settlement. Puppeted members keep a
+spectator-only enrollment until にげる, disposal, or timeout ends the watch
+without character write-back.
 
 ### Dungeon on the run host (#2121)
 

@@ -287,6 +287,9 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	out := RunReceiptResponse{RunID: r.Command.RunID, CommandID: r.Command.ID, Version: r.Version, Round: r.Round, Disposition: r.Disposition, Box: r.Box,
 		Recipient: runRecipient(r.Recipient),
 		Tames:     toMonsterTames(map[string][]battle.MonsterTameResult{r.Command.ActorID: r.MonsterTames})[r.Command.ActorID], BlockedByStatus: r.BlockedByStatus}
+	if r.Disposition == runhost.DispositionRemoved {
+		out.Disposition = "dejon" // Preserve the existing Gateway receipt value on retries across the migration.
+	}
 	if !r.Recipient.PenaltyUntil.IsZero() {
 		until := r.Recipient.PenaltyUntil.UTC()
 		out.Recipient.PenaltyUntil = &until

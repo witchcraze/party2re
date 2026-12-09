@@ -420,7 +420,7 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.room(t)
-	if r.Actor(a.ID) != nil || len(r.Roster) != 1 || r.Recipients[a.ID].Disposition != "dejon" || !r.Retained {
+	if r.Actor(a.ID) != nil || len(r.Roster) != 1 || r.Recipients[a.ID].Disposition != runhost.DispositionRemoved || !r.Retained {
 		t.Fatalf("dejon: roster=%v recipient=%+v retained=%v", r.Roster, r.Recipients[a.ID], r.Retained)
 	}
 	if got := f.character(t, a.ID).Tired; got != a.Tired+50 {

@@ -1069,3 +1069,11 @@ func TestRunReceiptReportsReplayCopy(t *testing.T) {
 		}
 	}
 }
+
+func TestRunReceiptKeepsRemovalDispositionCompatible(t *testing.T) {
+	for _, disposition := range []string{"removed", "dejon"} {
+		if got := toRunReceipt(runhost.Receipt{Disposition: disposition}).Disposition; got != "dejon" {
+			t.Errorf("receipt disposition for %q = %q, want dejon", disposition, got)
+		}
+	}
+}
