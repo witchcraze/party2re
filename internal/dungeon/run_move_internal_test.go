@@ -140,7 +140,7 @@ func TestRunMoveChestsBlockAndStairsChangeFloor(t *testing.T) {
 	if _, err := s.move(context.Background(), r, "a", DirectionEast); !errors.Is(err, ErrCombatActive) {
 		t.Fatal(err)
 	}
-	// Destroyed chests no longer block (#3180).
+	// Destroyed chests no longer block.
 	r.Boxes[0].Defeated, r.Boxes[1].Defeated = true, true
 	if _, err := s.move(context.Background(), r, "a", DirectionEast); err != nil {
 		t.Fatal(err)

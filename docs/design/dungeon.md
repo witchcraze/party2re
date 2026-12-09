@@ -71,9 +71,9 @@ command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-t
   unless the actor opened at another symbol in between, so native treasure events
   carry their legacy symbol as the allowance key. The Dungeon check precedes the
   fixed-chest check, so fixed chests share this allowance.
-- **Gap.** Chests are attackable enemies, as in legacy, but content-revealing
-  skills and event seals on chest attacks await
-  [#3180](https://github.com/witchcraze/party2re/issues/3180).
+- **Decision (2026-12-09).** A destroyed chest grants no defeat rewards: the
+  [Adventure chest departure](adventure.md#normal-run-operation-discovery) also
+  covers Dungeon chests, which are the same run-host boxes.
 
 ### Defeat rewards
 
