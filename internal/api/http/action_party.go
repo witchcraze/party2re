@@ -75,10 +75,6 @@ type partyKickParams struct {
 	TargetCharacterID string `json:"target_character_id"`
 }
 
-type partyMessageResponse struct {
-	Message string `json:"message"`
-}
-
 // escapeMessage is the participant departure notice from _battle.cgi:1229-1247,1335.
 const escapeMessage = "戦闘から逃げ出しました"
 
@@ -186,7 +182,7 @@ func partyKickCommand(service PartyService) Option {
 				return nil, err
 			}
 			h.appendKickPlaceLog(ctx, questLobbyPlace, res.PartyName, res.LeaderName, p.TargetCharacterID)
-			return partyMessageResponse{Message: kickMessage(res.TargetName)}, nil
+			return kickResult{Message: kickMessage(res.TargetName)}, nil
 		}, partyKickRejection)(h)
 	}
 }
@@ -197,6 +193,10 @@ const (
 	kickNotLeaderMessage = "リーダーじゃないのできっくできません"
 	kickStartedMessage   = "クエスト中はきっくできません"
 )
+
+type kickResult struct {
+	Message string `json:"message"`
+}
 
 func kickMessage(targetName string) string {
 	return targetName + "をきっくしました"
