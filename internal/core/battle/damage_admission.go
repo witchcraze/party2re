@@ -325,31 +325,46 @@ func (s *LifetimeState) validateStateDamageSequence(c *DamageContext, hits int, 
 }
 
 func (s *LifetimeState) validateAreaDamage(c *DamageContext, e TargetEffect, rng random.Generator) error {
-	if c == nil {
-		return ErrInvalidRequest
+	return s.validateAreaDamageBounds(c, e, e.Payload.Number, rng)
+}
+
+func (s *LifetimeState) validateAreaDamageBounds(c *DamageContext, e TargetEffect, upper float64, rng random.Generator) error {
+	projected, context, err := s.startDamageAdmission(c, rng)
+	if err != nil {
+		return err
 	}
 	if err := s.validateRecovery(&c.EffectContext, e, rng); err != nil {
 		return err
 	}
-	projected := *s
-	projected.Actors = slices.Clone(s.Actors)
-	context := *c
-	if err := projected.validateTargetContext(context.TargetContext, rng); err != nil {
-		return err
+	hi := e
+	hi.Payload.Number = upper
+	if upper < e.Payload.Number || s.validateRecovery(&c.EffectContext, hi, rng) != nil {
+		return ErrUnsupportedEffect
 	}
-	return projected.admitAreaDamage(&context, e, rng)
+	return projected.admitAreaDamageBounds(&context, e, upper, rng)
 }
 
 // admitAreaDamage records one area helper's enemy hits in source order on the
 // caller's projection, so repeated areas share consumed defenses and activation
 // facts. The helper stops once the actor falls.
 func (projected *LifetimeState) admitAreaDamage(context *DamageContext, e TargetEffect, rng random.Generator) error {
-	for _, hit := range projected.areaDamageEffects(context, e) {
+	return projected.admitAreaDamageBounds(context, e, e.Payload.Number, rng)
+}
+
+func (projected *LifetimeState) admitAreaDamageBounds(context *DamageContext, e TargetEffect, upper float64, rng random.Generator) error {
+	decay := !projected.canPreserveAreaPowerBounds(context, e, upper)
+	if projected.actor(context.ActorID).Extended == ExtendedAdditional && e.Category == CategoryMagic {
+		upper *= 1.5
+	}
+	for _, hit := range projected.areaDamageEffectsWithDecay(context, e, decay) {
 		if projected.actor(context.ActorID).HP <= 0 {
 			return nil
 		}
-		if err := projected.admitDamageHit(context, hit, hit.Payload.Number, rng); err != nil {
+		if err := projected.admitDamageHit(context, hit, upper, rng); err != nil {
 			return err
+		}
+		if decay {
+			upper *= .85
 		}
 	}
 	return nil
@@ -358,41 +373,57 @@ func (projected *LifetimeState) admitAreaDamage(context *DamageContext, e Target
 // areaDamageEffects records the area helper's entry facts on the projection
 // and returns its per-enemy hits with the source's power decay.
 func (projected *LifetimeState) areaDamageEffects(context *DamageContext, e TargetEffect) []TargetEffect {
+	return projected.areaDamageEffectsWithDecay(context, e, !projected.canPreserveAreaPower(context, e))
+}
+
+func (projected *LifetimeState) areaDamageEffectsWithDecay(context *DamageContext, e TargetEffect, decay bool) []TargetEffect {
 	a := projected.actor(context.ActorID)
 	if a.categorySealed(e.Category) {
 		a.Status = ""
 	}
-	decay := !projected.canPreserveAreaPower(context, e)
 	power := e.Payload.Number
 	if a.Extended == ExtendedAdditional && e.Category == CategoryMagic {
 		power *= 1.5
 	}
 	context.AreaDamageCalls++
+	if a.HP <= 0 {
+		return nil
+	}
 	var effects []TargetEffect
-	if a.HP > 0 {
-		for _, id := range context.EnemyIDs {
-			next := e
-			next.TargetID, next.Payload.Number = id, power
-			effects = append(effects, next)
-			if decay {
-				power *= .85
-			}
+	for _, id := range context.EnemyIDs {
+		next := e
+		next.TargetID, next.Payload.Number = id, power
+		effects = append(effects, next)
+		if decay {
+			power *= .85
 		}
 	}
 	return effects
 }
 
 func (s *LifetimeState) canPreserveAreaPower(c *DamageContext, e TargetEffect) bool {
+	return s.canPreserveAreaPowerBounds(c, e, e.Payload.Number)
+}
+
+func (s *LifetimeState) canPreserveAreaPowerBounds(c *DamageContext, e TargetEffect, upper float64) bool {
 	if !hasItem(s.actor(c.ActorID).ItemDefinitionIDs, "item-144") {
 		return false
 	}
 	direct, _ := damageFlags(e)
-	// Two optional weapon draws can cross144's nonmonotone300 threshold.
-	for mask := 0; mask < 4; mask++ {
-		bits := mask
-		draw := func() float64 { value := float64(bits&1) * .5; bits >>= 1; return value }
-		if s.modifyDamage(c, nil, e.Payload.Number, e.Category, direct, false, draw) <= 300 {
+	draw := func(mask int) func() float64 {
+		return func() float64 { value := float64(mask&1) * .5; mask >>= 1; return value }
+	}
+	// Two optional weapon draws can cross 144's nonmonotone 300 threshold.
+	for mask := range 4 {
+		if s.modifyDamage(c, nil, e.Payload.Number, e.Category, direct, false, draw(mask)) <= 300 {
 			return true
+		}
+		if upper > e.Payload.Number && c.AreaDamageCalls > 0 {
+			noArea := *c
+			noArea.AreaDamageCalls = 0
+			if s.modifyDamage(&noArea, nil, e.Payload.Number, e.Category, direct, false, draw(mask)) <= 300 && s.modifyDamage(&noArea, nil, upper, e.Category, direct, false, draw(mask)) >= 300 {
+				return true
+			}
 		}
 	}
 	return false

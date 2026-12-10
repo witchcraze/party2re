@@ -9,18 +9,23 @@ import (
 )
 
 type damageContinuation struct {
-	State    LifetimeState
-	Context  DamageContext
-	TargetID string
+	State                LifetimeState
+	Context              DamageContext
+	TargetID             string
+	MinAmount, MaxAmount int
 }
 
 func appendDamageContinuation(states []damageContinuation, s LifetimeState, c DamageContext, target string) []damageContinuation {
+	return appendDamageContinuationEntry(states, damageContinuation{State: s, Context: c, TargetID: target})
+}
+
+func appendDamageContinuationEntry(states []damageContinuation, next damageContinuation) []damageContinuation {
 	for _, old := range states {
-		if old.TargetID == target && old.Context.DamageCalls == c.DamageCalls && old.Context.Item195Activated == c.Item195Activated && old.Context.Item185Activated == c.Item185Activated && reflect.DeepEqual(old.Context.End, c.End) && reflect.DeepEqual(old.State, s) {
+		if old.TargetID == next.TargetID && old.MinAmount == next.MinAmount && old.MaxAmount == next.MaxAmount && old.Context.DamageCalls == next.Context.DamageCalls && old.Context.Item195Activated == next.Context.Item195Activated && old.Context.Item185Activated == next.Context.Item185Activated && reflect.DeepEqual(old.Context.End, next.Context.End) && reflect.DeepEqual(old.State, next.State) {
 			return states
 		}
 	}
-	return append(states, damageContinuation{State: s, Context: c, TargetID: target})
+	return append(states, next)
 }
 
 // Project callback damage and native tails without external Apply
@@ -115,7 +120,7 @@ func (s *LifetimeState) projectCallbackDamage(c *DamageContext, defeat *DefeatCo
 					return nil, err
 				}
 				for _, next := range states {
-					results = appendDamageContinuation(results, next.State, next.Context, next.TargetID)
+					results = appendDamageContinuationEntry(results, next)
 				}
 			}
 		}
@@ -179,6 +184,20 @@ func damageSurvivorHPs(hp, minimum, maximum int) []int {
 	return values
 }
 
+type hitOutcome struct {
+	state                LifetimeState
+	minAmount, maxAmount int
+}
+
+func appendHitOutcome(outcomes []hitOutcome, state LifetimeState, minAmount, maxAmount int) []hitOutcome {
+	for _, old := range outcomes {
+		if old.minAmount == minAmount && old.maxAmount == maxAmount && reflect.DeepEqual(old.state, state) {
+			return outcomes
+		}
+	}
+	return append(outcomes, hitOutcome{state: state, minAmount: minAmount, maxAmount: maxAmount})
+}
+
 func (s *LifetimeState) projectCallbackHit(defeat *DefeatContext, damage DamageContext, e TargetEffect, low, high float64, followed bool, rng random.Generator) ([]damageContinuation, error) {
 	fieldLow, fieldHigh := low, high
 	a, t := s.actor(damage.ActorID), s.actor(e.TargetID)
@@ -221,23 +240,24 @@ func (s *LifetimeState) projectCallbackHit(defeat *DefeatContext, damage DamageC
 	}
 	damage.Item185Activated = damage.Item185Activated || hasItem(t.ItemDefinitionIDs, "item-185")
 	damage.Item195Activated = damage.Item195Activated || hasItem(t.ItemDefinitionIDs, "item-195")
-	var states []LifetimeState
+	var outcomes []hitOutcome
+	survMax := min(maximum, t.HP-1)
 	for _, hp := range damageSurvivorHPs(t.HP, minimum, maximum) {
 		p := s.callbackCopy()
 		p.actor(t.ID).HP = hp
 		if e.Category == CategoryPhysical && hasItem(t.ItemDefinitionIDs, "item-162") {
 			p.actor(t.ID).Defense = min(int(float64(t.BaseStats.Defense)*2.5), t.Defense+int(float64(t.BaseStats.Defense)*.2))
-			states = appendDefeatState(states, p)
+			outcomes = appendHitOutcome(outcomes, p, minimum, survMax)
 		} else if t.Extended == ExtendedInterception && t.ID != a.ID {
 			nextStates, err := p.projectDamageInterception(&damage, t.ID, rng)
 			if err != nil {
 				return nil, err
 			}
 			for _, next := range nextStates {
-				states = appendDefeatState(states, next)
+				outcomes = appendHitOutcome(outcomes, next, minimum, survMax)
 			}
 		} else {
-			states = appendDefeatState(states, p)
+			outcomes = appendHitOutcome(outcomes, p, minimum, survMax)
 		}
 	}
 	if t.HP <= maximum {
@@ -255,25 +275,32 @@ func (s *LifetimeState) projectCallbackHit(defeat *DefeatContext, damage DamageC
 		if err != nil {
 			return nil, err
 		}
+		deadMin := max(minimum, t.HP)
 		for _, state := range next {
-			states = appendDefeatState(states, state)
+			outcomes = appendHitOutcome(outcomes, state, deadMin, maximum)
 		}
 	}
 	var results []damageContinuation
-	for _, state := range states {
-		tails, err := state.projectNamedDamageTail(damage, defeat, e.Category, fieldLow, fieldHigh, followed, rng)
+	for _, outcome := range outcomes {
+		tails, err := outcome.state.projectNamedDamageTail(damage, defeat, e.Category, fieldLow, fieldHigh, followed, rng)
 		if err != nil {
 			return nil, err
 		}
 		for _, tail := range tails {
-			results = appendDamageContinuation(results, tail, damage, t.ID)
+			results = appendDamageContinuationEntry(results, damageContinuation{
+				State: tail, Context: damage, TargetID: t.ID,
+				MinAmount: outcome.minAmount, MaxAmount: outcome.maxAmount,
+			})
 			if tail.actor(t.ID).HP > 0 && hasAbility(tail.actor(damage.ActorID).Abilities, "seal_kuu") {
 				next, err := tail.projectDamageReset(defeat, damage.TargetContext, t.ID, false, rng)
 				if err != nil {
 					return nil, err
 				}
 				for _, reset := range next {
-					results = appendDamageContinuation(results, reset, damage, t.ID)
+					results = appendDamageContinuationEntry(results, damageContinuation{
+						State: reset, Context: damage, TargetID: t.ID,
+						MinAmount: outcome.minAmount, MaxAmount: outcome.maxAmount,
+					})
 				}
 			}
 		}
