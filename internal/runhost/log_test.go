@@ -63,3 +63,18 @@ func TestLogCommandAttachesNarrationToActorAndNPCRows(t *testing.T) {
 		t.Fatalf("%+v", r.Log)
 	}
 }
+
+// An NPC's absorption names the requester's accessory, as legacy $m{ite} does.
+func TestNameRequesterAccessory(t *testing.T) {
+	facts := func() []LoggedNarration {
+		return []LoggedNarration{{Kind: corebattle.NarrateAbsorbed}, {Kind: corebattle.NarrateAbsorbed, Item: "特攻ハチマキ"}}
+	}
+	requester := &corebattle.LifetimeActor{Participant: corebattle.Participant{Gear: &corebattle.BattleGearStats{AccessoryID: "item-164"}}}
+	got := nameRequesterAccessory(facts(), requester)
+	if got[0].Item != itemName("item-164") || got[0].Item == "item-164" || got[1].Item != "特攻ハチマキ" {
+		t.Fatal(got)
+	}
+	if got := nameRequesterAccessory(facts(), &corebattle.LifetimeActor{Participant: corebattle.Participant{Gear: &corebattle.BattleGearStats{}}}); got[0].Item != "なし" {
+		t.Fatal(got)
+	}
+}

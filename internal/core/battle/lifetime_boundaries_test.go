@@ -129,7 +129,7 @@ func TestLifetimeTemporaryResetAndAdvance(t *testing.T) {
 	}
 	s = reloadLifetime(t, s)
 	dead, err := s.Actors[1].ApplyPoison(fixedFloatRNG{val: 0})
-	if err != nil || !dead {
+	if err != nil || !dead.NeedsDefeat {
 		t.Fatal(dead, err)
 	}
 	s.Actors[1].ResetEffects(LifetimeReset{Attack: 30})
@@ -158,7 +158,7 @@ func TestLifetimeTemporaryResetAndAdvance(t *testing.T) {
 		t.Fatal("reset restored assets", a)
 	}
 	a = LifetimeActor{Participant: Participant{HP: 2, MaxHP: 9, Status: StatusPoison}}
-	if dead, err := a.ApplyPoison(fixedFloatRNG{val: 0.9}); err != nil || dead || a.HP != 2 {
+	if dead, err := a.ApplyPoison(fixedFloatRNG{val: 0.9}); err != nil || dead.NeedsDefeat || a.HP != 2 {
 		t.Fatal(a, dead, err)
 	}
 }

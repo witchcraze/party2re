@@ -118,7 +118,8 @@ func TestLifetimePartyPoisonAndSuppressedPoison(t *testing.T) {
 		{Participant: Participant{ID: "c", HP: 100, MaxHP: 100, Status: StatusPoison}},
 	}}
 	s = reloadLifetime(t, s)
-	deaths, err := s.ApplyPartyPoison("a", []string{"a", "b", "c"}, fixedFloatRNG{val: 0.9})
+	var deaths []string
+	err := s.ApplyPartyPoison("a", []string{"a", "b", "c"}, func(id string) error { deaths = append(deaths, id); return nil }, fixedFloatRNG{val: 0.9})
 	if err != nil || !reflect.DeepEqual(deaths, []string{"b"}) || s.Actors[0].HP != 100 || s.Actors[2].HP != 100 {
 		t.Fatal(s, deaths, err)
 	}

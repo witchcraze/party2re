@@ -317,17 +317,23 @@ func applyStatusResources(s *LifetimeState, r TargetResolution) {
 
 // ApplyAbilityCure runs before CheckIncapacitation for players and NPCs. Map17
 // ability production is deliberately absent from ordinary-stage admission.
-func (a *LifetimeActor) ApplyAbilityCure(rng random.Generator) error {
+// It returns the cures to narrate.
+func (a *LifetimeActor) ApplyAbilityCure(rng random.Generator) ([]Narration, error) {
 	if rng == nil {
-		return ErrInvalidRequest
+		return nil, ErrInvalidRequest
+	}
+	var cured []Narration
+	cure := func() {
+		cured = append(cured, Narration{Kind: NarrateStatusCured, Target: a.ID, Status: a.Status})
+		a.Status = ""
 	}
 	if specific := a.statusCureAbility(); specific != "" && hasAbility(a.Abilities, specific) && rng.Float64() < .5 {
-		a.Status = ""
+		cure()
 	}
 	if a.Status != "" && hasAbility(a.Abilities, "state1") && rng.Float64() < .2 {
-		a.Status = ""
+		cure()
 	}
-	return nil
+	return cured, nil
 }
 
 func (a LifetimeActor) statusCureAbility() string {

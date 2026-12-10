@@ -206,6 +206,10 @@ func TestNPCOperationRepeatSeedAndReload(t *testing.T) {
 	if err != nil || first.NormalAction || len(first.NextSeed) != 7 {
 		t.Fatalf("first %+v error %v", first, err)
 	}
+	// Hosts take each command's facts; they are not persisted.
+	if n := s.TakeNarration(); len(n) != 1 || n[0].Kind != battle.NarrateImmobile {
+		t.Fatalf("first narration %+v", n)
+	}
 	s.Actors[0].Jobs = battle.BattleJobs{JobID: "starter", OldJobID: "starter", SP: 25}
 	data, err := json.Marshal(s)
 	if err != nil {

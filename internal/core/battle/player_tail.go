@@ -142,8 +142,11 @@ func (s *LifetimeState) ApplyPlayerTail(c *PlayerTailContext, id string, rng ran
 			}
 		}
 	case "item-183-combat-tail":
-		a.Agility += int(float64(a.BaseStats.Agility) * (.2 + rng.Float64()*.3))
+		gain := int(float64(a.BaseStats.Agility) * (.2 + rng.Float64()*.3))
+		a.Agility += gain
+		s.Narrate(Narration{Kind: NarrateStatUp, Target: a.ID, Stat: StatAgility, Amount: gain})
 	case "item-194-combat-tail":
+		s.Narrate(Narration{Kind: NarrateItemRadiant, Target: a.ID, Item: "item-194"})
 		return s.applyResetTail(c, rng)
 	case "item-202-combat-tail":
 		_, err := s.ApplyToolHealing(c.TargetContext, a.ID, float64(a.MaxHP)*.04, true, rng)
@@ -170,7 +173,9 @@ func (s *LifetimeState) ApplyPlayerTail(c *PlayerTailContext, id string, rng ran
 			c.Completion.CMPAmount, c.Completion.NextCMPThreshold = amount, int(rng.Float64()*7)+3
 		}
 	case "frenzy-tail":
-		a.Attack = min(a.BaseStats.Attack*5, a.Attack+int(float64(a.BaseStats.Attack)*.6))
+		gain := int(float64(a.BaseStats.Attack) * .6)
+		a.Attack = min(a.BaseStats.Attack*5, a.Attack+gain)
+		s.Narrate(Narration{Kind: NarrateStatUp, Target: a.ID, Stat: StatAttack, Amount: gain}, Narration{Kind: NarrateFrenzyStrike, Target: a.ID})
 		if c.DefeatContext != nil {
 			c.DefeatContext.Cursor = c.Cursor
 		}

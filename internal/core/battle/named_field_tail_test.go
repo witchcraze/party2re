@@ -1,6 +1,7 @@
 package battle
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -43,6 +44,9 @@ func TestNamedFieldGraveSnapshotRestoreAndRecreate(t *testing.T) {
 		if err := s.ApplyNamedFieldTail(&c, NamedFieldTail{ResponseEnabled: true, NPC: npc, Grave: g}, &targetRNG{t: t}); err != nil || h.HP != int(g.Stats[0]) || h.TeamID != "party" || (!npc && h.MP != int(g.Stats[1])) || (npc && h.MP != 2) {
 			t.Fatal(err, h, g)
 		}
+		if n := s.TakeNarration(); !reflect.DeepEqual(n, []Narration{{Kind: NarrateReappeared, Target: helper}}) {
+			t.Fatal(n)
+		}
 		s.Actors = slices.DeleteFunc(s.Actors, func(a LifetimeActor) bool { return a.ID == helper })
 		c.PartyIDs = slices.DeleteFunc(slices.Clone(c.PartyIDs), func(id string) bool { return id == helper })
 		rng := &targetRNG{t: t, draws: []float64{0, 0, 0, 0, 0}}
@@ -53,6 +57,9 @@ func TestNamedFieldGraveSnapshotRestoreAndRecreate(t *testing.T) {
 		newHelper := s.rosterIdentity(callingIdentity(64))
 		if newHelper.ID == helper || newHelper.Agility != 15 || newHelper.HP != int(g.Stats[0]*.9) || newHelper.MP != int(g.Stats[1]*.9) || newHelper.Icon != g.Icon {
 			t.Fatal(newHelper, g)
+		}
+		if n := s.TakeNarration(); len(n) == 0 || n[len(n)-1] != (Narration{Kind: NarrateReappeared, Target: newHelper.ID}) {
+			t.Fatal(n)
 		}
 	}
 }
@@ -76,6 +83,10 @@ func TestNamedFieldLibraryFallenAndNPCHaveNoRecoveryDraw(t *testing.T) {
 		rng.done()
 		if row.pick == 0 && s.actor("self").MP != row.mp {
 			t.Fatal(row, s)
+		}
+		n := s.TakeNarration()
+		if (row.mp == 30) != (len(n) == 1) || row.mp == 30 && n[0] != (Narration{Kind: NarrateHealed, Target: "self", Stat: StatMP, Amount: 27}) {
+			t.Fatal(row, n)
 		}
 	}
 }
