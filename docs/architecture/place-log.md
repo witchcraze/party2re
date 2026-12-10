@@ -26,7 +26,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - A success answered with a private `$mes` (such as Depot gold collection or private `npc_talk`) writes nothing and releases its wait claim.
   - A refusal answered with a logged `$npc_com` and no state change (such as missing synthesis materials) logs and keeps the wait.
 - **Command echoes**
-  - The server renders the actor row in legacy `＠verb>target` form from resolved display names and amounts (never internal IDs) and appends it atomically with the NPC reply after commit.
+  - The server renders the actor row from resolved display names and amounts (never internal IDs) and appends it atomically with the NPC reply after commit.
   - **Accepted departure:** an append failure is logged without changing the committed command outcome (legacy wrote in the same request).
 - **Speech, whisper and invitation** (`party.cgi:20-26`, `lib/system.cgi:251-263`)
   - `place_say` appends a public character row in any place with a log. `place_whisper` appends `＠ささやき>name text` as a private row and rejects an unknown recipient with the legacy message. Wait rules live in [action preconditions](../design/action-preconditions.md).

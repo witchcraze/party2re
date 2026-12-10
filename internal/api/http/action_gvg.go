@@ -81,7 +81,7 @@ func gvgKickCommand(service GvGService) Option {
 				return nil, err
 			}
 			h.appendKickPlaceLog(ctx, questLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
-			return kickResult{Message: kickMessage(res.TargetName)}, nil
+			return kickEcho(res.TargetName), nil
 		}, gvgKickRejection)(h)
 	}
 }

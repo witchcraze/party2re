@@ -60,12 +60,13 @@ func withActionCommand[P any](id string, execute func(context.Context, string, P
 }
 
 // commandEcho is a successful command's place-log echo: the target display
-// (names and amounts, never IDs) and the facility's $npc_com reply, which
+// (names and amounts, never IDs), the outcome the command appends to the
+// actor's own row ($com .=) and the facility's $npc_com reply, which
 // actorFirst prefixes with the actor's name ($m). The zero value is a private
 // $mes outcome. Results embed it unexported, so it is never serialized.
 type commandEcho struct {
-	target, reply string
-	actorFirst    bool
+	target, outcome, reply string
+	actorFirst             bool
 }
 
 func (e commandEcho) placeEcho() commandEcho { return e }
@@ -307,6 +308,9 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				row := "＠" + def.LegacyVerb
 				if e.target != "" {
 					row += ">" + e.target
+				}
+				if e.outcome != "" {
+					row += " " + e.outcome
 				}
 				name := ""
 				if npc != nil {

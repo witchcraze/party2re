@@ -276,6 +276,11 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 	if rem, _ := waits.GetRemainingLock(ctx, timer.CategoryActionWait, "ally"); rem <= 55*time.Second || rem > 60*time.Second {
 		t.Fatalf("kicked ally wait = %v, want ~60s", rem)
 	}
+	// The leader's row goes to the lobby's own log (_skill.cgi:816).
+	if rows := placeLog.byPlace[placelog.Place{Kind: placelog.KindQuestRoom, ID: detail.Party.ID}]; len(rows) != 1 ||
+		rows[0].SpeakerCharacterID != "hero" || rows[0].RecipientCharacterID != "" || rows[0].Text != "＠きっく>Ally Allyをきっくしました" {
+		t.Fatalf("lobby log %+v", placeLog.byPlace)
+	}
 
 	// Kicked actor's context shows action_wait_ms and subsequent Gateway commands fail with 409 ACTION_WAIT.
 	getCtx := func(actor, token string) PlayerContextResponse {
