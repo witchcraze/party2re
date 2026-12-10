@@ -112,6 +112,7 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 		c.targetResources(r)
 		if r.Resolved {
 			s.actor(r.TargetID).Temporary = TemporaryReflectAttack
+			s.Narrate(Narration{Kind: NarrateSpecialThread, Target: r.TargetID})
 		}
 	case "job-53-entry-5":
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "possession", CategoryBreath), rng)
@@ -123,6 +124,7 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 			return nil
 		}
 		original, npc := c.TargetContext, c.ActorNPC
+		s.Narrate(Narration{Kind: NarratePuppet, Actor: c.ActorID, Target: r.TargetID})
 		c.TargetContext = possessionContext(original, r.TargetID)
 		c.ActorNPC = s.actor(r.TargetID).NPC
 		defer func() { original.Item195Activated = c.Item195Activated; c.TargetContext, c.ActorNPC = original, npc }()
@@ -134,8 +136,13 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 			return err
 		}
 		c.targetResources(r)
-		if r.Resolved && rng.Float64()*5 > 1 {
+		if !r.Resolved {
+			return nil
+		}
+		if rng.Float64()*5 > 1 {
 			_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(r.TargetID, .7, CategoryMagic), StatHP, rng)
+		} else {
+			s.Narrate(Narration{Kind: NarrateDodged, Target: r.TargetID})
 		}
 		return err
 	case "job-58-entry-1":
@@ -147,6 +154,7 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 		}
 		a = s.actor(c.ActorID)
 		a.Temporary, a.Status = TemporaryAbsorbMagic, StatusConfusion
+		s.Narrate(Narration{Kind: NarrateTrance, Actor: a.ID})
 	case "job-58-entry-3":
 		_, err := c.MPDrain.Apply(s, &c.EffectContext, controlEffect(c.shift(), .4, CategoryMagic), rng)
 		return err
@@ -159,14 +167,21 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 		}
 	case "job-58-entry-5":
 		for _, target := range c.EnemyIDs {
-			if rng.Float64()*3 > 1 {
-				if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(target, .75, CategoryMagic), StatHP, rng); err != nil {
-					return err
-				}
+			if rng.Float64()*3 <= 1 {
+				s.Narrate(Narration{Kind: NarrateDodged, Target: target})
+			} else if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(target, .75, CategoryMagic), StatHP, rng); err != nil {
+				return err
 			}
 		}
 	case "job-58-entry-6":
+		faded := a.Status
 		status, tmp := s.consumeArrow(c)
+		if !status {
+			faded = string(tmp)
+		}
+		if faded != "" {
+			s.Narrate(Narration{Kind: NarrateArrowLight, Actor: a.ID, Status: faded})
+		}
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "arrow", CategoryUntyped), rng)
 		if err != nil {
 			return err
@@ -178,9 +193,11 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 		}
 		if status {
 			s.actor(target).Status = []string{StatusMagicSeal, StatusPhysicalSeal, StatusDofuu}[int(rng.Float64()*3)]
+			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: s.actor(target).Status})
 		}
 		if tmp != "" {
 			s.actor(target).Temporary = tmp
+			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: string(tmp)})
 		}
 		e := controlEffect(target, float64(s.actor(c.ActorID).Attack)*.7, CategoryMagic)
 		e.Arguments = []string{"1"}

@@ -144,6 +144,7 @@ func (s *LifetimeState) ApplyStatusEntry(c *StatusContext, reset *EquipmentReset
 			}
 			s.actor(member.ID).Tension = tension
 		}
+		s.Narrate(Narration{Kind: NarrateAllDispelled})
 		return nil, nil
 	}
 	previousConversion := c.symbolicConversion

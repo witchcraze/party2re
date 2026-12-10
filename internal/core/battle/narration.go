@@ -164,7 +164,47 @@ const (
 	// The searched name: a member's as Target, else Item.
 	NarrateSearchFound   NarrationKind = "search_found"
 	NarrateSearchMissing NarrationKind = "search_missing"
+	// Specialist job skills (_skill.cgi skill_29–58), their fields and _rainbow.
+	NarrateRevivalSpaced NarrationKind = "revival_spaced"
+	NarrateDeathRoulette NarrationKind = "death_roulette" // Amount 1: skill_46's trailing space.
+	NarrateFatBird       NarrationKind = "fat_bird"
+	NarrateBirdKick      NarrationKind = "bird_kick"
+	NarrateHealingWind   NarrationKind = "healing_wind"
+	NarrateGuardWall     NarrationKind = "guard_wall"
+	NarrateRubyLight     NarrationKind = "ruby_light"
+	NarrateMegaFlare     NarrationKind = "mega_flare"
+	NarrateEnlightened   NarrationKind = "enlightened"
+	NarrateAllyPower     NarrationKind = "ally_power"
+	NarrateDeflectStance NarrationKind = "deflect_stance"
+	NarrateAllDispelled  NarrationKind = "all_dispelled"
+	NarrateMimic         NarrationKind = "mimic" // Status: the reflecting temporary effect.
+	NarrateGearSealed    NarrationKind = "gear_sealed"
+	NarrateArmorSealed   NarrationKind = "armor_sealed"
+	NarrateHitRecovered  NarrationKind = "hit_recovered"
+	NarrateFrog          NarrationKind = "frog"
+	NarrateSlot          NarrationKind = "slot" // Amount: the three reels 0–4 as decimal digits.
+	NarrateDice          NarrationKind = "dice" // Amount: the three dice 1–6 as decimal digits.
+	NarrateWeaponShine   NarrationKind = "weapon_shine"
+	NarrateResisted      NarrationKind = "resisted"
+	NarrateLifeLost      NarrationKind = "life_lost"
+	NarrateSpecialThread NarrationKind = "special_thread"
+	NarratePuppet        NarrationKind = "puppet" // Actor makes Target attack.
+	NarrateBlindfold     NarrationKind = "blindfold"
+	NarrateGag           NarrationKind = "gag"
+	NarrateTrance        NarrationKind = "trance"
+	NarrateArrowLight    NarrationKind = "arrow_light" // Actor's Status fades.
+	NarrateCosmic        NarrationKind = "cosmic"
+	NarrateTimeFlowed    NarrationKind = "time_flowed" // An NPC-row notice.
+	NarrateAntlion       NarrationKind = "antlion"
+	NarrateRainbow       NarrationKind = "rainbow" // Amount: the colour 0–6.
+	NarrateRainbowGuard  NarrationKind = "rainbow_guard"
+	NarrateRainbowCalm   NarrationKind = "rainbow_calm"
 )
+
+// NPCRow reports a $npc_com notice, which a responding NPC's text replaces.
+func (k NarrationKind) NPCRow() bool {
+	return k == NarrateWarped || k == NarrateTimeFlowed
+}
 
 // InspectedStats are current resources and equipment-free baselines.
 type InspectedStats struct {

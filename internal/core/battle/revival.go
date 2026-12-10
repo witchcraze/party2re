@@ -141,7 +141,7 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 			case "job-32-entry-4":
 				s.Narrate(Narration{Kind: NarrateBackToLife, Target: target})
 			default:
-				s.Narrate(Narration{Kind: NarrateRevival, Target: target})
+				s.Narrate(Narration{Kind: NarrateRevivalSpaced, Target: target})
 			}
 			r.Applications = append(r.Applications, arithmeticApplication(target, before, t.HP, 0))
 		}
@@ -196,7 +196,11 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 			s.Narrate(Narration{Kind: NarrateRevivalFailed, Target: t.ID})
 			return r, nil
 		}
-		s.Narrate(Narration{Kind: NarrateRevival, Target: t.ID})
+		revived := NarrateRevival
+		if id == "tool-6" {
+			revived = NarrateRevivalSpaced
+		}
+		s.Narrate(Narration{Kind: revived, Target: t.ID})
 		before := t.HP
 		t.HP = int(float64(t.MaxHP) * b.fraction)
 		if b.mode == "mp" {

@@ -46,6 +46,7 @@ func (s *LifetimeState) applyFiniteChaos(rng random.Generator) {
 }
 
 func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng random.Generator) error {
+	s.Narrate(Narration{Kind: NarrateRainbow, Amount: branch})
 	switch branch {
 	case 0, 4, 5:
 		stat := StatAttack
@@ -54,6 +55,7 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 			for _, id := range c.PartyIDs {
 				if a := s.actor(id); a.HP > 0 {
 					a.Hit = 95
+					s.Narrate(Narration{Kind: NarrateRainbowCalm, Target: id})
 				}
 			}
 		}
@@ -74,6 +76,7 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 			a := s.actor(id)
 			if a.HP >= 0 {
 				a.Temporary = TemporaryRevival
+				s.Narrate(Narration{Kind: NarrateRainbowGuard, Target: id})
 			}
 		}
 	case 2:
@@ -81,6 +84,7 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 			a := s.actor(id)
 			if a.HP <= 0 {
 				a.HP = a.MaxHP
+				s.Narrate(Narration{Kind: NarrateBackToLife, Target: id})
 			}
 		}
 	case 3:

@@ -36,6 +36,7 @@ func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string,
 		c.targetResources(r)
 		if r.Resolved && (id != "job-30-entry-2" || s.actor(r.TargetID).HP > 0) {
 			s.actor(r.TargetID).Temporary = tmp
+			s.Narrate(Narration{Kind: map[TemporaryEffect]NarrationKind{TemporaryReduceMagic: NarrateMagicLight, TemporaryReflectMagic: NarrateMagicWall, TemporaryRevival: NarrateAngelGuard}[tmp], Target: r.TargetID})
 		}
 		return nil
 	}
@@ -62,6 +63,7 @@ func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string,
 			for _, target := range c.PartyIDs {
 				if t := s.actor(target); t.HP > 0 {
 					t.Temporary = TemporaryReduceMagic
+					s.Narrate(Narration{Kind: NarrateMagicLight, Target: target})
 				}
 			}
 		}
@@ -77,24 +79,14 @@ func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string,
 		_, err := s.ApplyPartyHealing(&c.EffectContext, float64(a.HP), CategoryMagic, rng)
 		return err
 	case "job-31-entry-1":
-		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
-		if err != nil || !allowed {
-			return err
-		}
-		t := &s.Actors[int(rng.Float64()*float64(len(s.Actors)))]
-		if t.HP <= 0 {
-			t = a
-		}
-		if t.HP <= 999 && t.Defense <= 999 {
-			return s.applyDamageDefeat(&c.DamageContext, t.ID, rng)
-		}
-		return nil
+		return s.deathRoulette(&c.DamageContext, false, rng)
 	case "job-30-entry-8":
 		target := c.shift()
 		if t := s.actor(target); t != nil {
 			if t.TeamID == a.TeamID {
 				if rng.Float64() < .5 {
 					t.Temporary = TemporaryReduceAttack
+					s.Narrate(Narration{Kind: NarrateLight, Target: target})
 				}
 				_, err := s.ApplyPartyHealing(&c.EffectContext, 250, CategoryMagic, rng)
 				return err
@@ -130,6 +122,9 @@ func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string,
 	case "job-31-entry-2":
 		target, power = c.shift(), float64(a.MaxHP-a.HP+5)
 	}
+	if id == "job-31-entry-0" {
+		s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})
+	}
 	for range count {
 		if (id == "job-29-entry-2" || id == "job-29-entry-6" || id == "job-30-entry-7") && s.actor(c.ActorID).HP <= 0 {
 			break
@@ -142,4 +137,28 @@ func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string,
 		return s.applyDamageDefeat(&c.DamageContext, c.ActorID, rng)
 	}
 	return nil
+}
+
+// deathRoulette is skill_31's and skill_46's roulette; spaced keeps the
+// latter's trailing space.
+func (s *LifetimeState) deathRoulette(c *DamageContext, spaced bool, rng random.Generator) error {
+	a := s.actor(c.ActorID)
+	allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
+	if err != nil || !allowed {
+		return err
+	}
+	t := &s.Actors[int(rng.Float64()*float64(len(s.Actors)))]
+	if t.HP <= 0 {
+		t = a
+	}
+	roulette := Narration{Kind: NarrateDeathRoulette, Target: t.ID}
+	if spaced {
+		roulette.Amount = 1
+	}
+	if t.HP > 999 || t.Defense > 999 {
+		s.Narrate(roulette, Narration{Kind: NarrateDeathImmune, Target: t.ID})
+		return nil
+	}
+	s.Narrate(roulette, Narration{Kind: NarrateDied, Target: t.ID})
+	return s.applyDamageDefeat(c, t.ID, rng)
 }

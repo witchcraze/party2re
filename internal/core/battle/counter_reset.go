@@ -76,6 +76,11 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 	a := s.actor(c.ActorID)
 	if tmp := counterResetTemporary(id); tmp != "" {
 		a.Temporary = tmp
+		if tmp == TemporaryDeflect {
+			s.Narrate(Narration{Kind: NarrateDeflectStance, Target: a.ID})
+		} else {
+			s.Narrate(Narration{Kind: NarrateMimic, Target: a.ID, Status: string(tmp)})
+		}
 		return nil
 	}
 	switch id {
@@ -84,10 +89,12 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 		if err != nil || !allowed {
 			return err
 		}
+		stance := NarrateMagicProof
 		a.Temporary = TemporaryNullMagic
 		if id == "job-37-entry-1" {
-			a.Temporary = TemporaryAbsorbMagic
+			a.Temporary, stance = TemporaryAbsorbMagic, NarrateMysticLight
 		}
+		s.Narrate(Narration{Kind: stance, Target: a.ID})
 	case "job-35-entry-3":
 		_, err := s.ApplyAreaDamage(&c.DamageContext, 180, CategoryBreath, true, rng)
 		return err
@@ -98,6 +105,7 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 		for _, target := range c.PartyIDs {
 			if t := s.actor(target); t.HP > 0 {
 				t.Temporary = TemporaryReduceMagic
+				s.Narrate(Narration{Kind: NarrateMagicLight, Target: target})
 			}
 		}
 	case "job-37-entry-4":
@@ -108,6 +116,7 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 		c.targetResources(r)
 		if r.Resolved {
 			s.actor(r.TargetID).Temporary = TemporaryReflectMagic
+			s.Narrate(Narration{Kind: NarrateMagicWall, Target: r.TargetID})
 		}
 	case "job-37-entry-7":
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "break", CategoryPhysical), rng)
@@ -118,6 +127,7 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 		if r.Resolved {
 			t := s.actor(r.TargetID)
 			t.Temporary, t.Tension, t.Attack, t.Defense = "", 1, t.BaseStats.Attack, t.BaseStats.Defense
+			s.Narrate(Narration{Kind: NarrateGearSealed, Target: t.ID})
 		}
 	default:
 		if id == "job-35-entry-6" {

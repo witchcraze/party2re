@@ -57,6 +57,7 @@ func (s *LifetimeState) highPowerWeapon(c *HighPowerContext) {
 	}
 	a.Attack = min(cap, a.Attack+int(float64(a.HP)*.25))
 	a.Temporary, a.Hit = TemporaryRegeneration, 95
+	s.Narrate(Narration{Kind: NarrateWeaponShine, Target: a.ID})
 }
 
 func (s *LifetimeState) highPowerReset(c *HighPowerContext, rng random.Generator) error {
@@ -71,11 +72,13 @@ func (s *LifetimeState) highPowerReset(c *HighPowerContext, rng random.Generator
 		a.Tension = tension
 		if a.HP <= 0 {
 			a.HP = 1
+			s.Narrate(Narration{Kind: NarrateRevivalSpaced, Target: a.ID})
 		}
 	}
 	c.Cursor = child.Cursor
 	*c.EquipmentReset = child
 	s.actor(c.ActorID).Temporary = TemporaryAbsorbMagic
+	s.Narrate(Narration{Kind: NarrateAllDispelled}, Narration{Kind: NarrateMysticLight, Target: c.ActorID})
 	return nil
 }
 
@@ -105,7 +108,9 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 		}
 		if id == "job-47-entry-2" && r.Returned && r.TargetID != "" {
 			a = s.actor(c.ActorID)
-			a.Attack -= int(float64(a.Attack) * .1)
+			v := int(float64(a.Attack) * .1)
+			a.Attack -= v
+			s.Narrate(Narration{Kind: NarrateStatDown, Target: a.ID, Stat: StatAttack, Amount: v})
 		}
 		return err
 	case "job-47-entry-3", "job-48-entry-3", "job-52-entry-2":
@@ -126,11 +131,18 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 		case "job-47-entry-3":
 			_, err = s.ApplyDamage(&c.DamageContext, dualAgilityEffect(t.ID, float64(min(400, t.MaxHP-t.HP+10)), CategoryPhysical, true), rng)
 		case "job-48-entry-3":
-			if t.MaxHP <= 999 && t.BaseStats.Defense <= 999 && rng.Float64()*3 < 1 {
+			switch {
+			case t.MaxHP > 999 || t.BaseStats.Defense > 999:
+				s.Narrate(Narration{Kind: NarrateResisted, Target: t.ID})
+			case rng.Float64()*3 < 1:
 				t.HP = 1
+				s.Narrate(Narration{Kind: NarrateLifeLost, Target: t.ID})
+			default:
+				s.Narrate(Narration{Kind: NarrateDodged, Target: t.ID})
 			}
 		case "job-52-entry-2":
 			t.Temporary, t.Tension, t.Defense = "", 1, t.BaseStats.Defense
+			s.Narrate(Narration{Kind: NarrateArmorSealed, Target: t.ID})
 			_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(t.ID, .1, CategoryPhysical), StatDefense, rng)
 		}
 		return err
@@ -192,6 +204,7 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, coefficient, CategoryPhysical), stat, rng)
 		if err == nil && id == "job-49-entry-1" {
 			s.actor(c.ActorID).Temporary = TemporaryReduceAttack
+			s.Narrate(Narration{Kind: NarrateFortified, Target: c.ActorID})
 		}
 		return err
 	case "job-52-entry-3":

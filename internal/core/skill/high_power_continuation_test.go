@@ -43,6 +43,7 @@ func TestHighPowerReloadContinuesWithoutReplay(t *testing.T) {
 		d BattleDefinitions
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeHighPower(t, run.s, run.c, run.d, []string{loaded.EntryID}, loaded.Arguments, 0)
+		run.s.TakeNarration() // a checkpoint persists no narration
 	}
 	if !reflect.DeepEqual(s, loaded.State) || s.Actors[1].HP != 819 || s.Actors[0].Attack != 90 || s.Actors[1].Tension != 3 || c.DamageCalls != 1 || resumed.DamageCalls != 1 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || resumed.Command != "frozen-command" || *resumed.RequesterLevel != 99 {
 		t.Fatal(s, loaded.State, c, resumed)

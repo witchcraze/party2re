@@ -151,14 +151,19 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			a.HP = max(1, a.HP-a.HP/2)
 		}
 	case "cosmic":
+		s.Narrate(Narration{Kind: NarrateCosmic})
 		if _, err := s.ApplyMPHealing(&c.EffectContext, controlEffect(c.ActorID, float64(s.actor(c.ActorID).MaxMP)*.075, CategoryMagic), rng); err != nil {
 			return err
 		}
 		team := s.actor(c.ActorID).TeamID
 		if s.RecordFirstUse(team, "job-29-entry-7") {
 			c.ResponseSuppressed = true
+			s.Narrate(Narration{Kind: NarrateTimeFlowed})
 		}
 	case "antlion", "grave":
+		if name == "antlion" {
+			s.Narrate(Narration{Kind: NarrateAntlion})
+		}
 		if rng.Float64()*2 < 1 {
 			symbol := "antlion"
 			if name == "grave" {
@@ -174,6 +179,7 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			}
 			if name == "antlion" {
 				s.actor(r.TargetID).Status = StatusDofuu
+				s.Narrate(Narration{Kind: NarrateStatus, Target: r.TargetID, Status: StatusDofuu})
 				return nil
 			}
 			original := c.TargetContext
