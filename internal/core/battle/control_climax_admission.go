@@ -256,7 +256,7 @@ func (s *LifetimeState) validateClimax(c *ControlClimaxContext, rng random.Gener
 			return err
 		}
 		for _, hit := range states {
-			if hit.TargetID == "" || hit.State.actor(c.ActorID).HP <= 0 {
+			if hit.TargetID == "" || hit.MaxAmount <= 0 || hit.State.actor(c.ActorID).HP <= 0 {
 				continue
 			}
 			q, tail := hit.State.callbackCopy(), *c
@@ -264,7 +264,7 @@ func (s *LifetimeState) validateClimax(c *ControlClimaxContext, rng random.Gener
 				original.Temporary = tmp
 			}
 			tail.DamageContext = hit.Context
-			if err := q.validateClimaxTail(&tail, power, rng); err != nil {
+			if err := q.validateClimaxTail(&tail, power, hit.MinAmount, hit.MaxAmount, rng); err != nil {
 				return err
 			}
 		}
@@ -272,13 +272,13 @@ func (s *LifetimeState) validateClimax(c *ControlClimaxContext, rng random.Gener
 	return nil
 }
 
-func (s *LifetimeState) validateClimaxTail(c *ControlClimaxContext, power int, rng random.Generator) error {
+func (s *LifetimeState) validateClimaxTail(c *ControlClimaxContext, power, minAmount, maxAmount int, rng random.Generator) error {
 	a := s.actor(c.ActorID)
 	switch power {
 	case a.Attack:
-		e := controlEffect("", float64(power), CategoryUntyped)
+		e := controlEffect("", float64(minAmount)*.3, CategoryUntyped)
 		e.Arguments = []string{"1"}
-		return s.validateAreaDamage(&c.DamageContext, e, rng)
+		return s.validateAreaDamageBounds(&c.DamageContext, e, float64(maxAmount)*.3, rng)
 	case a.Defense:
 		for _, id := range c.PartyIDs {
 			if err := s.validatePartyTarget(c.TargetContext, controlEffect(id, float64(a.MaxHP)*.3, CategoryUntyped), rng); err != nil {

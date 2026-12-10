@@ -40,15 +40,7 @@ func NPCJob504Definition(id string) CallbackDefinition {
 
 // admitNPCRandomArea admits one direct breath area of lower+rand(upper-lower).
 func (p *LifetimeState) admitNPCRandomArea(c *DamageContext, lower, upper float64, rng random.Generator) error {
-	for _, hit := range p.areaDamageEffects(c, dualAgilityEffect("", lower, CategoryBreath, true)) {
-		if p.actor(c.ActorID).HP <= 0 {
-			return nil
-		}
-		if err := p.admitDamageHit(c, hit, hit.Payload.Number*upper/lower, rng); err != nil {
-			return err
-		}
-	}
-	return nil
+	return p.admitAreaDamageBounds(c, dualAgilityEffect("", lower, CategoryBreath, true), upper, rng)
 }
 
 // npcAreaStatus is _st_ds with the bypass flag, sharing c's effect counters.

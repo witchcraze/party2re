@@ -151,3 +151,68 @@ func TestDirectMagicPowerBoundsIncludeInterior143PeakAndFourDraws(t *testing.T) 
 		}
 	}
 }
+
+func TestProjectionRolledAmountBounds(t *testing.T) {
+	t.Run("non-hit", func(t *testing.T) {
+		s, c := coinProjectionFixture()
+		s.actor("enemy").Temporary = TemporaryOneHitDefense
+		states, err := s.projectCallbackDamage(&c.DamageContext, c.Status.Defeat, dualAgilityEffect("enemy", 100, CategoryMagic, true), 100, true, &targetRNG{t: t})
+		if err != nil || len(states) != 1 || states[0].TargetID != "" || states[0].MinAmount != 0 || states[0].MaxAmount != 0 {
+			t.Fatal(err, states)
+		}
+	})
+
+	t.Run("survive-only", func(t *testing.T) {
+		s, c := coinProjectionFixture()
+		s.actor("enemy").HP = 900
+		states, err := s.projectCallbackDamage(&c.DamageContext, c.Status.Defeat, dualAgilityEffect("enemy", 100, CategoryMagic, true), 100, true, &targetRNG{t: t})
+		if err != nil || len(states) == 0 {
+			t.Fatal(err, states)
+		}
+		for _, next := range states {
+			if next.TargetID != "enemy" || next.MinAmount != 90 || next.MaxAmount != 120 {
+				t.Fatal(next)
+			}
+		}
+	})
+
+	t.Run("split-survival-and-lethal", func(t *testing.T) {
+		s, c := coinProjectionFixture()
+		s.actor("enemy").HP = 100
+		states, err := s.projectCallbackDamage(&c.DamageContext, c.Status.Defeat, dualAgilityEffect("enemy", 100, CategoryMagic, true), 100, true, &targetRNG{t: t})
+		if err != nil || len(states) < 2 {
+			t.Fatal(err, states)
+		}
+		var sawAlive, sawDead bool
+		for _, next := range states {
+			if next.State.actor("enemy").HP > 0 {
+				sawAlive = true
+				if next.MinAmount != 90 || next.MaxAmount != 99 {
+					t.Fatal("alive bounds", next)
+				}
+			} else {
+				sawDead = true
+				if next.MinAmount != 100 || next.MaxAmount != 120 {
+					t.Fatal("dead bounds", next)
+				}
+			}
+		}
+		if !sawAlive || !sawDead {
+			t.Fatal(sawAlive, sawDead, states)
+		}
+	})
+
+	t.Run("lethal-only", func(t *testing.T) {
+		s, c := coinProjectionFixture()
+		s.actor("enemy").HP = 50
+		states, err := s.projectCallbackDamage(&c.DamageContext, c.Status.Defeat, dualAgilityEffect("enemy", 100, CategoryMagic, true), 100, true, &targetRNG{t: t})
+		if err != nil || len(states) == 0 {
+			t.Fatal(err, states)
+		}
+		for _, next := range states {
+			if next.State.actor("enemy").HP != 0 || next.MinAmount != 90 || next.MaxAmount != 120 {
+				t.Fatal(next)
+			}
+		}
+	})
+}

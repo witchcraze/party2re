@@ -3,6 +3,7 @@ package skill
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"testing"
 
@@ -354,5 +355,81 @@ func TestControlClimaxBranches(t *testing.T) {
 	executeControl(t, &s, c, d, "job-70-entry-4", []string{"self"}, 0)
 	if s.Actors[0].HP != 0 || s.Actors[0].Temporary != "" || c.DamageCalls != 1 || c.AreaDamageCalls != 0 {
 		t.Fatal(s, c)
+	}
+}
+
+func TestControlClimaxAreaTailRolledDamageAdmission(t *testing.T) {
+	maxDraw := math.Nextafter(1, 0)
+	for _, row := range []struct {
+		name              string
+		attack, enemyHP   int
+		tension           float64
+		item144, twoEnemy bool
+		temp              corebattle.TemporaryEffect
+		reject            bool
+		wantEnemyHP       int
+	}{
+		{name: "repro-180hp-nonlethal", attack: 100, enemyHP: 180, tension: 1, wantEnemyHP: 17},
+		{name: "exact-nonlethal-164hp", attack: 100, enemyHP: 164, tension: 1, wantEnemyHP: 1},
+		{name: "exact-lethal-163hp", attack: 100, enemyHP: 163, tension: 1, reject: true},
+		{name: "amplified-tension-exceeds-stat", attack: 100, enemyHP: 750, tension: 5, reject: true},
+		{name: "item144-interior-peak", attack: 999, enemyHP: 1500, tension: 1, item144: true, twoEnemy: true, reject: true},
+		{name: "restored-double-lethal", attack: 100, enemyHP: 180, tension: 1, temp: corebattle.TemporaryDouble, reject: true},
+		{name: "restored-one-hit-defense-nonlethal", attack: 100, enemyHP: 163, tension: 1, temp: corebattle.TemporaryOneHitDefense, wantEnemyHP: 43},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s, c, d := controlFixture()
+			s.Actors[0].Attack, s.Actors[0].BaseStats.Attack, s.Actors[0].Tension = row.attack, row.attack, row.tension
+			if row.item144 {
+				s.Actors[0].ItemDefinitionIDs = []string{"item-144"}
+			}
+			s.Actors[1].HP, s.Actors[1].MaxHP, s.Actors[1].Temporary = row.enemyHP, row.enemyHP, row.temp
+			if row.twoEnemy {
+				enemy2 := s.Actors[1]
+				enemy2.ID, enemy2.HP, enemy2.MaxHP = "enemy2", 450, 450
+				s.Actors = append(s.Actors, enemy2)
+				c.EnemyIDs = []string{"enemy", "enemy2"}
+			}
+			c.Defeat = nil
+			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
+			original := frame
+			original.Arguments = []string{"enemy"}
+			before, err := json.Marshal(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ops, err := d.InvocationAction(&s, &frame, []string{"job-70-entry-4"}, noArithmeticDraws{t})
+			if row.reject {
+				if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+					t.Fatal(err)
+				}
+				if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-70-entry-4"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+					t.Fatal(err)
+				}
+			} else if err != nil {
+				t.Fatalf("expected nonlethal admission, got: %v", err)
+			}
+			after, marshalErr := json.Marshal(s)
+			if marshalErr != nil {
+				t.Fatal(marshalErr)
+			}
+			if string(before) != string(after) || !reflect.DeepEqual(frame, original) || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
+				t.Fatal("admission changed inputs", s, c, frame)
+			}
+			if row.reject {
+				return
+			}
+			draws := []float64{maxDraw, maxDraw}
+			if row.temp == corebattle.TemporaryOneHitDefense {
+				draws = []float64{maxDraw}
+			}
+			rng := &damageGemDraws{t: t, draws: draws}
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, rng); err != nil {
+				t.Fatal(err)
+			}
+			if rng.used != len(draws) || s.Actors[1].HP != row.wantEnemyHP || c.DamageCalls != 2 || c.AreaDamageCalls != 1 {
+				t.Fatal(s.Actors[1], c, rng.used)
+			}
+		})
 	}
 }
