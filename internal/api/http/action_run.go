@@ -114,6 +114,29 @@ type RunRecipientResponse struct {
 
 var errInvalidRunParams = errors.New("invalid run command parameters")
 
+type soloStartService interface {
+	Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
+	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
+}
+
+// validCommandID matches runhost's non-blank, <=128-byte command identity bound.
+func validCommandID(key string) bool {
+	return strings.TrimSpace(key) != "" && len(key) <= 128
+}
+
+func registerSoloStartCommand(h *Handler, id string, svc soloStartService, mode string, reject func(error) (int, ErrorDetail)) {
+	if reject == nil {
+		reject = runRejection
+	}
+	registerRunCommandWithRejection(h, id, func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
+		if !validCommandID(p.CommandID) {
+			return nil, errInvalidRunParams
+		}
+		receipt, err := svc.Enroll(ctx, player, p.CommandID, p.admission(actor, mode))
+		return toRunReceipt(receipt), err
+	}, soloStartReplay(svc.ReplaySolo, mode), reject)
+}
+
 // WithNormalRuns connects normal-adventure enrollment, the run commands and
 // the active run scene. The run commands use WithRunHosts' router when given.
 func WithNormalRuns(runs NormalRunService) Option {
@@ -121,13 +144,7 @@ func WithNormalRuns(runs NormalRunService) Option {
 		if h.runs == nil {
 			h.runs = runs
 		}
-		registerRunCommand(h, "adventure_start", func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
-			if p.CommandID == "" {
-				return nil, errInvalidRunParams
-			}
-			receipt, err := runs.Enroll(ctx, player, p.CommandID, p.admission(actor, adventure.CrawlModeNormal))
-			return toRunReceipt(receipt), err
-		}, soloStartReplay(runs.ReplaySolo, adventure.CrawlModeNormal))
+		registerSoloStartCommand(h, "adventure_start", runs, adventure.CrawlModeNormal, runRejection)
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
@@ -174,13 +191,13 @@ func validInRunCommand(cmd runhost.Command) bool {
 	if cmd.Action == "join" {
 		versioned = cmd.Version == 0
 	}
-	return cmd.RunID != "" && strings.TrimSpace(cmd.ID) != "" && len(cmd.ID) <= 128 && versioned
+	return cmd.RunID != "" && validCommandID(cmd.ID) && versioned
 }
 
 func registerInRunCommand[P any](h *Handler, id string, build func(string, string, P) (runhost.Command, bool)) {
 	registerRunCommand(h, id, func(ctx context.Context, player, actor string, p P) (any, error) {
 		cmd, ok := build(player, actor, p)
-		if !ok || cmd.RunID == "" || cmd.ID == "" || cmd.Version < 1 {
+		if !ok || !validInRunCommand(cmd) {
 			return nil, errInvalidRunParams
 		}
 		if cmd.Action == "cleanup" {
@@ -258,6 +275,9 @@ func soloStartReplay(replay func(context.Context, string, string, runhost.Admiss
 		var p soloStartParams
 		if err := json.Unmarshal(raw, &p); err != nil {
 			return nil, err
+		}
+		if !validCommandID(p.CommandID) {
+			return nil, nil
 		}
 		receipt, err := replay(ctx, player, p.CommandID, p.admission(actor, mode))
 		if err != nil || receipt == nil {
