@@ -1123,3 +1123,139 @@ func TestRunGatewayRoundZeroKick(t *testing.T) {
 	}
 	assertGatewayError(t, got, "RUN_CANNOT_KICK_SELF")
 }
+
+func TestRunGatewaySoloStartCommandIDValidation(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.facts = nil
+	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(),
+		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}))
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+		WithPlayerContext(pc),
+		WithNormalRuns(f.runs),
+		WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: f.runs}),
+		WithDungeon(dungeonQuotaStub{f.runs}),
+		WithQuestStages(questStageStub{{ID: "stage-01", Name: "はじまりの森"}}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := h.Router()
+
+	cases := []struct {
+		action string
+		body   func(commandID string) string
+	}{
+		{
+			action: "adventure_start",
+			body: func(id string) string {
+				return fmt.Sprintf(`{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":%q}`, id)
+			},
+		},
+		{
+			action: "challenge_start",
+			body: func(id string) string {
+				return fmt.Sprintf(`{"name":"solo-challenge","stage_id":"0","speed":18,"command_id":%q}`, id)
+			},
+		},
+		{
+			action: "dungeon_start",
+			body: func(id string) string {
+				return fmt.Sprintf(`{"name":"solo-dungeon","stage_id":"native-map-16","speed":18,"command_id":%q}`, id)
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.action, func(t *testing.T) {
+			for _, invalid := range []string{"", "   ", "\t", strings.Repeat("a", 129)} {
+				f.runs.enters, f.runs.replays = nil, nil
+				status, got := f.post(router, tc.action, tc.body(invalid))
+				if status != http.StatusBadRequest || len(f.runs.enters) != 0 || len(f.runs.replays) != 0 {
+					t.Fatalf("command_id=%q: status=%d enters=%v replays=%v body=%s", invalid, status, f.runs.enters, f.runs.replays, got)
+				}
+				assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+			}
+
+			f.runs.enters, f.runs.replays = nil, nil
+			status, got := f.post(router, tc.action, tc.body(strings.Repeat("a", 128)))
+			if status != http.StatusOK || len(f.runs.enters) != 1 {
+				t.Fatalf("128-byte command_id: status=%d enters=%v body=%s", status, f.runs.enters, got)
+			}
+		})
+	}
+}
+
+func TestRunGatewayInRunCommandIDValidation(t *testing.T) {
+	newRouter := func(t *testing.T, timerPending bool) (*runGatewayFixture, http.Handler) {
+		t.Helper()
+		f := newRunGatewayFixture(t)
+		f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{Action: "chest", Name: "chest", Kind: runhost.OperationRoom, Submittable: true})
+		f.runs.obs.Recipient.TimerPending = timerPending
+		f.facts[0].Actions = append(f.facts[0].Actions, "run_chest", "run_recover")
+		return f, f.router()
+	}
+
+	cases := []struct {
+		action string
+		body   func(commandID string) string
+	}{
+		{
+			action: "run_operation",
+			body: func(id string) string {
+				return fmt.Sprintf(`{"run_id":"run","version":3,"command_id":%q,"operation":"attack"}`, id)
+			},
+		},
+		{
+			action: "run_chest",
+			body: func(id string) string {
+				return fmt.Sprintf(`{"run_id":"run","version":3,"command_id":%q,"box_id":"box-closed"}`, id)
+			},
+		},
+		{
+			action: "run_exit",
+			body: func(id string) string {
+				return fmt.Sprintf(`{"run_id":"run","version":3,"command_id":%q}`, id)
+			},
+		},
+		{
+			action: "run_recover",
+			body: func(id string) string {
+				return fmt.Sprintf(`{"run_id":"run","version":3,"command_id":%q}`, id)
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.action, func(t *testing.T) {
+			f, router := newRouter(t, false)
+			for _, invalid := range []string{"", "   ", "\t", strings.Repeat("a", 129)} {
+				f.runs.commands, f.runs.observeCalls, f.runs.recovered = nil, 0, 0
+				status, got := f.post(router, tc.action, tc.body(invalid))
+				if status != http.StatusBadRequest || len(f.runs.commands) != 0 || f.runs.observeCalls > 1 || f.runs.recovered != 0 {
+					t.Fatalf("command_id=%q: status=%d commands=%d observe=%d recovered=%d body=%s", invalid, status, len(f.runs.commands), f.runs.observeCalls, f.runs.recovered, got)
+				}
+				assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+			}
+
+			f.runs.commands = nil
+			status, got := f.post(router, tc.action, tc.body(strings.Repeat("a", 128)))
+			if status != http.StatusOK || len(f.runs.commands) != 1 {
+				t.Fatalf("128-byte command_id: status=%d commands=%d body=%s", status, len(f.runs.commands), got)
+			}
+		})
+	}
+
+	t.Run("run_recover_timer_pending", func(t *testing.T) {
+		f, router := newRouter(t, true)
+		for _, invalid := range []string{"", "   ", strings.Repeat("a", 129)} {
+			f.runs.commands, f.runs.observeCalls, f.runs.recovered = nil, 0, 0
+			body := fmt.Sprintf(`{"run_id":"run","version":3,"command_id":%q}`, invalid)
+			status, got := f.post(router, "run_recover", body)
+			if status != http.StatusBadRequest || len(f.runs.commands) != 0 || f.runs.observeCalls != 1 || f.runs.recovered != 0 {
+				t.Fatalf("command_id=%q: status=%d commands=%d observe=%d recovered=%d body=%s", invalid, status, len(f.runs.commands), f.runs.observeCalls, f.runs.recovered, got)
+			}
+			assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+		}
+	})
+}

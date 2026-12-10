@@ -27,13 +27,7 @@ type DungeonService interface {
 func WithDungeon(d DungeonService) Option {
 	return func(h *Handler) {
 		h.dungeons = d
-		registerRunCommandWithRejection(h, "dungeon_start", func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
-			if p.CommandID == "" {
-				return nil, errInvalidRunParams
-			}
-			receipt, err := d.Enroll(ctx, player, p.CommandID, p.admission(actor, ""))
-			return toRunReceipt(receipt), err
-		}, soloStartReplay(d.ReplaySolo, ""), dungeonStartRejection)
+		registerSoloStartCommand(h, "dungeon_start", d, "", dungeonStartRejection)
 		registerRunCommandWithRejection(h, "dungeon_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := d.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
