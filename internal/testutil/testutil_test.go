@@ -3,6 +3,7 @@ package testutil
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -36,6 +37,7 @@ func TestIsDeadlockError(t *testing.T) {
 	}{
 		{"nil error", nil, false},
 		{"standard deadline exceeded", context.DeadlineExceeded, true},
+		{"wrapped deadline exceeded", fmt.Errorf("operation: %w", context.DeadlineExceeded), true},
 		{"mariadb 1213 deadlock", errors.New("Error 1213 (40001): Deadlock found when trying to get lock"), true},
 		{"mariadb 1205 lock wait timeout", errors.New("Error 1205 (HY000): Lock wait timeout exceeded; try restarting transaction"), true},
 		{"generic deadlock text", errors.New("detected deadlock in transaction"), true},
@@ -189,41 +191,79 @@ func TestRunConcurrentStressTest_DeadlockLoggingSubprocess(t *testing.T) {
 		t.Fatalf("expected subprocess to fail due to deadlock fatal, got success")
 	}
 	output := string(out)
-	if !strings.Contains(output, "concurrent stress deadlock sample") || !strings.Contains(output, "Deadlock found when trying to get lock") {
+	if !strings.Contains(output, "concurrent stress SQL lock failure sample") || !strings.Contains(output, "Deadlock found when trying to get lock") {
 		t.Fatalf("expected deadlock sample log in output, got:\n%s", output)
 	}
-	if !strings.Contains(output, "Deadlock detected during concurrent stress test: count = 16") {
+	if !strings.Contains(output, "context deadlines = 0, SQL lock failures = 16, other failures = 0") {
 		t.Fatalf("expected deadlock fatal summary in output, got:\n%s", output)
 	}
-	count := strings.Count(output, "concurrent stress deadlock sample")
+	count := strings.Count(output, "concurrent stress SQL lock failure sample")
 	if count != 1 {
 		t.Fatalf("expected exactly 1 deadlock sample logged, got %d; output:\n%s", count, output)
 	}
 }
 
-func TestRunConcurrentStressTest_MixedFailureAndDeadlockSamples(t *testing.T) {
-	if os.Getenv("TESTUTIL_SUBPROCESS") == "mixed" {
+func TestRunConcurrentStressTest_DeadlineLoggingSubprocess(t *testing.T) {
+	if os.Getenv("TESTUTIL_SUBPROCESS") == "deadline" {
 		cfg := ConcurrencyStressConfig{Workers: 2, OpsPerWorker: 2}
 		RunConcurrentStressTest(t, cfg, func(workerID int, op int) error {
-			if workerID == 0 {
-				return errors.New("domain validation error")
+			if op == 0 {
+				return context.DeadlineExceeded
 			}
-			return errors.New("1213: Deadlock found")
+			return fmt.Errorf("operation: %w", context.DeadlineExceeded)
 		})
 		return
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestRunConcurrentStressTest_MixedFailureAndDeadlockSamples$")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestRunConcurrentStressTest_DeadlineLoggingSubprocess$")
+	cmd.Env = append(os.Environ(), "TESTUTIL_SUBPROCESS=deadline")
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatal("expected subprocess to fail due to context deadlines")
+	}
+	output := string(out)
+	if strings.Count(output, "concurrent stress context deadline sample") != 1 || strings.Contains(output, "concurrent stress SQL lock failure sample") {
+		t.Fatalf("expected one context deadline sample and zero SQL lock failure samples, output:\n%s", output)
+	}
+	if !strings.Contains(output, "context deadlines = 4, SQL lock failures = 0, other failures = 0") {
+		t.Fatalf("expected deadline fatal summary, output:\n%s", output)
+	}
+}
+
+func TestRunConcurrentStressTest_MixedFailureSamples(t *testing.T) {
+	if os.Getenv("TESTUTIL_SUBPROCESS") == "mixed" {
+		cfg := ConcurrencyStressConfig{Workers: 4, OpsPerWorker: 2}
+		RunConcurrentStressTest(t, cfg, func(workerID int, op int) error {
+			switch workerID {
+			case 0:
+				return errors.New("domain validation error")
+			case 1:
+				return errors.New("1213: Deadlock found")
+			case 2:
+				return errors.New("1205: Lock wait timeout exceeded")
+			default:
+				return fmt.Errorf("operation: %w", context.DeadlineExceeded)
+			}
+		})
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestRunConcurrentStressTest_MixedFailureSamples$")
 	cmd.Env = append(os.Environ(), "TESTUTIL_SUBPROCESS=mixed")
 	out, err := cmd.CombinedOutput()
 	if err == nil {
-		t.Fatalf("expected subprocess to fail due to deadlock fatal, got success")
+		t.Fatal("expected subprocess to fail due to context deadlines and SQL lock failures")
 	}
 	output := string(out)
 	if strings.Count(output, "concurrent stress worker failure sample") != 1 {
 		t.Fatalf("expected exactly 1 failure sample, output:\n%s", output)
 	}
-	if strings.Count(output, "concurrent stress deadlock sample") != 1 {
-		t.Fatalf("expected exactly 1 deadlock sample, output:\n%s", output)
+	if strings.Count(output, "concurrent stress SQL lock failure sample") != 1 {
+		t.Fatalf("expected exactly 1 SQL lock failure sample, output:\n%s", output)
+	}
+	if strings.Count(output, "concurrent stress context deadline sample") != 1 {
+		t.Fatalf("expected exactly 1 context deadline sample, output:\n%s", output)
+	}
+	if !strings.Contains(output, "context deadlines = 2, SQL lock failures = 4, other failures = 2") {
+		t.Fatalf("expected mixed failure counts, output:\n%s", output)
 	}
 }
 
