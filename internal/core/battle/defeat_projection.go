@@ -75,6 +75,9 @@ func (s *LifetimeState) projectDefeatResetBranches(c *DefeatContext, id string) 
 					return nil, false, err
 				}
 				if !r.Prevented {
+					if err := p.adjustDefeatRowEXP(&context, id); err != nil {
+						return nil, false, err
+					}
 					tmp := p.actor(id).Temporary
 					p.actor(id).HP = 0
 					if err := reset(id); err != nil {

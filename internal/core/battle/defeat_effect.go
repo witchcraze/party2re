@@ -9,8 +9,11 @@ import (
 // DefeatRewards composes the reward owner after native reset/equipment hooks.
 // Validation is pure; Apply runs once per reached defeat, never on prevention.
 type DefeatRewards struct {
-	Validate func(*LifetimeState, TargetContext, string) error
-	Apply    func(*LifetimeState, TargetContext, string) error
+	// AdjustRowEXP updates only the defeated row, before reset and credit
+	// eligibility. Admission runs the same calculation on an isolated copy.
+	AdjustRowEXP func(actor, target *LifetimeActor, partySize int) error
+	Validate     func(*LifetimeState, TargetContext, string) error
+	Apply        func(*LifetimeState, TargetContext, string) error
 	// Project describes combat scalar changes on a validation copy, without
 	// external effects/RNG. Nil means combat-neutral rewards; ordered fortress
 	// continuations require an explicit projection from their field owner.
@@ -72,8 +75,8 @@ func (s *LifetimeState) defeatStrikeCandidates(c *DefeatContext, id string, rng 
 	return s.damageCandidates(&DamageContext{EffectContext: EffectContext{TargetContext: c.TargetContext}}, converted), nil
 }
 
-// ApplyDefeat composes the existing automatic revival before the one reset
-// path, then final strike/inheritance, NPC/self guard, rewards and fortress.
+// ApplyDefeat composes revival, row EXP, reset, final strike/inheritance,
+// credit eligibility, rewards and fortress.
 // The caller's transaction owns rollback on an external callback failure.
 func (s *LifetimeState) ApplyDefeat(c *DefeatContext, targetID string, rng random.Generator) (DefeatResult, error) {
 	if err := s.ValidateDefeat(c, targetID, rng); err != nil {
@@ -88,6 +91,9 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 	revival, err := s.ApplyAutomaticRevival(&auto, id, rng)
 	if err != nil || revival.Prevented {
 		r.Prevented = revival.Prevented
+		return r, err
+	}
+	if err := s.adjustDefeatRowEXP(c, id); err != nil {
 		return r, err
 	}
 	a := s.actor(id)
@@ -150,6 +156,13 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 		}
 	}
 	return r, nil
+}
+
+func (s *LifetimeState) adjustDefeatRowEXP(c *DefeatContext, id string) error {
+	if c.Rewards == nil || c.Rewards.AdjustRowEXP == nil {
+		return nil
+	}
+	return c.Rewards.AdjustRowEXP(s.actor(c.ActorID), s.actor(id), len(c.PartyIDs))
 }
 
 func (s *LifetimeState) applyDefeatInheritance(c *DefeatContext, id string) {

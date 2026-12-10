@@ -458,7 +458,7 @@ func TestRunKillFailureRetryGrantsOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		granted := f.character(t, 0)
-		if granted.Experience <= before[0].Experience || granted.Money != before[0].Money+5 || granted.Crystal != before[0].Crystal+1 {
+		if granted.Experience != before[0].Experience+20 || granted.Money != before[0].Money+5 || granted.Crystal != before[0].Crystal+1 {
 			t.Fatal("kill reward", granted.Experience, granted.Money, granted.Crystal)
 		}
 		for range 2 {
@@ -469,8 +469,8 @@ func TestRunKillFailureRetryGrantsOnce(t *testing.T) {
 			}
 		}
 		f.assertAssets(t, granted)
-		if r := f.run(t, runID); r.Version != cmd.Version+1 {
-			t.Fatal("retry applied more than once", r.Version)
+		if r := f.run(t, runID); r.Version != cmd.Version+1 || r.Recipients[f.actors[1].ID].Pending.EXP != 20 {
+			t.Fatal("defeat retry version or ally EXP", r.Version, r.Recipients[f.actors[1].ID])
 		}
 
 		// Idle cleanup keeps the receipt and the other member's unpaid stock.

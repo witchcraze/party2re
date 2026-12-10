@@ -58,11 +58,13 @@ type RoomCombat struct {
 	ToolEffects map[string]corebattle.CallbackDefinition
 	// Summons reads the roster callbacks' room inputs when ports are built.
 	Summons func() Summons
-	// Habitat names defeat facts, Scale is the room's reward modifier before
-	// shared bonuses, and Credited observes each credited defeat in order
-	// (_battle.cgi:277). Each reads the run when a defeat is credited.
+	// ScaleRowEXP adjusts the defeated row after the accessory. Scale modifies
+	// credit before shared bonuses. CooperativeBonus applies after them.
+	ScaleRowEXP      func(exp, partySize int) (int, error)
+	Scale            func(Earnings) Earnings
+	CooperativeBonus func(Earnings) (Earnings, error)
+	// Habitat names defeat facts. Credited observes each credited defeat in order.
 	Habitat  func() string
-	Scale    func(Earnings) Earnings
 	Credited func(identity string, rng random.Generator)
 	// Respond selects the responding NPC after the player step (default NextNPC).
 	Respond func(now time.Time) string

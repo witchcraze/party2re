@@ -42,6 +42,8 @@ Evidence: `quest.cgi:579–586`; `vs_monster.cgi:37–82,89–109`; `_battle.cgi
 
 ### Earnings and inactivity evidence
 
+**Cooperative credit decision.** Adventure keeps its approved party bonus on EXP and gold. The original stage 26 side-count adjustment instead persists in the fallen row's EXP before payout (`_battle.cgi:90,1793–1802`). [#793](https://github.com/witchcraze/party2re/issues/793) and [#1490](https://github.com/witchcraze/party2re/pull/1490).
+
 **Decision (#2347).** The acting character's direct earnings use the recipient ledger and settle with the same command. The player step sees their direct EXP as soon as it is earned, alongside saved EXP and stock released in that operation. This preserves the timing in `_battle.cgi:209–228,912,927` while letting the ledger, progression and receipt commit together. Try stock stays conditional and is excluded from that branch. A crystal drop is decided once per encounter identity, including a failed roll. The original guard at `_battle.cgi:145–150` remembers successful drops only.
 
 **Try mode.** `vs_monster.cgi:91–102` calls `success_try` only on explicit ordinary treasure-floor creation. `_battle.cgi:1915–1949` multiplies each real recipient's pending EXP/gold/crystals by 1.5 (truncated), rewrites pending stock and returns the room to normal mode. The generic release at `912` excludes Try mode. A retry must not apply 1.5 twice. **Pitfall:** on exit while Try is still active, `get_stock` reads and clears pending stock **without crediting it**; after treasure entry the converted stock is credited once on a later action or exit. Falling alone does not trigger the exit disposition.
