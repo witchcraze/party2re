@@ -230,15 +230,8 @@ func (o *operations) bind(c candidate, target, input string, legacy bool) (parse
 		return parsedAction{}, ErrActorUnconscious
 	}
 	if c.Kind != OperationBattle {
-		switch c.Action {
-		case "kick":
-			if action.TargetID != "" && (action.TargetID == o.actor.ID || !slices.Contains(o.run.Roster, action.TargetID)) {
-				return parsedAction{}, ErrForbidden
-			}
-		case "chest":
-			if action.TargetID == "" {
-				return parsedAction{}, ErrNoUnopenedTreasure
-			}
+		if c.Action == "chest" && action.TargetID == "" {
+			return parsedAction{}, ErrNoUnopenedTreasure
 		}
 		if c.check != nil {
 			if err := c.check(action.TargetID); err != nil {
@@ -347,7 +340,7 @@ func entryTargetRules(c candidate, entry string) entryTargetRule {
 		// job22's darkness keeps its raw `>` text as the continuation command.
 		return entryTargetRule{target: targetRaw}
 	}
-	if c.Kind == OperationBattle || c.Action == "kick" {
+	if c.Kind == OperationBattle {
 		return entryTargetRule{target: targetParticipant}
 	}
 	return entryTargetRule{target: targetRaw}

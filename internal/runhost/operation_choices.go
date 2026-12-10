@@ -166,8 +166,8 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 	ops.addSpecial("screenshot", "すくしょ", OperationScreenshot)
 	if r.Round == 0 {
 		ops.addSpecial("invite", "さそう", OperationRoom)
-		if r.LeaderID == actorID {
-			ops.addSpecial("kick", "きっく", OperationRoom)
+		if r.kickable(actorID) {
+			ops.addSpecial("kick", kickLabel, OperationRoom)
 		}
 	}
 	if !cursed {

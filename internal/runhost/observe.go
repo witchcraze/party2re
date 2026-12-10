@@ -193,14 +193,13 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 			return nil, err
 		}
 	}
-	// Kick stays listed unexecuted; the Gateway's run_invite writes invite
-	// outside the run.
+	// The Gateway's run_invite writes invite outside the run.
 	for i, c := range obs.Choices {
 		if c.Action == "tool" && tool {
 			obs.Choices[i].Gated = false
 			c.Gated = false
 		}
-		obs.Choices[i].Submittable = c.Kind.Talk() || c.Kind == OperationBattle && !c.Gated || (c.Action == "exit" || c.Action == "invite") && !c.Gated || c.Action == "chest" && chest ||
+		obs.Choices[i].Submittable = c.Kind.Talk() || c.Kind == OperationBattle && !c.Gated || (c.Action == "exit" || c.Action == "invite" || c.Action == "kick") && !c.Gated || c.Action == "chest" && chest ||
 			c.Kind == OperationRoom && !c.Gated && slices.Contains(s.cfg.Room.Actions(), c.Action)
 	}
 	return obs, nil

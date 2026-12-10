@@ -15,6 +15,7 @@ import (
 // Labels of the host's own operations, as discovery lists them.
 const (
 	exitLabel  = "にげる"
+	kickLabel  = "きっく"
 	stockLabel = "すとっく"
 )
 
@@ -28,7 +29,9 @@ type LogRow struct {
 	// Narration follows the operation line, in execution order.
 	Narration []LoggedNarration `json:"narration,omitempty"`
 	// WallBump is the face a Dungeon wall gave the speaker.
-	WallBump string          `json:"wall_bump,omitempty"`
+	WallBump string `json:"wall_bump,omitempty"`
+	// Kicked is the member the speaker's ＠きっく removed (_skill.cgi:816).
+	Kicked   string          `json:"kicked,omitempty"`
 	Treasure *TreasureResult `json:"treasure,omitempty"`
 	Leader   *LeaderChange   `json:"leader,omitempty"`
 	Round    *RoundResult    `json:"round,omitempty"`
@@ -194,7 +197,7 @@ func (r *State) visibleLog(viewer string) []LogRow {
 // an NPC's response, a warp, a team room's round, a box's content or nigeru's
 // leader handover.
 func (r *State) logCommand(now time.Time, actor corecharacter.Character, op *LoggedOperation, fx Effects, box *TreasureBox, leaderChanged bool) {
-	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op, Narration: fx.Narration, WallBump: fx.WallBump}}
+	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op, Narration: fx.Narration, WallBump: fx.WallBump, Kicked: fx.Kicked}}
 	npc := LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerNPC, Name: fx.Responder}, Operation: fx.Response, Narration: fx.ResponseNarration, Round: fx.Round}
 	if box != nil {
 		npc.Treasure = &TreasureResult{Opener: actor.Name, Item: box.ItemName, DeliveredTo: box.DeliveredTo}
@@ -255,6 +258,8 @@ func (s *Service[R, P]) roomLabel(run *R, actor, action string) string {
 	switch action {
 	case "exit":
 		return exitLabel
+	case "kick":
+		return kickLabel
 	case StockLevelAction:
 		return stockLabel
 	}

@@ -177,8 +177,7 @@ func (s *Service[R, P]) GetActorPenalty(ctx context.Context, player, actor strin
 }
 
 // banish removes the members a room NPC banished in this command (vs_king.cgi
-// dejon): no exit settlement and no deletion check. Unreleased earnings stay
-// in the recipient ledger as retained earnings.
+// dejon): no exit settlement and no deletion check.
 func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 	r := P(run).Host()
 	var gone []string
@@ -204,14 +203,22 @@ func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 		if err := s.cfg.Characters.Update(ctx, c); err != nil {
 			return nil, err
 		}
+	}
+	r.removeMembers(gone)
+	return gone, nil
+}
+
+// removeMembers takes ids out of the room without settlement, forfeiting
+// unfinished conditional stock; unreleased earnings stay in the ledger.
+func (r *State) removeMembers(ids []string) {
+	for _, id := range ids {
 		p := r.Recipients[id]
 		p.Disposition, p.Conditional = DispositionRemoved, Earnings{}
 		r.Recipients[id] = p
 		delete(r.LastActions, id)
 	}
-	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return slices.Contains(gone, id) })
-	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return slices.Contains(gone, a.ID) })
-	return gone, nil
+	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return slices.Contains(ids, id) })
+	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return slices.Contains(ids, a.ID) })
 }
 
 // releasePuppets removes the members job96's あやつる converted this command
