@@ -252,10 +252,10 @@ func (f *sealFixture) editRun(t *testing.T, runID string, edit func(*boss.Run)) 
 }
 
 func TestSealingRoomOperationLoop(t *testing.T) {
-	f := newSealFixture(t, random.Default())
+	f := newSealFixture(t, random.Default(), boss.BossMonster{Name: "王", HP: 1, Attack: 1, Agility: 1, EXP: 22, Gold: 10, Crystals: 5, Icon: "mon/190.gif"})
 	ctx := context.Background()
 	runID := f.open(t)
-	a, late := f.hero(t), f.hero(t)
+	a, ally, late := f.hero(t), f.hero(t), f.hero(t)
 	f.join(t, a, runID)
 	if got := f.character(t, a.ID).Tired; got != a.Tired+20 {
 		t.Fatalf("join tired = %d, want %d", got, a.Tired+20)
@@ -271,28 +271,30 @@ func TestSealingRoomOperationLoop(t *testing.T) {
 	if _, err := f.command(a, runID, "seal", ""); !errors.Is(err, boss.ErrEnemiesRemain) {
 		t.Fatalf("seal with enemies = %v", err)
 	}
+	f.join(t, ally, runID)
 	leader := f.room(t).Leader
 	f.defeat(t, a, runID, leader)
 	run, err := f.svc.GetActorRun(ctx, a.PlayerID, a.ID)
 	if err != nil || run == nil {
 		t.Fatal(run, err)
 	}
-	// The boss's 5 crystals doubled 20 minutes after the unseal; the room start would triple them.
-	if got := run.Recipient.Applied.Crystals; got != 10 {
-		t.Fatalf("crystals = %d, want 10", got)
+	// The boss's 5 crystals doubled 20 minutes after the unseal.
+	want := runhost.Earnings{EXP: 22, Gold: 10, Crystals: 10}
+	if got, stock := run.Recipient.Applied, f.room(t).Recipients[ally.ID].Pending; got != want || stock != want {
+		t.Fatalf("credit = %+v, ally stock = %+v, want %+v each", got, stock, want)
 	}
 	if _, err := f.command(a, runID, "seal", ""); err != nil {
 		t.Fatal(err)
 	}
 	r := f.room(t)
-	if r.Round != 2 || len(r.Boxes) != 1 || f.character(t, a.ID).HeroCount != a.HeroCount+1 || f.news.Load() != 2 || f.banquet.Load() != 1 {
+	if r.Round != 2 || len(r.Boxes) != 2 || f.character(t, a.ID).HeroCount != a.HeroCount+1 || f.news.Load() != 2 || f.banquet.Load() != 1 {
 		t.Fatalf("sealed room: round=%d boxes=%v hero=%d news=%d banquet=%d", r.Round, r.Boxes, f.character(t, a.ID).HeroCount, f.news.Load(), f.banquet.Load())
 	}
 	if _, err := f.command(a, runID, "seal", ""); !errors.Is(err, boss.ErrSealed) {
 		t.Fatalf("second seal = %v", err)
 	}
 	// The defeated leader boss still names the room.
-	f.assertQuestRow(t, runID, 2, false, a.Name)
+	f.assertQuestRow(t, runID, 2, false, a.Name, ally.Name)
 	if _, err := f.svc.Join(ctx, late.PlayerID, late.ID, runID, id.New()); !errors.Is(err, boss.ErrSealed) {
 		t.Fatalf("join after sealing = %v", err)
 	}
@@ -301,6 +303,9 @@ func TestSealingRoomOperationLoop(t *testing.T) {
 		t.Fatalf("chest = %+v, %v", receipt.Box, err)
 	}
 	if _, err := f.command(a, runID, "exit", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.command(ally, runID, "exit", ""); err != nil {
 		t.Fatal(err)
 	}
 	if f.room(t) != nil {

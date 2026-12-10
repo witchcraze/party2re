@@ -485,8 +485,12 @@ func TestRunPairedAdvanceAppliesOnce(t *testing.T) {
 	f.send(t, runID, 0, "advance", "")
 	enemy := f.run(t, runID).Enemies[0]
 	f.send(t, runID, 0, "attack", enemy)
+	r := f.run(t, runID)
+	if credit, stock := r.Recipients[f.actors[0].ID].Applied.EXP, r.Recipients[f.actors[1].ID].Pending.EXP; credit != 20 || stock != 20 {
+		t.Fatal("defeat EXP and ally stock", credit, stock)
+	}
 	f.clock.add(3 * time.Second)
-	version := f.run(t, runID).Version
+	version := r.Version
 	stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 		c := f.actors[(worker+op)%2]
 		_, err := f.svc.Command(context.Background(), runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: "advance-" + c.ID, Version: version, Action: "advance"})
@@ -498,7 +502,7 @@ func TestRunPairedAdvanceAppliesOnce(t *testing.T) {
 	if stats.Failures != 0 {
 		t.Fatal(stats)
 	}
-	r := f.run(t, runID)
+	r = f.run(t, runID)
 	if r.Round != 2 || len(r.Enemies) != 1 || r.Version != version+1 {
 		t.Fatal("advance applied more than once", r.Round, r.Enemies, r.Version)
 	}

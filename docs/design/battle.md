@@ -196,7 +196,9 @@ Distinguish helper rejection, accepted no-effect, actual application and failure
 
 **Reset** clears transient state, rebuilds equipped stats, **reapplies type3 accessory, weapon revision and seal effects**, then floors agility. It does not generically restore HP/MP, but an accessory can. Revival precedence, item consumption and post-reset death attacks use the same defeat/reset path; dispel need not leave empty state or unequipped stats. The source's 117 category3 identities are recognized, including empty callbacks; item110 stays rejected in living and fallen contexts. Appraisal callbacks251–255 still consume their discarded-result draw. Seal3's requester weapon coefficient and seal6's one table-load random weight are captured per request. Weapon69/70 use requester level capped 99, while 71 uses raw 50/75 thresholds and the reset target's actual item158/240–242 accessory or the **current actor's** awakening (a target's awakening was already cleared by its own reset). Accessory159 also updates the operation cursor. Job35.1 resets every ordered member, including fallen and both sides, restoring each member's saved tension.
 
-**Defeat** composes automatic revival, the same equipment reset, the post-reset item212 tool strike and same-side item212 inheritance, then the NPC/self reward guard. Inheritance includes fallen holders: party stats cap 999, enemy stats do not. Reward callbacks are owned outside core and run only after those hooks; fortress runs after rewards using the battle-load field snapshot and current anti-field. Callback failure stops later hooks. A reachable recursive item212 closure without a finite supported continuation stays rejected, as does an item212 helper path that returns no target (its tool continuation addresses an unrepresented empty record). Item193 consumption and item260's second cursed defeat reuse automatic revival (`_battle.cgi:28–142,282–303,1390–1428,1726–1759`; `_data.cgi` category3 callbacks).
+**Defeat** writes item167's EXP adjustment to the fallen row after automatic revival and before reset or the NPC/self credit guard. A later arena round restores HP while preserving that adjusted EXP, so repeat defeats compound. Calm mode and chapel blessings adjust credit only (`_battle.cgi:28–93,142,176–197,1793–1802`; `vs_player.cgi:165–182`).
+
+Item212 inheritance includes fallen holders, and its stat cap applies only to the party side (`_battle.cgi:114–139`).
 
 **Fields.** Named-field reads and eligible field tails have different predicates: tails check before **or** after field name, response eligibility (or PvP), no anti-field and no suppression, while helper modifiers often read the name without an anti check. Sanctuary, seal, den, phantom and fortress require certified producers as well as consumers; no ordinary-run fortress producer is certified. Snow has no evidenced shared numeric modifier. Field tails are not a global round/end-turn hook and do not change the batch engine's elemental fields.
 
@@ -250,7 +252,7 @@ Automatic revival can prevent rewards even when recovery rounds to 0 HP. Sacrifi
 
 Member order is preserved. Each summoned incarnation gets a run-local ID, separate from the named helper or enemy name-family identity. Saving removes dead NPCs/helpers, keeps fallen real players, then rebuilds side arrays in member order, keeping the operation actor's team even when that actor is a dead NPC being removed. A recalled helper receives a new incarnation ID. Dismissal first sets HP0 and NPC color; the current request's arrays keep their order until the save boundary, so a same-request revival can keep that participant on the NPC side after reload. No roster operation submits an additional NPC turn or finishes an action tail (`_battle.cgi:453–493,518–529`).
 
-`_add_party` (calling, tools, field recreation and job407's roster transform) rolls fresh stats from only the nine fields it is passed. Even during an NPC response, its item165 bonus and defeat rewards read the requester (`%m`), not the acting NPC. Helpers use generic native identities and newly authored placeholder art (`_skill.cgi:9793–9829`; `_npc_action.cgi:91–98`).
+`_add_party` uses the requester's level for the summoned row's rewards and the requester's item165 for its stat bonus, even during an NPC response (`_skill.cgi:9805–9819`; `_npc_action.cgi:95–109`).
 
 **Decision (#1916, 2026-11-23).** When `_add_party` reuses a name that a member still holds (an acting statue copy's letter, or successors past Z, which get no letter), that member is overwritten in place and keeps its single slot. The source also lists the name a second time, so later area hits strike it twice; that duplicate listing is not reproduced.
 
@@ -283,7 +285,7 @@ Per-entry formulas for jobs, gems, tools, books and summons are owned by `intern
 Unrepresented source states. These entries are rejected in the affected context rather than repaired:
 
 - Job16's extension, gems41/42/45 and some helper paths write an empty-key record after a failed magic-seal check or an absent returned target; that record addresses no participant (`_skill.cgi:1813–1868`; `_data.cgi:2129–2133`).
-- Item212's tool continuation with no returned target, and a recursive item212 closure without a finite continuation.
+- Item212's tool continuation with no returned target tries to damage an unrepresented empty row. That continuation and a recursive item212 closure without a finite continuation stay rejected (`_battle.cgi:102–112`).
 
 Values that are not what they look like:
 

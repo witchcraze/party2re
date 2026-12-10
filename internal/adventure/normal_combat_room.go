@@ -96,11 +96,20 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 			return summons
 		},
 		Habitat: func() string { return r.Stage.Name },
+		ScaleRowEXP: func(exp, partySize int) (int, error) {
+			if r.Stage.ID != "stage-26" || partySize <= 1 {
+				return exp, nil
+			}
+			return scaleStage26RowEXP(exp, partySize)
+		},
 		Scale: func(e runhost.Earnings) runhost.Earnings {
 			if r.Mode == CrawlModeCalm {
 				e.EXP, e.Gold, e.Crystals = e.EXP/2, e.Gold/2, e.Crystals/2
 			}
 			return e
+		},
+		CooperativeBonus: func(e runhost.Earnings) (runhost.Earnings, error) {
+			return scaleCooperativeEarnings(e, len(r.Roster))
 		},
 		Credited: func(identity string, rng random.Generator) {
 			unlocked = rollRoyalBeeEX(r.Stage, identity, rng) || unlocked

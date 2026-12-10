@@ -418,6 +418,28 @@ func TestRunMatchHandsTheLobbyOffAndSettlesGuildsOnce(t *testing.T) {
 
 // The first かいし checks the room member, two colors, then the leader
 // (vs_guild.cgi:46–58); a rejection leaves the lobby intact.
+func TestRunDefeatCreditIgnoresOppositionSize(t *testing.T) {
+	for _, teams := range [][]int{{0, 1}, {0, 1, 1}} {
+		f := newMatchFixture(t, 2, teams...)
+		entry, err := f.start(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID := entry.Command.RunID
+		a, b := f.actors[0].ID, f.actors[1].ID
+		f.stage(t, runID, func(r *gvg.Run) {
+			target := r.Actor(b)
+			target.HP, target.Status = 1, corebattle.StatusKinju
+			target.ExperienceReward, target.GoldReward = 22, 10
+		})
+		f.send(t, runID, 0, "attack", b)
+		r := f.run(t, runID)
+		if credit := r.Recipients[a].Applied; credit.EXP != 22 || credit.Gold != 10 || r.Recipients[b].Pending != (runhost.Earnings{}) {
+			t.Fatal("credit with roster", teams, r.Recipients)
+		}
+	}
+}
+
 func TestRunFirstKaishiChecks(t *testing.T) {
 	f := newMatchFixture(t, 1, 0, 0, 1)
 	ctx := context.Background()

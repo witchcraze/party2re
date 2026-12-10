@@ -23,7 +23,7 @@ func slimeCommand(t *testing.T, f *normalFixture, runID string) runhost.Command 
 	t.Helper()
 	slime := runEnemy("slime-"+id.New()[:8], 1)
 	slime.Status, slime.Name, slime.EncounterIdentity = corebattle.StatusKinju, "Test Slime", "monster-002"
-	slime.ExperienceReward, slime.GoldReward, slime.MaxHP = 3, 5, 500 // strong against the leader
+	slime.ExperienceReward, slime.GoldReward, slime.MaxHP = 3, 15, 500 // strong against the leader
 	f.stage(t, runID, func(r *adventure.NormalRun) {
 		r.Round = max(r.Round, 1)
 		r.Battle.Actors = append(r.Battle.Actors, slime)
@@ -64,7 +64,7 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 	assertBalances := func(wantGrants int) {
 		t.Helper()
 		got, err := f.chars.FindByID(ctx, leader.ID)
-		if err != nil || got.Experience != leader.Experience+3*wantGrants || got.Money != leader.Money+5*wantGrants || got.Crystal != leader.Crystal+wantGrants || got.MonsterKills != leader.MonsterKills+wantGrants {
+		if err != nil || got.Experience != leader.Experience+3*wantGrants || got.Money != leader.Money+16*wantGrants || got.Crystal != leader.Crystal+wantGrants || got.MonsterKills != leader.MonsterKills+wantGrants {
 			t.Fatal("actor balances", got, err)
 		}
 	}
@@ -120,7 +120,58 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.stage(t, runID, fall(ally.ID))
-	if got, err := f.chars.FindByID(ctx, ally.ID); err != nil || got.Experience != ally.Experience+6 || got.Money != ally.Money+10 || got.Crystal != ally.Crystal+2 || got.MonsterKills != ally.MonsterKills {
+	if got, err := f.chars.FindByID(ctx, ally.ID); err != nil || got.Experience != ally.Experience+6 || got.Money != ally.Money+32 || got.Crystal != ally.Crystal+2 || got.MonsterKills != ally.MonsterKills {
 		t.Fatal("ally lost previously earned stock when falling", got, err)
+	}
+}
+
+func TestNormalRunStage26DefeatAdjustsRowEXP(t *testing.T) {
+	for _, tc := range []struct {
+		stage string
+		exp   int
+	}{{adventure.StarterAdventure, 28}, {"stage-26", 30}} {
+		t.Run(tc.stage, func(t *testing.T) {
+			f := newNormalFixture(t, 1)
+			actor := f.actors[0]
+			stage, err := f.cfg.Stages.FindByID(tc.stage)
+			if err != nil {
+				t.Fatal(err)
+			}
+			enemy := runEnemy("target", 1)
+			enemy.NPC = false // Keep the fallen row observable in the saved run.
+			enemy.Status, enemy.ExperienceReward, enemy.GoldReward = corebattle.StatusKinju, 24, 10
+			cmd := combatRoom(t, f, actor, func(r *adventure.NormalRun) {
+				r.Stage, r.EncounterStageID = stage, stage.ID
+				a := r.Actor(actor.ID)
+				a.SetHeldTool("item-167")
+				helper := runEnemy("fallen-helper", 0)
+				helper.TeamID, helper.MaxHP, helper.RosterIdentity = a.TeamID, 10, "fallen-helper"
+				r.Battle.Actors = append(r.Battle.Actors, helper)
+			}, enemy)
+			cmd.ID, cmd.Action, cmd.TargetID = id.New(), "attack", enemy.ID
+			if tc.stage == "stage-26" {
+				f.store.failWrite.Store(true)
+				_, err := f.svc.Command(t.Context(), cmd)
+				f.store.failWrite.Store(false)
+				if err == nil {
+					t.Fatal("failed save accepted")
+				}
+				r, err := f.store.FindRun(t.Context(), cmd.RunID)
+				if err != nil || r.Version != cmd.Version || r.Actor(enemy.ID).ExperienceReward != 24 || r.Recipients[actor.ID].Applied != (runhost.Earnings{}) {
+					t.Fatal("failed save leaked row EXP or credit", r, err)
+				}
+			}
+			credit, err := f.svc.Command(t.Context(), cmd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := f.store.FindRun(t.Context(), cmd.RunID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if row, earned := r.Actor(enemy.ID), credit.Recipient.Applied; row.HP != 0 || row.ExperienceReward != tc.exp || row.GoldReward != 10 || earned.EXP != tc.exp || earned.Gold != 10 {
+				t.Fatal("defeat row and credit", row, earned)
+			}
+		})
 	}
 }

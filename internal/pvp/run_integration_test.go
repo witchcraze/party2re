@@ -385,6 +385,73 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 
 // The first かいし checks two colors, then every color, then the leader
 // (vs_player.cgi:75–93); a rejection leaves the lobby intact.
+func TestRunDefeatPersistsAccessoryEXPAcrossRounds(t *testing.T) {
+	f := newMatchFixture(t, 2, pvp.ColorRed, pvp.ColorBlue)
+	entry, err := f.start(t, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := entry.Command.RunID
+	a, b := f.actors[0].ID, f.actors[1].ID
+	f.stage(t, runID, func(r *pvp.Run) {
+		r.Actor(a).SetHeldTool("item-167")
+		target := r.Actor(b)
+		target.HP, target.MaxHP, target.Status = 1, 10, corebattle.StatusKinju
+		target.ExperienceReward, target.GoldReward, target.Temporary = 5, 10, corebattle.TemporaryRevival
+	})
+	f.send(t, runID, 0, "attack", b)
+	r := f.run(t, runID)
+	if target := r.Actor(b); target.HP != 1 || target.Temporary != "" || target.ExperienceReward != 5 || r.Recipients[a].Applied != (runhost.Earnings{}) {
+		t.Fatal("revival changed defeat earnings", target, r.Recipients[a])
+	}
+	f.stage(t, runID, func(r *pvp.Run) { r.Actor(b).Status = corebattle.StatusKinju })
+	first := f.send(t, runID, 0, "attack", b)
+	f.restart(t)
+	if _, err := f.svc.Command(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	r = f.run(t, runID)
+	if target, credit := r.Actor(b), r.Recipients[a].Applied; target.HP != 0 || target.ExperienceReward != 6 || target.GoldReward != 10 || credit.EXP != 6 || credit.Gold != 10 {
+		t.Fatal("first defeat and replay", target, credit)
+	}
+	f.send(t, runID, 1, "start", "")
+	f.restart(t)
+	r = f.run(t, runID)
+	if target := r.Actor(b); r.Round != 2 || target.HP != target.MaxHP || target.ExperienceReward != 6 {
+		t.Fatal("next round", r.Round, target)
+	}
+	f.stage(t, runID, func(r *pvp.Run) {
+		r.Actor(b).HP, r.Actor(b).Status = 1, corebattle.StatusKinju
+	})
+	f.send(t, runID, 0, "attack", b)
+	r = f.run(t, runID)
+	if target, credit := r.Actor(b), r.Recipients[a].Applied; target.HP != 0 || target.ExperienceReward != 7 || target.GoldReward != 10 || credit.EXP != 13 || credit.Gold != 20 {
+		t.Fatal("second defeat", target, credit)
+	}
+}
+
+func TestRunDefeatCreditIgnoresOppositionSize(t *testing.T) {
+	for _, colors := range [][]string{{pvp.ColorRed, pvp.ColorBlue}, {pvp.ColorRed, pvp.ColorBlue, pvp.ColorBlue}} {
+		f := newMatchFixture(t, 2, colors...)
+		entry, err := f.start(t, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID := entry.Command.RunID
+		a, b := f.actors[0].ID, f.actors[1].ID
+		f.stage(t, runID, func(r *pvp.Run) {
+			target := r.Actor(b)
+			target.HP, target.Status = 1, corebattle.StatusKinju
+			target.ExperienceReward, target.GoldReward = 22, 10
+		})
+		f.send(t, runID, 0, "attack", b)
+		r := f.run(t, runID)
+		if credit := r.Recipients[a].Applied; credit.EXP != 22 || credit.Gold != 10 || r.Recipients[b].Pending != (runhost.Earnings{}) {
+			t.Fatal("credit with roster", colors, r.Recipients)
+		}
+	}
+}
+
 func TestRunFirstKaishiChecks(t *testing.T) {
 	f := newMatchFixture(t, 1, pvp.ColorRed, pvp.ColorRed, "")
 	if _, err := f.start(t, 1); !errors.Is(err, pvp.ErrTeamsNotConfigured) {

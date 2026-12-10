@@ -67,11 +67,12 @@ func TestRunDefeatRewardModifiers(t *testing.T) {
 		gear           corebattle.BattleGearStats
 		rolls, bounds  []int
 		want           Earnings
+		rowEXP         int
 	}{
-		{name: "normal", rolls: []int{1, 2}, bounds: []int{50, 200, 3}, want: Earnings{EXP: 30, Gold: 25, Crystals: 1}},
-		{name: "calm gold", calm: true, blessing: "GOLD", rolls: []int{1, 0, 2}, bounds: []int{50, 4, 200, 3}, want: Earnings{EXP: 14, Gold: 18, Crystals: 0}},
-		{name: "exp and equipment", blessing: "EXP", gear: corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01", AccessoryID: "item-167"}, rolls: []int{2, 0, 0, 2}, bounds: []int{50, 4, 4, 200, 3}, want: Earnings{EXP: 60, Gold: 25, Crystals: 0}},
-		{name: "conditional misses", try: true, blessing: "EXP", gear: corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01"}, rolls: []int{2, 3, 1, 0}, bounds: []int{50, 4, 4, 200, 3}, want: Earnings{EXP: 30, Gold: 25, Crystals: 0}},
+		{name: "normal", rolls: []int{1, 2}, bounds: []int{50, 200, 3}, rowEXP: 25, want: Earnings{EXP: 25, Gold: 21, Crystals: 1}},
+		{name: "calm gold", calm: true, blessing: "GOLD", rolls: []int{1, 0, 2}, bounds: []int{50, 4, 200, 3}, rowEXP: 25, want: Earnings{EXP: 12, Gold: 15}},
+		{name: "calm exp and equipment", calm: true, blessing: "EXP", gear: corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01", AccessoryID: "item-167"}, rolls: []int{2, 0, 0, 2}, bounds: []int{50, 4, 4, 200, 3}, rowEXP: 30, want: Earnings{EXP: 27, Gold: 10}},
+		{name: "conditional misses", try: true, blessing: "EXP", gear: corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01"}, rolls: []int{2, 3, 1, 0}, bounds: []int{50, 4, 4, 200, 3}, rowEXP: 25, want: Earnings{EXP: 25, Gold: 21}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, role, requester := runRewardFixture()
@@ -86,14 +87,14 @@ func TestRunDefeatRewardModifiers(t *testing.T) {
 			if err := r.Battle.ValidateDefeat(ctx, "enemy", rng); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := port.Project(&r.Battle, role, "enemy"); err != nil {
-				t.Fatal(err)
-			}
 			if len(rng.calls) != 0 || !reflect.DeepEqual(before, *r.Actor("enemy")) || !reflect.DeepEqual(effects, Effects{}) || credited != nil {
 				t.Fatal("admission changed caller state", rng.calls, effects)
 			}
 			if got, err := r.Battle.ApplyDefeat(ctx, "enemy", rng); err != nil || !got.RewardsReached {
 				t.Fatal(got, err)
+			}
+			if target := r.Actor("enemy"); target.ExperienceReward != tc.rowEXP || target.GoldReward != before.GoldReward {
+				t.Fatal("stored reward fields", target.ExperienceReward, target.GoldReward)
 			}
 			if !slices.Equal(rng.calls, tc.bounds) || !reflect.DeepEqual(effects.Earnings, map[string]Earnings{"actor": tc.want, "ally": tc.want}) || !slices.Equal(credited, []string{"bee-A"}) || marked != tc.try ||
 				len(effects.Defeats) != 1 || effects.Defeats[0].Monster.Habitat != "Hive" {
@@ -151,19 +152,21 @@ func TestRunDefeatWinCountsPvPWithoutCapture(t *testing.T) {
 	}
 }
 
-func TestRunDefeatSelfAndNPCGrantNothing(t *testing.T) {
+func TestRunDefeatSelfAndNPCAdjustRowWithoutCredit(t *testing.T) {
 	for _, npc := range []bool{false, true} {
 		r, role, requester := runRewardFixture()
 		r.Actor("actor").NPC = npc
+		r.Actor("actor").SetHeldTool("item-167")
 		id := "actor"
 		if npc {
 			id = "ally"
 		}
+		r.Actor(id).ExperienceReward = 25
 		var effects Effects
 		rng := &rewardDraws{}
 		ctx := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: role}, Rewards: defeatRewards(&r, RoomCombat{}, requester, "gold", rng, &effects)}
 		got, err := r.Battle.ApplyDefeat(ctx, id, rng)
-		if err != nil || !got.Defeated || got.RewardsReached || !reflect.DeepEqual(effects, Effects{}) || r.Actor(id).CrystalDropRolled || len(rng.calls) != 0 {
+		if err != nil || !got.Defeated || got.RewardsReached || r.Actor(id).ExperienceReward != 30 || !reflect.DeepEqual(effects, Effects{}) || r.Actor(id).CrystalDropRolled || len(rng.calls) != 0 {
 			t.Fatal(npc, got, err, effects, rng.calls)
 		}
 	}
@@ -194,7 +197,7 @@ func TestRunDefeatLevelUpBranch(t *testing.T) {
 func TestRunDefeatEarnedEXPReachesPlayerBranch(t *testing.T) {
 	for _, conditional := range []bool{false, true} {
 		r, targets, requester := runRewardFixture()
-		requester.Experience = 10
+		requester.Experience = 15
 		rng := &fixedRNG{value: .9}
 		var fx Effects
 		defeat := &corebattle.DefeatContext{
@@ -222,7 +225,7 @@ func TestRunDefeatEarnedEXPReachesPlayerBranch(t *testing.T) {
 			},
 		}
 		result, err := r.Battle.ApplyPlayerOperation(&op, rng)
-		if err != nil || !result.Accepted || result.ResponseReached != conditional || fx.Earnings[requester.ID].EXP != 30 {
+		if err != nil || !result.Accepted || result.ResponseReached != conditional || fx.Earnings[requester.ID].EXP != 25 {
 			t.Fatal(conditional, result, fx.Earnings, err)
 		}
 	}

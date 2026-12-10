@@ -34,11 +34,25 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 	requesterStrength := battle.Strong(stats.MaxHP, stats.MaxMP, stats.Attack, stats.Defense, stats.Agility)
 	wish := strings.ToLower(strings.TrimSpace(blessing))
 	return &corebattle.DefeatRewards{
-		Validate: validate,
-		Project: func(s *corebattle.LifetimeState, _ corebattle.TargetContext, _ string) ([]corebattle.LifetimeState, error) {
-			// Reward facts do not alter reachability of subsequent combat effects.
-			return []corebattle.LifetimeState{*s}, nil
+		AdjustRowEXP: func(actor, target *corebattle.LifetimeActor, partySize int) error {
+			exp := target.ExperienceReward
+			var err error
+			if actor.Gear != nil && actor.Gear.AccessoryID == "item-167" {
+				exp, err = economy.SafeAdd(exp, exp/5)
+				if err != nil {
+					return err
+				}
+			}
+			if room.ScaleRowEXP != nil {
+				exp, err = room.ScaleRowEXP(exp, partySize)
+				if err != nil {
+					return err
+				}
+			}
+			target.ExperienceReward = exp
+			return nil
 		},
+		Validate: validate,
 		Apply: func(s *corebattle.LifetimeState, c corebattle.TargetContext, id string) error {
 			if err := validate(s, c, id); err != nil {
 				return err
@@ -64,8 +78,7 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 				}
 			}
 			dropped := reward.Crystals > 0
-			var err error
-			reward, err = modifyDefeatEarnings(reward, actor.Gear, room.Scale, wish, len(r.Roster), rng)
+			reward, err := modifyDefeatEarnings(reward, actor.Gear, room, wish, rng)
 			if err != nil {
 				return err
 			}
@@ -101,16 +114,9 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 	}
 }
 
-func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, scale func(Earnings) Earnings, wish string, partySize int, rng random.Generator) (Earnings, error) {
-	if gear != nil && gear.AccessoryID == "item-167" {
-		var err error
-		e.EXP, err = economy.SafeAdd(e.EXP, e.EXP/5)
-		if err != nil {
-			return Earnings{}, err
-		}
-	}
-	if scale != nil {
-		e = scale(e)
+func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, room RoomCombat, wish string, rng random.Generator) (Earnings, error) {
+	if room.Scale != nil {
+		e = room.Scale(e)
 	}
 	bonus := ChapelDefeatBonus(e, wish, rng.Intn)
 	if gear != nil && gear.WeaponID == "weapon-01" && gear.ArmorID == "armor-01" && rng.Intn(4) == 0 {
@@ -120,7 +126,10 @@ func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, scale fu
 	if err != nil {
 		return Earnings{}, err
 	}
-	return ScaleCooperativeEarnings(e, min(3, max(0, partySize-1))*10)
+	if room.CooperativeBonus != nil {
+		return room.CooperativeBonus(e)
+	}
+	return e, nil
 }
 
 // ChapelDefeatBonus is a gold or EXP blessing's extra half of a defeat reward.
@@ -137,23 +146,6 @@ func ChapelDefeatBonus(e Earnings, blessing string, rollIntn func(int) int) Earn
 		}
 	}
 	return Earnings{}
-}
-
-// ScaleCooperativeEarnings adds the party's cooperative EXP and gold bonus.
-func ScaleCooperativeEarnings(e Earnings, bonusPercent int) (Earnings, error) {
-	if bonusPercent == 0 {
-		return e, nil
-	}
-	exp, err := economy.SafeMultiply(e.EXP, 100+bonusPercent)
-	if err != nil {
-		return Earnings{}, err
-	}
-	gold, err := economy.SafeMultiply(e.Gold, 100+bonusPercent)
-	if err != nil {
-		return Earnings{}, err
-	}
-	e.EXP, e.Gold = exp/100, gold/100
-	return e, nil
 }
 
 // win is legacy $win: a strong kill counts as a PvP win and capture never
