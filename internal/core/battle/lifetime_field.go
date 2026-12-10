@@ -45,21 +45,27 @@ func (f *LifetimeFields) CreateAnti(turns int) {
 // FinishOperation is the player operation's field tail, outside the normal-action
 // block. Incapacitation does not skip it; suppression does. A newly-created field
 // ticks immediately. NPC response does not tick fields a second time.
-// _battle.cgi:913–914,1534–1557,1661–1694.
-func (f *LifetimeFields) FinishOperation(enemiesRemain, suppressed bool) {
+// It returns the expiry to narrate. _battle.cgi:913–914,1534–1566,1661–1703.
+func (f *LifetimeFields) FinishOperation(enemiesRemain, suppressed bool) []Narration {
 	if suppressed {
-		return
+		return nil
 	}
 	if f.AntiTurns > 0 {
 		f.AntiTurns--
-		return
+		if f.AntiTurns == 0 {
+			return []Narration{{Kind: NarrateAntiFieldEnded}}
+		}
+		return nil
 	}
 	if enemiesRemain && f.Temporary != "" {
 		f.Turns--
 		if f.Turns <= 0 {
+			expired := f.Temporary
 			f.Temporary, f.Turns = "", 0
+			return []Narration{{Kind: NarrateFieldExpired, Field: expired}}
 		}
 	}
+	return nil
 }
 
 // Exercises is the special-field hook predicate (_battle.cgi:1715–1720).

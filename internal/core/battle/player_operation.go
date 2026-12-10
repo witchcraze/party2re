@@ -171,6 +171,7 @@ func (s *LifetimeState) applyPlayerOperation(op *PlayerOperation, rng random.Gen
 	if err != nil {
 		return PlayerOperationResult{}, err
 	}
+	s.Narrate(decision.Narration...)
 	if decision.NeedsDefeat {
 		if err := defeat(id); err != nil {
 			return PlayerOperationResult{}, err
@@ -225,36 +226,19 @@ func (s *LifetimeState) applyPlayerNormalAction(op *PlayerOperation, defeat func
 		s.recordPlayerFacts(c, facts)
 		charge(second.Cost)
 	}
-	deaths, err := s.ApplyPartyPoison(c.ActorID, c.PartyIDs, rng)
-	if err != nil {
+	if err := s.ApplyPartyPoison(c.ActorID, c.PartyIDs, defeat, rng); err != nil {
 		return false, err
 	}
-	for _, id := range deaths {
-		if err := defeat(id); err != nil {
-			return false, err
-		}
-	}
 	poison := func(statuses ...string) error {
-		a := s.actor(c.ActorID)
-		if !slices.Contains(statuses, a.Status) {
+		if !slices.Contains(statuses, s.actor(c.ActorID).Status) {
 			return nil
 		}
-		dead, err := a.ApplyPoison(rng)
-		if err != nil || !dead {
-			return err
-		}
-		return defeat(c.ActorID)
+		return s.poison(c.ActorID, defeat, rng)
 	}
 	if err := poison(StatusDeadlyPoison, StatusVirulentPoison); err != nil {
 		return false, err
 	}
-	if a := s.actor(c.ActorID); a.HP > 0 && a.Temporary == TemporaryRegeneration {
-		amount := int(float64(a.MaxHP) * (.1 + rng.Float64()*.1))
-		if a.MaxHP > 999 {
-			amount = int(rng.Float64() * 100)
-		}
-		a.HP = min(a.MaxHP, a.HP+amount)
-	}
+	s.regenerate(c.ActorID, rng)
 	if err := s.ApplyPlayerTail(c, "item-189-normal-tail", rng); err != nil {
 		return false, err
 	}
@@ -319,7 +303,7 @@ func (s *LifetimeState) finishPlayerOperation(op *PlayerOperation, result Player
 	}
 	c.TargetContext = op.Field.TargetContext
 	c.Completion.EnemiesRemain = len(c.EnemyIDs) > 0
-	s.Fields.FinishOperation(c.Completion.EnemiesRemain, c.Completion.Suppressed)
+	s.Narrate(s.Fields.FinishOperation(c.Completion.EnemiesRemain, c.Completion.Suppressed)...)
 	if err := equipment("item-206-operation-tail"); err != nil {
 		return result, err
 	}
@@ -356,6 +340,9 @@ func (s *LifetimeState) finishPlayerOperation(op *PlayerOperation, result Player
 		return result, err
 	}
 	recharged := s.actor(c.ActorID).AdvanceCMP(c.Completion.CMPAmount, c.Completion.NextCMPThreshold)
+	if recharged {
+		s.Narrate(Narration{Kind: NarrateHealed, Target: c.ActorID, Stat: StatCMP, Amount: c.Completion.CMPAmount})
+	}
 	if err := tails("frenzy-tail", "crown-tail"); err != nil {
 		return result, err
 	}

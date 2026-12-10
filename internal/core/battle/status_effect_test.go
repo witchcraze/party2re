@@ -79,7 +79,7 @@ func TestAbilityCureSpecificThenGeneralAndPoisonVariants(t *testing.T) {
 				draws = []float64{.199}
 			}
 			rng := &targetRNG{t: t, draws: draws}
-			if err := a.ApplyAbilityCure(rng); err != nil || a.Status != "" {
+			if cured, err := a.ApplyAbilityCure(rng); err != nil || a.Status != "" || len(cured) != 1 || cured[0].Status != status {
 				t.Fatal(a, err)
 			}
 			rng.done()

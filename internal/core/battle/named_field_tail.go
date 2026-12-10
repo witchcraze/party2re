@@ -76,17 +76,21 @@ func (s *LifetimeState) ApplyNamedFieldTail(c *NamedFieldContext, tail NamedFiel
 			}
 			s.actor(r.HelperID).Icon = g.Icon
 			c.TargetContext = roster.TargetContext
+			s.Narrate(Narration{Kind: NarrateReappeared, Target: r.HelperID})
 		} else if a.HP <= 0 {
 			a.HP, a.TeamID = int(g.Stats[0]), g.TeamID
 			if !tail.NPC {
 				a.MP = int(g.Stats[1])
 			}
+			s.Narrate(Narration{Kind: NarrateReappeared, Target: a.ID})
 		}
 	}
 	if !tail.NPC && s.Fields.Exercises("library", tail.Before, tail.ResponseEnabled, tail.Suppressed) {
 		a := &s.Actors[int(rng.Float64()*float64(len(s.Actors)))]
 		if a.HP > 0 {
-			a.MP = min(a.MaxMP, a.MP+int(float64(a.MaxMP)*.03*(.9+rng.Float64()*.3)))
+			amount := int(float64(a.MaxMP) * .03 * (.9 + rng.Float64()*.3))
+			a.MP = min(a.MaxMP, a.MP+amount)
+			s.Narrate(Narration{Kind: NarrateHealed, Target: a.ID, Stat: StatMP, Amount: amount})
 		}
 	}
 	return nil
@@ -98,7 +102,14 @@ func (s *LifetimeState) applyBurnField(actorID string, tail NamedFieldTail) {
 	}
 	a := s.actor(actorID)
 	if a.HP > 0 && s.Fields.Exercises("burn", tail.Before, tail.ResponseEnabled, tail.Suppressed) {
-		a.HP = max(1, a.HP-min(200, a.MaxHP/10))
+		damage := min(200, a.MaxHP/10)
+		a.HP = max(1, a.HP-damage)
+		s.Narrate(Narration{Kind: NarrateDamage, Target: a.ID, Amount: damage})
+		for _, effect := range []string{string(a.Temporary), a.Status, string(a.Extended)} {
+			if effect != "" {
+				s.Narrate(Narration{Kind: NarrateBurntOut, Target: a.ID, Status: effect})
+			}
+		}
 		a.Status, a.Temporary, a.Extended, a.ExtendedTurns = "", "", "", 0
 	}
 }

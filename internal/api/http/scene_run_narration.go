@@ -31,6 +31,33 @@ var runStatusLabels = map[string]string{
 	corebattle.StatusPhysicalSeal: "攻封", corebattle.StatusMagicSeal: "魔封", corebattle.StatusDanceSeal: "踊封",
 }
 
+// runEffectLabels names temporary and extended effects as legacy tmp and ex_tmp.
+var runEffectLabels = map[string]string{
+	string(corebattle.TemporaryDefense): "防御", string(corebattle.TemporaryStrongDefense): "大防御", string(corebattle.TemporaryOneHitDefense): "単発防御",
+	string(corebattle.TemporaryReflectAttack): "攻反撃", string(corebattle.TemporaryReflectMagic): "魔反撃",
+	string(corebattle.TemporaryReflectBreath): "息反撃", string(corebattle.TemporaryReflectDance): "踊反撃",
+	string(corebattle.TemporaryCover): "かばう", string(corebattle.TemporaryCovering): "かばい中",
+	string(corebattle.TemporaryRevival): "復活", string(corebattle.TemporaryRegeneration): "回復",
+	string(corebattle.TemporaryReduceAttack): "攻軽減", string(corebattle.TemporaryReduceMagic): "魔軽減", string(corebattle.TemporaryReduceBreath): "息軽減",
+	string(corebattle.TemporaryDouble): "２倍", string(corebattle.TemporaryDeflect): "受流し", string(corebattle.TemporaryAbsorbMagic): "魔吸収",
+	string(corebattle.TemporaryNullAttack): "攻無効", string(corebattle.TemporaryNullMagic): "魔無効", string(corebattle.TemporaryNullBreath): "息無効",
+	string(corebattle.TemporaryPhantom): "朧幻", string(corebattle.TemporaryRage): "激昂", string(corebattle.TemporaryDeathMark): "死刻",
+	string(corebattle.ExtendedFrenzy): "狂乱", string(corebattle.ExtendedAwakening): "覚醒", string(corebattle.ExtendedMagicSword): "魔剣",
+	string(corebattle.ExtendedCrown): "栄冠", string(corebattle.ExtendedWarGod): "鬼神", string(corebattle.ExtendedFlame): "気炎",
+	string(corebattle.ExtendedBow): "弓引", string(corebattle.ExtendedAdditional): "開悟", string(corebattle.ExtendedIncense): "薫香",
+	string(corebattle.ExtendedPurification): "斎戒", string(corebattle.ExtendedInterception): "迎撃",
+}
+
+// runFieldNames are the legacy @fileds names (_data.cgi:2232–2245).
+var runFieldNames = map[string]string{
+	"cosmic": "大宇宙", "antlion": "ありじごく", "burn": "炎の大地", "phantom": "幻魔の踊り場", "grave": "死霊苑", "library": "エインの図書館",
+	"fortress": "要塞", "sanctuary": "白雲の聖域", "snow": "夕暮の雪原", "sealed": "封印結界", "darkness": "暗黒空間", "den": "呪魂の魔窟",
+}
+
+func runEffectLabel(v string) string {
+	return cmp.Or(runStatusLabels[v], runEffectLabels[v])
+}
+
 var runSealCuredText = map[corebattle.CallbackCategory]string{
 	corebattle.CategoryPhysical: "物理攻撃ができる", corebattle.CategoryMagic: "魔法が使える", corebattle.CategoryDance: "踊れる",
 }
@@ -130,6 +157,46 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return target + "は死んでしまった！"
 	case corebattle.NarrateDeathMark:
 		return target + "に死の刻印が浮かびあがった！ "
+	case corebattle.NarrateImmobile:
+		return "しかし、" + target + "は動くことができない！"
+	case corebattle.NarrateParalysisCured:
+		return target + "のしびれがなくなりました！"
+	case corebattle.NarrateParalyzed:
+		return target + "はしびれて動くことができない！"
+	case corebattle.NarrateWoke:
+		return target + "は眠りからさめました！"
+	case corebattle.NarrateAsleep:
+		return target + "は眠っている！"
+	case corebattle.NarrateChainFreed:
+		return target + "は鎖から解放されました！"
+	case corebattle.NarrateConfusionCured:
+		return target + "は混乱がなおりました！"
+	case corebattle.NarrateConfused:
+		return target + "は混乱している！"
+	case corebattle.NarrateStatusDamage:
+		return fmt.Sprintf("%sは%sにより %d のダメージをうけた！", target, runStatusLabels[f.Status], f.Amount)
+	case corebattle.NarrateFell:
+		return target + "は倒れた！"
+	case corebattle.NarratePoisonCured:
+		return target + "は毒がなおりました！"
+	case corebattle.NarrateAbsorbed:
+		return fmt.Sprintf(" %sの%sが%sに吸収される！ ", target, runEffectLabel(f.Status), f.Item)
+	case corebattle.NarrateBurntOut:
+		return fmt.Sprintf(" %sの%sは燃え尽きた！", target, runEffectLabel(f.Status))
+	case corebattle.NarrateReappeared:
+		return target + "が再びあらわれた！"
+	case corebattle.NarrateItemRadiant:
+		return fmt.Sprintf("%sの%sがかがやきだす！", target, f.Item)
+	case corebattle.NarrateItemActivated:
+		return " " + f.Item + "起動！ "
+	case corebattle.NarrateFrenzyStrike:
+		return " " + target + "の狂気のこうげき！"
+	case corebattle.NarrateBecame:
+		return target + "は" + runEffectLabel(f.Status) + "になった！"
+	case corebattle.NarrateFieldExpired:
+		return "　" + runFieldNames[f.Field] + "の効果が切れた！"
+	case corebattle.NarrateAntiFieldEnded:
+		return "　フィールド無効効果が切れた！"
 	case corebattle.NarrateDodged:
 		return target + "はかわした！"
 	case corebattle.NarrateRevived:

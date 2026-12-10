@@ -22,6 +22,9 @@ func TestNPCResponseCureSkipsActionButReachesFieldAndItemTails(t *testing.T) {
 	if err != nil || decision.NormalAction || a.Status != "" {
 		t.Fatal(decision, a, err)
 	}
+	if n := s.TakeNarration(); !reflect.DeepEqual(n, []Narration{{Kind: NarrateWoke, Target: "self"}}) {
+		t.Fatal(n)
+	}
 	// Reload after the cure-only branch; no normal callback, poison or regen ran.
 	data, err := json.Marshal(s)
 	if err != nil {
@@ -55,6 +58,11 @@ func TestNPCNormalBlockPoisonAndRegenerationOrder(t *testing.T) {
 		if err := s.FinishNPCNormalAction(&c, rng); err != nil || a.HP != row.want {
 			t.Fatal(row, a, err)
 		}
+		want := []NarrationKind{NarrateStatusDamage, NarrateHealed}
+		if row.status == StatusPoison {
+			want = []NarrationKind{NarrateHealed, NarrateStatusDamage}
+		}
+		wantKinds(t, s.TakeNarration(), want...)
 		rng.done()
 	}
 	// Ordinary NPCs never run the player's other-ally virulent-poison pass.

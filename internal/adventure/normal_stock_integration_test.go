@@ -202,6 +202,10 @@ func TestNormalStockLevelIncapacitationUsesOrdinaryTail(t *testing.T) {
 	if err != nil || got.Level != 2 || got.SP != c.SP+1 || r.Battle.Actors[0].Status != "" || r.Battle.Fields.AntiTurns != 1 {
 		t.Fatalf("ordinary tail did not run: level=%d SP=%d battle=%+v err=%v", got.Level, got.SP, r.Battle, err)
 	}
+	// ＠すとっく runs through action, so its row narrates the turn (_battle.cgi:686–689).
+	if n := r.Log[len(r.Log)-1].Narration; len(n) != 1 || n[0].Kind != corebattle.NarrateImmobile || n[0].Target == nil || n[0].Target.Name != c.Name {
+		t.Fatalf("stock row narration = %+v", n)
+	}
 }
 
 func assertStockUnchanged(t *testing.T, f *normalFixture, cmd runhost.Command, c corecharacter.Character, before *adventure.NormalRun) {

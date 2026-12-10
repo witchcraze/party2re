@@ -73,6 +73,7 @@ type LoggedNarration struct {
 	Status   string                      `json:"status,omitempty"`
 	// Name is a job's or place's display name.
 	Name  string                     `json:"name,omitempty"`
+	Field string                     `json:"field,omitempty"`
 	Stats *corebattle.InspectedStats `json:"stats,omitempty"`
 }
 
@@ -93,7 +94,7 @@ func loggedNarration(state *corebattle.LifetimeState, jobs job.DefinitionProvide
 	}
 	out := make([]LoggedNarration, len(facts))
 	for i, f := range facts {
-		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Status: f.Status, Name: f.Place, Stats: f.Stats}
+		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Status: f.Status, Name: f.Place, Field: f.Field, Stats: f.Stats}
 		if f.Item != "" {
 			out[i].Item = itemName(f.Item)
 		}
@@ -107,6 +108,20 @@ func loggedNarration(state *corebattle.LifetimeState, jobs job.DefinitionProvide
 		}
 	}
 	return out
+}
+
+// nameRequesterAccessory names the accessory in an NPC's absorption line:
+// legacy writes the requester's ($m{ite}, _npc_action.cgi:367), なし without one.
+func nameRequesterAccessory(facts []LoggedNarration, requester *corebattle.LifetimeActor) []LoggedNarration {
+	for i, f := range facts {
+		if f.Kind == corebattle.NarrateAbsorbed && f.Item == "" {
+			facts[i].Item = "なし"
+			if requester != nil && requester.Gear != nil && requester.Gear.AccessoryID != "" {
+				facts[i].Item = itemName(requester.Gear.AccessoryID)
+			}
+		}
+	}
+	return facts
 }
 
 func itemName(id string) string {

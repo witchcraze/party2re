@@ -60,12 +60,14 @@ func (s *LifetimeState) beginNPCAction(c *EquipmentTailContext, rng random.Gener
 		}
 	}
 	if a.Status != "" && ((hasItem(a.ItemDefinitionIDs, "item-246") && rng.Float64() < .5) || a.Extended == ExtendedPurification) {
+		s.Narrate(Narration{Kind: NarrateStatusCured, Target: a.ID, Status: a.Status})
 		a.Status = ""
 	}
 	decision, err := a.CheckIncapacitation(IncapacitationContext{NPC: true, Bypass: bypass, SpecialBossField: s.SpecialBossField, PhantomField: s.Fields.Current() == "phantom"}, rng)
 	if err != nil {
 		return StatusDecision{}, err
 	}
+	s.Narrate(decision.Narration...)
 	if decision.NeedsDefeat {
 		if c.Defeat == nil {
 			return StatusDecision{}, ErrUnsupportedEffect
@@ -95,31 +97,21 @@ func (s *LifetimeState) FinishNPCNormalAction(c *EquipmentTailContext, rng rando
 		if err := s.validateNPCPoison(c, rng); err != nil {
 			return err
 		}
-		dead, err := s.actor(c.ActorID).ApplyPoison(rng)
-		if err != nil || !dead {
+		return s.poison(c.ActorID, func(id string) error {
+			if c.Defeat == nil {
+				return ErrUnsupportedEffect
+			}
+			_, err := s.ApplyDefeat(c.Defeat, id, rng)
 			return err
-		}
-		if c.Defeat == nil {
-			return ErrUnsupportedEffect
-		}
-		_, err = s.ApplyDefeat(c.Defeat, c.ActorID, rng)
-		return err
+		}, rng)
 	}
 	if a.Status == StatusDeadlyPoison || a.Status == StatusVirulentPoison {
 		if err := poison(); err != nil {
 			return err
 		}
 	}
+	s.regenerate(c.ActorID, rng)
 	a = s.actor(c.ActorID)
-	if a.HP > 0 && a.Temporary == TemporaryRegeneration {
-		amount := 0
-		if a.MaxHP > 999 {
-			amount = int(rng.Float64() * 100)
-		} else {
-			amount = int(float64(a.MaxHP) * (.1 + rng.Float64()*.1))
-		}
-		a.HP = min(a.MaxHP, a.HP+amount)
-	}
 	if a.Status == StatusPoison {
 		if err := poison(); err != nil {
 			return err

@@ -290,7 +290,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	if label := skill.BindingLabel(res.Choice, burn); label != "" {
 		fx.Response = &LoggedOperation{First: LoggedStep{Name: label}}
 	}
-	fx.ResponseNarration = loggedNarration(&saved, s.cfg.Jobs)
+	fx.ResponseNarration = nameRequesterAccessory(loggedNarration(&saved, s.cfg.Jobs), findActor(saved.Actors, requesterID))
 	r.Battle = saved
 	for id, items := range res.Consumed {
 		if r.Actor(id).NPC {

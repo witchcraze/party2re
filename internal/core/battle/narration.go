@@ -131,6 +131,28 @@ const (
 	NarrateInheritAnger NarrationKind = "inherit_anger" // Actor inherits Target's anger.
 	// action's death mark, before its NarrateDied (_battle.cgi:1155–1161).
 	NarrateDeathMark NarrationKind = "death_mark"
+	// Turn-start status handling (_battle.cgi:686–739; _npc_action.cgi:234–310).
+	NarrateImmobile       NarrationKind = "immobile"
+	NarrateParalysisCured NarrationKind = "paralysis_cured"
+	NarrateParalyzed      NarrationKind = "paralyzed"
+	NarrateWoke           NarrationKind = "woke"
+	NarrateAsleep         NarrationKind = "asleep"
+	NarrateChainFreed     NarrationKind = "chain_freed"
+	NarrateConfusionCured NarrationKind = "confusion_cured"
+	NarrateConfused       NarrationKind = "confused"
+	NarrateStatusDamage   NarrationKind = "status_damage" // Amount from Status.
+	NarrateFell           NarrationKind = "fell"
+	NarratePoisonCured    NarrationKind = "poison_cured"
+	// Operation tails (_battle.cgi:861–1140; _npc_action.cgi:366–464).
+	NarrateAbsorbed       NarrationKind = "absorbed"  // Target's Status into Item.
+	NarrateBurntOut       NarrationKind = "burnt_out" // Target's Status.
+	NarrateReappeared     NarrationKind = "reappeared"
+	NarrateItemRadiant    NarrationKind = "item_radiant"
+	NarrateItemActivated  NarrationKind = "item_activated"
+	NarrateFrenzyStrike   NarrationKind = "frenzy_strike"
+	NarrateBecame         NarrationKind = "became" // Target's new Status.
+	NarrateFieldExpired   NarrationKind = "field_expired"
+	NarrateAntiFieldEnded NarrationKind = "anti_field_ended"
 	// Inspection skills (_skill.cgi:1306–1323,1490–1499,6015–6114) and tool 151
 	// (_data.cgi:1641–1669). An empty chest has no Item.
 	NarrateInspectContent   NarrationKind = "inspect_content"
@@ -152,7 +174,8 @@ type InspectedStats struct {
 
 // Narration is one fact in execution order. Actor and Target are participant
 // IDs; Item and Job are definition IDs; Place is a place's display name;
-// Category qualifies reflect, nullify and seals.
+// Field is a named field; Category qualifies reflect, nullify and seals.
+// Status is a status, temporary or extended effect value.
 type Narration struct {
 	Kind     NarrationKind
 	Actor    string
@@ -164,6 +187,7 @@ type Narration struct {
 	Status   string
 	Job      string
 	Place    string
+	Field    string
 	Stats    *InspectedStats
 }
 

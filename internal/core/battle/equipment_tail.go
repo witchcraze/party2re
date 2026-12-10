@@ -112,6 +112,12 @@ func (s *LifetimeState) ApplyEquipmentTail(c *EquipmentTailContext, id string, r
 	a := s.actor(c.ActorID)
 	switch id {
 	case "item-164-operation-tail":
+		// An NPC's line names the requester's accessory ($m{ite}, _npc_action.cgi:367), which the host fills.
+		n := Narration{Kind: NarrateAbsorbed, Target: a.ID, Status: string(a.Temporary)}
+		if !a.NPC {
+			n.Item = "item-164"
+		}
+		s.Narrate(n)
 		a.Temporary = ""
 		if rng.Float64() < .25 {
 			return s.statTension(&c.EffectContext, a, false, rng)
@@ -146,6 +152,7 @@ func (s *LifetimeState) ApplyEquipmentTail(c *EquipmentTailContext, id string, r
 	case "item-246-combat-tail":
 		kinds := [...]TemporaryEffect{TemporaryReflectAttack, TemporaryReflectMagic, TemporaryReflectDance, TemporaryReflectBreath}
 		a.Temporary = kinds[int(rng.Float64()*float64(len(kinds)))]
+		s.Narrate(Narration{Kind: NarrateBecame, Target: a.ID, Status: string(a.Temporary)})
 	}
 	return nil
 }
@@ -169,6 +176,7 @@ func (s *LifetimeState) equipmentTailHit(c *EquipmentTailContext, power float64,
 func (s *LifetimeState) applyEquipment208(c *EquipmentTailContext, rng random.Generator) error {
 	count := len(c.PartyIDs)
 	if count >= 3 {
+		s.Narrate(Narration{Kind: NarrateItemActivated, Item: "item-208"})
 		for _, id := range c.PartyIDs {
 			t := s.actor(id)
 			if hasItem(t.ItemDefinitionIDs, "item-208") && t.Status != "" {
