@@ -165,8 +165,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	}
 	fx.Consumed = addConsumed(fx.Consumed, *state, consumed)
 	for _, f := range loggedNarration(state, s.cfg.Jobs) {
-		if f.Kind == corebattle.NarrateWarped {
-			// Legacy writes $npc_com, which a responding NPC's text replaces.
+		if f.Kind.NPCRow() {
 			f.Actor = &LoggedName{Name: r.Admission.Name}
 			fx.ResponseNarration = append(fx.ResponseNarration, f)
 			continue

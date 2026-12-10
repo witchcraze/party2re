@@ -61,8 +61,10 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 			})
 		case "job-45-entry-0":
 			t.Hit = 95
+			s.Narrate(Narration{Kind: NarrateHitRecovered, Target: t.ID})
 		default:
 			t.Temporary = TemporaryRegeneration
+			s.Narrate(Narration{Kind: NarrateGentleLight, Target: t.ID})
 		}
 	case "job-43-entry-5":
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.shift(), 400, CategoryMagic), rng)
@@ -80,6 +82,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, .5, CategoryUntyped), StatDefense, rng)
 		if err == nil {
 			s.actor(c.ActorID).Temporary = TemporaryReduceMagic
+			s.Narrate(Narration{Kind: NarrateMagicLight, Target: c.ActorID})
 		}
 		return err
 	case "job-45-entry-3":
@@ -98,6 +101,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 			return err
 		}
 		s.actor(r.TargetID).Icon = "assets/images/placeholders/battle/frog.svg"
+		s.Narrate(Narration{Kind: NarrateFrog, Target: r.TargetID})
 	case "job-45-entry-6":
 		_, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), 300, CategoryPhysical, true), rng)
 		return err
@@ -122,6 +126,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		}
 	case "job-46-entry-0":
 		x, y, z := int(rng.Float64()*5), int(rng.Float64()*5), int(rng.Float64()*5)
+		s.Narrate(Narration{Kind: NarrateSlot, Amount: x*100 + y*10 + z})
 		if x != y || y != z {
 			_, err := s.ApplyAreaDamage(&c.DamageContext, float64(7*(x+y+z)), CategoryUntyped, true, rng)
 			return err
@@ -144,8 +149,9 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		if id == "job-46-entry-4" {
 			sides = 3
 		}
-		x, y := int(rng.Float64()*sides)+1, int(rng.Float64()*6)+1
-		_ = rng.Float64() // The third source die is drawn but never used in either formula.
+		// The third die is shown but used in neither formula.
+		x, y, z := int(rng.Float64()*sides)+1, int(rng.Float64()*6)+1, int(rng.Float64()*6)+1
+		s.Narrate(Narration{Kind: NarrateDice, Amount: x*100 + y*10 + z})
 		power := x*100 + y*10 + x
 		if id == "job-46-entry-2" {
 			power /= 2
@@ -159,12 +165,13 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		}
 	case "job-46-entry-3":
 		// Source31.1 has the same raw roulette body; supply its admitted defeat.
-		child := TimeMixedMagicContext{DamageContext: c.DamageContext}
+		child := c.DamageContext
 		child.Defeat = c.Status.Defeat
-		return s.ApplyTimeMixedMagic(&child, "job-31-entry-1", rng)
+		return s.deathRoulette(&child, true, rng)
 	case "job-46-entry-5":
 		if rng.Float64() >= .5 {
 			a := s.actor(c.ActorID)
+			s.Narrate(Narration{Kind: NarrateStatDown, Target: a.ID, Stat: StatHP, Amount: a.HP / 2})
 			a.HP = max(1, a.HP-a.HP/2)
 			return nil
 		}
@@ -179,7 +186,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 					return err
 				}
 			case rng.Float64()*10 > 7:
-				continue
+				s.Narrate(Narration{Kind: NarrateDodged, Target: target})
 			case t.HP > 999:
 				power := min(1800, t.MaxHP/2)
 				defeat := c.Defeat
@@ -190,6 +197,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 					return err
 				}
 			default:
+				s.Narrate(Narration{Kind: NarrateStatDown, Target: target, Stat: StatHP, Amount: t.HP / 2})
 				t.HP = max(1, t.HP-t.HP/2)
 			}
 		}

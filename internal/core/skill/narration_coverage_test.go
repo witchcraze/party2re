@@ -2,11 +2,13 @@ package skill
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // lowDraws always draws the lowest value: every chance succeeds.
@@ -33,8 +35,24 @@ func narrationFixture() (corebattle.LifetimeState, corebattle.CallbackContext, B
 		Roster:          &corebattle.RosterContext{DamageContext: damage, EnemyTeamID: "enemy", Death: damage.Defeat, EnemyPool: []corebattle.LifetimeActor{summoned}, AppearancePositions: []int{0}},
 		Transformations: &corebattle.TransformationContext{EffectContext: e},
 		Resources:       &damage, Status: status, Reset: reset,
-		Revival: &corebattle.RevivalContext{TargetContext: e.TargetContext, Defeat: damage.Defeat, Deaths: status},
-		Books:   &corebattle.BookContext{DamageContext: damage},
+		Revival:           &corebattle.RevivalContext{TargetContext: e.TargetContext, Defeat: damage.Defeat, Deaths: status},
+		Books:             &corebattle.BookContext{DamageContext: damage},
+		TimeMixedMagic:    &corebattle.TimeMixedMagicContext{DamageContext: damage},
+		ProtectiveMagic:   &corebattle.ProtectiveMagicContext{DamageContext: damage},
+		CounterReset:      &corebattle.CounterResetContext{DamageContext: damage, StatusDefeat: damage.Defeat},
+		HybridBreath:      &corebattle.HybridBreathContext{DamageContext: damage},
+		TreatmentChance:   &corebattle.TreatmentChanceContext{DamageContext: damage, Status: *status},
+		HighPower:         &corebattle.HighPowerContext{DamageContext: damage, EquipmentReset: reset},
+		TreatmentMischief: &corebattle.TreatmentMischiefContext{DamageContext: damage, Status: *status},
+		ControlClimax: &corebattle.ControlClimaxContext{DamageContext: damage, MPDrain: &corebattle.ControlMPDrain{
+			Validate: func(s *corebattle.LifetimeState, c *corebattle.EffectContext, e corebattle.TargetEffect) error {
+				return s.ValidateStatDown(c, e, corebattle.StatMP, lowDraws{})
+			},
+			Apply: func(s *corebattle.LifetimeState, c *corebattle.EffectContext, e corebattle.TargetEffect, rng random.Generator) (corebattle.EffectApplication, error) {
+				return s.ApplyStatDown(c, e, corebattle.StatMP, rng)
+			},
+		}},
+		Fields: &corebattle.NamedFieldContext{DamageContext: damage, Death: damage.Defeat},
 		Tools: &corebattle.OrdinaryToolContext{DamageContext: damage, EquipmentReset: reset, Death: damage.Defeat, OrdinaryToolInput: corebattle.OrdinaryToolInput{
 			RequesterMaxHP: &maxHP, Inspection: map[string]corebattle.InspectionContent{"enemy": {Empty: true}},
 		}},
@@ -83,12 +101,27 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 	"tool-214": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
 		s.Actors[1].HP, s.Actors[1].MaxHP = 1, 999
 	},
-	"gem_cover": afflict(""),
+	"gem_cover":      afflict(""),
+	"job-34-entry-0": target("ally"),
+	"job-43-entry-0": afflict(corebattle.StatusDeadlyPoison),
+	"job-43-entry-1": afflict(corebattle.StatusParalyze),
+	"job-43-entry-2": afflict(corebattle.StatusSleep),
+	"job-43-entry-4": afflict(corebattle.StatusPoison),
+	"job-49-entry-0": afflict(corebattle.StatusPoison),
+	"job-50-entry-6": target("ally"),
+	"job-58-entry-6": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
+		s.Actors[0].Status = corebattle.StatusPoison
+	},
 	"tool-168": func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
 		f.Arguments = []string{"job-02"}
 		sp := 1
 		s.Actors[0].JobHistory = map[string]*int{"job-02": &sp}
 	},
+}
+
+// target names the member an entry acts on.
+func target(id string) func(*corebattle.LifetimeState, *corebattle.CallbackContext) {
+	return func(_ *corebattle.LifetimeState, f *corebattle.CallbackContext) { f.Arguments = []string{id} }
 }
 
 func afflict(status corebattle.StatusEffect) func(*corebattle.LifetimeState, *corebattle.CallbackContext) {
@@ -154,7 +187,8 @@ var narrationRows = map[string]string{
 	"healed": `tool-1 tool-2 tool-3 tool-11 tool-12 tool-13 tool-101 book-169 book-170 book-172 gem_heal_1
 		gem_heal_sky_1 gem_heal_sky_2 gem_mp_heal_sky_1 gem_mp_heal_sky_2`,
 	"healed healed healed": "tool-4 tool-5 book-171 book-250 gem_all_heal_1 gem_all_heal_sky",
-	"revival":              "tool-6 book-173 book-196 gem_revive_sky_1 gem_revive_sky_2 gem_revive_sky_3",
+	"revival":              "book-173 book-196 gem_revive_sky_1 gem_revive_sky_2",
+	"revival_spaced":       "tool-6 gem_revive_sky_3",
 	"status_cured": `tool-7 tool-8 tool-9 tool-10 book-218 book-219 book-220 book-221 gem_cure_all_abnormal
 		gem_cure_atk_seal gem_cure_confusion gem_cure_magic_seal gem_cure_paralysis
 		gem_cure_paralyze_action gem_cure_poison gem_cure_sleep`,
@@ -258,5 +292,151 @@ func TestFormScrollRejectsOnlyWhenAlone(t *testing.T) {
 		if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); errors.Is(err, corebattle.ErrUnsupportedEffect) != alone || !alone && err != nil {
 			t.Fatal(alone, err)
 		}
+	}
+}
+
+// jobNarrationOwner names the open Issue that owns an entry's narration
+// expectations, or "" when this test covers it. Each family unit removes its
+// owner here and adds its rows to jobNarrationRows.
+func jobNarrationOwner(id string) string {
+	var job int
+	if _, err := fmt.Sscanf(id, "job-%d-", &job); err != nil {
+		return "not a job entry"
+	}
+	switch id {
+	case "job-31-gravity", "job-31-death", "job-31-reverse", "job-36-copy":
+		return "#3472" // ApplyArithmetic, ApplyTransformation
+	case "job-50-entry-7", "job-55-entry-6", "job-56-entry-3", "job-56-entry-5":
+		return "#3473" // ApplyJobAssets and the random helpers
+	}
+	switch {
+	case job <= 28, job == 38, job == 42, job == 54:
+		return "#3470" // jobs 38, 42 and 54 run ApplyRecoilDarkState and ApplyRanged
+	case job <= 58:
+		return ""
+	case job <= 72:
+		return "#3472"
+	case job <= 86, job == 300:
+		return "#3473"
+	}
+	return "#3474"
+}
+
+// Every registered job entry narrates its body, or names its owning Issue.
+func TestJobNarrationCoversEveryEntry(t *testing.T) {
+	seen := map[string]bool{}
+	for want, ids := range jobNarrationRows {
+		for _, id := range strings.Fields(ids) {
+			seen[id] = true
+			if got, err := narrateEntry(id); err != nil || got != want {
+				t.Errorf("%s: %s (%v), want %s", id, got, err, want)
+			}
+		}
+	}
+	_, _, d := narrationFixture()
+	for id := range d.Invocations.Entries {
+		if !seen[id] && jobNarrationOwner(id) == "" {
+			t.Error("no narration expectation for", id)
+		}
+	}
+}
+
+// jobNarrationRows lists, by the narrated kinds, the job entries that write
+// them under the fixture's lowest draws.
+var jobNarrationRows = map[string]string{
+	// skill_55's taunt skips every member on the lowest draw.
+	"": "job-55-entry-3",
+	"damage": `job-30-entry-1 job-30-entry-3 job-31-entry-2 job-33-entry-1 job-33-entry-5 job-34-entry-1
+		job-34-entry-3 job-35-entry-3 job-39-entry-0 job-39-entry-6 job-39-entry-7 job-40-entry-0 job-40-entry-1
+		job-40-entry-2 job-41-entry-0 job-41-entry-1 job-41-entry-2 job-41-entry-4 job-41-entry-5 job-44-entry-0
+		job-44-entry-3 job-44-entry-5 job-45-entry-6 job-47-entry-0 job-47-entry-3 job-48-entry-2 job-48-entry-4
+		job-49-entry-2 job-51-entry-4 job-52-entry-0 job-52-entry-4 job-55-entry-4 job-56-entry-0 job-56-entry-2
+		job-56-entry-4 job-57-entry-1`,
+	"damage damage":               "job-29-entry-2 job-30-entry-7",
+	"damage damage damage damage": "job-29-entry-6 job-47-entry-4",
+	"damage healed":               "job-51-entry-7",
+	"damage recoil":               "job-44-entry-2 job-47-entry-1",
+	"damage stat_down":            "job-47-entry-2",
+	"damage status":               "job-35-entry-6 job-48-entry-0 job-48-entry-1 job-57-entry-3",
+	"healed":                      "job-30-entry-0 job-30-entry-5 job-34-entry-2 job-35-entry-4 job-37-entry-6 job-39-entry-2 job-43-entry-5 job-44-entry-4 job-50-entry-0 job-50-entry-4 job-50-entry-5 job-57-entry-0 job-57-entry-2",
+	"healed healed healed":        "job-31-entry-5 job-33-entry-3 job-34-entry-5 job-51-entry-2",
+	"stat_up":                     "job-29-entry-1 job-33-entry-4 job-44-entry-1 job-52-entry-1",
+	"stat_up stat_up stat_up":     "job-29-entry-4 job-39-entry-1 job-57-entry-6",
+	"stat_down":                   "job-29-entry-0 job-29-entry-3 job-29-entry-5 job-39-entry-3 job-58-entry-3",
+	"stat_down healed":            "job-45-entry-3 job-55-entry-1 job-57-entry-5",
+	"stat_floored":                "job-51-entry-0",
+	"status":                      "job-37-entry-0 job-37-entry-2 job-37-entry-5 job-39-entry-4 job-41-entry-3 job-45-entry-1 job-51-entry-3 job-53-entry-0 job-53-entry-1 job-53-entry-2 job-53-entry-4 job-58-entry-2",
+	"status_cured":                "job-43-entry-0 job-43-entry-1 job-43-entry-2 job-43-entry-4 job-49-entry-0",
+	"died":                        "job-35-entry-2 job-46-entry-1 job-46-entry-5 job-50-entry-2 job-51-entry-6",
+	"revival":                     "job-33-entry-6 job-39-entry-5 job-43-entry-6 job-57-entry-4",
+	"revival_spaced":              "job-51-entry-5",
+	"rebirth_flame back_to_life":  "job-32-entry-4",
+	"life_offered full_recovery":  "job-50-entry-6",
+	"tension tension":             "job-52-entry-3 job-58-entry-4",
+	"tension":                     "job-55-entry-5",
+	"tension healed tension healed tension healed": "job-45-entry-7",
+	"magic_light":                "job-30-entry-2",
+	"magic_light magic_light":    "job-33-entry-0 job-37-entry-3",
+	"magic_wall":                 "job-30-entry-4 job-37-entry-4",
+	"angel_guard":                "job-30-entry-6",
+	"light healed healed healed": "job-30-entry-8",
+	"self_destruct damage":       "job-31-entry-0",
+	"death_roulette died":        "job-31-entry-1 job-46-entry-3",
+	"stat_up stat_up stat_up magic_light magic_light": "job-31-entry-3",
+	"cosmic healed time_flowed":                       "job-29-entry-7",
+	"fat_bird damage":                                 "job-32-entry-0",
+	"healing_wind healed healed healed":               "job-32-entry-1",
+	"guard_wall golem_guard golem_guard":              "job-32-entry-2",
+	"ruby_light magic_walled magic_walled":            "job-32-entry-3",
+	"mega_flare damage":                               "job-32-entry-5",
+	"mystic_wind mystic_wind":                         "job-33-entry-2",
+	"enlightened":                                     "job-33-entry-7",
+	"covering":                                        "job-34-entry-0",
+	"magic_proof":                                     "job-34-entry-4 job-35-entry-5",
+	"ally_power damage":                               "job-34-entry-6",
+	"deflect_stance":                                  "job-35-entry-0",
+	"all_dispelled":                                   "job-35-entry-1",
+	"mimic":                                           "job-36-entry-0 job-36-entry-1 job-36-entry-2 job-36-entry-3",
+	"mystic_light":                                    "job-37-entry-1 job-56-entry-1",
+	"gear_sealed":                                     "job-37-entry-7",
+	"gentle_light":                                    "job-43-entry-3 job-45-entry-5",
+	"hit_recovered":                                   "job-45-entry-0 job-50-entry-1",
+	"stat_up magic_light":                             "job-45-entry-2",
+	"stat_down stat_down frog":                        "job-45-entry-4",
+	"slot healed healed healed":                       "job-46-entry-0",
+	"dice damage recoil":                              "job-46-entry-2",
+	"dice damage":                                     "job-46-entry-4",
+	"weapon_shine":                                    "job-47-entry-5",
+	"life_lost":                                       "job-48-entry-3",
+	"revival_spaced all_dispelled mystic_light":       "job-48-entry-5",
+	"stat_up fortified":                               "job-49-entry-1",
+	"stat_up mystic_wind":                             "job-50-entry-3",
+	"hit_restored":                                    "job-51-entry-1",
+	"armor_sealed stat_down":                          "job-52-entry-2",
+	"special_thread":                                  "job-53-entry-3",
+	"puppet critical damage":                          "job-53-entry-5",
+	"antlion status":                                  "job-53-entry-6",
+	"blindfold":                                       "job-55-entry-0",
+	"gag":                                             "job-55-entry-2",
+	"rainbow stat_up stat_capped stat_up":             "job-55-entry-7",
+	"dodged":                                          "job-58-entry-0 job-58-entry-5",
+	"stat_up stat_up trance":                          "job-58-entry-1",
+	"arrow_light status damage":                       "job-58-entry-6",
+}
+
+// An operation rejected at execution keeps none of its earlier entries' facts.
+func TestRejectedJobOperationRecordsNoNarration(t *testing.T) {
+	s, f, d := narrationFixture()
+	ops, err := d.InvocationAction(&s, &f, []string{"job-32-entry-2"}, lowDraws{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Job 38's owner has no port in the fixture, so the later slot rejects.
+	ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: "job-38-entry-0"})
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
+	}
+	if n := s.TakeNarration(); n != nil {
+		t.Fatal(n)
 	}
 }

@@ -103,16 +103,28 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 		}
 		if id == "job-34-entry-4" {
 			a.Temporary = tmp
-		} else {
-			for _, target := range c.PartyIDs {
-				if t := s.actor(target); t.HP > 0 {
-					t.Temporary = tmp
-				}
+			s.Narrate(Narration{Kind: NarrateMagicProof, Target: a.ID})
+			return nil
+		}
+		switch id {
+		case "job-32-entry-2":
+			s.Narrate(Narration{Kind: NarrateGuardWall})
+		case "job-32-entry-3":
+			s.Narrate(Narration{Kind: NarrateRubyLight})
+		}
+		guard := map[TemporaryEffect]NarrationKind{TemporaryReduceAttack: NarrateGolemGuard, TemporaryReflectMagic: NarrateMagicWalled, TemporaryReduceMagic: NarrateMagicLight, TemporaryReduceBreath: NarrateMysticWind}[tmp]
+		for _, target := range c.PartyIDs {
+			if t := s.actor(target); t.HP > 0 {
+				t.Temporary = tmp
+				s.Narrate(Narration{Kind: guard, Target: target})
 			}
 		}
 		return nil
 	}
 	if power, area := protectiveMagicDamage(id); power != 0 {
+		if id == "job-32-entry-5" {
+			s.Narrate(Narration{Kind: NarrateMegaFlare})
+		}
 		if area {
 			_, err := s.ApplyAreaDamage(&c.DamageContext, power, CategoryMagic, true, rng)
 			return err
@@ -122,10 +134,11 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 	}
 	switch id {
 	case "job-32-entry-0":
-		power := 30.0
+		power, call := 30.0, NarrateBirdKick
 		if rng.Float64() < .25 {
-			power = 100
+			power, call = 100, NarrateFatBird
 		}
+		s.Narrate(Narration{Kind: call})
 		_, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), power, CategoryMagic, true), rng)
 		return err
 	case "job-32-entry-1", "job-33-entry-3", "job-34-entry-5":
@@ -134,6 +147,8 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 			power = 120
 		} else if id == "job-34-entry-5" {
 			power = 999
+		} else {
+			s.Narrate(Narration{Kind: NarrateHealingWind})
 		}
 		_, err := s.ApplyPartyHealing(&c.EffectContext, power, CategoryMagic, rng)
 		return err
@@ -148,6 +163,7 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 			return err
 		}
 		a.Extended, a.ExtendedTurns = ExtendedAdditional, 5
+		s.Narrate(Narration{Kind: NarrateEnlightened, Actor: a.ID})
 	case "job-34-entry-0":
 		r, err := s.ResolvePartyTarget(c.TargetContext, controlSymbol(c.shift(), "cover", CategoryPhysical), rng)
 		if err != nil {
@@ -156,6 +172,7 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 		c.targetResources(r)
 		if r.Resolved && r.TargetID != c.ActorID {
 			a.Temporary, s.actor(r.TargetID).Temporary = TemporaryCovering, TemporaryCover
+			s.Narrate(Narration{Kind: NarrateCovering, Actor: a.ID, Target: r.TargetID})
 		}
 	case "job-34-entry-2":
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, 300, CategoryUntyped), rng)
@@ -168,6 +185,9 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 		c.targetResources(r)
 		if r.Resolved {
 			power := s.protectiveGroupPower(c)
+			if power > 100 {
+				s.Narrate(Narration{Kind: NarrateAllyPower, Actor: c.ActorID})
+			}
 			_, err = s.ApplyDamage(&c.DamageContext, dualAgilityEffect(r.TargetID, power, CategoryMagic, true), rng)
 		}
 		return err

@@ -71,6 +71,7 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		c.targetResources(r)
 		if r.Resolved {
 			s.actor(r.TargetID).Hit = 95
+			s.Narrate(Narration{Kind: NarrateHitRecovered, Target: r.TargetID})
 		}
 	case "job-50-entry-2":
 		return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
@@ -83,6 +84,7 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 			return err
 		}
 		s.actor(r.TargetID).Temporary = TemporaryReduceBreath
+		s.Narrate(Narration{Kind: NarrateMysticWind, Target: r.TargetID})
 	case "job-51-entry-0":
 		_, err := s.ApplyPartyStat(&c.EffectContext, .2, CategoryMagic, StatHit, true, rng)
 		return err
@@ -120,8 +122,10 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		t := &s.Actors[int(rng.Float64()*float64(len(s.Actors)))]
 		if id == "job-55-entry-0" {
 			t.Hit = int(float64(t.Hit) * .5)
+			s.Narrate(Narration{Kind: NarrateBlindfold, Actor: c.ActorID, Target: t.ID})
 		} else {
 			t.Status, t.Tension = StatusMagicSeal, 1
+			s.Narrate(Narration{Kind: NarrateGag, Actor: c.ActorID, Target: t.ID})
 		}
 	case "job-55-entry-1", "job-57-entry-5":
 		r, err := s.ApplyStatDown(&c.EffectContext, controlEffect(c.shift(), .15, CategoryPhysical), StatMP, rng)
@@ -165,6 +169,7 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		}
 		if allowed {
 			a.Temporary = TemporaryAbsorbMagic
+			s.Narrate(Narration{Kind: NarrateMysticLight, Target: a.ID})
 		}
 	case "job-57-entry-1", "job-57-entry-3":
 		c.AdditionalEffect = true
@@ -205,5 +210,6 @@ func (s *LifetimeState) applyExactTreatmentMischief(c *TreatmentMischiefContext,
 	for _, target := range c.PartyIDs {
 		s.actor(target).Hit = 95
 	}
+	s.Narrate(Narration{Kind: NarrateHitRestored, Actor: c.ActorID})
 	return true
 }

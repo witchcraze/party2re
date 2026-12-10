@@ -75,6 +75,18 @@ var runNullifyText = map[corebattle.CallbackCategory]string{
 	corebattle.CategoryPhysical: "攻撃をうけつけない！", corebattle.CategoryMagic: "魔法をうけつけない！",
 }
 
+// runMimicText is skill_36's wording by the reflecting temporary effect.
+var runMimicText = map[string]string{
+	string(corebattle.TemporaryReflectDance): "踊る", string(corebattle.TemporaryReflectBreath): "息を吐く",
+	string(corebattle.TemporaryReflectMagic): "魔法を唱える", string(corebattle.TemporaryReflectAttack): "攻撃する",
+}
+
+// runSlotReels are skill_46's slot symbols; runRainbowColors name _rainbow's lights.
+var (
+	runSlotReels     = [...]string{"∞", "♪", "†", "★", "７"}
+	runRainbowColors = [...]string{"赤", "橙", "黄色", "緑", "青", "藍色", "紫"}
+)
+
 var runScents = [...]string{"いい", "おいしそうな", "バラの", "あまい", "変な", "やばい", "さわやかな", "ワイルドな"}
 
 var runCharacters = [...]string{"かっこいい", "優秀な", "キザな", "たくましい", "変な", "やばい", "さわやかな", "ワイルドな"}
@@ -230,7 +242,7 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 	case corebattle.NarrateStatFloored:
 		return target + "にはこれ以上効果がないようだ… "
 	case corebattle.NarrateStatus:
-		return target + "の状態が" + runStatusLabels[f.Status] + "になりました！"
+		return target + "の状態が" + runEffectLabel(f.Status) + "になりました！"
 	case corebattle.NarrateStatusCured:
 		return target + "の" + runStatusLabels[f.Status] + "が治りました！"
 	case corebattle.NarrateNoEffect:
@@ -381,6 +393,78 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return fmt.Sprintf("宝箱の中には%sはあるようだ…", cmp.Or(target, f.Item))
 	case corebattle.NarrateSearchMissing:
 		return fmt.Sprintf("宝箱の中には%sはないようだ…", cmp.Or(target, f.Item))
+	case corebattle.NarrateRevivalSpaced:
+		return "なんと、" + target + "が 生き返り ました！"
+	case corebattle.NarrateDeathRoulette:
+		text := "死のルーレットが廻りだした！…ピッ…ピッ…ピッピッピ-[>[" + target + "]"
+		if f.Amount == 1 {
+			text += " "
+		}
+		return text
+	case corebattle.NarrateFatBird:
+		return "＠デブ駆鳥＠"
+	case corebattle.NarrateBirdKick:
+		return "＠駆鳥キック＠"
+	case corebattle.NarrateHealingWind:
+		return "＠癒しの風＠"
+	case corebattle.NarrateGuardWall:
+		return "＠守りの壁＠"
+	case corebattle.NarrateRubyLight:
+		return "＠ルビーの光＠"
+	case corebattle.NarrateMegaFlare:
+		return "＠メガフレア＠"
+	case corebattle.NarrateEnlightened:
+		return actor + "は真理を悟った！"
+	case corebattle.NarrateAllyPower:
+		return actor + "は仲間のみんなから力を受けとった！"
+	case corebattle.NarrateDeflectStance:
+		return target + " は攻撃を受流すかまえをとった"
+	case corebattle.NarrateAllDispelled:
+		return "全ての効果がかき消された！"
+	case corebattle.NarrateMimic:
+		return target + "は" + runMimicText[f.Status] + "まねをはじめた！"
+	case corebattle.NarrateGearSealed:
+		return target + "の武器と防具の強さを封印した！"
+	case corebattle.NarrateArmorSealed:
+		return target + "の防具の強さを封じた！"
+	case corebattle.NarrateHitRecovered:
+		return target + "の命中率が回復した"
+	case corebattle.NarrateFrog:
+		return target + "はカエルの姿になった！"
+	case corebattle.NarrateSlot:
+		return "【" + runSlotReels[f.Amount/100] + "】【" + runSlotReels[f.Amount/10%10] + "】【" + runSlotReels[f.Amount%10] + "】"
+	case corebattle.NarrateDice:
+		return fmt.Sprintf("[%d][%d][%d]", f.Amount/100, f.Amount/10%10, f.Amount%10)
+	case corebattle.NarrateWeaponShine:
+		return target + "の武器が光り輝く！"
+	case corebattle.NarrateResisted:
+		return target + "にはきかなかった！"
+	case corebattle.NarrateLifeLost:
+		return target + "は生命力を失った！"
+	case corebattle.NarrateSpecialThread:
+		return target + "は特殊な糸で守られた！"
+	case corebattle.NarratePuppet:
+		return fmt.Sprintf("%sは%sをあやつった！%s: ＠こうげき ", actor, target, target)
+	case corebattle.NarrateBlindfold:
+		return fmt.Sprintf("%sは%sに目隠しをし%sの命中率がさがった！", actor, target, target)
+	case corebattle.NarrateGag:
+		return fmt.Sprintf("%sは%sの口をふさぎ%sは魔封になりました！", actor, target, target)
+	case corebattle.NarrateTrance:
+		return actor + "はトランス状態になった！"
+	case corebattle.NarrateArrowLight:
+		return actor + "の" + runEffectLabel(f.Status) + "が光となって消えていく！ "
+	case corebattle.NarrateCosmic:
+		return "大宇宙の力が解放される！"
+	case corebattle.NarrateTimeFlowed:
+		return "一瞬にして時は流れた！"
+	case corebattle.NarrateAntlion:
+		return "ありじごくを展開した！"
+	case corebattle.NarrateRainbow:
+		return runRainbowColors[f.Amount] + "の光がふりそそぐ！"
+	case corebattle.NarrateRainbowGuard:
+		return " " + target + "は天使の加護がついた！"
+	case corebattle.NarrateRainbowCalm:
+		return target + "は心を落ちつかせ命中率が回復した "
 	}
 	return ""
 }
