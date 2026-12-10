@@ -39,11 +39,12 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 			if err != nil {
 				return err
 			}
-			completingKick = detail.Room.kick != nil && detail.Room.kick.TargetID == charID
 			// The caller's exit uses the same claim transaction so it can return a newly settled delivery.
-			if err := s.recoverCommittedDepartures(txCtx, &detail, charID); err != nil {
+			completedKickTarget, err := s.recoverCommittedDepartures(txCtx, &detail, charID)
+			if err != nil {
 				return err
 			}
+			completingKick = completedKickTarget != "" && completedKickTarget == charID
 			var found bool
 			if departing, found = findMember(detail.Members, charID); !found {
 				absent = ErrCharacterNotInRoom
@@ -78,7 +79,7 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 			if err != nil || !found {
 				return s.cleanupPendingCharacterRoom(ctx, charID, roomID, nil)
 			}
-			if _, err := s.finishKick(ctx, &current); err != nil {
+			if _, _, err := s.finishKick(ctx, &current, true); err != nil {
 				return err
 			}
 			if memberJoinKey(member) != memberJoinKey(departing) {
@@ -99,12 +100,17 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 }
 
 // recoverCommittedDepartures runs under the room lock before the next mutation uses the roster.
-func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDetail, leavingID string) error {
-	if _, err := s.finishKick(ctx, detail); err != nil {
-		return err
+func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDetail, leavingID string) (string, error) {
+	receipt, completed, err := s.finishKick(ctx, detail, true)
+	if err != nil {
+		return "", err
+	}
+	var completedKickTarget string
+	if completed {
+		completedKickTarget = receipt.TargetID
 	}
 	if s.exitClaims == nil {
-		return nil
+		return completedKickTarget, nil
 	}
 	roomID := detail.Room.ID
 	for _, member := range detail.Members {
@@ -113,7 +119,7 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 		}
 		claim, err := s.exitClaims.FindRoomExitClaim(ctx, roomID, member.CharacterID, memberJoinKey(member))
 		if err != nil {
-			return err
+			return "", err
 		}
 		if !claim.AlreadyClaimed {
 			continue
@@ -121,14 +127,14 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 		if !claim.DeliveryDone && s.postExitHook != nil {
 			// Older claims can have committed settlement before delivery was made atomic with it.
 			if _, err := s.applyExitSideEffects(ctx, roomID, member.CharacterID, member); err != nil {
-				return err
+				return "", err
 			}
 		}
 		if err := s.publishDeparture(ctx, detail, member); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return nil
+	return completedKickTarget, nil
 }
 
 func (s *Service) publishDeparture(ctx context.Context, detail *RoomDetail, departing GvGMember) error {

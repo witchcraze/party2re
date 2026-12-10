@@ -25,7 +25,8 @@ type kickPublication struct {
 
 type kickReceipt struct {
 	kickPublication
-	Reported bool
+	Reported      bool
+	AwaitingRetry bool `json:",omitempty"`
 }
 
 // KickMember is the leader's pre-start ＠きっく (_skill.cgi:796–837). Under the
@@ -69,7 +70,7 @@ func (s *Service) kickMember(ctx context.Context, roomID, leaderID, targetID str
 				return err
 			}
 			if matchesKick(detail.Room.kick, leaderID, targetID) {
-				completed, err := s.finishKick(ctx, &detail)
+				completed, _, err := s.finishKick(ctx, &detail, false)
 				if err != nil {
 					return err
 				}
@@ -80,7 +81,7 @@ func (s *Service) kickMember(ctx context.Context, roomID, leaderID, targetID str
 			if result != nil || err != nil || replayOnly {
 				return err
 			}
-			if err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
+			if _, err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
 				return err
 			}
 			// Legacy sets each message in turn, so the last failing check wins.
@@ -107,7 +108,7 @@ func (s *Service) kickMember(ctx context.Context, roomID, leaderID, targetID str
 			if err := s.repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
 				return fmt.Errorf("publish gvg kick roster: %w", err)
 			}
-			completed, err := s.finishKick(ctx, &detail)
+			completed, _, err := s.finishKick(ctx, &detail, false)
 			if err != nil {
 				return err
 			}
@@ -132,39 +133,40 @@ func (s *Service) kickMember(ctx context.Context, roomID, leaderID, targetID str
 	return result, nil
 }
 
-// finishKick runs before another lobby mutation can replace the roster or hand it off.
-func (s *Service) finishKick(ctx context.Context, detail *RoomDetail) (kickReceipt, error) {
+// finishKick reports whether this call completed the pending publication.
+func (s *Service) finishKick(ctx context.Context, detail *RoomDetail, awaitingRetry bool) (kickReceipt, bool, error) {
 	pending := detail.Room.kick
 	if pending == nil {
-		return kickReceipt{}, nil
+		return kickReceipt{}, false, nil
 	}
 	roomID := detail.Room.ID
 	receipt, err := s.repo.getKickReceipt(ctx, roomID, pending.TargetID)
 	if err != nil {
-		return kickReceipt{}, err
+		return kickReceipt{}, false, err
 	}
-	if receipt.JoinID != pending.JoinID {
+	completed := receipt.JoinID != pending.JoinID
+	if completed {
 		mapped, err := s.repo.GetCharacterRoom(ctx, pending.TargetID)
 		if err != nil && !errors.Is(err, ErrRoomNotFound) {
-			return kickReceipt{}, err
+			return kickReceipt{}, false, err
 		}
 		if _, present := findMember(detail.Members, pending.TargetID); !present && (mapped == "" || mapped == roomID) {
 			if s.actionWait != nil {
 				if err := s.actionWait.ImposeActionWaitUntil(ctx, pending.TargetID, pending.Until); err != nil {
-					return kickReceipt{}, err
+					return kickReceipt{}, false, err
 				}
 			}
 			if err := s.repo.DeleteCharacterRoom(ctx, pending.TargetID, roomID); err != nil {
-				return kickReceipt{}, err
+				return kickReceipt{}, false, err
 			}
 		}
-		receipt = kickReceipt{kickPublication: *pending}
+		receipt = kickReceipt{kickPublication: *pending, AwaitingRetry: awaitingRetry}
 		if err := s.repo.saveKickReceipt(ctx, roomID, receipt); err != nil {
-			return kickReceipt{}, err
+			return kickReceipt{}, false, err
 		}
 	}
 	detail.Room.kick = nil
-	return receipt, nil
+	return receipt, completed, nil
 }
 
 func matchesKick(kick *kickPublication, leaderID, targetID string) bool {
@@ -180,14 +182,15 @@ func (s *Service) readKickResult(ctx context.Context, roomID, leaderID, targetID
 }
 
 func (s *Service) reportKickResult(ctx context.Context, roomID string, receipt kickReceipt, members []GvGMember) *KickResult {
+	// An interrupted publication can still belong to the leader's retry after a rejoin.
+	if _, present := findMember(members, receipt.TargetID); present && !receipt.AwaitingRetry {
+		return nil
+	}
 	result := receipt.Result
 	result.AlreadyReported = receipt.Reported
-	if receipt.Reported {
-		if _, present := findMember(members, receipt.TargetID); present {
-			return nil
-		}
-	} else {
+	if !receipt.Reported {
 		receipt.Reported = true
+		receipt.AwaitingRetry = false
 		if err := s.repo.saveKickReceipt(ctx, roomID, receipt); err != nil {
 			// The kick has committed. Avoid publishing display logs without a confirmed claim.
 			slog.WarnContext(ctx, "gvg kick notice claim failed", slog.Any("error", err))

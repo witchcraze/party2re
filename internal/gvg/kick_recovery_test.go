@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
 var errKickStore = errors.New("kick store interrupted")
@@ -47,6 +49,82 @@ func (r *kickFaultRooms) DeleteCharacterRoom(ctx context.Context, characterID, r
 		}
 	}
 	return errKickStore
+}
+
+func TestGvGLeaveAfterKick(t *testing.T) {
+	for _, interrupted := range []bool{false, true} {
+		name := "kick already completed"
+		if interrupted {
+			name = "leave completes interrupted kick"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			rooms := &kickFaultRooms{RoomRepository: gvg.NewMemoryRoomRepository()}
+			svc, _, chars, roomID := setupTwoGuildRoomWithRepo(t, rooms)
+			if interrupted {
+				rooms.clear = func() bool { return true }
+			}
+			_, err := svc.KickMember(ctx, roomID, "c1", "c3")
+			if interrupted && !errors.Is(err, errKickStore) || !interrupted && err != nil {
+				t.Fatalf("kick: %v", err)
+			}
+			rooms.clear = nil
+			want := gvg.ErrCharacterNotInRoom
+			if interrupted {
+				want = nil
+			}
+			if _, err := svc.LeaveRoom(ctx, "c3", roomID); !errors.Is(err, want) {
+				t.Errorf("leave: %v, want %v", err, want)
+			}
+			if _, err := svc.LeaveRoom(ctx, "c3", roomID); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+				t.Errorf("repeated leave: %v, want %v", err, gvg.ErrCharacterNotInRoom)
+			}
+			if _, err := rooms.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) || chars.characters["c3"].Tired != 0 {
+				t.Fatalf("leave did not just complete kick cleanup: mapping error %v, fatigue %d", err, chars.characters["c3"].Tired)
+			}
+		})
+	}
+}
+
+type kickNoticeFaultClient struct {
+	valkey.Client
+	failed bool
+}
+
+func (c *kickNoticeFaultClient) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+	args := cmd.Commands()
+	if !c.failed && args[0] == "SET" && strings.HasPrefix(args[1], "party2:gvg:kick:") && strings.Contains(args[2], `"Reported":true`) {
+		c.failed = true
+		return valkeytest.MakeErrorResult(errKickStore)
+	}
+	return c.Client.Do(ctx, cmd)
+}
+
+func TestGvGKickRejoinedMemberAfterNoticeClaimFailure(t *testing.T) {
+	ctx := context.Background()
+	client := &kickNoticeFaultClient{Client: newTestValkeyClient()}
+	rooms, err := gvg.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms)
+	if result, err := svc.KickMember(ctx, roomID, "c1", "c3"); err != nil || !client.failed || !result.AlreadyReported {
+		t.Fatalf("kick with failed notice claim: %+v %v, fault injected %t", result, err, client.failed)
+	}
+	rejoined, err := svc.JoinRoom(ctx, "c3", roomID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.KickMember(ctx, roomID, "c1", "c3"); err != nil {
+		t.Fatal(err)
+	}
+	after, err := rooms.GetRoom(ctx, roomID)
+	if err != nil || len(after.Members) != len(rejoined.Members)-1 || after.Room.PrizePool != rejoined.Room.PrizePool {
+		t.Fatalf("second kick did not remove the new membership: %+v %v", after, err)
+	}
+	if _, err := rooms.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("new membership is still mapped: %v", err)
+	}
 }
 
 func TestGvGKickPublicationRecovers(t *testing.T) {
