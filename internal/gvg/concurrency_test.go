@@ -259,11 +259,10 @@ func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) 
 	t.Helper()
 	ctx := context.Background()
 
-	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatalf("failed to create gvg service: %v", err)
 	}
@@ -366,11 +365,10 @@ func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepo
 	t.Helper()
 	ctx := context.Background()
 
-	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatalf("failed to create gvg service: %v", err)
 	}

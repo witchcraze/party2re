@@ -302,7 +302,13 @@
           "table": "guild_members",
           "tier": 7,
           "mode": "SELECT FOR UPDATE",
-          "note": "Revalidate active membership under the guild lock; background and decoration writes join the admitted wish transaction."
+          "note": "Revalidate active membership before changing the wallpaper."
+        },
+        {
+          "table": "guild_decorations",
+          "tier": 8,
+          "mode": "INSERT",
+          "note": "Append the wish medal under the same guild lock as GvG settlement."
         }
       ]
     }

@@ -5,12 +5,6 @@
   "package": "internal/gvg",
   "dependencies": [
     {
-      "name": "standings",
-      "target_module": "database",
-      "relation_type": "contract_interface",
-      "source_ref": "internal/gvg/repository.go#StandingRepository"
-    },
-    {
       "name": "rooms",
       "target_module": "gvg",
       "relation_type": "contract_interface",
@@ -111,10 +105,10 @@
           "note": "Runs from the room library's Effects.Settled after the run command's Settler and before its tier-8 retained-earnings claim; a missing guild is skipped."
         },
         {
-          "table": "gvg_standings",
+          "table": "guild_decorations",
           "tier": 8,
-          "mode": "SELECT ... FOR UPDATE",
-          "note": "Award the winner's bronze medal and promote it if due."
+          "mode": "DELETE / INSERT",
+          "note": "Read, promote and write the winner's medals while holding the same guild lock as the Heaven wish."
         }
       ]
     }

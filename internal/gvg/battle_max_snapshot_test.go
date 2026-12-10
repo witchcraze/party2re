@@ -22,7 +22,7 @@ func (boostedBuilder) BuildBattleMaxima(_ context.Context, char corecharacter.Ch
 func TestJoinSnapshotsBattleLineMaxHP(t *testing.T) {
 	ctx := context.Background()
 	guildRepo, charRepo := newMockGuildRepo(), newMockCharRepo()
-	svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), newMockStandingRepo(), guildRepo, charRepo, gvg.WithParticipantBuilder(boostedBuilder{}))
+	svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), guildRepo, charRepo, gvg.WithParticipantBuilder(boostedBuilder{}))
 	if err != nil {
 		t.Fatal(err)
 	}

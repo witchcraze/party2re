@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
@@ -18,28 +17,6 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// mockStandingRepo implements gvg.StandingRepository for tests.
-type mockStandingRepo struct {
-	standings map[string]gvg.GvGStanding
-}
-
-func newMockStandingRepo() *mockStandingRepo {
-	return &mockStandingRepo{standings: make(map[string]gvg.GvGStanding)}
-}
-
-func (m *mockStandingRepo) GetOrCreateStanding(_ context.Context, guildID string) (gvg.GvGStanding, error) {
-	if st, ok := m.standings[guildID]; ok {
-		return st, nil
-	}
-	st := gvg.GvGStanding{
-		GuildID:   guildID,
-		UpdatedAt: time.Now(),
-	}
-	m.standings[guildID] = st
-	return st, nil
-}
-
-// mockGuildRepo implements gvg.GuildRepository for tests.
 type mockGuildRepo struct {
 	guilds     map[string]guild.Guild
 	charGuilds map[string]string
@@ -126,36 +103,6 @@ func createTestCharacter(id, name string, hp int, tired int) corecharacter.Chara
 	}
 }
 
-func TestTrophyMedalPromotion(t *testing.T) {
-	// Test 7-tier cascading promotion:
-	// Bronze (5) -> Silver (5) -> Gold (5) -> Order (5) -> Trophy (5) -> Championship Cup (5) -> Champion Cup
-	st := gvg.GvGStanding{
-		BronzeMedals: 26, // 26 -> 1 Bronze + 5 Silver -> 1 Bronze + 0 Silver + 1 Gold
-	}
-	st.PromoteMedals()
-	if st.BronzeMedals != 1 || st.SilverMedals != 0 || st.GoldMedals != 1 {
-		t.Fatalf("expected 1 bronze, 0 silver, 1 gold, got B=%d S=%d G=%d", st.BronzeMedals, st.SilverMedals, st.GoldMedals)
-	}
-
-	// 5^6 = 15625 Bronze Medals = 1 Champion Cup
-	st2 := gvg.GvGStanding{
-		BronzeMedals: 15625 * 2,
-	}
-	st2.PromoteMedals()
-	if st2.ChampionCups != 2 || st2.BronzeMedals != 0 {
-		t.Fatalf("expected 2 champion cups, got %d (bronze=%d)", st2.ChampionCups, st2.BronzeMedals)
-	}
-
-	// Test Orders tier promotion
-	st3 := gvg.GvGStanding{
-		Orders: 5,
-	}
-	st3.PromoteMedals()
-	if st3.Orders != 0 || st3.Trophies != 1 {
-		t.Fatalf("expected 0 orders, 1 trophy, got O=%d T=%d", st3.Orders, st3.Trophies)
-	}
-}
-
 func TestRoomAdmissionLookupErrors(t *testing.T) {
 	storageErr := errors.New("lookup unavailable")
 	for _, tc := range []struct {
@@ -187,7 +134,7 @@ func TestRoomAdmissionLookupErrors(t *testing.T) {
 			chars.lookupErr = tc.characterErr
 			guilds := newMockGuildRepo()
 			guilds.lookupErr = tc.guildErr
-			svc, err := gvg.NewService(rooms, newMockStandingRepo(), guilds, chars)
+			svc, err := gvg.NewService(rooms, guilds, chars)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -226,11 +173,10 @@ func TestRoomAdmissionLookupErrors(t *testing.T) {
 func TestCreateRoom(t *testing.T) {
 	ctx := context.Background()
 	roomRepo := gvg.NewMemoryRoomRepository()
-	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,11 +317,10 @@ func TestCreateRoom(t *testing.T) {
 func TestJoinAndLeaveRoom(t *testing.T) {
 	ctx := context.Background()
 	roomRepo := gvg.NewMemoryRoomRepository()
-	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, _ := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
+	svc, _ := gvg.NewService(roomRepo, guildRepo, charRepo)
 
 	charRepo.characters["c1"] = createTestCharacter("c1", "Leader", 100, 0)
 	charRepo.characters["c2"] = createTestCharacter("c2", "Joiner", 100, 0)
@@ -463,11 +408,10 @@ func TestJoinAndLeaveRoom(t *testing.T) {
 func TestJoinRoom_GuildMemberLimit(t *testing.T) {
 	ctx := context.Background()
 	roomRepo := gvg.NewMemoryRoomRepository()
-	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,7 +518,6 @@ func TestJoinRoom_GuildMemberLimit(t *testing.T) {
 func TestGvG_PasswordVerifierContract(t *testing.T) {
 	ctx := context.Background()
 	roomRepo := gvg.NewMemoryRoomRepository()
-	standingRepo := newMockStandingRepo()
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
@@ -587,7 +530,7 @@ func TestGvG_PasswordVerifierContract(t *testing.T) {
 	guildRepo.charGuilds["c2"] = "g2"
 	guildRepo.charGuilds["c3"] = "g2"
 
-	svc, err := gvg.NewService(roomRepo, standingRepo, guildRepo, charRepo)
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

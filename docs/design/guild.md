@@ -20,6 +20,8 @@ Dissolution news is published only if dissolution commits: member removal writes
 
 **Reconstruction decision:** decorative NPC entries belong to guild display storage, separately from the player roster, because legacy `log_member.cgi` mixes players and display objects. Decorations confer no affiliation or authority and do not participate in player capacity or leadership succession.
 
+**Legacy finding:** Heaven's gold medals and GvG medals enter the same display, so wishes can leave a tier above the promotion threshold. A later GvG victory reaching that tier clears all its medals in exchange for one medal at the next tier (`party2/lib/god.cgi:43–55`, `party2/lib/vs_guild.cgi:216–229`).
+
 ## Inactivity and point decay
 
 - Guilds with no member activity for 20 days are disbanded. Legacy checks the age of the room's member list (`lib/join_guild.cgi:428`, `check_dead_guild`), which every request inside the guild room rewrites, so presence alone keeps a guild alive; Go therefore counts guild-room commands as well as guild mutations.

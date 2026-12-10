@@ -47,7 +47,7 @@
       "caller_method": "internal/database/gvg_award_repository.go#GvGRepository.AwardGuilds",
       "lock_mode": "SELECT FOR UPDATE",
       "lock_order": 7,
-      "purpose": "Inside the GvG run command transaction, lock each awarded guild in ascending ID order, skip a disbanded guild and add spendable GP through GuildRepository.AddPoints before the winner's medal standing (tier 8)"
+      "purpose": "Lock rewarded guilds in ascending ID order before adding GP and updating the winner's decorations (tier 8); the guild lock also serializes Heaven wishes."
     }
   ]
 }

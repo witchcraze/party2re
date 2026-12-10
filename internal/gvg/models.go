@@ -48,52 +48,8 @@ var (
 	ErrInvalidDependencies       = errors.New("gvg dependencies cannot be nil")
 	ErrInvalidRoomName           = errors.New("room name must be 1 to 50 characters without whitespace or prohibited characters")
 	ErrCharacterNotFound         = errors.New("character not found")
-	ErrGuildNotFound             = errors.New("guild not found")
-	ErrInvalidGuildID            = errors.New("invalid guild ID")
 	ErrAcquireRoomLockTimeout    = errors.New("failed to acquire gvg room lock: timeout")
 )
-
-// GvGStanding represents a guild's seven medal tiers.
-type GvGStanding struct {
-	GuildID          string    `json:"guild_id"`
-	GuildName        string    `json:"guild_name,omitempty"`
-	BronzeMedals     int       `json:"bronze_medals"`
-	SilverMedals     int       `json:"silver_medals"`
-	GoldMedals       int       `json:"gold_medals"`
-	Orders           int       `json:"orders"`
-	Trophies         int       `json:"trophies"`
-	ChampionshipCups int       `json:"championship_cups"`
-	ChampionCups     int       `json:"champion_cups"`
-	UpdatedAt        time.Time `json:"updated_at"`
-}
-
-// PromoteMedals checks if medals reach 5 and promotes to next medal tier recursively across all 7 tiers.
-func (s *GvGStanding) PromoteMedals() {
-	for s.BronzeMedals >= 5 {
-		s.BronzeMedals -= 5
-		s.SilverMedals++
-	}
-	for s.SilverMedals >= 5 {
-		s.SilverMedals -= 5
-		s.GoldMedals++
-	}
-	for s.GoldMedals >= 5 {
-		s.GoldMedals -= 5
-		s.Orders++
-	}
-	for s.Orders >= 5 {
-		s.Orders -= 5
-		s.Trophies++
-	}
-	for s.Trophies >= 5 {
-		s.Trophies -= 5
-		s.ChampionshipCups++
-	}
-	for s.ChampionshipCups >= 5 {
-		s.ChampionshipCups -= 5
-		s.ChampionCups++
-	}
-}
 
 // GvGRoom represents a real-time multiplayer guild battle room (quest.cgi:type=5, vs_guild.cgi).
 type GvGRoom struct {

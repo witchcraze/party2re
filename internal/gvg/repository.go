@@ -19,11 +19,6 @@ const (
 	DefaultRoomsActiveIndexKey = "party2:gvg:rooms:active"
 )
 
-// StandingRepository stores guild medals.
-type StandingRepository interface {
-	GetOrCreateStanding(ctx context.Context, guildID string) (GvGStanding, error)
-}
-
 // RoomRepository manages ephemeral guild battle room state.
 type RoomRepository interface {
 	SaveRoom(ctx context.Context, room GvGRoom, members []GvGMember) error

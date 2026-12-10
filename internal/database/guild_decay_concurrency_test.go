@@ -26,16 +26,16 @@ type guildDecayFixture struct {
 
 func newGuildDecayFixture(t *testing.T, points ...int64) guildDecayFixture {
 	t.Helper()
-	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_list_snapshot", "gvg_standings")
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_list_snapshot", "guild_decorations")
 	guilds, err := database.NewGuildRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	standings, err := database.NewGvGRepository(db)
+	rewards, err := database.NewGvGRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := guildDecayFixture{db: db, guilds: guilds, gvg: standings}
+	f := guildDecayFixture{db: db, guilds: guilds, gvg: rewards}
 	ctx := context.Background()
 	for i := range points {
 		g, _, err := database.CreateTestGuildWithLeader(ctx, db, fmt.Sprintf("Decay%d_%s", i, id.New()[:8]), 10000)
@@ -73,11 +73,9 @@ func (f guildDecayFixture) award(ctx context.Context) error {
 func (f guildDecayFixture) assertMedal(t *testing.T) {
 	t.Helper()
 	for i, guildID := range f.guildIDs {
-		st, err := f.gvg.GetOrCreateStanding(context.Background(), guildID)
-		wantBronze := 1 - i
-		otherMedals := st.SilverMedals + st.GoldMedals + st.Orders + st.Trophies + st.ChampionshipCups + st.ChampionCups
-		if err != nil || st.BronzeMedals != wantBronze || otherMedals != 0 {
-			t.Fatalf("guild %s: standing=%+v want bronze=%d err=%v", guildID, st, wantBronze, err)
+		medals, err := f.guilds.ListDecorations(context.Background(), guildID)
+		if err != nil || len(medals) != 1-i || (i == 0 && medals[0].Kind != "bronze_medal") {
+			t.Fatalf("guild %s: medals=%+v want bronze=%d err=%v", guildID, medals, 1-i, err)
 		}
 	}
 }

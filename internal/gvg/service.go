@@ -99,10 +99,9 @@ func WithPostExitHook(hook PostExitHook) Option { //lint:ignore production-deadc
 	}
 }
 
-// Service manages the round-0 GvG lobby and guild medals; RunService runs the match.
+// Service manages the round-0 GvG lobby; RunService runs the match.
 type Service struct {
 	repo               RoomRepository
-	standings          StandingRepository
 	guilds             GuildRepository
 	characters         CharacterRepository
 	participantBuilder ParticipantBuilder
@@ -128,17 +127,15 @@ func (s *Service) SetEntryCheck(check func(context.Context, string) error) { s.e
 // NewService constructs a new GvG service.
 func NewService(
 	repo RoomRepository,
-	standings StandingRepository,
 	guilds GuildRepository,
 	characters CharacterRepository,
 	opts ...Option,
 ) (*Service, error) {
-	if repo == nil || standings == nil || guilds == nil || characters == nil {
+	if repo == nil || guilds == nil || characters == nil {
 		return nil, ErrInvalidDependencies
 	}
 	s := &Service{
 		repo:       repo,
-		standings:  standings,
 		guilds:     guilds,
 		characters: characters,
 	}
@@ -448,14 +445,6 @@ func (s *Service) PendingDepartureRoom(ctx context.Context, characterID string) 
 		return "", nil
 	}
 	return roomID, nil
-}
-
-// GetStanding retrieves a guild's medals.
-func (s *Service) GetStanding(ctx context.Context, guildID string) (GvGStanding, error) {
-	if strings.TrimSpace(guildID) == "" {
-		return GvGStanding{}, ErrInvalidGuildID
-	}
-	return s.standings.GetOrCreateStanding(ctx, guildID)
 }
 
 func (s *Service) battleMaxima(ctx context.Context, char corecharacter.Character) (int, *int, error) {

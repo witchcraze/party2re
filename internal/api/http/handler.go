@@ -355,8 +355,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /challenges/hall-of-fame", h.handleListChallengeHallOfFame)
 	mux.HandleFunc("GET /challenges/hall-of-fame/{tier_id}", h.handleGetChallengeHallOfFame)
 
-	mux.HandleFunc("GET /gvg/standings/{guild_id}", h.handleGetGvGStanding)
-
 	// Photo Contest & Gallery
 	mux.HandleFunc("GET /contest/venue", h.handleGetContestVenue)
 	mux.HandleFunc("GET /contest/current", h.handleGetContestCurrent)

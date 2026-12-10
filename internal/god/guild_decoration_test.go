@@ -15,6 +15,93 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
+func TestGodGuildDecoration_MatchPromotion(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		gold int
+	}{
+		{"exact", 4},
+		{"above threshold", 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newDecorationFixture(t)
+			f.seedMedals(t, 0)
+			for range tc.gold {
+				if err := f.admit(f.leader.ID); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := f.wishes.GrantWish(f.ctx, f.leader.ID, god.WishGuildGorgeous); err != nil {
+					t.Fatal(err)
+				}
+			}
+			detail, err := f.guilds.Get(f.ctx, f.g.ID)
+			if err != nil || len(detail.Decorations) != 8+tc.gold || detail.Guild.Bgimg != "god.gif" {
+				t.Fatalf("wish promoted early or did not decorate: %+v, %v", detail, err)
+			}
+			gvgRepo, err := database.NewGvGRepository(f.db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := gvgRepo.AwardGuilds(f.ctx, nil, f.g.ID); err != nil {
+				t.Fatal(err)
+			}
+			detail, err = f.guilds.Get(f.ctx, f.g.ID)
+			if err != nil || len(detail.Decorations) != 1 || detail.Decorations[0].Kind != "order" {
+				t.Fatalf("want the order only after victory, got %+v, %v", detail.Decorations, err)
+			}
+		})
+	}
+}
+
+func TestGodGuildDecoration_ConcurrentWishAndMatch(t *testing.T) {
+	for _, initialGold := range []int{2, 3} {
+		t.Run(fmt.Sprintf("initial_gold_%d", initialGold), func(t *testing.T) {
+			f := newDecorationFixture(t)
+			rewards, err := database.NewGvGRepository(f.db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range testutil.GetStressConfig().OpsPerWorker {
+				f.seedMedals(t, initialGold)
+				if err := f.admit(f.leader.ID); err != nil {
+					t.Fatal(err)
+				}
+				wishErr, matchErr := testutil.RunRace2(func() error {
+					_, err := f.wishes.GrantWish(f.ctx, f.leader.ID, god.WishGuildGorgeous)
+					return err
+				}, func() error {
+					return rewards.AwardGuilds(f.ctx, nil, f.g.ID)
+				})
+				if wishErr != nil || matchErr != nil {
+					t.Fatalf("concurrent wish=%v match=%v", wishErr, matchErr)
+				}
+				detail, err := f.guilds.Get(f.ctx, f.g.ID)
+				if err != nil || detail.Guild.Bgimg != "god.gif" {
+					t.Fatalf("read after wish and match: %+v, %v", detail, err)
+				}
+				gold, orders := 0, 0
+				for _, medal := range detail.Decorations {
+					switch medal.Kind {
+					case guild.GoldMedal:
+						gold++
+					case "order":
+						orders++
+					default:
+						t.Fatalf("unexpected medal after promotion: %+v", medal)
+					}
+				}
+				// Wish first can promote five gold; match first leaves the fifth gold unpromoted.
+				if gold+5*orders != initialGold+2 {
+					t.Fatalf("medals not conserved: gold=%d orders=%d", gold, orders)
+				}
+				if _, err := f.db.ExecContext(f.ctx, "DELETE FROM guild_decorations WHERE guild_id = ?", f.g.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 type decorationFixture struct {
 	db     *sql.DB
 	ctx    context.Context
@@ -61,6 +148,17 @@ func newDecorationFixture(t *testing.T) decorationFixture {
 func (f decorationFixture) admit(characterID string) error {
 	_, err := f.db.ExecContext(f.ctx, "UPDATE characters SET god_visit = ? WHERE id = ?", corecharacter.GodVisitHeaven, characterID)
 	return err
+}
+
+func (f decorationFixture) seedMedals(t *testing.T, gold int) {
+	t.Helper()
+	for kind, count := range map[string]int{"bronze_medal": 4, "silver_medal": 4, guild.GoldMedal: gold} {
+		for range count {
+			if err := f.repo.AddDecoration(f.ctx, f.g.ID, guild.NewMedalDecoration(kind, time.Now())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 }
 
 func TestGodGuildDecoration_PersistenceAndMembership(t *testing.T) {

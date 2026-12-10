@@ -165,7 +165,6 @@ func newCmbtServices(
 	}
 	gvgService, err := gvg.NewService(
 		gvgRoomRepo,
-		gvgRepo,
 		soc.guildRepo,
 		core.charRepo,
 		gvg.WithParticipantBuilder(battleAdapter),

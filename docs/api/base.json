@@ -17539,54 +17539,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "GvGStanding": {
-        "properties": {
-          "bronze_medals": {
-            "type": "integer"
-          },
-          "champion_cups": {
-            "type": "integer"
-          },
-          "championship_cups": {
-            "type": "integer"
-          },
-          "gold_medals": {
-            "type": "integer"
-          },
-          "guild_id": {
-            "type": "string"
-          },
-          "guild_name": {
-            "type": "string"
-          },
-          "orders": {
-            "type": "integer"
-          },
-          "silver_medals": {
-            "type": "integer"
-          },
-          "trophies": {
-            "type": "integer"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "guild_id",
-          "bronze_medals",
-          "silver_medals",
-          "gold_medals",
-          "orders",
-          "trophies",
-          "championship_cups",
-          "champion_cups",
-          "updated_at"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
       "GvGRoomSummary": {
         "properties": {
           "created_at": {
@@ -20895,7 +20847,13 @@
           "kind": {
             "type": "string",
             "enum": [
-              "gold_medal"
+              "bronze_medal",
+              "silver_medal",
+              "gold_medal",
+              "order",
+              "trophy",
+              "championship_cup",
+              "champion_cup"
             ]
           },
           "icon": {

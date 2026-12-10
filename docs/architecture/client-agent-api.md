@@ -85,7 +85,7 @@ Legacy activity-dispatch authority (`quest.cgi:189–199,1047–1075`, `vs_dunge
 
 #### Route retirement and deliberate exceptions
 
-Retain shared or unmatched REST routes until their Gateway replacement is verified in [OpenAPI](../api/openapi.json); feature migration Issues track remaining work. System/bootstrap, account/credentials, character lifecycle, admin operations, player notifications, and approved anonymous projections (news, rankings, contests, screenshots, Challenge records, and sanitized Home/Store/Guild/presence views) stay outside the owned-character Gateway.
+Retain REST routes until their Gateway replacement is verified. System/bootstrap, account and character lifecycle, admin operations, player notifications, and approved anonymous projections stay outside the owned-character Gateway. The public guild list is one such projection. Guild medal displays are read through the authenticated Gateway. Feature migration Issues track remaining work, and [OpenAPI](../api/openapi.json) owns the route inventory.
 
 ---
 
