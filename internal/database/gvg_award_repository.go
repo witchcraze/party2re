@@ -6,13 +6,14 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"time"
 
-	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/guild"
 )
 
 // AwardGuilds adds GP and the winner's bronze medal inside the caller's run
 // command transaction. A guild that no longer exists is skipped.
-// Transaction: ambient (run command). Lock Order: guilds(7, ascending ID) -> gvg_standings(8).
+// Transaction: ambient (run command). Lock Order: guilds(7, ascending ID) -> guild_decorations(8).
 func (r *GvGRepository) AwardGuilds(ctx context.Context, points map[string]int, medalGuildID string) error {
 	return RunInTx(ctx, r.db, func(ctx context.Context) error {
 		e := ExecutorFromContext(ctx, r.db)
@@ -45,30 +46,26 @@ func (r *GvGRepository) AwardGuilds(ctx context.Context, points map[string]int, 
 		if !medal {
 			return nil
 		}
-		return r.awardWinMedal(ctx, medalGuildID)
+		return guilds.awardWinMedal(ctx, medalGuildID)
 	})
 }
 
 // awardWinMedal runs inside the reward transaction after the guild row is locked.
-func (r *GvGRepository) awardWinMedal(ctx context.Context, guildID string) error {
+func (r *GuildRepository) awardWinMedal(ctx context.Context, guildID string) error {
 	e := ExecutorFromContext(ctx, r.db)
-	if _, err := r.GetOrCreateStanding(ctx, guildID); err != nil {
+	decorations, err := r.ListDecorations(ctx, guildID)
+	if err != nil {
 		return err
 	}
-	var st gvg.GvGStanding
-	if err := e.QueryRowContext(ctx, `
-		SELECT bronze_medals, silver_medals, gold_medals, orders, trophies, championship_cups, champion_cups
-		FROM gvg_standings WHERE guild_id = ? FOR UPDATE
-	`, guildID).Scan(&st.BronzeMedals, &st.SilverMedals, &st.GoldMedals, &st.Orders, &st.Trophies, &st.ChampionshipCups, &st.ChampionCups); err != nil {
-		return err
+	counts := make(map[string]int)
+	for _, decoration := range decorations {
+		counts[decoration.Kind]++
 	}
-	st.BronzeMedals++
-	st.PromoteMedals()
-	_, err := e.ExecContext(ctx, `
-		UPDATE gvg_standings
-		SET bronze_medals = ?, silver_medals = ?, gold_medals = ?, orders = ?, trophies = ?,
-		    championship_cups = ?, champion_cups = ?, updated_at = NOW()
-		WHERE guild_id = ?
-	`, st.BronzeMedals, st.SilverMedals, st.GoldMedals, st.Orders, st.Trophies, st.ChampionshipCups, st.ChampionCups, guildID)
-	return err
+	cleared, awarded := guild.WinMedalPromotion(counts)
+	for _, kind := range cleared {
+		if _, err := e.ExecContext(ctx, `DELETE FROM guild_decorations WHERE guild_id = ? AND kind = ?`, guildID, kind); err != nil {
+			return err
+		}
+	}
+	return r.AddDecoration(ctx, guildID, guild.NewMedalDecoration(awarded, time.Now()))
 }

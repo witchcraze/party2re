@@ -201,8 +201,15 @@ func guildRoomTalk(h *Handler, ctx context.Context, r playercontext.Result) (NPC
 	return NPCResult{NPCName: "@" + view.Guild.Name, Dialogue: text, Private: true}, nil
 }
 
-// decorationNames are the legacy member-list names of guild decorations (god.cgi).
-var decorationNames = map[string]string{guild.GoldMedal: "金メダル"}
+var decorationNames = map[string]string{
+	"bronze_medal":     "銅メダル",
+	"silver_medal":     "銀メダル",
+	guild.GoldMedal:    "金メダル",
+	"order":            "勲章",
+	"trophy":           "トロフィー",
+	"championship_cup": "優勝杯",
+	"champion_cup":     "王者杯",
+}
 
 var (
 	guildAssociationCommands = []string{"guild_create", "guild_mark", "guild_wallpaper", "guild_leave", "guild_disband"}

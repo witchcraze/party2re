@@ -72,6 +72,13 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	if _, err := guilds.AddMember(ctx, guild.Member{GuildID: guildIDs[0], CharacterID: leader, Role: guild.RoleMember, JoinedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
+	for _, kind := range []string{"bronze_medal", "silver_medal", guild.GoldMedal} {
+		for range 4 {
+			if err := guilds.AddDecoration(ctx, guildIDs[0], guild.NewMedalDecoration(kind, time.Now())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	// The leader fells the rival in one blow.
 	stats := `UPDATE characters SET mp = 0, max_mp = 0, defense = 0, hp = ?, max_hp = ?, attack = ?, agility = ? WHERE id = ?`
 	if _, err := a.db.ExecContext(ctx, stats, 300, 300, 2000, 200, leader); err != nil {
@@ -262,5 +269,18 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	}
 	if got := points(); got != want {
 		t.Fatalf("exits changed guild GP: %v", got)
+	}
+	a.resetRateLimits(leaverToken)
+	a.elapseActionWait(leaver)
+	observer := a.context(leaverToken, leaver)
+	if observer.Scene.LocationID == "quest" {
+		observer = a.offered(leaverToken, leaver, observer, "scene_back", nil, http.StatusOK).Context
+	}
+	roomScene := a.enter(leaverToken, leaver, observer, "guild")
+	detail := sceneData[apihttp.GuildRoomSceneData](t, roomScene).View
+	if len(detail.Decorations) != 1 || detail.Decorations[0].Kind != "order" || !slices.ContainsFunc(roomScene.Scene.Members, func(m apihttp.PlaceMember) bool {
+		return m.Kind == "npc" && m.Name == "勲章" && m.IconURL == detail.Decorations[0].Icon
+	}) {
+		t.Fatalf("guild room after promotion and restart: %+v / %+v", detail.Decorations, roomScene.Scene.Members)
 	}
 }

@@ -81,7 +81,7 @@ func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
 	if stored, err := rooms.GetRoom(ctx, f.roomID); err != nil || stored.Room.GuildColors != nil {
 		t.Fatal("seeded room is not in the old format", stored.Room.GuildColors, err)
 	}
-	lobby, err := gvg.NewService(rooms, f.gvgDB, f.guilds, f.chars, gvg.WithExitClaimRepository(f.gvgDB))
+	lobby, err := gvg.NewService(rooms, f.guilds, f.chars, gvg.WithExitClaimRepository(f.gvgDB))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestRunFinishesAHandoffInterruptedAtAMapping(t *testing.T) {
 	if !ok {
 		t.Fatal("fixture settler settles no lobby exit")
 	}
-	lobby, err := gvg.NewService(rooms, f.gvgDB, f.guilds, f.chars,
+	lobby, err := gvg.NewService(rooms, f.guilds, f.chars,
 		gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(settler))
 	if err != nil {
 		t.Fatal(err)

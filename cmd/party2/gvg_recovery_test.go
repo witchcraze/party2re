@@ -59,7 +59,7 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 				"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 			}}
 			rooms := &gvgMappingFailure{MemoryRoomRepository: gvg.NewMemoryRoomRepository(), fail: true}
-			service, err := gvg.NewService(rooms, &struct{ gvg.StandingRepository }{}, &struct{ gvg.GuildRepository }{}, chars)
+			service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, chars)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -45,7 +45,6 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 
 	charRepo := newMockCharRepo()
 	guildRepo := newMockGuildRepo()
-	standingRepo := newMockStandingRepo()
 
 	leaderID := "gvg-pw-leader-" + id.New()
 	joinerID := "gvg-pw-joiner-" + id.New()
@@ -89,11 +88,11 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 		}
 	})
 
-	svc1, err := gvg.NewService(repo1, standingRepo, guildRepo, charRepo)
+	svc1, err := gvg.NewService(repo1, guildRepo, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc2, err := gvg.NewService(repo2, standingRepo, guildRepo, charRepo)
+	svc2, err := gvg.NewService(repo2, guildRepo, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

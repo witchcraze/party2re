@@ -147,7 +147,7 @@ func newRoomFixture(t *testing.T, req gvg.CreateRoomRequest, teams ...int) *matc
 		t.Fatal(err)
 	}
 	f.hooks = &hookedRooms{RoomRepository: f.rooms}
-	if f.lobby, err = gvg.NewService(f.hooks, f.gvgDB, f.guilds, f.chars,
+	if f.lobby, err = gvg.NewService(f.hooks, f.guilds, f.chars,
 		gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter)); err != nil {
 		t.Fatal(err)
 	}
@@ -283,18 +283,25 @@ func (f *matchFixture) points(t *testing.T) []int64 {
 	return gp
 }
 
-func (f *matchFixture) standing(t *testing.T, team int) gvg.GvGStanding {
+func (f *matchFixture) medals(t *testing.T, team int) []guild.Decoration {
 	t.Helper()
-	st, err := f.gvgDB.GetOrCreateStanding(context.Background(), f.guildIDs[team])
+	decorations, err := f.guilds.ListDecorations(t.Context(), f.guildIDs[team])
 	if err != nil {
 		t.Fatal(err)
 	}
-	return st
+	return decorations
 }
 
 func TestRunMatchHandsTheLobbyOffAndSettlesGuildsOnce(t *testing.T) {
 	f := newMatchFixture(t, 2, 0, 1)
 	ctx := context.Background()
+	for _, kind := range []string{"bronze_medal", "silver_medal", guild.GoldMedal} {
+		for range 4 {
+			if err := f.guilds.AddDecoration(ctx, f.guildIDs[0], guild.NewMedalDecoration(kind, f.clock.Now())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	a, b := f.actors[0].ID, f.actors[1].ID
 	entry, err := f.start(0)
 	if err != nil {
@@ -389,8 +396,8 @@ func TestRunMatchHandsTheLobbyOffAndSettlesGuildsOnce(t *testing.T) {
 	if _, err := f.svc.Command(ctx, win); err != nil || !reflect.DeepEqual(f.points(t), want) {
 		t.Fatal("final replay paid again", err)
 	}
-	if st := f.standing(t, 0); st.BronzeMedals != 1 {
-		t.Fatalf("winning medal: %+v", st)
+	if decorations := f.medals(t, 0); len(decorations) != 1 || decorations[0].Kind != "order" {
+		t.Fatalf("winning medal: %+v", decorations)
 	}
 	final := f.run(t, runID)
 	if round := final.Log[len(final.Log)-1].Round; !final.Paid || final.Pool != 0 || final.Round != 2 || round == nil || round.Champions == nil || round.Champions.Guild != final.Guilds[f.colors[0]].Name || round.Started != 0 {

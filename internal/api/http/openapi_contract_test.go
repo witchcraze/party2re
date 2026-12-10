@@ -76,7 +76,6 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"POST /eventplaza/merchant/purchase", "", "player", `{"character_id":"c1","item_id":"item-1"}`, 200},
 		{"POST /eventplaza/presence", "", "player", `{"character_id":"c1"}`, 200},
 		{"GET /guilds", "", "", "", 200},
-		{"GET /gvg/standings/{guild_id}", "/gvg/standings/g1", "", "", 200},
 		{"GET /health", "", "", "", 200},
 		{"GET /homes/{id}", "", "", "", 200},
 		{"GET /homes/{id}", "/homes/c1?visitor_id=c1", "", "", 200},

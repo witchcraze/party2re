@@ -122,7 +122,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	}
 
 	svc, err := gvg.NewService(
-		roomRepo, gvgRepo, guildRepo, charRepo,
+		roomRepo, guildRepo, charRepo,
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
@@ -329,7 +329,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 
 	claimRepo := &faultExitClaimRepo{ExitClaimRepository: gvgRepo}
 	svc, err := gvg.NewService(
-		roomRepo, gvgRepo, guildRepo, charRepo,
+		roomRepo, guildRepo, charRepo,
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
@@ -703,7 +703,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	}
 
 	svc, err := gvg.NewService(
-		roomRepo, gvgRepo, guildRepo, charRepo,
+		roomRepo, guildRepo, charRepo,
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),

@@ -57,9 +57,9 @@ func (r *Run) Host() *runhost.State { return &r.State }
 // GuildRewards writes vs_guild's guild effects in the run command's transaction.
 type GuildRewards interface {
 	// AwardGuilds adds points to each guild and, when medalGuildID is set, one
-	// bronze medal with 5-for-1 promotion to that guild. A guild that no longer
+	// bronze medal with promotion to that guild. A guild that no longer
 	// exists is skipped (system.cgi:1099–1102, vs_guild.cgi:201).
-	// Lock Order: guilds(7, ascending ID) -> gvg_standings(8).
+	// Lock Order: guilds(7, ascending ID) -> guild_decorations(8).
 	AwardGuilds(ctx context.Context, points map[string]int, medalGuildID string) error
 }
 

@@ -55,7 +55,7 @@ func TestGuildHandlers_RealValkey_OverduePendingRepairAndDelivery_Integration(t 
 	baseRepo := scheduling.NewValkeyRepository(vkClient)
 
 	t.Run("point decay", func(t *testing.T) {
-		db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_decorations", "guild_list_snapshot", "gvg_standings")
+		db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_decorations", "guild_list_snapshot")
 		repo, err := database.NewGuildRepository(db)
 		if err != nil {
 			t.Fatal(err)

@@ -20,14 +20,15 @@ import (
 // member, a pending applicant and a gold medal decoration.
 type guildFixture struct {
 	*gatewayFixture
-	g         guild.Guild
-	role      guild.Role
-	member    bool
-	others    []guild.Guild
-	readErr   error
-	outcome   guild.AssignOutcome
-	calls     []string
-	presences []string
+	g           guild.Guild
+	role        guild.Role
+	member      bool
+	others      []guild.Guild
+	readErr     error
+	outcome     guild.AssignOutcome
+	calls       []string
+	presences   []string
+	decorations []guild.Decoration
 }
 
 func (f *guildFixture) Get(_ context.Context, id string) (guild.Detail, error) {
@@ -41,7 +42,7 @@ func (f *guildFixture) Get(_ context.Context, id string) (guild.Detail, error) {
 	if f.member {
 		members = append(members, guild.Member{CharacterID: "hero", Role: f.role, Title: "隊長"})
 	}
-	return guild.Detail{Guild: f.g, Members: members, Decorations: []guild.Decoration{{Kind: guild.GoldMedal, Icon: "medal.svg"}}}, nil
+	return guild.Detail{Guild: f.g, Members: members, Decorations: f.decorations}, nil
 }
 
 func (f *guildFixture) GetByCharacter(_ context.Context, id string) (guild.Guild, guild.Member, error) {
@@ -122,6 +123,7 @@ func (f *guildFixture) DecayGuildPoints(context.Context, float64) error { return
 func newGuildFixture(t *testing.T, destination string, member bool, role guild.Role) (*guildFixture, *gatewayNavigationStore, *fakePlaceMembers, http.Handler) {
 	t.Helper()
 	f := &guildFixture{gatewayFixture: newGatewayFixture(t), g: guild.Guild{ID: "g1", Name: "銀の盾", LeaderCharacterID: "boss", Color: "#33CCFF"}, member: member, role: role}
+	f.decorations = []guild.Decoration{{Kind: guild.GoldMedal, Icon: "medal.svg"}}
 	if role == guild.RoleLeader {
 		f.g.LeaderCharacterID = "hero"
 	}
@@ -205,12 +207,17 @@ func TestGuildAssociationSelectedGuildBindsApply(t *testing.T) {
 
 func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 	f, store, _, router := newGuildFixture(t, "guild", true, guild.RoleMember)
+	f.decorations = append(f.decorations, guild.Decoration{Kind: "order", Icon: "order.svg"})
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[GuildRoomSceneData](t, observation)
 	if status != 200 || observation.Scene.Title != "銀の盾" || len(data.View.Members) != 3 || data.IsLeader || len(data.ColorSamples) != 0 {
 		t.Fatalf("room: %d %+v", status, data)
 	}
-	if len(observation.Scene.Members) == 0 || observation.Scene.Members[0].Name != "金メダル" {
+	if len(data.View.Decorations) != 2 || !slices.ContainsFunc(observation.Scene.Members, func(m PlaceMember) bool {
+		return m.Kind == "npc" && m.Name == "勲章" && m.IconURL == "order.svg"
+	}) || !slices.ContainsFunc(observation.Scene.Members, func(m PlaceMember) bool {
+		return m.Kind == "npc" && m.Name == "金メダル" && m.IconURL == "medal.svg"
+	}) {
 		t.Fatalf("decoration not listed: %+v", observation.Scene.Members)
 	}
 	assertOffers(t, observation, map[string]bool{"guild_callout": true, "npc_talk": true, "place_say": true, "guild_color": false, "guild_message": false, "guild_assign": false})

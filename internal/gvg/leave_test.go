@@ -104,11 +104,10 @@ func (r *failingDeleteCharRoomRepo) DeleteCharacterRoom(ctx context.Context, cha
 	return r.RoomRepository.DeleteCharacterRoom(ctx, characterID, roomID)
 }
 
-func setupTwoGuildRoom(t *testing.T, opts ...gvg.Option) (*gvg.Service, gvg.RoomRepository, *mockCharRepo, *mockStandingRepo, string) {
+func setupTwoGuildRoom(t *testing.T, opts ...gvg.Option) (*gvg.Service, gvg.RoomRepository, *mockCharRepo, string) {
 	t.Helper()
 	ctx := context.Background()
 	roomRepo := gvg.NewMemoryRoomRepository()
-	standings := newMockStandingRepo()
 	guilds := newMockGuildRepo()
 	chars := newMockCharRepo()
 
@@ -124,7 +123,7 @@ func setupTwoGuildRoom(t *testing.T, opts ...gvg.Option) (*gvg.Service, gvg.Room
 	guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"], guilds.charGuilds["c3"] = "g1", "g1", "g2"
 
-	svc, err := gvg.NewService(roomRepo, standings, guilds, chars, opts...)
+	svc, err := gvg.NewService(roomRepo, guilds, chars, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +140,7 @@ func setupTwoGuildRoom(t *testing.T, opts ...gvg.Option) (*gvg.Service, gvg.Room
 	if _, err := svc.JoinRoom(ctx, "c3", detail.Room.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	return svc, roomRepo, chars, standings, detail.Room.ID
+	return svc, roomRepo, chars, detail.Room.ID
 }
 
 func TestRecruitingMutationsRecoverCommittedDeparture(t *testing.T) {
@@ -156,7 +155,7 @@ func TestRecruitingMutationsRecoverCommittedDeparture(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			claims := newMockExitClaimRepo()
-			svc, rooms, _, _, roomID := setupTwoGuildRoom(t,
+			svc, rooms, _, roomID := setupTwoGuildRoom(t,
 				gvg.WithPostBattleSettler(&stubPostBattleSettler{}), gvg.WithExitClaimRepository(claims))
 			if tc.name == "join" || tc.name == "last member" {
 				if _, err := svc.LeaveRoom(ctx, "c3", roomID); err != nil {
@@ -213,7 +212,7 @@ func TestRecruitingMutationsRecoverCommittedDeparture(t *testing.T) {
 
 func TestLeaveRoom_PreStartLeaderHandoverAndUnclampedGP(t *testing.T) {
 	ctx := context.Background()
-	svc, rooms, chars, _, roomID := setupTwoGuildRoom(t)
+	svc, rooms, chars, roomID := setupTwoGuildRoom(t)
 
 	// Initial 2 + c2(+1) + c3(+1) = 4 GP. Leader c1 leaves -> transfers leadership to c2, deducts 2 GP -> 2 GP.
 	if _, err := svc.LeaveRoom(ctx, "c1", roomID); err != nil {
@@ -260,7 +259,6 @@ func TestLeaveRoom_PendingDeliveryLocksCharacterBeforeHook(t *testing.T) {
 	settler := &stubPostBattleSettler{}
 	claims := newMockExitClaimRepo()
 	roomRepo := gvg.NewMemoryRoomRepository()
-	standings := newMockStandingRepo()
 	guilds := newMockGuildRepo()
 	chars := newMockCharRepo()
 
@@ -285,7 +283,7 @@ func TestLeaveRoom_PendingDeliveryLocksCharacterBeforeHook(t *testing.T) {
 	}
 
 	svc, err := gvg.NewService(
-		roomRepo, standings, guilds, chars,
+		roomRepo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
 		gvg.WithPostExitHook(hook),
@@ -328,7 +326,6 @@ func TestLeaveRoom_RejoinSameRoomAppliesNewExitSideEffectsAndRetryIdempotency(t 
 		return &gvg.DeliveryOutcome{ItemName: "ok", Paid: true}, nil
 	}
 
-	standings := newMockStandingRepo()
 	guilds := newMockGuildRepo()
 	chars := newMockCharRepo()
 	chars.characters["c1"] = createTestCharacter("c1", "Leader", 80, 0)
@@ -338,7 +335,7 @@ func TestLeaveRoom_RejoinSameRoomAppliesNewExitSideEffectsAndRetryIdempotency(t 
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"] = "g1", "g2"
 
 	svc, err := gvg.NewService(
-		roomRepo, standings, guilds, chars,
+		roomRepo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
 		gvg.WithPostExitHook(hook),
@@ -443,7 +440,6 @@ func TestAdmissionAbortsOnGetCharacterRoomError(t *testing.T) {
 	lookupErr := errors.New("valkey lookup timeout")
 	base := gvg.NewMemoryRoomRepository()
 	repo := &faultRoomRepo{RoomRepository: base, getCharErr: lookupErr}
-	standings := newMockStandingRepo()
 	guilds := newMockGuildRepo()
 	chars := newMockCharRepo()
 	chars.characters["c1"] = createTestCharacter("c1", "Leader", 100, 0)
@@ -452,7 +448,7 @@ func TestAdmissionAbortsOnGetCharacterRoomError(t *testing.T) {
 	guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"] = "g1", "g2"
 
-	svc, err := gvg.NewService(repo, standings, guilds, chars)
+	svc, err := gvg.NewService(repo, guilds, chars)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -486,7 +482,6 @@ func TestLeaveRoom_SaveFailurePreservesMappingAndBlocksSecondRoom(t *testing.T) 
 	ctx := context.Background()
 	base := gvg.NewMemoryRoomRepository()
 	repo := &faultRoomRepo{RoomRepository: base}
-	standings := newMockStandingRepo()
 	guilds := newMockGuildRepo()
 	chars := newMockCharRepo()
 	settler := &stubPostBattleSettler{}
@@ -499,7 +494,7 @@ func TestLeaveRoom_SaveFailurePreservesMappingAndBlocksSecondRoom(t *testing.T) 
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"] = "g1", "g2"
 
 	svc, err := gvg.NewService(
-		repo, standings, guilds, chars,
+		repo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
 	)
@@ -551,7 +546,6 @@ func TestLeaveRoom_DeleteFailureAndMappingRetrySafety(t *testing.T) {
 	delCharErr := errors.New("valkey delete char room failure")
 	delCharWrap := &failingDeleteCharRoomRepo{RoomRepository: base, err: delCharErr}
 	repo := &faultRoomRepo{RoomRepository: delCharWrap}
-	standings := newMockStandingRepo()
 	guilds := newMockGuildRepo()
 	chars := newMockCharRepo()
 	settler := &stubPostBattleSettler{}
@@ -564,7 +558,7 @@ func TestLeaveRoom_DeleteFailureAndMappingRetrySafety(t *testing.T) {
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"] = "g1", "g2"
 
 	svc, err := gvg.NewService(
-		repo, standings, guilds, chars,
+		repo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
 	)

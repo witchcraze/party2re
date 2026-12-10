@@ -8,27 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 )
-
-type stubGvGService struct {
-	apihttp.GvGService
-}
-
-func (s *stubGvGService) GetStanding(_ context.Context, guildID string) (gvg.GvGStanding, error) {
-	if guildID != "g1" {
-		return gvg.GvGStanding{}, gvg.ErrGuildNotFound
-	}
-	return gvg.GvGStanding{
-		GuildID:      guildID,
-		GuildName:    "Crimson",
-		BronzeMedals: 2,
-	}, nil
-}
 
 func TestGvGEndpoints(t *testing.T) {
 	player := coreplayer.Player{ID: "p1", Username: "hero"}
@@ -46,19 +30,17 @@ func TestGvGEndpoints(t *testing.T) {
 		},
 	}
 
-	stubGvG := &stubGvGService{}
 	h := newTestHandler(
 		t,
 		pService,
 		cService,
 		&stubAdventureService{},
 		&stubShopService{},
-		apihttp.WithGvG(stubGvG),
 	)
 	router := h.Router()
 
-	t.Run("room reads are retired", func(t *testing.T) {
-		for _, path := range []string{"/gvg/rooms", "/gvg/rooms/gvg-room-1", "/pvp/rooms", "/pvp/rooms/room-1"} {
+	t.Run("standalone reads are retired", func(t *testing.T) {
+		for _, path := range []string{"/gvg/standings/g1", "/gvg/rooms", "/gvg/rooms/gvg-room-1", "/pvp/rooms", "/pvp/rooms/room-1"} {
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 			if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
@@ -79,33 +61,6 @@ func TestGvGEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("GET /gvg/standings/{guild_id} - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/gvg/standings/g1", nil)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var standing map[string]any
-		if err := json.Unmarshal(rec.Body.Bytes(), &standing); err != nil {
-			t.Fatal(err)
-		}
-		if standing["guild_id"] != "g1" || standing["bronze_medals"] != float64(2) {
-			t.Fatalf("unexpected medal response: %v", standing)
-		}
-		for _, field := range []string{"wins", "losses", "draws", "victory_points"} {
-			if _, found := standing[field]; found {
-				t.Errorf("unexpected counter %q in medal response", field)
-			}
-		}
-	})
-}
-
-type gvgHTTPStandingRepo struct{}
-
-func (gvgHTTPStandingRepo) GetOrCreateStanding(context.Context, string) (gvg.GvGStanding, error) {
-	return gvg.GvGStanding{}, nil
 }
 
 type gvgHTTPGuildRepo struct {
@@ -168,7 +123,6 @@ func TestGvGRoomListHidesVerifier(t *testing.T) {
 	}
 	svc, err := gvg.NewService(
 		gvg.NewMemoryRoomRepository(),
-		gvgHTTPStandingRepo{},
 		guildRepo,
 		gvgHTTPCharRepo{chars: chars},
 	)

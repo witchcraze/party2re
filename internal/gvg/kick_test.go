@@ -19,7 +19,7 @@ func (w recordedWaits) ImposeActionWaitUntil(_ context.Context, id string, until
 
 func TestKickMember(t *testing.T) {
 	ctx := context.Background()
-	svc, rooms, chars, _, roomID := setupTwoGuildRoom(t)
+	svc, rooms, chars, roomID := setupTwoGuildRoom(t)
 	waits := recordedWaits{}
 	svc.SetActionWait(waits)
 	before, err := rooms.GetRoom(ctx, roomID)
@@ -71,7 +71,7 @@ func TestKickMember(t *testing.T) {
 // the room allows spectators.
 func TestRenewRoom(t *testing.T) {
 	ctx := context.Background()
-	svc, rooms, _, _, roomID := setupTwoGuildRoom(t)
+	svc, rooms, _, roomID := setupTwoGuildRoom(t)
 	if err := svc.RenewRoom(ctx, roomID, "outsider"); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
 		t.Fatalf("outsider renewed a closed room: %v", err)
 	}

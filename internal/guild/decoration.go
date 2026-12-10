@@ -10,6 +10,8 @@ import (
 
 const GoldMedal = "gold_medal"
 
+var medalKinds = [...]string{"bronze_medal", "silver_medal", GoldMedal, "order", "trophy", "championship_cup", "champion_cup"}
+
 // Decoration is a display record, never a player membership or authority.
 type Decoration struct {
 	ID        string    `json:"id"`
@@ -18,9 +20,29 @@ type Decoration struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+func NewMedalDecoration(kind string, at time.Time) Decoration {
+	return Decoration{
+		ID: id.New(), Kind: kind,
+		Icon:      "assets/images/placeholders/guild/" + strings.ReplaceAll(kind, "_", "-") + ".svg",
+		CreatedAt: at.UTC(),
+	}
+}
+
+// WinMedalPromotion returns the tiers cleared by a match win and the medal
+// that survives. The newly awarded medal counts toward each reached tier.
+func WinMedalPromotion(counts map[string]int) (cleared []string, awarded string) {
+	for _, kind := range medalKinds[:len(medalKinds)-1] {
+		if counts[kind]+1 < 5 {
+			return cleared, kind
+		}
+		cleared = append(cleared, kind)
+	}
+	return cleared, medalKinds[len(medalKinds)-1]
+}
+
 // MakeGorgeous grants the guild decoration from an admitted Heaven wish.
 // Transaction: RunInTx (joins the wish transaction).
-// Lock Order: characters(2) -> guilds(7) -> guild_members(7).
+// Lock Order: characters(2) -> guilds(7) -> guild_members(7) -> guild_decorations(8).
 func (s *Service) MakeGorgeous(ctx context.Context, characterID string) error {
 	characterID = strings.TrimSpace(characterID)
 	if characterID == "" {
@@ -43,11 +65,7 @@ func (s *Service) MakeGorgeous(ctx context.Context, characterID string) error {
 				if err := s.repo.UpdateBgimg(txCtx, g.ID, "god.gif"); err != nil {
 					return err
 				}
-				return s.repo.AddDecoration(txCtx, g.ID, Decoration{
-					ID: id.New(), Kind: GoldMedal,
-					Icon:      "assets/images/placeholders/guild/gold-medal.svg",
-					CreatedAt: s.nowFunc().UTC(),
-				})
+				return s.repo.AddDecoration(txCtx, g.ID, NewMedalDecoration(GoldMedal, s.nowFunc()))
 			}
 		}
 		return ErrCharacterNotInGuild
