@@ -2,12 +2,15 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 // WithGvGRuns connects gvg_start, the first かいし; later rounds use the run commands.
@@ -71,18 +74,42 @@ type gvgKickParams struct {
 }
 
 func gvgKickCommand(service GvGService) Option {
+	const action = "gvg_kick"
 	if service == nil {
-		return withActionCommand[gvgKickParams]("gvg_kick", nil, nil)
+		return withActionCommand[gvgKickParams](action, nil, nil)
 	}
 	return func(h *Handler) {
-		withActionCommand("gvg_kick", func(ctx context.Context, actor string, p gvgKickParams) (any, error) {
+		withActionCommand(action, func(ctx context.Context, actor string, p gvgKickParams) (any, error) {
 			res, err := service.KickMember(ctx, p.RoomID, actor, p.TargetCharacterID)
 			if err != nil {
 				return nil, err
 			}
+			if res.AlreadyReported {
+				return kickResult{Message: kickEcho(res.TargetName).Message}, nil
+			}
 			h.appendKickPlaceLog(ctx, questLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
 			return kickEcho(res.TargetName), nil
 		}, gvgKickRejection)(h)
+
+		command := h.actionCommands[action]
+		command.replay = func(ctx context.Context, _, actor string, raw json.RawMessage) (any, error) {
+			var p gvgKickParams
+			if err := json.Unmarshal(raw, &p); err != nil {
+				return nil, err
+			}
+			res, err := service.ReplayKick(ctx, p.RoomID, actor, p.TargetCharacterID)
+			if err != nil || res == nil {
+				return nil, err
+			}
+			reply := kickEcho(res.TargetName)
+			if !res.AlreadyReported {
+				h.appendKickPlaceLog(ctx, questLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
+				h.appendPlaceLog(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: p.RoomID},
+					corecharacter.Character{ID: actor, Name: res.LeaderName}, "＠きっく>"+res.TargetName+" "+reply.Message, "", "", "")
+			}
+			return reply, nil
+		}
+		h.actionCommands[action] = command
 	}
 }
 

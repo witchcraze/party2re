@@ -3,6 +3,8 @@ package gvg
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -15,21 +17,67 @@ type ActionWaitWriter interface {
 // SetActionWait configures the kick wait writer after service construction.
 func (s *Service) SetActionWait(writer ActionWaitWriter) { s.actionWait = writer }
 
+type kickPublication struct {
+	LeaderID, TargetID, JoinID string
+	Until                      time.Time
+	Result                     KickResult
+}
+
+type kickReceipt struct {
+	kickPublication
+	Reported bool
+}
+
 // KickMember is the leader's pre-start ＠きっく (_skill.cgi:796–837). Under the
 // room lock and the run host's waiting-lobby boundary it removes the target
 // with the 60-second action wait. Unlike ＠にげる it settles no exit and keeps
 // the target's join GP in the pool. A committed first かいし rejects it.
 // Transaction: WithWaitingLobby. Lock Order: runs(0) -> gvg_exit_claims(0) -> characters(2).
 func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID string) (KickResult, error) {
+	result, err := s.kickMember(ctx, roomID, leaderID, targetID, false)
+	if err != nil {
+		return KickResult{}, err
+	}
+	return *result, nil
+}
+
+// ReplayKick returns an owned kick outcome even when the leader has left the lobby.
+func (s *Service) ReplayKick(ctx context.Context, roomID, leaderID, targetID string) (*KickResult, error) {
+	return s.kickMember(ctx, roomID, leaderID, targetID, true)
+}
+
+func (s *Service) kickMember(ctx context.Context, roomID, leaderID, targetID string, replayOnly bool) (*KickResult, error) {
 	roomID = strings.TrimSpace(roomID)
 	if roomID == "" {
-		return KickResult{}, ErrRoomNotFound
+		return nil, ErrRoomNotFound
 	}
-	var result KickResult
+	var result *KickResult
 	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
+		if replayOnly {
+			detail, err := s.repo.GetRoom(lockedCtx, roomID)
+			if err != nil && !errors.Is(err, ErrRoomNotFound) {
+				return err
+			}
+			if err != nil || !matchesKick(detail.Room.kick, leaderID, targetID) {
+				result, err = s.readKickResult(lockedCtx, roomID, leaderID, targetID, detail.Members)
+				return err
+			}
+		}
 		err := s.withWaitingLobby(lockedCtx, roomID, func(ctx context.Context) error {
 			detail, err := s.repo.GetRoom(ctx, roomID)
 			if err != nil {
+				return err
+			}
+			if matchesKick(detail.Room.kick, leaderID, targetID) {
+				completed, err := s.finishKick(ctx, &detail)
+				if err != nil {
+					return err
+				}
+				result = s.reportKickResult(ctx, roomID, completed, detail.Members)
+			} else {
+				result, err = s.readKickResult(ctx, roomID, leaderID, targetID, detail.Members)
+			}
+			if result != nil || err != nil || replayOnly {
 				return err
 			}
 			if err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
@@ -48,27 +96,103 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 			if !found {
 				return ErrCharacterNotInRoom
 			}
-			// The wait goes first, so a failed room write never frees the target without it.
-			if s.actionWait != nil {
-				if err := s.actionWait.ImposeActionWaitUntil(ctx, targetID, time.Now().UTC().Add(KickActionWait)); err != nil {
-					return err
-				}
+			now := time.Now().UTC()
+			detail.Room.kick = &kickPublication{
+				LeaderID: leaderID, TargetID: targetID, JoinID: memberJoinKey(target),
+				Until:  now.Add(KickActionWait),
+				Result: KickResult{RoomName: detail.Room.Name, LeaderName: detail.Room.LeaderName, TargetName: target.CharacterName},
 			}
-			result = KickResult{RoomName: detail.Room.Name, LeaderName: detail.Room.LeaderName, TargetName: target.CharacterName}
 			removeMemberAndTransferLeader(&detail, targetID, false)
-			detail.Room.UpdatedAt = time.Now().UTC()
+			detail.Room.UpdatedAt = now
 			if err := s.repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
+				return fmt.Errorf("publish gvg kick roster: %w", err)
+			}
+			completed, err := s.finishKick(ctx, &detail)
+			if err != nil {
 				return err
 			}
-			return s.repo.DeleteCharacterRoom(ctx, targetID, roomID)
+			result = s.reportKickResult(ctx, roomID, completed, detail.Members)
+			return nil
 		})
+		if errors.Is(err, errHandedOff) || errors.Is(err, ErrRoomNotFound) {
+			var readErr error
+			result, readErr = s.readKickResult(lockedCtx, roomID, leaderID, targetID, nil)
+			if result != nil || readErr != nil || replayOnly {
+				return readErr
+			}
+		}
 		if errors.Is(err, errHandedOff) {
 			return ErrMatchAlreadyStarted
 		}
 		return err
 	})
 	if err != nil {
-		return KickResult{}, err
+		return nil, err
 	}
 	return result, nil
+}
+
+// finishKick runs before another lobby mutation can replace the roster or hand it off.
+func (s *Service) finishKick(ctx context.Context, detail *RoomDetail) (kickReceipt, error) {
+	pending := detail.Room.kick
+	if pending == nil {
+		return kickReceipt{}, nil
+	}
+	roomID := detail.Room.ID
+	receipt, err := s.repo.getKickReceipt(ctx, roomID, pending.TargetID)
+	if err != nil {
+		return kickReceipt{}, err
+	}
+	if receipt.JoinID != pending.JoinID {
+		mapped, err := s.repo.GetCharacterRoom(ctx, pending.TargetID)
+		if err != nil && !errors.Is(err, ErrRoomNotFound) {
+			return kickReceipt{}, err
+		}
+		if _, present := findMember(detail.Members, pending.TargetID); !present && (mapped == "" || mapped == roomID) {
+			if s.actionWait != nil {
+				if err := s.actionWait.ImposeActionWaitUntil(ctx, pending.TargetID, pending.Until); err != nil {
+					return kickReceipt{}, err
+				}
+			}
+			if err := s.repo.DeleteCharacterRoom(ctx, pending.TargetID, roomID); err != nil {
+				return kickReceipt{}, err
+			}
+		}
+		receipt = kickReceipt{kickPublication: *pending}
+		if err := s.repo.saveKickReceipt(ctx, roomID, receipt); err != nil {
+			return kickReceipt{}, err
+		}
+	}
+	detail.Room.kick = nil
+	return receipt, nil
+}
+
+func matchesKick(kick *kickPublication, leaderID, targetID string) bool {
+	return kick != nil && kick.JoinID != "" && kick.LeaderID == leaderID && kick.TargetID == targetID
+}
+
+func (s *Service) readKickResult(ctx context.Context, roomID, leaderID, targetID string, members []GvGMember) (*KickResult, error) {
+	receipt, err := s.repo.getKickReceipt(ctx, roomID, targetID)
+	if err != nil || !matchesKick(&receipt.kickPublication, leaderID, targetID) {
+		return nil, err
+	}
+	return s.reportKickResult(ctx, roomID, receipt, members), nil
+}
+
+func (s *Service) reportKickResult(ctx context.Context, roomID string, receipt kickReceipt, members []GvGMember) *KickResult {
+	result := receipt.Result
+	result.AlreadyReported = receipt.Reported
+	if receipt.Reported {
+		if _, present := findMember(members, receipt.TargetID); present {
+			return nil
+		}
+	} else {
+		receipt.Reported = true
+		if err := s.repo.saveKickReceipt(ctx, roomID, receipt); err != nil {
+			// The kick has committed. Avoid publishing display logs without a confirmed claim.
+			slog.WarnContext(ctx, "gvg kick notice claim failed", slog.Any("error", err))
+			result.AlreadyReported = true
+		}
+	}
+	return &result
 }

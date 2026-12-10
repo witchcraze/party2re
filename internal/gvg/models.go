@@ -72,6 +72,7 @@ type GvGRoom struct {
 	Round       int                   `json:"round"`
 	CreatedAt   time.Time             `json:"created_at"`
 	UpdatedAt   time.Time             `json:"updated_at"`
+	kick        *kickPublication
 }
 
 // GvGMember represents a participant in a guild battle room.
@@ -112,9 +113,10 @@ type LeaveResult struct {
 
 // KickResult carries the room, leader and kicked-member display names for the kick notices.
 type KickResult struct {
-	RoomName   string
-	LeaderName string
-	TargetName string
+	RoomName        string
+	LeaderName      string
+	TargetName      string
+	AlreadyReported bool `json:"-"`
 }
 
 // RoomSummary provides concise listing information.

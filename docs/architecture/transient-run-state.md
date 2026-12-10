@@ -56,14 +56,12 @@ unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
 ### GvG lobby publication
 
-GvG keeps round-0 lobbies in Valkey and hands off to the
-[run host](#run-host-durable-command-boundary-1325) on the first `かいし`.
-Unlike PvP, no SQL lobby transition exists because the prize pool has no player
-buy-in: the waiting-admission transaction freezes lobby rules into the
-admission, and lobby mutations reconcile committed departures in
-`gvg_exit_claims` under the room lock without settling twice or resurrecting an
-expired or handed-off room. Reverse mappings block new admission until departure
-publication completes.
+GvG stores waiting rosters in Valkey because its prize pool has no player buy-in.
+Under the room lock and waiting-admission boundary, roster writers reconcile
+committed SQL exits and finish kicks before handoff. A kick records its wait
+deadline with the roster removal. The reverse mapping blocks readmission until
+the wait is published. The initiating leader can recover the receipt after
+handoff.
 
 ### Casino financial and departure publication
 

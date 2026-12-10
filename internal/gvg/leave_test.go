@@ -106,8 +106,12 @@ func (r *failingDeleteCharRoomRepo) DeleteCharacterRoom(ctx context.Context, cha
 
 func setupTwoGuildRoom(t *testing.T, opts ...gvg.Option) (*gvg.Service, gvg.RoomRepository, *mockCharRepo, string) {
 	t.Helper()
+	return setupTwoGuildRoomWithRepo(t, gvg.NewMemoryRoomRepository(), opts...)
+}
+
+func setupTwoGuildRoomWithRepo(t *testing.T, roomRepo gvg.RoomRepository, opts ...gvg.Option) (*gvg.Service, gvg.RoomRepository, *mockCharRepo, string) {
+	t.Helper()
 	ctx := context.Background()
-	roomRepo := gvg.NewMemoryRoomRepository()
 	guilds := newMockGuildRepo()
 	chars := newMockCharRepo()
 

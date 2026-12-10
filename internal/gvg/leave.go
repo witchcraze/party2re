@@ -28,6 +28,7 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 		var departing GvGMember
 		// absent is returned after the commit, which keeps recovered departures' effects.
 		var absent error
+		var completingKick bool
 		err := s.withWaitingLobby(lockedCtx, roomID, func(txCtx context.Context) error {
 			var err error
 			detail, err = s.repo.GetRoom(txCtx, roomID)
@@ -38,6 +39,7 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 			if err != nil {
 				return err
 			}
+			completingKick = detail.Room.kick != nil && detail.Room.kick.TargetID == charID
 			// The caller's exit uses the same claim transaction so it can return a newly settled delivery.
 			if err := s.recoverCommittedDepartures(txCtx, &detail, charID); err != nil {
 				return err
@@ -51,6 +53,8 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 			return err
 		})
 		switch {
+		case err == nil && completingKick && errors.Is(absent, ErrCharacterNotInRoom):
+			return nil
 		case err == nil && absent != nil:
 			return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, absent)
 		case errors.Is(err, errHandedOff):
@@ -74,6 +78,9 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 			if err != nil || !found {
 				return s.cleanupPendingCharacterRoom(ctx, charID, roomID, nil)
 			}
+			if _, err := s.finishKick(ctx, &current); err != nil {
+				return err
+			}
 			if memberJoinKey(member) != memberJoinKey(departing) {
 				// Another write published this exit and the character joined again.
 				return nil
@@ -93,6 +100,9 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 
 // recoverCommittedDepartures runs under the room lock before the next mutation uses the roster.
 func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDetail, leavingID string) error {
+	if _, err := s.finishKick(ctx, detail); err != nil {
+		return err
+	}
 	if s.exitClaims == nil {
 		return nil
 	}
