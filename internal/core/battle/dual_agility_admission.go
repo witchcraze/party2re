@@ -82,51 +82,57 @@ func (s *LifetimeState) ValidateDualAgility(c *DualAgilityContext, id string, rn
 	if a.HP <= 0 && id != "job-83-entry-5" {
 		return nil
 	}
-	count := 1
-	e := dualAgilityEffect("", float64(a.Attack), CategoryPhysical, false)
 	switch id {
 	case "job-77-entry-2":
-		e.Payload.Number = float64(a.Agility) * 1.5
-		if err := p.validateAreaDamage(&child.DamageContext, e, rng); err != nil {
-			return err
+		return p.admitDualAgilityWaves(&child.DamageContext, 3, rng)
+	case "job-77-entry-3":
+		target := child.shift()
+		return p.validateRepeatedActorDamage(&child.DamageContext, 2, func(_ int, actor *LifetimeActor) TargetEffect {
+			return dualAgilityEffect(target, float64(actor.Attack), CategoryUntyped, false)
+		}, rng)
+	case "job-77-entry-4":
+		return p.validateRepeatedActorDamage(&child.DamageContext, 3, func(_ int, actor *LifetimeActor) TargetEffect {
+			return dualAgilityEffect("", float64(actor.Attack), CategoryPhysical, false)
+		}, rng)
+	case "job-77-entry-4-temporary":
+		a.Temporary = ""
+		return p.validateRepeatedActorDamage(&child.DamageContext, 6, func(_ int, actor *LifetimeActor) TargetEffect {
+			return dualAgilityEffect("", float64(actor.Attack)*.55, CategoryPhysical, true)
+		}, rng)
+	case "job-83-entry-3":
+		targets := [3]string{child.shift(), child.shift(), child.shift()}
+		return p.validateRepeatedActorDamage(&child.DamageContext, len(targets), func(hit int, actor *LifetimeActor) TargetEffect {
+			return dualAgilityEffect(targets[hit], float64(actor.Attack)*.85, CategoryPhysical, false)
+		}, rng)
+	case "job-83-entry-5":
+		power := max(float64(a.Attack)*.85, float64(a.Agility)*1.5)
+		return p.ValidateDamage(&child.DamageContext, dualAgilityEffect(child.shift(), power, CategoryPhysical, true), rng)
+	}
+	return ErrUnsupportedEffect
+}
+
+func (p *LifetimeState) admitDualAgilityWaves(c *DamageContext, waves int, rng random.Generator) error {
+	for remaining := waves; remaining > 0; remaining-- {
+		actor := p.actor(c.ActorID)
+		if actor.HP <= 0 {
+			return nil
 		}
-		var effects []TargetEffect
-		decay := !p.canPreserveAreaPower(&child.DamageContext, e)
-		for range 3 {
-			power := e.Payload.Number
-			for _, target := range child.EnemyIDs {
-				next := e
-				next.TargetID, next.Payload.Number = target, power
-				effects = append(effects, next)
-				if decay {
-					power *= .85
-				}
+		// Each surviving actor alternative supplies its own power for the whole wave.
+		paths := c.carriedRevivalPaths(actor)
+		for i := 1; i < len(paths); i++ {
+			alternate, context := p.callbackCopy(), *c
+			*alternate.actor(c.ActorID) = paths[i].actor.Clone()
+			if err := alternate.admitDualAgilityWaves(&context, remaining, rng); err != nil {
+				return err
 			}
 		}
-		child.AreaDamageCalls++
-		return p.validateDamageSequence(&child.DamageContext, effects, rng)
-	case "job-77-entry-3":
-		count, e.TargetID, e.Category = 2, child.shift(), CategoryUntyped
-	case "job-77-entry-4":
-		count = 3
-	case "job-77-entry-4-temporary":
-		a.Temporary, count = "", 6
-		e.Payload.Number *= .55
-		e.Arguments = []string{"1"}
-	case "job-83-entry-3":
-		count = 3
-		e.Payload.Number *= .85
-	case "job-83-entry-5":
-		e.TargetID = child.shift()
-		e.Payload.Number = max(float64(a.Attack)*.85, float64(a.Agility)*1.5)
-		e.Arguments = []string{"1"}
-	}
-	effects := make([]TargetEffect, count)
-	for i := range effects {
-		effects[i] = e
-		if id == "job-83-entry-3" {
-			effects[i].TargetID = child.shift()
+		e := dualAgilityEffect("", float64(actor.Agility)*1.5, CategoryPhysical, false)
+		if err := p.validateRecovery(&c.EffectContext, e, rng); err != nil {
+			return err
+		}
+		if err := p.admitAreaDamage(c, e, rng); err != nil {
+			return err
 		}
 	}
-	return p.validateDamageSequence(&child.DamageContext, effects, rng)
+	return nil
 }

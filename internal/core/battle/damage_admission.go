@@ -370,12 +370,8 @@ func (projected *LifetimeState) admitAreaDamageBounds(context *DamageContext, e 
 	return nil
 }
 
-// areaDamageEffects records the area helper's entry facts on the projection
+// areaDamageEffectsWithDecay records the area helper's entry facts on the projection
 // and returns its per-enemy hits with the source's power decay.
-func (projected *LifetimeState) areaDamageEffects(context *DamageContext, e TargetEffect) []TargetEffect {
-	return projected.areaDamageEffectsWithDecay(context, e, !projected.canPreserveAreaPower(context, e))
-}
-
 func (projected *LifetimeState) areaDamageEffectsWithDecay(context *DamageContext, e TargetEffect, decay bool) []TargetEffect {
 	a := projected.actor(context.ActorID)
 	if a.categorySealed(e.Category) {
