@@ -42,7 +42,7 @@ func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start 
 			if detail.Room.Status != StatusRecruiting || detail.Room.Round > 0 {
 				return ErrMatchAlreadyStarted
 			}
-			if err := lobby.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
+			if _, err := lobby.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
 				return err
 			}
 			if err := checkFirstKaishi(detail, actor); err != nil {
@@ -193,7 +193,7 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) err
 			if err != nil {
 				return err
 			}
-			if err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
+			if _, err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
 				return err
 			}
 			if detail.Room.Status != StatusRecruiting || detail.Room.Round > 0 {

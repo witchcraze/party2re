@@ -1,0 +1,363 @@
+package gvg_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
+)
+
+var errKickStore = errors.New("kick store interrupted")
+
+type kickFaultRooms struct {
+	gvg.RoomRepository
+	save, clear func() bool
+	lostAck     bool
+}
+
+func (r *kickFaultRooms) SaveRoom(ctx context.Context, room gvg.GvGRoom, members []gvg.GvGMember) error {
+	if r.save == nil || !r.save() {
+		return r.RoomRepository.SaveRoom(ctx, room, members)
+	}
+	if r.lostAck {
+		if err := r.RoomRepository.SaveRoom(ctx, room, members); err != nil {
+			return err
+		}
+	}
+	return errKickStore
+}
+
+func (r *kickFaultRooms) DeleteCharacterRoom(ctx context.Context, characterID, roomID string) error {
+	if r.clear == nil || !r.clear() {
+		return r.RoomRepository.DeleteCharacterRoom(ctx, characterID, roomID)
+	}
+	if r.lostAck {
+		if err := r.RoomRepository.DeleteCharacterRoom(ctx, characterID, roomID); err != nil {
+			return err
+		}
+	}
+	return errKickStore
+}
+
+func TestGvGLeaveAfterKick(t *testing.T) {
+	for _, interrupted := range []bool{false, true} {
+		name := "kick already completed"
+		if interrupted {
+			name = "leave completes interrupted kick"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			rooms := &kickFaultRooms{RoomRepository: gvg.NewMemoryRoomRepository()}
+			svc, _, chars, roomID := setupTwoGuildRoomWithRepo(t, rooms)
+			if interrupted {
+				rooms.clear = func() bool { return true }
+			}
+			_, err := svc.KickMember(ctx, roomID, "c1", "c3")
+			if interrupted && !errors.Is(err, errKickStore) || !interrupted && err != nil {
+				t.Fatalf("kick: %v", err)
+			}
+			rooms.clear = nil
+			want := gvg.ErrCharacterNotInRoom
+			if interrupted {
+				want = nil
+			}
+			if _, err := svc.LeaveRoom(ctx, "c3", roomID); !errors.Is(err, want) {
+				t.Errorf("leave: %v, want %v", err, want)
+			}
+			if _, err := svc.LeaveRoom(ctx, "c3", roomID); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+				t.Errorf("repeated leave: %v, want %v", err, gvg.ErrCharacterNotInRoom)
+			}
+			if _, err := rooms.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) || chars.characters["c3"].Tired != 0 {
+				t.Fatalf("leave did not just complete kick cleanup: mapping error %v, fatigue %d", err, chars.characters["c3"].Tired)
+			}
+		})
+	}
+}
+
+type kickNoticeFaultClient struct {
+	valkey.Client
+	failed bool
+}
+
+func (c *kickNoticeFaultClient) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+	args := cmd.Commands()
+	if !c.failed && args[0] == "SET" && strings.HasPrefix(args[1], "party2:gvg:kick:") && strings.Contains(args[2], `"Reported":true`) {
+		c.failed = true
+		return valkeytest.MakeErrorResult(errKickStore)
+	}
+	return c.Client.Do(ctx, cmd)
+}
+
+func TestGvGKickRejoinedMemberAfterNoticeClaimFailure(t *testing.T) {
+	ctx := context.Background()
+	client := &kickNoticeFaultClient{Client: newTestValkeyClient()}
+	rooms, err := gvg.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms)
+	if result, err := svc.KickMember(ctx, roomID, "c1", "c3"); err != nil || !client.failed || !result.AlreadyReported {
+		t.Fatalf("kick with failed notice claim: %+v %v, fault injected %t", result, err, client.failed)
+	}
+	rejoined, err := svc.JoinRoom(ctx, "c3", roomID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.KickMember(ctx, roomID, "c1", "c3"); err != nil {
+		t.Fatal(err)
+	}
+	after, err := rooms.GetRoom(ctx, roomID)
+	if err != nil || len(after.Members) != len(rejoined.Members)-1 || after.Room.PrizePool != rejoined.Room.PrizePool {
+		t.Fatalf("second kick did not remove the new membership: %+v %v", after, err)
+	}
+	if _, err := rooms.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("new membership is still mapped: %v", err)
+	}
+}
+
+func TestGvGKickPublicationRecovers(t *testing.T) {
+	for _, tc := range []struct {
+		name                         string
+		save, lostAck, leave, rejoin bool
+	}{
+		{name: "room write refused", save: true},
+		{name: "room write response lost", save: true, lostAck: true},
+		{name: "mapping deletion refused; another member leaves", leave: true},
+		{name: "mapping deletion response lost; target rejoins", lostAck: true, rejoin: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			base := gvg.NewMemoryRoomRepository()
+			rooms := &kickFaultRooms{RoomRepository: base, lostAck: tc.lostAck}
+			svc, _, chars, roomID := setupTwoGuildRoomWithRepo(t, rooms)
+			waitBefore := time.Now().Add(15 * time.Second)
+			waits := recordedWaits{"c3": waitBefore}
+			svc.SetActionWait(waits)
+			before, err := base.GetRoom(ctx, roomID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			interrupted := func() bool { return true }
+			if tc.save {
+				rooms.save = interrupted
+			} else {
+				rooms.clear = interrupted
+			}
+			start := time.Now()
+			if _, err := svc.KickMember(ctx, roomID, "c1", "c3"); !errors.Is(err, errKickStore) {
+				t.Fatalf("first kick: %v", err)
+			}
+			last := time.Now()
+			mid, err := base.GetRoom(ctx, roomID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mapping, mapErr := base.GetCharacterRoom(ctx, "c3")
+			if tc.save && !waits["c3"].Equal(waitBefore) {
+				t.Fatalf("save failure changed prior wait: %v", waits)
+			}
+			if tc.save && !tc.lostAck {
+				if !reflect.DeepEqual(mid, before) || mapping != roomID || mapErr != nil {
+					t.Fatalf("rejected publication changed room or mapping: %+v %q %v", mid, mapping, mapErr)
+				}
+			} else if len(mid.Members) != 2 || mid.Room.PrizePool != before.Room.PrizePool {
+				t.Fatalf("committed publication roster or pool: %+v", mid)
+			}
+			if !tc.save && !tc.lostAck && (mapping != roomID || mapErr != nil) {
+				t.Fatalf("interrupted mapping: %q %v", mapping, mapErr)
+			}
+			if tc.rejoin && !errors.Is(mapErr, gvg.ErrRoomNotFound) {
+				t.Fatalf("mapping deletion was not committed: %v", mapErr)
+			}
+			rooms.save, rooms.clear = nil, nil
+			pool := before.Room.PrizePool
+			if tc.leave {
+				if _, err := svc.LeaveRoom(ctx, "c2", roomID); err != nil {
+					t.Fatal(err)
+				}
+				pool -= gvg.LeavePrizeGP
+			}
+			var independentWait time.Time
+			if tc.rejoin {
+				// An independent wait wins, and recovery must keep the new join and its GP.
+				independentWait = time.Now().Add(2 * time.Minute)
+				waits["c3"] = independentWait
+				if _, err := svc.JoinRoom(ctx, "c3", roomID, ""); err != nil {
+					t.Fatal(err)
+				}
+				if !waits["c3"].Equal(independentWait) {
+					t.Fatalf("rejoin recovery changed the independent wait: %v", waits)
+				}
+			}
+			wantWait := waits["c3"]
+			res, err := svc.KickMember(ctx, roomID, "c1", "c3")
+			if err != nil || res.TargetName != "Enemy" || res.AlreadyReported {
+				t.Fatalf("retry: %+v %v", res, err)
+			}
+			gotWait := waits["c3"]
+			switch {
+			case tc.save && tc.lostAck:
+				if gotWait.Before(start.Add(gvg.KickActionWait)) || gotWait.After(last.Add(gvg.KickActionWait)) {
+					t.Fatalf("recovery used a new deadline: %v", gotWait)
+				}
+			case tc.save:
+				if gotWait.Before(last.Add(gvg.KickActionWait)) {
+					t.Fatalf("fresh kick did not set its own wait: %v", gotWait)
+				}
+			default:
+				if !gotWait.Equal(wantWait) {
+					t.Fatalf("retry changed wait from %v to %v", wantWait, gotWait)
+				}
+			}
+			after, err := base.GetRoom(ctx, roomID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mapping, mapErr = base.GetCharacterRoom(ctx, "c3")
+			found := slices.ContainsFunc(after.Members, func(m gvg.GvGMember) bool { return m.CharacterID == "c3" })
+			if tc.rejoin {
+				if !found || mapping != roomID || mapErr != nil || after.Room.PrizePool != before.Room.PrizePool+gvg.JoinPrizeGP {
+					t.Fatalf("retry disturbed rejoin: %+v %q %v", after, mapping, mapErr)
+				}
+				res, err := svc.KickMember(ctx, roomID, "c1", "c3")
+				if err != nil || res.AlreadyReported {
+					t.Fatalf("fresh kick of the new membership: %+v %v", res, err)
+				}
+				if _, err := base.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) {
+					t.Fatalf("fresh kick left the new mapping: %v", err)
+				}
+			} else if found || !errors.Is(mapErr, gvg.ErrRoomNotFound) || after.Room.PrizePool != pool {
+				t.Fatalf("retry kicked incompletely: %+v %v", after, mapErr)
+			}
+			if tc.leave && len(after.Members) != 1 {
+				t.Fatalf("retry restored the unrelated departure: %+v", after.Members)
+			}
+			if chars.characters["c3"].Tired != 0 {
+				t.Fatal("kick settled a voluntary exit")
+			}
+			if !tc.rejoin {
+				replay, err := svc.ReplayKick(ctx, roomID, "c1", "c3")
+				if err != nil || replay == nil || !replay.AlreadyReported {
+					t.Fatalf("repeated recovery: %+v %v", replay, err)
+				}
+			}
+		})
+	}
+}
+
+type valkeyKickWait struct{ timer.DeadlineLockService }
+
+func (w valkeyKickWait) ImposeActionWaitUntil(ctx context.Context, characterID string, until time.Time) error {
+	return w.ImposeLockUntil(ctx, timer.CategoryActionWait, characterID, until)
+}
+
+func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
+	addr := os.Getenv("PARTY2_VALKEY_ADDR")
+	if addr == "" {
+		t.Skip("PARTY2_VALKEY_ADDR is required")
+	}
+	f := newMatchFixture(t, 1, 0, 1, 1)
+	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	ctx := context.Background()
+	repo, err := gvg.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, leader := f.actors[2].ID, f.actors[0].ID
+	timers := timer.NewService(client)
+	t.Cleanup(func() {
+		receipt := "party2:gvg:kick:" + f.roomID + ":" + target
+		if err := client.Do(ctx, client.B().Del().Key(receipt).Build()).Error(); err != nil {
+			t.Error(err)
+		}
+		if err := timers.ReleaseLock(ctx, timer.CategoryActionWait, target); err != nil {
+			t.Error(err)
+		}
+		for _, actor := range f.actors {
+			if err := repo.DeleteCharacterRoom(ctx, actor.ID, f.roomID); err != nil {
+				t.Error(err)
+			}
+		}
+		if err := repo.DeleteRoom(ctx, f.roomID); err != nil {
+			t.Error(err)
+		}
+	})
+	detail, err := f.rooms.GetRoom(ctx, f.roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
+		t.Fatal(err)
+	}
+	for _, actor := range f.actors {
+		if err := repo.SetCharacterRoom(ctx, actor.ID, f.roomID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.lobby.SetActionWait(valkeyKickWait{timers})
+	faults := &kickFaultRooms{RoomRepository: repo, clear: func() bool { return true }}
+	f.hooks.RoomRepository = faults
+	if _, err := f.lobby.KickMember(ctx, f.roomID, leader, target); !errors.Is(err, errKickStore) {
+		t.Fatalf("kick before handoff: %v", err)
+	}
+	if rem, err := timers.GetRemainingLock(ctx, timer.CategoryActionWait, target); err != nil || rem <= 0 {
+		t.Fatalf("committed kick wait: %v %v", rem, err)
+	}
+	longer := time.Now().Add(2 * time.Minute)
+	if err := timers.SetLockUntil(ctx, timer.CategoryActionWait, target, longer); err != nil {
+		t.Fatal(err)
+	}
+	faults.clear = nil
+	entry, err := f.start(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := f.run(t, entry.Command.RunID)
+	if len(run.Roster) != 2 || run.Actor(target) != nil || run.Pool != detail.Room.PrizePool {
+		t.Fatalf("handoff roster=%+v pool=%d", run.Roster, run.Pool)
+	}
+	if _, err := repo.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("handoff left lobby body: %v", err)
+	}
+	if _, err := repo.GetCharacterRoom(ctx, target); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("handoff left old target mapping: %v", err)
+	}
+	if res, err := f.lobby.ReplayKick(ctx, f.roomID, target, target); err != nil || res != nil {
+		t.Fatalf("unowned result: %+v %v", res, err)
+	}
+	var reports atomic.Int32
+	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(_, _ int) error {
+		res, err := f.lobby.ReplayKick(ctx, f.roomID, leader, target)
+		if err != nil || res == nil || res.TargetName != f.actors[2].Name {
+			return fmt.Errorf("kick replay after handoff: %+v %v", res, err)
+		}
+		if !res.AlreadyReported {
+			reports.Add(1)
+		}
+		return nil
+	})
+	if stress.Failures != 0 || stress.Deadlocks != 0 || reports.Load() != 1 {
+		t.Fatalf("concurrent retries: %+v, new reports=%d", stress, reports.Load())
+	}
+	timerKey := "party2:timer:action_wait:" + target
+	deadline, err := client.Do(ctx, client.B().Pexpiretime().Key(timerKey).Build()).AsInt64()
+	if err != nil || deadline != longer.UnixMilli() {
+		t.Fatalf("recovery changed independent wait: %d %v", deadline, err)
+	}
+}

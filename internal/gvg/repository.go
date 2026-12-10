@@ -28,6 +28,8 @@ type RoomRepository interface {
 	GetCharacterRoom(ctx context.Context, characterID string) (string, error)
 	SetCharacterRoom(ctx context.Context, characterID string, roomID string) error
 	DeleteCharacterRoom(ctx context.Context, characterID string, roomID string) error
+	getKickReceipt(ctx context.Context, roomID, targetID string) (kickReceipt, error)
+	saveKickReceipt(ctx context.Context, roomID string, receipt kickReceipt) error
 	RoomLockRepository
 }
 
@@ -36,6 +38,7 @@ type MemoryRoomRepository struct {
 	mu        sync.RWMutex
 	rooms     map[string]RoomDetail
 	charRooms map[string]string
+	kicks     map[[2]string]kickReceipt
 	roomLocks map[string]*sync.Mutex
 	lockMu    sync.Mutex
 }
@@ -45,6 +48,7 @@ func NewMemoryRoomRepository() *MemoryRoomRepository { //lint:ignore production-
 	return &MemoryRoomRepository{
 		rooms:     make(map[string]RoomDetail),
 		charRooms: make(map[string]string),
+		kicks:     make(map[[2]string]kickReceipt),
 		roomLocks: make(map[string]*sync.Mutex),
 	}
 }
@@ -174,6 +178,7 @@ type storedRoomDetail struct {
 	RoomDetail
 	PasswordHash string                `json:"password_hash,omitempty"`
 	GuildColors  map[string]MatchGuild `json:"guild_colors,omitempty"`
+	Kick         *kickPublication      `json:"kick,omitempty"`
 }
 
 // NewValkeyRoomRepository creates a new Valkey-backed room repository.
@@ -197,6 +202,7 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room GvGRoom, membe
 		RoomDetail:   RoomDetail{Room: room, Members: members},
 		PasswordHash: room.PasswordHash,
 		GuildColors:  room.GuildColors,
+		Kick:         room.kick,
 	})
 	if err != nil {
 		return err
@@ -235,6 +241,7 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, id string) (RoomDeta
 		return RoomDetail{}, err
 	}
 	detail.Room.PasswordHash, detail.Room.GuildColors = detail.PasswordHash, detail.GuildColors
+	detail.Room.kick = detail.Kick
 	return detail.RoomDetail, nil
 }
 

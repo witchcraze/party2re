@@ -70,13 +70,13 @@
           "table": "runs",
           "tier": 0,
           "mode": "SELECT ... FOR UPDATE (via WithWaitingLobby)",
-          "note": "Admission identity of the lobby room; rejects an already committed handoff. Lobby joins, kicks and exits take the same boundary, so a committed first かいし never also admits, kicks or settles a lobby member."
+          "note": "Shared by lobby roster writes. A committed handoff rejects further mutations."
         },
         {
           "table": "gvg_exit_claims",
           "tier": 0,
           "mode": "SELECT (recoverCommittedDepartures)",
-          "note": "Committed departures leave the roster before the checks read it."
+          "note": "Runs after pending Valkey kick publication and before roster checks."
         },
         {
           "table": "characters",

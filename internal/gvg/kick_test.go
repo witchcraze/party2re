@@ -13,7 +13,9 @@ import (
 type recordedWaits map[string]time.Time
 
 func (w recordedWaits) ImposeActionWaitUntil(_ context.Context, id string, until time.Time) error {
-	w[id] = until
+	if until.After(w[id]) {
+		w[id] = until
+	}
 	return nil
 }
 

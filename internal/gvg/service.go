@@ -325,7 +325,7 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 			if detail.Room.Status != StatusRecruiting {
 				return ErrRoomNotRecruiting
 			}
-			if err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
+			if _, err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
 				return err
 			}
 			if len(detail.Members) == 0 {

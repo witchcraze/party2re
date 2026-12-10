@@ -13,6 +13,7 @@ type GvGService interface {
 	JoinRoom(ctx context.Context, charID string, roomID string, password string) (gvg.RoomDetail, error)
 	LeaveRoom(ctx context.Context, charID string, roomID string) (gvg.LeaveResult, error)
 	KickMember(ctx context.Context, roomID, leaderID, targetID string) (gvg.KickResult, error)
+	ReplayKick(ctx context.Context, roomID, leaderID, targetID string) (*gvg.KickResult, error)
 	RenewRoom(ctx context.Context, roomID, characterID string) error
 }
 
