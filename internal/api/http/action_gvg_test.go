@@ -60,12 +60,18 @@ func TestGvGKickGateway(t *testing.T) {
 			if status != tc.status || !strings.Contains(body, tc.message) {
 				t.Fatalf("status %d: %s", status, body)
 			}
-			// Only an applied kick notifies the target in the quest log (_skill.cgi:820–828).
-			want := 0
-			if tc.err == nil {
-				want = 1
+			// Only an applied kick notifies the target in the quest log and
+			// logs the leader's row in the room (_skill.cgi:816–828).
+			if tc.err != nil {
+				if len(log.rows) != 0 {
+					t.Fatalf("refused kick logged %+v", log.rows)
+				}
+				return
 			}
-			if len(log.rows) != want || (want == 1 && (log.places[0] != placelog.Place{Kind: placelog.KindFacility, ID: "quest"} || log.rows[0].RecipientCharacterID != "ally" || log.rows[0].Text != "clanwarのリーダーHeroからきっくされました")) {
+			room := placelog.Place{Kind: placelog.KindQuestRoom, ID: "g1"}
+			if len(log.rows) != 2 || log.places[0] != (placelog.Place{Kind: placelog.KindFacility, ID: "quest"}) || log.places[1] != room ||
+				log.rows[1].RecipientCharacterID != "ally" || log.rows[1].Text != "clanwarのリーダーHeroからきっくされました" ||
+				log.rows[0].SpeakerCharacterID != "hero" || log.rows[0].RecipientCharacterID != "" || log.rows[0].Text != "＠きっく>Ally Allyをきっくしました" {
 				t.Fatalf("kick log %+v at %+v", log.rows, log.places)
 			}
 		})

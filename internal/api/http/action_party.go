@@ -184,7 +184,7 @@ func partyKickCommand(service PartyService) Option {
 				return nil, err
 			}
 			h.appendKickPlaceLog(ctx, questLobbyPlace, res.PartyName, res.LeaderName, p.TargetCharacterID)
-			return kickResult{Message: kickMessage(res.TargetName)}, nil
+			return kickEcho(res.TargetName), nil
 		}, partyKickRejection)(h)
 	}
 }
@@ -198,10 +198,13 @@ const (
 
 type kickResult struct {
 	Message string `json:"message"`
+	commandEcho
 }
 
-func kickMessage(targetName string) string {
-	return targetName + "をきっくしました"
+// kickEcho logs `＠きっく>name nameをきっくしました` in the room (_skill.cgi:816).
+func kickEcho(targetName string) kickResult {
+	message := targetName + "をきっくしました"
+	return kickResult{Message: message, commandEcho: commandEcho{target: targetName, outcome: message}}
 }
 
 func partyKickRejection(err error) (int, ErrorDetail) {

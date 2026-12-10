@@ -98,7 +98,7 @@ func pvpKickCommand(service PvPService) Option {
 				return nil, err
 			}
 			h.appendKickPlaceLog(ctx, questLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
-			return kickResult{Message: kickMessage(res.TargetName)}, nil
+			return kickEcho(res.TargetName), nil
 		}, pvpKickRejection)(h)
 	}
 }
@@ -160,6 +160,11 @@ type pvpTeamParams struct {
 	TeamColor string `json:"team_color"`
 }
 
+type pvpTeamResult struct {
+	pvp.RoomDetail
+	commandEcho
+}
+
 func pvpCreateCommand(service PvPService) Option {
 	if service == nil {
 		return withActionCommand[pvpCreateParams]("pvp_create", nil, nil)
@@ -191,7 +196,13 @@ func pvpTeamCommand(service PvPService) Option {
 		return withActionCommand[pvpTeamParams]("pvp_team", nil, nil)
 	}
 	return withActionCommand("pvp_team", func(ctx context.Context, actor string, p pvpTeamParams) (any, error) {
-		return service.SelectTeam(ctx, actor, p.RoomID, p.TeamColor)
+		detail, err := service.SelectTeam(ctx, actor, p.RoomID, p.TeamColor)
+		if err != nil {
+			return nil, err
+		}
+		// ＠ぱーてぃー>name logs `nameパーティーに入りました！` (vs_player.cgi:57–61).
+		name := pvp.TeamColorName(p.TeamColor)
+		return pvpTeamResult{detail, commandEcho{target: name, outcome: name + "パーティーに入りました！"}}, nil
 	}, func(err error) (int, ErrorDetail) {
 		switch {
 		case errors.Is(err, pvp.ErrInvalidTeamColor):

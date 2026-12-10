@@ -503,7 +503,9 @@ func TestPvPKickPlaceLog(t *testing.T) {
 		t.Fatalf("kick notice leaked to third-party viewer: %+v", otherCtx.Scene.PlaceLog)
 	}
 	questPlace := placelog.Place{Kind: placelog.KindFacility, ID: "quest"}
-	if len(placeLog.byPlace) != 1 || len(placeLog.byPlace[questPlace]) != 1 {
+	roomPlace := placelog.Place{Kind: placelog.KindQuestRoom, ID: room.Room.ID}
+	if rows := placeLog.byPlace[roomPlace]; len(placeLog.byPlace) != 2 || len(placeLog.byPlace[questPlace]) != 1 ||
+		len(rows) != 1 || rows[0].SpeakerCharacterID != "hero" || rows[0].RecipientCharacterID != "" || rows[0].Text != "＠きっく>Peer Peerをきっくしました" {
 		t.Fatalf("unexpected placeLog buckets: %+v", placeLog.byPlace)
 	}
 
@@ -595,13 +597,28 @@ func TestPvPTeamGateway(t *testing.T) {
 			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "pvp", ID: "r1", Phase: pvp.StatusRecruiting, Role: "member", Actions: []string{"pvp_leave", "pvp_team"}}}, nil
 			}))
-			router := f.router("rescue_request", timer.NewMemoryService(), WithPvP(stub), WithPlayerContext(pc))
+			log := &fakePlaceLog{}
+			router := f.router("rescue_request", timer.NewMemoryService(), WithPvP(stub), WithPlayerContext(pc), WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_team","params":`+tc.params+`}`, nil)
 			if status != tc.status || !strings.Contains(string(raw["error"]), tc.text) {
 				t.Fatalf("%d %s", status, raw)
 			}
-			if tc.status == 200 && (len(stub.calls) != 1 || stub.calls[0] != "hero/r1/#FF3333") {
+			if tc.status != 200 {
+				if len(log.rows) != 0 {
+					t.Fatalf("refusal logged %+v", log.rows)
+				}
+				return
+			}
+			if len(stub.calls) != 1 || stub.calls[0] != "hero/r1/#FF3333" {
 				t.Fatalf("calls %v", stub.calls)
+			}
+			// The choice is logged in the waiting room (vs_player.cgi:57–61).
+			if len(log.rows) != 1 || log.places[0] != (placelog.Place{Kind: placelog.KindQuestRoom, ID: "r1"}) ||
+				log.rows[0].SpeakerCharacterID != "hero" || log.rows[0].Text != "＠ぱーてぃー>レッド レッドパーティーに入りました！" {
+				t.Fatalf("team log %+v at %+v", log.rows, log.places)
+			}
+			if !strings.Contains(string(raw["result"]), `"room":{"id":"r1"`) {
+				t.Fatalf("result %s", raw["result"])
 			}
 		})
 	}

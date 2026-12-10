@@ -132,6 +132,14 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if started.Context.Scene.Title != "arena(2先勝) 1回戦目" || run.PvP == nil || run.PvP.RoomName != "arena" || run.PvP.TargetWins != 2 || run.PvP.Wins == nil || len(run.PvP.Wins) != 0 {
 		t.Fatalf("match header: %q / %+v", started.Context.Scene.Title, run.PvP)
 	}
+	// The team choices logged in the waiting room open the run's log (vs_player.cgi:57–61, _battle.cgi:20).
+	var logged []string
+	for _, row := range started.Context.Scene.PlaceLog {
+		logged = append(logged, row.Text)
+	}
+	if !slices.Contains(logged, "＠ぱーてぃー>レッド レッドパーティーに入りました！") || !slices.Contains(logged, "＠ぱーてぃー>ブルー ブルーパーティーに入りました！") {
+		t.Fatalf("run log after handoff: %q", logged)
+	}
 	// 見学可 is on by default; the undecided かいし below proves the run unchanged.
 	watcherToken, watcher := a.register()
 	a.spectateQuestRow(watcherToken, watcher, roomID, "pw")
