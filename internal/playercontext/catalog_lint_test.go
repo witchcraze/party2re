@@ -132,10 +132,13 @@ func actionDiscriminator(spec *openAPISpec, condition openAPISchema) (string, er
 	return id, nil
 }
 
-// gatewayParams selects one documented action condition, never the shared envelope.
+// gatewayParams checks the inline action condition read by HTTP discovery.
 func gatewayParams(act playercontext.ActionDefinition, spec *openAPISpec, envelope openAPISchema) (openAPISchema, error) {
 	var matches []openAPISchema
 	for i, condition := range envelope.AllOf {
+		if condition.If != nil && condition.If.Ref != "" {
+			return openAPISchema{}, fmt.Errorf("condition %d: request discriminator must be inline", i)
+		}
 		id, err := actionDiscriminator(spec, condition)
 		if err != nil {
 			return openAPISchema{}, fmt.Errorf("condition %d: %w", i, err)
@@ -147,14 +150,11 @@ func gatewayParams(act playercontext.ActionDefinition, spec *openAPISpec, envelo
 	if len(matches) != 1 {
 		return openAPISchema{}, fmt.Errorf("found %d command conditions; require exactly one", len(matches))
 	}
-	if matches[0].Then == nil {
-		return openAPISchema{}, fmt.Errorf("missing object then schema")
+	then := matches[0].Then
+	if then != nil && then.Ref != "" {
+		return openAPISchema{}, fmt.Errorf("then schema must be inline")
 	}
-	then, err := resolveSchema(spec, *matches[0].Then)
-	if err != nil {
-		return openAPISchema{}, err
-	}
-	if then.Type != "object" {
+	if then == nil || then.Type != "object" {
 		return openAPISchema{}, fmt.Errorf("missing object then schema")
 	}
 	params, ok := then.Properties["params"]
@@ -164,9 +164,8 @@ func gatewayParams(act playercontext.ActionDefinition, spec *openAPISpec, envelo
 	if slices.Contains(then.Required, "params") != (len(act.RequiredParams) > 0) {
 		return openAPISchema{}, fmt.Errorf("params envelope requirement does not match required_params %v", act.RequiredParams)
 	}
-	params, err = resolveSchema(spec, params)
-	if err != nil {
-		return openAPISchema{}, err
+	if params.Ref != "" {
+		return openAPISchema{}, fmt.Errorf("params schema must be inline")
 	}
 	if params.Type != "object" || string(params.AdditionalProperties) != "false" {
 		return openAPISchema{}, fmt.Errorf("params must be a strict object (additionalProperties: false)")
@@ -300,6 +299,17 @@ func TestCatalog_OpenAPIDrift(t *testing.T) {
 		errs := verifyActionDrift(act, ops, spec)
 		for _, errStr := range errs {
 			t.Errorf("[Drift Detected] %s", errStr)
+		}
+	}
+
+	for i, condition := range spec.Components.Schemas["CharacterActionRequest"].AllOf {
+		id, err := actionDiscriminator(spec, condition)
+		if err != nil {
+			t.Errorf("request condition %d: %v", i, err)
+			continue
+		}
+		if act, ok := playercontext.GetAction(id); !ok || act.OperationID != "executeCharacterAction" {
+			t.Errorf("request condition for unknown Gateway command %q", id)
 		}
 	}
 }

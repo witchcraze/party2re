@@ -79,7 +79,7 @@ Legacy activity-dispatch authority (`quest.cgi:189–199,1047–1075`, `vs_dunge
 | `_skill.cgi:155–164`, `vs_monster.cgi:56–58`, `_battle.cgi:1184–1222,1330–1346` | Active Party roster supplies verified membership; no readiness or disband exists; `さそう` is `party_invite` in lobby and `run_invite` at round 0 ([place log](place-log.md#writers)); the leader's `きっく` is `party_kick` in lobby and `run_operation` `kick` at round 0, whose required target replaces legacy's member list. |
 | `vs_player.cgi:32–41`, `vs_guild.cgi:31–38`, `_skill.cgi:161–164` | Waiting room exposes `pvp_*`/`gvg_*` and `player_inspect`; `かいし` is `pvp_start`/`gvg_start` (leader-only at start), then `run_operation` `start` including fallen members. |
 | `_casino.cgi:10–32,100–111`, `casino_*.cgi` | Room observation masks private state by role/phase; `casino_room_*` handles play/control, `place_say` writes [room log](place-log.md#casino-rooms), `casino_room_invite` writes lobby log, `place_screenshot` handles `すくしょ`. |
-| `vs_dungeon.cgi:33–48`, `vs_challenge.cgi:14–46` | Enrolled runs use [run commands](#normal-run-commands-and-recovery) (`run_operation`, `run_chest`, `run_exit`); Challenge title uses enrolled stage and observed round. |
+| `vs_dungeon.cgi:33–48`, `vs_challenge.cgi:14–46` | Enrolled runs use [run commands](#normal-run-commands-and-recovery). Challenge title uses enrolled stage and observed round. |
 | `_skill.cgi:22–29,78–79,282–317` spectator & combat | Spectator exit is `scene_back`; comment/whisper/screenshot are `place_say`/`place_whisper`/`place_screenshot` (rendering in #140). |
 | `sleep.cgi:18–42` | Sleep timers and pending recovery stay explicit; only connected Wake/Rescue recover. |
 
