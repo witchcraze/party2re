@@ -242,12 +242,23 @@ func TestCatalog_GatewayDriftDiagnostics(t *testing.T) {
 		{"missing if", "bank_deposit", "malformed action discriminator", func(_ *openAPISpec, s *openAPISchema) { s.AllOf[0].If = nil }},
 		{"missing then", "bank_deposit", "missing object then", func(_ *openAPISpec, s *openAPISchema) { s.AllOf[0].Then = nil }},
 		{"missing params", "bank_deposit", "missing params schema", func(_ *openAPISpec, s *openAPISchema) { delete(s.AllOf[0].Then.Properties, "params") }},
-		{"unresolved params", "bank_deposit", "unresolved schema reference", func(_ *openAPISpec, s *openAPISchema) {
-			s.AllOf[0].Then.Properties["params"] = openAPISchema{Ref: "#/components/schemas/Missing"}
+		{"discriminator ref", "bank_deposit", "request discriminator must be inline", func(spec *openAPISpec, s *openAPISchema) {
+			spec.Components.Schemas["DepositDiscriminator"] = *s.AllOf[0].If
+			s.AllOf[0].If = &openAPISchema{Ref: "#/components/schemas/DepositDiscriminator"}
 		}},
-		{"cyclic params", "bank_deposit", "cyclic schema reference", func(spec *openAPISpec, s *openAPISchema) {
-			spec.Components.Schemas["Cycle"] = openAPISchema{Ref: "#/components/schemas/Cycle"}
-			s.AllOf[0].Then.Properties["params"] = spec.Components.Schemas["Cycle"]
+		{"then ref", "bank_deposit", "then schema must be inline", func(spec *openAPISpec, s *openAPISchema) {
+			spec.Components.Schemas["DepositThen"] = *s.AllOf[0].Then
+			s.AllOf[0].Then = &openAPISchema{Ref: "#/components/schemas/DepositThen"}
+		}},
+		{"params ref", "bank_deposit", "params schema must be inline", func(spec *openAPISpec, s *openAPISchema) {
+			spec.Components.Schemas["DepositParams"] = s.AllOf[0].Then.Properties["params"]
+			s.AllOf[0].Then.Properties["params"] = openAPISchema{Ref: "#/components/schemas/DepositParams"}
+		}},
+		{"cyclic request ref", "bank_deposit", "cyclic schema reference", func(spec *openAPISpec, _ *openAPISchema) {
+			cycle := openAPISchema{Ref: "#/components/schemas/Cycle"}
+			spec.Components.Schemas["Cycle"] = cycle
+			op := extractOperations(spec)["executeCharacterAction"]
+			op.RequestBody.Content["application/json"] = openAPIMediaType{Schema: cycle}
 		}},
 		{"nonobject params", "bank_deposit", "params must be a strict object", func(_ *openAPISpec, s *openAPISchema) {
 			p := s.AllOf[0].Then.Properties["params"]
@@ -307,10 +318,6 @@ func TestCatalog_GatewayDriftDiagnostics(t *testing.T) {
 				}
 			}
 		}},
-		{"valid params ref", "bank_deposit", "", func(spec *openAPISpec, s *openAPISchema) {
-			spec.Components.Schemas["DepositParams"] = s.AllOf[0].Then.Properties["params"]
-			s.AllOf[0].Then.Properties["params"] = openAPISchema{Ref: "#/components/schemas/DepositParams"}
-		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -333,12 +340,6 @@ func TestCatalog_GatewayDriftDiagnostics(t *testing.T) {
 			}
 			errs := verifyActionDrift(act, extractOperations(spec), spec)
 			combined := strings.Join(errs, "\n")
-			if tc.want == "" {
-				if len(errs) != 0 {
-					t.Fatal(errs)
-				}
-				return
-			}
 			if !strings.Contains(combined, tc.want) || !strings.Contains(combined, tc.id) {
 				t.Fatalf("expected diagnostic %q for %s, got %v", tc.want, tc.id, errs)
 			}
