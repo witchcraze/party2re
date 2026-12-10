@@ -36,7 +36,7 @@ type ConcurrencyStressResult struct {
 	Duration  time.Duration
 }
 
-// IsDeadlockError returns true if the given error indicates a database deadlock or lock wait timeout.
+// IsDeadlockError reports database lock failures and context deadlines.
 func IsDeadlockError(err error) bool {
 	if err == nil {
 		return false
@@ -52,7 +52,7 @@ func IsDeadlockError(err error) bool {
 }
 
 // RunConcurrentStressTest runs an operation across multiple concurrent worker goroutines with barrier start.
-// It tracks successes, failures, and deadlocks. If any deadlock is encountered, it fails the test via t.Fatalf.
+// SQL lock failures and context deadlines fail the test. Other worker failures are counted in the result.
 func RunConcurrentStressTest(
 	t *testing.T,
 	cfg ConcurrencyStressConfig,
@@ -76,12 +76,8 @@ func RunConcurrentStressTest(
 		err    error
 	}
 
-	var (
-		failureOnce    sync.Once
-		failureSample  *workerErrorSample
-		deadlockOnce   sync.Once
-		deadlockSample *workerErrorSample
-	)
+	var failureSample, lockSample, deadlineSample workerErrorSample
+	var deadlineFailures int64
 
 	var start sync.WaitGroup
 	var done sync.WaitGroup
@@ -95,28 +91,20 @@ func RunConcurrentStressTest(
 
 			for op := 0; op < cfg.OpsPerWorker; op++ {
 				err := workerFn(workerID, op)
-				if err != nil {
-					if IsDeadlockError(err) {
-						atomic.AddInt64(&res.Deadlocks, 1)
-						deadlockOnce.Do(func() {
-							deadlockSample = &workerErrorSample{
-								worker: workerID,
-								op:     op,
-								err:    err,
-							}
-						})
-					} else {
-						atomic.AddInt64(&res.Failures, 1)
-						failureOnce.Do(func() {
-							failureSample = &workerErrorSample{
-								worker: workerID,
-								op:     op,
-								err:    err,
-							}
-						})
-					}
-				} else {
+				if err == nil {
 					atomic.AddInt64(&res.Successes, 1)
+					continue
+				}
+
+				count, sample := &res.Failures, &failureSample
+				switch {
+				case errors.Is(err, context.DeadlineExceeded):
+					count, sample = &deadlineFailures, &deadlineSample
+				case IsDeadlockError(err):
+					count, sample = &res.Deadlocks, &lockSample
+				}
+				if atomic.AddInt64(count, 1) == 1 {
+					*sample = workerErrorSample{worker: workerID, op: op, err: err}
 				}
 			}
 		}(w)
@@ -127,15 +115,18 @@ func RunConcurrentStressTest(
 	done.Wait()
 	res.Duration = time.Since(startTime)
 
-	if failureSample != nil {
+	if failureSample.err != nil {
 		t.Logf("concurrent stress worker failure sample (worker=%d, op=%d): %v", failureSample.worker, failureSample.op, failureSample.err)
 	}
-	if deadlockSample != nil {
-		t.Logf("concurrent stress deadlock sample (worker=%d, op=%d): %v", deadlockSample.worker, deadlockSample.op, deadlockSample.err)
+	if lockSample.err != nil {
+		t.Logf("concurrent stress SQL lock failure sample (worker=%d, op=%d): %v", lockSample.worker, lockSample.op, lockSample.err)
+	}
+	if deadlineSample.err != nil {
+		t.Logf("concurrent stress context deadline sample (worker=%d, op=%d): %v", deadlineSample.worker, deadlineSample.op, deadlineSample.err)
 	}
 
-	if res.Deadlocks > 0 {
-		t.Fatalf("Deadlock detected during concurrent stress test: count = %d", res.Deadlocks)
+	if deadlineFailures > 0 || res.Deadlocks > 0 {
+		t.Fatalf("concurrent stress test failed: context deadlines = %d, SQL lock failures = %d, other failures = %d", deadlineFailures, res.Deadlocks, res.Failures)
 	}
 
 	return res
