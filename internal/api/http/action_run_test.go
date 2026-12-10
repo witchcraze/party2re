@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,6 +43,7 @@ type runStub struct {
 	box          *runhost.TreasureBox
 	blocked      string
 	delivery     *runhost.DeliveryOutcome
+	kick         *runhost.KickNotice
 	after        func()
 	speeches     []runhost.Speech
 	invites      []runhost.Invite
@@ -78,6 +80,9 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 	if cmd.Action == "exit" && s.blocked == "" {
 		r.Disposition = "exit"
 		r.Delivery = s.delivery
+	}
+	if cmd.Action == "kick" {
+		r.Kick = s.kick
 	}
 	s.receipts[cmd.RunID+"/"+cmd.ID] = r
 	if s.after != nil {
@@ -174,11 +179,12 @@ func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
 	return f
 }
 
-func (f *runGatewayFixture) router() http.Handler {
+func (f *runGatewayFixture) router(opts ...Option) http.Handler {
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		return f.facts, f.activityErr
 	}))
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+	opts = append([]Option{WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -415,6 +421,11 @@ func TestRunGatewayRoomLog(t *testing.T) {
 			row.WallBump = "＞＜"
 			return row
 		}(), "Hero", "＠きた Hero は壁にぶつかった！＞＜"},
+		{func() runhost.LogRow {
+			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "きっく", Target: &runhost.LoggedName{Name: "Mage"}}})
+			row.Kicked = "Mage"
+			return row
+		}(), "Hero", "＠きっく>Mage Mageをきっくしました"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "しかし、宝箱の中身はからっぽだった…"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory"}}), "＠", "宝箱の中身は… やくそう でした！やくそうを手に入れました！"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱の中身は… こんぼう でした！こんぼうは預かり所に送られました"},
@@ -1076,4 +1087,39 @@ func TestRunReceiptKeepsRemovalDispositionCompatible(t *testing.T) {
 			t.Errorf("receipt disposition for %q = %q, want dejon", disposition, got)
 		}
 	}
+}
+
+// The leader's round-0 ＠きっく goes through run_operation; only an applied
+// kick notifies the target in the quest log (_skill.cgi:796–837).
+func TestRunGatewayRoundZeroKick(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.Round = 0
+	f.runs.obs.Actors = []runhost.ObservedActor{{ID: "hero", Name: "Hero", Leader: true}, {ID: "mage", Name: "Mage"}}
+	f.runs.obs.Choices = []runhost.OperationChoice{{Action: "kick", Name: "きっく", Kind: runhost.OperationRoom, Submittable: true}}
+	f.runs.kick = &runhost.KickNotice{Room: "冒険", Leader: "Hero", TargetID: "mage"}
+	log := &fakePlaceLog{}
+	router := f.router(WithPlaceLog(log))
+
+	if status, _ := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"k0","operation":"kick"}`); status != 400 || len(f.runs.commands) != 0 {
+		t.Fatalf("missing target: status=%d commands=%d", status, len(f.runs.commands))
+	}
+	kick := `{"run_id":"run","version":3,"command_id":"k1","operation":"kick","target_id":"mage"}`
+	status, got := f.post(router, "run_operation", kick)
+	want := runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "run", ID: "k1", Version: 3, Action: "kick", TargetID: "mage"}
+	if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0] != want {
+		t.Fatalf("kick: %d %s %+v", status, got, f.runs.commands)
+	}
+	if len(log.rows) != 1 || log.places[0] != questLobbyPlace || log.rows[0].RecipientCharacterID != "mage" || log.rows[0].Text != "冒険のリーダーHeroからきっくされました" {
+		t.Fatalf("kick notice %+v at %+v", log.rows, log.places)
+	}
+	if status, _ := f.post(router, "run_operation", kick); status != 200 || len(log.rows) != 1 {
+		t.Fatalf("retry: status=%d notices=%d", status, len(log.rows))
+	}
+
+	f.runs.err = runhost.ErrKickSelf
+	status, got = f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"k2","operation":"kick","target_id":"hero"}`)
+	if status != 422 || !strings.Contains(string(got["error"]), "自分をきっくすることはできません") || len(log.rows) != 1 {
+		t.Fatalf("self: %d %s", status, got["error"])
+	}
+	assertGatewayError(t, got, "RUN_CANNOT_KICK_SELF")
 }

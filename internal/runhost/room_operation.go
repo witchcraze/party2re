@@ -16,6 +16,8 @@ type roomOperation struct {
 	box             *TreasureBox
 	exited          bool
 	blockedByStatus string
+	// kicked is the member the leader's ＠きっく removes after settlement.
+	kicked string
 }
 
 func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, request *battle.ApplyPostBattleRequest, result *roomOperation) error {
@@ -38,6 +40,8 @@ func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, req
 			return err
 		}
 		result.exited = true
+	case "kick":
+		return r.kick(cmd, result)
 	default:
 		var err error
 		result.Effects, err = s.cfg.Room.Act(ctx, run, cmd)
@@ -52,6 +56,9 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 	actor := r.Actor(cmd.ActorID)
 	if actor == nil {
 		return result, ErrNotParticipant
+	}
+	if cmd.Action == "kick" && !r.kickable(cmd.ActorID) {
+		return result, ErrInvalidAction
 	}
 	if actor.HP <= 0 {
 		// Fallen かいし and にげる dispatch before the player operation.
@@ -147,7 +154,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		return result, ErrUnavailable
 	}
 	if !turn.NormalAction {
-		if cmd.Action != "exit" {
+		if cmd.Action != "exit" && cmd.Action != "kick" {
 			if err := s.offered(run, cmd); err != nil {
 				return result, err
 			}

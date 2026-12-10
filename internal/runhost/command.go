@@ -116,6 +116,8 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		var tames []battle.MonsterTameResult
 		var blockedByStatus string
 		var delivery *DeliveryOutcome
+		var kick *KickNotice
+		kicked := ""
 		exited := false
 		wasLeader := r.LeaderID == cmd.ActorID
 		var op *LoggedOperation
@@ -133,7 +135,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			}
 			effects.RoomActivity, effects.ActorActivity = true, true
 			op = &LoggedOperation{First: r.loggedStep(stockLabel, "", "")}
-		case cmd.Action == "chest" || cmd.Action == "exit" || slices.Contains(s.cfg.Room.Actions(), cmd.Action):
+		case cmd.Action == "chest" || cmd.Action == "exit" || cmd.Action == "kick" || slices.Contains(s.cfg.Room.Actions(), cmd.Action):
 			if err := r.Ready(cmd.ActorID, now); err != nil {
 				return err
 			}
@@ -143,7 +145,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if err != nil {
 				return err
 			}
-			effects, box, exited, blockedByStatus = room.Effects, room.box, room.exited, room.blockedByStatus
+			effects, box, exited, blockedByStatus, kicked = room.Effects, room.box, room.exited, room.blockedByStatus, room.kicked
 			request.RecipientCharacterID, request.ExplicitDefeats = cmd.ActorID, effects.Defeats
 			request.UnsealDemonKing = effects.UnsealDemonKing
 		default:
@@ -227,6 +229,13 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if left, err = s.banish(ctx, run); err != nil {
 				return err
 			}
+			if kicked != "" {
+				if err := s.removeKicked(ctx, r, kicked, now); err != nil {
+					return err
+				}
+				left = append(left, kicked)
+				kick = &KickNotice{Room: r.Admission.Name, Leader: requester.Name, TargetID: kicked}
+			}
 			r.releasePuppets()
 			if exited {
 				var err error
@@ -285,7 +294,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, ReplayCopy: replayCopy}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, ReplayCopy: replayCopy, Kick: kick}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	if err == nil && len(unsealers) > 0 && s.cfg.Unsealed != nil {

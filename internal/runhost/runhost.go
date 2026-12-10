@@ -37,7 +37,7 @@ var (
 	ErrCharacterUnconscious = errors.New("character is unconscious (HP <= 0) and cannot enter a run")
 	ErrCharacterExhausted   = errors.New("character is exhausted (tired >= 100) and must rest")
 	ErrInvalidAction        = errors.New("invalid action for the current room state")
-	ErrActorUnconscious     = errors.New("unconscious character cannot open treasure")
+	ErrActorUnconscious     = errors.New("unconscious character cannot act")
 	ErrNoUnopenedTreasure   = errors.New("no unopened treasure boxes remaining")
 	ErrTreasureLimitReached = errors.New("character has reached treasure inspection limit")
 	ErrRoomFull             = errors.New("run has no free member slot")
@@ -187,6 +187,7 @@ type Receipt struct {
 	// BlockedByStatus identifies the status that prevented room dispatch, even if it cleared.
 	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
 	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
+	Kick            *KickNotice      `json:"kick,omitempty"`
 	// ReplayCopy is the personal Replay copy an exit froze; ReplayPending
 	// reports that its publication has not completed.
 	ReplayCopy    string `json:"replay_copy,omitempty"`
@@ -359,13 +360,14 @@ type Effects struct {
 	NPCComment, ResponseDisabled bool
 	UnsealDemonKing              bool
 	Defeats                      []battle.ExplicitDefeat
-	// Operation, Narration, WallBump, Responder, Response, ResponseNarration and
-	// Round are the command's log facts: the parsed submission, its narration and
-	// the mover's face, the NPC that responded with its operation and narration, and a team
+	// Operation, Narration, WallBump, Kicked, Responder, Response, ResponseNarration and
+	// Round are the command's log facts: the parsed submission, its narration,
+	// the mover's face and the kicked member's name, the NPC that responded with its operation and narration, and a team
 	// room's round announcement.
 	Operation         *LoggedOperation
 	Narration         []LoggedNarration
 	WallBump          string
+	Kicked            string
 	Responder         string
 	Response          *LoggedOperation
 	ResponseNarration []LoggedNarration
@@ -393,6 +395,7 @@ type Config[R any] struct {
 	// WaitingLog reads a waiting room's whole log, newest first, by room ID.
 	WaitingLog  func(context.Context, string) ([]placelog.Entry, error)
 	Penalty     Penalty
+	ActionWait  ActionWait
 	Clock       Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error

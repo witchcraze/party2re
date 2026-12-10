@@ -288,6 +288,10 @@ func newHTTPHandler(
 	if cmbt.gvg != nil {
 		cmbt.gvg.SetActionWait(pc)
 	}
+	// Every run kind embeds the shared host, whose round-0 kick imposes the wait.
+	for _, host := range cmbt.runHosts() {
+		host.(interface{ SetActionWait(runhost.ActionWait) }).SetActionWait(pc)
+	}
 	if soc.schedRepo != nil {
 		opts = append(opts, http.WithPlayerContext(pc))
 	}

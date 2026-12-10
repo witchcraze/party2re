@@ -1,0 +1,118 @@
+package runhost_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/runhost"
+)
+
+type waitRecorder struct {
+	fail  error
+	waits map[string]time.Time
+}
+
+func (w *waitRecorder) ImposeActionWaitUntil(_ context.Context, characterID string, until time.Time) error {
+	if w.fail != nil {
+		return w.fail
+	}
+	w.waits[characterID] = until
+	return nil
+}
+
+// The leader's round-0 ＠きっく removes a member without settlement under a
+// 60 s wait and logs `Bをきっくしました` (_skill.cgi:163–164,796–837).
+func TestRunRoundZeroKickIntegration(t *testing.T) {
+	f := newSysFixture(t, 6)
+	ctx := context.Background()
+	wait := &waitRecorder{waits: map[string]time.Time{}}
+	f.svc.SetActionWait(wait)
+	slot := "test:" + id.New()
+	runID, err := f.svc.Open(ctx, slot, runhost.Admission{StageID: "king-test", Speed: 12, Name: "冒険"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := f.character(t), f.character(t)
+	for _, c := range []corecharacter.Character{a, b} {
+		if _, err := f.svc.Join(ctx, c.PlayerID, c.ID, runID, id.New()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.stage(t, runID, "$.leader_id", a.ID)
+	kick := func(actor corecharacter.Character, target string) runhost.Command {
+		return runhost.Command{PlayerID: actor.PlayerID, ActorID: actor.ID, RunID: runID, ID: id.New(), Version: f.version(t, runID), Action: "kick", TargetID: target}
+	}
+
+	for _, tc := range []struct {
+		name  string
+		round int
+		cmd   runhost.Command
+		want  error
+	}{
+		{"nonleader is not offered", 0, kick(b, a.ID), runhost.ErrInvalidAction},
+		{"round 1 is not offered", 1, kick(a, b.ID), runhost.ErrInvalidAction},
+		{"self", 0, kick(a, a.ID), runhost.ErrKickSelf},
+		{"nonmember", 0, kick(a, "stranger"), runhost.ErrForbidden},
+		{"no target", 0, kick(a, ""), runhost.ErrForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f.stage(t, runID, "$.round", tc.round)
+			if _, err := f.svc.Command(ctx, tc.cmd); !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+		})
+	}
+	f.stage(t, runID, "$.round", 0)
+	if r := f.room(t, slot); len(r.Roster) != 2 || len(r.Log) != 0 || len(wait.waits) != 0 {
+		t.Fatalf("rejections changed the room: roster=%v log=%+v waits=%v", r.Roster, r.Log, wait.waits)
+	}
+
+	t.Run("wait failure keeps the member", func(t *testing.T) {
+		wait.fail = errors.New("valkey down")
+		defer func() { wait.fail = nil }()
+		if _, err := f.svc.Command(ctx, kick(a, b.ID)); !errors.Is(err, wait.fail) {
+			t.Fatalf("err = %v", err)
+		}
+		if r := f.room(t, slot); !slices.Contains(r.Roster, b.ID) {
+			t.Fatalf("roster = %v", r.Roster)
+		}
+	})
+
+	cmd := kick(a, b.ID)
+	got, err := f.svc.Command(ctx, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Kick == nil || *got.Kick != (runhost.KickNotice{Room: "冒険", Leader: a.Name, TargetID: b.ID}) {
+		t.Fatalf("kick notice = %+v", got.Kick)
+	}
+	if until := wait.waits[b.ID]; !until.Equal(f.clock.Now().Add(60 * time.Second)) {
+		t.Fatalf("wait = %v", until)
+	}
+	r := f.room(t, slot)
+	if !slices.Equal(r.Roster, []string{a.ID}) || r.Actor(b.ID) != nil || r.LeaderID != a.ID || r.Recipients[b.ID].Disposition != runhost.DispositionRemoved {
+		t.Fatalf("roster=%v leader=%s recipient=%+v", r.Roster, r.LeaderID, r.Recipients[b.ID])
+	}
+	if len(r.Log) != 1 || r.Log[0].SpeakerCharacterID != a.ID || r.Log[0].Kicked != b.Name || r.Log[0].Operation == nil ||
+		r.Log[0].Operation.First.Name != "きっく" || r.Log[0].Operation.First.Target == nil || r.Log[0].Operation.First.Target.Name != b.Name {
+		t.Fatalf("log = %+v", r.Log)
+	}
+	// The kicked member's ownership is released: it can join another room.
+	if _, err := f.svc.Join(ctx, b.PlayerID, b.ID, f.open(t, "test:"+id.New()), id.New()); err != nil {
+		t.Fatalf("kicked member join: %v", err)
+	}
+
+	clear(wait.waits)
+	replayed, err := f.svc.Command(ctx, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *replayed.Kick != *got.Kick || len(wait.waits) != 0 || len(f.log(t, slot)) != 1 {
+		t.Fatalf("replay = %+v waits=%v", replayed, wait.waits)
+	}
+}

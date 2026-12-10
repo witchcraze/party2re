@@ -137,6 +137,10 @@ func WithNormalRuns(runs NormalRunService) Option {
 			if p.Operation == "" || slices.Contains([]string{"chest", "exit", "invite", "comment", "whisper", "screenshot", "cleanup", "enroll", "join"}, p.Operation) {
 				return runhost.Command{}, false
 			}
+			// The scene's actors replace legacy's member list (_skill.cgi:803–809).
+			if p.Operation == "kick" && p.TargetID == "" {
+				return runhost.Command{}, false
+			}
 			cmd := p.command(player, actor, p.Operation, p.TargetID)
 			cmd.Input, cmd.SecondAction, cmd.SecondTargetID, cmd.FollowUpAction, cmd.FollowUpTargetID = p.Input, p.SecondOperation, p.SecondTargetID, p.FollowUpOperation, p.FollowUpTargetID
 			return cmd, true
@@ -192,6 +196,9 @@ func registerInRunCommand[P any](h *Handler, id string, build func(string, strin
 		receipt, err := h.runs.Command(ctx, cmd)
 		if err != nil {
 			return nil, err
+		}
+		if k := receipt.Kick; k != nil {
+			h.appendKickPlaceLog(ctx, questLobbyPlace, k.Room, k.Leader, k.TargetID)
 		}
 		return toRunReceipt(receipt), nil
 	}, runReceiptReplay(h, build))
@@ -355,6 +362,8 @@ func runRejection(err error) (int, ErrorDetail) {
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, runhost.ErrCharacterExhausted), errors.Is(err, party.ErrCharacterExhausted):
 		return unprocessable("RUN_EXHAUSTED", "Character must rest before adventuring.")
+	case errors.Is(err, runhost.ErrKickSelf):
+		return unprocessable("RUN_CANNOT_KICK_SELF", kickSelfMessage)
 	case errors.Is(err, runhost.ErrNoUnopenedTreasure):
 		return unprocessable("RUN_NO_TREASURE", "No unopened treasure box remains.")
 	case errors.Is(err, runhost.ErrTreasureLimitReached):
