@@ -42,6 +42,8 @@ type NavigationObservation struct {
 	Unavailable bool      `json:"unavailable"`
 	// SubjectOwned reports that the actor owns the selected subject.
 	SubjectOwned bool `json:"-"`
+	// SubjectView is the public projection used to verify availability.
+	SubjectView any `json:"-"`
 }
 
 // NavigationRepository has no authority over feature activity or durable assets.
@@ -51,7 +53,7 @@ type NavigationRepository interface {
 }
 
 // SceneDefinition registers a parent and a single optional subject/collection.
-// SubjectAvailable must be a read-only public adapter with propagated errors.
+// Subject readers must be read-only public adapters with propagated errors.
 type SceneDefinition struct {
 	ID, Parent, SubjectKind string
 	Pageable                bool
@@ -73,6 +75,9 @@ type SceneDefinition struct {
 	// CanEnter is a read-only qualification check with propagated errors; nil permits entry.
 	CanEnter         func(context.Context, character.Character) (bool, error)
 	SubjectAvailable func(ctx context.Context, actorID, targetID string) (bool, error)
+	// ObserveSubject replaces SubjectAvailable when the scene uses the public
+	// projection. A nil view means the subject is unavailable.
+	ObserveSubject func(ctx context.Context, actorID, targetID string) (any, error)
 	// SubjectOwned is an optional read-only adapter telling whether the actor
 	// owns an available subject; nil means subjects are never owned.
 	SubjectOwned func(ctx context.Context, actorID, targetID string) (bool, error)
@@ -117,7 +122,9 @@ func WithNavigation(store NavigationRepository, definitions ...SceneDefinition) 
 		s.navigation = store
 		s.scenes = make(map[string]SceneDefinition, len(definitions))
 		for _, d := range definitions {
-			if !navigationID.MatchString(d.ID) || (d.ID == LocationTown && d.Parent != "") || (d.ID != LocationTown && !navigationID.MatchString(d.Parent)) || (d.SubjectKind == "") != (d.SubjectAvailable == nil) || (d.SubjectKind != "" && !navigationID.MatchString(d.SubjectKind)) {
+			hasReader := d.SubjectAvailable != nil || d.ObserveSubject != nil
+			if !navigationID.MatchString(d.ID) || (d.ID == LocationTown && d.Parent != "") || (d.ID != LocationTown && !navigationID.MatchString(d.Parent)) ||
+				(d.SubjectKind != "") != hasReader || (d.SubjectAvailable != nil && d.ObserveSubject != nil) || (hasReader && !navigationID.MatchString(d.SubjectKind)) {
 				panic("invalid navigation scene registration: " + d.ID)
 			}
 			if _, exists := s.scenes[d.ID]; exists {
@@ -137,6 +144,7 @@ func WithNavigation(store NavigationRepository, definitions ...SceneDefinition) 
 				panic("invalid inherited subject scene: " + id)
 			}
 			d.SubjectKind, d.SubjectAvailable, d.SubjectOwned = parent.SubjectKind, parent.SubjectAvailable, parent.SubjectOwned
+			d.ObserveSubject = parent.ObserveSubject
 			s.scenes[id] = d
 		}
 		if _, ok := s.scenes[LocationTown]; !ok {
@@ -231,8 +239,9 @@ func (s *Service) confined(r Result) bool {
 // Confine moves the actor from a confined scene's parent into it on subject.
 // The calling feature command has verified admission; the scene's subject
 // adapter rechecks availability.
-func (s *Service) Confine(ctx context.Context, playerID, actorID, destination string, subject Subject) (Selection, error) {
-	return s.navigate(ctx, playerID, actorID, func(r Result) (Selection, error) {
+func (s *Service) Confine(ctx context.Context, playerID, actorID, destination string, subject Subject) (NavigationObservation, error) {
+	var view any
+	n, err := s.navigate(ctx, playerID, actorID, func(r Result) (Selection, error) {
 		d, ok := s.scenes[destination]
 		if !ok || !d.Confined || subject.Kind != d.SubjectKind || !navigationID.MatchString(subject.ID) {
 			return Selection{}, ErrInvalidSelection
@@ -243,15 +252,20 @@ func (s *Service) Confine(ctx context.Context, playerID, actorID, destination st
 		if err := qualify(ctx, d, r.Snapshot.Character); err != nil {
 			return Selection{}, err
 		}
-		available, err := d.SubjectAvailable(ctx, actorID, subject.ID)
+		observed, available, err := d.observeSubject(ctx, actorID, subject.ID)
 		if err != nil {
 			return Selection{}, err
 		}
 		if !available {
 			return Selection{}, ErrSelectionNotFound
 		}
+		view = observed
 		return Selection{Destination: destination, Subject: subject}, nil
 	})
+	if err != nil {
+		return NavigationObservation{}, err
+	}
+	return NavigationObservation{Selection: n, SubjectView: view}, nil
 }
 
 // ByCharacter adapts a pure character predicate to SceneDefinition.CanEnter.
@@ -320,14 +334,15 @@ func (s *Service) observeNavigation(ctx context.Context, actor character.Charact
 		observation.Unavailable = true
 	}
 	if n.Subject != (Subject{}) {
-		if !ok || d.SubjectKind != n.Subject.Kind || d.SubjectAvailable == nil {
+		if !ok || d.SubjectKind != n.Subject.Kind {
 			observation.Unavailable = true
 		} else {
-			available, err := d.SubjectAvailable(ctx, actor.ID, n.Subject.ID)
+			view, available, err := d.observeSubject(ctx, actor.ID, n.Subject.ID)
 			if err != nil {
 				return nil, fmt.Errorf("read selected subject: %w", err)
 			}
 			observation.Unavailable = !available
+			observation.SubjectView = view
 			if available && d.SubjectOwned != nil {
 				if observation.SubjectOwned, err = d.SubjectOwned(ctx, actor.ID, n.Subject.ID); err != nil {
 					return nil, fmt.Errorf("read selected subject owner: %w", err)
@@ -336,6 +351,15 @@ func (s *Service) observeNavigation(ctx context.Context, actor character.Charact
 		}
 	}
 	return observation, nil
+}
+
+func (d SceneDefinition) observeSubject(ctx context.Context, actorID, targetID string) (any, bool, error) {
+	if d.ObserveSubject != nil {
+		view, err := d.ObserveSubject(ctx, actorID, targetID)
+		return view, view != nil, err
+	}
+	available, err := d.SubjectAvailable(ctx, actorID, targetID)
+	return nil, available, err
 }
 
 // navigate rechecks owned actor and recovery/work guards at the service boundary.
@@ -407,10 +431,10 @@ func (s *Service) Select(ctx context.Context, playerID, actorID string, subject 
 		if err := qualify(ctx, d, r.Snapshot.Character); err != nil {
 			return Selection{}, err
 		}
-		if !ok || d.InheritsSubject || d.SubjectAvailable == nil || d.SubjectKind != subject.Kind || !navigationID.MatchString(subject.ID) {
+		if !ok || d.InheritsSubject || d.SubjectKind == "" || d.SubjectKind != subject.Kind || !navigationID.MatchString(subject.ID) {
 			return Selection{}, ErrInvalidSelection
 		}
-		available, err := d.SubjectAvailable(ctx, actorID, subject.ID)
+		_, available, err := d.observeSubject(ctx, actorID, subject.ID)
 		if err != nil {
 			return Selection{}, err
 		}

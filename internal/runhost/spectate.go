@@ -51,11 +51,11 @@ func PasswordMatches(hash, input string) bool {
 // spectator's ささやき, にげる and すくしょ (_skill.cgi:22–31) and a comment, none
 // of them a run command.
 type Spectation struct {
-	RunID, Name, StageID, Mode string
-	Round, Speed               int
-	Actors                     []ObservedActor
-	Boxes                      []ObservedBox
-	Choices                    []OperationChoice
+	RunID, Kind, Name, StageID, Mode string
+	Round, Speed                     int
+	Actors                           []ObservedActor
+	Boxes                            []ObservedBox
+	Choices                          []OperationChoice
 	// Log is the room log the spectator may see, newest first.
 	Log  []LogRow
 	Room any
@@ -121,7 +121,7 @@ func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID stri
 		return nil, nil
 	}
 	a := r.Admission
-	view := &Spectation{RunID: r.ID, Name: a.Name, StageID: a.StageID, Mode: a.Mode, Round: r.Round, Speed: a.Speed,
+	view := &Spectation{RunID: r.ID, Kind: r.Kind, Name: a.Name, StageID: a.StageID, Mode: a.Mode, Round: r.Round, Speed: a.Speed,
 		Actors: observedActors(r), Boxes: observedBoxes(r), Choices: []OperationChoice{}, Log: r.visibleLog(spectator)}
 	if s.cfg.ObserveRoom != nil {
 		view.Room = s.cfg.ObserveRoom(run, "")
