@@ -88,9 +88,7 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 			return err == nil, err
 		}},
 		// ＠けんがく: run_spectate confines the actor to a room it may watch.
-		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, SubjectAvailable: func(ctx context.Context, actor, target string) (bool, error) {
-			return http.SpectatedRoomAvailable(ctx, cmbt.runHosts(), cmbt.party, actor, target)
-		}},
+		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, ObserveSubject: http.ObserveSpectatedRoom(cmbt.runHosts(), cmbt.party)},
 		// The exit result's [> Replay window (_battle.cgi:1269-1277).
 		{ID: "replay", Parent: "quest", Pageable: true},
 		{ID: "casino", Parent: "town", SubjectKind: "room", Pageable: true, SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {

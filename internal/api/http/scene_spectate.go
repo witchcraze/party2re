@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -101,54 +100,57 @@ func (h *Handler) spectate(ctx context.Context, owner, actor string, p spectateP
 	if err != nil {
 		return spectateResult{}, err
 	}
-	selection, err := h.playerContext.Confine(ctx, owner, actor, "spectate", playercontext.Subject{Kind: "room", ID: p.RoomID})
+	observed, err := h.playerContext.Confine(ctx, owner, actor, "spectate", playercontext.Subject{Kind: "room", ID: p.RoomID})
 	if err != nil {
 		return spectateResult{}, err
 	}
 	h.leavePlace(ctx, actor)
-	result := spectateResult{Selection: selection}
-	// The move is saved; a room gone since then shows on the next observation.
-	if data, err := h.spectatedRoom(ctx, actor, p.RoomID); err == nil {
-		result.Message = data.Name + "を見学します"
+	result := spectateResult{Selection: observed.Selection}
+	if room, ok := observed.SubjectView.(spectatedRoomObservation); ok {
+		result.Message = room.name + "を見学します"
 	}
 	return result, nil
 }
 
-// SpectatedRoomAvailable is the spectate scene's subject adapter.
-func SpectatedRoomAvailable(ctx context.Context, runs RoomSpectating, lobbies LobbySpectating, actor, roomID string) (bool, error) {
-	run, err := runs.SpectateRoom(ctx, actor, roomID)
-	if err != nil || run != nil {
-		return run != nil, err
-	}
-	lobby, err := lobbies.SpectateLobby(ctx, roomID)
-	if errors.Is(err, party.ErrNotFound) {
-		return false, nil
-	}
-	return lobby != nil, err
+type spectatedRoomObservation struct {
+	name  string
+	run   *runhost.Spectation
+	lobby *party.PartySummary
 }
 
-func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string) (*SpectateSceneData, error) {
-	data := &SpectateSceneData{Parent: "quest", RoomID: roomID, Operations: []RunOperationView{}}
-	run, err := h.spectatedRuns.SpectateRoom(ctx, actor, roomID)
-	if err != nil {
-		return nil, err
+// ObserveSpectatedRoom supplies the public view that establishes availability.
+func ObserveSpectatedRoom(runs RoomSpectating, lobbies LobbySpectating) func(context.Context, string, string) (any, error) {
+	return func(ctx context.Context, actor, roomID string) (any, error) {
+		run, err := runs.SpectateRoom(ctx, actor, roomID)
+		if err != nil {
+			return nil, err
+		}
+		if run != nil {
+			return spectatedRoomObservation{name: run.Name, run: run}, nil
+		}
+		lobby, err := lobbies.SpectateLobby(ctx, roomID)
+		if errors.Is(err, party.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil || lobby == nil {
+			return nil, err
+		}
+		return spectatedRoomObservation{name: lobby.Name, lobby: lobby}, nil
 	}
+}
+
+func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room spectatedRoomObservation) (*SpectateSceneData, error) {
+	data := &SpectateSceneData{Parent: "quest", RoomID: roomID, Name: room.name, title: room.name, Operations: []RunOperationView{}}
+	run := room.run
 	if run != nil {
-		data.Name, data.title, data.log = run.Name, cmp.Or(runTitle(run.Room, run.Round), run.Name), runLogEntries(run.Log)
+		data.title, data.log = cmp.Or(runTitle(run.Room, run.Round), room.name), runLogEntries(run.Log)
 		data.Run = h.spectatedRunView(run)
 		for _, o := range run.Choices {
 			data.Operations = append(data.Operations, RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost, Submittable: o.Submittable})
 		}
 		return data, nil
 	}
-	lobby, err := h.spectatedLobbies.SpectateLobby(ctx, roomID)
-	if errors.Is(err, party.ErrNotFound) || err == nil && lobby == nil {
-		return nil, playercontext.ErrSelectionNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	data.Name, data.title, data.Lobby = lobby.Name, lobby.Name, lobby
+	data.Lobby = room.lobby
 	if h.placeLog != nil {
 		rows, err := h.placeLog.Read(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, actor)
 		if err != nil {
@@ -161,13 +163,11 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string) (*Spe
 
 func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
 	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Mode: run.Mode, Round: run.Round, Speed: run.Speed, Actors: []RunActorView{}, Boxes: []RunBoxView{}}
-	if h.questStages != nil {
-		if st, err := h.questStages.FindByID(run.StageID); err == nil {
-			view.StageName = st.Name
+	for _, kind := range h.questRuns {
+		if kind.Kind == run.Kind && kind.StageName != nil {
+			view.StageName = kind.StageName(run.StageID)
+			break
 		}
-	}
-	if room, ok := run.Room.(challenge.StageObservation); ok {
-		view.StageName = room.StageName
 	}
 	for _, a := range run.Actors {
 		view.Actors = append(view.Actors, runActorView(a))
@@ -200,10 +200,11 @@ var spectateFacility = facility{
 		return placelog.Place{Kind: placeKindRunRoom, ID: roomID}, nil
 	},
 	read: func(h *Handler, ctx context.Context, r playercontext.Result) (any, error) {
-		if h.spectatedRuns == nil || h.spectatedLobbies == nil {
+		room, ok := r.Navigation.SubjectView.(spectatedRoomObservation)
+		if !ok {
 			return nil, errSceneNotConfigured
 		}
-		return h.spectatedRoom(ctx, r.Snapshot.Character.ID, r.Navigation.Selection.Subject.ID)
+		return h.spectatedRoom(ctx, r.Snapshot.Character.ID, r.Navigation.Selection.Subject.ID, room)
 	},
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		d, ok := data.(*SpectateSceneData)

@@ -15,8 +15,8 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// QuestStageLister supplies the ＠つくる form's stage choices for the actor
-// and the stage names of spectated runs.
+// QuestStageLister supplies the actor's stage choices for the ＠つくる form
+// and resolves the stage names for PvP and GvG match creation.
 type QuestStageLister interface {
 	AvailableStages(corecharacter.Character) []adventure.Stage
 	FindByID(string) (adventure.Stage, error)

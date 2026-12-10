@@ -95,4 +95,7 @@ func TestSpectatingKeepsPlayerRoomAdmission(t *testing.T) {
 	if view, err := s.SpectateRoom(ctx, "member", "lobby"); err != nil || view != nil {
 		t.Fatalf("observing as a member: %+v, %v", view, err)
 	}
+	if view, err := s.SpectateRoom(ctx, "watcher", "lobby"); err != nil || view == nil || view.Kind != "normal" {
+		t.Fatalf("observing the run kind: %+v, %v", view, err)
+	}
 }

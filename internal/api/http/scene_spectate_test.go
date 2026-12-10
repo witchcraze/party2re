@@ -2,6 +2,8 @@ package http
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -16,11 +18,15 @@ import (
 // spectatedRunStub holds one run room "run-1" with password "pw" and one
 // room "closed" without 見学可.
 type spectatedRunStub struct {
-	reads  int
-	pwHash string
+	reads, admissions int
+	pwHash            string
+	viewer            string
+	run, lobbyRun     *runhost.Spectation
+	err               error
 }
 
 func (s *spectatedRunStub) AdmitSpectator(_ context.Context, roomID, password string) error {
+	s.admissions++
 	switch {
 	case roomID == "closed":
 		return runhost.ErrSpectatorsNotAllowed
@@ -32,27 +38,37 @@ func (s *spectatedRunStub) AdmitSpectator(_ context.Context, roomID, password st
 	return nil
 }
 
-func (s *spectatedRunStub) SpectateRoom(_ context.Context, _, roomID string) (*runhost.Spectation, error) {
+func (s *spectatedRunStub) SpectateRoom(_ context.Context, viewer, roomID string) (*runhost.Spectation, error) {
 	s.reads++
-	if roomID != "run-1" {
-		return nil, nil
+	s.viewer = viewer
+	switch roomID {
+	case "run-1":
+		return s.run, s.err
+	case "lobby-1":
+		return s.lobbyRun, s.err
 	}
-	return &runhost.Spectation{RunID: "run-1", Name: "Quest", StageID: "stage-00", Round: 2, Speed: 3,
-		Actors:  []runhost.ObservedActor{{ID: "a", Name: "Ann", HP: 5, MaxHP: 9, Leader: true}, {ID: "@m", Name: "スライム", HP: 3, MaxHP: 3, NPC: true, Enemy: true}},
-		Choices: []runhost.OperationChoice{{Action: "whisper", Name: "ささやき", Kind: runhost.OperationWhisper}, {Action: "exit", Name: "にげる", Kind: runhost.OperationRoom}}}, nil
+	return nil, s.err
 }
 
-type spectatedLobbyStub struct{}
+type spectatedLobbyStub struct {
+	reads int
+	gone  bool
+	err   error
+}
 
-func (spectatedLobbyStub) AdmitSpectator(_ context.Context, lobbyID, _ string) error {
+func (*spectatedLobbyStub) AdmitSpectator(_ context.Context, lobbyID, _ string) error {
 	if lobbyID != "lobby-1" {
 		return party.ErrNotFound
 	}
 	return nil
 }
 
-func (spectatedLobbyStub) SpectateLobby(_ context.Context, lobbyID string) (*party.PartySummary, error) {
-	if lobbyID != "lobby-1" {
+func (s *spectatedLobbyStub) SpectateLobby(_ context.Context, lobbyID string) (*party.PartySummary, error) {
+	s.reads++
+	if s.err != nil {
+		return nil, s.err
+	}
+	if lobbyID != "lobby-1" || s.gone {
 		return nil, party.ErrNotFound
 	}
 	return &party.PartySummary{ID: "lobby-1", Name: "Waiting", MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 1, AllowSpectators: true}, nil
@@ -64,27 +80,56 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-	runs, lobbies := &spectatedRunStub{pwHash: pwHash}, spectatedLobbyStub{}
+	run := runhost.Spectation{RunID: "run-1", Kind: "normal", Name: "Quest", StageID: "stage-00", Round: 2, Speed: 3,
+		Actors:  []runhost.ObservedActor{{ID: "a", Name: "Ann", HP: 5, MaxHP: 9, Leader: true}, {ID: "@m", Name: "スライム", HP: 3, MaxHP: 3, NPC: true, Enemy: true}},
+		Choices: []runhost.OperationChoice{{Action: "whisper", Name: "ささやき", Kind: runhost.OperationWhisper}, {Action: "exit", Name: "にげる", Kind: runhost.OperationRoom}}}
+	runs, lobbies := &spectatedRunStub{pwHash: pwHash, run: &run}, &spectatedLobbyStub{}
 	parties, placeLog := &partyLobbyStub{}, &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return false, nil }},
 		playercontext.SceneDefinition{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true,
-			SubjectAvailable: func(ctx context.Context, actor, room string) (bool, error) {
-				return SpectatedRoomAvailable(ctx, runs, lobbies, actor, room)
-			}},
+			ObserveSubject: ObserveSpectatedRoom(runs, lobbies)},
 	))
+	names := func(id, name string) func(string) string {
+		return func(stageID string) string {
+			if stageID == id {
+				return name
+			}
+			return ""
+		}
+	}
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
-		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),
+		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}), WithQuestRuns(
+			QuestRunKind{Kind: "normal", Runs: questRunStub{}, StageName: names("stage-00", "はじまりの森")},
+			QuestRunKind{Kind: "dungeon", Runs: questRunStub{}, StageName: names("native-map-1", "洞窟")},
+			QuestRunKind{Kind: "challenge", Runs: questRunStub{}, StageName: names("0", "最弱逆襲")},
+			QuestRunKind{Kind: "pvp", Runs: questRunStub{}},
+			QuestRunKind{Kind: "gvg", Runs: questRunStub{}},
+		),
 		WithSpectating(runs, lobbies), WithPlayerContext(service), WithPlaceLog(placeLog))
 	if err != nil {
 		t.Fatal(err)
 	}
 	router := h.Router()
-	spectate := func(body string) (int, string) {
-		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"run_spectate","params":`+body+`}`, nil)
-		return status, string(raw["error"]) + string(raw["result"])
+	spectate := func(body string) (int, map[string]json.RawMessage) {
+		return gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"run_spectate","params":`+body+`}`, nil)
+	}
+	assertReads := func(wantRuns, wantLobbies int) {
+		t.Helper()
+		if runs.reads != wantRuns || lobbies.reads != wantLobbies {
+			t.Fatalf("room reads: run=%d lobby=%d, want run=%d lobby=%d", runs.reads, lobbies.reads, wantRuns, wantLobbies)
+		}
+		runs.reads, lobbies.reads = 0, 0
+	}
+	refreshed := func(raw map[string]json.RawMessage) PlayerContextResponse {
+		t.Helper()
+		var obs PlayerContextResponse
+		if err := json.Unmarshal(raw["context"], &obs); err != nil {
+			t.Fatal(err)
+		}
+		return obs
 	}
 
 	if _, obs := navigationGET(t, router); !slices.Contains(actionIDs(obs.AvailableActions), "run_spectate") {
@@ -96,13 +141,29 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		{`{"room_id":"closed"}`, "SPECTATE_NOT_ALLOWED"},
 		{`{"room_id":"gone"}`, "SPECTATE_ROOM_NOT_FOUND"},
 	} {
-		if status, raw := spectate(tc.body); status == 200 || !strings.Contains(raw, tc.code) || store.selection.Destination != "quest" {
+		if status, raw := spectate(tc.body); status == 200 || !strings.Contains(string(raw["error"]), tc.code) || store.selection.Destination != "quest" {
 			t.Fatalf("%s: %d %s %+v", tc.body, status, raw, store.selection)
 		}
 	}
+	assertReads(0, 0)
 
-	if status, raw := spectate(`{"room_id":"run-1","password":"pw"}`); status != 200 || !strings.Contains(raw, "Questを見学します") {
+	// The command confirms the observed room, then refreshes after saving.
+	store.afterSave = func() {
+		advanced := run
+		advanced.Round++
+		runs.run = &advanced
+	}
+	status, raw := spectate(`{"room_id":"run-1","password":"pw"}`)
+	store.afterSave = nil
+	if status != 200 || !strings.Contains(string(raw["result"]), "Questを見学します") {
 		t.Fatalf("spectate: %d %s", status, raw)
+	}
+	if got := decodeSceneData[SpectateSceneData](t, refreshed(raw)); got.Run == nil || got.Run.Round != 3 || got.Lobby != nil {
+		t.Fatalf("refresh did not see the updated run: %+v", got)
+	}
+	assertReads(2, 0)
+	if runs.admissions != 5 {
+		t.Fatalf("command admission checks: %d", runs.admissions)
 	}
 	if want := (playercontext.Selection{Destination: "spectate", Subject: playercontext.Subject{Kind: "room", ID: "run-1"}}); store.selection != want {
 		t.Fatalf("selection %+v", store.selection)
@@ -112,6 +173,32 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	if status != 200 || obs.Scene.LocationID != "spectate" || obs.Scene.Title != "Quest" || data.Run == nil || data.Lobby != nil ||
 		len(data.Run.Actors) != 2 || data.Run.StageName != "はじまりの森" || len(data.Operations) != 2 || data.Operations[1].Submittable || !offered(obs, "place_say") {
 		t.Fatalf("spectate scene: %d %+v", status, data)
+	}
+	assertReads(1, 0)
+	if runs.viewer != "hero" || store.writes != 1 || placeLog.writes != 0 {
+		t.Fatalf("observation viewer=%q or writes: selection=%d log=%d", runs.viewer, store.writes, placeLog.writes)
+	}
+	if status, _ := navigationGETForActor(t, router, "other"); status != 403 {
+		t.Fatalf("unowned actor status = %d", status)
+	}
+	assertReads(0, 0)
+	for _, tc := range []struct{ kind, stageID, name string }{
+		{"dungeon", "native-map-1", "洞窟"},
+		{"challenge", "0", "最弱逆襲"},
+		{"pvp", "stage-00", ""},
+		{"gvg", "stage-00", ""},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			runs.run.Kind, runs.run.StageID = tc.kind, tc.stageID
+			status, obs := navigationGET(t, router)
+			if got := decodeSceneData[SpectateSceneData](t, obs); status != 200 || got.Run == nil || got.Run.StageName != tc.name {
+				t.Fatalf("stage name for %s: %d %+v", tc.kind, status, got.Run)
+			}
+			if runs.reads != 1 || lobbies.reads != 0 {
+				t.Fatalf("room reads: run=%d lobby=%d", runs.reads, lobbies.reads)
+			}
+			runs.reads = 0
+		})
 	}
 	// Only にげる (scene_back) leaves; no run command or other entry is offered.
 	for _, id := range actionIDs(obs.AvailableActions) {
@@ -125,12 +212,22 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil); status != 200 || store.selection != (playercontext.Selection{Destination: "quest"}) {
 		t.Fatalf("scene_back: %d %s %+v", status, raw, store.selection)
 	}
+	runs.reads, lobbies.reads = 0, 0
 
 	// A waiting lobby is watched until its run starts, talking in its own log,
 	// which renews the lobby.
-	if status, raw := spectate(`{"room_id":"lobby-1"}`); status != 200 {
+	logReads := len(placeLog.places)
+	placeLog.err = errors.New("log unavailable")
+	if status, raw := spectate(`{"room_id":"lobby-1"}`); status != 200 || !strings.Contains(string(raw["result"]), "Waitingを見学します") {
 		t.Fatalf("lobby spectate: %d %s", status, raw)
+	} else {
+		assertLoopRefreshFailure(t, raw)
 	}
+	assertReads(2, 2)
+	if len(placeLog.places)-logReads != 1 {
+		t.Fatalf("waiting lobby entry read the log %d times", len(placeLog.places)-logReads)
+	}
+	placeLog.err = nil
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"watching"}}`, nil); status != 200 {
 		t.Fatalf("lobby place_say: %d %s", status, raw)
 	}
@@ -138,8 +235,31 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	if rows := placeLog.byPlace[lobbyLog]; len(rows) != 1 || rows[0].Text != "watching" || !slices.Contains(parties.calls, "renew/lobby-1/hero") {
 		t.Fatalf("lobby talk: %+v %v", placeLog.byPlace, parties.calls)
 	}
+	runs.reads, lobbies.reads = 0, 0
 	if _, obs = navigationGET(t, router); decodeSceneData[SpectateSceneData](t, obs).Lobby == nil || !offered(obs, "place_say") ||
 		len(obs.Scene.PlaceLog) != 1 || obs.Scene.PlaceLog[0].Text != "watching" {
 		t.Fatalf("lobby scene: %+v %v", obs.Scene, actionIDs(obs.AvailableActions))
 	}
+	assertReads(1, 1)
+	runs.lobbyRun = &run
+	if status, obs := navigationGET(t, router); status != 200 || obs.Scene.Title != "Quest" {
+		t.Fatalf("started lobby: %d %+v", status, obs.Scene)
+	}
+	assertReads(1, 0)
+	runs.lobbyRun, lobbies.gone = nil, true
+	if status, obs := navigationGET(t, router); status != 200 || obs.Scene.Kind != "selection_unavailable" ||
+		obs.Scene.Subject == nil || *obs.Scene.Subject != store.selection.Subject || offered(obs, "place_say") {
+		t.Fatalf("disappeared lobby: %d %+v", status, obs.Scene)
+	}
+	assertReads(1, 1)
+	runs.err = errors.New("runs unavailable")
+	if status, _ := navigationGET(t, router); status != 500 {
+		t.Fatalf("run read failure: %d", status)
+	}
+	assertReads(1, 0)
+	runs.err, lobbies.err = nil, errors.New("lobbies unavailable")
+	if status, _ := navigationGET(t, router); status != 500 {
+		t.Fatalf("lobby read failure: %d", status)
+	}
+	assertReads(1, 1)
 }
