@@ -140,13 +140,11 @@ func NPCJob502Definition(id string) CallbackDefinition {
 		return npcBody(
 			func(p *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 				for range 3 {
-					for _, hit := range p.areaDamageEffects(c, dualAgilityEffect("", 60, CategoryPhysical, true)) {
-						if p.actor(c.ActorID).HP <= 0 {
-							return nil
-						}
-						if err := p.admitDamageHit(c, hit, hit.Payload.Number*2, rng); err != nil {
-							return err
-						}
+					if p.actor(c.ActorID).HP <= 0 {
+						return nil
+					}
+					if err := p.admitAreaDamageBounds(c, dualAgilityEffect("", 60, CategoryPhysical, true), 120, rng); err != nil {
+						return err
 					}
 				}
 				return nil

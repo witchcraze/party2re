@@ -44,13 +44,11 @@ The [run host](../architecture/transient-run-state.md#run-host-durable-command-b
 
 ### Shared continuation rules
 
-These rules apply to every callback family below; sections do not repeat them.
-
 - **Whole-effect admission.** An action is available only when its whole reachable effect has an evidenced native implementation: callback-specific targets, resources, resets, death/revival, roster mutations and durable side effects. Learning, shop or synthesis availability does not certify a battle effect, and shared helper presence does not certify concrete entries. Unknown effects never become ordinary attacks; an empty custom action never spends CMP. The gate applies to player, helper and ordinary-enemy actions, including random or delegated invocation. Missing behavior remains a cutover prerequisite, never a permanent omission.
 - **Preflight and execution.** Before costs, RNG or mutation, the operation checks registration for all reachable descendants and validates effects reached in the current state. Missing entries reject the enclosing choice without narrowing its draw pool. **Decision (2026-11-17, #1733)**. Later slots are validated in source order against the state left by earlier slots, since predicting those effects only moved the rejection point. A rejection restores battle state and callback context, and the consumer commits nothing. **Decision (2026-11-30, #2659)**.
 - **Ordered tables.** Job tables keep every original position, including positions owned by other sections (wallet, inspection, field, book, revival, arithmetic). Registering one family never overwrites another family's binding.
 - **Costs.** A supported action with no eligible target is an accepted no-effect action. The consumer charges ordinary costs after the callback, including no-effect and caster death, unless the callback reports `$mes`. Random/tool MP restoration and delegated extended debits follow [random and delegated invocation](#random-and-delegated-job-closure).
-- **Persistence.** All behaviorally relevant facts survive serialize/reload: ordered participants, resources, item instances/consumption, banishment, crystal drops, temporary/extended effects, tension/hit, CMP recharge, room skill bans, per-side history and temporary/default/anti fields. Persist encounter identities and randomized outcomes already produced; retries read committed results rather than rerolling. Save the frozen input and resulting facts with the consumer's receipt, rebuild runtime ports on reload, and return the saved receipt on retry without re-executing callbacks. Neither the RNG nor deferred executable work is saved.
+- **Persistence.** Persist all facts needed to resume battle, including encounter identities, ordered participants, and randomized outcomes already produced. Rebuild runtime ports on reload. The [run host owns commits and receipt retries](../architecture/transient-run-state.md#run-host-durable-command-boundary-1325).
 
 ### Operation boundaries
 
