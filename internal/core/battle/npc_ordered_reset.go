@@ -38,6 +38,7 @@ func (s *LifetimeState) ApplyNPCOrderedReset(c *NPCOrderedResetContext, id strin
 			return err
 		}
 		s.actor(c.ActorID).Temporary = TemporaryReduceAttack
+		s.Narrate(Narration{Kind: NarrateFortified, Target: c.ActorID})
 	case "npc-job-403-position-2":
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "three-pronged-strike", CategoryUntyped), rng)
 		if err != nil {
@@ -65,6 +66,7 @@ func (s *LifetimeState) ApplyNPCOrderedReset(c *NPCOrderedResetContext, id strin
 			}
 		}
 	case "npc-job-403-position-3":
+		s.Narrate(Narration{Kind: NarrateMaelstrom})
 		for _, target := range c.EnemyIDs {
 			if err := s.npcOrderedReset(c, target, rng); err != nil {
 				return err

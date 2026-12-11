@@ -27,6 +27,7 @@ func NPCJob400Definition(id string) CallbackDefinition {
 				}
 				a := s.actor(c.ActorID)
 				a.Status, a.Temporary = StatusDofuu, TemporaryReduceAttack
+				s.Narrate(Narration{Kind: NarrateBlackMist, Actor: a.ID})
 				return nil
 			})
 	case "npc-job-400-position-4":
@@ -44,6 +45,7 @@ func NPCJob400Definition(id string) CallbackDefinition {
 					if rng.Float64()*3 < 1 {
 						t := s.actor(id)
 						t.Status, t.Tension = StatusKinju, 1
+						s.Narrate(Narration{Kind: NarrateStatusBecame, Target: id, Status: StatusKinju})
 					}
 				}
 				return nil
@@ -110,8 +112,12 @@ func applyNPCScythe(s *LifetimeState, c *DamageContext, target string, rng rando
 		t.Temporary = held
 	}
 	drain, err := s.ApplyStatDown(&c.EffectContext, controlEffect(id, .1, CategoryUntyped), StatMP, rng)
+	if err != nil || drain.Amount <= 0 {
+		return err
+	}
 	s.actor(c.ActorID).Attack += drain.Amount
-	return err
+	s.Narrate(Narration{Kind: NarrateStatUp, Target: c.ActorID, Stat: StatAttack, Amount: drain.Amount})
+	return nil
 }
 
 func npcCrossHit(a *LifetimeActor, category CallbackCategory) TargetEffect {
@@ -137,13 +143,17 @@ func (s *LifetimeState) strikeNPCCross(c *DamageContext, category CallbackCatego
 		if err != nil {
 			return struck, err
 		}
-		if !r.Returned {
+		if r.Returned {
+			struck[i] = r.TargetID
+		}
+		if mark == "" {
 			continue
 		}
-		struck[i] = r.TargetID
-		if t := s.actor(r.TargetID); t != nil && mark != "" {
+		if t := s.actor(struck[i]); t != nil {
 			t.Temporary = mark
 		}
+		// The source writes the mark's line for a blocked hit too, naming nobody.
+		s.Narrate(Narration{Kind: NarrateSoulMarked, Target: struck[i]})
 	}
 	return struck, nil
 }
@@ -217,6 +227,9 @@ func validateNPCPhantomDance(p *LifetimeState, c *DamageContext, _ string, rng r
 
 func applyNPCPhantomDance(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 	for _, id := range npcPhantomDancers(s, c) {
+		if id != c.ActorID {
+			s.Narrate(Narration{Kind: NarrateShadowDance, Actor: c.ActorID})
+		}
 		if _, err := s.ApplyDamage(c, npcDanceHit(s.actor(id)), rng); err != nil {
 			return err
 		}
@@ -249,8 +262,10 @@ func applyNPCZeroFake(s *LifetimeState, c *DamageContext, _ string, rng random.G
 		if loss := int(float64(after)*1.2 - float64(before)); loss > 0 {
 			t := s.actor(id)
 			t.HP = max(1, t.HP-loss)
+			s.Narrate(Narration{Kind: NarrateDamage, Target: id, Amount: loss})
 		}
 	}
+	s.Narrate(Narration{Kind: NarrateIllusionDispelled})
 	s.Fields.CreateAnti(11)
 	return nil
 }

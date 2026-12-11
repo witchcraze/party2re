@@ -77,6 +77,7 @@ func NPCJob404Definition(id string, roster *RosterContext) CallbackDefinition {
 					// Not a defeat: nobody is credited.
 					n.HP = 0
 					s.actor(c.ActorID).Temporary = TemporaryStrongDefense
+					s.Narrate(Narration{Kind: NarrateVanished, Target: n.ID})
 				}
 				return nil
 			})
@@ -101,6 +102,7 @@ func NPCJob404Definition(id string, roster *RosterContext) CallbackDefinition {
 			func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
 				v := int(float64(n.Attack) * .3)
 				n.Attack -= v
+				s.Narrate(Narration{Kind: NarrateStatLowered, Target: n.ID, Stat: StatAttack, Amount: v})
 				if _, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(v*2), CategoryUntyped), rng); err != nil {
 					return err
 				}
@@ -112,8 +114,11 @@ func NPCJob404Definition(id string, roster *RosterContext) CallbackDefinition {
 		boost := func(apply func(*LifetimeState, *EffectContext, TargetEffect, random.Generator) error) body {
 			return func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
 				a := s.actor(c.ActorID)
-				a.Attack -= a.Attack / 2
+				lost := a.Attack / 2
+				a.Attack -= lost
+				s.Narrate(Narration{Kind: NarrateStatLowered, Target: a.ID, Stat: StatAttack, Amount: lost})
 				if n.Attack >= 999 {
+					s.Narrate(Narration{Kind: NarrateStatCapped, Target: n.ID})
 					return nil
 				}
 				err := apply(s, &c.EffectContext, controlEffect(n.ID, .7, CategoryUntyped), rng)
@@ -157,14 +162,19 @@ func (s *LifetimeState) callNPCPhantom(c *DamageContext, heldItem, target string
 	}
 	child := RosterContext{DamageContext: *c, RequesterItemID: heldItem}
 	r, err := s.AddHelper(&child, npcPhantomOf(s.actor(target)), rng)
-	if err != nil || !r.Applied {
+	if err != nil {
 		return err
+	}
+	if !r.Applied {
+		s.Narrate(Narration{Kind: NarratePhantomFailed, Target: target})
+		return nil
 	}
 	c.TargetContext = child.TargetContext
 	n, limit := s.actor(r.HelperID), s.actor(c.ActorID).BaseStats.Attack*2
 	n.HP, n.MaxHP = min(500, n.HP), min(500, n.MaxHP)
 	n.Attack, n.Defense, n.Agility = min(limit, n.Attack), min(limit, n.Defense), min(limit, n.Agility)
 	n.BaseStats = BattleBaseStats{Attack: n.Attack, Defense: n.Defense, Agility: n.Agility}
+	s.Narrate(Narration{Kind: NarratePhantomMade, Target: target})
 	return nil
 }
 

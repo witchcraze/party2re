@@ -204,6 +204,7 @@ func (s *LifetimeState) ApplyRoster(c *RosterContext, id, targetID string, rng r
 		return s.summonEnemy(c, id, rng)
 	}
 	if npcRosterCommand(id) == "escape" {
+		s.Narrate(Narration{Kind: NarrateEscaped, Actor: c.ActorID})
 		s.actor(c.ActorID).HP = 0
 		return RosterResult{Applied: true}, nil
 	}

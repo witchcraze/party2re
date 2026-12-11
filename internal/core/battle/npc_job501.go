@@ -113,6 +113,7 @@ func NPCJob501Definition(id string) CallbackDefinition {
 			func(s *LifetimeState, c *DamageContext, _ string, _ random.Generator) error {
 				a := s.actor(c.ActorID)
 				a.Extended, a.ExtendedTurns, a.Temporary = ExtendedInterception, 3, TemporaryDefense
+				s.Narrate(Narration{Kind: NarrateInterception, Target: a.ID}, Narration{Kind: NarrateBraced, Target: a.ID})
 				return nil
 			})
 	case "npc-job-501-position-3":
@@ -131,9 +132,15 @@ func NPCJob501Definition(id string) CallbackDefinition {
 func NPCJob502Definition(id string) CallbackDefinition {
 	switch id {
 	case "npc-job-502-position-0":
-		return npcStrike(func(a *LifetimeActor) TargetEffect {
+		smash := npcStrike(func(a *LifetimeActor) TargetEffect {
 			return dualAgilityEffect("", float64(a.Attack)*1.5, CategoryPhysical, true)
 		}, func(s *LifetimeState, c *DamageContext) { s.actor(c.ActorID).Temporary = TemporaryDouble })
+		strike := smash.Execute
+		smash.Execute = func(s *LifetimeState, f *CallbackContext, rng random.Generator) error {
+			s.Narrate(Narration{Kind: NarrateReckless, Actor: f.ActorID})
+			return strike(s, f, rng)
+		}
+		return smash
 	case "npc-job-502-position-1":
 		return npcBody(validateNPCChase, applyNPCChase)
 	case "npc-job-502-position-2":

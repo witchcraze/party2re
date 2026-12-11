@@ -26,6 +26,9 @@ func (s *LifetimeState) npc402SharedPower(c *NPCJob402Context) float64 {
 			add += 200
 		}
 	}
+	if add > 0 {
+		s.Narrate(Narration{Kind: NarrateAllyPower, Actor: c.ActorID})
+	}
 	a := s.actor(c.ActorID)
 	return float64(a.Attack+a.Defense+a.Agility)*.6 + float64(add)
 }
@@ -54,6 +57,7 @@ func (s *LifetimeState) ApplyNPCJob402(c *NPCJob402Context, id string, rng rando
 			}
 		}
 		s.actor(c.ActorID).Status = StatusDofuu
+		s.Narrate(Narration{Kind: NarrateStatus, Target: c.ActorID, Status: StatusDofuu})
 	case "npc-job-402-position-2":
 		first, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), float64(s.actor(c.ActorID).Defense)*.6, CategoryMagic, true), rng)
 		if err != nil {
@@ -65,8 +69,12 @@ func (s *LifetimeState) ApplyNPCJob402(c *NPCJob402Context, id string, rng rando
 		}
 		for _, r := range []EffectApplication{first, second} {
 			draw := rng.Float64()
-			if t := s.actor(r.TargetID); draw < .5 && r.Returned && t != nil && t.HP > 0 && t.Status == "" {
-				t.Status = StatusMagicSeal
+			if t := s.actor(r.TargetID); draw < .5 && r.Returned && t != nil && t.HP > 0 {
+				if t.Status == "" {
+					t.Status = StatusMagicSeal
+				}
+				// The line names the status the target ends with.
+				s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: t.Status})
 			}
 		}
 	case "npc-job-402-position-3", "npc-job-402-position-4":
@@ -74,6 +82,7 @@ func (s *LifetimeState) ApplyNPCJob402(c *NPCJob402Context, id string, rng rando
 			for _, target := range c.EnemyIDs {
 				s.actor(target).Temporary = ""
 			}
+			s.Narrate(Narration{Kind: NarrateBarrierBlown})
 		}
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "ordered-strike", CategoryUntyped), rng)
 		if err != nil {

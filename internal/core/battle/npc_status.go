@@ -67,14 +67,20 @@ func (s *LifetimeState) ApplyNPCStatus(c *NPCStatusContext, id string, rng rando
 		c.targetResources(r)
 		if r.Resolved {
 			t := s.actor(r.TargetID)
-			if t.MaxHP <= 999 && t.BaseStats.Defense <= 999 && rng.Float64() < .5 {
+			switch {
+			case t.MaxHP > 999 || t.BaseStats.Defense > 999:
+				s.Narrate(Narration{Kind: NarrateResisted, Target: t.ID})
+			case rng.Float64() < .5:
 				if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(r.TargetID, .75, CategoryMagic), StatHP, rng); err != nil {
 					return err
 				}
 				s.actor(r.TargetID).Status = StatusDeadlyPoison
+			default:
+				s.Narrate(Narration{Kind: NarrateDodged, Target: t.ID})
 			}
 		}
 	case "npc-job-94-position-0":
+		s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})
 		if err := s.npcStatus(c, controlSymbol("", "death", CategoryUntyped), 60, true, true, rng); err != nil {
 			return err
 		}
@@ -86,6 +92,7 @@ func (s *LifetimeState) ApplyNPCStatus(c *NPCStatusContext, id string, rng rando
 		s.actor(c.ActorID).MP = 1
 	case "npc-job-94-position-1":
 		a.Status = StatusSleep
+		s.Narrate(Narration{Kind: NarrateFellAsleep, Actor: a.ID})
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(a.MaxHP)*.5, CategoryUntyped), rng)
 		return err
 	}

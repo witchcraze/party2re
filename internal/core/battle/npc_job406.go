@@ -129,8 +129,13 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 	switch id {
 	case "npc-job-406-position-0":
 		target, err := s.npcPick(damage, npc406Pick(npcFrameTarget(f)), rng)
-		if err != nil || rng.Float64()*10 >= 7 {
+		if err != nil {
 			return err
+		}
+		s.Narrate(Narration{Kind: NarrateSnowfall, Target: target})
+		if rng.Float64()*10 >= 7 {
+			s.Narrate(Narration{Kind: NarrateDodged, Target: target})
+			return nil
 		}
 		if err := seal(target, 100); err != nil {
 			return err
@@ -148,6 +153,7 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 		if t := s.actor(target); t != nil {
 			t.Icon = npc406Snowman + strconv.Itoa(form)
 		}
+		s.Narrate(Narration{Kind: NarrateSnowman, Target: target})
 	case "npc-job-406-position-1":
 		_, err := s.ApplyAreaDamage(damage, float64(s.actor(f.ActorID).Defense), CategoryPhysical, false, rng)
 		return err

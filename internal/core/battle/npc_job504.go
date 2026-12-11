@@ -126,6 +126,7 @@ func validateNPCScatterNet(p *LifetimeState, c *DamageContext, _ string, rng ran
 // applyNPCScatterNet gives every member of the caster's side, fallen ones
 // included, the counter its HP mod 3 picks; dance is never picked.
 func applyNPCScatterNet(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
+	s.Narrate(Narration{Kind: NarrateNetScattered, Actor: c.ActorID})
 	cure := StatusContext{EffectContext: c.EffectContext, Defeat: c.Defeat}
 	_, err := s.ApplyCure(&cure, npcNetCure(s, c), rng)
 	c.EffectContext = cure.EffectContext
@@ -205,6 +206,9 @@ func validateNPCVirulentFog(p *LifetimeState, c *DamageContext, _ string, rng ra
 func applyNPCVirulentFog(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 	for _, id := range c.EnemyIDs {
 		t := s.actor(id)
+		if t.Temporary != "" {
+			s.Narrate(Narration{Kind: NarrateMelted, Target: id, Status: string(t.Temporary)})
+		}
 		t.Temporary = ""
 		if !npcFogReaches(s, c, t) {
 			continue
@@ -242,6 +246,7 @@ func validateNPCDeathCurse(p *LifetimeState, c *DamageContext, _ string, rng ran
 func applyNPCDeathCurse(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 	for _, id := range c.EnemyIDs {
 		if s.actor(id).NPC || rng.Float64()*4 < 1 {
+			s.Narrate(Narration{Kind: NarrateResisted, Target: id})
 			continue
 		}
 		if rng.Float64()*8 < 1 {

@@ -33,6 +33,13 @@ var NPCJob96Puppet = CallbackDefinition{
 		c.targetResources(r)
 		// The letter is drawn even without a target; legacy then names nobody.
 		letter := string(rune('A' + int(rng.Float64()*26)))
+		target := ""
+		if r.Resolved {
+			target = r.TargetID
+		}
+		// Named before the move, as a member's puppet takes a new ID. The source
+		// writes the line without a target too, naming nobody.
+		s.Narrate(Narration{Kind: NarratePuppetMade, Actor: f.ActorID, Target: target})
 		if r.Resolved {
 			s.makePuppet(f, r.TargetID, "@人形"+letter)
 		}

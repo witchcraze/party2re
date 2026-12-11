@@ -53,6 +53,7 @@ func (s *LifetimeState) ApplyNPCJob405(c *NPCJob405Context, id string, rng rando
 			for _, target := range c.EnemyIDs {
 				if rng.Float64() < .25 {
 					s.actor(target).Status = StatusMagicSeal
+					s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: StatusMagicSeal})
 				}
 			}
 		}
@@ -64,7 +65,9 @@ func (s *LifetimeState) ApplyNPCJob405(c *NPCJob405Context, id string, rng rando
 		}
 		a := s.actor(c.ActorID)
 		a.Status = StatusDofuu
+		s.Narrate(Narration{Kind: NarrateStatus, Target: a.ID, Status: StatusDofuu})
 		a.Temporary = [...]TemporaryEffect{TemporaryReflectAttack, TemporaryReflectMagic, TemporaryReflectBreath, TemporaryReflectDance}[int(rng.Float64()*4)]
+		s.Narrate(Narration{Kind: NarrateFortified, Target: a.ID})
 	case "npc-job-405-position-2":
 		first, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), float64(s.actor(c.ActorID).Defense)*.6, CategoryMagic, true), rng)
 		if err != nil {
@@ -75,9 +78,15 @@ func (s *LifetimeState) ApplyNPCJob405(c *NPCJob405Context, id string, rng rando
 			return err
 		}
 		seal := func(r EffectApplication) {
-			if t := s.actor(r.TargetID); r.Returned && t != nil && t.HP > 0 && t.Status == "" {
+			t := s.actor(r.TargetID)
+			if !r.Returned || t == nil || t.HP <= 0 {
+				return
+			}
+			if t.Status == "" {
 				t.Status = npc405Statuses[int(rng.Float64()*4)]
 			}
+			// The line names the status the target ends with.
+			s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: t.Status})
 		}
 		seal(first)
 		if rng.Float64()*1.5 < 1 {
@@ -89,11 +98,13 @@ func (s *LifetimeState) ApplyNPCJob405(c *NPCJob405Context, id string, rng rando
 		for _, target := range c.EnemyIDs {
 			npc405Cleave(s.actor(target))
 		}
+		s.Narrate(Narration{Kind: NarrateBarrierCut})
 		_, err := s.ApplyAreaDamage(&c.DamageContext, 300, CategoryUntyped, true, rng)
 		return err
 	case "npc-job-405-position-4-wounded":
 		for _, target := range c.EnemyIDs {
 			npc405Cleave(s.actor(target))
+			s.Narrate(Narration{Kind: NarrateBarrierCut})
 			if _, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(target, float64(int(500+rng.Float64()*300)), CategoryUntyped, true), rng); err != nil {
 				return err
 			}
