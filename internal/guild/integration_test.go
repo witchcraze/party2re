@@ -2,15 +2,57 @@ package guild_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
 )
+
+func createGuildTestCharacter(t *testing.T, ctx context.Context, db *sql.DB, name string, money int) corecharacter.Character {
+	t.Helper()
+	char, err := database.CreateTestCharacterWithFunds(ctx, db, name, money)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerGuildCharacterCleanup(t, db, char)
+	return char
+}
+
+func registerGuildCharacterCleanup(t *testing.T, db *sql.DB, char corecharacter.Character) {
+	t.Helper()
+	chars, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	players, err := database.NewPlayerRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx := context.Background()
+		if err := chars.Delete(ctx, char.ID); err != nil {
+			t.Errorf("cleanup character %s: %v", char.ID, err)
+		}
+		if err := players.Delete(ctx, char.PlayerID); err != nil {
+			t.Errorf("cleanup player %s: %v", char.PlayerID, err)
+		}
+	})
+}
+
+func registerTestGuildCleanup(t *testing.T, repo *database.GuildRepository, guildID string) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := repo.DisbandGuild(context.Background(), guildID); err != nil && !errors.Is(err, guild.ErrGuildNotFound) {
+			t.Errorf("cleanup guild %s: %v", guildID, err)
+		}
+	})
+}
 
 func TestGuildServiceDatabaseIntegration(t *testing.T) {
 	db := database.OpenTestDB(t)
@@ -28,26 +70,11 @@ func TestGuildServiceDatabaseIntegration(t *testing.T) {
 	ctx := context.Background()
 
 	// Create test characters
-	leaderChar, err := database.CreateTestCharacter(ctx, db, "SvcGuildLeader")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 20000, leaderChar.ID); err != nil {
-		t.Fatal(err)
-	}
+	leaderChar := createGuildTestCharacter(t, ctx, db, "SvcGuildLeader", 20000)
 
-	memberChar1, err := database.CreateTestCharacter(ctx, db, "SvcGuildMember1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 15000, memberChar1.ID); err != nil {
-		t.Fatal(err)
-	}
+	memberChar1 := createGuildTestCharacter(t, ctx, db, "SvcGuildMember1", 15000)
 
-	memberChar2, err := database.CreateTestCharacter(ctx, db, "SvcGuildMember2")
-	if err != nil {
-		t.Fatal(err)
-	}
+	memberChar2 := createGuildTestCharacter(t, ctx, db, "SvcGuildMember2", corecharacter.InitialMoney)
 
 	guildName := fmt.Sprintf("Integ_%s", leaderChar.ID[:8])
 
@@ -56,6 +83,7 @@ func TestGuildServiceDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("service.Create failed: %v", err)
 	}
+	registerTestGuildCleanup(t, guildRepo, g.ID)
 	if g.Name != guildName || leaderM.Role != guild.RoleLeader || leaderM.Title != guild.DefaultTitleLeader {
 		t.Errorf("unexpected guild/member: %+v, %+v", g, leaderM)
 	}
@@ -149,18 +177,9 @@ func TestGuildService_PendingSuccessionIntegration(t *testing.T) {
 
 	ctx := context.Background()
 
-	leaderChar, err := database.CreateTestCharacter(ctx, db, "SvcSuccLeader")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 20000, leaderChar.ID); err != nil {
-		t.Fatal(err)
-	}
+	leaderChar := createGuildTestCharacter(t, ctx, db, "SvcSuccLeader", 20000)
 
-	applicantChar, err := database.CreateTestCharacter(ctx, db, "SvcSuccApplicant")
-	if err != nil {
-		t.Fatal(err)
-	}
+	applicantChar := createGuildTestCharacter(t, ctx, db, "SvcSuccApplicant", corecharacter.InitialMoney)
 
 	guildName := fmt.Sprintf("IntgS_%s", leaderChar.ID[:8])
 
@@ -169,6 +188,7 @@ func TestGuildService_PendingSuccessionIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("service.Create failed: %v", err)
 	}
+	registerTestGuildCleanup(t, guildRepo, g.ID)
 
 	// 2. Applicant applies to join
 	if err := service.ApplyToJoin(ctx, g.ID, applicantChar.ID); err != nil {
@@ -228,24 +248,16 @@ func TestGuildService_ConcurrentDepartureRace(t *testing.T) {
 	// Run multiple paired races to test concurrency interleavings
 	const iterations = 5
 	for iter := 0; iter < iterations; iter++ {
-		leaderChar, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("RaceLdr_%d", iter))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 20000, leaderChar.ID); err != nil {
-			t.Fatal(err)
-		}
+		leaderChar := createGuildTestCharacter(t, ctx, db, fmt.Sprintf("RaceLdr_%d", iter), 20000)
 
-		applicantChar, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("RaceApp_%d", iter))
-		if err != nil {
-			t.Fatal(err)
-		}
+		applicantChar := createGuildTestCharacter(t, ctx, db, fmt.Sprintf("RaceApp_%d", iter), corecharacter.InitialMoney)
 
 		guildName := fmt.Sprintf("RaceG_%s_%d", leaderChar.ID[:6], iter)
 		g, _, _, err := service.Create(ctx, leaderChar.ID, guildName)
 		if err != nil {
 			t.Fatalf("Create failed: %v", err)
 		}
+		registerTestGuildCleanup(t, guildRepo, g.ID)
 
 		if err := service.ApplyToJoin(ctx, g.ID, applicantChar.ID); err != nil {
 			t.Fatalf("ApplyToJoin failed: %v", err)
@@ -329,24 +341,16 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	t.Cleanup(cancel)
 
-	leaderChar, err := database.CreateTestCharacter(ctx, db, "DetRaceLdr")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 20000, leaderChar.ID); err != nil {
-		t.Fatal(err)
-	}
+	leaderChar := createGuildTestCharacter(t, ctx, db, "DetRaceLdr", 20000)
 
-	applicantChar, err := database.CreateTestCharacter(ctx, db, "DetRaceApp")
-	if err != nil {
-		t.Fatal(err)
-	}
+	applicantChar := createGuildTestCharacter(t, ctx, db, "DetRaceApp", corecharacter.InitialMoney)
 
 	guildName := fmt.Sprintf("DetRace_%s", leaderChar.ID[:8])
 	g, _, _, err := service.Create(ctx, leaderChar.ID, guildName)
 	if err != nil {
 		t.Fatalf("Create failed: %v", err)
 	}
+	registerTestGuildCleanup(t, realRepo, g.ID)
 
 	// The application also locks the guild, so it bypasses the interceptor armed for Leave.
 	setup, err := guild.NewService(realRepo, guild.WithTransactionProvider(txProvider))
@@ -370,14 +374,16 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 
 	// 2. Applicant attempts Leave concurrently.
 	// Applicant must block on GetGuildForUpdate because Leader holds exclusive row locks in the transaction.
-	applicantDone := make(chan error, 1)
-	go func() {
-		applicantDone <- service.Leave(ctx, g.ID, applicantChar.ID)
-	}()
+	applicantResult := make(chan error, 1)
+	applicantDone := startGuildWorker(t, ctx, cancel, db, 0, "applicant", func() error {
+		err := service.Leave(ctx, g.ID, applicantChar.ID)
+		applicantResult <- err
+		return err
+	})
 
 	// Verify Applicant is blocked waiting for the row lock
 	select {
-	case res := <-applicantDone:
+	case res := <-applicantResult:
 		t.Fatalf("Applicant Leave should have been blocked by Leader's row lock, but completed with %v", res)
 	case <-time.After(150 * time.Millisecond):
 		// Expected: Applicant is blocked on row lock
@@ -392,13 +398,8 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	}
 
 	// Applicant now unblocks in MariaDB, reads updated guild state (Applicant is now leader), and leaves
-	select {
-	case aErr := <-applicantDone:
-		if aErr != nil {
-			t.Fatalf("applicant Leave failed: %v", aErr)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("timed out waiting for applicant Leave to complete")
+	if err := applicantDone(); err != nil {
+		t.Fatalf("applicant Leave failed: %v", err)
 	}
 
 	// Invariant verification:
@@ -441,41 +442,25 @@ func TestGuildService_MultiApplicationAndAffiliationIntegration(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. Create leaders and applicant
-	leaderA, err := database.CreateTestCharacter(ctx, db, "SvcLdrA")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 20000 WHERE id = ?", leaderA.ID); err != nil {
-		t.Fatal(err)
-	}
+	leaderA := createGuildTestCharacter(t, ctx, db, "SvcLdrA", 20000)
 
-	leaderB, err := database.CreateTestCharacter(ctx, db, "SvcLdrB")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 20000 WHERE id = ?", leaderB.ID); err != nil {
-		t.Fatal(err)
-	}
+	leaderB := createGuildTestCharacter(t, ctx, db, "SvcLdrB", 20000)
 
-	applicant, err := database.CreateTestCharacter(ctx, db, "SvcAppMulti")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 20000 WHERE id = ?", applicant.ID); err != nil {
-		t.Fatal(err)
-	}
+	applicant := createGuildTestCharacter(t, ctx, db, "SvcAppMulti", 20000)
 
 	guildNameA := fmt.Sprintf("MultiA_%s", leaderA.ID[:8])
 	gA, _, _, err := service.Create(ctx, leaderA.ID, guildNameA)
 	if err != nil {
 		t.Fatalf("service.Create guild A failed: %v", err)
 	}
+	registerTestGuildCleanup(t, guildRepo, gA.ID)
 
 	guildNameB := fmt.Sprintf("MultiB_%s", leaderB.ID[:8])
 	gB, _, _, err := service.Create(ctx, leaderB.ID, guildNameB)
 	if err != nil {
 		t.Fatalf("service.Create guild B failed: %v", err)
 	}
+	registerTestGuildCleanup(t, guildRepo, gB.ID)
 
 	// 2. Applicant applies to Guild A and Guild B
 	if err := service.ApplyToJoin(ctx, gA.ID, applicant.ID); err != nil {
@@ -506,13 +491,7 @@ func TestGuildService_MultiApplicationAndAffiliationIntegration(t *testing.T) {
 	}
 
 	// 5. Another applicant can create a guild despite having pending applications
-	applicant2, err := database.CreateTestCharacter(ctx, db, "SvcApp2")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 20000 WHERE id = ?", applicant2.ID); err != nil {
-		t.Fatal(err)
-	}
+	applicant2 := createGuildTestCharacter(t, ctx, db, "SvcApp2", 20000)
 	if err := service.ApplyToJoin(ctx, gA.ID, applicant2.ID); err != nil {
 		t.Fatalf("ApplyToJoin A for applicant2 failed: %v", err)
 	}
@@ -521,6 +500,7 @@ func TestGuildService_MultiApplicationAndAffiliationIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create guild C by applicant2 failed: %v", err)
 	}
+	registerTestGuildCleanup(t, guildRepo, gC.ID)
 	// Once affiliated as leader of C, applicant2 cannot apply to Guild B
 	if err := service.ApplyToJoin(ctx, gB.ID, applicant2.ID); !errors.Is(err, guild.ErrCharacterAlreadyInGuild) {
 		t.Fatalf("expected ErrCharacterAlreadyInGuild for affiliated character applying to B, got %v", err)

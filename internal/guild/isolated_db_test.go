@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/id"
 )
 
 func guildIsolatedDB(t *testing.T) *sql.DB {
@@ -19,16 +20,16 @@ func TestGuildIsolatedDB_DisbandPreservesSharedGuild(t *testing.T) {
 	db := guildIsolatedDB(t)
 	shared := database.OpenTestDB(t)
 	ctx := context.Background()
-	sharedGuild, _, err := database.CreateTestGuildWithLeader(ctx, shared, "IsolationSentinel", 10000)
+	sharedRepo, err := database.NewGuildRepository(shared)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		// Only remove this test's guild; its character/player use ordinary shared fixtures.
-		if _, err := shared.ExecContext(ctx, "DELETE FROM guilds WHERE id = ?", sharedGuild.ID); err != nil {
-			t.Errorf("failed to remove sentinel guild: %v", err)
-		}
-	})
+	sharedGuild, sharedLeader, err := database.CreateTestGuildWithLeader(ctx, shared, "IsolationSentinel_"+id.New()[:8], 10000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerGuildCharacterCleanup(t, shared, sharedLeader)
+	registerTestGuildCleanup(t, sharedRepo, sharedGuild.ID)
 	localGuild, _, err := database.CreateTestGuildWithLeader(ctx, db, "IsolatedInactive", 10000)
 	if err != nil {
 		t.Fatal(err)

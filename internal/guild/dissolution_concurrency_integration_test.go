@@ -384,16 +384,13 @@ func TestGuildRepository_DisbandGuild_RowsAffectedAndRollback_RealDB(t *testing.
 	}
 
 	// 2. Disband an existing guild once (succeeds), then disband again (returns ErrGuildNotFound)
-	leaderChar, err := database.CreateTestCharacter(ctx, db, "DisbandOnceLdr")
-	if err != nil {
-		t.Fatal(err)
-	}
 	guildName := fmt.Sprintf("DisbandOnce_%08x", time.Now().UnixNano()%0xFFFFFFFF)
-	gCreated, _, err := database.CreateTestGuildWithLeader(ctx, db, guildName, 10000)
+	gCreated, leader, err := database.CreateTestGuildWithLeader(ctx, db, guildName, 10000)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = leaderChar
+	registerGuildCharacterCleanup(t, db, leader)
+	registerTestGuildCleanup(t, guildRepo, gCreated.ID)
 
 	// First disband: succeeds
 	if err := guildRepo.DisbandGuild(ctx, gCreated.ID); err != nil {
