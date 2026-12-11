@@ -238,6 +238,24 @@ const (
 	NarrateHPQuartered  NarrationKind = "hp_quartered"
 	NarrateHPReversed   NarrationKind = "hp_reversed"
 	NarrateMolted       NarrationKind = "molted" // skill_87's _dappi.
+	// Extended combat job skills (_skill.cgi skill_74–77, 83–86).
+	NarrateDuel           NarrationKind = "duel"        // Actor duels Target.
+	NarrateDuelStrike     NarrationKind = "duel_strike" // Actor's turn in the duel.
+	NarrateDuelWon        NarrationKind = "duel_won"
+	NarrateDuelLost       NarrationKind = "duel_lost"
+	NarrateDuelDraw       NarrationKind = "duel_draw"
+	NarrateCrowned        NarrationKind = "crowned"
+	NarrateThumb          NarrationKind = "thumb" // Amount 1: up, 0: down.
+	NarratePierced        NarrationKind = "pierced"
+	NarrateCurseReturned  NarrationKind = "curse_returned" // Target receives Status.
+	NarrateHPOffered      NarrationKind = "hp_offered"     // Actor offers Amount.
+	NarrateLotusLeaf      NarrationKind = "lotus_leaf"
+	NarrateDance          NarrationKind = "dance"
+	NarrateSharpDance     NarrationKind = "sharp_dance"
+	NarrateFiredUp        NarrationKind = "fired_up"
+	NarrateBurnAll        NarrationKind = "burn_all"
+	NarrateEffectReleased NarrationKind = "effect_released" // Target's temporary Status.
+	NarrateLibrary        NarrationKind = "library"
 )
 
 // NPCRow reports a $npc_com notice, which a responding NPC's text replaces.

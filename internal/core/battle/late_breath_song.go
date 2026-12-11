@@ -96,6 +96,7 @@ func (s *LifetimeState) applyManaRitual(c *EffectContext, rng random.Generator) 
 	a := s.actor(c.ActorID)
 	spent := min(int(float64(a.MaxHP)*.3*(.9+rng.Float64()*.3)), a.HP-1)
 	a.HP -= spent
+	s.Narrate(Narration{Kind: NarrateHPOffered, Actor: a.ID, Amount: spent})
 	_, err := s.ApplyMPHealing(c, controlEffect(a.ID, float64(spent)*.4+5, CategoryUntyped), rng)
 	return err
 }
@@ -153,8 +154,14 @@ func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string,
 		}
 		c.targetResources(r)
 		if id == "job-85-entry-3" {
-			if r.Resolved && rng.Float64()*5 < 3 {
+			if !r.Resolved {
+				return nil
+			}
+			if rng.Float64()*5 < 3 {
 				s.actor(r.TargetID).Status, s.actor(r.TargetID).Tension = StatusSabaku, 1
+				s.Narrate(Narration{Kind: NarrateStatusBecame, Target: r.TargetID, Status: StatusSabaku})
+			} else {
+				s.Narrate(Narration{Kind: NarrateDodged, Target: r.TargetID})
 			}
 			return nil
 		}
@@ -175,10 +182,17 @@ func (s *LifetimeState) applyExactLateBreathSong(c *LateBreathSongContext, id st
 	switch id {
 	case "job-84-entry-0":
 		a.Hit, a.Temporary = 95, TemporaryReduceBreath
+		s.Narrate(Narration{Kind: NarrateComposed, Actor: a.ID})
 	case "job-85-entry-2":
 		t := s.actor(c.shift())
 		if t == nil {
 			t = a
+		}
+		if t.Status != "" {
+			s.Narrate(Narration{Kind: NarrateStatusCured, Target: t.ID, Status: t.Status})
+		}
+		if t.Temporary != "" {
+			s.Narrate(Narration{Kind: NarrateEffectReleased, Target: t.ID, Status: string(t.Temporary)})
 		}
 		t.Status, t.Temporary = "", ""
 	default:

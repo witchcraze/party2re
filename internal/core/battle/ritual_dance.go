@@ -70,8 +70,9 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 			t := s.actor(r.TargetID)
 			if t.Temporary != "" {
 				t.Temporary = ""
-				loss := min(5000, t.HP-int(float64(t.HP)*.8))
+				loss, before := min(5000, t.HP-int(float64(t.HP)*.8)), t.HP
 				t.HP = max(1, t.HP-loss)
+				s.Narrate(Narration{Kind: NarratePierced, Target: t.ID}, Narration{Kind: NarrateDamage, Target: t.ID, Amount: before - t.HP})
 			}
 		}
 	case "job-75-entry-2", "job-75-entry-3", "job-76-entry-4":
@@ -94,11 +95,13 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 		switch id {
 		case "job-75-entry-2":
 			t.Hit = 95
+			s.Narrate(Narration{Kind: NarrateHitRecovered, Target: t.ID})
 		case "job-75-entry-3":
 			if t.Status != "" {
 				status, target := t.Status, s.randomMember(rng)
 				t.Status = ""
 				s.actor(target).Status = status
+				s.Narrate(Narration{Kind: NarrateCurseReturned, Target: target, Status: status})
 			}
 		case "job-76-entry-4":
 			if t.Status != "" {
@@ -108,13 +111,10 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 				return err
 			}
 			t.Temporary = []TemporaryEffect{TemporaryNullAttack, TemporaryReduceAttack}[int(rng.Float64()*2)]
+			s.Narrate(Narration{Kind: NarrateLotusLeaf, Target: t.ID})
 		}
 	case "job-75-entry-4":
-		spent := int(float64(a.MaxHP) * .3 * (.9 + .3*rng.Float64()))
-		before := a.HP
-		a.HP = max(1, a.HP-spent)
-		_, err := s.ApplyMPHealing(&c.EffectContext, controlEffect(a.ID, float64(before-a.HP)*.4+5, CategoryUntyped), rng)
-		return err
+		return s.applyManaRitual(&c.EffectContext, rng)
 	case "job-75-entry-6":
 		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err != nil || !allowed {
@@ -129,11 +129,17 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 			return nil
 		}
 		t := s.actor(r.TargetID)
+		landed := false
 		if rng.Float64() < .5 {
-			t.Status, t.Tension = []string{StatusKinju, StatusDofuu}[int(rng.Float64()*2)], 1
+			t.Status, t.Tension, landed = []string{StatusKinju, StatusDofuu}[int(rng.Float64()*2)], 1, true
+			s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: t.Status})
 		}
 		if rng.Float64() < .5 {
-			t.Temporary = TemporaryDouble
+			t.Temporary, landed = TemporaryDouble, true
+			s.Narrate(Narration{Kind: NarrateWeakened, Target: t.ID})
+		}
+		if !landed {
+			s.Narrate(Narration{Kind: NarrateDodged, Target: t.ID})
 		}
 	case "job-76-entry-0":
 		_, err := s.ApplyPartyStat(&c.EffectContext, .2, CategoryMagic, StatHit, true, rng)
@@ -185,6 +191,12 @@ func (s *LifetimeState) applyGroupDance(c *RitualDanceContext, target string, su
 		}
 		c.ActorID, c.ActorNPC = origin, npc
 	}()
-	_, err := s.ApplyDamage(&c.DamageContext, groupDanceEffect(a, supplied, rng.Float64() < .25), rng)
+	direct := rng.Float64() < .25
+	kind := NarrateDance
+	if direct {
+		kind = NarrateSharpDance
+	}
+	s.Narrate(Narration{Kind: kind, Actor: target})
+	_, err := s.ApplyDamage(&c.DamageContext, groupDanceEffect(a, supplied, direct), rng)
 	return err
 }

@@ -41,6 +41,7 @@ func (s *LifetimeState) ApplyDuelCrown(c *DuelCrownContext, id string, rng rando
 		}
 	case "job-74-entry-1":
 		a.Temporary = TemporaryReduceAttack
+		s.Narrate(Narration{Kind: NarrateFortified, Target: c.ActorID})
 	case "job-74-entry-2":
 		return s.applyDuel(c, rng)
 	case "job-74-entry-3":
@@ -49,9 +50,11 @@ func (s *LifetimeState) ApplyDuelCrown(c *DuelCrownContext, id string, rng rando
 	case "job-74-entry-4":
 		if rng.Float64()*3 < 1 {
 			a.Temporary = TemporaryRevival
+			s.Narrate(Narration{Kind: NarrateThumb, Amount: 1}, Narration{Kind: NarrateAngelGuard, Target: c.ActorID})
 		} else {
 			a.Status = []string{StatusDeadlyPoison, StatusDofuu}[int(rng.Float64()*2)]
 			a.Tension = 1
+			s.Narrate(Narration{Kind: NarrateThumb}, Narration{Kind: NarrateStatus, Target: c.ActorID, Status: a.Status})
 		}
 	case "job-74-entry-5":
 		return s.applyCrownFlurry(c, rng)
@@ -80,6 +83,7 @@ func (s *LifetimeState) applyDuel(c *DuelCrownContext, rng random.Generator) err
 	a, t := s.actor(actor), s.actor(target)
 	actorHP, targetHP, attack := a.HP, t.HP, a.Attack
 	a.Attack = int(float64(attack) * 1.1)
+	s.Narrate(Narration{Kind: NarrateDuel, Actor: actor, Target: target})
 	restored := false
 	defer func() {
 		if !restored {
@@ -87,12 +91,14 @@ func (s *LifetimeState) applyDuel(c *DuelCrownContext, rng random.Generator) err
 		}
 	}()
 	for range 2 {
+		s.Narrate(Narration{Kind: NarrateDuelStrike, Actor: actor})
 		if _, err := s.applyNormalStrike(&c.DamageContext, target, rng); err != nil {
 			return err
 		}
 		if s.actor(actor).HP <= 0 || s.actor(target).HP <= 0 {
 			break
 		}
+		s.Narrate(Narration{Kind: NarrateDuelStrike, Actor: target})
 		if err := s.duelReply(c, target, actor, rng); err != nil {
 			return err
 		}
@@ -102,26 +108,28 @@ func (s *LifetimeState) applyDuel(c *DuelCrownContext, rng random.Generator) err
 	}
 	a, t = s.actor(actor), s.actor(target)
 	a.Attack, restored = attack, true
-	win := false
+	outcome, crowned := NarrateDuelLost, false
 	switch {
 	case a.HP <= 0:
 		t.HP = targetHP
 	case t.HP <= 0:
-		a.HP, win = actorHP, true
+		a.HP, outcome, crowned = actorHP, NarrateDuelWon, true
 	case targetHP-t.HP > actorHP-a.HP:
-		a.HP = actorHP
-		win = rng.Float64()*4 < 1
+		a.HP, outcome = actorHP, NarrateDuelWon
+		crowned = rng.Float64()*4 < 1
 	case actorHP-a.HP > targetHP-t.HP:
 		t.HP = targetHP
 	default:
-		a.HP, t.HP = actorHP, targetHP
+		a.HP, t.HP, outcome = actorHP, targetHP, NarrateDuelDraw
 	}
-	if win {
+	s.Narrate(Narration{Kind: outcome, Actor: actor})
+	if crowned {
 		if _, err := s.ApplyStatUp(&c.EffectContext, TargetEffect{TargetID: actor, Payload: CallbackPayload{Number: .2}}, StatAttack, rng); err != nil {
 			return err
 		}
 		a = s.actor(actor)
 		a.Extended, a.ExtendedTurns = ExtendedCrown, 5
+		s.Narrate(Narration{Kind: NarrateCrowned, Actor: actor})
 	}
 	return nil
 }
