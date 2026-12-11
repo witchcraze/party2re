@@ -1,6 +1,7 @@
 package battle
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -9,7 +10,8 @@ import (
 // NamedFieldContext holds submitted, frozen command facts and the existing
 // operation owners. Catalog is rebuilt after reload, never serialized.
 // SubmittedCommand is the raw `>` text and SubmittedTarget the parsed
-// continuation target. NameKey and EntryKey map a submitted name and a native
+// continuation target; SubmittedName is the display name of a typed
+// continuation, whose SubmittedCommand carries its key. NameKey and EntryKey map a submitted name and a native
 // entry ID into Discovered's name space; nil compares native names directly.
 type NamedFieldContext struct {
 	DamageContext
@@ -20,6 +22,7 @@ type NamedFieldContext struct {
 	Discovered                                    []CallbackEntry
 	NameKey, EntryKey                             func(string) string
 	SubmittedCommand, SubmittedTarget, CustomName string
+	SubmittedName                                 string
 	RequesterGender, RequesterIcon                string
 	ResponseSuppressed                            bool
 }
@@ -144,7 +147,7 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 		}
 		if child != "" {
 			c.GuaranteedHit = true
-			s.Narrate(Narration{Kind: NarrateFollowThrough, Actor: c.ActorID, Name: strings.TrimPrefix(c.SubmittedCommand, "＠")})
+			s.Narrate(Narration{Kind: NarrateFollowThrough, Actor: c.ActorID, Name: cmp.Or(c.SubmittedName, strings.TrimPrefix(c.SubmittedCommand, "＠"))})
 			frame := CallbackContext{TargetContext: c.TargetContext, Arguments: []string{target}, Damage: &c.DamageContext}
 			if err := s.ApplyInvocations(&frame, c.Catalog, []CallbackInvocation{{Kind: "entry", EntryID: child}}, rng); err != nil {
 				return err
