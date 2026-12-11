@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -12,11 +13,12 @@ import (
 // boostedBuilder reports a battle maximum above the stored one, as a held 113 does.
 type boostedBuilder struct{}
 
-func (boostedBuilder) BuildBattleMaxima(_ context.Context, char corecharacter.Character) (int, int, error) {
+func (boostedBuilder) BuildLifetimeActorFromCharacter(_ context.Context, char corecharacter.Character, _ string) (corebattle.LifetimeActor, error) {
+	p := corebattle.Participant{ID: char.ID, MaxHP: 100, MaxMP: 120}
 	if char.ID == "c1" {
-		return 200, 20, nil
+		p.MaxHP, p.MaxMP = 200, 20
 	}
-	return 100, 120, nil
+	return corebattle.LifetimeActor{Participant: p}, nil
 }
 
 func TestJoinSnapshotsBattleLineMaxHP(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -30,12 +31,20 @@ func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start 
 			return err
 		}
 		ids := []string{actor}
+		actors := make([]corebattle.LifetimeActor, 1, len(detail.Members))
 		for _, m := range detail.Members {
-			if m.CharacterID != actor {
+			var row corebattle.LifetimeActor
+			if m.battleActor != nil {
+				row = *m.battleActor
+			}
+			if m.CharacterID == actor {
+				actors[0] = row
+			} else {
 				ids = append(ids, m.CharacterID)
+				actors = append(actors, row)
 			}
 		}
-		a := runhost.Admission{Generation: "party:" + roomID, PartyID: roomID, ActorID: actor, CharacterIDs: ids, StageID: strconv.Itoa(detail.Room.Stage), Speed: detail.Room.Speed, Name: detail.Room.Name,
+		a := runhost.Admission{Generation: "party:" + roomID, PartyID: roomID, ActorID: actor, CharacterIDs: ids, Actors: actors, StageID: strconv.Itoa(detail.Room.Stage), Speed: detail.Room.Speed, Name: detail.Room.Name,
 			MaxMembers: detail.Room.MaxMembers, NeedJoin: detail.Room.NeedJoin, Bet: detail.Room.Bet,
 			AllowSpectators: detail.Room.AllowSpectators, PasswordHash: detail.Room.PasswordHash}
 		now := lobby.now()

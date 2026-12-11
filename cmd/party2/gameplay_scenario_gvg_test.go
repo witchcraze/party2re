@@ -87,6 +87,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	if _, err := a.db.ExecContext(ctx, stats, 600, 600, 700, 0, rival); err != nil {
 		t.Fatal(err)
 	}
+	changeCharacters := prepareMatchBattleRows(t, a, leader, rival)
 	points := func() [2]int64 {
 		t.Helper()
 		var gp [2]int64
@@ -113,9 +114,12 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	roomID := room.Room.ID
+	assertMatchRowsPrivate(t, created.Result)
 	for _, m := range []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}} {
-		a.offered(m.token, m.id, a.enter(m.token, m.id, a.context(m.token, m.id), "quest"), "gvg_join", map[string]any{"room_id": roomID, "password": "pw"}, http.StatusOK)
+		joined := a.offered(m.token, m.id, a.enter(m.token, m.id, a.context(m.token, m.id), "quest"), "gvg_join", map[string]any{"room_id": roomID, "password": "pw"}, http.StatusOK)
+		assertMatchRowsPrivate(t, joined.Result)
 	}
+	changeCharacters()
 	// Any lobby member may しらべる before the first round (vs_guild.cgi:31–38).
 	a.elapseActionWait(rival)
 	if inspected := a.runCommand(rivalToken, rival, a.runContext(rivalToken, rival), "player_inspect", map[string]any{"target_character_id": leader}, http.StatusOK); inspected.Error.Code != "" {
@@ -190,6 +194,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 			}
 		})
 	}
+	assertMatchBattleRows(t, a, runID, leader, rival)
 	if got := tired(leaver); got != tiredBefore+1 || a.runContext(leaverToken, leaver).Scene.Data.Run != nil {
 		t.Fatalf("departed member: fatigue %d, enrolled %v", got, a.runContext(leaverToken, leaver).Scene.Data.Run)
 	}

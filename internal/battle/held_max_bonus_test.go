@@ -165,11 +165,6 @@ func TestHeldSealedKeyIsNoOpAtQuestEntry(t *testing.T) {
 		if err != nil || actor.Name != "Hero" || actor.HP != 250 || actor.MaxHP != 300 || actor.MP != 150 || actor.MaxMP != 200 {
 			t.Fatalf("withBox=%v BuildLifetimeActor = %+v, err = %v", withDepotBox, actor, err)
 		}
-		hp, mp, err := svc.BuildBattleMaxima(ctx, char)
-		if err != nil || hp != 300 || mp != 200 {
-			t.Fatalf("withBox=%v BuildBattleMaxima = (%d, %d), err = %v", withDepotBox, hp, mp, err)
-		}
-
 		savedInv, err := inventory.FindByCharacterID(ctx, char.ID)
 		if err != nil || len(savedInv.Items) != 1 || savedInv.Items[0].ID != "key" || savedInv.Items[0].DefinitionID != "item-259" || savedInv.Items[0].Quantity != 1 {
 			t.Fatalf("withBox=%v inventory mutated = %+v, err = %v", withDepotBox, savedInv, err)

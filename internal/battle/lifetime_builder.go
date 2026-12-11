@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 )
 
@@ -36,6 +37,14 @@ func (s *Service) BuildLifetimeActor(ctx context.Context, characterID, icon stri
 	char, err := s.charRepo.FindByID(ctx, strings.TrimSpace(characterID))
 	if err != nil {
 		return corebattle.LifetimeActor{}, err
+	}
+	return s.BuildLifetimeActorFromCharacter(ctx, char, icon)
+}
+
+// BuildLifetimeActorFromCharacter uses the same character record used to admit the player.
+func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char corecharacter.Character, icon string) (corebattle.LifetimeActor, error) {
+	if s.jobHistory == nil {
+		return corebattle.LifetimeActor{}, ErrInvalidRequest
 	}
 	p, err := s.buildParticipantFromCharacter(ctx, char, nil)
 	if err != nil {

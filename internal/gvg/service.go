@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
@@ -29,9 +30,9 @@ type GuildRepository interface {
 	GetGuildByCharacter(ctx context.Context, characterID string) (guild.Guild, guild.Member, error)
 }
 
-// ParticipantBuilder computes the battle maxima recorded on a lobby member.
+// ParticipantBuilder captures a member's battle row on admission to the lobby.
 type ParticipantBuilder interface {
-	BuildBattleMaxima(ctx context.Context, char corecharacter.Character) (hp, mp int, err error)
+	BuildLifetimeActorFromCharacter(context.Context, corecharacter.Character, string) (corebattle.LifetimeActor, error)
 }
 
 // PostBattleSettler persists post-exit character vitality, fatigue, item consumption, and accessory bonuses.
@@ -279,7 +280,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		UpdatedAt:         now,
 	}
 
-	leaderMaxHP, leaderMaxMP, err := s.battleMaxima(ctx, char)
+	leaderRow, leaderMaxHP, leaderMaxMP, err := s.battleRow(ctx, char)
 	if err != nil {
 		return RoomDetail{}, err
 	}
@@ -300,6 +301,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		GuildColor:    g.Color,
 		IsLeader:      true,
 		JoinedAt:      now,
+		battleActor:   leaderRow,
 	}
 
 	detail := RoomDetail{Room: room, Members: []GvGMember{member}}
@@ -370,7 +372,7 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 				return rejection
 			}
 			now := time.Now().UTC()
-			maxHP, maxMP, err := s.battleMaxima(lockedCtx, char)
+			row, maxHP, maxMP, err := s.battleRow(lockedCtx, char)
 			if err != nil {
 				return err
 			}
@@ -391,6 +393,7 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 				GuildColor:    g.Color,
 				IsLeader:      false,
 				JoinedAt:      now,
+				battleActor:   row,
 			}
 
 			detail.Members = append(detail.Members, newMember)
@@ -476,14 +479,15 @@ func (s *Service) PendingDepartureRoom(ctx context.Context, characterID string) 
 	return roomID, nil
 }
 
-func (s *Service) battleMaxima(ctx context.Context, char corecharacter.Character) (int, *int, error) {
+func (s *Service) battleRow(ctx context.Context, char corecharacter.Character) (*corebattle.LifetimeActor, int, *int, error) {
 	hp, mp := char.Stats.MaxHP, char.Stats.MaxMP
-	if s.participantBuilder != nil {
-		var err error
-		hp, mp, err = s.participantBuilder.BuildBattleMaxima(ctx, char)
-		if err != nil {
-			return 0, nil, err
-		}
+	if s.participantBuilder == nil {
+		return nil, hp, &mp, nil
 	}
-	return hp, &mp, nil
+	actor, err := s.participantBuilder.BuildLifetimeActorFromCharacter(ctx, char, "")
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	mp = actor.MaxMP
+	return &actor, actor.MaxHP, &mp, nil
 }
