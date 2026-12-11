@@ -224,6 +224,20 @@ const (
 	NarrateCloneDamage   NarrationKind = "clone_damage"
 	NarrateCloneStatus   NarrationKind = "clone_status" // Actor's Status moves to the clone.
 	NarrateWeaponSealed  NarrationKind = "weapon_sealed"
+	// Calling and familiar job skills (_skill.cgi skill_59–72, 87).
+	NarrateOrder        NarrationKind = "order" // Actor, a helper, takes the Name move.
+	NarrateHelperFled   NarrationKind = "helper_fled"
+	NarrateHelperBraced NarrationKind = "helper_braced"
+	NarrateMerged       NarrationKind = "merged"     // Actor merges with Target.
+	NarrateMultiplied   NarrationKind = "multiplied" // Actor brings forth Target.
+	NarrateDoused       NarrationKind = "doused"
+	NarrateGhostFlood   NarrationKind = "ghost_flood"
+	NarrateHaunted      NarrationKind = "haunted"       // Actor haunts Target, which attacks.
+	NarrateStatusBecame NarrationKind = "status_became" // Target's Status, in skill_70's wording.
+	NarrateChantFailed  NarrationKind = "chant_failed"
+	NarrateHPQuartered  NarrationKind = "hp_quartered"
+	NarrateHPReversed   NarrationKind = "hp_reversed"
+	NarrateMolted       NarrationKind = "molted" // skill_87's _dappi.
 )
 
 // NPCRow reports a $npc_com notice, which a responding NPC's text replaces.
@@ -239,8 +253,9 @@ type InspectedStats struct {
 
 // Narration is one fact in execution order. Actor and Target are participant
 // IDs; Item and Job are definition IDs; Name is a place's or a submitted
-// command's display name; Field is a named field; Category qualifies reflect,
-// nullify and seals. Status is a status, temporary or extended effect value.
+// command's display name, or a commanded helper's move key; Field is a named
+// field; Category qualifies reflect, nullify and seals. Status is a status,
+// temporary or extended effect value.
 type Narration struct {
 	Kind     NarrationKind
 	Actor    string

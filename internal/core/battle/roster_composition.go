@@ -44,6 +44,7 @@ func (s *LifetimeState) applyDoubleTail(c *RosterContext, rng random.Generator) 
 			if hit.TargetID == "" {
 				return r, ErrUnsupportedEffect
 			}
+			s.Narrate(Narration{Kind: NarrateDoused, Target: hit.TargetID})
 			s.actor(hit.TargetID).Temporary = TemporaryDouble
 		}
 	}
@@ -111,6 +112,7 @@ func (s *LifetimeState) applyVenom(c *RosterContext, helperID string, rng random
 			if t.MaxHP > 999 || t.BaseStats.Defense > 999 {
 				if rng.Float64()*3 < 1 {
 					t.Status = StatusPoison
+					s.Narrate(Narration{Kind: NarrateStatus, Target: id, Status: StatusPoison})
 				}
 			} else {
 				status := []string{StatusDeadlyPoison, StatusParalyze}[int(rng.Float64()*2)]

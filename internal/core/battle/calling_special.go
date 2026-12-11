@@ -75,23 +75,28 @@ func (s *LifetimeState) applyCallingBody(c *RosterContext, job int, helperID, ta
 		return err
 	}
 	h := s.actor(helperID)
+	order := func(move string) { s.Narrate(Narration{Kind: NarrateOrder, Actor: helperID, Name: move}) }
 	var err error
 	switch job {
 	case 61:
 		switch {
 		case rng.Float64()*2 < 1:
+			order("mass-death")
 			err = status("instant-death", CategoryMagic, 22, true, true)
 		case rng.Float64()*2 < 1:
+			order("toxic-mist")
 			c.AdditionalEffect = true
 			if err = area(120, CategoryMagic); err == nil {
 				err = status(StatusDeadlyPoison, CategoryMagic, 40, true, false)
 			}
 		default:
+			order("deadly-fog")
 			err = status(StatusDeadlyPoison, CategoryBreath, 70, true, false)
 		}
 	case 62:
 		switch {
 		case rng.Float64()*2 < 1:
+			order("bloodsuck")
 			var v EffectApplication
 			v, err = hit(100, CategoryMagic, true)
 			if err == nil && v.Returned && v.TargetID != "" {
@@ -99,6 +104,7 @@ func (s *LifetimeState) applyCallingBody(c *RosterContext, job int, helperID, ta
 				r.Effects = append(r.Effects, v)
 			}
 		case rng.Float64()*2 < 1:
+			order("mp-drain")
 			r.TargetConsumed = true
 			var v EffectApplication
 			v, err = s.ApplyStatDown(&c.EffectContext, rosterEffect(targetID, .3, CategoryMagic, false), StatMP, rng)
@@ -108,36 +114,44 @@ func (s *LifetimeState) applyCallingBody(c *RosterContext, job int, helperID, ta
 				r.Effects = append(r.Effects, v)
 			}
 		default:
+			order("ultrasonic")
 			err = status(StatusConfusion, CategorySong, 70, true, false)
 		}
 	case 63:
-		value, chance := StatusSleep, 50.0
+		value, chance, move := StatusSleep, 50.0, "sleep-powder"
 		if rng.Float64()*2 < 1 {
-			value, chance = StatusDeadlyPoison, 90
+			value, chance, move = StatusDeadlyPoison, 90, "poison-powder"
 		} else if rng.Float64()*2 < 1 {
-			value = StatusParalyze
+			value, move = StatusParalyze, "numbing-powder"
 		}
+		order(move)
 		err = status(value, CategoryBreath, chance, true, false)
 	case 64:
 		switch {
 		case rng.Float64()*2 < 1:
+			order("possess")
 			r.TargetConsumed = true
-			child := ControlClimaxContext{DamageContext: c.DamageContext, Arguments: []string{targetID}}
+			child := ControlClimaxContext{DamageContext: c.DamageContext, Arguments: []string{targetID}, Possessor: helperID}
 			err = s.ApplyControlClimax(&child, "job-53-entry-5", rng)
 			c.DamageContext = child.DamageContext
 			r.Applied = err == nil
 		case rng.Float64()*2 < 1:
+			order("bind")
 			err = status(StatusPhysicalSeal, CategoryUntyped, 80, false, false)
 		default:
+			order("startle")
 			err = status(StatusDofuu, CategoryPhysical, 60, true, false)
 		}
 	case 66:
 		switch {
 		case rng.Float64()*2 < 1:
+			order("death-dance")
 			err = status("instant-death", CategoryDance, 20, true, true)
 		case rng.Float64()*2 < 1:
+			order("death")
 			err = status("instant-death", CategoryPhysical, 40, false, true)
 		default:
+			order("curse")
 			for _, id := range c.EnemyIDs {
 				value := []string{StatusPhysicalSeal, StatusDofuu}[int(rng.Float64()*2)]
 				applied, callErr := s.applyCallingStatus(c, controlSymbol(id, value, CategoryMagic), 75, false, false, rng)
@@ -151,10 +165,13 @@ func (s *LifetimeState) applyCallingBody(c *RosterContext, job int, helperID, ta
 	case 67:
 		switch callingAppearance(h, 67) {
 		case 0:
+			order("bubble-poison")
 			err = status(StatusDeadlyPoison, CategoryBreath, 80, true, false)
 		case 1:
+			order("magma")
 			err = area(220, CategoryBreath)
 		default:
+			order("hell-spark")
 			c.AdditionalEffect = true
 			if err = area(150, CategoryMagic); err == nil {
 				err = status(StatusParalyze, CategoryMagic, 20, true, false)
@@ -163,13 +180,16 @@ func (s *LifetimeState) applyCallingBody(c *RosterContext, job int, helperID, ta
 	case 71:
 		switch {
 		case rng.Float64()*3 < 1:
+			order("bird-kick")
 			_, err = hit(float64(h.Attack)*1.4, CategoryPhysical, false)
 		case rng.Float64()*2 < 1:
+			order("bird-heal")
 			r.TargetConsumed = true
 			var v EffectApplication
 			v, err = s.ApplyHealing(&c.EffectContext, rosterEffect(targetID, 150, CategoryMagic, false), rng)
 			r.Effects = append(r.Effects, v)
 		default:
+			order("bird-dance")
 			err = status(StatusDofuu, CategoryDance, 80, true, false)
 		}
 	case 80:
@@ -177,10 +197,13 @@ func (s *LifetimeState) applyCallingBody(c *RosterContext, job int, helperID, ta
 	case 87:
 		switch {
 		case rng.Float64()*3 < 1:
+			order("bite")
 			_, err = hit(float64(h.Agility)*2, CategoryPhysical, false)
 		case rng.Float64()*2 < 1:
+			order("squeeze")
 			_, err = hit(float64(h.Attack)*1.2, CategoryPhysical, false)
 		default:
+			order("intimidate")
 			var v EffectApplication
 			v, err = s.ApplyStatUp(&c.EffectContext, rosterEffect(helperID, 1, CategoryPhysical, false), StatAttack, rng)
 			r.Effects = append(r.Effects, v)

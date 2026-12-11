@@ -52,6 +52,7 @@ func (s *LifetimeState) applyCallingSpecial(c *RosterContext, job int, helperID,
 	r := RosterResult{HelperID: helperID, TargetConsumed: true}
 	h := s.actor(helperID)
 	e := rosterEffect(targetID, 0, CategoryPhysical, false)
+	order := func(move string) { s.Narrate(Narration{Kind: NarrateOrder, Actor: helperID, Name: move}) }
 	if job == 68 || job == 69 {
 		form := 2
 		if h.RosterIdentity == callingIdentity(job) {
@@ -59,13 +60,16 @@ func (s *LifetimeState) applyCallingSpecial(c *RosterContext, job int, helperID,
 		}
 		switch form {
 		case 0:
+			order("demon-slash")
 			e.Payload.Number = 20
 			if rng.Float64()*2 < 1 {
 				e.Payload.Number = float64(s.actor(c.ActorID).Attack) * 3
 			}
 		case 1:
+			order("great-fireball")
 			e = rosterEffect(targetID, 220, CategoryMagic, true)
 		default:
+			order("full-heal")
 			heal, err := s.ApplyHealing(&c.EffectContext, rosterEffect(targetID, 999, CategoryMagic, false), rng)
 			return RosterResult{Applied: heal.Applied, HelperID: helperID, TargetConsumed: true, Effects: []EffectApplication{heal}}, err
 		}
@@ -74,13 +78,18 @@ func (s *LifetimeState) applyCallingSpecial(c *RosterContext, job int, helperID,
 		if job == 60 {
 			first, second = 1.7, 1.5
 		}
+		moves := map[int][3]string{59: {"slime-attack", "slime-strike", "scorch"}, 60: {"slash", "smash", "shining-breath"}, 65: {"scratch", "bite", "charge"}}[job]
 		if rng.Float64()*2 < 1 {
+			order(moves[0])
 			e.Payload.Number = float64(h.Attack) * first
 		} else if rng.Float64()*2 < 1 {
+			order(moves[1])
 			e = rosterEffect(targetID, float64(h.Attack)*second, CategoryPhysical, true)
 		} else if job == 65 {
+			order(moves[2])
 			e.Payload.Number = float64(h.Attack) * 2
 		} else {
+			order(moves[2])
 			power := 220.0
 			if job == 60 {
 				power = 230

@@ -133,6 +133,13 @@ func TestArithmeticDigitReversal(t *testing.T) {
 		if _, err := s.ApplyArithmetic(&c, "job-31-reverse", "enemy", &targetRNG{t: t}); err != nil || a.HP != tc.want {
 			t.Fatal(tc, a, err)
 		}
+		want := Narration{Kind: NarrateNothing}
+		if tc.hp >= 10 && tc.hp < 1000 {
+			want = Narration{Kind: NarrateHPReversed, Target: "enemy"}
+		}
+		if n := s.TakeNarration(); len(n) != 1 || n[0] != want {
+			t.Fatal(tc, n)
+		}
 	}
 	s, c := arithmeticFixture()
 	s.actor("ally").HP = 120
@@ -187,6 +194,9 @@ func TestArithmeticSubmissionAndAdmission(t *testing.T) {
 		c.Divisor = 0
 		before := reloadLifetime(t, s)
 		r, err := s.ApplyArithmetic(&c, id, "", &targetRNG{t: t})
+		if n := s.TakeNarration(); len(n) != 1 || n[0].Kind != NarrateChantFailed {
+			t.Fatal(n)
+		}
 		if err != nil || !r.CastFailed || !reflect.DeepEqual(before, s) {
 			t.Fatal(r, err)
 		}

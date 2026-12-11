@@ -171,6 +171,8 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 	case "antlion", "grave":
 		if name == "antlion" {
 			s.Narrate(Narration{Kind: NarrateAntlion})
+		} else {
+			s.Narrate(Narration{Kind: NarrateGhostFlood})
 		}
 		if rng.Float64()*2 < 1 {
 			symbol := "antlion"
@@ -198,6 +200,7 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 					c.Death.TargetContext = original
 				}
 			}()
+			s.Narrate(Narration{Kind: NarrateHaunted, Actor: s.FindCallingHelper(original, 64), Target: r.TargetID})
 			c.TargetContext = possessionContext(original, r.TargetID)
 			c.ActorNPC = s.actor(r.TargetID).NPC
 			c.DamageContext.Defeat = c.Death
@@ -207,6 +210,7 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 				}
 			}
 			s.actor(r.TargetID).Status = StatusConfusion
+			s.Narrate(Narration{Kind: NarrateStatus, Target: r.TargetID, Status: StatusConfusion})
 		}
 	case "burn":
 		reset := c.Death.EquipmentResetContext

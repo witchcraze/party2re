@@ -41,7 +41,6 @@ var narrationPending = map[string]string{
 	"ApplyBasicMagic":        "skill_5 and skill_6 write their own text only in revival5.7, a revival callback",
 	"ApplySongDanceDrain":    "delegates to applyExactSongDanceDrain and its shared effects",
 	"ApplyWeaponSeal":        "delegates to ApplyAreaDamage",
-	"ApplyArithmetic":        "#3472",
 	"ApplyDistributedAttack": "#3473",
 	"ApplyDualAgility":       "#3473",
 	"ApplyDuelCrown":         "#3473",
@@ -60,8 +59,7 @@ var narrationPending = map[string]string{
 	"ApplyNPCStatus":         "#3474",
 	"ApplyResource":          "delegates to its shared effects and applyExactResource",
 	"ApplyRitualDance":       "#3473",
-	"ApplyRoster":            "#3472",
-	"ApplyTransformation":    "#3472",
+	"ApplyTransformation":    "#3473",
 }
 
 // TestBattleEffectsNarrate keeps quest-room narration from going silently

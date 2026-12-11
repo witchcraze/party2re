@@ -245,9 +245,11 @@ func (s *LifetimeState) ApplyRoster(c *RosterContext, id, targetID string, rng r
 	switch command {
 	case "dismiss":
 		s.dismissHelper(c, helperID)
+		s.Narrate(Narration{Kind: NarrateHelperFled, Target: helperID})
 		r.Applied = true
 	case "defend":
 		h.Temporary = TemporaryDefense
+		s.Narrate(Narration{Kind: NarrateOrder, Actor: helperID, Name: "defend"}, Narration{Kind: NarrateHelperBraced, Target: helperID})
 		r.Applied = true
 		if job == 87 {
 			s.growHelper(c, helperID, 5, rng)
@@ -256,6 +258,7 @@ func (s *LifetimeState) ApplyRoster(c *RosterContext, id, targetID string, rng r
 		return s.mergeHelper(c, helperID, job), nil
 	case "attack":
 		r.TargetConsumed = true
+		s.Narrate(Narration{Kind: NarrateOrder, Actor: helperID, Name: "attack"})
 		actor, npc := c.ActorID, c.ActorNPC
 		c.ActorID, c.ActorNPC = helperID, h.NPC
 		defer func() { c.ActorID, c.ActorNPC = actor, npc }()
@@ -331,6 +334,9 @@ func (s *LifetimeState) ApplyRoster(c *RosterContext, id, targetID string, rng r
 				power += 85
 			}
 		}
+		if power > 100 {
+			s.Narrate(Narration{Kind: NarrateAllyPower, Actor: c.ActorID})
+		}
 		var hit EffectApplication
 		hit, err = s.ApplyDamage(&c.DamageContext, rosterEffect(target.TargetID, float64(power), CategoryMagic, true), rng)
 		r.Effects = append(r.Effects, hit)
@@ -355,6 +361,7 @@ func (s *LifetimeState) reviveCallingParty(c *RosterContext) bool {
 			a.HP = int(float64(a.MaxHP) * .42)
 			a.Attack += 300
 			a.Agility += 300
+			s.Narrate(Narration{Kind: NarrateBackToLife, Target: id})
 			a.Icon = "assets/images/placeholders/battle/helpers.svg#revived"
 			applied = true
 		}

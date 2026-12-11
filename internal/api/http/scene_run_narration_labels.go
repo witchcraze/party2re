@@ -84,3 +84,18 @@ var runCharacters = [...]string{"かっこいい", "優秀な", "キザな", "�
 
 // runChestValues names the price bands; the lowest keeps its legacy space.
 var runChestValues = [...]string{" お金にならない", "まあまあの", "それなりの", "なかなかの", "高額な", "とても高額な"}
+
+// runHelperMoves are the calling jobs' order echoes (_skill.cgi skill_59–71, 87),
+// with their legacy spacing; spell names take their display labels.
+var runHelperMoves = map[string]string{
+	"attack": "＠こうげき ", "defend": "＠ぼうぎょ ", "slime-attack": "＠スラアタック ", "slime-strike": "＠スラストライク ",
+	"scorch": "＠しゃくねつ ", "slash": "＠きりさく ", "smash": "＠たたきつぶす ", "shining-breath": "＠かがやくいき ",
+	"mass-death": "＠全体即死術 ", "toxic-mist": "＠大毒霧 ", "deadly-fog": "＠もうどくのきり ", "bloodsuck": "＠きゅうけつ ",
+	"mp-drain": "＠ＭＰドレイン ", "ultrasonic": "＠ちょうおんぱ ", "poison-powder": "＠どくのこな ",
+	"numbing-powder": "＠しびれごな ", "sleep-powder": "＠ねむりごな ", "possess": "＠ひょうい ", "bind": "＠じゅばく ",
+	"startle": "＠おどろかす", "scratch": "＠ひっかく ", "bite": "＠かみつく ", "charge": "＠とつげき ",
+	"death-dance": "＠しのおどり ", "death": "＠デス ", "curse": "＠のろい ", "bubble-poison": "＠ドクドク ",
+	"magma": "＠マグマ ", "hell-spark": "＠地獄雷 ", "demon-slash": "＠まじんぎり ", "great-fireball": "＠巨大火球 ",
+	"full-heal": "＠完全治癒 ", "bird-kick": "＠駆鳥キック ", "bird-heal": "＠駆鳥ヒール ", "bird-dance": "＠駆鳥ダンス ",
+	"squeeze": "＠しめあげる ", "intimidate": "＠いかく ",
+}
