@@ -761,10 +761,25 @@ func TestRunKickAndFirstKaishiApplyOnce(t *testing.T) {
 	})
 }
 
-// guild.cgi keeps a departed joiner's record: after its guild took over a
-// color, the color's remaining member wins for the departed member's guild.
-func TestRunGuildColorKeepsADepartedJoinersGuild(t *testing.T) {
-	f := newMatchFixture(t, 1, 0, 1)
+func TestRunGuildColorKeepsTheLastJoinRecord(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		capacity int
+		joinErr  error
+		pool     int64
+	}{
+		{name: "departed", capacity: 3, pool: 2},
+		{name: "rejected", capacity: 2, joinErr: gvg.ErrRoomFull, pool: 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testRunGuildColorRecord(t, tc.capacity, tc.joinErr, tc.pool)
+		})
+	}
+}
+
+func testRunGuildColorRecord(t *testing.T, capacity int, joinErr error, pool int64) {
+	t.Helper()
+	f := newRoomFixture(t, gvg.CreateRoomRequest{TargetWins: 1, MaxMembers: capacity}, 0, 1)
 	ctx := context.Background()
 	reused := f.colors[0]
 	if err := f.guilds.UpdateColor(ctx, f.guildIDs[0], "#"+strings.ToUpper(id.New()[:6])); err != nil {
@@ -783,18 +798,31 @@ func TestRunGuildColorKeepsADepartedJoinersGuild(t *testing.T) {
 	if err := f.guilds.UpdateColor(ctx, g.ID, reused); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.lobby.JoinRoom(ctx, x.ID, f.roomID, ""); err != nil {
-		t.Fatal(err)
+	if _, err := f.lobby.JoinRoom(ctx, x.ID, f.roomID, ""); !errors.Is(err, joinErr) {
+		t.Fatalf("JoinRoom = %v, want %v", err, joinErr)
 	}
-	if _, err := f.lobby.LeaveRoom(ctx, x.ID, f.roomID); err != nil {
-		t.Fatal(err)
+	if joinErr == nil {
+		if _, err := f.lobby.LeaveRoom(ctx, x.ID, f.roomID); err != nil {
+			t.Fatal(err)
+		}
 	}
 	entry, err := f.start(0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.run(t, entry.Command.RunID).Guilds[reused].ID; got != g.ID {
-		t.Fatalf("color %s pays guild %s, want the departed joiner's %s", reused, got, g.ID)
+	runID := entry.Command.RunID
+	initial := f.run(t, runID)
+	if len(initial.Roster) != 2 || initial.Guilds[reused].ID != g.ID {
+		t.Fatalf("handoff roster = %+v, color guilds = %+v", initial.Roster, initial.Guilds)
+	}
+	f.stage(t, runID, func(r *gvg.Run) { r.Actor(f.actors[1].ID).HP = 0 })
+	f.send(t, runID, 0, "start", "")
+	paid, _, err := f.guilds.GetGuild(ctx, g.ID)
+	if err != nil || paid.Points != pool+gvg.MatchParticipantGP {
+		t.Fatalf("recorded guild GP = %d, %v", paid.Points, err)
+	}
+	if got := f.points(t); got[0] != 0 || got[1] != gvg.MatchParticipantGP {
+		t.Fatalf("participant guilds' GP = %v", got)
 	}
 }
 

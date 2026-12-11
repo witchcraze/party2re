@@ -10,6 +10,35 @@ import (
 
 var errAdmissionChanged = errors.New("gvg admission state changed; retry the request")
 
+type admissionRepository interface {
+	PublishAdmission(ctx context.Context, detail RoomDetail, member GvGMember) error
+	publishRejectedJoin(ctx context.Context, detail RoomDetail) error
+}
+
+func (m *MemoryRoomRepository) publishRejectedJoin(_ context.Context, detail RoomDetail) error { //lint:ignore production-deadcode tracked in #3408
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, exists := m.rooms[detail.Room.ID]; !exists {
+		return ErrRoomNotFound
+	}
+	m.saveRoom(detail.Room, detail.Members)
+	return nil
+}
+
+// publishRejectedJoin runs under the waiting-lobby lock and preserves the idle deadline.
+func (v *ValkeyRoomRepository) publishRejectedJoin(ctx context.Context, detail RoomDetail) error {
+	data, err := marshalRoom(detail)
+	if err != nil {
+		return err
+	}
+	cmd := v.client.B().Set().Key(DefaultRoomKeyPrefix + detail.Room.ID).Value(string(data)).Xx().Keepttl().Build()
+	err = v.client.Do(ctx, cmd).Error()
+	if valkey.IsValkeyNil(err) {
+		return ErrRoomNotFound
+	}
+	return err
+}
+
 func (m *MemoryRoomRepository) PublishAdmission(_ context.Context, detail RoomDetail, member GvGMember) error { //lint:ignore production-deadcode tracked in #3408
 	m.mu.Lock()
 	defer m.mu.Unlock()

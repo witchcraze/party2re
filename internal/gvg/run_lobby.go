@@ -80,9 +80,7 @@ func checkFirstKaishi(d RoomDetail, actor string) error {
 	return nil
 }
 
-// recordGuild appends the joiner's guild to guild.cgi (quest.cgi:870–874,1081–1095).
-// A later record of a color wins, even one whose member has since left, so a
-// color reused by another guild can pay that guild (vs_guild.cgi:157–167).
+// recordGuild keeps the last guild recorded for a color, including joins rejected after the guild check (quest.cgi:964–968,1082–1096).
 func (r *GvGRoom) recordGuild(g guild.Guild) {
 	if r.GuildColors == nil {
 		r.GuildColors = map[string]MatchGuild{}

@@ -21,10 +21,19 @@ import (
 
 type admissionFaultClient struct {
 	valkey.Client
-	mappingKey  string
-	rejectMulti bool
-	loseAck     bool
-	fired       bool
+	mappingKey    string
+	rejectRoomKey string
+	rejectMulti   bool
+	loseAck       bool
+	fired         bool
+}
+
+func (c *admissionFaultClient) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+	args := cmd.Commands()
+	if args[0] == "SET" && args[1] == c.rejectRoomKey {
+		return valkeytest.MakeErrorResult(io.ErrClosedPipe)
+	}
+	return c.Client.Do(ctx, cmd)
 }
 
 func (c *admissionFaultClient) Dedicated(fn func(valkey.DedicatedClient) error) error {
@@ -151,6 +160,58 @@ func TestGvGAdmissionPublicationFailure(t *testing.T) {
 	}
 }
 
+func TestGvGRejectedJoinPublicationKeepsExpiry(t *testing.T) {
+	ctx := t.Context()
+	base := testutil.OpenValkey(t)
+	fault := &admissionFaultClient{Client: base}
+	rooms, err := gvg.NewValkeyRoomRepository(fault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chars, guilds := newMockCharRepo(), newMockGuildRepo()
+	prefix := id.New()
+	leader, applicant := prefix+"-leader", prefix+"-applicant"
+	const reused = "#FF3333"
+	chars.characters[leader] = createTestCharacter(leader, "SameName", 100, 0)
+	chars.characters[applicant] = createTestCharacter(applicant, "SameName", 100, 0)
+	guilds.guilds["old"] = guild.Guild{ID: "old", Color: reused}
+	guilds.charGuilds[leader], guilds.charGuilds[applicant] = "old", "new"
+	svc, err := gvg.NewService(rooms, guilds, chars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roomID := createAdmissionRoom(t, svc, rooms, leader, leader, applicant)
+	guilds.guilds["old"] = guild.Guild{ID: "old", Color: "#3333FF"}
+	guilds.guilds["new"] = guild.Guild{ID: "new", Color: reused}
+	key := gvg.DefaultRoomKeyPrefix + roomID
+	expiry, err := base.Do(ctx, base.B().Pexpiretime().Key(key).Build()).ToInt64()
+	if err != nil || expiry <= 0 {
+		t.Fatalf("original room expiry = %d, %v", expiry, err)
+	}
+
+	fault.rejectRoomKey = key
+	if _, err := svc.JoinRoom(ctx, applicant, roomID, ""); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("failed publication = %v", err)
+	}
+	if detail, err := rooms.GetRoom(ctx, roomID); err != nil || detail.Room.GuildColors[reused].ID != "old" {
+		t.Fatalf("failed publication changed color record: %+v, %v", detail.Room.GuildColors, err)
+	}
+	fault.rejectRoomKey = ""
+	if _, err := svc.JoinRoom(ctx, applicant, roomID, ""); !errors.Is(err, gvg.ErrAlreadyInRoom) {
+		t.Fatalf("duplicate name = %v", err)
+	}
+	if detail, err := rooms.GetRoom(ctx, roomID); err != nil || detail.Room.GuildColors[reused].ID != "new" {
+		t.Fatalf("rejected join did not update color record: %+v, %v", detail.Room.GuildColors, err)
+	}
+	if got, err := base.Do(ctx, base.B().Pexpiretime().Key(key).Build()).ToInt64(); err != nil || got != expiry {
+		t.Fatalf("room expiry = %d, %v, want %d", got, err, expiry)
+	}
+	checkAdmissionRoom(t, rooms, roomID, applicant, false)
+	if _, err := rooms.GetCharacterRoom(ctx, applicant); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("rejected join published a character mapping: %v", err)
+	}
+}
+
 func createAdmissionRoom(t *testing.T, svc *gvg.Service, rooms gvg.RoomRepository, owner string, charIDs ...string) string {
 	t.Helper()
 	room, err := svc.CreateRoom(t.Context(), owner, gvg.CreateRoomRequest{Name: "Admission-" + id.New()[:8]})
@@ -230,7 +291,7 @@ func TestGvGCompetingAdmissionPublication(t *testing.T) {
 			guilds.guilds["red"] = guild.Guild{ID: "red", Name: "Red", Color: "#CC0000"}
 			owner, other, joiner := id.New(), id.New(), id.New()
 			for _, charID := range []string{owner, other, joiner} {
-				chars.characters[charID] = createTestCharacter(charID, "Member", 100, 0)
+				chars.characters[charID] = createTestCharacter(charID, charID, 100, 0)
 				guilds.charGuilds[charID] = "red"
 			}
 			lobby, err := gvg.NewService(rooms, guilds, chars)

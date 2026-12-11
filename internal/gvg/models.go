@@ -14,7 +14,7 @@ const (
 	MatchParticipantGP = 4
 	MinMembers         = 2
 	MaxMembers         = 8
-	MaxGuildMembers    = 4
+	maxColorMembers    = 4
 	MinTargetWins      = 1
 	MaxTargetWins      = 3
 	DefaultSpeed       = 18
@@ -65,7 +65,7 @@ type GvGRoom struct {
 	PasswordHash      string `json:"-"`
 	// AllowSpectators is the room's 見学可 (quest.cgi:463).
 	AllowSpectators bool `json:"allow_spectators"`
-	// GuildColors is guild.cgi: each create and join records its color's guild, and leaving keeps it.
+	// GuildColors carries each team's reward recipient into the match.
 	GuildColors map[string]MatchGuild `json:"-"`
 	NeedJoin    string                `json:"need_join,omitempty"`
 	Status      string                `json:"status"`

@@ -145,47 +145,58 @@ func NewService(
 	return s, nil
 }
 
-func (s *Service) roomApplicant(ctx context.Context, charID string) (corecharacter.Character, guild.Guild, error) {
+func (s *Service) roomActor(ctx context.Context, charID string) (corecharacter.Character, error) {
 	char, err := s.characters.FindByID(ctx, charID)
 	if errors.Is(err, corecharacter.ErrNotFound) {
-		return char, guild.Guild{}, ErrCharacterNotFound
+		return char, ErrCharacterNotFound
 	}
 	if err != nil {
-		return char, guild.Guild{}, err
+		return char, err
 	}
 	if char.Stats.HP <= 0 {
-		return char, guild.Guild{}, ErrCharacterUnconscious
+		return char, ErrCharacterUnconscious
 	}
 	if char.Tired >= 100 {
-		return char, guild.Guild{}, ErrCharacterExhausted
+		return char, ErrCharacterExhausted
 	}
 	if s.entryCheck != nil {
 		err := s.entryCheck(ctx, charID)
 		if errors.Is(err, runhost.ErrBusy) {
-			return char, guild.Guild{}, errors.Join(ErrAlreadyInRoom, err)
+			return char, errors.Join(ErrAlreadyInRoom, err)
 		}
 		if err != nil {
-			return char, guild.Guild{}, err
+			return char, err
 		}
 	}
+	return char, nil
+}
 
+func (s *Service) battleGuild(ctx context.Context, charID string) (guild.Guild, error) {
 	g, _, err := s.guilds.GetGuildByCharacter(ctx, charID)
 	if errors.Is(err, guild.ErrCharacterNotInGuild) {
-		return char, g, ErrActorNotInGuild
+		return g, ErrActorNotInGuild
 	}
 	if err != nil {
-		return char, g, err
+		return g, err
 	}
 	if strings.EqualFold(g.Color, DefaultColor) || g.Color == "" {
-		return char, g, ErrFriendlyGuildCannotBattle
+		return g, ErrFriendlyGuildCannotBattle
 	}
+	return g, nil
+}
 
-	if _, err := s.repo.GetCharacterRoom(ctx, charID); err == nil {
-		return char, g, ErrAlreadyInRoom
-	} else if !errors.Is(err, ErrRoomNotFound) {
-		return char, g, err
+func (s *Service) checkRoomMembership(ctx context.Context, charID, duplicateInRoom string) error {
+	roomID, err := s.repo.GetCharacterRoom(ctx, charID)
+	if err == nil {
+		if duplicateInRoom != "" && roomID == duplicateInRoom {
+			return nil
+		}
+		return ErrAlreadyInRoom
 	}
-	return char, g, nil
+	if errors.Is(err, ErrRoomNotFound) {
+		return nil
+	}
+	return err
 }
 
 // CreateRoom creates a new live GvG room (quest.cgi:839 girudobatoru).
@@ -195,8 +206,15 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		return RoomDetail{}, ErrCharacterNotFound
 	}
 
-	char, g, err := s.roomApplicant(ctx, creatorCharID)
+	char, err := s.roomActor(ctx, creatorCharID)
 	if err != nil {
+		return RoomDetail{}, err
+	}
+	g, err := s.battleGuild(ctx, creatorCharID)
+	if err != nil {
+		return RoomDetail{}, err
+	}
+	if err := s.checkRoomMembership(ctx, creatorCharID, ""); err != nil {
 		return RoomDetail{}, err
 	}
 
@@ -306,7 +324,7 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 	var result RoomDetail
 	err := s.withRoomLock(ctx, roomID, func(ctx context.Context) error {
 		return s.withWaitingLobby(ctx, roomID, func(lockedCtx context.Context) error {
-			char, g, err := s.roomApplicant(lockedCtx, charID)
+			char, err := s.roomActor(lockedCtx, charID)
 			if err != nil {
 				return err
 			}
@@ -316,17 +334,8 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 				return err
 			}
 
-			if detail.Room.Status != StatusRecruiting {
+			if detail.Room.Status != StatusRecruiting || detail.Room.Round > 0 {
 				return ErrRoomNotRecruiting
-			}
-			if _, err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
-				return err
-			}
-			if len(detail.Members) == 0 {
-				return ErrRoomNotFound
-			}
-			if len(detail.Members) >= detail.Room.MaxMembers {
-				return ErrRoomFull
 			}
 			if !runhost.PasswordMatches(detail.Room.PasswordHash, password) {
 				return ErrInvalidPassword
@@ -334,20 +343,32 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 			if corecharacter.ValidateNeedJoin(detail.Room.NeedJoin, char) != nil {
 				return ErrNeedJoinNotMet
 			}
-
-			guildMembers := 0
-			for _, m := range detail.Members {
-				if m.CharacterID == charID {
-					return ErrAlreadyInRoom
-				}
-				if m.GuildID == g.ID {
-					guildMembers++
-				}
+			g, err := s.battleGuild(lockedCtx, charID)
+			if err != nil {
+				return err
 			}
-			if guildMembers >= MaxGuildMembers {
-				return ErrGuildMemberLimitExceeded
+			if _, err := s.recoverCommittedDepartures(lockedCtx, &detail, ""); err != nil {
+				return err
+			}
+			if len(detail.Members) == 0 {
+				return ErrRoomNotFound
 			}
 
+			duplicateInRoom := ""
+			if _, joined := findMember(detail.Members, charID); joined {
+				duplicateInRoom = roomID
+			}
+			if err := s.checkRoomMembership(lockedCtx, charID, duplicateInRoom); err != nil {
+				return err
+			}
+
+			detail.Room.recordGuild(g)
+			if rejection := joinRosterRejection(detail, char, g.Color); rejection != nil {
+				if err := s.repo.publishRejectedJoin(lockedCtx, detail); err != nil {
+					return fmt.Errorf("record guild after rejected gvg join: %w", err)
+				}
+				return rejection
+			}
 			now := time.Now().UTC()
 			maxHP, maxMP, err := s.battleMaxima(lockedCtx, char)
 			if err != nil {
@@ -373,7 +394,6 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 			}
 
 			detail.Members = append(detail.Members, newMember)
-			detail.Room.recordGuild(g)
 			detail.Room.PrizePool += JoinPrizeGP // Joiner adds 1 GP
 			detail.Room.UpdatedAt = now
 
@@ -389,6 +409,25 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 		return RoomDetail{}, ErrRoomNotRecruiting
 	}
 	return result, err
+}
+
+func joinRosterRejection(detail RoomDetail, char corecharacter.Character, color string) error {
+	sameColor := 0
+	for _, member := range detail.Members {
+		if member.CharacterID == char.ID || member.CharacterName == char.Name {
+			return ErrAlreadyInRoom
+		}
+		if member.GuildColor == color {
+			sameColor++
+		}
+	}
+	if len(detail.Members) >= detail.Room.MaxMembers {
+		return ErrRoomFull
+	}
+	if sameColor >= maxColorMembers {
+		return ErrGuildMemberLimitExceeded
+	}
+	return nil
 }
 
 // ListRooms lists all active recruiting GvG rooms.

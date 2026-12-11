@@ -57,9 +57,9 @@ unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 ### GvG lobby publication
 
 GvG keeps waiting rosters in Valkey because its prize pool has no player buy-in.
-Creating or joining a lobby commits the roster, prize pool and character
-mapping together. An existing character mapping blocks admission. Join shares
-the room lock and waiting-admission boundary with the first start.
+Admission commits the roster, prize pool and exclusive character mapping together.
+Join and the first start share the room lock and waiting-admission boundary.
+A rejected join can update the reward recipient without renewing the lobby.
 
 Roster writers reconcile committed exits and finish kicks before handoff. A
 kick removes the member with its wait deadline. The mapping blocks readmission
