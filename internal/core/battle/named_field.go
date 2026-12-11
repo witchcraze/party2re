@@ -212,6 +212,8 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			s.actor(r.TargetID).Status = StatusConfusion
 			s.Narrate(Narration{Kind: NarrateStatus, Target: r.TargetID, Status: StatusConfusion})
 		}
+	case "library":
+		s.Narrate(Narration{Kind: NarrateLibrary})
 	case "burn":
 		reset := c.Death.EquipmentResetContext
 		reset.TargetContext = c.TargetContext
@@ -221,10 +223,12 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			}
 		}
 		c.Cursor, c.Death.Cursor = reset.Cursor, reset.Cursor
+		s.Narrate(Narration{Kind: NarrateBurnAll})
 		for _, id := range c.PartyIDs {
 			a := s.actor(id)
 			if id != c.ActorID && a.HP > 0 {
 				a.HP = max(1, a.HP-300)
+				s.Narrate(Narration{Kind: NarrateDamage, Target: id, Amount: 300})
 			}
 		}
 		damage := c.DamageContext

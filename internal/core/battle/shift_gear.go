@@ -33,6 +33,9 @@ func ShiftGearCallback(previous bool) CallbackDefinition {
 		a := s.actor(c.ActorID)
 		if a.Attack < 999 {
 			a.Attack += len(c.PartyIDs)
+			s.Narrate(Narration{Kind: NarrateStatUp, Target: a.ID, Stat: StatAttack, Amount: len(c.PartyIDs)})
+		} else {
+			s.Narrate(Narration{Kind: NarrateStatCapped, Target: a.ID})
 		}
 	}
 	return CallbackDefinition{

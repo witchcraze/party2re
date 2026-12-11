@@ -41,14 +41,11 @@ var narrationPending = map[string]string{
 	"ApplyBasicMagic":        "skill_5 and skill_6 write their own text only in revival5.7, a revival callback",
 	"ApplySongDanceDrain":    "delegates to applyExactSongDanceDrain and its shared effects",
 	"ApplyWeaponSeal":        "delegates to ApplyAreaDamage",
-	"ApplyDistributedAttack": "#3473",
-	"ApplyDualAgility":       "#3473",
-	"ApplyDuelCrown":         "#3473",
+	"ApplyDistributedAttack": "#3638",
 	"ApplyHybridBreath":      "skill_39–41 and skill_44 write no text of their own",
-	"ApplyJobAssets":         "#3473",
-	"ApplyJobEncounter":      "#3473",
-	"ApplyLateBreathSong":    "#3473",
-	"ApplyMachineFamiliar":   "#3473",
+	"ApplyJobAssets":         "#3638",
+	"ApplyJobEncounter":      "#3638",
+	"ApplyMachineFamiliar":   "#3638",
 	"ApplyNPCChoice":         "#3474",
 	"ApplyNPCJob402":         "#3474",
 	"ApplyNPCJob405":         "#3474",
@@ -58,14 +55,13 @@ var narrationPending = map[string]string{
 	"ApplyNPCOrderedReset":   "#3474",
 	"ApplyNPCStatus":         "#3474",
 	"ApplyResource":          "delegates to its shared effects and applyExactResource",
-	"ApplyRitualDance":       "#3473",
-	"ApplyTransformation":    "#3473",
+	"ApplyTransformation":    "#3638",
 }
 
 // TestBattleEffectsNarrate keeps quest-room narration from going silently
 // partial (place-log.md#quest-rooms): every exported Apply* method in
 // internal/core/battle records narration itself or is listed above, and every
-// narration kind has an HTTP rendering case.
+// narration kind has an HTTP template or rendering case.
 func TestBattleEffectsNarrate(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -116,23 +112,32 @@ func TestBattleEffectsNarrate(t *testing.T) {
 		}
 	}
 	rendered := map[string]bool{}
-	renderer, err := parser.ParseFile(fset, filepath.Join(root, "internal/api/http/scene_run_narration.go"), nil, 0)
+	renderers, err := parser.ParseDir(fset, filepath.Join(root, "internal/api/http"), func(fi fs.FileInfo) bool {
+		return strings.HasPrefix(fi.Name(), "scene_run_narration") && !strings.HasSuffix(fi.Name(), "_test.go")
+	}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ast.Inspect(renderer, func(n ast.Node) bool {
-		if c, ok := n.(*ast.CaseClause); ok {
-			for _, e := range c.List {
-				if s, ok := e.(*ast.SelectorExpr); ok {
+	for _, file := range renderers["http"].Files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CaseClause:
+				for _, e := range n.List {
+					if s, ok := e.(*ast.SelectorExpr); ok {
+						rendered[s.Sel.Name] = true
+					}
+				}
+			case *ast.KeyValueExpr: // a runNarrationTemplates entry
+				if s, ok := n.Key.(*ast.SelectorExpr); ok {
 					rendered[s.Sel.Name] = true
 				}
 			}
-		}
-		return true
-	})
+			return true
+		})
+	}
 	for kind := range kinds {
 		if !rendered[kind] {
-			problems = append(problems, kind+" has no case in internal/api/http/scene_run_narration.go")
+			problems = append(problems, kind+" has no template or case in internal/api/http/scene_run_narration*.go")
 		}
 	}
 	sort.Strings(problems)

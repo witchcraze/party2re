@@ -47,19 +47,20 @@ func dualAgilityEffect(target string, power float64, category CallbackCategory, 
 	return e
 }
 
-func applyDualAgilityInline(s *LifetimeState, c *DualAgilityContext, id string) bool {
+// applyDualAgilityInline runs the stances and returns their own fact.
+func applyDualAgilityInline(s *LifetimeState, c *DualAgilityContext, id string) (Narration, bool) {
 	switch id {
 	case "job-83-entry-1":
 		for _, member := range c.PartyIDs {
 			a := s.actor(member)
 			a.Hit = min(95, a.Hit+20)
 		}
+		return Narration{Kind: NarrateHitRestored, Actor: c.ActorID}, true
 	case "job-83-entry-4":
 		s.actor(c.ActorID).Temporary = TemporaryRage
-	default:
-		return false
+		return Narration{Kind: NarrateFiredUp, Target: c.ActorID}, true
 	}
-	return true
+	return Narration{}, false
 }
 
 // ApplyDualAgility executes intrinsic callbacks only. Ordinary listed costs and
@@ -68,7 +69,8 @@ func (s *LifetimeState) ApplyDualAgility(c *DualAgilityContext, id string, rng r
 	if err := s.ValidateDualAgility(c, id, rng); err != nil {
 		return err
 	}
-	if applyDualAgilityInline(s, c, id) {
+	if n, ok := applyDualAgilityInline(s, c, id); ok {
+		s.Narrate(n)
 		return nil
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
