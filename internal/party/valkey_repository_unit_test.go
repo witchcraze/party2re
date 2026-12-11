@@ -178,7 +178,7 @@ func TestValkeyRepository_ListParties(t *testing.T) {
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		c := cmd.Commands()
 		if c[0] == "ZREVRANGE" {
-			return valkeytest.MakeStringSliceResult([]string{"p1", "p2", "stale_p3", "corrupt_p4"})
+			return valkeytest.MakeStringSliceResult([]string{"p1", "p2", "stale_p3"})
 		}
 		if c[0] == "GET" {
 			switch c[1] {
@@ -186,8 +186,6 @@ func TestValkeyRepository_ListParties(t *testing.T) {
 				return valkeytest.MakeStringResult(string(data1))
 			case party.DefaultLobbyKeyPrefix + "p2":
 				return valkeytest.MakeStringResult(string(data2))
-			case party.DefaultLobbyKeyPrefix + "corrupt_p4":
-				return valkeytest.MakeStringResult("invalid json")
 			default:
 				return valkeytest.MakeNilResult()
 			}

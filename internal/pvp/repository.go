@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"sort"
 	"strconv"
 	"sync"
@@ -301,9 +302,11 @@ func (v *ValkeyRoomRepository) ListRooms(ctx context.Context) ([]RoomSummary, er
 	var summaries []RoomSummary
 	for _, id := range roomIDs {
 		detail, err := v.GetRoom(ctx, id)
-		if err != nil {
-			_ = v.client.Do(ctx, v.client.B().Zrem().Key(DefaultRoomsActiveIndexKey).Member(id).Build())
+		if errors.Is(err, ErrRoomNotFound) {
 			continue
+		}
+		if err != nil {
+			return nil, err
 		}
 		if detail.Room.Status != StatusRecruiting {
 			continue

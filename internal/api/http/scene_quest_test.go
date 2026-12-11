@@ -105,13 +105,17 @@ func (s questGuildStub) GetByCharacter(context.Context, string) (guild.Guild, gu
 	return guild.Guild{ID: "g1"}, guild.Member{}, s.err
 }
 
-func questRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, lobbies *partyLobbyStub, opts ...Option) (*Handler, playercontext.Selection) {
+func questRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, lobbies PartyService, opts ...Option) (*Handler, playercontext.Selection) {
 	t.Helper()
 	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
-			SubjectAvailable: func(_ context.Context, _, target string) (bool, error) {
-				return slices.ContainsFunc(lobbies.parties, func(p party.PartySummary) bool { return p.ID == target }), nil
+			SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
+				_, err := lobbies.GetPartySummary(ctx, target)
+				if errors.Is(err, party.ErrNotFound) {
+					return false, nil
+				}
+				return err == nil, err
 			}},
 	))
 	opts = append([]Option{WithNormalRuns(&runStub{t: t}), WithParty(lobbies), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}), WithPlayerContext(service)}, opts...)

@@ -10,9 +10,9 @@ Valkey owns live Party, PvP and GvG lobbies and Casino rooms; durable
 for keys, lifetimes, and coordination locks. AOF `everysec` narrows but does not
 eliminate Valkey loss, so each owner keeps its durable effects in SQL.
 
-PlayerContext reads these owners through public service ports and propagates
-storage failures without deleting stale indexes or joining/leaving lobbies from
-Navigation.
+Quest skips missing Party, PvP and GvG lobbies and fails the scene read when
+a lobby body is unreadable. PvP and GvG prune their indexes by age so an absent
+body read cannot erase a concurrently published index entry.
 
 ### Party waiting lobbies
 

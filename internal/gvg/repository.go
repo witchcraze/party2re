@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"maps"
 	"sort"
 	"strconv"
@@ -304,9 +305,11 @@ func (v *ValkeyRoomRepository) ListRooms(ctx context.Context) ([]RoomSummary, er
 	var summaries []RoomSummary
 	for _, id := range roomIDs {
 		detail, err := v.GetRoom(ctx, id)
-		if err != nil {
-			// The index may precede a room being published; prune by age above.
+		if errors.Is(err, ErrRoomNotFound) {
 			continue
+		}
+		if err != nil {
+			return nil, err
 		}
 		if detail.Room.Status != StatusRecruiting {
 			continue
