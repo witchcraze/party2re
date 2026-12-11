@@ -22,11 +22,11 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 
 - **When rows are written**
   - Legacy writes the log after the action unless it set private `$mes` (`party.cgi:13-28`).
-  - Observation (GET), list/prompt views (legacy `$mes`/`act_time=0`), rejections and ordinary navigation never write. **Exception:** entering Alchemy (`scene_enter`) when a completed synthesis is delivered appends the fixed claim row (`＠れんきんでかんせいしたものをうけとる`) and NPC reply without starting an action wait (`lib/alchemy.cgi:17,183–202`, [Alchemy](../design/alchemy.md#gateway-and-observation)); GET still never writes.
-  - A success answered with a private `$mes` (such as Depot gold collection or private `npc_talk`) writes nothing and releases its wait claim.
+  - Observation (GET), list/prompt views (legacy `$mes`/`act_time=0`), rejections and ordinary navigation never write. **Exception:** entering Alchemy (`scene_enter`) when a completed synthesis is delivered appends the fixed claim row (`＠れんきんでかんせいしたものをうけとる`) and NPC reply without starting an action wait (`lib/alchemy.cgi:17,183–202`, [Alchemy](../design/alchemy.md#gateway-and-observation)).
+  - Private `$mes` confirmations write no row. Private facility replies release their wait claim. Quest spectating keeps the transition wait set by `reload` (`lib/quest.cgi:1151–1152`, `lib/system.cgi:438–451`).
   - A refusal answered with a logged `$npc_com` and no state change (such as missing synthesis materials) logs and keeps the wait.
 - **Command echoes**
-  - The server renders the actor row from resolved display names and amounts (never internal IDs) and appends it atomically with the NPC reply after commit.
+  - After commit, the server appends the actor row and any NPC reply together to the place that issued the command. Quest room entry echoes go to the quest lobby. Public echoes use resolved display names and amounts and omit room passwords.
   - **Accepted departure:** an append failure is logged without changing the committed command outcome (legacy wrote in the same request).
 - **Speech, whisper and invitation** (`party.cgi:20-26`, `lib/system.cgi:251-263`)
   - `place_say` appends a public character row in any place with a log. `place_whisper` appends `＠ささやき>name text` as a private row and rejects an unknown recipient with the legacy message. Wait rules live in [action preconditions](../design/action-preconditions.md).

@@ -160,26 +160,34 @@ type pvpTeamParams struct {
 	TeamColor string `json:"team_color"`
 }
 
-type pvpTeamResult struct {
+type pvpRoomResult struct {
 	pvp.RoomDetail
 	commandEcho
 }
 
 func pvpCreateCommand(service PvPService) Option {
 	if service == nil {
-		return withActionCommand[pvpCreateParams]("pvp_create", nil, nil)
+		return withEchoCommand[pvpCreateParams, pvpRoomResult]("pvp_create", nil, nil)
 	}
-	return withActionCommand("pvp_create", func(ctx context.Context, actor string, p pvpCreateParams) (any, error) {
-		return service.CreateRoom(ctx, actor, pvp.CreateRoomRequest{
-			Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, Bet: p.Bet, NeedJoin: p.NeedJoin, AllowSpectators: allowsVisitors(p.AllowSpectators),
-		})
-	}, func(err error) (int, ErrorDetail) {
-		// Creation words the funds check without a room name (quest.cgi:488).
-		if errors.Is(err, pvp.ErrInsufficientBetFunds) {
-			return http.StatusUnprocessableEntity, ErrorDetail{Code: "PVP_INSUFFICIENT_BET", Message: "賭け金が足りません"}
-		}
-		return pvpEntryRejection(err)
-	})
+	return func(h *Handler) {
+		withEchoCommand("pvp_create", func(ctx context.Context, actor string, p pvpCreateParams) (pvpRoomResult, error) {
+			detail, err := service.CreateRoom(ctx, actor, pvp.CreateRoomRequest{
+				Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, Bet: p.Bet, NeedJoin: p.NeedJoin, AllowSpectators: allowsVisitors(p.AllowSpectators),
+			})
+			if err != nil {
+				return pvpRoomResult{}, err
+			}
+			r := detail.Room
+			place := "＠対戦場所>" + h.matchStageName(r.Stage) + "＠賭け金>" + strconv.Itoa(r.Bet) + " G"
+			return pvpRoomResult{detail, questCreationEcho(r.Name, place, r.MaxMembers, r.Speed, r.PasswordHash != "", "あいことば")}, nil
+		}, func(err error) (int, ErrorDetail) {
+			// Creation words the funds check without a room name (quest.cgi:488).
+			if errors.Is(err, pvp.ErrInsufficientBetFunds) {
+				return http.StatusUnprocessableEntity, ErrorDetail{Code: "PVP_INSUFFICIENT_BET", Message: "賭け金が足りません"}
+			}
+			return pvpEntryRejection(err)
+		})(h)
+	}
 }
 
 func pvpJoinCommand(service PvPService) Option {
@@ -187,7 +195,12 @@ func pvpJoinCommand(service PvPService) Option {
 		return withActionCommand[pvpJoinParams]("pvp_join", nil, nil)
 	}
 	return withActionCommand("pvp_join", func(ctx context.Context, actor string, p pvpJoinParams) (any, error) {
-		return service.JoinRoom(ctx, actor, p.RoomID, p.Password)
+		detail, err := service.JoinRoom(ctx, actor, p.RoomID, p.Password)
+		if err != nil || detail.JoinBetPaid == 0 {
+			return detail, err
+		}
+		echo := commandEcho{target: detail.Room.Name, outcome: "賭け金 " + strconv.Itoa(detail.JoinBetPaid) + " Gを支払いました"}
+		return pvpRoomResult{detail, echo}, nil
 	}, pvpEntryRejection)
 }
 
@@ -202,7 +215,7 @@ func pvpTeamCommand(service PvPService) Option {
 		}
 		// ＠ぱーてぃー>name logs `nameパーティーに入りました！` (vs_player.cgi:57–61).
 		name := pvp.TeamColorName(p.TeamColor)
-		return pvpTeamResult{detail, commandEcho{target: name, outcome: name + "パーティーに入りました！"}}, nil
+		return pvpRoomResult{detail, commandEcho{target: name, outcome: name + "パーティーに入りました！"}}, nil
 	}, func(err error) (int, ErrorDetail) {
 		switch {
 		case errors.Is(err, pvp.ErrInvalidTeamColor):

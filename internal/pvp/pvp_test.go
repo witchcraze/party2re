@@ -256,6 +256,13 @@ func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 	if detail.Room.PrizePool != 200 {
 		t.Errorf("expected prize pool 200, got %d", detail.Room.PrizePool)
 	}
+	if detail.JoinBetPaid != 100 {
+		t.Fatalf("fresh join bet = %d, want 100", detail.JoinBetPaid)
+	}
+	repeated, err := svc.JoinRoom(ctx, c2.ID, detail.Room.ID, "")
+	if err != nil || repeated.JoinBetPaid != 0 {
+		t.Fatalf("repeated join bet = %d, want 0, err=%v", repeated.JoinBetPaid, err)
+	}
 
 	updatedC2, _ := charRepo.FindByID(ctx, c2.ID)
 	if updatedC2.Money != 200 {

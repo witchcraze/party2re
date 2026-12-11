@@ -30,6 +30,7 @@ type partyLobbyStub struct {
 	err      error
 	leaveRes party.LeaveResult
 	parties  []party.PartySummary
+	created  party.PartyDetail
 }
 
 func (s *partyLobbyStub) CreateParty(_ context.Context, leader string, req party.CreatePartyRequest) (party.PartyDetail, error) {
@@ -41,11 +42,19 @@ func (s *partyLobbyStub) CreateParty(_ context.Context, leader string, req party
 		call += "/no-visitors"
 	}
 	s.calls = append(s.calls, call)
+	if s.created.Party.ID != "" {
+		return s.created, s.err
+	}
 	return party.PartyDetail{Party: party.Party{ID: "new"}, Members: []party.Member{}}, s.err
 }
 
 func (s *partyLobbyStub) JoinParty(_ context.Context, partyID, actor, password string) (party.PartyDetail, error) {
 	s.calls = append(s.calls, "join/"+partyID+"/"+actor+"/"+password)
+	for _, p := range s.parties {
+		if p.ID == partyID {
+			return party.PartyDetail{Party: party.Party{ID: p.ID, Name: p.Name}, Members: []party.Member{}}, s.err
+		}
+	}
 	return party.PartyDetail{Party: party.Party{ID: partyID}, Members: []party.Member{}}, s.err
 }
 

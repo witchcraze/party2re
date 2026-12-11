@@ -219,7 +219,8 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	}
 
 	return PartyDetail{
-		Party:   createdParty,
-		Members: []Member{createdMember},
+		Party:     createdParty,
+		Members:   []Member{createdMember},
+		StageName: stage.Name,
 	}, nil
 }

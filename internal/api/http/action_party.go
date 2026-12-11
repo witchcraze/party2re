@@ -86,36 +86,50 @@ type leaveResponse struct {
 	DeliveryNotice string `json:"delivery_notice,omitempty"`
 }
 
+type partyEntryResult struct {
+	party.PartyDetail
+	commandEcho
+}
+
+func partyCreationResult(detail party.PartyDetail) partyEntryResult {
+	p := detail.Party
+	echo := questCreationEcho(p.Name, "＠冒険場所>"+detail.StageName, p.MaxMembers, p.Speed, p.PasswordHash != "", "合言葉")
+	return partyEntryResult{detail, echo}
+}
+
 func partyCreateCommand(service PartyService) Option {
 	if service == nil {
-		return withActionCommand[partyCreateParams]("party_create", nil, nil)
+		return withEchoCommand[partyCreateParams, partyEntryResult]("party_create", nil, nil)
 	}
-	return withActionCommand("party_create", func(ctx context.Context, actor string, p partyCreateParams) (any, error) {
-		return service.CreateParty(ctx, actor, party.CreatePartyRequest{
+	return withEchoCommand("party_create", func(ctx context.Context, actor string, p partyCreateParams) (partyEntryResult, error) {
+		detail, err := service.CreateParty(ctx, actor, party.CreatePartyRequest{
 			Name: p.Name, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
+		return partyCreationResult(detail), err
 	}, partyLobbyRejection)
 }
 
 func challengeCreateCommand(service PartyService) Option {
 	if service == nil {
-		return withActionCommand[challengeCreateParams]("challenge_create", nil, nil)
+		return withEchoCommand[challengeCreateParams, partyEntryResult]("challenge_create", nil, nil)
 	}
-	return withActionCommand("challenge_create", func(ctx context.Context, actor string, p challengeCreateParams) (any, error) {
-		return service.CreateParty(ctx, actor, party.CreatePartyRequest{
+	return withEchoCommand("challenge_create", func(ctx context.Context, actor string, p challengeCreateParams) (partyEntryResult, error) {
+		detail, err := service.CreateParty(ctx, actor, party.CreatePartyRequest{
 			Name: p.Name, Kind: party.KindChallenge, StageID: p.StageID, Speed: p.Speed, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
+		return partyCreationResult(detail), err
 	}, challengeCreateRejection)
 }
 
 func dungeonCreateCommand(service PartyService) Option {
 	if service == nil {
-		return withActionCommand[partyCreateParams]("dungeon_create", nil, nil)
+		return withEchoCommand[partyCreateParams, partyEntryResult]("dungeon_create", nil, nil)
 	}
-	return withActionCommand("dungeon_create", func(ctx context.Context, actor string, p partyCreateParams) (any, error) {
-		return service.CreateParty(ctx, actor, party.CreatePartyRequest{
+	return withEchoCommand("dungeon_create", func(ctx context.Context, actor string, p partyCreateParams) (partyEntryResult, error) {
+		detail, err := service.CreateParty(ctx, actor, party.CreatePartyRequest{
 			Name: p.Name, Kind: party.KindDungeon, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
+		return partyCreationResult(detail), err
 	}, dungeonCreateRejection)
 }
 
@@ -138,10 +152,11 @@ func challengeCreateRejection(err error) (int, ErrorDetail) {
 
 func partyJoinCommand(service PartyService) Option {
 	if service == nil {
-		return withActionCommand[partyJoinParams]("party_join", nil, nil)
+		return withEchoCommand[partyJoinParams, partyEntryResult]("party_join", nil, nil)
 	}
-	return withActionCommand("party_join", func(ctx context.Context, actor string, p partyJoinParams) (any, error) {
-		return service.JoinParty(ctx, p.PartyID, actor, p.Password)
+	return withEchoCommand("party_join", func(ctx context.Context, actor string, p partyJoinParams) (partyEntryResult, error) {
+		detail, err := service.JoinParty(ctx, p.PartyID, actor, p.Password)
+		return partyEntryResult{detail, commandEcho{target: detail.Party.Name}}, err
 	}, partyLobbyRejection)
 }
 

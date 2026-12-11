@@ -79,6 +79,7 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 	}
 	cmd := Command{PlayerID: player, ActorID: actor, RunID: runID, ID: key, Action: "join"}
 	var result Receipt
+	var roomName string
 	err := s.cfg.Store.WithRunForUpdate(ctx, runID, false, func(ctx context.Context) error {
 		old, err := s.cfg.Store.FindRunReceipt(ctx, runID, key)
 		if err != nil {
@@ -172,8 +173,12 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 			return err
 		}
 		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[actor]}
+		roomName = r.Admission.Name
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
+	if err == nil {
+		result.JoinedRoomName = roomName
+	}
 	return s.resolveReceipt(ctx, cmd, result, err)
 }
 
