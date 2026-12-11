@@ -45,7 +45,10 @@ func TestService_DecayGuildPoints(t *testing.T) {
 	t.Run("successful decay with specified factor", func(t *testing.T) {
 		var receivedFactor float64
 		repo := &mockGuildRepo{
-			decayGuildPointsFn: func(ctx context.Context, factor float64) error {
+			decayGuildPointsFn: func(ctx context.Context, factor float64, scheduledDate string) error {
+				if scheduledDate != "" {
+					t.Errorf("manual decay passed a scheduled date: %q", scheduledDate)
+				}
 				receivedFactor = factor
 				return nil
 			},
@@ -68,7 +71,7 @@ func TestService_DecayGuildPoints(t *testing.T) {
 	t.Run("default factor applied when factor <= 0", func(t *testing.T) {
 		var receivedFactor float64
 		repo := &mockGuildRepo{
-			decayGuildPointsFn: func(ctx context.Context, factor float64) error {
+			decayGuildPointsFn: func(ctx context.Context, factor float64, _ string) error {
 				receivedFactor = factor
 				return nil
 			},
@@ -104,7 +107,7 @@ func TestService_DecayGuildPoints(t *testing.T) {
 	t.Run("repository error is propagated", func(t *testing.T) {
 		expectedErr := errors.New("db error")
 		repo := &mockGuildRepo{
-			decayGuildPointsFn: func(ctx context.Context, factor float64) error {
+			decayGuildPointsFn: func(ctx context.Context, factor float64, _ string) error {
 				return expectedErr
 			},
 		}

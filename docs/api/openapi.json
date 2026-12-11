@@ -23986,7 +23986,7 @@
                 }
               }
             },
-            "description": "Guild points decayed successfully",
+            "description": "Guild points decayed and public guild list published",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -26237,7 +26237,7 @@
     },
     "/guilds": {
       "get": {
-        "description": "Snapshot recorded with the daily guild point decay; pending applicants are excluded. generated_at is null and guilds empty before the first snapshot.",
+        "description": "Latest list published by a scheduled or admin-triggered guild point decay. Pending applicants are excluded. Before the first snapshot, `generated_at` is null and `guilds` is empty.",
         "operationId": "getGuildListing",
         "responses": {
           "200": {
@@ -26277,7 +26277,7 @@
           }
         },
         "security": [],
-        "summary": "Public guild list (guild_list.cgi): guilds ranked by points, then active member count",
+        "summary": "Public guild list ranked by points, then active member count",
         "tags": [
           "Guilds"
         ]

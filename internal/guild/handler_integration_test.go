@@ -2,6 +2,9 @@ package guild_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -18,25 +21,38 @@ import (
 
 type isolatedGuildSchedRepo struct {
 	*scheduling.ValkeyRepository
-	actor        string
-	logicalActor string
+	actor            string
+	legacyActor      string
+	logicalActor     string
+	failCompletionID string
 }
 
 func (r *isolatedGuildSchedRepo) Schedule(ctx context.Context, action core_scheduling.ScheduledAction) error {
-	action.ActorID = r.actor
+	action.ActorID = r.storageActor(action.ActorID)
 	return r.ValkeyRepository.Schedule(ctx, action)
 }
 
 func (r *isolatedGuildSchedRepo) Save(ctx context.Context, action core_scheduling.ScheduledAction) error {
-	action.ActorID = r.actor
+	if action.ID == r.failCompletionID && action.State == core_scheduling.StateCompleted {
+		return errors.New("injected completion save failure")
+	}
+	action.ActorID = r.storageActor(action.ActorID)
 	return r.ValkeyRepository.Save(ctx, action)
 }
 
 func (r *isolatedGuildSchedRepo) FindPendingByActorID(ctx context.Context, actorID string) ([]core_scheduling.ScheduledAction, error) {
-	if actorID == "system" {
+	actor := r.storageActor(actorID)
+	if actor == "" {
 		return nil, nil
 	}
-	return r.ValkeyRepository.FindPendingByActorID(ctx, r.actor)
+	return r.ValkeyRepository.FindPendingByActorID(ctx, actor)
+}
+
+func (r *isolatedGuildSchedRepo) storageActor(actorID string) string {
+	if actorID == "system" || actorID == r.legacyActor {
+		return r.legacyActor
+	}
+	return r.actor
 }
 
 func findDueByID(due []core_scheduling.ScheduledAction, actionID string) (core_scheduling.ScheduledAction, bool) {
@@ -48,6 +64,126 @@ func findDueByID(due []core_scheduling.ScheduledAction, actionID string) (core_s
 	return core_scheduling.ScheduledAction{}, false
 }
 
+func TestPointDecayHandler_RealValkey_OncePerScheduledJSTDate(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_decorations", "guild_list_snapshot", "guild_point_decay_runs")
+	repo, err := database.NewGuildRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, _, err := database.CreateTestGuildWithLeader(ctx, db, "DecayOnce", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.AddPoints(ctx, g.ID, 100); err != nil {
+		t.Fatal(err)
+	}
+
+	client := testutil.OpenValkey(t)
+	prefix := "guild-test-once:" + id.New()
+	queue := &isolatedGuildSchedRepo{
+		ValkeyRepository: scheduling.NewValkeyRepository(client),
+		actor:            prefix,
+		legacyActor:      prefix + ":legacy",
+		failCompletionID: prefix + ":fail-completion",
+	}
+	t.Cleanup(func() {
+		for _, actor := range []string{queue.actor, queue.legacyActor} {
+			if _, err := queue.CancelByActorID(context.Background(), actor); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+
+	midnight := time.Date(2005, 1, 3, 0, 0, 0, 0, timer.JST)
+	next := timer.NextMidnightJST(midnight)
+	now := next.Add(time.Minute)
+	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := guild.NewPointDecayHandler(svc, guild.WithPointDecayScheduler(scheduling.NewService(queue)))
+
+	deliver := func(suffix, actor string, at time.Time, wantState core_scheduling.State) error {
+		action := core_scheduling.ScheduledAction{
+			ID: prefix + suffix, ActorID: actor, ActionType: guild.ActionTypeGuildPointDecay,
+			State: core_scheduling.StatePending, ExecuteAt: at,
+		}
+		if err := queue.Schedule(ctx, action); err != nil {
+			return err
+		}
+		worker := scheduling.NewWorker(queue, time.Second, logging.Nop())
+		worker.RegisterHandler(guild.ActionTypeGuildPointDecay, handler)
+		worker.ProcessAction(ctx, action)
+		var stored core_scheduling.ScheduledAction
+		if err := client.Do(ctx, client.B().Get().Key("party2:scheduled:action:"+action.ID).Build()).DecodeJSON(&stored); err != nil {
+			return err
+		}
+		if stored.State != wantState || stored.ActorID != queue.storageActor(actor) {
+			return fmt.Errorf("delivery %s stored as %s under %s, want %s under %s", suffix, stored.State, stored.ActorID, wantState, queue.storageActor(actor))
+		}
+		return nil
+	}
+	assertPointsAndListing := func(want int64) guild.Listing {
+		t.Helper()
+		got, _, err := repo.GetGuild(ctx, g.ID)
+		if err != nil || got.Points != want {
+			t.Fatalf("GP = %d, want %d, err = %v", got.Points, want, err)
+		}
+		listing, err := repo.GetListing(ctx)
+		if err != nil || listing.GeneratedAt == nil || len(listing.Guilds) != 1 || listing.Guilds[0].Points != want {
+			t.Fatalf("listing = %+v, want %d GP, err = %v", listing, want, err)
+		}
+		return listing
+	}
+
+	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
+		actor := guild.PointDecayActorID
+		if worker%2 == 1 {
+			actor = "system"
+		}
+		return deliver(fmt.Sprintf(":%d-%d", worker, op), actor, midnight.UTC(), core_scheduling.StateCompleted)
+	})
+	if stress.Successes != stress.TotalOps || stress.Deadlocks != 0 {
+		t.Fatalf("duplicate delivery stress: %+v", stress)
+	}
+	assertPointsAndListing(80)
+
+	if err := deliver(":fail-completion", guild.PointDecayActorID, next, core_scheduling.StateProcessing); err != nil {
+		t.Fatal(err)
+	}
+	committed := assertPointsAndListing(64)
+	if err := deliver(":retry", "system", next.Add(12*time.Hour).UTC(), core_scheduling.StateCompleted); err != nil {
+		t.Fatal(err)
+	}
+	if err := deliver(":older-date", "system", midnight, core_scheduling.StateCompleted); err != nil {
+		t.Fatal(err)
+	}
+	if got := assertPointsAndListing(64); !reflect.DeepEqual(got, committed) {
+		t.Fatalf("duplicate republished the committed listing: got %+v, want %+v", got, committed)
+	}
+	late := midnight.AddDate(0, 0, -1)
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER fail_guild_snapshot_write BEFORE INSERT ON guild_list_snapshot
+		FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'injected snapshot failure'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := deliver(":sql-failure", guild.PointDecayActorID, late, core_scheduling.StateFailed); err != nil {
+		t.Fatal(err)
+	}
+	if got := assertPointsAndListing(64); !reflect.DeepEqual(got, committed) {
+		t.Fatalf("failed SQL run changed the listing: got %+v, want %+v", got, committed)
+	}
+	if _, err := db.ExecContext(ctx, "DROP TRIGGER fail_guild_snapshot_write"); err != nil {
+		t.Fatal(err)
+	}
+	if err := deliver(":sql-retry", "system", late, core_scheduling.StateCompleted); err != nil {
+		t.Fatal(err)
+	}
+	assertPointsAndListing(51)
+}
+
 func TestGuildHandlers_RealValkey_OverduePendingRepairAndDelivery_Integration(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -55,7 +191,7 @@ func TestGuildHandlers_RealValkey_OverduePendingRepairAndDelivery_Integration(t 
 	baseRepo := scheduling.NewValkeyRepository(vkClient)
 
 	t.Run("point decay", func(t *testing.T) {
-		db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_decorations", "guild_list_snapshot")
+		db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_decorations", "guild_list_snapshot", "guild_point_decay_runs")
 		repo, err := database.NewGuildRepository(db)
 		if err != nil {
 			t.Fatal(err)

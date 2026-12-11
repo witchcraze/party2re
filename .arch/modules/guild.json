@@ -19,10 +19,22 @@
       "transaction_type": "RunInTx",
       "lock_sequence": [
         {
+          "table": "guild_point_decay_runs",
+          "tier": 0,
+          "mode": "INSERT",
+          "note": "Scheduled runs claim the JST date before locking guilds. A committed date skips all guild and snapshot writes."
+        },
+        {
           "table": "guilds",
           "tier": 7,
           "mode": "UPDATE",
           "note": "Read all guild IDs without locks, then lock each row by ID in ascending order, including zero balances; decay only current positive balances, compatible with GvG settlement."
+        },
+        {
+          "table": "guild_list_snapshot",
+          "tier": 8,
+          "mode": "UPSERT",
+          "note": "Publish the listing from the processed guild cohort in the same transaction."
         }
       ]
     },

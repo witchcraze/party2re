@@ -45,8 +45,8 @@ type GuildStateWriter interface {
 
 // GuildPointsWriter defines point decay and batch point manipulation on guilds.
 type GuildPointsWriter interface {
-	// DecayGuildPoints decays points and records the public list snapshot atomically (login.cgi write_guild_list_html).
-	DecayGuildPoints(ctx context.Context, factor float64) error
+	// DecayGuildPoints atomically decays points and publishes the listing once per scheduled JST date. Manual runs pass an empty date.
+	DecayGuildPoints(ctx context.Context, factor float64, scheduledDate string) error
 }
 
 // GuildWriter composes member, guild state, and points mutation interfaces.

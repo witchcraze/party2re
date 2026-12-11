@@ -3,6 +3,9 @@ package guild
 import (
 	"context"
 	"math"
+	"time"
+
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 // CalculateDecayedPoints calculates the new points after applying the decay factor.
@@ -28,10 +31,15 @@ func (s *Service) DecayGuildPoints(ctx context.Context, factor float64) error {
 	if factor > 1.0 {
 		return ErrInvalidDecayFactor
 	}
-	return s.repo.DecayGuildPoints(ctx, factor)
+	return s.repo.DecayGuildPoints(ctx, factor, "")
 }
 
-// Listing returns the public guild list snapshot taken by the last daily decay.
+func (s *Service) decayScheduledGuildPoints(ctx context.Context, executeAt time.Time) error {
+	date := executeAt.In(timer.JST).Format(time.DateOnly)
+	return s.repo.DecayGuildPoints(ctx, DefaultPointDecayFactor, date)
+}
+
+// Listing returns the latest public guild list snapshot.
 func (s *Service) Listing(ctx context.Context) (Listing, error) {
 	return s.repo.GetListing(ctx)
 }

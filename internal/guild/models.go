@@ -194,7 +194,7 @@ type ListingEntry struct {
 }
 
 // Listing is the public guild list snapshot in rank order (guild_list.cgi).
-// GeneratedAt is nil until the first daily decay records a snapshot.
+// GeneratedAt is nil until the first snapshot is published.
 type Listing struct {
 	GeneratedAt *time.Time     `json:"generated_at"`
 	Guilds      []ListingEntry `json:"guilds"`

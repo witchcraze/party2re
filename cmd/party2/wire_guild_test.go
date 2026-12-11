@@ -27,7 +27,7 @@ func (r *wireGuildRepoStub) ListInactiveGuilds(context.Context, time.Time, int) 
 	return nil, nil
 }
 
-func (r *wireGuildRepoStub) DecayGuildPoints(context.Context, float64) error {
+func (r *wireGuildRepoStub) DecayGuildPoints(context.Context, float64, string) error {
 	r.decayCalls.Add(1)
 	return nil
 }

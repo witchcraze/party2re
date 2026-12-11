@@ -213,7 +213,7 @@ func (h *PointDecayHandler) Reconcile(ctx context.Context) error {
 // Handle executes the daily guild point decay and re-schedules the next daily action.
 func (h *PointDecayHandler) Handle(ctx context.Context, action core_scheduling.ScheduledAction) error {
 	now := h.schedule.nowFunc()
-	if err := h.service.DecayGuildPoints(ctx, DefaultPointDecayFactor); err != nil {
+	if err := h.service.decayScheduledGuildPoints(ctx, action.ExecuteAt); err != nil {
 		return err
 	}
 	return h.schedule.ensure(ctx, now, timer.NextMidnightJST(now))

@@ -25,7 +25,7 @@ Dissolution news is published only if dissolution commits: member removal writes
 ## Inactivity and point decay
 
 - Guilds with no member activity for 20 days are disbanded. Legacy checks the age of the room's member list (`lib/join_guild.cgi:428`, `check_dead_guild`), which every request inside the guild room rewrites, so presence alone keeps a guild alive; Go therefore counts guild-room commands as well as guild mutations.
-- Daily maintenance decays points and, in the same step, records the public guild list (`guild_list.cgi`) that stays unchanged until the next run (`login.cgi` `write_guild_list_html`). **Decision:** the list remains this daily snapshot, as legacy players saw it, not a live read. Legacy runs the step on the first login at least a day after the previous run, and skips it when the player list is due; Go runs it with the scheduled daily decay.
+- **Decision:** keep the public guild list as a snapshot published with each decay. The nightly job runs once per scheduled JST date. Administrators can run an additional decay. Legacy rollup was login-driven and deferred when the player list was due (`party2/login.cgi:112–117`).
 
 ## Operator policy for duplicate affiliations
 
