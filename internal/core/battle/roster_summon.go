@@ -25,7 +25,8 @@ var callingStats = map[int][3][5]float64{
 
 func (s *LifetimeState) summonCalling(c *RosterContext, job int, rng random.Generator) (RosterResult, error) {
 	p := HelperPayload{Identity: callingIdentity(job), Name: "援護者"}
-	if s.rosterIdentity(p.Identity) != nil {
+	if present := s.rosterIdentity(p.Identity); present != nil {
+		s.Narrate(Narration{Kind: NarrateHelperFailed, Target: present.ID})
 		return RosterResult{}, nil
 	}
 	level := *c.RequesterLevel
@@ -90,7 +91,11 @@ func (s *LifetimeState) summonCalling(c *RosterContext, job int, rng random.Gene
 		}
 		p.Stats = callingStats[87][p.Form]
 	}
-	return s.AddHelper(c, p, rng)
+	r, err := s.AddHelper(c, p, rng)
+	if err == nil {
+		s.Narrate(Narration{Kind: NarrateHelperJoined, Target: r.HelperID})
+	}
+	return r, err
 }
 
 func toolHelper(id string) (HelperPayload, bool) {
@@ -167,6 +172,7 @@ func (s *LifetimeState) duplicateHelper(c *RosterContext, rng random.Generator) 
 		a.HP, a.MP = min(saved.HP, a.MaxHP), min(saved.MP, a.MaxMP)
 		a.BaseStats, a.Temporary = saved.BaseStats, saved.Temporary
 		a.Icon = saved.Icon
+		s.Narrate(Narration{Kind: NarrateMultiplied, Actor: saved.ID, Target: a.ID})
 	}
 	effects, err := s.ApplyPartyHealing(&c.EffectContext, float64(count*100), CategoryUntyped, rng)
 	r.Effects = effects
@@ -182,6 +188,9 @@ func (s *LifetimeState) smallHelpers(c *RosterContext, helperID string, rng rand
 		if err != nil {
 			return r, err
 		}
+		if child.Applied {
+			s.Narrate(Narration{Kind: NarrateHelperJoined, Target: child.HelperID})
+		}
 		r.Applied = r.Applied || child.Applied
 	}
 	return r, nil
@@ -195,6 +204,7 @@ func (s *LifetimeState) growHelper(c *RosterContext, id string, chance float64, 
 	if rng.Float64()*chance >= 1 {
 		return
 	}
+	s.Narrate(Narration{Kind: NarrateMolted, Target: id})
 	a.SummonForm++
 	v := summonStats(callingStats[87][a.SummonForm], c.RequesterItemID == "item-165", rng)
 	a.HP, a.MaxHP, a.MP, a.MaxMP = v[0], v[0], v[1], v[1]
@@ -227,6 +237,7 @@ func (s *LifetimeState) mergeHelper(c *RosterContext, helperID string, job int) 
 		*left[i] = min(sum, cap)
 		*right[i] = min(sum, 999)
 	}
+	s.Narrate(Narration{Kind: NarrateMerged, Actor: a.ID, Target: h.ID})
 	a.Icon = nativeFormIcon("job-"+strconv.Itoa(job)+"-mix", "")
 	if h.NPC || h.RosterIdentity != "" {
 		s.dismissHelper(c, helperID)

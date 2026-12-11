@@ -31,6 +31,9 @@ func TestArithmeticMagicStateAndFailedCast(t *testing.T) {
 		c.SubmittedText = text
 		before := reloadLifetime(t, s)
 		r, err := s.ApplyArithmetic(&c, "job-72-divisor-4", "", &targetRNG{t: t})
+		if n := s.TakeNarration(); len(n) != 1 || n[0].Kind != NarrateChantFailed {
+			t.Fatal(n)
+		}
 		if err != nil || !r.CastFailed || !reflect.DeepEqual(s, before) {
 			t.Fatal(text, r, err)
 		}
@@ -60,6 +63,7 @@ func TestArithmeticDirectCallbackRetainsCapturedIdentity(t *testing.T) {
 	}
 	for _, id := range []string{"", "unsupported"} {
 		c.Discovered = append(c.Discovered, CallbackEntry{ID: id, Name: "×重複"})
+		s.TakeNarration()
 		before := reloadLifetime(t, s)
 		if _, err := s.ApplyArithmetic(&c, "job-72-divisor-4", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
 			t.Fatal(id, err, s)

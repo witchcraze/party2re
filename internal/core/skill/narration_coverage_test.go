@@ -63,7 +63,8 @@ func narrationFixture() (corebattle.LifetimeState, corebattle.CallbackContext, B
 				return s.ApplyStatDown(c, e, corebattle.StatMP, rng)
 			},
 		}},
-		Fields: &corebattle.NamedFieldContext{DamageContext: damage, Death: damage.Defeat},
+		Fields:     &corebattle.NamedFieldContext{DamageContext: damage, Death: damage.Defeat},
+		Arithmetic: &corebattle.ArithmeticContext{Defeat: damage.Defeat},
 		Tools: &corebattle.OrdinaryToolContext{DamageContext: damage, EquipmentReset: reset, Death: damage.Defeat, OrdinaryToolInput: corebattle.OrdinaryToolInput{
 			RequesterMaxHP: &maxHP, Inspection: map[string]corebattle.InspectionContent{"self": {Empty: true}, "fallen": {Empty: true}, "ally": {Empty: true}, "enemy": {Empty: true}},
 		}},
@@ -106,9 +107,7 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 	},
 	"extension-201": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) { s.Actors[0].Agility = 150 },
 	"tool-72":       present("dummy"), "tool-73": present("dummy"), "tool-74": present("dummy"), "tool-216": present("guardian"),
-	"book-211-copy": func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
-		s.Actors[2].MaxHP, f.Arguments = 999, []string{"ally"}
-	},
+	"book-211-copy": copyAlly, "job-36-copy": copyAlly,
 	"tool-214": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
 		s.Actors[1].HP, s.Actors[1].MaxHP = 1, 999
 	},
@@ -131,11 +130,31 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 	"job-58-entry-6": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
 		s.Actors[0].Status = corebattle.StatusPoison
 	},
+	// A boss takes skill_87's own poison line instead of the status port.
+	"job-87-venom": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
+		s.Actors[2].RosterIdentity, s.Actors[3].MaxHP = "calling-87", 1000
+	},
 	"tool-168": func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
 		f.Arguments = []string{"job-02"}
 		sp := 1
 		s.Actors[0].JobHistory = map[string]*int{"job-02": &sp}
 	},
+}
+
+// A calling job's commands act through its helper, here the ally.
+func init() {
+	for _, job := range []int{59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 87} {
+		for _, e := range corebattle.RosterEntries(job) {
+			if e.Name != "summon" && narrationSetups[e.ID] == nil {
+				narrationSetups[e.ID] = present(fmt.Sprintf("calling-%d", job))
+			}
+		}
+	}
+}
+
+// copyAlly offers a living ally within the copy's HP limit.
+func copyAlly(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
+	s.Actors[2].MaxHP, f.Arguments = 999, []string{"ally"}
 }
 
 // target names the member an entry acts on.
@@ -323,17 +342,13 @@ func jobNarrationOwner(id string) string {
 		return "not a job entry"
 	}
 	switch id {
-	case "job-31-gravity", "job-31-death", "job-31-reverse", "job-36-copy":
-		return "#3472" // ApplyArithmetic, ApplyTransformation
 	case "job-7-entry-0", "job-7-entry-2", "job-8-entry-0", "job-28-entry-3",
 		"job-50-entry-7", "job-55-entry-6", "job-56-entry-3", "job-56-entry-5":
 		return "#3473" // ApplyJobAssets and the random helpers
 	}
 	switch {
-	case job <= 58:
+	case job <= 72, job == 87:
 		return ""
-	case job <= 72:
-		return "#3472"
 	case job <= 86, job == 300:
 		return "#3473"
 	}
@@ -378,9 +393,9 @@ var jobNarrationRows = map[string]string{
 		job-41-entry-5 job-42-entry-7 job-44-entry-0 job-44-entry-3 job-44-entry-5 job-45-entry-6
 		job-47-entry-0 job-47-entry-3 job-48-entry-2 job-48-entry-4 job-49-entry-2 job-51-entry-4
 		job-52-entry-0 job-52-entry-4 job-54-entry-1 job-54-entry-4 job-55-entry-4 job-56-entry-0
-		job-56-entry-2 job-56-entry-4 job-57-entry-1`,
+		job-56-entry-2 job-56-entry-4 job-57-entry-1 job-59-ride job-66-fallen-power job-67-double-tail job-70-entry-2`,
 	"damage damage": `job-2-entry-6 job-10-entry-8 job-12-entry-7 job-14-entry-5 job-23-entry-3 job-29-entry-2
-		job-30-entry-7`,
+		job-30-entry-7 job-70-entry-4`,
 	"damage damage damage damage": "job-29-entry-6 job-47-entry-4",
 	"damage healed": `job-9-entry-9 job-15-entry-5 job-20-entry-1 job-20-entry-6 job-23-entry-2 job-38-entry-0
 		job-38-entry-5 job-51-entry-7`,
@@ -392,9 +407,9 @@ var jobNarrationRows = map[string]string{
 	"healed": `job-5-entry-3 job-5-entry-5 job-5-entry-8 job-10-entry-4 job-16-entry-0 job-16-entry-3
 		job-17-entry-1 job-25-entry-1 job-30-entry-0 job-30-entry-5 job-34-entry-2 job-35-entry-4
 		job-37-entry-6 job-39-entry-2 job-43-entry-5 job-44-entry-4 job-50-entry-0 job-50-entry-4
-		job-50-entry-5 job-57-entry-0 job-57-entry-2`,
+		job-50-entry-5 job-57-entry-0 job-57-entry-2 job-70-entry-0`,
 	"healed healed healed": `job-13-entry-1 job-14-entry-6 job-18-entry-5 job-27-entry-8 job-31-entry-5 job-33-entry-3
-		job-34-entry-5 job-51-entry-2`,
+		job-34-entry-5 job-51-entry-2 job-68-party-heal`,
 	"stat_up": `job-1-entry-3 job-3-entry-2 job-4-entry-2 job-5-entry-1 job-7-entry-1 job-9-entry-2 job-10-entry-2
 		job-14-entry-0 job-24-entry-2 job-26-entry-6 job-29-entry-1 job-33-entry-4 job-42-entry-2
 		job-44-entry-1 job-52-entry-1`,
@@ -417,8 +432,8 @@ var jobNarrationRows = map[string]string{
 	"died": `job-4-entry-5 job-19-entry-3 job-19-entry-7 job-19-entry-8 job-20-entry-5 job-26-entry-5
 		job-28-entry-6 job-35-entry-2 job-46-entry-1 job-46-entry-5 job-50-entry-2 job-51-entry-6`,
 	"revival": `job-5-entry-7 job-16-entry-6 job-17-entry-6 job-18-entry-6 job-33-entry-6 job-39-entry-5
-		job-43-entry-6 job-57-entry-4`,
-	"revival_spaced":             "job-18-entry-4 job-51-entry-5",
+		job-43-entry-6 job-57-entry-4 job-66-revive`,
+	"revival_spaced":             "job-18-entry-4 job-51-entry-5 job-70-entry-3",
 	"rebirth_flame back_to_life": "job-32-entry-4",
 	"life_offered full_recovery": "job-50-entry-6",
 	"tension tension":            "job-52-entry-3 job-58-entry-4",
@@ -442,7 +457,7 @@ var jobNarrationRows = map[string]string{
 	"enlightened":                                     "job-33-entry-7",
 	"covering":                                        "job-1-entry-2 job-2-entry-4 job-3-entry-1 job-17-entry-0 job-34-entry-0",
 	"magic_proof":                                     "job-34-entry-4 job-35-entry-5 job-38-entry-2",
-	"ally_power damage":                               "job-34-entry-6",
+	"ally_power damage":                               "job-34-entry-6 job-69-share-mp",
 	"deflect_stance":                                  "job-21-entry-1 job-35-entry-0",
 	"all_dispelled":                                   "job-35-entry-1",
 	"mimic":                                           "job-36-entry-0 job-36-entry-1 job-36-entry-2 job-36-entry-3",
@@ -475,7 +490,7 @@ var jobNarrationRows = map[string]string{
 	"braced":                                          "job-0-entry-4",
 	"fell_asleep healed":                              "job-8-entry-1 job-10-entry-1",
 	"composed":                                        "job-4-entry-1 job-11-entry-2 job-28-entry-0 job-54-entry-2",
-	"damage damage damage":                            "job-4-entry-7 job-11-entry-7 job-54-entry-5",
+	"damage damage damage":                            "job-4-entry-7 job-11-entry-7 job-54-entry-5 job-65-barrage",
 	"bow_drawn tension":                               "job-11-entry-8",
 	"parry_stance":                                    "job-2-entry-3 job-14-entry-2 job-28-entry-2",
 	"life_dance back_to_life full_recovery exhausted": "job-14-entry-4",
@@ -488,7 +503,7 @@ var jobNarrationRows = map[string]string{
 	"tension tension frenzied": "job-21-entry-6",
 	"stat_lowered stat_up":     "job-22-entry-1 job-38-entry-3",
 	"darkness stat_up":         "job-22-entry-5",
-	"stat_up stat_up":          "job-23-entry-1",
+	"stat_up stat_up":          "job-23-entry-1 job-70-entry-1",
 	"magic_sword":              "job-24-entry-5",
 	"counter_stance":           "job-25-entry-3",
 	"guard_stance":             "job-3-entry-4 job-25-entry-4 job-28-entry-4",
@@ -507,6 +522,40 @@ var jobNarrationRows = map[string]string{
 	"dangerous_play":           "job-8-entry-4",
 	"joke":                     "job-8-entry-7",
 	"tension_drop":             "job-8-entry-8",
+	// Calling and familiar job skills, job 87 included; arithmetic fails its chant without a divisor.
+	"died died died":                         "job-31-death",
+	"hp_quartered hp_quartered hp_quartered": "job-31-gravity",
+	"nothing":                                "job-31-reverse",
+	"transformed":                            "job-36-copy",
+	"order critical damage": `job-59-attack job-60-attack job-61-attack job-62-attack job-63-attack job-64-attack
+		job-65-attack job-66-attack job-67-attack job-68-attack job-69-attack job-71-attack`,
+	"order helper_braced": `job-59-defend job-60-defend job-61-defend job-62-defend job-63-defend job-64-defend
+		job-65-defend job-66-defend job-67-defend job-68-defend job-69-defend job-71-defend`,
+	"helper_fled": `job-59-dismiss job-60-dismiss job-61-dismiss job-62-dismiss job-63-dismiss job-64-dismiss
+		job-65-dismiss job-66-dismiss job-67-dismiss job-68-dismiss job-69-dismiss job-71-dismiss
+		job-87-dismiss`,
+	"merged": "job-59-merge job-60-merge job-63-merge job-64-merge job-71-merge",
+	"order damage": `job-59-special job-60-special job-65-special job-68-special job-69-special job-71-special
+		job-87-special`,
+	"helper_joined": `job-59-summon job-60-summon job-61-summon job-62-summon job-63-summon job-64-summon
+		job-65-summon job-66-summon job-67-summon job-68-summon job-69-summon job-71-summon
+		job-87-summon`,
+	"back_to_life":                           "job-61-revive-party",
+	"order died":                             "job-61-special job-66-special",
+	"damage healed damage healed":            "job-62-drain-barrage",
+	"damage healed healed healed":            "job-62-rain",
+	"order damage healed":                    "job-62-special",
+	"multiplied healed healed healed healed": "job-63-duplicate",
+	"order status":                           "job-63-special",
+	"ghost_flood haunted critical damage critical damage status": "job-64-grave",
+	"order order critical damage":                                "job-64-special",
+	"order damage status":                                        "job-67-special",
+	"helper_joined helper_joined helper_joined":                  "job-69-small",
+	"order critical damage molted":                               "job-87-attack",
+	"order helper_braced molted":                                 "job-87-defend",
+	"damage status molted":                                       "job-87-venom",
+	"chant_failed": `job-72-damage job-72-death job-72-divisor-3 job-72-divisor-4 job-72-divisor-5 job-72-heal
+		job-72-reflect job-72-revive`,
 }
 
 // An operation rejected at execution keeps none of its earlier entries' facts.
@@ -523,5 +572,20 @@ func TestRejectedJobOperationRecordsNoNarration(t *testing.T) {
 	}
 	if n := s.TakeNarration(); n != nil {
 		t.Fatal(n)
+	}
+}
+
+// skill_70's halo, led by agility, stops the target or reports its dodge.
+func TestThreefoldHaloNarratesItsAgilityBranch(t *testing.T) {
+	for draw, want := range map[float64]corebattle.Narration{
+		0:  {Kind: corebattle.NarrateStatusBecame, Target: "enemy", Status: corebattle.StatusDofuu},
+		.5: {Kind: corebattle.NarrateDodged, Target: "enemy"},
+	} {
+		s, c, d := controlFixture()
+		s.Actors[0].Agility = 300
+		executeControl(t, &s, c, d, "job-70-entry-4", []string{"enemy"}, 0, draw)
+		if n := s.TakeNarration(); n[len(n)-1] != want {
+			t.Fatal(draw, n)
+		}
 	}
 }

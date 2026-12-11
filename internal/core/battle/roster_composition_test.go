@@ -18,6 +18,9 @@ func TestDoubleTailUsesIndependentDrawAndRejectsAbsentTuple(t *testing.T) {
 		t.Fatal(r, err, c)
 	}
 	rng.done()
+	if n := s.TakeNarration(); n[len(n)-1] != (Narration{Kind: NarrateDoused, Target: "enemy"}) {
+		t.Fatal(n)
+	}
 	s.actor("enemy").Temporary = TemporaryOneHitDefense
 	before, _ := json.Marshal(s)
 	if _, err := s.ApplyRoster(&c, "job-67-double-tail", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {

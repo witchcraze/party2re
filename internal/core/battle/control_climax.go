@@ -16,6 +16,9 @@ type ControlClimaxContext struct {
 	Arguments
 	PriorTemporary map[string]TemporaryEffect
 	MPDrain        *ControlMPDrain
+	// Possessor is job 64's helper, which echoes its own attack order in place
+	// of skill_53's puppet line (_skill.cgi skill_64).
+	Possessor string
 }
 
 // ControlClimaxEntries preserves complete tables, including the field/revival
@@ -124,7 +127,11 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 			return nil
 		}
 		original, npc := c.TargetContext, c.ActorNPC
-		s.Narrate(Narration{Kind: NarratePuppet, Actor: c.ActorID, Target: r.TargetID})
+		if c.Possessor != "" {
+			s.Narrate(Narration{Kind: NarrateOrder, Actor: c.Possessor, Name: "attack"})
+		} else {
+			s.Narrate(Narration{Kind: NarratePuppet, Actor: c.ActorID, Target: r.TargetID})
+		}
 		c.TargetContext = possessionContext(original, r.TargetID)
 		c.ActorNPC = s.actor(r.TargetID).NPC
 		defer func() { original.Item195Activated = c.Item195Activated; c.TargetContext, c.ActorNPC = original, npc }()
@@ -268,6 +275,9 @@ func (s *LifetimeState) applyClimax(c *ControlClimaxContext, rng random.Generato
 		}
 		if rng.Float64()*2 < 1 {
 			s.actor(target).Status, s.actor(target).Tension = StatusDofuu, 1
+			s.Narrate(Narration{Kind: NarrateStatusBecame, Target: target, Status: StatusDofuu})
+		} else {
+			s.Narrate(Narration{Kind: NarrateDodged, Target: target})
 		}
 	}
 	return err

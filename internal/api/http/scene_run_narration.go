@@ -439,6 +439,32 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return fmt.Sprintf("%sは分身に%sを移し替えた！", actor, runStatusLabels[f.Status])
 	case corebattle.NarrateWeaponSealed:
 		return target + "の武器の強さを封じた！"
+	case corebattle.NarrateOrder:
+		return actor + "： " + runHelperMoves[f.Name]
+	case corebattle.NarrateHelperFled:
+		return target + "が戦闘から逃げ出した！"
+	case corebattle.NarrateHelperBraced:
+		return target + "は身を固めた！"
+	case corebattle.NarrateMerged:
+		return fmt.Sprintf("%sと%sは合体した！", actor, target)
+	case corebattle.NarrateMultiplied:
+		return fmt.Sprintf("%sは増殖して%sを生み出した！", actor, target)
+	case corebattle.NarrateDoused:
+		return target + "はあやしい液体がかかった！"
+	case corebattle.NarrateGhostFlood:
+		return "ゴーストがあふれだす！ "
+	case corebattle.NarrateHaunted:
+		return fmt.Sprintf("%sは%sにとりついた！%s: ＠こうげき ", actor, target, target)
+	case corebattle.NarrateStatusBecame:
+		return target + "は" + runEffectLabel(f.Status) + "になりました！"
+	case corebattle.NarrateChantFailed:
+		return "詠唱失敗！"
+	case corebattle.NarrateHPQuartered:
+		return target + "はＨＰが1/4になった！"
+	case corebattle.NarrateHPReversed:
+		return target + "のＨＰが入れ替わった！"
+	case corebattle.NarrateMolted:
+		return fmt.Sprintf(" %s： ＠だっぴ %sは成長し、脱皮した！", target, target)
 	}
 	return ""
 }

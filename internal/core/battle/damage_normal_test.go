@@ -174,6 +174,7 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.actor("enemy").Temporary = TemporaryOneHitDefense
+		s.TakeNarration() // Setup facts are not under test.
 		return s, c, helper59, detached
 	}
 

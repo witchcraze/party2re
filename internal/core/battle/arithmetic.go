@@ -172,6 +172,7 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 	}
 	if callback == "" {
 		r.CastFailed = true
+		s.Narrate(Narration{Kind: NarrateChantFailed})
 		return r, nil
 	}
 	if callback != id {
@@ -211,6 +212,7 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 		default:
 			applyArithmeticValue(a, callback)
 		}
+		s.Narrate(arithmeticNarration(callback, a, amount)...)
 		if a.HP == 0 && (callback == "job-31-death" || callback == "job-72-death" || callback == "job-72-damage") {
 			c.Defeat.TargetContext = c.TargetContext
 			if _, err := s.ApplyDefeat(c.Defeat, targetID, rng); err != nil {
@@ -231,6 +233,29 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 	return r, nil
 }
 
+// arithmeticNarration is the callback's own line for a after its change.
+func arithmeticNarration(callback string, a *LifetimeActor, amount int) []Narration {
+	switch callback {
+	case "job-31-death", "job-72-death":
+		return []Narration{{Kind: NarrateDied, Target: a.ID}}
+	case "job-72-damage":
+		n := []Narration{{Kind: NarrateDamage, Target: a.ID, Amount: amount}}
+		if a.HP == 0 {
+			n = append(n, Narration{Kind: NarrateDefeated, Target: a.ID})
+		}
+		return n
+	case "job-72-heal":
+		return []Narration{{Kind: NarrateHealed, Target: a.ID, Stat: StatHP, Amount: amount}}
+	case "job-31-gravity":
+		return []Narration{{Kind: NarrateHPQuartered, Target: a.ID}}
+	case "job-72-reflect":
+		return []Narration{{Kind: NarrateMagicWall, Target: a.ID}}
+	case "job-72-revive":
+		return []Narration{{Kind: NarrateRevival, Target: a.ID}}
+	}
+	return nil
+}
+
 func arithmeticApplication(id string, before, after, amount int) EffectApplication {
 	return EffectApplication{TargetResolution: TargetResolution{TargetEffect: TargetEffect{TargetID: id}, Resolved: true}, Returned: true, Applied: after != before, Amount: amount, Delta: after - before}
 }
@@ -239,16 +264,23 @@ func (s *LifetimeState) reverseHP(c *ArithmeticContext, targetID string, rng ran
 	r := ArithmeticResult{TargetConsumed: true}
 	if s.actor(targetID) == nil {
 		target, err := s.ResolvePartyTarget(c.TargetContext, TargetEffect{Payload: CallbackPayload{Symbol: "digit_reversal"}}, rng)
-		if err != nil || !target.Resolved {
+		if err != nil {
 			return r, err
+		}
+		if !target.Resolved {
+			// Without a member there is no 2- or 3-digit HP to swap.
+			s.Narrate(Narration{Kind: NarrateNothing})
+			return r, nil
 		}
 		targetID = target.TargetID
 	}
 	a := s.actor(targetID)
 	before := a.HP
 	if !reverseArithmeticHP(a) {
+		s.Narrate(Narration{Kind: NarrateNothing})
 		return r, nil
 	}
+	s.Narrate(Narration{Kind: NarrateHPReversed, Target: targetID})
 	r.Applications = []EffectApplication{arithmeticApplication(targetID, before, a.HP, 0)}
 	return r, nil
 }

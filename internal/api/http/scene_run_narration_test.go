@@ -11,6 +11,7 @@ import (
 // (_skill.cgi:863–997,8826–9232,9464–9714,10588–10630; _battle.cgi:28–137).
 func TestRunNarrationLegacyWording(t *testing.T) {
 	hero, foe := &runhost.LoggedName{Name: "Hero"}, &runhost.LoggedName{Name: "スライム", NPC: true}
+	helper := &runhost.LoggedName{Name: "援護者"}
 	for _, tc := range []struct {
 		fact runhost.LoggedNarration
 		want string
@@ -202,6 +203,23 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateCloneDamage, Actor: hero}, " Heroは分身にダメージを移し替えた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateCloneStatus, Actor: hero, Status: corebattle.StatusPoison}, "Heroは分身に毒を移し替えた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateWeaponSealed, Target: foe}, "@スライムの武器の強さを封じた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateOrder, Actor: helper, Name: "attack"}, "援護者： ＠こうげき "},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateOrder, Actor: helper, Name: "mass-death"}, "援護者： ＠全体即死術 "},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateOrder, Actor: helper, Name: "startle"}, "援護者： ＠おどろかす"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateOrder, Actor: helper, Name: "bird-dance"}, "援護者： ＠駆鳥ダンス "},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateHelperFled, Target: helper}, "援護者が戦闘から逃げ出した！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateHelperBraced, Target: helper}, "援護者は身を固めた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateMerged, Actor: hero, Target: helper}, "Heroと援護者は合体した！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateMultiplied, Actor: helper, Target: helper}, "援護者は増殖して援護者を生み出した！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateDoused, Target: foe}, "@スライムはあやしい液体がかかった！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateGhostFlood}, "ゴーストがあふれだす！ "},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateHaunted, Actor: helper, Target: foe}, "援護者は@スライムにとりついた！@スライム: ＠こうげき "},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateStatusBecame, Target: foe, Status: corebattle.StatusDofuu}, "@スライムは動封になりました！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateChantFailed}, "詠唱失敗！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateHPQuartered, Target: foe}, "@スライムはＨＰが1/4になった！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateHPReversed, Target: foe}, "@スライムのＨＰが入れ替わった！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateOrder, Actor: helper, Name: "squeeze"}, "援護者： ＠しめあげる "},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateMolted, Target: helper}, " 援護者： ＠だっぴ 援護者は成長し、脱皮した！"},
 	} {
 		if got := runNarrationFact(tc.fact); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.fact.Kind, got, tc.want)
