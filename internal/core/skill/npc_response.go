@@ -47,10 +47,19 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 			d.Invocations.Entries[entry.ID] = definition(entry.ID)
 		}
 	}
-	phantom := corebattle.NPCJob404Variants()
-	d.Invocations.JobTables[404] = corebattle.CallbackTable{Variants: phantom[:], Select: corebattle.NPCJob404Variant}
-	for _, entry := range slices.Concat(phantom[:]...) {
-		d.Invocations.Entries[entry.ID] = corebattle.NPCJob404Definition(entry.ID, shared.Roster)
+	// Two-table jobs select their table when it is built.
+	for job, table := range map[int]struct {
+		variants   [2][]corebattle.CallbackEntry
+		selected   func(*corebattle.LifetimeState, *corebattle.CallbackContext) int
+		definition func(string, *corebattle.RosterContext) corebattle.CallbackDefinition
+	}{
+		404: {corebattle.NPCJob404Variants(), corebattle.NPCJob404Variant, corebattle.NPCJob404Definition},
+		503: {corebattle.NPCJob503Variants(), corebattle.NPCJob503Variant, corebattle.NPCJob503Definition},
+	} {
+		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: table.variants[:], Select: table.selected}
+		for _, entry := range slices.Concat(table.variants[:]...) {
+			d.Invocations.Entries[entry.ID] = table.definition(entry.ID, shared.Roster)
+		}
 	}
 	d.RegisterNPCOrderedReset(&corebattle.NPCOrderedResetContext{DamageContext: damage, EquipmentReset: reset})
 	d.RegisterGemCallbacks(shared, frame.Damage)

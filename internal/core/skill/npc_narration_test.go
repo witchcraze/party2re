@@ -14,7 +14,7 @@ import (
 var npcNarrationRows = map[string]string{
 	"":                                     "npc-job-88-position-2 npc-job-88-position-3 npc-job-100-position-0",
 	"status":                               "npc-job-88-position-0 npc-job-90-position-2 npc-job-91-position-2 npc-job-92-position-0 npc-job-92-position-2",
-	"damage":                               "npc-job-88-position-1 npc-job-97-position-4 npc-job-97-position-7 npc-job-98-position-8 npc-job-98-position-10 npc-job-100-position-1 npc-job-400-position-2 npc-job-403-position-0 npc-job-404-position-1 npc-job-406-position-1 npc-job-501-position-0 npc-job-501-position-3 npc-job-501-position-4 npc-job-507-position-2",
+	"damage":                               "npc-job-88-position-1 npc-job-97-position-4 npc-job-97-position-7 npc-job-98-position-8 npc-job-98-position-10 npc-job-100-position-1 npc-job-400-position-2 npc-job-403-position-0 npc-job-404-position-1 npc-job-406-position-1 npc-job-501-position-0 npc-job-501-position-3 npc-job-501-position-4 npc-job-507-position-2 npc-job-503-position-4",
 	"damage status":                        "npc-job-90-position-0 npc-job-90-position-1 npc-job-91-position-0 npc-job-91-position-1 npc-job-92-position-1 npc-job-97-position-8 npc-job-97-position-10",
 	"died":                                 "npc-job-93-position-0 npc-job-93-position-1 npc-job-93-position-2",
 	"stat_down":                            "npc-job-93-position-3 npc-job-97-position-9",
@@ -25,7 +25,7 @@ var npcNarrationRows = map[string]string{
 	"tension_drop":                         "npc-job-96-position-1",
 	"escaped":                              "npc-job-99-position-0",
 	"hatched":                              "npc-job-101-position-0 npc-job-101-position-1",
-	"damage damage damage":                 "npc-job-97-position-0 npc-job-97-position-1 npc-job-402-position-0 npc-job-403-position-2 npc-job-408-position-1 npc-job-504-position-4",
+	"damage damage damage":                 "npc-job-97-position-0 npc-job-97-position-1 npc-job-402-position-0 npc-job-403-position-2 npc-job-408-position-1 npc-job-504-position-4 npc-job-503-position-2 npc-job-503-position-2-wounded",
 	"all_dispelled":                        "npc-job-97-position-2 npc-job-98-position-1",
 	"stat_lowered stat_up":                 "npc-job-97-position-3 npc-job-404-position-3",
 	"damage recoil":                        "npc-job-97-position-5",
@@ -43,7 +43,7 @@ var npcNarrationRows = map[string]string{
 	"illusion_dispelled":                              "npc-job-400-position-5",
 	"stat_up stat_up stat_up stat_up stat_up stat_up stat_up stat_up stat_up status": "npc-job-402-position-1",
 	"damage damage status_became status_became":                                      "npc-job-402-position-2 npc-job-405-position-2",
-	"damage damage":               "npc-job-402-position-3 npc-job-407-position-2 npc-job-502-position-2",
+	"damage damage":               "npc-job-402-position-3 npc-job-407-position-2 npc-job-502-position-2 npc-job-503-position-0 npc-job-503-position-0-wounded",
 	"barrier_blown damage":        "npc-job-402-position-4",
 	"ally_power damage stat_down": "npc-job-402-position-5",
 	"stat_up fortified":           "npc-job-403-position-1",
@@ -76,9 +76,13 @@ var npcNarrationRows = map[string]string{
 	"resisted":                       "npc-job-504-position-3",
 	"damage stat_down stat_up damage stat_down stat_up":         "npc-job-504-position-5",
 	"dread_stance stat_up stat_up stat_up healed healed healed": "npc-job-506-position-1",
-	"stat_down status": "npc-job-507-position-0",
-	"stat_up shield":   "npc-job-507-position-1",
-	"healed":           "npc-job-507-position-3",
+	"damage tension recoil":                                     "npc-job-503-position-1",
+	// The fallen member's raise and heal go to the caster (_check_party).
+	"stat_up stat_capped stat_up healed healed healed interception interception": "npc-job-503-position-3",
+	"enemy_appeared enemy_appeared":                                              "npc-job-503-position-5 npc-job-503-position-6",
+	"stat_down status":                                                           "npc-job-507-position-0",
+	"stat_up shield":                                                             "npc-job-507-position-1",
+	"healed":                                                                     "npc-job-507-position-3",
 }
 
 func init() {
