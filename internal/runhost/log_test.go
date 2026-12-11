@@ -41,12 +41,43 @@ func TestLoggedNarrationNamesFactsFromTheBattle(t *testing.T) {
 	if _, err := state.ApplyToolDamage(&c, "n", 50, true, true, random.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
-	got := loggedNarration(&state, nil)
+	got := loggedNarration(&state, nil, nil)
 	if len(got) != 1 || got[0].Kind != corebattle.NarrateDamage || *got[0].Target != (LoggedName{Name: "スライム", NPC: true}) || got[0].Amount <= 0 {
 		t.Fatalf("%+v", got)
 	}
-	if loggedNarration(&state, nil) != nil {
+	if loggedNarration(&state, nil, nil) != nil {
 		t.Fatal("facts must be taken once")
+	}
+}
+
+// A player's helper keeps its summoner's side in the facts of the operation
+// that dismisses it; a member the operation adds is named from the result.
+func TestLoggedNarrationKeepsTheRoomsNamesForDismissedHelpers(t *testing.T) {
+	gear, level := &corebattle.BattleGearStats{}, 70
+	state := corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{
+		{Participant: corebattle.Participant{ID: "p", Name: "アリス", TeamID: "a", HP: 100, MaxHP: 100, Gear: gear}, Tension: 1},
+		{Participant: corebattle.Participant{ID: "h", Name: "援護者", TeamID: "a", HP: 100, MaxHP: 100, Gear: gear}, RosterIdentity: "calling-59", Tension: 1},
+		{Participant: corebattle.Participant{ID: "n", Name: "スライム", TeamID: "b", HP: 100, MaxHP: 100, Gear: gear}, NPC: true, Tension: 1},
+	}}
+	c := corebattle.RosterContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "p", PartyIDs: []string{"p", "h"}, EnemyIDs: []string{"n"}}, RequesterLevel: &level}}, EnemyTeamID: "b"}
+	names := roomNames(&state)
+	if _, err := state.ApplyRoster(&c, "job-59-dismiss", "", random.NewDeterministic(1)); err != nil {
+		t.Fatal(err)
+	}
+	if !state.Actors[1].NPC {
+		t.Fatal("dismissal no longer moves the helper to the NPC side; this test is moot")
+	}
+	got := loggedNarration(&state, names, nil)
+	if len(got) != 1 || got[0].Kind != corebattle.NarrateHelperFled || *got[0].Target != (LoggedName{Name: "援護者"}) {
+		t.Fatalf("%+v", got)
+	}
+	state.Actors = slices.Delete(state.Actors, 1, 2)
+	c.PartyIDs = []string{"p"}
+	if _, err := state.ApplyRoster(&c, "job-59-summon", "", random.NewDeterministic(1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := loggedNarration(&state, names, nil); len(got) != 1 || got[0].Target == nil || got[0].Target.Name != "援護者" || got[0].Target.NPC {
+		t.Fatalf("%+v", got)
 	}
 }
 

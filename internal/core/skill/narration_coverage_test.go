@@ -134,6 +134,10 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 	"job-87-venom": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
 		s.Actors[2].RosterIdentity, s.Actors[3].MaxHP = "calling-87", 1000
 	},
+	// Its first form molts after the special.
+	"job-87-special": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
+		s.Actors[2].RosterIdentity, s.Actors[2].Icon = "calling-87", "assets/images/placeholders/battle/helpers.svg#calling-87-0"
+	},
 	"tool-168": func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
 		f.Arguments = []string{"job-02"}
 		sp := 1
@@ -534,9 +538,9 @@ var jobNarrationRows = map[string]string{
 	"helper_fled": `job-59-dismiss job-60-dismiss job-61-dismiss job-62-dismiss job-63-dismiss job-64-dismiss
 		job-65-dismiss job-66-dismiss job-67-dismiss job-68-dismiss job-69-dismiss job-71-dismiss
 		job-87-dismiss`,
-	"merged": "job-59-merge job-60-merge job-63-merge job-64-merge job-71-merge",
-	"order damage": `job-59-special job-60-special job-65-special job-68-special job-69-special job-71-special
-		job-87-special`,
+	"merged":              "job-59-merge job-60-merge job-63-merge job-64-merge job-71-merge",
+	"order damage":        "job-59-special job-60-special job-65-special job-68-special job-69-special job-71-special",
+	"order damage molted": "job-87-special",
 	"helper_joined": `job-59-summon job-60-summon job-61-summon job-62-summon job-63-summon job-64-summon
 		job-65-summon job-66-summon job-67-summon job-68-summon job-69-summon job-71-summon
 		job-87-summon`,

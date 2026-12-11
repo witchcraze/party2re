@@ -150,7 +150,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	}
 	fx.Operation = r.loggedOperation(parsed)
 	hadEnemies := r.LivingEnemies()
-	consumed := consumedCounts(*state)
+	consumed, names := consumedCounts(*state), roomNames(state)
 	result, err := state.ApplyPlayerOperation(&op, s.cfg.RNG)
 	if err != nil {
 		return fx, err
@@ -164,7 +164,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		return fx, ErrUnavailable
 	}
 	fx.Consumed = addConsumed(fx.Consumed, *state, consumed)
-	for _, f := range loggedNarration(state, s.cfg.Jobs) {
+	for _, f := range loggedNarration(state, names, s.cfg.Jobs) {
 		if f.Kind.NPCRow() {
 			f.Actor = &LoggedName{Name: r.Admission.Name}
 			fx.ResponseNarration = append(fx.ResponseNarration, f)
@@ -282,6 +282,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	if room.NPCSkills != nil {
 		seed = room.NPCSkills
 	}
+	names := roomNames(&saved)
 	res, err := skill.ApplyNPCOperation(&saved, op, seed, register, s.cfg.RNG)
 	if err != nil {
 		return nil, err
@@ -289,7 +290,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	if label := skill.BindingLabel(res.Choice, burn); label != "" {
 		fx.Response = &LoggedOperation{First: LoggedStep{Name: label}}
 	}
-	fx.ResponseNarration = nameRequesterAccessory(loggedNarration(&saved, s.cfg.Jobs), findActor(saved.Actors, requesterID))
+	fx.ResponseNarration = nameRequesterAccessory(loggedNarration(&saved, names, s.cfg.Jobs), findActor(saved.Actors, requesterID))
 	r.Battle = saved
 	for id, items := range res.Consumed {
 		if r.Actor(id).NPC {

@@ -73,7 +73,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 	}
 	conditional, hadEnemies := s.cfg.Room.Conditional(run), r.LivingEnemies()
 	status, frame := actor.Status, su.ports.damage.TargetContext
-	consumed := consumedCounts(su.state)
+	consumed, names := consumedCounts(su.state), roomNames(&su.state)
 	var newEnemies []string
 	op := su.playerOperation(s.responds(run))
 	op.First = corebattle.PlayerAction{
@@ -162,7 +162,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		result.blockedByStatus = status
 	}
 	result.Consumed = addConsumed(result.Consumed, su.state, consumed)
-	result.Narration = append(result.Narration, loggedNarration(&su.state, s.cfg.Jobs)...)
+	result.Narration = append(result.Narration, loggedNarration(&su.state, names, s.cfg.Jobs)...)
 	if err := r.ReconcileCombat(su.state, turn.Target); err != nil {
 		return result, err
 	}

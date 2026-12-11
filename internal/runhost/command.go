@@ -130,10 +130,11 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return err
 			}
 		case cmd.Action == StockLevelAction:
+			names := roomNames(&r.Battle)
 			if err := s.stockLevel(ctx, run, cmd, requester, now); err != nil {
 				return err
 			}
-			effects.Narration = loggedNarration(&r.Battle, s.cfg.Jobs)
+			effects.Narration = loggedNarration(&r.Battle, names, s.cfg.Jobs)
 			effects.RoomActivity, effects.ActorActivity = true, true
 			op = &LoggedOperation{First: r.loggedStep(stockLabel, "", "")}
 		case cmd.Action == "chest" || cmd.Action == "exit" || cmd.Action == "kick" || slices.Contains(s.cfg.Room.Actions(), cmd.Action):
