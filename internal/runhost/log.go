@@ -77,14 +77,29 @@ type LoggedNarration struct {
 	Stats *corebattle.InspectedStats `json:"stats,omitempty"`
 }
 
-// loggedNarration takes the facts state recorded and names them from state,
-// which still holds members the effects removed from the room.
-func loggedNarration(state *corebattle.LifetimeState, jobs job.DefinitionProvider) []LoggedNarration {
+// roomNames are the members' names as the room showed them before an
+// operation: dismissal moves a summoned helper to the NPC side mid-operation,
+// but the room showed it as its summoner's.
+func roomNames(state *corebattle.LifetimeState) map[string]LoggedName {
+	names := make(map[string]LoggedName, len(state.Actors))
+	for _, a := range state.Actors {
+		names[a.ID] = LoggedName{Name: a.Name, NPC: a.NPC}
+	}
+	return names
+}
+
+// loggedNarration takes the facts state recorded and names them from before,
+// then from state for members the operation added; state still holds members
+// the effects removed from the room.
+func loggedNarration(state *corebattle.LifetimeState, before map[string]LoggedName, jobs job.DefinitionProvider) []LoggedNarration {
 	facts := state.TakeNarration()
 	if len(facts) == 0 {
 		return nil
 	}
 	name := func(id string) *LoggedName {
+		if n, ok := before[id]; ok {
+			return &n
+		}
 		for _, a := range state.Actors {
 			if a.ID == id {
 				return &LoggedName{Name: a.Name, NPC: a.NPC}

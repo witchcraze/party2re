@@ -243,3 +243,30 @@ func TestRunCombatAttackOnDetachedTarget(t *testing.T) {
 		t.Fatalf("stray=%d foe=%d %q", stray.HP, foe.HP, foe.Temporary)
 	}
 }
+
+// A player's helper keeps its summoner's side in the log row of the command
+// that dismisses or merges it, although dismissal moves it to the NPC side.
+func TestRunCombatHelperDismissalNamesThePlayersHelper(t *testing.T) {
+	for _, action := range []string{"job-59-dismiss", "job-59-merge"} {
+		t.Run(action, func(t *testing.T) {
+			f := combatFixture(t, 1)
+			cmd := customRoom(t, f, 0, func(r *adventure.NormalRun, a *corebattle.LifetimeActor) {
+				a.Jobs = corebattle.BattleJobs{JobID: "job-59", SP: 150}
+				a.MP, a.MaxMP = 200, 200
+				helper := runEnemy("helper", 100)
+				helper.Name, helper.TeamID, helper.NPC, helper.RosterIdentity = "援護者", a.TeamID, false, "calling-59"
+				r.Battle.Actors = append(r.Battle.Actors, helper)
+			}, runEnemy("foe", 900))
+			r := accepted(t, f, combatCommand(cmd, action, action, "", ""))
+			var target *runhost.LoggedName
+			for _, n := range r.Log[0].Narration {
+				if n.Kind == corebattle.NarrateHelperFled || n.Kind == corebattle.NarrateMerged {
+					target = n.Target
+				}
+			}
+			if target == nil || *target != (runhost.LoggedName{Name: "援護者"}) {
+				t.Fatalf("helper named %+v in %+v", target, r.Log[0].Narration)
+			}
+		})
+	}
+}
