@@ -84,6 +84,6 @@ func (v *ValkeyRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 		_ = releaseRoomLockScript.Exec(relCtx, v.client, []string{lockKey}, []string{token})
 	}()
 
-	lockedCtx := withRoomLockedContext(ctx, roomID)
+	lockedCtx := withRoomLockedContext(ctx, roomID, token)
 	return fn(lockedCtx)
 }

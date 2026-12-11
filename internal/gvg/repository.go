@@ -21,6 +21,7 @@ const (
 
 // RoomRepository manages ephemeral guild battle room state.
 type RoomRepository interface {
+	PublishAdmission(ctx context.Context, detail RoomDetail, member GvGMember) error
 	SaveRoom(ctx context.Context, room GvGRoom, members []GvGMember) error
 	GetRoom(ctx context.Context, id string) (RoomDetail, error)
 	DeleteRoom(ctx context.Context, id string) error
@@ -57,6 +58,11 @@ func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room GvGRoom, members
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	m.saveRoom(room, members)
+	return nil
+}
+
+func (m *MemoryRoomRepository) saveRoom(room GvGRoom, members []GvGMember) { //lint:ignore production-deadcode tracked in #3408
 	membersCopy := make([]GvGMember, len(members))
 	copy(membersCopy, members)
 
@@ -67,7 +73,6 @@ func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room GvGRoom, members
 		Room:    roomCopy,
 		Members: membersCopy,
 	}
-	return nil
 }
 
 func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail, error) { //lint:ignore production-deadcode tracked in #3408
@@ -165,7 +170,7 @@ func (m *MemoryRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	l.Lock()
 	defer l.Unlock()
 
-	lockedCtx := withRoomLockedContext(ctx, roomID)
+	lockedCtx := withRoomLockedContext(ctx, roomID, "")
 	return fn(lockedCtx)
 }
 
@@ -198,25 +203,33 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room GvGRoom, membe
 		room.UpdatedAt = now
 	}
 
-	data, err := json.Marshal(storedRoomDetail{
-		RoomDetail:   RoomDetail{Room: room, Members: members},
-		PasswordHash: room.PasswordHash,
-		GuildColors:  room.GuildColors,
-		Kick:         room.kick,
-	})
+	data, err := marshalRoom(RoomDetail{Room: room, Members: members})
 	if err != nil {
 		return err
 	}
 
-	// Publish the index first so its failure cannot advance the authoritative room.
-	indexCmd := v.client.B().Zadd().Key(DefaultRoomsActiveIndexKey).ScoreMember().
-		ScoreMember(float64(room.UpdatedAt.Unix()), room.ID).Build()
-	if err := v.client.Do(ctx, indexCmd).Error(); err != nil {
+	if err := v.indexRoom(ctx, room); err != nil {
 		return err
 	}
 
 	key := DefaultRoomKeyPrefix + room.ID
 	cmd := v.client.B().Set().Key(key).Value(string(data)).Ex(DefaultLobbyTTL).Build()
+	return v.client.Do(ctx, cmd).Error()
+}
+
+func marshalRoom(detail RoomDetail) ([]byte, error) {
+	return json.Marshal(storedRoomDetail{
+		RoomDetail:   detail,
+		PasswordHash: detail.Room.PasswordHash,
+		GuildColors:  detail.Room.GuildColors,
+		Kick:         detail.Room.kick,
+	})
+}
+
+func (v *ValkeyRoomRepository) indexRoom(ctx context.Context, room GvGRoom) error {
+	// Publish the candidate first so an index failure cannot advance the room.
+	cmd := v.client.B().Zadd().Key(DefaultRoomsActiveIndexKey).ScoreMember().
+		ScoreMember(float64(room.UpdatedAt.Unix()), room.ID).Build()
 	return v.client.Do(ctx, cmd).Error()
 }
 

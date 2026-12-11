@@ -405,11 +405,10 @@ func TestLeaveRoom_RejoinSameRoomAppliesNewExitSideEffectsAndRetryIdempotency(t 
 
 type faultRoomRepo struct {
 	gvg.RoomRepository
-	getCharErr   error
-	saveErr      error
-	deleteErr    error
-	saveCalls    int
-	setCharCalls int
+	getCharErr error
+	saveErr    error
+	deleteErr  error
+	admissions int
 }
 
 func (r *faultRoomRepo) GetCharacterRoom(ctx context.Context, characterID string) (string, error) {
@@ -423,13 +422,12 @@ func (r *faultRoomRepo) SaveRoom(ctx context.Context, room gvg.GvGRoom, members 
 	if r.saveErr != nil {
 		return r.saveErr
 	}
-	r.saveCalls++
 	return r.RoomRepository.SaveRoom(ctx, room, members)
 }
 
-func (r *faultRoomRepo) SetCharacterRoom(ctx context.Context, characterID string, roomID string) error {
-	r.setCharCalls++
-	return r.RoomRepository.SetCharacterRoom(ctx, characterID, roomID)
+func (r *faultRoomRepo) PublishAdmission(ctx context.Context, detail gvg.RoomDetail, member gvg.GvGMember) error {
+	r.admissions++
+	return r.RoomRepository.PublishAdmission(ctx, detail, member)
 }
 
 func (r *faultRoomRepo) DeleteRoom(ctx context.Context, id string) error {
@@ -460,8 +458,8 @@ func TestAdmissionAbortsOnGetCharacterRoomError(t *testing.T) {
 	if _, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "ShouldAbort"}); !errors.Is(err, lookupErr) {
 		t.Fatalf("CreateRoom error = %v, want %v", err, lookupErr)
 	}
-	if repo.saveCalls != 0 || repo.setCharCalls != 0 {
-		t.Fatalf("CreateRoom wrote room/mapping on lookup failure: save=%d setChar=%d", repo.saveCalls, repo.setCharCalls)
+	if repo.admissions != 0 {
+		t.Fatalf("CreateRoom published admissions on lookup failure: %d", repo.admissions)
 	}
 
 	// Valid room creation succeeds when GetCharacterRoom returns ErrRoomNotFound.
@@ -470,15 +468,12 @@ func TestAdmissionAbortsOnGetCharacterRoomError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateRoom after recovery: %v", err)
 	}
-	beforeSaves := repo.saveCalls
-	beforeSets := repo.setCharCalls
-
 	repo.getCharErr = lookupErr
 	if _, err := svc.JoinRoom(ctx, "c2", room.Room.ID, ""); !errors.Is(err, lookupErr) {
 		t.Fatalf("JoinRoom error = %v, want %v", err, lookupErr)
 	}
-	if repo.saveCalls != beforeSaves || repo.setCharCalls != beforeSets {
-		t.Fatalf("JoinRoom wrote room/mapping on lookup failure: save=%d->%d setChar=%d->%d", beforeSaves, repo.saveCalls, beforeSets, repo.setCharCalls)
+	if repo.admissions != 1 {
+		t.Fatalf("expected only the successful creation to publish an admission, got %d", repo.admissions)
 	}
 }
 
