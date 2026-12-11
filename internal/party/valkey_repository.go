@@ -210,14 +210,12 @@ func (r *ValkeyRepository) ListParties(ctx context.Context, status string, limit
 
 	var summaries []PartySummary
 	for _, id := range ids {
-		pData, err := r.client.Do(ctx, r.client.B().Get().Key(r.lobbyKey(id)).Build()).AsBytes()
-		if err != nil {
+		state, err := r.readLobby(ctx, id)
+		if errors.Is(err, ErrNotFound) {
 			continue
 		}
-
-		var state storedLobbyState
-		if err := json.Unmarshal(pData, &state); err != nil {
-			continue
+		if err != nil {
+			return nil, 0, err
 		}
 
 		p := state.Party.toParty()

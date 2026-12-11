@@ -264,7 +264,7 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 	r2JSON, _ := json.Marshal(r2InBattle)
 	r3JSON, _ := json.Marshal(r3)
 
-	// 1. Success with filtering and eviction of expired rooms
+	// 1. Success with filtering and age-based eviction
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		cmdParts := cmd.Commands()
 		switch cmdParts[0] {
@@ -285,8 +285,6 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 			default:
 				return valkeytest.MakeNilResult() // expired / missing
 			}
-		case "ZREM":
-			return valkeytest.MakeOKResult()
 		default:
 			return valkeytest.MakeOKResult()
 		}
@@ -316,16 +314,10 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 		t.Error("expected lazy pruning via ZREMRANGEBYSCORE on DefaultRoomsActiveIndexKey with exclusive '(' cutoff")
 	}
 
-	// Verify that room-expired was purged via ZREM
-	purged := false
 	for _, recorded := range client.RecordedCommandStrings() {
-		if recorded[0] == "ZREM" && recorded[1] == pvp.DefaultRoomsActiveIndexKey && recorded[2] == "room-expired" {
-			purged = true
-			break
+		if recorded[0] == "ZREM" {
+			t.Error("listing removed a potentially publishing room from the index")
 		}
-	}
-	if !purged {
-		t.Error("expected expired room to be removed from index via ZREM")
 	}
 
 	// 2. Error on ZREVRANGE
