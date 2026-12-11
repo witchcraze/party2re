@@ -56,7 +56,7 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 
 	allCharIDs := []string{leaderID, joinerID, thirdID, openLeaderID, openJoinerID, legacyLeaderID, legacyJoinerID}
 	for _, cid := range allCharIDs {
-		charRepo.characters[cid] = createTestCharacter(cid, "Char_"+cid[:8], 100, 0)
+		charRepo.characters[cid] = createTestCharacter(cid, cid, 100, 0)
 	}
 	g1ID := "g1-" + id.New()
 	g2ID := "g2-" + id.New()

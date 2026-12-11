@@ -368,7 +368,7 @@ func TestGVG_ConcurrentJoinRoom_Valkey(t *testing.T) {
 	testConcurrentGvGJoinRoomStress(t, repo)
 }
 
-func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepository) {
+func testConcurrentGvGColorLimitStress(t *testing.T, roomRepo gvg.RoomRepository) {
 	t.Helper()
 	ctx := context.Background()
 	prefix := id.New() + "-"
@@ -411,51 +411,30 @@ func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepo
 		}
 	}
 
-	// Now room has 3 members from TargetGuild. Only 1 more slot is available for this guild!
-	// Concurrently attempt to join 10 candidates from TargetGuild (同時4/5人目)
-	const totalConcurrentCandidates = 10
-	for i := 1; i <= totalConcurrentCandidates; i++ {
+	// The new guild takes over the color already occupied by three members.
+	const replacementID = "replacement"
+	guildRepo.guilds[gID] = guild.Guild{ID: gID, Name: "TargetGuild", Color: "#0000FF"}
+	guildRepo.guilds[replacementID] = guild.Guild{ID: replacementID, Name: "Replacement", Color: "#FF0000"}
+	cfg := testutil.GetStressConfig()
+	cfg.OpsPerWorker = 1
+	for i := range cfg.Workers {
 		cID := fmt.Sprintf("%sconc-%d", prefix, i)
 		charIDs = append(charIDs, cID)
 		charRepo.characters[cID] = createTestCharacter(cID, fmt.Sprintf("ConcurrentCand%d", i), 100, 0)
-		guildRepo.charGuilds[cID] = gID
+		guildRepo.charGuilds[cID] = replacementID
 	}
 
-	var wg sync.WaitGroup
-	var successCount int32
-	var limitExceededCount int32
-	errCh := make(chan error, totalConcurrentCandidates)
-
-	for i := 1; i <= totalConcurrentCandidates; i++ {
-		wg.Add(1)
-		candidateID := fmt.Sprintf("%sconc-%d", prefix, i)
-		go func(cID string) {
-			defer wg.Done()
-			_, joinErr := svc.JoinRoom(ctx, cID, roomID, "")
-			if joinErr == nil {
-				atomic.AddInt32(&successCount, 1)
-			} else if errors.Is(joinErr, gvg.ErrGuildMemberLimitExceeded) {
-				atomic.AddInt32(&limitExceededCount, 1)
-			} else {
-				errCh <- joinErr
-			}
-		}(candidateID)
-	}
-
-	wg.Wait()
-	close(errCh)
-
-	for e := range errCh {
-		t.Errorf("unexpected JoinRoom error: %v", e)
-	}
-
-	// Exactly 1 concurrent candidate should succeed (the 4th member of TargetGuild)
-	if successCount != 1 {
-		t.Errorf("expected exactly 1 successful joiner (4th guild member), got %d", successCount)
-	}
-	// The remaining 9 candidates must be rejected with ErrGuildMemberLimitExceeded
-	if limitExceededCount != 9 {
-		t.Errorf("expected exactly 9 ErrGuildMemberLimitExceeded rejections, got %d", limitExceededCount)
+	var rejected atomic.Int32
+	result := testutil.RunConcurrentStressTest(t, cfg, func(worker, _ int) error {
+		_, err := svc.JoinRoom(ctx, fmt.Sprintf("%sconc-%d", prefix, worker), roomID, "")
+		if errors.Is(err, gvg.ErrGuildMemberLimitExceeded) {
+			rejected.Add(1)
+			return nil
+		}
+		return err
+	})
+	if result.Failures != 0 || int(rejected.Load()) != cfg.Workers-1 {
+		t.Fatalf("joins = %+v, color rejections = %d, want %d", result, rejected.Load(), cfg.Workers-1)
 	}
 
 	// Verify room state
@@ -472,16 +451,16 @@ func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepo
 	}
 }
 
-func TestGVG_ConcurrentJoinRoom_GuildMemberLimit_Memory(t *testing.T) {
-	testConcurrentGvGGuildMemberLimitStress(t, gvg.NewMemoryRoomRepository())
+func TestGVG_ConcurrentJoinRoom_ColorLimit_Memory(t *testing.T) {
+	testConcurrentGvGColorLimitStress(t, gvg.NewMemoryRoomRepository())
 }
 
-func TestGVG_ConcurrentJoinRoom_GuildMemberLimit_Valkey(t *testing.T) {
+func TestGVG_ConcurrentJoinRoom_ColorLimit_Valkey(t *testing.T) {
 	repo, err := gvg.NewValkeyRoomRepository(testutil.OpenValkey(t))
 	if err != nil {
 		t.Fatalf("failed to create valkey room repo: %v", err)
 	}
-	testConcurrentGvGGuildMemberLimitStress(t, repo)
+	testConcurrentGvGColorLimitStress(t, repo)
 }
 
 func TestGVG_WithRoomLock_HonorsCallerDeadlineBeyondDefault(t *testing.T) {

@@ -21,7 +21,6 @@ const (
 
 // RoomRepository manages ephemeral guild battle room state.
 type RoomRepository interface {
-	PublishAdmission(ctx context.Context, detail RoomDetail, member GvGMember) error
 	SaveRoom(ctx context.Context, room GvGRoom, members []GvGMember) error
 	GetRoom(ctx context.Context, id string) (RoomDetail, error)
 	DeleteRoom(ctx context.Context, id string) error
@@ -31,6 +30,7 @@ type RoomRepository interface {
 	DeleteCharacterRoom(ctx context.Context, characterID string, roomID string) error
 	getKickReceipt(ctx context.Context, roomID, targetID string) (kickReceipt, error)
 	saveKickReceipt(ctx context.Context, roomID string, receipt kickReceipt) error
+	admissionRepository
 	RoomLockRepository
 }
 
