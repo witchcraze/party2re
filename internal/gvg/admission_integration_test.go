@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,14 +27,6 @@ type admissionFaultClient struct {
 	rejectMulti   bool
 	loseAck       bool
 	fired         bool
-}
-
-func (c *admissionFaultClient) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-	args := cmd.Commands()
-	if args[0] == "SET" && args[1] == c.rejectRoomKey {
-		return valkeytest.MakeErrorResult(io.ErrClosedPipe)
-	}
-	return c.Client.Do(ctx, cmd)
 }
 
 func (c *admissionFaultClient) Dedicated(fn func(valkey.DedicatedClient) error) error {
@@ -58,6 +51,11 @@ func (c admissionFaultConnection) Do(ctx context.Context, cmd valkey.Completed) 
 func (c admissionFaultConnection) DoMulti(ctx context.Context, commands ...valkey.Completed) []valkey.ValkeyResult {
 	for i, cmd := range commands {
 		args := cmd.Commands()
+		if args[0] == "SET" && args[1] == c.fault.rejectRoomKey {
+			// The command queues successfully and Valkey rejects the invalid expiry at EXEC.
+			commands[i] = c.B().Set().Key(args[1]).Value(args[2]).Xx().PxMilliseconds(0).Build()
+			break
+		}
 		if args[0] != "PEXPIRE" || args[1] != c.fault.mappingKey || c.fault.fired {
 			continue
 		}
@@ -190,7 +188,7 @@ func TestGvGRejectedJoinPublicationKeepsExpiry(t *testing.T) {
 	}
 
 	fault.rejectRoomKey = key
-	if _, err := svc.JoinRoom(ctx, applicant, roomID, ""); !errors.Is(err, io.ErrClosedPipe) {
+	if _, err := svc.JoinRoom(ctx, applicant, roomID, ""); err == nil || !strings.Contains(err.Error(), "invalid expire time") {
 		t.Fatalf("failed publication = %v", err)
 	}
 	if detail, err := rooms.GetRoom(ctx, roomID); err != nil || detail.Room.GuildColors[reused].ID != "old" {

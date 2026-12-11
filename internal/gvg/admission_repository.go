@@ -31,12 +31,38 @@ func (v *ValkeyRoomRepository) publishRejectedJoin(ctx context.Context, detail R
 	if err != nil {
 		return err
 	}
-	cmd := v.client.B().Set().Key(DefaultRoomKeyPrefix + detail.Room.ID).Value(string(data)).Xx().Keepttl().Build()
-	err = v.client.Do(ctx, cmd).Error()
-	if valkey.IsValkeyNil(err) {
-		return ErrRoomNotFound
-	}
-	return err
+	roomID := detail.Room.ID
+	roomKey := DefaultRoomKeyPrefix + roomID
+	lockKey := DefaultRoomLockKeyPrefix + roomID
+	return v.client.Dedicated(func(client valkey.DedicatedClient) error {
+		b := client.B()
+		defer releaseAdmissionWatch(ctx, client)
+		if err := client.Do(ctx, b.Watch().Key(roomKey, lockKey).Build()).Error(); err != nil {
+			return err
+		}
+		if err := checkLockedAdmissionRoom(ctx, client, roomID); err != nil {
+			return err
+		}
+		if err := client.Do(ctx, b.Multi().Build()).Error(); err != nil {
+			return err
+		}
+		results := client.DoMulti(ctx,
+			b.Set().Key(roomKey).Value(string(data)).Xx().Keepttl().Build(),
+			b.Exec().Build(),
+		)
+		committed, err := results[1].ToArray()
+		if valkey.IsValkeyNil(err) {
+			return errAdmissionChanged
+		}
+		if err != nil {
+			return err
+		}
+		err = committed[0].Error()
+		if valkey.IsValkeyNil(err) {
+			return ErrRoomNotFound
+		}
+		return err
+	})
 }
 
 func (m *MemoryRoomRepository) PublishAdmission(_ context.Context, detail RoomDetail, member GvGMember) error { //lint:ignore production-deadcode tracked in #3408
@@ -72,12 +98,7 @@ func (v *ValkeyRoomRepository) PublishAdmission(ctx context.Context, detail Room
 
 	err = v.client.Dedicated(func(client valkey.DedicatedClient) error {
 		b := client.B()
-		defer func() {
-			// If a request stopped mid-transaction, discard the connection.
-			if reply, err := client.Do(ctx, b.Unwatch().Build()).ToString(); err != nil || reply != "OK" {
-				client.Close()
-			}
-		}()
+		defer releaseAdmissionWatch(ctx, client)
 		keys := []string{charKey, roomKey}
 		if !member.IsLeader {
 			keys = append(keys, lockKey)
@@ -92,23 +113,8 @@ func (v *ValkeyRoomRepository) PublishAdmission(ctx context.Context, detail Room
 			return err
 		}
 		if !member.IsLeader {
-			lock, _ := ctx.Value(roomLockContextKey{}).(roomLock)
-			token, err := client.Do(ctx, b.Get().Key(lockKey).Build()).ToString()
-			if valkey.IsValkeyNil(err) {
-				return errAdmissionChanged
-			}
-			if err != nil {
+			if err := checkLockedAdmissionRoom(ctx, client, roomID); err != nil {
 				return err
-			}
-			if lock.roomID != roomID || token != lock.token {
-				return errAdmissionChanged
-			}
-			exists, err := client.Do(ctx, b.Exists().Key(roomKey).Build()).ToInt64()
-			if err != nil {
-				return err
-			}
-			if exists == 0 {
-				return ErrRoomNotFound
 			}
 		}
 		// Confirm MULTI before sending the write so a rejected MULTI cannot publish it.
@@ -156,4 +162,34 @@ func (v *ValkeyRoomRepository) PublishAdmission(ctx context.Context, detail Room
 		}
 	}
 	return err
+}
+
+func checkLockedAdmissionRoom(ctx context.Context, client valkey.DedicatedClient, roomID string) error {
+	b := client.B()
+	lock, _ := ctx.Value(roomLockContextKey{}).(roomLock)
+	token, err := client.Do(ctx, b.Get().Key(DefaultRoomLockKeyPrefix+roomID).Build()).ToString()
+	if valkey.IsValkeyNil(err) {
+		return errAdmissionChanged
+	}
+	if err != nil {
+		return err
+	}
+	if lock.roomID != roomID || token != lock.token {
+		return errAdmissionChanged
+	}
+	exists, err := client.Do(ctx, b.Exists().Key(DefaultRoomKeyPrefix+roomID).Build()).ToInt64()
+	if err != nil {
+		return err
+	}
+	if exists == 0 {
+		return ErrRoomNotFound
+	}
+	return nil
+}
+
+func releaseAdmissionWatch(ctx context.Context, client valkey.DedicatedClient) {
+	// A request that stopped mid-transaction may have left the connection in MULTI.
+	if reply, err := client.Do(ctx, client.B().Unwatch().Build()).ToString(); err != nil || reply != "OK" {
+		client.Close()
+	}
 }
