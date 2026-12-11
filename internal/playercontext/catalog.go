@@ -99,6 +99,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	},
 	{
 		ID:             "party_create",
+		LegacyVerb:     "パーティー",
 		Label:          "パーティーをつくる",
 		Category:       "adventure",
 		OperationID:    "executeCharacterAction",
@@ -107,6 +108,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	},
 	{
 		ID:             "challenge_create",
+		LegacyVerb:     "チャレンジ",
 		Label:          "チャレンジをつくる",
 		Category:       "adventure",
 		OperationID:    "executeCharacterAction",
@@ -115,6 +117,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	},
 	{
 		ID:             "party_join",
+		LegacyVerb:     "さんか",
 		Label:          "パーティーにさんかする",
 		Category:       "adventure",
 		OperationID:    "executeCharacterAction",
@@ -122,7 +125,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 	},
 	// ＠さんか into a sealing room's running battle (quest.cgi add_member, type 6).
-	{ID: "sealing_join", Label: "封印戦にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "sealing_join", Label: "封印戦にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "さんか"},
 	// ＠けんがく (quest.cgi:1109–1156): watch a room without joining it.
 	{ID: "run_spectate", Label: "けんがく", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{
@@ -135,14 +138,14 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	},
 	// ＠ダンジョン (quest.cgi dungeon, type 2): a room waiting for members, or one
 	// entered alone.
-	{ID: "dungeon_create", Label: "ダンジョンをつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "max_members"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "dungeon_create", Label: "ダンジョンをつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "max_members"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "ダンジョン"},
 	{ID: "dungeon_start", Label: "ダンジョンを探索する", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// ＠とうぎじょう / ＠ギルドバトル (quest.cgi tougijyou, girudobatoru) and
 	// ＠さんか into their waiting rooms (add_member types 4 and 5).
-	{ID: "pvp_create", Label: "闘技場をつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "bet"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "pvp_join", Label: "闘技場にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "gvg_create", Label: "ギルド戦をつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "gvg_join", Label: "ギルド戦にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "pvp_create", Label: "闘技場をつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "bet"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "闘技場"},
+	{ID: "pvp_join", Label: "闘技場にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "さんか"},
+	{ID: "gvg_create", Label: "ギルド戦をつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "ギルド戦"},
+	{ID: "gvg_join", Label: "ギルド戦にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "さんか"},
 
 	// =========================================================================
 	// Category: home (Rest & Recovery)

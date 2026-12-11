@@ -192,6 +192,8 @@ type Receipt struct {
 	// reports that its publication has not completed.
 	ReplayCopy    string `json:"replay_copy,omitempty"`
 	ReplayPending bool   `json:"-"`
+	// JoinedRoomName is returned only by a fresh system-room join for its lobby announcement.
+	JoinedRoomName string `json:"-"`
 }
 
 type ActorRun struct {

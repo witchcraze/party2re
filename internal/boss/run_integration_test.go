@@ -256,7 +256,15 @@ func TestSealingRoomOperationLoop(t *testing.T) {
 	ctx := context.Background()
 	runID := f.open(t)
 	a, ally, late := f.hero(t), f.hero(t), f.hero(t)
-	f.join(t, a, runID)
+	key := id.New()
+	joined, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+	if err != nil || joined.JoinedRoomName != f.stage.Name {
+		t.Fatalf("fresh join room name = %q, want %q, err=%v", joined.JoinedRoomName, f.stage.Name, err)
+	}
+	replayed, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+	if err != nil || replayed.JoinedRoomName != "" || replayed.Version != joined.Version {
+		t.Fatalf("replayed join = %+v, %v", replayed, err)
+	}
 	if got := f.character(t, a.ID).Tired; got != a.Tired+20 {
 		t.Fatalf("join tired = %d, want %d", got, a.Tired+20)
 	}

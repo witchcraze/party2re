@@ -26,6 +26,11 @@ type RunJoinResult struct {
 	Recipient RunRecipientResponse `json:"recipient"`
 }
 
+type sealingJoinResult struct {
+	RunJoinResult
+	commandEcho
+}
+
 func toRunJoin(r RunReceiptResponse) RunJoinResult {
 	return RunJoinResult{RunID: r.RunID, CommandID: r.CommandID, Version: r.Version, Round: r.Round, Recipient: r.Recipient}
 }
@@ -48,22 +53,26 @@ func WithSealingRooms(rooms SealingRoomService) Option {
 		replay := runReceiptReplay(h, func(player, actor string, p sealingJoinParams) (runhost.Command, bool) {
 			return p.command(player, actor), true
 		})
-		registerRunCommand(h, "sealing_join", func(ctx context.Context, player, actor string, p sealingJoinParams) (any, error) {
+		registerRunCommandWithRejection(h, "sealing_join", func(ctx context.Context, player, actor string, p sealingJoinParams) (any, error) {
 			if !validInRunCommand(p.command(player, actor)) {
 				return nil, errInvalidRunParams
 			}
 			receipt, err := rooms.Join(ctx, player, actor, p.RunID, p.CommandID)
-			return toRunJoin(toRunReceipt(receipt)), err
+			if err != nil {
+				return nil, err
+			}
+			result := toRunJoin(toRunReceipt(receipt))
+			if receipt.JoinedRoomName != "" {
+				return sealingJoinResult{result, commandEcho{target: receipt.JoinedRoomName}}, nil
+			}
+			return result, nil
 		}, func(ctx context.Context, player, actor string, raw json.RawMessage) (any, error) {
 			out, err := replay(ctx, player, actor, raw)
 			if r, ok := out.(RunReceiptResponse); ok {
 				return toRunJoin(r), err
 			}
 			return out, err
-		})
-		join := h.actionCommands["sealing_join"]
-		join.reject = sealingJoinRejection
-		h.actionCommands["sealing_join"] = join
+		}, sealingJoinRejection)
 	}
 }
 

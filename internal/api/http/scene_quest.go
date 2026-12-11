@@ -207,13 +207,31 @@ func (h *Handler) matchStages(jobLevel int) []QuestMatchStage {
 	}
 	out := make([]QuestMatchStage, 0, len(ids))
 	for _, i := range ids {
-		st, err := h.questStages.FindByID(fmt.Sprintf("stage-%02d", i))
-		if err != nil {
-			continue
+		if name := h.matchStageName(i); name != "" {
+			out = append(out, QuestMatchStage{Stage: i, Name: name})
 		}
-		out = append(out, QuestMatchStage{Stage: i, Name: st.Name})
 	}
 	return out
+}
+
+func (h *Handler) matchStageName(stage int) string {
+	if h.questStages != nil {
+		st, err := h.questStages.FindByID(fmt.Sprintf("stage-%02d", stage))
+		if err == nil {
+			return st.Name
+		}
+	}
+	return ""
+}
+
+// questCreationEcho renders the public facts from the quest creation forms (quest.cgi:608–889).
+func questCreationEcho(name, location string, capacity, speed int, hasPassword bool, passwordLabel string) commandEcho {
+	speedName := map[int]string{3: "さくさく", 18: "まったり", 25: "じっくり"}[speed]
+	target := fmt.Sprintf("%s%s＠参加人数>%d人＠%s", name, location, capacity, speedName)
+	if hasPassword {
+		target += "＠" + passwordLabel + ">必要"
+	}
+	return commandEcho{target: target}
 }
 
 // questOtherRooms adds the room kinds other than Party lobbies (quest.cgi:80–170).

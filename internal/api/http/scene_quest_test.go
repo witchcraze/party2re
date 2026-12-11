@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -46,21 +47,30 @@ func (s questRunStub) ListQuestRooms(context.Context) ([]runhost.QuestRoom, erro
 
 type questPvPStub struct {
 	PvPService
-	rooms []pvp.RoomSummary
-	calls []string
-	err   error
+	rooms         []pvp.RoomSummary
+	calls         []string
+	err           error
+	alreadyJoined bool
 }
 
 func (s *questPvPStub) ListRooms(context.Context) ([]pvp.RoomSummary, error) { return s.rooms, nil }
 
 func (s *questPvPStub) CreateRoom(_ context.Context, leader string, r pvp.CreateRoomRequest) (pvp.RoomDetail, error) {
 	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%d/%d/%d/%s/%t", leader, r.Name, r.Password, r.Speed, r.Stage, r.MaxMembers, r.TargetWins, r.Bet, r.NeedJoin, r.AllowSpectators))
-	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "new", Name: r.Name, PasswordHash: "verifier"}}, s.err
+	room := pvp.ColosseumRoom{ID: "new", Name: r.Name, Stage: r.Stage, Speed: r.Speed, MaxMembers: r.MaxMembers, Bet: r.Bet}
+	if r.Password != "" {
+		room.PasswordHash = "verifier"
+	}
+	return pvp.RoomDetail{Room: room}, s.err
 }
 
 func (s *questPvPStub) JoinRoom(_ context.Context, actor, room, password string) (pvp.RoomDetail, error) {
 	s.calls = append(s.calls, "join/"+actor+"/"+room+"/"+password)
-	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room, PasswordHash: "verifier"}}, s.err
+	detail := pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room, Name: "Arena", Bet: 50, PasswordHash: "verifier"}}
+	if !s.alreadyJoined {
+		detail.JoinBetPaid = detail.Room.Bet
+	}
+	return detail, s.err
 }
 
 type questGvGStub struct {
@@ -74,12 +84,16 @@ func (s *questGvGStub) ListRooms(context.Context) ([]gvg.RoomSummary, error) { r
 
 func (s *questGvGStub) CreateRoom(_ context.Context, leader string, r gvg.CreateRoomRequest) (gvg.RoomDetail, error) {
 	s.calls = append(s.calls, fmt.Sprintf("create/%s/%s/%s/%d/%d/%d/%d/%s/%t", leader, r.Name, r.Password, r.Speed, r.Stage, r.MaxMembers, r.TargetWins, r.NeedJoin, r.AllowSpectators))
-	return gvg.RoomDetail{Room: gvg.GvGRoom{ID: "new", Name: r.Name, PasswordHash: "verifier"}}, s.err
+	room := gvg.GvGRoom{ID: "new", Name: r.Name, Stage: r.Stage, Speed: r.Speed, MaxMembers: r.MaxMembers}
+	if r.Password != "" {
+		room.PasswordHash = "verifier"
+	}
+	return gvg.RoomDetail{Room: room}, s.err
 }
 
 func (s *questGvGStub) JoinRoom(_ context.Context, actor, room, password string) (gvg.RoomDetail, error) {
 	s.calls = append(s.calls, "join/"+actor+"/"+room+"/"+password)
-	return gvg.RoomDetail{Room: gvg.GvGRoom{ID: room, PasswordHash: "verifier"}}, s.err
+	return gvg.RoomDetail{Room: gvg.GvGRoom{ID: room, Name: "War", PasswordHash: "verifier"}}, s.err
 }
 
 type questGuildStub struct {
@@ -224,6 +238,44 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 	}
 }
 
+func TestQuestPartyEntryPlaceLog(t *testing.T) {
+	for _, tc := range []struct{ action, params, want string }{
+		{"party_create", `{"name":"Q","stage_id":"stage-00","speed":3,"max_members":2,"password":"secret"}`, "＠パーティー>PublicRoom＠冒険場所>PublicStage＠参加人数>2人＠さくさく＠合言葉>必要"},
+		{"dungeon_create", `{"name":"Q","stage_id":"native-map-16","speed":18,"max_members":2,"password":"secret"}`, "＠ダンジョン>PublicRoom＠冒険場所>PublicStage＠参加人数>2人＠まったり＠合言葉>必要"},
+		{"challenge_create", `{"name":"Q","stage_id":"0","speed":25,"password":"secret"}`, "＠チャレンジ>PublicRoom＠冒険場所>PublicStage＠参加人数>2人＠じっくり＠合言葉>必要"},
+		{"party_join", `{"party_id":"open","password":"secret"}`, "＠さんか>PublicRoom"},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+			f.char.JobLevel = 1
+			lobbies := &partyLobbyStub{parties: []party.PartySummary{{ID: "open", Name: "PublicRoom", MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 2}}}
+			log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+			h, quest := questRouter(t, f, store, lobbies, WithDungeon(dungeonQuotaStub{&runStub{t: t}}), WithPlaceLog(log))
+			store.selection = quest
+			speed := map[string]int{"party_create": 3, "dungeon_create": 18, "challenge_create": 25}[tc.action]
+			lobbies.created = party.PartyDetail{Party: party.Party{ID: "new", Name: "PublicRoom", Speed: speed, MaxMembers: 2, PasswordHash: "verifier"},
+				Members: []party.Member{}, StageName: "PublicStage"}
+			if tc.action == "party_join" {
+				store.selection.Subject = playercontext.Subject{Kind: "party", ID: "open"}
+			}
+			body := fmt.Sprintf(`{"action":%q,"params":%s}`, tc.action, tc.params)
+			if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", body, nil); status != 200 || strings.Contains(string(raw["result"]), "verifier") {
+				t.Fatalf("status %d, result %s", status, raw)
+			}
+			assertQuestLogRow(t, log, f, tc.want)
+		})
+	}
+}
+
+func assertQuestLogRow(t *testing.T, log *fakePlaceLog, f *gatewayFixture, want string) {
+	t.Helper()
+	rows := log.byPlace[questLobbyPlace]
+	if len(rows) != 1 || rows[0].Text != want || rows[0].SpeakerKind != placelog.SpeakerCharacter ||
+		rows[0].SpeakerCharacterID != f.char.ID || rows[0].Name != f.char.Name || rows[0].Color != f.char.Color || rows[0].RecipientCharacterID != "" || log.writes != 1 {
+		t.Fatalf("quest log = %+v, want public actor row %q", log.byPlace, want)
+	}
+}
+
 // Legacy lists every room under $questdir (quest.cgi:80–170) with its type's
 // facts: stage, Dungeon map, Challenge stage, PvP bet or the GvG marker
 // (quest.cgi:117–126). Runs in progress take no entry command.
@@ -282,7 +334,9 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
 	arenas, battles := &questPvPStub{}, &questGvGStub{}
 	guilds := questGuildStub{err: guild.ErrCharacterNotInGuild}
-	h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithPvP(arenas), WithGvG(battles), WithGuild(&guilds))
+	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+	h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithPvP(arenas), WithGvG(battles), WithGuild(&guilds), WithPlaceLog(log),
+		WithQuestStages(questStageStub{{ID: "stage-01", Name: "Cave"}, {ID: "stage-02", Name: "Forest"}}))
 	router := h.Router()
 	store.selection = quest
 	_, obs := navigationGET(t, router)
@@ -297,21 +351,27 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 	if got := actionIDs(obs.AvailableActions); !slices.Contains(got, "gvg_create") || !slices.Contains(got, "pvp_join") || !slices.Contains(got, "gvg_join") {
 		t.Fatalf("listed rooms, guild member: %v", got)
 	}
-	for _, tc := range []struct{ body, want string }{
+	for _, tc := range []struct{ body, want, row string }{
 		// 見学可 defaults to checked (quest.cgi:445,463).
-		{`{"action":"pvp_create","params":{"name":"Arena","password":"pw","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"need_join":"hp_100_o"}}`, "create/hero/Arena/pw/3/2/4/2/50/hp_100_o/true"},
-		{`{"action":"pvp_create","params":{"name":"Arena","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"allow_spectators":false}}`, "create/hero/Arena//3/2/4/2/50//false"},
-		{`{"action":"pvp_join","params":{"room_id":"arena","password":"pw"}}`, "join/hero/arena/pw"},
-		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3}}`, "create/hero/War//25/1/6/3//true"},
-		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3,"allow_spectators":false}}`, "create/hero/War//25/1/6/3//false"},
-		{`{"action":"gvg_join","params":{"room_id":"siege"}}`, "join/hero/siege/"},
+		{`{"action":"pvp_create","params":{"name":"Arena","password":"pw","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"need_join":"hp_100_o"}}`, "create/hero/Arena/pw/3/2/4/2/50/hp_100_o/true", "＠闘技場>Arena＠対戦場所>Forest＠賭け金>50 G＠参加人数>4人＠さくさく＠あいことば>必要"},
+		{`{"action":"pvp_create","params":{"name":"Arena","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"allow_spectators":false}}`, "create/hero/Arena//3/2/4/2/50//false", "＠闘技場>Arena＠対戦場所>Forest＠賭け金>50 G＠参加人数>4人＠さくさく"},
+		{`{"action":"pvp_join","params":{"room_id":"arena","password":"pw"}}`, "join/hero/arena/pw", "＠さんか>Arena 賭け金 50 Gを支払いました"},
+		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3}}`, "create/hero/War//25/1/6/3//true", "＠ギルド戦>War＠対戦場所>Cave＠参加人数>6人＠じっくり"},
+		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3,"allow_spectators":false,"password":"pw"}}`, "create/hero/War/pw/25/1/6/3//false", "＠ギルド戦>War＠対戦場所>Cave＠参加人数>6人＠じっくり＠あいことば>必要"},
+		{`{"action":"gvg_join","params":{"room_id":"siege","password":"pw"}}`, "join/hero/siege/pw", "＠さんか>War"},
 	} {
 		arenas.calls, battles.calls = nil, nil
+		log.byPlace, log.writes = map[placelog.Place][]placelog.Entry{}, 0
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
 		calls := append(arenas.calls, battles.calls...)
 		if status != 200 || !slices.Equal(calls, []string{tc.want}) || strings.Contains(string(raw["result"]), "verifier") {
 			t.Fatalf("%s: %d %s %v", tc.body, status, raw, calls)
 		}
+		assertQuestLogRow(t, log, f, tc.row)
+	}
+	arenas.alreadyJoined = true
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_join","params":{"room_id":"arena","password":"pw"}}`, nil); status != 200 || log.writes != 1 {
+		t.Fatalf("already joined: %d %s, log %v", status, raw, log.byPlace)
 	}
 	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_create","params":{"name":"Arena"}}`, nil); status != 400 {
 		t.Fatalf("missing bet: %d", status)
@@ -324,6 +384,9 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 422 || !strings.Contains(string(raw["error"]), text) {
 			t.Fatalf("%s: %d %s", body, status, raw)
 		}
+	}
+	if log.writes != 1 {
+		t.Fatalf("rejected match entry wrote a row: %+v", log.byPlace)
 	}
 }
 
@@ -351,13 +414,14 @@ func TestQuestCreateJoinRejections(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f, store := newGatewayFixture(t), &gatewayNavigationStore{}
 			lobbies := &partyLobbyStub{err: tc.err, parties: []party.PartySummary{{ID: "open", Name: "Open", MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 4, Status: party.StatusRecruiting}}}
-			h, quest := questRouter(t, f, store, lobbies)
+			log := &fakePlaceLog{}
+			h, quest := questRouter(t, f, store, lobbies, WithPlaceLog(log))
 			store.selection = quest
 			if strings.Contains(tc.body, `"party_join"`) {
 				store.selection.Subject = playercontext.Subject{Kind: "party", ID: "open"}
 			}
 			status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", tc.body, nil)
-			if status != tc.status || (tc.err != nil) != (len(lobbies.calls) == 1) {
+			if status != tc.status || (tc.err != nil) != (len(lobbies.calls) == 1) || log.writes != 0 {
 				t.Fatalf("status %d calls %v %s", status, lobbies.calls, raw)
 			}
 		})
@@ -406,7 +470,7 @@ func (s *sealingRoomStub) Join(_ context.Context, player, actor, runID, key stri
 	if s.err != nil {
 		return runhost.Receipt{}, s.err
 	}
-	return runhost.Receipt{Command: runhost.Command{PlayerID: player, ActorID: actor, RunID: runID, ID: key, Action: "join"}, Version: 2, Round: 1}, nil
+	return runhost.Receipt{Command: runhost.Command{PlayerID: player, ActorID: actor, RunID: runID, ID: key, Action: "join"}, Version: 2, Round: 1, JoinedRoomName: "@A@"}, nil
 }
 
 func (s *sealingRoomStub) QuestRooms(context.Context) ([]boss.QuestRoom, error) { return s.rooms, nil }
@@ -418,7 +482,9 @@ func TestQuestSceneListsSealingRooms(t *testing.T) {
 	open := boss.QuestRoom{QuestRoom: runhost.QuestRoom{RoomID: "open", Name: "@A@", Round: 1, MemberNames: []string{}, MaxMembers: 6, AllowSpectators: true}, Joinable: true}
 	full := boss.QuestRoom{QuestRoom: runhost.QuestRoom{RoomID: "full", Name: "@B@", Round: 1, MemberNames: []string{"x", "y"}, MaxMembers: 2, AllowSpectators: true}}
 	rooms := &sealingRoomStub{rooms: []boss.QuestRoom{open, full}}
-	h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithRunHosts(&runStub{t: t}), WithSealingRooms(rooms))
+	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+	runs := &runStub{t: t}
+	h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithRunHosts(runs), WithSealingRooms(rooms), WithPlaceLog(log))
 	store.selection = quest
 	status, obs := navigationGET(t, h.Router())
 	data := decodeSceneData[QuestSceneData](t, obs)
@@ -426,8 +492,14 @@ func TestQuestSceneListsSealingRooms(t *testing.T) {
 	if status != 200 || !reflect.DeepEqual(data.SealingRooms, want) || !slices.Contains(actionIDs(obs.AvailableActions), "sealing_join") {
 		t.Fatalf("sealing rows: %d %+v %v", status, data.SealingRooms, actionIDs(obs.AvailableActions))
 	}
-	if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"sealing_join","params":{"run_id":"open","command_id":"j"}}`, nil); status != 200 || !slices.Equal(rooms.joins, []string{"open/j"}) || strings.Contains(string(raw["result"]), "monster_tames") {
+	const join = `{"action":"sealing_join","params":{"run_id":"open","command_id":"j"}}`
+	if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || !slices.Equal(rooms.joins, []string{"open/j"}) || strings.Contains(string(raw["result"]), "monster_tames") {
 		t.Fatalf("join: %d %s %v", status, raw, rooms.joins)
+	}
+	assertQuestLogRow(t, log, f, "＠さんか>@A@")
+	runs.receipts = map[string]runhost.Receipt{"open/j": {Command: runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "open", ID: "j", Action: "join"}, Version: 2, Round: 1}}
+	if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || len(rooms.joins) != 1 || log.writes != 1 {
+		t.Fatalf("replay: %d %s, calls %v, log %v", status, raw, rooms.joins, log.byPlace)
 	}
 
 	rooms.rooms = []boss.QuestRoom{full}
@@ -449,6 +521,9 @@ func TestQuestSceneListsSealingRooms(t *testing.T) {
 		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"sealing_join","params":{"run_id":"open","command_id":"k"}}`, nil); status != tc.status || !strings.Contains(string(raw["error"]), tc.code) {
 			t.Fatalf("%v: %d %s", tc.err, status, raw)
 		}
+	}
+	if log.writes != 1 {
+		t.Fatalf("rejected sealing join wrote a row: %+v", log.byPlace)
 	}
 }
 

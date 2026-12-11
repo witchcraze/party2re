@@ -140,8 +140,9 @@ type RoomMember struct {
 
 // RoomDetail contains composite room data and members.
 type RoomDetail struct {
-	Room    ColosseumRoom `json:"room"`
-	Members []RoomMember  `json:"members"`
+	Room        ColosseumRoom `json:"room"`
+	Members     []RoomMember  `json:"members"`
+	JoinBetPaid int           `json:"-"` // Set when this call charged a new member.
 }
 
 // DeliveryOutcome records the structured result of settling a standing Tavern delivery on exit.

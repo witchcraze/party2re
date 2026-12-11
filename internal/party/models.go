@@ -98,8 +98,9 @@ type Member struct {
 }
 
 type PartyDetail struct {
-	Party   Party    `json:"party"`
-	Members []Member `json:"members"`
+	Party     Party    `json:"party"`
+	Members   []Member `json:"members"`
+	StageName string   `json:"-"` // Set on creation for the quest announcement.
 }
 
 type PartySummary struct {

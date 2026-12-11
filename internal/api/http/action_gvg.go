@@ -155,23 +155,37 @@ type gvgJoinParams struct {
 	Password string `json:"password"`
 }
 
+type gvgRoomResult struct {
+	gvg.RoomDetail
+	commandEcho
+}
+
 func gvgCreateCommand(service GvGService) Option {
 	if service == nil {
-		return withActionCommand[gvgCreateParams]("gvg_create", nil, nil)
+		return withEchoCommand[gvgCreateParams, gvgRoomResult]("gvg_create", nil, nil)
 	}
-	return withActionCommand("gvg_create", func(ctx context.Context, actor string, p gvgCreateParams) (any, error) {
-		return service.CreateRoom(ctx, actor, gvg.CreateRoomRequest{
-			Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, NeedJoin: p.NeedJoin, AllowSpectators: allowsVisitors(p.AllowSpectators),
-		})
-	}, gvgEntryRejection)
+	return func(h *Handler) {
+		withEchoCommand("gvg_create", func(ctx context.Context, actor string, p gvgCreateParams) (gvgRoomResult, error) {
+			detail, err := service.CreateRoom(ctx, actor, gvg.CreateRoomRequest{
+				Name: p.Name, Password: p.Password, Speed: p.Speed, Stage: p.Stage, MaxMembers: p.MaxMembers, TargetWins: p.TargetWins, NeedJoin: p.NeedJoin, AllowSpectators: allowsVisitors(p.AllowSpectators),
+			})
+			if err != nil {
+				return gvgRoomResult{}, err
+			}
+			r := detail.Room
+			place := "＠対戦場所>" + h.matchStageName(r.Stage)
+			return gvgRoomResult{detail, questCreationEcho(r.Name, place, r.MaxMembers, r.Speed, r.PasswordHash != "", "あいことば")}, nil
+		}, gvgEntryRejection)(h)
+	}
 }
 
 func gvgJoinCommand(service GvGService) Option {
 	if service == nil {
-		return withActionCommand[gvgJoinParams]("gvg_join", nil, nil)
+		return withEchoCommand[gvgJoinParams, gvgRoomResult]("gvg_join", nil, nil)
 	}
-	return withActionCommand("gvg_join", func(ctx context.Context, actor string, p gvgJoinParams) (any, error) {
-		return service.JoinRoom(ctx, actor, p.RoomID, p.Password)
+	return withEchoCommand("gvg_join", func(ctx context.Context, actor string, p gvgJoinParams) (gvgRoomResult, error) {
+		detail, err := service.JoinRoom(ctx, actor, p.RoomID, p.Password)
+		return gvgRoomResult{detail, commandEcho{target: detail.Room.Name}}, err
 	}, gvgEntryRejection)
 }
 

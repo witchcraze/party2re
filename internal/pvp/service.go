@@ -369,6 +369,7 @@ func (s *Service) JoinRoom(ctx context.Context, characterID string, roomID strin
 		detail.Room.FinancialVersion++
 
 		result = detail
+		result.JoinBetPaid = detail.Room.Bet
 		return nil
 	})
 	return result, err
