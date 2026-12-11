@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -262,16 +263,16 @@ type admissionBarrier struct {
 	ready   chan struct{}
 }
 
-func (b *admissionBarrier) BuildBattleMaxima(ctx context.Context, _ corecharacter.Character) (int, int, error) {
+func (b *admissionBarrier) BuildLifetimeActorFromCharacter(ctx context.Context, char corecharacter.Character, _ string) (corebattle.LifetimeActor, error) {
 	if b.arrived.Add(1) == 2 {
 		close(b.ready)
 	}
 	// The peer also passed its applicant check before either attempts publication.
 	select {
 	case <-b.ready:
-		return 100, 0, nil
+		return corebattle.LifetimeActor{Participant: corebattle.Participant{ID: char.ID, MaxHP: 100}}, nil
 	case <-ctx.Done():
-		return 0, 0, ctx.Err()
+		return corebattle.LifetimeActor{}, ctx.Err()
 	}
 }
 

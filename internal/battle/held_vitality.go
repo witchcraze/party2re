@@ -1,25 +1,6 @@
 package battle
 
-import (
-	"context"
-
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
-)
-
-// BuildBattleMaxima captures quest-entry maxima without rolling equipment stats.
-func (s *Service) BuildBattleMaxima(ctx context.Context, char corecharacter.Character) (hp, mp int, err error) {
-	hp, mp = char.Stats.MaxHP, char.Stats.MaxMP
-	if s.invRepo == nil {
-		return hp, mp, nil
-	}
-	inv, err := s.invRepo.FindByCharacterID(ctx, char.ID)
-	if err != nil {
-		return 0, 0, err
-	}
-	hp, mp = HeldVitalityMaxima(inv, hp, mp)
-	return hp, mp, nil
-}
+import coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 
 // HeldVitalityMaxima applies the category-4 return to the battle line
 // (quest.cgi:1187–1189). The flat cap also lowers a maximum above 999.

@@ -35,11 +35,9 @@ re-adds that could resurrect a lobby.
 
 ### PvP financial publication
 
-PvP keeps round-0 lobbies in Valkey and hands off to the
-[run host](#run-host-durable-command-boundary-1325) on the first `かいし`. SQL
-(`pvp_room_transitions` and `pvp_character_claims`) is the durable boundary for
-lobby financial mutations, room activity (`last_activity_at`), forfeiture,
-participation claims and timeout sleep obligations.
+SQL (`pvp_room_transitions` and `pvp_character_claims`) is the durable boundary
+for lobby financial mutations, room activity, forfeiture, participation claims
+and timeout sleep obligations.
 
 Valkey publication runs after SQL commit; room mutations recover pending
 publications under the room lock without repeating financial effects or
@@ -58,7 +56,6 @@ unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
 GvG keeps waiting rosters in Valkey because its prize pool has no player buy-in.
 Admission commits the roster, prize pool and exclusive character mapping together.
-Join and the first start share the room lock and waiting-admission boundary.
 A rejected join can update the reward recipient without renewing the lobby.
 
 Roster writers reconcile committed exits and finish kicks before handoff. A
@@ -89,14 +86,11 @@ failed sweep retains the roster for retry.
 
 ## Run host: durable command boundary (#1325)
 
-SQL is the authority for enrolled runs across every room library; Party, PvP and
-GvG Valkey lobbies own waiting rosters. Legacy shares one battle/exit/reset
-engine (`_battle.cgi`/`_npc_action.cgi`) keyed by `$m{lib}`, so the shared run
+Legacy shares one battle/exit/reset engine (`_battle.cgi`/`_npc_action.cgi`)
+keyed by `$m{lib}`, so the shared run
 host owns enrolled execution while each room library supplies only its
 `vs_*.cgi` rules and combat seams. Hosting other modes inside Adventure was
-rejected (#2649). PvP and GvG lobbies hand off on their first `かいし` inside
-the waiting-admission transaction (and PvP bet escrow moves into the run) before
-lobby key cleanup. Rooms without an encounter use team-color enemy frames.
+rejected (#2649).
 Effects whose ports remain whole-action gates are not certified by this host.
 Gameplay evidence remains in
 [Adventure](../design/adventure.md#resumable-normal-run-transitions) and shared
@@ -108,12 +102,17 @@ SQL holds immutable admission identity, versioned run/effect state, ordered
 roster, actor/NPC timing, unique active enrollment, recipient entitlements and
 actor-owned receipts without resurrecting SQL waiting lobbies.
 
-Party admission takes the lobby lock, then serializes roster validation and the
-SQL handoff on the admission's durable run identity even when the Valkey lease
-expires, freezing private battle rows, visitor/password flags and Challenge
-record before round 0 without combat. Lobby cleanup runs after commit.
-No lobby lock is kept between requests or acquired from an active-run
-transaction.
+Waiting lobbies keep private battle rows as members create or join. PvP's
+durable publication carries them alongside the roster. The first PvP or GvG
+`かいし` uses these rows with the current lobby colors and the usual round
+reset. Older lobbies build a row at handoff for each member whose snapshot is
+missing. Party hands off before round 0 with its visitor and password settings
+and any Challenge record.
+
+The lobby lock and durable run identity serialize roster changes with the SQL
+handoff even if the Valkey lease expires. PvP bet escrow moves in the same
+transaction. After commit, retries use the saved run and finish lobby cleanup.
+Active-run commands acquire no lobby lock.
 
 PlayerContext reads SQL ownership through the public reader and fails closed on
 read errors; private records never leak to another actor's combat projection.

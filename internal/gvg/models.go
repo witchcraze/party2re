@@ -3,6 +3,8 @@ package gvg
 import (
 	"errors"
 	"time"
+
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
 const (
@@ -92,6 +94,7 @@ type GvGMember struct {
 	GuildColor    string    `json:"guild_color"`
 	IsLeader      bool      `json:"is_leader"`
 	JoinedAt      time.Time `json:"joined_at"`
+	battleActor   *corebattle.LifetimeActor
 }
 
 // RoomDetail contains composite room data and members.

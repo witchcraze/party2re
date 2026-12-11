@@ -31,9 +31,8 @@ func (c *mappingDeleteFault) Do(ctx context.Context, cmd valkey.Completed) valke
 	return c.Client.Do(ctx, cmd)
 }
 
-// A recruiting room saved before guild.cgi was kept has no guild_colors. Its
-// first かいし starts with each color's guild taken from its listed members,
-// and the handoff releases the room and every mapping.
+// A recruiting room saved without guild colors or battle rows still starts
+// from the listed members and releases the room and every mapping.
 func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
 	addr := os.Getenv("PARTY2_VALKEY_ADDR")
 	if addr == "" {
@@ -92,11 +91,19 @@ func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := f.actors[0]
+	changed := a
+	changed.Level, changed.JobLevel = 23, 3
+	if err := f.chars.Update(ctx, changed); err != nil {
+		t.Fatal(err)
+	}
 	entry, err := svc.EnterParty(ctx, a.PlayerID, a.ID, f.roomID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := f.run(t, entry.Command.RunID)
+	if got := r.Actor(a.ID).ExperienceReward; got != 26 {
+		t.Fatalf("legacy lobby row EXP = %d, want 26", got)
+	}
 	for team, color := range f.colors {
 		if got := r.Guilds[color].ID; got != f.guildIDs[team] {
 			t.Fatalf("color %s pays guild %s, want %s", color, got, f.guildIDs[team])
@@ -140,8 +147,13 @@ func TestRunFinishesAHandoffInterruptedAtAMapping(t *testing.T) {
 	if !ok {
 		t.Fatal("fixture settler settles no lobby exit")
 	}
+	builder, ok := f.cfg.Builder.(gvg.ParticipantBuilder)
+	if !ok {
+		t.Fatal("fixture builder cannot capture lobby rows")
+	}
 	lobby, err := gvg.NewService(rooms, f.guilds, f.chars,
-		gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(settler))
+		gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)), gvg.WithExitClaimRepository(f.gvgDB),
+		gvg.WithPostBattleSettler(settler), gvg.WithParticipantBuilder(builder))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,9 +194,18 @@ func TestRunFinishesAHandoffInterruptedAtAMapping(t *testing.T) {
 	failed := gvg.DefaultCharacterKeyPrefix + b
 	client.key.Store(&failed)
 	a := f.actors[0]
+	changed := a
+	changed.Level += 5
+	if err := f.chars.Update(ctx, changed); err != nil {
+		t.Fatal(err)
+	}
 	entry, err := svc.EnterParty(ctx, a.PlayerID, a.ID, roomID)
 	if err == nil || !client.fired.Load() {
 		t.Fatal("publication did not fail at the mapping", err)
+	}
+	wantEXP, _ := a.BattleRowRewards()
+	if got := f.run(t, entry.Command.RunID).Actor(a.ID).ExperienceReward; got != wantEXP {
+		t.Fatalf("creator's frozen EXP = %d, want %d", got, wantEXP)
 	}
 	if _, err := rooms.GetRoom(ctx, roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatal("room body survived", err)

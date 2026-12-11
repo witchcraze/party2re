@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
 // Legacy team colors (%colors in party2/lib/vs_player.cgi).
@@ -133,6 +135,7 @@ type RoomMember struct {
 	IsLeader      bool      `json:"is_leader"`
 	ReadyState    bool      `json:"ready_state"`
 	JoinedAt      time.Time `json:"joined_at"`
+	battleActor   *corebattle.LifetimeActor
 }
 
 // RoomDetail contains composite room data and members.

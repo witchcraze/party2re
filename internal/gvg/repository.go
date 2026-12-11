@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
 const (
@@ -181,9 +182,10 @@ type ValkeyRoomRepository struct {
 
 type storedRoomDetail struct {
 	RoomDetail
-	PasswordHash string                `json:"password_hash,omitempty"`
-	GuildColors  map[string]MatchGuild `json:"guild_colors,omitempty"`
-	Kick         *kickPublication      `json:"kick,omitempty"`
+	PasswordHash string                               `json:"password_hash,omitempty"`
+	GuildColors  map[string]MatchGuild                `json:"guild_colors,omitempty"`
+	Kick         *kickPublication                     `json:"kick,omitempty"`
+	BattleActors map[string]*corebattle.LifetimeActor `json:"battle_actors,omitempty"`
 }
 
 // NewValkeyRoomRepository creates a new Valkey-backed room repository.
@@ -218,12 +220,22 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room GvGRoom, membe
 }
 
 func marshalRoom(detail RoomDetail) ([]byte, error) {
-	return json.Marshal(storedRoomDetail{
+	stored := storedRoomDetail{
 		RoomDetail:   detail,
 		PasswordHash: detail.Room.PasswordHash,
 		GuildColors:  detail.Room.GuildColors,
 		Kick:         detail.Room.kick,
-	})
+	}
+	for _, m := range detail.Members {
+		if m.battleActor == nil {
+			continue
+		}
+		if stored.BattleActors == nil {
+			stored.BattleActors = make(map[string]*corebattle.LifetimeActor)
+		}
+		stored.BattleActors[m.CharacterID] = m.battleActor
+	}
+	return json.Marshal(stored)
 }
 
 func (v *ValkeyRoomRepository) indexRoom(ctx context.Context, room GvGRoom) error {
@@ -255,6 +267,9 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, id string) (RoomDeta
 	}
 	detail.Room.PasswordHash, detail.Room.GuildColors = detail.PasswordHash, detail.GuildColors
 	detail.Room.kick = detail.Kick
+	for i := range detail.Members {
+		detail.Members[i].battleActor = detail.BattleActors[detail.Members[i].CharacterID]
+	}
 	return detail.RoomDetail, nil
 }
 

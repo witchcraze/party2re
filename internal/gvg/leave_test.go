@@ -8,7 +8,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 )
@@ -20,10 +19,6 @@ type statefulMockBuilder struct {
 
 func (b *statefulMockBuilder) BuildParticipantWithCurrentHP(ctx context.Context, id string, hp int) (corebattle.Participant, error) {
 	return b.BuildParticipantWithState(ctx, id, hp, nil, nil)
-}
-
-func (b *statefulMockBuilder) BuildBattleMaxima(_ context.Context, char corecharacter.Character) (int, int, error) {
-	return char.Stats.MaxHP, char.Stats.MaxMP, nil
 }
 
 func (b *statefulMockBuilder) BuildParticipantWithState(ctx context.Context, id string, hp int, mp *int, consumed []corebattle.ConsumedItem) (corebattle.Participant, error) {

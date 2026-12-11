@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,7 +11,10 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -24,6 +28,74 @@ func (f failPvPRoomDelete) Do(ctx context.Context, cmd valkey.Completed) valkey.
 		return valkeytest.MakeErrorResult(errors.New("PvP room deletion unavailable"))
 	}
 	return f.Client.Do(ctx, cmd)
+}
+
+func prepareMatchBattleRows(t *testing.T, a *scenarioApp, leader, rival string) func() {
+	t.Helper()
+	ctx := t.Context()
+	if _, err := a.db.ExecContext(ctx, `UPDATE characters SET level = 20, job_level = 2, hp = max_hp - 1 WHERE id IN (?, ?)`, leader, rival); err != nil {
+		t.Fatal(err)
+	}
+	invs, err := database.NewInventoryRepository(a.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv, err := invs.FindByCharacterID(ctx, rival)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bracelet, err := item.NewInstance("item-113", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inv.Add(bracelet); err != nil {
+		t.Fatal(err)
+	}
+	if err := invs.Save(ctx, inv); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		if _, err := a.db.ExecContext(ctx, `UPDATE characters SET level = 24, attack = 1 WHERE id IN (?, ?)`, leader, rival); err != nil {
+			t.Fatal(err)
+		}
+		if err := inv.ConsumeOne(bracelet.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := invs.Save(ctx, inv); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func assertMatchRowsPrivate(t *testing.T, responses ...json.RawMessage) {
+	t.Helper()
+	for _, response := range responses {
+		if bytes.Contains(response, []byte(`"battle_actors"`)) || bytes.Contains(response, []byte(`"held_tool_id"`)) {
+			t.Fatalf("lobby response contains private battle data: %s", response)
+		}
+	}
+}
+
+func assertMatchBattleRows(t *testing.T, a *scenarioApp, runID, leader, rival string) {
+	t.Helper()
+	var data []byte
+	if err := a.db.QueryRowContext(t.Context(), `SELECT state_json FROM runs WHERE run_id = ?`, runID).Scan(&data); err != nil {
+		t.Fatal(err)
+	}
+	var r runhost.State
+	if err := json.Unmarshal(data, &r); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		id         string
+		hp, attack int
+	}{{leader, 300, 2000}, {rival, 700, 700}} {
+		row := r.Actor(want.id)
+		if row == nil || row.HP != want.hp || row.MaxHP != want.hp || row.Attack != want.attack || row.ExperienceReward != 22 || row.GoldReward != 10 {
+			t.Fatalf("battle row for %s after start = %+v, want HP %d, attack %d, EXP 22, gold 10", want.id, row, want.hp, want.attack)
+		}
+	}
 }
 
 // Two accounts meet in a Colosseum lobby. Only the leader's first かいし
@@ -45,6 +117,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if _, err := a.db.ExecContext(ctx, stats, 600, 600, 700, 0, rival); err != nil {
 		t.Fatal(err)
 	}
+	changeCharacters := prepareMatchBattleRows(t, a, leader, rival)
 
 	// ＠とうぎじょう and ＠さんか from the quest list, then ＠ぱーてぃー in the lobby.
 	created := a.offered(leaderToken, leader, a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest"), "pvp_create", map[string]any{"name": "arena", "password": "pw", "bet": 100, "max_members": 2, "target_wins": 2}, http.StatusOK)
@@ -53,7 +126,9 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	roomID := room.Room.ID
-	a.offered(rivalToken, rival, a.enter(rivalToken, rival, a.context(rivalToken, rival), "quest"), "pvp_join", map[string]any{"room_id": roomID, "password": "pw"}, http.StatusOK)
+	joined := a.offered(rivalToken, rival, a.enter(rivalToken, rival, a.context(rivalToken, rival), "quest"), "pvp_join", map[string]any{"room_id": roomID, "password": "pw"}, http.StatusOK)
+	assertMatchRowsPrivate(t, created.Result, joined.Result)
+	changeCharacters()
 	a.elapseActionWait(leader)
 	a.elapseActionWait(rival)
 	a.offered(leaderToken, leader, a.context(leaderToken, leader), "pvp_team", map[string]any{"room_id": roomID, "team_color": pvp.ColorRed}, http.StatusOK)
@@ -123,6 +198,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	}
 	a.elapseActionWait(leader)
 	pendingHandoff = false
+	assertMatchBattleRows(t, a, runID, leader, rival)
 	a.assertRowCount("SELECT COUNT(*) FROM pvp_room_transitions WHERE room_id = ? AND pending", roomID, 0)
 	a.assertRowCount("SELECT COUNT(*) FROM pvp_character_claims WHERE room_id = ?", roomID, 0)
 	run := started.Context.Scene.Data.Run
@@ -237,6 +313,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if counted.Result.Round != 2 {
 		t.Fatalf("counted round: %+v", counted.Result)
 	}
+	assertMatchBattleRows(t, a, runID, leader, rival)
 	// SQL owns the tally and its room-log row across a restart, including for the other member.
 	a.restart()
 	standing := a.runContext(leaderToken, leader)
@@ -282,11 +359,14 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		exitMatch(member.token, member.id)
 	}
 	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE run_id = ?`, runID, 0)
-	// Bets stay in the paid pool; no refund after the handoff (_battle.cgi:1229–1233).
-	for _, id := range []string{leader, rival} {
+	// Bets stay in the paid pool. The leader collects 10 G from each defeat on exit.
+	for _, want := range []struct {
+		id    string
+		money int
+	}{{leader, 920}, {rival, 900}} {
 		var money int
-		if err := a.db.QueryRowContext(ctx, `SELECT money FROM characters WHERE id = ?`, id).Scan(&money); err != nil || money != 900 {
-			t.Fatalf("%s money=%d err=%v; want 900", id, money, err)
+		if err := a.db.QueryRowContext(ctx, `SELECT money FROM characters WHERE id = ?`, want.id).Scan(&money); err != nil || money != want.money {
+			t.Fatalf("%s money=%d err=%v; want %d", want.id, money, err, want.money)
 		}
 	}
 	a.call(rivalToken, http.MethodDelete, "/characters/"+rival, "", http.StatusOK, nil)

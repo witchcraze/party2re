@@ -238,6 +238,10 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	runID := entry.Command.RunID
 	r := f.run(t, runID)
 	a, b := f.actors[0].ID, f.actors[1].ID
+	// This fixture has the pre-snapshot lobby format. Its row is built at handoff.
+	if got := r.Actor(b).ExperienceReward; got != 8 {
+		t.Fatalf("legacy lobby row EXP = %d, want 8", got)
+	}
 	if r.Round != 1 || r.Pool != 2*runBet || r.TargetWins != 1 || r.Actor(a).TeamID != pvp.ColorRed || r.Actor(b).TeamID != pvp.ColorBlue {
 		t.Fatal("handoff", r.Round, r.Pool, r.TargetWins)
 	}

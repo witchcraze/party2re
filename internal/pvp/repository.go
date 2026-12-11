@@ -197,6 +197,13 @@ type ValkeyRoomRepository struct {
 	client valkey.Client
 }
 
+type storedLobby struct {
+	storedRoomDetail
+	PasswordHash     string    `json:"password_hash,omitempty"`
+	FinancialVersion int       `json:"financial_version,omitempty"`
+	LastActivityAt   time.Time `json:"last_activity_at,omitempty"`
+}
+
 // NewValkeyRoomRepository creates a new Valkey-backed room repository.
 func NewValkeyRoomRepository(client valkey.Client) (*ValkeyRoomRepository, error) {
 	if client == nil {
@@ -214,13 +221,10 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room ColosseumRoom,
 		room.UpdatedAt = now
 	}
 
-	detail := RoomDetail{Room: room, Members: members}
-	data, err := json.Marshal(struct {
-		RoomDetail
-		PasswordHash     string    `json:"password_hash,omitempty"`
-		FinancialVersion int       `json:"financial_version,omitempty"`
-		LastActivityAt   time.Time `json:"last_activity_at,omitempty"`
-	}{detail, room.PasswordHash, room.FinancialVersion, room.LastActivityAt})
+	data, err := json.Marshal(storedLobby{
+		storedRoomDetail: storeRoomDetail(RoomDetail{Room: room, Members: members}),
+		PasswordHash:     room.PasswordHash, FinancialVersion: room.FinancialVersion, LastActivityAt: room.LastActivityAt,
+	})
 	if err != nil {
 		return err
 	}
@@ -256,19 +260,14 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, id string) (RoomDeta
 		return RoomDetail{}, err
 	}
 
-	var detail struct {
-		RoomDetail
-		PasswordHash     string    `json:"password_hash,omitempty"`
-		FinancialVersion int       `json:"financial_version,omitempty"`
-		LastActivityAt   time.Time `json:"last_activity_at,omitempty"`
-	}
+	var detail storedLobby
 	if err := json.Unmarshal([]byte(str), &detail); err != nil {
 		return RoomDetail{}, err
 	}
 	detail.Room.PasswordHash = detail.PasswordHash
 	detail.Room.FinancialVersion = detail.FinancialVersion
 	detail.Room.LastActivityAt = detail.LastActivityAt
-	return detail.RoomDetail, nil
+	return detail.restore(), nil
 }
 
 func (v *ValkeyRoomRepository) DeleteRoom(ctx context.Context, id string) error {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -97,10 +98,18 @@ func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
 		facts.Guilds = map[string]MatchGuild{}
 	}
 	ids := []string{actor}
+	actors := make([]corebattle.LifetimeActor, 1, len(d.Members))
 	fallback := map[string]MatchGuild{}
 	for _, m := range d.Members {
-		if m.CharacterID != actor {
+		var row corebattle.LifetimeActor
+		if m.battleActor != nil {
+			row = *m.battleActor
+		}
+		if m.CharacterID == actor {
+			actors[0] = row
+		} else {
 			ids = append(ids, m.CharacterID)
+			actors = append(actors, row)
 		}
 		facts.Colors[m.CharacterID] = m.GuildColor
 		fallback[m.GuildColor] = MatchGuild{ID: m.GuildID, Name: m.GuildName}
@@ -115,7 +124,7 @@ func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
 		return runhost.Admission{}, err
 	}
 	return runhost.Admission{
-		Generation: "party:" + d.Room.ID, PartyID: d.Room.ID, ActorID: actor, CharacterIDs: ids,
+		Generation: "party:" + d.Room.ID, PartyID: d.Room.ID, ActorID: actor, CharacterIDs: ids, Actors: actors,
 		StageID: strconv.Itoa(d.Room.Stage), Speed: d.Room.Speed, Name: d.Room.Name, Lobby: raw,
 		MaxMembers: d.Room.MaxMembers, NeedJoin: d.Room.NeedJoin,
 		AllowSpectators: d.Room.AllowSpectators, PasswordHash: d.Room.PasswordHash,
