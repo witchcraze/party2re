@@ -129,6 +129,7 @@ func (s *LifetimeState) ApplyBeastClone(c *BeastCloneContext, id string, rng ran
 		return err
 	case "job-10-entry-1":
 		a.Status = StatusSleep
+		s.Narrate(Narration{Kind: NarrateFellAsleep, Actor: a.ID})
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(a.MaxHP)*.5, CategoryUntyped), rng)
 		return err
 	case "job-10-entry-2", "job-10-entry-7", "job-26-entry-6":
@@ -142,6 +143,7 @@ func (s *LifetimeState) ApplyBeastClone(c *BeastCloneContext, id string, rng ran
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(target, power, category), stat, rng)
 		if err == nil && id == "job-10-entry-7" {
 			s.actor(c.ActorID).Temporary = TemporaryReduceMagic
+			s.Narrate(Narration{Kind: NarrateMagicLight, Target: c.ActorID})
 		}
 		return err
 	case "job-10-entry-4":

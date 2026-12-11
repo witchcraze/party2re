@@ -160,7 +160,7 @@ func (ops *operations) followUp(c candidate, cmd Command) (string, error) {
 		return "", ErrConflict
 	}
 	key, names := follow.key, f.NameKey
-	f.SubmittedCommand, f.SubmittedTarget = "＠"+key, target
+	f.SubmittedCommand, f.SubmittedTarget, f.SubmittedName = "＠"+key, target, follow.Name
 	// The follow-up arrives as its discovered key, not as a submitted name.
 	f.NameKey = func(name string) string {
 		if name == key || names == nil {

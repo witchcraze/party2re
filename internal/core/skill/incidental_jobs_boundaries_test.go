@@ -189,7 +189,7 @@ func TestIncidentalJobJokeDrawOrderAndRawTargets(t *testing.T) {
 		s, c, d := incidentalFixture()
 		s.Actors[0].Status, s.Actors[1].Tension, s.Actors[2].Tension = corebattle.StatusDanceSeal, 5, 5
 		executeIncidental(t, &s, c, d, "job-8-entry-7", nil, float64(gag)/7, 1.0/3, .333)
-		if c.JokeOutcomes[0] != gag || s.Actors[1].Status != corebattle.StatusDofuu || s.Actors[1].Tension != 1 || s.Actors[2].Status != "" || s.Actors[2].Tension != 5 || s.Actors[0].Status != corebattle.StatusDanceSeal {
+		if n := s.TakeNarration(); !reflect.DeepEqual(n, []corebattle.Narration{{Kind: corebattle.NarrateJoke, Amount: gag}, {Kind: corebattle.NarrateLaughing, Target: s.Actors[1].ID}}) || s.Actors[1].Status != corebattle.StatusDofuu || s.Actors[1].Tension != 1 || s.Actors[2].Status != "" || s.Actors[2].Tension != 5 || s.Actors[0].Status != corebattle.StatusDanceSeal {
 			t.Fatal(s, c)
 		}
 	}

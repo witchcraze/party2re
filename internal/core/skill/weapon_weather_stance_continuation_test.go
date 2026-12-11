@@ -100,6 +100,7 @@ func TestWeaponWeatherStanceReloadContinuesWithoutReplay(t *testing.T) {
 func TestWeaponWeatherStanceSixthAndSeventhDamageTailReload(t *testing.T) {
 	s, c, d := weaponWeatherStanceFixture()
 	executeWeaponWeatherStance(t, &s, c, d, "job-24-entry-5", nil)
+	s.TakeNarration() // A checkpoint persists no narration.
 	a := &s.Actors[0]
 	if a.FinishExtended(corebattle.LifetimeTail{}) || a.ExtendedTurns != 7 {
 		t.Fatal(a)

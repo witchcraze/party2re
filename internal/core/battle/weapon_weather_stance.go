@@ -45,18 +45,23 @@ func (s *LifetimeState) applyWeaponStanceRaw(c *WeaponWeatherStanceContext, id s
 	switch id {
 	case "job-24-entry-5":
 		a.Extended, a.ExtendedTurns = ExtendedMagicSword, 7
+		s.Narrate(Narration{Kind: NarrateMagicSword, Actor: a.ID})
 	case "job-27-entry-5":
 		for _, target := range c.PartyIDs {
 			if t := s.actor(target); t.HP > 0 {
 				t.Temporary = TemporaryReflectBreath
+				s.Narrate(Narration{Kind: NarrateTailwind, Target: target})
 			}
 		}
 	case "job-28-entry-0":
 		a.Hit = 95
+		s.Narrate(Narration{Kind: NarrateComposed, Actor: a.ID})
 	case "job-28-entry-2":
 		a.Temporary = TemporaryDeflect
+		s.Narrate(Narration{Kind: NarrateParryStance, Target: a.ID})
 	case "job-28-entry-4":
 		a.Temporary = TemporaryNullAttack
+		s.Narrate(Narration{Kind: NarrateGuardStance, Target: a.ID})
 	default:
 		return false
 	}
@@ -104,6 +109,7 @@ func (s *LifetimeState) ApplyWeaponWeatherStance(c *WeaponWeatherStanceContext, 
 		}
 		t := s.actor(r.TargetID)
 		t.Temporary, t.Tension, t.Attack = "", 1, t.BaseStats.Attack
+		s.Narrate(Narration{Kind: NarrateWeaponSealed, Target: t.ID})
 		_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(t.ID, .2, CategoryPhysical), StatAttack, rng)
 		return err
 	}

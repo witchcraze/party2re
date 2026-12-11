@@ -94,7 +94,7 @@ func loggedNarration(state *corebattle.LifetimeState, jobs job.DefinitionProvide
 	}
 	out := make([]LoggedNarration, len(facts))
 	for i, f := range facts {
-		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Status: f.Status, Name: f.Place, Field: f.Field, Stats: f.Stats}
+		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Status: f.Status, Name: f.Name, Field: f.Field, Stats: f.Stats}
 		if f.Item != "" {
 			out[i].Item = itemName(f.Item)
 		}

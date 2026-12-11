@@ -216,6 +216,19 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 			t.Fatalf("actor row = %+v, want %+v", r.Log, want)
 		}
 	}
+	// The narration names the continued command as submitted (_skill.cgi:2215–2219), "" when none ran.
+	followThrough := func(t *testing.T, r *adventure.NormalRun, want string) {
+		t.Helper()
+		got := ""
+		for _, n := range r.Log[0].Narration {
+			if n.Kind == corebattle.NarrateFollowThrough {
+				got = n.Name
+			}
+		}
+		if got != want {
+			t.Fatalf("follow-through = %q, want %q in %+v", got, want, r.Log[0].Narration)
+		}
+	}
 	for _, tc := range []struct {
 		name, input, custom string
 		strike              bool
@@ -242,6 +255,11 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 				t.Fatalf("field=%q foe=%d other=%d actor hp=%d/%d mp=%d", r.Battle.Fields.Current(), foe.HP, other.HP, a.HP, hp, a.MP)
 			}
 			logged(t, r, tc.logged)
+			want := ""
+			if tc.strike {
+				want = "あんこく"
+			}
+			followThrough(t, r, want)
 		})
 	}
 	t.Run("unaffordable", func(t *testing.T) {
@@ -268,6 +286,7 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 			}
 			r := accepted(t, f, cmd)
 			logged(t, r, runhost.LoggedOperation{First: field, FollowUp: &runhost.LoggedStep{Name: "あんこく"}, Second: &runhost.LoggedStep{Name: "ぼうぎょ"}})
+			followThrough(t, r, "あんこく")
 			a := *runActorByID(r, cmd.ActorID)
 			a.ID, a.Name = "", ""
 			got, err := json.Marshal([]any{r.Battle.Fields, a, runActorByID(r, "foe").HP, runActorByID(r, "other").HP})
@@ -292,6 +311,7 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 			t.Fatalf("field=%q foe=%d other=%d actor hp=%d/%d mp=%d", r.Battle.Fields.Current(), foe.HP, other.HP, a.HP, hp, a.MP)
 		}
 		logged(t, r, continued)
+		followThrough(t, r, "あんこく")
 	})
 }
 

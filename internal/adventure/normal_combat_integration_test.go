@@ -204,8 +204,8 @@ func TestRunCombatAnswersWithAtMostOneReadyNPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The defend's tail recharges CMP (_battle.cgi:1039–1050).
-	assertRunLog(t, r.Log, actor, now, runhost.LoggedOperation{First: runhost.LoggedStep{Name: "ぼうぎょ"}}, "foe-b", corebattle.NarrateHealed)
+	// skill_0's guard line, then the defend's tail recharges CMP (_battle.cgi:1039–1050).
+	assertRunLog(t, r.Log, actor, now, runhost.LoggedOperation{First: runhost.LoggedStep{Name: "ぼうぎょ"}}, "foe-b", corebattle.NarrateBraced, corebattle.NarrateHealed)
 	if !r.LastActions["foe-a"].Equal(head) || !r.LastActions["foe-b"].Equal(now) || !r.LastActions["foe-c"].IsZero() ||
 		!reflect.DeepEqual(r.Enemies, []string{"foe-b", "foe-c", "foe-a"}) {
 		t.Fatalf("response order: last=%v enemies=%v", r.LastActions, r.Enemies)

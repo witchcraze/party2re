@@ -2,6 +2,7 @@ package skill
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -123,6 +124,10 @@ func TestCoverCloneCreationRequesterBoundaries(t *testing.T) {
 						values[i] = int(float64(v) * 1.2)
 					}
 				}
+				me := s.Actors[0].ID
+				if n := s.TakeNarration(); !reflect.DeepEqual(n, []corebattle.Narration{{Kind: corebattle.NarrateCloneMade, Actor: me}, {Kind: corebattle.NarrateCloneStatus, Actor: me, Status: corebattle.StatusDeadlyPoison}}) {
+					t.Fatal(n)
+				}
 				if [5]int{h.HP, h.MP, h.Attack, h.Defense, h.Agility} != values || h.SummonForm != row.form || h.Status != corebattle.StatusDeadlyPoison || s.Actors[0].Status != "" || h.BaseStats.Attack != h.Attack || h.ExperienceReward != row.level/2 || h.GoldReward != row.level/4 || !strings.HasPrefix(h.Icon, "assets/images/placeholders/battle/helpers.svg#cover-clone-") {
 					t.Fatal(h, s.Actors[0])
 				}
@@ -145,6 +150,13 @@ func TestCoverClonePresenceAndHPTransfer(t *testing.T) {
 				want := 0
 				if hp < 1000 && cloneHP > 1 {
 					want = min(1000-hp, cloneHP-1)
+				}
+				narration := []corebattle.Narration{{Kind: corebattle.NarrateCovering, Actor: h.ID, Target: a.ID}}
+				if hp < 1000 && cloneHP > 1 {
+					narration = append(narration, corebattle.Narration{Kind: corebattle.NarrateCloneDamage, Actor: a.ID})
+				}
+				if n := s.TakeNarration(); !reflect.DeepEqual(n, narration) {
+					t.Fatal(n)
 				}
 				if len(s.Actors) != 4 || s.RosterSequence != 0 || a.HP != hp+want || h.HP != cloneHP-want || a.HP+h.HP != hp+cloneHP || a.Status != corebattle.StatusSleep || h.Status != "" || a.Temporary != corebattle.TemporaryCover || h.Temporary != corebattle.TemporaryCovering {
 					t.Fatal(a, h)

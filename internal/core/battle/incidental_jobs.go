@@ -3,12 +3,11 @@ package battle
 import "github.com/witchcraze/party2re/internal/core/random"
 
 // IncidentalJobContext contains operation facts; consumers rebuild effect ports
-// after reload. JokeOutcomes contains native presentation indices, never prose.
+// after reload.
 type IncidentalJobContext struct {
 	DamageContext
 	Arguments
-	Status       StatusContext
-	JokeOutcomes []int
+	Status StatusContext
 }
 
 func incidentalTaunt(id string) string {
@@ -91,29 +90,35 @@ func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, r
 		}
 		amount := min(100, a.MP/2)
 		a.MP -= amount
+		s.Narrate(Narration{Kind: NarrateMPGiven, Actor: a.ID, Target: r.TargetID, Amount: amount})
 		_, err = s.ApplyMPHealing(&c.EffectContext, controlEffect(r.TargetID, float64(amount), CategoryMagic), rng)
 		return err
 	case "job-8-entry-1":
 		a.Status = StatusSleep
+		s.Narrate(Narration{Kind: NarrateFellAsleep, Actor: a.ID})
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(a.ID, float64(a.MaxHP)*.5, CategoryUntyped), rng)
 		return err
 	case "job-8-entry-2", "job-8-entry-3", "job-8-entry-4":
 		t := s.actor(s.randomMember(rng))
 		t.Status = map[string]string{"job-8-entry-2": StatusParalyze, "job-8-entry-3": StatusDofuu, "job-8-entry-4": StatusDeadlyPoison}[id]
 		t.Tension = 1
+		kind := map[string]NarrationKind{"job-8-entry-2": NarrateBlownKiss, "job-8-entry-3": NarrateLured, "job-8-entry-4": NarrateDangerousPlay}[id]
+		s.Narrate(Narration{Kind: kind, Actor: a.ID, Target: t.ID})
 	case "job-8-entry-7":
-		c.JokeOutcomes = append(c.JokeOutcomes, int(rng.Float64()*7))
+		s.Narrate(Narration{Kind: NarrateJoke, Amount: int(rng.Float64() * 7)})
 		for i := range s.Actors {
 			t := &s.Actors[i]
 			if t.ID == c.ActorID || rng.Float64()*3 < 1 {
 				continue
 			}
 			t.Status, t.Tension = StatusDofuu, 1
+			s.Narrate(Narration{Kind: NarrateLaughing, Target: t.ID})
 		}
 	case "job-8-entry-8":
 		for _, target := range c.EnemyIDs {
 			s.actor(target).Tension = 1
 		}
+		s.Narrate(Narration{Kind: NarrateTensionDrop})
 	case "job-9-entry-0":
 		_, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), float64(a.Agility)*1.4, CategoryPhysical, false), rng)
 		return err
@@ -141,6 +146,7 @@ func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, r
 		}
 		t := s.actor(r.TargetID)
 		t.Temporary, t.Tension, t.Defense = "", 1, t.BaseStats.Defense
+		s.Narrate(Narration{Kind: NarrateArmorSealed, Target: t.ID})
 		_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(t.ID, .1, CategoryPhysical), StatDefense, rng)
 		return err
 	case "job-9-entry-9":

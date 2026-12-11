@@ -21,6 +21,17 @@ func TestRangedCollapseThresholdAndDirectPoison(t *testing.T) {
 				executeRanged(t, &s, c, d, "job-42-entry-5", []string{"enemy"}, draws...)
 				success := hp == 999 && df == 999 && draw < 2.0/3
 				wantHP, wantState := 900, ""
+				// skill_42's own lines: immune, else dodged unless the stat-down narrates.
+				kind := corebattle.NarrateStatDown
+				switch {
+				case hp > 999 || df > 999:
+					kind = corebattle.NarrateResisted
+				case !success:
+					kind = corebattle.NarrateDodged
+				}
+				if n := s.TakeNarration(); len(n) != 1 || n[0].Kind != kind || n[0].Target != s.Actors[1].ID {
+					t.Fatal(hp, df, draw, n)
+				}
 				if success {
 					wantHP, wantState = 225, corebattle.StatusDeadlyPoison
 				}

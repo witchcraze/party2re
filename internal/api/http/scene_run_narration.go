@@ -19,81 +19,6 @@ func runNarrationText(facts []runhost.LoggedNarration) string {
 	return text.String()
 }
 
-var runStatLabels = map[corebattle.BattleStat]string{
-	corebattle.StatAttack: "攻撃力", corebattle.StatDefense: "守備力", corebattle.StatAgility: "素早さ",
-	corebattle.StatHP: "ＨＰ", corebattle.StatMP: "ＭＰ", corebattle.StatCMP: "ＣＭＰ", corebattle.StatHit: "命中率",
-}
-
-var runStatusLabels = map[string]string{
-	corebattle.StatusParalyze: "麻痺", corebattle.StatusSleep: "眠り", corebattle.StatusConfusion: "混乱",
-	corebattle.StatusPoison: "毒", corebattle.StatusDeadlyPoison: "猛毒", corebattle.StatusVirulentPoison: "劇毒",
-	corebattle.StatusDofuu: "動封", corebattle.StatusKinju: "禁呪", corebattle.StatusSabaku: "鎖縛", corebattle.StatusCapture: "捕縛",
-	corebattle.StatusPhysicalSeal: "攻封", corebattle.StatusMagicSeal: "魔封", corebattle.StatusDanceSeal: "踊封",
-}
-
-// runEffectLabels names temporary and extended effects as legacy tmp and ex_tmp.
-var runEffectLabels = map[string]string{
-	string(corebattle.TemporaryDefense): "防御", string(corebattle.TemporaryStrongDefense): "大防御", string(corebattle.TemporaryOneHitDefense): "単発防御",
-	string(corebattle.TemporaryReflectAttack): "攻反撃", string(corebattle.TemporaryReflectMagic): "魔反撃",
-	string(corebattle.TemporaryReflectBreath): "息反撃", string(corebattle.TemporaryReflectDance): "踊反撃",
-	string(corebattle.TemporaryCover): "かばう", string(corebattle.TemporaryCovering): "かばい中",
-	string(corebattle.TemporaryRevival): "復活", string(corebattle.TemporaryRegeneration): "回復",
-	string(corebattle.TemporaryReduceAttack): "攻軽減", string(corebattle.TemporaryReduceMagic): "魔軽減", string(corebattle.TemporaryReduceBreath): "息軽減",
-	string(corebattle.TemporaryDouble): "２倍", string(corebattle.TemporaryDeflect): "受流し", string(corebattle.TemporaryAbsorbMagic): "魔吸収",
-	string(corebattle.TemporaryNullAttack): "攻無効", string(corebattle.TemporaryNullMagic): "魔無効", string(corebattle.TemporaryNullBreath): "息無効",
-	string(corebattle.TemporaryPhantom): "朧幻", string(corebattle.TemporaryRage): "激昂", string(corebattle.TemporaryDeathMark): "死刻",
-	string(corebattle.ExtendedFrenzy): "狂乱", string(corebattle.ExtendedAwakening): "覚醒", string(corebattle.ExtendedMagicSword): "魔剣",
-	string(corebattle.ExtendedCrown): "栄冠", string(corebattle.ExtendedWarGod): "鬼神", string(corebattle.ExtendedFlame): "気炎",
-	string(corebattle.ExtendedBow): "弓引", string(corebattle.ExtendedAdditional): "開悟", string(corebattle.ExtendedIncense): "薫香",
-	string(corebattle.ExtendedPurification): "斎戒", string(corebattle.ExtendedInterception): "迎撃",
-}
-
-// runFieldNames are the legacy @fileds names (_data.cgi:2232–2245).
-var runFieldNames = map[string]string{
-	"cosmic": "大宇宙", "antlion": "ありじごく", "burn": "炎の大地", "phantom": "幻魔の踊り場", "grave": "死霊苑", "library": "エインの図書館",
-	"fortress": "要塞", "sanctuary": "白雲の聖域", "snow": "夕暮の雪原", "sealed": "封印結界", "darkness": "暗黒空間", "den": "呪魂の魔窟",
-}
-
-func runEffectLabel(v string) string {
-	return cmp.Or(runStatusLabels[v], runEffectLabels[v])
-}
-
-var runSealCuredText = map[corebattle.CallbackCategory]string{
-	corebattle.CategoryPhysical: "物理攻撃ができる", corebattle.CategoryMagic: "魔法が使える", corebattle.CategoryDance: "踊れる",
-}
-
-var runSealedText = map[corebattle.CallbackCategory]string{
-	corebattle.CategoryPhysical: "物理攻撃", corebattle.CategoryMagic: "魔法", corebattle.CategoryDance: "踊り",
-}
-
-var runReflectText = map[corebattle.CallbackCategory]string{
-	corebattle.CategoryPhysical: "攻撃をはね返した！", corebattle.CategoryMagic: "魔法をはね返した！",
-	corebattle.CategoryBreath: "ブレスをはね返した！", corebattle.CategoryDance: "踊り返した！",
-}
-
-var runNullifyText = map[corebattle.CallbackCategory]string{
-	corebattle.CategoryPhysical: "攻撃をうけつけない！", corebattle.CategoryMagic: "魔法をうけつけない！",
-}
-
-// runMimicText is skill_36's wording by the reflecting temporary effect.
-var runMimicText = map[string]string{
-	string(corebattle.TemporaryReflectDance): "踊る", string(corebattle.TemporaryReflectBreath): "息を吐く",
-	string(corebattle.TemporaryReflectMagic): "魔法を唱える", string(corebattle.TemporaryReflectAttack): "攻撃する",
-}
-
-// runSlotReels are skill_46's slot symbols; runRainbowColors name _rainbow's lights.
-var (
-	runSlotReels     = [...]string{"∞", "♪", "†", "★", "７"}
-	runRainbowColors = [...]string{"赤", "橙", "黄色", "緑", "青", "藍色", "紫"}
-)
-
-var runScents = [...]string{"いい", "おいしそうな", "バラの", "あまい", "変な", "やばい", "さわやかな", "ワイルドな"}
-
-var runCharacters = [...]string{"かっこいい", "優秀な", "キザな", "たくましい", "変な", "やばい", "さわやかな", "ワイルドな"}
-
-// runChestValues names the price bands; the lowest keeps its legacy space.
-var runChestValues = [...]string{" お金にならない", "まあまあの", "それなりの", "なかなかの", "高額な", "とても高額な"}
-
 // runNarrationFact is one fact's text, or "" for a kind it does not know.
 func runNarrationFact(f runhost.LoggedNarration) string {
 	actor, target := runFactName(f.Actor), runFactName(f.Target)
@@ -465,6 +390,55 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return " " + target + "は天使の加護がついた！"
 	case corebattle.NarrateRainbowCalm:
 		return target + "は心を落ちつかせ命中率が回復した "
+	case corebattle.NarrateParryStance:
+		return target + "は攻撃を受流すかまえをとった"
+	case corebattle.NarrateReckless:
+		return actor + "は守りを気にせずすてみで攻撃！"
+	case corebattle.NarrateComposed:
+		return actor + "は心を落ちつかせ命中率が回復した"
+	case corebattle.NarrateSpirited:
+		return actor + "は気合に満ち溢れている！"
+	case corebattle.NarrateMPGiven:
+		return fmt.Sprintf("%sはＭＰを%sに %d あたえた！", actor, target, f.Amount)
+	case corebattle.NarrateFellAsleep:
+		return actor + "は眠りだした"
+	case corebattle.NarrateBlownKiss:
+		return fmt.Sprintf("%sは%sに投げキッスをし%sは痺れました！", actor, target, target)
+	case corebattle.NarrateLured:
+		// パフパフ takes job-8-entry-3's display label (rule 00 §3).
+		return fmt.Sprintf("%sは%sを誘惑した！%sは動きが止まった！", actor, target, target)
+	case corebattle.NarrateDangerousPlay:
+		return fmt.Sprintf("%sの危険な遊びにより%sは猛毒になりました！", actor, target)
+	case corebattle.NarrateJoke:
+		return "『" + runJokes[f.Amount] + "』…"
+	case corebattle.NarrateLaughing:
+		return target + "は笑い転げた！"
+	case corebattle.NarrateBowDrawn:
+		return actor + "は集中し、弓を引き絞った！"
+	case corebattle.NarrateFelled:
+		return target + "を倒した！"
+	case corebattle.NarrateFrenzied:
+		return actor + "は破壊衝動にかられた！"
+	case corebattle.NarrateStatLowered:
+		return fmt.Sprintf("%sの%sが %d さがりました！", target, runStatLabels[f.Stat], f.Amount)
+	case corebattle.NarrateDarkness:
+		return "辺りが闇につつまれる！ "
+	case corebattle.NarrateFollowThrough:
+		return fmt.Sprintf(" %sはそのまま%sをくりだした！ ", actor, f.Name)
+	case corebattle.NarrateMagicSword:
+		return actor + "の武器が魔力をおびる！"
+	case corebattle.NarrateStandGuard:
+		return actor + "は仲間の前に立ちはだかった！"
+	case corebattle.NarrateDeathAura:
+		return actor + "は死ぬ気のオーラにつつまれた！"
+	case corebattle.NarrateCloneMade:
+		return actor + "の分身を作り出した！"
+	case corebattle.NarrateCloneDamage:
+		return " " + actor + "は分身にダメージを移し替えた！"
+	case corebattle.NarrateCloneStatus:
+		return fmt.Sprintf("%sは分身に%sを移し替えた！", actor, runStatusLabels[f.Status])
+	case corebattle.NarrateWeaponSealed:
+		return target + "の武器の強さを封じた！"
 	}
 	return ""
 }

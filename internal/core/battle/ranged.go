@@ -101,9 +101,11 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 	switch id {
 	case "job-11-entry-2", "job-54-entry-2":
 		a.Hit = 95
+		s.Narrate(Narration{Kind: NarrateComposed, Actor: a.ID})
 		return nil
 	case "job-11-entry-8":
 		a.Extended, a.ExtendedTurns = ExtendedBow, 10
+		s.Narrate(Narration{Kind: NarrateBowDrawn, Actor: a.ID})
 		return s.statTension(&c.EffectContext, a, false, rng)
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -139,12 +141,18 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 			return nil
 		}
 		t := s.actor(r.TargetID)
-		if t.MaxHP <= 999 && t.BaseStats.Defense <= 999 && rng.Float64()*1.5 < 1 {
-			_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(t.ID, .75, CategoryMagic), StatHP, rng)
-			// The direct write uses the first helper's target even if stat-down redirects.
-			if err == nil {
-				s.actor(r.TargetID).Status = StatusDeadlyPoison
-			}
+		if t.MaxHP > 999 || t.BaseStats.Defense > 999 {
+			s.Narrate(Narration{Kind: NarrateResisted, Target: t.ID})
+			return nil
+		}
+		if rng.Float64()*1.5 >= 1 {
+			s.Narrate(Narration{Kind: NarrateDodged, Target: t.ID})
+			return nil
+		}
+		_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(t.ID, .75, CategoryMagic), StatHP, rng)
+		// The direct write uses the first helper's target even if stat-down redirects.
+		if err == nil {
+			s.actor(r.TargetID).Status = StatusDeadlyPoison
 		}
 		return err
 	case "job-11-entry-3", "job-54-entry-4":
