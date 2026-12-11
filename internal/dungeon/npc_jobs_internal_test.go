@@ -17,7 +17,7 @@ import (
 // a listed map's files counts; shared stage pools are walked from the catalog.
 func TestListedMapsCarryOnlyBoundNPCJobs(t *testing.T) {
 	// Known gaps by the Issue that binds the table; remove an entry with it.
-	pending := map[string]string{"job-503": "#3476", "job-505": "#3477"}
+	pending := map[string]string{"job-505": "#3477"}
 	carried := map[string]bool{}
 	var d skill.BattleDefinitions
 	d.RegisterNPCCallbacks(skill.PlayerCallbackContexts{}, &corebattle.CallbackContext{Damage: &corebattle.DamageContext{}})

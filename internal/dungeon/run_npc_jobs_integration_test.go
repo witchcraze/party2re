@@ -27,11 +27,12 @@ func TestRunListedMapNPCJobsRespond(t *testing.T) {
 	summons := map15.SummonPool
 	map11 := mapDef(t, "native-map-11")
 	for _, row := range []struct {
-		job     string
-		monster *dungeon.DungeonMonster // nil: the staged route meets it
-		d       dungeon.Dungeon
-		stage   func(*dungeon.Run)
-		move    string
+		name, job string
+		at        int                     // the responder's position in the encounter
+		monster   *dungeon.DungeonMonster // nil: the staged route meets it
+		d         dungeon.Dungeon
+		stage     func(*dungeon.Run)
+		move      string
 	}{
 		{job: "job-100", monster: new(carrying("job-100", map11.Variants[0].Pools[0]))},
 		{job: "job-501", monster: new(carrying("job-501", summons))},
@@ -40,12 +41,21 @@ func TestRunListedMapNPCJobsRespond(t *testing.T) {
 		{job: "job-507", d: map15, move: "north", stage: func(r *dungeon.Run) { // __1's X
 			r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 4, 90, 2, 3
 		}},
+		{name: "XS-0", job: "job-503", at: 1, d: map15, move: "north", stage: func(r *dungeon.Run) { // __1's X, between its shields
+			r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 4, 90, 2, 3
+		}},
+		{name: "EV-9", job: "job-503", at: 1, d: map15, move: "east", stage: func(r *dungeon.Run) { // _2's Y
+			r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 3, 50, 1, 3
+		}},
 		{job: "job-506", d: mapDef(t, dungeon.NativeMap17ID), move: "west", stage: func(r *dungeon.Run) { // w
 			r.PosX, r.PosY = 10, 9
 			r.ConsumedEvents = append(r.ConsumedEvents, "Z")
 		}},
 	} {
-		t.Run(row.job, func(t *testing.T) {
+		if row.name == "" {
+			row.name = row.job
+		}
+		t.Run(row.name, func(t *testing.T) {
 			f := newRunFixture(t, 1)
 			d := row.d
 			if row.monster != nil {
@@ -60,12 +70,14 @@ func TestRunListedMapNPCJobsRespond(t *testing.T) {
 			f.send(t, runID, 0, row.move, "")
 			f.stage(t, runID, func(r *dungeon.Run) {
 				toughen(r.Actor(f.actors[0].ID))
-				// Only the first enemy is due.
-				for _, id := range r.Enemies[1:] {
-					f.hold(r, id)
+				// Only the responder is due.
+				for i, id := range r.Enemies {
+					if i != row.at {
+						f.hold(r, id)
+					}
 				}
 			})
-			npc := enemyAt(t, f.run(t, runID), 0)
+			npc := enemyAt(t, f.run(t, runID), row.at)
 			if npc.Jobs.JobID != row.job {
 				t.Fatalf("met %s on %s", npc.Name, npc.Jobs.JobID)
 			}
