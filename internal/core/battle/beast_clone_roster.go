@@ -18,9 +18,11 @@ func (s *LifetimeState) applyCoverClone(c *BeastCloneContext, rng random.Generat
 	if h != nil {
 		a := s.actor(c.ActorID)
 		h.Temporary, a.Temporary = TemporaryCovering, TemporaryCover
+		s.Narrate(Narration{Kind: NarrateCovering, Actor: h.ID, Target: a.ID})
 		if a.HP >= a.MaxHP || h.HP <= 1 {
 			return nil
 		}
+		s.Narrate(Narration{Kind: NarrateCloneDamage, Actor: a.ID})
 		if h.ID == a.ID {
 			// A commanded clone can address its own identity through both roles.
 			hp := a.HP
@@ -43,6 +45,10 @@ func (s *LifetimeState) applyCoverClone(c *BeastCloneContext, rng random.Generat
 	// AddHelper may reallocate the roster; reacquire both participants.
 	a, h := s.actor(c.ActorID), s.actor(r.HelperID)
 	h.Temporary, a.Temporary = TemporaryCovering, TemporaryCover
+	s.Narrate(Narration{Kind: NarrateCloneMade, Actor: a.ID})
+	if a.Status != "" {
+		s.Narrate(Narration{Kind: NarrateCloneStatus, Actor: a.ID, Status: a.Status})
+	}
 	h.Status, a.Status = a.Status, ""
 	return nil
 }

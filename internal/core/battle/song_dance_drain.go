@@ -140,11 +140,13 @@ func (s *LifetimeState) applyExactSongDanceDrain(c *SongDanceDrainContext, id st
 	switch id {
 	case "job-14-entry-2":
 		s.actor(c.ActorID).Temporary = TemporaryDeflect
+		s.Narrate(Narration{Kind: NarrateParryStance, Target: c.ActorID})
 	case "job-20-entry-2":
 		// Source20.2 omits the magic-seal check present in guardian17.2.
 		for _, target := range c.PartyIDs {
 			if t := s.actor(target); t.HP > 0 {
 				t.Temporary = TemporaryReduceMagic
+				s.Narrate(Narration{Kind: NarrateMagicLight, Target: target})
 			}
 		}
 	default:

@@ -58,8 +58,10 @@ func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id strin
 		if r.Resolved {
 			if id == "job-18-entry-3" {
 				s.actor(r.TargetID).Temporary = TemporaryReflectMagic
+				s.Narrate(Narration{Kind: NarrateMagicWall, Target: r.TargetID})
 			} else if r.TargetID != c.ActorID {
 				a.Temporary, s.actor(r.TargetID).Temporary = TemporaryCovering, TemporaryCover
+				s.Narrate(Narration{Kind: NarrateCovering, Actor: a.ID, Target: r.TargetID})
 			}
 		}
 	case "job-17-entry-1":
@@ -73,6 +75,7 @@ func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id strin
 		for _, target := range c.PartyIDs {
 			if t := s.actor(target); t.HP > 0 {
 				t.Temporary = TemporaryReduceMagic
+				s.Narrate(Narration{Kind: NarrateMagicLight, Target: target})
 			}
 		}
 	case "job-17-entry-5":
@@ -89,6 +92,7 @@ func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id strin
 			t := s.actor(target)
 			if t.HP <= 0 {
 				t.HP = 1
+				s.Narrate(Narration{Kind: NarrateRevivalSpaced, Target: target})
 			}
 			power := min(300, int(float64(t.MaxHP)*.3))
 			r, err := s.ApplyHealing(&c.EffectContext, controlEffect(target, float64(power), CategoryMagic), rng)

@@ -125,7 +125,7 @@ func TestIncidentalJobManifest(t *testing.T) {
 					t.Fatal(s, c)
 				}
 			case "job-8-entry-7":
-				if len(c.JokeOutcomes) != 1 || c.JokeOutcomes[0] != 6 || s.Actors[1].Status != corebattle.StatusDofuu || s.Actors[2].Status != corebattle.StatusDofuu {
+				if n := s.TakeNarration(); n[0] != (corebattle.Narration{Kind: corebattle.NarrateJoke, Amount: 6}) || s.Actors[1].Status != corebattle.StatusDofuu || s.Actors[2].Status != corebattle.StatusDofuu {
 					t.Fatal(s, c)
 				}
 			case "job-8-entry-8":

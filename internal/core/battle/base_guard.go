@@ -126,6 +126,8 @@ func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng rando
 	a := s.actor(c.ActorID)
 	if tmp := baseGuardTemporary(id); tmp != "" {
 		a.Temporary = tmp
+		kind := map[TemporaryEffect]NarrationKind{TemporaryDefense: NarrateBraced, TemporaryDeflect: NarrateParryStance, TemporaryStrongDefense: NarrateGuardStance}[tmp]
+		s.Narrate(Narration{Kind: kind, Target: a.ID})
 		return nil
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -137,6 +139,7 @@ func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng rando
 		c.targetResources(r)
 		if r.Resolved && r.TargetID != c.ActorID {
 			a.Temporary, s.actor(r.TargetID).Temporary = TemporaryCovering, TemporaryCover
+			s.Narrate(Narration{Kind: NarrateCovering, Actor: a.ID, Target: r.TargetID})
 		}
 		return nil
 	}
@@ -174,6 +177,9 @@ func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng rando
 	}
 	if id == "job-1-entry-1" {
 		c.AdditionalEffect = true
+	}
+	if id == "job-3-entry-3" {
+		s.Narrate(Narration{Kind: NarrateReckless, Actor: c.ActorID})
 	}
 	for range count {
 		if id == "job-2-entry-6" && s.actor(c.ActorID).HP <= 0 {

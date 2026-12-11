@@ -228,7 +228,7 @@ func (s *NormalRunService) applyCombatTravel(ctx context.Context, r *NormalRun, 
 			return combatTravelTransition{}, err
 		}
 		replacement.Consume = true
-		replacement.narration = []corebattle.Narration{{Kind: corebattle.NarrateWarped, Place: r.Stage.Name, Amount: input.Floor}}
+		replacement.narration = []corebattle.Narration{{Kind: corebattle.NarrateWarped, Name: r.Stage.Name, Amount: input.Floor}}
 		return replacement, nil
 	}
 	return t, nil
@@ -240,13 +240,13 @@ func stageTravel(tool, stage string) corebattle.Narration {
 	case "item-066", "item-069":
 		return corebattle.Narration{Kind: corebattle.NarrateTravelInto, Item: tool}
 	case "item-067":
-		return corebattle.Narration{Kind: corebattle.NarrateTravelInvited, Place: stage}
+		return corebattle.Narration{Kind: corebattle.NarrateTravelInvited, Name: stage}
 	case "item-068", "item-070":
-		return corebattle.Narration{Kind: corebattle.NarrateTravelReached, Place: stage}
+		return corebattle.Narration{Kind: corebattle.NarrateTravelReached, Name: stage}
 	case "item-071":
 		return corebattle.Narration{Kind: corebattle.NarrateTravelSky}
 	}
-	return corebattle.Narration{Kind: corebattle.NarrateTravelInto, Place: stage}
+	return corebattle.Narration{Kind: corebattle.NarrateTravelInto, Name: stage}
 }
 
 func (s *NormalRunService) validateTravelEncounter(stage Stage) error {

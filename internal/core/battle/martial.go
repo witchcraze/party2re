@@ -52,10 +52,13 @@ func applyMartialInline(s *LifetimeState, c *MartialContext, id string) bool {
 	switch id {
 	case "job-4-entry-1":
 		a.Hit = 95
+		s.Narrate(Narration{Kind: NarrateComposed, Actor: a.ID})
 	case "job-25-entry-3":
 		a.Temporary = TemporaryReflectAttack
+		s.Narrate(Narration{Kind: NarrateCounterStance, Target: a.ID})
 	case "job-25-entry-4":
 		a.Temporary = TemporaryStrongDefense
+		s.Narrate(Narration{Kind: NarrateGuardStance, Target: a.ID})
 	case "job-25-entry-6":
 		a.Temporary = TemporaryCovering
 		for _, member := range c.PartyIDs {
@@ -63,8 +66,10 @@ func applyMartialInline(s *LifetimeState, c *MartialContext, id string) bool {
 				s.actor(member).Temporary = TemporaryCover
 			}
 		}
+		s.Narrate(Narration{Kind: NarrateStandGuard, Actor: a.ID})
 	case "job-25-entry-7":
 		a.Temporary = TemporaryRevival
+		s.Narrate(Narration{Kind: NarrateDeathAura, Actor: a.ID})
 	default:
 		return false
 	}
@@ -104,6 +109,7 @@ func (s *LifetimeState) ApplyMartial(c *MartialContext, id string, rng random.Ge
 		if id == "job-4-entry-8" {
 			a = s.actor(c.ActorID)
 			a.Extended, a.ExtendedTurns = ExtendedFlame, 6
+			s.Narrate(Narration{Kind: NarrateSpirited, Actor: a.ID})
 		}
 		return nil
 	case "job-4-entry-4", "job-4-entry-5":
@@ -121,6 +127,9 @@ func (s *LifetimeState) ApplyMartial(c *MartialContext, id string, rng random.Ge
 			s.actor(c.ActorID).Hit = 95
 		}
 		return err
+	}
+	if id == "job-25-entry-2" {
+		s.Narrate(Narration{Kind: NarrateReckless, Actor: c.ActorID})
 	}
 	count := 1
 	if id == "job-4-entry-7" {

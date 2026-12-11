@@ -44,6 +44,11 @@ func (s *LifetimeState) ApplyAdvancedMagic(c *AdvancedMagicContext, id string, r
 		if r.Resolved {
 			s.actor(r.TargetID).Temporary = tmp
 		}
+		// skill_16's ex_140 writes its line even without a resolved member.
+		if r.Resolved || id == "job-16-entry-8" {
+			kind := map[TemporaryEffect]NarrationKind{TemporaryReflectMagic: NarrateMagicWall, TemporaryRevival: NarrateAngelGuard, TemporaryReduceMagic: NarrateMagicLight, TemporaryNullAttack: NarrateLight}[tmp]
+			s.Narrate(Narration{Kind: kind, Target: r.TargetID})
+		}
 		if id == "job-16-entry-8" {
 			_, err = s.ApplyPartyHealing(&c.EffectContext, 300, CategoryMagic, rng)
 		}

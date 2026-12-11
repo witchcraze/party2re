@@ -36,7 +36,7 @@ func TestIncidentalJobAdmissionIsInertForEveryBody(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || !reflect.DeepEqual(f, original) || c.Arguments != nil || c.DamageCalls != 0 || c.HealCalls != 0 || len(c.JokeOutcomes) != 0 {
+			if string(before) != string(after) || !reflect.DeepEqual(f, original) || c.Arguments != nil || c.DamageCalls != 0 || c.HealCalls != 0 || s.TakeNarration() != nil {
 				t.Fatal(s, c, f)
 			}
 		})

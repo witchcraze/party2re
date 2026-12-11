@@ -102,6 +102,19 @@ func TestNamedFieldDarknessUsesSubmittedDiscoveredBindingAndSharesFacts(t *testi
 		if !row.excluded && (c.DamageCalls != 1 || dark.DamageCalls != 1 || c.End.DarknessDebit == nil || c.End.ImmediateRiskCalls != 1 || s.Actors[0].HP != 250 || !c.GuaranteedHit || !fDamage.GuaranteedHit || fDamage.DamageCalls != 1) {
 			t.Fatal(c, dark, s, fDamage)
 		}
+		// skill_22's own lines bracket the continued command's facts.
+		me := s.Actors[0].ID
+		want := []corebattle.Narration{{Kind: corebattle.NarrateDarkness}, {Kind: corebattle.NarrateStatUp, Target: me, Stat: corebattle.StatAttack, Amount: 50}}
+		n := s.TakeNarration()
+		if !row.excluded {
+			want = append(want, corebattle.Narration{Kind: corebattle.NarrateFollowThrough, Actor: me, Name: "dark-strike"})
+			if last := n[len(n)-1]; last != (corebattle.Narration{Kind: corebattle.NarrateStatLowered, Target: me, Stat: corebattle.StatHP, Amount: 250}) {
+				t.Fatal(n)
+			}
+		}
+		if !reflect.DeepEqual(n[:len(want)], want) {
+			t.Fatal(n)
+		}
 		if row.excluded && (c.DamageCalls != 0 || s.Actors[0].HP != 500 || fDamage.GuaranteedHit) {
 			t.Fatal(c, s, fDamage)
 		}

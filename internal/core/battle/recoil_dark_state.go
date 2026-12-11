@@ -87,6 +87,7 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 	switch id {
 	case "job-21-entry-1":
 		a.Temporary = TemporaryDeflect
+		s.Narrate(Narration{Kind: NarrateDeflectStance, Target: a.ID})
 	case "job-21-entry-2", "job-22-entry-2", "job-38-entry-4":
 		symbol, category, chance := recoilDarkStatus(id)
 		child := StatusContext{EffectContext: c.EffectContext}
@@ -103,8 +104,11 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 		}
 		a = s.actor(c.ActorID)
 		a.Status, a.Extended, a.ExtendedTurns = StatusConfusion, ExtendedFrenzy, 5
+		s.Narrate(Narration{Kind: NarrateFrenzied, Actor: a.ID})
 	case "job-22-entry-1", "job-38-entry-3":
-		a.Defense -= int(float64(a.Defense) * .5)
+		lost := int(float64(a.Defense) * .5)
+		a.Defense -= lost
+		s.Narrate(Narration{Kind: NarrateStatLowered, Target: a.ID, Stat: StatDefense, Amount: lost})
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, 1, CategoryUntyped), StatAttack, rng)
 		return err
 	case "job-38-entry-1":
@@ -118,6 +122,7 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 		allowed, err := s.checkCategorySeal(a, CategoryMagic, rng)
 		if err == nil && allowed {
 			a.Temporary = TemporaryNullMagic
+			s.Narrate(Narration{Kind: NarrateMagicProof, Target: a.ID})
 		}
 		return err
 	case "job-38-entry-5":
@@ -139,6 +144,9 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 	default:
 		if id == "job-22-entry-3" {
 			c.AdditionalEffect = true
+		}
+		if id == "job-21-entry-3" {
+			s.Narrate(Narration{Kind: NarrateReckless, Actor: a.ID})
 		}
 		r, err := s.ApplyDamage(&c.DamageContext, recoilDarkStrike(a, id, c.shift()), rng)
 		if err != nil {
@@ -197,9 +205,11 @@ func (s *LifetimeState) applyRawRecoilStrike(c *RecoilDarkStateContext, rng rand
 	}
 	a.Tension = 1
 	t.HP = max(0, t.HP-power)
+	s.Narrate(Narration{Kind: NarrateDamage, Target: t.ID, Amount: power})
 	if t.HP > 0 {
 		return nil
 	}
+	s.Narrate(Narration{Kind: NarrateFelled, Target: t.ID})
 	child := *c.RawDefeat
 	child.TargetContext = c.TargetContext
 	_, err := s.ApplyDefeat(&child, t.ID, rng)

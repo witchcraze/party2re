@@ -102,7 +102,9 @@ func (s *LifetimeState) createDarkness(c *NamedFieldContext) {
 	if a.OverLevel {
 		cap = max(999, min(1998, a.BaseStats.Attack*3))
 	}
-	a.Attack = min(cap, a.Attack+int(float64(a.BaseStats.Attack)*.5))
+	raise := int(float64(a.BaseStats.Attack) * .5)
+	a.Attack = min(cap, a.Attack+raise)
+	s.Narrate(Narration{Kind: NarrateDarkness}, Narration{Kind: NarrateStatUp, Target: a.ID, Stat: StatAttack, Amount: raise})
 }
 
 // ApplyNamedField runs the complete intrinsic body; ordinary listed costs and
@@ -142,13 +144,16 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 		}
 		if child != "" {
 			c.GuaranteedHit = true
+			s.Narrate(Narration{Kind: NarrateFollowThrough, Actor: c.ActorID, Name: strings.TrimPrefix(c.SubmittedCommand, "＠")})
 			frame := CallbackContext{TargetContext: c.TargetContext, Arguments: []string{target}, Damage: &c.DamageContext}
 			if err := s.ApplyInvocations(&frame, c.Catalog, []CallbackInvocation{{Kind: "entry", EntryID: child}}, rng); err != nil {
 				return err
 			}
 			c.TargetContext = frame.TargetContext
 			a := s.actor(c.ActorID)
-			a.HP = max(1, a.HP-a.HP/2)
+			risk := a.HP / 2
+			a.HP = max(1, a.HP-risk)
+			s.Narrate(Narration{Kind: NarrateStatLowered, Target: a.ID, Stat: StatHP, Amount: risk})
 		}
 	case "cosmic":
 		s.Narrate(Narration{Kind: NarrateCosmic})

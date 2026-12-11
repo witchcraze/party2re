@@ -199,6 +199,31 @@ const (
 	NarrateRainbow       NarrationKind = "rainbow" // Amount: the colour 0–6.
 	NarrateRainbowGuard  NarrationKind = "rainbow_guard"
 	NarrateRainbowCalm   NarrationKind = "rainbow_calm"
+	// Base and advanced job skills (_skill.cgi skill_0–28, 38, 42, 54).
+	NarrateParryStance   NarrationKind = "parry_stance"
+	NarrateReckless      NarrationKind = "reckless"
+	NarrateComposed      NarrationKind = "composed"
+	NarrateSpirited      NarrationKind = "spirited"
+	NarrateMPGiven       NarrationKind = "mp_given" // Actor gives Target Amount.
+	NarrateFellAsleep    NarrationKind = "fell_asleep"
+	NarrateBlownKiss     NarrationKind = "blown_kiss" // Actor paralyses Target.
+	NarrateLured         NarrationKind = "lured"      // Actor stops Target.
+	NarrateDangerousPlay NarrationKind = "dangerous_play"
+	NarrateJoke          NarrationKind = "joke" // Amount: the joke 0–6.
+	NarrateLaughing      NarrationKind = "laughing"
+	NarrateBowDrawn      NarrationKind = "bow_drawn"
+	NarrateFelled        NarrationKind = "felled"
+	NarrateFrenzied      NarrationKind = "frenzied"
+	NarrateStatLowered   NarrationKind = "stat_lowered" // Amount of Stat, in the pact's wording.
+	NarrateDarkness      NarrationKind = "darkness"
+	NarrateFollowThrough NarrationKind = "follow_through" // Actor continues with the Name command.
+	NarrateMagicSword    NarrationKind = "magic_sword"
+	NarrateStandGuard    NarrationKind = "stand_guard"
+	NarrateDeathAura     NarrationKind = "death_aura"
+	NarrateCloneMade     NarrationKind = "clone_made"
+	NarrateCloneDamage   NarrationKind = "clone_damage"
+	NarrateCloneStatus   NarrationKind = "clone_status" // Actor's Status moves to the clone.
+	NarrateWeaponSealed  NarrationKind = "weapon_sealed"
 )
 
 // NPCRow reports a $npc_com notice, which a responding NPC's text replaces.
@@ -213,9 +238,9 @@ type InspectedStats struct {
 }
 
 // Narration is one fact in execution order. Actor and Target are participant
-// IDs; Item and Job are definition IDs; Place is a place's display name;
-// Field is a named field; Category qualifies reflect, nullify and seals.
-// Status is a status, temporary or extended effect value.
+// IDs; Item and Job are definition IDs; Name is a place's or a submitted
+// command's display name; Field is a named field; Category qualifies reflect,
+// nullify and seals. Status is a status, temporary or extended effect value.
 type Narration struct {
 	Kind     NarrationKind
 	Actor    string
@@ -226,7 +251,7 @@ type Narration struct {
 	Category CallbackCategory
 	Status   string
 	Job      string
-	Place    string
+	Name     string
 	Field    string
 	Stats    *InspectedStats
 }
