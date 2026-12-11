@@ -38,6 +38,7 @@ func (s *LifetimeState) applyNPC405Renewal(c *NPCJob405Context, rng random.Gener
 	}
 	a := s.actor(c.ActorID)
 	a.Extended, a.ExtendedTurns = ExtendedPurification, 7
+	s.Narrate(Narration{Kind: NarrateSoulPurified, Actor: a.ID})
 	if rng.Float64() < .5 {
 		if err := s.statTension(&c.EffectContext, a, false, rng); err != nil {
 			return err
@@ -69,9 +70,12 @@ func (s *LifetimeState) npc405Field(draw int) {
 	switch {
 	case draw > turns:
 		s.Fields.CreateAnti(draw - turns)
+		s.Narrate(Narration{Kind: NarrateNewWorld})
+		return
 	case draw == turns:
 		s.Fields.Turns--
 	default:
 		s.Fields.Turns -= draw
 	}
+	s.Narrate(Narration{Kind: NarrateWorldCracked})
 }

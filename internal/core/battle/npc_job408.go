@@ -97,7 +97,9 @@ func (s *LifetimeState) applyNPC408(f *CallbackContext, id string, rng random.Ge
 			if err == nil && r.Applied {
 				target := s.actor(r.TargetID)
 				if target.TeamID != s.actor(f.ActorID).TeamID {
-					target.MaxHP -= target.MaxHP / 5
+					lost := target.MaxHP / 5
+					target.MaxHP -= lost
+					s.Narrate(Narration{Kind: NarrateStatDown, Target: target.ID, Stat: StatHP, Amount: lost})
 				}
 			}
 			return err
@@ -107,7 +109,9 @@ func (s *LifetimeState) applyNPC408(f *CallbackContext, id string, rng random.Ge
 				return err
 			}
 			a := s.actor(target)
-			a.MaxHP -= a.MaxHP / 5
+			lost := a.MaxHP / 5
+			a.MaxHP -= lost
+			s.Narrate(Narration{Kind: NarrateStatDown, Target: target, Stat: StatHP, Amount: lost})
 		}
 	case "npc-job-408-position-1":
 		hits := 2 + int(rng.Float64()*4)
@@ -132,6 +136,7 @@ func (s *LifetimeState) applyNPC408(f *CallbackContext, id string, rng random.Ge
 				continue
 			}
 			s.actor(target).Status = StatusParalyze
+			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: StatusParalyze})
 			for _, stat := range npc408Stats {
 				if _, err := s.ApplyStatDown(&damage.EffectContext, controlEffect(target, .5, CategoryUntyped), stat, rng); err != nil {
 					return err

@@ -19,7 +19,13 @@ func (lowDraws) Intn(int) int     { return 0 }
 func (lowDraws) IntN(int) int     { return 0 }
 
 func narrationFixture() (corebattle.LifetimeState, corebattle.CallbackContext, BattleDefinitions) {
-	s, e := recoveryGemFixture(false)
+	return narrationFixtureFor(false)
+}
+
+// narrationFixtureFor binds the NPC-only tables too when the actor is an NPC;
+// the roster carries job 407's stage pools.
+func narrationFixtureFor(npc bool) (corebattle.LifetimeState, corebattle.CallbackContext, BattleDefinitions) {
+	s, e := recoveryGemFixture(npc)
 	for i := range s.Actors {
 		a := &s.Actors[i]
 		a.Gear, a.MaxMP, a.Agility = &corebattle.BattleGearStats{}, 200, 60
@@ -74,10 +80,18 @@ func narrationFixture() (corebattle.LifetimeState, corebattle.CallbackContext, B
 		}},
 	}
 	var d BattleDefinitions
-	d.RegisterPlayerCallbacks(shared, 3)
-	d.RegisterGemCallbacks(shared, &damage)
+	frame := corebattle.CallbackContext{TargetContext: e.TargetContext, Damage: &damage}
+	if npc {
+		_, stage, _ := npc407Fixture()
+		shared.Roster.EnemyPool, shared.Roster.EXPool, shared.Roster.EXXPool = stage.EnemyPool, stage.EXPool, stage.EXXPool
+		frame.Defeat = damage.Defeat
+		d.RegisterNPCCallbacks(shared, &frame)
+	} else {
+		d.RegisterPlayerCallbacks(shared, 3)
+		d.RegisterGemCallbacks(shared, &damage)
+	}
 	d.RegisterEquippedExtensions(&corebattle.EquippedExtensionContext{DamageContext: damage, Death: damage.Defeat})
-	return s, corebattle.CallbackContext{TargetContext: e.TargetContext, Damage: &damage}, d
+	return s, frame, d
 }
 
 // narrationDelegates run another entry's body and write no text of their own.
@@ -211,14 +225,21 @@ func narrateEntry(id string) (string, error) {
 }
 
 func narrateEntryDrawing(id string, rng random.Generator) (string, error) {
-	s, f, d := narrationFixture()
+	return narrateEntryWith(id, rng, nil)
+}
+
+// narrateEntryWith runs extra after the entry's own setup.
+func narrateEntryWith(id string, rng random.Generator, extra func(*corebattle.LifetimeState, *corebattle.CallbackContext)) (string, error) {
+	s, f, d := narrationFixtureFor(strings.HasPrefix(id, "npc-"))
 	// Enemy-targeted entries ignore a name outside their side.
 	f.Arguments = []string{"fallen"}
 	if n, ok := strings.CutPrefix(id, "extension-"); ok {
 		s.Actors[0].ItemDefinitionIDs = []string{"item-" + n}
 	}
-	if setup := narrationSetups[id]; setup != nil {
-		setup(&s, &f)
+	for _, setup := range []func(*corebattle.LifetimeState, *corebattle.CallbackContext){narrationSetups[id], extra} {
+		if setup != nil {
+			setup(&s, &f)
+		}
 	}
 	ops, err := d.InvocationAction(&s, &f, []string{id}, rng)
 	if err == nil {
@@ -369,10 +390,10 @@ func TestFormScrollRejectsOnlyWhenAlone(t *testing.T) {
 
 // jobNarrationOwner names the open Issue that owns an entry's narration
 // expectations, or "" when this test covers it. Each family unit removes its
-// owner here and adds its rows to jobNarrationRows.
+// owner here and adds its rows to jobNarrationRows or npcNarrationRows.
 func jobNarrationOwner(id string) string {
 	var job int
-	if _, err := fmt.Sscanf(id, "job-%d-", &job); err != nil {
+	if _, err := fmt.Sscanf(strings.TrimPrefix(id, "npc-"), "job-%d-", &job); err != nil {
 		return "not a job entry"
 	}
 	switch id {
@@ -382,27 +403,26 @@ func jobNarrationOwner(id string) string {
 	case "job-86-entry-1", "job-86-entry-4":
 		return ""
 	}
-	switch {
-	case job <= 77, job >= 83 && job <= 85, job == 87:
-		return ""
-	case job <= 86, job == 300:
+	if job >= 78 && job <= 86 || job == 300 {
 		return "#3638"
 	}
-	return "#3474"
+	return ""
 }
 
 // Every registered job entry narrates its body, or names its owning Issue.
 func TestJobNarrationCoversEveryEntry(t *testing.T) {
 	seen := map[string]bool{}
-	for want, ids := range jobNarrationRows {
-		for _, id := range strings.Fields(ids) {
-			seen[id] = true
-			if got, err := narrateEntry(id); err != nil || got != want {
-				t.Errorf("%s: %s (%v), want %s", id, got, err, want)
+	for _, rows := range []map[string]string{jobNarrationRows, npcNarrationRows} {
+		for want, ids := range rows {
+			for _, id := range strings.Fields(ids) {
+				seen[id] = true
+				if got, err := narrateEntry(id); err != nil || got != want {
+					t.Errorf("%s: %s (%v), want %s", id, got, err, want)
+				}
 			}
 		}
 	}
-	_, _, d := narrationFixture()
+	_, _, d := narrationFixtureFor(true)
 	for id := range d.Invocations.Entries {
 		if !seen[id] && jobNarrationOwner(id) == "" {
 			t.Error("no narration expectation for", id)

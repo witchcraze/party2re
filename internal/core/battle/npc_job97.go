@@ -40,7 +40,9 @@ func (s *LifetimeState) ApplyNPCJob97(c *NPCJob97Context, id string, rng random.
 		return err
 	case "npc-job-97-position-3":
 		a := s.actor(c.ActorID)
-		a.Defense -= int(float64(a.Defense) * .5)
+		lost := int(float64(a.Defense) * .5)
+		a.Defense -= lost
+		s.Narrate(Narration{Kind: NarrateStatLowered, Target: a.ID, Stat: StatDefense, Amount: lost})
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, 1, CategoryUntyped), StatAttack, rng)
 		return err
 	case "npc-job-97-position-4":
@@ -86,12 +88,14 @@ func (s *LifetimeState) ApplyNPCJob97(c *NPCJob97Context, id string, rng random.
 		c.targetResources(r)
 		if r.Resolved {
 			t := s.actor(r.TargetID)
-			if t.MaxHP <= 999 && t.BaseStats.Defense <= 999 {
-				if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(r.TargetID, .75, CategoryMagic), StatHP, rng); err != nil {
-					return err
-				}
-				s.actor(r.TargetID).Status = StatusDeadlyPoison
+			if t.MaxHP > 999 || t.BaseStats.Defense > 999 {
+				s.Narrate(Narration{Kind: NarrateResisted, Target: t.ID})
+				return nil
 			}
+			if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(r.TargetID, .75, CategoryMagic), StatHP, rng); err != nil {
+				return err
+			}
+			s.actor(r.TargetID).Status = StatusDeadlyPoison
 		}
 	}
 	return nil

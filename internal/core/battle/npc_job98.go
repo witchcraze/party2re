@@ -26,9 +26,12 @@ func (s *LifetimeState) ApplyNPCJob98(c *NPCJob98Context, id string, rng random.
 		c.targetResources(r)
 		if r.Resolved {
 			t := s.actor(r.TargetID)
-			if t.MaxHP <= 999 && t.BaseStats.Defense <= 999 {
-				t.HP = 1
+			if t.MaxHP > 999 || t.BaseStats.Defense > 999 {
+				s.Narrate(Narration{Kind: NarrateResisted, Target: t.ID})
+				return nil
 			}
+			t.HP = 1
+			s.Narrate(Narration{Kind: NarrateLifeLost, Target: t.ID})
 		}
 	case "npc-job-98-position-1":
 		// This is the same all-member, tension-preserving dispel as job35.1.
@@ -42,9 +45,11 @@ func (s *LifetimeState) ApplyNPCJob98(c *NPCJob98Context, id string, rng random.
 		if err != nil || !allowed {
 			return err
 		}
+		s.Narrate(Narration{Kind: NarrateRubyLight})
 		for _, target := range c.PartyIDs {
 			if t := s.actor(target); t.HP > 0 {
 				t.Temporary = TemporaryReflectMagic
+				s.Narrate(Narration{Kind: NarrateMagicWalled, Target: target})
 			}
 		}
 	case "npc-job-98-position-3":
@@ -54,6 +59,7 @@ func (s *LifetimeState) ApplyNPCJob98(c *NPCJob98Context, id string, rng random.
 		for _, target := range c.PartyIDs {
 			if t := s.actor(target); t.HP > 0 {
 				t.Temporary = TemporaryReduceMagic
+				s.Narrate(Narration{Kind: NarrateMagicLight, Target: target})
 			}
 		}
 	case "npc-job-98-position-4":
@@ -75,6 +81,7 @@ func (s *LifetimeState) ApplyNPCJob98(c *NPCJob98Context, id string, rng random.
 			if _, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(target, 100, CategoryBreath, true), rng); err != nil {
 				return err
 			}
+			s.Narrate(Narration{Kind: NarrateDoused, Target: target})
 			s.actor(target).Temporary = TemporaryDouble
 		}
 	case "npc-job-98-position-8":

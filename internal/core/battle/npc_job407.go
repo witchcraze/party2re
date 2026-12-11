@@ -84,6 +84,7 @@ func (s *LifetimeState) ApplyNPCJob407(c *RosterContext, id string, rng random.G
 				continue
 			}
 			s.actor(target).Status = StatusParalyze
+			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: StatusParalyze})
 			for _, stat := range []BattleStat{StatAttack, StatDefense, StatAgility} {
 				if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(target, .2, CategoryUntyped), stat, rng); err != nil {
 					return err
@@ -176,6 +177,7 @@ func (s *LifetimeState) applyNPC407Roster(c *RosterContext, rng random.Generator
 		for _, id := range side {
 			remove(id)
 		}
+		s.Narrate(Narration{Kind: NarrateGoddessDescends})
 		g := c.EXXPool[0]
 		// Only these nine fields pass; rewards, item and MaxMP follow _add_party.
 		s.putHelper(c, HelperPayload{Identity: g.EncounterIdentity, EncounterIdentity: g.EncounterIdentity, Name: g.Name, Icon: g.Icon,
@@ -191,6 +193,7 @@ func (s *LifetimeState) applyNPC407Roster(c *RosterContext, rng random.Generator
 		}
 		hp := float64(a.MaxHP)
 		remove(id)
+		s.Narrate(Narration{Kind: NarrateIceVanished, Target: id})
 		switch {
 		case hp >= 2500:
 			classes[3] = append(classes[3], hp)
@@ -210,8 +213,9 @@ func (s *LifetimeState) applyNPC407Roster(c *RosterContext, rng random.Generator
 			suffix = string(rune('I' + letter))
 		}
 		letter++
-		s.putHelper(c, HelperPayload{Identity: identity + suffix, EncounterIdentity: a.EncounterIdentity, Name: strings.TrimSpace(name + " " + suffix), Icon: a.Icon,
+		r := s.putHelper(c, HelperPayload{Identity: identity + suffix, EncounterIdentity: a.EncounterIdentity, Name: strings.TrimSpace(name + " " + suffix), Icon: a.Icon,
 			Stats: [5]float64{hp, float64(a.MP), float64(a.Attack), float64(a.Defense), float64(a.Agility)}, Jobs: a.Jobs}, rng)
+		s.Narrate(Narration{Kind: NarrateJoinedSpaced, Target: r.HelperID})
 	}
 	successor := func(positions []int, maxHP, base, span float64) {
 		a := c.EnemyPool[positions[int(rng.Float64()*float64(len(positions)))]]

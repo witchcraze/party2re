@@ -247,6 +247,9 @@ func TestNPCEscapeOnlyWritesHPAndPrunesAtSave(t *testing.T) {
 		if !reflect.DeepEqual(s.Actors[index], want) || !reflect.DeepEqual(c.TargetContext, beforeContext) || s.DroppedCrystals != 0 || c.DamageCalls != 0 {
 			t.Fatal(s, c)
 		}
+		if n := s.TakeNarration(); !reflect.DeepEqual(n, []corebattle.Narration{{Kind: corebattle.NarrateEscaped, Actor: want.ID}}) {
+			t.Fatal(n)
+		}
 		data, err := json.Marshal(s)
 		if err != nil {
 			t.Fatal(err)

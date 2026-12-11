@@ -41,6 +41,7 @@ func NPCJob506Definition(id string) CallbackDefinition {
 				return nil
 			},
 			func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
+				s.Narrate(Narration{Kind: NarrateDreadStance, Actor: c.ActorID})
 				clearAll(s)
 				a := s.actor(c.ActorID)
 				a.Hit = min(100, a.Hit+3)
@@ -72,6 +73,7 @@ func NPCJob507Definition(id string) CallbackDefinition {
 				// Unguarded: no immunity, shield or existing status stops the seal.
 				for _, target := range c.EnemyIDs {
 					s.actor(target).Status = StatusMagicSeal
+					s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: StatusMagicSeal})
 				}
 				return nil
 			})
@@ -86,6 +88,7 @@ func NPCJob507Definition(id string) CallbackDefinition {
 				}
 				// The shield goes to the pick, which the stat helper may have redirected from.
 				s.actor(ally.ID).Temporary = TemporaryOneHitDefense
+				s.Narrate(Narration{Kind: NarrateShield, Target: ally.ID})
 				return nil
 			})
 	case "npc-job-507-position-2":

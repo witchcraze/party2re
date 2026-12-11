@@ -180,6 +180,7 @@ func (s *LifetimeState) npc101Hatches(c *RosterContext, id string) bool {
 
 // hatchNPC101 replaces the egg with the job97 dragon at full HP.
 func (s *LifetimeState) hatchNPC101(c *RosterContext) RosterResult {
+	s.Narrate(Narration{Kind: NarrateHatched, Actor: c.ActorID})
 	a := s.actor(c.ActorID)
 	a.Icon, a.Jobs.JobID, a.HP, a.MP = "mon/712.gif", "job-97", a.MaxHP, int(float64(a.MaxMP)*.1)
 	a.Attack, a.Defense, a.Agility = 600, 600, 600

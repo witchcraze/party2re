@@ -256,6 +256,34 @@ const (
 	NarrateBurnAll        NarrationKind = "burn_all"
 	NarrateEffectReleased NarrationKind = "effect_released" // Target's temporary Status.
 	NarrateLibrary        NarrationKind = "library"
+	// NPC-only job skills (_skill.cgi skill_93–507, _obgene).
+	NarratePuppetMade        NarrationKind = "puppet_made" // Target becomes Actor's puppet.
+	NarrateEscaped           NarrationKind = "escaped"
+	NarrateHatched           NarrationKind = "hatched"
+	NarrateShadowDance       NarrationKind = "shadow_dance"
+	NarrateBlackMist         NarrationKind = "black_mist"
+	NarrateIllusionDispelled NarrationKind = "illusion_dispelled"
+	NarrateSoulMarked        NarrationKind = "soul_marked"
+	NarrateFading            NarrationKind = "fading"
+	NarrateThoughtsCollapsed NarrationKind = "thoughts_collapsed"
+	NarrateBarrierBlown      NarrationKind = "barrier_blown"
+	NarrateSoulPurified      NarrationKind = "soul_purified"
+	NarrateNewWorld          NarrationKind = "new_world"
+	NarrateWorldCracked      NarrationKind = "world_cracked"
+	NarrateBarrierCut        NarrationKind = "barrier_cut"
+	NarrateMaelstrom         NarrationKind = "maelstrom"
+	NarratePhantomFailed     NarrationKind = "phantom_failed"
+	NarratePhantomMade       NarrationKind = "phantom_made"
+	NarrateVanished          NarrationKind = "vanished"
+	NarrateSnowfall          NarrationKind = "snowfall"
+	NarrateSnowman           NarrationKind = "snowman"
+	NarrateGoddessDescends   NarrationKind = "goddess_descends"
+	NarrateIceVanished       NarrationKind = "ice_vanished"
+	NarrateJoinedSpaced      NarrationKind = "joined_spaced"
+	NarrateNetScattered      NarrationKind = "net_scattered"
+	NarrateMelted            NarrationKind = "melted" // Target's temporary Status.
+	NarrateDreadStance       NarrationKind = "dread_stance"
+	NarrateShield            NarrationKind = "shield"
 )
 
 // NPCRow reports a $npc_com notice, which a responding NPC's text replaces.

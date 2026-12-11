@@ -33,6 +33,7 @@ func NPCJob444Definition(id string) CallbackDefinition {
 					return err
 				}
 				s.actor(c.ActorID).Temporary = TemporaryPhantom
+				s.Narrate(Narration{Kind: NarrateFading, Actor: c.ActorID})
 				return nil
 			})
 	case "npc-job-444-position-4":
@@ -124,9 +125,14 @@ func applyNPCCalamity(s *LifetimeState, c *DamageContext, _ string, rng random.G
 		}
 	}
 	for range rolls {
-		if t := s.actor(struck[0]); rng.Float64()*3 < 1 && t != nil {
+		if rng.Float64()*3 >= 1 {
+			continue
+		}
+		if t := s.actor(struck[0]); t != nil {
 			t.Status, t.Tension = StatusKinju, 1
 		}
+		// The source names a blocked first hit's empty recipient too.
+		s.Narrate(Narration{Kind: NarrateStatusBecame, Target: struck[0], Status: StatusKinju})
 	}
 	return nil
 }
@@ -163,6 +169,7 @@ func validateNPCWaltz(p *LifetimeState, c *DamageContext, _ string, rng random.G
 // phantom's heal from _damages, which returns no amount.
 func applyNPCWaltz(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 	for _, id := range npcPhantoms(s, c) {
+		s.Narrate(Narration{Kind: NarrateShadowDance, Actor: c.ActorID})
 		if _, err := s.ApplyAreaDamage(c, float64(s.actor(id).Attack)*1.4, CategoryUntyped, false, rng); err != nil {
 			return err
 		}
@@ -193,6 +200,7 @@ func npcExtinctionPower(s *LifetimeState, c *DamageContext, rng random.Generator
 		}
 		lost += max(0, before-after)
 	}
+	s.Narrate(Narration{Kind: NarrateThoughtsCollapsed})
 	s.Fields.CreateAnti(20)
 	return lost / 2, nil
 }
@@ -225,6 +233,7 @@ func applyNPCExtinction(s *LifetimeState, c *DamageContext, _ string, rng random
 		return err
 	}
 	s.actor(c.ActorID).Attack += power
+	s.Narrate(Narration{Kind: NarrateStatUp, Target: c.ActorID, Stat: StatAttack, Amount: power})
 	_, err = s.ApplyAreaDamage(c, float64(min(700, power)), CategoryUntyped, true, rng)
 	return err
 }
