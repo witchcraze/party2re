@@ -56,12 +56,14 @@ unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
 ### GvG lobby publication
 
-GvG stores waiting rosters in Valkey because its prize pool has no player buy-in.
-Under the room lock and waiting-admission boundary, roster writers reconcile
-committed SQL exits and finish kicks before handoff. A kick records its wait
-deadline with the roster removal. The reverse mapping blocks readmission until
-the wait is published. The initiating leader can recover the receipt after
-handoff.
+GvG keeps waiting rosters in Valkey because its prize pool has no player buy-in.
+Creating or joining a lobby commits the roster, prize pool and character
+mapping together. An existing character mapping blocks admission. Join shares
+the room lock and waiting-admission boundary with the first start.
+
+Roster writers reconcile committed exits and finish kicks before handoff. A
+kick removes the member with its wait deadline. The mapping blocks readmission
+until the wait is published, and the leader can recover the receipt after handoff.
 
 ### Casino financial and departure publication
 

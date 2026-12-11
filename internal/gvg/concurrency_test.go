@@ -14,6 +14,8 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -258,6 +260,7 @@ func TestGVG_WithRoomLock_AlreadyDoneContext(t *testing.T) {
 func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) {
 	t.Helper()
 	ctx := context.Background()
+	prefix := id.New() + "-"
 
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
@@ -268,7 +271,7 @@ func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) 
 	}
 
 	// Setup Leader
-	leader := createTestCharacter("char-gvg-leader", "Leader", 100, 0)
+	leader := createTestCharacter(prefix+"leader", "Leader", 100, 0)
 	charRepo.characters[leader.ID] = leader
 	leaderGuild := guild.Guild{ID: "guild-leader", Name: "LeaderGuild", Color: "#FF0000"}
 	guildRepo.guilds[leaderGuild.ID] = leaderGuild
@@ -276,7 +279,7 @@ func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) 
 
 	const totalCandidates = 10
 	for i := 1; i <= totalCandidates; i++ {
-		cID := fmt.Sprintf("char-cand-%d", i)
+		cID := fmt.Sprintf("%scand-%d", prefix, i)
 		charRepo.characters[cID] = createTestCharacter(cID, fmt.Sprintf("Candidate%d", i), 100, 0)
 
 		gID := fmt.Sprintf("guild-%d", i)
@@ -295,6 +298,11 @@ func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) 
 		t.Fatalf("failed to create gvg room: %v", err)
 	}
 	roomID := created.Room.ID
+	charIDs := make([]string, 0, len(charRepo.characters))
+	for charID := range charRepo.characters {
+		charIDs = append(charIDs, charID)
+	}
+	registerAdmissionRoomCleanup(t, roomRepo, roomID, charIDs...)
 
 	// Concurrently attempt to join with 10 players
 	var wg sync.WaitGroup
@@ -304,7 +312,7 @@ func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) 
 
 	for i := 1; i <= totalCandidates; i++ {
 		wg.Add(1)
-		candidateID := fmt.Sprintf("char-cand-%d", i)
+		candidateID := fmt.Sprintf("%scand-%d", prefix, i)
 		go func(cID string) {
 			defer wg.Done()
 			_, joinErr := svc.JoinRoom(ctx, cID, roomID, "")
@@ -353,8 +361,7 @@ func TestGVG_ConcurrentJoinRoom_Memory(t *testing.T) {
 }
 
 func TestGVG_ConcurrentJoinRoom_Valkey(t *testing.T) {
-	client := newTestValkeyClient()
-	repo, err := gvg.NewValkeyRoomRepository(client)
+	repo, err := gvg.NewValkeyRoomRepository(testutil.OpenValkey(t))
 	if err != nil {
 		t.Fatalf("failed to create valkey room repo: %v", err)
 	}
@@ -364,6 +371,7 @@ func TestGVG_ConcurrentJoinRoom_Valkey(t *testing.T) {
 func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepository) {
 	t.Helper()
 	ctx := context.Background()
+	prefix := id.New() + "-"
 
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
@@ -377,7 +385,7 @@ func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepo
 	guildRepo.guilds[gID] = guild.Guild{ID: gID, Name: "TargetGuild", Color: "#FF0000"}
 
 	// Create leader and 2 initial members for Guild (bringing total to 3 members in room)
-	leader := createTestCharacter("char-leader", "Leader", 100, 0)
+	leader := createTestCharacter(prefix+"leader", "Leader", 100, 0)
 	charRepo.characters[leader.ID] = leader
 	guildRepo.charGuilds[leader.ID] = gID
 
@@ -389,10 +397,13 @@ func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepo
 		t.Fatalf("failed to create gvg room: %v", err)
 	}
 	roomID := created.Room.ID
+	charIDs := []string{leader.ID}
+	t.Cleanup(func() { cleanAdmissionRoom(t, roomRepo, roomID, charIDs) })
 
 	// Join member 2 and member 3 sequentially
 	for i := 2; i <= 3; i++ {
-		cID := fmt.Sprintf("char-init-%d", i)
+		cID := fmt.Sprintf("%sinit-%d", prefix, i)
+		charIDs = append(charIDs, cID)
 		charRepo.characters[cID] = createTestCharacter(cID, fmt.Sprintf("Init%d", i), 100, 0)
 		guildRepo.charGuilds[cID] = gID
 		if _, err := svc.JoinRoom(ctx, cID, roomID, ""); err != nil {
@@ -404,7 +415,8 @@ func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepo
 	// Concurrently attempt to join 10 candidates from TargetGuild (同時4/5人目)
 	const totalConcurrentCandidates = 10
 	for i := 1; i <= totalConcurrentCandidates; i++ {
-		cID := fmt.Sprintf("char-conc-%d", i)
+		cID := fmt.Sprintf("%sconc-%d", prefix, i)
+		charIDs = append(charIDs, cID)
 		charRepo.characters[cID] = createTestCharacter(cID, fmt.Sprintf("ConcurrentCand%d", i), 100, 0)
 		guildRepo.charGuilds[cID] = gID
 	}
@@ -416,7 +428,7 @@ func testConcurrentGvGGuildMemberLimitStress(t *testing.T, roomRepo gvg.RoomRepo
 
 	for i := 1; i <= totalConcurrentCandidates; i++ {
 		wg.Add(1)
-		candidateID := fmt.Sprintf("char-conc-%d", i)
+		candidateID := fmt.Sprintf("%sconc-%d", prefix, i)
 		go func(cID string) {
 			defer wg.Done()
 			_, joinErr := svc.JoinRoom(ctx, cID, roomID, "")
@@ -465,8 +477,7 @@ func TestGVG_ConcurrentJoinRoom_GuildMemberLimit_Memory(t *testing.T) {
 }
 
 func TestGVG_ConcurrentJoinRoom_GuildMemberLimit_Valkey(t *testing.T) {
-	client := newTestValkeyClient()
-	repo, err := gvg.NewValkeyRoomRepository(client)
+	repo, err := gvg.NewValkeyRoomRepository(testutil.OpenValkey(t))
 	if err != nil {
 		t.Fatalf("failed to create valkey room repo: %v", err)
 	}

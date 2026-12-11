@@ -101,28 +101,47 @@ func (c *kickNoticeFaultClient) Do(ctx context.Context, cmd valkey.Completed) va
 }
 
 func TestGvGKickRejoinedMemberAfterNoticeClaimFailure(t *testing.T) {
-	ctx := context.Background()
-	client := &kickNoticeFaultClient{Client: newTestValkeyClient()}
+	ctx := t.Context()
+	base := testutil.OpenValkey(t)
+	client := &kickNoticeFaultClient{Client: base}
 	rooms, err := gvg.NewValkeyRoomRepository(client)
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms)
-	if result, err := svc.KickMember(ctx, roomID, "c1", "c3"); err != nil || !client.failed || !result.AlreadyReported {
-		t.Fatalf("kick with failed notice claim: %+v %v, fault injected %t", result, err, client.failed)
-	}
-	rejoined, err := svc.JoinRoom(ctx, "c3", roomID, "")
+	f := newMatchFixture(t, 1, 0, 0, 1)
+	leader, ally, target := f.actors[0].ID, f.actors[1].ID, f.actors[2].ID
+	svc, err := gvg.NewService(rooms, f.guilds, f.chars)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.KickMember(ctx, roomID, "c1", "c3"); err != nil {
+	roomID := createAdmissionRoom(t, svc, rooms, leader, leader, ally, target)
+	for _, member := range []string{ally, target} {
+		if _, err := svc.JoinRoom(ctx, member, roomID, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := base.Do(ctx, base.B().Del().Key("party2:gvg:kick:"+roomID+":"+target).Build()).Error(); err != nil {
+			t.Error(err)
+		}
+	})
+	if result, err := svc.KickMember(ctx, roomID, leader, target); err != nil || !client.failed || !result.AlreadyReported {
+		t.Fatalf("kick with failed notice claim: %+v %v, fault injected %t", result, err, client.failed)
+	}
+	rejoined, err := svc.JoinRoom(ctx, target, roomID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.KickMember(ctx, roomID, leader, target); err != nil {
 		t.Fatal(err)
 	}
 	after, err := rooms.GetRoom(ctx, roomID)
 	if err != nil || len(after.Members) != len(rejoined.Members)-1 || after.Room.PrizePool != rejoined.Room.PrizePool {
 		t.Fatalf("second kick did not remove the new membership: %+v %v", after, err)
 	}
-	if _, err := rooms.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) {
+	if _, err := rooms.GetCharacterRoom(ctx, target); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatalf("new membership is still mapped: %v", err)
 	}
 }

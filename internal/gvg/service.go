@@ -284,18 +284,12 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 		JoinedAt:      now,
 	}
 
-	members := []GvGMember{member}
-
-	if err := s.repo.SaveRoom(ctx, room, members); err != nil {
-		return RoomDetail{}, fmt.Errorf("save gvg room: %w", err)
-	}
-	if err := s.repo.SetCharacterRoom(ctx, char.ID, roomID); err != nil {
-		//lint:ignore error-swallow best-effort room cleanup on mapping failure
-		_ = s.repo.DeleteRoom(ctx, roomID)
-		return RoomDetail{}, fmt.Errorf("map character to gvg room: %w", err)
+	detail := RoomDetail{Room: room, Members: []GvGMember{member}}
+	if err := s.repo.PublishAdmission(ctx, detail, member); err != nil {
+		return RoomDetail{}, fmt.Errorf("publish gvg room creation: %w", err)
 	}
 
-	return RoomDetail{Room: room, Members: members}, nil
+	return detail, nil
 }
 
 // JoinRoom joins an existing GvG room (quest.cgi:1066 type=5).
@@ -383,11 +377,8 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 			detail.Room.PrizePool += JoinPrizeGP // Joiner adds 1 GP
 			detail.Room.UpdatedAt = now
 
-			if err := s.repo.SaveRoom(lockedCtx, detail.Room, detail.Members); err != nil {
-				return fmt.Errorf("save gvg room on join: %w", err)
-			}
-			if err := s.repo.SetCharacterRoom(lockedCtx, char.ID, roomID); err != nil {
-				return fmt.Errorf("set character room on join: %w", err)
+			if err := s.repo.PublishAdmission(lockedCtx, detail, newMember); err != nil {
+				return fmt.Errorf("publish gvg join: %w", err)
 			}
 
 			result = detail
@@ -425,7 +416,6 @@ func (s *Service) GetCharacterRoom(ctx context.Context, characterID string) (Roo
 // PendingDepartureRoom returns the room of a reverse mapping whose room is gone or no
 // longer lists the character, left when LeaveRoom committed the departure but failed to
 // delete the mapping; "" when none. LeaveRoom on that room completes the cleanup.
-// Rooms are published before their mappings, so a join never looks pending.
 func (s *Service) PendingDepartureRoom(ctx context.Context, characterID string) (string, error) {
 	roomID, err := s.repo.GetCharacterRoom(ctx, characterID)
 	if errors.Is(err, ErrRoomNotFound) {
