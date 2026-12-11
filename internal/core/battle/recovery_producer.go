@@ -235,6 +235,7 @@ func (s *LifetimeState) ApplyDistributedAttack(c *EffectContext, helperID string
 			r.RaisedIDs = append(r.RaisedIDs, id)
 		}
 	}
+	s.Narrate(Narration{Kind: NarrateAttackSpread, Target: r.HolderID})
 	for _, stat := range []BattleStat{StatAttack, StatDefense, StatAgility} {
 		if rng.Float64() < .25 {
 			tail, err := s.ApplyPartyStat(c, .5, CategoryDance, stat, false, rng)

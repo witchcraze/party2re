@@ -86,7 +86,7 @@ A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A
   - Accepted non-`$mes` operations write the actor row and then, when legacy sets `$npc_com`, the NPC row (newest). Rejections, retries, GETs, idle cleanup and the last participant's exit write nothing; that exit points at the quest lobby but sets `$mes` (`_battle.cgi:762,1330–1335`). A recipient makes both rows private.
 - **Narration**
   - Facts record what the operation actually did, in execution order, during the transaction; never derived from post-commit state or turn logs. Shared battle effects record them where they run; admission and a rejected or restored operation record none.
-  - The actor row's operation line is followed by its narration; the responding NPC's row carries its operation line and narration (`_npc_action.cgi:89–155`). Every exported battle effect records narration or is listed in `narration_lint_test.go` under its owning Issue.
+  - The actor row's operation line is followed by its narration; the responding NPC's row carries its operation line and narration (`_npc_action.cgi:89–155`). Every exported battle effect records narration or is listed in `narration_lint_test.go`.
   - HTTP renders the legacy look from snapshotted names (rule 00 §1 for text; [display labels and catalog names](content-data.md#display-names) under rule 00 §3).
 
 ## Alternatives rejected

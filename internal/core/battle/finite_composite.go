@@ -33,6 +33,9 @@ func (s *LifetimeState) applyFiniteChaos(rng random.Generator) {
 			}
 		case 2:
 			if a.MaxHP <= 999 {
+				if a.HP <= 0 {
+					s.Narrate(Narration{Kind: NarrateRevivedPlain, Target: a.ID})
+				}
 				a.HP = a.MaxHP
 			}
 		case 3:
@@ -43,6 +46,8 @@ func (s *LifetimeState) applyFiniteChaos(rng random.Generator) {
 			}
 		}
 	}
+	s.Narrate([]Narration{{Kind: NarrateAllTemporary, Status: string(tmp)}, {Kind: NarrateAllStatus, Status: status},
+		{Kind: NarrateAllHealed}, {Kind: NarrateAllHeavy}, {Kind: NarrateAllDying}, {Kind: NarrateNothingAtAll}}[branch])
 }
 
 func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng random.Generator) error {

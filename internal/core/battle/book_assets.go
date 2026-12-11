@@ -173,6 +173,7 @@ func (s *LifetimeState) applyBookAssets(c *JobAssetContext, id string, rng rando
 		a.MP -= cost // The enclosing action clamps; children's MP changes stay.
 	}
 	// Return the current hands, including changes made by the children.
+	s.Narrate(Narration{Kind: NarrateBookReturned, Item: *s.actor(c.ActorID).HeldToolID})
 	if *assets.HeldToolID != "" {
 		assets.StoredOutcomes = append(assets.StoredOutcomes, StoredToolOutcome{Result: BookReturned})
 	}

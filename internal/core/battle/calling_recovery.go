@@ -4,12 +4,15 @@ import "github.com/witchcraze/party2re/internal/core/random"
 
 func (s *LifetimeState) applyCallingFairy(c *RosterContext, helperID string, rng random.Generator) (RosterResult, error) {
 	r := RosterResult{HelperID: helperID}
+	order := func(move string) { s.Narrate(Narration{Kind: NarrateOrder, Actor: helperID, Name: move}) }
 	if callingArcher(s.actor(helperID)) {
 		if rng.Float64()*7 >= 1 {
+			order("random-arrow")
 			hits, err := s.ApplyAreaDamage(&c.DamageContext, float64(s.actor(helperID).Agility)*1.4, CategoryPhysical, false, rng)
 			r.Effects, r.Applied = hits, len(hits) > 0
 			return r, err
 		}
+		order("mystic-arrow")
 		for _, target := range c.EnemyIDs {
 			hit, err := s.ApplyDamage(&c.DamageContext, rosterEffect(target, float64(s.actor(helperID).Agility)*1.4, CategoryPhysical, false), rng)
 			r.Effects = append(r.Effects, hit)
@@ -26,9 +29,11 @@ func (s *LifetimeState) applyCallingFairy(c *RosterContext, helperID string, rng
 		}
 	} else {
 		if rng.Float64()*6 >= 1 {
+			order("wag-finger")
 			r.Delegation = CallbackInvocation{Kind: "random"}
 			return r, nil
 		}
+		order("mystic-light")
 		heals, err := s.ApplyPartyHealing(&c.EffectContext, 300, CategoryUntyped, rng)
 		r.Effects = append(r.Effects, heals...)
 		if err != nil {
@@ -50,6 +55,7 @@ func (s *LifetimeState) applyCallingFairy(c *RosterContext, helperID string, rng
 		for _, target := range c.PartyIDs {
 			a := s.actor(target)
 			if a.HP <= 0 {
+				s.Narrate(Narration{Kind: NarrateRevivalSpaced, Target: target})
 				a.HP = int(float64(a.MaxHP) * .3)
 				r.Applied = r.Applied || a.HP > 0
 			}

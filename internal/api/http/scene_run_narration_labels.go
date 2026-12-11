@@ -85,7 +85,7 @@ var runCharacters = [...]string{"かっこいい", "優秀な", "キザな", "�
 // runChestValues names the price bands; the lowest keeps its legacy space.
 var runChestValues = [...]string{" お金にならない", "まあまあの", "それなりの", "なかなかの", "高額な", "とても高額な"}
 
-// runHelperMoves are the calling jobs' order echoes (_skill.cgi skill_59–71, 87),
+// runHelperMoves are the calling jobs' order echoes (_skill.cgi skill_59–71, 80, 87),
 // with their legacy spacing; spell names take their display labels.
 var runHelperMoves = map[string]string{
 	"attack": "＠こうげき ", "defend": "＠ぼうぎょ ", "slime-attack": "＠スラアタック ", "slime-strike": "＠スラストライク ",
@@ -98,4 +98,5 @@ var runHelperMoves = map[string]string{
 	"magma": "＠マグマ ", "hell-spark": "＠地獄雷 ", "demon-slash": "＠まじんぎり ", "great-fireball": "＠巨大火球 ",
 	"full-heal": "＠完全治癒 ", "bird-kick": "＠駆鳥キック ", "bird-heal": "＠駆鳥ヒール ", "bird-dance": "＠駆鳥ダンス ",
 	"squeeze": "＠しめあげる ", "intimidate": "＠いかく ",
+	"mystic-arrow": "＠しんぴのや ", "random-arrow": "＠でたらめや ", "mystic-light": "＠しんぴのひかり ", "wag-finger": "＠ゆびをふる ",
 }
