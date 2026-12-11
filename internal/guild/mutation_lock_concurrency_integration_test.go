@@ -23,56 +23,52 @@ type mutationLockFixture struct {
 	g              guild.Guild
 	leader, active corecharacter.Character
 	initialMoney   int
+	color          string
 }
 
-func newMutationLockFixture(t *testing.T) *mutationLockFixture {
+func newMutationLockFixture(t *testing.T, mode string) *mutationLockFixture {
 	t.Helper()
-	db := database.OpenTestDB(t)
+	ctx := context.Background()
+	isolated := mode == "color"
+	var db *sql.DB
+	if isolated {
+		db = guildIsolatedDB(t)
+	} else {
+		db = database.OpenTestDB(t)
+	}
 	repo, err := database.NewGuildRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	initFunds := 50000
-	g, leader, err := database.CreateTestGuildWithLeader(context.Background(), db, "MutL_"+id.New()[:8], initFunds)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := &mutationLockFixture{db: db, repo: repo, g: g, leader: leader, initialMoney: initFunds}
-	chars, err := database.NewCharacterRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	players, err := database.NewPlayerRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		cleanupCtx := context.Background()
-		if err := repo.DisbandGuild(cleanupCtx, g.ID); err != nil && !errors.Is(err, guild.ErrGuildNotFound) {
-			t.Errorf("cleanup DisbandGuild %s: %v", g.ID, err)
+	if isolated {
+		occupied, _, err := database.CreateTestGuildWithLeader(ctx, db, "OccupiedColor", 0)
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, c := range []corecharacter.Character{f.active, leader} {
-			if c.ID == "" {
-				continue
-			}
-			if _, err := f.db.ExecContext(cleanupCtx, "DELETE FROM character_letters WHERE recipient_character_id = ? OR sender_character_id = ?", c.ID, c.ID); err != nil {
-				t.Errorf("cleanup DELETE character_letters %s: %v", c.ID, err)
-			}
-			if err := chars.Delete(cleanupCtx, c.ID); err != nil {
-				t.Errorf("cleanup delete character %s: %v", c.ID, err)
-			}
-			if err := players.Delete(cleanupCtx, c.PlayerID); err != nil {
-				t.Errorf("cleanup delete player %s: %v", c.PlayerID, err)
-			}
+		if err := repo.UpdateColor(ctx, occupied.ID, "#112233"); err != nil {
+			t.Fatal(err)
 		}
-	})
-	f.active, err = database.CreateTestCharacter(context.Background(), db, "MutAct_"+id.New()[:8])
+	}
+	active, err := database.CreateTestCharacter(ctx, db, "MutAct_"+id.New()[:8])
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !isolated {
+		registerGuildCharacterCleanup(t, db, active)
+	}
+	const initFunds = 50000
+	g, leader, err := database.CreateTestGuildWithLeader(ctx, db, "MutL_"+id.New()[:8], initFunds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !isolated {
+		registerGuildCharacterCleanup(t, db, leader)
+		registerTestGuildCleanup(t, repo, g.ID)
+	}
+	f := &mutationLockFixture{db: db, repo: repo, g: g, leader: leader, active: active, initialMoney: initFunds, color: "#223344"}
 	f.service = f.newService(t, repo)
 
-	addActiveMember(t, repo, g.ID, f.active.ID)
+	addActiveMember(t, repo, g.ID, active.ID)
 	return f
 }
 
@@ -101,7 +97,7 @@ func (f *mutationLockFixture) executeOp(ctx context.Context, svc *guild.Service,
 	case "disband":
 		return svc.Disband(ctx, f.g.ID, f.leader.ID)
 	case "color":
-		return svc.UpdateColor(ctx, f.g.ID, f.leader.ID, "#112233")
+		return svc.UpdateColor(ctx, f.g.ID, f.leader.ID, f.color)
 	case "notice":
 		return svc.UpdateNotice(ctx, f.g.ID, f.leader.ID, "AuditNoticeUpdate")
 	case "mark":
@@ -119,7 +115,7 @@ func TestGuildMutationLock_LeaderLeaveFirst(t *testing.T) {
 	modes := []string{"disband", "color", "notice", "mark", "wallpaper"}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
-			f := newMutationLockFixture(t)
+			f := newMutationLockFixture(t, mode)
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			t.Cleanup(cancel)
 
@@ -180,8 +176,8 @@ func TestGuildMutationLock_LeaderLeaveFirst(t *testing.T) {
 			if gDetail.LeaderCharacterID != f.active.ID {
 				t.Fatalf("expected leader to be %s, got %s", f.active.ID, gDetail.LeaderCharacterID)
 			}
-			if mode == "color" && gDetail.Color == "#112233" {
-				t.Fatal("color was modified by former leader")
+			if mode == "color" && gDetail.Color != f.g.Color {
+				t.Fatalf("color after rejected mutation = %s, want %s", gDetail.Color, f.g.Color)
 			}
 			if mode == "notice" && gDetail.Notice == "AuditNoticeUpdate" {
 				t.Fatal("notice was modified by former leader")
@@ -200,7 +196,7 @@ func TestGuildMutationLock_MutationFirst(t *testing.T) {
 	modes := []string{"disband", "color", "notice", "mark", "wallpaper"}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
-			f := newMutationLockFixture(t)
+			f := newMutationLockFixture(t, mode)
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			t.Cleanup(cancel)
 
@@ -266,8 +262,8 @@ func TestGuildMutationLock_MutationFirst(t *testing.T) {
 
 				switch mode {
 				case "color":
-					if gDetail.Color != "#112233" {
-						t.Fatalf("color = %s, want '#112233'", gDetail.Color)
+					if gDetail.Color != f.color {
+						t.Fatalf("color = %s, want %s", gDetail.Color, f.color)
 					}
 				case "notice":
 					if gDetail.Notice != "AuditNoticeUpdate" {
@@ -298,7 +294,7 @@ func TestGuildMutationLock_Stress(t *testing.T) {
 	modes := []string{"color", "notice", "mark", "wallpaper"}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
-			f := newMutationLockFixture(t)
+			f := newMutationLockFixture(t, mode)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 
@@ -335,7 +331,7 @@ func TestGuildMutationLock_CharacterToGuildInterleaving(t *testing.T) {
 	modes := []string{"mark", "wallpaper"}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
-			f := newMutationLockFixture(t)
+			f := newMutationLockFixture(t, mode)
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			t.Cleanup(cancel)
 
@@ -426,7 +422,7 @@ func TestGuildMutationLock_PaidSettingsPairedConcurrency(t *testing.T) {
 	modes := []string{"mark", "wallpaper"}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
-			f := newMutationLockFixture(t)
+			f := newMutationLockFixture(t, mode)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 
@@ -487,7 +483,7 @@ func TestGuildMutationLock_InsufficientFundsAtomicity(t *testing.T) {
 	modes := []string{"mark", "wallpaper"}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
-			f := newMutationLockFixture(t)
+			f := newMutationLockFixture(t, mode)
 			ctx := context.Background()
 
 			// Drain leader money to 0
