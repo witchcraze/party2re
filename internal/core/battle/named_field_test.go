@@ -152,7 +152,7 @@ func TestNamedFieldFiniteChaosAllBranches(t *testing.T) {
 				t.Fatal(s)
 			}
 		case 5:
-			if !reflect.DeepEqual(before, s) {
+			if n := s.TakeNarration(); len(n) != 1 || n[0].Kind != NarrateNothingAtAll || !reflect.DeepEqual(before, s) {
 				t.Fatal(s)
 			}
 		}

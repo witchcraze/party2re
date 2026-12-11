@@ -122,8 +122,10 @@ func (s *LifetimeState) ApplyJobEncounter(c *JobEncounterContext, id string, rng
 	switch id {
 	case "job-78-entry-2":
 		if !c.Room.NormalStage || c.Room.Floor >= 9 || rng.Float64()*3 >= 1 {
+			s.Narrate(Narration{Kind: NarratePassageMissing})
 			return nil
 		}
+		s.Narrate(Narration{Kind: NarratePassageFound})
 		frame, err := c.Room.Apply(id)
 		if err == nil {
 			c.TargetContext = frame
@@ -140,11 +142,15 @@ func (s *LifetimeState) ApplyJobEncounter(c *JobEncounterContext, id string, rng
 		}
 		r, err := p.ResolveEnemyTarget(frame, controlSymbol(c.shift(), "treasure-retry", CategoryUntyped), rng)
 		copy(s.Actors, p.Actors[:len(s.Actors)])
-		if err != nil || !r.Resolved || !slices.Contains(c.Room.TreasureIDs, r.TargetID) {
+		if err != nil {
 			return err
 		}
-		ids := []string{c.ActorID}
-		if rng.Float64()*5 < 3 {
+		if !r.Resolved || !slices.Contains(c.Room.TreasureIDs, r.TargetID) {
+			s.Narrate(Narration{Kind: NarrateNoTreasure})
+			return nil
+		}
+		ids, found := []string{c.ActorID}, rng.Float64()*5 < 3
+		if found {
 			frame, err := c.Room.Apply(id)
 			if err != nil {
 				return err
@@ -161,9 +167,15 @@ func (s *LifetimeState) ApplyJobEncounter(c *JobEncounterContext, id string, rng
 				a.Jobs.OldSP = 100
 			}
 		}
+		if found {
+			s.Narrate(Narration{Kind: NarrateTreasureScented, Actor: c.ActorID})
+		} else {
+			s.Narrate(Narration{Kind: NarrateNoTreasure})
+		}
 	case "job-78-entry-4":
 		if rng.Float64()*6 < 1 {
 			s.actor(c.ActorID).Status, s.actor(c.ActorID).Tension = StatusDofuu, 1
+			s.Narrate(Narration{Kind: NarrateMisfired})
 			return nil
 		}
 		oldDefeat := c.Defeat
@@ -181,6 +193,7 @@ func (s *LifetimeState) ApplyJobEncounter(c *JobEncounterContext, id string, rng
 		t := s.actor(r.TargetID)
 		if r.Returned && t != nil && t.HP > 0 && !slices.Contains(c.PartyIDs, t.ID) && t.Temporary != TemporaryReflectBreath {
 			c.EnemyIDs = append(slices.DeleteFunc(slices.Clone(c.EnemyIDs), func(id string) bool { return id == t.ID }), t.ID)
+			s.Narrate(Narration{Kind: NarrateBlownAway, Target: t.ID})
 		}
 	case "job-79-entry-2":
 		if s.actor(c.ActorID).NPC {
@@ -188,7 +201,9 @@ func (s *LifetimeState) ApplyJobEncounter(c *JobEncounterContext, id string, rng
 		}
 		if rng.Float64()*2 < 1 {
 			s.actor(c.ActorID).Status = StatusSleep
+			s.Narrate(Narration{Kind: NarrateFellAsleep, Actor: c.ActorID})
 		}
+		s.Narrate(Narration{Kind: NarrateTimeMoves}, Narration{Kind: NarrateTimeFlowed})
 		if len(c.EnemyIDs) > 0 {
 			head := c.EnemyIDs[0]
 			c.EnemyIDs = slices.Clone(c.EnemyIDs[1:])

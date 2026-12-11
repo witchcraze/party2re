@@ -106,6 +106,7 @@ func (s *LifetimeState) ApplyJobAssets(c *JobAssetContext, id string, rng random
 			return err
 		}
 		c.Assets.Wallet = wallet
+		s.Narrate(Narration{Kind: NarrateGoldGained, Amount: credit})
 	case "job-78-entry-5":
 		if _, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, .25, CategoryUntyped), StatAgility, rng); err != nil {
 			return err
@@ -125,6 +126,9 @@ func (s *LifetimeState) ApplyJobAssets(c *JobAssetContext, id string, rng random
 			a.SetHeldTool(tool)
 			if !a.NPC {
 				*c.Assets.HeldToolID = tool
+			}
+			if tool != "" {
+				s.Narrate(Narration{Kind: NarratePickedUp, Actor: a.ID, Item: tool})
 			}
 		}
 	}

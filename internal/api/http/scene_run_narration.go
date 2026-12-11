@@ -93,6 +93,12 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return "『" + runJokes[f.Amount] + "』…"
 	case corebattle.NarrateOrder:
 		return actor + "： " + runHelperMoves[f.Name]
+	case corebattle.NarrateToolBought:
+		return actor + "はひとっ走りして" + cmp.Or(f.Item, "なし") + "を買ってきた！"
+	case corebattle.NarrateToolUnaffordable:
+		return actor + "はひとっ走りして" + cmp.Or(f.Item, "なし") + "を買ってき…、ゴールドが足りなかった！"
+	case corebattle.NarrateBookReturned:
+		return cmp.Or(f.Item, "なし") + " を書庫に戻した "
 	case corebattle.NarrateThumb:
 		if f.Amount == 1 {
 			return "皇帝の親指は…上！"

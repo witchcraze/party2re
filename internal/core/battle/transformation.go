@@ -104,13 +104,20 @@ func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, target
 	case "gem-100-appearance":
 		s.takeMonsterForm(a, c.MonsterIcons[int(rng.Float64()*108)])
 		r.Applied = true
-	case "job-82-form":
-		r.Applied = a.switchForm("job-82", "job-300")
-		if r.Applied && !a.NPC {
+	case "job-82-form", "job-300-form":
+		from, to := "job-82", "job-300"
+		if id == "job-300-form" {
+			from, to = to, from
+		}
+		r.Applied = a.switchForm(from, to)
+		if !r.Applied {
+			s.Narrate(Narration{Kind: NarrateNothingAtAll})
+			return r, nil
+		}
+		s.Narrate(Narration{Kind: NarrateFormShifted, Actor: a.ID})
+		if id == "job-82-form" && !a.NPC {
 			a.Icon = nativeFormIcon("mechanical", c.RequesterGender)
 		}
-	case "job-300-form":
-		r.Applied = a.switchForm("job-300", "job-82")
 	case "job-300-tune":
 		for range 2 {
 			stat := []BattleStat{StatAgility, StatDefense, StatAttack}[int(rng.Float64()*3)]
@@ -132,6 +139,7 @@ func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, target
 		if a.Icon == c.RequesterIcon {
 			a.Icon = nativeFormIcon("winged", c.RequesterGender)
 			r.Applied = true
+			s.Narrate(Narration{Kind: NarrateDragonForm, Actor: a.ID})
 		}
 	case "job-79-speed":
 		effect, err := s.ApplyStatUp(&c.EffectContext, TargetEffect{TargetID: a.ID, Payload: CallbackPayload{Number: 1.5}}, StatAgility, rng)
@@ -292,7 +300,10 @@ func (s *LifetimeState) applyFormDamage(c *TransformationContext, id, targetID s
 	}
 	a = s.actor(c.ActorID)
 	a.Tension, a.Status = 1, StatusDofuu
-	a.switchForm("job-300", "job-82")
+	s.Narrate(Narration{Kind: NarrateStatus, Target: a.ID, Status: StatusDofuu})
+	if a.switchForm("job-300", "job-82") {
+		s.Narrate(Narration{Kind: NarrateFormReverted, Actor: a.ID})
+	}
 	r.Applied = true
 	return r, nil
 }

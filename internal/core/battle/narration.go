@@ -256,6 +256,33 @@ const (
 	NarrateBurnAll        NarrationKind = "burn_all"
 	NarrateEffectReleased NarrationKind = "effect_released" // Target's temporary Status.
 	NarrateLibrary        NarrationKind = "library"
+	// Treasure, machine, fairy and librarian job skills (_skill.cgi skill_7,
+	// 56, 78–82, 86, 300, douguAlpha). An empty Item reads なし.
+	NarrateGoldGained       NarrationKind = "gold_gained" // Amount.
+	NarrateNoReaction       NarrationKind = "no_reaction"
+	NarrateToolBought       NarrationKind = "tool_bought" // Actor buys Item.
+	NarrateToolUnaffordable NarrationKind = "tool_unaffordable"
+	NarrateEffectsErased    NarrationKind = "effects_erased"
+	NarratePassageFound     NarrationKind = "passage_found"
+	NarratePassageMissing   NarrationKind = "passage_missing"
+	NarrateMisfired         NarrationKind = "misfired"
+	NarrateBlownAway        NarrationKind = "blown_away"
+	NarratePickedUp         NarrationKind = "picked_up" // Actor picks up Item.
+	NarrateTreasureScented  NarrationKind = "treasure_scented"
+	NarrateNoTreasure       NarrationKind = "no_treasure"
+	NarrateTimeMoves        NarrationKind = "time_moves"
+	NarrateDragonForm       NarrationKind = "dragon_form"
+	NarrateAttackSpread     NarrationKind = "attack_spread" // Target's attack.
+	NarrateFormShifted      NarrationKind = "form_shifted"
+	NarrateFormReverted     NarrationKind = "form_reverted"
+	NarrateNothingAtAll     NarrationKind = "nothing_at_all"
+	NarrateBookReturned     NarrationKind = "book_returned"
+	NarrateAllTemporary     NarrationKind = "all_temporary" // Status: the temporary effect.
+	NarrateAllStatus        NarrationKind = "all_status"
+	NarrateRevivedPlain     NarrationKind = "revived_plain"
+	NarrateAllHealed        NarrationKind = "all_healed"
+	NarrateAllHeavy         NarrationKind = "all_heavy"
+	NarrateAllDying         NarrationKind = "all_dying"
 	// NPC-only job skills (_skill.cgi skill_93–507, _obgene).
 	NarratePuppetMade        NarrationKind = "puppet_made" // Target becomes Actor's puppet.
 	NarrateEscaped           NarrationKind = "escaped"

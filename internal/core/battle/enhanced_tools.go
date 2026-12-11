@@ -59,13 +59,18 @@ func (s *LifetimeState) applyEnhancedTool(c *JobAssetContext, rng random.Generat
 	if held == "" {
 		return s.purchaseEnhancedTool(c, rng)
 	}
-	number, ok := enhancedToolNumber(held)
-	if !ok {
-		return nil
+	consumed := false
+	if number, ok := enhancedToolNumber(held); ok {
+		s.Narrate(Narration{Kind: NarrateToolUsed, Item: held})
+		var err error
+		if consumed, err = s.useEnhancedTool(c, number, rng); err != nil {
+			return err
+		}
 	}
-	consumed, err := s.useEnhancedTool(c, number, rng)
-	if err != nil || !consumed {
-		return err
+	if !consumed {
+		// Item 6's early return reads as false too (_skill.cgi:10215).
+		s.Narrate(Narration{Kind: NarrateNoReaction})
+		return nil
 	}
 	a := s.actor(c.ActorID) // Summons can reallocate Actors.
 	a.SetHeldTool("")
@@ -81,15 +86,22 @@ func (s *LifetimeState) purchaseEnhancedTool(c *JobAssetContext, rng random.Gene
 	pool := slices.DeleteFunc(slices.Clone(enhancedPurchasePool), func(number int) bool {
 		return slices.Contains(c.Assets.HelperToolIDs, number)
 	})
+	a := s.actor(c.ActorID)
 	if len(pool) == 0 {
+		// The draw from an empty list is item 0, なし.
+		s.Narrate(Narration{Kind: NarrateToolUnaffordable, Actor: a.ID})
 		return nil
 	}
 	selected := pool[int(rng.Float64()*float64(len(pool)))]
 	cost, err := enhancedPurchaseCost(selected)
-	if err != nil || c.Assets.Wallet < cost {
+	if err != nil {
 		return err
 	}
-	a := s.actor(c.ActorID)
+	if c.Assets.Wallet < cost {
+		s.Narrate(Narration{Kind: NarrateToolUnaffordable, Actor: a.ID, Item: toolDefinitionID(selected)})
+		return nil
+	}
+	s.Narrate(Narration{Kind: NarrateToolBought, Actor: a.ID, Item: toolDefinitionID(selected)})
 	a.SetHeldTool(toolDefinitionID(selected))
 	if !a.NPC {
 		*c.Assets.HeldToolID = *a.HeldToolID
@@ -135,12 +147,19 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 			return false, err // The only body that returns without consumption.
 		}
 		t := s.actor(r.TargetID)
+		s.Narrate(Narration{Kind: NarrateRevivalSpaced, Target: t.ID})
 		t.HP, t.Temporary = t.MaxHP, TemporaryRevival
 	case 9:
 		for _, id := range c.PartyIDs {
 			t := s.actor(id)
-			if t.HP <= 0 && rng.Float64()*2 < 1 {
+			if t.HP > 0 {
+				continue
+			}
+			if rng.Float64()*2 < 1 {
+				s.Narrate(Narration{Kind: NarrateRevivalSpaced, Target: id})
 				t.HP = int(float64(t.MaxHP) * .5)
+			} else {
+				s.Narrate(Narration{Kind: NarrateRevivalFailed, Target: id})
 			}
 		}
 	case 11, 12:
@@ -149,13 +168,16 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 		var r TargetResolution
 		if r, err = party(enhancedToolSymbol); err == nil {
 			if _, err = s.ApplyMPHealing(&c.EffectContext, controlEffect(r.TargetID, 999, CategoryUntyped), rng); err == nil {
-				err = s.enhancedReset(c, r.TargetID, rng)
+				if err = s.enhancedReset(c, r.TargetID, rng); err == nil {
+					s.Narrate(Narration{Kind: NarrateEffectsErased, Target: r.TargetID})
+				}
 			}
 		}
 	case 14:
 		var r TargetResolution
 		if r, err = party(enhancedToolSymbol); err == nil {
 			s.actor(r.TargetID).Temporary = TemporaryStrongDefense
+			s.Narrate(Narration{Kind: NarrateGuardStance, Target: r.TargetID})
 		}
 	case 15:
 		var r TargetResolution
@@ -187,6 +209,7 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 	case 80:
 		for _, id := range c.PartyIDs {
 			s.actor(id).Temporary = TemporaryDefense
+			s.Narrate(Narration{Kind: NarrateHelperBraced, Target: id})
 		}
 	case 81:
 		var r TargetResolution
@@ -207,7 +230,9 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 		if target == "" {
 			target = s.randomMember(rng)
 		}
-		err = s.enhancedReset(c, target, rng)
+		if err = s.enhancedReset(c, target, rng); err == nil {
+			s.Narrate(Narration{Kind: NarrateEffectsErased, Target: target}, Narration{Kind: NarrateTimeFlowed})
+		}
 	}
 	return err == nil, err
 }

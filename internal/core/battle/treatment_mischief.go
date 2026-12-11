@@ -194,7 +194,9 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		_, err := s.ApplyPartyStat(&c.EffectContext, .7, CategoryMagic, StatAttack, false, rng)
 		return err
 	case "job-78-entry-3":
-		a.Defense -= int(float64(a.Defense) * .2)
+		v := int(float64(a.Defense) * .2)
+		a.Defense -= v
+		s.Narrate(Narration{Kind: NarrateStatLowered, Target: a.ID, Stat: StatDefense, Amount: v})
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(a.ID, 200, CategoryUntyped), rng)
 		return err
 	}

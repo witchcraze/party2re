@@ -9,6 +9,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 // lowDraws always draws the lowest value: every chance succeeds.
@@ -33,6 +34,12 @@ func narrationFixtureFor(npc bool) (corebattle.LifetimeState, corebattle.Callbac
 	}
 	s.Actors[3].HP, s.Actors[3].MaxHP = 900, 900
 	maxHP := 1000
+	// Form ports stand in for the host's damage, whose facts other rows cover.
+	transformations := &corebattle.TransformationContext{EffectContext: e, RequesterGender: "m",
+		AreaDamage: func(corebattle.TargetContext, float64, corebattle.CallbackCategory, bool, random.Generator) error {
+			return nil
+		}}
+	transformations.Damage = func(corebattle.TargetContext, corebattle.TargetEffect, random.Generator) error { return nil }
 	damage := corebattle.DamageContext{EffectContext: e, GuaranteedHit: true, Defeat: nativeDefeatContext(e.TargetContext)}
 	reset := &damage.Defeat.EquipmentResetContext
 	status := &corebattle.StatusContext{EffectContext: e, Defeat: damage.Defeat}
@@ -50,8 +57,16 @@ func narrationFixtureFor(npc bool) (corebattle.LifetimeState, corebattle.Callbac
 		RecoilDarkState:     &corebattle.RecoilDarkStateContext{DamageContext: damage, RawDefeat: damage.Defeat},
 		WeaponWeatherStance: &corebattle.WeaponWeatherStanceContext{DamageContext: damage, StatusDefeat: damage.Defeat},
 		Roster:              &corebattle.RosterContext{DamageContext: damage, EnemyTeamID: "enemy", Death: damage.Defeat, EnemyPool: []corebattle.LifetimeActor{summoned}, AppearancePositions: []int{0}},
-		Transformations:     &corebattle.TransformationContext{EffectContext: e},
-		Resources:           &damage, Status: status, Reset: reset,
+		Transformations:     transformations,
+		MachineFamiliar:     &corebattle.MachineFamiliarContext{DamageContext: damage},
+		JobAssets:           &corebattle.JobAssetContext{DamageContext: damage, DefeatContext: damage.Defeat},
+		// The room port has an ordinary floor whose passage and treasure moves succeed.
+		JobEncounters: &corebattle.JobEncounterContext{DamageContext: damage, DefeatContext: damage.Defeat, Room: &corebattle.JobRoomContext{
+			NormalStage: true, Floor: 1, TreasureIDs: []string{"box"},
+			Validate: func(string) error { return nil },
+			Apply:    func(string) (corebattle.TargetContext, error) { return e.TargetContext, nil },
+		}},
+		Resources: &damage, Status: status, Reset: reset,
 		Revival:           &corebattle.RevivalContext{TargetContext: e.TargetContext, Defeat: damage.Defeat, Deaths: status},
 		Books:             &corebattle.BookContext{DamageContext: damage},
 		TimeMixedMagic:    &corebattle.TimeMixedMagicContext{DamageContext: damage},
@@ -79,8 +94,13 @@ func narrationFixtureFor(npc bool) (corebattle.LifetimeState, corebattle.Callbac
 			RequesterMaxHP: &maxHP, Inspection: map[string]corebattle.InspectionContent{"self": {Empty: true}, "fallen": {Empty: true}, "ally": {Empty: true}, "enemy": {Empty: true}},
 		}},
 	}
+	shared.JobAssets.Roster = shared.Roster
 	var d BattleDefinitions
-	frame := corebattle.CallbackContext{TargetContext: e.TargetContext, Damage: &damage}
+	held, durable := "", ""
+	s.Actors[0].HeldToolID = &held
+	frame := corebattle.CallbackContext{TargetContext: e.TargetContext, Damage: &damage, Assets: &corebattle.JobAssets{
+		RequesterID: s.Actors[0].ID, Wallet: 100, HeldToolID: &durable, HelperToolIDs: []int{}, AddWallet: economy.SafeAdd, StoredTools: []corebattle.StoredTool{},
+	}}
 	if npc {
 		_, stage, _ := npc407Fixture()
 		shared.Roster.EnemyPool, shared.Roster.EXPool, shared.Roster.EXXPool = stage.EnemyPool, stage.EXPool, stage.EXXPool
@@ -172,6 +192,22 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 		afflict(corebattle.StatusSleep)(s, f)
 	},
 	"job-86-entry-4": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) { s.Actors[0].SetHeldTool("") },
+	// The archer fairy's special, the forms in their own job and a box to retry.
+	"job-80-special": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
+		s.Actors[2].RosterIdentity, s.Actors[2].Icon = "calling-80", "assets/images/placeholders/battle/helpers.svg#calling-80-0"
+	},
+	"job-82-form":    inJob("job-82"),
+	"job-300-form":   inJob("job-300"),
+	"job-300-burst":  inJob("job-300"),
+	"job-78-entry-6": target("box"),
+	"job-50-entry-7": func(_ *corebattle.LifetimeState, f *corebattle.CallbackContext) {
+		f.Assets.StoredTools, f.Assets.StoredItem, f.Assets.StoredTarget = []corebattle.StoredTool{herb("first")}, "item-001", " >self "
+	},
+	// Job 86 holds a book and draws another from the depot.
+	"job-86-entry-0": holdBook("item-170"),
+	"job-86-entry-2": holdBook(),
+	"job-86-entry-3": holdBook("item-170"),
+	"job-86-entry-5": holdBook("enemy", "enemy"),
 	"tool-168": func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
 		f.Arguments = []string{"job-02"}
 		sp := 1
@@ -181,7 +217,7 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 
 // A calling job's commands act through its helper, here the ally.
 func init() {
-	for _, job := range []int{59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 87} {
+	for _, job := range []int{59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 80, 87} {
 		for _, e := range corebattle.RosterEntries(job) {
 			if e.Name != "summon" && narrationSetups[e.ID] == nil {
 				narrationSetups[e.ID] = present(fmt.Sprintf("calling-%d", job))
@@ -194,6 +230,19 @@ func shiftGear(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
 	a := &s.Actors[0]
 	a.Jobs = corebattle.BattleJobs{JobID: "job-73", SP: 1, OldJobID: "job-73", OldSP: 1}
 	a.ItemDefinitionIDs = []string{"item-158"}
+}
+
+func inJob(job string) func(*corebattle.LifetimeState, *corebattle.CallbackContext) {
+	return func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) { s.Actors[0].Jobs.JobID = job }
+}
+
+func holdBook(arguments ...string) func(*corebattle.LifetimeState, *corebattle.CallbackContext) {
+	return func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
+		s.Actors[0].SetHeldTool("item-169")
+		*f.Assets.HeldToolID = "item-169"
+		f.Assets.StoredTools = []corebattle.StoredTool{{InstanceID: "book", DefinitionID: "item-170"}}
+		f.Arguments = arguments
+	}
 }
 
 // copyAlly offers a living ally within the copy's HP limit.
@@ -388,30 +437,16 @@ func TestFormScrollRejectsOnlyWhenAlone(t *testing.T) {
 	}
 }
 
-// jobNarrationOwner names the open Issue that owns an entry's narration
-// expectations, or "" when this test covers it. Each family unit removes its
-// owner here and adds its rows to jobNarrationRows or npcNarrationRows.
-func jobNarrationOwner(id string) string {
-	var job int
-	if _, err := fmt.Sscanf(strings.TrimPrefix(id, "npc-"), "job-%d-", &job); err != nil {
-		return "not a job entry"
-	}
-	switch id {
-	case "job-7-entry-0", "job-7-entry-2", "job-8-entry-0", "job-28-entry-3",
-		"job-50-entry-7", "job-55-entry-6", "job-56-entry-3", "job-56-entry-5":
-		return "#3638" // ApplyJobAssets and the random helpers
-	case "job-86-entry-1", "job-86-entry-4":
-		return ""
-	}
-	if job >= 78 && job <= 86 || job == 300 {
-		return "#3638"
-	}
-	return ""
-}
+// jobNarrationDelegates run a random entry's body, which writes their text;
+// the lowest draws would redraw an extended entry forever (_yubiwofuru).
+var jobNarrationDelegates = strings.Fields("job-55-entry-6 job-56-entry-5")
 
-// Every registered job entry narrates its body, or names its owning Issue.
+// Every registered job entry narrates its body or delegates to one that does.
 func TestJobNarrationCoversEveryEntry(t *testing.T) {
 	seen := map[string]bool{}
+	for _, id := range jobNarrationDelegates {
+		seen[id] = true
+	}
 	for _, rows := range []map[string]string{jobNarrationRows, npcNarrationRows} {
 		for want, ids := range rows {
 			for _, id := range strings.Fields(ids) {
@@ -424,7 +459,7 @@ func TestJobNarrationCoversEveryEntry(t *testing.T) {
 	}
 	_, _, d := narrationFixtureFor(true)
 	for id := range d.Invocations.Entries {
-		if !seen[id] && jobNarrationOwner(id) == "" {
+		if _, err := fmt.Sscanf(strings.TrimPrefix(id, "npc-"), "job-%d-", new(int)); err == nil && !seen[id] {
 			t.Error("no narration expectation for", id)
 		}
 	}
@@ -434,7 +469,7 @@ func TestJobNarrationCoversEveryEntry(t *testing.T) {
 // them under the fixture's lowest draws.
 var jobNarrationRows = map[string]string{
 	// skill_8's and skill_55's taunts skip every member on the lowest draw.
-	"": "job-8-entry-5 job-55-entry-3 job-74-entry-0",
+	"": "job-8-entry-5 job-55-entry-3 job-74-entry-0 job-300-strike",
 	"damage": `job-1-entry-0 job-1-entry-4 job-1-entry-5 job-1-entry-6 job-2-entry-0 job-2-entry-1 job-2-entry-5
 		job-2-entry-7 job-2-entry-8 job-3-entry-0 job-3-entry-7 job-4-entry-0 job-4-entry-3 job-4-entry-6
 		job-5-entry-0 job-5-entry-4 job-5-entry-6 job-5-entry-9 job-6-entry-0 job-6-entry-1 job-6-entry-3
@@ -449,7 +484,7 @@ var jobNarrationRows = map[string]string{
 		job-41-entry-5 job-42-entry-7 job-44-entry-0 job-44-entry-3 job-44-entry-5 job-45-entry-6
 		job-47-entry-0 job-47-entry-3 job-48-entry-2 job-48-entry-4 job-49-entry-2 job-51-entry-4
 		job-52-entry-0 job-52-entry-4 job-54-entry-1 job-54-entry-4 job-55-entry-4 job-56-entry-0
-		job-56-entry-2 job-56-entry-4 job-57-entry-1 job-59-ride job-66-fallen-power job-67-double-tail job-70-entry-2 job-74-entry-3 job-77-entry-1 job-83-entry-5 job-84-entry-1 job-84-entry-2 job-85-entry-4 job-86-entry-4`,
+		job-56-entry-2 job-56-entry-4 job-57-entry-1 job-59-ride job-66-fallen-power job-67-double-tail job-70-entry-2 job-74-entry-3 job-77-entry-1 job-83-entry-5 job-84-entry-1 job-84-entry-2 job-85-entry-4 job-86-entry-4 job-28-entry-3 job-79-entry-1 job-7-entry-0 job-81-entry-0 job-81-entry-3 job-82-entry-5 job-8-entry-0`,
 	"damage damage": `job-2-entry-6 job-10-entry-8 job-12-entry-7 job-14-entry-5 job-23-entry-3 job-29-entry-2
 		job-30-entry-7 job-70-entry-4 job-77-entry-2 job-77-entry-3`,
 	"damage damage damage damage": "job-29-entry-6 job-47-entry-4",
@@ -463,18 +498,18 @@ var jobNarrationRows = map[string]string{
 	"healed": `job-5-entry-3 job-5-entry-5 job-5-entry-8 job-10-entry-4 job-16-entry-0 job-16-entry-3
 		job-17-entry-1 job-25-entry-1 job-30-entry-0 job-30-entry-5 job-34-entry-2 job-35-entry-4
 		job-37-entry-6 job-39-entry-2 job-43-entry-5 job-44-entry-4 job-50-entry-0 job-50-entry-4
-		job-50-entry-5 job-57-entry-0 job-57-entry-2 job-70-entry-0`,
+		job-50-entry-5 job-57-entry-0 job-57-entry-2 job-70-entry-0 job-82-entry-2`,
 	"healed healed healed": `job-13-entry-1 job-14-entry-6 job-18-entry-5 job-27-entry-8 job-31-entry-5 job-33-entry-3
 		job-34-entry-5 job-51-entry-2 job-68-party-heal`,
 	"stat_up": `job-1-entry-3 job-3-entry-2 job-4-entry-2 job-5-entry-1 job-7-entry-1 job-9-entry-2 job-10-entry-2
 		job-14-entry-0 job-24-entry-2 job-26-entry-6 job-29-entry-1 job-33-entry-4 job-42-entry-2
-		job-44-entry-1 job-52-entry-1 job-73-gear-current job-73-gear-previous`,
+		job-44-entry-1 job-52-entry-1 job-73-gear-current job-73-gear-previous job-79-speed job-82-entry-3`,
 	"stat_up stat_up stat_up": `job-3-entry-5 job-13-entry-3 job-13-entry-5 job-26-entry-4 job-29-entry-4 job-39-entry-1
 		job-57-entry-6`,
 	"stat_down": `job-6-entry-2 job-9-entry-1 job-13-entry-0 job-14-entry-1 job-19-entry-0 job-27-entry-2
 		job-29-entry-0 job-29-entry-3 job-29-entry-5 job-39-entry-3 job-42-entry-5 job-58-entry-3`,
 	"stat_down healed": `job-11-entry-4 job-15-entry-4 job-19-entry-6 job-38-entry-1 job-45-entry-3 job-55-entry-1
-		job-57-entry-5`,
+		job-57-entry-5 job-79-entry-0`,
 	"stat_floored": "job-6-entry-4 job-7-entry-3 job-26-entry-2 job-27-entry-0 job-51-entry-0 job-76-entry-0",
 	"status": `job-2-entry-2 job-4-entry-4 job-6-entry-6 job-7-entry-7 job-9-entry-3 job-9-entry-5 job-10-entry-5
 		job-11-entry-1 job-12-entry-2 job-12-entry-5 job-13-entry-4 job-15-entry-2 job-16-entry-2
@@ -498,7 +533,7 @@ var jobNarrationRows = map[string]string{
 	"magic_light":                "job-16-entry-5 job-30-entry-2",
 	"magic_light magic_light":    "job-17-entry-2 job-20-entry-2 job-33-entry-0 job-37-entry-3",
 	"magic_wall":                 "job-15-entry-3 job-18-entry-3 job-19-entry-1 job-30-entry-4 job-37-entry-4",
-	"angel_guard":                "job-16-entry-4 job-30-entry-6",
+	"angel_guard":                "job-16-entry-4 job-30-entry-6 job-82-entry-0",
 	"light healed healed healed": "job-16-entry-8 job-30-entry-8",
 	"self_destruct damage":       "job-31-entry-0",
 	"death_roulette died":        "job-31-entry-1 job-46-entry-3",
@@ -542,11 +577,11 @@ var jobNarrationRows = map[string]string{
 	"dodged":                                          "job-58-entry-0 job-58-entry-5",
 	"stat_up stat_up trance":                          "job-58-entry-1",
 	"arrow_light status damage":                       "job-58-entry-6",
-	"critical damage":                                 "job-0-entry-0 job-0-entry-1 job-0-entry-2 job-83-entry-0",
+	"critical damage":                                 "job-0-entry-0 job-0-entry-1 job-0-entry-2 job-83-entry-0 job-82-entry-1",
 	"braced":                                          "job-0-entry-4",
 	"fell_asleep healed":                              "job-8-entry-1 job-10-entry-1",
 	"composed":                                        "job-4-entry-1 job-11-entry-2 job-28-entry-0 job-54-entry-2 job-84-entry-0",
-	"damage damage damage":                            "job-4-entry-7 job-11-entry-7 job-54-entry-5 job-65-barrage job-77-entry-4 job-83-entry-3",
+	"damage damage damage":                            "job-4-entry-7 job-11-entry-7 job-54-entry-5 job-65-barrage job-77-entry-4 job-83-entry-3 job-82-entry-4",
 	"bow_drawn tension":                               "job-11-entry-8",
 	"parry_stance":                                    "job-2-entry-3 job-14-entry-2 job-28-entry-2",
 	"life_dance back_to_life full_recovery exhausted": "job-14-entry-4 job-76-entry-3",
@@ -559,7 +594,7 @@ var jobNarrationRows = map[string]string{
 	"tension tension frenzied": "job-21-entry-6",
 	"stat_lowered stat_up":     "job-22-entry-1 job-38-entry-3",
 	"darkness stat_up":         "job-22-entry-5",
-	"stat_up stat_up":          "job-23-entry-1 job-70-entry-1",
+	"stat_up stat_up":          "job-23-entry-1 job-70-entry-1 job-300-tune",
 	"magic_sword":              "job-24-entry-5",
 	"counter_stance":           "job-25-entry-3",
 	"guard_stance":             "job-3-entry-4 job-25-entry-4 job-28-entry-4",
@@ -570,7 +605,7 @@ var jobNarrationRows = map[string]string{
 	"weapon_sealed stat_down":  "job-27-entry-7",
 	"stat_up stat_up spirited": "job-4-entry-8",
 	"damage died":              "job-42-entry-6",
-	"inspect_scent":            "job-7-entry-4 job-9-entry-4",
+	"inspect_scent":            "job-7-entry-4 job-9-entry-4 job-81-entry-1",
 	"mp_given healed":          "job-7-entry-6",
 	"self_destruct died":       "job-7-entry-8",
 	"blown_kiss":               "job-8-entry-2",
@@ -584,18 +619,18 @@ var jobNarrationRows = map[string]string{
 	"nothing":                                "job-31-reverse",
 	"transformed":                            "job-36-copy",
 	"order critical damage": `job-59-attack job-60-attack job-61-attack job-62-attack job-63-attack job-64-attack
-		job-65-attack job-66-attack job-67-attack job-68-attack job-69-attack job-71-attack`,
+		job-65-attack job-66-attack job-67-attack job-68-attack job-69-attack job-71-attack job-80-attack`,
 	"order helper_braced": `job-59-defend job-60-defend job-61-defend job-62-defend job-63-defend job-64-defend
-		job-65-defend job-66-defend job-67-defend job-68-defend job-69-defend job-71-defend`,
+		job-65-defend job-66-defend job-67-defend job-68-defend job-69-defend job-71-defend job-80-defend`,
 	"helper_fled": `job-59-dismiss job-60-dismiss job-61-dismiss job-62-dismiss job-63-dismiss job-64-dismiss
 		job-65-dismiss job-66-dismiss job-67-dismiss job-68-dismiss job-69-dismiss job-71-dismiss
-		job-87-dismiss`,
+		job-87-dismiss job-80-dismiss`,
 	"merged":              "job-59-merge job-60-merge job-63-merge job-64-merge job-71-merge",
-	"order damage":        "job-59-special job-60-special job-65-special job-68-special job-69-special job-71-special",
+	"order damage":        "job-59-special job-60-special job-65-special job-68-special job-69-special job-71-special job-80-special",
 	"order damage molted": "job-87-special",
 	"helper_joined": `job-59-summon job-60-summon job-61-summon job-62-summon job-63-summon job-64-summon
 		job-65-summon job-66-summon job-67-summon job-68-summon job-69-summon job-71-summon
-		job-87-summon`,
+		job-87-summon job-80-summon`,
 	"back_to_life":                           "job-61-revive-party",
 	"order died":                             "job-61-special job-66-special",
 	"damage healed damage healed":            "job-62-drain-barrage",
@@ -630,6 +665,28 @@ var jobNarrationRows = map[string]string{
 	"status_cured effect_released":              "job-85-entry-2",
 	"status_became":                             "job-85-entry-3",
 	"library":                                   "job-86-entry-1",
+	"status form_reverted":                      "job-300-burst",
+	"form_shifted":                              "job-300-form job-82-form",
+	"tool_used healed":                          "job-50-entry-7",
+	"all_temporary":                             "job-56-entry-3",
+	"tool_bought":                               "job-78-entry-0",
+	"inspect_character":                         "job-78-entry-1",
+	"passage_found":                             "job-78-entry-2",
+	"stat_lowered healed":                       "job-78-entry-3",
+	"misfired":                                  "job-78-entry-4",
+	"damage stat_up picked_up":                  "job-78-entry-5",
+	"treasure_scented":                          "job-78-entry-6",
+	"dragon_form":                               "job-79-breath",
+	"fell_asleep time_moves time_flowed":        "job-79-entry-2",
+	"damage tension":                            "job-79-entry-4",
+	"damage gold_gained":                        "job-7-entry-2",
+	"attack_spread stat_up stat_up stat_up stat_up stat_up stat_up stat_up stat_up stat_up healed healed healed": "job-80-distribution",
+	"damage healed gold_gained":                     "job-81-entry-2",
+	"stat_up stat_up healed stat_up stat_up healed": "job-81-entry-4",
+	"tool_drawn":                  "job-86-entry-0",
+	"healed book_returned":        "job-86-entry-2",
+	"tool_drawn recoil":           "job-86-entry-3",
+	"healed healed book_returned": "job-86-entry-5",
 }
 
 // highDraws always draws the highest value: every chance fails.
@@ -682,6 +739,60 @@ func TestThreefoldHaloNarratesItsAgilityBranch(t *testing.T) {
 		executeControl(t, &s, c, d, "job-70-entry-4", []string{"enemy"}, 0, draw)
 		if n := s.TakeNarration(); n[len(n)-1] != want {
 			t.Fatal(draw, n)
+		}
+	}
+}
+
+// drawSequence draws its values in order, then the lowest.
+type drawSequence struct{ draws []float64 }
+
+func (r *drawSequence) Float64() float64 {
+	if len(r.draws) == 0 {
+		return 0
+	}
+	v := r.draws[0]
+	r.draws = r.draws[1:]
+	return v
+}
+func (r *drawSequence) Intn(n int) int { return int(r.Float64() * float64(n)) }
+func (r *drawSequence) IntN(n int) int { return r.Intn(n) }
+
+// The branches of skill_7, 56, 78–82 and 300 that the lowest draws skip
+// (_skill.cgi:5996–6240,6278–6292,6593–6610,7520–7532,9721–9767,10196–10308).
+func TestTreasureMachineJobsNarrateTheirOtherBranches(t *testing.T) {
+	hold := func(tool string) func(*corebattle.LifetimeState, *corebattle.CallbackContext) {
+		return func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
+			s.Actors[0].SetHeldTool(tool)
+			*f.Assets.HeldToolID = tool
+		}
+	}
+	for _, tc := range []struct {
+		id    string
+		draws []float64
+		extra func(*corebattle.LifetimeState, *corebattle.CallbackContext)
+		want  string
+	}{
+		{"job-78-entry-2", []float64{.999}, nil, "passage_missing"},
+		{"job-78-entry-6", []float64{.999, .999}, nil, "no_treasure"},
+		{"job-78-entry-4", []float64{.999}, nil, "damage blown_away"},
+		{"job-78-entry-5", []float64{.999, .999, .999, .999, .999}, nil, "damage stat_up"},
+		{"job-79-entry-2", []float64{.999}, nil, "time_moves time_flowed"},
+		{"job-82-form", nil, inJob("job-01"), "nothing_at_all"},
+		{"job-56-entry-3", []float64{.9, .9, .9, .9, .9}, nil, "nothing_at_all"},
+		{"job-56-entry-3", []float64{.9, 0, 0}, nil, "all_status"},
+		// Full recovery skips a maximum above 999, the fallen one's here.
+		{"job-56-entry-3", []float64{.9, .9, 0}, nil, "all_healed"},
+		{"job-56-entry-3", []float64{.9, .9, 0}, func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) { s.Actors[1].MaxHP = 999 }, "revived_plain all_healed"},
+		{"job-56-entry-3", []float64{.9, .9, .9, 0}, nil, "all_heavy"},
+		{"job-56-entry-3", []float64{.9, .9, .9, .9, 0}, nil, "all_dying"},
+		{"job-78-entry-0", nil, func(_ *corebattle.LifetimeState, f *corebattle.CallbackContext) { f.Assets.Wallet = 0 }, "tool_unaffordable"},
+		{"job-78-entry-0", nil, hold("item-001"), "tool_used healed"},
+		{"job-78-entry-0", nil, hold("item-007"), "no_reaction"},
+		{"job-78-entry-0", nil, hold("item-087"), "tool_used effects_erased time_flowed"},
+	} {
+		got, err := narrateEntryWith(tc.id, &drawSequence{tc.draws}, tc.extra)
+		if err != nil || got != tc.want {
+			t.Errorf("%s %v: %s (%v), want %s", tc.id, tc.draws, got, err, tc.want)
 		}
 	}
 }

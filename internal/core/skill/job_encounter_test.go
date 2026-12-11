@@ -228,6 +228,7 @@ func TestJobEncounterTimePlayerRemovalMembersAndReload(t *testing.T) {
 			t.Fatal(s, c, f)
 		}
 		s.TickSkillBans()
+		s.TakeNarration() // Facts belong to the operation, not the saved state.
 		data, err := json.Marshal(s)
 		if err != nil {
 			t.Fatal(err)
