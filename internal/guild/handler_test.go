@@ -119,7 +119,10 @@ func TestPointDecayHandler(t *testing.T) {
 	decayedCalled := false
 	var decayFactor float64
 	repo := &mockGuildRepo{
-		decayGuildPointsFn: func(ctx context.Context, factor float64) error {
+		decayGuildPointsFn: func(ctx context.Context, factor float64, scheduledDate string) error {
+			if scheduledDate != "2026-12-03" {
+				t.Errorf("scheduled JST date = %q, want 2026-12-03", scheduledDate)
+			}
 			decayedCalled = true
 			decayFactor = factor
 			return nil
@@ -139,6 +142,7 @@ func TestPointDecayHandler(t *testing.T) {
 	action := core_scheduling.ScheduledAction{
 		ID:         "test-decay-action",
 		ActionType: guild.ActionTypeGuildPointDecay,
+		ExecuteAt:  time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC),
 	}
 
 	err = handler.Handle(ctx, action)
@@ -171,7 +175,7 @@ func TestGuildHandlers_RecoverAfterEnqueueFailureWithoutRepeatingSQL(t *testing.
 	t.Run("point decay", func(t *testing.T) {
 		decayCalls := 0
 		repo := &mockGuildRepo{
-			decayGuildPointsFn: func(context.Context, float64) error {
+			decayGuildPointsFn: func(context.Context, float64, string) error {
 				decayCalls++
 				return nil
 			},
@@ -187,6 +191,7 @@ func TestGuildHandlers_RecoverAfterEnqueueFailureWithoutRepeatingSQL(t *testing.
 		err = handler.Handle(ctx, core_scheduling.ScheduledAction{
 			ID:         "decay-run-1",
 			ActionType: guild.ActionTypeGuildPointDecay,
+			ExecuteAt:  now.Add(-5 * time.Second),
 		})
 		if !errors.Is(err, enqueueErr) {
 			t.Fatalf("Handle error = %v, want %v", err, enqueueErr)
@@ -289,7 +294,7 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 
 	sqlCalls := 0
 	repo := &mockGuildRepo{
-		decayGuildPointsFn: func(context.Context, float64) error {
+		decayGuildPointsFn: func(context.Context, float64, string) error {
 			sqlCalls++
 			return nil
 		},

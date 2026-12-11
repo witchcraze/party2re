@@ -35,7 +35,7 @@ type mockGuildRepo struct {
 	updateWallpaperFn        func(ctx context.Context, guildID string, wallpaper string, fee int, leaderID string) (corecharacter.Character, error)
 	touchActiveFn            func(ctx context.Context, guildID string) error
 	disbandGuildFn           func(ctx context.Context, guildID string) error
-	decayGuildPointsFn       func(ctx context.Context, factor float64) error
+	decayGuildPointsFn       func(ctx context.Context, factor float64, scheduledDate string) error
 	lockCharacterForUpdateFn func(ctx context.Context, characterID string) error
 }
 
@@ -197,9 +197,9 @@ func (m *mockGuildRepo) GetListing(context.Context) (guild.Listing, error) {
 	return guild.Listing{}, nil
 }
 
-func (m *mockGuildRepo) DecayGuildPoints(ctx context.Context, factor float64) error {
+func (m *mockGuildRepo) DecayGuildPoints(ctx context.Context, factor float64, scheduledDate string) error {
 	if m.decayGuildPointsFn != nil {
-		return m.decayGuildPointsFn(ctx, factor)
+		return m.decayGuildPointsFn(ctx, factor, scheduledDate)
 	}
 	return nil
 }

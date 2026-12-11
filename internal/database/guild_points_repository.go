@@ -16,10 +16,22 @@ import (
 // DecayGuildPoints applies point decay across all guilds with positive points, then records the public guild list snapshot.
 // Uses FLOOR(points * factor) to match authentic legacy Party2 behavior (login.cgi:448: int($gpoint * 0.8)).
 // Transaction: RunInTx
-// Lock Order: guilds(7, ascending ID)
-func (r *GuildRepository) DecayGuildPoints(ctx context.Context, factor float64) error {
+// Lock Order: guild_point_decay_runs(0, scheduled only) → guilds(7, ascending ID) → guild_list_snapshot(8)
+func (r *GuildRepository) DecayGuildPoints(ctx context.Context, factor float64, scheduledDate string) error {
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		executor := ExecutorFromContext(txCtx, r.db)
+		if scheduledDate != "" {
+			result, err := executor.ExecContext(txCtx, `
+				INSERT IGNORE INTO guild_point_decay_runs (scheduled_date) VALUES (?)
+			`, scheduledDate)
+			if err != nil {
+				return err
+			}
+			inserted, err := result.RowsAffected()
+			if err != nil || inserted == 0 {
+				return err
+			}
+		}
 		// Read IDs without locking: a bulk update can lock through the points index.
 		rows, err := executor.QueryContext(txCtx, "SELECT id FROM guilds ORDER BY id")
 		if err != nil {

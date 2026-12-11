@@ -103,7 +103,7 @@
               }
             }
           },
-          "description": "Guild points decayed successfully",
+          "description": "Guild points decayed and public guild list published",
           "headers": {
             "X-RateLimit-Limit": {
               "$ref": "#/components/headers/X-RateLimit-Limit"

@@ -26,7 +26,7 @@ type guildDecayFixture struct {
 
 func newGuildDecayFixture(t *testing.T, points ...int64) guildDecayFixture {
 	t.Helper()
-	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_list_snapshot", "guild_decorations")
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "guild_list_snapshot", "guild_decorations", "guild_point_decay_runs")
 	guilds, err := database.NewGuildRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ func TestGuildRepository_DecayGuildPoints(t *testing.T) {
 	ctx := context.Background()
 	rollback := errors.New("outer rollback")
 	if err := database.RunInTx(ctx, f.db, func(txCtx context.Context) error {
-		if err := f.guilds.DecayGuildPoints(txCtx, .8); err != nil {
+		if err := f.guilds.DecayGuildPoints(txCtx, .8, ""); err != nil {
 			return err
 		}
 		return rollback
@@ -96,7 +96,7 @@ func TestGuildRepository_DecayGuildPoints(t *testing.T) {
 		t.Fatalf("decay survived outer rollback: %v", got)
 	}
 	for _, want := range [][]int64{{80, 7, 0, 0}, {64, 5, 0, 0}} {
-		if err := f.guilds.DecayGuildPoints(ctx, .8); err != nil {
+		if err := f.guilds.DecayGuildPoints(ctx, .8, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got := f.points(t); !slices.Equal(got, want) {
@@ -133,7 +133,7 @@ func TestGuildRepository_DecayRecordsGuildListing(t *testing.T) {
 	member := join(f.guildIDs[1], "隊長", false)
 	join(f.guildIDs[0], "", true) // pending applicants are not listed and do not count
 	join(f.guildIDs[0], "", true)
-	if err := f.guilds.DecayGuildPoints(ctx, .8); err != nil {
+	if err := f.guilds.DecayGuildPoints(ctx, .8, ""); err != nil {
 		t.Fatal(err)
 	}
 	listing, err = f.guilds.GetListing(ctx)
@@ -170,7 +170,7 @@ func TestGuildRepository_DecayEmptyDatabaseRecordsEmptySnapshot(t *testing.T) {
 	if err != nil || listing.GeneratedAt != nil || listing.Guilds == nil || len(listing.Guilds) != 0 {
 		t.Fatalf("before first decay: %+v err=%v", listing, err)
 	}
-	if err := f.guilds.DecayGuildPoints(ctx, .8); err != nil {
+	if err := f.guilds.DecayGuildPoints(ctx, .8, ""); err != nil {
 		t.Fatal(err)
 	}
 	listing, err = f.guilds.GetListing(ctx)
@@ -182,7 +182,8 @@ func TestGuildRepository_DecayEmptyDatabaseRecordsEmptySnapshot(t *testing.T) {
 func TestGuildRepository_DecaySnapshotWriteFailureRollsBack(t *testing.T) {
 	f := newGuildDecayFixture(t, 200, 100)
 	ctx := context.Background()
-	if err := f.guilds.DecayGuildPoints(ctx, .8); err != nil {
+	const scheduledDate = "2026-12-03"
+	if err := f.guilds.DecayGuildPoints(ctx, .8, ""); err != nil {
 		t.Fatal(err)
 	}
 	prevListing, err := f.guilds.GetListing(ctx)
@@ -193,7 +194,7 @@ func TestGuildRepository_DecaySnapshotWriteFailureRollsBack(t *testing.T) {
 		FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'injected snapshot write failure'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.guilds.DecayGuildPoints(ctx, .8); err == nil {
+	if err := f.guilds.DecayGuildPoints(ctx, .8, scheduledDate); err == nil {
 		t.Fatal("expected snapshot write failure")
 	}
 	if got := f.points(t); !slices.Equal(got, []int64{160, 80}) {
@@ -239,7 +240,7 @@ func TestGuildDecayConcurrentCreationExcludesNewGuildFromSnapshot(t *testing.T) 
 				if err != nil {
 					return err
 				}
-				return f.guilds.DecayGuildPoints(decayCtx, .8)
+				return f.guilds.DecayGuildPoints(decayCtx, .8, "")
 			})
 		}()
 		select {
@@ -291,7 +292,7 @@ func TestGuildDecayConcurrentCreationExcludesNewGuildFromSnapshot(t *testing.T) 
 	}
 
 	// The new guild joins the cohort on the next decay.
-	if err := f.guilds.DecayGuildPoints(ctx, .8); err != nil {
+	if err := f.guilds.DecayGuildPoints(ctx, .8, ""); err != nil {
 		t.Fatal(err)
 	}
 	listing, err = f.guilds.GetListing(ctx)
@@ -362,7 +363,7 @@ func TestGuildDecayGvGControlledInterleaving(t *testing.T) {
 						if err != nil {
 							return err
 						}
-						return f.guilds.DecayGuildPoints(decayCtx, .8)
+						return f.guilds.DecayGuildPoints(decayCtx, .8, "")
 					})
 				}()
 				select {
@@ -406,7 +407,7 @@ func TestGuildDecayGvGSerialControls(t *testing.T) {
 				f := newGuildDecayFixture(t, tc.initial...)
 				ctx := context.Background()
 				if decayFirst {
-					if err := f.guilds.DecayGuildPoints(ctx, .8); err != nil {
+					if err := f.guilds.DecayGuildPoints(ctx, .8, ""); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -415,7 +416,7 @@ func TestGuildDecayGvGSerialControls(t *testing.T) {
 				}
 				want := tc.decayFirst
 				if !decayFirst {
-					if err := f.guilds.DecayGuildPoints(ctx, .8); err != nil {
+					if err := f.guilds.DecayGuildPoints(ctx, .8, ""); err != nil {
 						t.Fatal(err)
 					}
 					want = tc.settlementFirst
@@ -437,7 +438,7 @@ func TestGuildDecayGvGConcurrentStress(t *testing.T) {
 	stress := testutil.RunConcurrentStressTest(t, cfg, func(worker, op int) error {
 		switch {
 		case worker == 0:
-			return f.guilds.DecayGuildPoints(ctx, .8)
+			return f.guilds.DecayGuildPoints(ctx, .8, "")
 		case worker == 1 && op == 0:
 			return f.award(ctx)
 		}
