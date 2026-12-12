@@ -477,7 +477,8 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		// Note: Emergency rescue can be invoked while dead or asleep to unstick state.
 		RequiredGates: 0,
 	},
-	// The legacy page reload; its only effect is the dispatcher's member refresh.
+	// Game entry (login.cgi) and the page reload run party.cgi without a ＠ action.
+	{ID: "presence_enter", Label: "ログイン", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, WaitExempt: WaitReload, ActivityExempt: true, GlobalSupport: true},
 	{ID: "presence_refresh", Label: "更新", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, WaitExempt: WaitReload, ActivityExempt: true, GlobalSupport: true},
 }, casinoCatalog...), exileCatalog...), continuationCatalog...)
 

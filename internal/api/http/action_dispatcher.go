@@ -22,6 +22,9 @@ type actionCommand struct {
 	prepare func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error)
 	reject  func(error) (int, ErrorDetail)
 	replay  actionReplay
+	// verbatim skips only the legacy stripping of string parameters: unsafe text is
+	// still rejected, including the line breaks that stripping would remove.
+	verbatim bool
 }
 
 // actionReplay recovers a committed result without action eligibility or a new wait.
@@ -180,7 +183,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, errors.New("action service not configured"))
 			return
 		}
-		params, err := cleanTextParams(req.Params)
+		params, err := checkTextParams(req.Params, !command.verbatim)
 		var execute func(context.Context, string, string, playercontext.Result) (any, error)
 		if err == nil {
 			execute, err = command.prepare(params)

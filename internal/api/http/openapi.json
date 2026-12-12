@@ -7705,6 +7705,38 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "presence_enter",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "description": "Publishes the character in GET /api/v1/presence. Available during ACTION_WAIT, sleep and death.",
+                  "properties": {
+                    "login_message": {
+                      "description": "Public login message, stored verbatim. Omitted keeps the saved message; \"\" clears it. Control characters including line breaks, invisible formatting and excessive combining marks are rejected.",
+                      "maxLength": 60,
+                      "type": "string"
+                    }
+                  },
+                  "required": [],
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "presence_refresh",
                   "type": "string"
                 }
@@ -7718,7 +7750,7 @@
               "properties": {
                 "params": {
                   "additionalProperties": false,
-                  "description": "Refreshes the current place member list and remains available during ACTION_WAIT, sleep and death.",
+                  "description": "Reloads the place: refreshes the current place member list and records a gameplay save. Available during ACTION_WAIT, sleep and death.",
                   "properties": {},
                   "required": [],
                   "type": "object"
@@ -12103,6 +12135,27 @@
               "properties": {
                 "result": {
                   "$ref": "#/components/schemas/SpeechResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "presence_enter"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PresenceRefreshResult"
                 }
               },
               "type": "object"
@@ -18110,9 +18163,80 @@
         ],
         "type": "object"
       },
+      "PresenceCharacter": {
+        "additionalProperties": false,
+        "properties": {
+          "aura_effect": {
+            "type": "integer"
+          },
+          "color": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string"
+          },
+          "guild_id": {
+            "description": "Empty without a guild.",
+            "type": "string"
+          },
+          "guild_name": {
+            "type": "string"
+          },
+          "icon_url": {
+            "description": "Empty without an avatar.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "login_message": {
+            "description": "Untrusted player text, not HTML-escaped.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "guild_id",
+          "guild_name",
+          "icon_url",
+          "aura_effect",
+          "login_message"
+        ],
+        "type": "object"
+      },
+      "PresenceObservation": {
+        "additionalProperties": false,
+        "description": "Characters with recorded game activity in the last 15 minutes, as published at that time. Not a live connection.",
+        "properties": {
+          "characters": {
+            "description": "Game entries newest first, then sampled activity oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/PresenceCharacter"
+            },
+            "type": "array"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "online_count": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "observed_at",
+          "online_count",
+          "characters"
+        ],
+        "type": "object"
+      },
       "PresenceRefreshResult": {
         "additionalProperties": false,
-        "description": "Empty result for presence_refresh; preflight refreshes the actor in the current place member list.",
+        "description": "Empty result for presence_enter and presence_refresh.",
         "properties": {},
         "type": "object"
       },
@@ -24909,6 +25033,53 @@
         "summary": "Observe character, selected scene, unfinished work and connected choices",
         "tags": [
           "Character"
+        ]
+      }
+    },
+    "/api/v1/presence": {
+      "get": {
+        "operationId": "getPresence",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresenceObservation"
+                }
+              }
+            },
+            "description": "Public presence at one observation instant",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Internal server error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [],
+        "summary": "List characters recently active in the game",
+        "tags": [
+          "System"
         ]
       }
     },

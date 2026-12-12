@@ -19,6 +19,7 @@ type Handler struct {
 	players        PlayerService
 	characters     CharacterService
 	activity       ActivityRecorder
+	presence       PresenceService
 	adventures     AdventureService
 	recordEntry    AdventureRecordService
 	homeImages     HomeImageService

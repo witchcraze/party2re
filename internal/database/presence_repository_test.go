@@ -21,27 +21,35 @@ type presenceFixture struct {
 	db    *sql.DB
 	repo  *database.PresenceRepository
 	svc   *character.PresenceService
+	saves *character.ActivityService
 	clock atomic.Int64 // seconds after presenceBase
 }
 
 // Observation deletes expired rows table-wide, so every test owns a dedicated DB.
 func newPresenceFixture(t *testing.T) *presenceFixture {
 	t.Helper()
-	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "depot_items", "guilds", "guild_members", "character_profiles", "character_presence_snapshots")
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "depot_items", "guilds", "guild_members", "character_profiles", "character_activity", "character_presence_snapshots")
 	repo, err := database.NewPresenceRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := &presenceFixture{db: db, repo: repo}
 	f.svc = f.service(t, repo)
+	reader, err := database.NewActivityRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.saves, err = character.NewActivityService(reader, database.NewTransactionProvider(db), f.now); err != nil {
+		t.Fatal(err)
+	}
 	return f
 }
 
+func (f *presenceFixture) now() time.Time { return time.Unix(presenceBase+f.clock.Load(), 0) }
+
 func (f *presenceFixture) service(t *testing.T, repo character.PresenceRepository) *character.PresenceService {
 	t.Helper()
-	svc, err := character.NewPresenceService(repo, database.NewTransactionProvider(f.db), func() time.Time {
-		return time.Unix(presenceBase+f.clock.Load(), 0)
-	})
+	svc, err := character.NewPresenceService(repo, database.NewTransactionProvider(f.db), f.now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,14 +69,15 @@ func (f *presenceFixture) at(clock int64) *presenceFixture { f.clock.Store(clock
 
 func (f *presenceFixture) save(t *testing.T, c corecharacter.Character) {
 	t.Helper()
-	if err := f.svc.RecordSave(context.Background(), c.PlayerID, c.ID); err != nil {
+	if err := f.saves.Save(context.Background(), c.ID); err != nil {
 		t.Fatal(err)
 	}
 }
 
+// enter runs Enter as the owned command that the Gateway marks.
 func (f *presenceFixture) enter(t *testing.T, c corecharacter.Character, msg *string) {
 	t.Helper()
-	if err := f.svc.Enter(context.Background(), c.PlayerID, c.ID, msg); err != nil {
+	if err := f.svc.Enter(f.saves.Begin(context.Background(), c.ID), c.PlayerID, c.ID, msg); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -339,94 +348,92 @@ func TestPresenceBanDeleteAndSiblings(t *testing.T) {
 	sameIDs(t, f.observe(t), sib, other) // the sibling's evidence survives
 }
 
-type failingPresenceRepo struct {
-	character.PresenceRepository
-	failOn string
-}
-
 var errInjected = errors.New("injected failure")
 
-func (r failingPresenceRepo) SetLoginMessage(ctx context.Context, id, msg string) error {
-	if r.failOn == "message" {
-		return errInjected
+func (f *presenceFixture) exec(t *testing.T, query string) {
+	t.Helper()
+	if _, err := f.db.Exec(query); err != nil {
+		t.Fatalf("%s: %v", query, err)
 	}
-	return r.PresenceRepository.SetLoginMessage(ctx, id, msg)
 }
 
-func (r failingPresenceRepo) AdvanceSampleClock(ctx context.Context, id string, now, window int64) (bool, error) {
-	if r.failOn == "clock" {
-		return false, errInjected
-	}
-	return r.PresenceRepository.AdvanceSampleClock(ctx, id, now, window)
-}
-
-func (r failingPresenceRepo) PublishPresence(ctx context.Context, id string, kind character.PresenceKind, at int64, icon string) error {
-	if r.failOn == string(kind) {
-		return errInjected
-	}
-	return r.PresenceRepository.PublishPresence(ctx, id, kind, at, icon)
-}
-
-func (r failingPresenceRepo) ObservePresence(ctx context.Context, now, window int64) ([]character.PresenceSnapshot, error) {
-	if r.failOn == "observe" {
-		return nil, errInjected
-	}
-	return r.PresenceRepository.ObservePresence(ctx, now, window)
-}
-
+// An entry's message, save clocks and both snapshots commit together or not at all.
 func TestPresenceFailuresRollBackAsUnit(t *testing.T) {
-	for _, failOn := range []string{"message", "clock", "sample", "entry", "caller"} {
+	const signal = " THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'injected'; END IF"
+	for failOn, trigger := range map[string]string{
+		"message": "BEFORE UPDATE ON characters FOR EACH ROW IF NEW.login_message <> OLD.login_message" + signal,
+		"save":    "BEFORE INSERT ON character_activity FOR EACH ROW IF TRUE" + signal,
+		"clock":   "BEFORE UPDATE ON character_activity FOR EACH ROW IF NEW.presence_sampled_at IS NOT NULL" + signal,
+		"sample":  "BEFORE INSERT ON character_presence_snapshots FOR EACH ROW IF NEW.kind = 'sample'" + signal,
+		"entry":   "BEFORE INSERT ON character_presence_snapshots FOR EACH ROW IF NEW.kind = 'entry'" + signal,
+		"caller":  "",
+	} {
 		f := newPresenceFixture(t)
 		c := f.character(t, "RbChar")
-		svc := f.service(t, failingPresenceRepo{f.repo, failOn})
+		if trigger != "" {
+			f.exec(t, "CREATE TRIGGER injected "+trigger)
+		}
 		msg := "new"
-		ctx := context.Background()
+		ctx := f.saves.Begin(context.Background(), c.ID)
 		err := database.NewTransactionProvider(f.db).RunInTx(ctx, func(ctx context.Context) error {
-			if err := svc.Enter(ctx, c.PlayerID, c.ID, &msg); err != nil {
+			if err := f.svc.Enter(ctx, c.PlayerID, c.ID, &msg); err != nil {
 				return err
 			}
-			return errInjected // the caller's save fails after entry joined it
+			if failOn == "caller" {
+				return errInjected
+			}
+			return nil
 		})
-		if !errors.Is(err, errInjected) {
-			t.Fatalf("%s: %v", failOn, err)
+		if err == nil || character.PendingActivity(ctx) == nil {
+			t.Fatalf("%s: failure hidden: %v", failOn, err)
 		}
-		st, err := f.svc.State(ctx, c.ID)
+		st, err := f.svc.State(context.Background(), c.ID)
 		if err != nil || st.LoginMessage != "" || !st.SampledAt.IsZero() || f.snapshotCount(t, c) != 0 {
-			t.Fatalf("%s: partial commit %+v snapshots=%d", failOn, st, f.snapshotCount(t, c))
+			t.Fatalf("%s: partial commit %+v snapshots=%d, %v", failOn, st, f.snapshotCount(t, c), err)
+		}
+		if at, err := f.saves.LastSave(context.Background(), c.ID); err != nil || !at.IsZero() {
+			t.Fatalf("%s: save survived rollback: %v, %v", failOn, at, err)
 		}
 	}
 	f := newPresenceFixture(t)
-	if _, err := f.service(t, failingPresenceRepo{f.repo, "observe"}).Observe(context.Background()); !errors.Is(err, errInjected) {
-		t.Fatalf("observation failure hidden: %v", err)
+	f.exec(t, `DROP TABLE character_presence_snapshots`)
+	if _, err := f.svc.Observe(context.Background()); err == nil {
+		t.Fatal("observation failure hidden")
 	}
 }
 
-type countingPresenceRepo struct {
-	character.PresenceRepository
-	samples *atomic.Int64
-}
-
-func (r countingPresenceRepo) PublishPresence(ctx context.Context, id string, kind character.PresenceKind, at int64, icon string) error {
-	if kind == character.PresenceSample {
-		r.samples.Add(1)
+// A command that observes the online list, as Home Sleep does before its effects,
+// commits neither its save nor its sample with the observation.
+func TestPresenceObservationLeavesTheCommandPending(t *testing.T) {
+	f := newPresenceFixture(t)
+	c := f.character(t, "Observer")
+	ctx := f.saves.Begin(context.Background(), c.ID)
+	if obs, err := f.svc.Observe(ctx); err != nil || obs.OnlineCount != 0 {
+		t.Fatalf("observation: %+v, %v", obs, err)
 	}
-	return r.PresenceRepository.PublishPresence(ctx, id, kind, at, icon)
+	if character.PendingActivity(ctx) == nil || f.snapshotCount(t, c) != 0 {
+		t.Fatal("the observation recorded the command's save")
+	}
+	if err := f.saves.Save(ctx, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	sameIDs(t, f.observe(t), c)
 }
 
 func TestPresenceConcurrentSavesPublishOneSample(t *testing.T) {
 	f := newPresenceFixture(t)
 	c := f.character(t, "RaceChar")
-	var samples atomic.Int64
-	f.svc = f.service(t, countingPresenceRepo{f.repo, &samples})
+	f.exec(t, `CREATE TABLE sample_log (n INT AUTO_INCREMENT PRIMARY KEY)`)
+	f.exec(t, `CREATE TRIGGER log_sample AFTER INSERT ON character_presence_snapshots FOR EACH ROW IF NEW.kind = 'sample' THEN INSERT INTO sample_log VALUES (NULL); END IF`)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	f.at(1000)
 	var ops []func() error
 	for range 8 {
-		ops = append(ops, func() error { return f.svc.RecordSave(ctx, c.PlayerID, c.ID) })
+		ops = append(ops, func() error { return f.saves.Save(ctx, c.ID) })
 	}
 	for range 2 {
-		ops = append(ops, func() error { return f.svc.Enter(ctx, c.PlayerID, c.ID, nil) })
+		ops = append(ops, func() error { return f.svc.Enter(f.saves.Begin(ctx, c.ID), c.PlayerID, c.ID, nil) })
 		ops = append(ops, func() error { _, err := f.svc.Observe(ctx); return err })
 	}
 	for _, err := range testutil.RunRace(ops...) {
@@ -434,13 +441,47 @@ func TestPresenceConcurrentSavesPublishOneSample(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := f.sampledAt(t, c); got != 1000 || samples.Load() != 1 {
-		t.Fatalf("sample clock = %d, sample publications = %d", got, samples.Load())
+	var samples int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM sample_log`).Scan(&samples); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.sampledAt(t, c); got != 1000 || samples != 1 {
+		t.Fatalf("sample clock = %d, sample publications = %d", got, samples)
 	}
 	sameIDs(t, f.observe(t), c)
 	f.at(500).save(t, c) // an older clock reading never moves the clock backwards
 	if got := f.sampledAt(t, c); got != 1000 {
 		t.Fatalf("clock moved backwards to %d", got)
+	}
+}
+
+// Every command's commit publishes while public reads discard rows of the same
+// characters; neither may deadlock, or a gameplay command would be rolled back.
+func TestPresencePublicationAndObservationStress(t *testing.T) {
+	f := newPresenceFixture(t)
+	var cast [4]corecharacter.Character
+	for i := range cast {
+		cast[i] = f.character(t, "")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	res := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, i int) error {
+		c := cast[(worker+i)%len(cast)]
+		f.clock.Add(300) // every few operations a stored sample expires and the next is due
+		switch (worker + i/len(cast)) % 4 {
+		case 0:
+			_, err := f.svc.Observe(ctx)
+			return err
+		case 1:
+			return f.svc.Enter(f.saves.Begin(ctx, c.ID), c.PlayerID, c.ID, nil)
+		default:
+			command := f.saves.Begin(ctx, c.ID)
+			_, err := database.ExecutorFromContext(command, f.db).ExecContext(command, `UPDATE characters SET money = money + 1 WHERE id = ?`, c.ID)
+			return err
+		}
+	})
+	if res.Failures != 0 {
+		t.Fatalf("%d of %d operations failed", res.Failures, res.Failures+res.Successes)
 	}
 }
 
@@ -490,23 +531,25 @@ func TestPresenceConcurrentEntriesNeverRegress(t *testing.T) {
 	}
 
 	// Another instance with a lagging clock cannot replace the newer snapshot.
-	if err := f.repo.PublishPresence(ctx, c.ID, character.PresenceEntry, presenceBase+15, ""); err != nil {
+	if err := f.repo.PublishEntry(ctx, c.ID, presenceBase+15); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.recordedAt(t, c, character.PresenceEntry); got != 20 {
 		t.Fatalf("older publication regressed entry to %d", got)
 	}
-	seq := func() (n int64) {
-		if err := f.db.QueryRow(`SELECT seq FROM character_presence_snapshots WHERE character_id = ? AND kind = 'entry'`, c.ID).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-	before := seq()
-	if err := f.repo.PublishPresence(ctx, c.ID, character.PresenceEntry, presenceBase+20, ""); err != nil {
+	// Backdate the row so that the check does not depend on the clock advancing.
+	backdated := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	if _, err := f.db.Exec(`UPDATE character_presence_snapshots SET published_at = ? WHERE character_id = ? AND kind = 'entry'`, backdated, c.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.recordedAt(t, c, character.PresenceEntry); got != 20 || seq() <= before {
+	if err := f.repo.PublishEntry(ctx, c.ID, presenceBase+20); err != nil {
+		t.Fatal(err)
+	}
+	var published time.Time
+	if err := f.db.QueryRow(`SELECT published_at FROM character_presence_snapshots WHERE character_id = ? AND kind = 'entry'`, c.ID).Scan(&published); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.recordedAt(t, c, character.PresenceEntry); got != 20 || !published.After(backdated.AddDate(1, 0, 0)) {
 		t.Fatal("equal-time republication must replace the entry and take a later publication order")
 	}
 }

@@ -6,77 +6,29 @@ A Player is the account (authentication, sessions); a Character is the in-game p
 
 ## 2. Invariants and Rules
 
-### 2.4 Currency & Wallet Ceiling
+### 2.5 Fatigue
 
-- Wallet gold is capped at 999,999 (legacy `system.cgi:71`); every credit path clamps to it. Larger sums belong in the [Bank](bank.md). Small medals cap at 999,999,999.
+Fatigue has no bounds, as in legacy additions (`lib/_battle.cgi:1211–1213`, `lib/quest.cgi:1073`, `lib/_casino.cgi:217`, `lib/vs_king.cgi:88`) and subtraction (`lib/god.cgi:57`): it can exceed 100%, and a refresh wish can push it below 0%, buffering later fatigue.
 
-### 2.5 Vitality & Fatigue Invariants
+### 2.6 Ban and Registration Boundary
 
-- Fatigue has no upper or lower bound, matching legacy additions (`lib/_battle.cgi:1211–1213`, `lib/quest.cgi:1073`, `lib/_casino.cgi:217`, `lib/vs_king.cgi:88`) and subtraction (`lib/god.cgi:57`): it can exceed 100% and a refresh wish can push it below 0%, buffering later fatigue. At 100% or more, adventures and fatigue-generating mini-games are blocked. Resting at home sets it to 0.
-
-### 2.6 Player Account Lifecycle & Ban Invariant
-- **Soft ban** invalidates all sessions and personal access tokens immediately; later logins and character requests are rejected.
-- **Registration boundary**: Account BAN does not prevent a different account from registering at the same IP. [Optional IP registration denial](admin.md#33-optional-ip-registration-denial-planned), including independent release and explicit BAN-time selection, is adopted but deferred; `last_ip` alone is not a registration prohibition.
+Account BAN does not prevent a different account from registering at the same IP. [Optional IP registration denial](admin.md#33-optional-ip-registration-denial-planned), including independent release and explicit BAN-time selection, is adopted but deferred; `last_ip` alone is not a registration prohibition.
 
 ### 2.7 Request Throttling and Reload Sleep Penalty Reconciliation (Approved Departure)
 
-#### 2.7.1 Legacy Reload Penalty Specification
-
-- `party2/lib/system.cgi:148–156`: during `&read_user`, when `$m{ltime} + $wait_time > $time` (`config.cgi:88`, reference default 1 second) and the request is not an auto-reload, append a strike to `reload.cgi` and stop with “更新の連打は禁止しています…”.
-- `party2/login.cgi:37–104`: on the next login, count and truncate the strikes, then add sleep: more than 30 strikes 7 days, more than 25 3 days, more than 20 24 hours, more than 15 6 hours, more than 10 1 hour; 10 or fewer nothing. Account deletion and IP blacklisting were drafted but commented out.
-
-#### 2.7.2 Approved Architectural Departure (#1106)
-
-**Decision (#1106):** reload sleep penalties are superseded by HTTP rate limiting (429 with retry headers) and administrative soft bans. Request frequency belongs to the transport layer and never mutates character timers: game sleep is reserved for home sleep and rescue penalties, and a multi-hour gameplay lock on parallel SPA or agent requests would be a severe false positive. Limiter infrastructure failures never impose gameplay sleep either.
+**Decision (#1106):** legacy reload strikes (`lib/system.cgi:148–156`), which put the character to sleep for 1 hour to 7 days at the next login (`login.cgi:37–104`), are superseded by HTTP rate limiting (429 with retry headers) and administrative soft bans. Request frequency belongs to the transport layer and never mutates character timers: game sleep is reserved for home sleep and rescue penalties, and a multi-hour gameplay lock on parallel SPA or agent requests would be a severe false positive. Limiter infrastructure failures never impose gameplay sleep either.
 
 ### 2.8 Registration Population Limit & Capacity Reconciliation (#1105)
 
-#### 2.8.1 Legacy Population Limit Specification
+**Decision (#1105):** the limit applies to Player accounts at registration only; character creation neither consumes nor checks it. `PARTY2_MAX_PLAYERS` defaults to the legacy 999, and 0 or negative disables the limit. Only non-banned accounts count, so, unlike legacy exile, whose decrement is commented out (`lib/exile.cgi:177`), banned accounts free their slot; account deletion frees it too. At the limit, registration is rejected with the legacy message, atomically under concurrent registrations.
 
-- `config.cgi_origin:46` sets `$max_entry = 999`. `new_entry.cgi:133–138` rejects registration with “現在定員のため、新規登録は受け付けておりません” when the flat-file counter reaches it, and `224–234` increments the counter under an exclusive lock.
-- Self-deletion and admin deletion decrement the counter (`delete.cgi:56`, `admin.cgi:115`). **Pitfall:** exile has the decrement commented out (`lib/exile.cgi:177`), so exiled players kept their slot until directory cleanup.
-- `login.cgi:190–250` recalibrates the counter while rebuilding the ranking, after purging inactive accounts.
+### 2.9 Character Creation and Joining News
 
-#### 2.8.2 Reconciled Architecture & Adoption Policy (#1105)
-
-**Decision (#1105):** the limit applies to Player accounts at registration only; character creation neither consumes nor checks it. `PARTY2_MAX_PLAYERS` defaults to the legacy 999, and 0 or negative disables the limit. Only non-banned accounts count, so, unlike the commented-out legacy decrement, banned accounts free their slot; account deletion frees it too. At the limit, registration is rejected with the legacy message, atomically under concurrent registrations.
-
-### 2.9 Transactional Character Creation & Joining News
-
-The character, its initial Depot, its birth entry in the [trajectory](#214-trajectory-軌跡), any eligible [referral delivery](#210-registration-referral-delivery) and the [joining news](notifications.md#character-joining-news) commit in one transaction. A failure in any of them rolls back the creation. After an unknown commit outcome, clients must not replay the creation automatically.
-
-Legacy `party2/new_entry.cgi:155–206` routes `mode=new_entry` through `new_entry` → `create_user`, saving the character before writing birth memory and joining news. Account registration and character creation are separate in Party2re: only character creation emits joining news. The same-transaction boundary strengthens failure atomicity over the legacy file writes.
+Legacy `new_entry.cgi:155–206` registers the account and its character together. They are separate here, and only character creation emits [joining news](notifications.md#character-joining-news). Creation, birth memory, news and [referral delivery](#210-registration-referral-delivery) commit in one transaction, which is stricter than the legacy file writes.
 
 ### 2.10 Registration Referral Delivery
 
-An optional `referrer_character_id` on `POST /characters` identifies an existing
-character. Each successful referred character creation grants that character one
-separate `item-023` instance (quantity 1) in its existing depot and one delivery
-notice identifying the joining character and referral reason. This is a redeemable
-item, not a direct SmallMedals credit. Account registration grants nothing;
-additional characters and referral to another character on the same account are
-permitted. The newly generated character is not its own existing referrer.
-
-Omitted/blank referral IDs preserve ordinary creation. A nonexistent referrer or
-missing recipient depot is a delivery no-op. Other lookup, item or notice errors
-fail the enclosing creation transaction. Delivery appends even at/above nominal
-capacity without increasing capacity, stacking the reward, or changing ordinary
-deposit/transfer limits. The [Depot contract](depot.md#capacity-formula) owns this
-overflow distinction.
-
-The creation/name uniqueness constraint is the event boundary: concurrent retries
-of the same creation/name commit at most once, while distinct committed creations
-each grant once. A failed or rolled-back creation leaves no reward or notice;
-there is no separate reward retry endpoint. Successful creation participates in
-an enclosing transaction's final commit/rollback, including joining news.
-
-Legacy evidence: `party2/new_entry.cgi:33–39,66–70,214–217` carries referral `yid`
-from the registration form and delivers kind 3/no.23 after creation;
-`party2/lib/system.cgi:818–835` requires an existing depot and appends the item and
-referral notice without a capacity check. Mapping registration onto every
-character creation and retaining unconditional delivery were approved in
-[#1102](https://github.com/witchcraze/party2re/issues/1102). Explicit character IDs
-replace the legacy hex-encoded name.
+**Decision ([#1102](https://github.com/witchcraze/party2re/issues/1102)):** legacy account registration rewards the referrer (`new_entry.cgi:33–39,66–70,214–217`); here every character creation does, including additional characters and a referrer on the same account. Delivery stays unconditional: as in `lib/system.cgi:818–835`, it appends the item even at or above depot capacity ([Depot](depot.md#capacity-formula)).
 
 ### 2.11 Character Name Uniqueness
 
@@ -106,67 +58,35 @@ first remaining record per name. `index.cgi:17–25` displays that list and coun
 The adopted window is **900 seconds**, using `config.cgi_origin:51–52`'s 15-minute
 reference default; the active legacy configuration remains unavailable.
 
-**Recording and expiry.** Share authenticated save-equivalent events and the
-server's injected UTC clock with retention, but keep separate presence records:
+**Recording.** Every [gameplay save](player-deletion.md#gameplay-save-clock) advances
+the sampled clock as legacy does: equality does not refresh it, and game entry publishes
+its own snapshot without resetting it. Session and PAT play are the same. Decisions:
 
-- The first game save records a sample. Later saves replace it only when
-  `now > sampled_at + 900s`; equality does not refresh it. Explicit game entry
-  also publishes a new entry snapshot, without resetting that sampling clock.
-- An entry/sample is visible through `recorded_at + 900s`, including equality.
-  Prefer a valid entry snapshot to a valid sample, matching legacy prepend versus
-  append order. List/count observation discards expired and duplicate snapshots,
-  including a newer sample hidden by a still-valid entry. Keep the sampling clock
-  independently: discarding its snapshot must not permit early resampling. One
-  latest entry and one latest sample per character bound the stored snapshots.
-  Display fields come from the chosen snapshot, not a refreshed profile. Entry
-  rows sort newest first, followed by samples oldest first; publication order
-  resolves equal timestamps.
-- Game entry, commands and unchanged game-screen refresh participate at their
-  reconciled save boundaries. Save-before-rejection events count; auth failures,
-  rolled-back saves, public/owned GET polling, account login/token management,
-  incoming transfers and background settlement do not. Explicit owned commands
-  replace legacy saved screen refreshes; GET never renews presence or retention.
-- Session and PAT gameplay follow the same rule. Logout/token expiry does not
-  remove a valid snapshot. Sleeping/dead characters remain eligible. Deleted
-  characters and banned accounts are excluded immediately; unban alone records
-  no activity. No record means offline; an inactivity rollout baseline must not
-  create public presence.
-- Use UTC epoch seconds at recording and observation boundaries, monotonically
-  advancing stored clocks under concurrency. List and count use one observation
-  instant and the same distinct-character predicate. Home consumes this count
-  under its [sleep duration, acquisition and failure contract](home.md#5-resting--sleeping-sleepcgi-homecgi),
-  without redefining presence.
+- One entry and one sample per character replace the append-only log; a valid entry is
+  preferred, matching legacy prepend versus append order. As in legacy, a list read
+  discards a newer sample hidden by a valid entry for good, while the sampled clock
+  stays, so the character can drop off the list until its next sample is due.
+- Logout or token expiry does not remove a snapshot, and sleeping or dead characters
+  stay eligible. Banned accounts leave at once; unban alone records no activity. A
+  rollout baseline is not activity.
+- [Home Sleep](home.md#5-resting--sleeping-sleepcgi-homecgi) consumes this count.
 
-**Message and safety.** Default to `""`; an explicit empty string clears it. Besides entry, Home item 058 sets it inside its own transaction without publishing a snapshot ([Home dispatch](home.md#legacy-dispatch-and-consumption-contract)).
-Accept 0–60 Unicode code points, preserving spaces, punctuation and ordinary
-combining marks without trimming, normalization or HTML-entity storage. A combined
-glyph/emoji may consume multiple code points. Reject invalid UTF-8/unpaired JSON
-surrogates, C0/C1 controls (including CR/LF/tab), Unicode line/paragraph separators,
-and the existing shared checks for invisible formatting, bidi overrides and
-excessive combining marks. Do not silently repair invalid input. Permitting
-spaces/legacy forbidden punctuation and retaining safe combining marks, while
-rejecting rather than stripping newlines, is the explicitly approved departure
-in #1104; its implementation prioritizes safe storage and output.
+**Message and safety.** The explicitly approved departure in #1104 permits spaces and
+the punctuation legacy forbids and keeps safe combining marks, so the message is stored
+verbatim; unsafe input (line breaks, controls, invisible formatting, bidi overrides,
+excessive combining marks) is rejected rather than stripped. Besides entry, Home item 058
+sets the message without publishing a snapshot
+([Home dispatch](home.md#legacy-dispatch-and-consumption-contract)).
 
-Validate at the service boundary, use SQL
-parameters, serialize with the shared JSON writer, and render through escaped
-text nodes/framework text binding. HTML, script, attribute and URL contexts need
-their own safe encoders/validators; a single universal escaping function is not
-a security boundary. Recheck stored public text and image URL safety before
-output; malformed data fails the observation instead of leaking unsafe/partial
-content. Never interpolate user text into executable markup or SQL.
+Stored public text and image URLs are rechecked on output, and malformed data fails the
+whole observation instead of leaking partial content; only an avatar outside the
+[profile avatar contract](#216-profile-avatar--image-departures) is published as an empty
+icon instead. HTML, script, attribute and URL contexts each need their own encoder in the
+client: one universal escaping function is not a security boundary.
 
-**Persistence and delivery.** MariaDB owns the character's message and sampling
-clock (`characters`) and at most one entry and one sample snapshot per character
-(`character_presence_snapshots`); Valkey is unnecessary. A gameplay save, its retention event and any due sample commit together, as do entry message changes and entry publication. Publication copies
-display fields; an avatar outside the [profile avatar contract](#216-profile-avatar--image-departures)
-is published as an empty icon rather than blocking presence. Observation rechecks
-each stored public field and fails as a whole on unsafe data. Initial deployment
-publishes no fabricated activity; restart preserves eligible records. Character
-deletion removes these records. The [API boundary](../architecture/client-agent-api.md#public-presence-and-message-boundary)
-defines the anonymous read and owned commands. The
-[API/save-boundary integration](https://github.com/witchcraze/party2re/issues/1804)
-tracks the public response whitelist and runtime wiring.
+**Persistence.** The sampled clock lives with the save clock (`character_activity`), which
+also owns the snapshots. The save runs last in a command's transaction, after locks that
+rank later than `characters`, so nothing it writes may lock or reference that row.
 
 ---
 

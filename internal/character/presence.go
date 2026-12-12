@@ -56,20 +56,18 @@ type PresenceState struct {
 	SampledAt    time.Time
 }
 
-// PresenceRepository persists login messages, the sampled-save clock and snapshots.
-// Write methods join the ambient transaction carried by ctx.
+// PresenceRepository persists login messages and public snapshots. Write methods join
+// the ambient transaction carried by ctx. Samples are published by the gameplay save
+// itself (Activity), not through this contract.
 type PresenceRepository interface {
 	// LockPresenceOwner locks the character row and returns its owning player ID.
 	LockPresenceOwner(ctx context.Context, characterID string) (string, error)
 	SetLoginMessage(ctx context.Context, characterID, message string) error
-	// AdvanceSampleClock sets the clock to now only when unset or now > clock+window,
-	// reporting whether it advanced.
-	AdvanceSampleClock(ctx context.Context, characterID string, now, window int64) (bool, error)
-	// PublishPresence replaces the snapshot of this kind unless the stored one is newer.
-	PublishPresence(ctx context.Context, characterID string, kind PresenceKind, at int64, iconURL string) error
-	PresenceIconSource(ctx context.Context, characterID string) (string, error)
-	// ObservePresence prunes expired, banned and entry-hidden records visible at now
-	// and returns the remaining public rows in display order, in one transaction.
+	// PublishEntry records a gameplay save and replaces the entry snapshot unless the
+	// stored one is newer.
+	PublishEntry(ctx context.Context, characterID string, at int64) error
+	// ObservePresence returns the public rows visible at now in display order,
+	// discarding banned and entry-hidden records, in one transaction.
 	ObservePresence(ctx context.Context, now, window int64) ([]PresenceSnapshot, error)
 	GetPresenceState(ctx context.Context, characterID string) (PresenceState, error)
 }
@@ -101,10 +99,9 @@ func ValidateLoginMessage(message string) error {
 }
 
 // Enter records explicit game entry for the acting player's character. A nil
-// message preserves the saved one; "" clears it. Entry joins a due sampled save
-// without resetting the sample clock, then publishes its own snapshot.
+// message preserves the saved one; "" clears it.
 // Transaction: RunInTx (joins an ambient transaction)
-// Lock Order: characters(2) -> character_presence_snapshots
+// Lock Order: characters(2) -> character_activity(9) -> character_presence_snapshots(9)
 func (s *PresenceService) Enter(ctx context.Context, playerID, characterID string, message *string) error {
 	if message != nil {
 		if err := ValidateLoginMessage(*message); err != nil {
@@ -122,10 +119,7 @@ func (s *PresenceService) Enter(ctx context.Context, playerID, characterID strin
 				return err
 			}
 		}
-		if err := s.sample(ctx, characterID, now); err != nil {
-			return err
-		}
-		return s.publish(ctx, characterID, PresenceEntry, now)
+		return s.repo.PublishEntry(ctx, characterID, now)
 	})
 }
 
@@ -145,29 +139,12 @@ func (s *PresenceService) SetLoginMessage(ctx context.Context, playerID, charact
 	})
 }
 
-// RecordSave participates in a gameplay save: it joins the caller's transaction
-// and publishes a sample only when the sampled-save clock is due.
-// Transaction: RunInTx (joins an ambient transaction)
-// Lock Order: characters(2) -> character_presence_snapshots
-func (s *PresenceService) RecordSave(ctx context.Context, playerID, characterID string) error {
-	return s.tx.RunInTx(ctx, func(ctx context.Context) error {
-		if err := s.lockOwned(ctx, playerID, characterID); err != nil {
-			return err
-		}
-		return s.sample(ctx, characterID, s.now().Unix())
-	})
-}
-
 // Observe returns the public list and count from one observation instant.
 // Unsafe stored data fails the whole observation instead of returning partial rows.
 func (s *PresenceService) Observe(ctx context.Context) (PresenceObservation, error) {
 	now := s.now().UTC().Truncate(time.Second)
-	var rows []PresenceSnapshot
-	err := s.tx.RunInTx(ctx, func(ctx context.Context) error {
-		var err error
-		rows, err = s.repo.ObservePresence(ctx, now.Unix(), PresenceWindowSeconds)
-		return err
-	})
+	// A command that observes (Home Sleep) must not commit its own save here.
+	rows, err := s.repo.ObservePresence(withoutActivity(ctx), now.Unix(), PresenceWindowSeconds)
 	if err != nil {
 		return PresenceObservation{}, err
 	}
@@ -208,30 +185,7 @@ func (s *PresenceService) lockOwned(ctx context.Context, playerID, characterID s
 	return nil
 }
 
-func (s *PresenceService) sample(ctx context.Context, characterID string, now int64) error {
-	due, err := s.repo.AdvanceSampleClock(ctx, characterID, now, PresenceWindowSeconds)
-	if err != nil || !due {
-		return err
-	}
-	return s.publish(ctx, characterID, PresenceSample, now)
-}
-
-// publish copies the current display fields; an icon outside the avatar contract
-// is published empty rather than blocking presence.
-func (s *PresenceService) publish(ctx context.Context, characterID string, kind PresenceKind, now int64) error {
-	icon, err := s.repo.PresenceIconSource(ctx, characterID)
-	if err != nil {
-		return err
-	}
-	if !IsSafePresenceIcon(icon) {
-		icon = ""
-	}
-	return s.repo.PublishPresence(ctx, characterID, kind, now, icon)
-}
-
-var (
-	presenceColorPattern = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
-)
+var presenceColorPattern = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
 // IsSafePresenceIcon accepts only the stored avatar contract (empty or canonical imgur URL).
 func IsSafePresenceIcon(icon string) bool {

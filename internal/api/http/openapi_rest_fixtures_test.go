@@ -130,6 +130,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		gamehttp.WithGuild(guilds),
 		gamehttp.WithHome(&mockHomeService{}),
 		gamehttp.WithNotification(&mockNotificationService{}),
+		gamehttp.WithPresence(stubPresence{now}),
 		gamehttp.WithRanking(restContractRankings(now)),
 	)
 	if err != nil {
@@ -137,6 +138,14 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 	}
 	return h.Router()
 }
+
+type stubPresence struct{ now time.Time }
+
+func (s stubPresence) Observe(context.Context) (character.PresenceObservation, error) {
+	return character.PresenceObservation{ObservedAt: s.now, OnlineCount: 1, Characters: []character.PresenceSnapshot{{CharacterID: "c1", Name: "Hero", Color: "#ffffff"}}}, nil
+}
+
+func (stubPresence) Enter(context.Context, string, string, *string) error { return nil }
 
 func restContractRankings(now time.Time) *mockHTTPRankingService {
 	page := func(kind ranking.RankingType) ranking.RankingPage[ranking.CharacterRankingEntry] {

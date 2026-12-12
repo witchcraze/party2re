@@ -297,6 +297,7 @@ func newHTTPHandler(
 	}
 	opts = append(opts,
 		http.WithActivity(core.activity),
+		http.WithPresence(core.presence),
 		http.WithHelper(misc.helper),
 		http.WithRescue(misc.rescue),
 		http.WithExile(soc.exile),

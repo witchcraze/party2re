@@ -83,7 +83,7 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 			"blacksmith_seal", "blacksmith_name", "blacksmith_deposit", "blacksmith_withdraw", "alchemy_synthesize", "alchemy_recipes", "custom_skill_set", "oracle_buy", "oracle_wallpaper", "oracle_blackmarket", "shop_secretshop", "plantation_sow", "plantation_fertilize", "plantation_harvest", "farm_bring_home", "farm_rename", "farm_deposit", "farm_send", "farm_release",
 			"casino_slot", "lottery_raffle", "takarakuji_buy", "tavern_order", "tavern_delivery_reserve", "tavern_delivery_cancel", "contest_enter", "contest_vote", "contest_photo_delete",
 			"wishingwell_exchange", "altar_pray", "altar_wish", "god_wish", "job_change", "job_recall", "job_restore", "job_future_recall", "medal_claim", "name_change", "gender_change", "guild_create", "guild_apply", "guild_mark", "guild_wallpaper", "guild_leave", "guild_disband", "guild_callout", "guild_color", "guild_message", "guild_assign",
-			"helper_complete", "player_inspect", "rescue_request", "presence_refresh",
+			"helper_complete", "player_inspect", "rescue_request", "presence_enter", "presence_refresh",
 			"casino_exchange", "casino_prize_exchange", "casino_room_create", "casino_room_join", "casino_room_spectate",
 			"exile_petition", "exile_approve", "exile_oppose",
 		}},
@@ -97,27 +97,27 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 			"blacksmith_seal", "blacksmith_name", "blacksmith_deposit", "blacksmith_withdraw", "alchemy_synthesize", "alchemy_recipes", "custom_skill_set", "oracle_buy", "oracle_wallpaper", "oracle_blackmarket", "shop_secretshop", "plantation_sow", "plantation_fertilize", "plantation_harvest", "farm_bring_home", "farm_rename", "farm_deposit", "farm_send", "farm_release",
 			"casino_slot", "lottery_raffle", "takarakuji_buy", "tavern_order", "tavern_delivery_reserve", "tavern_delivery_cancel", "contest_enter", "contest_vote", "contest_photo_delete",
 			"wishingwell_exchange", "altar_pray", "altar_wish", "god_wish", "job_change", "job_recall", "job_restore", "job_future_recall", "medal_claim", "name_change", "gender_change", "guild_create", "guild_apply", "guild_mark", "guild_wallpaper", "guild_leave", "guild_disband", "guild_callout", "guild_color", "guild_message", "guild_assign",
-			"helper_complete", "player_inspect", "rescue_request", "presence_refresh",
+			"helper_complete", "player_inspect", "rescue_request", "presence_enter", "presence_refresh",
 			"casino_exchange", "casino_prize_exchange", "casino_room_create", "casino_room_join", "casino_room_spectate",
 			"exile_petition", "exile_approve", "exile_oppose",
 		}},
-		{"sleeping", func(s *Snapshot) { s.Sleeping = true; s.SleepRemaining = time.Minute }, []string{"rescue_request", "presence_refresh"}},
-		{"wakeable", func(s *Snapshot) { s.Sleeping = true; s.CanWake = true }, []string{"home_wake", "rescue_request", "presence_refresh"}},
-		{"sleep timer only", func(s *Snapshot) { s.SleepRemaining = time.Minute }, []string{"rescue_request", "presence_refresh"}},
+		{"sleeping", func(s *Snapshot) { s.Sleeping = true; s.SleepRemaining = time.Minute }, []string{"rescue_request", "presence_enter", "presence_refresh"}},
+		{"wakeable", func(s *Snapshot) { s.Sleeping = true; s.CanWake = true }, []string{"home_wake", "rescue_request", "presence_enter", "presence_refresh"}},
+		{"sleep timer only", func(s *Snapshot) { s.SleepRemaining = time.Minute }, []string{"rescue_request", "presence_enter", "presence_refresh"}},
 		{"overdue pending", func(s *Snapshot) {
 			s.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StatePending, ExecuteAt: time.Now().Add(-time.Hour)}}
-		}, []string{"rescue_request", "presence_refresh"}},
+		}, []string{"rescue_request", "presence_enter", "presence_refresh"}},
 		{"processing", func(s *Snapshot) {
 			s.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StateProcessing}}
-		}, []string{"rescue_request", "presence_refresh"}},
-		{"scene actions", func(s *Snapshot) { s.SceneActions = []string{"scene_back", "bank_deposit"} }, []string{"scene_back", "bank_deposit", "player_inspect", "rescue_request", "presence_refresh"}},
+		}, []string{"rescue_request", "presence_enter", "presence_refresh"}},
+		{"scene actions", func(s *Snapshot) { s.SceneActions = []string{"scene_back", "bank_deposit"} }, []string{"scene_back", "bank_deposit", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}},
 		{"all constraints", func(s *Snapshot) {
 			s.Character.Stats.HP = 0
 			s.Character.Tired = 100
 			s.Character.Money = 0
 			s.Sleeping = true
 			s.LocationID = ""
-		}, []string{"rescue_request", "presence_refresh"}},
+		}, []string{"rescue_request", "presence_enter", "presence_refresh"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			snapshot := healthySnapshot()
@@ -128,7 +128,7 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 		})
 	}
 	healthy := Evaluate(healthySnapshot())
-	if len(healthy) != 136 || slices.Contains(healthy, "home_wake") {
+	if len(healthy) != 137 || slices.Contains(healthy, "home_wake") {
 		t.Fatalf("healthy catalog: %v", healthy)
 	}
 	zeroGold := healthySnapshot()
@@ -148,10 +148,10 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 	exhausted := healthySnapshot()
 	exhausted.Character.Tired = 100
 	got := Evaluate(exhausted)
-	if len(got) != 122 {
-		t.Fatalf("exhausted action count = %d, want 122", len(got))
+	if len(got) != 123 {
+		t.Fatalf("exhausted action count = %d, want 123", len(got))
 	}
-	for _, action := range []string{"home_sleep", "bank_deposit", "shop_purchase", "tavern_order", "rescue_request", "presence_refresh"} {
+	for _, action := range []string{"home_sleep", "bank_deposit", "shop_purchase", "tavern_order", "rescue_request", "presence_enter", "presence_refresh"} {
 		if !slices.Contains(got, action) {
 			t.Errorf("exhausted character lost %s", action)
 		}
@@ -257,14 +257,14 @@ func TestEvaluate_LivingVsDeadCombatContrast(t *testing.T) {
 	deadAsleep.Sleeping = true
 	deadAsleep.SleepRemaining = time.Minute
 	gotDeadAsleep := Evaluate(deadAsleep)
-	if !reflect.DeepEqual(gotDeadAsleep, []string{"rescue_request", "presence_refresh"}) {
+	if !reflect.DeepEqual(gotDeadAsleep, []string{"rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Errorf("dead and sleeping character should only have rescue_request, got %v", gotDeadAsleep)
 	}
 
 	deadPending := dead
 	deadPending.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StatePending}}
 	gotDeadPending := Evaluate(deadPending)
-	if !reflect.DeepEqual(gotDeadPending, []string{"rescue_request", "presence_refresh"}) {
+	if !reflect.DeepEqual(gotDeadPending, []string{"rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Errorf("dead character with pending action should only have rescue_request, got %v", gotDeadPending)
 	}
 }

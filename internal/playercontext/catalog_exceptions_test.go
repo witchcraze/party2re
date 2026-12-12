@@ -50,7 +50,7 @@ func TestCatalog_ExceptionAttributes(t *testing.T) {
 	for _, def := range DefaultCatalog {
 		wake := def.ID == "home_wake"
 		recovery := wake || def.ID == "rescue_request"
-		exempt := recovery || def.ID == "presence_refresh"
+		exempt := recovery || def.ID == "presence_enter" || def.ID == "presence_refresh"
 		global := exempt || def.ID == "player_inspect"
 		if def.ActivityExempt != exempt || def.GlobalSupport != global || def.RequiresWake != wake || (def.ActivityKind == "" && def.Recovery != recovery) {
 			t.Errorf("incorrect exception attributes: %+v", def)

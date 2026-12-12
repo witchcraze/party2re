@@ -14,7 +14,7 @@ import (
 // real presence publications; observation prunes table-wide, so the DB is dedicated.
 func TestHomeSleepUsesProductionPresenceCount(t *testing.T) {
 	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "depot_items", "guilds", "guild_members",
-		"character_profiles", "character_presence_snapshots", "character_jobs", "character_job_masteries", "inventory_items", "equipment_slots")
+		"character_profiles", "character_activity", "character_presence_snapshots", "character_jobs", "character_job_masteries", "inventory_items", "equipment_slots")
 	ctx := context.Background()
 	client := testutil.OpenValkey(t)
 	core, err := newCoreServices(db, client)

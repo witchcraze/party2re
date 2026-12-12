@@ -78,7 +78,7 @@ func runInNewTx(ctx context.Context, db *sql.DB, opts *sql.TxOptions, fn func(ct
 			return err
 		}
 		if activity != nil {
-			if err := saveActivity(scopedCtx, txExecutor{tx: tx}, activity.CharacterID, activity.Now().Unix()); err != nil {
+			if err := recordSave(scopedCtx, txExecutor{tx: tx}, activity.CharacterID, activity.Now().Unix()); err != nil {
 				return err
 			}
 		}

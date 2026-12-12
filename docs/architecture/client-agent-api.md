@@ -18,7 +18,7 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### Public presence and message boundary
 
-The planned anonymous `GET /api/v1/presence` returns a count and public character snapshots from one SQL observation transaction; snapshot pruning is its sole write effect. `presence_enter` and `presence_refresh` are owned commands. [Presence design](../design/player-and-character.md#212-public-presence-and-login-message) owns the public facts and recording rules, and [#1804](https://github.com/witchcraze/party2re/issues/1804) owns the remaining HTTP and save-boundary work.
+`GET /api/v1/presence` is anonymous and its only write discards records that the observation hides for good; `presence_enter` and `presence_refresh` are owned commands. [Presence design](../design/player-and-character.md#212-public-presence-and-login-message) owns the public facts and recording rules. The API returns player text as data; clients render it as escaped text.
 
 `player_inspect` uses a viewer-independent read port for permitted character facts, including coarse whereabouts ([Player inspection design](../design/player-and-character.md#215-player-inspection-しらべる)).
 

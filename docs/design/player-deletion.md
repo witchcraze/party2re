@@ -83,9 +83,7 @@ the legacy clock to individual characters:
   Disabled mode neither schedules nor executes destructive work, including
   previously queued actions. Retries re-evaluate current eligibility.
 - Keep deletion disabled until both grace periods have elapsed since the rollout
-  baseline, and until game entry (`login.cgi:108`) has its owned command
-  ([#1804](https://github.com/witchcraze/party2re/issues/1804)): until then a visit
-  without any command records no save. Missing or invalid activity evidence preserves the character and reports
+  baseline. Missing or invalid activity evidence preserves the character and reports
   an operational error.
 - Recheck activity and beginner status in the deletion transaction, coordinated with
   gameplay saves. Shared run evidence needed by surviving participants must remain

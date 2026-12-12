@@ -1,12 +1,14 @@
 {
   "active": [
     "rescue_request",
+    "presence_enter",
     "presence_refresh",
     "gvg_start",
     "gvg_leave"
   ],
   "conflict": [
     "rescue_request",
+    "presence_enter",
     "presence_refresh",
     "gvg_leave"
   ],
@@ -138,6 +140,7 @@
     "helper_complete",
     "player_inspect",
     "rescue_request",
+    "presence_enter",
     "presence_refresh",
     "casino_exchange",
     "casino_prize_exchange",
@@ -150,11 +153,13 @@
   ],
   "sleeping": [
     "rescue_request",
+    "presence_enter",
     "presence_refresh"
   ],
   "wakeable outside home": [
     "home_wake",
     "rescue_request",
+    "presence_enter",
     "presence_refresh"
   ]
 }

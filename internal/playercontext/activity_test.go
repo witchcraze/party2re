@@ -130,7 +130,7 @@ func TestRunObserverMapsActivitiesSharesObservationAndFailsClosed(t *testing.T) 
 	if len(r.Snapshot.Activities) != 1 || r.Snapshot.Activities[0].Revision != 3 || !slices.Equal(r.Snapshot.Activities[0].Actions, []string{"run_operation", "run_chest", "run_exit", "run_invite"}) {
 		t.Fatalf("mapped activity: %+v", r.Snapshot.Activities)
 	}
-	if !slices.Equal(r.AvailableActions, []string{"rescue_request", "presence_refresh", "run_operation", "run_chest", "run_exit", "run_invite"}) {
+	if !slices.Equal(r.AvailableActions, []string{"rescue_request", "presence_enter", "presence_refresh", "run_operation", "run_chest", "run_exit", "run_invite"}) {
 		t.Fatalf("available actions: %v", r.AvailableActions)
 	}
 

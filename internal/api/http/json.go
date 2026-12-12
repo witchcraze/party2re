@@ -95,12 +95,11 @@ func decodeActionParams(raw json.RawMessage, required []string, dst any) error {
 	return jsonv2.Unmarshal(raw, dst, jsonv2.RejectUnknownMembers(true))
 }
 
-// cleanTextParams strips legacy decode_pt characters (CR/LF and combining-mark
-// runs) from every string value token in params (nested values included), checks
-// the cleaned strings for remaining unsafe characters, and relies on jsontext
-// to reject invalid UTF-8, duplicate member names, or trailing data. It returns
-// the cleaned JSON.
-func cleanTextParams(raw json.RawMessage) (json.RawMessage, error) {
+// checkTextParams rejects unsafe characters in every string value token in params
+// (nested values included) and relies on jsontext to reject invalid UTF-8,
+// duplicate member names, or trailing data. With strip it first removes legacy
+// decode_pt characters (CR/LF and combining-mark runs) and returns the cleaned JSON.
+func checkTextParams(raw json.RawMessage, strip bool) (json.RawMessage, error) {
 	if len(raw) == 0 {
 		return raw, nil
 	}
@@ -115,7 +114,10 @@ func cleanTextParams(raw json.RawMessage) (json.RawMessage, error) {
 		}
 		if tok.Kind() == '"' && !isObjectName(dec) {
 			s := tok.String()
-			cleaned := validation.StripLegacyText(s)
+			cleaned := s
+			if strip {
+				cleaned = validation.StripLegacyText(s)
+			}
 			if err := validation.CheckText(cleaned); err != nil {
 				return nil, err
 			}
