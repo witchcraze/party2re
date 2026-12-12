@@ -97,6 +97,18 @@ func (s *failingStore) WithRunForUpdate(ctx context.Context, id string, create b
 	return err
 }
 
+func (s *failingStore) WithSoloStartForUpdate(ctx context.Context, startKey, newRunID string, fn func(context.Context, string) error) error {
+	outer := database.TxFromContext(ctx) == nil
+	err := s.Store.WithSoloStartForUpdate(ctx, startKey, newRunID, fn)
+	if err == nil && outer && s.loseCommit.CompareAndSwap(true, false) {
+		if s.failReconcile.CompareAndSwap(true, false) {
+			s.failRead.Store(true)
+		}
+		return errors.New("SQL commit acknowledgement lost")
+	}
+	return err
+}
+
 type hookQuotaStore struct {
 	timer.OnceQuotaStore
 	onRelease func(targetID, token string)
@@ -759,6 +771,9 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 		t.Fatalf("rollback Enroll err = %v, want %v without ErrRecovery", err, errInjected)
 	}
 	assertMariaDBAbsent(soloRunID("solo-fail"))
+	if got, err := f.store.FindStartKey(ctx, soloRunID("solo-fail")); err != nil || got != "" {
+		t.Fatalf("FindStartKey(solo-fail) = %q, %v; want empty", got, err)
+	}
 	if used, err := quota.Used(ctx, c.ID); err != nil || used {
 		t.Fatalf("after rollback Used = %v, %v; want false", used, err)
 	}
@@ -796,8 +811,11 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 	// 3. New start identity can claim; lost commit ack reconciles from MariaDB and retains token.
 	f.store.loseCommit.Store(true)
 	ackReceipt, err := f.svc.Enroll(ctx, c.PlayerID, "lost-ack", soloAdmission("delve"))
-	if err != nil || ackReceipt.Command.RunID != soloRunID("lost-ack") || ackReceipt.Version != 1 {
+	if err != nil || ackReceipt.Command.RunID == "" || ackReceipt.Version != 1 {
 		t.Fatalf("lost commit ack Enroll = %+v, %v", ackReceipt, err)
+	}
+	if mapped, err := f.store.FindStartKey(ctx, soloRunID("lost-ack")); err != nil || mapped != ackReceipt.Command.RunID {
+		t.Fatalf("FindStartKey(lost-ack) = %q, %v; want %q", mapped, err, ackReceipt.Command.RunID)
 	}
 	if r, err := f.store.FindActorRun(ctx, c.ID); err != nil || r == nil || r.ID != ackReceipt.Command.RunID {
 		t.Fatalf("FindActorRun after lost ack = %+v, %v", r, err)
@@ -829,7 +847,11 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 	}
 	f.store.failRead.Store(false)
 	// Because loseCommit actually committed in MariaDB before dropping the ack, exit the run cleanly.
-	f.send(t, soloRunID(unreadableKey), 0, "exit", "")
+	unreadableRunID, err := f.store.FindStartKey(ctx, soloRunID(unreadableKey))
+	if err != nil || unreadableRunID == "" {
+		t.Fatalf("FindStartKey(%s) = %q, %v", unreadableKey, unreadableRunID, err)
+	}
+	f.send(t, unreadableRunID, 0, "exit", "")
 
 	// 5. Cleanup after rollback never releases a successor token.
 	if err := timers.ReleaseLock(ctx, timer.CategoryDungeonOnce, c.ID); err != nil {
@@ -869,7 +891,7 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 	f.restart(t)
 
 	sameKey := "same-key-" + id.New()
-	sameRunID := soloRunID(sameKey)
+	sameStartKey := soloRunID(sameKey)
 	var inRollback atomic.Bool
 	var rollbackReleases atomic.Int32
 	var retryOnce sync.Once
@@ -888,7 +910,7 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 			return
 		}
 		rollbackReleases.Add(1)
-		if _, err := f.db.ExecContext(ctx, `SELECT version FROM runs WHERE run_id=? FOR UPDATE NOWAIT`, sameRunID); err == nil {
+		if _, err := f.db.ExecContext(ctx, `SELECT version FROM runs WHERE start_key=? FOR UPDATE NOWAIT`, sameStartKey); err == nil {
 			t.Errorf("runs row lock was already released before rollback compensation")
 		}
 		if _, err := f.db.ExecContext(ctx, `SELECT id FROM characters WHERE id=? FOR UPDATE NOWAIT`, c.ID); err == nil {
@@ -906,8 +928,11 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 		t.Fatalf("first same-key Enroll err = %v, want %v", err, errInjected)
 	}
 	<-retryDone
-	if retryErr != nil || retryReceipt.Command.RunID != sameRunID {
-		t.Fatalf("same-key retry Enroll = (%+v, %v), want runID %s", retryReceipt, retryErr, sameRunID)
+	if retryErr != nil || retryReceipt.Command.RunID == "" {
+		t.Fatalf("same-key retry Enroll = (%+v, %v), want non-empty runID", retryReceipt, retryErr)
+	}
+	if mapped, err := f.store.FindStartKey(ctx, sameStartKey); err != nil || mapped != retryReceipt.Command.RunID {
+		t.Fatalf("FindStartKey(sameStartKey) = %q, %v; want %q", mapped, err, retryReceipt.Command.RunID)
 	}
 	if got := rollbackReleases.Load(); got != 1 {
 		t.Fatalf("rollbackReleases = %d, want 1", got)
@@ -915,10 +940,10 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 	if used, err := hookQuota.Used(ctx, c.ID); err != nil || !used {
 		t.Fatalf("same-key retry lost its reacquired quota token: used=%v err=%v", used, err)
 	}
-	if rec, err := f.store.FindRunReceipt(ctx, sameRunID, "enroll"); err != nil || rec == nil {
+	if rec, err := f.store.FindRunReceipt(ctx, retryReceipt.Command.RunID, "enroll"); err != nil || rec == nil {
 		t.Fatalf("same-key retry receipt missing: %+v, %v", rec, err)
 	}
-	f.send(t, sameRunID, 0, "exit", "")
+	f.send(t, retryReceipt.Command.RunID, 0, "exit", "")
 }
 
 // stage saves a direct edit of the run, as a crash-free prior command would.

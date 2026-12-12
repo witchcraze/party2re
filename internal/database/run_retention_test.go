@@ -496,3 +496,99 @@ func TestListIdleCandidates(t *testing.T) {
 		}
 	}
 }
+
+func TestSoloStartKeyLookupMigrationAndReuse(t *testing.T) {
+	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := retentionFixture{t: t, db: db, repo: repo}
+	ctx := context.Background()
+
+	// Seed pre-migration solo and party rows with NULL start_key.
+	f.exec(`INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('pre-solo',1,'{"generation":"solo:c1:k1"}',NULL,UTC_TIMESTAMP(6))`)
+	f.exec(`INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('pre-party',1,'{"generation":"party:p1"}',NULL,UTC_TIMESTAMP(6))`)
+	f.exec(`INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('unmigrated-solo',1,'{"generation":"solo:c1:k2"}',NULL,UTC_TIMESTAMP(6))`)
+
+	// Verify fallback lookup works even before backfill when start_key IS NULL.
+	if got, err := repo.FindStartKey(ctx, "unmigrated-solo"); err != nil || got != "unmigrated-solo" {
+		t.Fatalf("FindStartKey(unmigrated-solo) = %q, %v; want unmigrated-solo", got, err)
+	}
+	var lockedLegacy string
+	if err := repo.WithSoloStartForUpdate(ctx, "unmigrated-solo", "fresh-ignored", func(_ context.Context, runID string) error {
+		lockedLegacy = runID
+		return nil
+	}); err != nil || lockedLegacy != "unmigrated-solo" {
+		t.Fatalf("WithSoloStartForUpdate(unmigrated-solo) = %q, %v", lockedLegacy, err)
+	}
+
+	// Run migration 171 UPDATE backfill; only solo rows are backfilled.
+	migration, err := os.ReadFile("../../migrations/171_run_solo_start_key.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range strings.Split(string(migration), ";") {
+		if s := strings.TrimSpace(stmt); strings.HasPrefix(s, "UPDATE runs") {
+			f.exec(s)
+		}
+	}
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='pre-solo' AND start_key='pre-solo'`); n != 1 {
+		t.Fatalf("pre-solo start_key not backfilled")
+	}
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='pre-party' AND start_key IS NULL`); n != 1 {
+		t.Fatalf("pre-party start_key should stay NULL")
+	}
+
+	// Concurrent WithSoloStartForUpdate on the same startKey serializes and shares the winner's run ID.
+	const startKey = "solo-key-concurrent"
+	gotIDs := make([]string, 2)
+	errs := make([]error, 2)
+	ready := make(chan struct{})
+	done := make(chan int, 2)
+	for i := range 2 {
+		go func(idx int) {
+			<-ready
+			errs[idx] = repo.WithSoloStartForUpdate(ctx, startKey, fmt.Sprintf("run-concurrent-%d", idx), func(_ context.Context, runID string) error {
+				gotIDs[idx] = runID
+				return nil
+			})
+			done <- idx
+		}(i)
+	}
+	close(ready)
+	<-done
+	<-done
+	if errs[0] != nil || errs[1] != nil || gotIDs[0] == "" || gotIDs[0] != gotIDs[1] {
+		t.Fatalf("concurrent WithSoloStartForUpdate: ids=%v errs=%v", gotIDs, errs)
+	}
+	firstRunID := gotIDs[0]
+	if mapped, err := repo.FindStartKey(ctx, startKey); err != nil || mapped != firstRunID {
+		t.Fatalf("FindStartKey(%q) = %q, %v; want %q", startKey, mapped, err, firstRunID)
+	}
+
+	// Retiring firstRunID frees startKey while preserving unpaid stock, and reuse gets a new run ID.
+	unpaid := runhost.Recipient{Disposition: "timeout", Pending: runhost.Earnings{Gold: 7}}
+	f.recipient(firstRunID, "keeper", unpaid)
+	f.exec(`INSERT INTO run_receipts (run_id,command_id,actor_id,player_id,receipt_json) VALUES (?,'enroll','keeper','p','{}')`, firstRunID)
+	f.exec(`UPDATE runs SET disposed_at=UTC_TIMESTAMP(6) - INTERVAL 25 HOUR WHERE run_id=?`, firstRunID)
+	f.retire(100)
+
+	if mapped, err := repo.FindStartKey(ctx, startKey); err != nil || mapped != "" {
+		t.Fatalf("FindStartKey after retirement = %q, %v; want empty", mapped, err)
+	}
+	var secondRunID string
+	if err := repo.WithSoloStartForUpdate(ctx, startKey, "run-reused-2", func(_ context.Context, runID string) error {
+		secondRunID = runID
+		return nil
+	}); err != nil || secondRunID != "run-reused-2" || secondRunID == firstRunID {
+		t.Fatalf("reused WithSoloStartForUpdate = %q, %v", secondRunID, err)
+	}
+	// Surviving unpaid row from firstRunID stays claimable exactly once without colliding with secondRunID.
+	if err := f.claim(firstRunID, "keeper", unpaid.Pending); err != nil {
+		t.Fatalf("claim surviving unpaid row: %v", err)
+	}
+	if err := f.claim(firstRunID, "keeper", unpaid.Pending); !errors.Is(err, runhost.ErrConflict) {
+		t.Fatalf("second claim = %v, want ErrConflict", err)
+	}
+}

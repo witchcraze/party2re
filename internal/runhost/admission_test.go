@@ -115,6 +115,13 @@ func (s *receiptStore) WithRunForUpdate(ctx context.Context, _ string, _ bool, f
 	return fn(ctx)
 }
 
+func (s *receiptStore) FindStartKey(_ context.Context, startKey string) (string, error) {
+	if s.receipt != nil {
+		return s.receipt.Command.RunID, nil
+	}
+	return startKey, nil
+}
+
 func (s *receiptStore) FindRunReceipt(context.Context, string, string) (*Receipt, error) {
 	return s.receipt, nil
 }
@@ -208,7 +215,7 @@ func TestReplaySoloPreSpectatorAndFlaggedReceipts(t *testing.T) {
 	}
 
 	// New enrollmentCommand serializes explicit false, distinguishing it from omitted.
-	cmdFalse, err := s.enrollmentCommand("owner", soloAdmission(explicitFalse, "before-spectating"))
+	cmdFalse, err := s.enrollmentCommand("owner", runID, soloAdmission(explicitFalse, "before-spectating"))
 	if err != nil {
 		t.Fatal(err)
 	}

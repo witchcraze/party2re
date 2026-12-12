@@ -255,6 +255,7 @@ type Store[R any] interface {
 	SystemStore[R]
 	RoomStore
 	LogStore[R]
+	StartKeyStore
 	WithRunForUpdate(context.Context, string, bool, func(context.Context) error) error
 	FindRun(context.Context, string) (*R, error)
 	SaveRun(context.Context, R, int) error

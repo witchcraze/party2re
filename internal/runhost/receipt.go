@@ -14,14 +14,14 @@ type enrollmentInput struct {
 	AllowSpectators bool `json:"allow_spectators"`
 }
 
-func (s *Service[R, P]) enrollmentCommand(player string, a Admission) (Command, error) {
+func (s *Service[R, P]) enrollmentCommand(player, runID string, a Admission) (Command, error) {
 	// The verifier is no input identity: a replay carries no password to compare.
 	a.PasswordHash = ""
 	input, err := json.Marshal(enrollmentInput{Admission: a, AllowSpectators: a.AllowSpectators})
 	if err != nil {
 		return Command{}, err
 	}
-	return Command{PlayerID: player, ActorID: a.ActorID, RunID: s.ID(a.Generation), ID: "enroll", Action: "enroll", Input: string(input)}, nil
+	return Command{PlayerID: player, ActorID: a.ActorID, RunID: runID, ID: "enroll", Action: "enroll", Input: string(input)}, nil
 }
 
 func sameEnrollmentCommand(saved, cmd Command, allowSpectatorsOmitted bool) bool {
