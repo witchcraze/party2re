@@ -219,7 +219,7 @@ func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, r
 	if characterID == "" {
 		return ErrInvalidCharacterID
 	}
-	storageID := cmp.Or(record.SpeciesID, stagedata.SpeciesIDFromIcon(record.Icon), record.MonsterID)
+	storageID := cmp.Or(stagedata.SpeciesIDFromIcon(record.Icon), record.SpeciesID, record.MonsterID)
 	if storageID == "" {
 		return ErrInvalidMonsterID
 	}

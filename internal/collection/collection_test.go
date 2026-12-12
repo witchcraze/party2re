@@ -1155,3 +1155,52 @@ func TestCollectionService_RecordMonsterDefeat_DeduplicatesVerifiedIcons(t *test
 		t.Fatalf("after distinct icon capture: len=%d progress=%+v, want 2 discoveries and completed", len(entries), progress)
 	}
 }
+
+func TestCollectionService_RecordMonsterDefeat_IconChangeSeparatesDiscoveries(t *testing.T) {
+	ctx := context.Background()
+	repo := &mockCollectionRepo{
+		monsters:    make(map[string]collection.MonsterBookEntry),
+		completions: make(map[string]bool),
+	}
+	svc, err := collection.NewService(repo, 2, 10)
+	if err != nil {
+		t.Fatalf("NewService failed: %v", err)
+	}
+
+	// Dark Dragon before hatching (mon/710.gif) and after hatching (mon/712.gif)
+	// share the same display name and encounter ID, but must count as 2 discoveries.
+	// Even if a caller passes a stale SpeciesID alongside the hatched icon, the verified icon wins.
+	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+		MonsterID:   "king2-boss-0",
+		SpeciesID:   "monster-710",
+		MonsterName: "暗黒竜",
+		Icon:        "mon/710.gif",
+		HP:          5000,
+	}); err != nil {
+		t.Fatalf("pre-hatch capture failed: %v", err)
+	}
+	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+		MonsterID:   "king2-boss-0",
+		SpeciesID:   "monster-710",
+		MonsterName: "暗黒竜",
+		Icon:        "mon/712.gif",
+		HP:          5000,
+		Attack:      600,
+	}); err != nil {
+		t.Fatalf("post-hatch capture failed: %v", err)
+	}
+
+	entries, progress, err := svc.GetMonsterBook(ctx, "char-1")
+	if err != nil {
+		t.Fatalf("GetMonsterBook failed: %v", err)
+	}
+	if len(entries) != 2 || progress.DiscoveredCount != 2 || !progress.IsCompleted {
+		t.Fatalf("after hatch captures: len=%d progress=%+v, want 2 discoveries and completed", len(entries), progress)
+	}
+	if _, ok := repo.monsters["monster-710"]; !ok {
+		t.Fatal("missing pre-hatch entry monster-710")
+	}
+	if _, ok := repo.monsters["monster-712"]; !ok {
+		t.Fatal("missing post-hatch entry monster-712")
+	}
+}

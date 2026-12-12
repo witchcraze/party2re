@@ -211,3 +211,36 @@ func TestJobMemoryAndCosmeticReload(t *testing.T) {
 		t.Fatal(r, err)
 	}
 }
+
+func TestHatchNPC101UpdatesSpeciesID(t *testing.T) {
+	s, _ := transformationFixture()
+	egg := s.actor("self")
+	egg.Icon = "mon/710.gif"
+	egg.SpeciesID = "monster-710"
+	egg.Jobs.JobID = "job-101"
+	egg.MaxHP, egg.HP = 1000, 50
+
+	res := s.hatchNPC101(&RosterContext{ActorID: "self"})
+	if !res.Applied {
+		t.Fatal("expected hatchNPC101 to apply")
+	}
+	if egg.Icon != "mon/712.gif" || egg.SpeciesID != "monster-712" {
+		t.Fatalf("after hatch: Icon=%q SpeciesID=%q, want mon/712.gif and monster-712", egg.Icon, egg.SpeciesID)
+	}
+}
+
+func TestCopyTransformationSyncsSpeciesID(t *testing.T) {
+	s, c := transformationFixture()
+	a, target := s.actor("self"), s.actor("ally")
+	a.SpeciesID = "monster-001"
+	target.Icon = "mon/712.gif"
+	target.SpeciesID = "monster-712"
+
+	r, err := s.ApplyTransformation(&c, "job-36-copy", "ally", &targetRNG{t: t})
+	if err != nil || !r.Applied {
+		t.Fatalf("ApplyTransformation = (%+v, %v), want applied", r, err)
+	}
+	if a.Icon != "mon/712.gif" || a.SpeciesID != "monster-712" {
+		t.Fatalf("after copy: Icon=%q SpeciesID=%q, want mon/712.gif and monster-712", a.Icon, a.SpeciesID)
+	}
+}
