@@ -18,22 +18,6 @@ type DeadlineLockService interface {
 	SetLockUntil(context.Context, string, string, time.Time) error
 	ExtendLockUntil(context.Context, string, string, time.Time) error
 	ImposeLockUntil(context.Context, string, string, time.Time) error
-	SetWakeDeadline(ctx context.Context, targetID string, until time.Time) error
-}
-
-func wakeDeadlineTarget(ctx context.Context, targetID string, until time.Time) (claimSpec, string, bool, error) {
-	if err := ctx.Err(); err != nil {
-		return claimSpec{}, "", false, err
-	}
-	claim, ok := ctx.Value(claimContextKey{}).(claimSpec)
-	if !ok || claim.category != CategoryWaking {
-		return claimSpec{}, "", false, ErrClaimLost
-	}
-	key, err := timerKey(CategoryAsleep, targetID)
-	if err != nil {
-		return claimSpec{}, "", false, err
-	}
-	return claim, key, until.After(time.Now()), nil
 }
 
 func deadlineKey(ctx context.Context, category, targetID string) (string, error) {
@@ -44,16 +28,6 @@ func deadlineKey(ctx context.Context, category, targetID string) (string, error)
 		return "", ErrInvalidAction
 	}
 	return timerKey(category, targetID)
-}
-
-// SetWakeDeadline records a pending Wake together with its earliest recovery time.
-// Sleep checks honor this deadline even when publishing the timed lock fails.
-func (s *service) SetWakeDeadline(ctx context.Context, targetID string, until time.Time) error {
-	claim, key, active, err := wakeDeadlineTarget(ctx, targetID, until)
-	if err != nil || !active {
-		return err
-	}
-	return s.setLockWithClaim(ctx, claim, key, targetID, 365*24*time.Hour, until)
 }
 
 // ExtendLockUntil publishes an absolute deadline without shortening a concurrent

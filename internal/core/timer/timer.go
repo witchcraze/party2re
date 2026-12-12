@@ -119,7 +119,7 @@ func (s *service) SetLock(ctx context.Context, category, targetID string, durati
 		return err
 	}
 	if claim, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
-		return s.setLockWithClaim(ctx, claim, k, targetID, duration, time.Time{})
+		return s.setLockWithClaim(ctx, claim, k, targetID, duration)
 	}
 	if duration <= 0 {
 		cmd := s.client.B().Set().Key(k).Value("1").Build()
@@ -193,10 +193,6 @@ func (s *service) IsLocked(ctx context.Context, category, targetID string) (bool
 	if err != nil {
 		return false, err
 	}
-	if strings.TrimSpace(category) == CategorySleep {
-		_, locked, err := s.sleepLockState(ctx, k, targetID)
-		return locked, err
-	}
 	cmd := s.client.B().Exists().Key(k).Build()
 	count, err := s.client.Do(ctx, cmd).AsInt64()
 	if err != nil {
@@ -211,8 +207,14 @@ func (s *service) GetRemainingLock(ctx context.Context, category, targetID strin
 		return 0, err
 	}
 	if strings.TrimSpace(category) == CategorySleep {
-		remaining, _, err := s.sleepLockState(ctx, k, targetID)
-		return remaining, err
+		ttlMs, err := s.client.Do(ctx, s.client.B().Pttl().Key(k).Build()).AsInt64()
+		if err != nil {
+			return 0, err
+		}
+		if ttlMs < 0 {
+			return 0, nil
+		}
+		return time.Duration(max(1, ttlMs)) * time.Millisecond, nil
 	}
 	cmd := s.client.B().Ttl().Key(k).Build()
 	ttlSec, err := s.client.Do(ctx, cmd).AsInt64()

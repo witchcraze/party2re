@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 const idleRoomSleepDuration = time.Hour
@@ -47,25 +50,8 @@ func (s *Service) purgeIdleRooms(ctx context.Context, now time.Time) error {
 				return nil
 			}
 			if detail.Room.Status != RoomStatusDisbanded {
-				for _, member := range detail.Members {
-					if member.IsSpectator {
-						continue
-					}
-					// Join is the last known member action in older snapshots.
-					lastAction := member.LastActionAt
-					if lastAction.IsZero() {
-						lastAction = member.JoinedAt
-					}
-					until := lastAction.Add(idleRoomSleepDuration)
-					if !until.After(now) {
-						continue
-					}
-					if s.idleRoomSleep == nil {
-						return errors.New("idle room sleep writer is required")
-					}
-					if err := s.idleRoomSleep(lockedCtx, member.CharacterID, until); err != nil {
-						return err
-					}
+				if err := s.sleepIdleParticipants(lockedCtx, detail.Members, now); err != nil {
+					return err
 				}
 			}
 			return s.roomRepo.DeleteRoom(lockedCtx, roomID)
@@ -75,4 +61,60 @@ func (s *Service) purgeIdleRooms(ctx context.Context, now time.Time) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// sleepIdleParticipants records each participant's wake obligation in SQL and
+// publishes any unexpired sleep timer while the row lock hides PendingWake from
+// an early Wake (party2/lib/casino.cgi:178-190).
+func (s *Service) sleepIdleParticipants(ctx context.Context, members []RoomMember, now time.Time) error {
+	ids := make([]string, 0, len(members))
+	deadlines := make(map[string]time.Time, len(members))
+	for _, member := range members {
+		if member.IsSpectator {
+			continue
+		}
+		// Join is the last known member action in older snapshots.
+		lastAction := member.LastActionAt
+		if lastAction.IsZero() {
+			lastAction = member.JoinedAt
+		}
+		until := lastAction.Add(idleRoomSleepDuration)
+		if existing, ok := deadlines[member.CharacterID]; !ok || until.After(existing) {
+			deadlines[member.CharacterID] = until
+		}
+		ids = append(ids, member.CharacterID)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if s.txProvider == nil {
+		return errors.New("transaction provider is required")
+	}
+	if s.charRepo == nil {
+		return errors.New("character repository is required")
+	}
+	if s.idleRoomSleep == nil {
+		return errors.New("idle room sleep writer is required")
+	}
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+		return economy.LockInOrder(txCtx, ids, func(txCtx context.Context, id string) error {
+			c, err := s.charRepo.FindByIDForUpdate(txCtx, id)
+			if errors.Is(err, corecharacter.ErrNotFound) {
+				return nil // a deleted participant is skipped (system.cgi regist_you_data)
+			}
+			if err != nil {
+				return err
+			}
+			c.PendingWake = true
+			if err := s.charRepo.Update(txCtx, c); err != nil {
+				return err
+			}
+			until := deadlines[id]
+			if !until.After(now) {
+				return nil
+			}
+			// Retries reuse the same absolute deadline; a longer sleep is preserved.
+			return s.idleRoomSleep(txCtx, id, until)
+		})
+	})
 }

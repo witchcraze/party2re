@@ -50,6 +50,11 @@
       "flow": "Departure acknowledgement releases pending roster claims",
       "tx_mode": "RunInTx",
       "source_ref": "internal/database/casino_departure_repository.go#CasinoRepository.AcknowledgeDeparture"
+    },
+    {
+      "flow": "Idle room timeout records PendingWake under ascending character locks before room deletion",
+      "tx_mode": "RunInTx",
+      "source_ref": "internal/casino/idle_room.go#Service.sleepIdleParticipants"
     }
   ]
 }

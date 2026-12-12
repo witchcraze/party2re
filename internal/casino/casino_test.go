@@ -545,16 +545,29 @@ func TestCasinoService_PurgeIdleRooms(t *testing.T) {
 		}
 	}
 
+	charRepo := &inMemoryCharRepo{chars: map[string]corecharacter.Character{
+		"leader":    {ID: "leader"},
+		"peer":      {ID: "peer"},
+		"past":      {ID: "past"},
+		"spectator": {ID: "spectator"},
+	}}
+	txProvider := &rollbackCharTxProvider{repo: charRepo}
 	reject := true
 	failure := errors.New("sleep storage unavailable")
 	deadlines := map[string]time.Time{}
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(roomRepo), casino.WithIdleRoomSleep(func(_ context.Context, actor string, until time.Time) error {
-		if reject && actor == "leader" {
-			return failure
-		}
-		deadlines[actor] = until
-		return nil
-	}))
+	svc, err := casino.NewService(
+		newMockPrizeCasinoRepo(),
+		casino.WithRoomRepository(roomRepo),
+		casino.WithCharacterRepository(charRepo),
+		casino.WithTransactionProvider(txProvider),
+		casino.WithIdleRoomSleep(func(_ context.Context, actor string, until time.Time) error {
+			if reject && actor == "peer" {
+				return failure
+			}
+			deadlines[actor] = until
+			return nil
+		}),
+	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -572,12 +585,25 @@ func TestCasinoService_PurgeIdleRooms(t *testing.T) {
 	if detail, err := roomRepo.GetRoomForPurge(ctx, idle.ID); err != nil || len(detail.Members) != 4 {
 		t.Fatalf("failed sleep lost roster: %+v %v", detail, err)
 	}
+	for _, actor := range []string{"leader", "peer", "past", "spectator"} {
+		if charRepo.chars[actor].PendingWake {
+			t.Fatalf("%s had PendingWake committed after failed sweep", actor)
+		}
+	}
 	reject = false
 	if err := casino.PurgeIdleRoomsAtForTest(svc, ctx, now); err != nil {
 		t.Fatal(err)
 	}
 	if len(deadlines) != 2 || !deadlines["leader"].Equal(now.Add(25*time.Minute)) || !deadlines["peer"].Equal(now.Add(15*time.Minute)) {
 		t.Fatalf("wrong sleep deadlines: %v", deadlines)
+	}
+	for _, actor := range []string{"leader", "peer", "past"} {
+		if !charRepo.chars[actor].PendingWake {
+			t.Errorf("%s missing PendingWake after purge", actor)
+		}
+	}
+	if charRepo.chars["spectator"].PendingWake {
+		t.Errorf("spectator unexpectedly got PendingWake")
 	}
 	for _, actor := range []string{"leader", "peer", "past", "spectator"} {
 		if _, err := roomRepo.GetCharacterRoom(ctx, actor); !errors.Is(err, casino.ErrRoomNotFound) {
@@ -588,4 +614,20 @@ func TestCasinoService_PurgeIdleRooms(t *testing.T) {
 	if err := casino.PurgeIdleRoomsAtForTest(svc, ctx, now); err != nil || len(deadlines) != 0 {
 		t.Fatalf("completed purge was repeated: %v, deadlines=%v", err, deadlines)
 	}
+}
+
+type rollbackCharTxProvider struct {
+	repo *inMemoryCharRepo
+}
+
+func (p *rollbackCharTxProvider) RunInTx(ctx context.Context, fn func(context.Context) error) error {
+	snapshot := make(map[string]corecharacter.Character, len(p.repo.chars))
+	for k, v := range p.repo.chars {
+		snapshot[k] = v
+	}
+	if err := fn(ctx); err != nil {
+		p.repo.chars = snapshot
+		return err
+	}
+	return nil
 }

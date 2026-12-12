@@ -2,7 +2,6 @@ package timer
 
 import (
 	"context"
-	"strings"
 	"sync"
 	"time"
 )
@@ -42,7 +41,7 @@ func (m *memoryService) SetLock(ctx context.Context, category, targetID string, 
 		return err
 	}
 	if claim, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
-		return m.setLockWithClaim(claim, k, targetID, duration, time.Time{})
+		return m.setLockWithClaim(claim, k, targetID, duration)
 	}
 
 	m.mu.Lock()
@@ -102,11 +101,6 @@ func (m *memoryService) IsLocked(_ context.Context, category, targetID string) (
 	if err != nil {
 		return false, err
 	}
-	if strings.TrimSpace(category) == CategorySleep {
-		_, locked := m.sleepLockState(k, targetID)
-		return locked, nil
-	}
-
 	m.mu.RLock()
 	exp, exists := m.memory[k]
 	m.mu.RUnlock()
@@ -124,11 +118,6 @@ func (m *memoryService) GetRemainingLock(_ context.Context, category, targetID s
 	if err != nil {
 		return 0, err
 	}
-	if strings.TrimSpace(category) == CategorySleep {
-		remaining, _ := m.sleepLockState(k, targetID)
-		return remaining, nil
-	}
-
 	m.mu.RLock()
 	exp, exists := m.memory[k]
 	m.mu.RUnlock()
@@ -169,12 +158,11 @@ func (m *memoryService) ReleaseLockWithToken(_ context.Context, category, target
 	return true, nil
 }
 
-func (m *memoryService) setLockWithClaim(claim claimSpec, key, targetID string, duration time.Duration, until time.Time) error { //lint:ignore production-deadcode tracked in #3410
+func (m *memoryService) setLockWithClaim(claim claimSpec, key, targetID string, duration time.Duration) error { //lint:ignore production-deadcode tracked in #3410
 	claimKey, token, err := lockTokenKey(claim.category, targetID, claim.token)
 	if err != nil {
 		return err
 	}
-	value := deadlineValue(until)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -182,14 +170,11 @@ func (m *memoryService) setLockWithClaim(claim claimSpec, key, targetID string, 
 	if claimEntry := m.memory[claimKey]; !claimEntry.active(now) || claimEntry.value != token {
 		return ErrClaimLost
 	}
-	if current := m.memory[key]; !until.IsZero() && current.active(now) && wakeDeadline(current.value).After(until) {
-		return nil
-	}
 	var expiresAt time.Time
 	if duration > 0 {
 		expiresAt = now.Add(duration)
 	}
-	m.memory[key] = memTimerEntry{expiresAt: expiresAt, value: value}
+	m.memory[key] = memTimerEntry{expiresAt: expiresAt, value: "1"}
 	return nil
 }
 
@@ -229,14 +214,6 @@ func (m *memoryService) ExecuteWithClaim(_ context.Context, category, targetID, 
 		}
 	}
 	return true, nil
-}
-
-func (m *memoryService) SetWakeDeadline(ctx context.Context, targetID string, until time.Time) error { //lint:ignore production-deadcode tracked in #3410
-	claim, key, active, err := wakeDeadlineTarget(ctx, targetID, until)
-	if err != nil || !active {
-		return err
-	}
-	return m.setLockWithClaim(claim, key, targetID, 365*24*time.Hour, until)
 }
 
 func (m *memoryService) ExtendLockUntil(ctx context.Context, category, targetID string, until time.Time) error { //lint:ignore production-deadcode tracked in #3410
@@ -290,18 +267,4 @@ func (m *memoryService) ImposeLockUntil(ctx context.Context, category, targetID 
 	}
 	m.memory[k] = memTimerEntry{expiresAt: until, value: "1"}
 	return nil
-}
-
-func (m *memoryService) sleepLockState(sleepKey, targetID string) (time.Duration, bool) { //lint:ignore production-deadcode tracked in #3410
-	asleepKey := PrefixTimer + CategoryAsleep + ":" + strings.TrimSpace(targetID)
-
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	now := time.Now()
-	sleep, asleep := m.memory[sleepKey], m.memory[asleepKey]
-	remaining := max(0, sleep.expiresAt.Sub(now))
-	if asleep.active(now) {
-		remaining = max(remaining, wakeDeadline(asleep.value).Sub(now))
-	}
-	return remaining, sleep.active(now) || remaining > 0
 }
