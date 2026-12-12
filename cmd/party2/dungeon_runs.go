@@ -48,7 +48,7 @@ func newDungeonRuns(db *sql.DB, core *coreServices, econ *econServices, builder 
 	}
 	return dungeon.NewRunService(dungeon.RunConfig{
 		Store: store, Characters: core.charRepo, Inventories: core.invRepo, Builder: builder, Settler: builder,
-		Jobs: core.jobCatalog, Admission: lobby, Penalty: penalty, Clock: adventure.RealClock{}, CheckEntry: checkEntry, Quota: quota,
+		Jobs: core.jobCatalog, Admission: lobby, Penalty: penalty, Activity: core.activity, Clock: adventure.RealClock{}, CheckEntry: checkEntry, Quota: quota,
 		JobAssetRunner: core.economy, JobAssetHelpers: helpers, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	})
 }

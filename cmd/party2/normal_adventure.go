@@ -44,10 +44,10 @@ func (a lobbyAdmissionAdapter) CleanupLobby(ctx context.Context, snapshot runhos
 
 type normalPenaltyAdapter struct {
 	timers interface {
-		SetLockUntil(context.Context, string, string, time.Time) error
+		ExtendLockUntil(context.Context, string, string, time.Time) error
 	}
 }
 
 func (a normalPenaltyAdapter) ProjectRunPenalty(ctx context.Context, actor string, until time.Time) error {
-	return a.timers.SetLockUntil(ctx, timer.CategorySleep, actor, until)
+	return a.timers.ExtendLockUntil(ctx, timer.CategorySleep, actor, until)
 }

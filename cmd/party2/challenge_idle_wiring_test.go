@@ -86,12 +86,15 @@ func TestChallengeIdleSweepProductionWiring(t *testing.T) {
 		}
 		return nil
 	}}
+	var lastSaveSec int64
+	if err := a.db.QueryRowContext(ctx, `SELECT last_gameplay_at FROM character_activity WHERE character_id = ? AND NOT is_baseline`, actor).Scan(&lastSaveSec); err != nil {
+		t.Fatalf("read character_activity: %v", err)
+	}
+	wantUntil := time.Unix(lastSaveSec, 0).UTC().Add(time.Hour)
 	a.restart()
-	sweepStarted := time.Now()
 	pending := waitForPenalty(true)
-	if pending.Pending != stock || pending.Applied != (runhost.Earnings{}) ||
-		pending.PenaltyUntil.Before(sweepStarted.Add(time.Hour)) || pending.PenaltyUntil.After(time.Now().Add(time.Hour)) {
-		t.Fatalf("committed timeout: %+v", pending)
+	if pending.Pending != stock || pending.Applied != (runhost.Earnings{}) || !pending.PenaltyUntil.Equal(wantUntil) {
+		t.Fatalf("committed timeout: %+v, want PenaltyUntil=%s", pending, wantUntil)
 	}
 	a.assertRowCount("SELECT COUNT(*) FROM run_enrollments WHERE run_id = ?", idle, 1)
 

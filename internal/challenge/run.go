@@ -56,6 +56,7 @@ type RunConfig struct {
 	Admission   runhost.Lobby
 	Blessings   runhost.Blessings
 	Penalty     runhost.Penalty
+	Activity    runhost.ActivityReader
 	Clock       runhost.Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
@@ -99,7 +100,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	room := stageRoom{s: s}
 	host, err := runhost.NewService[Run](runhost.Config[Run]{
 		Kind: runKind, Store: cfg.Store, Characters: cfg.Characters, Inventories: cfg.Inventories,
-		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: cfg.Admission, Penalty: cfg.Penalty,
+		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: cfg.Admission, Penalty: cfg.Penalty, Activity: cfg.Activity,
 		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
 		ObserveRoom: room.observe, Blessings: cfg.Blessings,
 		JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,

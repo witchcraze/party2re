@@ -36,9 +36,10 @@ type storedMember struct {
 }
 
 type storedLobbyState struct {
-	Party      storedParty    `json:"party"`
-	Members    []storedMember `json:"members"`
-	SleepUntil int64          `json:"sleep_until_ms,omitempty"`
+	Party       storedParty      `json:"party"`
+	Members     []storedMember   `json:"members"`
+	SleepUntil  int64            `json:"sleep_until_ms,omitempty"`
+	SleepUntils map[string]int64 `json:"sleep_untils_ms,omitempty"`
 }
 
 func (s storedLobbyState) toParty() Party {

@@ -16,9 +16,19 @@ type TimerService interface {
 	IsLocked(ctx context.Context, category, targetID string) (bool, error)
 }
 
+// ActivityReader reads each member's persisted last gameplay save.
+type ActivityReader interface {
+	LastSave(ctx context.Context, characterID string) (time.Time, error)
+}
+
 // WithTimerService configures the shared timer service for inactivity sleep penalties.
 func WithTimerService(t TimerService) Option {
 	return func(s *Service) { s.timers = t }
+}
+
+// WithActivityReader configures the last-save clock for inactivity sleep deadlines.
+func WithActivityReader(reader ActivityReader) Option {
+	return func(s *Service) { s.activity = reader }
 }
 
 // WithClock overrides the service clock for deterministic boundary testing.
@@ -98,7 +108,27 @@ func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now 
 	detail.Room.UpdatedAt = now
 	detail.Room.LastActivityAt = now
 
-	penaltyUntil := now.Add(InactivitySleepDuration)
+	penaltyUntils := make(map[string]time.Time, len(lockIDs))
+	var penaltyUntil time.Time
+	for _, id := range lockIDs {
+		until := now.Add(InactivitySleepDuration)
+		if s.activity != nil {
+			lastSave, err := s.activity.LastSave(ctx, id)
+			if err != nil {
+				return Transition{}, err
+			}
+			if !lastSave.IsZero() {
+				until = lastSave.UTC().Add(InactivitySleepDuration)
+			}
+		}
+		penaltyUntils[id] = until
+		if until.After(penaltyUntil) {
+			penaltyUntil = until
+		}
+	}
+	if penaltyUntil.IsZero() {
+		penaltyUntil = now.Add(InactivitySleepDuration)
+	}
 	actorID := last.ActorID
 	if len(memberIDs) > 0 {
 		actorID = memberIDs[0]
@@ -111,6 +141,7 @@ func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now 
 		ForfeitedPool:  last.ForfeitedPool + beforePool,
 		LastActivityAt: now,
 		PenaltyUntil:   penaltyUntil,
+		PenaltyUntils:  penaltyUntils,
 	}
 	if err := s.commitTransition(ctx, t, func(txCtx context.Context) error {
 		for _, id := range lockIDs {
@@ -183,7 +214,7 @@ func (s *Service) GetPendingSleepPenalty(ctx context.Context, characterID string
 		return time.Time{}, false, err
 	}
 	if t.Pending && t.Kind == "timeout" && slices.Contains(t.RemovedIDs, characterID) {
-		return t.PenaltyUntil, true, nil
+		return t.penaltyUntilFor(characterID), true, nil
 	}
 	return time.Time{}, false, nil
 }

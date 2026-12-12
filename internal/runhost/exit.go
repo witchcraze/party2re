@@ -70,14 +70,29 @@ func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*
 	return delivery, nil
 }
 
+// ActivityReader reads each member's persisted last gameplay save.
+type ActivityReader interface {
+	LastSave(ctx context.Context, characterID string) (time.Time, error)
+}
+
 func (s *Service[R, P]) timeout(ctx context.Context, run *R, now time.Time) error {
 	r := P(run).Host()
 	// Command already holds the character locks; preserve history write order.
 	ids := slices.Clone(r.Roster)
 	slices.Sort(ids)
 	for _, id := range ids {
+		until := now.Add(time.Hour)
+		if s.cfg.Activity != nil {
+			lastSave, err := s.cfg.Activity.LastSave(ctx, id)
+			if err != nil {
+				return err
+			}
+			if !lastSave.IsZero() {
+				until = lastSave.UTC().Add(time.Hour)
+			}
+		}
 		p := r.Recipients[id]
-		p.Disposition, p.TimerPending, p.PenaltyUntil = "timeout", true, now.Add(time.Hour)
+		p.Disposition, p.TimerPending, p.PenaltyUntil = "timeout", until.After(now), until
 		r.Recipients[id] = p
 		c, err := s.cfg.Characters.FindByID(ctx, id)
 		if err != nil {
@@ -141,13 +156,16 @@ func (s *Service[R, P]) recoverTimeout(ctx context.Context, runID string, owner 
 		}); err != nil {
 			return err
 		}
+		now := s.cfg.Clock.Now()
 		for _, id := range ids {
 			p := r.Recipients[id]
 			if !p.TimerPending {
 				continue
 			}
-			if err := s.cfg.Penalty.ProjectRunPenalty(ctx, id, p.PenaltyUntil); err != nil {
-				return err
+			if p.PenaltyUntil.After(now) {
+				if err := s.cfg.Penalty.ProjectRunPenalty(ctx, id, p.PenaltyUntil); err != nil {
+					return err
+				}
 			}
 			p.TimerPending = false
 			r.Recipients[id] = p

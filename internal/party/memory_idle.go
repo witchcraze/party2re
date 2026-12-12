@@ -24,27 +24,35 @@ func (r *MemoryRepository) DueLobbies(_ context.Context, now time.Time, limit in
 	return ids[:min(limit, len(ids))], nil
 }
 
-func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now time.Time) ([]Member, time.Time, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now time.Time, memberDeadlines map[string]time.Time) ([]Member, map[string]time.Time, error) { //lint:ignore production-deadcode tracked in #3408
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	p, ok := r.memLobbies[id]
 	if !ok || !r.clock().Before(r.memLobbyExp[id]) {
 		r.deleteLobbyLocked(id)
-		return nil, time.Time{}, nil
+		return nil, nil, nil
 	}
 	if p.Status != StatusRecruiting {
-		return nil, time.Time{}, ErrPartyNotRecruiting
+		return nil, nil, ErrPartyNotRecruiting
 	}
 	if p.idleAt >= now.UnixMilli() {
-		return nil, time.Time{}, nil
+		return nil, nil, nil
 	}
 	starting := p.sleepUntil == 0
 	if starting {
 		p.sleepUntil = now.Add(lobbyIdleSleep).UnixMilli()
+		if len(memberDeadlines) > 0 {
+			p.sleepUntils = make(map[string]int64, len(memberDeadlines))
+			for charID, until := range memberDeadlines {
+				p.sleepUntils[charID] = until.UTC().UnixMilli()
+			}
+		}
 		r.memLobbies[id] = p
 		r.memLobbyExp[id] = r.clock().Add(r.lobbyTTL)
 	}
 	members := make([]Member, 0, len(r.memMembers[id]))
+	deadlines := make(map[string]time.Time, len(r.memMembers[id]))
+	defaultUntil := time.UnixMilli(p.sleepUntil).UTC()
 	for actor, member := range r.memMembers[id] {
 		if r.hasOtherLobbyLocked(id, actor) {
 			delete(r.memMembers[id], actor)
@@ -54,11 +62,16 @@ func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now t
 			r.memCharParty[actor] = id
 		}
 		members = append(members, member)
+		if ms, ok := p.sleepUntils[actor]; ok {
+			deadlines[actor] = time.UnixMilli(ms).UTC()
+		} else {
+			deadlines[actor] = defaultUntil
+		}
 	}
 	sort.Slice(members, func(i, j int) bool {
 		return members[i].JoinedAt.Before(members[j].JoinedAt)
 	})
-	return members, time.UnixMilli(p.sleepUntil).UTC(), nil
+	return members, deadlines, nil
 }
 
 func (r *MemoryRepository) RetryLobbyTimeout(_ context.Context, id string, now time.Time) error { //lint:ignore production-deadcode tracked in #3408

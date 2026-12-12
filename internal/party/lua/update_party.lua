@@ -99,7 +99,11 @@ if op == 'timeout' then
     local rosterChanged = #members ~= #state.members
     state.members = members
     if not state.sleep_until_ms then
-        state.sleep_until_ms = tonumber(value)
+        local payload = cjson.decode(value)
+        state.sleep_until_ms = payload.default_ms
+        if payload.members_ms then
+            state.sleep_untils_ms = payload.members_ms
+        end
         return publish()
     end
     local updated = cjson.encode(state)

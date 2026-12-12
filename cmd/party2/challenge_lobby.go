@@ -50,7 +50,7 @@ func newChallengeRuns(db *sql.DB, hof challenge.HallOfFame, core *coreServices, 
 	}
 	return challenge.NewRunService(challenge.RunConfig{
 		Store: store, Characters: core.charRepo, Inventories: core.invRepo, Builder: builder, Settler: builder, HallOfFame: hof,
-		Jobs: core.jobCatalog, Admission: lobby, Penalty: penalty, Clock: adventure.RealClock{},
+		Jobs: core.jobCatalog, Admission: lobby, Penalty: penalty, Activity: core.activity, Clock: adventure.RealClock{},
 		CheckEntry: checkEntry, Tiers: tiers,
 		JobAssetRunner: core.economy, JobAssetHelpers: helpers, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	})

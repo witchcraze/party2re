@@ -26,7 +26,15 @@ type Transition struct {
 	ForfeitedPool  int
 	LastActivityAt time.Time
 	PenaltyUntil   time.Time
+	PenaltyUntils  map[string]time.Time `json:"PenaltyUntils,omitempty"`
 	Pending        bool
+}
+
+func (t Transition) penaltyUntilFor(characterID string) time.Time {
+	if until, ok := t.PenaltyUntils[characterID]; ok {
+		return until
+	}
+	return t.PenaltyUntil
 }
 
 // TransitionRepository commits a unique room version with its asset mutation.
@@ -121,8 +129,13 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 			if s.timers == nil {
 				return Transition{}, ErrInvalidDependencies
 			}
+			now := s.now()
 			for _, characterID := range t.RemovedIDs {
-				if err := s.timers.ExtendLockUntil(ctx, timer.CategorySleep, characterID, t.PenaltyUntil); err != nil {
+				until := t.penaltyUntilFor(characterID)
+				if !until.After(now) {
+					continue
+				}
+				if err := s.timers.ExtendLockUntil(ctx, timer.CategorySleep, characterID, until); err != nil {
 					return Transition{}, err
 				}
 			}
