@@ -141,9 +141,6 @@ a concrete need rather than speculative infrastructure.
 
 ## UI-independent operations and external access
 
-Game behavior lives behind application services. The current HTTP JSON API is
-implemented and documented in [OpenAPI](../api/openapi.json). The versioned context/action Gateway is registered at
-`/api/v1/characters/{id}/context` and `/api/v1/characters/{id}/actions`. Browser
-presentation (#140) and further facility migration remain separate work.
-See [client-agent-api.md](client-agent-api.md) for migration sequencing; API
-availability must not be confused with a completed browser client.
+Game behavior lives behind application services. Clients play through the
+[context/action Gateway](client-agent-api.md); [OpenAPI](../api/openapi.json)
+lists every route. Browser presentation (#140) is separate work.

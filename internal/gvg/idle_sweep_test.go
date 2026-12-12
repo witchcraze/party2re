@@ -1,0 +1,337 @@
+package gvg_test
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil"
+)
+
+type recordedSleeps map[string]time.Time
+
+func (s recordedSleeps) ExtendLockUntil(_ context.Context, _, actor string, until time.Time) error {
+	s[actor] = until
+	return nil
+}
+
+// ageRoom moves a waiting room's last activity into the past.
+func ageRoom(t *testing.T, rooms gvg.RoomRepository, roomID string, age time.Duration) gvg.RoomDetail {
+	t.Helper()
+	d, err := rooms.GetRoom(t.Context(), roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Room.UpdatedAt = time.Now().UTC().Add(-age)
+	if err := rooms.SaveRoom(t.Context(), d.Room, d.Members); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// Only a room idle for over 30 minutes times out (quest.cgi:86–91), and a join
+// does not count as its activity (quest.cgi:1047–1077).
+func TestSweepIdleBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		age   time.Duration
+		act   func(context.Context, *gvg.Service, string) error
+		swept bool
+	}{
+		{name: "within 30 minutes", age: 29 * time.Minute},
+		{name: "over 30 minutes", age: 31 * time.Minute, swept: true},
+		{name: "renewed", age: 31 * time.Minute, act: func(ctx context.Context, s *gvg.Service, id string) error { return s.RenewRoom(ctx, id, "c2") }},
+		{name: "joined", age: 31 * time.Minute, swept: true, act: func(ctx context.Context, s *gvg.Service, id string) error {
+			_, err := s.JoinRoom(ctx, "c4", id, "")
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			sleeps := recordedSleeps{}
+			svc, rooms, chars, roomID := setupTwoGuildRoom(t, gvg.WithSleepTimer(sleeps))
+			c4 := createTestCharacter("c4", "Late", 100, 0)
+			chars.characters["c4"] = c4
+			ageRoom(t, rooms, roomID, tc.age)
+			if tc.act != nil {
+				// setupTwoGuildRoom's guild repository knows only c1–c3; c4 joins c3's guild.
+				if tc.name == "joined" {
+					guilds := newMockGuildRepo()
+					guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
+					guilds.charGuilds["c4"] = "g2"
+					var err error
+					if svc, err = gvg.NewService(rooms, guilds, chars, gvg.WithSleepTimer(sleeps)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := tc.act(ctx, svc, roomID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, err := rooms.GetRoom(ctx, roomID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			start := time.Now()
+			if err := svc.SweepIdle(ctx); err != nil {
+				t.Fatal(err)
+			}
+			after, err := rooms.GetRoom(ctx, roomID)
+			if !tc.swept {
+				if err != nil || !reflect.DeepEqual(after, before) || len(sleeps) != 0 {
+					t.Fatalf("active room was swept: %+v %v, sleeps %v", after, err, sleeps)
+				}
+				return
+			}
+			if !errors.Is(err, gvg.ErrRoomNotFound) || len(sleeps) != len(before.Members) {
+				t.Fatalf("idle room: %v, sleeps %v", err, sleeps)
+			}
+			for _, m := range before.Members {
+				if until := sleeps[m.CharacterID]; until.Before(start.Add(time.Hour)) || until.After(time.Now().Add(time.Hour)) {
+					t.Fatalf("%s sleeps until %v", m.CharacterID, until)
+				}
+				if c := chars.characters[m.CharacterID]; !c.PendingWake || c.Tired != 0 {
+					t.Fatalf("%s after timeout: %+v", m.CharacterID, c)
+				}
+				if _, err := rooms.GetCharacterRoom(ctx, m.CharacterID); !errors.Is(err, gvg.ErrRoomNotFound) {
+					t.Fatalf("%s still mapped: %v", m.CharacterID, err)
+				}
+			}
+		})
+	}
+}
+
+// A committed first かいし whose publication failed leaves the room to the run
+// host: the sweep finishes the publication without a penalty.
+func TestSweepIdleSkipsAHandedOffRoom(t *testing.T) {
+	f := newMatchFixture(t, 1, 0, 1)
+	ctx := t.Context()
+	d, err := f.rooms.GetRoom(ctx, f.roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.start(0); err != nil {
+		t.Fatal(err)
+	}
+	d.Room.UpdatedAt = time.Now().UTC().Add(-31 * time.Minute)
+	if err := f.rooms.SaveRoom(ctx, d.Room, d.Members); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.lobby.SweepIdle(ctx); !errors.Is(err, gvg.ErrInvalidDependencies) {
+		t.Fatalf("sweep without a sleep timer = %v", err)
+	}
+	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvg.WithSleepTimer(recordedSleeps{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := f.cfg
+	cfg.Lobby = svc
+	if _, err := gvg.NewRunService(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SweepIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.rooms.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("handed-off room survived: %v", err)
+	}
+	for _, a := range f.actors {
+		if c, err := f.chars.FindByID(ctx, a.ID); err != nil || c.PendingWake {
+			t.Fatalf("enrolled member was penalized: %+v %v", c, err)
+		}
+		if active, err := f.svc.HasActiveRun(ctx, a.ID); err != nil || !active {
+			t.Fatalf("enrollment lost: %t %v", active, err)
+		}
+	}
+}
+
+// An idle room's roster can still list a departure whose exit committed but
+// was never published. That member left; only the others time out.
+func TestSweepIdleRecoversACommittedDeparture(t *testing.T) {
+	f := newMatchFixture(t, 1, 0, 1)
+	ctx := t.Context()
+	sleeps := recordedSleeps{}
+	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)),
+		gvg.WithExitClaimRepository(f.gvgDB), gvg.WithSleepTimer(sleeps))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := ageRoom(t, f.rooms, f.roomID, 31*time.Minute)
+	gone := d.Members[1]
+	if _, err := f.gvgDB.ClaimRoomExitForUpdate(ctx, f.roomID, gone.CharacterID, gone.JoinID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SweepIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.rooms.GetRoom(ctx, f.roomID)
+	if err != nil || len(after.Members) != 1 || after.Room.PrizePool != d.Room.PrizePool-gvg.LeavePrizeGP || len(sleeps) != 0 {
+		t.Fatalf("recovered departure: %+v %v, sleeps %v", after, err, sleeps)
+	}
+	ageRoom(t, f.rooms, f.roomID, 31*time.Minute)
+	if err := svc.SweepIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, asleep := sleeps[f.actors[0].ID]; !asleep || len(sleeps) != 1 {
+		t.Fatalf("sleeps after the next timeout = %v", sleeps)
+	}
+}
+
+// With real Valkey, a room and its members' mappings always expire together:
+// a join keeps the last activity's deadline and restores a lost mapping, and
+// talk moves all of them.
+func TestGvGRoomAndMappingsShareOneLifetime(t *testing.T) {
+	client := testutil.OpenValkey(t)
+	rooms, err := gvg.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, _, leader, joiner, _ := twoGuildLobby(t, rooms)
+	roomID := createAdmissionRoom(t, svc, rooms, leader, leader, joiner)
+	aged := ageRoom(t, rooms, roomID, 25*time.Minute)
+	expiry := func() int64 {
+		t.Helper()
+		var shared int64
+		for i, key := range []string{gvg.DefaultRoomKeyPrefix + roomID, gvg.DefaultCharacterKeyPrefix + leader, gvg.DefaultCharacterKeyPrefix + joiner} {
+			ms, err := client.Do(t.Context(), client.B().Pexpiretime().Key(key).Build()).AsInt64()
+			if err != nil || i > 0 && ms != shared {
+				t.Fatalf("%s expires at %d, the room at %d: %v", key, ms, shared, err)
+			}
+			shared = ms
+		}
+		return shared
+	}
+	if err := rooms.DeleteCharacterRoom(t.Context(), leader, roomID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinRoom(t.Context(), joiner, roomID, ""); err != nil {
+		t.Fatal(err)
+	}
+	joined := expiry()
+	if want := aged.Room.UpdatedAt.Add(gvg.DefaultLobbyTTL).UnixMilli(); joined != want {
+		t.Fatalf("join moved the deadline to %d, want %d", joined, want)
+	}
+	// Observation never renews.
+	if _, err := svc.GetCharacterRoom(t.Context(), joiner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ListRooms(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := expiry(); got != joined {
+		t.Fatalf("reads moved the deadline from %d to %d", joined, got)
+	}
+	if err := svc.RenewRoom(t.Context(), roomID, joiner); err != nil {
+		t.Fatal(err)
+	}
+	if renewed := expiry(); renewed < joined+(24*time.Minute).Milliseconds() {
+		t.Fatalf("talk moved the deadline from %d to %d", joined, renewed)
+	}
+}
+
+// With real Valkey, a member who lost this room's mapping and joined another
+// room belongs there: later writes here neither remap nor keep them.
+func TestGvGRenewalKeepsANewerMembership(t *testing.T) {
+	client := testutil.OpenValkey(t)
+	rooms, err := gvg.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, chars, leader, moved, other := twoGuildLobby(t, rooms)
+	old := createAdmissionRoom(t, svc, rooms, leader, leader, moved)
+	newer := createAdmissionRoom(t, svc, rooms, other, other, moved)
+	ctx := t.Context()
+	if _, err := svc.JoinRoom(ctx, moved, old, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := rooms.DeleteCharacterRoom(ctx, moved, old); err != nil {
+		t.Fatal(err)
+	}
+	joined, err := svc.JoinRoom(ctx, moved, newer, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RenewRoom(ctx, old, leader); err != nil {
+		t.Fatal(err)
+	}
+	if mapped, err := rooms.GetCharacterRoom(ctx, moved); err != nil || mapped != newer {
+		t.Fatalf("mapping = %q %v, want the newer room", mapped, err)
+	}
+	if d, err := rooms.GetRoom(ctx, old); err != nil || len(d.Members) != 1 || d.Members[0].CharacterID != leader || d.Room.PrizePool != gvg.InitialPrizeGP+gvg.JoinPrizeGP {
+		t.Fatalf("old room = %+v %v", d, err)
+	}
+	if d, err := rooms.GetRoom(ctx, newer); err != nil || len(d.Members) != len(joined.Members) || d.Room.PrizePool != joined.Room.PrizePool {
+		t.Fatalf("newer room = %+v %v", d, err)
+	}
+	if chars.characters[moved].Tired != 0 || chars.characters[moved].PendingWake {
+		t.Fatalf("reconciliation settled an exit: %+v", chars.characters[moved])
+	}
+}
+
+// With real Valkey, the last member to leave closes a room whose other listed
+// member already belongs to a newer one.
+func TestGvGLeaveDropsANewerMembership(t *testing.T) {
+	rooms, err := gvg.NewValkeyRoomRepository(testutil.OpenValkey(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, chars, leader, moved, other := twoGuildLobby(t, rooms)
+	old := createAdmissionRoom(t, svc, rooms, leader, leader, moved)
+	newer := createAdmissionRoom(t, svc, rooms, other, other, moved)
+	ctx := t.Context()
+	if _, err := svc.JoinRoom(ctx, moved, old, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := rooms.DeleteCharacterRoom(ctx, moved, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinRoom(ctx, moved, newer, ""); err != nil {
+		t.Fatal(err)
+	}
+	before, err := rooms.GetRoom(ctx, newer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.LeaveRoom(ctx, leader, old); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := rooms.GetRoom(ctx, old); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("old room survived: %+v %v", d, err)
+	}
+	if mapped, err := rooms.GetCharacterRoom(ctx, leader); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("leaver mapping = %q %v", mapped, err)
+	}
+	if mapped, err := rooms.GetCharacterRoom(ctx, moved); err != nil || mapped != newer {
+		t.Fatalf("moved mapping = %q %v", mapped, err)
+	}
+	if after, err := rooms.GetRoom(ctx, newer); err != nil || !reflect.DeepEqual(after, before) {
+		t.Fatalf("newer room = %+v %v, want %+v", after, err, before)
+	}
+	if chars.characters[leader].Tired != 1 || chars.characters[moved].Tired != 0 {
+		t.Fatalf("fatigue: leaver %d, moved %d", chars.characters[leader].Tired, chars.characters[moved].Tired)
+	}
+}
+
+// twoGuildLobby returns a lobby service with two leaders of one guild around a member of another.
+func twoGuildLobby(t *testing.T, rooms gvg.RoomRepository) (svc *gvg.Service, chars *mockCharRepo, leader, member, otherLeader string) {
+	t.Helper()
+	chars, guilds := newMockCharRepo(), newMockGuildRepo()
+	guilds.guilds["red"] = guild.Guild{ID: "red", Name: "Red", Color: "#CC0000"}
+	guilds.guilds["blue"] = guild.Guild{ID: "blue", Name: "Blue", Color: "#0000CC"}
+	leader, member, otherLeader = id.New(), id.New(), id.New()
+	for charID, guildID := range map[string]string{leader: "red", member: "blue", otherLeader: "red"} {
+		chars.characters[charID] = createTestCharacter(charID, charID, 100, 0)
+		guilds.charGuilds[charID] = guildID
+	}
+	svc, err := gvg.NewService(rooms, guilds, chars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc, chars, leader, member, otherLeader
+}

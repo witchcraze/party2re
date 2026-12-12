@@ -20,10 +20,11 @@ const (
 	MinTargetWins      = 1
 	MaxTargetWins      = 3
 	DefaultSpeed       = 18
-	DefaultLobbyTTL    = 30 * time.Minute
-	KickActionWait     = 60 * time.Second
-	StatusRecruiting   = "recruiting"
-	StatusDisbanded    = "disbanded"
+	// DefaultLobbyTTL is the safety expiry, measured from the last activity, if the idle sweep cannot run.
+	DefaultLobbyTTL  = 2 * time.Hour
+	KickActionWait   = 60 * time.Second
+	StatusRecruiting = "recruiting"
+	StatusDisbanded  = "disbanded"
 )
 
 var (
@@ -73,8 +74,11 @@ type GvGRoom struct {
 	Status      string                `json:"status"`
 	Round       int                   `json:"round"`
 	CreatedAt   time.Time             `json:"created_at"`
-	UpdatedAt   time.Time             `json:"updated_at"`
-	kick        *kickPublication
+	// UpdatedAt is the room log's last write; joining writes the quest list's log instead (quest.cgi:86–91,1047–1077).
+	UpdatedAt time.Time `json:"updated_at"`
+	kick      *kickPublication
+	// sleepUntil freezes a timed-out room for the sweep that is removing it.
+	sleepUntil time.Time
 }
 
 // GvGMember represents a participant in a guild battle room.

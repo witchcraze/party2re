@@ -191,7 +191,7 @@ func (s *Service) removeHandedOffRoom(ctx context.Context, roomID string, ids []
 
 // RenewRoom keeps a waiting room alive when a member, or a spectator of a room
 // open to visitors, talks in it: legacy times rooms out by their log's last
-// write (quest.cgi:86–91), and a saved room's lifetime restarts.
+// write (quest.cgi:86–91).
 // Transaction: WithWaitingLobby. Lock Order: runs(0) -> gvg_exit_claims(0) -> characters(2).
 func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) error {
 	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
@@ -203,6 +203,9 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) err
 			if _, err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
 				return err
 			}
+			if len(detail.Members) == 0 {
+				return ErrRoomNotFound
+			}
 			if detail.Room.Status != StatusRecruiting || detail.Room.Round > 0 {
 				return ErrMatchAlreadyStarted
 			}
@@ -210,16 +213,7 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) err
 				return ErrCharacterNotInRoom
 			}
 			detail.Room.UpdatedAt = time.Now().UTC()
-			if err := s.repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
-				return err
-			}
-			// Members' reverse mappings share the room's sliding lifetime.
-			for _, m := range detail.Members {
-				if err := s.repo.SetCharacterRoom(ctx, m.CharacterID, roomID); err != nil {
-					return err
-				}
-			}
-			return nil
+			return s.repo.SaveRoom(ctx, detail.Room, detail.Members)
 		})
 	})
 	if errors.Is(err, errHandedOff) {

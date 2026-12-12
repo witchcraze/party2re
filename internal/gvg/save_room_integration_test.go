@@ -258,9 +258,7 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 	if err := client.Do(ctx, client.B().Set().Key(gvg.DefaultRoomKeyPrefix+legacyRoomID).Value(string(legacyBytes)).Ex(gvg.DefaultLobbyTTL).Build()).Error(); err != nil {
 		t.Fatalf("seed legacy room: %v", err)
 	}
-	if err := repo1.SetCharacterRoom(ctx, legacyLeaderID, legacyRoomID); err != nil {
-		t.Fatalf("seed legacy char room: %v", err)
-	}
+	mapCharacter(t, client, legacyLeaderID, legacyRoomID)
 	if gotLegacy, err := repo2.GetRoom(ctx, legacyRoomID); err != nil || gotLegacy.Room.PasswordHash != "" {
 		t.Fatalf("GetRoom(legacy) got %+v, err=%v", gotLegacy, err)
 	}
@@ -283,7 +281,7 @@ type saveFaultClient struct {
 
 func (c *saveFaultClient) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 	args := cmd.Commands()
-	if args[0] == "SET" && args[1] == c.key && c.beforeSet != nil {
+	if args[0] == "EVALSHA" && args[3] == c.key && c.beforeSet != nil {
 		c.beforeSet()
 	}
 	return c.Client.Do(ctx, cmd)

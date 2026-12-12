@@ -76,7 +76,7 @@ func (m *MemoryRoomRepository) PublishAdmission(_ context.Context, detail RoomDe
 		return ErrRoomNotFound
 	}
 	m.saveRoom(detail.Room, detail.Members)
-	m.charRooms[member.CharacterID] = detail.Room.ID
+	m.mapMembers(detail.Room.ID, detail.Members)
 	return nil
 }
 
@@ -94,16 +94,17 @@ func (v *ValkeyRoomRepository) PublishAdmission(ctx context.Context, detail Room
 	roomKey := DefaultRoomKeyPrefix + roomID
 	charKey := DefaultCharacterKeyPrefix + member.CharacterID
 	lockKey := DefaultRoomLockKeyPrefix + roomID
+	keys, args := publishRoomInput(detail.Room, detail.Members, data)
 	unknownCommit := false
 
 	err = v.client.Dedicated(func(client valkey.DedicatedClient) error {
 		b := client.B()
 		defer releaseAdmissionWatch(ctx, client)
-		keys := []string{charKey, roomKey}
+		watched := []string{charKey, roomKey}
 		if !member.IsLeader {
-			keys = append(keys, lockKey)
+			watched = append(watched, lockKey)
 		}
-		if err := client.Do(ctx, b.Watch().Key(keys...).Build()).Error(); err != nil {
+		if err := client.Do(ctx, b.Watch().Key(watched...).Build()).Error(); err != nil {
 			return err
 		}
 		if err := client.Do(ctx, b.Get().Key(charKey).Build()).Error(); !valkey.IsValkeyNil(err) {
@@ -121,11 +122,9 @@ func (v *ValkeyRoomRepository) PublishAdmission(ctx context.Context, detail Room
 		if err := client.Do(ctx, b.Multi().Build()).Error(); err != nil {
 			return err
 		}
-		// MSET keeps the roster and mapping indivisible even if a write fails during EXEC.
+		// EVAL, because a script missing from the server's cache would fail EVALSHA during EXEC.
 		results := client.DoMulti(ctx,
-			b.Mset().KeyValue().KeyValue(roomKey, string(data)).KeyValue(charKey, roomID).Build(),
-			b.Pexpire().Key(roomKey).Milliseconds(DefaultLobbyTTL.Milliseconds()).Build(),
-			b.Pexpire().Key(charKey).Milliseconds(DefaultLobbyTTL.Milliseconds()).Build(),
+			b.Eval().Script(publishRoomLua).Numkeys(int64(len(keys))).Key(keys...).Arg(args...).Build(),
 			b.Exec().Build(),
 		)
 		exec := results[len(results)-1]
