@@ -41,7 +41,7 @@ func TestVenomComposesDamageStatusAndGrowthInSourceOrder(t *testing.T) {
 	statuses := []string{}
 	c.Status = &RosterStatusCallbacks{
 		Validate: func(s *LifetimeState, frame TargetContext, e TargetEffect, chance float64) error {
-			if frame.ActorID != "player" || e.TargetID != "enemy" || e.Category != CategoryBreath || chance != .75 {
+			if frame.ActorID != "player" || e.TargetID != "enemy" || e.Category != CategoryBreath || chance != 75 {
 				return ErrUnsupportedEffect
 			}
 			return nil

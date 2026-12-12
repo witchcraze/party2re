@@ -80,6 +80,20 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 		EXPool: summons.EXPool, EXXPool: summons.EXXPool, ReloadDraws: summons.ReloadDraws,
 		RebuildPool: summons.RebuildPool, StageLoaded: summons.StageLoaded,
 	}
+	roster.Status = &corebattle.RosterStatusCallbacks{
+		Validate: func(s *corebattle.LifetimeState, target corebattle.TargetContext, e corebattle.TargetEffect, chance float64) error {
+			sc := corebattle.StatusContext{EffectContext: roster.EffectContext, Defeat: p.defeat}
+			sc.TargetContext = target
+			return s.ValidateStatus(&sc, e, chance, false, false, random.Default())
+		},
+		Execute: func(s *corebattle.LifetimeState, target corebattle.TargetContext, e corebattle.TargetEffect, chance float64, rng random.Generator) error {
+			sc := corebattle.StatusContext{EffectContext: roster.EffectContext, Defeat: p.defeat}
+			sc.TargetContext = target
+			_, err := s.ApplyStatus(&sc, e, chance, false, false, rng)
+			roster.EffectContext = sc.EffectContext
+			return err
+		},
+	}
 	resources := d
 	transform := &corebattle.TransformationContext{EffectContext: d.EffectContext, RequesterIcon: icon, RequesterGender: gender}
 	// The area hit continues from the transformation's bound call counts.
