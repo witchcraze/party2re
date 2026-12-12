@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -328,10 +330,11 @@ func formatPathFiles(pathsDir string) error {
 	return nil
 }
 
-// Keep schema bounds exact instead of rounding int64 values through float64.
+// Keep schema bounds exact instead of rounding int64 values through float64,
+// and reject repeated object keys, which encoding/json resolves silently.
 func decodeJSONNumbers(data []byte, target any) error {
-	if !json.Valid(data) {
-		return fmt.Errorf("invalid JSON")
+	if err := jsonv2.Unmarshal(data, new(jsontext.Value)); err != nil {
+		return err
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()

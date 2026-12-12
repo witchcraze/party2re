@@ -133,7 +133,9 @@ func (s *Service) GetOverview(ctx context.Context) (ContestOverview, error) {
 		if err != nil {
 			return ContestOverview{}, err
 		}
-		overview.ActiveEntries = entries
+		for _, e := range entries {
+			overview.ActiveEntries = append(overview.ActiveEntries, OpenEntry{ID: e.ID, Title: e.Title, Capture: e.Capture})
+		}
 		overview.EntryCount = len(entries)
 		overview.IsPostponed = len(entries) < MinEntriesForContest
 	case !errors.Is(err, ErrContestNotFound):
@@ -355,18 +357,6 @@ func (s *Service) Vote(
 	return vote, nil
 }
 
-// GetCurrentEntries returns all entries in the active contest round.
-func (s *Service) GetCurrentEntries(ctx context.Context) ([]ContestEntry, error) {
-	activeRound, err := s.contests.GetActiveRound(ctx)
-	if err != nil {
-		if errors.Is(err, ErrContestNotFound) {
-			return []ContestEntry{}, nil
-		}
-		return nil, err
-	}
-	return s.contests.ListEntriesByRound(ctx, activeRound.Round)
-}
-
 // GetPastResults retrieves rankings and feedback from the latest settled contest round.
 func (s *Service) GetPastResults(ctx context.Context) (*ContestRound, []ContestEntry, error) {
 	round, err := s.contests.GetLatestSettledRound(ctx)
@@ -385,14 +375,13 @@ func (s *Service) GetPastResults(ctx context.Context) (*ContestRound, []ContestE
 	// Attach comments to entries
 	for i := range entries {
 		votes, err := s.contests.ListVotesByEntryID(ctx, entries[i].ID)
-		if err == nil {
-			var comments []string
-			for _, v := range votes {
-				if v.Comment != "" {
-					comments = append(comments, fmt.Sprintf("%s: %s", v.VoterCharacterName, v.Comment))
-				}
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, v := range votes {
+			if v.Comment != "" {
+				entries[i].Comments = append(entries[i].Comments, fmt.Sprintf("%s: %s", v.VoterCharacterName, v.Comment))
 			}
-			entries[i].Comments = comments
 		}
 	}
 

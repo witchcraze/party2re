@@ -19,7 +19,6 @@ type ContestService interface {
 	DeletePhoto(ctx context.Context, characterID, photoID string) error
 	EnterContest(ctx context.Context, characterID, photoID, title string) (contest.ContestEntry, error)
 	Vote(ctx context.Context, voterCharacterID, entryID, comment string) (contest.ContestVote, error)
-	GetCurrentEntries(ctx context.Context) ([]contest.ContestEntry, error)
 	GetPastResults(ctx context.Context) (*contest.ContestRound, []contest.ContestEntry, error)
 	GetLegends(ctx context.Context, limit, offset int) (pagination.Page[contest.ContestLegend], error)
 	SettleContest(ctx context.Context, force bool) (contest.SettlementResult, error)
@@ -32,15 +31,6 @@ func WithContest(c ContestService) Option {
 		h.contest = c
 		h.registerContestCommands()
 	}
-}
-
-type contestVenueResponse struct {
-	ActiveRound    *contest.ContestRound  `json:"active_round,omitempty"`
-	PreparingRound *contest.ContestRound  `json:"preparing_round,omitempty"`
-	ActiveEntries  []contest.ContestEntry `json:"active_entries,omitempty"`
-	EntryCount     int                    `json:"entry_count"`
-	MinEntries     int                    `json:"min_entries"`
-	IsPostponed    bool                   `json:"is_postponed"`
 }
 
 type settleContestRequest struct {
@@ -81,35 +71,14 @@ func (h *Handler) handleGetContestVenue(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	overview, err := h.contest.GetOverview(r.Context())
-
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-
-	writeJSON(w, http.StatusOK, contestVenueResponse{
-		ActiveRound:    overview.ActiveRound,
-		PreparingRound: overview.PreparingRound,
-		ActiveEntries:  overview.ActiveEntries,
-		EntryCount:     overview.EntryCount,
-		MinEntries:     overview.MinEntries,
-		IsPostponed:    overview.IsPostponed,
-	})
-}
-
-func (h *Handler) handleGetContestCurrent(w http.ResponseWriter, r *http.Request) {
-	if h.contest == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
-		return
+	if overview.IsPostponed {
+		overview.ActiveEntries = nil // the page shows only the postponement (contest.cgi:124-128)
 	}
-
-	entries, err := h.contest.GetCurrentEntries(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, entries)
+	writeJSON(w, http.StatusOK, overview)
 }
 
 func (h *Handler) handleGetContestPast(w http.ResponseWriter, r *http.Request) {

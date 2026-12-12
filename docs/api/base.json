@@ -16967,11 +16967,32 @@
         "type": "object",
         "additionalProperties": false
       },
+      "ContestOpenEntry": {
+        "additionalProperties": false,
+        "description": "An entry while its round is open for voting. Author and votes are published at settlement.",
+        "properties": {
+          "capture": {
+            "$ref": "#/components/schemas/ScreenshotCapture"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "capture"
+        ],
+        "type": "object"
+      },
       "ContestVenueResponse": {
         "properties": {
           "active_entries": {
             "items": {
-              "$ref": "#/components/schemas/ContestContestEntry"
+              "$ref": "#/components/schemas/ContestOpenEntry"
             },
             "type": [
               "array",
@@ -18279,9 +18300,6 @@
           "character_name": {
             "type": "string"
           },
-          "experience": {
-            "type": "integer"
-          },
           "gender": {
             "type": "string"
           },
@@ -18291,12 +18309,6 @@
           "level": {
             "type": "integer"
           },
-          "player_id": {
-            "type": "string"
-          },
-          "player_username": {
-            "type": "string"
-          },
           "rank": {
             "type": "integer"
           },
@@ -18305,21 +18317,15 @@
           },
           "secondary_score": {
             "type": "integer"
-          },
-          "sp": {
-            "type": "integer"
           }
         },
         "required": [
           "rank",
           "character_id",
           "character_name",
-          "player_id",
           "job_id",
           "gender",
           "level",
-          "experience",
-          "sp",
           "score"
         ],
         "type": "object",
@@ -20580,7 +20586,7 @@
           },
           "active_entries": {
             "items": {
-              "$ref": "#/components/schemas/ContestContestEntry"
+              "$ref": "#/components/schemas/ContestOpenEntry"
             },
             "type": [
               "array",

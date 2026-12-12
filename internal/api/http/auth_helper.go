@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"crypto/subtle"
+
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
@@ -122,4 +123,21 @@ func (h *Handler) sleepingCharacterMessage(ctx context.Context, charID string) (
 		return "お休み中「Zzz...」 目を覚ましてください", nil
 	}
 	return "", nil
+}
+
+// WithAdminAPIKey configures the secret API key required for administrative endpoints (e.g. POST /news, POST /rankings/refresh).
+func WithAdminAPIKey(key string) Option {
+	return func(h *Handler) {
+		h.adminAPIKey = strings.TrimSpace(key)
+	}
+}
+
+// sessionIDFromRequest extracts a trimmed Bearer token from the Authorization header.
+// Expected format: "Bearer <token>"
+func sessionIDFromRequest(r *http.Request) string {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return ""
+	}
+	return strings.TrimSpace(token)
 }

@@ -28,7 +28,7 @@ The planned `GET /share/characters/{id}` and `GET /share/homes/{id}` serve anony
 
 ### Approved navigation and progressive observation contract
 
-Navigation derives choices from the current facility, selected subject, and actual activity; selection storage alone does not authorize REST route deletion.
+Navigation derives choices from the current facility, selected subject, and actual activity.
 
 - **Two client operations**: GET observes the current interaction without a view selector; POST changes location/selection or executes a feature operation using explicit IDs (`params_template` supplies previously selected constants, and a submitted value differing from the observed selection is rejected instead of redirected).
 - **Read-only GET guarantee**: GET and post-command refresh share the HTTP selected-scene composer and never advance pages, navigate, renew selection, invoke NPC talk/inspect, acknowledge notices, claim deliveries, or mutate gameplay. Narrow owner-defined lifecycle effects (room expiry/index pruning, projection population, lottery current-round provisioning) must be documented and tested individually with errors propagated; they are not gameplay settlement.
@@ -66,7 +66,7 @@ Legacy dispatches by room library (`quest.cgi:189–199,1047–1075`, `vs_dungeo
 
 #### Route retirement and deliberate exceptions
 
-Retain REST routes until their Gateway replacement is verified. System/bootstrap, account and character lifecycle, admin operations, player notifications, and approved anonymous projections stay outside the owned-character Gateway. The public guild list is one such projection. Guild medal displays are read through the authenticated Gateway. Feature migration Issues track remaining work, and [OpenAPI](../api/openapi.json) owns the route inventory.
+System/bootstrap, account and character lifecycle, admin operations, player notifications, and approved anonymous projections stay outside the owned-character Gateway. The public guild list is one such projection. Guild medal displays are read through the authenticated Gateway. [OpenAPI](../api/openapi.json) owns the route inventory.
 
 ---
 

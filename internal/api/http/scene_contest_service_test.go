@@ -108,7 +108,7 @@ func (r *contestSceneRepository) wrote() {
 }
 
 func newContestSceneRepository(f *contestFixture) *contestSceneRepository {
-	r := &contestSceneRepository{photos: slices.Clone(f.photos), entries: slices.Clone(f.entries)}
+	r := &contestSceneRepository{photos: slices.Clone(f.photos), entries: []contest.ContestEntry{{ID: "e9", Round: 3, Title: "夕焼け", Capture: contest.ScreenshotCapture{Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}}}}
 	for i := range r.photos {
 		r.photos[i].CharacterID = "hero"
 	}
@@ -164,7 +164,7 @@ func TestContestNormalizedRepliesRealService(t *testing.T) {
 					r.readErr = nil
 					status, observation := navigationGET(t, router)
 					data := decodeSceneData[ContestSceneData](t, observation)
-					if status != 200 || r.writes != 1 || len(data.Photos) != len(r.photos) || data.ActiveEntries[0].Votes != r.entries[0].Votes {
+					if status != 200 || r.writes != 1 || len(data.Photos) != len(r.photos) || data.ActiveEntries[0].ID != "e9" || data.ActiveEntries[0].Title != "夕焼け" {
 						t.Fatalf("GET recovery: %d %+v, writes=%d", status, data, r.writes)
 					}
 				})

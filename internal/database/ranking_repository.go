@@ -54,10 +54,8 @@ func (r *RankingRepository) GetAlchemyRanking(ctx context.Context, limit int) ([
 // queryBoard accepts only repository-defined SQL fragments.
 func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, secondaryScore, extraJoin string) ([]ranking.CharacterRankingEntry, error) {
 	query := `
-		SELECT c.id, c.player_id, COALESCE(p.username, ''), c.name, c.job_id, c.gender,
-		       c.level, c.experience, c.sp, ` + score + ` AS board_score, ` + secondaryScore + `
+		SELECT c.id, c.name, c.job_id, c.gender, c.level, ` + score + ` AS board_score, ` + secondaryScore + `
 		FROM characters c
-		LEFT JOIN players p ON c.player_id = p.id
 		` + extraJoin + `
 		ORDER BY board_score DESC, c.level DESC, c.id ASC
 		LIMIT ?
@@ -206,14 +204,10 @@ func scanCharacterRankingEntries(rows *sql.Rows, offset int) ([]ranking.Characte
 		var secondary sql.NullInt64
 		if err := rows.Scan(
 			&e.CharacterID,
-			&e.PlayerID,
-			&e.PlayerUsername,
 			&e.CharacterName,
 			&e.JobID,
 			&e.Gender,
 			&e.Level,
-			&e.Experience,
-			&e.SP,
 			&e.Score,
 			&secondary,
 		); err != nil {

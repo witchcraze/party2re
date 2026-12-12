@@ -260,9 +260,9 @@ func TestCL07AuditFreshContestStartsFromPreparingEntries(t *testing.T) {
 	}
 
 	// Verify entries in active round 1 are available for voting
-	entries, err := svc.GetCurrentEntries(ctx)
-	if err != nil || len(entries) != 5 {
-		t.Errorf("expected 5 entries in active round 1, got %d (err: %v)", len(entries), err)
+	overview, err := svc.GetOverview(ctx)
+	if err != nil || len(overview.ActiveEntries) != 5 || overview.ActiveEntries[0].ID == "" || overview.ActiveEntries[0].Title == "" {
+		t.Errorf("expected 5 titled entries in active round 1, got %+v (err: %v)", overview.ActiveEntries, err)
 	}
 }
 
@@ -1801,5 +1801,26 @@ func TestGetOverviewReadsWithoutWritingAndPropagatesReadErrors(t *testing.T) {
 		if _, err := newSvc(t, repo, &mockScheduler{}).GetOverview(ctx); !errors.Is(err, storage) {
 			t.Errorf("%s: got %v", name, err)
 		}
+	}
+}
+
+func TestPastResultsCarryCommentsOrFail(t *testing.T) {
+	ctx, repo := context.Background(), newMockContestRepo()
+	svc, err := contest.NewService(newMockCharRepo(), repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo.rounds[1] = contest.ContestRound{Round: 1, Status: contest.StatusSettled}
+	repo.entries["e1"] = contest.ContestEntry{ID: "e1", Round: 1}
+	repo.votes["v1"] = contest.ContestVote{ID: "v1", Round: 1, EntryID: "e1", VoterCharacterName: "勇者", Comment: "すてき"}
+	repo.votes["v2"] = contest.ContestVote{ID: "v2", Round: 1, EntryID: "e1", VoterCharacterName: "賢者"}
+
+	_, entries, err := svc.GetPastResults(ctx)
+	if err != nil || len(entries) != 1 || len(entries[0].Comments) != 1 || entries[0].Comments[0] != "勇者: すてき" {
+		t.Fatalf("past results: %+v, %v", entries, err)
+	}
+	repo.listVotesErr = errors.New("votes unavailable")
+	if _, _, err := svc.GetPastResults(ctx); !errors.Is(err, repo.listVotesErr) {
+		t.Fatalf("hidden vote read failure: %v", err)
 	}
 }

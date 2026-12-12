@@ -26,7 +26,6 @@ type stubContestService struct {
 	deletePhotoFn        func(ctx context.Context, characterID, photoID string) error
 	enterContestFn       func(ctx context.Context, characterID, photoID, title string) (contest.ContestEntry, error)
 	voteFn               func(ctx context.Context, voterCharacterID, entryID, comment string) (contest.ContestVote, error)
-	getCurrentEntriesFn  func(ctx context.Context) ([]contest.ContestEntry, error)
 	getPastResultsFn     func(ctx context.Context) (*contest.ContestRound, []contest.ContestEntry, error)
 	getLegendsFn         func(ctx context.Context, limit, offset int) (pagination.Page[contest.ContestLegend], error)
 	settleContestFn      func(ctx context.Context, force bool) (contest.SettlementResult, error)
@@ -82,13 +81,6 @@ func (s *stubContestService) Vote(ctx context.Context, voterCharacterID, entryID
 	return contest.ContestVote{ID: "vote-1", EntryID: entryID, VoterCharacterID: voterCharacterID}, nil
 }
 
-func (s *stubContestService) GetCurrentEntries(ctx context.Context) ([]contest.ContestEntry, error) {
-	if s.getCurrentEntriesFn != nil {
-		return s.getCurrentEntriesFn(ctx)
-	}
-	return []contest.ContestEntry{}, nil
-}
-
 func (s *stubContestService) GetPastResults(ctx context.Context) (*contest.ContestRound, []contest.ContestEntry, error) {
 	if s.getPastResultsFn != nil {
 		return s.getPastResultsFn(ctx)
@@ -128,9 +120,6 @@ func TestContestPublicEndpoints(t *testing.T) {
 				},
 			}, nil
 		},
-		getCurrentEntriesFn: func(ctx context.Context) ([]contest.ContestEntry, error) {
-			return []contest.ContestEntry{{ID: "e1", Title: "Entry 1"}}, nil
-		},
 		getPastResultsFn: func(ctx context.Context) (*contest.ContestRound, []contest.ContestEntry, error) {
 			round := contest.ContestRound{Round: 1, Status: contest.StatusSettled}
 			return &round, []contest.ContestEntry{{ID: "e1", Title: "Past Winner", Ranking: 1}}, nil
@@ -168,19 +157,13 @@ func TestContestPublicEndpoints(t *testing.T) {
 		t.Fatalf("unexpected GET /contest/venue payload: %+v", venue)
 	}
 
-	// 2. GET /contest/current
-	resp, err = http.Get(server.URL + "/contest/current")
-	if err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET /contest/current failed: resp=%v, err=%v", resp, err)
-	}
-
-	// 3. GET /contest/past
+	// 2. GET /contest/past
 	resp, err = http.Get(server.URL + "/contest/past")
 	if err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /contest/past failed: resp=%v, err=%v", resp, err)
 	}
 
-	// 4. GET /contest/legends
+	// 3. GET /contest/legends
 	resp, err = http.Get(server.URL + "/contest/legends?limit=10&offset=0")
 	if err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /contest/legends failed: resp=%v, err=%v", resp, err)
@@ -191,6 +174,45 @@ func TestContestPublicEndpoints(t *testing.T) {
 	}
 	if page.Limit != 10 || page.Offset != 0 {
 		t.Errorf("unexpected pagination params: %+v", page)
+	}
+}
+
+// Legacy contest.cgi:97-135 lists only titles and photos while voting is open,
+// and no entry while the round is postponed.
+func TestContestVenueHidesAuthorsVotesAndPostponedEntries(t *testing.T) {
+	for _, postponed := range []bool{false, true} {
+		stub := &stubContestService{getOverviewFn: func(context.Context) (contest.ContestOverview, error) {
+			return contest.ContestOverview{ActiveEntries: []contest.OpenEntry{{ID: "e1", Title: "夕焼け"}}, EntryCount: 1, IsPostponed: postponed}, nil
+		}}
+		handler, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithContest(stub))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for path, status := range map[string]int{"/contest/venue": http.StatusOK, "/contest/current": http.StatusNotFound} {
+			w := httptest.NewRecorder()
+			handler.Router().ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+			if w.Code != status {
+				t.Fatalf("GET %s: %d, want %d", path, w.Code, status)
+			}
+			if status != http.StatusOK {
+				continue
+			}
+			var venue struct {
+				EntryCount int              `json:"entry_count"`
+				Entries    []map[string]any `json:"active_entries"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &venue); err != nil {
+				t.Fatal(err)
+			}
+			if venue.EntryCount != 1 || (len(venue.Entries) == 0) != postponed {
+				t.Fatalf("postponed=%t: %s", postponed, w.Body)
+			}
+			for _, e := range venue.Entries {
+				if len(e) != 3 || e["id"] != "e1" || e["title"] != "夕焼け" || e["capture"] == nil {
+					t.Fatalf("open entry exposes more than id, title and capture: %v", e)
+				}
+			}
+		}
 	}
 }
 

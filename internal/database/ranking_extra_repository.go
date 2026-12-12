@@ -44,11 +44,10 @@ func (r *RankingRepository) GetActiveWeeklyJobChangeRanking(ctx context.Context,
 	}
 
 	query := `
-		SELECT c.id, c.player_id, COALESCE(p.username, ''), c.name, c.job_id, c.gender,
-		       c.level, c.experience, c.sp, wjc.change_count AS score, c.level AS secondary_score
+		SELECT c.id, c.name, c.job_id, c.gender, c.level,
+		       wjc.change_count AS score, c.level AS secondary_score
 		FROM weekly_job_changes wjc
 		JOIN characters c ON wjc.character_id = c.id
-		LEFT JOIN players p ON c.player_id = p.id
 		ORDER BY wjc.change_count DESC, c.level DESC, c.id ASC
 		LIMIT ? OFFSET ?
 	`

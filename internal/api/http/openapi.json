@@ -12829,6 +12829,27 @@
         ],
         "type": "object"
       },
+      "ContestOpenEntry": {
+        "additionalProperties": false,
+        "description": "An entry while its round is open for voting. Author and votes are published at settlement.",
+        "properties": {
+          "capture": {
+            "$ref": "#/components/schemas/ScreenshotCapture"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "capture"
+        ],
+        "type": "object"
+      },
       "ContestPhoto": {
         "additionalProperties": false,
         "properties": {
@@ -12887,7 +12908,7 @@
         "properties": {
           "active_entries": {
             "items": {
-              "$ref": "#/components/schemas/ContestContestEntry"
+              "$ref": "#/components/schemas/ContestOpenEntry"
             },
             "type": [
               "array",
@@ -12949,7 +12970,7 @@
         "properties": {
           "active_entries": {
             "items": {
-              "$ref": "#/components/schemas/ContestContestEntry"
+              "$ref": "#/components/schemas/ContestOpenEntry"
             },
             "type": [
               "array",
@@ -18773,9 +18794,6 @@
           "character_name": {
             "type": "string"
           },
-          "experience": {
-            "type": "integer"
-          },
           "gender": {
             "type": "string"
           },
@@ -18785,12 +18803,6 @@
           "level": {
             "type": "integer"
           },
-          "player_id": {
-            "type": "string"
-          },
-          "player_username": {
-            "type": "string"
-          },
           "rank": {
             "type": "integer"
           },
@@ -18799,21 +18811,15 @@
           },
           "secondary_score": {
             "type": "integer"
-          },
-          "sp": {
-            "type": "integer"
           }
         },
         "required": [
           "rank",
           "character_id",
           "character_name",
-          "player_id",
           "job_id",
           "gender",
           "level",
-          "experience",
-          "sp",
           "score"
         ],
         "type": "object"
@@ -25603,60 +25609,6 @@
         ]
       }
     },
-    "/contest/current": {
-      "get": {
-        "description": "Returns all photo submissions and current vote totals in the active contest round.",
-        "operationId": "getContestCurrent",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ContestContestEntry"
-                  },
-                  "type": [
-                    "array",
-                    "null"
-                  ]
-                }
-              }
-            },
-            "description": "Current contest entries retrieved successfully",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [],
-        "summary": "Get current active contest submissions",
-        "tags": [
-          "Contest"
-        ]
-      }
-    },
     "/contest/legends": {
       "get": {
         "description": "Returns historical 1st-place winning contest entries permanently archived in the Hall of Fame.",
@@ -25907,7 +25859,7 @@
     },
     "/contest/venue": {
       "get": {
-        "description": "Public page (legacy contest.cgi): current and preparing contest rounds and their status. Reconciles the settlement schedule before reading and fails with 500 if that reconciliation fails.",
+        "description": "Public page (legacy contest.cgi): current and preparing contest rounds, with the entries open for voting unless the round is postponed. Reconciles the settlement schedule before reading and fails with 500 if that reconciliation fails.",
         "operationId": "getContestVenue",
         "responses": {
           "200": {

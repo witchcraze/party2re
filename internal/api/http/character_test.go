@@ -23,13 +23,6 @@ type stubCharacterServiceExtended struct {
 	deleteFn     func(ctx context.Context, playerID, characterID string) error
 }
 
-func (s *stubCharacterServiceExtended) Create(ctx context.Context, playerID, name string) (corecharacter.Character, error) {
-	if s.createFn != nil {
-		return s.createFn(ctx, playerID, name)
-	}
-	return corecharacter.Character{ID: "char-1", PlayerID: playerID, Name: name}, nil
-}
-
 func (s *stubCharacterServiceExtended) CreateWithOptions(ctx context.Context, playerID, name string, options character.CreationOptions) (corecharacter.Character, error) {
 	if s.createFn != nil {
 		return s.createFn(ctx, playerID, name)

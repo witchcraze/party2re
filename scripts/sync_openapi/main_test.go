@@ -178,6 +178,32 @@ func TestDuplicatePathDetection(t *testing.T) {
 	}
 }
 
+func TestDuplicateKeyDetection(t *testing.T) {
+	const valid, repeated = `{"a":{"b":1}}`, `{"a":{"b":1,"b":2}}`
+	for _, tc := range []struct{ name, base, path, file string }{
+		{"base", repeated, valid, "base.json"},
+		{"path module", valid, repeated, "character.json"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			basePath, pathsDir := filepath.Join(dir, "base.json"), filepath.Join(dir, "paths")
+			if err := os.Mkdir(pathsDir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(basePath, []byte(tc.base), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(pathsDir, "character.json"), []byte(tc.path), 0644); err != nil {
+				t.Fatal(err)
+			}
+			_, _, _, err := bundleOpenAPISpec(basePath, pathsDir)
+			if err == nil || !strings.Contains(err.Error(), tc.file) || !strings.Contains(err.Error(), `"b" within "/a"`) {
+				t.Fatalf("got %v, want the file %s and the key path", err, tc.file)
+			}
+		})
+	}
+}
+
 func TestSchemaNumbersSurviveSync(t *testing.T) {
 	tempDir := t.TempDir()
 	basePath := filepath.Join(tempDir, "base.json")

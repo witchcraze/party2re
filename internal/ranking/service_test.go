@@ -2,7 +2,9 @@ package ranking_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -442,6 +444,24 @@ func TestService_GetSnapshot_And_GetAllSnapshots(t *testing.T) {
 	}
 	if len(all) != 1 {
 		t.Fatalf("expected 1 snapshot, got %d", len(all))
+	}
+}
+
+// Boards are public: a snapshot stored with account fields must not publish them.
+func TestStoredAccountFieldsAreNotPublished(t *testing.T) {
+	repo := newMockRepo()
+	repo.snapshots[ranking.RankingTypeHelper] = ranking.RankingSnapshot{RankingType: ranking.RankingTypeHelper, TotalCount: 1,
+		SnapshotData: `[{"rank":1,"character_id":"c1","character_name":"Hero","player_id":"private","player_username":"private","score":9}]`}
+	svc, err := ranking.NewService(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := svc.GetHelperRanking(context.Background(), 10, 0)
+	if err != nil || len(page.Entries) != 1 {
+		t.Fatalf("%+v, %v", page, err)
+	}
+	if out, err := json.Marshal(page); err != nil || strings.Contains(string(out), "private") {
+		t.Fatalf("published %s, %v", out, err)
 	}
 }
 
