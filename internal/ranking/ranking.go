@@ -35,13 +35,9 @@ type CharacterRankingEntry struct {
 	Rank           int    `json:"rank"`
 	CharacterID    string `json:"character_id"`
 	CharacterName  string `json:"character_name"`
-	PlayerID       string `json:"player_id"`
-	PlayerUsername string `json:"player_username,omitempty"`
 	JobID          string `json:"job_id"`
 	Gender         string `json:"gender"`
 	Level          int    `json:"level"`
-	Experience     int    `json:"experience"`
-	SP             int    `json:"sp"`
 	Score          int64  `json:"score"`
 	SecondaryScore int64  `json:"secondary_score,omitempty"`
 }

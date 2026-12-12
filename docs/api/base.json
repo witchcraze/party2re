@@ -18300,9 +18300,6 @@
           "character_name": {
             "type": "string"
           },
-          "experience": {
-            "type": "integer"
-          },
           "gender": {
             "type": "string"
           },
@@ -18312,12 +18309,6 @@
           "level": {
             "type": "integer"
           },
-          "player_id": {
-            "type": "string"
-          },
-          "player_username": {
-            "type": "string"
-          },
           "rank": {
             "type": "integer"
           },
@@ -18326,21 +18317,15 @@
           },
           "secondary_score": {
             "type": "integer"
-          },
-          "sp": {
-            "type": "integer"
           }
         },
         "required": [
           "rank",
           "character_id",
           "character_name",
-          "player_id",
           "job_id",
           "gender",
           "level",
-          "experience",
-          "sp",
           "score"
         ],
         "type": "object",

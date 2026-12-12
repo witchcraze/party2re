@@ -143,8 +143,8 @@ func restContractRankings(now time.Time) *mockHTTPRankingService {
 		return ranking.RankingPage[ranking.CharacterRankingEntry]{
 			RankingType: kind, Total: 1, Limit: 20, CalculatedAt: now, IsSnapshot: true,
 			Entries: []ranking.CharacterRankingEntry{{
-				Rank: 1, CharacterID: "c1", CharacterName: "Hero", PlayerID: "p1",
-				PlayerUsername: "alice", Gender: "m", Level: 10, Score: 12, SecondaryScore: 4,
+				Rank: 1, CharacterID: "c1", CharacterName: "Hero",
+				Gender: "m", Level: 10, Score: 12, SecondaryScore: 4,
 			}},
 		}
 	}
