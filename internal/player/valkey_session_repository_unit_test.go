@@ -328,6 +328,15 @@ func TestValkeySessionRepository_Revoke_MockClient(t *testing.T) {
 	if err := NewValkeySessionRepository(clNil).Revoke(ctx, "unknown-id", now); !errors.Is(err, coreplayer.ErrInvalidSession) {
 		t.Errorf("expected ErrInvalidSession, got %v", err)
 	}
+
+	// 4. GETDEL transport error is propagated without collapsing to ErrInvalidSession
+	storeErr := errors.New("valkey connection refused")
+	clErr := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
+		return valkeytest.MakeErrorResult(storeErr)
+	}))
+	if err := NewValkeySessionRepository(clErr).Revoke(ctx, "tok-err", now); !errors.Is(err, storeErr) || errors.Is(err, coreplayer.ErrInvalidSession) {
+		t.Errorf("expected wrapped Valkey error (not ErrInvalidSession), got %v", err)
+	}
 }
 
 func TestValkeySessionRepository_DeleteByPlayerID_MockClient(t *testing.T) {

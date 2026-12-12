@@ -198,8 +198,11 @@ func (r *ValkeySessionRepository) Revoke(ctx context.Context, id string, now tim
 	sessionKey := r.sessionKey(id)
 	cmd := r.client.B().Getdel().Key(sessionKey).Build()
 	val, err := r.client.Do(ctx, cmd).ToString()
-	if err != nil {
+	if valkey.IsValkeyNil(err) {
 		return coreplayer.ErrInvalidSession
+	}
+	if err != nil {
+		return fmt.Errorf("revoke session from valkey: %w", err)
 	}
 
 	trimmed := strings.TrimSpace(val)
