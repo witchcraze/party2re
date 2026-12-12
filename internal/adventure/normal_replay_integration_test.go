@@ -362,6 +362,95 @@ func TestNormalRunReplayFailuresKeepGameplayConsistent(t *testing.T) {
 	}
 }
 
+func TestNormalRunReplayEmptyExitResumesPendingPublication(t *testing.T) {
+	f := newReplayFixture(t, 1)
+	c := f.actors[0]
+	copyStatus := func(copyID string) string {
+		t.Helper()
+		var status string
+		if err := f.db.QueryRow(`SELECT status FROM replay_archive_copies WHERE id = ?`, copyID).Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+		return status
+	}
+	copyCount := func(runID string) int {
+		t.Helper()
+		var n int
+		if err := f.db.QueryRow(`SELECT COUNT(*) FROM replay_archive_copies WHERE run_id = ?`, runID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	enroll := func(name string) string {
+		t.Helper()
+		entry, err := f.svc.Enroll(t.Context(), c.PlayerID, id.New(), runhost.Admission{
+			ActorID: c.ID, Name: name, StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entry.Command.RunID
+	}
+
+	first := f.enter(t, "normal").Command.RunID
+	f.earn(t, first, 0)
+	firstExit := f.command(t, f.exitCommand(t, first, 0))
+	old := f.latest(t, c)
+	if firstExit.ReplayPending || old.CopyID != firstExit.ReplayCopy || len(old.Scenes) != 1 {
+		t.Fatalf("initial receipt %+v, archive %+v", firstExit, old)
+	}
+
+	// Stage a newer copy whose publication fails.
+	second := enroll("second-pending")
+	f.earn(t, second, 0)
+	f.speak(t, second, c, "bye", "")
+	f.scenes.failPublish.Store(true)
+	failed := f.command(t, f.exitCommand(t, second, 0))
+	if got := f.latest(t, c); failed.ReplayCopy == "" || !failed.ReplayPending || got.CopyID != old.CopyID || !got.Pending {
+		t.Fatalf("failed exit receipt %+v, archive %+v", failed, got)
+	}
+	if got := copyStatus(failed.ReplayCopy); got != "pending" {
+		t.Fatalf("copy status = %q, want pending", got)
+	}
+
+	// While publication still fails, an empty exit commits cleanly without
+	// attributing a pending copy to itself or overwriting the readable archive.
+	third := enroll("third-empty-fail")
+	emptyFail := f.command(t, f.exitCommand(t, third, 0))
+	if emptyFail.Disposition != "exit" || emptyFail.ReplayCopy != "" || emptyFail.ReplayPending {
+		t.Fatalf("empty exit during failure = %+v", emptyFail)
+	}
+	if got := f.latest(t, c); got.CopyID != old.CopyID || !got.Pending || copyCount(third) != 0 || copyStatus(failed.ReplayCopy) != "pending" {
+		t.Fatalf("after failed empty exit: archive %+v, copies %d, status %q", got, copyCount(third), copyStatus(failed.ReplayCopy))
+	}
+
+	// Restoring publication leaves GET read-only until the next confirmed exit.
+	f.scenes.failPublish.Store(false)
+	if got := f.latest(t, c); got.CopyID != old.CopyID || !got.Pending || copyStatus(failed.ReplayCopy) != "pending" {
+		t.Fatalf("GET published pending copy: archive %+v, status %q", got, copyStatus(failed.ReplayCopy))
+	}
+
+	// An empty exit resumes the prior pending copy without staging a new one.
+	fourth := enroll("fourth-empty-recover")
+	emptyRecover := f.command(t, f.exitCommand(t, fourth, 0))
+	if emptyRecover.Disposition != "exit" || emptyRecover.ReplayCopy != "" || emptyRecover.ReplayPending {
+		t.Fatalf("recovering empty exit = %+v", emptyRecover)
+	}
+	if got := f.latest(t, c); got.CopyID != failed.ReplayCopy || got.Pending || len(got.Scenes) != 2 || copyCount(fourth) != 0 || copyStatus(failed.ReplayCopy) != "published" {
+		t.Fatalf("after recovering empty exit: archive %+v, copies %d, status %q", got, copyCount(fourth), copyStatus(failed.ReplayCopy))
+	}
+
+	// A subsequent empty exit with no pending copies preserves the published archive.
+	fifth := enroll("fifth-empty-keep")
+	emptyKeep := f.command(t, f.exitCommand(t, fifth, 0))
+	if emptyKeep.Disposition != "exit" || emptyKeep.ReplayCopy != "" || emptyKeep.ReplayPending {
+		t.Fatalf("subsequent empty exit = %+v", emptyKeep)
+	}
+	if got := f.latest(t, c); got.CopyID != failed.ReplayCopy || got.Pending || len(got.Scenes) != 2 || copyCount(fifth) != 0 {
+		t.Fatalf("subsequent empty exit changed archive: %+v, copies %d", got, copyCount(fifth))
+	}
+}
+
 func TestNormalRunReplayConcurrentOperationsAndExits(t *testing.T) {
 	f := newReplayFixture(t, 2)
 	_, lobby := f.waitingParty(t, "normal")

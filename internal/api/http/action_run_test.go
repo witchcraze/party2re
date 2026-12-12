@@ -1134,9 +1134,19 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 }
 
 func TestRunReceiptReportsReplayCopy(t *testing.T) {
-	for want, r := range map[string]runhost.Receipt{"": {}, "saved": {ReplayCopy: "copy"}, "pending": {ReplayCopy: "copy", ReplayPending: true}} {
-		if got := toRunReceipt(r).Replay; got != want {
-			t.Fatalf("%+v replay = %q, want %q", r, got, want)
+	cases := []struct {
+		receipt runhost.Receipt
+		want    string
+	}{
+		{receipt: runhost.Receipt{}, want: ""},
+		{receipt: runhost.Receipt{Disposition: "exit"}, want: ""},
+		{receipt: runhost.Receipt{Disposition: "exit", ReplayPending: true}, want: ""},
+		{receipt: runhost.Receipt{ReplayCopy: "copy"}, want: "saved"},
+		{receipt: runhost.Receipt{ReplayCopy: "copy", ReplayPending: true}, want: "pending"},
+	}
+	for _, tc := range cases {
+		if got := toRunReceipt(tc.receipt).Replay; got != tc.want {
+			t.Fatalf("%+v replay = %q, want %q", tc.receipt, got, tc.want)
 		}
 	}
 }
