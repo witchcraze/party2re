@@ -202,6 +202,12 @@ func TestSleepAndWake_Lifecycle(t *testing.T) {
 	if !res.Sleeping || res.HomeCharacterID != "c2" {
 		t.Fatalf("unexpected sleep result: %+v", res)
 	}
+	if blessing.calledFor != "c1" {
+		t.Fatalf("expected blessing cleared on Sleep for c1, got %q", blessing.calledFor)
+	}
+	if fullness.calledFor != "" {
+		t.Fatalf("expected fullness reset deferred until Wake, got %q", fullness.calledFor)
+	}
 
 	// 2. Already sleeping error
 	_, err = svc.Sleep(ctx, "c1", "c1")
@@ -750,59 +756,189 @@ func TestWake_ResetsCostume(t *testing.T) {
 	}
 }
 
-func TestWake_ResetsDailyOnceDungeon(t *testing.T) {
+func TestSleep_AppliesNeruEffects_AndPenaltyWakePreservesThem(t *testing.T) {
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
-			"c1": {ID: "c1", Name: "Hero", Tired: 50, Stats: corecharacter.Stats{HP: 10, MaxHP: 100}},
+			"c1": {
+				ID:          "c1",
+				Name:        "Hero",
+				Tired:       50,
+				PendingWake: true,
+				Stats:       corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50},
+			},
 		},
 	}
-	mockHomeRepo := newMockHomeRepo()
 	timerSvc := timer.NewMemoryService()
-
-	// Pre-lock CategoryDungeonOnce
 	_ = timerSvc.SetLock(ctx, timer.CategoryDungeonOnce, "c1", 24*time.Hour)
 	_ = timerSvc.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
 
+	fullness := &mockFullnessResetter{}
+	blessing := &mockBlessingCleaner{}
+	alchemy := &mockAlchemyCompleter{}
+	costume := &mockCostumeResetter{}
+
 	svc, err := NewService(
-		mockHomeRepo,
+		newMockHomeRepo(),
 		charRepo,
-		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
+		WithOnlineCounter(&mockOnlineCounter{}),
+		WithTimer(timerSvc),
 		WithCharacterUpdater(charRepo),
+		WithFullnessResetter(fullness),
+		WithBlessingCleaner(blessing),
+		WithAlchemyCompleter(alchemy),
+		WithCostumeResetter(costume),
+		WithBaseSleepDuration(10*time.Millisecond),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	_, err = svc.Wake(ctx, "c1")
+	// 1. Penalty sleep Wake restores vitality, fullness, and costume only.
+	wakeRes, err := svc.Wake(ctx, "c1")
 	if err != nil {
-		t.Fatalf("Wake failed: %v", err)
+		t.Fatalf("penalty Wake failed: %v", err)
+	}
+	if !wakeRes.Recovered || wakeRes.Character.Stats.HP != 100 || wakeRes.Character.Stats.MP != 50 || wakeRes.Character.Tired != 0 {
+		t.Fatalf("unexpected penalty Wake recovery: %+v", wakeRes)
+	}
+	if fullness.calledFor != "c1" || costume.calledFor != "c1" {
+		t.Fatalf("expected fullness and costume reset on penalty Wake, got fullness=%q costume=%q", fullness.calledFor, costume.calledFor)
+	}
+	if blessing.calledFor != "" || alchemy.calledFor != "" {
+		t.Fatalf("penalty Wake must not run neru hooks, got blessing=%q alchemy=%q", blessing.calledFor, alchemy.calledFor)
+	}
+	if locked, err := timerSvc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1"); err != nil || !locked {
+		t.Fatalf("penalty Wake must preserve CategoryDungeonOnce, locked=%v err=%v", locked, err)
 	}
 
-	locked, err := timerSvc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1")
-	if err != nil {
-		t.Fatalf("IsLocked error: %v", err)
+	// 2. Voluntary Home Sleep runs alchemy, once-dungeon reset, and chapel cleanup immediately.
+	fullness.calledFor, costume.calledFor = "", ""
+	if _, err := svc.Sleep(ctx, "c1", "c1"); err != nil {
+		t.Fatalf("voluntary Sleep failed: %v", err)
 	}
-	if locked {
-		t.Error("expected CategoryDungeonOnce to be unlocked after Wake")
+	if alchemy.calledFor != "c1" || blessing.calledFor != "c1" {
+		t.Fatalf("expected alchemy and blessing hooks on Sleep, got alchemy=%q blessing=%q", alchemy.calledFor, blessing.calledFor)
+	}
+	if locked, err := timerSvc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1"); err != nil || locked {
+		t.Fatalf("expected CategoryDungeonOnce unlocked on Sleep, locked=%v err=%v", locked, err)
+	}
+	if fullness.calledFor != "" || costume.calledFor != "" {
+		t.Fatalf("expected fullness and costume deferred to Wake, got fullness=%q costume=%q", fullness.calledFor, costume.calledFor)
+	}
+}
+
+func TestSleep_PropagatesNeruHookErrors_AndRollsBack(t *testing.T) {
+	ctx := context.Background()
+	errAlchemy := errors.New("alchemy completion error")
+	errDungeonLock := errors.New("valkey dungeon_once unlock error")
+	errBlessing := errors.New("chapel blessing error")
+
+	cases := []struct {
+		name        string
+		alchemyErr  error
+		blessingErr error
+		timerSetup  func(*mockTimer)
+		wantErr     error
+	}{
+		{
+			name:       "AlchemyCompleter failure rolls back Sleep",
+			alchemyErr: errAlchemy,
+			wantErr:    errAlchemy,
+		},
+		{
+			name:    "CategoryDungeonOnce release failure rolls back Sleep",
+			wantErr: errDungeonLock,
+			timerSetup: func(mt *mockTimer) {
+				mt.releaseLockErrs = map[string]error{timer.CategoryDungeonOnce: errDungeonLock}
+			},
+		},
+		{
+			name:        "BlessingCleaner failure rolls back Sleep",
+			blessingErr: errBlessing,
+			wantErr:     errBlessing,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			charRepo := &mockCharRepo{
+				chars: map[string]corecharacter.Character{
+					"c1": {ID: "c1", Name: "Hero", Tired: 60, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
+				},
+			}
+			mt := &mockTimer{}
+			_ = mt.SetLock(ctx, timer.CategoryDungeonOnce, "c1", 24*time.Hour)
+			if tc.timerSetup != nil {
+				tc.timerSetup(mt)
+			}
+
+			alchemy := &mockAlchemyCompleter{err: tc.alchemyErr}
+			blessing := &mockBlessingCleaner{err: tc.blessingErr}
+			svc, err := NewService(
+				newMockHomeRepo(),
+				charRepo,
+				WithOnlineCounter(&mockOnlineCounter{}),
+				WithTimer(mt),
+				WithCharacterUpdater(charRepo),
+				WithBlessingCleaner(blessing),
+				WithAlchemyCompleter(alchemy),
+			)
+			if err != nil {
+				t.Fatalf("NewService failed: %v", err)
+			}
+
+			res, err := svc.Sleep(ctx, "c1", "c1")
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("expected error %v, got res=%+v err=%v", tc.wantErr, res, err)
+			}
+			if res.Sleeping {
+				t.Errorf("expected SleepResult.Sleeping = false on error")
+			}
+			if charRepo.chars["c1"].PendingWake {
+				t.Errorf("expected PendingWake rolled back to false")
+			}
+			if locked, _ := mt.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
+				t.Errorf("expected CategorySleep rolled back")
+			}
+			if locked, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
+				t.Errorf("expected CategoryAsleep rolled back")
+			}
+			if locked, _ := mt.IsLocked(ctx, timer.CategoryWaking, "c1"); locked {
+				t.Errorf("expected CategoryWaking claim released")
+			}
+
+			// Retry succeeds once the transient error clears.
+			alchemy.err = nil
+			blessing.err = nil
+			mt.releaseLockErrs = nil
+			retryRes, err := svc.Sleep(ctx, "c1", "c1")
+			if err != nil || !retryRes.Sleeping {
+				t.Fatalf("retry Sleep failed: res=%+v err=%v", retryRes, err)
+			}
+			if !charRepo.chars["c1"].PendingWake {
+				t.Errorf("expected PendingWake=true after retry")
+			}
+			if locked, _ := mt.IsLocked(ctx, timer.CategoryDungeonOnce, "c1"); locked {
+				t.Errorf("expected CategoryDungeonOnce released after retry")
+			}
+			if alchemy.calledFor != "c1" || blessing.calledFor != "c1" {
+				t.Errorf("expected neru hooks called after retry, got alchemy=%q blessing=%q", alchemy.calledFor, blessing.calledFor)
+			}
+		})
 	}
 }
 
 func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 	ctx := context.Background()
 	errFullness := errors.New("tavern fullness error")
-	errBlessing := errors.New("chapel blessing error")
-	errAlchemy := errors.New("alchemy completion error")
 	errCostume := errors.New("costume reset error")
-	errDungeonLock := errors.New("valkey dungeon_once unlock error")
 	errAsleepUnlock := errors.New("valkey asleep unlock error")
 	errIsLocked := errors.New("valkey isLocked check error")
 
 	cases := []struct {
 		name        string
 		fullnessErr error
-		blessingErr error
-		alchemyErr  error
 		costumeErr  error
 		timerSetup  func(*mockTimer)
 		wantErr     error
@@ -813,26 +949,9 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 			wantErr:     errFullness,
 		},
 		{
-			name:        "BlessingCleaner failure propagates",
-			blessingErr: errBlessing,
-			wantErr:     errBlessing,
-		},
-		{
-			name:       "AlchemyCompleter failure propagates",
-			alchemyErr: errAlchemy,
-			wantErr:    errAlchemy,
-		},
-		{
 			name:       "CostumeResetter failure propagates",
 			costumeErr: errCostume,
 			wantErr:    errCostume,
-		},
-		{
-			name:    "CategoryDungeonOnce lock release failure propagates",
-			wantErr: errDungeonLock,
-			timerSetup: func(mt *mockTimer) {
-				mt.releaseLockErrs = map[string]error{timer.CategoryDungeonOnce: errDungeonLock}
-			},
 		},
 		{
 			name:    "CategoryAsleep lock release failure propagates",
@@ -859,14 +978,11 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 			}
 			mt := &mockTimer{}
 			_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
-			_ = mt.SetLock(ctx, timer.CategoryDungeonOnce, "c1", 24*time.Hour)
 			if tc.timerSetup != nil {
 				tc.timerSetup(mt)
 			}
 
 			fullness := &mockFullnessResetter{err: tc.fullnessErr}
-			blessing := &mockBlessingCleaner{err: tc.blessingErr}
-			alchemy := &mockAlchemyCompleter{err: tc.alchemyErr}
 			costume := &mockCostumeResetter{err: tc.costumeErr}
 
 			svc, err := NewService(
@@ -875,12 +991,10 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 				WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt),
 				WithCharacterUpdater(charRepo),
 				WithFullnessResetter(fullness),
-				WithBlessingCleaner(blessing),
 			)
 			if err != nil {
 				t.Fatalf("NewService failed: %v", err)
 			}
-			svc.SetAlchemyCompleter(alchemy)
 			svc.SetCostumeResetter(costume)
 
 			res, err := svc.Wake(ctx, "c1")
@@ -964,24 +1078,24 @@ func TestWake_HealthyContrast_CompletesAllHooksAndClearsRecovery(t *testing.T) {
 	if fullness.calledFor != "c1" {
 		t.Errorf("expected fullness reset for c1")
 	}
-	if blessing.calledFor != "c1" {
-		t.Errorf("expected blessing cleared for c1")
-	}
-	if alchemy.calledFor != "c1" {
-		t.Errorf("expected alchemy completed for c1")
-	}
 	if costume.calledFor != "c1" {
 		t.Errorf("expected costume reset for c1")
 	}
+	if blessing.calledFor != "" {
+		t.Errorf("expected blessing untouched on Wake, got %q", blessing.calledFor)
+	}
+	if alchemy.calledFor != "" {
+		t.Errorf("expected alchemy untouched on Wake, got %q", alchemy.calledFor)
+	}
 
-	// Locks must be released
+	// Asleep lock must be released; dungeon_once belongs to voluntary Sleep.
 	asleepLocked, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1")
 	if asleepLocked {
 		t.Errorf("expected CategoryAsleep lock to be released")
 	}
 	dungeonLocked, _ := mt.IsLocked(ctx, timer.CategoryDungeonOnce, "c1")
-	if dungeonLocked {
-		t.Errorf("expected CategoryDungeonOnce lock to be released")
+	if !dungeonLocked {
+		t.Errorf("expected CategoryDungeonOnce lock to be preserved on Wake")
 	}
 
 	// Subsequent wake is idempotent and reports already awake

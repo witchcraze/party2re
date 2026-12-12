@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/chapel"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/god"
@@ -199,6 +200,9 @@ func TestHomeWakeProductionHooks(t *testing.T) {
 	if err := repo.SaveSynthesisState(ctx, alchemy.Synthesis{CharacterID: f.char.ID, RecipeID: "recipe-001", State: alchemy.StateOngoing}); err != nil {
 		t.Fatal(err)
 	}
+	if err := f.soc.timer.SetLock(ctx, timer.CategoryDungeonOnce, f.char.ID, time.Hour); err != nil {
+		t.Fatal(err)
+	}
 	costumes := costume.NewValkeyCostumeRepository(client)
 	if err := costumes.SaveActiveCostume(ctx, costume.ActiveCostume{CharacterID: f.char.ID, ItemNo: 1, ItemName: "Costume", Icon: "costume", RentedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
@@ -207,7 +211,14 @@ func TestHomeWakeProductionHooks(t *testing.T) {
 		if err := costumes.ClearActiveCostume(ctx, f.char.ID); err != nil {
 			t.Error(err)
 		}
+		for _, cat := range []string{timer.CategorySleep, timer.CategoryAsleep, timer.CategoryDungeonOnce} {
+			if err := f.soc.timer.ReleaseLock(ctx, cat, f.char.ID); err != nil {
+				t.Error(err)
+			}
+		}
 	})
+
+	// Penalty sleep Wake resets fullness and costume, preserving chapel, alchemy, and once-dungeon quota.
 	if _, err := f.soc.home.Wake(ctx, f.char.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -215,17 +226,37 @@ func TestHomeWakeProductionHooks(t *testing.T) {
 	if err != nil || status.IsFull {
 		t.Fatalf("fullness hook = %+v, %v", status, err)
 	}
-	blessing, err := f.misc.chapel.GetBlessing(ctx, f.char.ID)
-	if err != nil || blessing.ActiveBlessing != chapel.BlessingNone {
-		t.Fatalf("chapel hook = %+v, %v", blessing, err)
-	}
-	state, err := f.econ.alchemy.GetStatus(ctx, f.char.ID)
-	if err != nil || state.State != alchemy.StateCompleted {
-		t.Fatalf("alchemy hook = %+v, %v", state, err)
-	}
 	active, err := costumes.GetActiveCostume(ctx, f.char.ID)
 	if err != nil || active != nil {
 		t.Fatalf("costume hook = %+v, %v", active, err)
+	}
+	blessing, err := f.misc.chapel.GetBlessing(ctx, f.char.ID)
+	if err != nil || blessing.ActiveBlessing != chapel.BlessingGold {
+		t.Fatalf("penalty Wake altered chapel blessing = %+v, %v", blessing, err)
+	}
+	state, err := f.econ.alchemy.GetStatus(ctx, f.char.ID)
+	if err != nil || state.State != alchemy.StateOngoing {
+		t.Fatalf("penalty Wake altered alchemy state = %+v, %v", state, err)
+	}
+	if locked, err := f.soc.timer.IsLocked(ctx, timer.CategoryDungeonOnce, f.char.ID); err != nil || !locked {
+		t.Fatalf("penalty Wake released dungeon_once: locked=%v err=%v", locked, err)
+	}
+
+	// Voluntary Home Sleep completes alchemy, releases once-dungeon quota, and clears the chapel blessing
+	// while keeping the same-day prayer date.
+	if _, err := f.soc.home.Sleep(ctx, f.char.ID, f.char.ID); err != nil {
+		t.Fatal(err)
+	}
+	blessing, err = f.misc.chapel.GetBlessing(ctx, f.char.ID)
+	if err != nil || blessing.ActiveBlessing != chapel.BlessingNone || blessing.PrayedAt.IsZero() {
+		t.Fatalf("sleep chapel hook = %+v, %v", blessing, err)
+	}
+	state, err = f.econ.alchemy.GetStatus(ctx, f.char.ID)
+	if err != nil || state.State != alchemy.StateCompleted {
+		t.Fatalf("sleep alchemy hook = %+v, %v", state, err)
+	}
+	if locked, err := f.soc.timer.IsLocked(ctx, timer.CategoryDungeonOnce, f.char.ID); err != nil || locked {
+		t.Fatalf("sleep dungeon_once = %v, %v", locked, err)
 	}
 }
 

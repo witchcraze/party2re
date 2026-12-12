@@ -682,6 +682,62 @@ func TestWake_ReleaseLockWithToken_MismatchDoesNotDelete(t *testing.T) {
 // P1 regression test: If claim is lost immediately before dungeon_once reset,
 // ReleaseLockWithClaim must atomically fail, leaving successor dungeon_once lock
 // intact, and halting Wake before SQL pending_wake or asleep lock are touched.
+type alchemyCompleteFunc func(context.Context, string) error
+
+func (f alchemyCompleteFunc) CompleteOngoingSynthesis(ctx context.Context, id string) error {
+	return f(ctx, id)
+}
+
+// If claim ownership is lost during Sleep immediately before dungeon_once reset,
+// ReleaseLockWithClaim must atomically fail, leaving the successor's dungeon_once
+// lock and waking claim intact and skipping later neru hooks.
+func TestSleep_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(t *testing.T) {
+	ctx := context.Background()
+	tm := timer.NewMemoryService()
+	repo := &mockCharRepo{
+		chars: map[string]corecharacter.Character{
+			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
+		},
+	}
+	blessing := &mockBlessingCleaner{}
+	svc, err := NewService(
+		newMockHomeRepo(),
+		repo,
+		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
+		WithCharacterUpdater(repo),
+		WithBlessingCleaner(blessing),
+		WithWakeClaimTTL(1*time.Second, 200*time.Millisecond),
+	)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+
+	const successorToken = "successor-token-sleep-dungeon-guard"
+	svc.SetAlchemyCompleter(alchemyCompleteFunc(func(_ context.Context, id string) error {
+		_ = tm.ReleaseLock(ctx, timer.CategoryWaking, id)
+		claimed, err := tm.TryLockWithToken(ctx, timer.CategoryWaking, id, successorToken, time.Hour)
+		if err != nil || !claimed {
+			t.Fatalf("successor claim: %v", err)
+		}
+		_ = tm.SetLock(ctx, timer.CategoryDungeonOnce, id, time.Hour)
+		return nil
+	}))
+
+	_, err = svc.Sleep(ctx, "c1", "c1")
+	if !errors.Is(err, ErrWakeInProgress) {
+		t.Fatalf("Sleep err = %v, want ErrWakeInProgress", err)
+	}
+	if dungeonLocked, _ := tm.IsLocked(ctx, timer.CategoryDungeonOnce, "c1"); !dungeonLocked {
+		t.Fatal("successor dungeon_once lock was erroneously deleted")
+	}
+	if blessing.calledFor != "" {
+		t.Fatalf("chapel hook must not run after ownership loss, got %q", blessing.calledFor)
+	}
+	if wakingLocked, _ := tm.IsLocked(ctx, timer.CategoryWaking, "c1"); !wakingLocked {
+		t.Fatal("successor waking lock was erroneously released")
+	}
+}
+
 func TestWake_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(t *testing.T) {
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
