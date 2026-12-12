@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -147,42 +149,56 @@ func TestAuthHelpers(t *testing.T) {
 
 func TestBearerAuthenticationFailure(t *testing.T) {
 	const credential = "test-secret-bearer-credential"
+	const redactedCause = "authentication lookup failed (backend message redacted)"
 	for _, tc := range []struct {
-		name   string
-		err    error
-		status int
-		body   string
+		name       string
+		credential string
+		err        error
+		status     int
+		body       string
+		cause      string
 	}{
-		{"invalid", errors.Join(coreplayer.ErrAuthentication, errors.New("internal lookup context")), http.StatusUnauthorized, `{"error":"invalid session"}`},
-		{"banned", coreplayer.ErrPlayerBanned, http.StatusForbidden, `{"error":"player account is banned"}`},
-		{"lookup failed", errors.New("lookup failed for " + credential), http.StatusInternalServerError, `{"error":"internal server error"}`},
+		{"invalid", credential, errors.Join(coreplayer.ErrAuthentication, errors.New("internal lookup context")), http.StatusUnauthorized, `{"error":"invalid session"}`, ""},
+		{"banned", credential, coreplayer.ErrPlayerBanned, http.StatusForbidden, `{"error":"player account is banned"}`, ""},
+		{"lookup failed", credential, &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")}, http.StatusInternalServerError, `{"error":"internal server error"}`, "read tcp: connection refused"},
+		{"credential in cause", credential, &net.OpError{Op: "read", Net: "tcp", Err: errors.New("lookup failed for " + credential)}, http.StatusInternalServerError, `{"error":"internal server error"}`, redactedCause},
+		{"short credential", "e", &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")}, http.StatusInternalServerError, `{"error":"internal server error"}`, redactedCause},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var logs bytes.Buffer
-			players := &stubPlayerService{authenticateFn: func(context.Context, string) (coreplayer.Player, error) {
-				return coreplayer.Player{}, tc.err
-			}}
-			chars := &stubCharacterService{getFn: func(context.Context, string) (corecharacter.Character, error) {
-				t.Fatal("protected character lookup ran after authentication failed")
-				return corecharacter.Character{}, nil
-			}}
-			h := newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{}, apihttp.WithLogger(logging.NewJSON(&logs, slog.LevelDebug)))
-			req := httptest.NewRequest(http.MethodGet, "/characters/char-1", nil)
-			req.Header.Set("Authorization", "Bearer "+credential)
-			rec := httptest.NewRecorder()
-			h.Router().ServeHTTP(rec, req)
-			if rec.Code != tc.status || strings.TrimSpace(rec.Body.String()) != tc.body {
-				t.Fatalf("response = %d %s, want %d %s", rec.Code, rec.Body.String(), tc.status, tc.body)
-			}
-			if tc.status == http.StatusInternalServerError {
-				got := logs.String()
-				if strings.Count(got, "\n") != 1 || !strings.Contains(got, `"status":500`) || !strings.Contains(got, "lookup failed") || strings.Contains(got, credential) {
-					t.Fatalf("expected one credential-free 500 log, got %s", got)
+		for _, level := range []slog.Level{slog.LevelInfo, slog.LevelDebug} {
+			t.Run(tc.name+"/"+level.String(), func(t *testing.T) {
+				var logs bytes.Buffer
+				players := &stubPlayerService{authenticateFn: func(context.Context, string) (coreplayer.Player, error) {
+					return coreplayer.Player{}, tc.err
+				}}
+				chars := &stubCharacterService{getFn: func(context.Context, string) (corecharacter.Character, error) {
+					t.Fatal("protected character lookup ran after authentication failed")
+					return corecharacter.Character{}, nil
+				}}
+				h := newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{}, apihttp.WithLogger(logging.NewJSON(&logs, level)))
+				req := httptest.NewRequest(http.MethodGet, "/characters/char-1", nil)
+				req.Header.Set("Authorization", "Bearer "+tc.credential)
+				rec := httptest.NewRecorder()
+				h.Router().ServeHTTP(rec, req)
+				if rec.Code != tc.status || strings.TrimSpace(rec.Body.String()) != tc.body {
+					t.Fatalf("response = %d %s, want %d %s", rec.Code, rec.Body.String(), tc.status, tc.body)
 				}
-			} else if logs.Len() != 0 {
-				t.Fatalf("unexpected 5xx log: %s", logs.String())
-			}
-		})
+				if tc.cause == "" {
+					if logs.Len() != 0 {
+						t.Fatalf("unexpected 5xx log: %s", logs.String())
+					}
+					return
+				}
+				var record struct {
+					Status int    `json:"status"`
+					Type   string `json:"error"`
+					Cause  string `json:"cause"`
+				}
+				decodeResponseBody(t, logs.Bytes(), &record)
+				if strings.Count(logs.String(), "\n") != 1 || record.Status != 500 || record.Type != fmt.Sprintf("%T", tc.err) || record.Cause != tc.cause || strings.Contains(logs.String(), credential) {
+					t.Fatalf("expected one credential-free 500 log with the source error type and cause %q, got %s", tc.cause, logs.String())
+				}
+			})
+		}
 	}
 }
 

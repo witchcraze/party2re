@@ -17,6 +17,18 @@ type Logger interface {
 	Error(context.Context, string, error, ...slog.Attr)
 }
 
+type redactedError struct {
+	originalType reflect.Type
+	cause        string
+}
+
+func (e redactedError) Error() string { return e.cause }
+
+// WithRedactedCause keeps the error type and passes only safe text to the logger.
+func WithRedactedCause(err error, cause string) error {
+	return redactedError{originalType: reflect.TypeOf(err), cause: cause}
+}
+
 type correlationIDKey struct{}
 
 // WithCorrelationID associates a request or workflow identifier with logs
@@ -74,11 +86,15 @@ func (l *slogLogger) log(ctx context.Context, level slog.Level, operation string
 	}
 	record = append(record, safe...)
 	if err != nil {
+		errorType := reflect.TypeOf(err)
+		if redacted, ok := err.(redactedError); ok {
+			errorType = redacted.originalType
+		}
 		cause := err.Error()
 		if !l.logger.Enabled(ctx, slog.LevelDebug) {
 			cause = redactText(cause)
 		}
-		record = append(record, slog.String("error", reflect.TypeOf(err).String()), slog.String("cause", cause))
+		record = append(record, slog.String("error", errorType.String()), slog.String("cause", cause))
 	}
 	l.logger.LogAttrs(ctx, level, operation, record...)
 }

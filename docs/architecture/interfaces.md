@@ -46,12 +46,11 @@ the cause and original error type of a 5xx response once per request with its
 route pattern and status. Gateway action failures also include the registered
 action name. Services add a record only for business context.
 
-Error text stays in the log because most services have no other failure record.
-Quoted values and credentials in it are redacted unless
+Bearer lookup failures suppress any cause that could include the credential,
+even in debug logs. The logger also redacts quoted values and credentials unless
 [`PARTY2_LOG_LEVEL`](../development/environment-variables.md#optional-variables)
-enables debug output, which is for development only. Redaction is a safeguard:
-keep secrets out of errors and log inputs, and supply safe identifiers and
-outcome categories.
+enables debug output. Keep secrets out of errors and log inputs, and supply
+safe identifiers and outcome categories.
 
 ## Personal Access Tokens and dual authentication
 

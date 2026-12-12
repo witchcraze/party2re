@@ -80,7 +80,7 @@ func TestCharacterProfileHTTP(t *testing.T) {
 			if sessionID == "valid-session" {
 				return coreplayer.Player{ID: "player-1", Username: "player1"}, nil
 			}
-			return coreplayer.Player{}, errors.New("unauthorized")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 	charSvc := &stubCharacterServiceExtended{}
@@ -139,7 +139,7 @@ func TestCreateCharacterEndpoint(t *testing.T) {
 			if sessionID == "valid-session" {
 				return coreplayer.Player{ID: "player-1", Username: "player1"}, nil
 			}
-			return coreplayer.Player{}, errors.New("unauthorized")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 	charSvc := &stubCharacterServiceExtended{}

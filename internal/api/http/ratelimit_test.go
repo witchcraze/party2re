@@ -267,7 +267,7 @@ func TestRateLimitMiddleware_RotatingInvalidBearerTokensThrottledByIP(t *testing
 
 	playerSvc := &stubPlayerService{
 		authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
-			return coreplayer.Player{}, coreplayer.ErrInvalidSession
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 
@@ -284,8 +284,8 @@ func TestRateLimitMiddleware_RotatingInvalidBearerTokensThrottledByIP(t *testing
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		if rec.Code == http.StatusTooManyRequests {
-			t.Fatalf("request %d: unexpectedly throttled with 429", i)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("request %d: expected 401 before throttling, got %d (body: %s)", i, rec.Code, rec.Body.String())
 		}
 	}
 
@@ -306,15 +306,15 @@ func TestRateLimitMiddleware_RotatingInvalidBearerTokensThrottledByIP(t *testing
 		t.Errorf("expected Retry-After header on 429 response")
 	}
 
-	// 3. Request from different IP (192.168.1.51) with another dummy token should NOT be throttled
+	// 3. A different IP can still reach authentication.
 	req5 := httptest.NewRequest(http.MethodGet, "/characters/c1", nil)
 	req5.Header.Set("Authorization", "Bearer dummy-token-5")
 	req5.RemoteAddr = "192.168.1.51:12345"
 	rec5 := httptest.NewRecorder()
 	router.ServeHTTP(rec5, req5)
 
-	if rec5.Code == http.StatusTooManyRequests {
-		t.Fatalf("request from different IP should not be throttled with 429, got %d", rec5.Code)
+	if rec5.Code != http.StatusUnauthorized {
+		t.Fatalf("request from different IP: expected 401, got %d (body: %s)", rec5.Code, rec5.Body.String())
 	}
 }
 

@@ -31,7 +31,7 @@ func TestTokenEndpoints(t *testing.T) {
 			if sessionID == "valid-session" || sessionID == "p2_sk_validtoken" {
 				return player, nil
 			}
-			return coreplayer.Player{}, coreplayer.ErrInvalidSession
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 		createAPITokenFn: func(ctx context.Context, playerID, name string, expiresAt *time.Time) (coreplayer.APIToken, string, error) {
 			if name == "" {

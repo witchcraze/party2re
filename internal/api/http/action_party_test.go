@@ -144,7 +144,7 @@ type multiPartyGatewayFixture struct {
 
 func (f *multiPartyGatewayFixture) Authenticate(_ context.Context, token string) (player.Player, error) {
 	if token == "" {
-		return player.Player{}, errors.New("unauthorized")
+		return player.Player{}, player.ErrAuthentication
 	}
 	return player.Player{ID: token}, nil
 }
