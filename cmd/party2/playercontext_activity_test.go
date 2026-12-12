@@ -262,9 +262,9 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 	mp, maxMP := 5, 6
 	want := apihttp.MatchRoomView{RoomName: "secretwar", TargetWins: 2, Actors: []apihttp.RunActorView{
-		{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: 30, MaxHP: 40, MP: 5, MaxMP: 6},
-		{ID: "peer", Name: "Peer", TeamID: "#33CCFF", HP: 10, MaxHP: 10, Leader: true},
-	}}
+		{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: new(30), MaxHP: new(40), HPPercent: 75},
+		{ID: "peer", Name: "Peer", TeamID: "#33CCFF", HP: new(10), MaxHP: new(10), HPPercent: 100, Leader: true},
+	}, SelfVitality: &apihttp.RunVitalityView{HP: 30, MaxHP: 40, MP: &mp, MaxMP: &maxMP}}
 	for _, kind := range []string{"pvp", "gvg"} {
 		t.Run(kind, func(t *testing.T) {
 			f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}

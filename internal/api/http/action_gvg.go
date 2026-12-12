@@ -155,9 +155,33 @@ type gvgJoinParams struct {
 	Password string `json:"password"`
 }
 
+type gvgMemberResult struct {
+	matchMemberResult
+	JoinID     string `json:"join_id,omitempty"`
+	GuildID    string `json:"guild_id"`
+	GuildName  string `json:"guild_name"`
+	GuildColor string `json:"guild_color"`
+}
+
 type gvgRoomResult struct {
-	gvg.RoomDetail
+	Room    gvg.GvGRoom       `json:"room"`
+	Members []gvgMemberResult `json:"members"`
 	commandEcho
+}
+
+func newGvGRoomResult(detail gvg.RoomDetail, echo commandEcho) gvgRoomResult {
+	result := gvgRoomResult{Room: detail.Room, commandEcho: echo}
+	if detail.Members != nil {
+		result.Members = make([]gvgMemberResult, 0, len(detail.Members))
+	}
+	for _, m := range detail.Members {
+		result.Members = append(result.Members, gvgMemberResult{
+			matchMemberResult: matchMemberResult{RoomID: m.RoomID, CharacterID: m.CharacterID, CharacterName: m.CharacterName,
+				JobID: m.JobID, Level: m.Level, IsLeader: m.IsLeader, JoinedAt: m.JoinedAt},
+			JoinID: m.JoinID, GuildID: m.GuildID, GuildName: m.GuildName, GuildColor: m.GuildColor,
+		})
+	}
+	return result
 }
 
 func gvgCreateCommand(service GvGService) Option {
@@ -174,7 +198,7 @@ func gvgCreateCommand(service GvGService) Option {
 			}
 			r := detail.Room
 			place := "＠対戦場所>" + h.matchStageName(r.Stage)
-			return gvgRoomResult{detail, questCreationEcho(r.Name, place, r.MaxMembers, r.Speed, r.PasswordHash != "", "あいことば")}, nil
+			return newGvGRoomResult(detail, questCreationEcho(r.Name, place, r.MaxMembers, r.Speed, r.PasswordHash != "", "あいことば")), nil
 		}, gvgEntryRejection)(h)
 	}
 }
@@ -185,7 +209,10 @@ func gvgJoinCommand(service GvGService) Option {
 	}
 	return withEchoCommand("gvg_join", func(ctx context.Context, actor string, p gvgJoinParams) (gvgRoomResult, error) {
 		detail, err := service.JoinRoom(ctx, actor, p.RoomID, p.Password)
-		return gvgRoomResult{detail, commandEcho{target: detail.Room.Name}}, err
+		if err != nil {
+			return gvgRoomResult{}, err
+		}
+		return newGvGRoomResult(detail, commandEcho{target: detail.Room.Name}), nil
 	}, gvgEntryRejection)
 }
 

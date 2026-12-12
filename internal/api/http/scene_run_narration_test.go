@@ -90,7 +90,7 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateInspectBox, Target: &runhost.LoggedName{Name: "普通の宝箱A", NPC: true}}, "@普通の宝箱Aの中身は からっぽ のようだ…"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateInspectScent, Target: foe}, "@スライムは いい においがする"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateInspectScent, Target: foe, Amount: 7}, "@スライムは ワイルドな においがする"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateInspectStats, Target: foe, Stats: &corebattle.InspectedStats{HP: 8, MaxHP: 9, MP: 1, MaxMP: 2, Base: corebattle.BattleBaseStats{Attack: 5, Defense: 3, Agility: 4}}}, "\n@スライム ＨＰ:8/9, ＭＰ:1/2, 攻撃力:5, 守備力:3, 素早さ:4"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateInspectStats, Target: foe, Stats: &corebattle.InspectedStats{HP: 1000, MaxHP: 1530, MP: 11, MaxMP: 20, Base: corebattle.BattleBaseStats{Attack: 5, Defense: 3, Agility: 4}}}, "\n@スライム ＨＰ:1000/1530, ＭＰ:11/20, 攻撃力:5, 守備力:3, 素早さ:4"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateInspectValue, Target: foe}, "宝箱の中身は お金にならないアイテムのようだ…"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateInspectValue, Target: foe, Amount: 1}, "宝箱の中身はまあまあのアイテムのようだ…"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateInspectValue, Target: foe, Amount: 2}, "宝箱の中身はそれなりのアイテムのようだ…"},

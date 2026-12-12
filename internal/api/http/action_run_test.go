@@ -297,6 +297,7 @@ func TestRunGatewayRoundZeroInviteHasItsOwnCommand(t *testing.T) {
 // commands carry the typed selection to the run host unchanged.
 func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	f := newRunGatewayFixture(t)
+	f.runs.obs.Actors = append(f.runs.obs.Actors, runhost.ObservedActor{ID: "fallen-opponent", Name: "Fallen opponent", TeamID: "enemy", MaxHP: 1000})
 	router := f.router()
 	status, observation := navigationGET(t, router)
 	if status != 200 {
@@ -305,6 +306,9 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	data := decodeSceneData[ActivitySceneData](t, observation)
 	if data.Run == nil || observation.Scene.Title != "冒険" || data.Run.PvP != nil || data.Run.Version != 3 || len(data.Run.Operations) != 4 || data.Run.Boxes[1].ItemName != "" || data.Run.Boxes[0].ItemName != "やくそう" {
 		t.Fatalf("run scene: %+v", data.Run)
+	}
+	if slices.ContainsFunc(data.Run.Actors, func(a RunActorView) bool { return a.ID == "fallen-opponent" }) {
+		t.Fatalf("fallen opponent appeared in the roster: %+v", data.Run.Actors)
 	}
 	var offered *ContextAction
 	for i, a := range observation.AvailableActions {
@@ -321,15 +325,20 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	if err := json.Unmarshal(offered.ParamsSchema, &schema); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(schema.Properties["operation"].Enum, []string{"attack"}) || !slices.Equal(schema.Properties["target_id"].Enum, []string{"hero", "foe", "box-closed"}) {
+	if !slices.Equal(schema.Properties["operation"].Enum, []string{"attack"}) {
 		t.Fatalf("offered inputs: %+v", schema.Properties)
+	}
+	for _, field := range []string{"target_id", "second_target_id", "follow_up_target_id"} {
+		if !slices.Equal(schema.Properties[field].Enum, []string{"hero", "foe", "fallen-opponent", "box-closed"}) {
+			t.Fatalf("%s: %+v", field, schema.Properties[field])
+		}
 	}
 	if len(f.runs.commands) != 0 {
 		t.Fatal("GET executed a command")
 	}
 
-	status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"c1","operation":"attack","target_id":"foe","input":"7","second_operation":"defend","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"foe"}`)
-	want := runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "run", ID: "c1", Version: 3, Action: "attack", TargetID: "foe", Input: "7", SecondAction: "defend", SecondTargetID: "hero", FollowUpAction: "slash", FollowUpTargetID: "foe"}
+	status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"c1","operation":"attack","target_id":"foe","input":"7","second_operation":"defend","second_target_id":"hero","follow_up_operation":"slash","follow_up_target_id":"fallen-opponent"}`)
+	want := runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "run", ID: "c1", Version: 3, Action: "attack", TargetID: "foe", Input: "7", SecondAction: "defend", SecondTargetID: "hero", FollowUpAction: "slash", FollowUpTargetID: "fallen-opponent"}
 	if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0] != want || decodeRunReceipt(t, got).Version != 4 {
 		t.Fatalf("operation: %d %s %+v", status, got, f.runs.commands)
 	}
@@ -356,6 +365,54 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 			t.Fatalf("%v: %d %s", err, status, got)
 		}
 		assertGatewayError(t, got, want)
+	}
+}
+
+func TestRunSceneMasksHPAndKeepsTheOwnersHeader(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.Actors = []runhost.ObservedActor{
+		{ID: "hero", Name: "Hero", TeamID: "allies", HP: 1000, MaxHP: 1530, MP: new(0), MaxMP: new(35)},
+		{ID: "ally", Name: "Ally", TeamID: "allies", MaxHP: 999},
+		{ID: "helper", Name: "Helper", TeamID: "allies", MaxHP: 999, NPC: true},
+		{ID: "foe", Name: "Foe", TeamID: "enemies", HP: 999, MaxHP: 1000, MP: new(17), MaxMP: new(55)},
+		{ID: "boosted", Name: "Boosted", TeamID: "enemies", HP: 1000, MaxHP: 999},
+	}
+	router := f.router()
+	_, observed := navigationGET(t, router)
+	run := decodeSceneData[map[string]json.RawMessage](t, observed)["run"]
+	var payload struct {
+		Actors []map[string]any `json:"actors"`
+		Self   map[string]any   `json:"self_vitality"`
+	}
+	if err := json.Unmarshal(run, &payload); err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		id        string
+		hp, maxHP any
+		percent   float64
+	}{
+		{"hero", nil, nil, 65},
+		{"ally", float64(0), float64(999), 0},
+		{"foe", float64(999), nil, 99},
+		{"boosted", nil, float64(999), 100},
+	}
+	if len(payload.Actors) != len(want) {
+		t.Fatalf("actors: %v", payload.Actors)
+	}
+	for i, w := range want {
+		a := payload.Actors[i]
+		_, hasHP := a["hp"]
+		_, hasMaxHP := a["max_hp"]
+		_, hasMP := a["mp"]
+		_, hasMaxMP := a["max_mp"]
+		if a["id"] != w.id || a["hp"] != w.hp || a["max_hp"] != w.maxHP || a["hp_percent"] != w.percent ||
+			hasHP != (w.hp != nil) || hasMaxHP != (w.maxHP != nil) || hasMP || hasMaxMP {
+			t.Fatalf("actor %d: %v", i, a)
+		}
+	}
+	if payload.Self["hp"] != float64(1000) || payload.Self["max_hp"] != float64(1530) || payload.Self["mp"] != float64(0) || payload.Self["max_mp"] != float64(35) {
+		t.Fatalf("self_vitality: %v", payload.Self)
 	}
 }
 

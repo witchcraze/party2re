@@ -59,8 +59,11 @@ func TestProjectMasksHPIndependentlyAndOmitsHiddenNumbers(t *testing.T) {
 func TestProjectAppliesActorViewToDefeatedMembers(t *testing.T) {
 	substitute := member("@身代わり", ally, 0, 100)
 	substitute.NPC = true
+	helper := member("Helper", ally, 0, 100)
+	helper.RosterIdentity = "guardian"
+	prefixed := member("@Decoy", ally, 0, 100)
 	for team, want := range map[string]string{ally: "倒れた仲間,敵", enemy: "倒れた敵,敵", "": "敵"} {
-		f := baseFacts(member("倒れた仲間", ally, 0, 100), member("倒れた敵", enemy, 0, 100), substitute, member("敵", enemy, 10, 100))
+		f := baseFacts(member("倒れた仲間", ally, 0, 100), member("倒れた敵", enemy, 0, 100), substitute, helper, prefixed, member("敵", enemy, 10, 100))
 		f.Team = team
 		s, _ := project(t, f)
 		var names []string

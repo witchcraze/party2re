@@ -187,10 +187,9 @@ func TestGameplayScenario_DungeonRun(t *testing.T) {
 	boss := a.moveDungeon(leaderToken, leader, runID, "to-boss", "north", http.StatusOK)
 	if !slices.ContainsFunc(boss.Context.Scene.Data.Run.Actors, func(x struct {
 		ID    string `json:"id"`
-		HP    int    `json:"hp"`
 		Enemy bool   `json:"enemy"`
 	}) bool {
-		return x.Enemy && x.HP > 0
+		return x.Enemy
 	}) {
 		t.Fatalf("boss event spawned nothing: %+v", boss.Context.Scene.Data.Run.Actors)
 	}
@@ -356,7 +355,7 @@ func TestGameplayScenario_DungeonHarpSummon(t *testing.T) {
 	enemies := func() int {
 		n := 0
 		for _, x := range a.runContext(token, hero).Scene.Data.Run.Actors {
-			if x.Enemy && x.HP > 0 {
+			if x.Enemy {
 				n++
 			}
 		}

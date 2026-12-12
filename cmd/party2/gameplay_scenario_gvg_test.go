@@ -161,7 +161,6 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	run := started.Context.Scene.Data.Run
 	if started.Result.Round != 1 || run == nil || run.RunID != started.Result.RunID || len(run.Actors) != 2 || slices.ContainsFunc(run.Actors, func(a struct {
 		ID    string `json:"id"`
-		HP    int    `json:"hp"`
 		Enemy bool   `json:"enemy"`
 	}) bool {
 		return a.ID == leaver
@@ -229,9 +228,12 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	a.expireRunInterval(runID, leader)
 	attacked := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	for _, actor := range attacked.Context.Scene.Data.Run.Actors {
-		if actor.ID == rival && actor.HP > 0 {
-			t.Fatalf("blow did not fell the rival: %+v", attacked.Context.Scene.Data.Run.Actors)
+		if actor.ID == rival {
+			t.Fatalf("showed the fallen rival: %+v", attacked.Context.Scene.Data.Run.Actors)
 		}
+	}
+	if fallen := a.runContext(rivalToken, rival).Scene.Data.Run.SelfVitality; fallen == nil || fallen.HP != 0 {
+		t.Fatalf("blow did not fell the rival: %+v", fallen)
 	}
 	// Resending the identical gvg_start returns the original receipt.
 	startParams := map[string]any{"room_id": roomID}

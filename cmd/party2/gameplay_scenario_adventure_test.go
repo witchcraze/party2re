@@ -31,11 +31,14 @@ type runObserved struct {
 				} `json:"actors"`
 			}
 			Run *struct {
-				RunID    string `json:"run_id"`
-				Version  int    `json:"version"`
-				Round    int    `json:"round"`
-				LeaderID string `json:"leader_id"`
-				PvP      *struct {
+				RunID        string `json:"run_id"`
+				Version      int    `json:"version"`
+				Round        int    `json:"round"`
+				LeaderID     string `json:"leader_id"`
+				SelfVitality *struct {
+					HP int `json:"hp"`
+				} `json:"self_vitality"`
+				PvP *struct {
 					RoomName   string         `json:"room_name"`
 					TargetWins int            `json:"target_wins"`
 					Wins       map[string]int `json:"wins"`
@@ -46,7 +49,6 @@ type runObserved struct {
 				} `json:"operations"`
 				Actors []struct {
 					ID    string `json:"id"`
-					HP    int    `json:"hp"`
 					Enemy bool   `json:"enemy"`
 				} `json:"actors"`
 			} `json:"run"`
@@ -160,7 +162,6 @@ func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
 	if started.Result.Version != 1 || started.Result.Round != 0 || run == nil || run.Round != 0 || run.LeaderID != hero ||
 		slices.ContainsFunc(run.Actors, func(a struct {
 			ID    string `json:"id"`
-			HP    int    `json:"hp"`
 			Enemy bool   `json:"enemy"`
 		}) bool {
 			return a.Enemy
@@ -192,7 +193,7 @@ func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
 	observed := a.runContext(token, hero)
 	foe := ""
 	for _, actor := range observed.Scene.Data.Run.Actors {
-		if actor.Enemy && actor.HP > 0 {
+		if actor.Enemy {
 			foe = actor.ID
 		}
 	}
@@ -364,7 +365,7 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	observed = a.runContext(memberToken, member)
 	foe := ""
 	for _, actor := range observed.Scene.Data.Run.Actors {
-		if actor.Enemy && actor.HP > 0 {
+		if actor.Enemy {
 			foe = actor.ID
 		}
 	}
@@ -383,7 +384,6 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	if observed.Scene.Data.Run == nil || observed.Scene.Data.Run.LeaderID != member || len(observed.Scene.Data.Run.Actors) == 0 ||
 		slices.ContainsFunc(observed.Scene.Data.Run.Actors, func(a struct {
 			ID    string `json:"id"`
-			HP    int    `json:"hp"`
 			Enemy bool   `json:"enemy"`
 		}) bool {
 			return a.ID == leader

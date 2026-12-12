@@ -101,12 +101,7 @@ var waitingRoomTalk = []string{"place_say", "place_whisper", "place_screenshot"}
 
 // matchActor maps a waiting-room member to the actor its match's run shows.
 func matchActor(id, name, color, leaderID string, hp, maxHP int, mp, maxMP *int) runhost.ObservedActor {
-	a := runhost.ObservedActor{ID: id, Name: name, TeamID: color, HP: hp, MaxHP: maxHP, Leader: id == leaderID}
-	// Rooms saved before MP was kept omit it.
-	if mp != nil && maxMP != nil {
-		a.MP, a.MaxMP = *mp, *maxMP
-	}
-	return a
+	return runhost.ObservedActor{ID: id, Name: name, TeamID: color, HP: hp, MaxHP: maxHP, MP: mp, MaxMP: maxMP, Leader: id == leaderID}
 }
 
 func (r contextActivityReaders) readOther(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {

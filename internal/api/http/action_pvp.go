@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/pvp"
@@ -160,9 +161,45 @@ type pvpTeamParams struct {
 	TeamColor string `json:"team_color"`
 }
 
+type matchMemberResult struct {
+	RoomID        string    `json:"room_id"`
+	CharacterID   string    `json:"character_id"`
+	CharacterName string    `json:"character_name"`
+	JobID         string    `json:"job_id"`
+	Level         int       `json:"level"`
+	IsLeader      bool      `json:"is_leader"`
+	JoinedAt      time.Time `json:"joined_at"`
+}
+
+type pvpMemberResult struct {
+	matchMemberResult
+	TeamColor  string `json:"team_color"`
+	ReadyState bool   `json:"ready_state"`
+}
+
+type pvpRoomView struct {
+	Room    pvp.ColosseumRoom `json:"room"`
+	Members []pvpMemberResult `json:"members"`
+}
+
 type pvpRoomResult struct {
-	pvp.RoomDetail
+	pvpRoomView
 	commandEcho
+}
+
+func newPvPRoomView(detail pvp.RoomDetail) pvpRoomView {
+	result := pvpRoomView{Room: detail.Room}
+	if detail.Members != nil {
+		result.Members = make([]pvpMemberResult, 0, len(detail.Members))
+	}
+	for _, m := range detail.Members {
+		result.Members = append(result.Members, pvpMemberResult{
+			matchMemberResult: matchMemberResult{RoomID: m.RoomID, CharacterID: m.CharacterID, CharacterName: m.CharacterName,
+				JobID: m.JobID, Level: m.Level, IsLeader: m.IsLeader, JoinedAt: m.JoinedAt},
+			TeamColor: m.TeamColor, ReadyState: m.ReadyState,
+		})
+	}
+	return result
 }
 
 func pvpCreateCommand(service PvPService) Option {
@@ -179,7 +216,7 @@ func pvpCreateCommand(service PvPService) Option {
 			}
 			r := detail.Room
 			place := "＠対戦場所>" + h.matchStageName(r.Stage) + "＠賭け金>" + strconv.Itoa(r.Bet) + " G"
-			return pvpRoomResult{detail, questCreationEcho(r.Name, place, r.MaxMembers, r.Speed, r.PasswordHash != "", "あいことば")}, nil
+			return pvpRoomResult{newPvPRoomView(detail), questCreationEcho(r.Name, place, r.MaxMembers, r.Speed, r.PasswordHash != "", "あいことば")}, nil
 		}, func(err error) (int, ErrorDetail) {
 			// Creation words the funds check without a room name (quest.cgi:488).
 			if errors.Is(err, pvp.ErrInsufficientBetFunds) {
@@ -196,11 +233,15 @@ func pvpJoinCommand(service PvPService) Option {
 	}
 	return withActionCommand("pvp_join", func(ctx context.Context, actor string, p pvpJoinParams) (any, error) {
 		detail, err := service.JoinRoom(ctx, actor, p.RoomID, p.Password)
-		if err != nil || detail.JoinBetPaid == 0 {
-			return detail, err
+		if err != nil {
+			return nil, err
+		}
+		view := newPvPRoomView(detail)
+		if detail.JoinBetPaid == 0 {
+			return view, nil
 		}
 		echo := commandEcho{target: detail.Room.Name, outcome: "賭け金 " + strconv.Itoa(detail.JoinBetPaid) + " Gを支払いました"}
-		return pvpRoomResult{detail, echo}, nil
+		return pvpRoomResult{view, echo}, nil
 	}, pvpEntryRejection)
 }
 
@@ -215,7 +256,7 @@ func pvpTeamCommand(service PvPService) Option {
 		}
 		// ＠ぱーてぃー>name logs `nameパーティーに入りました！` (vs_player.cgi:57–61).
 		name := pvp.TeamColorName(p.TeamColor)
-		return pvpRoomResult{detail, commandEcho{target: name, outcome: name + "パーティーに入りました！"}}, nil
+		return pvpRoomResult{newPvPRoomView(detail), commandEcho{target: name, outcome: name + "パーティーに入りました！"}}, nil
 	}, func(err error) (int, ErrorDetail) {
 		switch {
 		case errors.Is(err, pvp.ErrInvalidTeamColor):

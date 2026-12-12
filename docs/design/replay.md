@@ -16,7 +16,7 @@ Scenes are structured facts rendered by HTTP, like the [quest-room log](../archi
 
 - A scene is recorded exactly when the operation writes a log (`party.cgi:20–27`), so comments, whispers (without their text) and spectators' talk record one; screenshots, rejections and the last participant's exit set `$mes` and do not. A round-0 `＠さそう>name` writes the quest lobby's log instead (`_skill.cgi:769–777`), so its scene's comments are the lobby's.
 - The title and stage background are fixed before the operation (`get_header_data`); members and comments are taken after it. A field is shown only if one existed before the operation, so one the operation creates first appears in the next scene.
-- The room shares one sequence of its submitters' differing views. A spectator has no color, so every fallen member is hidden from theirs.
+- The room shares one sequence of its submitters' differing views.
 - Every type-1 member has the leader's color, unopened chests are members, and the overlay images the renderer reads are never set.
 
 ## Ordering and byte budget

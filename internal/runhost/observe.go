@@ -119,10 +119,11 @@ type Observation struct {
 	Room any
 }
 
-// ObservedActor carries only facts every room member sees, in member order.
+// ObservedActor holds combat facts in member order for the viewer's projection.
 type ObservedActor struct {
 	ID, Name, TeamID, Face string
-	HP, MaxHP, MP, MaxMP   int
+	HP, MaxHP              int
+	MP, MaxMP              *int
 	NPC, Enemy, Leader     bool
 }
 
@@ -208,10 +209,9 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 func observedActors(r *State) []ObservedActor {
 	var actors []ObservedActor
 	for _, a := range r.Battle.Actors {
-		actors = append(actors, ObservedActor{
-			ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP,
-			NPC: a.NPC, Enemy: slices.Contains(r.Enemies, a.ID), Leader: a.ID == r.LeaderID,
-		})
+		member := ObserveActor(a)
+		member.Enemy, member.Leader = slices.Contains(r.Enemies, a.ID), a.ID == r.LeaderID
+		actors = append(actors, member)
 	}
 	return actors
 }

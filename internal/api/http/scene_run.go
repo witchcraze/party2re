@@ -17,28 +17,29 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// RunSceneData is the actor's owned run observation: public encounter facts,
-// its own ledger and the operations it may choose. Only the actor's ledger is
-// exposed; other members show battle facts every room member sees.
+// RunSceneData is the owned run observation, including its masked roster,
+// the viewer's own vitality and ledger, and the operations they may submit.
 type RunSceneData struct {
-	RunID      string               `json:"run_id"`
-	Version    int                  `json:"version"`
-	Round      int                  `json:"round"`
-	LeaderID   string               `json:"leader_id"`
-	Speed      int                  `json:"speed"`
-	ReadyAt    time.Time            `json:"ready_at"`
-	IdleAt     time.Time            `json:"idle_at"`
-	ServerTime time.Time            `json:"server_time"`
-	Actors     []RunActorView       `json:"actors"`
-	Boxes      []RunBoxView         `json:"boxes"`
-	Operations []RunOperationView   `json:"operations"`
-	Recipient  RunRecipientResponse `json:"recipient"`
-	PvP        *MatchView           `json:"pvp,omitempty"`
-	GvG        *MatchView           `json:"gvg,omitempty"`
+	RunID        string               `json:"run_id"`
+	Version      int                  `json:"version"`
+	Round        int                  `json:"round"`
+	LeaderID     string               `json:"leader_id"`
+	Speed        int                  `json:"speed"`
+	ReadyAt      time.Time            `json:"ready_at"`
+	IdleAt       time.Time            `json:"idle_at"`
+	ServerTime   time.Time            `json:"server_time"`
+	Actors       []RunActorView       `json:"actors"`
+	SelfVitality *RunVitalityView     `json:"self_vitality,omitempty"`
+	Boxes        []RunBoxView         `json:"boxes"`
+	Operations   []RunOperationView   `json:"operations"`
+	Recipient    RunRecipientResponse `json:"recipient"`
+	PvP          *MatchView           `json:"pvp,omitempty"`
+	GvG          *MatchView           `json:"gvg,omitempty"`
 	// Dungeon is the actor's room view: its own ちず, the floor and the round limit.
 	Dungeon *dungeon.RoomObservation `json:"dungeon,omitempty"`
 
-	title string
+	title    string
+	actorIDs []string
 	// log is the viewer's room log, which the activity scene shows as place_log.
 	log []PlaceLogEntry
 }
@@ -58,17 +59,23 @@ func newMatchView(name string, targetWins int, wins map[string]int) *MatchView {
 }
 
 type RunActorView struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	TeamID string `json:"team_id"`
-	Face   string `json:"face,omitempty"`
-	HP     int    `json:"hp"`
-	MaxHP  int    `json:"max_hp"`
-	MP     int    `json:"mp"`
-	MaxMP  int    `json:"max_mp"`
-	NPC    bool   `json:"npc"`
-	Enemy  bool   `json:"enemy"`
-	Leader bool   `json:"leader"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	TeamID    string `json:"team_id"`
+	Face      string `json:"face,omitempty"`
+	HP        *int   `json:"hp,omitempty"`
+	MaxHP     *int   `json:"max_hp,omitempty"`
+	HPPercent int    `json:"hp_percent"`
+	NPC       bool   `json:"npc"`
+	Enemy     bool   `json:"enemy"`
+	Leader    bool   `json:"leader"`
+}
+
+type RunVitalityView struct {
+	HP    int  `json:"hp"`
+	MaxHP int  `json:"max_hp"`
+	MP    *int `json:"mp,omitempty"`
+	MaxMP *int `json:"max_mp,omitempty"`
 }
 
 // RunBoxView names an unopened box's content only after someone opens it.
@@ -106,8 +113,13 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 	}
 	data := &RunSceneData{RunID: obs.RunID, Version: obs.Version, Round: obs.Round, LeaderID: obs.LeaderID, Speed: obs.Speed,
 		ReadyAt: obs.ReadyAt.UTC(), IdleAt: obs.IdleAt.UTC(), ServerTime: obs.Now.UTC(),
-		Actors: []RunActorView{}, Boxes: []RunBoxView{}, Operations: []RunOperationView{},
+		Boxes: []RunBoxView{}, Operations: []RunOperationView{},
 		Recipient: runRecipient(obs.Recipient), title: runTitle(obs.Room, obs.Round), log: runLogEntries(obs.Log)}
+	viewerID := result.Snapshot.Character.ID
+	if obs.Role == "spectator" {
+		viewerID = ""
+	}
+	data.Actors, data.SelfVitality = runActorViews(obs.Actors, viewerID)
 	switch room := obs.Room.(type) {
 	case pvp.MatchObservation:
 		data.PvP = newMatchView(room.Name, room.TargetWins, room.Wins)
@@ -117,7 +129,7 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		data.Dungeon = &room
 	}
 	for _, a := range obs.Actors {
-		data.Actors = append(data.Actors, runActorView(a))
+		data.actorIDs = append(data.actorIDs, a.ID)
 	}
 	for _, b := range obs.Boxes {
 		data.Boxes = append(data.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
@@ -150,8 +162,23 @@ func runTitle(room any, round int) string {
 	return ""
 }
 
-func runActorView(a runhost.ObservedActor) RunActorView {
-	return RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader}
+func runActorViews(actors []runhost.ObservedActor, viewerID string) ([]RunActorView, *RunVitalityView) {
+	var self *RunVitalityView
+	var team string
+	if i := slices.IndexFunc(actors, func(a runhost.ObservedActor) bool { return viewerID != "" && a.ID == viewerID }); i >= 0 {
+		viewer := actors[i]
+		team = viewer.TeamID
+		self = &RunVitalityView{HP: viewer.HP, MaxHP: viewer.MaxHP, MP: viewer.MP, MaxMP: viewer.MaxMP}
+	}
+	views := make([]RunActorView, 0, len(actors))
+	for _, a := range actors {
+		hp, maxHP, percent, visible := a.MemberHP(self != nil && a.TeamID == team)
+		if visible {
+			views = append(views, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: hp, MaxHP: maxHP,
+				HPPercent: percent, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})
+		}
+	}
+	return views, self
 }
 
 // runInputEnums narrows the offered run command inputs to the observed
@@ -167,9 +194,7 @@ func (d *RunSceneData) runInputEnums(id string) map[string][]string {
 			operations = append(operations, o.Operation)
 		}
 	}
-	for _, a := range d.Actors {
-		targets = append(targets, a.ID)
-	}
+	targets = append(targets, d.actorIDs...)
 	for _, b := range d.Boxes {
 		if b.OpenedBy == "" && !b.Defeated {
 			boxes = append(boxes, b.ID)

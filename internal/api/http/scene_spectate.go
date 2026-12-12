@@ -40,7 +40,7 @@ type SpectateSceneData struct {
 	log []PlaceLogEntry
 }
 
-// SpectatedRunView carries what every member sees, never a ledger or timing.
+// SpectatedRunView carries the room's roster from a spectator's perspective.
 type SpectatedRunView struct {
 	RunID     string         `json:"run_id"`
 	StageID   string         `json:"stage_id"`
@@ -162,15 +162,13 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room 
 }
 
 func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
-	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Mode: run.Mode, Round: run.Round, Speed: run.Speed, Actors: []RunActorView{}, Boxes: []RunBoxView{}}
+	actors, _ := runActorViews(run.Actors, "")
+	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Mode: run.Mode, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: []RunBoxView{}}
 	for _, kind := range h.questRuns {
 		if kind.Kind == run.Kind && kind.StageName != nil {
 			view.StageName = kind.StageName(run.StageID)
 			break
 		}
-	}
-	for _, a := range run.Actors {
-		view.Actors = append(view.Actors, runActorView(a))
 	}
 	for _, b := range run.Boxes {
 		view.Boxes = append(view.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
