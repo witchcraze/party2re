@@ -153,7 +153,7 @@ randomized tests report their seed for replay.
 
 The [workflow rule](../../.agents/rules/01-development-workflow.md#test-database-ownership-and-isolation) defines mandatory constraints. Ordinary DB-backed tests share the database selected by `PARTY2_DB_DSN` within one environment.
 
-The environment permits residual SQL rows and Valkey keys between tests and verification runs; it guarantees neither empty stores nor cleanup of every fixture. Tests must produce the same result with or without unrelated data, including data created concurrently in the same run. CI's fresh stack does not remove this requirement. Growth between explicit resets is accepted to preserve incremental verification and avoid resetting stores another test may be using; use the [reset procedure](development-environment.md#database-initialization-and-migration) to reclaim the environment when needed.
+SQL rows and Valkey keys can persist between verification runs or appear while tests run concurrently. Use the [reset procedure](development-environment.md#database-initialization-and-migration) to reclaim storage between runs.
 
 Choose the smallest isolation boundary that preserves the behavior being verified:
 

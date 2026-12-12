@@ -78,7 +78,6 @@ type lossyStore struct {
 	saved *atomic.Pointer[sysRun]
 }
 
-// ListRuns keeps the idle sweep on this test's runs; the shared DB holds other tests' runs.
 func (s lossyStore) ListRuns(ctx context.Context, kind string) ([]runhost.State, error) {
 	runs, err := s.Store.ListRuns(ctx, kind)
 	if err != nil {
