@@ -928,8 +928,9 @@ func TestCollectionService_RecordMonsterDefeat_CalculatesStrongAndDerivesIcon(t 
 	}
 
 	record := collection.DefeatedMonsterRecord{
-		MonsterID:   "monster-042",
-		MonsterName: "ゴブリン",
+		MonsterID:   "ordinary-00-monster-38",
+		SpeciesID:   "monster-002",
+		MonsterName: "スライム",
 		Habitat:     "草原",
 		HP:          50,
 		MP:          10,
@@ -943,12 +944,12 @@ func TestCollectionService_RecordMonsterDefeat_CalculatesStrongAndDerivesIcon(t 
 		t.Fatalf("RecordMonsterDefeat failed: %v", err)
 	}
 
-	entry, ok := repo.monsters["monster-042"]
+	entry, ok := repo.monsters[record.MonsterID]
 	if !ok {
 		t.Fatalf("entry not found in repo")
 	}
-	if entry.Icon != "mon/042.gif" {
-		t.Errorf("expected Icon mon/042.gif, got %q", entry.Icon)
+	if entry.Icon != "assets/images/placeholders/character/character-default.svg" {
+		t.Errorf("expected a native icon, got %q", entry.Icon)
 	}
 	expectedStrong := collection.CalculateStrong(50, 10, 20, 15, 18)
 	if entry.Strong != expectedStrong {

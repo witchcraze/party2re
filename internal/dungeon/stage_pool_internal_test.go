@@ -13,10 +13,24 @@ func TestStagePool_MirrorsSharedStageTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for n := 2; n <= 8; n++ {
+	monsters, err := stagedata.Monsters()
+	if err != nil {
+		t.Fatal(err)
+	}
+	definitions := make(map[string]stagedata.Monster, len(monsters))
+	for _, m := range monsters {
+		definitions[m.ID] = m
+	}
+	for n := 0; n <= 8; n++ {
 		p, st := stagePool(n), stages[fmt.Sprintf("stage-%02d", n)]
 		if !slices.Equal(monsterIDs(p.Monsters), st.MonsterIDs) || !slices.Equal(p.Appears, st.Appears) || !slices.Equal(monsterIDs(p.Bosses), st.BossRosters[0]) {
 			t.Errorf("stage %d pool %+v", n, p)
+		}
+		for _, m := range slices.Concat(p.Monsters, p.Bosses) {
+			want := definitions[m.ID]
+			if actor := m.payload(); m.Name != want.Name || actor.SpeciesID != want.SpeciesID {
+				t.Errorf("%s: name %q, species %q, want %q and %q", m.ID, m.Name, actor.SpeciesID, want.Name, want.SpeciesID)
+			}
 		}
 	}
 }

@@ -55,9 +55,8 @@ type HelperPayload struct {
 	Form           int
 	Stats          [5]float64 // HP, MP, AT, DF, AG before independent summon rolls.
 	Jobs           BattleJobs
-	// Icon and EncounterIdentity carry a stage payload's art and defeat
-	// identity; the zero values keep the helper placeholder.
-	Icon, EncounterIdentity string
+	// Stage-derived helpers retain the source art, encounter and species.
+	Icon, EncounterIdentity, SpeciesID string
 }
 
 func (s *LifetimeState) validateHelper(c *RosterContext, p HelperPayload, rng random.Generator) error {
@@ -116,7 +115,7 @@ func (s *LifetimeState) putHelper(c *RosterContext, p HelperPayload, rng random.
 		BaseStats: BattleBaseStats{values[2], values[3], values[4]}, Gear: &BattleGearStats{},
 		Icon:             "assets/images/placeholders/battle/helpers.svg#" + p.Identity + "-" + strconv.Itoa(p.Form),
 		ExperienceReward: *c.RequesterLevel / 2, GoldReward: *c.RequesterLevel / 4,
-	}, Jobs: p.Jobs, OriginalJobs: p.Jobs, NPC: a.NPC, EncounterIdentity: p.EncounterIdentity, RosterIdentity: p.Identity, SummonForm: p.Form, Hit: 95, Tension: 1}
+	}, Jobs: p.Jobs, OriginalJobs: p.Jobs, NPC: a.NPC, EncounterIdentity: p.EncounterIdentity, SpeciesID: p.SpeciesID, RosterIdentity: p.Identity, SummonForm: p.Form, Hit: 95, Tension: 1}
 	if p.Icon != "" {
 		helper.Icon = p.Icon
 	}

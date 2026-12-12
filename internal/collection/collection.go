@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 const (
@@ -54,6 +54,7 @@ type MonsterBookEntry struct {
 // DefeatedMonsterRecord contains combat and reward snapshot data for recording monster defeat.
 type DefeatedMonsterRecord struct {
 	MonsterID        string
+	SpeciesID        string
 	MonsterName      string
 	Habitat          string
 	Icon             string
@@ -225,7 +226,7 @@ func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, r
 		record.Strong = CalculateStrong(record.HP, record.MP, record.Attack, record.Defense, record.Agility)
 	}
 	if record.Icon == "" {
-		record.Icon = deriveMonsterIcon(record.MonsterID)
+		record.Icon = deriveMonsterIcon(cmp.Or(record.SpeciesID, record.MonsterID))
 	}
 	if err := s.repo.RecordMonsterDefeat(ctx, characterID, record); err != nil {
 		return err
@@ -241,10 +242,10 @@ func CalculateStrong(hp, mp, at, df, ag int) int {
 
 func deriveMonsterIcon(monsterID string) string {
 	if strings.HasPrefix(monsterID, "monster-") {
-		return fmt.Sprintf("mon/%s.gif", strings.TrimPrefix(monsterID, "monster-"))
+		return stagedata.DefaultMonsterIcon
 	}
 	if strings.HasPrefix(monsterID, "mon_") {
-		return fmt.Sprintf("mon/%s.gif", strings.TrimPrefix(monsterID, "mon_"))
+		return "mon/" + strings.TrimPrefix(monsterID, "mon_") + ".gif"
 	}
 	return monsterID
 }

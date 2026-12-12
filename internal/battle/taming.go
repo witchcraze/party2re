@@ -31,6 +31,7 @@ type BlessingProvider interface {
 // DefeatedMonsterRecord contains snapshot data of a defeated monster for the monster book.
 type DefeatedMonsterRecord struct {
 	MonsterID        string
+	SpeciesID        string `json:",omitempty"`
 	MonsterName      string
 	Habitat          string
 	Icon             string

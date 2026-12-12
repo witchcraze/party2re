@@ -1,6 +1,7 @@
 package battle
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -43,7 +44,8 @@ func (s *Service) deliverExplicitCaptures(ctx context.Context, char corecharacte
 			return ErrMonsterTamerNotConfigured
 		}
 		m := defeat.Monster
-		err := s.monsterTamer.TameMonster(ctx, char.ID, m.MonsterID, m.MonsterName)
+		tameID := cmp.Or(m.SpeciesID, m.MonsterID)
+		err := s.monsterTamer.TameMonster(ctx, char.ID, tameID, m.MonsterName)
 		full := errors.Is(err, ErrMonsterBoxFull)
 		if err != nil && !full {
 			return err
@@ -54,7 +56,7 @@ func (s *Service) deliverExplicitCaptures(ctx context.Context, char corecharacte
 			}
 		}
 		resp.MonsterTames[char.ID] = append(resp.MonsterTames[char.ID], MonsterTameResult{
-			MonsterID: m.MonsterID, MonsterName: m.MonsterName, Success: !full, BoxFull: full, TamerName: char.Name,
+			MonsterID: tameID, MonsterName: m.MonsterName, Success: !full, BoxFull: full, TamerName: char.Name,
 		})
 	}
 	return nil

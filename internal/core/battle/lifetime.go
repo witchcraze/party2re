@@ -28,6 +28,7 @@ type LifetimeActor struct {
 	JobHistory        map[string]*int `json:"job_history,omitempty"` // nil SP means a recorded job with irrecoverable historical SP.
 	NPC               bool            `json:"npc"`
 	EncounterIdentity string          `json:"encounter_identity,omitempty"` // Server-owned NPC collision identity, independent of display names.
+	SpeciesID         string          `json:"species_id,omitempty"`
 	NPCLoadout        *NPCLoadout     `json:"npc_loadout,omitempty"`
 	Custom            *CustomLoadout  `json:"custom,omitempty"`
 	RosterIdentity    string          `json:"roster_identity,omitempty"`

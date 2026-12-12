@@ -180,7 +180,7 @@ func (s *LifetimeState) applyNPC407Roster(c *RosterContext, rng random.Generator
 		s.Narrate(Narration{Kind: NarrateGoddessDescends})
 		g := c.EXXPool[0]
 		// Only these nine fields pass; rewards, item and MaxMP follow _add_party.
-		s.putHelper(c, HelperPayload{Identity: g.EncounterIdentity, EncounterIdentity: g.EncounterIdentity, Name: g.Name, Icon: g.Icon,
+		s.putHelper(c, HelperPayload{Identity: g.EncounterIdentity, EncounterIdentity: g.EncounterIdentity, Name: g.Name, Icon: g.Icon, SpeciesID: g.SpeciesID,
 			Stats: [5]float64{float64(g.HP), float64(g.MP), float64(g.Attack), float64(g.Defense), float64(g.Agility)},
 			Jobs:  BattleJobs{JobID: g.Jobs.JobID, SP: g.Jobs.SP, OldJobID: "starter"}}, rng)
 		return nil
@@ -213,7 +213,7 @@ func (s *LifetimeState) applyNPC407Roster(c *RosterContext, rng random.Generator
 			suffix = string(rune('I' + letter))
 		}
 		letter++
-		r := s.putHelper(c, HelperPayload{Identity: identity + suffix, EncounterIdentity: a.EncounterIdentity, Name: strings.TrimSpace(name + " " + suffix), Icon: a.Icon,
+		r := s.putHelper(c, HelperPayload{Identity: identity + suffix, EncounterIdentity: a.EncounterIdentity, Name: strings.TrimSpace(name + " " + suffix), Icon: a.Icon, SpeciesID: a.SpeciesID,
 			Stats: [5]float64{hp, float64(a.MP), float64(a.Attack), float64(a.Defense), float64(a.Agility)}, Jobs: a.Jobs}, rng)
 		s.Narrate(Narration{Kind: NarrateJoinedSpaced, Target: r.HelperID})
 	}

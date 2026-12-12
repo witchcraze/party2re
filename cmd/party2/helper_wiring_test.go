@@ -105,8 +105,8 @@ func TestHelperProductionGuildWiring(t *testing.T) {
 	if res.NewQuest == nil {
 		t.Fatal("production catalog did not generate a replacement")
 	}
-	if res.NewQuest.TargetID != "monster-165" || res.NewQuest.TargetName == "" || !res.NewQuest.IsRare {
-		t.Fatalf("replacement did not use native rare-monster fallback: %+v", res.NewQuest)
+	if res.NewQuest.TargetID != "monster-500" || res.NewQuest.TargetName == "" || !res.NewQuest.IsRare {
+		t.Fatalf("replacement did not use the stage 2 rare monster: %+v", res.NewQuest)
 	}
 	// Verify database persistence in dedicated DB:
 	// a. Guild points incremented by 100 (GP100)
@@ -131,9 +131,9 @@ func (helperRareMonsterRandom) Intn(max int) (int, error) {
 	case 15:
 		return 1, nil // Nonguild.
 	case 80:
-		return 79, nil // Missing monster-579.
+		return 0, nil // Stage 2's monster-500.
 	case 6:
-		return 5, nil // Fallback monster-165 and last rare reward slot.
+		return 5, nil // Last rare reward slot.
 	default:
 		return 0, nil
 	}

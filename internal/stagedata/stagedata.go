@@ -27,6 +27,7 @@ type Stage struct {
 type Monster struct {
 	ID                string                    `json:"id"`
 	Name              string                    `json:"name"`
+	SpeciesID         string                    `json:"species_id,omitempty"`
 	EncounterIdentity string                    `json:"encounter_identity,omitempty"`
 	HP                int                       `json:"hp"`
 	MP                int                       `json:"mp"`
@@ -53,6 +54,9 @@ func (m Monster) NPCPayload() corebattle.LifetimeActor {
 		a.Jobs.OldJobID = "starter"
 	}
 	a.ID, a.Name, a.HP, a.MP, a.CMP = m.ID, m.Name, m.HP, m.MP, m.CMP
+	if m.SpeciesID != "" {
+		a.SpeciesID = m.SpeciesID
+	}
 	a.EncounterIdentity = m.EncounterIdentity
 	if a.EncounterIdentity == "" {
 		a.EncounterIdentity = m.ID
@@ -60,7 +64,7 @@ func (m Monster) NPCPayload() corebattle.LifetimeActor {
 	a.Attack, a.Defense, a.Agility = m.Attack, m.Defense, m.Agility
 	a.ExperienceReward, a.GoldReward = m.ExperienceReward, m.GoldReward
 	if a.Icon == "" {
-		a.Icon = "assets/images/placeholders/character/character-default.svg"
+		a.Icon = DefaultMonsterIcon
 	}
 	ensureNPCDefaults(&a)
 	return a

@@ -1,10 +1,7 @@
 package adventure
 
 import (
-	_ "embed"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"sort"
 	"strings"
 
@@ -91,17 +88,10 @@ func (c *MonsterCatalog) Monsters() []Monster {
 	return values
 }
 
-//go:embed data/monsters.json
-var monstersCatalogData []byte
-
 func InitialMonsterCatalog() (*MonsterCatalog, error) {
-	var list []Monster
-	if err := json.Unmarshal(monstersCatalogData, &list); err != nil {
-		return nil, fmt.Errorf("decode monster catalog: %w", err)
-	}
-	ordinary, err := stagedata.Monsters()
+	monsters, err := stagedata.Monsters()
 	if err != nil {
 		return nil, err
 	}
-	return NewMonsterCatalog(append(list, ordinary...))
+	return NewMonsterCatalog(monsters)
 }

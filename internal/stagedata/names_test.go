@@ -76,19 +76,17 @@ func TestShippedEnemyNamesUseSourceOrGenericNames(t *testing.T) {
 		}
 	}
 
-	// Other shipped catalogs that display the same enemies.
-	for _, file := range []string{"../adventure/data/monsters.json", "../challenge/data/challenge_tiers.json"} {
-		raw, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var found []string
-		collectNames(t, raw, &found)
-		if len(found) == 0 {
-			t.Fatalf("%s: no names found", file)
-		}
-		checkNames(t, file, found, seen)
+	const file = "../challenge/data/challenge_tiers.json"
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
 	}
+	var found []string
+	collectNames(t, raw, &found)
+	if len(found) == 0 {
+		t.Fatalf("%s: no names found", file)
+	}
+	checkNames(t, file, found, seen)
 	for legacy, generic := range replacedNames {
 		if !seen[generic] {
 			t.Errorf("replacement %s → %s is used by no shipped catalog", legacy, generic)

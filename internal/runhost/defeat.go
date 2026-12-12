@@ -8,6 +8,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // defeatRewards binds the shared defeat routine (_battle.cgi:28–277) to a
@@ -105,7 +106,15 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 			if room.Habitat != nil {
 				habitat = room.Habitat()
 			}
-			effects.Defeats = append(effects.Defeats, defeatFact(actor, target, c.DefeatedStatus, identity, habitat, strength, strong, wish, room.Win, rng))
+			fact := defeatFact(actor, target, c.DefeatedStatus, identity, habitat, strength, strong, wish, room.Win, rng)
+			if fact.Capture && fact.Monster.SpeciesID == "" && target.NPCLoadout != nil {
+				species, err := stagedata.LoadSpeciesCatalog()
+				if err != nil {
+					return err
+				}
+				fact.Monster.SpeciesID = species.SpeciesAtSource(target.NPCLoadout.Source)
+			}
+			effects.Defeats = append(effects.Defeats, fact)
 			if room.Credited != nil {
 				room.Credited(identity, rng)
 			}
@@ -153,7 +162,8 @@ func ChapelDefeatBonus(e Earnings, blessing string, rollIntn func(int) int) Earn
 func defeatFact(actor, target *corebattle.LifetimeActor, status, identity, habitat string, strength int, strong bool, wish string, win bool, rng random.Generator) battle.ExplicitDefeat {
 	fact := battle.ExplicitDefeat{Monster: battle.DefeatedMonsterRecord{
 		MonsterID: battle.ParseDefeatedMonsterID(strings.TrimRight(identity, "ABCDEFGH")), MonsterName: battle.CleanMonsterName(target.Name),
-		Habitat: habitat, Icon: target.Icon, Strong: strength, HP: target.MaxHP, MP: target.MaxMP,
+		SpeciesID: target.SpeciesID,
+		Habitat:   habitat, Icon: target.Icon, Strong: strength, HP: target.MaxHP, MP: target.MaxMP,
 		Attack: target.Attack, Defense: target.Defense, Agility: target.Agility, ExperienceReward: target.ExperienceReward, GoldReward: target.GoldReward,
 	}, StrongKill: strong && actor.HP > 0, PvP: win}
 	if actor.HP > 0 && target.NPC && !win {
