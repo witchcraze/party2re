@@ -100,7 +100,7 @@ graph TD
 ### 5. Living, Towns & Crafting
 - [`home.md`](home.md) — Private town estate construction (towns 1–4), companion phrase training, player mailbox (independent deletion), and free sleep recovery (`sleep.cgi`).
 - [`tavern.md`](tavern.md) — Adventurer's Tavern clean-room naming.
-- [`alchemy.md`](alchemy.md) — Overnight sleep/Wake timing, entry delivery, `comp_alc` award decision, and recipe-book odds pitfall.
+- [`alchemy.md`](alchemy.md) — Voluntary `home_sleep` completion timing, entry delivery, `comp_alc` award decision, and recipe-book odds pitfall.
 - [`blacksmith.md`](blacksmith.md) — Seal replacement/eligibility findings, `#2060` naming decision, and dedicated storage cleanup rules.
 - [`monster.md`](monster.md) — Monster Grandpa ranch capacity: Home limit equal to the box, gifts limited by the sender's capacity.
 - [`chapel.md`](chapel.md) — Acting-player blessing scope and sleep-anchored daily prayer reset rules.
