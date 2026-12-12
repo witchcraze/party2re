@@ -632,3 +632,58 @@ func testHallOfFameContention(t *testing.T) {
 		t.Fatalf("highest record = %+v, want %+v; err=%v", got, want, err)
 	}
 }
+
+func TestRunReturnWingConsumedOutsideAdventure(t *testing.T) {
+	f := newRunFixture(t, 1)
+	ctx := context.Background()
+	actor := f.actors[0]
+	if _, err := f.db.ExecContext(ctx, `UPDATE inventory_items SET definition_id = 'item-083' WHERE character_id = ? AND definition_id = 'item-105'`, actor.ID); err != nil {
+		t.Fatal(err)
+	}
+	runID := f.enterParty(t)
+	f.send(t, runID, 0, "advance", "")
+	obs, err := f.svc.ObserveRun(ctx, actor.PlayerID, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(obs.Choices, func(c runhost.OperationChoice) bool { return c.Action == "tool" }) {
+		t.Fatalf("expected tool choice for held item-083, got %+v", obs.Choices)
+	}
+	f.clock.add(3 * time.Second)
+	cmd := runhost.Command{PlayerID: actor.PlayerID, ActorID: actor.ID, RunID: runID, ID: id.New(), Version: f.run(t, runID).Version, Input: "＠どうぐ"}
+	if _, err := f.svc.Command(ctx, cmd); err != nil {
+		t.Fatalf("use item-083 in challenge: %v", err)
+	}
+	if got := f.owned(t, 0, "item-083"); got != 0 {
+		t.Fatalf("owned item-083 = %d, want 0", got)
+	}
+	r := f.run(t, runID)
+	if r.Round != 1 {
+		t.Fatalf("round = %d, want 1", r.Round)
+	}
+	if held := r.Actor(actor.ID).HeldToolID; held != nil && *held != "" {
+		t.Fatalf("held tool = %q, want empty", *held)
+	}
+	obs, err = f.svc.ObserveRun(ctx, actor.PlayerID, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actionRow *runhost.LogRow
+	for i := range obs.Log {
+		if slices.ContainsFunc(obs.Log[i].Narration, func(n runhost.LoggedNarration) bool { return n.Kind == corebattle.NarrateWingThrown }) {
+			actionRow = &obs.Log[i]
+			break
+		}
+	}
+	if actionRow == nil {
+		t.Fatalf("wing_thrown row not found in log: %+v", obs.Log)
+	}
+	var kinds []corebattle.NarrationKind
+	for _, n := range actionRow.Narration {
+		kinds = append(kinds, n.Kind)
+	}
+	wantPrefix := []corebattle.NarrationKind{corebattle.NarrateToolUsed, corebattle.NarrateWingThrown, corebattle.NarrateErased}
+	if len(kinds) < len(wantPrefix) || !slices.Equal(kinds[:len(wantPrefix)], wantPrefix) {
+		t.Fatalf("narration kinds = %v, want prefix %v", kinds, wantPrefix)
+	}
+}

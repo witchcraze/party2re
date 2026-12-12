@@ -103,7 +103,7 @@ func TestOrdinaryToolSelectionErrorVersusAcceptedNoEffect(t *testing.T) {
 		}
 	}
 	// A fallen enemy is an accepted helper no-effect, and failed capture executes without error.
-	for _, id := range []string{"tool-41", "tool-75", "tool-82", "tool-213", "tool-130"} {
+	for _, id := range []string{"tool-41", "tool-75", "tool-82", "tool-83", "tool-213", "tool-130"} {
 		s, c, d := ordinaryToolFixture()
 		s.Actors[1].HP = 0
 		draws := []float64{}

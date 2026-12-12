@@ -265,3 +265,46 @@ func TestStoredToolIndirectInvocationBindsOuterSubmission(t *testing.T) {
 		t.Fatal(s.Actors, f.Assets.StoredOutcomes)
 	}
 }
+
+func TestStoredToolReturnWingFallsBackOutsideTravelAndUsesTravelPortInAdventure(t *testing.T) {
+	wing := corebattle.StoredTool{InstanceID: "wing", DefinitionID: "item-083", Category: item.UsageCategoryCombatOnly}
+
+	// Without a travel port, stored item-083 uses the base catalog fallback and is consumed.
+	s, f, d := storedFixture("item-083", wing)
+	runStored(t, &s, &f, d)
+	if !reflect.DeepEqual(f.Assets.StoredOutcomes, []corebattle.StoredToolOutcome{{InstanceID: "wing", Result: corebattle.StoredToolConsumed}}) {
+		t.Fatal(f.Assets.StoredOutcomes)
+	}
+	wantNarration := []corebattle.Narration{
+		{Kind: corebattle.NarrateToolUsed, Item: "item-083"},
+		{Kind: corebattle.NarrateWingThrown, Actor: "self", Item: "item-083"},
+		{Kind: corebattle.NarrateErased},
+	}
+	if got := s.TakeNarration(); !reflect.DeepEqual(got, wantNarration) {
+		t.Fatalf("narration = %+v, want %+v", got, wantNarration)
+	}
+
+	// When a travel port handles item-083 (Adventure), it takes precedence over the base fallback.
+	s, f, d = storedFixture("item-083", wing)
+	var applied []travelCall
+	travel := &corebattle.StoredToolTravel{
+		Validate: func(tool, target string) error { return nil },
+		Apply: func(st *corebattle.LifetimeState, tool, target string, frame corebattle.TargetContext) (corebattle.TargetContext, error) {
+			applied = append(applied, travelCall{tool, target})
+			st.Narrate(corebattle.Narration{Kind: corebattle.NarrateWingThrown, Actor: frame.ActorID, Item: tool})
+			return frame, nil
+		},
+	}
+	d.Invocations.Entries[storedEntry] = storedWithTravel(d, travel)
+	runStored(t, &s, &f, d)
+	if !reflect.DeepEqual(applied, []travelCall{{"item-083", "self"}}) {
+		t.Fatalf("travel applied = %+v, want item-083", applied)
+	}
+	wantAdventure := []corebattle.Narration{
+		{Kind: corebattle.NarrateToolUsed, Item: "item-083"},
+		{Kind: corebattle.NarrateWingThrown, Actor: "self", Item: "item-083"},
+	}
+	if got := s.TakeNarration(); !reflect.DeepEqual(got, wantAdventure) {
+		t.Fatalf("adventure narration = %+v, want %+v", got, wantAdventure)
+	}
+}
