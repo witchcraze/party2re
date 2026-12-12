@@ -464,9 +464,10 @@ func TestOnceQuotaRejectionMappingPreservesRouteCodes(t *testing.T) {
 }
 
 type sealingRoomStub struct {
-	rooms []boss.QuestRoom
-	err   error
-	joins []string
+	rooms        []boss.QuestRoom
+	err          error
+	joins        []string
+	omitRoomName bool
 }
 
 func (s *sealingRoomStub) Join(_ context.Context, player, actor, runID, key string) (runhost.Receipt, error) {
@@ -474,7 +475,11 @@ func (s *sealingRoomStub) Join(_ context.Context, player, actor, runID, key stri
 	if s.err != nil {
 		return runhost.Receipt{}, s.err
 	}
-	return runhost.Receipt{Command: runhost.Command{PlayerID: player, ActorID: actor, RunID: runID, ID: key, Action: "join"}, Version: 2, Round: 1, JoinedRoomName: "@A@"}, nil
+	roomName := "@A@"
+	if s.omitRoomName {
+		roomName = ""
+	}
+	return runhost.Receipt{Command: runhost.Command{PlayerID: player, ActorID: actor, RunID: runID, ID: key, Action: "join"}, Version: 2, Round: 1, JoinedRoomName: roomName}, nil
 }
 
 func (s *sealingRoomStub) QuestRooms(context.Context) ([]boss.QuestRoom, error) { return s.rooms, nil }
@@ -559,4 +564,58 @@ func TestQuestSceneMatchStages(t *testing.T) {
 			t.Errorf("job level %d: %v, want %v", jobLevel, got, want)
 		}
 	}
+}
+
+func TestSealingJoinPlaceLogAnnouncement(t *testing.T) {
+	open := boss.QuestRoom{QuestRoom: runhost.QuestRoom{RoomID: "open", Name: "@A@", Round: 1, MemberNames: []string{}, MaxMembers: 6, AllowSpectators: true}, Joinable: true}
+	const join = `{"action":"sealing_join","params":{"run_id":"open","command_id":"j"}}`
+
+	t.Run("confirmed_attempt_announces_once_and_replay_adds_none", func(t *testing.T) {
+		f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+		rooms := &sealingRoomStub{rooms: []boss.QuestRoom{open}}
+		log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+		runs := &runStub{t: t}
+		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithRunHosts(runs), WithSealingRooms(rooms), WithPlaceLog(log))
+		store.selection = quest
+
+		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || !slices.Equal(rooms.joins, []string{"open/j"}) {
+			t.Fatalf("confirmed join: %d %s %v", status, raw, rooms.joins)
+		}
+		assertQuestLogRow(t, log, f, "＠さんか>@A@")
+
+		runs.receipts = map[string]runhost.Receipt{"open/j": {Command: runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "open", ID: "j", Action: "join"}, Version: 2, Round: 1}}
+		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || log.writes != 1 || len(log.byPlace[questLobbyPlace]) != 1 {
+			t.Fatalf("replay join: %d %s, writes=%d log=%+v", status, raw, log.writes, log.byPlace)
+		}
+	})
+
+	t.Run("rolled_back_competing_recovery_adds_no_row", func(t *testing.T) {
+		f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+		rooms := &sealingRoomStub{rooms: []boss.QuestRoom{open}, omitRoomName: true}
+		log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+		runs := &runStub{t: t}
+		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithRunHosts(runs), WithSealingRooms(rooms), WithPlaceLog(log))
+		store.selection = quest
+
+		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || log.writes != 0 || len(log.byPlace[questLobbyPlace]) != 0 {
+			t.Fatalf("competing recovery: %d %s, writes=%d log=%+v", status, raw, log.writes, log.byPlace)
+		}
+	})
+
+	t.Run("log_append_failure_keeps_committed_result", func(t *testing.T) {
+		f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+		rooms := &sealingRoomStub{rooms: []boss.QuestRoom{open}}
+		log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}, err: errors.New("valkey unavailable")}
+		runs := &runStub{t: t}
+		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithRunHosts(runs), WithSealingRooms(rooms), WithPlaceLog(log))
+		store.selection = quest
+
+		status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil)
+		if status != 200 || !strings.Contains(string(raw["result"]), `"run_id":"open"`) || !strings.Contains(string(raw["result"]), `"command_id":"j"`) {
+			t.Fatalf("log failure join: %d %s", status, raw)
+		}
+		if log.writes != 0 || len(log.byPlace[questLobbyPlace]) != 0 {
+			t.Fatalf("failed log wrote rows: writes=%d log=%+v", log.writes, log.byPlace)
+		}
+	})
 }
