@@ -4095,7 +4095,7 @@
                       "type": "string"
                     },
                     "input": {
-                      "description": "The operation's argument text, such as a travel destination.",
+                      "description": "The operation's argument text. For the held recall tool, supply an offered job_id or display name. Omit input to ask for the private selection prompt.",
                       "type": "string"
                     },
                     "operation": {
@@ -19539,6 +19539,13 @@
           "operation": {
             "description": "Native operation ID; the command input.",
             "type": "string"
+          },
+          "recall_jobs": {
+            "description": "Jobs the held recall tool can select. Use job_id or name as run_operation input.",
+            "items": {
+              "$ref": "#/components/schemas/JobOption"
+            },
+            "type": "array"
           },
           "submittable": {
             "type": "boolean"

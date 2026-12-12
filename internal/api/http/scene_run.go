@@ -95,11 +95,17 @@ func (b RunBoxView) unopened() bool {
 // run_operation or their own command; the rest stay visible but are gated in
 // the current state or have no command yet.
 type RunOperationView struct {
-	Operation   string `json:"operation"`
-	Name        string `json:"name"`
-	Kind        string `json:"kind"`
-	MPCost      int    `json:"mp_cost"`
-	Submittable bool   `json:"submittable"`
+	Operation   string      `json:"operation"`
+	Name        string      `json:"name"`
+	Kind        string      `json:"kind"`
+	MPCost      int         `json:"mp_cost"`
+	Submittable bool        `json:"submittable"`
+	RecallJobs  []JobOption `json:"recall_jobs,omitempty"`
+}
+
+func runOperationView(o runhost.OperationChoice) RunOperationView {
+	return RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost,
+		Submittable: o.Submittable, RecallJobs: jobOptions(o.RecallJobs)}
 }
 
 func (h *Handler) runActivityData(ctx context.Context, result playercontext.Result) (*RunSceneData, error) {
@@ -139,7 +145,7 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		data.Boxes = append(data.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
 	}
 	for _, o := range obs.Choices {
-		data.Operations = append(data.Operations, RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost, Submittable: o.Submittable})
+		data.Operations = append(data.Operations, runOperationView(o))
 	}
 	return data, nil
 }

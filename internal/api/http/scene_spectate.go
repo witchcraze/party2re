@@ -146,7 +146,7 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room 
 		data.title, data.log = cmp.Or(runTitle(run.Room, run.Round), room.name), runLogEntries(run.Log)
 		data.Run = h.spectatedRunView(run)
 		for _, o := range run.Choices {
-			data.Operations = append(data.Operations, RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost, Submittable: o.Submittable})
+			data.Operations = append(data.Operations, runOperationView(o))
 		}
 		return data, nil
 	}

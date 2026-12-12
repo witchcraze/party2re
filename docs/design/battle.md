@@ -256,13 +256,11 @@ Member order is preserved. Each summoned incarnation gets a run-local ID, separa
 
 #### Temporary transformation and job memory
 
-Evidence: `_skill.cgi:173–217,700–724,2944–2964,6240–6292,6593–6610,7465–7532`; `_data.cgi:1716–1748,1888–1912,2188–2193`; `_battle.cgi:1184–1218,1390–1428`.
-
 Transformation separates run job identity, participant copying, previous-job memory and cosmetic appearance. Current/previous job/SP pairs are kept independently of original character jobs and the actor's recorded job history. Copying does not inherit the target's identity, team, equipment, abilities, CMP, hit, tension, status, history or original jobs.
 
-Tool168 reads the actor's own frozen job history, restoring only previous job/SP for a recorded job different from both active jobs. Only jobs backed by departure/mastery evidence or an explicit persisted job record count; SP preserved by migration alone never creates history, even after copying away from the original current job. Recorded 0 SP stays eligible; missing/unknown/current choices are accepted no-effect. A recorded job whose historical SP is unknown is unsupported before any draw or mutation rather than guessed at zero. Gem100 changes only appearance, sampling 108 positions uniformly; a missing native appearance uses the monster placeholder. The selected reference is stored once, without rerolling. Native form and fallback images are [temporary, replaceable development artwork](../assets/required-images.md#img-005-battle--temporary-transformation-appearances). Saved icon references keep identity independently of rendering URLs; an asset resolver or art replacement must preserve these keys (including gender/form fragments) or supply aliases, and display URLs are never written back over them.
+Combat recall uses the actor's frozen [job history](jobs-and-skills.md). Temporary appearance references follow the [battle artwork contract](../assets/required-images.md#img-005-battle--temporary-transformation-appearances).
 
-Reset/advance keeps copied maxima/base stats, jobs, icon, history and original identity. Exit writes only eligible current HP/MP clamped to the permanent maxima, not temporary jobs/maxima/stats/icon or training.
+Reset/advance keeps copied maxima/base stats, jobs, icon, history and original identity. Exit writes only eligible current HP/MP clamped to the permanent maxima (`_battle.cgi:1184–1218,1390–1428`).
 
 #### Ordinary NPC and stage-boss state
 

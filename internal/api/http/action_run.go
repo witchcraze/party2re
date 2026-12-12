@@ -358,6 +358,7 @@ func runRejection(err error) (int, ErrorDetail) {
 	unprocessable := func(code, message string) (int, ErrorDetail) {
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: code, Message: message}
 	}
+	var recall *runhost.JobRecallSelectionError
 	switch {
 	case errors.Is(err, runhost.ErrRecovery):
 		// Unknown commits join ErrRecovery; never present them as rejections.
@@ -386,6 +387,15 @@ func runRejection(err error) (int, ErrorDetail) {
 		return unprocessable("RUN_NO_TREASURE", "No unopened treasure box remains.")
 	case errors.Is(err, runhost.ErrTreasureLimitReached):
 		return unprocessable("RUN_TREASURE_LIMIT", "This character cannot open another box.")
+	case errors.As(err, &recall):
+		message := "しかし、" + recall.ActorName + "は職業の記憶がなかった…"
+		if recall.HasHistory {
+			message = "どの職業になる？"
+			if len(recall.RecordedJobs) != 0 {
+				message += "\n" + strings.Join(recall.RecordedJobs, " / ")
+			}
+		}
+		return unprocessable("RUN_OPERATION_UNAVAILABLE", message)
 	case errors.Is(err, runhost.ErrNoParticipants), errors.Is(err, runhost.ErrRoomFull):
 		return unprocessable("RUN_ROSTER_INVALID", "The run roster is not admissible.")
 	case errors.Is(err, runhost.ErrUnavailable), errors.Is(err, runhost.ErrInvalidAction), errors.Is(err, adventure.ErrInvalidFloorAction), errors.Is(err, corebattle.ErrUnsupportedEffect), errors.Is(err, adventure.ErrInvalidCrawlMode), errors.Is(err, party.ErrStageNotFound), errors.Is(err, party.ErrLobbyKind):

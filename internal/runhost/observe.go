@@ -32,8 +32,8 @@ type combatSetup struct {
 	callback   corebattle.CallbackContext
 }
 
-func (su *combatSetup) operation(requester *corecharacter.Character) OperationContext {
-	return OperationContext{Definitions: su.defs, Callback: su.callback, Requester: requester, Arithmetic: su.contexts.Arithmetic, Fields: su.contexts.Fields}
+func (su *combatSetup) operation(requester *corecharacter.Character, jobs job.DefinitionProvider) OperationContext {
+	return OperationContext{Definitions: su.defs, Callback: su.callback, Requester: requester, Jobs: jobs, Arithmetic: su.contexts.Arithmetic, Fields: su.contexts.Fields}
 }
 
 // setupCombat builds the ports for actor on run. Room callbacks mutate only
@@ -180,7 +180,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if err != nil {
 		return nil, err
 	}
-	op := su.operation(&requester)
+	op := su.operation(&requester, s.cfg.Jobs)
 	if obs.Choices, err = r.DiscoverOperations(Command{ActorID: actor}, op, su.choices); err != nil {
 		return nil, err
 	}

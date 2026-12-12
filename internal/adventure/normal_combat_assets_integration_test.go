@@ -100,6 +100,63 @@ func TestRunCombatHeldToolConsumesOnceAndRejectsAtomically(t *testing.T) {
 	}
 }
 
+func TestRunCombatHeldJobRecall(t *testing.T) {
+	f, depots := assetRunCombat(t, 1)
+	grantHeldTo(t, f, 0, "item-168")
+	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+		a := runActorByID(r, f.actors[0].ID)
+		a.JobHistory = map[string]*int{"job-03": new(17)}
+		a.Status = corebattle.StatusDofuu
+		r.LastActions[a.ID] = f.clock.Now().Add(10 * time.Second)
+	}, runEnemy("foe", 900))
+	held := heldItems(t, f, 0)
+	before := readStockRoom(t, f, cmd.RunID)
+	early := combatCommand(cmd, "recall-early", "tool", "", "")
+	if _, err := f.svc.Command(t.Context(), early); !errors.Is(err, runhost.ErrCooldown) {
+		t.Fatalf("early recall: %v", err)
+	}
+	assertUnchanged(t, f, depots, early, before, held, nil)
+	f.clock.add(time.Minute)
+
+	obs, err := f.svc.ObserveRun(t.Context(), cmd.PlayerID, cmd.ActorID)
+	if err != nil || obs == nil {
+		t.Fatalf("observe recall: %+v, %v", obs, err)
+	}
+	i := slices.IndexFunc(obs.Choices, func(c runhost.OperationChoice) bool { return c.Action == "tool" })
+	if i < 0 || !obs.Choices[i].Submittable || len(obs.Choices[i].RecallJobs) != 1 || obs.Choices[i].RecallJobs[0].ID != "job-03" {
+		t.Fatalf("recall choices: %+v", obs.Choices)
+	}
+
+	blocked, err := f.svc.Command(t.Context(), combatCommand(cmd, "recall-blocked", "tool", "", ""))
+	if err != nil {
+		t.Fatalf("incapacitated turn: %v", err)
+	}
+	cmd.Version = blocked.Version
+	before = readStockRoom(t, f, cmd.RunID)
+	if a := runActorByID(before, cmd.ActorID); a.Status == corebattle.StatusDofuu || !reflect.DeepEqual(heldItems(t, f, 0), held) {
+		t.Fatalf("movement seal did not clear with the item retained: %q", a.Status)
+	}
+	f.clock.add(time.Minute)
+	for _, input := range []string{"", "存在しない職業"} {
+		invalid := combatCommand(cmd, "recall-invalid-"+input, "tool", "", input)
+		_, err := f.svc.Command(t.Context(), invalid)
+		var selection *runhost.JobRecallSelectionError
+		if !errors.As(err, &selection) || !slices.Equal(selection.RecordedJobs, []string{"騎士"}) {
+			t.Fatalf("input %q: %+v, %v", input, selection, err)
+		}
+		assertUnchanged(t, f, depots, invalid, before, held, nil)
+	}
+
+	valid := combatCommand(cmd, "recall-knight", "tool", "", "騎士")
+	if _, err := f.svc.Command(t.Context(), valid); err != nil {
+		t.Fatal(err)
+	}
+	a := runActorByID(readStockRoom(t, f, cmd.RunID), cmd.ActorID)
+	if a.Jobs.OldJobID != "job-03" || a.Jobs.OldSP != 17 || len(heldItems(t, f, 0)) != 0 {
+		t.Fatalf("recall did not update the previous job and consume the tool: %+v", a.Jobs)
+	}
+}
+
 func TestRunCombatHeldAccessoryClearsCombatIdentity(t *testing.T) {
 	f, _ := assetRunCombat(t, 1)
 	rows := seedGear(t, f, f.actors[0].ID, "item-012")
