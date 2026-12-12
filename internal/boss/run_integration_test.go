@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -530,6 +531,13 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 	r := f.room(t)
 	if r.Actor(a.ID) != nil || len(r.Roster) != 1 || r.Recipients[a.ID].Disposition != runhost.DispositionRemoved || !r.Retained {
 		t.Fatalf("dejon: roster=%v recipient=%+v retained=%v", r.Roster, r.Recipients[a.ID], r.Retained)
+	}
+	wantOp := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "空間追放"}}
+	if len(r.Log) == 0 {
+		t.Fatal("dejon: empty battle log")
+	}
+	if npc := r.Log[len(r.Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Name != "王" || npc.Operation == nil || *npc.Operation != wantOp {
+		t.Fatalf("dejon NPC log row = %+v (op=%+v), want speaker=%q name=%q op=%+v", npc, npc.Operation, placelog.SpeakerNPC, "王", wantOp)
 	}
 	if got := f.character(t, a.ID).Tired; got != a.Tired+50 {
 		t.Fatalf("dejon tired = %d, want join 20 + dejon 30", got)
