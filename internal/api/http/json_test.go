@@ -282,7 +282,7 @@ func TestDecodeActionParams(t *testing.T) {
 	}
 }
 
-func TestCleanTextParams(t *testing.T) {
+func TestCheckTextParams(t *testing.T) {
 	for _, tc := range []struct {
 		raw      string
 		want     string
@@ -294,7 +294,7 @@ func TestCleanTextParams(t *testing.T) {
 		{raw: `{"name":"e\u0300\u0301\u036f","thai":"ก\u0E34\u0E3A\u0E47\u0E4Eข"}`, want: `{"name":"e","thai":"กข"}`},
 		{raw: `{"name":["ok\n","か\u3099"]}`, want: "{\"name\":[\"ok\",\"か\u3099\"]}"},
 		{raw: `{"bio":{"hobby":"a\r\nb\u0301"}}`, want: `{"bio":{"hobby":"ab"}}`},
-		// Case-different keys are distinct RFC 7493 members; cleanTextParams normalizes
+		// Case-different keys are distinct RFC 7493 members; checkTextParams normalizes
 		// and validates every string value under all keys before typed decoding rejects unknown casing.
 		{raw: `{"name":"ok","NAME":"ok"}`, want: `{"name":"ok","NAME":"ok"}`},
 		{raw: `{"name":"a\nb","NAME":"c\nd"}`, want: `{"name":"ab","NAME":"cd"}`},
@@ -315,13 +315,25 @@ func TestCleanTextParams(t *testing.T) {
 		{raw: `{"name":`, wantFail: true},
 		{raw: `{} {}`, wantFail: true},
 	} {
-		got, err := cleanTextParams([]byte(tc.raw))
+		got, err := checkTextParams([]byte(tc.raw), true)
 		if (err != nil) != tc.wantFail {
-			t.Errorf("cleanTextParams(%q) err = %v; wantFail=%v", tc.raw, err, tc.wantFail)
+			t.Errorf("checkTextParams(%q) err = %v; wantFail=%v", tc.raw, err, tc.wantFail)
 			continue
 		}
 		if !tc.wantFail && string(got) != tc.want {
-			t.Errorf("cleanTextParams(%q) = %s; want %s", tc.raw, got, tc.want)
+			t.Errorf("checkTextParams(%q) = %s; want %s", tc.raw, got, tc.want)
+		}
+	}
+}
+
+func TestCheckTextParamsVerbatim(t *testing.T) {
+	kept := json.RawMessage(`{"a":"e\u0301 ","b":["がé"]}`)
+	if got, err := checkTextParams(kept, false); err != nil || string(got) != string(kept) {
+		t.Fatalf("got %s, %v", got, err)
+	}
+	for _, raw := range []string{`{"a":"x\ny"}`, `{"a":["x\u0000"]}`, `{"a":"x\u200by"}`, `{"a":{"b":"x\u202ey"}}`, `{"a":"e\u0301\u0301\u0301\u0301\u0301\u0301"}`, `{"a":"x"} 1`} {
+		if got, err := checkTextParams(json.RawMessage(raw), false); err == nil {
+			t.Errorf("accepted %s as %s", raw, got)
 		}
 	}
 }
