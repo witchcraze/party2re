@@ -572,6 +572,42 @@ type pvpTeamStub struct {
 	err   error
 }
 
+type repeatedPvPJoinStub struct{ PvPService }
+
+func (repeatedPvPJoinStub) JoinRoom(_ context.Context, actor, room, _ string) (pvp.RoomDetail, error) {
+	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room}, Members: []pvp.RoomMember{
+		{RoomID: room, CharacterID: actor, CharacterName: "Hero", HP: 1234, MaxHP: 2000, MP: new(37), MaxMP: new(42)},
+	}}, nil
+}
+
+func TestPvPRepeatedJoinResultOmitsCombatVitality(t *testing.T) {
+	h := &Handler{}
+	pvpJoinCommand(repeatedPvPJoinStub{})(h)
+	execute, err := h.actionCommands["pvp_join"].prepare(json.RawMessage(`{"room_id":"r1"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := execute(t.Context(), "owner", "hero", playercontext.Result{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, logsBet := result.(echoResult); logsBet {
+		t.Fatal("a repeated join would handle a bet log or change the action wait")
+	}
+	raw, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"character_id":"hero"`) || !strings.Contains(string(raw), `"room":{"id":"r1"`) {
+		t.Fatalf("missing lobby metadata: %s", raw)
+	}
+	for _, field := range []string{`"hp"`, `"max_hp"`, `"mp"`, `"max_mp"`} {
+		if strings.Contains(string(raw), field) {
+			t.Fatalf("exposed %s: %s", field, raw)
+		}
+	}
+}
+
 func (s *pvpTeamStub) SelectTeam(_ context.Context, actor, room, color string) (pvp.RoomDetail, error) {
 	s.calls = append(s.calls, actor+"/"+room+"/"+color)
 	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room}}, s.err

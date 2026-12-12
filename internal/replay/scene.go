@@ -15,10 +15,7 @@ const SceneVersion = 1
 // MaxSourceBytes is the accumulated encoded size above which capture stops (docs/design/replay.md).
 const MaxSourceBytes int64 = 2097152
 
-const (
-	hiddenNumberAbove = 999
-	sceneComments     = 3
-)
+const sceneComments = 3
 
 var ErrInvalidScene = errors.New("invalid replay scene")
 
@@ -62,10 +59,11 @@ func Project(f runhost.SceneFacts) (Scene, error) {
 			return Scene{}, ErrInvalidScene
 		}
 		fallen := a.HP <= 0
-		if fallen && (a.TeamID != f.Team || a.NPC) {
-			continue // defeated opponents and substitutes leave the actor's view
+		hp, maxHP, percent, visible := runhost.ObserveActor(a).MemberHP(f.Team != "" && a.TeamID == f.Team)
+		if !visible {
+			continue
 		}
-		m := SceneMember{Name: a.Name, NPC: a.NPC, Team: a.TeamID, Fallen: fallen, HP: shown(a.HP), MaxHP: shown(a.MaxHP), HPPercent: a.HP * 100 / a.MaxHP}
+		m := SceneMember{Name: a.Name, NPC: a.NPC, Team: a.TeamID, Fallen: fallen, HP: hp, MaxHP: maxHP, HPPercent: percent}
 		if !fallen {
 			m.Icon = a.Icon
 		}
@@ -108,11 +106,4 @@ func DecodeStoredScene(raw string) (Scene, error) {
 		return Scene{}, ErrArchiveSourceUnavailable
 	}
 	return s, nil
-}
-
-func shown(n int) *int {
-	if n > hiddenNumberAbove {
-		return nil
-	}
-	return &n
 }

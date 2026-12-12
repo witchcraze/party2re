@@ -14313,6 +14313,9 @@
             "items": {
               "$ref": "#/components/schemas/RunActorView"
             }
+          },
+          "self_vitality": {
+            "$ref": "#/components/schemas/RunVitalityView"
           }
         },
         "required": [
@@ -16027,9 +16030,6 @@
           "guild_name": {
             "type": "string"
           },
-          "hp": {
-            "type": "integer"
-          },
           "is_leader": {
             "type": "boolean"
           },
@@ -16046,15 +16046,6 @@
           "level": {
             "type": "integer"
           },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "mp": {
-            "type": "integer"
-          },
           "room_id": {
             "type": "string"
           }
@@ -16065,8 +16056,6 @@
           "character_name",
           "job_id",
           "level",
-          "hp",
-          "max_hp",
           "guild_id",
           "guild_name",
           "guild_color",
@@ -18045,9 +18034,6 @@
           "character_name": {
             "type": "string"
           },
-          "hp": {
-            "type": "integer"
-          },
           "is_leader": {
             "type": "boolean"
           },
@@ -18059,15 +18045,6 @@
             "type": "string"
           },
           "level": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "mp": {
             "type": "integer"
           },
           "ready_state": {
@@ -18086,8 +18063,6 @@
           "character_name",
           "job_id",
           "level",
-          "hp",
-          "max_hp",
           "team_color",
           "is_leader",
           "ready_state",
@@ -21665,7 +21640,7 @@
       "RunSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The actor's owned run observation. Other members expose only battle facts; the recipient ledger is the actor's own.",
+        "description": "The owned run observation with a viewer-specific roster and the viewer's own vitality and ledger.",
         "properties": {
           "run_id": {
             "type": "string"
@@ -21755,6 +21730,9 @@
             "items": {
               "$ref": "#/components/schemas/RunActorView"
             }
+          },
+          "self_vitality": {
+            "$ref": "#/components/schemas/RunVitalityView"
           },
           "boxes": {
             "type": "array",
@@ -22218,7 +22196,7 @@
           "actors",
           "boxes"
         ],
-        "description": "What every room member sees; no ledger, action timing or member operations."
+        "description": "The spectator's room view. The roster omits every fallen actor."
       },
       "SpectateSceneData": {
         "type": "object",
@@ -22258,6 +22236,7 @@
       "RunActorView": {
         "type": "object",
         "additionalProperties": false,
+        "description": "One row in the battle member display. Fallen actors appear only to members on their team, and fallen substitutes are omitted.",
         "properties": {
           "id": {
             "type": "string"
@@ -22273,16 +22252,18 @@
             "description": "The actor's current cosmetic expression, when present."
           },
           "hp": {
-            "type": "integer"
+            "type": "integer",
+            "maximum": 999,
+            "description": "Omitted when the displayed HP is hidden as ???."
           },
           "max_hp": {
-            "type": "integer"
+            "type": "integer",
+            "maximum": 999,
+            "description": "Omitted when the displayed maximum HP is hidden as ???."
           },
-          "mp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
+          "hp_percent": {
+            "type": "integer",
+            "description": "The HP gauge's integer percentage."
           },
           "npc": {
             "type": "boolean"
@@ -22298,13 +22279,33 @@
           "id",
           "name",
           "team_id",
-          "hp",
-          "max_hp",
-          "mp",
-          "max_mp",
+          "hp_percent",
           "npc",
           "enemy",
           "leader"
+        ]
+      },
+      "RunVitalityView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Exact vitality from the viewer's own battle header. Older waiting-room rows can omit MP.",
+        "properties": {
+          "hp": {
+            "type": "integer"
+          },
+          "max_hp": {
+            "type": "integer"
+          },
+          "mp": {
+            "type": "integer"
+          },
+          "max_mp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hp",
+          "max_hp"
         ]
       },
       "RunBoxView": {

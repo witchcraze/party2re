@@ -187,7 +187,7 @@ func TestNormalRunGatewayObservationMatchesExecution(t *testing.T) {
 	}
 	foe := ""
 	for _, actor := range observed.Scene.Data.Run.Actors {
-		if actor.Enemy && actor.HP > 0 {
+		if actor.Enemy {
 			foe = actor.ID
 		}
 	}

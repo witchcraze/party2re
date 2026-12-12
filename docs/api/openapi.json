@@ -14796,9 +14796,6 @@
           "guild_name": {
             "type": "string"
           },
-          "hp": {
-            "type": "integer"
-          },
           "is_leader": {
             "type": "boolean"
           },
@@ -14815,15 +14812,6 @@
           "level": {
             "type": "integer"
           },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "mp": {
-            "type": "integer"
-          },
           "room_id": {
             "type": "string"
           }
@@ -14834,8 +14822,6 @@
           "character_name",
           "job_id",
           "level",
-          "hp",
-          "max_hp",
           "guild_id",
           "guild_name",
           "guild_color",
@@ -16667,6 +16653,9 @@
           "room_name": {
             "type": "string"
           },
+          "self_vitality": {
+            "$ref": "#/components/schemas/RunVitalityView"
+          },
           "target_wins": {
             "minimum": 1,
             "type": "integer"
@@ -18231,9 +18220,6 @@
           "character_name": {
             "type": "string"
           },
-          "hp": {
-            "type": "integer"
-          },
           "is_leader": {
             "type": "boolean"
           },
@@ -18245,15 +18231,6 @@
             "type": "string"
           },
           "level": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "mp": {
             "type": "integer"
           },
           "ready_state": {
@@ -18272,8 +18249,6 @@
           "character_name",
           "job_id",
           "level",
-          "hp",
-          "max_hp",
           "team_color",
           "is_leader",
           "ready_state",
@@ -19291,6 +19266,7 @@
       },
       "RunActorView": {
         "additionalProperties": false,
+        "description": "One row in the battle member display. Fallen actors appear only to members on their team, and fallen substitutes are omitted.",
         "properties": {
           "enemy": {
             "type": "boolean"
@@ -19300,6 +19276,12 @@
             "type": "string"
           },
           "hp": {
+            "description": "Omitted when the displayed HP is hidden as ???.",
+            "maximum": 999,
+            "type": "integer"
+          },
+          "hp_percent": {
+            "description": "The HP gauge's integer percentage.",
             "type": "integer"
           },
           "id": {
@@ -19309,12 +19291,8 @@
             "type": "boolean"
           },
           "max_hp": {
-            "type": "integer"
-          },
-          "max_mp": {
-            "type": "integer"
-          },
-          "mp": {
+            "description": "Omitted when the displayed maximum HP is hidden as ???.",
+            "maximum": 999,
             "type": "integer"
           },
           "name": {
@@ -19331,10 +19309,7 @@
           "id",
           "name",
           "team_id",
-          "hp",
-          "max_hp",
-          "mp",
-          "max_mp",
+          "hp_percent",
           "npc",
           "enemy",
           "leader"
@@ -19588,7 +19563,7 @@
       },
       "RunSceneData": {
         "additionalProperties": false,
-        "description": "The actor's owned run observation. Other members expose only battle facts; the recipient ledger is the actor's own.",
+        "description": "The owned run observation with a viewer-specific roster and the viewer's own vitality and ledger.",
         "properties": {
           "actors": {
             "items": {
@@ -19743,6 +19718,9 @@
           "run_id": {
             "type": "string"
           },
+          "self_vitality": {
+            "$ref": "#/components/schemas/RunVitalityView"
+          },
           "server_time": {
             "format": "date-time",
             "type": "string"
@@ -19827,6 +19805,29 @@
         "required": [
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "RunVitalityView": {
+        "additionalProperties": false,
+        "description": "Exact vitality from the viewer's own battle header. Older waiting-room rows can omit MP.",
+        "properties": {
+          "hp": {
+            "type": "integer"
+          },
+          "max_hp": {
+            "type": "integer"
+          },
+          "max_mp": {
+            "type": "integer"
+          },
+          "mp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hp",
+          "max_hp"
         ],
         "type": "object"
       },
@@ -23116,7 +23117,7 @@
       },
       "SpectatedRunView": {
         "additionalProperties": false,
-        "description": "What every room member sees; no ledger, action timing or member operations.",
+        "description": "The spectator's room view. The roster omits every fallen actor.",
         "properties": {
           "actors": {
             "items": {

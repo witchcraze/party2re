@@ -246,7 +246,7 @@ func (h *Handler) partyLobbyMembers(ctx context.Context, partyID string) ([]Plac
 func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView) ([]PlaceMember, error) {
 	members := make([]PlaceMember, 0, len(actors))
 	for _, a := range actors {
-		m := PlaceMember{Kind: "npc", Name: "@" + a.Name, Color: npcColor}
+		m := PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(a.Name, "@"), Color: npcColor}
 		if !a.NPC {
 			profile, err := h.characters.GetProfile(ctx, a.ID)
 			if err != nil {

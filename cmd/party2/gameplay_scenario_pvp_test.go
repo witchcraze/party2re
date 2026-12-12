@@ -74,6 +74,23 @@ func assertMatchRowsPrivate(t *testing.T, responses ...json.RawMessage) {
 		if bytes.Contains(response, []byte(`"battle_actors"`)) || bytes.Contains(response, []byte(`"held_tool_id"`)) {
 			t.Fatalf("lobby response contains private battle data: %s", response)
 		}
+		var result struct {
+			Room    struct{ ID string }
+			Members []map[string]json.RawMessage
+		}
+		if err := json.Unmarshal(response, &result); err != nil || result.Room.ID == "" || len(result.Members) == 0 {
+			t.Fatalf("lobby response lost room or member metadata: %s (%v)", response, err)
+		}
+		for _, member := range result.Members {
+			if len(member["character_id"]) == 0 || len(member["character_name"]) == 0 {
+				t.Fatalf("lobby member lost identity: %v", member)
+			}
+			for _, name := range []string{"hp", "max_hp", "mp", "max_mp"} {
+				if _, ok := member[name]; ok {
+					t.Fatalf("lobby result exposed %s: %s", name, response)
+				}
+			}
+		}
 	}
 }
 
@@ -131,7 +148,8 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	changeCharacters()
 	a.elapseActionWait(leader)
 	a.elapseActionWait(rival)
-	a.offered(leaderToken, leader, a.context(leaderToken, leader), "pvp_team", map[string]any{"room_id": roomID, "team_color": pvp.ColorRed}, http.StatusOK)
+	selected := a.offered(leaderToken, leader, a.context(leaderToken, leader), "pvp_team", map[string]any{"room_id": roomID, "team_color": pvp.ColorRed}, http.StatusOK)
+	assertMatchRowsPrivate(t, selected.Result)
 	a.offered(rivalToken, rival, a.context(rivalToken, rival), "pvp_team", map[string]any{"room_id": roomID, "team_color": pvp.ColorBlue}, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(rival)
@@ -265,13 +283,13 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Helper()
 		for _, actor := range got.Context.Scene.Data.Run.Actors {
 			if actor.ID == rival {
-				if actor.HP > 0 {
-					t.Fatalf("%s did not fell the rival: %+v", step, got.Context.Scene.Data.Run.Actors)
-				}
-				return
+				t.Fatalf("%s showed the fallen rival: %+v", step, got.Context.Scene.Data.Run.Actors)
 			}
 		}
-		t.Fatalf("%s omitted rival from actors: %+v", step, got.Context.Scene.Data.Run.Actors)
+		fallen := a.runContext(rivalToken, rival).Scene.Data.Run
+		if fallen.SelfVitality == nil || fallen.SelfVitality.HP != 0 {
+			t.Fatalf("%s did not fell the rival: %+v", step, fallen)
+		}
 	}
 	// The leader's first かいし was its action, so the blow waits out its interval.
 	a.expireRunInterval(runID, leader)

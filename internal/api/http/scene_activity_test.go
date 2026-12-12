@@ -83,8 +83,9 @@ func TestWaitingRoomScene(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			room := &playercontext.MatchRoom{Name: "arena", TargetWins: 2, Actors: []runhost.ObservedActor{
-				{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: 30, MaxHP: 40, MP: 5, MaxMP: 6},
-				{ID: "peer", Name: "Peer", HP: 10, MaxHP: 10, Leader: true},
+				{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: 999, MaxHP: 1000, MP: new(0), MaxMP: new(6)},
+				{ID: "peer", Name: "Peer", HP: 1000, MaxHP: 1000, MP: new(5), MaxMP: new(7), Leader: true},
+				{ID: "fallen", Name: "Fallen", HP: 0, MaxHP: 1000},
 			}}
 			facts := []playercontext.Activity{{Kind: kind, ID: "room", Role: "member", Phase: "recruiting", Actions: []string{}, MatchRoom: room}}
 			timers := timer.NewMemoryService()
@@ -98,9 +99,9 @@ func TestWaitingRoomScene(t *testing.T) {
 				got, other = other, got
 			}
 			want := &MatchRoomView{RoomName: "arena", TargetWins: 2, Actors: []RunActorView{
-				{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: 30, MaxHP: 40, MP: 5, MaxMP: 6},
-				{ID: "peer", Name: "Peer", HP: 10, MaxHP: 10, Leader: true},
-			}}
+				{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: new(999), HPPercent: 99},
+				{ID: "peer", Name: "Peer", HPPercent: 100, Leader: true},
+			}, SelfVitality: &RunVitalityView{HP: 999, MaxHP: 1000, MP: new(0), MaxMP: new(6)}}
 			if status != 200 || observed.Scene.Title != "arena(2先勝) 0回戦目" || other != nil || !reflect.DeepEqual(got, want) {
 				t.Fatalf("waiting room: %d %q %+v", status, observed.Scene.Title, data)
 			}

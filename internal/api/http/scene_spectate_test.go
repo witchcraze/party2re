@@ -81,7 +81,11 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	}
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	run := runhost.Spectation{RunID: "run-1", Kind: "normal", Name: "Quest", StageID: "stage-00", Round: 2, Speed: 3,
-		Actors:  []runhost.ObservedActor{{ID: "a", Name: "Ann", HP: 5, MaxHP: 9, Leader: true}, {ID: "@m", Name: "スライム", HP: 3, MaxHP: 3, NPC: true, Enemy: true}},
+		Actors: []runhost.ObservedActor{
+			{ID: "a", Name: "Ann", HP: 999, MaxHP: 1000, MP: new(5), MaxMP: new(10), Leader: true},
+			{ID: "@m", Name: "スライム", HP: 1000, MaxHP: 1600, NPC: true, Enemy: true},
+			{ID: "fallen", Name: "Fallen", MaxHP: 1000},
+		},
 		Choices: []runhost.OperationChoice{{Action: "whisper", Name: "ささやき", Kind: runhost.OperationWhisper}, {Action: "exit", Name: "にげる", Kind: runhost.OperationRoom}}}
 	runs, lobbies := &spectatedRunStub{pwHash: pwHash, run: &run}, &spectatedLobbyStub{}
 	parties, placeLog := &partyLobbyStub{}, &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
@@ -173,6 +177,12 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	if status != 200 || obs.Scene.LocationID != "spectate" || obs.Scene.Title != "Quest" || data.Run == nil || data.Lobby != nil ||
 		len(data.Run.Actors) != 2 || data.Run.StageName != "はじまりの森" || len(data.Operations) != 2 || data.Operations[1].Submittable || !offered(obs, "place_say") {
 		t.Fatalf("spectate scene: %d %+v", status, data)
+	}
+	rawRun := decodeSceneData[map[string]json.RawMessage](t, obs)["run"]
+	if strings.Contains(string(rawRun), `"self_vitality"`) || strings.Contains(string(rawRun), `"mp"`) || strings.Contains(string(rawRun), `"max_mp"`) ||
+		data.Run.Actors[0].HP == nil || *data.Run.Actors[0].HP != 999 || data.Run.Actors[0].MaxHP != nil || data.Run.Actors[0].HPPercent != 99 ||
+		data.Run.Actors[1].HP != nil || data.Run.Actors[1].MaxHP != nil || data.Run.Actors[1].HPPercent != 62 {
+		t.Fatalf("spectator vitality: %s", rawRun)
 	}
 	assertReads(1, 0)
 	if runs.viewer != "hero" || store.writes != 1 || placeLog.writes != 0 {

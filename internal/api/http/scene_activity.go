@@ -21,20 +21,18 @@ type ActivitySceneData struct {
 // MatchRoomView is the member's PvP or GvG waiting room, with members shown as
 // in the match's run.
 type MatchRoomView struct {
-	RoomName   string         `json:"room_name"`
-	TargetWins int            `json:"target_wins"`
-	Actors     []RunActorView `json:"actors"`
+	RoomName     string           `json:"room_name"`
+	TargetWins   int              `json:"target_wins"`
+	Actors       []RunActorView   `json:"actors"`
+	SelfVitality *RunVitalityView `json:"self_vitality,omitempty"`
 }
 
-func newMatchRoomView(room *playercontext.MatchRoom) *MatchRoomView {
+func newMatchRoomView(room *playercontext.MatchRoom, viewerID string) *MatchRoomView {
 	if room == nil {
 		return nil
 	}
-	view := &MatchRoomView{RoomName: room.Name, TargetWins: room.TargetWins, Actors: []RunActorView{}}
-	for _, a := range room.Actors {
-		view.Actors = append(view.Actors, runActorView(a))
-	}
-	return view
+	actors, self := runActorViews(room.Actors, viewerID)
+	return &MatchRoomView{RoomName: room.Name, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self}
 }
 
 var activitySceneTitles = map[string]string{
@@ -82,9 +80,9 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		case "adventure":
 			data.Run, err = h.runActivityData(ctx, result)
 		case "pvp":
-			data.PvP = newMatchRoomView(facts[i].MatchRoom)
+			data.PvP = newMatchRoomView(facts[i].MatchRoom, result.Snapshot.Character.ID)
 		case "gvg":
-			data.GvG = newMatchRoomView(facts[i].MatchRoom)
+			data.GvG = newMatchRoomView(facts[i].MatchRoom, result.Snapshot.Character.ID)
 		}
 		if err != nil {
 			return true, err

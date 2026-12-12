@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/database"
 )
 
 // A member, once fallen too, and a spectator comment, whisper and screenshot in
@@ -68,10 +70,23 @@ func TestGameplayScenario_RunRoomTalk(t *testing.T) {
 	}
 	a.expireRunInterval(runID, hero)
 
+	photos, err := database.NewContestRepository(a.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.editRun(runID, func(state map[string]any) {
+		battle := state["battle"].(map[string]any)
+		actors := battle["actors"].([]any)
+		opponent := maps.Clone(actors[0].(map[string]any))
+		opponent["ID"], opponent["Name"], opponent["HP"], opponent["TeamID"], opponent["npc"] = "fallen-opponent", "Fallen opponent", 0, "enemies", true
+		helper := maps.Clone(actors[0].(map[string]any))
+		helper["ID"], helper["Name"], helper["npc"], helper["roster_identity"] = "summoned-1", "Helper", false, "guardian"
+		battle["actors"] = append(actors, opponent, helper)
+	})
 	for _, tc := range []struct{ role, token, actor, name, to string }{
 		{"member", token, hero, heroName, guestName},
-		{"spectator", guestToken, guest, guestName, heroName},
 		{"fallen", token, hero, heroName, guestName},
+		{"spectator", guestToken, guest, guestName, heroName},
 	} {
 		if tc.role == "fallen" {
 			a.editRun(runID, func(state map[string]any) {
@@ -126,15 +141,22 @@ func TestGameplayScenario_RunRoomTalk(t *testing.T) {
 		if renewed(at) {
 			t.Fatalf("%s screenshot renewed the room", tc.role)
 		}
-		capture := shot.Photo.Capture
+		saved, err := photos.FindPhotoByID(t.Context(), shot.Photo.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		capture := saved.Capture
 		if !strings.HasSuffix(capture.Title, " 1階") || capture.Title != observed.Scene.Title || len(capture.Logs) != 3 || capture.Logs[0].Name != tc.name || capture.Logs[0].Text != tc.role+"-comment" {
 			t.Fatalf("%s capture: %+v", tc.role, capture)
 		}
 		names := []string{}
+		hasHelper := false
 		for _, m := range capture.Members {
 			names = append(names, m.Name)
+			hasHelper = hasHelper || (m.Name == "@Helper" && m.Kind == "npc")
 		}
-		if !slices.Contains(names, heroName) || slices.Contains(names, guestName) || len(names) < 2 {
+		if slices.Contains(names, heroName) != (tc.role != "spectator") || slices.Contains(names, guestName) ||
+			slices.Contains(names, "@Fallen opponent") || !hasHelper {
 			t.Fatalf("%s captured members: %v", tc.role, names)
 		}
 		for _, row := range capture.Logs {

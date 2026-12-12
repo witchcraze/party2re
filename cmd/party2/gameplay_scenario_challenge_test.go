@@ -253,7 +253,7 @@ func (a *scenarioApp) clearWave(runID string, actors map[string]string) {
 			observed := a.runContext(token, actor)
 			foe := ""
 			for _, x := range observed.Scene.Data.Run.Actors {
-				if x.Enemy && x.HP > 0 {
+				if x.Enemy {
 					foe = x.ID
 				}
 			}
