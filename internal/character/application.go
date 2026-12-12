@@ -351,7 +351,7 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 		title := fmt.Sprintf("%sが %s と名前を変更", oldName, newName)
 		content := fmt.Sprintf("冒険者 %s が命名の館にて新しい名『%s』を授かりました。", oldName, newName)
 		//lint:ignore error-swallow best-effort informational news after the name change commits
-		_ = s.news.PublishNews(ctx, "character", title, content, "@マリナン", time.Now().UTC())
+		_ = s.news.PublishNews(ctx, "character", title, content, "@命名師", time.Now().UTC())
 	}
 
 	return result, nil
@@ -415,20 +415,4 @@ func (s *Service) ChangeGender(ctx context.Context, characterID, newGender strin
 	}
 
 	return result, nil
-}
-
-// GetNamingHallDialogue returns NPC @マリナン dialogue and fee information.
-func (s *Service) GetNamingHallDialogue() NamingHallDialogue {
-	return NamingHallDialogue{
-		NPCName:       "@マリナン",
-		LocationTitle: "命名の館",
-		Phrases: []string{
-			"ここは命名の館じゃ。お主の名前や性別を変えることができるぞ。",
-			"名前を変えるということは運命を変えるということじゃ。とても大きなことなのじゃ。",
-			"命名神の怒りに触れる名前にすると、存在が消されるらしいから気をつけることじゃ。",
-			"ギルドに参加していたりフリーマーケットに出品している間は名前を変更できんぞ。",
-		},
-		NameChangeCost:   NameChangeCost,
-		GenderChangeCost: GenderChangeCost,
-	}
 }

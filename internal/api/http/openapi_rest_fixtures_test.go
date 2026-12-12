@@ -48,23 +48,10 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 	chars := &stubCharacterService{
 		createFn: func(context.Context, string, string) (corecharacter.Character, error) { return char, nil },
 		getFn:    func(context.Context, string) (corecharacter.Character, error) { return char, nil },
-		changeNameFn: func(_ context.Context, _ string, name string) (corecharacter.Character, error) {
-			updated := char
-			updated.Name = name
-			return updated, nil
-		},
-		changeGenderFn: func(_ context.Context, _ string, gender string) (corecharacter.Character, error) {
-			updated := char
-			updated.Gender = gender
-			return updated, nil
-		},
 		getProfileFn: func(context.Context, string) (character.ProfileView, error) {
 			return character.ProfileView{Character: char, Profile: character.Profile{
 				CharacterID: char.ID, BioData: map[string]string{"hobby": "Walking"}, UpdatedAt: now,
 			}}, nil
-		},
-		getNamingHallDialogueFn: func() character.NamingHallDialogue {
-			return character.NamingHallDialogue{NPCName: "@マリナン", LocationTitle: "命名の館", Phrases: []string{"こんにちは"}}
 		},
 		trajectoryFn: func(context.Context, string) ([]character.Memory, error) {
 			return []character.Memory{{Kind: corecharacter.MemoryBirth, Name: char.Name, Gender: char.Gender, CreatedAt: now}}, nil

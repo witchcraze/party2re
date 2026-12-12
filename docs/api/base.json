@@ -1340,6 +1340,9 @@
                       "$ref": "#/components/schemas/MedalSceneData"
                     },
                     {
+                      "$ref": "#/components/schemas/NamingHallSceneData"
+                    },
+                    {
                       "$ref": "#/components/schemas/HelperSceneData"
                     },
                     {
@@ -2723,6 +2726,36 @@
               "properties": {
                 "data": {
                   "$ref": "#/components/schemas/MedalSceneData"
+                },
+                "support": {
+                  "properties": {
+                    "observation": {
+                      "const": "details"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "location_id": {
+                  "const": "naming_hall"
+                },
+                "kind": {
+                  "const": "facility"
+                }
+              },
+              "required": [
+                "location_id",
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/NamingHallSceneData"
                 },
                 "support": {
                   "properties": {
@@ -4520,6 +4553,7 @@
                         "medal",
                         "helper",
                         "job",
+                        "naming_hall",
                         "join_guild",
                         "guild"
                       ]
@@ -4651,6 +4685,7 @@
                         "medal",
                         "helper",
                         "job",
+                        "naming_hall",
                         "join_guild",
                         "guild"
                       ]
@@ -7801,6 +7836,79 @@
                   "additionalProperties": false,
                   "required": [
                     "item_id"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "name_change"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "New character name, at most 8 characters."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "name"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "gender_change"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "gender": {
+                      "type": "string",
+                      "enum": [
+                        "m",
+                        "f"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "gender"
                   ]
                 }
               },
@@ -11604,6 +11712,48 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "name_change"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NamingResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "gender_change"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NamingResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "plantation_fertilize"
                 }
               },
@@ -13119,6 +13269,7 @@
               "medal",
               "helper",
               "job",
+              "naming_hall",
               "join_guild",
               "guild"
             ]
@@ -13276,6 +13427,7 @@
                   "medal",
                   "helper",
                   "job",
+                  "naming_hall",
                   "join_guild",
                   "guild"
                 ]
@@ -16371,40 +16523,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "CharacterNamingHallDialogue": {
-        "properties": {
-          "gender_change_cost": {
-            "type": "integer"
-          },
-          "location_title": {
-            "type": "string"
-          },
-          "name_change_cost": {
-            "type": "integer"
-          },
-          "npc_name": {
-            "type": "string"
-          },
-          "phrases": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "npc_name",
-          "location_title",
-          "phrases",
-          "name_change_cost",
-          "gender_change_cost"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
       "CollectionItemCollectionEntry": {
         "properties": {
           "category": {
@@ -19386,31 +19504,29 @@
       "SceneEnterResult": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Gateway scene_enter result in CharacterActionSuccess.result. Entering alchemy delivers a completed synthesis to the Depot regardless of its capacity; alchemy_claim carries the delivery. Entering home_adventure_record in the actor's own home saves eligible unlocks; adventure_record reports saved permissions and newly unlocked items. Visitor entry, GET and scene_back do not unlock.",
+        "description": "Selected destination plus any entry-time delivery (alchemy_claim when entering alchemy with a completed synthesis; adventure_record when entering one's own home_adventure_record).",
         "properties": {
           "destination": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,128}$"
           },
           "subject": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "target_kind": {
-                "type": "string"
-              },
-              "target_id": {
-                "type": "string"
-              }
-            }
+            "$ref": "#/components/schemas/NavigationSubject"
           },
           "offset": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
           },
           "limit": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
           },
           "cursor": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^[a-zA-Z0-9_=-]{0,512}$"
           },
           "alchemy_claim": {
             "$ref": "#/components/schemas/AlchemyClaimResult"
@@ -21106,6 +21222,36 @@
           "parent",
           "small_medals",
           "rewards"
+        ]
+      },
+      "NamingHallSceneData": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The Naming Hall: the actor's gender and the fees of name_change and gender_change. Observation never charges.",
+        "properties": {
+          "parent": {
+            "type": "string",
+            "const": "town"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "m",
+              "f"
+            ]
+          },
+          "name_change_cost": {
+            "type": "integer"
+          },
+          "gender_change_cost": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "parent",
+          "gender",
+          "name_change_cost",
+          "gender_change_cost"
         ]
       },
       "HelperSceneData": {
@@ -23006,6 +23152,34 @@
           "message"
         ]
       },
+      "NamingResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "m",
+              "f"
+            ]
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "gender",
+          "gold",
+          "message"
+        ]
+      },
       "PlantationResult": {
         "type": "object",
         "additionalProperties": false,
@@ -23610,47 +23784,6 @@
           "recovered",
           "message",
           "character"
-        ]
-      },
-      "SceneEnterResult": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "Selected destination plus any entry-time delivery (alchemy_claim when entering alchemy with a completed synthesis; adventure_record when entering one's own home_adventure_record).",
-        "properties": {
-          "destination": {
-            "type": "string",
-            "pattern": "^[a-zA-Z0-9_-]{1,128}$"
-          },
-          "subject": {
-            "$ref": "#/components/schemas/NavigationSubject"
-          },
-          "offset": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000000
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "cursor": {
-            "type": "string",
-            "maxLength": 512,
-            "pattern": "^[a-zA-Z0-9_=-]{0,512}$"
-          },
-          "alchemy_claim": {
-            "$ref": "#/components/schemas/AlchemyClaimResult"
-          },
-          "adventure_record": {
-            "$ref": "#/components/schemas/RecordEntryResult"
-          }
-        },
-        "required": [
-          "destination",
-          "subject",
-          "offset",
-          "limit"
         ]
       },
       "NPCResult": {

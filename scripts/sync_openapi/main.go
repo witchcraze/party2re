@@ -521,7 +521,7 @@ func moduleForRoute(route Route) string {
 		return "ranking"
 	case p == "/health" || p == "/maintenance" || p == "/openapi.json":
 		return "system"
-	case strings.HasPrefix(p, "/characters") || strings.HasPrefix(p, "/naming-hall"):
+	case strings.HasPrefix(p, "/characters"):
 		return "character"
 	default:
 		trimmed := strings.TrimPrefix(p, "/")

@@ -91,15 +91,12 @@ func (s *stubPlayerService) BanPlayer(ctx context.Context, playerID string) erro
 }
 
 type stubCharacterService struct {
-	trajectoryFn            func(ctx context.Context, characterID string) ([]character.Memory, error)
-	createFn                func(ctx context.Context, playerID, name string) (corecharacter.Character, error)
-	createWithOptionsFn     func(ctx context.Context, playerID, name string, options character.CreationOptions) (corecharacter.Character, error)
-	getFn                   func(ctx context.Context, id string) (corecharacter.Character, error)
-	changeNameFn            func(ctx context.Context, characterID, newName string) (corecharacter.Character, error)
-	changeGenderFn          func(ctx context.Context, characterID, newGender string) (corecharacter.Character, error)
-	getProfileFn            func(ctx context.Context, characterID string) (character.ProfileView, error)
-	getNamingHallDialogueFn func() character.NamingHallDialogue
-	deleteFn                func(ctx context.Context, playerID, characterID string) error
+	trajectoryFn        func(ctx context.Context, characterID string) ([]character.Memory, error)
+	createFn            func(ctx context.Context, playerID, name string) (corecharacter.Character, error)
+	createWithOptionsFn func(ctx context.Context, playerID, name string, options character.CreationOptions) (corecharacter.Character, error)
+	getFn               func(ctx context.Context, id string) (corecharacter.Character, error)
+	getProfileFn        func(ctx context.Context, characterID string) (character.ProfileView, error)
+	deleteFn            func(ctx context.Context, playerID, characterID string) error
 }
 
 func (s *stubCharacterService) Create(ctx context.Context, playerID, name string) (corecharacter.Character, error) {
@@ -125,15 +122,9 @@ func (s *stubCharacterService) Get(ctx context.Context, id string) (corecharacte
 	return corecharacter.Character{ID: id, PlayerID: "player-1"}, nil
 }
 func (s *stubCharacterService) ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error) {
-	if s.changeNameFn != nil {
-		return s.changeNameFn(ctx, characterID, newName)
-	}
 	return corecharacter.Character{ID: characterID, Name: newName}, nil
 }
 func (s *stubCharacterService) ChangeGender(ctx context.Context, characterID, newGender string) (corecharacter.Character, error) {
-	if s.changeGenderFn != nil {
-		return s.changeGenderFn(ctx, characterID, newGender)
-	}
 	return corecharacter.Character{ID: characterID, Gender: newGender}, nil
 }
 func (s *stubCharacterService) Trajectory(ctx context.Context, characterID string) ([]character.Memory, error) {
@@ -150,12 +141,6 @@ func (s *stubCharacterService) GetProfile(ctx context.Context, characterID strin
 }
 func (s *stubCharacterService) UpdateProfile(_ context.Context, characterID string, bio map[string]string) (character.Profile, error) {
 	return character.Profile{CharacterID: characterID, BioData: bio}, nil
-}
-func (s *stubCharacterService) GetNamingHallDialogue() character.NamingHallDialogue {
-	if s.getNamingHallDialogueFn != nil {
-		return s.getNamingHallDialogueFn()
-	}
-	return character.NamingHallDialogue{NPCName: "@マリナン", LocationTitle: "命名の館"}
 }
 func (s *stubCharacterService) Delete(ctx context.Context, playerID, characterID string) error {
 	if s.deleteFn != nil {

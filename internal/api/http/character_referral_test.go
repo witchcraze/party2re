@@ -47,21 +47,13 @@ func TestCharacterNameConflictHTTP(t *testing.T) {
 		createWithOptionsFn: func(context.Context, string, string, character.CreationOptions) (corecharacter.Character, error) {
 			return corecharacter.Character{}, character.ErrNameAlreadyTaken
 		},
-		changeNameFn: func(context.Context, string, string) (corecharacter.Character, error) {
-			return corecharacter.Character{}, character.ErrNameAlreadyTaken
-		},
-		getFn: func(context.Context, string) (corecharacter.Character, error) {
-			return corecharacter.Character{ID: "char-1", PlayerID: "player-1"}, nil
-		},
 	}
 	handler := newTestHandler(t, players, characters, &stubAdventureService{}, &stubShopService{}).Router()
-	for _, path := range []string{"/characters", "/characters/char-1/name"} {
-		request := jsonRequest(t, http.MethodPost, path, `{"name":"Taken"}`)
-		request.Header.Set("Authorization", "Bearer valid-session")
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, request)
-		if response.Code != http.StatusConflict {
-			t.Fatalf("%s: status=%d body=%s", path, response.Code, response.Body.String())
-		}
+	request := jsonRequest(t, http.MethodPost, "/characters", `{"name":"Taken"}`)
+	request.Header.Set("Authorization", "Bearer valid-session")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusConflict {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }
