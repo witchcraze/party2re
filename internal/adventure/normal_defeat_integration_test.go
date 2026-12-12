@@ -61,6 +61,19 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	runID := entry.Command.RunID
+	survivor := runEnemy("ready-survivor", 1000)
+	f.stage(t, runID, func(r *adventure.NormalRun) {
+		r.Battle.Actors = append(r.Battle.Actors, survivor)
+		r.Enemies = append(r.Enemies, survivor.ID)
+		r.Battle.SkillBans = map[string]int{"job-79-entry-2": 2}
+	})
+	assertCaptureSkipsTail := func() {
+		t.Helper()
+		r := readStockRoom(t, f, runID)
+		if !r.LastActions[survivor.ID].IsZero() || r.Battle.SkillBans["job-79-entry-2"] != 2 {
+			t.Fatal("capture reached the late tail or the ready enemy answered", r.LastActions, r.Battle.SkillBans)
+		}
+	}
 	assertBalances := func(wantGrants int) {
 		t.Helper()
 		got, err := f.chars.FindByID(ctx, leader.ID)
@@ -92,6 +105,7 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 	if len(first.MonsterTames) != 1 || !first.MonsterTames[0].Success || first.MonsterTames[0].MonsterID != "monster-002" || first.MonsterTames[0].MonsterName != "Test Slime" {
 		t.Fatal(first.MonsterTames)
 	}
+	assertCaptureSkipsTail()
 	if count, err := repo.CountByLocation(ctx, leader.ID, monster.LocationBox); err != nil || count != 1 {
 		t.Fatal("accepted defeat did not tame a monster", count, err)
 	}
@@ -114,6 +128,7 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 	if len(second.MonsterTames) != 1 || second.MonsterTames[0].Success || !second.MonsterTames[0].BoxFull {
 		t.Fatal(second.MonsterTames)
 	}
+	assertCaptureSkipsTail()
 	assertBalances(2)
 	// The ally's own operation releases the stock it earned; a fall keeps it.
 	if _, err := f.svc.Command(ctx, f.idleCommand(t, runID, 1)); err != nil {

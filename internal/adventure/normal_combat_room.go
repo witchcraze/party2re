@@ -2,7 +2,6 @@ package adventure
 
 import (
 	"context"
-	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -42,7 +41,6 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 	if err != nil {
 		return runhost.RoomCombat{}, err
 	}
-	// A later replacement wins: held, then stored, then job78's room.
 	transitions := []*combatTravelTransition{held}
 	var storedTravel *corebattle.StoredToolTravel
 	if stored {
@@ -114,7 +112,6 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 		Credited: func(identity string, rng random.Generator) {
 			unlocked = rollRoyalBeeEX(r.Stage, identity, rng) || unlocked
 		},
-		Respond: func(now time.Time) string { return combinedTransition(transitions).beginNPCResponse(r, now) },
 		Settle: func(defeated bool) (bool, error) {
 			r.EXUnlocked = r.EXUnlocked || unlocked
 			if defeated && r.EncounterFloor >= 1 && r.EncounterFloor <= EXBossFloor && !isTreasureFloor(r.EncounterFloor) {
@@ -123,7 +120,7 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 					r.StageCleared = true
 				}
 			}
-			return combinedTransition(transitions).UnsealDemonKing, nil
+			return encounter.UnsealDemonKing, nil
 		},
 	}, nil
 }
@@ -161,21 +158,6 @@ func (s *NormalRunService) heldTravelTools(ctx context.Context, r *NormalRun, ac
 		}
 	}
 	return tools
-}
-
-// combinedTransition is the operation's room change: a replacement carries
-// the old responders, and any genuine stage19 treasure creation unseals once.
-func combinedTransition(transitions []*combatTravelTransition) combatTravelTransition {
-	var t combatTravelTransition
-	unseal := false
-	for _, each := range transitions {
-		if each.replaced {
-			t = *each
-		}
-		unseal = unseal || each.UnsealDemonKing
-	}
-	t.ResponseSuppressed, t.UnsealDemonKing = false, unseal
-	return t
 }
 
 func stage15PersistedPool(pool []corebattle.LifetimeActor) []corebattle.LifetimeActor {

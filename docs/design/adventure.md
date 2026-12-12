@@ -70,13 +70,11 @@ Room activity and actor battle eligibility are separate clocks. `party.cgi:21–
 
 ### Combat travel and encounter replacement
 
-**Decision (#1345, 2026-10-12):** tool150's old-enemy response/reappearance is retained, not repaired.
-
 Travel can be used between encounters and on floor 0, bypassing the leader restriction for initial advance (`_skill.cgi:150–151,758–764`; `vs_monster.cgi:37–82`). Native travel takes an explicit floor or stage argument in place of Perl's implicit actor default and unanchored digit match.
 
 **Coordinate assignment preserves the encounter.** Old enemies can respond under new coordinates, and old unopened boxes still block advance (`_battle.cgi:761–1178`; `_npc_action.cgi:89–155`). A responding enemy summons from the destination's table because `_add_enemy` loads the stage file after assignment (`_skill.cgi:9860–9871`). Explicit `すすむ` increments the assigned floor, so a stage-changing tool leads to destination floor **2** and tool107 can lead to treasure without a boss fight (`vs_monster.cgi:37–82`).
 
-**Tool150 continues after reload.** `reset_status_all` includes accessory revival/reset hooks (`_battle.cgi:1390–1430`), not HP/MP restoration; unlike `susumu`, temporary/anti fields stay and NPC response is not disabled. `set_monster` replaces `@members` with allies and adds new NPCs but leaves `@enemys` and old `%ms` intact (`vs_monster.cgi:85–155`; `_npc_action.cgi:600–681`); `auto_reload` does not exit the action (`system.cgi:456–470`), so the tool is consumed and the tail runs. **Pitfall:** if an old living interval-ready enemy responds, `npc_turn` rebuilds members from the old enemy list, potentially restoring old enemies and dropping new ones; a generated NPC with the same legacy name overwrites that old payload. An NPC's own job78.2 hits the same rebuild, so it keeps the encounter and leaves only the all-member reset and the floor advance (`_skill.cgi:6116–6133`). If none responds, the generated members stay. Native encounter IDs keep this distinction without making names authoritative. Treasure-floor discovery suppresses NPC response before the callback (`vs_monster.cgi:38–41`), so leaving that room keeps suppression for the operation.
+**Reload returns to the action.** Tool150 writes the warp notice before reload. The action still reaches the field and level-up steps, then the notice skips the late combat block (`_data.cgi:1625–1630`; `system.cgi:456–470`; `_battle.cgi:912–938`). An NPC's own job78.2 runs inside its response. The NPC rebuilds the member list after its callback, so the floor advance and all-member reset survive while the generated encounter is discarded (`_skill.cgi:6116–6133`; `_npc_action.cgi:141–151`).
 
 Job79's time callback removes the enemy head from the current enemy pool while member-based helpers can still reach it. It returns last when the next request rebuilds sides (`_battle.cgi:453–493`).
 

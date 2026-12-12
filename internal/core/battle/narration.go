@@ -1,5 +1,7 @@
 package battle
 
+import "slices"
+
 // NarrationKind names one legacy narration fact ($com/$npc_com) that a shared
 // effect produced. HTTP owns the wording.
 type NarrationKind string
@@ -352,6 +354,16 @@ type Narration struct {
 // writer's length, never into facts a kept state still shows.
 func (s *LifetimeState) Narrate(n ...Narration) {
 	s.narration = append(s.narration, n...)
+}
+
+// HasNarration reports whether the current operation recorded any of kinds.
+func (s *LifetimeState) HasNarration(kinds ...NarrationKind) bool {
+	for _, n := range s.narration {
+		if slices.Contains(kinds, n.Kind) {
+			return true
+		}
+	}
+	return false
 }
 
 // TakeNarration returns the facts recorded since the last take and clears them.

@@ -40,13 +40,6 @@ func setJobEncounterRoom(t *testing.T, f *normalFixture, run, action string) {
 			r.Boxes = []runhost.TreasureBox{{ID: "owned-box", ItemID: "item-001"}}
 		}
 		r.EncounterFloor, r.EncounterStageID = r.Round, r.Stage.ID
-		if action == "job-78-entry-2" {
-			// The room tool needs an existing encounter; this one cannot answer yet.
-			foe := runEnemy("foe", 900)
-			foe.EncounterIdentity = "old-foe"
-			r.Battle.Actors, r.Enemies = append(r.Battle.Actors, foe), []string{"foe"}
-			r.LastActions["foe"] = f.clock.Now().Add(time.Hour)
-		}
 		for i := range r.Battle.Actors {
 			a := &r.Battle.Actors[i]
 			a.Jobs = corebattle.BattleJobs{JobID: "job-78", SP: 250, OldJobID: "job-78", OldSP: 230}
@@ -70,6 +63,12 @@ func TestJobEncounterSQLRollbackReceiptAndUnseal(t *testing.T) {
 			installJobEncounter(t, f)
 			run := f.enter(t, "normal").Command.RunID
 			setJobEncounterRoom(t, f, run, action)
+			f.stage(t, run, func(r *adventure.NormalRun) {
+				foe := runEnemy("foe", 900)
+				foe.EncounterIdentity = "old-foe"
+				r.Battle.Actors, r.Enemies = append(r.Battle.Actors, foe), []string{"foe"}
+				r.Battle.SkillBans = map[string]int{"job-79-entry-2": 2}
+			})
 			f.clock.add(3 * time.Second)
 			target := "owned-box"
 			if action == "job-78-entry-2" {
@@ -109,6 +108,9 @@ func TestJobEncounterSQLRollbackReceiptAndUnseal(t *testing.T) {
 			if err != nil || after.StageCleared || after.Recipients[a.ID].Pending.Gold != 0 || after.Battle.Fields.Default != "snow" {
 				t.Fatal(after, err)
 			}
+			if after.Battle.SkillBans["job-79-entry-2"] != 2 || after.Actor("foe") != nil || len(after.LastActions) != 1 || after.LastActions[a.ID].IsZero() {
+				t.Fatal("successful encounter change reached the late tail or an NPC answered", after.LastActions, after.Battle.SkillBans)
+			}
 			char, err = f.chars.FindByID(context.Background(), a.ID)
 			wantCount := 0
 			if action == "job-78-entry-6" {
@@ -124,6 +126,40 @@ func TestJobEncounterSQLRollbackReceiptAndUnseal(t *testing.T) {
 				t.Fatal(after)
 			}
 		})
+	}
+}
+
+func TestJobEncounterSQLTreasureNoticeSkipsReadyNPC(t *testing.T) {
+	f := newNormalFixture(t, 1)
+	installJobEncounter(t, f)
+	addTravelTool(t, f, 0, "item-107")
+	run := f.enter(t, "normal").Command.RunID
+	setJobEncounterRoom(t, f, run, "job-78-entry-6")
+	f.send(t, run, 0, "tool", "")
+	f.stage(t, run, func(r *adventure.NormalRun) {
+		foe := runEnemy("ready-foe", 900)
+		r.Battle.Actors = append(r.Battle.Actors, foe)
+		r.Enemies = append(r.Enemies, foe.ID)
+		r.Battle.SkillBans = map[string]int{"job-79-entry-2": 2}
+	})
+	before := readStockRoom(t, f, run)
+	if before.Round != adventure.BossFloor || before.EncounterFloor != adventure.TreasureRoomFloor ||
+		len(before.Boxes) != 1 || !before.Boxes[0].IsUnopened() || before.NextNPC(f.clock.Now()) != "ready-foe" {
+		t.Fatal("fixture needs an unopened chest and a ready NPC outside the treasure floor")
+	}
+
+	f.send(t, run, 0, "job-78-entry-6", before.Boxes[0].ID)
+	after := readStockRoom(t, f, run)
+	if after.EncounterFloor != adventure.BossFloor || len(after.Boxes) != 0 || after.Actor("ready-foe") != nil || len(after.Enemies) == 0 {
+		t.Fatal("treasure retry did not generate the encounter")
+	}
+	for _, enemy := range after.Enemies {
+		if !after.LastActions[enemy].IsZero() {
+			t.Errorf("destination NPC %q answered", enemy)
+		}
+	}
+	if got := after.Battle.SkillBans["job-79-entry-2"]; got != 2 {
+		t.Errorf("late tail ticked the skill ban to %d", got)
 	}
 }
 

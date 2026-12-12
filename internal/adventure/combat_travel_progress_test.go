@@ -63,7 +63,7 @@ func TestCombatTravelExplicitAdvanceAndEXHooks(t *testing.T) {
 	}
 }
 
-func TestCombatTravel150BossClearMarkerAndRetainedResponseEffects(t *testing.T) {
+func TestCombatTravel150BossClearMarker(t *testing.T) {
 	s, r, _, reset := travelFixture(t)
 	r.Stage, _ = s.cfg.Stages.FindByID("stage-24")
 	if _, err := s.applyCombatTravel(context.Background(), r, "a", "item-150", combatTravelInput{Floor: 10}, &reset); err != nil {
@@ -74,24 +74,6 @@ func TestCombatTravel150BossClearMarkerAndRetainedResponseEffects(t *testing.T) 
 	}
 	if r.Actor("a").MaxHP != 999 || r.Actor("a").HP != 500 {
 		t.Fatal("boss cap healed or omitted actor")
-	}
-	// A same display name cannot impersonate the generated NPC's native identity.
-	s, r, _, reset = travelFixture(t)
-	old := r.Actor("a").Clone()
-	old.ID, old.NPC, old.TeamID, old.EncounterIdentity = "old", true, "enemies", "other"
-	old.Name = "ドットスライム" // ordinary-00-monster-29
-	r.Battle.Actors = append(r.Battle.Actors, old)
-	r.Enemies = []string{old.ID}
-	reset.EnemyIDs = r.Enemies
-	r.EncounterFloor, r.EncounterStageID = 8, "stage-03"
-	transition, err := s.applyCombatTravel(context.Background(), r, "a", "item-150", combatTravelInput{Floor: 1}, &reset)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The enclosing player tail can update the retained old enemy context.
-	transition.ResponseEnemies[0].HP = 3
-	if transition.beginNPCResponse(r, time.Unix(100, 0)) != "old" || r.Actor("old").HP != 3 || r.EncounterFloor != 8 || r.EncounterStageID != "stage-03" {
-		t.Fatal("old response context lost")
 	}
 }
 
@@ -125,12 +107,8 @@ func TestCombatTravelReloadedContinuationMatchesUninterrupted(t *testing.T) {
 		if tool == "item-150" {
 			input.Floor = 10
 		}
-		transition, err := s.applyCombatTravel(context.Background(), r, "a", tool, input, &reset)
-		if err != nil {
+		if _, err := s.applyCombatTravel(context.Background(), r, "a", tool, input, &reset); err != nil {
 			t.Fatal(err)
-		}
-		if npc := transition.beginNPCResponse(r, time.Unix(100, 0)); npc != "" {
-			t.Fatal("unexpected immediate NPC", npc)
 		}
 		r.Version++
 		data, err := json.Marshal(r)

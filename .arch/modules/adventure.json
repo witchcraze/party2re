@@ -48,7 +48,7 @@
       "source_ref": "internal/adventure/combat_travel.go#NormalRunService.applyCombatTravel",
       "transaction_type": "Delegated",
       "lock_sequence": [],
-      "note": "Travel seam for the run host's executor under Command's existing transaction; no independent persistence, settlement or action-tail execution. Coordinate-only tools retain encounters; tool150 separates generated members and conditional old-enemy response before the host saves the final run."
+      "note": "Travel seam for the run host's executor under Command's existing transaction; no independent persistence, settlement or action-tail execution."
     }
   ]
 }

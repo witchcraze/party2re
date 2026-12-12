@@ -5,7 +5,6 @@ import (
 	"maps"
 	"strconv"
 	"strings"
-	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -66,8 +65,6 @@ type RoomCombat struct {
 	// Habitat names defeat facts. Credited observes each credited defeat in order.
 	Habitat  func() string
 	Credited func(identity string, rng random.Generator)
-	// Respond selects the responding NPC after the player step (default NextNPC).
-	Respond func(now time.Time) string
 	// Settle records the room's facts once the operation succeeded; defeated
 	// reports that this operation felled the whole encounter.
 	Settle func(defeated bool) (unseal bool, err error)
