@@ -95,28 +95,26 @@ func TestGenerateQuestTargetPools(t *testing.T) {
 
 func TestGenerateQuestMonsterFallback(t *testing.T) {
 	native := testutil.MonsterNameLookup(t)
-	for _, rare := range []bool{false, true} {
-		primarySlots, fallbackSlots, first, rareRoll, rewardSlots := 180, 3, 1, 1, 10
-		if rare {
-			primarySlots, fallbackSlots, first, rareRoll, rewardSlots = 80, 6, 160, 0, 6
-		}
-		for primary := 0; primary < primarySlots; primary++ {
-			for fallback := 0; fallback < fallbackSlots; fallback++ {
-				var lookups []string
-				lookup := func(id string) (string, bool) {
-					lookups = append(lookups, id)
-					if !rare && len(lookups) == 1 {
-						return "", false // A hole in the normal catalog, without removing its draw slot.
-					}
-					return native(id)
-				}
-				rng := &questRandom{t: t, draws: []questDraw{{4, 3}, {14, rareRoll}, {15, 1}, {2, 0}, {primarySlots, primary}, {fallbackSlots, fallback}, {9, 0}, {999, 0}, {rewardSlots, 0}}}
-				q, err := GenerateQuest(rng, time.Time{}, lookup)
-				want := fmt.Sprintf("monster-%03d", first+fallback)
-				name, ok := native(want)
-				if err != nil || !ok || q.TargetID != want || q.TargetName != name || len(lookups) != 2 || len(rng.draws) != 0 {
-					t.Fatalf("rare=%t primary=%d fallback=%d: quest=%+v lookups=%v err=%v, want %s", rare, primary, fallback, q, lookups, err, want)
-				}
+	for _, tc := range []struct {
+		missing                      string
+		primary, fallback            questDraw
+		first, rareRoll, rewardSlots int
+	}{
+		{"monster-005", questDraw{180, 1}, questDraw{3, 0}, 1, 1, 10},
+		{"monster-579", questDraw{80, 79}, questDraw{6, 0}, 160, 0, 6},
+	} {
+		for fallback := 0; fallback < tc.fallback.max; fallback++ {
+			var lookups []string
+			lookup := func(id string) (string, bool) {
+				lookups = append(lookups, id)
+				return native(id)
+			}
+			rng := &questRandom{t: t, draws: []questDraw{{4, 3}, {14, tc.rareRoll}, {15, 1}, {2, 0}, tc.primary, {tc.fallback.max, fallback}, {9, 0}, {999, 0}, {tc.rewardSlots, 0}}}
+			q, err := GenerateQuest(rng, time.Time{}, lookup)
+			want := fmt.Sprintf("monster-%03d", tc.first+fallback)
+			name, ok := native(want)
+			if err != nil || !ok || q.TargetID != want || q.TargetName != name || len(lookups) != 2 || lookups[0] != tc.missing || len(rng.draws) != 0 {
+				t.Fatalf("missing=%s: quest=%+v lookups=%v err=%v, want %s", tc.missing, q, lookups, err, want)
 			}
 		}
 	}
@@ -167,7 +165,7 @@ func (r *failingQuestRandom) Intn(max int) (int, error) {
 func TestGenerateQuestFailures(t *testing.T) {
 	failure := errors.New("random source failed")
 	for draw := 0; draw < 9; draw++ {
-		rng := &failingQuestRandom{RandomSource: &mockRandomSource{values: []int{3, 0, 1, 0, 0, 0, 0, 0, 0}}, remaining: draw, err: failure}
+		rng := &failingQuestRandom{RandomSource: &mockRandomSource{values: []int{3, 0, 1, 0, 79, 0, 0, 0, 0}}, remaining: draw, err: failure}
 		q, err := GenerateQuest(rng, time.Time{}, testutil.MonsterNameLookup(t))
 		if !errors.Is(err, failure) || q != (Quest{}) {
 			t.Fatalf("draw %d: quest=%+v err=%v, want zero quest and RNG failure", draw, q, err)

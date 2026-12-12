@@ -118,6 +118,9 @@ func TestRunDefeatCaptureAndCrystalIdentity(t *testing.T) {
 	r, role, requester := runRewardFixture()
 	target := r.Actor("enemy")
 	target.Status = "capture"
+	target.EncounterIdentity = "ordinary-19-monster-39A"
+	// Older snapshots kept the source row even when the encounter identity was shared.
+	target.NPCLoadout = &corebattle.NPCLoadout{Source: "ff97fc5:stage/19.cgi:69"}
 	rng := &rewardDraws{values: []int{1}, floats: []float64{.02, .02}}
 	var effects Effects
 	port := defeatRewards(&r, RoomCombat{}, requester, "", rng, &effects)
@@ -133,6 +136,9 @@ func TestRunDefeatCaptureAndCrystalIdentity(t *testing.T) {
 	}
 	if !slices.Equal(rng.calls, []int{50, 200, 200}) {
 		t.Fatal(rng.calls)
+	}
+	if captured := effects.Defeats[0].Monster; captured.MonsterID != "ordinary-19-monster-39" || captured.SpeciesID != "monster-182" {
+		t.Fatal("capture species from legacy snapshot", captured)
 	}
 }
 

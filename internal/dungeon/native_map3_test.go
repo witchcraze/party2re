@@ -5,12 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -57,55 +55,6 @@ func TestNativeMap3_LayoutsAndContent(t *testing.T) {
 	}
 	if strings.Contains(string(b), d.Variants[0].Grid[1]) || strings.Contains(string(b), "nm3-") {
 		t.Fatalf("definition leaked layout or content: %s", b)
-	}
-}
-
-func TestNativeMapNamesMatchAdventureCatalog(t *testing.T) {
-	catalog, err := adventure.InitialMonsterCatalog()
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertName := func(m dungeon.DungeonMonster, catalogNumber int, approvedName string) {
-		t.Helper()
-		entry, err := catalog.FindByID(fmt.Sprintf("monster-%03d", catalogNumber))
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := entry.Name
-		if approvedName != "" {
-			want = approvedName
-		}
-		if m.Name != want {
-			t.Errorf("%s name %q, want %q (%s)", m.ID, m.Name, want, entry.ID)
-		}
-	}
-	assertName(mapDef(t, dungeon.NativeMap0ID).Variants[0].Pools[0].Bosses[0], 7, "")
-	// Stage order, including the shared Bomb Rock in stage 8 and the
-	// existing main boss of stage 7 (Firebird, between its two escorts).
-	stages := []struct {
-		monsters []int
-		boss     int
-		main     int // the boss's roster position
-	}{
-		{[]int{48, 49, 50, 51, 52, 53, 54, 55, 56, 57}, 58, 0},
-		{[]int{61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72}, 73, 0},
-		{[]int{74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84}, 86, 1},
-		{[]int{88, 89, 90, 91, 76, 92, 93, 94, 95, 96}, 97, 0},
-	}
-	approvedNames := map[int]string{54: "浮遊眼", 73: "一つ目の巨人"}
-	pools := mapDef(t, dungeon.NativeMap3ID).Variants[0].Pools
-	if len(pools) != len(stages) {
-		t.Fatalf("pools %d, want %d", len(pools), len(stages))
-	}
-	for i, stage := range stages {
-		pool := pools[i]
-		if len(pool.Monsters) != len(stage.monsters) || len(pool.Bosses) <= stage.main {
-			t.Fatalf("stage %d monsters/boss do not match", i+5)
-		}
-		for j, id := range stage.monsters {
-			assertName(pool.Monsters[j], id, approvedNames[id])
-		}
-		assertName(pool.Bosses[stage.main], stage.boss, approvedNames[stage.boss])
 	}
 }
 

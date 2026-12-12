@@ -44,6 +44,7 @@ func stage15GeneratedMonsters(summoner corebattle.LifetimeActor, rng random.Gene
 		pool = append(pool, Monster{
 			ID:                fmt.Sprintf("generated-%d", i),
 			EncounterIdentity: generatedEncounterIdentity(jobID),
+			SpeciesID:         "generated-job:" + jobID,
 			Name:              fmt.Sprintf("Generated combatant %d", i+1),
 			HP:                summoner.MaxHP,
 			MP:                summoner.MaxMP,

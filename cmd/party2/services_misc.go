@@ -27,6 +27,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/rescue"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/wishingwell"
 )
@@ -122,7 +123,7 @@ func newMiscServices(
 	if soc != nil && soc.guild != nil {
 		helperGuild = &helperGuildAdapter{guild: soc.guild}
 	}
-	helperMonsters, err := adventure.InitialMonsterCatalog()
+	species, err := stagedata.LoadSpeciesCatalog()
 	if err != nil {
 		return nil, err
 	}
@@ -132,11 +133,8 @@ func newMiscServices(
 		helperGuild,
 		core.txProvider,
 		helperquest.WithDepotRepository(econ.depotRepo),
-		helperquest.WithFarmRepository(&helperFarmAdapter{repo: monsterRepo}),
-		helperquest.WithMonsterLookup(func(id string) (string, bool) {
-			m, err := helperMonsters.FindByID(id)
-			return m.Name, err == nil
-		}),
+		helperquest.WithFarmRepository(&helperFarmAdapter{repo: monsterRepo, species: species}),
+		helperquest.WithMonsterLookup(species.Name),
 	)
 
 	secretshopCatalog, err := secretshop.LoadDefaultCatalog()
@@ -427,7 +425,8 @@ func (a secretShopHelperAdapter) GetActiveHelperItemIDs(ctx context.Context) ([]
 }
 
 type helperFarmAdapter struct {
-	repo *database.MonsterRepository
+	repo    *database.MonsterRepository
+	species stagedata.SpeciesCatalog
 }
 
 func (a *helperFarmAdapter) ListRanchMonsters(ctx context.Context, characterID string) ([]helperquest.FarmMonster, error) {
@@ -437,9 +436,13 @@ func (a *helperFarmAdapter) ListRanchMonsters(ctx context.Context, characterID s
 	}
 	res := make([]helperquest.FarmMonster, len(monsters))
 	for i, m := range monsters {
+		monsterID := m.MonsterID
+		if !adventure.IsGeneratedEncounterAlias(monsterID) {
+			monsterID = a.species.CanonicalID(monsterID)
+		}
 		res[i] = helperquest.FarmMonster{
 			ID:        m.ID,
-			MonsterID: m.MonsterID,
+			MonsterID: monsterID,
 		}
 	}
 	return res, nil
