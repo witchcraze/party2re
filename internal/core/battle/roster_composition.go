@@ -76,7 +76,7 @@ func (s *LifetimeState) validateVenom(c *RosterContext, helperID string, rng ran
 			}
 			for _, status := range []string{StatusDeadlyPoison, StatusParalyze} {
 				child := TargetEffect{TargetID: id, Category: CategoryBreath, Payload: CallbackPayload{Symbol: status}}
-				if err := c.Status.Validate(s, c.TargetContext, child, .75); err != nil {
+				if err := c.Status.Validate(s, c.TargetContext, child, 75); err != nil {
 					return err
 				}
 			}
@@ -117,7 +117,7 @@ func (s *LifetimeState) applyVenom(c *RosterContext, helperID string, rng random
 			} else {
 				status := []string{StatusDeadlyPoison, StatusParalyze}[int(rng.Float64()*2)]
 				child := TargetEffect{TargetID: id, Category: CategoryBreath, Payload: CallbackPayload{Symbol: status}}
-				if err := c.Status.Execute(s, c.TargetContext, child, .75, rng); err != nil {
+				if err := c.Status.Execute(s, c.TargetContext, child, 75, rng); err != nil {
 					return r, err
 				}
 			}
