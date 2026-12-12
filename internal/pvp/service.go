@@ -82,6 +82,7 @@ type Service struct {
 	txProvider         TransactionProvider
 	transitions        TransitionRepository
 	timers             TimerService
+	activity           ActivityReader
 	actionWait         ActionWaitWriter
 	entryCheck         func(context.Context, string) error
 	clock              func() time.Time

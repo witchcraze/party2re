@@ -21,8 +21,8 @@ Waiting-lobby idle deadlines follow the
 [room activity contract](../design/adventure.md#room-activity-contract).
 **Decision (#2998):** `characters.pending_wake` owns a timed-out member's
 [recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi), so it survives
-cache loss and restarts. The frozen Valkey roster and its fixed sleep deadline are
-the retry evidence: every sleep is published before the obligations commit, which
+cache loss and restarts. The frozen Valkey roster and its fixed per-member sleep deadlines (`last_gameplay_at + 3600s`) are
+the retry evidence: every unexpired sleep is published before the obligations commit (elapsed members still receive `pending_wake` without a sleep lock), which
 rules out an early Wake, and the lobby is deleted only afterwards. A lobby lost
 from Valkey before that commit loses its unapplied penalties.
 
@@ -47,8 +47,8 @@ reverse-mapping, and timeout sleep writes succeed. Valkey connectivity failures
 propagate without settling or penalizing. A published room missing before
 1800 seconds settles on leave as missing-room abandonment without refunding bets
 or adding sleep; when `now > last_activity_at + 1800s`, cleanup commits
-forfeiture, the SQL wake obligation, and a fixed `now + 3600s` sleep deadline
-before deleting Valkey keys and extending sleep locks (preserving longer sleep).
+forfeiture, the SQL wake obligation, and each member's fixed `last_gameplay_at + 3600s` sleep deadline
+before deleting Valkey keys and extending unexpired sleep locks (preserving longer sleep).
 Home observes unacknowledged PvP timeout obligations so timer publication
 failure cannot allow premature wake. Multi-instance room-lease guarantees remain
 unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574).
@@ -156,8 +156,8 @@ to their executing actor.
 Room-log-equivalent activity follows the
 [gameplay matrix](../design/adventure.md#room-activity-contract); GET, rejected
 commands and receipt retries do not renew it. Idle cleanup is due strictly after
-1800 seconds, preserves outstanding entitlements, and records a fixed one-hour
-sleep deadline anchored to the committed cleanup. Pending timer projection keeps
+1800 seconds, preserves outstanding entitlements, and records each member's fixed one-hour
+sleep deadline anchored to their persisted last gameplay save (`last_gameplay_at + 3600s`, skipping timer projection when already elapsed and preserving longer sleep). Pending timer projection keeps
 enrollment discoverable and entry-blocking until projected, and Home enforces SQL
 sleep state before Wake.
 

@@ -113,6 +113,8 @@ type Service struct {
 	entryCheck         func(context.Context, string) error
 	actionWait         ActionWaitWriter
 	sleep              SleepTimer
+	activity           ActivityReader
+	clock              func() time.Time
 	// handoff is the run host's waiting-admission boundary for roster writes.
 	handoff func(context.Context, string, func(context.Context) error) error
 }

@@ -400,6 +400,7 @@ type Config[R any] struct {
 	// WaitingLog reads a waiting room's whole log, newest first, by room ID.
 	WaitingLog  func(context.Context, string) ([]placelog.Entry, error)
 	Penalty     Penalty
+	Activity    ActivityReader
 	ActionWait  ActionWait
 	Clock       Clock
 	RNG         random.Generator

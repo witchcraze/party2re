@@ -25,6 +25,7 @@ type Service struct {
 	onceQuota            *timer.OnceQuota
 	idleStore            LobbyTimeoutRepository
 	sleep                SleepTimer
+	activity             ActivityReader
 	actionWait           ActionWaitWriter
 	tavernExit           TavernExitSettler
 	challengeStages      ChallengeStages

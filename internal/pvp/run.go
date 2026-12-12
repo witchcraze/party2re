@@ -66,6 +66,7 @@ type RunConfig struct {
 	Prizes      PrizeRemitter
 	Blessings   runhost.Blessings
 	Penalty     runhost.Penalty
+	Activity    runhost.ActivityReader
 	Clock       runhost.Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
@@ -96,7 +97,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	room := matchRoom{s: s}
 	host, err := runhost.NewService[Run](runhost.Config[Run]{
 		Kind: runKind, MaxMembers: MaxMembers, Store: cfg.Store, Characters: cfg.Characters, Inventories: cfg.Inventories,
-		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: matchLobby{s: s}, Penalty: cfg.Penalty,
+		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: matchLobby{s: s}, Penalty: cfg.Penalty, Activity: cfg.Activity,
 		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
 		ObserveRoom: func(r *Run, _ string) any {
 			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins}

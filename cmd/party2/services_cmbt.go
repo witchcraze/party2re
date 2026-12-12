@@ -149,6 +149,7 @@ func newCmbtServices(
 		pvp.WithTransactionProvider(core.txProvider),
 		pvp.WithTransitionRepository(pvpTransitions),
 		pvp.WithTimerService(soc.timer),
+		pvp.WithActivityReader(core.activity),
 	)
 	if err != nil {
 		return nil, err
@@ -172,6 +173,7 @@ func newCmbtServices(
 		gvg.WithTransactionProvider(core.txProvider),
 		gvg.WithExitClaimRepository(gvgRepo),
 		gvg.WithSleepTimer(soc.timer),
+		gvg.WithActivityReader(core.activity),
 	)
 	if err != nil {
 		return nil, err
@@ -237,6 +239,7 @@ func newCmbtServices(
 		party.WithLifetimeActorBuilder(battleAdapter),
 		party.WithOnceQuota(onceQuota),
 		party.WithIdleSweep(partyRepo, soc.timer),
+		party.WithActivityReader(core.activity),
 		party.WithChallengeStages(challengeLobbyStages{tiers: challengeTiers, hof: challengeHOF}),
 		party.WithDungeonStages(dungeonStages),
 	)
@@ -318,7 +321,7 @@ func newCmbtServices(
 		Store: normalRepo, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, History: adventureRepo,
 		Stages: adventureStages, Monsters: adventureMonsters, Admission: lobbyAdmissionAdapter{service: partyService, store: partyRepo},
 		Jobs:    core.jobCatalog,
-		Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{}, CheckEntry: admission.busy,
+		Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{}, CheckEntry: admission.busy,
 		OnceQuota: onceQuota, Unsealed: unseal, Scenes: replayArchive,
 		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	})
@@ -398,7 +401,7 @@ func newCmbtServices(
 	}
 	bossService, err = boss.NewRunService(boss.RunConfig{
 		Store: bossStore, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
-		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{},
+		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{},
 		CheckEntry:  func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) },
 		UnsealClock: bossRepo,
 		News: boss.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
@@ -417,7 +420,7 @@ func newCmbtServices(
 	pvpRuns, err := pvp.NewRunService(pvp.RunConfig{
 		Store: pvpRunStore, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
 		Jobs: core.jobCatalog, Lobby: pvpService, Prizes: pvpPrizeRemitter{remittances: econ.depotRepo, notifier: soc.home},
-		Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{}, CheckEntry: gates(activityBusy, gvgLobbyBusy),
+		Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{}, CheckEntry: gates(activityBusy, gvgLobbyBusy),
 		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	})
 	if err != nil {
@@ -430,7 +433,7 @@ func newCmbtServices(
 	gvgRuns, err := gvg.NewRunService(gvg.RunConfig{
 		Store: gvgRunStore, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
 		Jobs: core.jobCatalog, Lobby: gvgService, Rewards: gvgRepo,
-		Penalty: normalPenaltyAdapter{timers: soc.timer}, Clock: adventure.RealClock{}, CheckEntry: gates(activityBusy, pvpLobbyBusy),
+		Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{}, CheckEntry: gates(activityBusy, pvpLobbyBusy),
 		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	})
 	if err != nil {

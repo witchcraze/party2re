@@ -81,6 +81,7 @@ type Party struct {
 	UpdatedAt         time.Time `json:"updated_at"`
 	idleAt            int64
 	sleepUntil        int64
+	sleepUntils       map[string]int64
 	challengeRecord   *int
 }
 

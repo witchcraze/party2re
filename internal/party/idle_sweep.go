@@ -22,9 +22,14 @@ type SleepTimer interface {
 	ExtendLockUntil(ctx context.Context, category, actor string, until time.Time) error
 }
 
+// ActivityReader reads each member's persisted last gameplay save.
+type ActivityReader interface {
+	LastSave(ctx context.Context, characterID string) (time.Time, error)
+}
+
 type LobbyTimeoutRepository interface {
 	DueLobbies(ctx context.Context, now time.Time, limit int) ([]string, error)
-	BeginLobbyTimeout(ctx context.Context, id string, now time.Time) ([]Member, time.Time, error)
+	BeginLobbyTimeout(ctx context.Context, id string, now time.Time, memberDeadlines map[string]time.Time) ([]Member, map[string]time.Time, error)
 	RetryLobbyTimeout(ctx context.Context, id string, now time.Time) error
 	RenewLobby(ctx context.Context, id, characterID string, now time.Time) error
 }
@@ -33,6 +38,13 @@ func WithIdleSweep(store LobbyTimeoutRepository, sleep SleepTimer) Option {
 	return func(s *Service) {
 		s.idleStore = store
 		s.sleep = sleep
+	}
+}
+
+// WithActivityReader configures the last-save clock for waiting-lobby timeout deadlines.
+func WithActivityReader(reader ActivityReader) Option {
+	return func(s *Service) {
+		s.activity = reader
 	}
 }
 
@@ -63,9 +75,9 @@ func (s *Service) SweepIdle(ctx context.Context) error {
 func (s *Service) sweepLobby(ctx context.Context, id string) error {
 	return s.repo.WithPartyAdventureLock(ctx, id, func(ctx context.Context) error {
 		// Prune missing entries without opening a SQL handoff transaction.
-		_, err := s.repo.GetParty(ctx, id)
+		p, err := s.repo.GetParty(ctx, id)
 		if errors.Is(err, ErrNotFound) {
-			_, _, err := s.idleStore.BeginLobbyTimeout(ctx, id, s.now())
+			_, _, err := s.idleStore.BeginLobbyTimeout(ctx, id, s.now(), nil)
 			return err
 		}
 		if err != nil {
@@ -74,12 +86,34 @@ func (s *Service) sweepLobby(ctx context.Context, id string) error {
 
 		var timedOut bool
 		err = s.withWaitingLobbyTx(ctx, id, func(ctx context.Context) error {
-			members, until, err := s.idleStore.BeginLobbyTimeout(ctx, id, s.now())
-			if err != nil || until.IsZero() {
+			now := s.now()
+			var memberDeadlines map[string]time.Time
+			if p.sleepUntil == 0 && s.activity != nil {
+				currentMembers, err := s.repo.GetMembers(ctx, id)
+				if errors.Is(err, ErrNotFound) {
+					_, _, err := s.idleStore.BeginLobbyTimeout(ctx, id, now, nil)
+					return err
+				}
+				if err != nil {
+					return err
+				}
+				memberDeadlines = make(map[string]time.Time, len(currentMembers))
+				for _, m := range currentMembers {
+					lastSave, err := s.activity.LastSave(ctx, m.CharacterID)
+					if err != nil {
+						return err
+					}
+					if !lastSave.IsZero() {
+						memberDeadlines[m.CharacterID] = lastSave.UTC().Add(lobbyIdleSleep)
+					}
+				}
+			}
+			members, deadlines, err := s.idleStore.BeginLobbyTimeout(ctx, id, now, memberDeadlines)
+			if err != nil || deadlines == nil {
 				return err
 			}
 			timedOut = true
-			return s.sleepTimedOutMembers(ctx, members, until)
+			return s.sleepTimedOutMembers(ctx, members, deadlines)
 		})
 		if err != nil || !timedOut {
 			return err
@@ -92,12 +126,13 @@ func (s *Service) sweepLobby(ctx context.Context, id string) error {
 // sleepTimedOutMembers records each member's wake obligation and publishes the
 // sleep while the row lock still hides that obligation from an early Wake.
 // Transaction: withWaitingLobbyTx. Lock Order: run(0) -> characters(2, sorted).
-func (s *Service) sleepTimedOutMembers(ctx context.Context, members []Member, until time.Time) error {
+func (s *Service) sleepTimedOutMembers(ctx context.Context, members []Member, deadlines map[string]time.Time) error {
 	// Waiting rosters contain only characters.
 	ids := make([]string, len(members))
 	for i, member := range members {
 		ids[i] = member.CharacterID
 	}
+	now := s.now()
 	return economy.LockInOrder(ctx, ids, func(ctx context.Context, id string) error {
 		c, err := s.charRepo.FindByIDForUpdate(ctx, id)
 		if errors.Is(err, corecharacter.ErrNotFound) {
@@ -109,6 +144,10 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, members []Member, un
 		c.PendingWake = true
 		if err := s.charRepo.Update(ctx, c); err != nil {
 			return err
+		}
+		until := deadlines[id]
+		if !until.After(now) {
+			return nil
 		}
 		// Retries reuse the same absolute deadline; a longer sleep is preserved.
 		return s.sleep.ExtendLockUntil(ctx, timer.CategorySleep, id, until)

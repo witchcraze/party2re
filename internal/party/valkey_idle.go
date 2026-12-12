@@ -15,23 +15,46 @@ func (r *ValkeyRepository) DueLobbies(ctx context.Context, now time.Time, limit 
 	return r.client.Do(ctx, cmd).AsStrSlice()
 }
 
-func (r *ValkeyRepository) BeginLobbyTimeout(ctx context.Context, id string, now time.Time) ([]Member, time.Time, error) {
-	data, err := r.mutateLobby(ctx, "timeout", id, strconv.FormatInt(now.Add(lobbyIdleSleep).UnixMilli(), 10), now).AsBytes()
+type lobbyTimeoutPayload struct {
+	DefaultMS int64            `json:"default_ms"`
+	MembersMS map[string]int64 `json:"members_ms,omitempty"`
+}
+
+func (r *ValkeyRepository) BeginLobbyTimeout(ctx context.Context, id string, now time.Time, memberDeadlines map[string]time.Time) ([]Member, map[string]time.Time, error) {
+	payload := lobbyTimeoutPayload{DefaultMS: now.Add(lobbyIdleSleep).UnixMilli()}
+	if len(memberDeadlines) > 0 {
+		payload.MembersMS = make(map[string]int64, len(memberDeadlines))
+		for charID, until := range memberDeadlines {
+			payload.MembersMS[charID] = until.UTC().UnixMilli()
+		}
+	}
+	rawPayload, err := json.Marshal(payload)
+	if err != nil {
+		return nil, nil, err
+	}
+	data, err := r.mutateLobby(ctx, "timeout", id, string(rawPayload), now).AsBytes()
 	if valkey.IsValkeyNil(err) {
-		return nil, time.Time{}, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, time.Time{}, mapLuaError(err)
+		return nil, nil, mapLuaError(err)
 	}
 	var state storedLobbyState
 	if err := json.Unmarshal(data, &state); err != nil {
-		return nil, time.Time{}, err
+		return nil, nil, err
 	}
 	members := make([]Member, 0, len(state.Members))
+	deadlines := make(map[string]time.Time, len(state.Members))
+	defaultUntil := time.UnixMilli(state.SleepUntil).UTC()
 	for _, member := range state.Members {
 		members = append(members, member.Member)
+		if ms, ok := state.SleepUntils[member.CharacterID]; ok {
+			deadlines[member.CharacterID] = time.UnixMilli(ms).UTC()
+		} else {
+			deadlines[member.CharacterID] = defaultUntil
+		}
 	}
-	return members, time.UnixMilli(state.SleepUntil).UTC(), nil
+	return members, deadlines, nil
 }
 
 func (r *ValkeyRepository) RetryLobbyTimeout(ctx context.Context, id string, now time.Time) error {
