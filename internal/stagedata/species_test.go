@@ -54,3 +54,56 @@ func TestSpeciesCatalog(t *testing.T) {
 		}
 	}
 }
+
+func TestSpeciesIDFromIcon(t *testing.T) {
+	for icon, want := range map[string]string{
+		"mon/579.gif":            "monster-579",
+		"mon/002.gif":            "monster-002",
+		"mon/919_EX_Phantom.gif": "monster-919_EX_Phantom",
+		"job/01.gif":             "",
+		"mon/.gif":               "",
+		"":                       "",
+	} {
+		if got := stagedata.SpeciesIDFromIcon(icon); got != want {
+			t.Errorf("SpeciesIDFromIcon(%q) = %q, want %q", icon, got, want)
+		}
+	}
+}
+
+func TestSpeciesCatalogWith(t *testing.T) {
+	base, err := stagedata.LoadSpeciesCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	combined := base.With(
+		stagedata.SpeciesEntry{SpeciesID: "monster-579", Name: "爆弾王", Aliases: []string{"nm11-bomb-king", "king7-monster-0"}},
+		stagedata.SpeciesEntry{SpeciesID: "monster-565", Name: "サイクロプスA", Aliases: []string{"nm9-cyclops-a"}},
+		stagedata.SpeciesEntry{SpeciesID: "monster-002", Name: "別名スライム", Aliases: []string{"nm6-slime"}},
+		stagedata.SpeciesEntry{SpeciesID: "monster-901", Name: "甲", Aliases: []string{"shared-legacy-id"}},
+		stagedata.SpeciesEntry{SpeciesID: "monster-902", Name: "乙", Aliases: []string{"shared-legacy-id"}},
+	)
+
+	if _, ok := base.Name("monster-579"); ok {
+		t.Fatal("With mutated cached base catalog")
+	}
+	if name, ok := combined.Name("monster-579"); !ok || name != "爆弾王" {
+		t.Errorf("combined.Name(monster-579) = %q, %t, want 爆弾王", name, ok)
+	}
+	if name, ok := combined.Name("monster-565"); !ok || name != "サイクロプス" {
+		t.Errorf("combined.Name(monster-565) = %q, %t, want サイクロプス", name, ok)
+	}
+	if name, ok := combined.Name("monster-002"); !ok || name != "スライム" {
+		t.Errorf("existing stagedata name overwritten: %q, %t", name, ok)
+	}
+	for old, want := range map[string]string{
+		"nm11-bomb-king":   "monster-579",
+		"king7-monster-0":  "monster-579",
+		"mon/579.gif":      "monster-579",
+		"nm6-slime":        "monster-002",
+		"shared-legacy-id": "shared-legacy-id",
+	} {
+		if got := combined.CanonicalID(old); got != want {
+			t.Errorf("CanonicalID(%q) = %q, want %q", old, got, want)
+		}
+	}
+}

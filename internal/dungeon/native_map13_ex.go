@@ -33,6 +33,7 @@ const nm13EXLordID = "nm13-discuis"
 var nm13EXBosses = func() []DungeonMonster {
 	phantom := func(letter, id, item string) DungeonMonster {
 		return nativeEnemy(id, "ディスキュイス@ファントム"+letter, 12000, 550, 380, 300, 2000, 300, corebattle.LifetimeActor{
+			SpeciesID:     "monster-919_EX_Phantom",
 			Participant:   corebattle.Participant{MP: 10000, ItemDefinitionIDs: []string{item}},
 			Jobs:          npcJobs("job-444", 0, "job-400", 0),
 			Hit:           444,
@@ -41,6 +42,7 @@ var nm13EXBosses = func() []DungeonMonster {
 		})
 	}
 	lord := nativeEnemy(nm13EXLordID, "ディスキュイス", 44000, 640, 444, 444, 10000, 10000, corebattle.LifetimeActor{
+		SpeciesID:     "monster-919_EX",
 		Participant:   corebattle.Participant{MP: 44444, MaxMP: 99999, ItemDefinitionIDs: []string{"item-204"}},
 		Jobs:          npcJobs("job-444", 999, "", 0),
 		Hit:           444,

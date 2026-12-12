@@ -31,6 +31,7 @@ const (
 type DungeonMonster struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
+	SpeciesID  string `json:"species_id,omitempty"`
 	HP         int    `json:"hp"`
 	Attack     int    `json:"attack"`
 	Defense    int    `json:"defense"`

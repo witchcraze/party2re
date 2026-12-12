@@ -6,6 +6,7 @@ import (
 	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 func stage(t *testing.T, id string) BossStage {
@@ -82,6 +83,52 @@ func TestCatalogSummonPool(t *testing.T) {
 	}
 	if len(stage(t, "king1").Monsters) != 0 {
 		t.Fatal("king1 has no @monsters")
+	}
+}
+
+func TestCatalogSpeciesEntries(t *testing.T) {
+	stages, err := DefaultBossCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range stages {
+		for i, b := range st.Bosses {
+			want := stagedata.SpeciesIDFromIcon(b.Icon)
+			if got := b.actor("b").SpeciesID; want == "" || got != want {
+				t.Errorf("%s boss %d (%s): SpeciesID = %q, want %q", st.ID, i, b.Name, got, want)
+			}
+		}
+		for i, a := range st.summonPool(fixedRNG(0)) {
+			want := stagedata.SpeciesIDFromIcon(st.Monsters[i].Icon)
+			if want == "" || a.SpeciesID != want {
+				t.Errorf("%s monster %d (%s): SpeciesID = %q, want %q", st.ID, i, a.Name, a.SpeciesID, want)
+			}
+		}
+	}
+
+	entries, err := SpeciesEntries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := (stagedata.SpeciesCatalog{}).With(entries...)
+	for id, want := range map[string]string{
+		"monster-508": "一賢者",
+		"monster-511": "四賢者",
+		"monster-570": "悪魔の鏡",
+		"monster-579": "爆弾王",
+	} {
+		if name, ok := catalog.Name(id); !ok || name != want {
+			t.Errorf("catalog.Name(%q) = %q, %t, want %q", id, name, ok, want)
+		}
+	}
+	for alias, want := range map[string]string{
+		"king3-monster-0": "monster-508",
+		"king3-monster-3": "monster-511",
+		"king7-monster-1": "monster-579",
+	} {
+		if got := catalog.CanonicalID(alias); got != want {
+			t.Errorf("catalog.CanonicalID(%q) = %q, want %q", alias, got, want)
+		}
 	}
 }
 

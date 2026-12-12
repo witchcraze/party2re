@@ -8,6 +8,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // stagesJSON transcribes %k, @treasures and @bosses of party2/stage/king*.cgi.
@@ -63,6 +64,37 @@ func DefaultBossCatalog() ([]BossStage, error) {
 	return stages, nil
 }
 
+// SpeciesEntries returns the icon-derived species definitions for every sealed-room
+// boss and summonable monster in the default catalog.
+func SpeciesEntries() ([]stagedata.SpeciesEntry, error) {
+	stages, err := DefaultBossCatalog()
+	if err != nil {
+		return nil, err
+	}
+	var entries []stagedata.SpeciesEntry
+	for _, stage := range stages {
+		for i, b := range stage.Bosses {
+			if speciesID := stagedata.SpeciesIDFromIcon(b.Icon); speciesID != "" {
+				entries = append(entries, stagedata.SpeciesEntry{
+					SpeciesID: speciesID,
+					Name:      b.Name,
+					Aliases:   []string{fmt.Sprintf("%s-boss-%d", stage.ID, i)},
+				})
+			}
+		}
+		for i, m := range stage.Monsters {
+			if speciesID := stagedata.SpeciesIDFromIcon(m.Icon); speciesID != "" {
+				entries = append(entries, stagedata.SpeciesEntry{
+					SpeciesID: speciesID,
+					Name:      m.Name,
+					Aliases:   []string{fmt.Sprintf("%s-monster-%d", stage.ID, i)},
+				})
+			}
+		}
+	}
+	return entries, nil
+}
+
 // temporaries maps @bosses tmp names (%tmp_tip, _data.cgi:2247–2270) to
 // battle effects; a name without a handler (するぞ, 100倍) stays inert.
 var temporaries = map[string]corebattle.TemporaryEffect{
@@ -99,7 +131,7 @@ func (b BossMonster) payload(id string) corebattle.LifetimeActor {
 			Gear: &corebattle.BattleGearStats{}, Status: b.State, Icon: b.Icon, ExperienceReward: b.EXP, GoldReward: b.Gold,
 		},
 		Jobs: jobs, OriginalJobs: jobs, NPC: true, Hit: b.Hit, Temporary: temporary(b.TMP),
-		EncounterIdentity: id, CrystalReward: b.Crystals,
+		EncounterIdentity: id, SpeciesID: stagedata.SpeciesIDFromIcon(b.Icon), CrystalReward: b.Crystals,
 	}
 }
 

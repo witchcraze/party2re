@@ -39,7 +39,7 @@ func stagePool(n int) EncounterPool {
 		}
 		actor := m.NPCPayload()
 		actor.EncounterIdentity = m.ID
-		return DungeonMonster{ID: m.ID, Name: m.Name, HP: m.HP, Attack: m.Attack, Defense: m.Defense, Agility: m.Agility, ExpReward: m.ExperienceReward, GoldReward: m.GoldReward, combat: &actor}
+		return DungeonMonster{ID: m.ID, Name: m.Name, SpeciesID: m.SpeciesID, HP: m.HP, Attack: m.Attack, Defense: m.Defense, Agility: m.Agility, ExpReward: m.ExperienceReward, GoldReward: m.GoldReward, combat: &actor}
 	}
 	pool := EncounterPool{Appears: slices.Clone(st.Appears)}
 	for _, id := range st.MonsterIDs {

@@ -1,17 +1,63 @@
 package stagedata
 
 import (
+	"maps"
 	"strings"
 	"sync"
 )
 
 const DefaultMonsterIcon = "assets/images/placeholders/character/character-default.svg"
 
-// SpeciesCatalog indexes the legacy icon identities recorded on stage enemies.
+// SpeciesEntry registers a supported encounter definition in the shared species namespace.
+type SpeciesEntry struct {
+	SpeciesID string
+	Name      string
+	Aliases   []string
+}
+
+// SpeciesIDFromIcon derives the canonical species ID from a legacy mon/<stem>.gif icon path.
+func SpeciesIDFromIcon(icon string) string {
+	if !strings.HasPrefix(icon, "mon/") || !strings.HasSuffix(icon, ".gif") {
+		return ""
+	}
+	stem := strings.TrimSuffix(strings.TrimPrefix(icon, "mon/"), ".gif")
+	if stem == "" {
+		return ""
+	}
+	return "monster-" + stem
+}
+
+// SpeciesCatalog indexes the legacy icon identities recorded on supported enemies.
 type SpeciesCatalog struct {
 	names   map[string]string
 	aliases map[string]string
 	sources map[string]string
+}
+
+func (c *SpeciesCatalog) add(entry SpeciesEntry) {
+	if entry.SpeciesID == "" {
+		return
+	}
+	if _, ok := c.names[entry.SpeciesID]; !ok {
+		if name := strings.TrimRight(entry.Name, "ABCDEFGH"); name != "" {
+			c.names[entry.SpeciesID] = name
+		}
+		c.aliases["mon/"+strings.TrimPrefix(entry.SpeciesID, "monster-")+".gif"] = entry.SpeciesID
+	}
+	for _, raw := range entry.Aliases {
+		trimmed := strings.TrimRight(raw, "ABCDEFGH")
+		for _, alias := range []string{raw, trimmed} {
+			if alias == "" {
+				continue
+			}
+			if other, ok := c.aliases[alias]; ok && other != entry.SpeciesID {
+				// Some old capture IDs combined encounters with different icons.
+				c.aliases[alias] = ""
+			} else {
+				c.aliases[alias] = entry.SpeciesID
+			}
+		}
+	}
 }
 
 var loadSpeciesCatalog = sync.OnceValues(func() (SpeciesCatalog, error) {
@@ -26,30 +72,42 @@ var loadSpeciesCatalog = sync.OnceValues(func() (SpeciesCatalog, error) {
 		if m.SpeciesID == "" {
 			continue
 		}
-		if _, ok := c.names[m.SpeciesID]; !ok {
-			c.names[m.SpeciesID] = m.Name
-			c.aliases["mon/"+strings.TrimPrefix(m.SpeciesID, "monster-")+".gif"] = m.SpeciesID
-		}
 		if m.Combat != nil && m.Combat.NPCLoadout != nil {
 			c.sources[m.Combat.NPCLoadout.Source] = m.SpeciesID
 		}
-		for _, alias := range []string{m.ID, strings.TrimRight(m.EncounterIdentity, "ABCDEFGH")} {
-			if alias == "" {
-				continue
-			}
-			if other, ok := c.aliases[alias]; ok && other != m.SpeciesID {
-				// Some old capture IDs combined encounters with different icons.
-				c.aliases[alias] = ""
-			} else {
-				c.aliases[alias] = m.SpeciesID
-			}
-		}
+		c.add(SpeciesEntry{
+			SpeciesID: m.SpeciesID,
+			Name:      m.Name,
+			Aliases:   []string{m.ID, m.EncounterIdentity},
+		})
 	}
 	return c, nil
 })
 
 func LoadSpeciesCatalog() (SpeciesCatalog, error) {
 	return loadSpeciesCatalog()
+}
+
+// With returns a copy of the catalog extended with additional supported species entries.
+func (c SpeciesCatalog) With(entries ...SpeciesEntry) SpeciesCatalog {
+	out := SpeciesCatalog{
+		names:   maps.Clone(c.names),
+		aliases: maps.Clone(c.aliases),
+		sources: maps.Clone(c.sources),
+	}
+	if out.names == nil {
+		out.names = make(map[string]string)
+	}
+	if out.aliases == nil {
+		out.aliases = make(map[string]string)
+	}
+	if out.sources == nil {
+		out.sources = make(map[string]string)
+	}
+	for _, entry := range entries {
+		out.add(entry)
+	}
+	return out
 }
 
 func (c SpeciesCatalog) Name(id string) (string, bool) {
@@ -62,7 +120,7 @@ func (c SpeciesCatalog) SpeciesAtSource(source string) string {
 	return c.sources[source]
 }
 
-// CanonicalID resolves a historical capture ID when the stage data identifies one species.
+// CanonicalID resolves a historical capture ID when the catalog identifies one species.
 func (c SpeciesCatalog) CanonicalID(id string) string {
 	if species := c.aliases[id]; species != "" {
 		return species
