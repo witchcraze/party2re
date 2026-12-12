@@ -435,7 +435,7 @@ func loadSpeciesCatalog() (stagedata.SpeciesCatalog, error) {
 	if err != nil {
 		return stagedata.SpeciesCatalog{}, err
 	}
-	return species.With(dungeon.SpeciesEntries()...).With(bossEntries...), nil
+	return species.With(dungeon.SpeciesEntries()...).With(bossEntries...).WithAliases(dungeon.SuspendedSpeciesEntries()...), nil
 }
 
 type helperFarmAdapter struct {

@@ -47,12 +47,18 @@ func TestCombinedSpeciesCatalogAndHelperGeneration(t *testing.T) {
 		"king3-monster-3":        "monster-511",
 		"king7-monster-1":        "monster-579",
 		"mon/579.gif":            "monster-579",
+		"nm17-blood-hand":        "monster-064",
+		"nm17-mummy":             "monster-041",
+		"nm17-wraith":            "monster-072",
+		"nm17-mimic":             "monster-091",
+		"nm17-ooze-pharaoh":      "monster-234",
+		"nm17-calamity-box":      "monster-092",
 	} {
 		if got := species.CanonicalID(alias); got != want {
 			t.Errorf("species.CanonicalID(%q) = %q, want %q", alias, got, want)
 		}
 	}
-	for _, missing := range []string{"monster-005", "monster-515", "monster-578"} {
+	for _, missing := range []string{"monster-005", "monster-515", "monster-578", "monster-1801", "monster-1807", "monster-1811", "monster-1821"} {
 		if _, ok := species.Name(missing); ok {
 			t.Errorf("unexpected species for unavailable slot %s", missing)
 		}

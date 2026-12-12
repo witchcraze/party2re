@@ -107,3 +107,27 @@ func TestSpeciesCatalogWith(t *testing.T) {
 		}
 	}
 }
+
+func TestSpeciesCatalogWithAliases(t *testing.T) {
+	base, err := stagedata.LoadSpeciesCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	extended := base.WithAliases(
+		stagedata.SpeciesEntry{SpeciesID: "monster-064", Name: "血塗れの手", Aliases: []string{"nm17-blood-hand"}},
+		stagedata.SpeciesEntry{SpeciesID: "monster-1811", Name: "ファラオ", Aliases: []string{"nm17-pharaoh"}},
+	)
+
+	if got := base.CanonicalID("nm17-blood-hand"); got != "nm17-blood-hand" {
+		t.Fatalf("WithAliases mutated cached base catalog: got %q", got)
+	}
+	if got := extended.CanonicalID("nm17-blood-hand"); got != "monster-064" {
+		t.Errorf("extended.CanonicalID(nm17-blood-hand) = %q, want monster-064", got)
+	}
+	if _, ok := extended.Name("monster-1811"); ok {
+		t.Error("WithAliases must not add unsupported species monster-1811 to Name")
+	}
+	if got := extended.CanonicalID("nm17-pharaoh"); got != "nm17-pharaoh" {
+		t.Errorf("extended.CanonicalID(nm17-pharaoh) = %q, want unchanged nm17-pharaoh", got)
+	}
+}

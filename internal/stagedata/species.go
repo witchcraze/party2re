@@ -34,6 +34,41 @@ type SpeciesCatalog struct {
 	sources map[string]string
 }
 
+func (c SpeciesCatalog) clone() SpeciesCatalog {
+	out := SpeciesCatalog{
+		names:   maps.Clone(c.names),
+		aliases: maps.Clone(c.aliases),
+		sources: maps.Clone(c.sources),
+	}
+	if out.names == nil {
+		out.names = make(map[string]string)
+	}
+	if out.aliases == nil {
+		out.aliases = make(map[string]string)
+	}
+	if out.sources == nil {
+		out.sources = make(map[string]string)
+	}
+	return out
+}
+
+func (c *SpeciesCatalog) addAliases(speciesID string, aliases []string) {
+	for _, raw := range aliases {
+		trimmed := strings.TrimRight(raw, "ABCDEFGH")
+		for _, alias := range []string{raw, trimmed} {
+			if alias == "" {
+				continue
+			}
+			if other, ok := c.aliases[alias]; ok && other != speciesID {
+				// Some old capture IDs combined encounters with different icons.
+				c.aliases[alias] = ""
+			} else {
+				c.aliases[alias] = speciesID
+			}
+		}
+	}
+}
+
 func (c *SpeciesCatalog) add(entry SpeciesEntry) {
 	if entry.SpeciesID == "" {
 		return
@@ -44,20 +79,7 @@ func (c *SpeciesCatalog) add(entry SpeciesEntry) {
 		}
 		c.aliases["mon/"+strings.TrimPrefix(entry.SpeciesID, "monster-")+".gif"] = entry.SpeciesID
 	}
-	for _, raw := range entry.Aliases {
-		trimmed := strings.TrimRight(raw, "ABCDEFGH")
-		for _, alias := range []string{raw, trimmed} {
-			if alias == "" {
-				continue
-			}
-			if other, ok := c.aliases[alias]; ok && other != entry.SpeciesID {
-				// Some old capture IDs combined encounters with different icons.
-				c.aliases[alias] = ""
-			} else {
-				c.aliases[alias] = entry.SpeciesID
-			}
-		}
-	}
+	c.addAliases(entry.SpeciesID, entry.Aliases)
 }
 
 var loadSpeciesCatalog = sync.OnceValues(func() (SpeciesCatalog, error) {
@@ -90,22 +112,25 @@ func LoadSpeciesCatalog() (SpeciesCatalog, error) {
 
 // With returns a copy of the catalog extended with additional supported species entries.
 func (c SpeciesCatalog) With(entries ...SpeciesEntry) SpeciesCatalog {
-	out := SpeciesCatalog{
-		names:   maps.Clone(c.names),
-		aliases: maps.Clone(c.aliases),
-		sources: maps.Clone(c.sources),
-	}
-	if out.names == nil {
-		out.names = make(map[string]string)
-	}
-	if out.aliases == nil {
-		out.aliases = make(map[string]string)
-	}
-	if out.sources == nil {
-		out.sources = make(map[string]string)
-	}
+	out := c.clone()
 	for _, entry := range entries {
 		out.add(entry)
+	}
+	return out
+}
+
+// WithAliases returns a copy of the catalog extended with historical aliases for
+// species already supported by the catalog, without adding new supported species.
+func (c SpeciesCatalog) WithAliases(entries ...SpeciesEntry) SpeciesCatalog {
+	out := c.clone()
+	for _, entry := range entries {
+		if entry.SpeciesID == "" {
+			continue
+		}
+		if _, ok := out.names[entry.SpeciesID]; !ok {
+			continue
+		}
+		out.addAliases(entry.SpeciesID, entry.Aliases)
 	}
 	return out
 }

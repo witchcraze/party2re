@@ -68,13 +68,19 @@ func TestDungeonMonstersHaveSpeciesID(t *testing.T) {
 	check("map16/ghosts", nm16Ghosts...)
 	check("map16/hydras", nm16Hydras...)
 	checkPool("map16/sealed", nm16SealedPool)
+	checkPool("map17/outer", nm17Outer)
+	checkPool("map17/inner", nm17Inner)
 	check("map17/robbers", nm17Robber, nm17RobberChief, nm17Mask, nm17GreatMask, nm17Necro)
 	check("map17/pharaohs", nm17Pharaohs...)
 	check("map17/guardians", nm17Guardians...)
 }
 
 func TestDungeonSpeciesEntries(t *testing.T) {
-	catalog := (stagedata.SpeciesCatalog{}).With(SpeciesEntries()...)
+	base, err := stagedata.LoadSpeciesCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := base.With(SpeciesEntries()...).WithAliases(SuspendedSpeciesEntries()...)
 	for id, want := range map[string]string{
 		"monster-002": "スライム",
 		"monster-208": "チビボム",
@@ -94,13 +100,25 @@ func TestDungeonSpeciesEntries(t *testing.T) {
 		"nm10-quicksilver-king": "monster-238",
 		"nm11-bomb-king":        "monster-579",
 		"nm16-white-knight-A":   "monster-501",
+		// Historical Map 17 captures whose species are supported elsewhere.
+		"nm17-blood-hand":   "monster-064",
+		"nm17-mummy":        "monster-041",
+		"nm17-wraith":       "monster-072",
+		"nm17-mimic":        "monster-091",
+		"nm17-ooze-pharaoh": "monster-234",
+		"nm17-calamity-box": "monster-092",
 	} {
 		if got := catalog.CanonicalID(alias); got != want {
 			t.Errorf("catalog.CanonicalID(%q) = %q, want %q", alias, got, want)
 		}
 	}
-	// Suspended Map 17 unique species are excluded from supported entries.
-	if _, ok := catalog.Name("monster-1811"); ok {
-		t.Error("suspended Map 17 species monster-1811 should not be listed as supported")
+	// Suspended Map 17 unique species remain excluded from supported entries and aliases.
+	for _, uniqueID := range []string{"monster-1801", "monster-1802", "monster-1806", "monster-1807", "monster-1808", "monster-1809", "monster-1810", "monster-1811", "monster-1812", "monster-1821"} {
+		if _, ok := catalog.Name(uniqueID); ok {
+			t.Errorf("suspended Map 17 unique species %s should not be listed as supported", uniqueID)
+		}
+	}
+	if got := catalog.CanonicalID("nm17-pharaoh"); got != "nm17-pharaoh" {
+		t.Errorf("catalog.CanonicalID(nm17-pharaoh) = %q, want unchanged nm17-pharaoh", got)
 	}
 }
