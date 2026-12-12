@@ -110,12 +110,12 @@ func TestValkeyMembersExpiryOrderAndLeave(t *testing.T) {
 		t.Fatalf("after A left = %v; want only B", ids)
 	}
 	ttl, err := client.Do(ctx, client.B().Ttl().Key("party2:placemember:{test:"+p.ID+"}:profile").Build()).AsInt64()
-	if err != nil || ttl <= 0 || ttl > 301 {
-		t.Fatalf("ttl = %d, %v; want refreshed within 301 s", ttl, err)
+	if err != nil || ttl <= 24*3600 || ttl > 24*3600+300 {
+		t.Fatalf("ttl = %d, %v; want a day past the member TTL", ttl, err)
 	}
 }
 
-func TestValkeyMembersPhysicalTTLBoundary(t *testing.T) {
+func TestValkeyMembersRetentionBoundary(t *testing.T) {
 	client := testutil.OpenValkey(t)
 
 	newPlace := func() placelog.Place {
@@ -133,7 +133,7 @@ func TestValkeyMembersPhysicalTTLBoundary(t *testing.T) {
 	s := placelog.NewMembers(client, time.Second)
 
 	// 1. Single member in an idle place stays visible at the inclusive boundary
-	// under real Valkey expiry, hides beyond it, and expires physically afterwards.
+	// and hides beyond it, while its row stays counted and its keys expire later.
 	p1 := newPlace()
 	a := newMember(t, client, "A")
 	t0 := time.Now()
@@ -152,16 +152,10 @@ func TestValkeyMembersPhysicalTTLBoundary(t *testing.T) {
 	if ids := memberIDs(t, s, p1, t0.Add(2*time.Second)); len(ids) != 0 {
 		t.Fatalf("beyond boundary = %v; want empty", ids)
 	}
+	if n, err := s.Count(ctx, p1); err != nil || n != 1 {
+		t.Fatalf("expired but uncleaned rows = %d, %v; want 1", n, err)
+	}
 	base1 := "party2:placemember:{test:" + p1.ID + "}:"
-	existsBeforeCleanup, err := client.Do(ctx, client.B().Exists().Key(base1+"expiry").Build()).AsInt64()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if existsBeforeCleanup != 1 {
-		t.Fatalf("expiry key missing before physical retention elapsed: exists=%d", existsBeforeCleanup)
-	}
-	// Verify keys expire after physical retention without GET writes extending them.
-	time.Sleep(1100 * time.Millisecond)
 	for _, k := range []string{
 		base1 + "joined",
 		base1 + "expiry",
@@ -169,13 +163,18 @@ func TestValkeyMembersPhysicalTTLBoundary(t *testing.T) {
 		base1 + "token",
 		"party2:placemember:character:" + a.CharacterID,
 	} {
-		exists, err := client.Do(ctx, client.B().Exists().Key(k).Build()).AsInt64()
-		if err != nil {
-			t.Fatal(err)
+		ttl, err := client.Do(ctx, client.B().Ttl().Key(k).Build()).AsInt64()
+		if err != nil || ttl <= 0 || ttl > 24*3600+1 {
+			t.Fatalf("key %s ttl = %d, %v; want a bounded one", k, ttl, err)
 		}
-		if exists != 0 {
-			t.Fatalf("key %s still exists after physical expiry", k)
-		}
+	}
+	// The next visit cleans the expired row up.
+	other := newMember(t, client, "Other")
+	if err := s.Refresh(ctx, p1, other, t0.Add(2*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.Count(ctx, p1); err != nil || n != 1 {
+		t.Fatalf("rows after the visit = %d, %v; want only the visitor", n, err)
 	}
 
 	// 2. Character pointer remains valid at the boundary for Leave and movement.
@@ -679,8 +678,8 @@ func TestValkeyMembersBoundedExpiryCleanupAndReturningOrder(t *testing.T) {
 	}
 	for _, suffix := range []string{"joined", "expiry", "profile", "token"} {
 		ttl, err := client.Do(ctx, client.B().Ttl().Key(base+suffix).Build()).AsInt64()
-		if err != nil || ttl <= 0 || ttl > 301 {
-			t.Fatalf("%s ttl = %d, %v; want positive within 301s", suffix, ttl, err)
+		if err != nil || ttl <= 24*3600 || ttl > 24*3600+300 {
+			t.Fatalf("%s ttl = %d, %v; want a day past the member TTL", suffix, ttl, err)
 		}
 	}
 }

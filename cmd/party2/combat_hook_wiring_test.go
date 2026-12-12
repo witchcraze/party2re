@@ -57,7 +57,7 @@ func TestBossVictoryBanquetProductionHook(t *testing.T) {
 	f := newHookWiringFixture(t, client)
 	tracker := &victoryCrowdTracker{}
 	plaza, err := eventplaza.NewService(
-		tracker, &struct{ eventplaza.CharacterRepository }{}, &struct{ eventplaza.InventoryRepository }{})
+		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ eventplaza.InventoryRepository }{})
 	if err != nil {
 		t.Fatal(err)
 	}

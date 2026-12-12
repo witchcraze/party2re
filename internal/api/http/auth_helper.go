@@ -106,52 +106,7 @@ func (h *Handler) withAuthenticatedCharacter(
 	fn(player, char)
 }
 
-// withAuthenticatedCharacterAndJSON decodes a JSON request body and validates player authentication
-// and character ownership before invoking the callback.
-func withAuthenticatedCharacterAndJSON[Req any](
-	h *Handler,
-	w http.ResponseWriter,
-	r *http.Request,
-	getCharID func(req *Req) string,
-	fn func(player coreplayer.Player, char corecharacter.Character, req Req),
-) {
-	player, ok := h.authenticatePlayer(w, r)
-	if !ok {
-		return
-	}
-
-	var req Req
-	if !decodeJSON(w, r, &req) {
-		return
-	}
-
-	charID := getCharID(&req)
-	char, ok := h.authorizeCharacter(w, r, player.ID, charID)
-	if !ok {
-		return
-	}
-
-	fn(player, char, req)
-}
-
-// guardSleepingCharacter checks if the character is currently sleeping or awaiting wake-up.
-// If locked in sleep or asleep state, writes 409 Conflict and returns false.
-// If querying sleep status fails, writes 500 Internal Server Error and returns false.
-func (h *Handler) guardSleepingCharacter(w http.ResponseWriter, r *http.Request, charID string) bool {
-	message, err := h.sleepingCharacterMessage(r.Context(), charID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return false
-	}
-	if message != "" {
-		writeError(w, http.StatusConflict, errors.New(message))
-		return false
-	}
-	return true
-}
-
-// sleepingCharacterMessage shares the Sleep/CanWake guard between REST and the
-// Gateway while leaving their response envelopes to the callers.
+// sleepingCharacterMessage returns the refusal of a character that sleeps or has not woken yet.
 func (h *Handler) sleepingCharacterMessage(ctx context.Context, charID string) (string, error) {
 	if h.homes == nil {
 		return "", nil
@@ -167,21 +122,4 @@ func (h *Handler) sleepingCharacterMessage(ctx context.Context, charID string) (
 		return "お休み中「Zzz...」 目を覚ましてください", nil
 	}
 	return "", nil
-}
-
-// withAuthenticatedActionCharacterAndJSON decodes a JSON request body and validates player authentication,
-// character ownership, and active wakefulness before invoking the callback.
-func withAuthenticatedActionCharacterAndJSON[Req any](
-	h *Handler,
-	w http.ResponseWriter,
-	r *http.Request,
-	getCharID func(req *Req) string,
-	fn func(player coreplayer.Player, char corecharacter.Character, req Req),
-) {
-	withAuthenticatedCharacterAndJSON(h, w, r, getCharID, func(player coreplayer.Player, char corecharacter.Character, req Req) {
-		if !h.guardSleepingCharacter(w, r, char.ID) {
-			return
-		}
-		fn(player, char, req)
-	})
 }

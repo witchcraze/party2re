@@ -113,6 +113,7 @@ func TestCatalog_GatewayContracts(t *testing.T) {
 		{"job_change", "job_id", "string", true},
 		{"job_restore", "", "", false},
 		{"job_future_recall", "memory_id", "string", true},
+		{"eventplaza_buy", "item_id", "string", true},
 		{"name_change", "name", "string", true},
 		{"gender_change", "gender", "string", true},
 		{"guild_create", "name", "string", true},

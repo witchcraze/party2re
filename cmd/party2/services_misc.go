@@ -24,6 +24,7 @@ import (
 	"github.com/witchcraze/party2re/internal/maintenance"
 	"github.com/witchcraze/party2re/internal/medal"
 	"github.com/witchcraze/party2re/internal/monster"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/rescue"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/tavern"
@@ -77,6 +78,9 @@ func newMiscServices(
 	}
 	eventplazaService, err := eventplaza.NewService(
 		eventplaza.NewValkeyPresenceTracker(valkeyClient),
+		func(ctx context.Context) (int, error) {
+			return soc.placeMembers.Count(ctx, placelog.Place{Kind: placelog.KindFacility, ID: "eventplaza"})
+		},
 		normalWriter(core),
 		core.invRepo,
 		plazaOpts...,

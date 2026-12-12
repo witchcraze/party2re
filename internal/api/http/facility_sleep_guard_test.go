@@ -75,7 +75,6 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		apihttp.WithDepot(&stubDepotService{}),
 		apihttp.WithContest(&stubContestService{}),
 		apihttp.WithPlaceLog(noopPlaceLog{}),
-		apihttp.WithEventPlaza(&mockEventPlazaService{}),
 		apihttp.WithGuild(&stubGuildService{}),
 		apihttp.WithBlackMarket(&stubBlackMarketService{}),
 		apihttp.WithSecretShop(&stubSecretShopService{}),
@@ -112,9 +111,6 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 		{"depot_send_item", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_item","params":{"recipient_character_id":"char-2","item_id":"item-1"}}`},
 		// Contest / Screenshot
 		{"place_screenshot", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"place_screenshot"}`},
-		// Event Plaza
-		{"eventplaza_presence", http.MethodPost, "/eventplaza/presence", `{"character_id":"char-1"}`},
-		{"eventplaza_merchant_purchase", http.MethodPost, "/eventplaza/merchant/purchase", `{"character_id":"char-1","item_id":"item-1"}`},
 		// Guild
 		{"guild_create", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"guild_create","params":{"name":"Guild"}}`},
 		// Home

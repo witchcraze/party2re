@@ -12,11 +12,7 @@ type Presence struct {
 	Marker time.Time
 }
 
-// PresenceSnapshot separates merchant selection from the subsequent display cleanup.
-type PresenceSnapshot struct {
-	Stored int
-	Active int
-}
+const merchantRow = "merchant:traveling"
 
 func crowdGuestIdentity(slot int) int {
 	if slot == 64 {
@@ -26,7 +22,7 @@ func crowdGuestIdentity(slot int) int {
 }
 
 func crowdGuestName(slot int) string {
-	return fmt.Sprintf("Celebration guest %02d", 1+crowdGuestIdentity(slot))
+	return fmt.Sprintf("祝賀客 %02d", 1+crowdGuestIdentity(slot))
 }
 
 func crowdPropIdentity(slot int) int {
@@ -40,7 +36,7 @@ func crowdPropIdentity(slot int) int {
 }
 
 func crowdPropName(slot int) string {
-	return fmt.Sprintf("Celebration decoration %02d", 1+crowdPropIdentity(slot))
+	return fmt.Sprintf("祝いの品 %02d", 1+crowdPropIdentity(slot))
 }
 
 // RecordVictoryCrowd appends the temporary guests and props after a successful sealing.
@@ -66,11 +62,17 @@ func (s *Service) RecordVictoryCrowd(ctx context.Context) error {
 	return s.presenceTracker.AppendCrowd(ctx, crowd)
 }
 
-func observeCrowd(rows []Presence, now time.Time) ([]Presence, PresenceSnapshot) {
-	snapshot := PresenceSnapshot{Stored: len(rows)}
-	if tier, _, _ := CalculateMerchantTier(snapshot.Stored); tier > 0 {
-		rows = append(rows, Presence{Name: "merchant:traveling", Marker: now})
+// visitRows adds the merchant's row when the stored count attracts one, then cleans up.
+func visitRows(rows []Presence, visitors int, now time.Time) (active []Presence, stored int) {
+	stored = len(rows) + visitors
+	if merchantTier(stored) > 0 {
+		rows = append(rows, Presence{Name: merchantRow, Marker: now})
 	}
+	return activeRows(rows, now), stored
+}
+
+// activeRows drops expired rows and keeps the first row of each name.
+func activeRows(rows []Presence, now time.Time) []Presence {
 	cutoff := now.Unix() - int64(PresenceWindow/time.Second)
 	seen := make(map[string]bool, len(rows))
 	active := make([]Presence, 0, len(rows))
@@ -81,6 +83,5 @@ func observeCrowd(rows []Presence, now time.Time) ([]Presence, PresenceSnapshot)
 		seen[row.Name] = true
 		active = append(active, row)
 	}
-	snapshot.Active = len(active)
-	return active, snapshot
+	return active
 }

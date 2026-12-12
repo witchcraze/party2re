@@ -299,6 +299,8 @@ func TestWirePartyLeaveTavernIntegration(t *testing.T) {
 	}
 }
 
+func noVisitors(context.Context) (int, error) { return 0, nil }
+
 type victoryCrowdTracker struct {
 	eventplaza.PresenceTracker
 	recordedContext context.Context
@@ -368,7 +370,7 @@ func TestWireBossVictoryBanquetHook(t *testing.T) {
 	tracker := &victoryCrowdTracker{}
 	// Embedded nil interfaces fail on any character or inventory access.
 	plaza, err := eventplaza.NewService(
-		tracker, &struct{ eventplaza.CharacterRepository }{}, &struct{ eventplaza.InventoryRepository }{})
+		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ eventplaza.InventoryRepository }{})
 	if err != nil {
 		t.Fatal(err)
 	}

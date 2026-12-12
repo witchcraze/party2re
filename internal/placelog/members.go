@@ -20,6 +20,11 @@ const DefaultMemberTTL = 300 * time.Second
 
 const memberPrefix = "party2:placemember:"
 
+// memberRetention keeps expired rows stored, because legacy counts them until
+// the place's next visit cleans them up (event.cgi:14-24).
+// shortcut: a place nobody visits for a day forgets them; legacy never does.
+const memberRetention = 24 * time.Hour
+
 // Member is a character's public appearance as of its latest refresh.
 type Member struct {
 	CharacterID string `json:"character_id"`
@@ -128,8 +133,7 @@ func (s *Members) Refresh(ctx context.Context, p Place, m Member, now time.Time)
 		return err
 	}
 	ttl := int64(s.ttl / time.Second)
-	// Physical retention adds 1s so keys outlive the inclusive [T, T+ttl] second.
-	physicalTTL := ttl + 1
+	physicalTTL := ttl + int64(memberRetention/time.Second)
 	tok := id.New()
 	place := p.Kind + ":" + p.ID
 
@@ -181,6 +185,16 @@ func (s *Members) remove(ctx context.Context, place, characterID, token string) 
 		return err
 	}
 	return removeMemberScript.Exec(ctx, s.client, keys[:], []string{characterID, token}).Error()
+}
+
+// Count returns the number of stored rows, expired but uncleaned ones included.
+func (s *Members) Count(ctx context.Context, p Place) (int, error) {
+	keys, err := memberKeys(p)
+	if err != nil {
+		return 0, err
+	}
+	n, err := s.client.Do(ctx, s.client.B().Zcard().Key(keys[0]).Build()).AsInt64()
+	return int(n), err
 }
 
 // Read returns the members listed at now in arrival order. It never writes:

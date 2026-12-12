@@ -33,12 +33,12 @@ func WithPlaceMembers(members PlaceMembers) Option {
 	return func(h *Handler) { h.placeMembers = members }
 }
 
-func (h *Handler) readPlaceMembers(ctx context.Context, current playercontext.Result, residents []PlaceMember) ([]PlaceMember, error) {
+func (h *Handler) readPlaceMembers(ctx context.Context, current playercontext.Result, presentation scenePresentation) ([]PlaceMember, error) {
 	out := []PlaceMember{}
-	if npc := h.sceneAdapters[current.Snapshot.LocationID].npc; npc != nil && npc.name != "" {
+	if npc := h.sceneAdapters[current.Snapshot.LocationID].npc; npc != nil && npc.name != "" && !presentation.npcAbsent {
 		out = append(out, PlaceMember{Kind: "npc", Name: npc.name, Color: npcColor})
 	}
-	out = append(out, residents...)
+	out = append(out, presentation.members...)
 	if h.placeMembers == nil {
 		return out, nil
 	}
@@ -57,33 +57,39 @@ func (h *Handler) readPlaceMembers(ctx context.Context, current playercontext.Re
 }
 
 // refreshPlaceMember lists the actor in its current place before a command
-// runs, as legacy read_member precedes the action (party.cgi:19-20).
-func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.Result) error {
+// runs, as legacy read_member precedes the action (party.cgi:19-20). The command
+// must run with the returned context.
+func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.Result) (context.Context, error) {
 	characterID, location := current.Snapshot.Character.ID, current.Snapshot.LocationID
 	// An unavailable scene has no place; its member entry simply expires. A casino
 	// room keeps no member list (_casino.cgi read_member); its roster is the room view.
 	_, inRoom := activityFact(current, "casino")
 	if h.placeMembers == nil || inRoom || !h.sceneAdapters[location].placeLog || (current.Navigation != nil && current.Navigation.Unavailable) {
-		return nil
+		return ctx, nil
 	}
 	profile, err := h.characters.GetProfile(ctx, characterID)
 	if err != nil {
-		return err
+		return ctx, err
 	}
 	place, err := h.scenePlace(ctx, current)
 	if err != nil {
-		return err
+		return ctx, err
+	}
+	if visiting := h.sceneAdapters[location].visiting; visiting != nil {
+		if ctx, err = visiting(h, ctx); err != nil {
+			return ctx, err
+		}
 	}
 	if err := h.placeMembers.Refresh(ctx, place, placelog.Member{
 		CharacterID: characterID, Name: profile.Character.Name, Color: profile.Character.Color,
 		IconURL: profile.Profile.AvatarURL, AuraEffect: profile.Profile.AuraEffect,
 	}, time.Now()); err != nil {
-		return err
+		return ctx, err
 	}
 	if refreshed := h.sceneAdapters[location].refreshed; refreshed != nil {
-		return refreshed(h, ctx, place)
+		return ctx, refreshed(h, ctx, place)
 	}
-	return nil
+	return ctx, nil
 }
 
 // leavePlace removes the actor after it moved. The move has committed, so a

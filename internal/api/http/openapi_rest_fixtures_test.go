@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/maintenance"
 	"github.com/witchcraze/party2re/internal/pagination"
@@ -108,21 +107,6 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 			return result, nil
 		},
 	}
-	item := eventplaza.BazaarItem{ID: "item-1", Name: "Potion", Category: "item", Price: 10, ItemDefinitionID: "item-1"}
-	plaza := &mockEventPlazaService{
-		getPlazaStatusFn: func(context.Context) (eventplaza.PlazaStatus, error) {
-			return eventplaza.PlazaStatus{ActiveParticipants: 1, MerchantTier: 1, MerchantTierName: "Bazaar"}, nil
-		},
-		listAvailableBazaarItemsFn: func(context.Context) ([]eventplaza.BazaarItem, int, error) {
-			return []eventplaza.BazaarItem{item}, 1, nil
-		},
-		purchaseBazaarItemFn: func(context.Context, string, string) (eventplaza.BazaarPurchaseResult, error) {
-			return eventplaza.BazaarPurchaseResult{
-				CharacterID: char.ID, Item: item, TotalPrice: item.Price, InventoryInstanceID: "inventory-1",
-			}, nil
-		},
-	}
-
 	hallOfFame := challenge.HallOfFameEntry{TierID: "0", HighestRound: 1, PartyName: "Heroes", ClearedAt: now,
 		Members: []challenge.HallOfFameMember{{CharacterID: char.ID, CharacterName: char.Name, JobID: "job-01", JobName: "Warrior"}},
 	}
@@ -146,7 +130,6 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		gamehttp.WithChallenge(challenges),
 		gamehttp.WithContest(contests),
 		gamehttp.WithDungeon(&stubDungeonService{}),
-		gamehttp.WithEventPlaza(plaza),
 		gamehttp.WithGuild(guilds),
 		gamehttp.WithHome(&mockHomeService{}),
 		gamehttp.WithNotification(&mockNotificationService{}),

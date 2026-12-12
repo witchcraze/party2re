@@ -24,14 +24,14 @@ func (m *mockClock) Now() time.Time {
 }
 
 func TestNewServiceRequiresPresenceTracker(t *testing.T) {
-	if svc, err := NewService(nil, newMemoryCharacterRepo(), newMemoryInventoryRepo()); svc != nil || !errors.Is(err, ErrNilDependency) {
+	if svc, err := NewService(nil, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo()); svc != nil || !errors.Is(err, ErrNilDependency) {
 		t.Fatalf("missing presence tracker error = %v, want %v", err, ErrNilDependency)
 	}
 }
 
 func TestValkeyPresenceTrackerRequiresClient(t *testing.T) {
 	tracker := NewValkeyPresenceTracker(nil)
-	if _, err := tracker.Observe(context.Background(), time.Now()); !errors.Is(err, ErrNilDependency) {
+	if _, err := tracker.Visit(context.Background(), 0, time.Now()); !errors.Is(err, ErrNilDependency) {
 		t.Fatalf("missing Valkey client error = %v, want %v", err, ErrNilDependency)
 	}
 }
@@ -163,16 +163,6 @@ func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, chara
 	return nil
 }
 
-func populatePresences(t *testing.T, tracker PresenceTracker, count int, at time.Time) {
-	t.Helper()
-	for i := 1; i <= count; i++ {
-		name := fmt.Sprintf("presence-char-%03d", i)
-		if err := tracker.AppendCrowd(context.Background(), []Presence{{name, at}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 func TestCatalogLoading_ParityWithLegacyCGI(t *testing.T) {
 	catalog, err := LoadDefaultBazaarCatalog()
 	if err != nil {
@@ -218,188 +208,50 @@ func TestCatalogLoading_ParityWithLegacyCGI(t *testing.T) {
 	}
 
 	for _, it := range catalog {
-		switch it.TierRequired {
+		switch it.Tier {
 		case 1:
-			expectedPrice, exists := tier1Items[it.ItemDefinitionID]
+			expectedPrice, exists := tier1Items[it.ItemID]
 			if !exists {
-				t.Errorf("unexpected tier 1 item: %s", it.ItemDefinitionID)
+				t.Errorf("unexpected tier 1 item: %s", it.ItemID)
 			} else if it.Price != expectedPrice {
-				t.Errorf("item %s expected price %d, got %d", it.ItemDefinitionID, expectedPrice, it.Price)
+				t.Errorf("item %s expected price %d, got %d", it.ItemID, expectedPrice, it.Price)
 			}
 		case 2:
-			expectedPrice, exists := tier2Items[it.ItemDefinitionID]
+			expectedPrice, exists := tier2Items[it.ItemID]
 			if !exists {
-				t.Errorf("unexpected tier 2 item: %s", it.ItemDefinitionID)
+				t.Errorf("unexpected tier 2 item: %s", it.ItemID)
 			} else if it.Price != expectedPrice {
-				t.Errorf("item %s expected price %d, got %d", it.ItemDefinitionID, expectedPrice, it.Price)
+				t.Errorf("item %s expected price %d, got %d", it.ItemID, expectedPrice, it.Price)
 			}
 		case 3:
-			expectedPrice, exists := tier3Items[it.ItemDefinitionID]
+			expectedPrice, exists := tier3Items[it.ItemID]
 			if !exists {
-				t.Errorf("unexpected tier 3 item: %s", it.ItemDefinitionID)
+				t.Errorf("unexpected tier 3 item: %s", it.ItemID)
 			} else if it.Price != expectedPrice {
-				t.Errorf("item %s expected price %d, got %d", it.ItemDefinitionID, expectedPrice, it.Price)
+				t.Errorf("item %s expected price %d, got %d", it.ItemID, expectedPrice, it.Price)
 			}
 		default:
-			t.Errorf("unexpected tier %d for item %s", it.TierRequired, it.ID)
+			t.Errorf("unexpected tier %d for item %s", it.Tier, it.ItemID)
 		}
 	}
 }
 
-func TestCalculateMerchantTier(t *testing.T) {
-	tests := []struct {
-		population   int
-		expectedTier int
-		expectedNext int
-	}{
-		{0, 0, 10},
-		{5, 0, 10},
-		{9, 0, 10},
-		{10, 1, 20},
-		{15, 1, 20},
-		{19, 1, 20},
-		{20, 2, 30},
-		{25, 2, 30},
-		{29, 2, 30},
-		{30, 3, 0},
-		{50, 3, 0},
-	}
-
-	for _, tt := range tests {
-		tier, _, next := CalculateMerchantTier(tt.population)
-		if tier != tt.expectedTier {
-			t.Errorf("for population %d, expected tier %d, got %d", tt.population, tt.expectedTier, tier)
-		}
-		if next != tt.expectedNext {
-			t.Errorf("for population %d, expected next %d, got %d", tt.population, tt.expectedNext, next)
-		}
-	}
-}
-
-func TestRealTimePresence_AndPlazaStatus(t *testing.T) {
+func TestGoodsExcludeHelperQuestItems(t *testing.T) {
 	ctx := context.Background()
-	now := time.Date(2026, 9, 13, 12, 0, 0, 0, time.UTC)
-	clock := &mockClock{now: now}
-
-	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
-	charRepo := newMemoryCharacterRepo()
-	invRepo := newMemoryInventoryRepo()
-
-	svc, err := NewService(tracker, charRepo, invRepo, WithClock(clock))
+	helper := &mockHelperProvider{activeIDs: []string{"item-081"}}
+	svc, err := NewService(NewValkeyPresenceTracker(newMockSortedSetStore().Client()),
+		func(context.Context) (int, error) { return Tier1Threshold, nil },
+		newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithHelperProvider(helper))
 	if err != nil {
-		t.Fatalf("failed to init service: %v", err)
+		t.Fatal(err)
 	}
-
-	// 1. Initial empty plaza -> Tier 0
-	status, err := svc.GetPlazaStatus(ctx)
-	if err != nil {
-		t.Fatalf("GetPlazaStatus failed: %v", err)
+	plaza, err := svc.Observe(ctx)
+	if err != nil || len(plaza.Goods) != 5 {
+		t.Fatalf("goods = %+v, %v; want the 5 unrequested ones", plaza.Goods, err)
 	}
-	if status.ActiveParticipants != 0 || status.MerchantTier != 0 {
-		t.Errorf("expected 0 participants and tier 0, got %d / %d", status.ActiveParticipants, status.MerchantTier)
-	}
-
-	// 2. Twelve visitors select tier 1 and the displayed count includes the merchant.
-	populatePresences(t, tracker, 12, now)
-	status, err = svc.GetPlazaStatus(ctx)
-	if err != nil {
-		t.Fatalf("GetPlazaStatus failed: %v", err)
-	}
-	if status.ActiveParticipants != 13 || status.MerchantSelectionCount != 12 || status.MerchantTier != 1 {
-		t.Errorf("expected 12 visitors plus the merchant at tier 1, got %+v", status)
-	}
-
-	// 3. Expired rows still count for tier selection before observation removes them.
-	clock.now = now.Add(6 * time.Minute)
-	status, err = svc.GetPlazaStatus(ctx)
-	if err != nil {
-		t.Fatalf("GetPlazaStatus failed: %v", err)
-	}
-	if status.ActiveParticipants != 1 || status.MerchantSelectionCount != 13 || status.MerchantTier != 1 {
-		t.Errorf("expected only the merchant after cleanup, got %+v", status)
-	}
-
-	// 4. Record presence for 25 characters at new time -> Tier 2
-	populatePresences(t, tracker, 25, clock.now)
-	status, err = svc.GetPlazaStatus(ctx)
-	if err != nil {
-		t.Fatalf("GetPlazaStatus failed: %v", err)
-	}
-	if status.ActiveParticipants != 26 || status.MerchantTier != 2 {
-		t.Errorf("expected 25 visitors plus the merchant at tier 2, got %+v", status)
-	}
-}
-
-func TestListAvailableBazaarItems_WithHelperExclusion(t *testing.T) {
-	ctx := context.Background()
-	now := time.Date(2026, 9, 13, 12, 0, 0, 0, time.UTC)
-	clock := &mockClock{now: now}
-
-	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
-	charRepo := newMemoryCharacterRepo()
-	invRepo := newMemoryInventoryRepo()
-	helperMock := &mockHelperProvider{}
-
-	svc, err := NewService(
-		tracker, charRepo, invRepo,
-		WithClock(clock),
-		WithHelperProvider(helperMock),
-	)
-	if err != nil {
-		t.Fatalf("failed to init service: %v", err)
-	}
-
-	// 1. Tier 0 (< 10 members): No merchant -> empty list
-	items, tier, err := svc.ListAvailableBazaarItems(ctx)
-	if err != nil {
-		t.Fatalf("ListAvailableBazaarItems failed: %v", err)
-	}
-	if tier != 0 || len(items) != 0 {
-		t.Errorf("expected tier 0 and 0 items, got tier %d and %d items", tier, len(items))
-	}
-
-	// 2. 15 members -> Tier 1 (6 items)
-	populatePresences(t, tracker, 15, now)
-	items, tier, err = svc.ListAvailableBazaarItems(ctx)
-	if err != nil {
-		t.Fatalf("ListAvailableBazaarItems failed: %v", err)
-	}
-	if tier != 1 || len(items) != 6 {
-		t.Fatalf("expected tier 1 and 6 items, got tier %d and %d items", tier, len(items))
-	}
-
-	// 3. Mark item-081 (魔法の粉) as active in Helper Quest -> item-081 is excluded (5 items left)
-	helperMock.activeIDs = []string{"item-081"}
-	items, tier, err = svc.ListAvailableBazaarItems(ctx)
-	if err != nil {
-		t.Fatalf("ListAvailableBazaarItems failed: %v", err)
-	}
-	if len(items) != 5 {
-		t.Errorf("expected 5 items after helper exclusion, got %d", len(items))
-	}
-	for _, it := range items {
-		if it.ItemDefinitionID == "item-081" {
-			t.Errorf("item-081 should have been excluded by active helper quest")
-		}
-	}
-
-	// 4. Ten more visitors plus the merchant row -> Tier 2 (6 items from Tier 2 list)
-	for i := 0; i < 10; i++ {
-		if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprint("extra-", i), now}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	helperMock.activeIDs = nil
-	items, tier, err = svc.ListAvailableBazaarItems(ctx)
-	if err != nil {
-		t.Fatalf("ListAvailableBazaarItems failed: %v", err)
-	}
-	if tier != 2 || len(items) != 6 {
-		t.Errorf("expected tier 2 and 6 items, got tier %d and %d items", tier, len(items))
-	}
-	for _, it := range items {
-		if it.TierRequired != 2 {
-			t.Errorf("tier 2 merchant should only sell tier 2 items, got %+v", it)
+	for _, item := range plaza.Goods {
+		if item.ItemID == "item-081" {
+			t.Fatal("requested item is on sale")
 		}
 	}
 }
@@ -410,7 +262,6 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	clock := &mockClock{now: now}
 
 	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
-	populatePresences(t, tracker, 15, now) // Tier 1 unlocked
 
 	charRepo := newMemoryCharacterRepo()
 	invRepo := newMemoryInventoryRepo()
@@ -427,7 +278,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	charRepo.characters[charID] = char
 
 	svc, err := NewService(
-		tracker, charRepo, invRepo,
+		tracker, noVisitors, charRepo, invRepo,
 		WithClock(clock),
 		WithDepotRepository(depotRepo),
 		WithHelperProvider(helperMock),
@@ -439,12 +290,9 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 
 	// 1. Purchase Tier 1 item with empty consumable slot & quantity 1 -> Delivered to Inventory
 	// item-072 (身代わり人形, price 2400)
-	res, err := svc.PurchaseBazaarItem(ctx, charID, "item-072")
+	res, err := svc.PurchaseBazaarItem(ctx, charID, "item-072", 1)
 	if err != nil {
 		t.Fatalf("purchase item-072 failed: %v", err)
-	}
-	if res.TotalPrice != 2400 {
-		t.Errorf("expected total price 2400, got %d", res.TotalPrice)
 	}
 	if res.RemainingGold != 47600 {
 		t.Errorf("expected remaining gold 47600, got %d", res.RemainingGold)
@@ -465,12 +313,9 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 
 	// 2. Second purchase while consumable slot is now occupied -> Delivered to Depot (must NOT record collection)
 	// item-081 (魔法の粉, price 3600)
-	res, err = svc.PurchaseBazaarItem(ctx, charID, "item-081")
+	res, err = svc.PurchaseBazaarItem(ctx, charID, "item-081", 1)
 	if err != nil {
 		t.Fatalf("purchase item-081 failed: %v", err)
-	}
-	if res.TotalPrice != 3600 {
-		t.Errorf("expected total price 3600, got %d", res.TotalPrice)
 	}
 	if res.RemainingGold != 44000 {
 		t.Errorf("expected remaining gold 44000, got %d", res.RemainingGold)
@@ -492,21 +337,25 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 
 	// 3. Purchase item active in helper quest -> ErrItemUnavailable
 	helperMock.activeIDs = []string{"item-084"}
-	_, err = svc.PurchaseBazaarItem(ctx, charID, "item-084")
+	_, err = svc.PurchaseBazaarItem(ctx, charID, "item-084", 1)
 	if !errors.Is(err, ErrItemUnavailable) {
 		t.Errorf("expected ErrItemUnavailable, got %v", err)
 	}
 
-	// 4. Purchase Tier 2 item while plaza is only at Tier 1 -> ErrItemTierLocked
-	_, err = svc.PurchaseBazaarItem(ctx, charID, "item-005")
-	if !errors.Is(err, ErrItemTierLocked) {
-		t.Errorf("expected ErrItemTierLocked, got %v", err)
+	// 4. Purchase Tier 2 item while plaza is only at Tier 1 -> ErrItemUnavailable
+	_, err = svc.PurchaseBazaarItem(ctx, charID, "item-005", 1)
+	if !errors.Is(err, ErrItemUnavailable) {
+		t.Errorf("expected ErrItemUnavailable, got %v", err)
+	}
+
+	if _, err = svc.PurchaseBazaarItem(ctx, charID, "item-072", 0); !errors.Is(err, ErrMerchantNotPresent) {
+		t.Errorf("expected ErrMerchantNotPresent, got %v", err)
 	}
 
 	// 5. Insufficient funds
 	char.Money = 100
 	_ = charRepo.Update(ctx, char)
-	_, err = svc.PurchaseBazaarItem(ctx, charID, "item-086")
+	_, err = svc.PurchaseBazaarItem(ctx, charID, "item-086", 1)
 	if !errors.Is(err, ErrInsufficientGold) {
 		t.Errorf("expected ErrInsufficientGold, got %v", err)
 	}
@@ -523,7 +372,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	}
 	_ = depotRepo.Save(ctx, fullDepot)
 
-	if _, err = svc.PurchaseBazaarItem(ctx, charID, "item-082"); err != nil {
+	if _, err = svc.PurchaseBazaarItem(ctx, charID, "item-082", 1); err != nil {
 		t.Errorf("purchase into full depot: %v", err)
 	}
 	if got, _ := depotRepo.FindByCharacterIDForUpdate(ctx, charID); len(got.Items) != fullDepot.Capacity+1 {
@@ -541,7 +390,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	colErr := errors.New("bazaar collection error")
 	recorderMock.err = colErr
 
-	_, err = svc.PurchaseBazaarItem(ctx, emptyCharID, "item-072")
+	_, err = svc.PurchaseBazaarItem(ctx, emptyCharID, "item-072", 1)
 	if !errors.Is(err, colErr) {
 		t.Errorf("expected collection error %v on inventory delivery, got %v", colErr, err)
 	}
@@ -555,7 +404,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	emptyDepot, _ := depot.NewDepotWithCapacity(emptyCharID, emptyChar.JobLevel, 0, emptyChar.OverDepot)
 	_ = depotRepo.Save(ctx, emptyDepot)
 
-	if res, err = svc.PurchaseBazaarItem(ctx, emptyCharID, "item-072"); err != nil || !res.TransferredToDepot {
+	if res, err = svc.PurchaseBazaarItem(ctx, emptyCharID, "item-072", 1); err != nil || !res.TransferredToDepot {
 		t.Errorf("expected occupied-hand depot delivery to succeed without calling recorder, got res=%+v err=%v", res, err)
 	}
 
@@ -568,7 +417,6 @@ func TestPurchaseBazaarItem_AccessoryRecordsAsItem(t *testing.T) {
 	clock := &mockClock{now: now}
 
 	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
-	populatePresences(t, tracker, 30, now) // Tier 3 unlocked (item-090 水滴のピアス)
 
 	itemCat, err := coreitem.DefaultCatalog()
 	if err != nil {
@@ -588,7 +436,7 @@ func TestPurchaseBazaarItem_AccessoryRecordsAsItem(t *testing.T) {
 	charRepo.characters[charID] = char
 
 	svc, err := NewService(
-		tracker, charRepo, invRepo,
+		tracker, noVisitors, charRepo, invRepo,
 		WithClock(clock),
 		WithDepotRepository(depotRepo),
 		WithItemDefinitionProvider(itemCat),
@@ -598,7 +446,7 @@ func TestPurchaseBazaarItem_AccessoryRecordsAsItem(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	res, err := svc.PurchaseBazaarItem(ctx, charID, "item-090")
+	res, err := svc.PurchaseBazaarItem(ctx, charID, "item-090", 3)
 	if err != nil {
 		t.Fatalf("PurchaseBazaarItem(item-090) failed: %v", err)
 	}

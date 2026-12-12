@@ -3,7 +3,7 @@ package eventplaza
 import (
 	"context"
 	"errors"
-	"fmt"
+	"slices"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -11,58 +11,27 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
-// BazaarPurchaseResult represents the result of buying goods from the traveling merchant.
+// BazaarPurchaseResult is a purchase from the traveling merchant.
 type BazaarPurchaseResult struct {
-	CharacterID         string     `json:"character_id"`
-	Item                BazaarItem `json:"item"`
-	TotalPrice          int        `json:"total_price"`
-	RemainingGold       int        `json:"remaining_gold"`
-	InventoryInstanceID string     `json:"inventory_instance_id"`
-	TransferredToDepot  bool       `json:"transferred_to_depot"`
+	Item               BazaarItem
+	RemainingGold      int
+	TransferredToDepot bool
 }
 
-// PurchaseBazaarItem records the request's visit, then sells one item from the tier selected before that refresh.
-func (s *Service) PurchaseBazaarItem(
-	ctx context.Context,
-	characterID string,
-	itemID string,
-) (BazaarPurchaseResult, error) {
-	participants, err := s.visit(ctx, characterID)
+// PurchaseBazaarItem sells one item from the tier the request's Visit selected.
+func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID string, tier int) (BazaarPurchaseResult, error) {
+	if tier == 0 {
+		return BazaarPurchaseResult{}, ErrMerchantNotPresent
+	}
+	goods, err := s.goods(ctx, tier)
 	if err != nil {
 		return BazaarPurchaseResult{}, err
 	}
-
-	currentTier, _, _ := CalculateMerchantTier(participants.Stored)
-	if currentTier <= 0 {
-		return BazaarPurchaseResult{}, ErrMerchantNotPresent
+	index := slices.IndexFunc(goods, func(item BazaarItem) bool { return item.ItemID == itemID })
+	if index < 0 {
+		return BazaarPurchaseResult{}, ErrItemUnavailable
 	}
-
-	var targetItem *BazaarItem
-	for i := range s.bazaarCatalog {
-		if s.bazaarCatalog[i].ID == itemID || s.bazaarCatalog[i].ItemDefinitionID == itemID {
-			targetItem = &s.bazaarCatalog[i]
-			break
-		}
-	}
-	if targetItem == nil {
-		return BazaarPurchaseResult{}, ErrItemNotFound
-	}
-
-	if targetItem.TierRequired != currentTier {
-		return BazaarPurchaseResult{}, ErrItemTierLocked
-	}
-
-	if s.helper != nil {
-		activeHelperIDs, err := s.helper.GetActiveHelperItemIDs(ctx, s.clock.Now())
-		if err != nil {
-			return BazaarPurchaseResult{}, fmt.Errorf("failed to get active helper items: %w", err)
-		}
-		for _, helperID := range activeHelperIDs {
-			if helperID == targetItem.ItemDefinitionID {
-				return BazaarPurchaseResult{}, ErrItemUnavailable
-			}
-		}
-	}
+	targetItem := goods[index]
 
 	var result BazaarPurchaseResult
 
@@ -84,11 +53,11 @@ func (s *Service) PurchaseBazaarItem(
 			return err
 		}
 
-		if !inv.IsFull(targetItem.ItemDefinitionID) {
+		if !inv.IsFull(targetItem.ItemID) {
 			res, err := s.economy.Exchange(txCtx, economy.ExchangeRequest{
 				CharacterID:       characterID,
 				DeductGold:        targetItem.Price,
-				GrantDefinitionID: targetItem.ItemDefinitionID,
+				GrantDefinitionID: targetItem.ItemID,
 				GrantQuantity:     1,
 			})
 			if err != nil {
@@ -96,24 +65,18 @@ func (s *Service) PurchaseBazaarItem(
 			}
 
 			if s.recorder != nil {
-				handKind := coreitem.LegacyHandKindByID(targetItem.ItemDefinitionID)
+				handKind := coreitem.LegacyHandKindByID(targetItem.ItemID)
 				if s.itemDefProvider != nil {
-					if def, err := s.itemDefProvider.FindByID(targetItem.ItemDefinitionID); err == nil {
+					if def, err := s.itemDefProvider.FindByID(targetItem.ItemID); err == nil {
 						handKind = def.LegacyHandKind()
 					}
 				}
-				if err := s.recorder.RecordItemDiscovered(txCtx, characterID, targetItem.ItemDefinitionID, targetItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
+				if err := s.recorder.RecordItemDiscovered(txCtx, characterID, targetItem.ItemID, targetItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
 					return err
 				}
 			}
 
-			result = BazaarPurchaseResult{
-				CharacterID:         characterID,
-				Item:                *targetItem,
-				TotalPrice:          targetItem.Price,
-				RemainingGold:       res.Character.Money,
-				InventoryInstanceID: res.GrantedItem.ID,
-			}
+			result = BazaarPurchaseResult{Item: targetItem, RemainingGold: res.Character.Money}
 			return nil
 		}
 
@@ -133,7 +96,7 @@ func (s *Service) PurchaseBazaarItem(
 		}
 		dep.RefreshCapacity(char.JobLevel, char.OverDepot)
 
-		inst, err := coreitem.NewInstance(targetItem.ItemDefinitionID, 1)
+		inst, err := coreitem.NewInstance(targetItem.ItemID, 1)
 		if err != nil {
 			return err
 		}
@@ -152,14 +115,7 @@ func (s *Service) PurchaseBazaarItem(
 			return err
 		}
 
-		result = BazaarPurchaseResult{
-			CharacterID:         characterID,
-			Item:                *targetItem,
-			TotalPrice:          targetItem.Price,
-			RemainingGold:       res.Character.Money,
-			InventoryInstanceID: inst.ID,
-			TransferredToDepot:  true,
-		}
+		result = BazaarPurchaseResult{Item: targetItem, RemainingGold: res.Character.Money, TransferredToDepot: true}
 		return nil
 	}
 

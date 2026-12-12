@@ -30,43 +30,63 @@ func NewValkeyPresenceTracker(client valkey.Client) *ValkeyPresenceTracker {
 	return &ValkeyPresenceTracker{client: client, key: ValkeyPresenceKey, retryLimit: defaultPresenceRetryLimit}
 }
 
-// Visit observes the plaza like Observe, then refreshes the visitor in the same write.
-func (t *ValkeyPresenceTracker) Visit(ctx context.Context, displayName string, now time.Time) (PresenceSnapshot, error) {
-	return t.update(ctx, func(rows []Presence) ([]Presence, PresenceSnapshot) {
-		rows, snapshot := observeCrowd(rows, now)
-		for i := range rows {
-			if rows[i].Name == displayName {
-				rows[i].Marker = now
-				return rows, snapshot
-			}
-		}
-		return append(rows, Presence{Name: displayName, Marker: now}), snapshot
+// Visit selects the merchant from the stored rows plus visitors, then cleans up.
+func (t *ValkeyPresenceTracker) Visit(ctx context.Context, visitors int, now time.Time) (int, error) {
+	var stored int
+	err := t.update(ctx, func(rows []Presence) []Presence {
+		rows, stored = visitRows(rows, visitors, now)
+		return rows
 	})
+	if err != nil {
+		return 0, err
+	}
+	return stored, nil
 }
 
 func (t *ValkeyPresenceTracker) AppendCrowd(ctx context.Context, crowd []Presence) error {
-	_, err := t.update(ctx, func(rows []Presence) ([]Presence, PresenceSnapshot) {
-		return append(rows, crowd...), PresenceSnapshot{}
-	})
-	return err
+	return t.update(ctx, func(rows []Presence) []Presence { return append(rows, crowd...) })
 }
 
-func (t *ValkeyPresenceTracker) Observe(ctx context.Context, now time.Time) (PresenceSnapshot, error) {
-	return t.update(ctx, func(rows []Presence) ([]Presence, PresenceSnapshot) {
-		return observeCrowd(rows, now)
-	})
-}
-
-func (t *ValkeyPresenceTracker) update(ctx context.Context, change func([]Presence) ([]Presence, PresenceSnapshot)) (PresenceSnapshot, error) {
+// Rows returns every stored row in insertion order, expired ones included.
+func (t *ValkeyPresenceTracker) Rows(ctx context.Context) ([]Presence, error) {
 	if t.client == nil {
-		return PresenceSnapshot{}, ErrNilDependency
+		return nil, ErrNilDependency
+	}
+	return t.read(ctx, t.client)
+}
+
+type valkeyReader interface {
+	B() valkey.Builder
+	Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult
+}
+
+func (t *ValkeyPresenceTracker) read(ctx context.Context, client valkeyReader) ([]Presence, error) {
+	values, err := client.Do(ctx, client.B().Zrange().Key(t.key).Min("0").Max("-1").Withscores().Build()).AsZScores()
+	if err != nil {
+		return nil, err
+	}
+	// Member prefixes preserve insertion order independently of the marker scores.
+	slices.SortStableFunc(values, func(a, b valkey.ZScore) int { return strings.Compare(a.Member, b.Member) })
+	rows := make([]Presence, 0, len(values))
+	for _, value := range values {
+		name, err := parsePresenceMember(value.Member)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, Presence{Name: name, Marker: time.Unix(int64(value.Score), 0).UTC()})
+	}
+	return rows, nil
+}
+
+func (t *ValkeyPresenceTracker) update(ctx context.Context, change func([]Presence) []Presence) error {
+	if t.client == nil {
+		return ErrNilDependency
 	}
 	retryLimit := t.retryLimit
 	if retryLimit <= 0 {
 		retryLimit = defaultPresenceRetryLimit
 	}
-	var snapshot PresenceSnapshot
-	err := t.client.Dedicated(func(client valkey.DedicatedClient) error {
+	return t.client.Dedicated(func(client valkey.DedicatedClient) error {
 		defer func() {
 			// A cancelled request must not return a still-watched socket to the pool.
 			if err := client.Do(ctx, client.B().Unwatch().Build()).Error(); err != nil {
@@ -80,21 +100,11 @@ func (t *ValkeyPresenceTracker) update(ctx context.Context, change func([]Presen
 			if err := client.Do(ctx, client.B().Watch().Key(t.key).Build()).Error(); err != nil {
 				return err
 			}
-			values, err := client.Do(ctx, client.B().Zrange().Key(t.key).Min("0").Max("-1").Withscores().Build()).AsZScores()
+			rows, err := t.read(ctx, client)
 			if err != nil {
 				return err
 			}
-			// Member prefixes preserve insertion order independently of the marker scores.
-			slices.SortStableFunc(values, func(a, b valkey.ZScore) int { return strings.Compare(a.Member, b.Member) })
-			rows := make([]Presence, 0, len(values))
-			for _, value := range values {
-				name, err := parsePresenceMember(value.Member)
-				if err != nil {
-					return err
-				}
-				rows = append(rows, Presence{Name: name, Marker: time.Unix(int64(value.Score), 0).UTC()})
-			}
-			rows, snapshot = change(rows)
+			rows = change(rows)
 			commands := []valkey.Completed{client.B().Multi().Build(), client.B().Del().Key(t.key).Build()}
 			if len(rows) > 0 {
 				add := client.B().Zadd().Key(t.key).ScoreMember()
@@ -134,10 +144,6 @@ func (t *ValkeyPresenceTracker) update(ctx context.Context, change func([]Presen
 		}
 		return fmt.Errorf("plaza presence changed concurrently after %d attempts; retry request", retryLimit)
 	})
-	if err != nil {
-		return PresenceSnapshot{}, err
-	}
-	return snapshot, nil
 }
 
 func parsePresenceMember(member string) (string, error) {

@@ -33,7 +33,7 @@ func TestVictoryCrowdIndependentDraws(t *testing.T) {
 			clock := &mockClock{now: time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)}
 			store := newMockSortedSetStore()
 			rng := &crowdRNG{counts: []int{counts[0], counts[1], counts[0], counts[1]}}
-			svc, err := NewService(NewValkeyPresenceTracker(store.Client()), newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+			svc, err := NewService(NewValkeyPresenceTracker(store.Client()), noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
 				WithClock(clock), WithRNG(rng))
 			if err != nil {
 				t.Fatal(err)
@@ -50,7 +50,7 @@ func TestVictoryCrowdIndependentDraws(t *testing.T) {
 					guests, props := 0, 0
 					markers := make(map[int64]bool)
 					for member, marker := range store.members {
-						if strings.Contains(member, "Celebration guest") {
+						if strings.Contains(member, "祝賀客") {
 							guests++
 						} else {
 							props++
@@ -60,21 +60,14 @@ func TestVictoryCrowdIndependentDraws(t *testing.T) {
 					if guests != 2+counts[0] || props != 1+counts[1] || !markers[3600] || !markers[7199] {
 						t.Fatalf("unexpected generated crowd: guests=%d props=%d markers=%v", guests, props, markers)
 					}
-					status, err := svc.GetPlazaStatus(context.Background())
-					if err != nil {
-						t.Fatal(err)
-					}
-					if status.MerchantTier != 0 || status.ActiveParticipants != want {
-						t.Fatalf("single victory = %+v", status)
+					plaza, err := svc.Observe(context.Background())
+					if err != nil || plaza.Tier != 0 || len(plaza.Crowd) != want || len(plaza.Goods) != 0 {
+						t.Fatalf("single victory = %+v, %v", plaza, err)
 					}
 				}
 			}
-			status, err := svc.GetPlazaStatus(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if status.MerchantSelectionCount != 2*want {
-				t.Fatalf("selection count = %d, want %d", status.MerchantSelectionCount, 2*want)
+			if _, tier, _ := visitPlaza(t, svc, store); tier != merchantTier(2*want) {
+				t.Fatalf("tier = %d after %d rows", tier, 2*want)
 			}
 			for _, marker := range store.members {
 				delta := int64(marker) - clock.now.Unix()
@@ -88,11 +81,11 @@ func TestVictoryCrowdIndependentDraws(t *testing.T) {
 
 func TestCrowdCandidateSlots(t *testing.T) {
 	t.Run("guest slots 65 map to 64 identities with duplicate 60 and 64", func(t *testing.T) {
-		if crowdGuestName(0) != "Celebration guest 01" {
-			t.Fatalf("slot 0 = %q, want Celebration guest 01", crowdGuestName(0))
+		if crowdGuestName(0) != "祝賀客 01" {
+			t.Fatalf("slot 0 = %q, want 祝賀客 01", crowdGuestName(0))
 		}
-		if crowdGuestName(64) != "Celebration guest 61" {
-			t.Fatalf("slot 64 = %q, want Celebration guest 61", crowdGuestName(64))
+		if crowdGuestName(64) != "祝賀客 61" {
+			t.Fatalf("slot 64 = %q, want 祝賀客 61", crowdGuestName(64))
 		}
 		if crowdGuestName(60) != crowdGuestName(64) {
 			t.Fatalf("slots 60 and 64 differ: %q vs %q", crowdGuestName(60), crowdGuestName(64))
@@ -119,11 +112,11 @@ func TestCrowdCandidateSlots(t *testing.T) {
 	})
 
 	t.Run("prop slots 32 map to 31 identities with duplicate 20 and 24", func(t *testing.T) {
-		if crowdPropName(0) != "Celebration decoration 01" {
-			t.Fatalf("slot 0 = %q, want Celebration decoration 01", crowdPropName(0))
+		if crowdPropName(0) != "祝いの品 01" {
+			t.Fatalf("slot 0 = %q, want 祝いの品 01", crowdPropName(0))
 		}
-		if crowdPropName(31) != "Celebration decoration 31" {
-			t.Fatalf("slot 31 = %q, want Celebration decoration 31", crowdPropName(31))
+		if crowdPropName(31) != "祝いの品 31" {
+			t.Fatalf("slot 31 = %q, want 祝いの品 31", crowdPropName(31))
 		}
 		if crowdPropName(20) != crowdPropName(24) {
 			t.Fatalf("slots 20 and 24 differ: %q vs %q", crowdPropName(20), crowdPropName(24))
@@ -189,7 +182,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 			propCount:  1, // 1 + 1 = 2 props
 		}
 		tracker := NewValkeyPresenceTracker(store.Client())
-		svc, err := NewService(tracker, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
 			WithClock(clock), WithRNG(rng))
 		if err != nil {
 			t.Fatal(err)
@@ -207,32 +200,11 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 			t.Fatalf("stored rows before observation = %d, want 19", len(store.members))
 		}
 
-		status1, err := svc.GetPlazaStatus(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if status1.MerchantSelectionCount != 19 {
-			t.Fatalf("first observation MerchantSelectionCount = %d, want 19", status1.MerchantSelectionCount)
-		}
-		if status1.MerchantTier != 1 {
-			t.Fatalf("first observation MerchantTier = %d, want 1", status1.MerchantTier)
-		}
-		if status1.ActiveParticipants != 19 {
-			t.Fatalf("first observation ActiveParticipants = %d, want 19", status1.ActiveParticipants)
-		}
-
-		status2, err := svc.GetPlazaStatus(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if status2.MerchantSelectionCount != 19 {
-			t.Fatalf("second observation MerchantSelectionCount = %d, want 19", status2.MerchantSelectionCount)
-		}
-		if status2.MerchantTier != 1 {
-			t.Fatalf("second observation MerchantTier = %d, want 1 (tier 2 indicates missing duplicate identity collapse)", status2.MerchantTier)
-		}
-		if status2.ActiveParticipants != 19 {
-			t.Fatalf("second observation ActiveParticipants = %d, want 19", status2.ActiveParticipants)
+		// A second visit at tier 2 would mean the duplicates were not collapsed.
+		for i := 1; i <= 2; i++ {
+			if stored, tier, left := visitPlaza(t, svc, store); stored != 19 || tier != 1 || left != 19 {
+				t.Fatalf("visit %d: stored=%d tier=%d left=%d, want 19/1/19", i, stored, tier, left)
+			}
 		}
 	})
 
@@ -246,7 +218,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 			propCount:  1, // 1 + 1 = 2 props
 		}
 		tracker := NewValkeyPresenceTracker(store.Client())
-		svc, err := NewService(tracker, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
 			WithClock(clock), WithRNG(rng))
 		if err != nil {
 			t.Fatal(err)
@@ -261,20 +233,11 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		status1, err := svc.GetPlazaStatus(ctx)
-		if err != nil {
-			t.Fatal(err)
+		if stored, tier, left := visitPlaza(t, svc, store); stored != 19 || tier != 1 || left != 20 {
+			t.Fatalf("first visit: stored=%d tier=%d left=%d, want 19/1/20", stored, tier, left)
 		}
-		if status1.MerchantSelectionCount != 19 || status1.MerchantTier != 1 || status1.ActiveParticipants != 20 {
-			t.Fatalf("first observation = %+v, want stored=19, tier=1, active=20", status1)
-		}
-
-		status2, err := svc.GetPlazaStatus(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if status2.MerchantSelectionCount != 20 || status2.MerchantTier != 2 || status2.ActiveParticipants != 20 {
-			t.Fatalf("second observation = %+v, want stored=20, tier=2, active=20", status2)
+		if stored, tier, left := visitPlaza(t, svc, store); stored != 20 || tier != 2 || left != 20 {
+			t.Fatalf("second visit: stored=%d tier=%d left=%d, want 20/2/20", stored, tier, left)
 		}
 	})
 
@@ -288,7 +251,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 			propCount:  0, // 1 + 0 = 1 prop
 		}
 		tracker := NewValkeyPresenceTracker(store.Client())
-		svc, err := NewService(tracker, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
 			WithClock(clock), WithRNG(rng))
 		if err != nil {
 			t.Fatal(err)
@@ -297,19 +260,8 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 		if err := svc.RecordVictoryCrowd(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if len(store.members) != 3 {
-			t.Fatalf("stored rows = %d, want 3", len(store.members))
-		}
-
-		status, err := svc.GetPlazaStatus(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if status.MerchantSelectionCount != 3 {
-			t.Fatalf("selection count = %d, want 3", status.MerchantSelectionCount)
-		}
-		if status.ActiveParticipants != 2 {
-			t.Fatalf("active participants = %d, want 2 (duplicate guest should be collapsed)", status.ActiveParticipants)
+		if stored, _, left := visitPlaza(t, svc, store); stored != 3 || left != 2 {
+			t.Fatalf("stored=%d left=%d, want the duplicate guest collapsed", stored, left)
 		}
 	})
 }

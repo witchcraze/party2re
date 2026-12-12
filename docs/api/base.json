@@ -47,10 +47,6 @@
     {
       "description": "Challenge world records and PvP room detail",
       "name": "Combat"
-    },
-    {
-      "description": "Town event plaza and traveling merchant bazaar",
-      "name": "EventPlaza"
     }
   ],
   "components": {
@@ -97,65 +93,6 @@
         "required": [
           "character_id",
           "message"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "BazaarItem": {
-        "properties": {
-          "category": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "item_definition_id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "price": {
-            "type": "integer"
-          },
-          "tier_required": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "category",
-          "price",
-          "tier_required",
-          "description",
-          "item_definition_id"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "BazaarItemsResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/BazaarItem"
-            },
-            "type": "array"
-          },
-          "merchant_tier": {
-            "type": "integer"
-          },
-          "merchant_tier_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "merchant_tier",
-          "merchant_tier_name",
-          "items"
         ],
         "type": "object",
         "additionalProperties": false
@@ -768,51 +705,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "PlazaStatus": {
-        "properties": {
-          "active_participants": {
-            "description": "Displayed count after expiry and same-name cleanup, including the merchant when retained. It does not determine merchant_tier.",
-            "type": "integer"
-          },
-          "merchant_selection_count": {
-            "description": "Stored row count before this observation adds the merchant and cleans expired/duplicate records. Determines merchant_tier independently of active_participants.",
-            "type": "integer"
-          },
-          "merchant_tier": {
-            "type": "integer"
-          },
-          "merchant_tier_name": {
-            "type": "string"
-          },
-          "next_tier_threshold": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "active_participants",
-          "merchant_selection_count",
-          "merchant_tier",
-          "merchant_tier_name",
-          "next_tier_threshold"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "PurchaseBazaarItemRequest": {
-        "properties": {
-          "character_id": {
-            "type": "string"
-          },
-          "item_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "character_id",
-          "item_id"
-        ],
-        "type": "object"
-      },
       "SecretShopItem": {
         "properties": {
           "category": {
@@ -1341,6 +1233,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/NamingHallSceneData"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EventPlazaSceneData"
                     },
                     {
                       "$ref": "#/components/schemas/HelperSceneData"
@@ -2756,6 +2651,36 @@
               "properties": {
                 "data": {
                   "$ref": "#/components/schemas/NamingHallSceneData"
+                },
+                "support": {
+                  "properties": {
+                    "observation": {
+                      "const": "details"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "location_id": {
+                  "const": "eventplaza"
+                },
+                "kind": {
+                  "const": "facility"
+                }
+              },
+              "required": [
+                "location_id",
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/EventPlazaSceneData"
                 },
                 "support": {
                   "properties": {
@@ -4554,6 +4479,7 @@
                         "helper",
                         "job",
                         "naming_hall",
+                        "eventplaza",
                         "join_guild",
                         "guild"
                       ]
@@ -4686,6 +4612,7 @@
                         "helper",
                         "job",
                         "naming_hall",
+                        "eventplaza",
                         "join_guild",
                         "guild"
                       ]
@@ -7909,6 +7836,41 @@
                   "additionalProperties": false,
                   "required": [
                     "gender"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "eventplaza_buy"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "item_id": {
+                      "type": "string",
+                      "description": "One of the plaza scene's goods."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "item_id"
                   ]
                 }
               },
@@ -11754,6 +11716,27 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "eventplaza_buy"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/EventPlazaBuyResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "plantation_fertilize"
                 }
               },
@@ -13270,6 +13253,7 @@
               "helper",
               "job",
               "naming_hall",
+              "eventplaza",
               "join_guild",
               "guild"
             ]
@@ -13428,6 +13412,7 @@
                   "helper",
                   "job",
                   "naming_hall",
+                  "eventplaza",
                   "join_guild",
                   "guild"
                 ]
@@ -17106,42 +17091,6 @@
           "tiles",
           "formatted",
           "scouting_bonus_active"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "PurchaseBazaarItemResponse": {
-        "properties": {
-          "character_id": {
-            "type": "string"
-          },
-          "inventory_instance_id": {
-            "type": "string"
-          },
-          "item": {
-            "$ref": "#/components/schemas/BazaarItem"
-          },
-          "npc_message": {
-            "type": "string"
-          },
-          "remaining_gold": {
-            "type": "integer"
-          },
-          "total_price": {
-            "type": "integer"
-          },
-          "transferred_to_depot": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "character_id",
-          "item",
-          "total_price",
-          "remaining_gold",
-          "inventory_instance_id",
-          "transferred_to_depot",
-          "npc_message"
         ],
         "type": "object",
         "additionalProperties": false
@@ -21254,6 +21203,50 @@
           "gender_change_cost"
         ]
       },
+      "EventPlazaSceneData": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The Event Plaza: the goods of the traveling merchant the next command meets. Tier 0 means no merchant: no goods, no NPC member and no eventplaza_buy. Crowd guests are NPC members of the scene.",
+        "properties": {
+          "parent": {
+            "type": "string",
+            "const": "town"
+          },
+          "merchant_tier": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "goods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "item_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "item_id",
+                "name",
+                "price"
+              ]
+            }
+          }
+        },
+        "required": [
+          "parent",
+          "merchant_tier",
+          "goods"
+        ]
+      },
       "HelperSceneData": {
         "type": "object",
         "additionalProperties": false,
@@ -23177,6 +23170,34 @@
           "name",
           "gender",
           "gold",
+          "message"
+        ]
+      },
+      "EventPlazaBuyResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer"
+          },
+          "remaining_gold": {
+            "type": "integer"
+          },
+          "transferred_to_depot": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "price",
+          "remaining_gold",
+          "transferred_to_depot",
           "message"
         ]
       },

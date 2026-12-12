@@ -1,0 +1,149 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/witchcraze/party2re/internal/eventplaza"
+	"github.com/witchcraze/party2re/internal/playercontext"
+)
+
+// EventPlazaService is the plaza's crowd and its traveling merchant (event.cgi).
+type EventPlazaService interface {
+	Visit(ctx context.Context) (tier int, err error)
+	Observe(ctx context.Context) (eventplaza.Plaza, error)
+	PurchaseBazaarItem(ctx context.Context, characterID, itemID string, tier int) (eventplaza.BazaarPurchaseResult, error)
+}
+
+type eventPlazaBuyRequest struct {
+	ItemID string `json:"item_id"`
+}
+
+// EventPlazaGood is one item the traveling merchant sells.
+type EventPlazaGood struct {
+	ItemID string `json:"item_id"`
+	Name   string `json:"name"`
+	Price  int    `json:"price"`
+}
+
+// EventPlazaSceneData is the merchant the next command meets; tier 0 has none.
+type EventPlazaSceneData struct {
+	Parent       string           `json:"parent"`
+	MerchantTier int              `json:"merchant_tier"`
+	Goods        []EventPlazaGood `json:"goods"`
+
+	crowd []string
+}
+
+// EventPlazaBuyResult is the purchase and the merchant's reply.
+type EventPlazaBuyResult struct {
+	ItemID             string `json:"item_id"`
+	Price              int    `json:"price"`
+	RemainingGold      int    `json:"remaining_gold"`
+	TransferredToDepot bool   `json:"transferred_to_depot"`
+	Message            string `json:"message"`
+	commandEcho
+}
+
+type plazaTierKey struct{}
+
+// plazaTier is the merchant tier selected before this command's own refresh.
+func plazaTier(ctx context.Context) int {
+	tier, _ := ctx.Value(plazaTierKey{}).(int)
+	return tier
+}
+
+// WithEventPlaza configures the plaza scene and ＠かう.
+func WithEventPlaza(service EventPlazaService) Option {
+	return func(h *Handler) {
+		h.eventplaza = service
+		if service == nil {
+			withEchoCommand[eventPlazaBuyRequest, EventPlazaBuyResult]("eventplaza_buy", nil, nil)(h)
+			return
+		}
+		withEchoCommand("eventplaza_buy", func(ctx context.Context, actor string, p eventPlazaBuyRequest) (EventPlazaBuyResult, error) {
+			char, err := h.characters.Get(ctx, actor)
+			if err != nil {
+				return EventPlazaBuyResult{}, err
+			}
+			bought, err := service.PurchaseBazaarItem(ctx, actor, p.ItemID, plazaTier(ctx))
+			if err != nil {
+				return EventPlazaBuyResult{}, err
+			}
+			message := fmt.Sprintf("はい、%sです", bought.Item.Name)
+			if bought.TransferredToDepot {
+				message = fmt.Sprintf("%sは%sさんの預かり所に送っておきましたよ", bought.Item.Name, char.Name)
+			}
+			return EventPlazaBuyResult{
+				ItemID: bought.Item.ItemID, Price: bought.Item.Price, RemainingGold: bought.RemainingGold,
+				TransferredToDepot: bought.TransferredToDepot, Message: message,
+				commandEcho: commandEcho{target: bought.Item.Name, reply: message},
+			}, nil
+		}, eventPlazaRejection)(h)
+	}
+}
+
+func eventPlazaRejection(err error) (int, ErrorDetail) {
+	switch {
+	case errors.Is(err, eventplaza.ErrMerchantNotPresent):
+		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_MERCHANT_ABSENT", Message: "The traveling merchant is not here."}
+	case errors.Is(err, eventplaza.ErrItemUnavailable):
+		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_ITEM_UNAVAILABLE", Message: "The traveling merchant does not sell this item now."}
+	case errors.Is(err, eventplaza.ErrInsufficientGold):
+		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_INSUFFICIENT_GOLD", Message: "お金が足らないようですが…"}
+	case errors.Is(err, eventplaza.ErrCharacterNotFound):
+		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
+	default:
+		return 0, ErrorDetail{}
+	}
+}
+
+// eventPlazaFacility is イベント広場. The merchant comes only while enough
+// visitors are counted, so every command selects it before its own refresh.
+var eventPlazaFacility = facility{
+	title: "イベント広場", commands: []string{"eventplaza_buy"}, placeLog: true,
+	read: func(h *Handler, ctx context.Context, _ playercontext.Result) (any, error) {
+		if h.eventplaza == nil {
+			return nil, errSceneNotConfigured
+		}
+		plaza, err := h.eventplaza.Observe(ctx)
+		if err != nil {
+			return nil, err
+		}
+		data := EventPlazaSceneData{Parent: "town", MerchantTier: plaza.Tier, Goods: []EventPlazaGood{}, crowd: plaza.Crowd}
+		for _, item := range plaza.Goods {
+			data.Goods = append(data.Goods, EventPlazaGood{ItemID: item.ItemID, Name: item.Name, Price: item.Price})
+		}
+		return data, nil
+	},
+	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
+		d := data.(EventPlazaSceneData)
+		p := scenePresentation{npcAbsent: d.MerchantTier == 0}
+		if p.npcAbsent {
+			p.hide = []string{"eventplaza_buy"}
+		}
+		for _, name := range d.crowd {
+			p.members = append(p.members, PlaceMember{Kind: "npc", Name: name, Color: npcColor})
+		}
+		return p
+	},
+	visiting: func(h *Handler, ctx context.Context) (context.Context, error) {
+		if h.eventplaza == nil {
+			return ctx, errSceneNotConfigured
+		}
+		tier, err := h.eventplaza.Visit(ctx)
+		return context.WithValue(ctx, plazaTierKey{}, tier), err
+	},
+	npc: &npcProfile{name: "@旅の商人",
+		absent: func(ctx context.Context) bool { return plazaTier(ctx) == 0 },
+		words: []string{
+			"おや、たくさんの人が集まって何かあるんですか？",
+			"バザーでもやるんですかねぇ",
+			"たくさん人がいて、にぎやかですね",
+			"では、商売でもさせてもらいましょうか",
+		},
+		inspect: "なんと、薬草を見つけた！…が人の物を盗ってはいけない…",
+	},
+}

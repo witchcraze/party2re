@@ -80,6 +80,7 @@
     "gemstore_send",
     "gemstore_synthesize",
     "gemstore_appraise",
+    "eventplaza_buy",
     "secretshop_purchase",
     "park_divinate",
     "secretshop_puffpuff",

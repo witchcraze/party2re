@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -39,13 +38,7 @@ func TestRealValkeyPresenceRetention(t *testing.T) {
 	ctx := context.Background()
 	clock := &mockClock{now: time.Now().UTC().Truncate(time.Second)}
 	start := clock.now
-	characters := newMemoryCharacterRepo()
-	char, err := corecharacter.New("Hero")
-	if err != nil {
-		t.Fatal(err)
-	}
-	characters.characters[char.ID] = char
-	svc, err := NewService(tracker, characters, newMemoryInventoryRepo(), WithClock(clock))
+	svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithClock(clock))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,16 +49,16 @@ func TestRealValkeyPresenceRetention(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Simulate the previous implementation's sliding TTL, then refresh a real visitor.
+	// Simulate the previous implementation's sliding TTL, then visit.
 	if err := client.Do(ctx, client.B().Expire().Key(tracker.key).Seconds(3600).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RecordPresence(ctx, char.ID); err != nil {
+	if _, err := svc.Visit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	ttl, err := client.Do(ctx, client.B().Ttl().Key(tracker.key).Build()).AsInt64()
 	if err != nil || ttl != -1 {
-		t.Fatalf("heartbeat retained an early key expiry: TTL=%d err=%v", ttl, err)
+		t.Fatalf("visit retained an early key expiry: TTL=%d err=%v", ttl, err)
 	}
 	for _, step := range []struct {
 		elapsed time.Duration
@@ -75,12 +68,11 @@ func TestRealValkeyPresenceRetention(t *testing.T) {
 		{7199*time.Second + PresenceWindow, 1}, {7200*time.Second + PresenceWindow, 0},
 	} {
 		clock.now = start.Add(step.elapsed)
-		status, err := svc.GetPlazaStatus(ctx)
-		if err != nil {
+		if _, err := svc.Visit(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if status.ActiveParticipants != step.active {
-			t.Fatalf("at %v: %+v", step.elapsed, status)
+		if rows, err := tracker.Rows(ctx); err != nil || len(rows) != step.active {
+			t.Fatalf("at %v: %+v, %v", step.elapsed, rows, err)
 		}
 	}
 	exists, err := client.Do(ctx, client.B().Exists().Key(tracker.key).Build()).AsInt64()
@@ -103,19 +95,19 @@ func TestRealValkeyConcurrentCrowdAndObservation(t *testing.T) {
 		t.Fatalf("concurrent append failures: %+v", result)
 	}
 	for _, err := range testutil.RunRace(
-		func() error { _, err := tracker.Observe(ctx, now); return err },
-		func() error { _, err := tracker.Visit(ctx, "hero", now); return err },
+		func() error { _, err := tracker.Visit(ctx, 1, now); return err },
+		func() error { _, err := tracker.Visit(ctx, 1, now); return err },
 	) {
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	snapshot, err := tracker.Observe(ctx, now)
+	rows, err := tracker.Rows(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := cfg.Workers*cfg.OpsPerWorker + 2 // one real visitor and the merchant
-	if snapshot.Active != want {
-		t.Fatalf("lost/duplicated concurrent records: got %d, want %d", snapshot.Active, want)
+	want := cfg.Workers*cfg.OpsPerWorker + 1 // the merchant
+	if len(rows) != want {
+		t.Fatalf("lost/duplicated concurrent records: got %d, want %d", len(rows), want)
 	}
 }

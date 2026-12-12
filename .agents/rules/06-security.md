@@ -12,7 +12,7 @@ MUST NOT merge silently a change affecting: authentication/authorization, secret
 HTTP authenticates; the Service/domain boundary MUST also verify that the session's `PlayerID` owns the resource before critical domain logic runs.
 
 ## 3. Mandatory Auth Helper and Common Wrapper Anti-Bypass Rule
-- HTTP handlers taking `character_id` (path or body) or mutating character state MUST use `withAuthenticatedCharacter`, `withAuthenticatedCharacterAndJSON`, `authenticatePlayer` or `authenticateAdmin`.
+- HTTP handlers taking `character_id` (path or body) or mutating character state MUST use `withAuthenticatedCharacter`, `authenticatePlayer` or `authenticateAdmin`.
 - MUST NEVER decode `req.CharacterID` from a body without verifying `char.PlayerID == player.ID`.
 - Enforced by `internal/architecture/auth_lint_test.go`.
 

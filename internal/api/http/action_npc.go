@@ -37,6 +37,8 @@ type npcProfile struct {
 	inspect      string                                                                     // empty: npcInspectDefault
 	inspectWords []string                                                                   // inspection answered by ＠はなす: logged publicly
 	silent       bool                                                                       // inspection prints nothing (an empty shiraberu_npc)
+	// absent reports that this request met no NPC, which then answers like a corpse.
+	absent func(context.Context) bool
 	// offer is the hidden command the inspection line types in (legacy text_set);
 	// it is offered to everyone and checked only when it runs.
 	offer *npcOffer
@@ -123,6 +125,9 @@ func (h *Handler) divinate(ctx context.Context, current playercontext.Result) (N
 
 func (h *Handler) npcAct(ctx context.Context, current playercontext.Result, talk bool) (NPCResult, error) {
 	npc, char := h.currentNPC(current)
+	if npc.absent != nil && npc.absent(ctx) {
+		npc = &npcProfile{}
+	}
 	if talk && npc.talk != nil {
 		return npc.talk(h, ctx, current)
 	}

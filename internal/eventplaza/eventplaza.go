@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -28,38 +27,36 @@ var (
 	ErrNilDependency      = errors.New("eventplaza dependency is nil")
 	ErrCharacterNotFound  = errors.New("character not found")
 	ErrInsufficientGold   = errors.New("insufficient gold to complete purchase")
-	ErrItemNotFound       = errors.New("bazaar item not found in catalog")
-	ErrItemTierLocked     = errors.New("bazaar item requires higher town population merchant tier")
-	ErrItemUnavailable    = errors.New("item is currently unavailable (active helper quest)")
+	ErrItemUnavailable    = errors.New("the traveling merchant does not sell this item now")
 	ErrDepotNotConfigured = errors.New("depot repository not configured")
 	ErrMerchantNotPresent = errors.New("traveling merchant is not present in event plaza")
 )
 
-// BazaarItem represents an item offered in the Traveling Merchant Bazaar.
+// BazaarItem is one good of the traveling merchant, sold only at its tier.
 type BazaarItem struct {
-	ID               string `json:"id"`
-	Name             string `json:"name"`
-	Category         string `json:"category"`
-	Price            int    `json:"price"`
-	TierRequired     int    `json:"tier_required"`
-	Description      string `json:"description"`
-	ItemDefinitionID string `json:"item_definition_id"`
+	ItemID string `json:"item_id"`
+	Name   string `json:"name"`
+	Price  int    `json:"price"`
+	Tier   int    `json:"tier"`
 }
 
-// PlazaStatus represents the public state and unlocked features of the Event Plaza.
-type PlazaStatus struct {
-	ActiveParticipants     int    `json:"active_participants"`
-	MerchantSelectionCount int    `json:"merchant_selection_count"`
-	MerchantTier           int    `json:"merchant_tier"`
-	MerchantTierName       string `json:"merchant_tier_name"`
-	NextTierThreshold      int    `json:"next_tier_threshold"`
+// Plaza is what the next command will meet. Tier 0 means no merchant.
+type Plaza struct {
+	Tier  int
+	Goods []BazaarItem
+	Crowd []string
 }
 
+// PresenceTracker stores the crowd and merchant rows. The visitors argument adds
+// the rows kept outside it to the count that selects the merchant.
 type PresenceTracker interface {
-	Visit(ctx context.Context, displayName string, now time.Time) (PresenceSnapshot, error)
+	Visit(ctx context.Context, visitors int, now time.Time) (stored int, err error)
 	AppendCrowd(ctx context.Context, crowd []Presence) error
-	Observe(ctx context.Context, now time.Time) (PresenceSnapshot, error)
+	Rows(ctx context.Context) ([]Presence, error)
 }
+
+// VisitorCount counts the plaza's visitor rows, expired but uncleaned ones included.
+type VisitorCount func(ctx context.Context) (int, error)
 
 type CharacterRepository interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
@@ -107,6 +104,7 @@ func (realClock) Now() time.Time {
 
 type Service struct {
 	presenceTracker PresenceTracker
+	visitors        VisitorCount
 	characterRepo   CharacterRepository
 	inventoryRepo   InventoryRepository
 	depotRepo       DepotRepository
@@ -135,12 +133,6 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 func WithClock(clock Clock) Option { //lint:ignore production-deadcode tracked in #3413
 	return func(s *Service) {
 		s.clock = clock
-	}
-}
-
-func WithBazaarCatalog(catalog []BazaarItem) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.bazaarCatalog = catalog
 	}
 }
 
@@ -178,11 +170,12 @@ func (s *Service) SetCollectionRecorder(recorder CollectionRecorder) {
 
 func NewService(
 	tracker PresenceTracker,
+	visitors VisitorCount,
 	characterRepo CharacterRepository,
 	inventoryRepo InventoryRepository,
 	opts ...Option,
 ) (*Service, error) {
-	if tracker == nil || characterRepo == nil || inventoryRepo == nil {
+	if tracker == nil || visitors == nil || characterRepo == nil || inventoryRepo == nil {
 		return nil, ErrNilDependency
 	}
 
@@ -193,6 +186,7 @@ func NewService(
 
 	svc := &Service{
 		presenceTracker: tracker,
+		visitors:        visitors,
 		characterRepo:   characterRepo,
 		inventoryRepo:   inventoryRepo,
 		clock:           realClock{},
@@ -217,95 +211,72 @@ func NewService(
 	return svc, nil
 }
 
-func (s *Service) observeParticipants(ctx context.Context) (PresenceSnapshot, error) {
-	return s.presenceTracker.Observe(ctx, s.clock.Now())
+// merchantTier selects the catalog from the row count before cleanup (event.cgi:26-45).
+func merchantTier(rows int) int {
+	switch {
+	case rows >= Tier3Threshold:
+		return 3
+	case rows >= Tier2Threshold:
+		return 2
+	case rows >= Tier1Threshold:
+		return 1
+	default:
+		return 0
+	}
 }
 
-// CalculateMerchantTier selects the catalog using the stored count before display cleanup.
-func CalculateMerchantTier(participants int) (tier int, tierName string, nextThreshold int) {
-	if participants >= Tier3Threshold {
-		return 3, "Gold Traveling Merchant (至高の行商人バザー)", 0
-	}
-	if participants >= Tier2Threshold {
-		return 2, "Silver Traveling Merchant (熟練の行商人バザー)", Tier3Threshold
-	}
-	if participants >= Tier1Threshold {
-		return 1, "Bronze Traveling Merchant (旅の行商人バザー)", Tier2Threshold
-	}
-	return 0, "Traveling Merchant On Journey (行商人巡回中)", Tier1Threshold
-}
-
-// visit is the legacy request visit: snapshot, merchant, cleanup, then visitor refresh.
-func (s *Service) visit(ctx context.Context, characterID string) (PresenceSnapshot, error) {
-	characterID = strings.TrimSpace(characterID)
-	if characterID == "" {
-		return PresenceSnapshot{}, ErrCharacterNotFound
-	}
-	char, err := s.characterRepo.FindByID(ctx, characterID)
+// Visit is the plaza's part of a legacy request, run before the visitor's own
+// refresh: it selects the merchant from the stored rows, adds the merchant's row
+// and cleans up. The command that follows must use the returned tier.
+func (s *Service) Visit(ctx context.Context) (tier int, err error) {
+	visitors, err := s.visitors(ctx)
 	if err != nil {
-		if errors.Is(err, corecharacter.ErrNotFound) {
-			return PresenceSnapshot{}, ErrCharacterNotFound
+		return 0, fmt.Errorf("count plaza visitors: %w", err)
+	}
+	stored, err := s.presenceTracker.Visit(ctx, visitors, s.clock.Now())
+	if err != nil {
+		return 0, fmt.Errorf("record plaza visit: %w", err)
+	}
+	return merchantTier(stored), nil
+}
+
+// Observe reads the plaza without cleaning it up.
+func (s *Service) Observe(ctx context.Context) (Plaza, error) {
+	visitors, err := s.visitors(ctx)
+	if err != nil {
+		return Plaza{}, fmt.Errorf("count plaza visitors: %w", err)
+	}
+	rows, err := s.presenceTracker.Rows(ctx)
+	if err != nil {
+		return Plaza{}, fmt.Errorf("read plaza crowd: %w", err)
+	}
+	plaza := Plaza{Tier: merchantTier(len(rows) + visitors)}
+	for _, row := range activeRows(rows, s.clock.Now()) {
+		if row.Name != merchantRow {
+			plaza.Crowd = append(plaza.Crowd, row.Name)
 		}
-		return PresenceSnapshot{}, err
 	}
-	snapshot, err := s.presenceTracker.Visit(ctx, char.Name, s.clock.Now())
-	if err != nil {
-		return PresenceSnapshot{}, fmt.Errorf("failed to record plaza visit: %w", err)
-	}
-	return snapshot, nil
+	plaza.Goods, err = s.goods(ctx, plaza.Tier)
+	return plaza, err
 }
 
-func (s *Service) RecordPresence(ctx context.Context, characterID string) error {
-	_, err := s.visit(ctx, characterID)
-	return err
-}
-
-func (s *Service) GetPlazaStatus(ctx context.Context) (PlazaStatus, error) {
-	participants, err := s.observeParticipants(ctx)
-	if err != nil {
-		return PlazaStatus{}, fmt.Errorf("failed to count active participants: %w", err)
+// goods lists the tier's catalog without the items requested by helper quests.
+func (s *Service) goods(ctx context.Context, tier int) ([]BazaarItem, error) {
+	if tier == 0 {
+		return nil, nil
 	}
-
-	tier, tierName, nextThreshold := CalculateMerchantTier(participants.Stored)
-
-	return PlazaStatus{
-		ActiveParticipants:     participants.Active,
-		MerchantSelectionCount: participants.Stored,
-		MerchantTier:           tier,
-		MerchantTierName:       tierName,
-		NextTierThreshold:      nextThreshold,
-	}, nil
-}
-
-func (s *Service) ListAvailableBazaarItems(ctx context.Context) ([]BazaarItem, int, error) {
-	participants, err := s.observeParticipants(ctx)
-	if err != nil {
-		return nil, 0, fmt.Errorf("failed to count active participants: %w", err)
-	}
-
-	tier, _, _ := CalculateMerchantTier(participants.Stored)
-	if tier <= 0 {
-		return []BazaarItem{}, 0, nil
-	}
-
-	var activeHelperIDs []string
+	var requested []string
 	if s.helper != nil {
-		ids, err := s.helper.GetActiveHelperItemIDs(ctx, s.clock.Now())
-		if err != nil {
-			return nil, 0, fmt.Errorf("failed to get active helper item ids: %w", err)
+		var err error
+		if requested, err = s.helper.GetActiveHelperItemIDs(ctx, s.clock.Now()); err != nil {
+			return nil, fmt.Errorf("get active helper items: %w", err)
 		}
-		activeHelperIDs = ids
 	}
-
-	var available []BazaarItem
+	var goods []BazaarItem
 	for _, item := range s.bazaarCatalog {
-		if item.TierRequired == tier {
-			if slices.Contains(activeHelperIDs, item.ItemDefinitionID) {
-				continue
-			}
-			available = append(available, item)
+		if item.Tier == tier && !slices.Contains(requested, item.ItemID) {
+			goods = append(goods, item)
 		}
 	}
-
-	return available, tier, nil
+	return goods, nil
 }

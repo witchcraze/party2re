@@ -4,135 +4,65 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"testing"
 	"time"
-
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
-func TestRealAndVirtualGuestsShareDisplayNameCleanup(t *testing.T) {
-	ctx := context.Background()
-	clock := &mockClock{now: time.Now().UTC()}
-	characters := newMemoryCharacterRepo()
-	char, err := corecharacter.New("Guest01")
-	if err != nil {
-		t.Fatal(err)
-	}
-	characters.characters[char.ID] = char
-	store := newMockSortedSetStore()
-	tracker := NewValkeyPresenceTracker(store.Client())
-	svc, err := NewService(tracker, characters, newMemoryInventoryRepo(), WithClock(clock))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.RecordPresence(ctx, char.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := tracker.AppendCrowd(ctx, []Presence{{char.Name, clock.now.Add(time.Hour)}}); err != nil {
-		t.Fatal(err)
-	}
-	status, err := svc.GetPlazaStatus(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status.MerchantSelectionCount != 2 || status.ActiveParticipants != 1 {
-		t.Fatalf("same display name was counted twice: %+v", status)
-	}
-	clock.now = clock.now.Add(PresenceWindow + time.Second)
-	status, err = svc.GetPlazaStatus(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status.ActiveParticipants != 0 {
-		t.Fatalf("later duplicate extended first visitor's marker: %+v", status)
-	}
-}
-
-func TestMerchantMixedPopulationCatalogBoundaries(t *testing.T) {
+// Visitors stored elsewhere and the crowd select the merchant together, and an
+// observation changes neither.
+func TestVisitorsAndCrowdSelectTheMerchant(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
-	for _, count := range []int{9, 10, 19, 20, 29, 30} {
+	for count, want := range map[int]int{4: 0, 9: 0, 10: 1, 19: 1, 20: 2, 29: 2, 30: 3} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			store := newMockSortedSetStore()
 			tracker := NewValkeyPresenceTracker(store.Client())
-			if err := tracker.AppendCrowd(ctx, []Presence{{"hero", now}}); err != nil {
+			// One of the four crowd rows has expired: it still counts but is not shown.
+			if err := tracker.AppendCrowd(ctx, []Presence{{"a", now}, {"b", now}, {"c", now}, {"gone", now.Add(-time.Hour)}}); err != nil {
 				t.Fatal(err)
 			}
-			crowd := make([]Presence, 0, count-1)
-			for i := 1; i < count; i++ {
-				crowd = append(crowd, Presence{fmt.Sprint("guest", i), now.Add(time.Hour)})
-			}
-			if err := tracker.AppendCrowd(ctx, crowd); err != nil {
-				t.Fatal(err)
-			}
-			svc := newTrackedService(t, store, &mockClock{now: now})
-			items, tier, err := svc.ListAvailableBazaarItems(ctx)
+			visitors := func(context.Context) (int, error) { return count - 4, nil }
+			svc, err := NewService(tracker, visitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithClock(&mockClock{now: now}))
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantTier, _, _ := CalculateMerchantTier(count)
-			if tier != wantTier {
-				t.Fatalf("catalog tier=%d want=%d", tier, wantTier)
+			before := maps.Clone(store.members)
+			plaza, err := svc.Observe(ctx)
+			if err != nil || plaza.Tier != want || len(plaza.Crowd) != 3 || (len(plaza.Goods) > 0) != (want > 0) {
+				t.Fatalf("plaza = %+v, %v; want tier %d", plaza, err, want)
 			}
-			if tier == 0 && len(items) != 0 || tier > 0 && len(items) == 0 {
-				t.Fatalf("tier %d catalog = %+v", tier, items)
-			}
-			for _, item := range items {
-				if item.TierRequired != tier {
+			for _, item := range plaza.Goods {
+				if item.Tier != want {
 					t.Fatalf("wrong catalog item: %+v", item)
 				}
+			}
+			if !maps.Equal(before, store.members) {
+				t.Fatal("observation wrote")
+			}
+			if _, tier, left := visitPlaza(t, svc, store); tier != want || left != 3+min(want, 1) {
+				t.Fatalf("visit: tier=%d left=%d", tier, left)
+			}
+			// The merchant's own row is not a crowd guest.
+			if plaza, err = svc.Observe(ctx); err != nil || len(plaza.Crowd) != 3 {
+				t.Fatalf("after the visit: %+v, %v", plaza, err)
 			}
 		})
 	}
 }
 
-func TestCatalogAndPurchaseUseExpiredStoredSnapshot(t *testing.T) {
-	ctx := context.Background()
-	now := time.Now().UTC()
-	for _, operation := range []string{"catalog", "purchase"} {
-		t.Run(operation, func(t *testing.T) {
-			store := newMockSortedSetStore()
-			tracker := NewValkeyPresenceTracker(store.Client())
-			for i := 0; i < 10; i++ {
-				if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprint(i), now.Add(-6 * time.Minute)}}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			characters := newMemoryCharacterRepo()
-			char, err := corecharacter.New("Hero")
-			if err != nil {
-				t.Fatal(err)
-			}
-			char.Money = 50000
-			characters.characters[char.ID] = char
-			svc, err := NewService(tracker, characters, newMemoryInventoryRepo(), WithClock(&mockClock{now: now}))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if operation == "catalog" {
-				items, tier, err := svc.ListAvailableBazaarItems(ctx)
-				if err != nil || tier != 1 || len(items) != 6 {
-					t.Fatalf("first catalog=%+v tier=%d err=%v", items, tier, err)
-				}
-				items, tier, err = svc.ListAvailableBazaarItems(ctx)
-				if err != nil || tier != 0 || len(items) != 0 {
-					t.Fatalf("cleaned catalog=%+v tier=%d err=%v", items, tier, err)
-				}
-			} else {
-				result, err := svc.PurchaseBazaarItem(ctx, char.ID, "item-072")
-				if err != nil {
-					t.Fatal(err)
-				}
-				if result.TotalPrice != 2400 || result.RemainingGold != 47600 {
-					t.Fatalf("purchase lost pricing: %+v", result)
-				}
-				if _, err := svc.PurchaseBazaarItem(ctx, char.ID, "item-072"); !errors.Is(err, ErrMerchantNotPresent) {
-					t.Fatalf("cleaned purchase guard=%v", err)
-				}
-				if characters.characters[char.ID].Money != 47600 {
-					t.Fatal("rejected purchase charged gold")
-				}
-			}
-		})
+func TestVisitorCountFailure(t *testing.T) {
+	down := errors.New("down")
+	store := newMockSortedSetStore()
+	svc, err := NewService(NewValkeyPresenceTracker(store.Client()), func(context.Context) (int, error) { return 0, down },
+		newMemoryCharacterRepo(), newMemoryInventoryRepo())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Visit(context.Background()); !errors.Is(err, down) {
+		t.Fatalf("visit = %v", err)
+	}
+	if _, err := svc.Observe(context.Background()); !errors.Is(err, down) {
+		t.Fatalf("observe = %v", err)
 	}
 }
