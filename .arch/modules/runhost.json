@@ -76,6 +76,20 @@
       "note": "Starts before ambient character locks; callback owns bounded state, assets, history and receipts. Reentrant only for the same already-locked run."
     },
     {
+      "method": "WithSoloStartForUpdate",
+      "source_ref": "internal/database/run_retention.go#RunRepository.WithSoloStartForUpdate",
+      "transaction_type": "RunInTx",
+      "lock_sequence": [
+        {
+          "table": "runs",
+          "tier": 0,
+          "mode": "INSERT ... ON DUPLICATE KEY UPDATE / SELECT ... FOR UPDATE",
+          "note": "Serializes concurrent solo starts on uq_runs_start_key and binds a fresh run_id per admission after retirement."
+        }
+      ],
+      "note": "Starts before ambient character locks; falls back to pre-migration solo rows whose run_id equals start_key with NULL start_key."
+    },
+    {
       "method": "Command",
       "source_ref": "internal/runhost/command.go#Service.Command",
       "transaction_type": "Delegated",

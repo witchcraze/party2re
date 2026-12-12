@@ -10,7 +10,15 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/id"
 )
+
+// StartKeyStore maps a solo start retry identity to its committed run ID for
+// the duration of retention without reusing the run ID after retirement.
+type StartKeyStore interface {
+	WithSoloStartForUpdate(ctx context.Context, startKey, newRunID string, fn func(context.Context, string) error) error
+	FindStartKey(ctx context.Context, startKey string) (string, error)
+}
 
 func (s *Service[R, P]) authorize(ctx context.Context, player, actor string) error {
 	_, err := s.ownedCharacter(ctx, player, actor)
@@ -33,7 +41,7 @@ func (s *Service[R, P]) ownedCharacter(ctx context.Context, player, actor string
 
 // Enroll enrolls a.ActorID alone without creating an encounter. The caller
 // retains key on retries.
-// Transaction: WithRunForUpdate. Lock Order: run(0) -> characters(2, sorted) -> enrollment/recipients(8).
+// Transaction: WithSoloStartForUpdate. Lock Order: run(0) -> characters(2, sorted) -> enrollment/recipients(8).
 func (s *Service[R, P]) Enroll(ctx context.Context, player, key string, a Admission) (Receipt, error) {
 	if err := s.authorize(ctx, player, a.ActorID); err != nil {
 		return Receipt{}, err
@@ -66,14 +74,18 @@ func (s *Service[R, P]) ReplaySolo(ctx context.Context, player, key string, a Ad
 	omitted := a.AllowSpectatorsOmitted
 	a = soloAdmission(a, key)
 	a.AllowSpectatorsOmitted = false
-	saved, err := s.readRunReceipt(ctx, player, a.ActorID, s.ID(a.Generation), "enroll")
+	runID, err := s.cfg.Store.FindStartKey(ctx, s.ID(a.Generation))
+	if err != nil || runID == "" {
+		return nil, err
+	}
+	saved, err := s.readRunReceipt(ctx, player, a.ActorID, runID, "enroll")
 	if err != nil || saved == nil {
 		return saved, err
 	}
 	if err := s.cfg.Room.Prepare(&a); err != nil {
 		return nil, ErrConflict
 	}
-	cmd, err := s.enrollmentCommand(player, a)
+	cmd, err := s.enrollmentCommand(player, runID, a)
 	if err != nil {
 		return nil, err
 	}
@@ -164,14 +176,15 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 			return Receipt{}, ErrConflict
 		}
 	}
-	cmd, err := s.enrollmentCommand(player, a)
+	cmd, err := s.enrollmentCommand(player, "", a)
 	if err != nil {
 		return Receipt{}, err
 	}
 	var result Receipt
 	var release func(context.Context) error
 	var rolledBack bool
-	err = s.cfg.Store.WithRunForUpdate(ctx, cmd.RunID, true, func(ctx context.Context) error {
+	admit := func(ctx context.Context, runID string) error {
+		cmd.RunID = runID
 		old, err := s.cfg.Store.FindRunReceipt(ctx, cmd.RunID, cmd.ID)
 		if err != nil {
 			return err
@@ -282,12 +295,23 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		}
 		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[a.ActorID]}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
-	})
+	}
+	if a.PartyID == "" {
+		// Every solo start after retirement gets a new run ID; startKey deduplicates retries within retention.
+		startKey := s.ID(a.Generation)
+		newRunID := s.ID(a.Generation + ":" + id.New())
+		err = s.cfg.Store.WithSoloStartForUpdate(ctx, startKey, newRunID, admit)
+	} else {
+		runID := s.ID(a.Generation)
+		err = s.cfg.Store.WithRunForUpdate(ctx, runID, true, func(ctx context.Context) error {
+			return admit(ctx, runID)
+		})
+	}
 	// The outer waiting-admission transaction must resolve before receipts can prove commit.
-	if ctx.Value(admissionContext{}) == cmd.RunID {
+	if cmd.RunID != "" && ctx.Value(admissionContext{}) == cmd.RunID {
 		return result, err
 	}
-	if rolledBack {
+	if rolledBack || cmd.RunID == "" {
 		return Receipt{}, err
 	}
 	if err != nil && release != nil {

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
@@ -1364,5 +1366,187 @@ func TestNormalRunGatewayBoundedNPCResponse(t *testing.T) {
 	if n := len(run.Log); n < 2 || run.Log[n-2].Operation == nil || run.Log[n-2].Operation.First.Name != "ぼうぎょ" ||
 		run.Log[n-1].Name != "foe-b" {
 		t.Fatalf("expected actor row followed by single foe-b NPC row, got %+v", run.Log)
+	}
+}
+
+func TestGatewaySoloStartReuseRejectsRetiredCommandsAndIsolatesReplay(t *testing.T) {
+	t.Parallel()
+	a := newIsolatedScenarioApp(t)
+	playerID, _, token, actor := a.registerAccount(true)
+	ctx := context.Background()
+	countRows := func(query string, args ...any) int {
+		t.Helper()
+		var n int
+		if err := a.db.QueryRowContext(ctx, query, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	var initialGold int
+	if err := a.db.QueryRowContext(ctx, `SELECT money FROM characters WHERE id = ?`, actor).Scan(&initialGold); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Enter quest lobby, start Room 1 with solo start key, record a room-1 Replay scene (keeping version 1), and exit.
+	a.command(token, actor, "scene_enter", map[string]any{"destination": "quest"}, http.StatusOK)
+	a.elapseActionWait(actor)
+	startParams := map[string]any{
+		"name":       "solo-reuse-room",
+		"stage_id":   "stage-00",
+		"speed":      3,
+		"command_id": "solo-reuse-key",
+	}
+	start1 := postRunCommand(a, token, actor, "adventure_start", startParams, http.StatusOK)
+	runID1 := start1.Result.RunID
+	if runID1 == "" || start1.Result.Version != 1 {
+		t.Fatalf("room 1 start = %+v", start1.Result)
+	}
+
+	// Speak writes a room log row and stages a Replay scene without advancing run version.
+	a.command(token, actor, "place_say", map[string]any{"text": "room1-unique-scene"}, http.StatusOK)
+	a.elapseActionWait(actor)
+
+	exit1Params := map[string]any{"run_id": runID1, "version": 1, "command_id": "exit-cmd-1"}
+	exit1 := postRunCommand(a, token, actor, "run_exit", exit1Params, http.StatusOK)
+	if exit1.Result.RunID != runID1 || exit1.Result.Disposition != "exit" || exit1.Result.Replay != "saved" {
+		t.Fatalf("room 1 exit = %+v", exit1.Result)
+	}
+
+	// Exact retry of run_exit and adventure_start before retirement both recover saved receipts.
+	exit1Replay := postRunCommand(a, token, actor, "run_exit", exit1Params, http.StatusOK)
+	if exit1Replay.Result != exit1.Result {
+		t.Fatalf("room 1 exit replay = %+v, want %+v", exit1Replay.Result, exit1.Result)
+	}
+	start1Replay := postRunCommand(a, token, actor, "adventure_start", startParams, http.StatusOK)
+	if start1Replay.Result != start1.Result {
+		t.Fatalf("room 1 start replay = %+v, want %+v", start1Replay.Result, start1.Result)
+	}
+
+	// Snapshot room 1's Replay archive copy before retirement.
+	var copy1ID string
+	var copy1Prefix int
+	if err := a.db.QueryRowContext(ctx, `SELECT id, prefix_len FROM replay_archive_copies WHERE run_id = ? AND recipient_id = ?`, runID1, actor).Scan(&copy1ID, &copy1Prefix); err != nil {
+		t.Fatalf("room 1 replay copy: %v", err)
+	}
+	if copy1Prefix != 1 {
+		t.Fatalf("room 1 replay prefix_len = %d, want 1", copy1Prefix)
+	}
+
+	// Seed surviving unpaid stock from a retired pre-migration solo run ID and from room 1.
+	legacySum := sha256.Sum256([]byte("normal-adventure:solo:" + actor + ":solo-reuse-key"))
+	legacyRetiredRunID := hex.EncodeToString(legacySum[:16])
+	unpaidLegacy, err := json.Marshal(runhost.Recipient{
+		PlayerID:    playerID,
+		Disposition: "timeout",
+		Pending:     runhost.Earnings{Gold: 13},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.ExecContext(ctx,
+		`INSERT INTO run_recipients (run_id, character_id, roster_order, disposition, recipient_json) VALUES (?, ?, 0, 'timeout', ?)`,
+		legacyRetiredRunID, actor, unpaidLegacy); err != nil {
+		t.Fatal(err)
+	}
+	unpaidRoom1, err := json.Marshal(runhost.Recipient{
+		PlayerID:    playerID,
+		Disposition: "timeout",
+		Pending:     runhost.Earnings{Gold: 17},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.ExecContext(ctx,
+		`UPDATE run_recipients SET disposition = 'timeout', recipient_json = ? WHERE run_id = ? AND character_id = ?`,
+		unpaidRoom1, runID1, actor); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Age room 1 past 24h retention and retire it via the real RetireDisposedRuns.
+	if _, err := a.db.ExecContext(ctx, `UPDATE runs SET disposed_at = UTC_TIMESTAMP(6) - INTERVAL 25 HOUR WHERE run_id = ?`, runID1); err != nil {
+		t.Fatal(err)
+	}
+	repo, err := database.NewRunRepository[adventure.NormalRun](a.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.RetireDisposedRuns(ctx, 24*time.Hour, 100); err != nil {
+		t.Fatalf("RetireDisposedRuns: %v", err)
+	}
+	a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ?`, runID1, 0)
+	a.assertRowCount(`SELECT COUNT(*) FROM runs WHERE run_id = ?`, runID1, 0)
+	if n := countRows(`SELECT COUNT(*) FROM run_recipients WHERE character_id = ? AND run_id IN (?, ?)`, actor, runID1, legacyRetiredRunID); n != 2 {
+		t.Fatalf("surviving unpaid recipients = %d, want 2", n)
+	}
+
+	// 3. Reuse the exact same solo start key; a new room with a distinct run_id opens at version 1.
+	a.elapseActionWait(actor)
+	start2 := postRunCommand(a, token, actor, "adventure_start", startParams, http.StatusOK)
+	runID2 := start2.Result.RunID
+	if runID2 == "" || runID2 == runID1 || start2.Result.Version != 1 {
+		t.Fatalf("room 2 start = %+v (room 1 was %q)", start2.Result, runID1)
+	}
+	if n := countRows(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ? AND run_id = ?`, actor, runID2); n != 1 {
+		t.Fatalf("room 2 enrollment count = %d, want 1", n)
+	}
+
+	// 4. Resending room 1's retired run_exit is rejected and cannot touch room 2 or its enrollment.
+	a.elapseActionWait(actor)
+	retired := a.command(token, actor, "run_exit", exit1Params, http.StatusNotFound)
+	if retired.Error.Code != "RUN_NOT_FOUND" {
+		t.Fatalf("retired run_exit = %+v, want 404 RUN_NOT_FOUND", retired.Error)
+	}
+	if n := countRows(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ? AND run_id = ?`, actor, runID2); n != 1 {
+		t.Fatalf("room 2 enrollment count = %d, want 1", n)
+	}
+	var ver2 int
+	if err := a.db.QueryRowContext(ctx, `SELECT version FROM runs WHERE run_id = ? AND state_json IS NOT NULL`, runID2).Scan(&ver2); err != nil || ver2 != 1 {
+		t.Fatalf("room 2 after retired command: ver=%d err=%v", ver2, err)
+	}
+
+	// 5. Room 2 records its own Replay scene and exits cleanly with a fresh command, paying surviving stock once.
+	a.command(token, actor, "place_say", map[string]any{"text": "room2-unique-scene"}, http.StatusOK)
+	a.elapseActionWait(actor)
+	exit2 := postRunCommand(a, token, actor, "run_exit", map[string]any{"run_id": runID2, "version": 1, "command_id": "exit-cmd-2"}, http.StatusOK)
+	if exit2.Result.RunID != runID2 || exit2.Result.Version != 2 || exit2.Result.Disposition != "exit" || exit2.Result.Replay != "saved" {
+		t.Fatalf("room 2 exit = %+v", exit2.Result)
+	}
+	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 0)
+	if n := countRows(`SELECT COUNT(*) FROM run_recipients WHERE character_id = ? AND run_id IN (?, ?)`, actor, runID1, legacyRetiredRunID); n != 0 {
+		t.Fatalf("unpaid recipients left after claim = %d, want 0", n)
+	}
+
+	var afterGold int
+	if err := a.db.QueryRowContext(ctx, `SELECT money FROM characters WHERE id = ?`, actor).Scan(&afterGold); err != nil {
+		t.Fatal(err)
+	}
+	if gotGain := afterGold - initialGold; gotGain != 30 {
+		t.Fatalf("surviving unpaid stock gold gain = %d, want 30 (13 legacy + 17 room1)", gotGain)
+	}
+
+	// 6. Verify Replay isolation: room 1 copy stays unchanged, room 2 holds only its own scene.
+	var copy1PrefixAfter int
+	if err := a.db.QueryRowContext(ctx, `SELECT prefix_len FROM replay_archive_copies WHERE id = ?`, copy1ID).Scan(&copy1PrefixAfter); err != nil || copy1PrefixAfter != copy1Prefix {
+		t.Fatalf("room 1 replay copy mutated: prefix=%d want %d err=%v", copy1PrefixAfter, copy1Prefix, err)
+	}
+	var copy2ID string
+	var copy2Prefix int
+	if err := a.db.QueryRowContext(ctx, `SELECT id, prefix_len FROM replay_archive_copies WHERE run_id = ? AND recipient_id = ?`, runID2, actor).Scan(&copy2ID, &copy2Prefix); err != nil {
+		t.Fatalf("room 2 replay copy: %v", err)
+	}
+	if copy2ID == copy1ID || copy2Prefix != 1 {
+		t.Fatalf("room 2 replay copy = (%q, %d), want distinct copy with prefix_len=1", copy2ID, copy2Prefix)
+	}
+	var room2Scene string
+	if err := a.db.QueryRowContext(ctx, `SELECT scene_json FROM replay_scenes WHERE run_id = ? AND seq = 1`, runID2).Scan(&room2Scene); err != nil {
+		t.Fatalf("room 2 scene: %v", err)
+	}
+	if !strings.Contains(room2Scene, "room2-unique-scene") || strings.Contains(room2Scene, "room1-unique-scene") {
+		t.Fatalf("room 2 replay scene contaminated: %s", room2Scene)
+	}
+	var latestCopyID string
+	if err := a.db.QueryRowContext(ctx, `SELECT copy_id FROM replay_latest_slots WHERE recipient_id = ?`, actor).Scan(&latestCopyID); err != nil || latestCopyID != copy2ID {
+		t.Fatalf("replay_latest_slots copy_id = %q, want %q (err=%v)", latestCopyID, copy2ID, err)
 	}
 }

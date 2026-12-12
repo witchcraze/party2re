@@ -101,6 +101,15 @@ func (r *normalStore) WithRunForUpdate(ctx context.Context, id string, create bo
 	return err
 }
 
+func (r *normalStore) WithSoloStartForUpdate(ctx context.Context, startKey, newRunID string, fn func(context.Context, string) error) error {
+	outer := database.TxFromContext(ctx) == nil
+	err := r.Store.WithSoloStartForUpdate(ctx, startKey, newRunID, fn)
+	if err == nil && outer && r.loseCommit.CompareAndSwap(true, false) {
+		return errors.New("SQL commit acknowledgement lost")
+	}
+	return err
+}
+
 type normalFixture struct {
 	db      *sql.DB
 	customs *database.CustomSkillRepository

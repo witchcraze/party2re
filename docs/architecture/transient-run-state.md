@@ -179,9 +179,13 @@ acknowledgement recovery works overnight and stale lobbies past their 2-hour TTL
 cannot re-admit into a retired identity; the scheduled idle sweep then retires
 them in bounded batches with recipient rows holding no claimable earnings or
 active penalty. Live, retained, and timer-pending runs are never retired, while
-claimable recipient rows outlive their run until paid, reused by the same solo
-start key, or removed by character deletion. Rejected: unbounded retention and
-immediate retirement at disposal.
+claimable recipient rows outlive their run until paid or removed by character
+deletion. Each solo admission gets a fresh run identity while a durable
+start-key lookup deduplicates retries only during retention, so retired-room
+commands and Replay sources never collide with a new room created after
+retirement (decision #3385; rejected: reusing the run ID with a client-visible
+generation token). Rejected: unbounded retention and immediate retirement at
+disposal.
 
 ### System-opened rooms
 
