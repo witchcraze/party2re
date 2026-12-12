@@ -61,12 +61,19 @@ func (h *Handler) authenticatePlayer(w http.ResponseWriter, r *http.Request) (co
 	case errors.Is(err, coreplayer.ErrPlayerBanned):
 		writeError(w, http.StatusForbidden, coreplayer.ErrPlayerBanned)
 	default:
-		if strings.Contains(err.Error(), sessionID) {
-			err = logging.WithRedactedCause(err, "authentication lookup failed (backend message redacted)")
-		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, redactBearerError(err, sessionID, "authentication lookup failed (backend message redacted)"))
 	}
 	return coreplayer.Player{}, false
+}
+
+func redactBearerError(err error, credential, redactedCause string) error {
+	if err == nil || credential == "" {
+		return err
+	}
+	if strings.Contains(err.Error(), credential) {
+		return logging.WithRedactedCause(err, redactedCause)
+	}
+	return err
 }
 
 // authorizeCharacter fetches the character by ID and ensures it belongs to the authenticated player.

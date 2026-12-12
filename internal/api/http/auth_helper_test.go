@@ -221,6 +221,68 @@ func TestLoginLookupFailureResponse(t *testing.T) {
 	}
 }
 
+func TestLogoutFailureResponse(t *testing.T) {
+	const credential = "test-secret-logout-session"
+	const redactedCause = "session revocation failed (backend message redacted)"
+	for _, tc := range []struct {
+		name       string
+		credential string
+		err        error
+		cause      string
+	}{
+		{
+			name:       "storage failure",
+			credential: credential,
+			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")},
+			cause:      "read tcp: connection refused",
+		},
+		{
+			name:       "credential in cause",
+			credential: credential,
+			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("revoke failed for " + credential)},
+			cause:      redactedCause,
+		},
+		{
+			name:       "short credential",
+			credential: "e",
+			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")},
+			cause:      redactedCause,
+		},
+		{
+			name:       "missing session",
+			credential: credential,
+			err:        coreplayer.ErrInvalidSession,
+			cause:      coreplayer.ErrInvalidSession.Error(),
+		},
+	} {
+		for _, level := range []slog.Level{slog.LevelInfo, slog.LevelDebug} {
+			t.Run(tc.name+"/"+level.String(), func(t *testing.T) {
+				var logs bytes.Buffer
+				players := &stubPlayerService{logoutFn: func(context.Context, string) error {
+					return tc.err
+				}}
+				h := newTestHandler(t, players, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithLogger(logging.NewJSON(&logs, level)))
+				req := httptest.NewRequest(http.MethodDelete, "/sessions", nil)
+				req.Header.Set("Authorization", "Bearer "+tc.credential)
+				rec := httptest.NewRecorder()
+				h.Router().ServeHTTP(rec, req)
+				if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != `{"error":"internal server error"}` {
+					t.Fatalf("logout failure response = %d %s", rec.Code, rec.Body.String())
+				}
+				var record struct {
+					Status int    `json:"status"`
+					Type   string `json:"error"`
+					Cause  string `json:"cause"`
+				}
+				decodeResponseBody(t, logs.Bytes(), &record)
+				if strings.Count(logs.String(), "\n") != 1 || record.Status != 500 || record.Type != fmt.Sprintf("%T", tc.err) || record.Cause != tc.cause || strings.Contains(logs.String(), credential) {
+					t.Fatalf("expected one credential-free 500 log with source error type and cause %q, got %s", tc.cause, logs.String())
+				}
+			})
+		}
+	}
+}
+
 func TestAdminAuth(t *testing.T) {
 	players := &stubPlayerService{}
 	chars := &stubCharacterService{}
