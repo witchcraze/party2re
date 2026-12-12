@@ -78,6 +78,9 @@ func wireApp(
 	if err := registerWorkers(soc, cmbt, misc); err != nil {
 		return nil, err
 	}
+	if err := registerInactivityExpiry(core, soc, cfg.InactivityRetention, logger); err != nil {
+		return nil, err
+	}
 
 	apiHandler, err := newHTTPHandler(cfg, logger, core, econ, cmbt, soc, misc)
 	if err != nil {

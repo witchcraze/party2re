@@ -187,6 +187,11 @@ func (r *CharacterRepository) SaveProfile(ctx context.Context, profile character
 }
 
 func (r *CharacterRepository) Delete(ctx context.Context, id string) error {
+	return r.DeleteIf(ctx, id, nil)
+}
+
+// DeleteIf is Delete with an optional confirm run right before the characters row goes.
+func (r *CharacterRepository) DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error {
 	standalone := TxFromContext(ctx) == nil
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		if standalone {
@@ -194,13 +199,13 @@ func (r *CharacterRepository) Delete(ctx context.Context, id string) error {
 				return err
 			}
 		}
-		return r.deleteLockedCharacter(txCtx, id)
+		return r.deleteLockedCharacter(txCtx, id, confirm)
 	})
 }
 
 var errDeletionRowsChanged = errors.New("market rows changed during character deletion")
 
-func (r *CharacterRepository) deleteLockedCharacter(ctx context.Context, id string) error {
+func (r *CharacterRepository) deleteLockedCharacter(ctx context.Context, id string, confirm func(context.Context) error) error {
 	if _, err := r.FindByIDForUpdate(ctx, id); err != nil && !errors.Is(err, corecharacter.ErrNotFound) {
 		return err
 	}
@@ -257,13 +262,20 @@ func (r *CharacterRepository) deleteLockedCharacter(ctx context.Context, id stri
 		`DELETE FROM character_job_history WHERE character_id = ?`,
 		`DELETE FROM character_jobs WHERE character_id = ?`,
 		`DELETE FROM character_profiles WHERE character_id = ?`,
-		`DELETE FROM characters WHERE id = ?`,
 	}
 
 	for _, q := range queries {
 		if _, err := exec.ExecContext(ctx, q, id); err != nil {
 			return err
 		}
+	}
+	if confirm != nil {
+		if err := confirm(ctx); err != nil {
+			return err
+		}
+	}
+	if _, err := exec.ExecContext(ctx, `DELETE FROM characters WHERE id = ?`, id); err != nil {
+		return err
 	}
 	return hideDeletedCharacterLetters(ctx, exec, id)
 }

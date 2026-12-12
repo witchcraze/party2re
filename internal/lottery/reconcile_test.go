@@ -71,3 +71,34 @@ func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
 		t.Fatalf("discovery error = %v", err)
 	}
 }
+
+// orderedScheduler returns its actions in a fixed order, as SMEMBERS may in any.
+type orderedScheduler struct {
+	core.Scheduler
+	actions []core.ScheduledAction
+}
+
+func (s orderedScheduler) FindPendingByActorID(context.Context, string) ([]core.ScheduledAction, error) {
+	return s.actions, nil
+}
+
+func TestDrawReconcile_ProcessingPrecedesPending(t *testing.T) {
+	date := time.Date(2026, 11, 11, 15, 0, 0, 0, time.UTC)
+	repo := &mockLotteryRepo{getActiveTakarakujiRoundFn: func(context.Context) (lottery.TakarakujiRound, error) {
+		return lottery.TakarakujiRound{RoundID: 2, DrawDate: date}, nil
+	}}
+	svc, err := lottery.NewService(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := func(state core.State) core.ScheduledAction {
+		return core.ScheduledAction{ID: string(state), ActorID: "system", ActionType: lottery.ActionTypeTakarakujiDraw, ExecuteAt: date, State: state}
+	}
+	for _, order := range [][]core.State{{core.StatePending, core.StateProcessing}, {core.StateProcessing, core.StatePending}} {
+		// Any requeue or enqueue would panic on the nil embedded scheduler.
+		sched := orderedScheduler{actions: []core.ScheduledAction{action(order[0]), action(order[1])}}
+		if err := lottery.NewDrawHandler(svc, lottery.WithScheduler(sched)).Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

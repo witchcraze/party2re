@@ -45,6 +45,8 @@ type Config struct {
 	PlaceMemberTTL time.Duration
 	// ActionWait is the legacy $act_time applied after successful commands.
 	ActionWait time.Duration
+	// InactivityRetention is the legacy $auto_delete_day; zero disables inactivity deletion.
+	InactivityRetention time.Duration
 }
 
 // ConfigFromEnv loads the complete configuration from environment variables.
@@ -77,6 +79,11 @@ func ConfigFromEnv() (Config, error) {
 	}
 
 	sleepBase, err := parseSleepBase(os.Getenv("PARTY2_HOME_SLEEP_BASE_SECONDS"))
+	if err != nil {
+		return Config{}, err
+	}
+
+	inactivityRetention, err := parseInactivityRetention(os.Getenv("PARTY2_INACTIVITY_DELETE_ENABLED"), os.Getenv("PARTY2_INACTIVITY_RETENTION_DAYS"))
 	if err != nil {
 		return Config{}, err
 	}
@@ -116,8 +123,30 @@ func ConfigFromEnv() (Config, error) {
 			Limit: resolvePositiveInt("PARTY2_PLACE_LOG_LIMIT", os.Getenv("PARTY2_PLACE_LOG_LIMIT"), placelog.DefaultLimit),
 			TTL:   time.Duration(resolvePositiveInt("PARTY2_PLACE_LOG_TTL_HOURS", os.Getenv("PARTY2_PLACE_LOG_TTL_HOURS"), int(placelog.DefaultTTL/time.Hour))) * time.Hour,
 		},
-		PlaceMemberTTL: time.Duration(resolvePositiveInt("PARTY2_PLACE_MEMBER_SECONDS", os.Getenv("PARTY2_PLACE_MEMBER_SECONDS"), int(placelog.DefaultMemberTTL/time.Second))) * time.Second,
+		PlaceMemberTTL:      time.Duration(resolvePositiveInt("PARTY2_PLACE_MEMBER_SECONDS", os.Getenv("PARTY2_PLACE_MEMBER_SECONDS"), int(placelog.DefaultMemberTTL/time.Second))) * time.Second,
+		InactivityRetention: inactivityRetention,
 	}, nil
+}
+
+// parseInactivityRetention never falls back to a default period: deletion is permanent.
+func parseInactivityRetention(rawEnabled, rawDays string) (time.Duration, error) {
+	val := strings.TrimSpace(rawEnabled)
+	if val == "" {
+		return 0, nil
+	}
+	enabled, err := strconv.ParseBool(val)
+	if err != nil {
+		return 0, fmt.Errorf("invalid PARTY2_INACTIVITY_DELETE_ENABLED %q: want true or false", val)
+	}
+	if !enabled {
+		return 0, nil
+	}
+	const day = 24 * time.Hour
+	days, err := strconv.ParseInt(strings.TrimSpace(rawDays), 10, 64)
+	if err != nil || days <= 0 || days > math.MaxInt64/int64(day) {
+		return 0, fmt.Errorf("invalid PARTY2_INACTIVITY_RETENTION_DAYS %q: inactivity deletion needs a positive integer number of days", rawDays)
+	}
+	return time.Duration(days) * day, nil
 }
 
 // parseSleepBase fails startup on invalid input (#1123) because the 3x sleep timer must stay representable.

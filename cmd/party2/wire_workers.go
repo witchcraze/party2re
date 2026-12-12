@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/chapel"
+	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/scheduling"
@@ -66,6 +69,21 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 			return err
 		}
 	}
+	return nil
+}
+
+// registerInactivityExpiry registers the handler even while disabled, so a run reserved
+// before disabling completes without deleting anything.
+func registerInactivityExpiry(core *coreServices, soc *socServices, retention time.Duration, logger logging.Logger) error {
+	expiry, err := character.NewInactivityExpiry(core.charService, normalWriter(core), soc.sched, retention, logger, nil)
+	if err != nil {
+		return err
+	}
+	if err := expiry.Reconcile(context.Background()); err != nil {
+		return err
+	}
+	soc.worker.RegisterHandler(character.ActionTypeInactivityExpiry, expiry)
+	soc.worker.RegisterReconciler(character.ActionTypeInactivityExpiry, expiry.Reconcile)
 	return nil
 }
 
