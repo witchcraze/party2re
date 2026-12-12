@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -56,6 +57,79 @@ type lossyStore struct {
 	runhost.Store[boss.Run]
 	lose     *atomic.Bool
 	rollback *atomic.Pointer[func() error]
+	owned    map[string]bool
+}
+
+func (s lossyStore) ListRuns(ctx context.Context, kind string) ([]runhost.State, error) {
+	if len(s.owned) == 0 {
+		return nil, nil
+	}
+	runs, err := s.Store.ListRuns(ctx, kind)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(runs, func(r runhost.State) bool { return !s.owned[r.ID] }), nil
+}
+
+func (s lossyStore) ListIdleCandidates(ctx context.Context, kind string, cutoff time.Time, after string, limit int) ([]runhost.IdleCandidate, error) {
+	var owned []runhost.IdleCandidate
+	for len(owned) < min(limit, len(s.owned)) {
+		remaining := limit - len(owned)
+		page, err := s.Store.ListIdleCandidates(ctx, kind, cutoff, after, remaining)
+		if err != nil {
+			return nil, err
+		}
+		for _, candidate := range page {
+			if s.owned[candidate.ID] {
+				owned = append(owned, candidate)
+			}
+		}
+		if len(page) < remaining {
+			break
+		}
+		after = page[len(page)-1].Cursor
+	}
+	return owned, nil
+}
+
+// Retirement can delete other fixtures' rows. Database coverage lives in run_retention_test.go.
+func (lossyStore) RetireDisposedRuns(context.Context, time.Duration, int) error { return nil }
+
+type sweepScopeStore struct{ runhost.Store[boss.Run] }
+
+func (sweepScopeStore) ListRuns(context.Context, string) ([]runhost.State, error) {
+	return []runhost.State{{ID: "other"}, {ID: "owned"}}, nil
+}
+
+func (sweepScopeStore) ListIdleCandidates(_ context.Context, _ string, _ time.Time, after string, _ int) ([]runhost.IdleCandidate, error) {
+	switch after {
+	case "":
+		return []runhost.IdleCandidate{{ID: "other", Cursor: "first"}}, nil
+	case "first":
+		return []runhost.IdleCandidate{{ID: "owned", Cursor: "second"}}, nil
+	default:
+		return nil, nil
+	}
+}
+
+func (sweepScopeStore) RetireDisposedRuns(context.Context, time.Duration, int) error {
+	return errors.New("global retirement called")
+}
+
+func TestSealingSweepStoreScopesRunOperations(t *testing.T) {
+	ctx := context.Background()
+	store := lossyStore{Store: sweepScopeStore{}, owned: map[string]bool{"owned": true}}
+	runs, err := store.ListRuns(ctx, "boss")
+	if err != nil || len(runs) != 1 || runs[0].ID != "owned" {
+		t.Fatalf("runs = %+v, error = %v", runs, err)
+	}
+	candidates, err := store.ListIdleCandidates(ctx, "boss", time.Time{}, "", 1)
+	if err != nil || len(candidates) != 1 || candidates[0].ID != "owned" {
+		t.Fatalf("idle candidates = %+v, error = %v", candidates, err)
+	}
+	if err := store.RetireDisposedRuns(ctx, 24*time.Hour, 1); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (s lossyStore) WithRunForUpdate(ctx context.Context, id string, create bool, fn func(context.Context) error) error {
@@ -91,6 +165,7 @@ type sealFixture struct {
 	clock    *sealClock
 	lose     atomic.Bool
 	rollback atomic.Pointer[func() error]
+	owned    map[string]bool
 	banquet  atomic.Int32
 	news     atomic.Int32
 	stage    boss.BossStage
@@ -110,7 +185,7 @@ func newSealFixture(t *testing.T, rng random.Generator, bosses ...boss.BossMonst
 
 func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *sealFixture {
 	t.Helper()
-	f := &sealFixture{db: database.OpenTestDB(t), clock: &sealClock{}}
+	f := &sealFixture{db: database.OpenTestDB(t), clock: &sealClock{}, owned: make(map[string]bool)}
 	t0 := time.Date(2026, 4, 1, 3, 0, 0, 0, time.UTC)
 	// The room opens 20 minutes after the unseal, so the clocks tell the multipliers apart.
 	f.clock.Set(t0.Add(20 * time.Minute))
@@ -155,7 +230,7 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 	stage.ID = "kt-" + id.New()[:12]
 	f.stage = stage
 	f.svc, err = boss.NewRunService(boss.RunConfig{
-		Store: lossyStore{Store: store, lose: &f.lose, rollback: &f.rollback}, Characters: f.chars, Inventories: f.invs, Builder: adapter, Settler: adapter,
+		Store: lossyStore{Store: store, lose: &f.lose, rollback: &f.rollback, owned: f.owned}, Characters: f.chars, Inventories: f.invs, Builder: adapter, Settler: adapter,
 		Jobs: jobs, Penalty: sealPenalty{}, Clock: f.clock, RNG: rng, UnsealClock: sealUnsealClock{at: &t0},
 		// As in production, so job-asset bodies (ゆびをふる's ゴールドハンマー) are admissible.
 		JobAssetRunner: runner, JobAssetHelpers: func(context.Context) ([]int, error) { return nil, nil }, JobAssetDepots: depots, JobAssetEquipment: equips,

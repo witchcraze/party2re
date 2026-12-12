@@ -359,10 +359,7 @@ func (r *RunRepository[R, P]) FindActorRun(ctx context.Context, actor string) (*
 	return &run, nil
 }
 
-// ListRuns returns the live (undisposed) runs of kind; the runs table is shared by every kind.
-// A live run with members keeps their enrollments, and an empty live run is a retained
-// system room holding its slot. Disposed history is never scanned,
-// so the scheduled idle sweep and quest listing stay bounded by live rooms.
+// ListRuns returns the live (undisposed) runs of kind.
 func (r *RunRepository[R, P]) ListRuns(ctx context.Context, kind string) ([]runhost.State, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `SELECT state_json FROM runs
 WHERE run_kind=? AND state_json IS NOT NULL

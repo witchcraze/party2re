@@ -104,6 +104,7 @@ func TestSealingIdleDisposalReleasesPuppetWatcher(t *testing.T) {
 		t.Fatalf("watcher run %+v, error %v", run, err)
 	}
 	f.clock.Add(31 * time.Minute)
+	f.owned[runID] = true
 	if err := f.svc.SweepIdle(ctx); err != nil {
 		t.Fatal(err)
 	}

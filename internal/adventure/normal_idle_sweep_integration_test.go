@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
-// ListRuns keeps the sweep on this test's runs; the shared DB holds other tests' runs.
 func (r *normalStore) ListRuns(ctx context.Context, kind string) ([]runhost.State, error) {
 	runs, err := r.Store.ListRuns(ctx, kind)
 	if err != nil || r.owned == nil {
