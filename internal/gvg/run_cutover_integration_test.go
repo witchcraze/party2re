@@ -31,6 +31,13 @@ func (c *mappingDeleteFault) Do(ctx context.Context, cmd valkey.Completed) valke
 	return c.Client.Do(ctx, cmd)
 }
 
+func mapCharacter(t *testing.T, client valkey.Client, characterID, roomID string) {
+	t.Helper()
+	if err := client.Do(t.Context(), client.B().Set().Key(gvg.DefaultCharacterKeyPrefix+characterID).Value(roomID).Ex(gvg.DefaultLobbyTTL).Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A recruiting room saved without guild colors or battle rows still starts
 // from the listed members and releases the room and every mapping.
 func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
@@ -62,9 +69,7 @@ func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range d.Members {
-		if err := rooms.SetCharacterRoom(ctx, m.CharacterID, f.roomID); err != nil {
-			t.Fatal(err)
-		}
+		mapCharacter(t, client, m.CharacterID, f.roomID)
 	}
 	t.Cleanup(func() {
 		ctx := context.Background()
@@ -216,9 +221,7 @@ func TestRunFinishesAHandoffInterruptedAtAMapping(t *testing.T) {
 		}
 	}
 	// c's mapping now names another room, as a newer write would leave it.
-	if err := rooms.SetCharacterRoom(ctx, c, "newer-room"); err != nil {
-		t.Fatal(err)
-	}
+	mapCharacter(t, base, c, "newer-room")
 	if _, err := lobby.LeaveRoom(ctx, b, roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatal("recovery reported", err)
 	}

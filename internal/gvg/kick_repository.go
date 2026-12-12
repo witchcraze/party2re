@@ -29,7 +29,7 @@ func (v *ValkeyRoomRepository) saveKickReceipt(ctx context.Context, roomID strin
 		return err
 	}
 	key := kickReceiptKeyPrefix + roomID + ":" + receipt.TargetID
-	expiry := receipt.Until.Add(DefaultLobbyTTL - KickActionWait)
+	expiry := receipt.Until.Add(lobbyIdleTimeout - KickActionWait)
 	return v.client.Do(ctx, v.client.B().Set().Key(key).Value(string(raw)).Pxat(expiry).Build()).Error()
 }
 
@@ -37,7 +37,7 @@ func (m *MemoryRoomRepository) getKickReceipt(_ context.Context, roomID, targetI
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	receipt := m.kicks[[2]string{roomID, targetID}]
-	if !time.Now().Before(receipt.Until.Add(DefaultLobbyTTL - KickActionWait)) {
+	if !time.Now().Before(receipt.Until.Add(lobbyIdleTimeout - KickActionWait)) {
 		return kickReceipt{}, nil
 	}
 	return receipt, nil

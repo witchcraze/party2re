@@ -26,7 +26,7 @@ type failGvGRoomSave struct {
 }
 
 func (f failGvGRoomSave) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-	if args := cmd.Commands(); args[0] == "SET" && args[1] == f.key {
+	if args := cmd.Commands(); args[0] == "EVALSHA" && args[3] == f.key {
 		return valkeytest.MakeErrorResult(errors.New("GvG room save unavailable"))
 	}
 	return f.Client.Do(ctx, cmd)

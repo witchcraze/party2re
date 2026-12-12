@@ -100,7 +100,11 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 }
 
 // recoverCommittedDepartures runs under the room lock before the next mutation uses the roster.
+// A room the idle sweep is removing is gone for every other writer.
 func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDetail, leavingID string) (string, error) {
+	if !detail.Room.sleepUntil.IsZero() {
+		return "", ErrRoomNotFound
+	}
 	receipt, completed, err := s.finishKick(ctx, detail, true)
 	if err != nil {
 		return "", err
@@ -110,7 +114,7 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 		completedKickTarget = receipt.TargetID
 	}
 	if s.exitClaims == nil {
-		return completedKickTarget, nil
+		return completedKickTarget, s.dropMovedMembers(ctx, detail)
 	}
 	roomID := detail.Room.ID
 	for _, member := range detail.Members {
@@ -134,7 +138,26 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 			return "", err
 		}
 	}
-	return completedKickTarget, nil
+	return completedKickTarget, s.dropMovedMembers(ctx, detail)
+}
+
+// dropMovedMembers removes members whose mapping names another room, where they
+// joined after losing this room's mapping. The pool keeps their join GP as after
+// a kick. The caller's next save publishes the roster.
+func (s *Service) dropMovedMembers(ctx context.Context, detail *RoomDetail) error {
+	for _, m := range detail.Members {
+		mapped, err := s.repo.GetCharacterRoom(ctx, m.CharacterID)
+		if errors.Is(err, ErrRoomNotFound) || err == nil && mapped == detail.Room.ID {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !removeMemberAndTransferLeader(detail, m.CharacterID, detail.Room.LeaderCharacterID == m.CharacterID) {
+			return s.repo.DeleteRoom(ctx, detail.Room.ID)
+		}
+	}
+	return nil
 }
 
 func (s *Service) publishDeparture(ctx context.Context, detail *RoomDetail, departing GvGMember) error {

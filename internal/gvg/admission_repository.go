@@ -94,6 +94,8 @@ func (v *ValkeyRoomRepository) PublishAdmission(ctx context.Context, detail Room
 	roomKey := DefaultRoomKeyPrefix + roomID
 	charKey := DefaultCharacterKeyPrefix + member.CharacterID
 	lockKey := DefaultRoomLockKeyPrefix + roomID
+	// A join keeps the last activity, so the entrant shares the other members' deadline.
+	expiry := lobbyExpiry(detail.Room).UnixMilli()
 	unknownCommit := false
 
 	err = v.client.Dedicated(func(client valkey.DedicatedClient) error {
@@ -124,8 +126,8 @@ func (v *ValkeyRoomRepository) PublishAdmission(ctx context.Context, detail Room
 		// MSET keeps the roster and mapping indivisible even if a write fails during EXEC.
 		results := client.DoMulti(ctx,
 			b.Mset().KeyValue().KeyValue(roomKey, string(data)).KeyValue(charKey, roomID).Build(),
-			b.Pexpire().Key(roomKey).Milliseconds(DefaultLobbyTTL.Milliseconds()).Build(),
-			b.Pexpire().Key(charKey).Milliseconds(DefaultLobbyTTL.Milliseconds()).Build(),
+			b.Pexpireat().Key(roomKey).MillisecondsTimestamp(expiry).Build(),
+			b.Pexpireat().Key(charKey).MillisecondsTimestamp(expiry).Build(),
 			b.Exec().Build(),
 		)
 		exec := results[len(results)-1]

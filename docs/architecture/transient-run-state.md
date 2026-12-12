@@ -11,8 +11,9 @@ for keys, lifetimes, and coordination locks. AOF `everysec` narrows but does not
 eliminate Valkey loss, so each owner keeps its durable effects in SQL.
 
 Quest skips missing Party, PvP and GvG lobbies and fails the scene read when
-a lobby body is unreadable. PvP and GvG prune their indexes by age so an absent
-body read cannot erase a concurrently published index entry.
+a lobby body is unreadable. An absent body never removes an index entry, which a
+concurrent publication may have just written: PvP prunes by age, and the Party
+and GvG idle sweeps remove their own entries.
 
 ### Party waiting lobbies
 
@@ -57,10 +58,17 @@ unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 GvG keeps waiting rosters in Valkey because its prize pool has no player buy-in.
 Admission commits the roster, prize pool and exclusive character mapping together.
 A rejected join can update the reward recipient without renewing the lobby.
+The room and its mappings share one expiry. A mapping that names another room
+wins over a stale roster, which drops that member without exit effects.
 
 Roster writers reconcile committed exits and finish kicks before handoff. A
 kick removes the member with its wait deadline. The mapping blocks readmission
 until the wait is published, and the leader can recover the receipt after handoff.
+
+Idle lobbies follow the [Party](#party-waiting-lobbies) deadline, retry evidence
+and publication order. The sweep closes the room to other writers before applying
+penalties. Each member's exit claim commits with the wake obligation, so a retry
+cannot penalize a member who has already woken.
 
 ### Casino financial and departure publication
 

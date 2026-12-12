@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -85,12 +86,13 @@ func TestValkeyRoomRepository_SaveRoom(t *testing.T) {
 		t.Fatalf("expected 2 commands, got %d: %v", len(cmds), cmds)
 	}
 
-	// SET room state only after the index update succeeds.
-	if cmds[1][0] != "SET" || cmds[1][1] != gvg.DefaultRoomKeyPrefix+room.ID {
-		t.Errorf("unexpected SET command: %v", cmds[1])
+	// Publish the roster only after the index update succeeds.
+	wantKeys := []string{gvg.DefaultRoomKeyPrefix + room.ID, gvg.DefaultCharacterKeyPrefix + "char-guild-lead-1", gvg.DefaultCharacterKeyPrefix + "char-guild-mem-2"}
+	if cmds[1][0] != "EVALSHA" || !slices.Equal(cmds[1][3:6], wantKeys) {
+		t.Fatalf("unexpected publication command: %v", cmds[1])
 	}
 	var savedDetail gvg.RoomDetail
-	if err := json.Unmarshal([]byte(cmds[1][2]), &savedDetail); err != nil {
+	if err := json.Unmarshal([]byte(cmds[1][6]), &savedDetail); err != nil {
 		t.Fatalf("saved room payload is invalid JSON: %v", err)
 	}
 	if savedDetail.Room.ID != room.ID || len(savedDetail.Members) != 2 {
@@ -109,10 +111,10 @@ func TestValkeyRoomRepository_SaveRoom(t *testing.T) {
 		t.Errorf("expected score %s, got %s", expectedScore, cmds[0][2])
 	}
 
-	// 2. SET error
+	// 2. Publication error
 	errSet := errors.New("valkey set error")
 	clientSetErr := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		if cmd.Commands()[0] == "SET" {
+		if cmd.Commands()[0] == "EVALSHA" {
 			return valkeytest.MakeErrorResult(errSet)
 		}
 		return valkeytest.MakeOKResult()
@@ -287,7 +289,7 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 	r2JSON, _ := json.Marshal(r2InProgress)
 	r3JSON, _ := json.Marshal(r3)
 
-	// 1. Success with filtering and age-based eviction of expired rooms
+	// 1. Success with filtering
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		cmdParts := cmd.Commands()
 		switch cmdParts[0] {
@@ -325,22 +327,10 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 		t.Errorf("unexpected summaries order or IDs: %+v", summaries)
 	}
 
-	// Verify lazy pruning was executed via ZREMRANGEBYSCORE
-	pruned := false
+	// The index finds idle rooms for the sweep; a reader must not erase its entries.
 	for _, recorded := range client.RecordedCommandStrings() {
-		if recorded[0] == "ZREMRANGEBYSCORE" && recorded[1] == gvg.DefaultRoomsActiveIndexKey && recorded[2] == "-inf" {
-			pruned = true
-			break
-		}
-	}
-	if !pruned {
-		t.Error("expected lazy pruning via ZREMRANGEBYSCORE on DefaultRoomsActiveIndexKey")
-	}
-
-	// Missing bodies may still be publishing; a reader must not erase their index.
-	for _, recorded := range client.RecordedCommandStrings() {
-		if recorded[0] == "ZREM" {
-			t.Error("listing removed a potentially publishing room from the index")
+		if recorded[0] != "ZREVRANGE" && recorded[0] != "GET" {
+			t.Errorf("listing wrote %v", recorded)
 		}
 	}
 
@@ -353,58 +343,12 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 	if _, err := repoErr.ListRooms(ctx); !errors.Is(err, errZrev) {
 		t.Fatalf("expected errZrev, got %v", err)
 	}
-
-	// 3. Lazy pruning error is non-fatal
-	clientPruneErr := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		cmdParts := cmd.Commands()
-		switch cmdParts[0] {
-		case "ZREMRANGEBYSCORE":
-			return valkeytest.MakeErrorResult(errors.New("prune failure"))
-		case "ZREVRANGE":
-			return valkeytest.MakeStringSliceResult([]string{"gvg-1"})
-		case "GET":
-			return valkeytest.MakeStringResult(string(r1JSON))
-		default:
-			return valkeytest.MakeOKResult()
-		}
-	}))
-	repoPruneErr, _ := gvg.NewValkeyRoomRepository(clientPruneErr)
-	nonFatalSummaries, err := repoPruneErr.ListRooms(ctx)
-	if err != nil {
-		t.Fatalf("expected lazy pruning error to be non-fatal, got: %v", err)
-	}
-	if len(nonFatalSummaries) != 1 || nonFatalSummaries[0].ID != "gvg-1" {
-		t.Fatalf("expected 1 room, got: %+v", nonFatalSummaries)
-	}
 }
 
 func TestValkeyRoomRepository_CharacterRoom(t *testing.T) {
 	ctx := context.Background()
 
-	// 1. SetCharacterRoom success & error
-	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeOKResult()
-	}))
-	repo, _ := gvg.NewValkeyRoomRepository(client)
-
-	if err := repo.SetCharacterRoom(ctx, "char-1", "room-gvg-1"); err != nil {
-		t.Fatalf("unexpected SetCharacterRoom error: %v", err)
-	}
-	cmds := client.RecordedCommandStrings()
-	if len(cmds) != 1 || cmds[0][0] != "SET" || !strings.Contains(cmds[0][1], "char-1") || cmds[0][2] != "room-gvg-1" {
-		t.Errorf("unexpected SetCharacterRoom command: %v", cmds)
-	}
-
-	errSet := errors.New("set char error")
-	clientSetErr := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeErrorResult(errSet)
-	}))
-	repoSetErr, _ := gvg.NewValkeyRoomRepository(clientSetErr)
-	if err := repoSetErr.SetCharacterRoom(ctx, "char-1", "room-gvg-1"); !errors.Is(err, errSet) {
-		t.Fatalf("expected errSet, got %v", err)
-	}
-
-	// 2. GetCharacterRoom success, not found, error
+	// 1. GetCharacterRoom success, not found, error
 	clientGet := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		if cmd.Commands()[1] == gvg.DefaultCharacterKeyPrefix+"char-1" {
 			return valkeytest.MakeStringResult("room-gvg-1")
@@ -431,7 +375,7 @@ func TestValkeyRoomRepository_CharacterRoom(t *testing.T) {
 		t.Fatal("expected error on get char room failure, got nil")
 	}
 
-	// 3. DeleteCharacterRoom success & error
+	// 2. DeleteCharacterRoom success & error
 	clientDel := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeOKResult()
 	}))
@@ -506,8 +450,8 @@ func TestValkeyRoomRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		c := cmd.Commands()
 		switch c[0] {
-		case "SET":
-			stored[c[1]] = c[2]
+		case "EVALSHA":
+			stored[c[3]] = c[len(c)-3]
 			return valkeytest.MakeOKResult()
 		case "GET":
 			if val, ok := stored[c[1]]; ok {

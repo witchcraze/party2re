@@ -324,11 +324,6 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	if err := repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
 		t.Fatal(err)
 	}
-	for _, actor := range f.actors {
-		if err := repo.SetCharacterRoom(ctx, actor.ID, f.roomID); err != nil {
-			t.Fatal(err)
-		}
-	}
 	f.lobby.SetActionWait(valkeyKickWait{timers})
 	faults := &kickFaultRooms{RoomRepository: repo, clear: func() bool { return true }}
 	f.hooks.RoomRepository = faults

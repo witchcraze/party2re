@@ -171,6 +171,7 @@ func newCmbtServices(
 		gvg.WithPostBattleSettler(battleAdapter),
 		gvg.WithTransactionProvider(core.txProvider),
 		gvg.WithExitClaimRepository(gvgRepo),
+		gvg.WithSleepTimer(soc.timer),
 	)
 	if err != nil {
 		return nil, err

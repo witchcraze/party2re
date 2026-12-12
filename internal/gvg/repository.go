@@ -23,16 +23,18 @@ const (
 
 // RoomRepository manages ephemeral guild battle room state.
 type RoomRepository interface {
+	// SaveRoom publishes the roster and gives its members' mappings the room's lifetime.
+	// A mapping to another room is kept.
 	SaveRoom(ctx context.Context, room GvGRoom, members []GvGMember) error
 	GetRoom(ctx context.Context, id string) (RoomDetail, error)
 	DeleteRoom(ctx context.Context, id string) error
 	ListRooms(ctx context.Context) ([]RoomSummary, error)
 	GetCharacterRoom(ctx context.Context, characterID string) (string, error)
-	SetCharacterRoom(ctx context.Context, characterID string, roomID string) error
 	DeleteCharacterRoom(ctx context.Context, characterID string, roomID string) error
 	getKickReceipt(ctx context.Context, roomID, targetID string) (kickReceipt, error)
 	saveKickReceipt(ctx context.Context, roomID string, receipt kickReceipt) error
 	admissionRepository
+	idleRepository
 	RoomLockRepository
 }
 
@@ -61,6 +63,11 @@ func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room GvGRoom, members
 	defer m.mu.Unlock()
 
 	m.saveRoom(room, members)
+	for _, member := range members {
+		if owner := m.charRooms[member.CharacterID]; owner == "" {
+			m.charRooms[member.CharacterID] = room.ID
+		}
+	}
 	return nil
 }
 
@@ -108,7 +115,7 @@ func (m *MemoryRoomRepository) ListRooms(_ context.Context) ([]RoomSummary, erro
 
 	var summaries []RoomSummary
 	for _, d := range m.rooms {
-		if d.Room.Status != StatusRecruiting {
+		if d.Room.Status != StatusRecruiting || !d.Room.sleepUntil.IsZero() {
 			continue
 		}
 		summaries = append(summaries, newRoomSummary(d))
@@ -176,7 +183,7 @@ func (m *MemoryRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	return fn(lockedCtx)
 }
 
-// ValkeyRoomRepository persists GvG rooms in Valkey with automatic 30-minute expiration.
+// ValkeyRoomRepository persists GvG waiting rooms in Valkey.
 type ValkeyRoomRepository struct {
 	client valkey.Client
 }
@@ -186,6 +193,7 @@ type storedRoomDetail struct {
 	PasswordHash string                               `json:"password_hash,omitempty"`
 	GuildColors  map[string]MatchGuild                `json:"guild_colors,omitempty"`
 	Kick         *kickPublication                     `json:"kick,omitempty"`
+	SleepUntil   time.Time                            `json:"sleep_until,omitzero"`
 	BattleActors map[string]*corebattle.LifetimeActor `json:"battle_actors,omitempty"`
 }
 
@@ -215,9 +223,25 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room GvGRoom, membe
 		return err
 	}
 
-	key := DefaultRoomKeyPrefix + room.ID
-	cmd := v.client.B().Set().Key(key).Value(string(data)).Ex(DefaultLobbyTTL).Build()
-	return v.client.Do(ctx, cmd).Error()
+	keys := []string{DefaultRoomKeyPrefix + room.ID}
+	for _, m := range members {
+		keys = append(keys, DefaultCharacterKeyPrefix+m.CharacterID)
+	}
+	expiry := strconv.FormatInt(lobbyExpiry(room).UnixMilli(), 10)
+	return publishRoomScript.Exec(ctx, v.client, keys, []string{string(data), room.ID, expiry}).Error()
+}
+
+//go:embed lua/publish_room.lua
+var publishRoomLua string
+
+var publishRoomScript = valkey.NewLuaScript(publishRoomLua)
+
+// lobbyExpiry is shared by a room and its members' mappings.
+func lobbyExpiry(room GvGRoom) time.Time {
+	if !room.sleepUntil.IsZero() {
+		return room.sleepUntil.Add(DefaultLobbyTTL)
+	}
+	return room.UpdatedAt.Add(DefaultLobbyTTL)
 }
 
 func marshalRoom(detail RoomDetail) ([]byte, error) {
@@ -226,6 +250,7 @@ func marshalRoom(detail RoomDetail) ([]byte, error) {
 		PasswordHash: detail.Room.PasswordHash,
 		GuildColors:  detail.Room.GuildColors,
 		Kick:         detail.Room.kick,
+		SleepUntil:   detail.Room.sleepUntil,
 	}
 	for _, m := range detail.Members {
 		if m.battleActor == nil {
@@ -267,7 +292,7 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, id string) (RoomDeta
 		return RoomDetail{}, err
 	}
 	detail.Room.PasswordHash, detail.Room.GuildColors = detail.PasswordHash, detail.GuildColors
-	detail.Room.kick = detail.Kick
+	detail.Room.kick, detail.Room.sleepUntil = detail.Kick, detail.SleepUntil
 	for i := range detail.Members {
 		detail.Members[i].battleActor = detail.BattleActors[detail.Members[i].CharacterID]
 	}
@@ -286,11 +311,6 @@ func (v *ValkeyRoomRepository) DeleteRoom(ctx context.Context, id string) error 
 }
 
 func (v *ValkeyRoomRepository) ListRooms(ctx context.Context) ([]RoomSummary, error) {
-	now := time.Now().UTC()
-	cutoff := float64(now.Add(-DefaultLobbyTTL).Unix())
-	remCmd := v.client.B().Zremrangebyscore().Key(DefaultRoomsActiveIndexKey).Min("-inf").Max(strconv.FormatFloat(cutoff, 'f', 0, 64)).Build()
-	_ = v.client.Do(ctx, remCmd)
-
 	cmd := v.client.B().Zrevrange().Key(DefaultRoomsActiveIndexKey).Start(0).Stop(-1).Build()
 	res := v.client.Do(ctx, cmd)
 	if err := res.Error(); err != nil {
@@ -311,7 +331,7 @@ func (v *ValkeyRoomRepository) ListRooms(ctx context.Context) ([]RoomSummary, er
 		if err != nil {
 			return nil, err
 		}
-		if detail.Room.Status != StatusRecruiting {
+		if detail.Room.Status != StatusRecruiting || !detail.Room.sleepUntil.IsZero() {
 			continue
 		}
 		summaries = append(summaries, newRoomSummary(detail))
@@ -330,12 +350,6 @@ func (v *ValkeyRoomRepository) GetCharacterRoom(ctx context.Context, characterID
 		return "", err
 	}
 	return res.ToString()
-}
-
-func (v *ValkeyRoomRepository) SetCharacterRoom(ctx context.Context, characterID string, roomID string) error {
-	key := DefaultCharacterKeyPrefix + characterID
-	cmd := v.client.B().Set().Key(key).Value(roomID).Ex(DefaultLobbyTTL).Build()
-	return v.client.Do(ctx, cmd).Error()
 }
 
 //go:embed lua/delete_character_room.lua

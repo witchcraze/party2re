@@ -112,6 +112,7 @@ type Service struct {
 	postExitHook       PostExitHook
 	entryCheck         func(context.Context, string) error
 	actionWait         ActionWaitWriter
+	sleep              SleepTimer
 	// handoff is the run host's waiting-admission boundary for roster writes.
 	handoff func(context.Context, string, func(context.Context) error) error
 }
@@ -398,7 +399,6 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 
 			detail.Members = append(detail.Members, newMember)
 			detail.Room.PrizePool += JoinPrizeGP // Joiner adds 1 GP
-			detail.Room.UpdatedAt = now
 
 			if err := s.repo.PublishAdmission(lockedCtx, detail, newMember); err != nil {
 				return fmt.Errorf("publish gvg join: %w", err)

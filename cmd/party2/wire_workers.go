@@ -36,6 +36,9 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 	if cmbt.pvpRuns != nil {
 		soc.worker.RegisterReconciler("pvp_run_idle_sweep", cmbt.pvpRuns.SweepIdle)
 	}
+	if cmbt.gvg != nil {
+		soc.worker.RegisterReconciler("gvg_lobby_idle_sweep", cmbt.gvg.SweepIdle)
+	}
 	if cmbt.gvgRuns != nil {
 		soc.worker.RegisterReconciler("gvg_run_idle_sweep", cmbt.gvgRuns.SweepIdle)
 	}

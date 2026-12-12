@@ -89,8 +89,6 @@ command transaction ([#2121](../architecture/transient-run-state.md#dungeon-on-t
 
 ## Map events and restoration units
 
-Narration belongs to the Dungeon log ([#948](https://github.com/witchcraze/party2re/issues/948)).
-
 ### Map13 channel puzzle and routes
 
 Decision [#1774](https://github.com/witchcraze/party2re/issues/1774). File references
