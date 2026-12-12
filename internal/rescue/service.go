@@ -22,6 +22,7 @@ type RescueRepository interface {
 type CharacterRepository interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
+	Update(ctx context.Context, char corecharacter.Character) error
 }
 
 type ActionCleaner interface {
@@ -231,6 +232,14 @@ func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) error {
 		}
 		if err := s.timer.ExtendLockUntil(ctx, timer.CategorySleep, rec.CharacterID, latest.SleepUntil); err != nil {
 			return err
+		}
+		// Skip PendingWake when resuming during an active run/activity: the run guard
+		// rejects Wake's character write, so PendingWake would block both the run and Wake.
+		if activityErr == nil && !char.PendingWake {
+			char.PendingWake = true
+			if err := s.characters.Update(ctx, char); err != nil {
+				return err
+			}
 		}
 		return s.rescues.MarkApplied(ctx, rec.ID, time.Now().UTC())
 	})
