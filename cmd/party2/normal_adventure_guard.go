@@ -41,10 +41,14 @@ func (r normalCharacterWriter) LockCharacterRecipientByIDForUpdate(ctx context.C
 }
 
 func (r normalCharacterWriter) Delete(ctx context.Context, actor string) error {
+	return r.DeleteIf(ctx, actor, nil)
+}
+
+func (r normalCharacterWriter) DeleteIf(ctx context.Context, actor string, confirm func(context.Context) error) error {
 	return r.tx.RunInTx(ctx, func(ctx context.Context) error {
 		if _, err := r.FindByIDForUpdate(ctx, actor); err != nil && !errors.Is(err, corecharacter.ErrNotFound) {
 			return err
 		}
-		return r.CharacterRepository.Delete(ctx, actor)
+		return r.CharacterRepository.DeleteIf(ctx, actor, confirm)
 	})
 }

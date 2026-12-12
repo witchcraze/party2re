@@ -26,30 +26,34 @@ resolves to a player, so it cannot authenticate.
 
 ## Inactivity retention
 
-Automatic deletion is not implemented ([#1798](https://github.com/witchcraze/party2re/issues/1798));
-only the save clock it depends on is.
+Legacy deletes expired users as a side effect of a login that refreshes the player
+list (`party2/login.cgi:112–119,190–223`), with no administrator or ban exemption.
+`config.cgi_origin:55` gives 365 days as a reference default only; the active legacy
+configuration is unavailable.
 
-### Legacy evidence
+The approved policy ([#1103](https://github.com/witchcraze/party2re/issues/1103))
+keeps the legacy conditions and departs from legacy as follows:
 
-`party2/login.cgi:112–119,190–223` checks expired users during a login-triggered
-player-list refresh (at least one day since the list file changed). A user is
-deleted when either strict condition holds, with no administrator or ban exemption:
+- Expiry deletes one character through [character deletion](#character-deletion), not
+  its account. The player, credentials and siblings stay even when the last character
+  expires, so expiry frees no registration slot.
+- A daily scheduled run replaces the login trigger.
+- Deletion is off unless the operator enables it and states a
+  [retention period](../development/environment-variables.md#optional-variables); 365
+  is never assumed.
+- While any character still has its rollout baseline, nothing is deleted until both the
+  retention and the beginner period have passed since that baseline.
+- A character without a valid save clock is kept and reported as an error.
 
-- `now > last_save + auto_delete_day * 86400`;
-- `job_lv <= 0 && lv <= 2 && now > last_save + 7 * 86400`.
-
-`config.cgi_origin:55` gives **365 days as a reference default only**; the active
-legacy configuration is unavailable.
-
-`last_save` is `ltime`, which every `write_user` sets (`lib/system.cgi:45`). It is a
-game save clock, not a login clock: `party.cgi:29` saves after every rendered page,
-with or without a command. A `$mes` rejection therefore still saves, while `&error`
-exits without saving unless its caller saved first.
+A future retention change requires an explicit decision and a migration/disable plan
+([policy backlog](https://github.com/witchcraze/party2re/issues/1799)).
 
 ### Gameplay save clock
 
-The decision in [#1103](https://github.com/witchcraze/party2re/issues/1103) maps
-the legacy clock to individual characters:
+The legacy clock `ltime` records game saves, not logins. `party.cgi:29` saves after
+every rendered page, with or without a command, so a `$mes` rejection still saves,
+while `&error` exits without saving unless its caller saved first. #1103 maps it to
+individual characters:
 
 - An owned Gateway command is the counterpart of a `party.cgi` request: it records
   one save for its actor once its outcome is known. GET observation, requests refused
@@ -60,34 +64,3 @@ the legacy clock to individual characters:
 - A character that existed at rollout starts from a recorded baseline. The baseline
   counts for retention but is never shown as an actual save and never publishes
   [presence](player-and-character.md#212-public-presence-and-login-message).
-
-### Adopted expiry policy
-
-- Delete only the expired character and its owned resources through
-  [character deletion](#character-deletion). Preserve its Player, credentials and
-  sibling characters, including when the last character expires. Registration
-  capacity remains account based; character expiry does not free an account slot.
-- The beginner predicate is `Character.JobLevel <= 0 && Character.Level <= 2`;
-  `JobLevel` counts completed job changes, not the current job's skill level.
-  The general and beginner predicates are ORed, so a general period shorter than
-  seven days can expire a beginner earlier. Ban/unban does not reset activity.
-- `PARTY2_INACTIVITY_DELETE_ENABLED` defaults to `false`. Enabling requires an
-  explicitly supplied positive integer `PARTY2_INACTIVITY_RETENTION_DAYS`; missing,
-  malformed, nonpositive or duration-overflowing values reject enabled configuration.
-  Do not silently substitute 365 or interpret zero as immediate deletion. Beginner
-  expiry remains seven days.
-- Compare UTC instants at persisted precision using elapsed periods of `86400`
-  seconds per day. Exactly at either deadline, preserve the character.
-- Run once daily at `00:00 Asia/Tokyo` through the existing scheduler, independently
-  of login. This is an approved adaptation of the legacy login-triggered scan.
-  Disabled mode neither schedules nor executes destructive work, including
-  previously queued actions. Retries re-evaluate current eligibility.
-- Keep deletion disabled until both grace periods have elapsed since the rollout
-  baseline. Missing or invalid activity evidence preserves the character and reports
-  an operational error.
-- Recheck activity and beginner status in the deletion transaction, coordinated with
-  gameplay saves. Shared run evidence needed by surviving participants must remain
-  intact.
-
-A future retention change requires an explicit decision and a migration/disable plan
-([policy backlog](https://github.com/witchcraze/party2re/issues/1799)).

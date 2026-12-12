@@ -277,6 +277,29 @@ func TestConfigHomeSleepBase(t *testing.T) {
 	}
 }
 
+func TestConfigInactivityRetention(t *testing.T) {
+	const day = 24 * time.Hour
+	for _, tc := range []struct {
+		enabled, days string
+		want          time.Duration
+		fails         bool
+	}{
+		{"", "", 0, false}, {" ", "30", 0, false}, {"false", "bad", 0, false}, {"0", "", 0, false},
+		{"true", " 30 ", 30 * day, false}, {"1", "106751", 106751 * day, false},
+		{"yes", "30", 0, true}, {"true", "", 0, true}, {"true", "0", 0, true}, {"true", "-1", 0, true},
+		{"true", "1.5", 0, true}, {"true", "30d", 0, true}, {"true", "106752", 0, true}, {"true", "99999999999999999999", 0, true},
+	} {
+		t.Setenv("PARTY2_DB_DSN", "test:test@tcp(127.0.0.1:3306)/test_db")
+		t.Setenv("PARTY2_TRUSTED_PROXIES", "")
+		t.Setenv("PARTY2_INACTIVITY_DELETE_ENABLED", tc.enabled)
+		t.Setenv("PARTY2_INACTIVITY_RETENTION_DAYS", tc.days)
+		cfg, err := ConfigFromEnv()
+		if (err != nil) != tc.fails || cfg.InactivityRetention != tc.want {
+			t.Errorf("enabled %q, days %q: got %v, %v; want %v, failure %t", tc.enabled, tc.days, cfg.InactivityRetention, err, tc.want, tc.fails)
+		}
+	}
+}
+
 func TestResolveLogLevel(t *testing.T) {
 	for raw, want := range map[string]slog.Level{"": slog.LevelInfo, " debug ": slog.LevelDebug, "ERROR": slog.LevelError, "verbose": slog.LevelInfo} {
 		if got := resolveLogLevel(raw); got != want {

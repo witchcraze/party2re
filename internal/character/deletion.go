@@ -22,7 +22,7 @@ func (s *Service) Delete(ctx context.Context, playerID, characterID string) erro
 		if playerID != "" && char.PlayerID != playerID {
 			return ErrForbidden
 		}
-		return s.deleteCharacters(txCtx, []string{characterID})
+		return s.deleteCharacters(txCtx, []string{characterID}, s.repository.Delete)
 	})
 }
 
@@ -42,14 +42,14 @@ func (s *Service) DeleteByPlayerID(ctx context.Context, playerID string) error {
 		for i, c := range chars {
 			ids[i] = c.ID
 		}
-		return s.deleteCharacters(txCtx, ids)
+		return s.deleteCharacters(txCtx, ids, s.repository.Delete)
 	})
 }
 
 // deleteCharacters runs inside the caller's transaction in lock-rank order: shared rows
 // (Rank 0), cleanup hooks (characters ascending, then feature rows), then
-// the complete mailbox set, then each character's records in ascending ID order.
-func (s *Service) deleteCharacters(ctx context.Context, ids []string) error {
+// the complete mailbox set, then remove for each character's records in ascending ID order.
+func (s *Service) deleteCharacters(ctx context.Context, ids []string, remove func(context.Context, string) error) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -68,7 +68,7 @@ func (s *Service) deleteCharacters(ctx context.Context, ids []string) error {
 		return err
 	}
 	for _, id := range ids {
-		if err := s.repository.Delete(ctx, id); err != nil {
+		if err := remove(ctx, id); err != nil {
 			return err
 		}
 	}
