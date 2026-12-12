@@ -350,6 +350,7 @@ var narrationRows = map[string]string{
 	"magic_light":              "tool-80",
 	"mystic_light":             "tool-81 gem_magic_absorb_sky",
 	"weakened":                 "tool-82",
+	"wing_thrown erased":       "tool-83",
 	"time_rewound":             "tool-87",
 	"gentle_light":             "tool-102 gem_regen_1",
 	"revival_herb":             "tool-103",

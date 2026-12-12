@@ -49,7 +49,7 @@ func TestOrdinaryToolRegistration(t *testing.T) {
 	var d BattleDefinitions
 	d.RegisterOrdinaryTools(c)
 	entries := corebattle.OrdinaryToolEntries()
-	if len(entries) != 32 {
+	if len(entries) != 33 {
 		t.Fatal(len(entries))
 	}
 	for _, entry := range entries {
@@ -308,6 +308,23 @@ func TestOrdinaryToolCaptureStrictRequesterThresholds(t *testing.T) {
 		executeOrdinaryTool(t, &s, c, d, "tool-213", []string{"enemy"})
 		if (s.Actors[1].Status == "capture") != row.capture {
 			t.Fatal(row, s.Actors)
+		}
+	}
+}
+
+func TestOrdinaryToolReturnWing(t *testing.T) {
+	for _, args := range [][]string{nil, {"enemy"}} {
+		s, c, d := ordinaryToolFixture()
+		narration := executeOrdinaryTool(t, &s, c, d, "tool-83", args)
+		want := []corebattle.Narration{
+			{Kind: corebattle.NarrateWingThrown, Actor: "self", Item: "item-083"},
+			{Kind: corebattle.NarrateErased},
+		}
+		if !reflect.DeepEqual(narration, want) {
+			t.Fatalf("args=%v narration=%+v want=%+v", args, narration, want)
+		}
+		if s.Actors[0].HP != 1000 || s.Actors[0].MP != 80 {
+			t.Fatal(s.Actors)
 		}
 	}
 }

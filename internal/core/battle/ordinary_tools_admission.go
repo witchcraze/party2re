@@ -131,7 +131,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 			}
 		}
 		return nil
-	case "tool-130":
+	case "tool-83", "tool-130":
 		return nil
 	case "tool-151":
 		for _, target := range c.EnemyIDs[:min(10, len(c.EnemyIDs))] {

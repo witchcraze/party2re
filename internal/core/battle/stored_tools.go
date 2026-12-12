@@ -82,7 +82,7 @@ func (s *LifetimeState) recordStoredTool(color, definitionID string) {
 }
 
 // storedChild binds the outer submitted target, not the forwarded argument.
-// Travel and other tools absent from the catalog have no callback child.
+// Travel ports take precedence over shared catalog fallbacks when present.
 func storedChild(c *JobAssetContext, definitionID, target string) (*CallbackContext, []CallbackInvocation) {
 	entry := storedToolEntry(definitionID)
 	if _, ok := c.Catalog.Entries[entry]; !ok || c.Frame == nil {
@@ -114,16 +114,15 @@ func (s *LifetimeState) validateStoredTool(c *JobAssetContext, rng random.Genera
 	}
 	p.recordStoredTool(p.actor(c.ActorID).TeamID, row.DefinitionID)
 	target := storedToolTarget(c.Assets.StoredTarget)
+	if c.Travel != nil {
+		if err := c.Travel.Validate(row.DefinitionID, target); !errors.Is(err, ErrUnsupportedEffect) {
+			return nil
+		}
+	}
 	if frame, ops := storedChild(c, row.DefinitionID, target); frame != nil {
 		return p.ValidateInvocations(frame, c.Catalog, ops, rng)
 	}
-	if c.Travel == nil {
-		return ErrUnsupportedEffect
-	}
-	if err := c.Travel.Validate(row.DefinitionID, target); errors.Is(err, ErrUnsupportedEffect) {
-		return err
-	}
-	return nil
+	return ErrUnsupportedEffect
 }
 
 // applyStoredTool is job50's extended body. History is written before the child,
@@ -153,17 +152,26 @@ func (s *LifetimeState) applyStoredTool(c *JobAssetContext, rng random.Generator
 	}
 	target := storedToolTarget(assets.StoredTarget)
 	s.Narrate(Narration{Kind: NarrateToolUsed, Item: row.DefinitionID})
-	if frame, ops := storedChild(c, row.DefinitionID, target); frame != nil {
+	handled := false
+	if c.Travel != nil {
+		if err := c.Travel.Validate(row.DefinitionID, target); !errors.Is(err, ErrUnsupportedEffect) {
+			handled = true
+			if err != nil {
+				assets.SelectionError = true
+			} else if c.TargetContext, err = c.Travel.Apply(s, row.DefinitionID, target, c.TargetContext); err != nil {
+				return err
+			}
+		}
+	}
+	if !handled {
+		frame, ops := storedChild(c, row.DefinitionID, target)
+		if frame == nil {
+			return ErrUnsupportedEffect
+		}
 		if err := s.ApplyInvocations(frame, c.Catalog, ops, rng); err != nil {
 			return err
 		}
 		c.adoptFrame(frame)
-	} else if err := c.Travel.Validate(row.DefinitionID, target); errors.Is(err, ErrUnsupportedEffect) {
-		return err
-	} else if err != nil {
-		assets.SelectionError = true
-	} else if c.TargetContext, err = c.Travel.Apply(s, row.DefinitionID, target, c.TargetContext); err != nil {
-		return err
 	}
 	// The source checks the operation-wide selection message, not only this child's.
 	outcome.Result = StoredToolConsumed
