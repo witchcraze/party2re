@@ -1,17 +1,21 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -94,11 +98,15 @@ func TestActionGatewayReportsUnrecordedSaveAsUnknown(t *testing.T) {
 	for _, executionErr := range []error{nil, gatewayRejected} {
 		f, activity := newGatewayFixture(t), &activityTx{err: errors.New("clock storage down")}
 		f.executionErr = executionErr
-		status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService(), activity.option(t)), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, t.Context())
+		var output bytes.Buffer
+		status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService(), activity.option(t), WithLogger(logging.NewJSON(&output, slog.LevelInfo))), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, t.Context())
 		if status != http.StatusInternalServerError {
 			t.Fatalf("status %d: %s", status, got)
 		}
 		assertGatewayError(t, got, "EXECUTION_FAILED")
+		if !strings.Contains(output.String(), `"action":"bank_deposit"`) {
+			t.Fatalf("log does not name the action: %s", &output)
+		}
 	}
 }
 
@@ -110,7 +118,7 @@ func TestInvalidProfileInputRecordsNoSave(t *testing.T) {
 		activity.option(t)(h)
 		status, detail := homeProfileRejection(executionErr)
 		w := httptest.NewRecorder()
-		h.writeActionRejection(w, httptest.NewRequest(http.MethodPost, "/", nil), "owner", "hero", status, detail)
+		h.writeActionRejection(w, httptest.NewRequest(http.MethodPost, "/", nil), "owner", "hero", "home_profile", status, detail)
 		var body map[string]json.RawMessage
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)

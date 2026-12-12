@@ -193,7 +193,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			result, err := command.replay(r.Context(), player.ID, char.ID, params)
 			if err != nil {
 				if status, detail := command.reject(err); status >= 400 && status < 500 {
-					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
+					h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 					return
 				}
 				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.", req.Action, err)
@@ -244,9 +244,6 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
 			return
 		}
-		if h.activity != nil {
-			r = r.WithContext(h.activity.Begin(r.Context(), char.ID))
-		}
 		visit, err := h.refreshPlaceMember(r.Context(), current)
 		if err != nil {
 			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to refresh the place member list.", req.Action, err)
@@ -255,7 +252,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		def, _ := actionDefinition(req.Action)
 		// Legacy rejects every registered action while $m{wt} runs (lib/system.cgi:641-644).
 		if current.Snapshot.ActionWait > 0 && !(playercontext.ActionWaitGate{}).Allows(def, &current.Snapshot) {
-			h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
+			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
 			return
 		}
 		// A premature Wake reaches the service for its recognized rejection.
@@ -263,11 +260,11 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		// remains subject to entry eligibility.
 		earlyWake := def.RequiresWake && current.Snapshot.SleepRemaining > 0
 		if !earlyWake && !slices.Contains(current.AvailableActions, req.Action) {
-			h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."})
+			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."})
 			return
 		}
 		if !matchesBoundParams(params, h.boundParams(current)[req.Action]) {
-			h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."})
+			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."})
 			return
 		}
 		if !def.ActivityExempt && !def.Recovery {
@@ -277,7 +274,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			if message != "" {
-				h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: message})
+				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: message})
 				return
 			}
 		}
@@ -296,9 +293,14 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			if !claimed {
-				h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
+				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
 				return
 			}
+		}
+		// Preflight writes are not the command's, so they must not commit its save.
+		if h.activity != nil {
+			visit = h.activity.Begin(visit, char.ID)
+			r = r.WithContext(visit)
 		}
 		result, err := execute(visit, player.ID, char.ID, current)
 		if err != nil {
@@ -309,7 +311,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			if command.reject != nil {
 				status, detail := command.reject(err)
 				if status >= 400 && status < 500 {
-					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
+					h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 					return
 				}
 			}
@@ -366,8 +368,8 @@ func matchesBoundParams(raw json.RawMessage, bound map[string]any) bool {
 	return true
 }
 
-func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, playerID, charID string, status int, detail ErrorDetail) {
-	if !detail.unsaved && !h.saveActivity(w, r, charID, "") {
+func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, playerID, charID, action string, status int, detail ErrorDetail) {
+	if !detail.unsaved && !h.saveActivity(w, r, charID, action) {
 		return
 	}
 	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID)

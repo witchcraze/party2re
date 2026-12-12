@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/id"
 )
 
 // The production composition records each owned command, and nothing else, as the
@@ -83,4 +85,57 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 	if at := inspect(); at == nil || at.Unix() != want {
 		t.Fatalf("last update = %v, want %d", at, want)
 	}
+}
+
+// Entering a command from the guild room first commits the guild's own activity
+// (RecordRoomPresence). That write must not carry the actor's save, which belongs
+// to the command's transaction.
+func TestGameplayActivityGuildRoomAtomicity(t *testing.T) {
+	t.Parallel()
+	a := newIsolatedScenarioApp(t)
+	token, master := a.register()
+	a.setGold(master, 5100)
+	association := a.enter(token, master, a.context(token, master), "join_guild")
+	room := a.offered(token, master, association, "guild_create", map[string]any{"name": "g" + id.New()[:7]}, http.StatusOK).Context
+	if room.Scene.LocationID != "guild" {
+		t.Fatalf("founder is in %s", room.Scene.LocationID)
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := a.db.ExecContext(t.Context(), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() (notice string, saved, touched bool) {
+		t.Helper()
+		if err := a.db.QueryRowContext(t.Context(), `SELECT g.notice, NOT c.is_baseline, g.last_active_at > '2001-01-01'
+			FROM guilds g, character_activity c WHERE g.leader_character_id = ? AND c.character_id = ?`, master, master).Scan(&notice, &saved, &touched); err != nil {
+			t.Fatal(err)
+		}
+		return notice, saved, touched
+	}
+	initial, _, _ := state()
+	announce := func(step string, status int, wantNotice string, wantSaved bool) {
+		t.Helper()
+		a.elapseActionWait(master)
+		exec(`UPDATE character_activity SET last_gameplay_at = 1000, is_baseline = TRUE WHERE character_id = ?`, master)
+		exec(`UPDATE guilds SET last_active_at = '2000-01-01' WHERE leader_character_id = ?`, master)
+		a.offered(token, master, a.context(token, master), "guild_message", map[string]any{"message": "新しいお知らせ"}, status)
+		notice, saved, touched := state()
+		if notice != wantNotice || saved != wantSaved || !touched {
+			t.Fatalf("%s: notice=%q saved=%t room touched=%t; want %q, %t, true", step, notice, saved, touched, wantNotice, wantSaved)
+		}
+	}
+
+	exec(`CREATE TRIGGER fail_notice BEFORE UPDATE ON guilds FOR EACH ROW
+		IF NEW.notice <> OLD.notice THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'notice failure'; END IF`)
+	announce("failed command", http.StatusInternalServerError, initial, false)
+	exec(`DROP TRIGGER fail_notice`)
+
+	exec(`CREATE TRIGGER fail_save BEFORE UPDATE ON character_activity FOR EACH ROW
+		IF NOT NEW.is_baseline THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'save failure'; END IF`)
+	announce("failed save", http.StatusInternalServerError, initial, false)
+	exec(`DROP TRIGGER fail_save`)
+
+	announce("committed command", http.StatusOK, "新しいお知らせ", true)
 }
