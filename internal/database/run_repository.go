@@ -217,9 +217,9 @@ func (r *RunRepository[R, P]) JoinRun(ctx context.Context, id, actor string, ord
 	return recipient, err
 }
 
-// EnrollRun inserts the roster's enrollments and recipient rows. A recipient row that
-// outlived its retired run under the same identity (a reused solo start key) adds its
-// unpaid earnings to run's recipient and is replaced, as JoinRun carries a left row.
+// EnrollRun inserts the roster's enrollments and recipient rows. If a caller
+// re-enrolls under an identical run_id whose retired recipient row survived,
+// its unpaid earnings are carried over and replaced, as JoinRun carries a left row.
 func (r *RunRepository[R, P]) EnrollRun(ctx context.Context, run *runhost.State) error {
 	if ctx.Value(runLock{}) != run.ID {
 		return runhost.ErrConflict

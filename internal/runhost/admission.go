@@ -41,7 +41,7 @@ func (s *Service[R, P]) ownedCharacter(ctx context.Context, player, actor string
 
 // Enroll enrolls a.ActorID alone without creating an encounter. The caller
 // retains key on retries.
-// Transaction: WithRunForUpdate. Lock Order: run(0) -> characters(2, sorted) -> enrollment/recipients(8).
+// Transaction: WithSoloStartForUpdate. Lock Order: run(0) -> characters(2, sorted) -> enrollment/recipients(8).
 func (s *Service[R, P]) Enroll(ctx context.Context, player, key string, a Admission) (Receipt, error) {
 	if err := s.authorize(ctx, player, a.ActorID); err != nil {
 		return Receipt{}, err
