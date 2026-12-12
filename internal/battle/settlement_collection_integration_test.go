@@ -29,6 +29,7 @@ func (a battleMonsterDefeatAdapter) RecordMonsterDefeat(ctx context.Context, cha
 	}
 	return a.svc.RecordMonsterDefeat(ctx, characterID, collection.DefeatedMonsterRecord{
 		MonsterID:        record.MonsterID,
+		SpeciesID:        record.SpeciesID,
 		MonsterName:      record.MonsterName,
 		Habitat:          record.Habitat,
 		Icon:             record.Icon,

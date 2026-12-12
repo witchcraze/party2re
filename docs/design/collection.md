@@ -3,7 +3,7 @@
 ## Rules
 
 - Legacy equipment columns use values calculated when the tables load, including random rolls and some strengths based on the viewer's stats (`lib/_data.cgi:399–407,440–452,511–516`). The Home view uses the same nominal values as the shops so repeated observations show stable values.
-- A monster's first-defeat stats and rewards are an immutable snapshot; later defeats only increment the count. **Decision:** records predating the snapshot stay empty instead of fabricating stats.
+- Monster book entries are keyed by canonical verified-icon species ID (`stagedata.SpeciesIDFromIcon(Icon)`, falling back to `SpeciesID` and then `MonsterID`), so distinct encounters sharing one verified icon count as one discovery and preserve the first capture's immutable snapshot (`party2/lib/_add_monster_book.cgi:25–29`). **Decision:** pre-GA encounter-keyed rows, duplicate snapshots, and pre-GA completion awards are not migrated or reconciled; records predating the snapshot stay empty instead of fabricating stats.
 - PvP opponents never enter the monster book.
 
 ## Completion and induction

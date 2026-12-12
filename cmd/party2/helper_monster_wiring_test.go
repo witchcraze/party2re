@@ -221,7 +221,7 @@ func TestHelperCompletesWithCapturedStageMonster(t *testing.T) {
 		t.Fatal("captured ranch monster", box, err)
 	}
 	book, _, err := misc.collection.GetMonsterBook(ctx, actor.ID)
-	if err != nil || len(book) != 1 || book[0].MonsterID != "ordinary-00-monster-29" ||
+	if err != nil || len(book) != 1 || book[0].MonsterID != "monster-001" ||
 		book[0].Icon != "assets/images/placeholders/character/character-default.svg" {
 		t.Fatal("capture book entry", book, err)
 	}

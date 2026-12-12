@@ -219,14 +219,16 @@ func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, r
 	if characterID == "" {
 		return ErrInvalidCharacterID
 	}
-	if record.MonsterID == "" {
+	storageID := cmp.Or(stagedata.SpeciesIDFromIcon(record.Icon), record.SpeciesID, record.MonsterID)
+	if storageID == "" {
 		return ErrInvalidMonsterID
 	}
+	record.MonsterID = storageID
 	if record.Strong == 0 && (record.HP > 0 || record.Attack > 0 || record.Defense > 0 || record.Agility > 0) {
 		record.Strong = CalculateStrong(record.HP, record.MP, record.Attack, record.Defense, record.Agility)
 	}
 	if record.Icon == "" {
-		record.Icon = deriveMonsterIcon(cmp.Or(record.SpeciesID, record.MonsterID))
+		record.Icon = deriveMonsterIcon(storageID)
 	}
 	if err := s.repo.RecordMonsterDefeat(ctx, characterID, record); err != nil {
 		return err

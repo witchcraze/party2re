@@ -228,7 +228,7 @@ func (a *LifetimeActor) copyTransformation(target *LifetimeActor, floorMP bool) 
 	}
 	a.HP, a.MaxHP, a.MP, a.MaxMP = target.HP, target.MaxHP, target.MP, target.MaxMP
 	a.Attack, a.Defense, a.Agility, a.BaseStats = target.Attack, target.Defense, target.Agility, target.BaseStats
-	a.Jobs, a.Icon = target.Jobs, target.Icon
+	a.Jobs, a.Icon, a.SpeciesID = target.Jobs, target.Icon, target.SpeciesID
 	if floorMP {
 		a.MP = max(50, a.MP)
 	}
