@@ -212,7 +212,7 @@ func setupRealHomeGuardTest(
 			if sessionID == "valid-session" {
 				return player, nil
 			}
-			return coreplayer.Player{}, errors.New("invalid session")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 

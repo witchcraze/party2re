@@ -82,7 +82,7 @@ func (f *gatewayFixture) checkContext(ctx context.Context) {
 func (f *gatewayFixture) Authenticate(ctx context.Context, token string) (coreplayer.Player, error) {
 	f.checkContext(ctx)
 	if token != "session" {
-		return coreplayer.Player{}, errors.New("invalid session")
+		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 	return coreplayer.Player{ID: "owner"}, nil
 }

@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/witchcraze/party2re/internal/api/http"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
 // placeMemberLogout removes the account's characters from their place member
@@ -33,6 +35,8 @@ func (s placeMemberLogout) Logout(ctx context.Context, sessionID string) error {
 				slog.WarnContext(ctx, "place member not removed on logout", slog.String("character_id", c.ID), slog.String("error", err.Error()))
 			}
 		}
+	} else if !errors.Is(err, coreplayer.ErrAuthentication) && !errors.Is(err, coreplayer.ErrPlayerBanned) {
+		slog.WarnContext(ctx, "place members not removed on logout because authentication failed")
 	}
 	return s.PlayerService.Logout(ctx, sessionID)
 }

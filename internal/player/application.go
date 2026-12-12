@@ -194,6 +194,9 @@ func (s *Service) Register(ctx context.Context, username, password string) (core
 
 func (s *Service) Login(ctx context.Context, username, password string, clientIP ...string) (coreplayer.Session, error) {
 	value, err := s.players.FindByUsername(ctx, username)
+	if err != nil && !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+		return coreplayer.Session{}, err
+	}
 	if err != nil || !value.Authenticate(password) {
 		s.logger.Warn(ctx, "player.login", slog.String("username", username), slog.String("reason", "authentication_failed"))
 		return coreplayer.Session{}, coreplayer.ErrAuthentication
@@ -233,47 +236,47 @@ func (s *Service) Authenticate(ctx context.Context, token string) (coreplayer.Pl
 		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 
-	// 1. Dual authentication: Check if token is a Personal Access Token (API Key)
+	var playerID, apiTokenID string
 	if strings.HasPrefix(token, coreplayer.APITokenPrefix) {
 		if s.apiTokens == nil {
 			s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "api_tokens_unsupported"))
 			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		}
-		hash := coreplayer.HashAPIToken(token)
-		apiToken, err := s.apiTokens.FindByTokenHash(ctx, hash)
+		apiToken, err := s.apiTokens.FindByTokenHash(ctx, coreplayer.HashAPIToken(token))
+		if err != nil && !errors.Is(err, coreplayer.ErrAPITokenNotFound) {
+			return coreplayer.Player{}, err
+		}
 		if err != nil || !apiToken.Active(s.now()) {
 			s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "api_token_invalid_or_expired"))
 			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		}
-		// Update last_used_at
-		_ = s.apiTokens.TouchLastUsed(ctx, apiToken.ID, s.now())
-
-		player, err := s.players.FindByID(ctx, apiToken.PlayerID)
-		if err != nil {
-			s.logger.Error(ctx, "player.authenticate", err)
+		playerID, apiTokenID = apiToken.PlayerID, apiToken.ID
+	} else {
+		session, err := s.sessions.FindByID(ctx, token)
+		if err != nil && !errors.Is(err, coreplayer.ErrInvalidSession) {
 			return coreplayer.Player{}, err
 		}
-		if player.IsBanned() {
-			s.logger.Warn(ctx, "player.authenticate", slog.String("player_id", player.ID), slog.String("reason", "player_banned"))
-			return coreplayer.Player{}, coreplayer.ErrPlayerBanned
+		if err != nil || !session.Active(s.now()) {
+			s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "authentication_failed"))
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		}
-		return player, nil
+		playerID = session.PlayerID
 	}
 
-	// 2. Interactive session token
-	session, err := s.sessions.FindByID(ctx, token)
-	if err != nil || !session.Active(s.now()) {
-		s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "authentication_failed"))
+	value, err := s.players.FindByID(ctx, playerID)
+	if errors.Is(err, coreplayer.ErrPlayerNotFound) {
 		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
-	value, err := s.players.FindByID(ctx, session.PlayerID)
 	if err != nil {
-		s.logger.Error(ctx, "player.authenticate", err)
 		return coreplayer.Player{}, err
 	}
 	if value.IsBanned() {
 		s.logger.Warn(ctx, "player.authenticate", slog.String("player_id", value.ID), slog.String("reason", "player_banned"))
 		return coreplayer.Player{}, coreplayer.ErrPlayerBanned
+	}
+	if apiTokenID != "" {
+		//lint:ignore error-swallow usage metadata is best-effort after authentication succeeds
+		_ = s.apiTokens.TouchLastUsed(ctx, apiTokenID, s.now())
 	}
 	return value, nil
 }

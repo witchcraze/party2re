@@ -24103,7 +24103,7 @@
         "type": "apiKey"
       },
       "BearerAuth": {
-        "description": "Player session or Personal Access Token (p2_sk_...).",
+        "description": "Player session or Personal Access Token (p2_sk_...). On routes that authenticate a player, a missing or invalid credential returns 401, a banned player returns 403, and an authentication lookup failure returns a generic 500.",
         "scheme": "bearer",
         "type": "http"
       }

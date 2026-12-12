@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	ErrAPITokenNotFound  = errors.New("api token not found")
+	ErrAPITokenNotFound  = coreplayer.ErrAPITokenNotFound
 	ErrAPITokenForbidden = errors.New("forbidden: api token belongs to another player")
 )
 

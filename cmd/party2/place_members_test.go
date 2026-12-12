@@ -13,12 +13,16 @@ import (
 
 type logoutPlayers struct {
 	http.PlayerService
+	authErr   error
 	loggedOut bool
 }
 
 func (p *logoutPlayers) Authenticate(_ context.Context, sessionID string) (coreplayer.Player, error) {
+	if p.authErr != nil {
+		return coreplayer.Player{}, p.authErr
+	}
 	if sessionID != "s" {
-		return coreplayer.Player{}, errors.New("unknown session")
+		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 	return coreplayer.Player{ID: "p"}, nil
 }
@@ -60,5 +64,10 @@ func TestLogoutLeavesEveryCharacterAndAlwaysLogsOut(t *testing.T) {
 	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{}, members: members}
 	if err := s.Logout(context.Background(), "x"); err != nil || !players.loggedOut || len(members.left) != 0 {
 		t.Fatalf("unknown session: %v %v %v", err, players.loggedOut, members.left)
+	}
+	players, members = &logoutPlayers{authErr: errors.New("lookup failed")}, &leaveRecorder{}
+	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{}, members: members}
+	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || len(members.left) != 0 {
+		t.Fatalf("session lookup failed: %v %v %v", err, players.loggedOut, members.left)
 	}
 }

@@ -44,8 +44,7 @@ func adminAPIKeyFromRequest(r *http.Request) string {
 	return sessionIDFromRequest(r)
 }
 
-// authenticatePlayer extracts the session from the request and authenticates the player.
-// If authentication fails, it writes an appropriate 401 Unauthorized response and returns false.
+// authenticatePlayer validates the bearer credential or writes an error response.
 func (h *Handler) authenticatePlayer(w http.ResponseWriter, r *http.Request) (coreplayer.Player, bool) {
 	sessionID := sessionIDFromRequest(r)
 	if sessionID == "" {
@@ -53,15 +52,20 @@ func (h *Handler) authenticatePlayer(w http.ResponseWriter, r *http.Request) (co
 		return coreplayer.Player{}, false
 	}
 	player, err := h.players.Authenticate(r.Context(), sessionID)
-	if err != nil {
-		if errors.Is(err, coreplayer.ErrPlayerBanned) {
-			writeError(w, http.StatusForbidden, err)
-			return coreplayer.Player{}, false
-		}
+	switch {
+	case err == nil:
+		return player, true
+	case errors.Is(err, coreplayer.ErrAuthentication):
 		writeError(w, http.StatusUnauthorized, errors.New("invalid session"))
-		return coreplayer.Player{}, false
+	case errors.Is(err, coreplayer.ErrPlayerBanned):
+		writeError(w, http.StatusForbidden, coreplayer.ErrPlayerBanned)
+	default:
+		if cause := err.Error(); strings.Contains(cause, sessionID) {
+			err = errors.New(strings.ReplaceAll(cause, sessionID, "[REDACTED]"))
+		}
+		writeError(w, http.StatusInternalServerError, err)
 	}
-	return player, true
+	return coreplayer.Player{}, false
 }
 
 // authorizeCharacter fetches the character by ID and ensures it belongs to the authenticated player.

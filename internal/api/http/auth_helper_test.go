@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/logging"
 )
 
 func TestAuthHelpers(t *testing.T) {
@@ -23,7 +26,7 @@ func TestAuthHelpers(t *testing.T) {
 			if sessionID == "valid-session" {
 				return player, nil
 			}
-			return coreplayer.Player{}, errors.New("invalid session")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 
@@ -85,17 +88,6 @@ func TestAuthHelpers(t *testing.T) {
 		}
 	})
 
-	t.Run("GET /characters/{id} - invalid session returns 401", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/characters/char-1", nil)
-		req.Header.Set("Authorization", "Bearer bad-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusUnauthorized {
-			t.Errorf("expected 401, got %d", rec.Code)
-		}
-	})
-
 	t.Run("GET /characters/{id} - non-existent character returns 404", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/characters/unknown-char", nil)
 		req.Header.Set("Authorization", "Bearer valid-session")
@@ -151,6 +143,66 @@ func TestAuthHelpers(t *testing.T) {
 		}
 	})
 
+}
+
+func TestBearerAuthenticationFailure(t *testing.T) {
+	const credential = "test-secret-bearer-credential"
+	for _, tc := range []struct {
+		name   string
+		err    error
+		status int
+		body   string
+	}{
+		{"invalid", errors.Join(coreplayer.ErrAuthentication, errors.New("internal lookup context")), http.StatusUnauthorized, `{"error":"invalid session"}`},
+		{"banned", coreplayer.ErrPlayerBanned, http.StatusForbidden, `{"error":"player account is banned"}`},
+		{"lookup failed", errors.New("lookup failed for " + credential), http.StatusInternalServerError, `{"error":"internal server error"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			players := &stubPlayerService{authenticateFn: func(context.Context, string) (coreplayer.Player, error) {
+				return coreplayer.Player{}, tc.err
+			}}
+			chars := &stubCharacterService{getFn: func(context.Context, string) (corecharacter.Character, error) {
+				t.Fatal("protected character lookup ran after authentication failed")
+				return corecharacter.Character{}, nil
+			}}
+			h := newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{}, apihttp.WithLogger(logging.NewJSON(&logs, slog.LevelDebug)))
+			req := httptest.NewRequest(http.MethodGet, "/characters/char-1", nil)
+			req.Header.Set("Authorization", "Bearer "+credential)
+			rec := httptest.NewRecorder()
+			h.Router().ServeHTTP(rec, req)
+			if rec.Code != tc.status || strings.TrimSpace(rec.Body.String()) != tc.body {
+				t.Fatalf("response = %d %s, want %d %s", rec.Code, rec.Body.String(), tc.status, tc.body)
+			}
+			if tc.status == http.StatusInternalServerError {
+				got := logs.String()
+				if strings.Count(got, "\n") != 1 || !strings.Contains(got, `"status":500`) || !strings.Contains(got, "lookup failed") || strings.Contains(got, credential) {
+					t.Fatalf("expected one credential-free 500 log, got %s", got)
+				}
+			} else if logs.Len() != 0 {
+				t.Fatalf("unexpected 5xx log: %s", logs.String())
+			}
+		})
+	}
+}
+
+func TestLoginLookupFailureResponse(t *testing.T) {
+	const password = "test-secret-login-password"
+	var logs bytes.Buffer
+	players := &stubPlayerService{loginFn: func(context.Context, string, string) (coreplayer.Session, error) {
+		return coreplayer.Session{}, errors.New("player lookup failed")
+	}}
+	h := newTestHandler(t, players, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithLogger(logging.NewJSON(&logs, slog.LevelDebug)))
+	req := jsonRequest(t, http.MethodPost, "/sessions", `{"username":"alice","password":"`+password+`"}`)
+	rec := httptest.NewRecorder()
+	h.Router().ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != `{"error":"internal server error"}` {
+		t.Fatalf("lookup failure response = %d %s", rec.Code, rec.Body.String())
+	}
+	got := logs.String()
+	if strings.Count(got, "\n") != 1 || !strings.Contains(got, `"status":500`) || !strings.Contains(got, "player lookup failed") || strings.Contains(got, password) {
+		t.Fatalf("expected one credential-free 500 log, got %s", got)
+	}
 }
 
 func TestAdminAuth(t *testing.T) {

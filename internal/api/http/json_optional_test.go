@@ -2,7 +2,6 @@ package http_test
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -112,7 +111,7 @@ func TestPlayerDeletion_RejectsInvalidJSON_ZeroDomainMutations(t *testing.T) {
 					if sessionID == "valid-session" {
 						return coreplayer.Player{ID: "player-123"}, nil
 					}
-					return coreplayer.Player{}, errors.New("invalid session")
+					return coreplayer.Player{}, coreplayer.ErrAuthentication
 				},
 				deleteAccountFn: func(_ context.Context, _, _ string) error {
 					atomic.AddInt32(&deleteCalls, 1)
@@ -156,7 +155,7 @@ func TestPlayerDeletion_RejectsInvalidJSON_ZeroDomainMutations(t *testing.T) {
 					if sessionID == "valid-session" {
 						return coreplayer.Player{ID: "player-123"}, nil
 					}
-					return coreplayer.Player{}, errors.New("invalid session")
+					return coreplayer.Player{}, coreplayer.ErrAuthentication
 				},
 				deleteAccountFn: func(_ context.Context, _, _ string) error {
 					atomic.AddInt32(&deleteCalls, 1)
@@ -202,7 +201,7 @@ func setupAuthenticatedHandler(t *testing.T, opts ...apihttp.Option) http.Handle
 			if sessionID == "valid-session" {
 				return coreplayer.Player{ID: "p1"}, nil
 			}
-			return coreplayer.Player{}, errors.New("invalid session")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 	charSvc := &stubCharacterService{
