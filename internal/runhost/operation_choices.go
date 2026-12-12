@@ -98,7 +98,7 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 				// A bare selection can ask for the private prompt even with no history.
 				choice.Gated = choice.Gated || cmd.Input != "" && !selectsRecallJob(ops.actor, parsed.Arguments)
 				for _, def := range recordedJobs(ops.actor, ops.ctx.Jobs) {
-					if !selectsRecallJob(ops.actor, []string{def.ID}) {
+					if def.ID == "starter" || !selectsRecallJob(ops.actor, []string{def.ID}) {
 						continue
 					}
 					if _, err := ops.bind(candidate, "", def.ID, false); err == nil {

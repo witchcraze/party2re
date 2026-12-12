@@ -47,17 +47,22 @@ func TestHeldJobRecallOperation(t *testing.T) {
 	ctx.Jobs = jobs
 	a := r.Actor("a")
 	a.HeldToolID = new("item-168")
-	a.Jobs = corebattle.BattleJobs{JobID: "job-01", OldJobID: "job-02"}
-	a.JobHistory = map[string]*int{"job-01": new(5), "job-02": new(10), "job-03": new(0), "job-05": nil}
+	a.Jobs = corebattle.BattleJobs{JobID: "job-02", OldJobID: "job-01"}
+	a.JobHistory = map[string]*int{"starter": new(0), "job-01": new(5), "job-02": new(10), "job-03": new(0), "job-05": nil}
 
-	for _, cmd := range []Command{
-		{ActorID: "a", Action: "tool", Input: "騎士"},
-		{ActorID: "a", Action: "tool", Input: "job-03"},
-		{ActorID: "a", Input: "＠どうぐ>騎士"},
+	for _, tc := range []struct {
+		cmd   Command
+		jobID string
+	}{
+		{Command{ActorID: "a", Action: "tool", Input: "騎士"}, "job-03"},
+		{Command{ActorID: "a", Action: "tool", Input: "job-03"}, "job-03"},
+		{Command{ActorID: "a", Input: "＠どうぐ>騎士"}, "job-03"},
+		{Command{ActorID: "a", Action: "tool", Input: "starter"}, "starter"},
+		{Command{ActorID: "a", Action: "tool", Input: "----"}, "starter"},
 	} {
-		parsed, err := r.parseOperation(cmd, ctx, nil)
-		if err != nil || !slices.Equal(parsed.First.Arguments, []string{"job-03"}) {
-			t.Fatalf("%+v: %+v, %v", cmd, parsed.First, err)
+		parsed, err := r.parseOperation(tc.cmd, ctx, nil)
+		if err != nil || !slices.Equal(parsed.First.Arguments, []string{tc.jobID}) || !selectsRecallJob(a, parsed.First.Arguments) {
+			t.Fatalf("%+v: %+v, %v", tc.cmd, parsed.First, err)
 		}
 	}
 	trySelection := func(cmd Command) error {
@@ -82,7 +87,8 @@ func TestHeldJobRecallOperation(t *testing.T) {
 	}
 	choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
 	i := slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "tool" })
-	if err != nil || i < 0 || choices[i].Gated || len(choices[i].RecallJobs) != 1 || choices[i].RecallJobs[0].ID != "job-03" {
+	if err != nil || i < 0 || choices[i].Gated || len(choices[i].RecallJobs) != 1 ||
+		choices[i].RecallJobs[0].ID != "job-03" || choices[i].RecallJobs[0].Name != "騎士" {
 		t.Fatalf("choices: %+v, %v", choices, err)
 	}
 	a.JobHistory = nil
