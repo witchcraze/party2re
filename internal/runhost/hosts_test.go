@@ -332,3 +332,102 @@ func TestSweepIdleCursorProgressesPastFailingBatch(t *testing.T) {
 		t.Fatalf("wraparound queries=%q swept=%q", store.queries, store.swept)
 	}
 }
+
+type deadlineSweepStore struct {
+	runhost.Store[sysRun]
+	candidates []runhost.IdleCandidate
+	deadline   map[string]bool
+	queries    []string
+	attempted  []string
+}
+
+func (s *deadlineSweepStore) ListIdleCandidates(_ context.Context, _ string, _ time.Time, afterCursor string, limit int) ([]runhost.IdleCandidate, error) {
+	s.queries = append(s.queries, afterCursor)
+	var out []runhost.IdleCandidate
+	for _, c := range s.candidates {
+		cursor := c.Cursor
+		if cursor == "" {
+			cursor = c.ID
+		}
+		if cursor > afterCursor {
+			out = append(out, c)
+			if len(out) == limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (s *deadlineSweepStore) WithRunForUpdate(_ context.Context, id string, _ bool, _ func(context.Context) error) error {
+	s.attempted = append(s.attempted, id)
+	if s.deadline[id] {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func (s *deadlineSweepStore) RetireDisposedRuns(context.Context, time.Duration, int) error {
+	return nil
+}
+
+func TestSweepIdleDeadlineAdvancesCursor(t *testing.T) {
+	store := &deadlineSweepStore{
+		candidates: []runhost.IdleCandidate{
+			{ID: "run-1", Cursor: "0|2026-03-01T00:00:00.000000000|run-1", Retained: true},
+			{ID: "run-2", Cursor: "0|2026-03-01T00:00:01.000000000|run-2", Retained: true},
+		},
+		deadline: map[string]bool{"run-1": true},
+	}
+	deps := &noopSweepDeps{}
+	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
+		Kind: "normal", Store: store, Characters: deps, Builder: deps, Settler: deps,
+		Clock: &sysClock{}, Penalty: sysPenalty{}, Room: sysRoom{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Pre-expired context stops before attempting run-1; run-1 stays eligible.
+	expiredCtx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	if err := svc.SweepIdle(expiredCtx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("pre-expired tick error = %v, want context.DeadlineExceeded", err)
+	}
+	if len(store.attempted) != 0 {
+		t.Fatalf("pre-expired tick attempted %v, want none", store.attempted)
+	}
+
+	// Tick 1: run-1 exhausts the tick deadline; run-2 is not attempted on this tick,
+	// and the cursor advances past run-1.
+	if err := svc.SweepIdle(context.Background()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("tick 1 error = %v, want context.DeadlineExceeded", err)
+	}
+	if !slices.Equal(store.attempted, []string{"run-1"}) {
+		t.Fatalf("tick 1 attempted = %v, want [run-1]", store.attempted)
+	}
+
+	// Tick 2: starts after run-1 and sweeps run-2 even while run-1 still times out.
+	store.attempted = nil
+	if err := svc.SweepIdle(context.Background()); err != nil {
+		t.Fatalf("tick 2 error = %v", err)
+	}
+	if !slices.Equal(store.attempted, []string{"run-2"}) {
+		t.Fatalf("tick 2 attempted = %v, want [run-2]", store.attempted)
+	}
+
+	// Tick 3: cursor wrapped back to "", retrying run-1 now that contention cleared.
+	store.candidates = store.candidates[:1]
+	store.deadline["run-1"] = false
+	store.attempted = nil
+	if err := svc.SweepIdle(context.Background()); err != nil {
+		t.Fatalf("tick 3 error = %v", err)
+	}
+	if !slices.Equal(store.attempted, []string{"run-1"}) {
+		t.Fatalf("tick 3 attempted = %v, want [run-1]", store.attempted)
+	}
+	wantQueries := []string{"", "", "0|2026-03-01T00:00:00.000000000|run-1", ""}
+	if !slices.Equal(store.queries, wantQueries) {
+		t.Fatalf("queries = %q, want %q", store.queries, wantQueries)
+	}
+}

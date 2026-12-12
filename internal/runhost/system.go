@@ -283,6 +283,9 @@ func (s *Service[R, P]) SweepIdle(ctx context.Context) error {
 			continue
 		}
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			if errors.Is(err, context.DeadlineExceeded) {
+				advance(c)
+			}
 			errs = append(errs, fmt.Errorf("run %s: %w", c.ID, err))
 			completed = false
 			break

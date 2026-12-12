@@ -682,3 +682,114 @@ func TestSystemRunSweepBatchIntegration(t *testing.T) {
 		t.Fatal("active room was swept")
 	}
 }
+
+// TestSystemRunSweepDeadlineAdvancesPastContendedRoomIntegration verifies with
+// real MariaDB row locks that one contended room exhausting a tick deadline does
+// not starve an unlocked overdue room ordered behind it, and that cursor wrap
+// disposes the contended room once unlocked.
+func TestSystemRunSweepDeadlineAdvancesPastContendedRoomIntegration(t *testing.T) {
+	db := database.CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	repo, err := database.NewRunRepository[sysRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := &sysClock{}
+	clock.nanos.Store(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC).UnixNano())
+	var retain atomic.Bool
+	retain.Store(true)
+	room := sysRoom{capacity: 6, retain: &retain}
+	deps := &noopSweepDeps{}
+	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{
+		Kind: "system-deadline-test", MaxMembers: 6, Store: repo,
+		Characters: deps, Builder: deps, Settler: deps,
+		Penalty: sysPenalty{}, Clock: clock, Room: room, SystemRoom: room,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	olderSlot, newerSlot := "test:"+id.New(), "test:"+id.New()
+	olderID, err := svc.Open(ctx, olderSlot, runhost.Admission{StageID: "king-test", Speed: 12}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock.nanos.Add(int64(time.Second))
+	newerID, err := svc.Open(ctx, newerSlot, runhost.Admission{StageID: "king-test", Speed: 12}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if olderID == "" || newerID == "" {
+		t.Fatalf("opened ids = %q, %q", olderID, newerID)
+	}
+
+	// Both rooms pass the 30-minute idle cutoff.
+	clock.nanos.Add(int64(31 * time.Minute))
+
+	// Hold the older room's row lock on a separate transaction.
+	locked := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- repo.WithRunForUpdate(ctx, olderID, false, func(context.Context) error {
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	var holderErr error
+	var released, waited bool
+	unlockAndWait := func() error {
+		if !released {
+			released = true
+			close(release)
+		}
+		if !waited {
+			waited = true
+			holderErr = <-done
+		}
+		return holderErr
+	}
+	t.Cleanup(func() { _ = unlockAndWait() })
+	select {
+	case <-locked:
+	case err := <-done:
+		t.Fatalf("lock holder exited early: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out acquiring older room lock")
+	}
+
+	// Tick 1: older room blocks until the tick deadline expires; newer room is not yet swept.
+	tick1Ctx, cancel1 := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel1()
+	if err := svc.SweepIdle(tick1Ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("tick 1 SweepIdle error = %v, want context.DeadlineExceeded", err)
+	}
+	if r, err := svc.FindSlot(ctx, newerSlot); err != nil || r == nil {
+		t.Fatalf("newer room after tick 1 = %v, %v; want still retained", r, err)
+	}
+
+	// Tick 2: while older room remains locked, the cursor starts past it and disposes newer room.
+	tick2Ctx, cancel2 := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel2()
+	if err := svc.SweepIdle(tick2Ctx); err != nil {
+		t.Fatalf("tick 2 SweepIdle error = %v, want nil", err)
+	}
+	if r, err := svc.FindSlot(ctx, newerSlot); err != nil || r != nil {
+		t.Fatalf("newer room after tick 2 = %v, %v; want disposed", r, err)
+	}
+	if r, err := svc.FindSlot(ctx, olderSlot); err != nil || r == nil {
+		t.Fatalf("older room while locked = %v, %v; want still retained", r, err)
+	}
+
+	// Release the lock; Tick 3 wraps the cursor and disposes the older room.
+	if err := unlockAndWait(); err != nil {
+		t.Fatalf("lock holder error = %v", err)
+	}
+	if err := svc.SweepIdle(ctx); err != nil {
+		t.Fatalf("tick 3 SweepIdle error = %v, want nil", err)
+	}
+	if r, err := svc.FindSlot(ctx, olderSlot); err != nil || r != nil {
+		t.Fatalf("older room after unlock and tick 3 = %v, %v; want disposed", r, err)
+	}
+}
