@@ -43,7 +43,8 @@ func (room mapRoom) Prepare(a *runhost.Admission) error {
 }
 
 // AdmitMember gates only the leader, who started the room; joiners are not
-// gated (add_member, quest.cgi:928–1079). The once quota is claimed in Open.
+// gated (add_member, quest.cgi:928–1079). The host checks committed receipts
+// before calling this gate so a suspended map can still replay an admission.
 func (room mapRoom) AdmitMember(ctx context.Context, r *Run, id string) error {
 	if id != r.Admission.ActorID {
 		return nil
@@ -52,10 +53,8 @@ func (room mapRoom) AdmitMember(ctx context.Context, r *Run, id string) error {
 	if err != nil {
 		return err
 	}
-	if c.JobLevel < room.s.dungeons[r.Admission.StageID].LeaderJobLevel {
-		return ErrJobLevelRequired
-	}
-	return nil
+	_, err = room.s.AdmitLeader(r.Admission.StageID, c)
+	return err
 }
 
 // Open picks the initial layout and draws the map's run state at round 0

@@ -16,9 +16,6 @@ import (
 // command. Map-owned rosters live inside event closures, so every job literal in
 // a listed map's files counts; shared stage pools are walked from the catalog.
 func TestListedMapsCarryOnlyBoundNPCJobs(t *testing.T) {
-	// Known gaps by the Issue that binds the table; remove an entry with it.
-	pending := map[string]string{"job-505": "#3477"}
-	carried := map[string]bool{}
 	var d skill.BattleDefinitions
 	d.RegisterNPCCallbacks(skill.PlayerCallbackContexts{}, &corebattle.CallbackContext{Damage: &corebattle.DamageContext{}})
 	check := func(where, job string) {
@@ -28,19 +25,16 @@ func TestListedMapsCarryOnlyBoundNPCJobs(t *testing.T) {
 		}
 		n, err := strconv.Atoi(strings.TrimPrefix(job, "job-"))
 		_, bound := d.Invocations.JobTables[n]
-		switch {
-		case err == nil && bound:
-			if pending[job] != "" {
-				t.Errorf("%s is bound; remove its pending entry", job)
-			}
-		case pending[job] == "":
+		if err != nil || !bound {
 			t.Errorf("%s: %s has no NPC callback table", where, job)
 		}
-		carried[job] = true
 	}
 
 	literal := regexp.MustCompile(`"(job-\d+)"`)
 	for _, m := range DefaultDungeonCatalog() {
+		if m.suspended {
+			continue
+		}
 		number := strings.TrimPrefix(m.ID, "native-map-")
 		var files []string
 		for _, pattern := range []string{"native_map" + number + ".go", "native_map" + number + "_*.go"} {
@@ -81,11 +75,6 @@ func TestListedMapsCarryOnlyBoundNPCJobs(t *testing.T) {
 					check(m.ID+" "+monster.ID, monster.combat.Jobs.OldJobID)
 				}
 			}
-		}
-	}
-	for job := range pending {
-		if !carried[job] {
-			t.Errorf("no listed map carries %s; remove its pending entry", job)
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // Map17 main floor (map/17/1.cgi), x across, y down. Start S (11,16); B (7,14)
@@ -23,13 +24,53 @@ func map17Hero(id string) corecharacter.Character {
 // newMap17Fixture opens map17 for id at its start after the first advance.
 func newMap17Fixture(t *testing.T, id string) *nativeFixture {
 	t.Helper()
-	f := newNativeFixture(t, map17Hero(id))
+	f := newNativeFixture(t, map17Hero(id), withOpenMap17)
 	if err := f.open(t, dungeon.NativeMap17ID, 1, id); err != nil {
 		t.Fatal(err)
 	}
 	f.run.Round = 1
 	f.rng.ints, f.rng.floats, f.rng.intCalls, f.rng.floatCalls = nil, nil, 0, 0
 	return f
+}
+
+func withOpenMap17(cfg *dungeon.RunConfig) {
+	cfg.Dungeons = []dungeon.Dungeon{dungeon.Map17ForTest()}
+}
+
+func TestNativeMap17_AdmissionHold(t *testing.T) {
+	ctx := t.Context()
+	f := newRunFixture(t, 1)
+	c := f.character(t, 0)
+	d := dungeon.Map17ForTest()
+	f.cfg.Admission = runLobby{ids: []string{c.ID}, stageID: d.ID}
+	runID := f.enterMap(t, d)
+
+	f.cfg.Dungeons = nil
+	f.restart(t)
+	c = f.character(t, 0)
+	listed, err := f.svc.ListDungeons(ctx, c)
+	if err != nil || len(listed) == 0 || slices.ContainsFunc(listed, func(d dungeon.Dungeon) bool { return d.ID == dungeon.NativeMap17ID }) {
+		t.Fatalf("new-run catalog has %d entries, map 17 must be hidden: %v", len(listed), err)
+	}
+	if _, err := f.svc.AdmitLeader(d.ID, c); !errors.Is(err, dungeon.ErrDungeonNotFound) {
+		t.Fatalf("waiting lobby creation: %v", err)
+	}
+	a := runhost.Admission{ActorID: c.ID, Name: "delve", StageID: d.ID, Speed: 3}
+	if receipt, err := f.svc.ReplaySolo(ctx, c.PlayerID, "start-"+c.ID, a); err != nil || receipt == nil || receipt.Command.RunID != runID {
+		t.Fatalf("committed enrollment replay: %+v, %v", receipt, err)
+	}
+	f.stage(t, runID, func(r *dungeon.Run) { r.PosX, r.PosY = 9, 11 })
+	f.send(t, runID, 0, "north", "")
+	if npc := enemyAt(t, f.run(t, runID), 1); npc.Jobs.JobID != "job-505" {
+		t.Fatalf("saved run met %s on %s", npc.Name, npc.Jobs.JobID)
+	}
+	f.send(t, runID, 0, "exit", "")
+	if _, err := f.svc.Enroll(ctx, c.PlayerID, "new-map17", a); !errors.Is(err, dungeon.ErrDungeonNotFound) {
+		t.Fatalf("new solo run: %v", err)
+	}
+	if _, err := f.svc.EnterParty(ctx, c.PlayerID, c.ID, "waiting-map17"); !errors.Is(err, dungeon.ErrDungeonNotFound) {
+		t.Fatalf("old waiting lobby: %v", err)
+	}
 }
 
 func (f *nativeFixture) map17State(t *testing.T) (st struct {
@@ -49,11 +90,11 @@ func (f *nativeFixture) map17State(t *testing.T) (st struct {
 func TestNativeMap17_CatalogAndFloorLimits(t *testing.T) {
 	hero := map17Hero("lead")
 	hero.JobLevel = 39
-	f := newNativeFixture(t, hero)
+	f := newNativeFixture(t, hero, withOpenMap17)
 	for _, level := range []int{39, 40} {
-		listed := slices.ContainsFunc(listAt(t, level), func(d dungeon.Dungeon) bool { return d.ID == dungeon.NativeMap17ID })
-		if listed != (level == 40) {
-			t.Fatalf("job level %d: listed=%t", level, listed)
+		maps, err := f.room.ListDungeons(t.Context(), corecharacter.Character{JobLevel: level})
+		if err != nil || (len(maps) == 1) != (level == 40) {
+			t.Fatalf("job level %d: got %d maps, err=%v", level, len(maps), err)
 		}
 	}
 	if err := f.openRaw(dungeon.NativeMap17ID, "lead"); err != nil {
@@ -62,7 +103,7 @@ func TestNativeMap17_CatalogAndFloorLimits(t *testing.T) {
 	if err := f.room.AdmitMemberForTest(t.Context(), f.run, "lead"); !errors.Is(err, dungeon.ErrJobLevelRequired) {
 		t.Fatalf("leader at job level 39: %v", err)
 	}
-	d := mapDef(t, dungeon.NativeMap17ID)
+	d := dungeon.Map17ForTest()
 	if d.RoundLimit != 200 || d.LeaderJobLevel != 40 || d.Initial != 1 || len(d.Variants) != 5 {
 		t.Fatalf("map17 %+v", d)
 	}
@@ -285,7 +326,7 @@ func TestNativeMap17_Observation(t *testing.T) {
 // n (9,11) above (9,12), key Y (9,10).
 func newMap17Party(t *testing.T) *nativeFixture {
 	t.Helper()
-	f := newNativeFixture(t, map17Hero("lead"))
+	f := newNativeFixture(t, map17Hero("lead"), withOpenMap17)
 	f.chars.chars["ally"] = map17Hero("ally")
 	f.startNativeParty(t, dungeon.NativeMap17ID, 1, 11, 16)
 	return f

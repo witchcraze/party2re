@@ -12,7 +12,7 @@ import (
 func (s *RunService) ListDungeons(ctx context.Context, viewer corecharacter.Character) ([]Dungeon, error) {
 	out := make([]Dungeon, 0, len(s.cfg.Dungeons))
 	for _, d := range s.cfg.Dungeons {
-		if viewer.JobLevel < d.LeaderJobLevel {
+		if d.suspended || viewer.JobLevel < d.LeaderJobLevel {
 			continue
 		}
 		if d.Once {
@@ -33,11 +33,14 @@ func (s *RunService) ListDungeons(ctx context.Context, viewer corecharacter.Char
 }
 
 // AdmitLeader is the ＠ダンジョン form's map check for a room's creator
-// (quest.cgi:536–541): a catalog map whose leader job level c meets.
+// (quest.cgi:536–541): an available catalog map whose leader job level c meets.
 func (s *RunService) AdmitLeader(stageID string, c corecharacter.Character) (Dungeon, error) {
 	d, err := s.FindDungeon(stageID)
 	if err != nil {
 		return Dungeon{}, err
+	}
+	if d.suspended {
+		return Dungeon{}, ErrDungeonNotFound
 	}
 	if c.JobLevel < d.LeaderJobLevel {
 		return Dungeon{}, ErrJobLevelRequired

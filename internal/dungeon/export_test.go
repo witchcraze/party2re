@@ -15,6 +15,8 @@ func (m DungeonMonster) EnemyCombatForTest() *corebattle.LifetimeActor { return 
 
 const NativeMap16ID = nativeMap16ID
 
+func Map17ForTest() Dungeon { return nativeMap17() }
+
 // WithCombatForTest gives m a combat payload with the legacy enemy defaults.
 func (m DungeonMonster) WithCombatForTest(a corebattle.LifetimeActor) DungeonMonster {
 	m.combat = enemyCombat(a)

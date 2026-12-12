@@ -83,7 +83,7 @@ func (c *collectionLog) of(id string) []string {
 // enterTreasure is reachTreasure with staged contents: a tool, a weapon, a tool.
 func enterTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir string) (*runFixture, string, *collectionLog) {
 	t.Helper()
-	f, runID, log := reachTreasure(t, count, mapID, variant, x, y, dir)
+	f, runID, log := reachTreasure(t, count, mapDef(t, mapID), variant, x, y, dir)
 	f.stage(t, runID, func(r *dungeon.Run) {
 		r.Boxes = append(r.Boxes, r.Boxes[0])
 		for i, item := range []string{"item-001", "weapon-01", "item-002"}[:len(r.Boxes)] {
@@ -93,12 +93,11 @@ func enterTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir
 	return f, runID, log
 }
 
-// reachTreasure starts a party run on mapID (under the lobby's stage ID) and
+// reachTreasure starts a party run on d (under the lobby's stage ID) and
 // moves from (x, y) of variant onto a chest.
-func reachTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir string) (*runFixture, string, *collectionLog) {
+func reachTreasure(t *testing.T, count int, d dungeon.Dungeon, variant, x, y int, dir string) (*runFixture, string, *collectionLog) {
 	t.Helper()
 	f := newRunFixture(t, count)
-	d := mapDef(t, mapID)
 	d.ID = testDungeonID
 	f.cfg.Dungeons = []dungeon.Dungeon{d}
 	log := &collectionLog{}
@@ -207,7 +206,7 @@ func TestRunMap0TreasureDeliversOnce(t *testing.T) {
 }
 
 func TestRunMap0ExtraChestReplacesCombatHand(t *testing.T) {
-	f, runID, log := reachTreasure(t, 2, dungeon.NativeMap0ID, 1, 3, 0, "east")
+	f, runID, log := reachTreasure(t, 2, mapDef(t, dungeon.NativeMap0ID), 1, 3, 0, "east")
 	c := f.actors[0]
 	f.stage(t, runID, func(r *dungeon.Run) {
 		r.Boxes[0].ItemID, r.Boxes[1].ItemID = runhost.ItemTreasurePocket, "item-001"
@@ -353,7 +352,7 @@ func TestRunMap3TreasureSitesKeepSeparateAllowances(t *testing.T) {
 // Map11 draws its chests from a stage its treasure event loads; the contents
 // generated on entry are what reload keeps and the opener receives.
 func TestRunMap11TreasureKeepsGeneratedContents(t *testing.T) {
-	f, runID, _ := reachTreasure(t, 1, dungeon.NativeMap11ID, 1, 1, 1, "north") // 3 at (1,0)
+	f, runID, _ := reachTreasure(t, 1, mapDef(t, dungeon.NativeMap11ID), 1, 1, 1, "north") // 3 at (1,0)
 	box := f.run(t, runID).Boxes[0]
 	tables, err := stagedata.Treasures()
 	if err != nil {
@@ -382,15 +381,15 @@ func TestRunMap11TreasureKeepsGeneratedContents(t *testing.T) {
 // chest cannot be opened again.
 func TestRunFixedTreasureDeliversItem265Once(t *testing.T) {
 	for _, c := range []struct {
-		mapID         string
+		d             dungeon.Dungeon
 		variant, x, y int
 		dir, key      string
 	}{
-		{dungeon.NativeMap15ID, 4, 2, 2, "north", "z"}, // z at (2,1)
-		{dungeon.NativeMap17ID, 5, 9, 8, "west", "D"},  // D at (8,8)
+		{mapDef(t, dungeon.NativeMap15ID), 4, 2, 2, "north", "z"}, // z at (2,1)
+		{dungeon.Map17ForTest(), 5, 9, 8, "west", "D"},            // D at (8,8)
 	} {
-		t.Run(c.mapID, func(t *testing.T) {
-			f, runID, _ := reachTreasure(t, 1, c.mapID, c.variant, c.x, c.y, c.dir)
+		t.Run(c.d.ID, func(t *testing.T) {
+			f, runID, _ := reachTreasure(t, 1, c.d, c.variant, c.x, c.y, c.dir)
 			f.restart(t)
 			box := f.run(t, runID).Boxes[0]
 			if box.ItemID != "item-265" || !box.Fixed || box.AllowanceKey != c.key {

@@ -9,7 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/dungeon"
 )
 
-// Listed maps' NPC-only jobs answer a committed run-host command: every entry
+// Catalog maps' NPC-only jobs answer a committed run-host command: every entry
 // their SP and MP allow is admitted before one is drawn.
 func TestRunListedMapNPCJobsRespond(t *testing.T) {
 	carrying := func(job string, pool dungeon.EncounterPool) dungeon.DungeonMonster {
@@ -47,7 +47,7 @@ func TestRunListedMapNPCJobsRespond(t *testing.T) {
 		{name: "EV-9", job: "job-503", at: 1, d: map15, move: "east", stage: func(r *dungeon.Run) { // _2's Y
 			r.MapVariant, r.RoundLimit, r.PosX, r.PosY = 3, 50, 1, 3
 		}},
-		{job: "job-506", d: mapDef(t, dungeon.NativeMap17ID), move: "west", stage: func(r *dungeon.Run) { // w
+		{job: "job-506", d: dungeon.Map17ForTest(), move: "west", stage: func(r *dungeon.Run) { // w
 			r.PosX, r.PosY = 10, 9
 			r.ConsumedEvents = append(r.ConsumedEvents, "Z")
 		}},
