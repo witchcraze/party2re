@@ -83,6 +83,11 @@ func (f *rescueGatewayFixture) FindByIDForUpdate(ctx context.Context, id string)
 	return f.FindByID(ctx, id)
 }
 
+func (f *rescueGatewayFixture) Update(_ context.Context, char corecharacter.Character) error {
+	f.char = char
+	return nil
+}
+
 func (f *rescueGatewayFixture) RunInTx(ctx context.Context, fn func(context.Context) error) error {
 	return fn(ctx)
 }
@@ -120,7 +125,7 @@ func (f *rescueGatewayFixture) router(timers timer.Service) http.Handler {
 	f.service.SetActivityReader(f)
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithRescue(f), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers)),
-		func(h *Handler) { h.homes = f.gatewayFixture })
+		WithHome(f.gatewayFixture))
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -360,15 +365,22 @@ func TestRescueContextSleepWindow(t *testing.T) {
 			actions = append(actions, a.Action)
 		}
 		if strings.Contains(strings.Join(actions, ","), "home_wake") {
-			t.Fatalf("awake rescue penalty must not require home_wake: %v", actions)
+			t.Fatalf("home_wake must not be offered while rescue sleep is active: %v", actions)
 		}
 
 		if err := timers.ReleaseLock(f.expectedContext, timer.CategorySleep, "hero"); err != nil {
 			t.Fatal(err)
 		}
 		afterExpiry := getContext(t, router, f.expectedContext)
-		if afterExpiry.Character.IsSleeping || len(afterExpiry.OngoingActions) != 0 {
-			t.Fatalf("sleep remained after penalty expiry: char=%+v ongoing=%+v", afterExpiry.Character, afterExpiry.OngoingActions)
+		if !afterExpiry.Character.IsSleeping || len(afterExpiry.OngoingActions) != 1 || !afterExpiry.OngoingActions[0].IsReady {
+			t.Fatalf("wake obligation missing after penalty expiry: char=%+v ongoing=%+v", afterExpiry.Character, afterExpiry.OngoingActions)
+		}
+		var afterActions []string
+		for _, a := range afterExpiry.AvailableActions {
+			afterActions = append(afterActions, a.Action)
+		}
+		if !strings.Contains(strings.Join(afterActions, ","), "home_wake") {
+			t.Fatalf("home_wake not offered after penalty expiry: %v", afterActions)
 		}
 	})
 

@@ -426,6 +426,11 @@ func (r *memoryCharRepo) FindByIDForUpdate(ctx context.Context, id string) (core
 	return r.FindByID(ctx, id)
 }
 
+func (r *memoryCharRepo) Update(_ context.Context, char core_character.Character) error {
+	r.chars[char.ID] = char
+	return nil
+}
+
 func TestEmergencyRescue_WithRealSchedulingCleaner_FailureAndRecovery(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()

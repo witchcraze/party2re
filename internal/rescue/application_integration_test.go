@@ -224,6 +224,9 @@ func TestRescueIntegration_RevalidatesActivityAfterRecordCommit(t *testing.T) {
 			if len(activity.kinds) != 1 || activity.kinds[0] != "dungeon" {
 				t.Fatal("activity changed")
 			}
+			if after, err := f.chars.FindByID(ctx, f.char.ID); err != nil || after.PendingWake {
+				t.Fatalf("activity resume set PendingWake=%v err=%v", after.PendingWake, err)
+			}
 		})
 	}
 }
@@ -341,6 +344,9 @@ func TestRescueIntegration_FailureRecoveryKeepsReceiptAndDeadline(t *testing.T) 
 			if remaining, err := f.timers.GetRemainingLock(ctx, timer.CategorySleep, f.char.ID); err != nil || remaining < want-10*time.Second || remaining > want {
 				t.Fatalf("sleep after failure=%s, %v; want %s", remaining, err, want)
 			}
+			if afterFail, err := f.chars.FindByID(ctx, f.char.ID); err != nil || afterFail.PendingWake {
+				t.Fatalf("PendingWake after %s failure = %v, err=%v; want false", stage, afterFail.PendingWake, err)
+			}
 			rec, err := f.service().EmergencyRescue(ctx, f.char.ID, "retry", time.Now().UTC())
 			if err != nil || rec.ID != before.ID {
 				t.Fatalf("retry=%+v, %v", rec, err)
@@ -355,6 +361,9 @@ func TestRescueIntegration_FailureRecoveryKeepsReceiptAndDeadline(t *testing.T) 
 			}
 			if remaining, err := f.timers.GetRemainingLock(ctx, timer.CategorySleep, f.char.ID); err != nil || remaining < time.Hour+590*time.Second || remaining > time.Hour+600*time.Second {
 				t.Fatalf("sleep after retry=%s, %v", remaining, err)
+			}
+			if afterRetry, err := f.chars.FindByID(ctx, f.char.ID); err != nil || !afterRetry.PendingWake {
+				t.Fatalf("PendingWake after retry = %v, err=%v; want true", afterRetry.PendingWake, err)
 			}
 		})
 	}
