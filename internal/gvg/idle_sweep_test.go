@@ -123,7 +123,19 @@ func TestSweepIdleSkipsAHandedOffRoom(t *testing.T) {
 	if err := f.rooms.SaveRoom(ctx, d.Room, d.Members); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.lobby.SweepIdle(ctx); err != nil {
+	if err := f.lobby.SweepIdle(ctx); !errors.Is(err, gvg.ErrInvalidDependencies) {
+		t.Fatalf("sweep without a sleep timer = %v", err)
+	}
+	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvg.WithSleepTimer(recordedSleeps{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := f.cfg
+	cfg.Lobby = svc
+	if _, err := gvg.NewRunService(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SweepIdle(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.rooms.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
@@ -172,7 +184,8 @@ func TestSweepIdleRecoversACommittedDeparture(t *testing.T) {
 }
 
 // With real Valkey, a room and its members' mappings always expire together:
-// a join keeps the last activity's deadline and talk moves all of them.
+// a join keeps the last activity's deadline and restores a lost mapping, and
+// talk moves all of them.
 func TestGvGRoomAndMappingsShareOneLifetime(t *testing.T) {
 	client := testutil.OpenValkey(t)
 	rooms, err := gvg.NewValkeyRoomRepository(client)
@@ -193,6 +206,9 @@ func TestGvGRoomAndMappingsShareOneLifetime(t *testing.T) {
 			shared = ms
 		}
 		return shared
+	}
+	if err := rooms.DeleteCharacterRoom(t.Context(), leader, roomID); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := svc.JoinRoom(t.Context(), joiner, roomID, ""); err != nil {
 		t.Fatal(err)
@@ -255,6 +271,50 @@ func TestGvGRenewalKeepsANewerMembership(t *testing.T) {
 	}
 	if chars.characters[moved].Tired != 0 || chars.characters[moved].PendingWake {
 		t.Fatalf("reconciliation settled an exit: %+v", chars.characters[moved])
+	}
+}
+
+// With real Valkey, the last member to leave closes a room whose other listed
+// member already belongs to a newer one.
+func TestGvGLeaveDropsANewerMembership(t *testing.T) {
+	rooms, err := gvg.NewValkeyRoomRepository(testutil.OpenValkey(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, chars, leader, moved, other := twoGuildLobby(t, rooms)
+	old := createAdmissionRoom(t, svc, rooms, leader, leader, moved)
+	newer := createAdmissionRoom(t, svc, rooms, other, other, moved)
+	ctx := t.Context()
+	if _, err := svc.JoinRoom(ctx, moved, old, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := rooms.DeleteCharacterRoom(ctx, moved, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinRoom(ctx, moved, newer, ""); err != nil {
+		t.Fatal(err)
+	}
+	before, err := rooms.GetRoom(ctx, newer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.LeaveRoom(ctx, leader, old); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := rooms.GetRoom(ctx, old); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("old room survived: %+v %v", d, err)
+	}
+	if mapped, err := rooms.GetCharacterRoom(ctx, leader); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("leaver mapping = %q %v", mapped, err)
+	}
+	if mapped, err := rooms.GetCharacterRoom(ctx, moved); err != nil || mapped != newer {
+		t.Fatalf("moved mapping = %q %v", mapped, err)
+	}
+	if after, err := rooms.GetRoom(ctx, newer); err != nil || !reflect.DeepEqual(after, before) {
+		t.Fatalf("newer room = %+v %v, want %+v", after, err, before)
+	}
+	if chars.characters[leader].Tired != 1 || chars.characters[moved].Tired != 0 {
+		t.Fatalf("fatigue: leaver %d, moved %d", chars.characters[leader].Tired, chars.characters[moved].Tired)
 	}
 }
 

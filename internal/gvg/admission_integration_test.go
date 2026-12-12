@@ -57,13 +57,13 @@ func (c admissionFaultConnection) DoMulti(ctx context.Context, commands ...valke
 			commands[i] = c.B().Set().Key(args[1]).Value(args[2]).Xx().PxMilliseconds(0).Build()
 			break
 		}
-		if args[0] != "PEXPIREAT" || args[1] != c.fault.mappingKey || c.fault.fired {
+		if args[0] != "EVAL" || !slices.Contains(args, c.fault.mappingKey) || c.fault.fired {
 			continue
 		}
 		c.fault.fired = true
 		if !c.fault.loseAck {
-			// Reject the mapping's expiry while queueing so Valkey must abort EXEC.
-			commands[i] = c.B().Arbitrary("PEXPIREAT").Build()
+			// Reject the publication while queueing so Valkey must abort EXEC.
+			commands[i] = c.B().Arbitrary("EVAL").Build()
 		}
 		results := c.DedicatedClient.DoMulti(ctx, commands...)
 		if c.fault.loseAck && results[len(results)-1].Error() == nil {

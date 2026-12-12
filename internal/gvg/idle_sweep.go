@@ -31,6 +31,9 @@ func WithSleepTimer(sleep SleepTimer) Option {
 // and puts their members to sleep for an hour (quest.cgi:86–91,172–184). It also
 // resumes interrupted sweeps.
 func (s *Service) SweepIdle(ctx context.Context) error {
+	if s.sleep == nil {
+		return ErrInvalidDependencies
+	}
 	ids, err := s.repo.dueRooms(ctx, time.Now().UTC(), lobbyIdleBatchSize)
 	if err != nil {
 		return err

@@ -63,12 +63,16 @@ func (m *MemoryRoomRepository) SaveRoom(_ context.Context, room GvGRoom, members
 	defer m.mu.Unlock()
 
 	m.saveRoom(room, members)
+	m.mapMembers(room.ID, members)
+	return nil
+}
+
+func (m *MemoryRoomRepository) mapMembers(roomID string, members []GvGMember) { //lint:ignore production-deadcode tracked in #3408
 	for _, member := range members {
-		if owner := m.charRooms[member.CharacterID]; owner == "" {
-			m.charRooms[member.CharacterID] = room.ID
+		if m.charRooms[member.CharacterID] == "" {
+			m.charRooms[member.CharacterID] = roomID
 		}
 	}
-	return nil
 }
 
 func (m *MemoryRoomRepository) saveRoom(room GvGRoom, members []GvGMember) { //lint:ignore production-deadcode tracked in #3408
@@ -223,18 +227,23 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room GvGRoom, membe
 		return err
 	}
 
-	keys := []string{DefaultRoomKeyPrefix + room.ID}
-	for _, m := range members {
-		keys = append(keys, DefaultCharacterKeyPrefix+m.CharacterID)
-	}
-	expiry := strconv.FormatInt(lobbyExpiry(room).UnixMilli(), 10)
-	return publishRoomScript.Exec(ctx, v.client, keys, []string{string(data), room.ID, expiry}).Error()
+	keys, args := publishRoomInput(room, members, data)
+	return publishRoomScript.Exec(ctx, v.client, keys, args).Error()
 }
 
 //go:embed lua/publish_room.lua
 var publishRoomLua string
 
 var publishRoomScript = valkey.NewLuaScript(publishRoomLua)
+
+// publishRoomInput returns lua/publish_room.lua's KEYS and ARGV.
+func publishRoomInput(room GvGRoom, members []GvGMember, body []byte) (keys, args []string) {
+	keys = []string{DefaultRoomKeyPrefix + room.ID}
+	for _, m := range members {
+		keys = append(keys, DefaultCharacterKeyPrefix+m.CharacterID)
+	}
+	return keys, []string{string(body), room.ID, strconv.FormatInt(lobbyExpiry(room).UnixMilli(), 10)}
+}
 
 // lobbyExpiry is shared by a room and its members' mappings.
 func lobbyExpiry(room GvGRoom) time.Time {

@@ -75,12 +75,19 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 			if err != nil && !errors.Is(err, ErrRoomNotFound) {
 				return err
 			}
-			member, found := findMember(current.Members, charID)
-			if err != nil || !found {
+			if err != nil {
 				return s.cleanupPendingCharacterRoom(ctx, charID, roomID, nil)
 			}
 			if _, _, err := s.finishKick(ctx, &current, true); err != nil {
 				return err
+			}
+			// The reread roster still lists members the first pass dropped in memory.
+			if err := s.dropMovedMembers(ctx, &current); err != nil {
+				return err
+			}
+			member, found := findMember(current.Members, charID)
+			if !found {
+				return s.cleanupPendingCharacterRoom(ctx, charID, roomID, nil)
 			}
 			if memberJoinKey(member) != memberJoinKey(departing) {
 				// Another write published this exit and the character joined again.
