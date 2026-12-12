@@ -2,7 +2,7 @@
 
 Alchemy (`lib/alchemy.cgi`) synthesizes items overnight; recipes, ingredients and transport are owned by code and [OpenAPI](../api/openapi.json).
 
-- **Completion timing:** a synthesis completes only through sleeping at home (`lib/home.cgi:191`); elapsed time alone never completes it. **Difference:** legacy sets the flag when the character goes to bed; Go sets it at Wake, because a sleeping character cannot reach the facility.
+- **Completion timing:** a synthesis completes only during voluntary `home_sleep` (`lib/home.cgi:191`, [Home](home.md#5-resting--sleeping-sleepcgi-homecgi)); elapsed time and penalty sleeps never complete it.
 - **Decision:** `comp_alc`, its hall-of-fame induction and completion news are awarded once, on the first `alchemy_recipes` (legacy `れしぴ`) view after every recipe is crafted, not when the last one is delivered.
 
 ## Delivery on Entry

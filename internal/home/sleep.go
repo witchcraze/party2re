@@ -171,6 +171,34 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
 	}
 
+	if s.alchemy != nil {
+		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
+			return s.alchemy.CompleteOngoingSynthesis(claimCtx, characterID)
+		}); err != nil {
+			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+		}
+	}
+
+	if err := keeper.checkOwnership(ctx); err != nil {
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+	}
+	reset, err := s.timer.ReleaseLockWithClaim(ctx, timer.CategoryDungeonOnce, characterID, timer.CategoryWaking, sleepClaimToken)
+	if err != nil {
+		err = s.normalizeSleepClaimError(ctx, keeper, err)
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+	}
+	if !reset {
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, ErrWakeInProgress, true, true)
+	}
+
+	if s.chapel != nil {
+		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
+			return s.chapel.ClearBlessing(claimCtx, characterID)
+		}); err != nil {
+			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+		}
+	}
+
 	if hasTempJob {
 		if err := s.revertSleepJobMemory(ctx, characterID, char, keeper); err != nil {
 			err = s.normalizeSleepClaimError(ctx, keeper, err)

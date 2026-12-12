@@ -180,7 +180,7 @@ func (c *wakeClaimContext) Done() <-chan struct{} {
 	return c.Context.Done()
 }
 
-// Wake completes the sleeping cycle, restoring full HP/MP/tired, resetting fullness and chapel prayers.
+// Wake completes the sleeping cycle, restoring full HP/MP/tired, resetting fullness and rented costume.
 func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, error) {
 	if s.timer == nil {
 		return WakeResult{}, errors.New("timer service not configured")
@@ -213,7 +213,7 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 	}
 
 	// Serialize recovery per character: a concurrent Wake must not repeat side effects
-	// (e.g. the dungeon_once reset) after another Wake has completed and play resumed.
+	// (e.g. fullness or costume reset) after another Wake has completed and play resumed.
 	claimToken := id.New()
 	claimed, err := s.timer.TryLockWithToken(ctx, timer.CategoryWaking, characterID, claimToken, s.claimTTL())
 	if err != nil {
@@ -272,20 +272,6 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 			return WakeResult{}, err
 		}
 	}
-	if s.chapel != nil {
-		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-			return s.chapel.ClearBlessing(claimCtx, characterID)
-		}); err != nil {
-			return WakeResult{}, err
-		}
-	}
-	if s.alchemy != nil {
-		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-			return s.alchemy.CompleteOngoingSynthesis(claimCtx, characterID)
-		}); err != nil {
-			return WakeResult{}, err
-		}
-	}
 	if s.costume != nil {
 		if claimResetter, ok := s.costume.(CostumeClaimResetter); ok {
 			if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
@@ -315,13 +301,6 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 
 	if err := s.checkNotSleeping(ctx, characterID); err != nil {
 		return WakeResult{}, err
-	}
-	reset, err := s.timer.ReleaseLockWithClaim(ctx, timer.CategoryDungeonOnce, characterID, timer.CategoryWaking, claimToken)
-	if err != nil {
-		return WakeResult{}, err
-	}
-	if !reset {
-		return WakeResult{}, ErrWakeInProgress
 	}
 
 	// Finalize durable pending_wake obligation in SQL after all hooks succeed
