@@ -173,6 +173,7 @@ func newCmbtServices(
 		gvg.WithTransactionProvider(core.txProvider),
 		gvg.WithExitClaimRepository(gvgRepo),
 		gvg.WithSleepTimer(soc.timer),
+		gvg.WithActivityReader(core.activity),
 	)
 	if err != nil {
 		return nil, err

@@ -198,6 +198,7 @@ type storedRoomDetail struct {
 	GuildColors  map[string]MatchGuild                `json:"guild_colors,omitempty"`
 	Kick         *kickPublication                     `json:"kick,omitempty"`
 	SleepUntil   time.Time                            `json:"sleep_until,omitzero"`
+	SleepUntils  map[string]time.Time                 `json:"sleep_untils,omitempty"`
 	BattleActors map[string]*corebattle.LifetimeActor `json:"battle_actors,omitempty"`
 }
 
@@ -260,6 +261,7 @@ func marshalRoom(detail RoomDetail) ([]byte, error) {
 		GuildColors:  detail.Room.GuildColors,
 		Kick:         detail.Room.kick,
 		SleepUntil:   detail.Room.sleepUntil,
+		SleepUntils:  detail.Room.sleepUntils,
 	}
 	for _, m := range detail.Members {
 		if m.battleActor == nil {
@@ -301,7 +303,7 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, id string) (RoomDeta
 		return RoomDetail{}, err
 	}
 	detail.Room.PasswordHash, detail.Room.GuildColors = detail.PasswordHash, detail.GuildColors
-	detail.Room.kick, detail.Room.sleepUntil = detail.Kick, detail.SleepUntil
+	detail.Room.kick, detail.Room.sleepUntil, detail.Room.sleepUntils = detail.Kick, detail.SleepUntil, detail.SleepUntils
 	for i := range detail.Members {
 		detail.Members[i].battleActor = detail.BattleActors[detail.Members[i].CharacterID]
 	}

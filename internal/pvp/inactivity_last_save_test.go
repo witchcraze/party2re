@@ -33,9 +33,6 @@ func TestPvPInactivity_SleepDeadlineAnchoredToLastSave(t *testing.T) {
 	bob := createTestCharacter("char-b", "Bob", 500)
 	carol := createTestCharacter("char-c", "Carol", 500)
 	dave := createTestCharacter("char-d", "Dave", 500)
-	for _, c := range []struct{ id, name string }{{alice.ID, alice.Name}} {
-		_ = c
-	}
 	charRepo.add(alice)
 	charRepo.add(bob)
 	charRepo.add(carol)

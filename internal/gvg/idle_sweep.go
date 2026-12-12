@@ -22,9 +22,31 @@ type SleepTimer interface {
 	ExtendLockUntil(ctx context.Context, category, actor string, until time.Time) error
 }
 
+// ActivityReader reads each member's persisted last gameplay save.
+type ActivityReader interface {
+	LastSave(ctx context.Context, characterID string) (time.Time, error)
+}
+
 // WithSleepTimer configures the idle sweep's sleep publication.
 func WithSleepTimer(sleep SleepTimer) Option {
 	return func(s *Service) { s.sleep = sleep }
+}
+
+// WithActivityReader configures the last-save clock for waiting-lobby timeout deadlines.
+func WithActivityReader(reader ActivityReader) Option {
+	return func(s *Service) { s.activity = reader }
+}
+
+// WithClock overrides the clock used for idle timeout checks and sleep deadlines.
+func WithClock(now func() time.Time) Option { //lint:ignore production-deadcode tracked in #3411
+	return func(s *Service) { s.clock = now }
+}
+
+func (s *Service) now() time.Time {
+	if s.clock != nil {
+		return s.clock().UTC()
+	}
+	return time.Now().UTC()
 }
 
 // SweepIdle removes waiting rooms without room-log activity for over 30 minutes
@@ -34,7 +56,7 @@ func (s *Service) SweepIdle(ctx context.Context) error {
 	if s.sleep == nil {
 		return ErrInvalidDependencies
 	}
-	ids, err := s.repo.dueRooms(ctx, time.Now().UTC(), lobbyIdleBatchSize)
+	ids, err := s.repo.dueRooms(ctx, s.now(), lobbyIdleBatchSize)
 	if err != nil {
 		return err
 	}
@@ -44,7 +66,7 @@ func (s *Service) SweepIdle(ctx context.Context) error {
 			return errors.Join(append(errs, err)...)
 		}
 		if err := s.sweepRoom(ctx, id); err != nil && !errors.Is(err, errHandedOff) {
-			errs = append(errs, fmt.Errorf("gvg room %s: %w", id, err), s.repo.deferRoom(ctx, id, time.Now().UTC()))
+			errs = append(errs, fmt.Errorf("gvg room %s: %w", id, err), s.repo.deferRoom(ctx, id, s.now()))
 		}
 	}
 	return errors.Join(errs...)
@@ -84,8 +106,9 @@ func (s *Service) sweepRoom(ctx context.Context, roomID string) error {
 // freezeIdleRoom fixes an idle room's roster and sleep deadline for every retry.
 // The result has no deadline when the room is still active or already empty.
 func (s *Service) freezeIdleRoom(ctx context.Context, roomID string) (RoomDetail, error) {
+	now := s.now()
 	detail, err := s.repo.GetRoom(ctx, roomID)
-	if err != nil || !detail.Room.sleepUntil.IsZero() || !detail.Room.idle() {
+	if err != nil || !detail.Room.sleepUntil.IsZero() || !detail.Room.idleAt(now) {
 		return detail, err
 	}
 	if _, err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
@@ -95,14 +118,29 @@ func (s *Service) freezeIdleRoom(ctx context.Context, roomID string) (RoomDetail
 		return detail, s.repo.DeleteRoom(ctx, roomID)
 	}
 	// Publishing a recovered departure renews the room like the departure itself.
-	if !detail.Room.idle() {
+	if !detail.Room.idleAt(now) {
 		return detail, nil
 	}
-	detail.Room.sleepUntil = time.Now().UTC().Add(lobbyIdleSleep)
+	detail.Room.sleepUntil = now.Add(lobbyIdleSleep)
+	sleepUntils := make(map[string]time.Time, len(detail.Members))
+	for _, m := range detail.Members {
+		until := detail.Room.sleepUntil
+		if s.activity != nil {
+			lastSave, err := s.activity.LastSave(ctx, m.CharacterID)
+			if err != nil {
+				return RoomDetail{}, err
+			}
+			if !lastSave.IsZero() {
+				until = lastSave.UTC().Add(lobbyIdleSleep)
+			}
+		}
+		sleepUntils[m.CharacterID] = until
+	}
+	detail.Room.sleepUntils = sleepUntils
 	return detail, s.repo.SaveRoom(ctx, detail.Room, detail.Members)
 }
 
-func (r GvGRoom) idle() bool { return time.Since(r.UpdatedAt) > lobbyIdleTimeout }
+func (r GvGRoom) idleAt(now time.Time) bool { return now.Sub(r.UpdatedAt) > lobbyIdleTimeout }
 
 // sleepTimedOutMembers records each member's wake obligation once per join and
 // publishes the sleep while the row lock still hides the obligation from an
@@ -135,6 +173,7 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, detail RoomDetail) e
 	}); err != nil {
 		return err
 	}
+	now := s.now()
 	return economy.LockInOrder(ctx, owed, func(ctx context.Context, id string) error {
 		c, err := s.characters.FindByIDForUpdate(ctx, id)
 		if err != nil {
@@ -144,6 +183,10 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, detail RoomDetail) e
 		if err := s.characters.Update(ctx, c); err != nil {
 			return err
 		}
-		return s.sleep.ExtendLockUntil(ctx, timer.CategorySleep, id, detail.Room.sleepUntil)
+		until := detail.Room.sleepUntilFor(id)
+		if !until.After(now) {
+			return nil
+		}
+		return s.sleep.ExtendLockUntil(ctx, timer.CategorySleep, id, until)
 	})
 }

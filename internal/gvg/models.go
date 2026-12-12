@@ -78,7 +78,15 @@ type GvGRoom struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	kick      *kickPublication
 	// sleepUntil freezes a timed-out room for the sweep that is removing it.
-	sleepUntil time.Time
+	sleepUntil  time.Time
+	sleepUntils map[string]time.Time
+}
+
+func (r GvGRoom) sleepUntilFor(characterID string) time.Time {
+	if until, ok := r.sleepUntils[characterID]; ok {
+		return until
+	}
+	return r.sleepUntil
 }
 
 // GvGMember represents a participant in a guild battle room.
