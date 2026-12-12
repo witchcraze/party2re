@@ -5,7 +5,7 @@ import "context"
 // Host is one run kind's owned command, receipt and observation port.
 type Host interface {
 	Command(context.Context, Command) (Receipt, error)
-	GetRunReceipt(ctx context.Context, player, actor, runID, key string) (*Receipt, error)
+	GetRunReceipt(context.Context, Command) (*Receipt, error)
 	ObserveRun(ctx context.Context, player, actor string) (*Observation, error)
 	RecoverTimeout(ctx context.Context, player, actor, runID string) error
 	OwnsRun(ctx context.Context, runID string) (bool, error)
@@ -54,12 +54,12 @@ func (h Hosts) Command(ctx context.Context, cmd Command) (Receipt, error) {
 	return host.Command(ctx, cmd)
 }
 
-func (h Hosts) GetRunReceipt(ctx context.Context, player, actor, runID, key string) (*Receipt, error) {
-	host, err := h.owner(ctx, runID)
+func (h Hosts) GetRunReceipt(ctx context.Context, cmd Command) (*Receipt, error) {
+	host, err := h.owner(ctx, cmd.RunID)
 	if err != nil {
 		return nil, err
 	}
-	return host.GetRunReceipt(ctx, player, actor, runID, key)
+	return host.GetRunReceipt(ctx, cmd)
 }
 
 func (h Hosts) RecoverTimeout(ctx context.Context, player, actor, runID string) error {

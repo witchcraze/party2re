@@ -91,13 +91,16 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 	return r, nil
 }
 
-func (s *runStub) GetRunReceipt(_ context.Context, player, actor, runID, key string) (*runhost.Receipt, error) {
-	r, ok := s.receipts[runID+"/"+key]
+func (s *runStub) GetRunReceipt(_ context.Context, cmd runhost.Command) (*runhost.Receipt, error) {
+	r, ok := s.receipts[cmd.RunID+"/"+cmd.ID]
 	if !ok {
 		return nil, nil
 	}
-	if r.Command.PlayerID != player || r.Command.ActorID != actor {
+	if r.Command.PlayerID != cmd.PlayerID || r.Command.ActorID != cmd.ActorID {
 		return nil, runhost.ErrForbidden
+	}
+	if r.Command != cmd {
+		return nil, runhost.ErrConflict
 	}
 	return &r, nil
 }

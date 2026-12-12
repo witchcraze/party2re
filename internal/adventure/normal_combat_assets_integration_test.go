@@ -56,7 +56,7 @@ func assertUnchanged(t *testing.T, f *normalFixture, depots *storedDepots, cmd r
 	if got := depotItems(t, depots, cmd.ActorID); (len(got) != 0 || len(stored) != 0) && !reflect.DeepEqual(got, stored) {
 		t.Fatalf("%s changed the depot: %+v", cmd.ID, got)
 	}
-	if got, err := f.svc.GetRunReceipt(t.Context(), cmd.PlayerID, cmd.ActorID, cmd.RunID, cmd.ID); err != nil || got != nil {
+	if got, err := f.svc.GetRunReceipt(t.Context(), cmd); err != nil || got != nil {
 		t.Fatalf("%s stored receipt: %+v %v", cmd.ID, got, err)
 	}
 }

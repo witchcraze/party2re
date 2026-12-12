@@ -111,10 +111,10 @@ func (s *Service[R, P]) resolveRolledBackRelease(ctx context.Context, cmd Comman
 	return *saved, nil
 }
 
-// GetRunReceipt waits for an in-flight commit without advancing any game state
-// and resumes an exit's pending Replay publication.
+// readRunReceipt waits for an in-flight commit and reads an owned receipt
+// without advancing game state or resuming Replay publication.
 // Transaction: WithRunForUpdate. Lock Order: run(0), no asset mutation.
-func (s *Service[R, P]) GetRunReceipt(ctx context.Context, player, actor, runID, key string) (*Receipt, error) {
+func (s *Service[R, P]) readRunReceipt(ctx context.Context, player, actor, runID, key string) (*Receipt, error) {
 	if err := s.authorize(ctx, player, actor); err != nil {
 		return nil, err
 	}
@@ -130,6 +130,20 @@ func (s *Service[R, P]) GetRunReceipt(ctx context.Context, player, actor, runID,
 	if receipt.Command.PlayerID != player || receipt.Command.ActorID != actor {
 		return nil, ErrForbidden
 	}
+	return receipt, nil
+}
+
+// GetRunReceipt waits for an in-flight commit without advancing any game state,
+// verifies the exact command, and resumes an exit's pending Replay publication.
+// Transaction: WithRunForUpdate. Lock Order: run(0), no asset mutation.
+func (s *Service[R, P]) GetRunReceipt(ctx context.Context, cmd Command) (*Receipt, error) {
+	receipt, err := s.readRunReceipt(ctx, cmd.PlayerID, cmd.ActorID, cmd.RunID, cmd.ID)
+	if err != nil || receipt == nil {
+		return receipt, err
+	}
+	if receipt.Command != cmd {
+		return nil, ErrConflict
+	}
 	s.publishReplay(ctx, receipt)
 	return receipt, nil
 }
@@ -141,7 +155,7 @@ func (s *Service[R, P]) ReplayParty(ctx context.Context, player, actor, partyID 
 		return nil, nil
 	}
 	runID := s.ID("party:" + partyID)
-	receipt, err := s.GetRunReceipt(ctx, player, actor, runID, "enroll")
+	receipt, err := s.readRunReceipt(ctx, player, actor, runID, "enroll")
 	if err != nil || receipt == nil {
 		return nil, err
 	}

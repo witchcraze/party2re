@@ -20,7 +20,7 @@ import (
 // RunService is a run host's owned command, receipt and observation port.
 type RunService interface {
 	Command(context.Context, runhost.Command) (runhost.Receipt, error)
-	GetRunReceipt(ctx context.Context, player, actor, runID, key string) (*runhost.Receipt, error)
+	GetRunReceipt(context.Context, runhost.Command) (*runhost.Receipt, error)
 	ObserveRun(ctx context.Context, player, actor string) (*runhost.Observation, error)
 	RecoverTimeout(ctx context.Context, player, actor, runID string) error
 	Speak(context.Context, runhost.Speech) error
@@ -234,15 +234,12 @@ func runReceiptReplay[P any](h *Handler, build func(string, string, P) (runhost.
 		if !ok || !validInRunCommand(cmd) {
 			return nil, nil
 		}
-		receipt, err := h.runs.GetRunReceipt(ctx, player, actor, cmd.RunID, cmd.ID)
+		receipt, err := h.runs.GetRunReceipt(ctx, cmd)
 		if errors.Is(err, runhost.ErrForbidden) && !errors.Is(err, runhost.ErrRecovery) {
 			return nil, nil
 		}
 		if err != nil || receipt == nil {
 			return nil, err
-		}
-		if receipt.Command != cmd {
-			return nil, runhost.ErrConflict
 		}
 		if cmd.Action == "cleanup" {
 			if err := h.runs.RecoverTimeout(ctx, player, actor, cmd.RunID); err != nil {
