@@ -6,7 +6,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -36,63 +35,13 @@ func parseCombatTravelInput(input string) (combatTravelInput, error) {
 }
 
 // combatTravelTransition is operation-local. The command consumer binds and
-// consumes its owned instance only when Consume is true, then runs the ordinary
-// player tail and beginNPCResponse. Persist only the final run, never this port.
+// consumes its owned instance and runs the player step before saving the run.
 type combatTravelTransition struct {
-	Consume            bool
-	ResponseSuppressed bool
-	Reload             bool
+	Consume bool
+	Reload  bool
 	// A genuine job-driven stage19 treasure creation, consumed once by Command.
 	UnsealDemonKing bool
-	// ResponseEnemies retains the old enemy side for the enclosing player tail;
-	// generated members live in r.Battle. Collisions use the current run actor.
-	ResponseEnemies []corebattle.LifetimeActor
-	// narration is the tool's own text, in order.
-	narration []corebattle.Narration
-	oldTimes  map[string]time.Time
-	oldFloor  int
-	oldStage  string
-	replaced  bool
-}
-
-// beginNPCResponse restores the old enemy list only when an old living member
-// can respond. The consumer executes that one NPC and calls RecordNPCResponse.
-// Generated payloads win identity collisions, including their fresh timestamps.
-func (t combatTravelTransition) beginNPCResponse(r *NormalRun, now time.Time) string {
-	if t.ResponseSuppressed {
-		return ""
-	}
-	if !t.replaced {
-		if isTreasureFloor(r.Round) {
-			return ""
-		}
-		return r.NextNPC(now)
-	}
-	actors := make([]corebattle.LifetimeActor, len(t.ResponseEnemies))
-	times := make(map[string]time.Time, len(actors))
-	npc := ""
-	for i, a := range t.ResponseEnemies {
-		times[a.ID] = t.oldTimes[a.ID]
-		if current := r.Actor(a.ID); current != nil {
-			a = current.Clone()
-			times[a.ID] = r.LastActions[a.ID]
-		}
-		actors[i] = a
-		if npc == "" && a.NPC && a.HP > 0 && now.Sub(times[a.ID]) >= time.Duration(r.Admission.Speed)*time.Second {
-			npc = a.ID
-		}
-	}
-	if npc == "" {
-		return ""
-	}
-	r.DiscardEncounter()
-	for _, a := range actors {
-		r.Battle.Actors = append(r.Battle.Actors, a)
-		r.Enemies = append(r.Enemies, a.ID)
-		r.LastActions[a.ID] = times[a.ID]
-	}
-	r.EncounterFloor, r.EncounterStageID = t.oldFloor, t.oldStage
-	return npc
+	narration       []corebattle.Narration
 }
 
 // validateCombatTravel is pure admission for these finite tool callbacks.
@@ -191,7 +140,7 @@ func (s *NormalRunService) applyCombatTravel(ctx context.Context, r *NormalRun, 
 	if err := ctx.Err(); err != nil {
 		return combatTravelTransition{}, err
 	}
-	t := combatTravelTransition{Consume: true, ResponseSuppressed: isTreasureFloor(r.Round)}
+	t := combatTravelTransition{Consume: true}
 	narrate := func(n corebattle.Narration) {
 		n.Actor = actor
 		t.narration = append(t.narration, n)
@@ -276,13 +225,6 @@ func (s *NormalRunService) validateTravelEncounter(stage Stage) error {
 }
 
 func (s *NormalRunService) replaceCombatEncounter(ctx context.Context, r *NormalRun, actor string, floor int, blessing string) (combatTravelTransition, error) {
-	t := combatTravelTransition{ResponseSuppressed: isTreasureFloor(r.Round), Reload: true}
-	t.replaced, t.oldFloor, t.oldStage = true, r.EncounterFloor, r.EncounterStageID
-	t.oldTimes = make(map[string]time.Time, len(r.Enemies))
-	for _, id := range r.Enemies {
-		t.ResponseEnemies = append(t.ResponseEnemies, r.Actor(id).Clone())
-		t.oldTimes[id] = r.LastActions[id]
-	}
 	r.DiscardEncounter()
 	r.Round = floor
 	var err error
@@ -297,16 +239,7 @@ func (s *NormalRunService) replaceCombatEncounter(ctx context.Context, r *Normal
 	if err != nil {
 		return combatTravelTransition{}, err
 	}
-	for i, id := range r.Enemies {
-		a := r.Actor(id)
-		for _, old := range t.ResponseEnemies {
-			if a.EncounterIdentity != "" && a.EncounterIdentity == old.EncounterIdentity {
-				a.ID, r.Enemies[i] = old.ID, old.ID
-				break
-			}
-		}
-	}
-	return t, nil
+	return combatTravelTransition{Reload: true}, nil
 }
 
 // prepareStoredToolTravel adapts these tools for job50's stored invocation. The

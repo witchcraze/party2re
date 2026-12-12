@@ -58,7 +58,7 @@ func TestJobEncounterRoomReplacementRetainsRoomFacts(t *testing.T) {
 				t.Fatal(r)
 			}
 		} else {
-			if r.Round != r.EncounterFloor || len(r.Boxes) == 0 || r.Boxes[0].ID == "old" || transition.UnsealDemonKing == ex || r.Actor("a").Jobs.SP != 100 || r.Actor("a").Status != corebattle.StatusPoison || !transition.ResponseSuppressed {
+			if r.Round != r.EncounterFloor || len(r.Boxes) == 0 || r.Boxes[0].ID == "old" || transition.UnsealDemonKing == ex || r.Actor("a").Jobs.SP != 100 || r.Actor("a").Status != corebattle.StatusPoison {
 				t.Fatal(r, transition)
 			}
 			if ex && (r.Round != EXTreasureFloor || r.Boxes[0].Fixed || !r.Boxes[len(r.Boxes)-1].Fixed) {

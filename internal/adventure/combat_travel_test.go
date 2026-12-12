@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -104,7 +103,7 @@ func TestCombatTravelCoordinatesAndNoEffect(t *testing.T) {
 				if erased := slices.Contains(kinds, corebattle.NarrateErased); len(kinds) == 0 || kinds[0] != travelKinds[tc.tool] || erased != want083 {
 					t.Fatal("wrong travel text", kinds)
 				}
-				if r.Stage.ID != tc.stage || r.Round != tc.want || !result.Consume || result.ResponseSuppressed != (tc.floor == 11) {
+				if r.Stage.ID != tc.stage || r.Round != tc.want || !result.Consume {
 					t.Fatal(r.Stage.ID, r.Round, result)
 				}
 				// Only coordinates change, even with no effect, living enemies or floor0 nonleader use.
@@ -167,8 +166,8 @@ func TestCombatTravelRejectsWithoutMutation(t *testing.T) {
 	}
 }
 
-func TestCombatTravel150ResponseAndReload(t *testing.T) {
-	for _, state := range []string{"absent", "unready", "ready", "fallen", "collision", "treasure"} {
+func TestCombatTravel150ReplacementAndReload(t *testing.T) {
+	for _, state := range []string{"absent", "ready", "collision", "treasure"} {
 		t.Run(state, func(t *testing.T) {
 			s, r, rng, reset := travelFixture(t)
 			r.Round, r.EncounterFloor, r.EncounterStageID = 2, 2, "stage-00"
@@ -180,9 +179,6 @@ func TestCombatTravel150ResponseAndReload(t *testing.T) {
 			if state != "absent" {
 				a := r.Actor("a").Clone()
 				a.ID, a.TeamID, a.NPC, a.HP, a.EncounterIdentity = "old", "enemies", true, 10, "other-native-enemy"
-				if state == "fallen" {
-					a.HP = 0
-				}
 				if state == "collision" {
 					// The actual catalog identity is used below, independent of display names.
 					m, err := s.cfg.Monsters.FindByID("ordinary-00-monster-29")
@@ -194,9 +190,7 @@ func TestCombatTravel150ResponseAndReload(t *testing.T) {
 				r.Enemies = []string{a.ID}
 				r.Battle.Actors = append(r.Battle.Actors, a)
 				reset.EnemyIDs = append([]string(nil), r.Enemies...)
-				if state == "unready" || state == "collision" {
-					r.LastActions[a.ID] = time.Unix(100, 0)
-				}
+				r.LastActions[a.ID] = time.Unix(1, 0)
 			}
 			fields := r.Battle.Fields
 			transition, err := s.applyCombatTravel(context.Background(), r, "a", "item-150", combatTravelInput{Floor: 1}, &reset)
@@ -206,26 +200,8 @@ func TestCombatTravel150ResponseAndReload(t *testing.T) {
 			if !transition.Consume || r.Round != 1 || r.Actor("a").Status != "" || r.Actor("a").Tension != 1 || r.Actor("a").HP != 500 || r.Battle.Fields != fields || rng.calls == 0 {
 				t.Fatal("reset/generation contract failed", transition)
 			}
-			npc := ""
-			npc = transition.beginNPCResponse(r, time.Unix(100, 0))
-			responded := state == "ready" || state == "collision"
-			if (npc != "") != responded {
-				t.Fatal("wrong response", npc, state)
-			}
-			if responded {
-				if err := r.RecordNPCResponse(npc, time.Unix(100, 0)); err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			if responded && !reflect.DeepEqual(r.Enemies, []string{"old"}) {
-				t.Fatal("old roster not restored", r.Enemies)
-			}
-			if !responded && (len(r.Enemies) == 0 || r.Enemies[0] == "old") {
-				t.Fatal("new encounter lost", r.Enemies)
-			}
-			if state == "collision" && r.Actor("old").HP != 4 {
-				t.Fatal("generated collision failed to overwrite old payload", r.Actor("old"))
+			if len(r.Enemies) == 0 || r.Actor("old") != nil || !r.LastActions["old"].IsZero() {
+				t.Fatal("replacement kept an old member or its timing", r.Enemies, r.LastActions)
 			}
 			if len(r.Battle.Actors) != len(r.Enemies)+2 {
 				t.Fatal("unsaved roster leaked", r.Battle.Actors)

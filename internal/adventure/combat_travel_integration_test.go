@@ -215,74 +215,62 @@ func TestCombatTravelSQLNPCSummonsFromCurrentStage(t *testing.T) {
 	}
 }
 
-func TestCombatTravelSQL150GeneratedAndOldResponse(t *testing.T) {
-	for _, ready := range []bool{false, true} {
-		t.Run(map[bool]string{false: "generated", true: "old-response"}[ready], func(t *testing.T) {
-			f := newNormalFixture(t, 1)
-			installTravel(t, f)
-			addTravelTool(t, f, 0, "item-150")
-			run := f.enter(t, "normal").Command.RunID
-			f.send(t, run, 0, "advance", "")
-			before, err := f.store.FindRun(context.Background(), run)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !ready {
-				if err := f.store.WithRunForUpdate(context.Background(), run, false, func(ctx context.Context) error {
-					r, err := f.store.FindRun(ctx, run)
-					if err != nil {
-						return err
-					}
-					for _, enemy := range r.Enemies {
-						r.LastActions[enemy] = f.clock.Now().Add(time.Hour)
-					}
-					r.Version++
-					return f.store.SaveRun(ctx, *r, r.Version-1)
-				}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			cmd := travelCommand(t, f, run, 0, `{"floor":10}`)
-			f.store.failWrite.Store(true)
-			if _, err := f.svc.Command(context.Background(), cmd); err == nil {
-				t.Fatal("failed SQL accepted")
-			}
-			f.store.failWrite.Store(false)
-			f.restart(t)
-			if _, err := f.svc.Command(context.Background(), cmd); err != nil {
-				t.Fatal(err)
-			}
-			r, err := f.store.FindRun(context.Background(), run)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if (r.Enemies[0] == before.Enemies[0]) != ready || !r.ClearPending || r.Round != 10 || len(r.EncounterPool) == 0 {
-				t.Fatal("wrong persisted roster/generation flags", r)
-			}
-			// The warp is an NPC-row notice in the room's name, replaced by a response.
-			npc := r.Log[len(r.Log)-1]
-			if warped := len(npc.Narration) == 1 && npc.Narration[0].Kind == corebattle.NarrateWarped && npc.Narration[0].Amount == 10 && npc.Name == ""; warped == ready {
-				t.Fatalf("warp row: %+v", npc)
-			}
-			// Generated members are fresh but never answer the same operation.
-			if hp := runActorByID(r, cmd.ActorID).HP; !ready && hp != runActorByID(before, cmd.ActorID).HP {
-				t.Fatal("a generated member answered", hp)
-			}
-			data, _ := json.Marshal(r)
-			calls := f.rng.calls.Load()
-			f.restart(t)
-			if _, err := f.svc.Command(context.Background(), cmd); err != nil {
-				t.Fatal(err)
-			}
-			loaded, err := f.store.FindRun(context.Background(), run)
-			if err != nil {
-				t.Fatal(err)
-			}
-			again, _ := json.Marshal(loaded)
-			if string(data) != string(again) || calls != f.rng.calls.Load() {
-				t.Fatal("replay repeated generation/response")
-			}
-		})
+func TestCombatTravelSQL150KeepsGeneratedEncounter(t *testing.T) {
+	f := newNormalFixture(t, 1)
+	installTravel(t, f)
+	addTravelTool(t, f, 0, "item-150")
+	run := f.enter(t, "normal").Command.RunID
+	f.send(t, run, 0, "advance", "")
+	f.stage(t, run, func(r *adventure.NormalRun) {
+		r.Battle.SkillBans = map[string]int{"job-79-entry-2": 2}
+		r.Battle.Fields.AntiTurns = 3
+	})
+	before := readStockRoom(t, f, run)
+	if before.NextNPC(f.clock.Now()) == "" {
+		t.Fatal("fixture needs a ready enemy")
+	}
+	cmd := travelCommand(t, f, run, 0, `{"floor":10}`)
+	f.store.failWrite.Store(true)
+	if _, err := f.svc.Command(context.Background(), cmd); err == nil {
+		t.Fatal("failed SQL accepted")
+	}
+	f.store.failWrite.Store(false)
+	f.restart(t)
+	if _, err := f.svc.Command(context.Background(), cmd); err != nil {
+		t.Fatal(err)
+	}
+	r, err := f.store.FindRun(context.Background(), run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Actor(before.Enemies[0]) != nil || !r.ClearPending || r.EncounterFloor != 10 || r.Round != 10 || len(r.Enemies) == 0 || len(r.EncounterPool) == 0 {
+		t.Fatal("wrong persisted roster/generation flags", r)
+	}
+	npc := r.Log[len(r.Log)-1]
+	if len(npc.Narration) != 1 || npc.Narration[0].Kind != corebattle.NarrateWarped || npc.Narration[0].Amount != 10 || npc.Name != "" {
+		t.Fatalf("warp row: %+v", npc)
+	}
+	if r.Battle.SkillBans["job-79-entry-2"] != 2 || r.Battle.Fields.AntiTurns != 2 {
+		t.Fatal("warp must tick the anti-field and skip skill-ban expiry")
+	}
+	for _, enemy := range r.Enemies {
+		if !r.LastActions[enemy].IsZero() {
+			t.Fatal("generated member answered", enemy)
+		}
+	}
+	data, _ := json.Marshal(r)
+	calls := f.rng.calls.Load()
+	f.restart(t)
+	if _, err := f.svc.Command(context.Background(), cmd); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := f.store.FindRun(context.Background(), run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, _ := json.Marshal(loaded)
+	if string(data) != string(again) || calls != f.rng.calls.Load() {
+		t.Fatal("replay repeated generation/response")
 	}
 }
 

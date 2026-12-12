@@ -151,6 +151,11 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	op.LevelUp = func(b *corebattle.LifetimeState, rng random.Generator) (bool, error) {
 		return s.growTail(b, requester, su, conditional, released, fx.Earnings[requester.ID].EXP, rng)
 	}
+	op.NPCComment = func() bool {
+		// The tame notice precedes delivery, even when the monster box is full.
+		return slices.ContainsFunc(fx.Defeats, func(d battle.ExplicitDefeat) bool { return d.Capture }) ||
+			state.HasNarration(corebattle.NarrateWarped, corebattle.NarratePassageFound, corebattle.NarrateTreasureScented)
+	}
 	fx.Operation = r.loggedOperation(parsed)
 	hadEnemies := r.LivingEnemies()
 	consumed, names := consumedCounts(*state), roomNames(state)
@@ -190,12 +195,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		}
 	}
 	if result.ResponseReached && !result.Suppressed {
-		respond := r.NextNPC
-		if room.Respond != nil {
-			// A replaced encounter answers with its old responders, never new members.
-			respond = room.Respond
-		}
-		if npc := respond(now); npc != "" {
+		if npc := r.NextNPC(now); npc != "" {
 			if err := s.answerNPC(run, npc, cmd, requester, su, assets, result, now, &fx); err != nil {
 				return fx, err
 			}

@@ -17,7 +17,7 @@ func (s *NormalRunService) prepareJobEncounters(ctx context.Context, r *NormalRu
 	if r == nil || r.Actor(actor) == nil || !slices.Contains(r.Roster, actor) {
 		return runhost.JobRoom{}, nil, ErrNotParticipant
 	}
-	transition := &combatTravelTransition{ResponseSuppressed: isTreasureFloor(r.Round)}
+	transition := &combatTravelTransition{}
 	room := runhost.JobRoom{}
 	room.Validate = func(id string) error {
 		if id == "job-78-entry-2" {
