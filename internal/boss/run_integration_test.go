@@ -50,13 +50,32 @@ func (r fixedRNG) Float64() float64 { return r.v }
 func (r fixedRNG) Intn(n int) int   { return min(n-1, int(r.v*float64(n))) }
 func (r fixedRNG) IntN(n int) int   { return r.Intn(n) }
 
-// lossyStore reports one committed run transaction as failed (a lost acknowledgement).
+// lossyStore reports one committed run transaction as failed (a lost acknowledgement),
+// or forces one transaction to roll back and runs an optional post-rollback hook.
 type lossyStore struct {
 	runhost.Store[boss.Run]
-	lose *atomic.Bool
+	lose     *atomic.Bool
+	rollback *atomic.Pointer[func() error]
 }
 
 func (s lossyStore) WithRunForUpdate(ctx context.Context, id string, create bool, fn func(context.Context) error) error {
+	if s.rollback != nil {
+		if after := s.rollback.Swap(nil); after != nil {
+			injected := errors.New("rolled back before commit")
+			err := s.Store.WithRunForUpdate(ctx, id, create, func(ctx context.Context) error {
+				if err := fn(ctx); err != nil {
+					return err
+				}
+				return injected
+			})
+			if errors.Is(err, injected) {
+				if hookErr := (*after)(); hookErr != nil {
+					return hookErr
+				}
+			}
+			return err
+		}
+	}
 	err := s.Store.WithRunForUpdate(ctx, id, create, fn)
 	if err == nil && s.lose.CompareAndSwap(true, false) {
 		return errors.New("lost acknowledgement")
@@ -65,16 +84,17 @@ func (s lossyStore) WithRunForUpdate(ctx context.Context, id string, create bool
 }
 
 type sealFixture struct {
-	db      *sql.DB
-	chars   *database.CharacterRepository
-	invs    *database.InventoryRepository
-	runner  *economy.Service
-	clock   *sealClock
-	lose    atomic.Bool
-	banquet atomic.Int32
-	news    atomic.Int32
-	stage   boss.BossStage
-	svc     *boss.RunService
+	db       *sql.DB
+	chars    *database.CharacterRepository
+	invs     *database.InventoryRepository
+	runner   *economy.Service
+	clock    *sealClock
+	lose     atomic.Bool
+	rollback atomic.Pointer[func() error]
+	banquet  atomic.Int32
+	news     atomic.Int32
+	stage    boss.BossStage
+	svc      *boss.RunService
 }
 
 // newSealFixture runs one test-owned stage (a unique ID keeps its room slot
@@ -135,7 +155,7 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 	stage.ID = "kt-" + id.New()[:12]
 	f.stage = stage
 	f.svc, err = boss.NewRunService(boss.RunConfig{
-		Store: lossyStore{Store: store, lose: &f.lose}, Characters: f.chars, Inventories: f.invs, Builder: adapter, Settler: adapter,
+		Store: lossyStore{Store: store, lose: &f.lose, rollback: &f.rollback}, Characters: f.chars, Inventories: f.invs, Builder: adapter, Settler: adapter,
 		Jobs: jobs, Penalty: sealPenalty{}, Clock: f.clock, RNG: rng, UnsealClock: sealUnsealClock{at: &t0},
 		// As in production, so job-asset bodies (ゆびをふる's ゴールドハンマー) are admissible.
 		JobAssetRunner: runner, JobAssetHelpers: func(context.Context) ([]int, error) { return nil, nil }, JobAssetDepots: depots, JobAssetEquipment: equips,
@@ -652,27 +672,89 @@ func TestSealingRoomDoublesFieldDuration(t *testing.T) {
 }
 
 func TestSealingRoomJoinLostAcknowledgement(t *testing.T) {
-	f := newSealFixture(t, random.Default())
-	ctx := context.Background()
-	runID := f.open(t)
-	a := f.hero(t)
-	key := id.New()
+	t.Run("healthy", func(t *testing.T) {
+		f := newSealFixture(t, random.Default())
+		ctx := context.Background()
+		runID := f.open(t)
+		a := f.hero(t)
+		key := id.New()
 
-	f.lose.Store(true)
-	first, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
-	if err != nil {
-		t.Fatalf("recovered join = %v", err)
-	}
-	replay, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
-	if err != nil || replay.Version != first.Version {
-		t.Fatalf("replay join = %+v, %v", replay, err)
-	}
-	if got := f.character(t, a.ID).Tired; got != a.Tired+20 {
-		t.Fatalf("join tired = %d, want %d once", got, a.Tired+20)
-	}
-	if r := f.room(t); len(r.Roster) != 1 || r.Roster[0] != a.ID {
-		t.Fatalf("roster = %v, want [%s]", r.Roster, a.ID)
-	}
+		first, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+		if err != nil || first.JoinedRoomName != f.stage.Name {
+			t.Fatalf("healthy join = %+v, %v; want room name %q", first, err, f.stage.Name)
+		}
+		replay, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+		if err != nil || replay.Version != first.Version || replay.JoinedRoomName != "" {
+			t.Fatalf("replay join = %+v, %v; want empty room name and version %d", replay, err, first.Version)
+		}
+		if got := f.character(t, a.ID).Tired; got != a.Tired+20 {
+			t.Fatalf("join tired = %d, want %d once", got, a.Tired+20)
+		}
+		if r := f.room(t); len(r.Roster) != 1 || r.Roster[0] != a.ID {
+			t.Fatalf("roster = %v, want [%s]", r.Roster, a.ID)
+		}
+	})
+
+	t.Run("lost_acknowledgement", func(t *testing.T) {
+		f := newSealFixture(t, random.Default())
+		ctx := context.Background()
+		runID := f.open(t)
+		a := f.hero(t)
+		key := id.New()
+
+		f.lose.Store(true)
+		first, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+		if err != nil || first.JoinedRoomName != f.stage.Name {
+			t.Fatalf("recovered join = %+v, %v; want room name %q", first, err, f.stage.Name)
+		}
+		replay, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+		if err != nil || replay.Version != first.Version || replay.JoinedRoomName != "" {
+			t.Fatalf("replay join = %+v, %v; want empty room name and version %d", replay, err, first.Version)
+		}
+		if got := f.character(t, a.ID).Tired; got != a.Tired+20 {
+			t.Fatalf("join tired = %d, want %d once", got, a.Tired+20)
+		}
+		if r := f.room(t); len(r.Roster) != 1 || r.Roster[0] != a.ID {
+			t.Fatalf("roster = %v, want [%s]", r.Roster, a.ID)
+		}
+	})
+
+	t.Run("rolled_back_then_competing_commit", func(t *testing.T) {
+		f := newSealFixture(t, random.Default())
+		ctx := context.Background()
+		runID := f.open(t)
+		a := f.hero(t)
+		key := id.New()
+
+		var winner runhost.Receipt
+		compete := func() error {
+			var err error
+			winner, err = f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+			return err
+		}
+		f.rollback.Store(&compete)
+
+		loser, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+		if err != nil || loser.Version != winner.Version {
+			t.Fatalf("rolled-back caller = %+v, %v; want committed version %d", loser, err, winner.Version)
+		}
+		if winner.JoinedRoomName != f.stage.Name {
+			t.Fatalf("competing committer room name = %q, want %q", winner.JoinedRoomName, f.stage.Name)
+		}
+		if loser.JoinedRoomName != "" {
+			t.Fatalf("rolled-back caller room name = %q, want empty", loser.JoinedRoomName)
+		}
+		replay, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, key)
+		if err != nil || replay.Version != winner.Version || replay.JoinedRoomName != "" {
+			t.Fatalf("replay join = %+v, %v; want empty room name and version %d", replay, err, winner.Version)
+		}
+		if got := f.character(t, a.ID).Tired; got != a.Tired+20 {
+			t.Fatalf("join tired = %d, want %d once", got, a.Tired+20)
+		}
+		if r := f.room(t); len(r.Roster) != 1 || r.Roster[0] != a.ID {
+			t.Fatalf("roster = %v, want [%s]", r.Roster, a.ID)
+		}
+	})
 }
 
 // TestSealingRoomTreasureRetry covers job78's トレハンのいじ on a sealing chest
