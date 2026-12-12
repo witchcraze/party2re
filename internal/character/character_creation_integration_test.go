@@ -16,7 +16,7 @@ import (
 
 func characterIsolatedDB(t *testing.T) *sql.DB {
 	t.Helper()
-	return database.CreateTestDatabase(t, []string{"players", "characters", "character_activity", "character_depots", "depot_items", "news_articles"}...)
+	return database.CreateTestDatabase(t, []string{"players", "characters", "guilds", "guild_members", "character_profiles", "character_activity", "character_presence_snapshots", "character_depots", "depot_items", "news_articles"}...)
 }
 
 func countCharactersByName(ctx context.Context, db *sql.DB, name string) (int, error) {

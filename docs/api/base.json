@@ -8436,6 +8436,38 @@
               "properties": {
                 "action": {
                   "type": "string",
+                  "const": "presence_enter"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "login_message": {
+                      "type": "string",
+                      "maxLength": 60,
+                      "description": "Public login message, stored verbatim. Omitted keeps the saved message; \"\" clears it. Control characters including line breaks, invisible formatting and excessive combining marks are rejected."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [],
+                  "description": "Publishes the character in GET /api/v1/presence. Available during ACTION_WAIT, sleep and death."
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
                   "const": "presence_refresh"
                 }
               },
@@ -8451,7 +8483,7 @@
                   "properties": {},
                   "additionalProperties": false,
                   "required": [],
-                  "description": "Refreshes the current place member list and remains available during ACTION_WAIT, sleep and death."
+                  "description": "Reloads the place: refreshes the current place member list and records a gameplay save. Available during ACTION_WAIT, sleep and death."
                 }
               }
             }
@@ -12841,6 +12873,27 @@
               "properties": {
                 "result": {
                   "$ref": "#/components/schemas/SpeechResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "presence_enter"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PresenceRefreshResult"
                 }
               }
             }
@@ -23967,8 +24020,79 @@
       "PresenceRefreshResult": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Empty result for presence_refresh; preflight refreshes the actor in the current place member list.",
+        "description": "Empty result for presence_enter and presence_refresh.",
         "properties": {}
+      },
+      "PresenceObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Characters with recorded game activity in the last 15 minutes, as published at that time. Not a live connection.",
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "online_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PresenceCharacter"
+            },
+            "description": "Game entries newest first, then sampled activity oldest first."
+          }
+        },
+        "required": [
+          "observed_at",
+          "online_count",
+          "characters"
+        ]
+      },
+      "PresenceCharacter": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "guild_id": {
+            "type": "string",
+            "description": "Empty without a guild."
+          },
+          "guild_name": {
+            "type": "string"
+          },
+          "icon_url": {
+            "type": "string",
+            "description": "Empty without an avatar."
+          },
+          "aura_effect": {
+            "type": "integer"
+          },
+          "login_message": {
+            "type": "string",
+            "description": "Untrusted player text, not HTML-escaped."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "guild_id",
+          "guild_name",
+          "icon_url",
+          "aura_effect",
+          "login_message"
+        ]
       }
     },
     "securitySchemes": {

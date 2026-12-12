@@ -79,7 +79,7 @@ func TestCatalogWaitDispositions(t *testing.T) {
 			if def.WaitExempt != WaitNavigation {
 				t.Errorf("%s: the reshipi list view sets act_time = 0", def.ID)
 			}
-		case def.ID == "presence_refresh":
+		case def.ID == "presence_enter" || def.ID == "presence_refresh":
 			if def.WaitExempt != WaitReload {
 				t.Errorf("%s: a page reload carries no ＠ action", def.ID)
 			}
@@ -171,7 +171,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 
 	enabled := NewService(waitChars{}, waitActions{}, timers, WithActionWait(timers, DefaultActionWait))
 	r, err := enabled.Query(ctx, "c", "p")
-	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"home_notice_ack", "place_say", "rescue_request", "presence_refresh"}) {
+	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"home_notice_ack", "place_say", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("enabled read: %v %v %v", r.Snapshot.ActionWait, r.AvailableActions, err)
 	}
 	claim, ok, err := enabled.ClaimActionWait(ctx, "c", 0)

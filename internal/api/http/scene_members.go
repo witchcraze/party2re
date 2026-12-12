@@ -108,7 +108,7 @@ func (h *Handler) leavePlace(ctx context.Context, characterID string) {
 }
 
 // registerPresenceRefresh connects presence_refresh, the legacy page reload.
-// The dispatcher's preflight member refresh is its whole effect.
+// The dispatcher's preflight member refresh and gameplay save are its whole effect.
 func (h *Handler) registerPresenceRefresh() {
 	if h.playerContext == nil || h.placeMembers == nil {
 		return

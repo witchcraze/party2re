@@ -491,13 +491,15 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			}
 		}
 
-		presenceRefresh := decodeGatewayFixture(t, `{"success":true,"action":"presence_refresh","result":{},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
-		if err := checkOpenAPIPayload(schemas, schema, presenceRefresh); err != nil {
-			t.Fatalf("valid presence_refresh result: %v", err)
-		}
-		presenceRefresh["result"].(map[string]any)["extra"] = true
-		if err := checkOpenAPIPayload(schemas, schema, presenceRefresh); err == nil {
-			t.Fatal("accepted undocumented property on PresenceRefreshResult")
+		for _, action := range []string{"presence_enter", "presence_refresh"} {
+			empty := decodeGatewayFixture(t, `{"success":true,"action":"`+action+`","result":{},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+			if err := checkOpenAPIPayload(schemas, schema, empty); err != nil {
+				t.Fatalf("valid %s result: %v", action, err)
+			}
+			empty["result"].(map[string]any)["extra"] = true
+			if err := checkOpenAPIPayload(schemas, schema, empty); err == nil {
+				t.Fatalf("accepted undocumented property on the %s result", action)
+			}
 		}
 	})
 }

@@ -106,6 +106,7 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		regexp.MustCompile(`^GET /legends/\{category\}$`),
 		regexp.MustCompile(`^GET /homes/\{id\}$`),
 		regexp.MustCompile(`^GET /guilds$`),
+		regexp.MustCompile(`^GET /api/v1/presence$`),
 	}
 
 	adminRoutes := map[string]bool{

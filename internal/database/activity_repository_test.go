@@ -165,6 +165,11 @@ func TestGameplaySaveTakesNoCharacterLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.want("save beside a character lock", hero.ID, 2000)
+	// The sample was due both times, so its publication took no such lock either.
+	var sampled int64
+	if err := db.QueryRowContext(t.Context(), `SELECT recorded_at FROM character_presence_snapshots WHERE character_id = ? AND kind = 'sample'`, hero.ID).Scan(&sampled); err != nil || sampled != 2000 {
+		t.Fatalf("sample beside a character lock: %d, %v", sampled, err)
+	}
 }
 
 func TestGameplaySaveConcurrentCommands(t *testing.T) {
@@ -244,15 +249,15 @@ func TestGameplaySaveOfDeletedCharacter(t *testing.T) {
 }
 
 func TestCharacterActivityMigrationBaseline(t *testing.T) {
-	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "schema_migrations")
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "character_profiles", "schema_migrations")
 	f := newActivityFixture(t, db)
 	hero := f.character("activity_old")
-	script, err := os.ReadFile(filepath.Join("..", "..", "migrations", "169_character_activity.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	apply := func() {
+	apply := func(version string) {
 		t.Helper()
+		script, err := os.ReadFile(filepath.Join("..", "..", "migrations", version+".sql"))
+		if err != nil {
+			t.Fatal(err)
+		}
 		for statement := range strings.SplitSeq(string(script), ";") {
 			if query := strings.TrimSpace(statement); query != "" {
 				if _, err := db.ExecContext(t.Context(), query); err != nil {
@@ -261,7 +266,8 @@ func TestCharacterActivityMigrationBaseline(t *testing.T) {
 			}
 		}
 	}
-	apply()
+	apply("169_character_activity")
+	apply("170_presence_save_clock")
 	var age int64
 	var baseline bool
 	if err := db.QueryRowContext(t.Context(), `SELECT UNIX_TIMESTAMP() - last_gameplay_at, is_baseline FROM character_activity WHERE character_id = ?`, hero.ID).Scan(&age, &baseline); err != nil {
@@ -277,6 +283,6 @@ func TestCharacterActivityMigrationBaseline(t *testing.T) {
 	if err := f.svc.Save(t.Context(), hero.ID); err != nil {
 		t.Fatal(err)
 	}
-	apply()
+	apply("169_character_activity")
 	f.want("first save replaces the baseline for good", hero.ID, saved)
 }

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/character"
 )
 
 // ActivityRepository reads the per-character gameplay save clock.
@@ -32,8 +34,27 @@ func (r *ActivityRepository) LastSave(ctx context.Context, characterID string) (
 	return time.Unix(at, 0).UTC(), nil
 }
 
-// saveActivity is the last statement of a root transaction: character_activity
-// rows rank after every other lock, so it must not lock the characters row.
+// recordSave ends a root transaction: it stores the character's gameplay save and, when
+// the sampled clock is due, publishes the presence sample.
+func recordSave(ctx context.Context, exec sqlContextExecutor, characterID string, at int64) error {
+	if err := saveActivity(ctx, exec, characterID, at); err != nil {
+		return err
+	}
+	res, err := exec.ExecContext(ctx, `
+		UPDATE character_activity SET presence_sampled_at = ?
+		WHERE character_id = ? AND (presence_sampled_at IS NULL OR ? > presence_sampled_at + ?)`,
+		at, characterID, at, character.PresenceWindowSeconds)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return err
+	}
+	return publishPresence(ctx, exec, characterID, character.PresenceSample, at)
+}
+
+// saveActivity advances the gameplay save clock. character_activity and the snapshots
+// it owns rank after every other lock, so it must not lock the characters row.
 func saveActivity(ctx context.Context, exec sqlContextExecutor, characterID string, at int64) error {
 	res, err := exec.ExecContext(ctx, `
 		UPDATE character_activity SET last_gameplay_at = GREATEST(last_gameplay_at, ?), is_baseline = FALSE
@@ -46,12 +67,22 @@ func saveActivity(ctx context.Context, exec sqlContextExecutor, characterID stri
 	}
 	// Either a save within the same second, or a character without a row yet. Only
 	// the latter inserts, because the foreign key check locks the characters row.
+	var missing bool
+	err = exec.QueryRowContext(ctx, `
+		SELECT a.character_id IS NULL FROM characters c
+		LEFT JOIN character_activity a ON a.character_id = c.id
+		WHERE c.id = ?`, characterID).Scan(&missing)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !missing) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// Not INSERT ... SELECT: its read view makes MariaDB fail a concurrent first save (1020).
 	_, err = exec.ExecContext(ctx, `
-		INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline)
-		SELECT c.id, ?, FALSE FROM characters c
-		WHERE c.id = ? AND NOT EXISTS (SELECT 1 FROM character_activity a WHERE a.character_id = c.id)
-		ON DUPLICATE KEY UPDATE last_gameplay_at = GREATEST(character_activity.last_gameplay_at, VALUES(last_gameplay_at)), is_baseline = FALSE`,
-		at, characterID)
+		INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, FALSE)
+		ON DUPLICATE KEY UPDATE last_gameplay_at = GREATEST(last_gameplay_at, VALUES(last_gameplay_at)), is_baseline = FALSE`,
+		characterID, at)
 	return err
 }
 

@@ -184,14 +184,7 @@
       "caller_method": "internal/character/presence.go#PresenceService.Enter",
       "lock_mode": "SELECT ... FOR UPDATE (LockPresenceOwner)",
       "lock_order": 2,
-      "purpose": "Lock owner row, then update login message, due sampled clock and entry snapshot"
-    },
-    {
-      "module": "character",
-      "caller_method": "internal/character/presence.go#PresenceService.RecordSave",
-      "lock_mode": "SELECT ... FOR UPDATE (LockPresenceOwner)",
-      "lock_order": 2,
-      "purpose": "Lock owner row inside the caller's save transaction and advance the due sampled clock"
+      "purpose": "Lock owner row, then update login message and publish the entry snapshot"
     },
     {
       "module": "character",

@@ -23,7 +23,7 @@ Rationale and examples: [`cross-domain-primitives.md`](../../docs/architecture/c
   | 6 | reserved `bankRepo.*ForUpdate` classification; MUST NOT infer bank tables |
   | 7 | `guilds`, `guild_members` (multiple: ascending ID) |
   | 8 | secondary feature records: plantation plots, black-market points, character monsters |
-  | 9 | `character_activity`: written only by `database.RunInTx` as the last statement before commit |
+  | 9 | `character_activity`, then the `character_presence_snapshots` it owns: written by `database.RunInTx` just before commit, and by game entry |
 
 - Banned: reading outside a transaction then saving the mutated struct; locking a child (e.g. inventory) before its character; locking same-table rows in non-ascending order; wipe-and-reinsert of collections (use targeted UPSERT/DELETE); discarding repository/store errors (see `01-development-workflow.md` §4).
 

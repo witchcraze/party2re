@@ -28,6 +28,11 @@ func withActivity(ctx context.Context, characterID string, now func() time.Time)
 	return context.WithValue(ctx, activityKey{}, &Activity{CharacterID: characterID, now: now})
 }
 
+// withoutActivity detaches ctx from its command, whose save its transactions then leave pending.
+func withoutActivity(ctx context.Context) context.Context {
+	return context.WithValue(ctx, activityKey{}, nil)
+}
+
 // PendingActivity returns the context's activity until a commit has recorded it.
 func PendingActivity(ctx context.Context) *Activity {
 	if a, ok := ctx.Value(activityKey{}).(*Activity); ok && !a.saved.Load() {

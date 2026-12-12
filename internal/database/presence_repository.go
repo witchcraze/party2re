@@ -1,16 +1,17 @@
 package database
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
+	"slices"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
 )
 
-// PresenceRepository stores login messages, sampled-save clocks and public presence snapshots.
+// PresenceRepository stores login messages and public presence snapshots.
 type PresenceRepository struct {
 	db *sql.DB
 }
@@ -38,36 +39,25 @@ func (r *PresenceRepository) SetLoginMessage(ctx context.Context, characterID, m
 	return err
 }
 
-func (r *PresenceRepository) AdvanceSampleClock(ctx context.Context, characterID string, now, window int64) (bool, error) {
-	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		UPDATE characters SET presence_sampled_at = ?
-		WHERE id = ? AND (presence_sampled_at IS NULL OR ? > presence_sampled_at + ?)`,
-		now, characterID, now, window)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n == 1, err
+// PublishEntry records game entry as a gameplay save, which owns and locks the
+// character's snapshots, and publishes the entry snapshot.
+func (r *PresenceRepository) PublishEntry(ctx context.Context, characterID string, at int64) error {
+	return RunInTx(ctx, r.db, func(ctx context.Context) error {
+		exec := ExecutorFromContext(ctx, r.db)
+		if err := saveActivity(ctx, exec, characterID, at); err != nil {
+			return err
+		}
+		return publishPresence(ctx, exec, characterID, character.PresenceEntry, at)
+	})
 }
 
-func (r *PresenceRepository) PresenceIconSource(ctx context.Context, characterID string) (string, error) {
-	var icon string
-	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT avatar_url FROM character_profiles WHERE character_id = ?`, characterID).Scan(&icon)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	return icon, err
-}
-
-// PublishPresence replaces the character's snapshot of this kind; REPLACE assigns a
-// new seq, preserving publication order for equal timestamps. A stored snapshot
-// with a later time (another instance's clock) is kept, so recorded time never regresses.
-func (r *PresenceRepository) PublishPresence(ctx context.Context, characterID string, kind character.PresenceKind, at int64, iconURL string) error {
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		REPLACE INTO character_presence_snapshots
-			(character_id, kind, recorded_at, name, color, guild_id, guild_name, icon_url, aura_effect, login_message)
-		SELECT c.id, ?, ?, c.name, c.color, COALESCE(g.id, ''), COALESCE(g.name, ''), ?, COALESCE(p.aura_effect, 0), c.login_message
+// publishPresence replaces the character's snapshot of this kind with its current
+// display fields, unless the stored one is newer (another instance's clock). The caller
+// holds the character_activity row; the plain SELECT locks nothing it reads.
+func publishPresence(ctx context.Context, exec sqlContextExecutor, characterID string, kind character.PresenceKind, at int64) error {
+	var s character.PresenceSnapshot
+	err := exec.QueryRowContext(ctx, `
+		SELECT c.name, c.color, COALESCE(g.id, ''), COALESCE(g.name, ''), COALESCE(p.avatar_url, ''), COALESCE(p.aura_effect, 0), c.login_message
 		FROM characters c
 		LEFT JOIN guild_members gm ON gm.character_id = c.id
 		LEFT JOIN guilds g ON g.id = gm.guild_id
@@ -75,92 +65,101 @@ func (r *PresenceRepository) PublishPresence(ctx context.Context, characterID st
 		WHERE c.id = ? AND NOT EXISTS (
 			SELECT 1 FROM character_presence_snapshots cur
 			WHERE cur.character_id = c.id AND cur.kind = ? AND cur.recorded_at > ?)`,
-		string(kind), at, iconURL, characterID, string(kind), at)
+		characterID, string(kind), at).Scan(&s.Name, &s.Color, &s.GuildID, &s.GuildName, &s.IconURL, &s.AuraEffect, &s.LoginMessage)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !character.IsSafePresenceIcon(s.IconURL) {
+		s.IconURL = "" // an avatar outside the contract never blocks presence
+	}
+	_, err = exec.ExecContext(ctx, `
+		REPLACE INTO character_presence_snapshots
+			(character_id, kind, recorded_at, name, color, guild_id, guild_name, icon_url, aura_effect, login_message)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		characterID, string(kind), at, s.Name, s.Color, s.GuildID, s.GuildName, s.IconURL, s.AuraEffect, s.LoginMessage)
 	return err
 }
 
+// ObservePresence reads without locks and deletes only what an observation discards for
+// good: banned owners' rows and samples hidden by a valid entry. Expired rows can never
+// reappear, so they are only filtered.
 func (r *PresenceRepository) ObservePresence(ctx context.Context, now, window int64) ([]character.PresenceSnapshot, error) {
 	var rows []character.PresenceSnapshot
 	err := RunInTx(ctx, r.db, func(ctx context.Context) error {
 		exec := ExecutorFromContext(ctx, r.db)
-		if _, err := exec.ExecContext(ctx,
-			`DELETE FROM character_presence_snapshots WHERE recorded_at < ?`, now-window); err != nil {
-			return err
-		}
-		if err := r.deleteBanned(ctx, exec); err != nil {
-			return err
-		}
-		// A valid entry hides that character's sample permanently, even if newer.
-		// Records published after this instant are left alone.
-		if _, err := exec.ExecContext(ctx, `
-			DELETE s FROM character_presence_snapshots s
-			JOIN character_presence_snapshots e ON e.character_id = s.character_id AND e.kind = 'entry'
-			WHERE s.kind = 'sample' AND s.recorded_at <= ? AND e.recorded_at <= ?`, now, now); err != nil {
-			return err
-		}
-		res, err := exec.QueryContext(ctx, `
-			SELECT character_id, name, color, guild_id, guild_name, icon_url, aura_effect, login_message
-			FROM character_presence_snapshots
-			WHERE recorded_at <= ?
-			ORDER BY kind = 'entry' DESC,
-				CASE WHEN kind = 'entry' THEN -recorded_at ELSE recorded_at END,
-				CASE WHEN kind = 'entry' THEN -seq ELSE seq END`, now)
+		visible, discarded, err := readPresence(ctx, exec, now, window)
 		if err != nil {
 			return err
 		}
-		defer res.Close() //lint:ignore error-swallow read-only cursor close; Err() below reports scan failures
-		seen := map[string]bool{}
-		for res.Next() {
-			var s character.PresenceSnapshot
-			if err := res.Scan(&s.CharacterID, &s.Name, &s.Color, &s.GuildID, &s.GuildName, &s.IconURL, &s.AuraEffect, &s.LoginMessage); err != nil {
+		// Primary key order, as publishers and other observers lock these rows.
+		slices.SortFunc(discarded, func(a, b presenceKey) int {
+			return cmp.Or(cmp.Compare(a.characterID, b.characterID), cmp.Compare(a.kind, b.kind))
+		})
+		for _, k := range discarded {
+			// recorded_at spares a snapshot republished since the read.
+			if _, err := exec.ExecContext(ctx,
+				`DELETE FROM character_presence_snapshots WHERE character_id = ? AND kind = ? AND recorded_at = ?`,
+				k.characterID, k.kind, k.recordedAt); err != nil {
 				return err
 			}
-			// An entry recorded after now may leave a visible sample; never list a character twice.
-			if !seen[s.CharacterID] {
-				seen[s.CharacterID] = true
-				rows = append(rows, s)
-			}
 		}
-		return res.Err()
+		rows = visible
+		return nil
 	})
 	return rows, err
 }
 
-// deleteBanned reads banned owners without locking characters/players, then deletes
-// only their snapshot rows, so observation never waits on a character lock held by a publisher.
-func (r *PresenceRepository) deleteBanned(ctx context.Context, exec sqlContextExecutor) error {
+type presenceKey struct {
+	characterID, kind string
+	recordedAt        int64
+}
+
+func readPresence(ctx context.Context, exec sqlContextExecutor, now, window int64) (visible []character.PresenceSnapshot, discarded []presenceKey, err error) {
 	res, err := exec.QueryContext(ctx, `
-		SELECT s.seq FROM character_presence_snapshots s
+		SELECT s.character_id, s.name, s.color, s.guild_id, s.guild_name, s.icon_url, s.aura_effect, s.login_message,
+			s.kind, s.recorded_at, p.banned_at IS NOT NULL
+		FROM character_presence_snapshots s
 		JOIN characters c ON c.id = s.character_id
 		JOIN players p ON p.id = c.player_id
-		WHERE p.banned_at IS NOT NULL`)
+		WHERE s.recorded_at BETWEEN ? AND ?
+		ORDER BY s.kind = 'entry' DESC,
+			IF(s.kind = 'entry', -s.recorded_at, s.recorded_at),
+			IF(s.kind = 'entry', s.published_at, NULL) DESC,
+			s.published_at`, now-window, now)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	var seqs []any
+	defer res.Close()           //lint:ignore error-swallow read-only cursor close; Err() below reports scan failures
+	listed := map[string]bool{} // entries come first, so a listed sample's character has an entry
 	for res.Next() {
-		var seq int64
-		if err := res.Scan(&seq); err != nil {
-			res.Close() //lint:ignore error-swallow scan error is returned instead
-			return err
+		var s character.PresenceSnapshot
+		var k presenceKey
+		var banned bool
+		if err := res.Scan(&s.CharacterID, &s.Name, &s.Color, &s.GuildID, &s.GuildName, &s.IconURL, &s.AuraEffect, &s.LoginMessage,
+			&k.kind, &k.recordedAt, &banned); err != nil {
+			return nil, nil, err
 		}
-		seqs = append(seqs, seq)
+		if banned || listed[s.CharacterID] {
+			k.characterID = s.CharacterID
+			discarded = append(discarded, k)
+			continue
+		}
+		listed[s.CharacterID] = true
+		visible = append(visible, s)
 	}
-	if err := res.Close(); err != nil {
-		return err
-	}
-	if err := res.Err(); err != nil || len(seqs) == 0 {
-		return err
-	}
-	_, err = exec.ExecContext(ctx, `DELETE FROM character_presence_snapshots WHERE seq IN (?`+strings.Repeat(",?", len(seqs)-1)+`)`, seqs...)
-	return err
+	return visible, discarded, res.Err()
 }
 
 func (r *PresenceRepository) GetPresenceState(ctx context.Context, characterID string) (character.PresenceState, error) {
 	var state character.PresenceState
 	var sampled sql.NullInt64
-	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT login_message, presence_sampled_at FROM characters WHERE id = ?`, characterID).Scan(&state.LoginMessage, &sampled)
+	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT c.login_message, a.presence_sampled_at FROM characters c
+		LEFT JOIN character_activity a ON a.character_id = c.id
+		WHERE c.id = ?`, characterID).Scan(&state.LoginMessage, &sampled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return state, character.ErrNotFound
 	}

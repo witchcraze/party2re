@@ -29,7 +29,7 @@ Gateway entry eligibility uses six gates evaluated in order: dead → fatigue �
      | `navigation` | `scene_enter`, `scene_select`, `scene_page`, `scene_back` | `いどう`/`まち` set `$mes` or `act_time = 0` (`lib/system.cgi:289,316`); list views set `act_time = 0`. |
      | `recovery` (never blocked) | `home_wake`, `rescue_request` | `sleep.cgi` and `rescue.cgi` run outside the `party.cgi` action path. |
      | `speech` (never blocked) | `place_say` | Plain input skips `action` and is written by `write_comment` (`party.cgi:20-26`). |
-     | `reload` (never blocked) | `presence_refresh` | A request without input only reloads the page; `read_member` still runs (`party.cgi:19-21`). |
+     | `reload` (never blocked) | `presence_enter`, `presence_refresh` | Game entry (`login.cgi:107`) and a request without input only render the page; `read_member` still runs (`party.cgi:19-21`). |
      | `private` | `npc_inspect`, `player_inspect`, `casino_slot` | A private `$mes` reply writes no log and starts no wait (`lib/system.cgi:651`); `＄すろっと` sets `$m{wt}` to a tenth of `$act_time` (`casino.cgi:552–554`), which `$nokori = int($m{wt} - $time)` truncates to no wait (`lib/system.cgi:159`). |
      | `whisper` | `place_whisper` | `sasayaki` sets `act_time = 0` (`lib/system.cgi:261`); it is still blocked while a wait runs. |
      | `activity_pacing` | Party, PvP, GvG, run-host, dungeon and casino-room continuations | Battle turns keep their own pacing (`lib/_battle.cgi:1175`). A Casino-room continuation instead waits the room speed (`lib/_casino.cgi:57,114`), and a kick sets the kicked member's wait to 60 s (`lib/_casino.cgi:167`). They are still blocked while a wait runs. |

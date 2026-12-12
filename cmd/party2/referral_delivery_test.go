@@ -54,7 +54,7 @@ func (referralRunPenalty) ProjectRunPenalty(context.Context, string, time.Time) 
 
 func newReferralFixture(t *testing.T) referralFixture {
 	t.Helper()
-	tables := append([]string{"character_activity", "news_articles", "character_delivery_notices", "fleamarket_listings"}, helperWiringRequiredTables...)
+	tables := append([]string{"character_profiles", "character_activity", "character_presence_snapshots", "news_articles", "character_delivery_notices", "fleamarket_listings"}, helperWiringRequiredTables...)
 	db := database.CreateTestDatabase(t, tables...)
 	core, err := newCoreServices(db, valkeytest.NewMockClient())
 	if err != nil {
