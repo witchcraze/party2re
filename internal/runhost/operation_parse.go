@@ -389,6 +389,9 @@ func (o *operations) parseEntry(c candidate, target, input string, legacy bool) 
 	var args []string
 	if rule.singleInputArg && input != "" {
 		args = []string{input}
+		if c.heldTool == jobRecallItem {
+			args[0] = o.jobRecallID(input)
+		}
 	} else if target != "" || input != "" {
 		args = []string{target}
 		if input != "" {
@@ -483,7 +486,7 @@ func (o *operations) banned(c candidate) bool {
 
 func toolSelector(id string) bool {
 	switch id {
-	case "item-066", "item-067", "item-068", "item-069", "item-070", "item-071", "item-083", "item-104", "item-107", "item-150", "item-168", "item-184":
+	case "item-066", "item-067", "item-068", "item-069", "item-070", "item-071", "item-083", "item-104", "item-107", "item-150", jobRecallItem, "item-184":
 		return true
 	}
 	return false

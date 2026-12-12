@@ -99,7 +99,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	}
 	state, room, contexts, rooms, defs, callback := &su.state, su.room, &su.contexts, su.rooms, su.defs, su.callback
 	conditional := s.cfg.Room.Conditional(run)
-	parsed, err := r.parseOperation(cmd, su.operation(requester), su.choices)
+	parsed, err := r.parseOperation(cmd, su.operation(requester, s.cfg.Jobs), su.choices)
 	if err != nil {
 		return fx, err
 	}
@@ -123,6 +123,9 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		held, ok := inv.HeldTool()
 		if !ok || held.ID == "" || toolEntry(held.DefinitionID) != parsed.First.EntryID {
 			return fx, ErrConflict
+		}
+		if held.DefinitionID == jobRecallItem {
+			bindJobRecall(&parsed.First, cmd.ActorID, s.cfg.Jobs)
 		}
 		consumeHeld(&parsed.First.PlayerAction, cmd.ActorID, held.DefinitionID, held.ID)
 	}

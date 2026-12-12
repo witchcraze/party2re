@@ -8,6 +8,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
 )
@@ -35,6 +36,61 @@ func operationFixture() (*State, OperationContext) {
 		Revival:         &corebattle.RevivalContext{},
 	}, 2)
 	return r, ctx
+}
+
+func TestHeldJobRecallOperation(t *testing.T) {
+	r, ctx := operationFixture()
+	jobs, err := corejob.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx.Jobs = jobs
+	a := r.Actor("a")
+	a.HeldToolID = new("item-168")
+	a.Jobs = corebattle.BattleJobs{JobID: "job-01", OldJobID: "job-02"}
+	a.JobHistory = map[string]*int{"job-01": new(5), "job-02": new(10), "job-03": new(0), "job-05": nil}
+
+	for _, cmd := range []Command{
+		{ActorID: "a", Action: "tool", Input: "騎士"},
+		{ActorID: "a", Action: "tool", Input: "job-03"},
+		{ActorID: "a", Input: "＠どうぐ>騎士"},
+	} {
+		parsed, err := r.parseOperation(cmd, ctx, nil)
+		if err != nil || !slices.Equal(parsed.First.Arguments, []string{"job-03"}) {
+			t.Fatalf("%+v: %+v, %v", cmd, parsed.First, err)
+		}
+	}
+	trySelection := func(cmd Command) error {
+		parsed, err := r.parseOperation(cmd, ctx, nil)
+		if err != nil {
+			return err
+		}
+		bindJobRecall(&parsed.First, cmd.ActorID, jobs)
+		_, err = parsed.First.Execute(&r.Battle, random.Default())
+		return err
+	}
+	for _, input := range []string{"", "存在しない職業", "戦士", "剣士"} {
+		err := trySelection(Command{ActorID: "a", Action: "tool", Input: input})
+		var selection *JobRecallSelectionError
+		if !errors.As(err, &selection) || !selection.HasHistory ||
+			!slices.Equal(selection.RecordedJobs, []string{"戦士", "剣士", "騎士", "僧侶"}) {
+			t.Fatalf("input %q: %+v, %v", input, selection, err)
+		}
+	}
+	if _, err := r.parseOperation(Command{ActorID: "a", Action: "tool", Input: "僧侶"}, ctx, nil); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatalf("unknown historical SP: %v", err)
+	}
+	choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
+	i := slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "tool" })
+	if err != nil || i < 0 || choices[i].Gated || len(choices[i].RecallJobs) != 1 || choices[i].RecallJobs[0].ID != "job-03" {
+		t.Fatalf("choices: %+v, %v", choices, err)
+	}
+	a.JobHistory = nil
+	err = trySelection(Command{ActorID: "a", Input: "＠どうぐ"})
+	var selection *JobRecallSelectionError
+	if !errors.As(err, &selection) || selection.HasHistory || selection.ActorName != "Alice" {
+		t.Fatalf("empty history: %+v, %v", selection, err)
+	}
 }
 
 func TestDiscoverNormalOperationGates(t *testing.T) {

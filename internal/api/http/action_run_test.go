@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/challenge"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -368,6 +369,38 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 			t.Fatalf("%v: %d %s", err, status, got)
 		}
 		assertGatewayError(t, got, want)
+	}
+}
+
+func TestRunGatewayJobRecallOptionsAndRejection(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
+		Action: "tool", Name: "どうぐ", Kind: runhost.OperationBattle, Submittable: true,
+		RecallJobs: []corejob.Definition{{ID: "job-03", Name: "騎士"}},
+	})
+	router := f.router()
+	_, observed := navigationGET(t, router)
+	operations := decodeSceneData[ActivitySceneData](t, observed).Run.Operations
+	i := slices.IndexFunc(operations, func(o RunOperationView) bool { return o.Operation == "tool" })
+	if i < 0 || !operations[i].Submittable || !slices.Equal(operations[i].RecallJobs, []JobOption{{JobID: "job-03", Name: "騎士"}}) {
+		t.Fatalf("run operations: %+v", operations)
+	}
+	for _, tc := range []struct {
+		err  *runhost.JobRecallSelectionError
+		want string
+	}{
+		{&runhost.JobRecallSelectionError{HasHistory: true, RecordedJobs: []string{"戦士", "騎士"}}, "どの職業になる？\n戦士 / 騎士"},
+		{&runhost.JobRecallSelectionError{ActorName: "Hero"}, "しかし、Heroは職業の記憶がなかった…"},
+	} {
+		f.runs.err = tc.err
+		status, response := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"recall","operation":"tool"}`)
+		var detail ErrorDetail
+		if err := json.Unmarshal(response["error"], &detail); err != nil {
+			t.Fatal(err)
+		}
+		if status != 422 || detail.Code != "RUN_OPERATION_UNAVAILABLE" || detail.Message != tc.want {
+			t.Fatalf("rejection: %d, %+v", status, detail)
+		}
 	}
 }
 

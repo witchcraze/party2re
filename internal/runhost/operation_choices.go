@@ -10,6 +10,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/core/skill"
 )
@@ -31,6 +32,7 @@ type OperationChoice struct {
 	Kind         OperationKind
 	MPCost       int
 	Gated        bool
+	RecallJobs   []job.Definition
 	// Submittable marks an ungated choice that Command, talk (Kind.Talk) or
 	// run_invite executes; the observation sets it.
 	Submittable bool
@@ -42,6 +44,7 @@ type OperationContext struct {
 	Definitions skill.BattleDefinitions
 	Callback    corebattle.CallbackContext
 	Requester   *corecharacter.Character
+	Jobs        job.DefinitionProvider
 	// Arithmetic and Fields receive the submitted text and the discovered
 	// names that job72 selectors and the darkness continuation look up
 	// (_skill.cgi:35–104,260–309).
@@ -89,8 +92,22 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 		if !exists {
 			candidate := ops.byKey[key]
 			choice = candidate.OperationChoice
-			_, err := ops.bind(candidate, cmd.TargetID, cmd.Input, false)
+			parsed, err := ops.bind(candidate, cmd.TargetID, cmd.Input, false)
 			choice.Gated = err != nil
+			if candidate.heldTool == jobRecallItem {
+				choice.Gated = choice.Gated || !selectsRecallJob(ops.actor, parsed.Arguments)
+				for _, def := range recordedJobs(ops.actor, ops.ctx.Jobs) {
+					if !selectsRecallJob(ops.actor, []string{def.ID}) {
+						continue
+					}
+					if _, err := ops.bind(candidate, "", def.ID, false); err == nil {
+						choice.RecallJobs = append(choice.RecallJobs, def)
+					}
+				}
+				if cmd.TargetID == "" && cmd.Input == "" && len(choice.RecallJobs) != 0 {
+					choice.Gated = false
+				}
+			}
 			checked[key] = choice
 		}
 		choices = append(choices, choice)

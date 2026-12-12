@@ -4836,7 +4836,7 @@
                     },
                     "input": {
                       "type": "string",
-                      "description": "The operation's argument text, such as a travel destination."
+                      "description": "The operation's argument text. For a held tool with recall_jobs, supply an offered job_id or the job's display name."
                     },
                     "second_operation": {
                       "type": "string",
@@ -22414,6 +22414,13 @@
           },
           "submittable": {
             "type": "boolean"
+          },
+          "recall_jobs": {
+            "type": "array",
+            "description": "Jobs the held recall tool can select. Use job_id or name as run_operation input.",
+            "items": {
+              "$ref": "#/components/schemas/JobOption"
+            }
           }
         },
         "required": [
