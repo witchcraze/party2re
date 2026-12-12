@@ -82,6 +82,11 @@ func TestGameplayScenario_RunRoomTalk(t *testing.T) {
 		helper := maps.Clone(actors[0].(map[string]any))
 		helper["ID"], helper["Name"], helper["npc"], helper["roster_identity"] = "summoned-1", "Helper", false, "guardian"
 		battle["actors"] = append(actors, opponent, helper)
+		state["boxes"] = []map[string]any{
+			{"id": "box-unopened", "name": "普通の宝箱A", "item_id": "item-001", "item_name": "やくそう"},
+			{"id": "box-opened", "name": "黒い宝箱B", "opened_by": hero, "item_id": "item-002", "item_name": "どくけしそう"},
+			{"id": "box-defeated", "name": "古い宝箱C", "defeated": true, "item_id": "item-003", "item_name": "まんげつそう"},
+		}
 	})
 	for _, tc := range []struct{ role, token, actor, name, to string }{
 		{"member", token, hero, heroName, guestName},
@@ -100,18 +105,28 @@ func TestGameplayScenario_RunRoomTalk(t *testing.T) {
 		}
 		submittable := []string{}
 		observed := a.runContext(tc.token, tc.actor)
+		rawCtx := a.context(tc.token, tc.actor)
+		var observedBoxes []apihttp.RunBoxView
 		if run := observed.Scene.Data.Run; run != nil && tc.role != "spectator" {
+			observedBoxes = sceneData[apihttp.ActivitySceneData](t, rawCtx).Run.Boxes
 			for _, o := range run.Operations {
 				if o.Submittable {
 					submittable = append(submittable, o.Operation)
 				}
 			}
 		} else {
-			for _, o := range sceneData[apihttp.SpectateSceneData](t, a.context(tc.token, tc.actor)).Operations {
+			spectated := sceneData[apihttp.SpectateSceneData](t, rawCtx)
+			observedBoxes = spectated.Run.Boxes
+			for _, o := range spectated.Operations {
 				if o.Submittable {
 					submittable = append(submittable, o.Operation)
 				}
 			}
+		}
+		if !slices.ContainsFunc(observedBoxes, func(b apihttp.RunBoxView) bool {
+			return b.Name == "普通の宝箱A" && b.OpenedBy == "" && !b.Defeated
+		}) {
+			t.Fatalf("%s: observation missing unopened box: %+v", tc.role, observedBoxes)
 		}
 		for _, op := range []string{"comment", "whisper", "screenshot"} {
 			if !slices.Contains(submittable, op) {
@@ -150,14 +165,25 @@ func TestGameplayScenario_RunRoomTalk(t *testing.T) {
 			t.Fatalf("%s capture: %+v", tc.role, capture)
 		}
 		names := []string{}
-		hasHelper := false
+		hasHelper, hasBox := false, false
 		for _, m := range capture.Members {
 			names = append(names, m.Name)
 			hasHelper = hasHelper || (m.Name == "@Helper" && m.Kind == "npc")
+			hasBox = hasBox || (m.Name == "@普通の宝箱A" && m.Kind == "npc")
 		}
 		if slices.Contains(names, heroName) != (tc.role != "spectator") || slices.Contains(names, guestName) ||
-			slices.Contains(names, "@Fallen opponent") || !hasHelper {
+			slices.Contains(names, "@Fallen opponent") || !hasHelper ||
+			!hasBox || slices.Contains(names, "@黒い宝箱B") || slices.Contains(names, "@古い宝箱C") {
 			t.Fatalf("%s captured members: %v", tc.role, names)
+		}
+		rawCapture, err := json.Marshal(capture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, secret := range []string{"やくそう", "どくけしそう", "まんげつそう", "item-001"} {
+			if strings.Contains(string(rawCapture), secret) {
+				t.Fatalf("%s capture leaked box reward %q: %s", tc.role, secret, rawCapture)
+			}
 		}
 		for _, row := range capture.Logs {
 			if strings.Contains(row.Text, "secret") {

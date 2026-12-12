@@ -169,7 +169,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 			if run.ServerTime.Before(run.ReadyAt) {
 				return nil, runhost.ErrCooldown
 			}
-			members, err = h.roomMembers(ctx, run.Actors)
+			members, err = h.roomMembers(ctx, run.Actors, run.Boxes...)
 		} else if room := data.Casino; room != nil {
 			var players []RunActorView
 			for _, m := range room.View.Members {
@@ -186,7 +186,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 	case *SpectateSceneData:
 		switch {
 		case data.Run != nil:
-			members, err = h.roomMembers(ctx, data.Run.Actors)
+			members, err = h.roomMembers(ctx, data.Run.Actors, data.Run.Boxes...)
 		case data.Lobby != nil:
 			members, err = h.partyLobbyMembers(ctx, data.RoomID)
 		default:
@@ -241,10 +241,10 @@ func (h *Handler) partyLobbyMembers(ctx context.Context, partyID string) ([]Plac
 	return h.roomMembers(ctx, actors)
 }
 
-// roomMembers shows a room's actors as place members. A match's team color
-// replaces the character's own.
-func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView) ([]PlaceMember, error) {
-	members := make([]PlaceMember, 0, len(actors))
+// roomMembers shows a room's actors and unopened boxes as place members. A
+// match's team color replaces the character's own.
+func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView, boxes ...RunBoxView) ([]PlaceMember, error) {
+	members := make([]PlaceMember, 0, len(actors)+len(boxes))
 	for _, a := range actors {
 		m := PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(a.Name, "@"), Color: npcColor}
 		if !a.NPC {
@@ -258,6 +258,11 @@ func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView) ([]Pla
 			m.Color = a.TeamID
 		}
 		members = append(members, m)
+	}
+	for _, b := range boxes {
+		if b.unopened() {
+			members = append(members, PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(b.Name, "@"), Color: npcColor})
+		}
 	}
 	return members, nil
 }
