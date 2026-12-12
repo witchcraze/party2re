@@ -60,15 +60,6 @@ var ProfileFields = []string{
 	PersonalityBioKey, "like", "dislike", "like_food", "dislike_food", "goal", "login", "boast", "reference", "message",
 }
 
-// NamingHallDialogue provides NPC dialogue and pricing information.
-type NamingHallDialogue struct {
-	NPCName          string   `json:"npc_name"`
-	LocationTitle    string   `json:"location_title"`
-	Phrases          []string `json:"phrases"`
-	NameChangeCost   int      `json:"name_change_cost"`
-	GenderChangeCost int      `json:"gender_change_cost"`
-}
-
 // ValidateName verifies character name constraints.
 func ValidateName(name string) error { //lint:ignore production-deadcode tracked in #3415
 	if _, err := validation.ValidateCharacterName(name); err != nil {

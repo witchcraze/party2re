@@ -632,16 +632,6 @@ func TestService_UpdateProfile_RejectionsMakeZeroSaveCalls(t *testing.T) {
 	}
 }
 
-func TestService_GetNamingHallDialogue(t *testing.T) {
-	repo := newMockRepository()
-	service, _ := NewService(repo)
-
-	dialogue := service.GetNamingHallDialogue()
-	if dialogue.NPCName != "@マリナン" || dialogue.LocationTitle != "命名の館" || dialogue.NameChangeCost != 500000 || dialogue.GenderChangeCost != 10000 {
-		t.Fatalf("unexpected dialogue: %+v", dialogue)
-	}
-}
-
 func TestService_Delete(t *testing.T) {
 	ctx := context.Background()
 

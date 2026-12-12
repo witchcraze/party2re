@@ -81,7 +81,6 @@ type CharacterService interface {
 	GetProfile(ctx context.Context, characterID string) (character.ProfileView, error)
 	UpdateProfile(ctx context.Context, characterID string, bio map[string]string) (character.Profile, error)
 	Trajectory(ctx context.Context, characterID string) ([]character.Memory, error)
-	GetNamingHallDialogue() character.NamingHallDialogue
 	Delete(ctx context.Context, playerID, characterID string) error
 }
 
@@ -272,7 +271,7 @@ func NewHandler(
 		allowedOrigins: make(map[string]struct{}),
 		logger:         logging.Nop(),
 	}
-	for _, opt := range append([]Option{shopCommands(), homeProfileCommand(characters)}, opts...) {
+	for _, opt := range append([]Option{shopCommands(), homeProfileCommand(characters), namingCommands(characters)}, opts...) {
 		if opt != nil {
 			opt(h)
 		}
@@ -314,9 +313,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("DELETE /characters/{id}", h.handleDeleteCharacter)
 	mux.HandleFunc("GET /characters/{id}/profile", h.handleGetCharacterProfile)
 	mux.HandleFunc("GET /characters/{id}/trajectory", h.handleGetCharacterTrajectory)
-	mux.HandleFunc("POST /characters/{id}/name", h.handleChangeCharacterName)
-	mux.HandleFunc("POST /characters/{id}/gender", h.handleChangeCharacterGender)
-	mux.HandleFunc("GET /naming-hall/dialogue", h.handleNamingHallDialogue)
 
 	mux.HandleFunc("GET /eventplaza", h.handleGetEventPlaza)
 	mux.HandleFunc("POST /eventplaza/presence", h.handlePostEventPlazaPresence)

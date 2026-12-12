@@ -85,32 +85,11 @@ replace the legacy hex-encoded name.
 
 ### 2.11 Character Name Uniqueness
 
-Creation and Naming Hall rename share the `characters.name` unique constraint.
-Inputs retain the existing NFC normalization and whitespace rejection; stored
-names compare exactly using `utf8mb4_nopad_bin`, without case/accent folding or
-trailing-space padding. Thus `Hero`, `hero` and `Héro` are distinct, while NFC-
-equivalent new inputs contend for one name. Existing stored strings are preserved
-without retroactive normalization. Name lookups use the same column collation.
-
-The SQL constraint arbitrates concurrent creation/creation, creation/rename and
-rename/rename. Its conflict maps to `character.ErrNameAlreadyTaken` and HTTP 409
-on both endpoints. Other SQL errors remain errors. A losing creation leaves no
-character, depot, joining article or referral delivery; a losing rename retains
-its name and money and publishes no rename article. Rename's availability lookup
-is an early check, not the concurrency guarantee.
-
-The [name-uniqueness migration](../../migrations/110_character_name_uniqueness.sql)
-checks existing duplicate groups under that exact target collation before any
-schema change and prints their character IDs. A conflict stops migration and
-retains all rows; operators must resolve it explicitly before rerunning. It never
-deletes, merges or automatically renames characters. See the
-[schema preparation procedure](../development/development-environment.md#2-prepare-database-schema).
-
-Legacy `new_entry.cgi:130–131,155–159` derives the registration directory from
-exact name bytes and rejects an existing identity. Naming Hall's `なまえ` →
-`namae` (`lib/name_change.cgi:34–41,95–143`) targets that same identity. SQL
-uniqueness makes this rule atomic across both operations; existing input NFC
-normalization remains the reconstruction's validation contract.
+Creation and Naming Hall rename contend for one exact stored name, as legacy's
+registration directory derives from the exact name bytes
+(`new_entry.cgi:130–131`): `Hero`, `hero` and `Héro` are distinct. NFC
+normalization of new input is the reconstruction's addition; names stored before
+it are kept as they are.
 
 ### 2.12 Public Presence and Login Message
 

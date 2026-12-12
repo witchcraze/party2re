@@ -3806,6 +3806,7 @@
                         "medal",
                         "helper",
                         "job",
+                        "naming_hall",
                         "join_guild",
                         "guild"
                       ],
@@ -3965,6 +3966,7 @@
                         "medal",
                         "helper",
                         "job",
+                        "naming_hall",
                         "join_guild",
                         "guild"
                       ],
@@ -7087,6 +7089,79 @@
                   },
                   "required": [
                     "item_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "name_change",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "description": "New character name, at most 8 characters.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gender_change",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "gender": {
+                      "enum": [
+                        "m",
+                        "f"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "gender"
                   ],
                   "type": "object"
                 }
@@ -10883,6 +10958,48 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "name_change"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NamingResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "gender_change"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NamingResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "plantation_fertilize"
                 }
               },
@@ -12164,40 +12281,6 @@
           "unlearned_count",
           "all_jobs_mastered",
           "jobs"
-        ],
-        "type": "object"
-      },
-      "CharacterNamingHallDialogue": {
-        "additionalProperties": false,
-        "properties": {
-          "gender_change_cost": {
-            "type": "integer"
-          },
-          "location_title": {
-            "type": "string"
-          },
-          "name_change_cost": {
-            "type": "integer"
-          },
-          "npc_name": {
-            "type": "string"
-          },
-          "phrases": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "npc_name",
-          "location_title",
-          "phrases",
-          "name_change_cost",
-          "gender_change_cost"
         ],
         "type": "object"
       },
@@ -16639,6 +16722,64 @@
         ],
         "type": "object"
       },
+      "NamingHallSceneData": {
+        "additionalProperties": false,
+        "description": "The Naming Hall: the actor's gender and the fees of name_change and gender_change. Observation never charges.",
+        "properties": {
+          "gender": {
+            "enum": [
+              "m",
+              "f"
+            ],
+            "type": "string"
+          },
+          "gender_change_cost": {
+            "type": "integer"
+          },
+          "name_change_cost": {
+            "type": "integer"
+          },
+          "parent": {
+            "const": "town",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parent",
+          "gender",
+          "name_change_cost",
+          "gender_change_cost"
+        ],
+        "type": "object"
+      },
+      "NamingResult": {
+        "additionalProperties": false,
+        "properties": {
+          "gender": {
+            "enum": [
+              "m",
+              "f"
+            ],
+            "type": "string"
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "gender",
+          "gold",
+          "message"
+        ],
+        "type": "object"
+      },
       "NavigationSelection": {
         "additionalProperties": false,
         "description": "Bounded ordinary selection. Limit 0 means the default 20; no feature activity or actor identity is stored.",
@@ -19779,6 +19920,7 @@
                   "medal",
                   "helper",
                   "job",
+                  "naming_hall",
                   "join_guild",
                   "guild"
                 ],
@@ -19995,6 +20137,7 @@
               "medal",
               "helper",
               "job",
+              "naming_hall",
               "join_guild",
               "guild"
             ],
@@ -20207,6 +20350,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/MedalSceneData"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NamingHallSceneData"
                     },
                     {
                       "$ref": "#/components/schemas/HelperSceneData"
@@ -21587,6 +21733,36 @@
               "properties": {
                 "data": {
                   "$ref": "#/components/schemas/MedalSceneData"
+                },
+                "support": {
+                  "properties": {
+                    "observation": {
+                      "const": "details"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "facility"
+                },
+                "location_id": {
+                  "const": "naming_hall"
+                }
+              },
+              "required": [
+                "location_id",
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/NamingHallSceneData"
                 },
                 "support": {
                   "properties": {
@@ -25161,205 +25337,6 @@
         ]
       }
     },
-    "/characters/{id}/gender": {
-      "post": {
-        "description": "Changes character gender and appearance at the Naming Hall for 10,000 G.",
-        "operationId": "changeCharacterGender",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "gender": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "gender"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CharacterResponse"
-                }
-              }
-            },
-            "description": "Character gender updated successfully",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Invalid gender, same gender, insufficient funds, or incompatible with current job"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Character not found"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal Server Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Change character gender / appearance",
-        "tags": [
-          "Character"
-        ]
-      }
-    },
-    "/characters/{id}/name": {
-      "post": {
-        "description": "Renames a character at the Naming Hall for 500,000 G. Requires character ownership and validates guild and market constraints.",
-        "operationId": "changeCharacterName",
-        "parameters": [
-          {
-            "description": "Character ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "name": {
-                    "description": "New character name (1..8 runes); NFC-normalized, no whitespace, exact case/accent-sensitive uniqueness shared by creation and rename",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CharacterResponse"
-                }
-              }
-            },
-            "description": "Character renamed successfully",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Invalid name, same name, insufficient funds, in guild, or active flea market listings"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Character not found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Character name already taken. Creation and rename share exact, case/accent-sensitive uniqueness after existing NFC input normalization. No failed creation assets/news/referral or failed rename fee/news are committed."
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal Server Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Change character name",
-        "tags": [
-          "Character"
-        ]
-      }
-    },
     "/characters/{id}/profile": {
       "get": {
         "description": "Returns only the character name and player-written profile (avatar URL, aura effect and optional bio data). Account/character IDs, balances, stats, actual job/gender and internal profile metadata are not exposed.",
@@ -26556,50 +26533,6 @@
         "summary": "Get system maintenance status",
         "tags": [
           "System"
-        ]
-      }
-    },
-    "/naming-hall/dialogue": {
-      "get": {
-        "description": "Returns NPC @マリナン dialogue, fee information for name change (500,000 G) and gender change (10,000 G).",
-        "operationId": "getNamingHallDialogue",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CharacterNamingHallDialogue"
-                }
-              }
-            },
-            "description": "Naming Hall dialogue retrieved successfully",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [],
-        "summary": "Get Naming Hall dialogue and pricing",
-        "tags": [
-          "Character"
         ]
       }
     },

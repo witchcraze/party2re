@@ -17,13 +17,10 @@ import (
 )
 
 type stubCharacterServiceExtended struct {
-	createFn                func(ctx context.Context, playerID, name string) (corecharacter.Character, error)
-	getFn                   func(ctx context.Context, id string) (corecharacter.Character, error)
-	changeNameFn            func(ctx context.Context, characterID, newName string) (corecharacter.Character, error)
-	changeGenderFn          func(ctx context.Context, characterID, newGender string) (corecharacter.Character, error)
-	getProfileFn            func(ctx context.Context, characterID string) (character.ProfileView, error)
-	getNamingHallDialogueFn func() character.NamingHallDialogue
-	deleteFn                func(ctx context.Context, playerID, characterID string) error
+	createFn     func(ctx context.Context, playerID, name string) (corecharacter.Character, error)
+	getFn        func(ctx context.Context, id string) (corecharacter.Character, error)
+	getProfileFn func(ctx context.Context, characterID string) (character.ProfileView, error)
+	deleteFn     func(ctx context.Context, playerID, characterID string) error
 }
 
 func (s *stubCharacterServiceExtended) Create(ctx context.Context, playerID, name string) (corecharacter.Character, error) {
@@ -48,16 +45,10 @@ func (s *stubCharacterServiceExtended) Get(ctx context.Context, id string) (core
 }
 
 func (s *stubCharacterServiceExtended) ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error) {
-	if s.changeNameFn != nil {
-		return s.changeNameFn(ctx, characterID, newName)
-	}
 	return corecharacter.Character{ID: characterID, PlayerID: "player-1", Name: newName, Money: 500000}, nil
 }
 
 func (s *stubCharacterServiceExtended) ChangeGender(ctx context.Context, characterID, newGender string) (corecharacter.Character, error) {
-	if s.changeGenderFn != nil {
-		return s.changeGenderFn(ctx, characterID, newGender)
-	}
 	return corecharacter.Character{ID: characterID, PlayerID: "player-1", Gender: newGender, Money: 990000}, nil
 }
 
@@ -83,19 +74,6 @@ func (s *stubCharacterServiceExtended) UpdateProfile(context.Context, string, ma
 	panic("profile writes are a Gateway command")
 }
 
-func (s *stubCharacterServiceExtended) GetNamingHallDialogue() character.NamingHallDialogue {
-	if s.getNamingHallDialogueFn != nil {
-		return s.getNamingHallDialogueFn()
-	}
-	return character.NamingHallDialogue{
-		NPCName:          "@マリナン",
-		LocationTitle:    "命名の館",
-		Phrases:          []string{"Welcome"},
-		NameChangeCost:   500000,
-		GenderChangeCost: 10000,
-	}
-}
-
 func (s *stubCharacterServiceExtended) Delete(ctx context.Context, playerID, characterID string) error {
 	if s.deleteFn != nil {
 		return s.deleteFn(ctx, playerID, characterID)
@@ -103,7 +81,7 @@ func (s *stubCharacterServiceExtended) Delete(ctx context.Context, playerID, cha
 	return nil
 }
 
-func TestCharacterCustomizationHTTP(t *testing.T) {
+func TestCharacterProfileHTTP(t *testing.T) {
 	playerSvc := &stubPlayerService{
 		authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
 			if sessionID == "valid-session" {
@@ -123,16 +101,9 @@ func TestCharacterCustomizationHTTP(t *testing.T) {
 
 	client := &http.Client{}
 
-	// 1. GET /naming-hall/dialogue (Public)
-	req, _ := http.NewRequest(http.MethodGet, server.URL+"/naming-hall/dialogue", nil)
+	// GET /characters/{id}/profile is public.
+	req, _ := http.NewRequest(http.MethodGet, server.URL+"/characters/char-1/profile", nil)
 	resp, err := client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 OK for dialogue, got %d (err: %v)", resp.StatusCode, err)
-	}
-
-	// 2. GET /characters/{id}/profile (Public)
-	req, _ = http.NewRequest(http.MethodGet, server.URL+"/characters/char-1/profile", nil)
-	resp, err = client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 OK for profile view, got %d (err: %v)", resp.StatusCode, err)
 	}
@@ -146,71 +117,7 @@ func TestCharacterCustomizationHTTP(t *testing.T) {
 		t.Fatalf("expected profile.aura_effect == 3 in GET response, got %d", profileView.Profile.AuraEffect)
 	}
 
-	// 3. POST /characters/{id}/name - Unauthenticated -> 401
-	body, _ := json.Marshal(map[string]string{"name": "NewHero"})
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters/char-1/name", bytes.NewReader(body))
-	resp, err = client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401 Unauthorized, got %d", resp.StatusCode)
-	}
-
-	// 4. POST /characters/{id}/name - Authenticated -> 200 OK
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters/char-1/name", bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer valid-session")
-	req.Header.Set("Content-Type", "application/json")
-	resp, err = client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 OK for rename, got %d (err: %v)", resp.StatusCode, err)
-	}
-	resp.Body.Close()
-
-	// 4b. POST /characters/{id}/name - Invalid name -> 400 Bad Request
-	charSvc.changeNameFn = func(ctx context.Context, characterID, newName string) (corecharacter.Character, error) {
-		return corecharacter.Character{}, character.ErrInvalidName
-	}
-	invBody, _ := json.Marshal(map[string]string{"name": "TooLongName"})
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters/char-1/name", bytes.NewReader(invBody))
-	req.Header.Set("Authorization", "Bearer valid-session")
-	req.Header.Set("Content-Type", "application/json")
-	resp, err = client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("expected 400 Bad Request for invalid rename, got %d", resp.StatusCode)
-	}
-	resp.Body.Close()
-	charSvc.changeNameFn = nil
-
-	// 5. POST /characters/{id}/gender - Authenticated -> 200 OK
-	genderBody, _ := json.Marshal(map[string]string{"gender": "f"})
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters/char-1/gender", bytes.NewReader(genderBody))
-	req.Header.Set("Authorization", "Bearer valid-session")
-	req.Header.Set("Content-Type", "application/json")
-	resp, err = client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 OK for gender change, got %d (err: %v)", resp.StatusCode, err)
-	}
-	resp.Body.Close()
-
-	// 5b. POST /characters/{id}/gender - Incompatible with job -> 400 Bad Request
-	charSvc.changeGenderFn = func(ctx context.Context, characterID, newGender string) (corecharacter.Character, error) {
-		return corecharacter.Character{}, character.ErrGenderIncompatibleWithJob
-	}
-	genderBody, _ = json.Marshal(map[string]string{"gender": "m"})
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters/char-1/gender", bytes.NewReader(genderBody))
-	req.Header.Set("Authorization", "Bearer valid-session")
-	req.Header.Set("Content-Type", "application/json")
-	resp, err = client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("expected 400 Bad Request for incompatible gender, got %d (err: %v)", resp.StatusCode, err)
-	}
-	var errResp map[string]string
-	_ = json.NewDecoder(resp.Body).Decode(&errResp)
-	resp.Body.Close()
-	if errResp["error"] != character.ErrGenderIncompatibleWithJob.Error() {
-		t.Fatalf("expected error message %q, got %q", character.ErrGenderIncompatibleWithJob.Error(), errResp["error"])
-	}
-	charSvc.changeGenderFn = nil
-
-	// 6. Profile writes moved to the Home home_profile_update command.
+	// Profile writes moved to the Home home_profile_update command.
 	for _, method := range []string{http.MethodPost, http.MethodPut} {
 		req, _ = http.NewRequest(method, server.URL+"/characters/char-1/profile", bytes.NewReader([]byte(`{"bio_data":{}}`)))
 		req.Header.Set("Authorization", "Bearer valid-session")
@@ -222,7 +129,7 @@ func TestCharacterCustomizationHTTP(t *testing.T) {
 		resp.Body.Close()
 	}
 
-	// 7. The data-URI avatar upload route is retired (legacy has no upload).
+	// The data-URI avatar upload route is retired (legacy has no upload).
 	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters/char-1/avatar", bytes.NewReader([]byte(`{"image_data":"x"}`)))
 	req.Header.Set("Authorization", "Bearer valid-session")
 	req.Header.Set("Content-Type", "application/json")
@@ -324,54 +231,6 @@ func TestCharacterHandlersWriteError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	doAuthPost := func(path, payload string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(payload))
-		req.Header.Set("Authorization", "Bearer valid-session")
-		req.Header.Set("Content-Type", "application/json")
-		rec := httptest.NewRecorder()
-		h.Router().ServeHTTP(rec, req)
-		return rec
-	}
-
-	t.Run("name change errors", func(t *testing.T) {
-		for _, tc := range []struct {
-			name       string
-			err        error
-			wantStatus int
-			wantMsg    string
-		}{
-			{"conflict", character.ErrNameAlreadyTaken, http.StatusConflict, character.ErrNameAlreadyTaken.Error()},
-			{"not found", fmt.Errorf("wrap: %w", corecharacter.ErrNotFound), http.StatusNotFound, "character not found"},
-			{"internal", errors.New("secret db failure"), http.StatusInternalServerError, "internal server error"},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				charSvc.changeNameFn = func(context.Context, string, string) (corecharacter.Character, error) {
-					return corecharacter.Character{}, tc.err
-				}
-				assertError(t, doAuthPost("/characters/char-1/name", `{"name":"Hero2"}`), tc.wantStatus, tc.wantMsg)
-			})
-		}
-	})
-
-	t.Run("gender change errors", func(t *testing.T) {
-		for _, tc := range []struct {
-			name       string
-			err        error
-			wantStatus int
-			wantMsg    string
-		}{
-			{"not found", fmt.Errorf("wrap: %w", corecharacter.ErrNotFound), http.StatusNotFound, "character not found"},
-			{"internal", errors.New("secret db failure"), http.StatusInternalServerError, "internal server error"},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				charSvc.changeGenderFn = func(context.Context, string, string) (corecharacter.Character, error) {
-					return corecharacter.Character{}, tc.err
-				}
-				assertError(t, doAuthPost("/characters/char-1/gender", `{"gender":"f"}`), tc.wantStatus, tc.wantMsg)
-			})
-		}
-	})
 
 	t.Run("profile lookup errors", func(t *testing.T) {
 		for _, tc := range []struct {

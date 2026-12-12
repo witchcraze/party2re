@@ -122,6 +122,8 @@
     "job_restore",
     "job_future_recall",
     "medal_claim",
+    "name_change",
+    "gender_change",
     "guild_create",
     "guild_apply",
     "guild_mark",
