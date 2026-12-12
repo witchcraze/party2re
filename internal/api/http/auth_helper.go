@@ -10,6 +10,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/logging"
 )
 
 // authenticateAdmin extracts administrator credentials from the request and validates them.
@@ -60,8 +61,8 @@ func (h *Handler) authenticatePlayer(w http.ResponseWriter, r *http.Request) (co
 	case errors.Is(err, coreplayer.ErrPlayerBanned):
 		writeError(w, http.StatusForbidden, coreplayer.ErrPlayerBanned)
 	default:
-		if cause := err.Error(); strings.Contains(cause, sessionID) {
-			err = errors.New(strings.ReplaceAll(cause, sessionID, "[REDACTED]"))
+		if strings.Contains(err.Error(), sessionID) {
+			err = logging.WithRedactedCause(err, "authentication lookup failed (backend message redacted)")
 		}
 		writeError(w, http.StatusInternalServerError, err)
 	}

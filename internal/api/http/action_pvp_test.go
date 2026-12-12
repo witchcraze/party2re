@@ -400,7 +400,7 @@ type pvpKickLogStore struct {
 
 func (s *pvpKickLogStore) Authenticate(_ context.Context, token string) (coreplayer.Player, error) {
 	if token == "" {
-		return coreplayer.Player{}, errors.New("unauthorized")
+		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 	return coreplayer.Player{ID: token}, nil
 }

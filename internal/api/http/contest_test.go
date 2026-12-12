@@ -225,7 +225,7 @@ func TestContestCharacterEndpoints(t *testing.T) {
 			if sessionID == "valid-session" {
 				return player, nil
 			}
-			return coreplayer.Player{}, coreplayer.ErrInvalidSession
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 

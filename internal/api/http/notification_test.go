@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -142,7 +141,7 @@ func TestNotificationEndpoints(t *testing.T) {
 			if sessionID == "valid-session" {
 				return player, nil
 			}
-			return coreplayer.Player{}, errors.New("unauthorized")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 	chars := &stubCharacterService{}
