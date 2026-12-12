@@ -321,11 +321,12 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	if r.Delivery != nil {
 		out.DeliveryNotice = deliveryNoticeText(r.Delivery.ItemName, r.Delivery.Paid)
 	}
-	switch {
-	case r.ReplayPending:
-		out.Replay = "pending"
-	case r.ReplayCopy != "":
-		out.Replay = "saved"
+	if r.ReplayCopy != "" {
+		if r.ReplayPending {
+			out.Replay = "pending"
+		} else {
+			out.Replay = "saved"
+		}
 	}
 	return out
 }

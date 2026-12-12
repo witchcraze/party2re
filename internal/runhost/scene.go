@@ -79,16 +79,19 @@ func (s *Service[R, P]) stageScene(ctx context.Context, r *State, f *SceneFacts,
 	return err
 }
 
-// publishReplay publishes a confirmed exit's frozen copy. A failure leaves the
-// copy pending for a retry of the same command or the character's next exit.
+// publishReplay publishes pending copies after a confirmed member exit,
+// including resuming an earlier copy after an empty exit. A failure leaves
+// copies pending for a retry of the same command or the character's next exit.
 func (s *Service[R, P]) publishReplay(ctx context.Context, receipt *Receipt) {
-	if receipt.ReplayCopy == "" || s.cfg.Scenes == nil {
+	if s.cfg.Scenes == nil || (receipt.ReplayCopy == "" && receipt.Disposition != "exit") {
 		return
 	}
 	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if err := s.cfg.Scenes.Publish(pctx, receipt.Command.ActorID); err != nil {
-		receipt.ReplayPending = true
+		if receipt.ReplayCopy != "" {
+			receipt.ReplayPending = true
+		}
 		slog.WarnContext(ctx, "replay publication pending", "error_type", reflect.TypeOf(err).String())
 	}
 }
