@@ -28,6 +28,7 @@ type playerInspectAdapter struct {
 	presence interface {
 		State(ctx context.Context, characterID string) (character.PresenceState, error)
 	}
+	activity character.ActivityReader
 	location interface {
 		InspectLocation(context.Context, string) (playercontext.PublicLocation, error)
 	}
@@ -70,9 +71,14 @@ func (a playerInspectAdapter) InspectPlayer(ctx context.Context, actorID, target
 	}
 	out.LoginMessage = state.LoginMessage
 	if !state.SampledAt.IsZero() {
-		at := state.SampledAt.UTC()
-		out.LastUpdatedAt = &at
-		out.Online = a.now().Sub(at) <= character.PresenceWindowSeconds*time.Second
+		out.Online = a.now().Sub(state.SampledAt) <= character.PresenceWindowSeconds*time.Second
+	}
+	saved, err := a.activity.LastSave(ctx, status.CharacterID)
+	if err != nil {
+		return http.PlayerInspection{}, err
+	}
+	if !saved.IsZero() {
+		out.LastUpdatedAt = &saved
 	}
 	if out.Online {
 		location, err := a.location.InspectLocation(ctx, status.CharacterID)

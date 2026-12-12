@@ -18,6 +18,7 @@ type Handler struct {
 	actionCommands map[string]actionCommand
 	players        PlayerService
 	characters     CharacterService
+	activity       ActivityRecorder
 	adventures     AdventureService
 	recordEntry    AdventureRecordService
 	homeImages     HomeImageService

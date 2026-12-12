@@ -43,6 +43,8 @@ func (h *Handler) failureLogMiddleware(next http.Handler) http.Handler {
 type ErrorDetail struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// unsaved marks a rejection that legacy ends through &error before write_user.
+	unsaved bool
 }
 
 // StructuredErrorResponse defines the standardized envelope for API errors.

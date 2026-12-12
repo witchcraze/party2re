@@ -296,6 +296,7 @@ func newHTTPHandler(
 		opts = append(opts, http.WithPlayerContext(pc))
 	}
 	opts = append(opts,
+		http.WithActivity(core.activity),
 		http.WithHelper(misc.helper),
 		http.WithRescue(misc.rescue),
 		http.WithExile(soc.exile),
@@ -313,7 +314,7 @@ func newHTTPHandler(
 		http.WithPvP(cmbt.pvp),
 		http.WithGvG(cmbt.gvg),
 		http.WithReplay(cmbt.replay),
-		http.WithPlayerInspect(playerInspectAdapter{status: character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog}, guild: soc.guild, skills: cmbt.customSkill, presence: core.presence, location: pc, gems: cmbt.gems, now: time.Now}),
+		http.WithPlayerInspect(playerInspectAdapter{status: character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog}, guild: soc.guild, skills: cmbt.customSkill, presence: core.presence, activity: core.activity, location: pc, gems: cmbt.gems, now: time.Now}),
 		http.WithNotification(soc.notification),
 		http.WithHome(soc.home),
 		http.WithCustomSkill(cmbt.customSkill),

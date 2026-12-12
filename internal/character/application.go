@@ -187,7 +187,8 @@ func (s *Service) CreateWithOptions(ctx context.Context, playerID, name string, 
 	if referrerID != "" && (s.referralDelivery == nil || s.txProvider == nil) {
 		return corecharacter.Character{}, errors.New("transactional referral delivery is not configured")
 	}
-	if err := s.runInTx(ctx, func(txCtx context.Context) error {
+	// Creation is the character's first save (new_entry.cgi:204).
+	if err := s.runInTx(withActivity(ctx, value.ID, time.Now), func(txCtx context.Context) error {
 		if referrerID != "" {
 			// Lock the existing recipient before creating any dependent records.
 			if _, err := s.lockReferrer(txCtx, referrerID); errors.Is(err, ErrNotFound) {

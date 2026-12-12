@@ -36,6 +36,7 @@ type coreServices struct {
 	skillCatalog       *coreskill.Catalog
 	charService        *character.Service
 	presence           *character.PresenceService
+	activity           *character.ActivityService
 	playerService      *player.Service
 	economy            *economy.Service
 	navigation         *playercontext.ValkeyNavigationRepository
@@ -73,6 +74,14 @@ func newCoreServices(db *sql.DB, valkeyClient valkeygo.Client) (*coreServices, e
 	if err != nil {
 		return nil, err
 	}
+	activityRepo, err := database.NewActivityRepository(db)
+	if err != nil {
+		return nil, err
+	}
+	activity, err := character.NewActivityService(activityRepo, txProvider, nil)
+	if err != nil {
+		return nil, err
+	}
 
 	invRepo, err := database.NewInventoryRepository(db)
 	if err != nil {
@@ -101,6 +110,7 @@ func newCoreServices(db *sql.DB, valkeyClient valkeygo.Client) (*coreServices, e
 		navigation:         playercontext.NewValkeyNavigationRepository(valkeyClient),
 		txProvider:         txProvider,
 		presence:           presence,
+		activity:           activity,
 		charRepo:           charRepo,
 		memories:           memories,
 		invRepo:            invRepo,

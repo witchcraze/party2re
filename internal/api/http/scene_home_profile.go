@@ -109,14 +109,15 @@ func homeProfileCommand(characters CharacterService) Option {
 	}, homeProfileRejection)
 }
 
+// homeProfileRejection: invalid profile input exits through &error unsaved (lib/profile.cgi:119-122).
 func homeProfileRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, character.ErrUnknownBioField):
-		return http.StatusBadRequest, ErrorDetail{Code: "PROFILE_UNKNOWN_FIELD", Message: "Use only the profile form fields."}
+		return http.StatusBadRequest, ErrorDetail{Code: "PROFILE_UNKNOWN_FIELD", Message: "Use only the profile form fields.", unsaved: true}
 	case errors.Is(err, character.ErrBioValueTooLong):
-		return http.StatusBadRequest, ErrorDetail{Code: "PROFILE_FIELD_TOO_LONG", Message: "Each profile field takes up to 160 characters."}
+		return http.StatusBadRequest, ErrorDetail{Code: "PROFILE_FIELD_TOO_LONG", Message: "Each profile field takes up to 160 characters.", unsaved: true}
 	case errors.Is(err, character.ErrBioValueInvalid), isTextValidationError(err):
-		return http.StatusBadRequest, ErrorDetail{Code: "PROFILE_FIELD_INVALID", Message: "A profile field contains characters that cannot be used."}
+		return http.StatusBadRequest, ErrorDetail{Code: "PROFILE_FIELD_INVALID", Message: "A profile field contains characters that cannot be used.", unsaved: true}
 	default:
 		return 0, ErrorDetail{}
 	}
