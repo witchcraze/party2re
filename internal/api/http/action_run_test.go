@@ -386,13 +386,17 @@ func TestRunGatewayJobRecallOptionsAndRejection(t *testing.T) {
 		t.Fatalf("run operations: %+v", operations)
 	}
 	for _, tc := range []struct {
-		err  *runhost.JobRecallSelectionError
-		want string
+		selection *runhost.JobRecallSelectionError
+		want      string
 	}{
 		{&runhost.JobRecallSelectionError{HasHistory: true, RecordedJobs: []string{"戦士", "騎士"}}, "どの職業になる？\n戦士 / 騎士"},
 		{&runhost.JobRecallSelectionError{ActorName: "Hero"}, "しかし、Heroは職業の記憶がなかった…"},
 	} {
-		f.runs.err = tc.err
+		if !tc.selection.HasHistory {
+			f.runs.obs.Round, f.runs.obs.Boxes = 0, nil
+			f.runs.obs.Choices = []runhost.OperationChoice{{Action: "tool", Name: "どうぐ", Kind: runhost.OperationBattle, Submittable: true}}
+		}
+		f.runs.err = tc.selection
 		status, response := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"recall","operation":"tool"}`)
 		var detail ErrorDetail
 		if err := json.Unmarshal(response["error"], &detail); err != nil {

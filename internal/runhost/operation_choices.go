@@ -95,7 +95,8 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 			parsed, err := ops.bind(candidate, cmd.TargetID, cmd.Input, false)
 			choice.Gated = err != nil
 			if candidate.heldTool == jobRecallItem {
-				choice.Gated = choice.Gated || !selectsRecallJob(ops.actor, parsed.Arguments)
+				// A bare selection can ask for the private prompt even with no history.
+				choice.Gated = choice.Gated || cmd.Input != "" && !selectsRecallJob(ops.actor, parsed.Arguments)
 				for _, def := range recordedJobs(ops.actor, ops.ctx.Jobs) {
 					if !selectsRecallJob(ops.actor, []string{def.ID}) {
 						continue
@@ -103,9 +104,6 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 					if _, err := ops.bind(candidate, "", def.ID, false); err == nil {
 						choice.RecallJobs = append(choice.RecallJobs, def)
 					}
-				}
-				if cmd.TargetID == "" && cmd.Input == "" && len(choice.RecallJobs) != 0 {
-					choice.Gated = false
 				}
 			}
 			checked[key] = choice

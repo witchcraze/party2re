@@ -91,6 +91,12 @@ func TestHeldJobRecallOperation(t *testing.T) {
 	if !errors.As(err, &selection) || selection.HasHistory || selection.ActorName != "Alice" {
 		t.Fatalf("empty history: %+v, %v", selection, err)
 	}
+	r.Round, r.Enemies = 0, nil
+	choices, err = r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
+	i = slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "tool" })
+	if err != nil || i < 0 || choices[i].Gated || len(choices[i].RecallJobs) != 0 {
+		t.Fatalf("empty history at floor zero: %+v, %v", choices, err)
+	}
 }
 
 func TestDiscoverNormalOperationGates(t *testing.T) {
