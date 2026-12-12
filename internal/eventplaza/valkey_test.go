@@ -89,9 +89,23 @@ func (s *mockSortedSetStore) Client() valkey.Client {
 	return client
 }
 
+func noVisitors(context.Context) (int, error) { return 0, nil }
+
+// visitPlaza runs one request's visit and returns the crowd rows before it, the
+// selected tier and the rows it left.
+func visitPlaza(t *testing.T, svc *Service, store *mockSortedSetStore) (stored, tier, left int) {
+	t.Helper()
+	stored = len(store.members)
+	tier, err := svc.Visit(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stored, tier, len(store.members)
+}
+
 func newTrackedService(t *testing.T, store *mockSortedSetStore, clock *mockClock) *Service {
 	t.Helper()
-	svc, err := NewService(NewValkeyPresenceTracker(store.Client()), newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+	svc, err := NewService(NewValkeyPresenceTracker(store.Client()), noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
 		WithClock(clock))
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +116,7 @@ func newTrackedService(t *testing.T, store *mockSortedSetStore, clock *mockClock
 func TestMerchantSnapshotBeforeCleanup(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)
-	for _, count := range []int{9, 10, 19, 20, 29, 30} {
+	for count, want := range map[int]int{9: 0, 10: 1, 19: 1, 20: 2, 29: 2, 30: 3} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			store := newMockSortedSetStore()
 			tracker := NewValkeyPresenceTracker(store.Client())
@@ -111,26 +125,13 @@ func TestMerchantSnapshotBeforeCleanup(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			clock := &mockClock{now: now}
-			svc := newTrackedService(t, store, clock)
-			status, err := svc.GetPlazaStatus(ctx)
-			if err != nil {
-				t.Fatal(err)
+			svc := newTrackedService(t, store, &mockClock{now: now})
+			merchant := min(want, 1)
+			if _, tier, left := visitPlaza(t, svc, store); tier != want || left != merchant {
+				t.Fatalf("first visit: tier=%d left=%d, want %d/%d", tier, left, want, merchant)
 			}
-			tier, _, _ := CalculateMerchantTier(count)
-			active := 0
-			if tier > 0 {
-				active = 1
-			}
-			if status.MerchantSelectionCount != count || status.MerchantTier != tier || status.ActiveParticipants != active {
-				t.Fatalf("first status = %+v, want count/tier/active %d/%d/%d", status, count, tier, active)
-			}
-			next, err := svc.GetPlazaStatus(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if next.MerchantTier != 0 || next.MerchantSelectionCount != active {
-				t.Fatalf("after cleanup = %+v", next)
+			if _, tier, _ := visitPlaza(t, svc, store); tier != 0 {
+				t.Fatalf("after cleanup: tier=%d", tier)
 			}
 		})
 	}
@@ -160,12 +161,8 @@ func TestPresenceGraceDuplicatesAndStaggeredDeparture(t *testing.T) {
 		{7200*time.Second + PresenceWindow, 0},
 	} {
 		clock.now = start.Add(step.elapsed)
-		status, err := svc.GetPlazaStatus(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if status.ActiveParticipants != step.active {
-			t.Fatalf("at %v: active=%d, want %d", step.elapsed, status.ActiveParticipants, step.active)
+		if _, _, left := visitPlaza(t, svc, store); left != step.active {
+			t.Fatalf("at %v: active=%d, want %d", step.elapsed, left, step.active)
 		}
 	}
 	if len(store.members) != 0 {
@@ -188,12 +185,9 @@ func TestMerchantRowContributesToNextSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		snapshot, err := tracker.Observe(ctx, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if snapshot != (PresenceSnapshot{Stored: 10, Active: 10}) {
-			t.Fatalf("observation %d: %+v", i, snapshot)
+		stored, err := tracker.Visit(ctx, 0, now)
+		if err != nil || stored != 10 || len(store.members) != 10 {
+			t.Fatalf("visit %d: stored=%d left=%d err=%v", i, stored, len(store.members), err)
 		}
 	}
 }
@@ -204,7 +198,7 @@ func TestValkeyPresenceTrackerErrorsAndRetries(t *testing.T) {
 			store := newMockSortedSetStore()
 			store.fail = command
 			tracker := NewValkeyPresenceTracker(store.Client())
-			if _, err := tracker.Visit(context.Background(), "hero", time.Now()); err == nil {
+			if _, err := tracker.Visit(context.Background(), 10, time.Now()); err == nil {
 				t.Fatal("store error suppressed")
 			}
 		})
@@ -212,7 +206,7 @@ func TestValkeyPresenceTrackerErrorsAndRetries(t *testing.T) {
 	store := newMockSortedSetStore()
 	store.aborts = 16
 	tracker := NewValkeyPresenceTracker(store.Client())
-	if _, err := tracker.Visit(context.Background(), "hero", time.Now()); err != nil {
+	if _, err := tracker.Visit(context.Background(), 10, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if len(store.members) != 1 {
@@ -220,7 +214,7 @@ func TestValkeyPresenceTrackerErrorsAndRetries(t *testing.T) {
 	}
 	tracker.retryLimit = 4
 	store.aborts = 4
-	if _, err := tracker.Observe(context.Background(), time.Now()); err == nil {
+	if _, err := tracker.Visit(context.Background(), 0, time.Now()); err == nil {
 		t.Fatal("contention limit ignored")
 	}
 }
@@ -244,10 +238,10 @@ func TestValkeyPresenceTrackerRejectsMalformedMembers(t *testing.T) {
 			store := newMockSortedSetStore()
 			store.members[tc.member] = float64(now.Unix())
 			tracker := NewValkeyPresenceTracker(store.Client())
-			if _, err := tracker.Observe(context.Background(), now); err == nil {
-				t.Fatalf("Observe accepted malformed member %q", tc.member)
+			if _, err := tracker.Rows(context.Background()); err == nil {
+				t.Fatalf("Rows accepted malformed member %q", tc.member)
 			}
-			if _, err := tracker.Visit(context.Background(), "hero", now); err == nil {
+			if _, err := tracker.Visit(context.Background(), 0, now); err == nil {
 				t.Fatalf("Visit accepted malformed member %q", tc.member)
 			}
 			if len(store.members) != 1 {
@@ -276,7 +270,7 @@ func TestValkeyPresenceTrackerClosesSocketWhenUnwatchFails(t *testing.T) {
 	}))
 	client.CloseFn = func() { closed = true }
 	tracker := NewValkeyPresenceTracker(client)
-	if _, err := tracker.Visit(context.Background(), "Hero", time.Now()); err != nil {
+	if _, err := tracker.Visit(context.Background(), 10, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if !closed {

@@ -1,236 +1,158 @@
 [
   {
-    "id": "item-072",
+    "item_id": "item-072",
     "name": "身代わり人形",
-    "category": "consumable",
     "price": 2400,
-    "tier_required": 1,
-    "description": "致命傷を受けた際に身代わりとなって砕け散る人形。",
-    "item_definition_id": "item-072"
+    "tier": 1
   },
   {
-    "id": "item-081",
+    "item_id": "item-081",
     "name": "魔法の粉",
-    "category": "consumable",
     "price": 3600,
-    "tier_required": 1,
-    "description": "魔力を活性化させ呪文の威力を高める神秘の粉末。",
-    "item_definition_id": "item-081"
+    "tier": 1
   },
   {
-    "id": "item-082",
+    "item_id": "item-082",
     "name": "悪魔の粉",
-    "category": "consumable",
     "price": 4800,
-    "tier_required": 1,
-    "description": "暗黒の力を秘めた危険な粉末。",
-    "item_definition_id": "item-082"
+    "tier": 1
   },
   {
-    "id": "item-083",
+    "item_id": "item-083",
     "name": "帰還の翼",
-    "category": "consumable",
     "price": 5100,
-    "tier_required": 1,
-    "description": "ダンジョンや戦場から瞬時に町へ退却できる不思議な翼。",
-    "item_definition_id": "item-083"
+    "tier": 1
   },
   {
-    "id": "item-084",
+    "item_id": "item-084",
     "name": "魔石のカケラ",
-    "category": "consumable",
     "price": 2100,
-    "tier_required": 1,
-    "description": "結晶化した魔力の破片。",
-    "item_definition_id": "item-084"
+    "tier": 1
   },
   {
-    "id": "item-086",
+    "item_id": "item-086",
     "name": "不思議なタンバリン",
-    "category": "consumable",
     "price": 3000,
-    "tier_required": 1,
-    "description": "打ち鳴らすことで味方全体の闘志を高める楽器。",
-    "item_definition_id": "item-086"
+    "tier": 1
   },
   {
-    "id": "item-073",
+    "item_id": "item-073",
     "name": "身代わり石像",
-    "category": "consumable",
     "price": 3000,
-    "tier_required": 2,
-    "description": "身代わり人形よりも堅固な防護をもたらす魔導の石像。",
-    "item_definition_id": "item-073"
+    "tier": 2
   },
   {
-    "id": "item-074",
+    "item_id": "item-074",
     "name": "身代わり騎士",
-    "category": "consumable",
     "price": 3600,
-    "tier_required": 2,
-    "description": "持ち主を守る幻影の騎士を召喚する護符。",
-    "item_definition_id": "item-074"
+    "tier": 2
   },
   {
-    "id": "item-077",
+    "item_id": "item-077",
     "name": "魔物のエサ",
-    "category": "consumable",
     "price": 15000,
-    "tier_required": 2,
-    "description": "魔物を引き寄せ手懐けやすくする調合餌。",
-    "item_definition_id": "item-077"
+    "tier": 2
   },
   {
-    "id": "item-005",
+    "item_id": "item-005",
     "name": "霊樹のしずく",
-    "category": "consumable",
     "price": 15000,
-    "tier_required": 2,
-    "description": "パーティ全員の傷を完全に癒やす霊木の大雫。",
-    "item_definition_id": "item-005"
+    "tier": 2
   },
   {
-    "id": "item-075",
+    "item_id": "item-075",
     "name": "妖精の笛",
-    "category": "consumable",
     "price": 4500,
-    "tier_required": 2,
-    "description": "妖精の旋律を奏でる美しい笛。",
-    "item_definition_id": "item-075"
+    "tier": 2
   },
   {
-    "id": "item-085",
+    "item_id": "item-085",
     "name": "悪魔のしっぽ",
-    "category": "consumable",
     "price": 10800,
-    "tier_required": 2,
-    "description": "不吉な魔力を放つ悪魔の尾。",
-    "item_definition_id": "item-085"
+    "tier": 2
   },
   {
-    "id": "item-090",
+    "item_id": "item-090",
     "name": "水滴のピアス",
-    "category": "accessory",
     "price": 600,
-    "tier_required": 3,
-    "description": "清らかな水滴を模した装飾品。",
-    "item_definition_id": "item-090"
+    "tier": 3
   },
   {
-    "id": "item-091",
+    "item_id": "item-091",
     "name": "飛竜のヒゲ",
-    "category": "consumable",
     "price": 600,
-    "tier_required": 3,
-    "description": "天空を駆ける飛竜の硬質な髭。",
-    "item_definition_id": "item-091"
+    "tier": 3
   },
   {
-    "id": "item-092",
+    "item_id": "item-092",
     "name": "禁断の書",
-    "category": "consumable",
     "price": 540,
-    "tier_required": 3,
-    "description": "禁忌の知識が記された古文書。",
-    "item_definition_id": "item-092"
+    "tier": 3
   },
   {
-    "id": "item-093",
+    "item_id": "item-093",
     "name": "コウモリの羽",
-    "category": "consumable",
     "price": 450,
-    "tier_required": 3,
-    "description": "夜行性魔物のしなやかな皮膜。",
-    "item_definition_id": "item-093"
+    "tier": 3
   },
   {
-    "id": "item-094",
+    "item_id": "item-094",
     "name": "マジックマッシュルーム",
-    "category": "consumable",
     "price": 600,
-    "tier_required": 3,
-    "description": "微弱な魔力を帯びた発光キノコ。",
-    "item_definition_id": "item-094"
+    "tier": 3
   },
   {
-    "id": "item-095",
+    "item_id": "item-095",
     "name": "透明マント",
-    "category": "consumable",
     "price": 600,
-    "tier_required": 3,
-    "description": "光を屈折させ姿を隠す不思議な布地。",
-    "item_definition_id": "item-095"
+    "tier": 3
   },
   {
-    "id": "item-096",
+    "item_id": "item-096",
     "name": "獣の血",
-    "category": "consumable",
     "price": 540,
-    "tier_required": 3,
-    "description": "野生魔獣から採取された濃厚な血。",
-    "item_definition_id": "item-096"
+    "tier": 3
   },
   {
-    "id": "item-097",
+    "item_id": "item-097",
     "name": "死者の骨",
-    "category": "consumable",
     "price": 540,
-    "tier_required": 3,
-    "description": "怨念を帯びた白骨の欠片。",
-    "item_definition_id": "item-097"
+    "tier": 3
   },
   {
-    "id": "item-098",
+    "item_id": "item-098",
     "name": "謎の液体",
-    "category": "consumable",
     "price": 450,
-    "tier_required": 3,
-    "description": "正体不明の怪しい薬液。",
-    "item_definition_id": "item-098"
+    "tier": 3
   },
   {
-    "id": "item-099",
+    "item_id": "item-099",
     "name": "ヒーローソード",
-    "category": "consumable",
     "price": 600,
-    "tier_required": 3,
-    "description": "かつて勇者が振るったとされる刀剣。",
-    "item_definition_id": "item-099"
+    "tier": 3
   },
   {
-    "id": "item-100",
+    "item_id": "item-100",
     "name": "ヒーローソード2",
-    "category": "consumable",
     "price": 600,
-    "tier_required": 3,
-    "description": "更なる研鑽が重ねられた二振り目の勇者の剣。",
-    "item_definition_id": "item-100"
+    "tier": 3
   },
   {
-    "id": "item-108",
+    "item_id": "item-108",
     "name": "走鳥の羽",
-    "category": "consumable",
     "price": 60000,
-    "tier_required": 3,
-    "description": "黄色い巨鳥の尾から抜け落ちた鮮やかな羽。",
-    "item_definition_id": "item-108"
+    "tier": 3
   },
   {
-    "id": "item-142",
+    "item_id": "item-142",
     "name": "蝶の翅",
-    "category": "consumable",
     "price": 450,
-    "tier_required": 3,
-    "description": "鱗粉が光り輝く幻想的な蝶の翅。",
-    "item_definition_id": "item-142"
+    "tier": 3
   },
   {
-    "id": "item-217",
+    "item_id": "item-217",
     "name": "蛇の抜殻",
-    "category": "consumable",
     "price": 1500,
-    "tier_required": 3,
-    "description": "大蛇が脱皮した跡に残された金運の縁起物。",
-    "item_definition_id": "item-217"
+    "tier": 3
   }
 ]

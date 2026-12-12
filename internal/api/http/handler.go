@@ -314,11 +314,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /characters/{id}/profile", h.handleGetCharacterProfile)
 	mux.HandleFunc("GET /characters/{id}/trajectory", h.handleGetCharacterTrajectory)
 
-	mux.HandleFunc("GET /eventplaza", h.handleGetEventPlaza)
-	mux.HandleFunc("POST /eventplaza/presence", h.handlePostEventPlazaPresence)
-	mux.HandleFunc("GET /eventplaza/merchant/items", h.handleGetEventPlazaMerchantItems)
-	mux.HandleFunc("POST /eventplaza/merchant/purchase", h.handlePostEventPlazaMerchantPurchase)
-
 	mux.HandleFunc("GET /news", h.handleListNews)
 	mux.HandleFunc("GET /news/{id}", h.handleGetNews)
 	mux.HandleFunc("POST /news", h.handleCreateNews)

@@ -9,7 +9,7 @@ Sealing rooms (`vs_king.cgi`, `stage/king1..10.cgi`, `king99.cgi`) are a room li
 - Crystals: each defeated enemy's multiplier measures the time since the unseal clock, not since the battle or room start (`_battle.cgi:145–173`). Every unseal rewrites the clock (`vs_monster.cgi:224`), so a battle already in progress sees the restarted clock; with no clock the multiplier is 1×.
 - Dejon writes only `lib` and Tired to the removed player (`vs_king.cgi:80–98`): they keep the HP/MP they joined with, their unpaid stock outlives the room, and the exit deletion check does not run, so a room emptied by Dejon survives.
 - The king5 leader's `あやつる` (job 96) only renames and recolors its target, but member lines are keyed by name (`_battle.cgi:453–548`), so a puppeted player leaves the room's members while its puppet fights on: the player can only flee, by the spectator path that writes nothing back (`_battle.cgi:654–665,1201–1206`).
-- The celebration crowd (`_win_vs_king.cgi`) and the opening of rooms after an unseal run only for the request that confirms its own commit; a lost acknowledgement or a receipt replay runs neither. [Event Plaza §3](eventplaza.md#3-victory-celebrations-legacy-contract-and-implementation-gaps) owns the crowd.
+- The celebration crowd (`_win_vs_king.cgi`) and the opening of rooms after an unseal run only for the request that confirms its own commit; a lost acknowledgement or a receipt replay runs neither. [Event Plaza](eventplaza.md#sealing-crowd) owns the crowd.
 
 ## Unseal-to-Sealing-Room Lifecycle
 

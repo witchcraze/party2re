@@ -36,6 +36,9 @@ type facility struct {
 	// place overrides the fixed-facility identity for owner-scoped scenes; it
 	// may read the owner but must not mutate.
 	place func(*Handler, context.Context, playercontext.Result) (placelog.Place, error)
+	// visiting runs before the actor's member entry is refreshed; the command runs
+	// with the context it returns.
+	visiting func(*Handler, context.Context) (context.Context, error)
 	// refreshed runs after the actor's member entry is refreshed in place.
 	refreshed func(*Handler, context.Context, placelog.Place) error
 	npc       *npcProfile
@@ -47,6 +50,7 @@ type scenePresentation struct {
 	hide      []string
 	templates map[string]map[string]any
 	members   []PlaceMember
+	npcAbsent bool // the facility NPC is away and leaves the member list
 	// log is the place_log of a scene whose own service keeps it.
 	log []PlaceLogEntry
 }
@@ -65,7 +69,7 @@ var facilities = func() map[string]facility {
 		"blackmarket": blackMarketFacility, "blacksmith": blacksmithFacility, "chapel": chapelFacility, "exile": exileFacility,
 		"depot": depotFacility, "fleamarket": fleaMarketFacility, "gemstore": gemStoreFacility, "secretshop": secretShopFacility,
 		"home": homeFacility, "home_inbox": homeInboxFacility, "home_outbox": homeOutboxFacility, "home_notices": homeNoticesFacility,
-		"home_collection": homeCollectionFacility, "home_monster_book": homeMonsterBookFacility, "home_job_master": homeJobMasterFacility, "home_custom_skill": homeCustomSkillFacility, "home_image": homeImageFacility, "home_profile": homeProfileFacility, "home_adventure_record": homeAdventureRecordFacility, "casino": casinoFacility, "quest": questFacility, "replay": replayFacility, "spectate": spectateFacility, "tavern": tavernFacility, "lottery": lotteryFacility, "takarakuji": takarakujiFacility, "plantation": plantationFacility, "farm": farmFacility, "oracle": oracleFacility, "contest": contestFacility, "medal": medalFacility, "helper": helperFacility, "job": jobTempleFacility, "naming_hall": namingHallFacility, "join_guild": guildAssociationFacility, "guild": guildRoomFacility,
+		"home_collection": homeCollectionFacility, "home_monster_book": homeMonsterBookFacility, "home_job_master": homeJobMasterFacility, "home_custom_skill": homeCustomSkillFacility, "home_image": homeImageFacility, "home_profile": homeProfileFacility, "home_adventure_record": homeAdventureRecordFacility, "casino": casinoFacility, "quest": questFacility, "replay": replayFacility, "spectate": spectateFacility, "tavern": tavernFacility, "lottery": lotteryFacility, "takarakuji": takarakujiFacility, "plantation": plantationFacility, "farm": farmFacility, "oracle": oracleFacility, "contest": contestFacility, "medal": medalFacility, "helper": helperFacility, "job": jobTempleFacility, "naming_hall": namingHallFacility, "eventplaza": eventPlazaFacility, "join_guild": guildAssociationFacility, "guild": guildRoomFacility,
 	}
 	for _, t := range town.AllTowns() {
 		m[t.ID] = townDistrictFacility(t.Name)
@@ -329,7 +333,7 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 			if scene.PlaceLog, err = h.readPlaceLog(ctx, result); err != nil {
 				return err
 			}
-			if scene.Members, err = h.readPlaceMembers(ctx, result, presentation.members); err != nil {
+			if scene.Members, err = h.readPlaceMembers(ctx, result, presentation); err != nil {
 				return err
 			}
 		}

@@ -39,7 +39,7 @@ func (f *namingFixture) ChangeGender(ctx context.Context, actor, gender string) 
 
 func newNamingFixture(t *testing.T) *namingFixture {
 	f := &namingFixture{gatewayFixture: newGatewayFixture(t), log: &fakePlaceLog{}, members: &fakePlaceMembers{}}
-	f.char.Name, f.char.Gender, f.char.JobID, f.char.Money = "勇者", "m", "job-01", 600000
+	f.char.Name, f.char.Gender, f.char.JobID, f.char.Money = "勇者", "m", "warrior", 600000
 	return f
 }
 
@@ -125,7 +125,7 @@ func TestNamingHallCommandErrors(t *testing.T) {
 		{"gender_change", `{"gender":"male"}`, nil, "NAMING_INVALID_GENDER", "", 400},
 		{"gender_change", regender, character.ErrSameGender, "NAMING_SAME_GENDER", "すでに勇者は男じゃぞ", 409},
 		{"gender_change", regender, character.ErrInsufficientGold, "NAMING_INSUFFICIENT_GOLD", "男に性転換するためのお金が足りぬぞ", 409},
-		{"gender_change", regender, character.ErrGenderIncompatibleWithJob, "NAMING_JOB_GENDER_FIXED", "は性転換することはできぬぞ", 409},
+		{"gender_change", regender, character.ErrGenderIncompatibleWithJob, "NAMING_JOB_GENDER_FIXED", "職業が 戦士 は性転換することはできぬぞ", 409},
 		{"gender_change", regender, corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{"gender_change", regender, errors.New("storage"), "EXECUTION_FAILED", "", 500},
 	} {

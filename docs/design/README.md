@@ -109,7 +109,7 @@ graph TD
 ### 6. Social, Community & Gambling
 - [`guild.md`](guild.md) — Guild founding, dynamic GP, custom roles, hex colors, broadcast callouts, and 20-day inactivity auto-disbandment.
 - [`exile.md`](exile.md) — Player-run exile petitions (50+ job changes, 10-vote verdicts with 1-hour or 5-day sleep), reproduced with the original's quirks.
-- [`eventplaza.md`](eventplaza.md) — Real-time 5-minute concurrency presence tracking, 3x markup traveling merchant bazaar, and victory celebration crowds.
+- [`eventplaza.md`](eventplaza.md) — How the plaza count attracts the traveling merchant, and the crowd after a king sealing.
 - [`casino.md`](casino.md) — Multi-player room lobby (2..8 players), Indian Poker, High & Low, Doppelganger, solo 3-reel slot machine, and 18 authentic prizes routed to depot.
 - [`lottery.md`](lottery.md) — Takarakuji prize-lineup and winner-selection departures from legacy.
 - [`photo-contest.md`](photo-contest.md) — contest lifecycle rationale, prize decisions, and screenshot findings.

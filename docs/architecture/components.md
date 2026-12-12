@@ -122,10 +122,6 @@ cross-feature work uses an explicit public contract or application orchestrator.
 Delayed feature rewards require one atomic claim-and-apply persistence operation.
 Costume owns rented appearance state independently of player-store transactions.
 
-Event Plaza owns ordinary presence and the sealing crowd through its
-[Valkey tracker](valkey-keyspace.md#current-key-inventory). The Boss victory hook
-delegates crowd creation to Event Plaza after settlement.
-
 Game rules and legacy action mappings are indexed in [design/README.md](../design/README.md).
 Transport schemas belong to [OpenAPI](../api/openapi.json), SQL definitions to
 [migrations](../../migrations/), and complex transaction navigation to [.arch](../../.arch/).

@@ -509,8 +509,6 @@ func moduleForRoute(route Route) string {
 		return "challenge"
 	case strings.HasPrefix(p, "/characters/{id}/contest") || strings.HasPrefix(p, "/characters/{id}/photos") || strings.HasPrefix(p, "/contest"):
 		return "contest"
-	case strings.HasPrefix(p, "/eventplaza"):
-		return "eventplaza"
 	case strings.HasPrefix(p, "/homes"):
 		return "home"
 	case strings.HasPrefix(p, "/news"):
@@ -543,7 +541,6 @@ func moduleToTagName(module string) string {
 		"challenge":    "Combat",
 		"character":    "Character",
 		"contest":      "Contest",
-		"eventplaza":   "EventPlaza",
 		"home":         "Homes",
 		"news":         "News",
 		"notification": "Notifications",

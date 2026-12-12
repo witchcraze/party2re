@@ -230,7 +230,8 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
 			return
 		}
-		if err := h.refreshPlaceMember(r.Context(), current); err != nil {
+		visit, err := h.refreshPlaceMember(r.Context(), current)
+		if err != nil {
 			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to refresh the place member list.", req.Action, err)
 			return
 		}
@@ -282,7 +283,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 		}
-		result, err := execute(r.Context(), player.ID, char.ID, current)
+		result, err := execute(visit, player.ID, char.ID, current)
 		if err != nil {
 			// Rejected and unknown outcomes never keep the wait.
 			if releaseErr := claim.Release(r.Context()); releaseErr != nil {

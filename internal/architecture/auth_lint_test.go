@@ -22,8 +22,8 @@ type RouteInfo struct {
 // TestHTTPAuthenticationAndAuthorizationLinter performs AST static analysis on all
 // HTTP API endpoints and handlers in internal/api/http/ to guarantee that:
 //  1. All character-scoped routes (/characters/{id}/*) enforce authentication/authorization.
-//  2. All mutating endpoints operating on character entities (e.g. eventplaza, shop, medals, etc.)
-//     strictly route through withAuthenticatedCharacter, withAuthenticatedCharacterAndJSON, or authenticatePlayer.
+//  2. All mutating endpoints operating on character entities (e.g. the Action Gateway)
+//     strictly route through withAuthenticatedCharacter or authenticatePlayer.
 //  3. All administrative routes enforce admin API key validation via authenticateAdmin.
 //  4. Request payloads containing character identifiers cannot bypass ownership validation.
 func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
@@ -92,8 +92,6 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		regexp.MustCompile(`^DELETE /sessions$`),
 		regexp.MustCompile(`^GET /news$`),
 		regexp.MustCompile(`^GET /news/\{id\}$`),
-		regexp.MustCompile(`^GET /eventplaza$`),
-		regexp.MustCompile(`^GET /eventplaza/merchant/items$`),
 		regexp.MustCompile(`^GET /challenges/tiers$`),
 		regexp.MustCompile(`^GET /challenges/hall-of-fame$`),
 		regexp.MustCompile(`^GET /challenges/hall-of-fame/\{tier_id\}$`),
@@ -164,8 +162,6 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		calls := extractFunctionCalls(fnDecl)
 		hasAuth := containsAny(calls,
 			"withAuthenticatedCharacter",
-			"withAuthenticatedCharacterAndJSON",
-			"withAuthenticatedActionCharacterAndJSON",
 			"authenticatePlayer",
 			"authorizeCharacter",
 		)
@@ -182,11 +178,8 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		}
 	}
 
-	// 4. Verify request structs containing CharacterID field are handled via withAuthenticatedCharacterAndJSON
+	// 4. Verify request structs containing CharacterID field are handled by an authenticating handler
 	verifyCharacterIDRequestPayloads(t, httpPkg, handlers)
-
-	// 5. Verify town facility mutating endpoints strictly enforce action guards (sleeping / rescue penalty lock)
-	verifyTownFacilityActionGuards(t, handlers)
 
 	t.Logf("Successfully verified HTTP auth invariants across %d production files (%d parsed) in %s", checkedFiles, parsedFiles, time.Since(start))
 }
@@ -273,7 +266,7 @@ func extractFunctionCalls(fn *ast.FuncDecl) []string {
 				calls = append(calls, f.Sel.Name)
 			case *ast.Ident:
 				calls = append(calls, f.Name)
-			case *ast.IndexListExpr: // generic calls like withAuthenticatedCharacterAndJSON[Req]
+			case *ast.IndexListExpr: // generic calls
 				if id, ok := f.X.(*ast.Ident); ok {
 					calls = append(calls, id.Name)
 				}
@@ -317,16 +310,16 @@ func verifyCharacterIDRequestPayloads(t *testing.T, pkg *ast.Package, handlers m
 		}
 	}
 
-	// Verify all handlers referencing these structs invoke withAuthenticatedCharacterAndJSON
+	// Verify all handlers referencing these structs authenticate
 	for handlerName, fnDecl := range handlers {
 		calls := extractFunctionCalls(fnDecl)
-		hasAuthHelper := containsAny(calls, "withAuthenticatedCharacterAndJSON", "withAuthenticatedActionCharacterAndJSON", "withAuthenticatedCharacter", "authenticatePlayer")
+		hasAuthHelper := containsAny(calls, "withAuthenticatedCharacter", "authenticatePlayer")
 
 		// Check if the handler uses any charReqType
 		ast.Inspect(fnDecl.Body, func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok && charReqTypes[id.Name] {
 				if !hasAuthHelper {
-					t.Errorf("security violation: handler %s decodes %s (contains character_id) but does not use withAuthenticatedCharacterAndJSON",
+					t.Errorf("security violation: handler %s decodes %s (contains character_id) but does not authenticate",
 						handlerName, id.Name)
 				}
 			}
@@ -344,33 +337,6 @@ func containsAny(slice []string, targets ...string) bool {
 		}
 	}
 	return false
-}
-
-func verifyTownFacilityActionGuards(t *testing.T, handlers map[string]*ast.FuncDecl) {
-	t.Helper()
-
-	requiredActionGuardHandlers := map[string]string{
-		// Event Plaza
-		"handlePostEventPlazaPresence":         "eventplaza.go",
-		"handlePostEventPlazaMerchantPurchase": "eventplaza.go",
-	}
-
-	for handlerName, sourceFile := range requiredActionGuardHandlers {
-		fnDecl, exists := handlers[handlerName]
-		if !exists {
-			t.Errorf("action guard violation: expected handler %s (%s) not found in AST index", handlerName, sourceFile)
-			continue
-		}
-
-		calls := extractFunctionCalls(fnDecl)
-		hasActionGuard := containsAny(calls, "withAuthenticatedActionCharacterAndJSON")
-		hasPlainGuard := containsAny(calls, "withAuthenticatedCharacter", "withAuthenticatedCharacterAndJSON")
-
-		if !hasActionGuard || hasPlainGuard {
-			t.Errorf("action guard violation: facility handler %s (%s) must enforce withAuthenticatedActionCharacterAndJSON and cannot regress to plain withAuthenticatedCharacter(AndJSON) (calls: %v)",
-				handlerName, sourceFile, calls)
-		}
-	}
 }
 
 // Ensure unused import safety
