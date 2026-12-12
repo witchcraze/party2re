@@ -166,7 +166,7 @@ func TestRunCombatRejectionsMutateNothing(t *testing.T) {
 		if _, err := f.svc.Command(t.Context(), tc.cmd); !errors.Is(err, tc.want) {
 			t.Fatalf("%s: %v want %v", tc.cmd.ID, err, tc.want)
 		}
-		if got, err := f.svc.GetRunReceipt(t.Context(), cmd.PlayerID, cmd.ActorID, cmd.RunID, tc.cmd.ID); err != nil || got != nil {
+		if got, err := f.svc.GetRunReceipt(t.Context(), tc.cmd); err != nil || got != nil {
 			t.Fatalf("%s stored receipt: %+v %v", tc.cmd.ID, got, err)
 		}
 	}

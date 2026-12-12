@@ -66,7 +66,7 @@ func (s *Service[R, P]) ReplaySolo(ctx context.Context, player, key string, a Ad
 	omitted := a.AllowSpectatorsOmitted
 	a = soloAdmission(a, key)
 	a.AllowSpectatorsOmitted = false
-	saved, err := s.GetRunReceipt(ctx, player, a.ActorID, s.ID(a.Generation), "enroll")
+	saved, err := s.readRunReceipt(ctx, player, a.ActorID, s.ID(a.Generation), "enroll")
 	if err != nil || saved == nil {
 		return saved, err
 	}

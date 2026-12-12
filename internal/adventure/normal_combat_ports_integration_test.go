@@ -44,7 +44,7 @@ func rejected(t *testing.T, f *normalFixture, cmd runhost.Command) {
 	if _, err := f.svc.Command(t.Context(), cmd); err == nil {
 		t.Fatal("accepted")
 	}
-	if got, err := f.svc.GetRunReceipt(t.Context(), cmd.PlayerID, cmd.ActorID, cmd.RunID, cmd.ID); err != nil || got != nil {
+	if got, err := f.svc.GetRunReceipt(t.Context(), cmd); err != nil || got != nil {
 		t.Fatalf("stored receipt: %+v %v", got, err)
 	}
 	if after := readStockRoom(t, f, cmd.RunID); !reflect.DeepEqual(before, after) {

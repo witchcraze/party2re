@@ -331,7 +331,7 @@ func TestNormalRunRollbackDefeatExitAndChronicle(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(before, after) {
 		t.Fatal("history failure leaked assets", err)
 	}
-	if got, err := f.svc.GetRunReceipt(context.Background(), c.PlayerID, c.ID, runID, cmd.ID); err != nil || got != nil {
+	if got, err := f.svc.GetRunReceipt(context.Background(), cmd); err != nil || got != nil {
 		t.Fatal(got, err)
 	}
 	f.history.fail.Store(false)

@@ -210,7 +210,7 @@ func TestNormalRunPartyHandoffAndIndividualExit(t *testing.T) {
 	if c, err := f.chars.FindByID(context.Background(), member.ID); err != nil || c.Money != member.Money+peerGold {
 		t.Fatal(c, err)
 	}
-	if _, err := f.svc.GetRunReceipt(context.Background(), member.PlayerID, member.ID, runID, "enroll"); !errors.Is(err, runhost.ErrForbidden) {
+	if _, err := f.svc.GetRunReceipt(context.Background(), runhost.Command{PlayerID: member.PlayerID, ActorID: member.ID, RunID: runID, ID: "enroll"}); !errors.Is(err, runhost.ErrForbidden) {
 		t.Fatal("another actor's receipt exposed", err)
 	}
 }

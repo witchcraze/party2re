@@ -94,7 +94,7 @@ func TestNormalRunFallenSelfRevivalAndReceiptIntegration(t *testing.T) {
 				t.Fatalf("Command err=%v want %v", err, tc.wantErr)
 			}
 			if tc.wantErr != nil {
-				gotReceipt, rerr := f.svc.GetRunReceipt(t.Context(), leader.PlayerID, leader.ID, runID, cmd.ID)
+				gotReceipt, rerr := f.svc.GetRunReceipt(t.Context(), cmd)
 				if rerr != nil || gotReceipt != nil {
 					t.Fatalf("rejected command stored receipt: %+v %v", gotReceipt, rerr)
 				}

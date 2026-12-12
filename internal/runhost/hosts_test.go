@@ -22,8 +22,8 @@ func (h *routedHost) Command(_ context.Context, cmd runhost.Command) (runhost.Re
 	return runhost.Receipt{Command: cmd}, nil
 }
 
-func (h *routedHost) GetRunReceipt(_ context.Context, _, _, runID, _ string) (*runhost.Receipt, error) {
-	h.calls = append(h.calls, "receipt:"+runID)
+func (h *routedHost) GetRunReceipt(_ context.Context, cmd runhost.Command) (*runhost.Receipt, error) {
+	h.calls = append(h.calls, "receipt:"+cmd.RunID)
 	return nil, nil
 }
 
@@ -112,7 +112,7 @@ func TestHostsRouteByRunKind(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := hosts.GetRunReceipt(ctx, "", "", "p", "k"); err != nil {
+	if _, err := hosts.GetRunReceipt(ctx, runhost.Command{RunID: "p", ID: "k"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := hosts.RecoverTimeout(ctx, "", "", "p"); err != nil {

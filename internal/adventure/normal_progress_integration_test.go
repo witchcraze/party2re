@@ -124,7 +124,7 @@ func TestNormalRunAdvanceUsesExecutingActorAndRequiredReads(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(r, after) || f.rng.calls.Load() != beforeRNG {
 				t.Fatal("failed blessing read changed run or RNG", err)
 			}
-			if receipt, err := f.svc.GetRunReceipt(context.Background(), member.PlayerID, member.ID, runID, cmd.ID); err != nil || receipt != nil {
+			if receipt, err := f.svc.GetRunReceipt(context.Background(), cmd); err != nil || receipt != nil {
 				t.Fatal(receipt, err)
 			}
 			b.err = nil

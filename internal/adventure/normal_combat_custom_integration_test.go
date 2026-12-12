@@ -141,13 +141,14 @@ func TestRunCombatCustomLaterSlots(t *testing.T) {
 		saveCustom(t, f, "なぞ", [3]string{"gem_buff_atk_1", "missing", ""}, 12)
 		cmd := customRoom(t, f, 30, nil, runEnemy("foe", 900))
 		before := readStockRoom(t, f, cmd.RunID)
-		if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "custom", "なぞ", "", "")); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		custom := combatCommand(cmd, "custom", "なぞ", "", "")
+		if _, err := f.svc.Command(t.Context(), custom); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
 		if after := readStockRoom(t, f, cmd.RunID); !reflect.DeepEqual(before, after) {
 			t.Fatal("rejected custom mutated the run")
 		}
-		if got, err := f.svc.GetRunReceipt(t.Context(), cmd.PlayerID, cmd.ActorID, cmd.RunID, "custom"); err != nil || got != nil {
+		if got, err := f.svc.GetRunReceipt(t.Context(), custom); err != nil || got != nil {
 			t.Fatalf("rejected custom stored a receipt: %+v %v", got, err)
 		}
 	})

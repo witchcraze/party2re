@@ -342,7 +342,15 @@ func TestNormalRunReplayFailuresKeepGameplayConsistent(t *testing.T) {
 	}
 	f.scenes.failPublish.Store(false)
 	f.restart(t)
-	stored, err := f.svc.GetRunReceipt(t.Context(), c.PlayerID, c.ID, second, exit.ID)
+	wrong := exit
+	wrong.Version++
+	if got, err := f.svc.GetRunReceipt(t.Context(), wrong); !errors.Is(err, runhost.ErrConflict) || got != nil {
+		t.Fatalf("conflicting receipt = %+v %v", got, err)
+	}
+	if got := f.latest(t, c); got.CopyID != old.CopyID || !got.Pending {
+		t.Fatalf("conflicting receipt published replay = %+v", got)
+	}
+	stored, err := f.svc.GetRunReceipt(t.Context(), exit)
 	if err != nil || stored == nil || stored.ReplayPending || stored.ReplayCopy != receipt.ReplayCopy {
 		t.Fatalf("retried receipt = %+v %v", stored, err)
 	}

@@ -280,6 +280,42 @@ func TestGatewayReplaysInRunCommandsDuringActionWait(t *testing.T) {
 	newLobby := a.runContext(token, actor).Scene.Data.Activities[0].ID
 	deadline := a.holdActionWait(actor)
 
+	// Move only this test's just-published exit Replay copy back to pending and
+	// clear its latest slot so the Gateway receipt path must recover it.
+	var exitCopyID string
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM replay_archive_copies WHERE run_id = ? AND command_id = ?`, runID, "exit").Scan(&exitCopyID); err != nil {
+		_ = tx.Rollback()
+		t.Fatal(err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE replay_archive_copies SET status = 'pending' WHERE id = ?`, exitCopyID); err != nil {
+		_ = tx.Rollback()
+		t.Fatal(err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM replay_latest_slots WHERE recipient_id = ? AND copy_id = ?`, actor, exitCopyID); err != nil {
+		_ = tx.Rollback()
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	replayState := func() (status, slotCopyID string) {
+		t.Helper()
+		if err := a.db.QueryRowContext(ctx, `SELECT status FROM replay_archive_copies WHERE id = ?`, exitCopyID).Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.db.QueryRowContext(ctx, `SELECT copy_id FROM replay_latest_slots WHERE recipient_id = ?`, actor).Scan(&slotCopyID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			t.Fatal(err)
+		}
+		return status, slotCopyID
+	}
+	if status, slot := replayState(); status != "pending" || slot != "" {
+		t.Fatalf("pending replay fixture: status=%q slot=%q", status, slot)
+	}
+
 	var goldBefore, expBefore, tiredBefore, itemsBefore int
 	if err := a.db.QueryRowContext(ctx, `SELECT money, experience, tired FROM characters WHERE id = ?`, actor).Scan(&goldBefore, &expBefore, &tiredBefore); err != nil {
 		t.Fatal(err)
@@ -317,18 +353,13 @@ func TestGatewayReplaysInRunCommandsDuringActionWait(t *testing.T) {
 			fresh:   map[string]any{"run_id": runID, "version": chestObs.Scene.Data.Run.Version, "command_id": "fresh-chest", "box_id": "box-1"},
 		},
 	} {
-		replayed := postRunCommand(a, token, actor, tc.action, tc.params, http.StatusOK)
-		if !reflect.DeepEqual(replayed.Result, tc.want.Result) {
-			t.Fatalf("%s replay: got %+v, want %+v", tc.action, replayed.Result, tc.want.Result)
-		}
-		if replayed.Context.Scene.Data.Run != nil || len(replayed.Context.Scene.Data.Activities) != 1 || replayed.Context.Scene.Data.Activities[0].ID != newLobby {
-			t.Fatalf("%s replay altered lobby/run context: %+v", tc.action, replayed.Context.Scene.Data)
-		}
-		if got := a.actionWaitDeadline(actor); got != deadline {
-			t.Fatalf("%s replay altered wait deadline from %d to %d", tc.action, deadline, got)
-		}
 		if changed := a.command(token, actor, tc.action, tc.changed, http.StatusConflict); changed.Error.Code != "RUN_CONFLICT" {
 			t.Fatalf("%s changed input: %+v", tc.action, changed.Error)
+		}
+		if tc.action == "run_exit" {
+			if status, slot := replayState(); status != "pending" || slot != "" {
+				t.Fatalf("conflicting run_exit published replay: status=%q slot=%q", status, slot)
+			}
 		}
 		if fresh := a.command(token, actor, tc.action, tc.fresh, http.StatusConflict); fresh.Error.Code != "ACTION_WAIT" {
 			t.Fatalf("%s fresh during wait: %+v", tc.action, fresh.Error)
@@ -341,6 +372,21 @@ func TestGatewayReplaysInRunCommandsDuringActionWait(t *testing.T) {
 			t.Fatal(err)
 		}
 		a.call(foreignToken, http.MethodPost, "/api/v1/characters/"+actor+"/actions", string(body), http.StatusForbidden, nil)
+		replayed := postRunCommand(a, token, actor, tc.action, tc.params, http.StatusOK)
+		if !reflect.DeepEqual(replayed.Result, tc.want.Result) {
+			t.Fatalf("%s replay: got %+v, want %+v", tc.action, replayed.Result, tc.want.Result)
+		}
+		if tc.action == "run_exit" {
+			if status, slot := replayState(); status != "published" || slot != exitCopyID {
+				t.Fatalf("exact run_exit retry did not publish replay: status=%q slot=%q want %q", status, slot, exitCopyID)
+			}
+		}
+		if replayed.Context.Scene.Data.Run != nil || len(replayed.Context.Scene.Data.Activities) != 1 || replayed.Context.Scene.Data.Activities[0].ID != newLobby {
+			t.Fatalf("%s replay altered lobby/run context: %+v", tc.action, replayed.Context.Scene.Data)
+		}
+		if got := a.actionWaitDeadline(actor); got != deadline {
+			t.Fatalf("%s replay altered wait deadline from %d to %d", tc.action, deadline, got)
+		}
 	}
 
 	var goldAfter, expAfter, tiredAfter, itemsAfter int

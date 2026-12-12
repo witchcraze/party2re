@@ -91,7 +91,7 @@ func TestRunExitEffectsOutcomeReplayAndRollback(t *testing.T) {
 		if active, err := f.svc.GetActorRun(ctx, c.PlayerID, c.ID); err != nil || active == nil || active.Version != joined.Version {
 			t.Fatalf("run state changed on rollback: active=%+v err=%v", active, err)
 		}
-		if receipt, err := f.svc.GetRunReceipt(ctx, c.PlayerID, c.ID, runID, cmd.ID); err != nil || receipt != nil {
+		if receipt, err := f.svc.GetRunReceipt(ctx, cmd); err != nil || receipt != nil {
 			t.Fatalf("receipt persisted on rollback: receipt=%+v err=%v", receipt, err)
 		}
 	})
