@@ -92,6 +92,8 @@ The `run_*` commands and run activities route to the owning [run host](transient
 
 Context refresh is an uncached read after the mutation transaction and uses the same owned observation as GET (rechecking ownership during enrichment). Only explicitly mapped 4xx domain errors count as known rejections.
 
+Every command with a known outcome, rejections included, records the actor's [gameplay save](../design/player-deletion.md#gameplay-save-clock). A save that cannot be recorded is an unexpected execution error.
+
 | Condition | HTTP response | Client behavior |
 |---|---|---|
 | Command succeeds, refresh succeeds | 200, `success: true`, `result`, `context` | Replace observed context. |

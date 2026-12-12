@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -25,6 +26,7 @@ func RunInTx(ctx context.Context, db *sql.DB, fn func(ctx context.Context) error
 // RunInTxWithOptions executes the given function within a database transaction with the specified options.
 // If the context already contains an ambient transaction, it reuses it without re-configuring isolation options.
 // A changed character-deletion row set restarts only the root callback, up to three attempts.
+// A root transaction also commits the gameplay save of the context's pending character.Activity.
 func RunInTxWithOptions(ctx context.Context, db *sql.DB, opts *sql.TxOptions, fn func(ctx context.Context) error) error {
 	if TxFromContext(ctx) != nil {
 		return economy.WithRollbackScope(ctx, fn)
@@ -69,10 +71,16 @@ func runInNewTx(ctx context.Context, db *sql.DB, opts *sql.TxOptions, fn func(ct
 		}
 	}()
 
+	activity := character.PendingActivity(ctx)
 	txCtx := context.WithValue(ctx, txKey{}, tx)
 	if err := economy.WithRollbackScope(txCtx, func(scopedCtx context.Context) error {
 		if err := fn(scopedCtx); err != nil {
 			return err
+		}
+		if activity != nil {
+			if err := saveActivity(scopedCtx, txExecutor{tx: tx}, activity.CharacterID, activity.Now().Unix()); err != nil {
+				return err
+			}
 		}
 		return scopedCtx.Err()
 	}); err != nil {
@@ -82,6 +90,9 @@ func runInNewTx(ctx context.Context, db *sql.DB, opts *sql.TxOptions, fn func(ct
 		return err
 	}
 	committed = true
+	if activity != nil {
+		activity.MarkSaved()
+	}
 	return nil
 }
 
@@ -117,10 +128,14 @@ func (e txExecutor) QueryContext(ctx context.Context, query string, args ...any)
 }
 
 // ExecutorFromContext returns the transaction from the context if it exists,
-// otherwise it returns the provided fallback executor (usually *sql.DB).
+// otherwise it returns the provided fallback executor (usually *sql.DB), whose
+// writes commit with the context's pending character.Activity, if any.
 func ExecutorFromContext(ctx context.Context, fallback sqlContextExecutor) sqlContextExecutor {
 	if tx := TxFromContext(ctx); tx != nil {
 		return txExecutor{tx: tx}
+	}
+	if db, ok := fallback.(*sql.DB); ok && character.PendingActivity(ctx) != nil {
+		return activityExecutor{db}
 	}
 	return fallback
 }

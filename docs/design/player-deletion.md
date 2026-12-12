@@ -1,154 +1,95 @@
-# Player and Character Deletion Specification
+# Player and Character Deletion
 
-## 1. Overview
+Routes, authorization and responses: [OpenAPI](../api/openapi.json).
 
-In Party2, player accounts and individual characters can be permanently removed from the system. Due to the modular monolithic design and relational database integrity constraints, deletion must handle cascading dependency cleanup in a deterministic, consistent order with explicit SQL and external cleanup boundaries.
-
----
-
-## 2. Character Deletion (`DELETE /characters/{id}`)
-
-### 2.1 Authorization & Invariants
-- An authenticated player can only delete characters owned by their account (`char.PlayerID == player.ID`).
-- Attempting to delete another player's character returns HTTP `403 Forbidden`.
-- Attempting to delete a nonexistent character returns HTTP `404 Not Found`.
-
-### 2.2 Cleanup boundary
+## Character deletion
 
 Character deletion is one SQL transaction: guild departure (succession or
-dissolution, including its news) and the repository's dependent-record cleanup
-commit or roll back together, and a `CleanupHook` error aborts it. The concrete
-table list belongs to the [repository](../../internal/database/character_repository.go)
-and migrations. Concurrent market creation and purchase participate in the
+dissolution, including its news) and all dependent-record cleanup commit or roll
+back together. Concurrent market creation and purchase participate in the
 [SQL transaction contract](../architecture/cross-domain-primitives.md#43-lock-acquisition-and-ambient-transactions).
 
 Mailbox letters are per-owner copies: deletion removes only the deleted character's
 copies and leaves the counterpart's ([Home letters](home.md#2-player-to-player-letters)).
 
-## 3. Player Account Deletion (`DELETE /players/me` and `DELETE /players/{id}`)
-
-### 3.1 Authorization & Invariants
-- `DELETE /players/me`: Authenticated player initiates self-deletion. If a password is provided, it is verified against the player's hashed password.
-- `DELETE /players/{id}`: Deletion of a specific player account by ID. Allowed if the authenticated player matches the target ID or if the request contains valid administrator credentials.
-- Invalid password returns HTTP `401 Unauthorized`.
-
-### 3.2 Cleanup boundary
+## Player account deletion
 
 One SQL transaction first locks the player row (Rank 1, as a ban does, so the two
 serialize), then deletes every owned character under the
-[character boundary](#22-cleanup-boundary) (one lock pass across all of them) and
+[character boundary](#character-deletion) (one lock pass across all of them) and
 finally the player row with its notifications and API tokens. The character Rank 0
-rows follow the player lock; their other lockers never wait on a player row. Any failure, including
-a failed character listing, leaves the account, its characters and guild state
-unchanged.
+rows follow the player lock; their other lockers never wait on a player row.
 
 Interactive sessions live in Valkey, outside that transaction, and are invalidated
 only after commit. If that invalidation fails, a leftover session no longer
 resolves to a player, so it cannot authenticate.
 
----
+## Inactivity retention
 
-## 4. Inactivity Retention
+Automatic deletion is not implemented ([#1798](https://github.com/witchcraze/party2re/issues/1798));
+only the save clock it depends on is.
 
-### Legacy evidence and current gap
+### Legacy evidence
 
-Original `party2/login.cgi:112–119,190–223` checks expired users during a
-login-triggered player-list refresh (at least one day since the list file changed).
-For each user, deletion follows either strict condition:
+`party2/login.cgi:112–119,190–223` checks expired users during a login-triggered
+player-list refresh (at least one day since the list file changed). A user is
+deleted when either strict condition holds, with no administrator or ban exemption:
 
 - `now > last_save + auto_delete_day * 86400`;
 - `job_lv <= 0 && lv <= 2 && now > last_save + 7 * 86400`.
 
-Guild departure precedes directory deletion. `lib/system.cgi:29–46` updates
-`ltime` on every `write_user`; `party.cgi:20–30` saves after rendering even without
-a command, and `login.cgi:106–108` saves the logged-in character. This is a game
-save clock, not an account authentication clock. `config.cgi_origin:55` gives
-**365 days as a reference default only**; the active legacy configuration is
-unavailable. The deletion branch has no administrator or ban exemption.
+`config.cgi_origin:55` gives **365 days as a reference default only**; the active
+legacy configuration is unavailable.
 
-Automatic deletion remains unimplemented pending a durable character gameplay
-clock. Account login metadata does not establish character activity.
+`last_save` is `ltime`, which every `write_user` sets (`lib/system.cgi:45`). It is a
+game save clock, not a login clock: `party.cgi:29` saves after every rendered page,
+with or without a command. A `$mes` rejection therefore still saves, while `&error`
+exits without saving unless its caller saved first.
 
-### Adopted policy and activity ownership
+### Gameplay save clock
 
-The approved decision in [#1103](https://github.com/witchcraze/party2re/issues/1103)
-preserves the legacy expiry conditions, mapped to **individual Characters**:
+The decision in [#1103](https://github.com/witchcraze/party2re/issues/1103) maps
+the legacy clock to individual characters:
 
-- Each character owns a durable `last_gameplay_at`, initialized on creation.
-  Update it when that character's authenticated gameplay reaches a committed
-  save-equivalent boundary, including game entry and game-screen refresh with
-  no state-changing command. A save before a domain rejection still counts;
-  authentication/authorization failures and rolled-back saves do not.
-- Reconcile legacy `write_user` callers and their dispatch paths with current
-  gameplay commands/observations before enabling cleanup. HTTP method or a generic
-  repository save is insufficient evidence: background settlement, incoming
-  transfers and another character's actions do not establish owner activity.
-  Account login alone, token refresh and unrelated/read-only API polling do not
-  refresh every owned character. Game-screen observations replacing legacy saved
-  refreshes must explicitly participate through owned commands; public/owned GET
-  polling stays read-only for activity. Do not require repeated account login.
-- Activity and its corresponding durable gameplay writes commit together. Concurrent
-  updates cannot move the clock backward. Persistence failure must not report a
-  completed gameplay save while leaving an older deletion clock.
-- Delete only the expired character and its owned resources through the existing
-  character cleanup contract. Preserve its Player, credentials and sibling characters,
-  including when the last character expires. Registration capacity remains account
-  based; character expiry does not free an account slot.
+- An owned Gateway command is the counterpart of a `party.cgi` request: it records
+  one save for its actor once its outcome is known. GET observation, requests refused
+  before the game rules run, unknown outcomes, account login, incoming transfers and
+  background settlement record nothing.
+- Administrator unstuck records nothing, although legacy `admin.cgi:121–131` saves the
+  target: another person's action is not owner activity.
+- A character that existed at rollout starts from a recorded baseline. The baseline
+  counts for retention but is never shown as an actual save and never publishes
+  [presence](player-and-character.md#212-public-presence-and-login-message).
+
+### Adopted expiry policy
+
+- Delete only the expired character and its owned resources through
+  [character deletion](#character-deletion). Preserve its Player, credentials and
+  sibling characters, including when the last character expires. Registration
+  capacity remains account based; character expiry does not free an account slot.
 - The beginner predicate is `Character.JobLevel <= 0 && Character.Level <= 2`;
   `JobLevel` counts completed job changes, not the current job's skill level.
   The general and beginner predicates are ORed, so a general period shorter than
-  seven days can expire a beginner earlier. Administrators and banned accounts
-  have no special expiry exemption; ban/unban does not reset activity.
-
-This is the initial reconstruction policy. A future retention change requires an
-explicit decision, migration/disable plan and updated tests; [the policy
-backlog](https://github.com/witchcraze/party2re/issues/1799) tracks that work.
-
-### Configuration, scheduling and safe introduction
-
-- Planned configuration: `PARTY2_INACTIVITY_DELETE_ENABLED` defaults to `false`.
-  Enabling requires an explicitly supplied positive integer
-  `PARTY2_INACTIVITY_RETENTION_DAYS`; missing, malformed, nonpositive or duration-
-  overflowing values reject enabled configuration. Do not silently substitute 365
-  or interpret zero as immediate deletion. Beginner expiry remains seven days.
+  seven days can expire a beginner earlier. Ban/unban does not reset activity.
+- `PARTY2_INACTIVITY_DELETE_ENABLED` defaults to `false`. Enabling requires an
+  explicitly supplied positive integer `PARTY2_INACTIVITY_RETENTION_DAYS`; missing,
+  malformed, nonpositive or duration-overflowing values reject enabled configuration.
+  Do not silently substitute 365 or interpret zero as immediate deletion. Beginner
+  expiry remains seven days.
 - Compare UTC instants at persisted precision using elapsed periods of `86400`
-  seconds per day. Before and exactly at either deadline, preserve the character;
-  only strictly after it may deletion occur. Timezone does not change the cutoff.
-- Run once daily at `00:00 Asia/Tokyo`, independently of login or list requests,
-  through the existing scheduler. This is an approved scheduling adaptation from
-  the legacy login-triggered scan. Disabled mode neither schedules nor executes
-  destructive work, including previously queued actions. Retries re-evaluate current
-  eligibility rather than replay an old list of candidates.
-- Deploy activity tracking first. Give existing characters a recorded rollout-time
-  baseline (never infer inactivity from account `updated_at`), and keep deletion
-  disabled until all save-equivalent paths are covered and both beginner/general
-  grace periods have elapsed since that baseline. Missing or invalid activity
-  evidence preserves the character and reports an operational error.
-- Public presence shares save events and the UTC clock, but preserves a separate
-  [sampled record lifecycle](player-and-character.md#212-public-presence-and-login-message).
-  Retention rollout baselines must not publish online presence.
-- Recheck current activity and beginner status under the same transaction/locking
-  boundary as [character deletion](#22-cleanup-boundary), coordinated with gameplay
-  saves. Shared run evidence needed by surviving participants must remain intact.
+  seconds per day. Exactly at either deadline, preserve the character.
+- Run once daily at `00:00 Asia/Tokyo` through the existing scheduler, independently
+  of login. This is an approved adaptation of the legacy login-triggered scan.
+  Disabled mode neither schedules nor executes destructive work, including
+  previously queued actions. Retries re-evaluate current eligibility.
+- Keep deletion disabled until both grace periods have elapsed since the rollout
+  baseline, and until game entry (`login.cgi:108`) has its owned command
+  ([#1804](https://github.com/witchcraze/party2re/issues/1804)): until then a visit
+  without any command records no save. Missing or invalid activity evidence preserves the character and reports
+  an operational error.
+- Recheck activity and beginner status in the deletion transaction, coordinated with
+  gameplay saves. Shared run evidence needed by surviving participants must remain
+  intact.
 
-### Implementation handoff and verification
-
-Implementation is deliberately separate from this decision: activity tracking
-must precede destructive scheduling. [Activity tracking](https://github.com/witchcraze/party2re/issues/1797)
-and [guarded expiry](https://github.com/witchcraze/party2re/issues/1798) own code
-changes; no destructive cleanup is introduced by this document.
-
-Use fixed clocks to check before/equal/after both deadlines, OR behavior, beginner
-level/job-change boundaries, UTC/JST transitions, and configuration rejection.
-Verify committed/rolled-back save activity, unchanged game-screen refresh, rejected
-requests, continued play without relogin, sibling isolation, last-character expiry,
-admin/ban parity and existing-character grace. Persist/reload the activity clock;
-race a gameplay save against candidate selection/deletion and prove that newly
-active characters survive. Inject clock-write, listing, character/guild cleanup,
-SQL commit and scheduler retry failures; missing evidence and disabled/stale jobs
-must preserve data. Use the established shared-resource stress harness where
-cleanup affects guilds or other shared resources.
-
----
-
-Transport operations and schemas: [OpenAPI](../api/openapi.json).
+A future retention change requires an explicit decision and a migration/disable plan
+([policy backlog](https://github.com/witchcraze/party2re/issues/1799)).

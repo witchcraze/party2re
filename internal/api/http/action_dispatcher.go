@@ -27,6 +27,20 @@ type actionCommand struct {
 // actionReplay recovers a committed result without action eligibility or a new wait.
 type actionReplay func(context.Context, string, string, json.RawMessage) (any, error)
 
+// ActivityRecorder records the acting character's gameplay save.
+type ActivityRecorder interface {
+	// Begin lets the command's SQL transactions commit the save with their changes.
+	Begin(ctx context.Context, characterID string) context.Context
+	// Save records it when no transaction under ctx did.
+	Save(ctx context.Context, characterID string) error
+}
+
+// WithActivity records one save per command with a known outcome, as party.cgi
+// ends every page with write_user, $mes rejections included (party.cgi:19-30).
+func WithActivity(recorder ActivityRecorder) Option {
+	return func(h *Handler) { h.activity = recorder }
+}
+
 // withActionCommand is the package-local seam for subsequent service adapters.
 // Register only catalog IDs, once during Handler construction. A nil execute
 // function represents an unconfigured dependency. No domain adapters are enabled
@@ -179,7 +193,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			result, err := command.replay(r.Context(), player.ID, char.ID, params)
 			if err != nil {
 				if status, detail := command.reject(err); status >= 400 && status < 500 {
-					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
+					h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 					return
 				}
 				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.", req.Action, err)
@@ -238,7 +252,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		def, _ := actionDefinition(req.Action)
 		// Legacy rejects every registered action while $m{wt} runs (lib/system.cgi:641-644).
 		if current.Snapshot.ActionWait > 0 && !(playercontext.ActionWaitGate{}).Allows(def, &current.Snapshot) {
-			h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
+			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
 			return
 		}
 		// A premature Wake reaches the service for its recognized rejection.
@@ -246,11 +260,11 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		// remains subject to entry eligibility.
 		earlyWake := def.RequiresWake && current.Snapshot.SleepRemaining > 0
 		if !earlyWake && !slices.Contains(current.AvailableActions, req.Action) {
-			h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."})
+			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."})
 			return
 		}
 		if !matchesBoundParams(params, h.boundParams(current)[req.Action]) {
-			h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."})
+			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."})
 			return
 		}
 		if !def.ActivityExempt && !def.Recovery {
@@ -260,7 +274,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			if message != "" {
-				h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: message})
+				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: message})
 				return
 			}
 		}
@@ -279,9 +293,14 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			if !claimed {
-				h.writeActionRejection(w, r, player.ID, char.ID, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
+				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
 				return
 			}
+		}
+		// Preflight writes are not the command's, so they must not commit its save.
+		if h.activity != nil {
+			visit = h.activity.Begin(visit, char.ID)
+			r = r.WithContext(visit)
 		}
 		result, err := execute(visit, player.ID, char.ID, current)
 		if err != nil {
@@ -292,7 +311,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			if command.reject != nil {
 				status, detail := command.reject(err)
 				if status >= 400 && status < 500 {
-					h.writeActionRejection(w, r, player.ID, char.ID, status, detail)
+					h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 					return
 				}
 			}
@@ -349,14 +368,32 @@ func matchesBoundParams(raw json.RawMessage, bound map[string]any) bool {
 	return true
 }
 
-func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, playerID, charID string, status int, detail ErrorDetail) {
+func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, playerID, charID, action string, status int, detail ErrorDetail) {
+	if !detail.unsaved && !h.saveActivity(w, r, charID, action) {
+		return
+	}
 	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID)
 	writeJSON(w, status, actionRejectionResponse{actionFailureResponse: actionFailureResponse{Error: detail}, Context: observation, ContextError: refreshError})
 }
 
 func (h *Handler) writeActionSuccess(w http.ResponseWriter, r *http.Request, playerID, charID, action string, result any) {
+	if !h.saveActivity(w, r, charID, action) {
+		return
+	}
 	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID)
 	writeJSON(w, http.StatusOK, actionSuccessResponse{Success: true, Action: action, Result: result, Context: observation, ContextError: refreshError})
+}
+
+// saveActivity reports an unrecorded save as an unknown outcome, never as success.
+func (h *Handler) saveActivity(w http.ResponseWriter, r *http.Request, charID, action string) bool {
+	if h.activity == nil {
+		return true
+	}
+	if err := h.activity.Save(r.Context(), charID); err != nil {
+		writeActionError(w, http.StatusInternalServerError, "EXECUTION_FAILED", "Action outcome could not be confirmed. Do not automatically retry.", action, err)
+		return false
+	}
+	return true
 }
 
 func (h *Handler) refreshActionContext(ctx context.Context, playerID, charID string) (*PlayerContextResponse, *ErrorDetail) {

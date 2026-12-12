@@ -19,6 +19,8 @@ type inspectSources struct {
 	skillErr      error
 	state         character.PresenceState
 	stateErr      error
+	saved         time.Time
+	savedErr      error
 	location      playercontext.PublicLocation
 	locationErr   error
 	locationCalls int
@@ -49,25 +51,29 @@ func (s *inspectSources) State(context.Context, string) (character.PresenceState
 	return s.state, s.stateErr
 }
 
+func (s *inspectSources) LastSave(context.Context, string) (time.Time, error) {
+	return s.saved, s.savedErr
+}
+
 func TestPlayerInspectAdapter(t *testing.T) {
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	adapter := func(s *inspectSources) playerInspectAdapter {
-		return playerInspectAdapter{status: s, guild: s, skills: s, presence: s, location: s, gems: s, now: func() time.Time { return now }}
+		return playerInspectAdapter{status: s, guild: s, skills: s, presence: s, activity: s, location: s, gems: s, now: func() time.Time { return now }}
 	}
 
 	s := &inspectSources{guild: guild.Guild{ID: "g1", Name: "ギルド"}, skill: &customskill.CustomSkill{Gems: [3]string{"gem-1", "", "gem-3"}},
-		state: character.PresenceState{LoginMessage: "やあ", SampledAt: now.Add(-time.Minute)}, location: playercontext.PublicLocation{Kind: "quest"}}
+		state: character.PresenceState{LoginMessage: "やあ", SampledAt: now.Add(-10 * time.Minute)}, saved: now.Add(-time.Minute), location: playercontext.PublicLocation{Kind: "quest"}}
 	got, err := adapter(s).InspectPlayer(context.Background(), "hero", "peer", "")
 	if err != nil || got.CharacterID != "peer" || got.GuildName != "ギルド" || len(got.Gems) != 2 || got.Gems[1] != "gem-3" ||
-		got.LoginMessage != "やあ" || !got.Online || got.LastUpdatedAt == nil || got.Location == nil || got.Location.Kind != "quest" ||
+		got.LoginMessage != "やあ" || !got.Online || got.LastUpdatedAt == nil || !got.LastUpdatedAt.Equal(now.Add(-time.Minute)) || got.Location == nil || got.Location.Kind != "quest" ||
 		len(got.GemNames) != 2 || got.GemNames[1] != "名前:gem-3" {
 		t.Fatalf("%+v %v", got, err)
 	}
 
-	// No guild, skill or sampled save are empty facts, not failures.
+	// No guild, skill, recent sample or known save are empty facts, not failures.
 	s = &inspectSources{guildErr: guild.ErrCharacterNotInGuild, state: character.PresenceState{SampledAt: now.Add(-time.Hour)}}
 	got, err = adapter(s).InspectPlayer(context.Background(), "hero", "peer", "")
-	if err != nil || got.GuildID != "" || got.Gems == nil || len(got.Gems) != 0 || got.GemNames == nil || got.Online || got.Location != nil || s.locationCalls != 0 {
+	if err != nil || got.GuildID != "" || got.Gems == nil || len(got.Gems) != 0 || got.GemNames == nil || got.Online || got.LastUpdatedAt != nil || got.Location != nil || s.locationCalls != 0 {
 		t.Fatalf("%+v %v", got, err)
 	}
 
@@ -75,6 +81,7 @@ func TestPlayerInspectAdapter(t *testing.T) {
 	for name, s := range map[string]*inspectSources{
 		"guild": {guildErr: storage}, "skill": {guildErr: guild.ErrCharacterNotInGuild, skillErr: storage},
 		"presence": {guildErr: guild.ErrCharacterNotInGuild, stateErr: storage},
+		"activity": {guildErr: guild.ErrCharacterNotInGuild, savedErr: storage},
 		"location": {state: character.PresenceState{SampledAt: now}, locationErr: storage},
 	} {
 		if _, err := adapter(s).InspectPlayer(context.Background(), "hero", "peer", ""); !errors.Is(err, storage) {

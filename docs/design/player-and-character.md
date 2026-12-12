@@ -18,11 +18,6 @@ A Player is the account (authentication, sessions); a Character is the in-game p
 - **Soft ban** invalidates all sessions and personal access tokens immediately; later logins and character requests are rejected.
 - **Registration boundary**: Account BAN does not prevent a different account from registering at the same IP. [Optional IP registration denial](admin.md#33-optional-ip-registration-denial-planned), including independent release and explicit BAN-time selection, is adopted but deferred; `last_ip` alone is not a registration prohibition.
 
-Character activity is independent of account login tracking. The adopted
-[inactivity retention contract](player-deletion.md#4-inactivity-retention) expires
-individual characters, preserves their account and siblings, and requires a
-durable gameplay clock before automatic deletion can be enabled.
-
 ### 2.7 Request Throttling and Reload Sleep Penalty Reconciliation (Approved Departure)
 
 #### 2.7.1 Legacy Reload Penalty Specification
@@ -95,7 +90,7 @@ it are kept as they are.
 
 The decision in [#1104](https://github.com/witchcraze/party2re/issues/1104)
 preserves **sampled presence**, independently of account authentication and the
-[continuous retention clock](player-deletion.md#4-inactivity-retention).
+[continuous retention clock](player-deletion.md#inactivity-retention).
 Presence and its message belong to a Character, identified by stable character
 ID. Multiple sessions/PATs for one character count once; different characters of
 one Player count separately. This is recent recorded game activity, not a live
