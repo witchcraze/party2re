@@ -93,20 +93,20 @@ func (h *Handler) registerContestCommands() {
 	withActionCommand("contest_vote", func(ctx context.Context, actor string, p contestVoteRequest) (any, error) {
 		p.EntryID = strings.TrimSpace(p.EntryID)
 		// The reply names the entry and round, so read them before voting.
-		entries, err := service.GetCurrentEntries(ctx)
+		overview, err := service.GetOverview(ctx)
 		if err != nil {
 			return nil, err
 		}
 		vote, err := service.Vote(ctx, actor, p.EntryID, p.Comment)
-		if errors.Is(err, contest.ErrAlreadyVoted) && len(entries) > 0 {
-			return nil, contestRefusal{fmt.Sprintf("第%d回のフォトコンテストには、すでに投票済みです", entries[0].Round), err}
+		if errors.Is(err, contest.ErrAlreadyVoted) && overview.ActiveRound != nil {
+			return nil, contestRefusal{fmt.Sprintf("第%d回のフォトコンテストには、すでに投票済みです", overview.ActiveRound.Round), err}
 		}
 		if err != nil {
 			return nil, err
 		}
 		title := p.EntryID
-		if i := slices.IndexFunc(entries, func(e contest.ContestEntry) bool { return e.ID == p.EntryID }); i >= 0 {
-			title = entries[i].Title
+		if i := slices.IndexFunc(overview.ActiveEntries, func(e contest.OpenEntry) bool { return e.ID == p.EntryID }); i >= 0 {
+			title = overview.ActiveEntries[i].Title
 		}
 		return ContestResult{Vote: &vote, Message: title + "に投票しました"}, nil
 	}, contestRejection)(h)

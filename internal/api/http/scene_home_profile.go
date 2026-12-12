@@ -10,6 +10,11 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
+// AdventureService defines the adventure operations exposed over HTTP.
+type AdventureService interface {
+	GetChronicle(ctx context.Context, characterID string) (adventure.AdventureChronicle, error)
+}
+
 type AdventureRecordService interface {
 	OpenOwnRecord(context.Context, string, string) (adventure.RecordEntryResult, error)
 }

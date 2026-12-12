@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/witchcraze/party2re/internal/ratelimit"
 )
@@ -173,4 +174,36 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'")
 		next.ServeHTTP(w, r)
 	})
+}
+
+// WithAllowedOrigins configures the whitelist of allowed CORS origins.
+// Any wildcard ("*") or empty entries are ignored/discarded.
+func WithAllowedOrigins(origins ...string) Option {
+	return func(h *Handler) {
+		h.setAllowedOrigins(origins)
+	}
+}
+
+// ParseCORSOrigins splits a comma-separated origins string, trimming whitespace and ignoring "*" and empty entries.
+func ParseCORSOrigins(s string) []string {
+	var origins []string
+	for _, part := range strings.Split(s, ",") {
+		origin := strings.TrimSpace(part)
+		if origin != "" && origin != "*" {
+			origins = append(origins, origin)
+		}
+	}
+	return origins
+}
+
+func (h *Handler) setAllowedOrigins(origins []string) {
+	if h.allowedOrigins == nil {
+		h.allowedOrigins = make(map[string]struct{})
+	}
+	for _, o := range origins {
+		trimmed := strings.TrimSpace(o)
+		if trimmed != "" && trimmed != "*" {
+			h.allowedOrigins[trimmed] = struct{}{}
+		}
+	}
 }

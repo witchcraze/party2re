@@ -106,6 +106,7 @@ type mockContestRepo struct {
 	listEntriesByRoundErrByRound  map[int]error
 	findEntryByCharacterErr       error
 	findEntryByTitleErr           error
+	listVotesErr                  error
 }
 
 func newMockContestRepo() *mockContestRepo {
@@ -397,7 +398,7 @@ func (m *mockContestRepo) ListVotesByEntryID(ctx context.Context, entryID string
 			res = append(res, v)
 		}
 	}
-	return res, nil
+	return res, m.listVotesErr
 }
 
 func (m *mockContestRepo) IncrementEntryVotes(ctx context.Context, entryID string) error {

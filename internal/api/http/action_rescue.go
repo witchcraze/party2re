@@ -10,6 +10,12 @@ import (
 	"github.com/witchcraze/party2re/internal/rescue"
 )
 
+// RescueService defines the emergency rescue operations exposed over HTTP.
+type RescueService interface {
+	EmergencyRescue(ctx context.Context, characterID, reason string, now time.Time) (rescue.RescueRecord, error)
+	Unstuck(ctx context.Context, characterID string) error
+}
+
 type rescueActionParams struct {
 	Reason string `json:"reason"`
 }

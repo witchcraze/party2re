@@ -16967,11 +16967,32 @@
         "type": "object",
         "additionalProperties": false
       },
+      "ContestOpenEntry": {
+        "additionalProperties": false,
+        "description": "An entry while its round is open for voting. Author and votes are published at settlement.",
+        "properties": {
+          "capture": {
+            "$ref": "#/components/schemas/ScreenshotCapture"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "capture"
+        ],
+        "type": "object"
+      },
       "ContestVenueResponse": {
         "properties": {
           "active_entries": {
             "items": {
-              "$ref": "#/components/schemas/ContestContestEntry"
+              "$ref": "#/components/schemas/ContestOpenEntry"
             },
             "type": [
               "array",
@@ -20580,7 +20601,7 @@
           },
           "active_entries": {
             "items": {
-              "$ref": "#/components/schemas/ContestContestEntry"
+              "$ref": "#/components/schemas/ContestOpenEntry"
             },
             "type": [
               "array",

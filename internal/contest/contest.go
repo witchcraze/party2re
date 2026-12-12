@@ -124,6 +124,14 @@ type ContestEntry struct {
 	UpdatedAt     time.Time         `json:"updated_at"`
 }
 
+// OpenEntry is an entry while its round is open for voting. Its author and votes
+// stay hidden until settlement (contest.cgi:97-135, lib/photo.cgi:204-207).
+type OpenEntry struct {
+	ID      string            `json:"id"`
+	Title   string            `json:"title"`
+	Capture ScreenshotCapture `json:"capture"`
+}
+
 // ContestVote records a character's vote for an entry in a contest round.
 type ContestVote struct {
 	ID                 string    `json:"id"`
@@ -150,12 +158,12 @@ type ContestLegend struct {
 
 // ContestOverview summarizes the state of the active, preparing, and past contest rounds.
 type ContestOverview struct {
-	ActiveRound    *ContestRound  `json:"active_round,omitempty"`
-	PreparingRound *ContestRound  `json:"preparing_round,omitempty"`
-	ActiveEntries  []ContestEntry `json:"active_entries,omitempty"`
-	EntryCount     int            `json:"entry_count"`
-	MinEntries     int            `json:"min_entries"`
-	IsPostponed    bool           `json:"is_postponed"`
+	ActiveRound    *ContestRound `json:"active_round,omitempty"`
+	PreparingRound *ContestRound `json:"preparing_round,omitempty"`
+	ActiveEntries  []OpenEntry   `json:"active_entries,omitempty"`
+	EntryCount     int           `json:"entry_count"`
+	MinEntries     int           `json:"min_entries"`
+	IsPostponed    bool          `json:"is_postponed"`
 }
 
 // SettlementResult summarizes the result of concluding a contest round.

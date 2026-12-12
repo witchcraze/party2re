@@ -1,8 +1,11 @@
 package http
 
 import (
+	"encoding/json"
 	"log/slog"
 	"net/http"
+
+	"github.com/witchcraze/party2re/internal/logging"
 )
 
 // failureWriter carries 5xx diagnostics from the response helpers to
@@ -55,4 +58,32 @@ func writeAppError(w http.ResponseWriter, status int, code string, message strin
 			Message: message,
 		},
 	})
+}
+
+// WithLogger records the internal cause of each 5xx response.
+func WithLogger(logger logging.Logger) Option {
+	return func(h *Handler) {
+		if logger != nil {
+			h.logger = logger
+		}
+	}
+}
+
+type errorResponse struct {
+	Error string `json:"error"`
+}
+
+func writeError(w http.ResponseWriter, status int, err error) {
+	if status >= http.StatusInternalServerError {
+		recordFailure(w, status, err, "")
+		writeJSON(w, status, errorResponse{Error: "internal server error"})
+		return
+	}
+	writeJSON(w, status, errorResponse{Error: err.Error()})
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
 }

@@ -126,3 +126,10 @@ func (h *Handler) maintenanceMiddleware(next http.Handler) http.Handler {
 		})
 	})
 }
+
+// WithMaintenance configures the maintenance service for the Handler.
+func WithMaintenance(maintenance MaintenanceService) Option {
+	return func(h *Handler) {
+		h.maintenance = maintenance
+	}
+}

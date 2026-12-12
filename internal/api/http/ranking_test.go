@@ -43,9 +43,6 @@ func (m *mockHTTPRankingService) GetMaoCountRanking(ctx context.Context, limit, 
 func (m *mockHTTPRankingService) GetHeroCountRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
 	return m.heroCountPage, nil
 }
-func (m *mockHTTPRankingService) GetPvPVictoryRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
-	return m.pvpVictoryPage, nil
-}
 func (m *mockHTTPRankingService) GetJobPopularityRanking(ctx context.Context) (ranking.RankingPage[ranking.JobPopularityEntry], error) {
 	return m.jobPopularityPage, nil
 }

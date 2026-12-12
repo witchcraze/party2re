@@ -26,7 +26,6 @@ type contestFixture struct {
 	photosErr   error
 	captureErr  error
 	captured    []contest.ScreenshotCapture
-	entries     []contest.ContestEntry
 	entryErr    error
 }
 
@@ -64,9 +63,6 @@ func (f *contestFixture) Vote(ctx context.Context, actor, entryID, comment strin
 	_, err := f.execute(ctx, actor, 0)
 	return contest.ContestVote{ID: "v1", Round: 3, EntryID: entryID, Comment: comment}, err
 }
-func (f *contestFixture) GetCurrentEntries(context.Context) ([]contest.ContestEntry, error) {
-	return f.entries, nil
-}
 func (f *contestFixture) GetPastResults(context.Context) (*contest.ContestRound, []contest.ContestEntry, error) {
 	return nil, nil, nil
 }
@@ -99,14 +95,13 @@ func (f *contestFixture) router(t *testing.T, destination string, options ...Opt
 
 func newContestFixture(t *testing.T) *contestFixture {
 	return &contestFixture{gatewayFixture: newGatewayFixture(t),
-		overview: contest.ContestOverview{ActiveRound: &contest.ContestRound{Round: 3, Status: contest.StatusActive}, MinEntries: 5},
+		overview: contest.ContestOverview{ActiveRound: &contest.ContestRound{Round: 3, Status: contest.StatusActive}, MinEntries: 5,
+			ActiveEntries: []contest.OpenEntry{{ID: "e9", Title: "夕焼け", Capture: contest.ScreenshotCapture{Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}}}},
 		photos: []contest.Photo{
 			{ID: "p-new", Capture: contest.ScreenshotCapture{Title: "新", Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}},
 			{ID: "p-old", Capture: contest.ScreenshotCapture{Title: "旧", Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}},
 		},
-		entries: []contest.ContestEntry{
-			{ID: "e9", Round: 3, Title: "夕焼け", Capture: contest.ScreenshotCapture{Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}},
-		}}
+	}
 }
 
 func TestContestSceneObservesRoundAndPhotos(t *testing.T) {

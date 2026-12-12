@@ -81,14 +81,11 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		getOverviewFn: func(context.Context) (contest.ContestOverview, error) {
 			return contest.ContestOverview{
 				ActiveRound:   &contest.ContestRound{Round: 2, Status: "active", StartTime: now, EndTime: expires},
-				ActiveEntries: []contest.ContestEntry{entry}, EntryCount: 1, MinEntries: 3,
+				ActiveEntries: []contest.OpenEntry{{ID: entry.ID, Title: entry.Title, Capture: capture}}, EntryCount: 1, MinEntries: 3,
 			}, nil
 		},
 		listScreenshotFeedFn: func(_ context.Context, limit, offset int) (pagination.Page[contest.ScreenshotFeedEntry], error) {
 			return pagination.NewPage([]contest.ScreenshotFeedEntry{{ID: "shot-1", Capture: capture, CreatedAt: now}}, 1, limit, offset), nil
-		},
-		getCurrentEntriesFn: func(context.Context) ([]contest.ContestEntry, error) {
-			return []contest.ContestEntry{entry}, nil
 		},
 		getPastResultsFn: func(context.Context) (*contest.ContestRound, []contest.ContestEntry, error) {
 			return &contest.ContestRound{Round: 1, Status: "settled", EndTime: now}, []contest.ContestEntry{entry}, nil

@@ -99,13 +99,6 @@ type stubCharacterService struct {
 	deleteFn            func(ctx context.Context, playerID, characterID string) error
 }
 
-func (s *stubCharacterService) Create(ctx context.Context, playerID, name string) (corecharacter.Character, error) {
-	if s.createFn != nil {
-		return s.createFn(ctx, playerID, name)
-	}
-	return corecharacter.Character{}, nil
-}
-
 func (s *stubCharacterService) CreateWithOptions(ctx context.Context, playerID, name string, options character.CreationOptions) (corecharacter.Character, error) {
 	if s.createWithOptionsFn != nil {
 		return s.createWithOptionsFn(ctx, playerID, name, options)
