@@ -23,6 +23,10 @@ func WithPresence(presence PresenceService) Option {
 		if h.actionCommands == nil {
 			h.actionCommands = make(map[string]actionCommand)
 		}
+		if presence == nil {
+			h.actionCommands["presence_enter"] = actionCommand{}
+			return
+		}
 		h.actionCommands["presence_enter"] = actionCommand{verbatim: true, prepare: preparePresenceEnter(presence)}
 	}
 }

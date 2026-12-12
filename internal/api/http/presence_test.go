@@ -121,3 +121,11 @@ func TestPresenceEnterFailureIsUnknown(t *testing.T) {
 		t.Fatalf("%d %s", status, raw["error"])
 	}
 }
+
+func TestPresenceEnterWithoutServiceIsNotImplemented(t *testing.T) {
+	router := newGatewayFixture(t).router("rescue_request", timer.NewMemoryService(), WithPresence(nil))
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_enter"}`, t.Context())
+	if status != http.StatusNotImplemented || actionErrorCode(t, raw) != "ACTION_NOT_IMPLEMENTED" {
+		t.Fatalf("%d %s", status, raw["error"])
+	}
+}

@@ -537,17 +537,19 @@ func TestPresenceConcurrentEntriesNeverRegress(t *testing.T) {
 	if got := f.recordedAt(t, c, character.PresenceEntry); got != 20 {
 		t.Fatalf("older publication regressed entry to %d", got)
 	}
-	published := func() (at time.Time) {
-		if err := f.db.QueryRow(`SELECT published_at FROM character_presence_snapshots WHERE character_id = ? AND kind = 'entry'`, c.ID).Scan(&at); err != nil {
-			t.Fatal(err)
-		}
-		return at
+	// Backdate the row so that the check does not depend on the clock advancing.
+	backdated := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	if _, err := f.db.Exec(`UPDATE character_presence_snapshots SET published_at = ? WHERE character_id = ? AND kind = 'entry'`, backdated, c.ID); err != nil {
+		t.Fatal(err)
 	}
-	before := published()
 	if err := f.repo.PublishEntry(ctx, c.ID, presenceBase+20); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.recordedAt(t, c, character.PresenceEntry); got != 20 || !published().After(before) {
+	var published time.Time
+	if err := f.db.QueryRow(`SELECT published_at FROM character_presence_snapshots WHERE character_id = ? AND kind = 'entry'`, c.ID).Scan(&published); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.recordedAt(t, c, character.PresenceEntry); got != 20 || !published.After(backdated.AddDate(1, 0, 0)) {
 		t.Fatal("equal-time republication must replace the entry and take a later publication order")
 	}
 }

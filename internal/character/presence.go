@@ -101,7 +101,7 @@ func ValidateLoginMessage(message string) error {
 // Enter records explicit game entry for the acting player's character. A nil
 // message preserves the saved one; "" clears it.
 // Transaction: RunInTx (joins an ambient transaction)
-// Lock Order: characters(2) -> character_activity(9) -> character_presence_snapshots(10)
+// Lock Order: characters(2) -> character_activity(9) -> character_presence_snapshots(9)
 func (s *PresenceService) Enter(ctx context.Context, playerID, characterID string, message *string) error {
 	if message != nil {
 		if err := ValidateLoginMessage(*message); err != nil {
