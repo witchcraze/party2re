@@ -47,7 +47,14 @@ func TestProjectionStorageFailures(t *testing.T) {
 			if stage == "list" || stage == "room" {
 				_, err = repo.ListActiveRooms(ctx)
 			} else {
-				svc, serviceErr := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo))
+				charRepo := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"member": {ID: "member"}}}
+				svc, serviceErr := casino.NewService(
+					newMockPrizeCasinoRepo(),
+					casino.WithRoomRepository(repo),
+					casino.WithCharacterRepository(charRepo),
+					casino.WithTransactionProvider(&rollbackCharTxProvider{repo: charRepo}),
+					casino.WithIdleRoomSleep(func(context.Context, string, time.Time) error { return nil }),
+				)
 				if serviceErr != nil {
 					t.Fatal(serviceErr)
 				}

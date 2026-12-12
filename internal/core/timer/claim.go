@@ -37,28 +37,16 @@ func WithClaim(ctx context.Context, claimCategory, claimToken string) context.Co
 	})
 }
 
-func deadlineValue(until time.Time) string {
-	if until.IsZero() {
-		return "1"
-	}
-	return strconv.FormatInt(until.Add(time.Millisecond-time.Nanosecond).UnixMilli(), 10)
-}
-
-func (s *service) setLockWithClaim(ctx context.Context, claim claimSpec, key, targetID string, duration time.Duration, until time.Time) error {
+func (s *service) setLockWithClaim(ctx context.Context, claim claimSpec, key, targetID string, duration time.Duration) error {
 	claimKey, token, err := lockTokenKey(claim.category, targetID, claim.token)
 	if err != nil {
 		return err
 	}
-	value := deadlineValue(until)
 	var secs int64
 	if duration > 0 {
 		secs = max(1, int64(duration.Seconds()))
 	}
-	args := []string{token, strconv.FormatInt(secs, 10)}
-	if !until.IsZero() {
-		args = append(args, value)
-	}
-	result := setWithClaimScript.Exec(ctx, s.client, []string{claimKey, key}, args)
+	result := setWithClaimScript.Exec(ctx, s.client, []string{claimKey, key}, []string{token, strconv.FormatInt(secs, 10)})
 	if valkey.IsValkeyNil(result.Error()) {
 		return ErrClaimLost
 	}

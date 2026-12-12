@@ -52,3 +52,46 @@ func TestWakeEnforcesDurablePenaltyWithoutTimer(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+type concurrentPublishTimer struct {
+	timer.Service
+	onRemainingSleep func()
+}
+
+func (t *concurrentPublishTimer) GetRemainingLock(ctx context.Context, category, targetID string) (time.Duration, error) {
+	if category == timer.CategorySleep && t.onRemainingSleep != nil {
+		fn := t.onRemainingSleep
+		t.onRemainingSleep = nil
+		fn()
+	}
+	return t.Service.GetRemainingLock(ctx, category, targetID)
+}
+
+func TestGetSleepStatusReadsPendingWakeBeforeDeadline(t *testing.T) {
+	ctx := context.Background()
+	chars := &mockCharRepo{chars: map[string]corecharacter.Character{
+		"actor": {ID: "actor", Name: "Actor"},
+	}}
+	baseTimer := timer.NewMemoryService()
+	hookTimer := &concurrentPublishTimer{
+		Service: baseTimer,
+		onRemainingSleep: func() {
+			// Simulate concurrent timeout commit: sleep timer published before SQL commit.
+			_ = baseTimer.SetLock(ctx, timer.CategorySleep, "actor", time.Hour)
+			c := chars.chars["actor"]
+			c.PendingWake = true
+			chars.chars["actor"] = c
+		},
+	}
+	svc, err := NewService(newMockHomeRepo(), chars, WithTimer(hookTimer))
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, err := svc.GetSleepStatus(ctx, "actor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Sleeping || status.CanWake {
+		t.Fatalf("GetSleepStatus during concurrent publication = %+v, want Sleeping=true CanWake=false", status)
+	}
+}

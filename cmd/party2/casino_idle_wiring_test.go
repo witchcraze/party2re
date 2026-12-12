@@ -10,7 +10,9 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -18,6 +20,29 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
+
+func createAdditionalTestCharacter(t *testing.T, f hookWiringFixture) corecharacter.Character {
+	t.Helper()
+	char, err := database.CreateTestCharacter(t.Context(), f.db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	players, err := database.NewPlayerRepository(f.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if err := f.core.charRepo.Delete(cleanupCtx, char.ID); err != nil {
+			t.Error(err)
+			return
+		}
+		if err := players.Delete(cleanupCtx, char.PlayerID); err != nil {
+			t.Error(err)
+		}
+	})
+	return char
+}
 
 func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	if os.Getenv("PARTY2_VALKEY_ADDR") == "" {
@@ -37,8 +62,20 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roomID, actor, peer := id.New(), f.char.ID, id.New()
+
+	// Ensure actor.ID < peer.ID so LockInOrder publishes actor before failing on peer.
+	other := createAdditionalTestCharacter(t, f)
+	actorChar, peerChar := f.char, other
+	if actorChar.ID > peerChar.ID {
+		actorChar, peerChar = peerChar, actorChar
+	}
+	elapsedChar := createAdditionalTestCharacter(t, f)
+	spectatorChar := createAdditionalTestCharacter(t, f)
+
+	roomID := id.New()
+	actor, peer, elapsed, spectator := actorChar.ID, peerChar.ID, elapsedChar.ID, spectatorChar.ID
 	lastAction := time.Now().Add(-35 * time.Minute)
+	elapsedAction := time.Now().Add(-65 * time.Minute)
 	room := casino.Room{ID: roomID, Status: casino.RoomStatusWaiting, UpdatedAt: lastAction}
 	member := casino.RoomMember{RoomID: roomID, CharacterID: actor, JoinedAt: lastAction}
 	if err := rooms.CreateRoom(ctx, room, member); err != nil {
@@ -49,7 +86,7 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 		if err := rooms.DeleteRoom(cleanupCtx, roomID); err != nil {
 			t.Error(err)
 		}
-		for _, participant := range []string{actor, peer} {
+		for _, participant := range []string{actor, peer, elapsed, spectator} {
 			for _, category := range []string{timer.CategorySleep, timer.CategoryAsleep} {
 				if err := f.soc.timer.ReleaseLock(cleanupCtx, category, participant); err != nil {
 					t.Error(err)
@@ -57,8 +94,14 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 			}
 		}
 	})
-	if err := rooms.AddMember(ctx, casino.RoomMember{RoomID: roomID, CharacterID: peer, JoinedAt: lastAction}); err != nil {
-		t.Fatal(err)
+	for _, m := range []casino.RoomMember{
+		{RoomID: roomID, CharacterID: peer, JoinedAt: lastAction},
+		{RoomID: roomID, CharacterID: elapsed, JoinedAt: elapsedAction, LastActionAt: elapsedAction},
+		{RoomID: roomID, CharacterID: spectator, IsSpectator: true, JoinedAt: lastAction},
+	} {
+		if err := rooms.AddMember(ctx, m); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := rooms.UpdateRoom(ctx, room); err != nil {
 		t.Fatal(err)
@@ -69,6 +112,8 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	if err := f.soc.timer.SetLockUntil(ctx, timer.CategorySleep, peer, longerSleep); err != nil {
 		t.Fatal(err)
 	}
+
+	// Failure between participants rolls back SQL pending_wake for everyone.
 	failure := errors.New("peer timed write rejected")
 	fault.before = func(_ context.Context, args []string) error {
 		if args[0] == "SET" && args[1] == peerSleepKey {
@@ -80,8 +125,20 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 		t.Fatalf("sweep error=%v, want %v", err, failure)
 	}
 	fault.before = nil
-	if detail, err := rooms.GetRoomForPurge(ctx, roomID); err != nil || len(detail.Members) != 2 {
+	if detail, err := rooms.GetRoomForPurge(ctx, roomID); err != nil || len(detail.Members) != 4 {
 		t.Fatalf("failed sweep roster=%+v, err=%v", detail, err)
+	}
+	for _, cid := range []string{actor, peer, elapsed, spectator} {
+		c, err := f.core.charRepo.FindByID(ctx, cid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.PendingWake {
+			t.Fatalf("participant %s had PendingWake committed after failed sweep", cid)
+		}
+	}
+	if wake, err := f.soc.home.Wake(ctx, elapsed); err != nil || wake.Recovered {
+		t.Fatalf("elapsed wake after failed sweep=%+v, err=%v, want no recovery", wake, err)
 	}
 	firstDeadline, err := client.Do(ctx, client.B().Pexpiretime().Key(sleepKey).Build()).ToInt64()
 	if err != nil || firstDeadline != lastAction.Add(time.Hour).UnixMilli() {
@@ -123,6 +180,8 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 		case <-tick.C:
 		}
 	}
+
+	// Unexpired participants retain their sleep deadlines and cannot Wake early.
 	deadline, err := client.Do(ctx, client.B().Pexpiretime().Key(sleepKey).Build()).ToInt64()
 	if err != nil || deadline != firstDeadline {
 		t.Fatalf("retried deadline=%d, err=%v, want %d", deadline, err, firstDeadline)
@@ -132,12 +191,42 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 		t.Fatalf("peer deadline=%d, err=%v, want %d", peerDeadline, err, longerSleep.UnixMilli())
 	}
 	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc)
-	after, err := pc.Query(ctx, actor, f.char.PlayerID)
+	after, err := pc.Query(ctx, actor, actorChar.PlayerID)
 	if err != nil || !after.Snapshot.Sleeping || after.Snapshot.CanWake || len(after.Snapshot.Activities) != 0 {
 		t.Fatalf("post-timeout player context: %+v, %v", after, err)
 	}
 	if _, err := f.soc.home.Wake(ctx, actor); !errors.Is(err, home.ErrStillSleeping) {
-		t.Fatalf("early wake=%v, want ErrStillSleeping", err)
+		t.Fatalf("early wake actor=%v, want ErrStillSleeping", err)
+	}
+	if _, err := f.soc.home.Wake(ctx, peer); !errors.Is(err, home.ErrStillSleeping) {
+		t.Fatalf("early wake peer=%v, want ErrStillSleeping", err)
+	}
+
+	// Elapsed participant can Wake immediately once the room is removed.
+	if state, err := f.soc.home.GetSleepStatus(ctx, elapsed); err != nil || state.Sleeping || !state.CanWake {
+		t.Fatalf("elapsed sleep status=%+v, err=%v, want CanWake", state, err)
+	}
+	if wake, err := f.soc.home.Wake(ctx, elapsed); err != nil || !wake.Recovered {
+		t.Fatalf("elapsed wake=%+v, err=%v, want recovery", wake, err)
+	}
+
+	// Spectator is unaffected.
+	if state, err := f.soc.home.GetSleepStatus(ctx, spectator); err != nil || state.Sleeping || state.CanWake {
+		t.Fatalf("spectator sleep status=%+v, err=%v, want unaffected", state, err)
+	}
+	if wake, err := f.soc.home.Wake(ctx, spectator); err != nil || wake.Recovered {
+		t.Fatalf("spectator wake=%+v, err=%v, want no recovery", wake, err)
+	}
+
+	// Losing Valkey after room removal does not lose the SQL recovery obligation.
+	if err := client.Do(ctx, client.B().Del().Key(sleepKey).Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := f.soc.home.GetSleepStatus(ctx, actor); err != nil || state.Sleeping || !state.CanWake {
+		t.Fatalf("actor status after Valkey loss=%+v, err=%v, want CanWake", state, err)
+	}
+	if wake, err := f.soc.home.Wake(ctx, actor); err != nil || !wake.Recovered {
+		t.Fatalf("actor wake after Valkey loss=%+v, err=%v, want recovery", wake, err)
 	}
 }
 
@@ -167,85 +256,6 @@ func (c *valkeyCommandFault) Do(ctx context.Context, cmd valkeygo.Completed) val
 	return c.Client.Do(ctx, cmd)
 }
 
-func TestCasinoIdleSleepWakeAfterDeadline(t *testing.T) {
-	failure := errors.New("timer write failed")
-	for _, tc := range []struct {
-		name        string
-		failsBefore bool
-		failsAfter  bool
-		failsMarker bool
-	}{
-		{name: "timed write rejected", failsBefore: true},
-		{name: "timed write response lost", failsAfter: true},
-		{name: "wake marker rejected", failsMarker: true},
-		{name: "healthy"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			client := &valkeyCommandFault{Client: testutil.OpenValkey(t)}
-			f := newHookWiringFixture(t, client)
-			ctx, actor := t.Context(), f.char.ID
-			sleepKey := timer.PrefixTimer + timer.CategorySleep + ":" + actor
-			asleepKey := timer.PrefixTimer + timer.CategoryAsleep + ":" + actor
-			t.Cleanup(func() {
-				if err := client.Client.Do(context.WithoutCancel(ctx), client.B().Del().Key(sleepKey, asleepKey).Build()).Error(); err != nil {
-					t.Error(err)
-				}
-			})
-			client.before = func(_ context.Context, args []string) error {
-				markerWrite := (args[0] == "EVAL" || args[0] == "EVALSHA") && len(args) >= 7 && args[4] == asleepKey
-				if (tc.failsMarker && markerWrite) || (tc.failsBefore && args[0] == "SET" && args[1] == sleepKey) {
-					return failure
-				}
-				return nil
-			}
-			client.after = func(args []string) error {
-				if tc.failsAfter && args[0] == "SET" && args[1] == sleepKey {
-					return failure
-				}
-				return nil
-			}
-			var wantErr error
-			if tc.failsBefore || tc.failsAfter || tc.failsMarker {
-				wantErr = failure
-			}
-			until := time.Now().Add(1200 * time.Millisecond).Truncate(time.Millisecond)
-			if err := sleepIdleCasinoCharacter(ctx, f.soc.timer, actor, until); !errors.Is(err, wantErr) {
-				t.Fatalf("publish error=%v, want %v", err, wantErr)
-			}
-			client.before, client.after = nil, nil
-			wantDeadline := int64(-2)
-			if !tc.failsBefore && !tc.failsMarker {
-				wantDeadline = until.UnixMilli()
-			}
-			if deadline, err := client.Do(ctx, client.B().Pexpiretime().Key(sleepKey).Build()).ToInt64(); err != nil || deadline != wantDeadline {
-				t.Fatalf("timed lock deadline=%d err=%v, want %d", deadline, err, wantDeadline)
-			}
-			if state, err := f.soc.home.GetSleepStatus(ctx, actor); err != nil || state.CanWake || state.Sleeping == tc.failsMarker {
-				t.Fatalf("before deadline status=%+v, err=%v", state, err)
-			}
-			if !tc.failsMarker {
-				if wake, err := f.soc.home.Wake(ctx, actor); !errors.Is(err, home.ErrStillSleeping) || wake.Recovered {
-					t.Fatalf("early Wake=%+v, err=%v, want ErrStillSleeping", wake, err)
-				}
-			}
-			<-time.After(time.Until(until) + time.Millisecond)
-			if state, err := f.soc.home.GetSleepStatus(ctx, actor); err != nil || state.Sleeping || state.CanWake == tc.failsMarker {
-				t.Fatalf("after deadline status=%+v, err=%v", state, err)
-			}
-			if wake, err := f.soc.home.Wake(ctx, actor); err != nil || wake.Recovered == tc.failsMarker {
-				t.Fatalf("explicit Wake=%+v, err=%v", wake, err)
-			}
-			if err := sleepIdleCasinoCharacter(ctx, f.soc.timer, actor, until); err != nil {
-				t.Fatal(err)
-			}
-			if wake, err := f.soc.home.Wake(ctx, actor); err != nil || wake.Recovered {
-				t.Fatalf("Wake after elapsed retry=%+v, err=%v, want no recovery", wake, err)
-			}
-		})
-	}
-}
-
 func TestHomeWakeBlocksWhileValkeySleepHasLessThanHalfSecond(t *testing.T) {
 	client := testutil.OpenValkey(t)
 	f := newHookWiringFixture(t, client)
@@ -271,49 +281,5 @@ func TestHomeWakeBlocksWhileValkeySleepHasLessThanHalfSecond(t *testing.T) {
 	<-time.After(time.Until(until) + time.Millisecond)
 	if wake, err := f.soc.home.Wake(ctx, actor); err != nil || !wake.Recovered {
 		t.Fatalf("after deadline Wake=%+v, err=%v, want recovery", wake, err)
-	}
-}
-
-func TestCasinoIdlePublicationDuringSleepObservation(t *testing.T) {
-	for _, observer := range []string{"Home", "character context"} {
-		t.Run(observer, func(t *testing.T) {
-			client := &valkeyCommandFault{Client: testutil.OpenValkey(t)}
-			f := newHookWiringFixture(t, client)
-			ctx, actor := t.Context(), f.char.ID
-			asleepKey := timer.PrefixTimer + timer.CategoryAsleep + ":" + actor
-			t.Cleanup(func() {
-				for _, category := range []string{timer.CategorySleep, timer.CategoryAsleep} {
-					if err := f.soc.timer.ReleaseLock(context.WithoutCancel(ctx), category, actor); err != nil {
-						t.Error(err)
-					}
-				}
-			})
-			published := false
-			client.before = func(ctx context.Context, args []string) error {
-				if args[0] == "EXISTS" && args[1] == asleepKey {
-					published = true
-					return sleepIdleCasinoCharacter(ctx, f.soc.timer, actor, time.Now().Add(time.Minute))
-				}
-				return nil
-			}
-			var canWake, sleeping bool
-			if observer == "Home" {
-				state, err := f.soc.home.GetSleepStatus(ctx, actor)
-				if err != nil {
-					t.Fatal(err)
-				}
-				canWake, sleeping = state.CanWake, state.Sleeping
-			} else {
-				pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc)
-				state, err := pc.Query(ctx, actor, f.char.PlayerID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				canWake, sleeping = state.Snapshot.CanWake, state.Snapshot.Sleeping
-			}
-			if !published || canWake || !sleeping {
-				t.Fatalf("published=%t, sleeping=%t, canWake=%t, want sleep without Wake", published, sleeping, canWake)
-			}
-		})
 	}
 }

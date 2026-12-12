@@ -328,19 +328,7 @@ func (s *Service) GetSleepStatus(ctx context.Context, characterID string) (Sleep
 	}
 
 	// Read pending Wake before its deadline so a concurrent publication cannot show Wake early.
-	asleep, err := s.timer.IsLocked(ctx, timer.CategoryAsleep, characterID)
-	if err != nil {
-		return SleepStatus{}, err
-	}
-	rem, pending, err := s.GetRemainingSleep(ctx, characterID)
-	if err != nil {
-		return SleepStatus{}, err
-	}
-
-	if rem > 0 || pending {
-		return SleepStatus{Sleeping: true, RemainingSeconds: int(rem.Seconds())}, nil
-	}
-
+	var asleep bool
 	if s.charReader != nil {
 		c, err := s.charReader.FindByID(ctx, characterID)
 		if err != nil {
@@ -349,7 +337,22 @@ func (s *Service) GetSleepStatus(ctx context.Context, characterID string) (Sleep
 			}
 			return SleepStatus{}, err
 		}
-		asleep = asleep || c.PendingWake
+		asleep = c.PendingWake
+	}
+	if !asleep {
+		locked, err := s.timer.IsLocked(ctx, timer.CategoryAsleep, characterID)
+		if err != nil {
+			return SleepStatus{}, err
+		}
+		asleep = locked
+	}
+	rem, pending, err := s.GetRemainingSleep(ctx, characterID)
+	if err != nil {
+		return SleepStatus{}, err
+	}
+
+	if rem > 0 || pending {
+		return SleepStatus{Sleeping: true, RemainingSeconds: int(rem.Seconds())}, nil
 	}
 
 	return SleepStatus{CanWake: asleep}, nil

@@ -87,10 +87,16 @@ under the room lock on commands and `POST /actions`; owned GETs leave pending
 recovery to commands (`ErrDepartureRecovery`). Multi-instance room lease fencing
 remains tracked in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
-**Casino inactivity** belongs to the scheduled worker. Each publication records
-the earliest valid Wake time under the Home Wake claim so Home enforces the
-deadline even if the timed lock fails to publish (longer sleep still wins), and a
-failed sweep retains the roster for retry.
+**Casino inactivity** belongs to the scheduled worker. Before deleting an idle
+room, the sweep locks non-spectator participants in ascending character ID order
+inside a SQL transaction, records `characters.pending_wake = true` (including
+participants whose one-hour sleep has already elapsed), publishes any unexpired
+`CategorySleep` timer via `ExtendLockUntil` while holding the row locks so a
+longer sleep wins and early Wake stays blocked, and commits before removing the
+room. Failures before commit roll back `pending_wake` and retain the roster for
+retry; if Valkey `DeleteRoom` fails after the SQL commit, a retry may re-set
+`pending_wake` for an already-elapsed participant who woke in between (matching
+Party waiting-lobby timeouts without adding a separate exit-claim table).
 
 ## Run host: durable command boundary (#1325)
 
