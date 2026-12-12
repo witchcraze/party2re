@@ -101,6 +101,8 @@ type Dungeon struct {
 	NoSummons bool `json:"-"`
 	// Initial counts the leading variants a run may start on; 0 means all.
 	Initial int `json:"-"`
+	// suspended blocks new admissions while preserving the map for existing runs.
+	suspended bool
 	// newState draws the map's run state in the accepted start (map14 points).
 	newState func(RandomSource) json.RawMessage
 	// disclosure projects the map's disclosed puzzle target (map13 altar).

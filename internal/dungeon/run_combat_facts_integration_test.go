@@ -152,7 +152,7 @@ func TestRunMap10BossKeepsAbsorbMagicAfterReload(t *testing.T) {
 func TestRunMap17DenAppliesToLaterBattles(t *testing.T) {
 	f := newRunFixture(t, 1)
 	hero := f.actors[0].ID
-	runID := f.enterMap(t, mapDef(t, dungeon.NativeMap17ID))
+	runID := f.enterMap(t, dungeon.Map17ForTest())
 	f.stage(t, runID, func(r *dungeon.Run) {
 		r.PosX, r.PosY = 7, 14
 		r.ConsumedEvents = append(r.ConsumedEvents, "B")

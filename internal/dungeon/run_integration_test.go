@@ -37,10 +37,17 @@ type runPenalty struct{}
 func (runPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
 
 // runLobby hands a fixed consented roster to party admission.
-type runLobby struct{ ids []string }
+type runLobby struct {
+	ids     []string
+	stageID string
+}
 
 func (l runLobby) WithRoster(ctx context.Context, actor, partyID string, fn func(context.Context, runhost.Admission) error) error {
-	return fn(ctx, runhost.Admission{Generation: "party:" + partyID, PartyID: partyID, ActorID: actor, CharacterIDs: l.ids, StageID: testDungeonID, Speed: 3, Name: "delve"})
+	stageID := l.stageID
+	if stageID == "" {
+		stageID = testDungeonID
+	}
+	return fn(ctx, runhost.Admission{Generation: "party:" + partyID, PartyID: partyID, ActorID: actor, CharacterIDs: l.ids, StageID: stageID, Speed: 3, Name: "delve"})
 }
 func (runLobby) CleanupLobby(context.Context, runhost.Admission) error { return nil }
 func (runLobby) CheckSoloAdmission(context.Context, string) error      { return nil }

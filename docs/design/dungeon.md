@@ -20,9 +20,8 @@ a separate action; letting movement abandon chests would be a departure.
 
 **Decision (#1774, #1955).** Original players saw the selection menu, so its
 thresholds (`quest.cgi:209,233–241`) apply rather than the looser server
-formula (`quest.cgi:526–537`). Only the leader is checked; joiners are not gated
-(`add_member`, `quest.cgi:928–1079`). The listing shows only maps the viewer may
-start as leader, and a start the listing would hide is rejected.
+formula (`quest.cgi:526–537`). The listing shows only maps the viewer may start
+as leader, and a start the listing would hide is rejected.
 
 ## Native map contract
 
