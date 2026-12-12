@@ -87,6 +87,10 @@ type RunBoxView struct {
 	Defeated bool   `json:"defeated"`
 }
 
+func (b RunBoxView) unopened() bool {
+	return b.OpenedBy == "" && !b.Defeated
+}
+
 // RunOperationView is one discovered operation. Submittable ones run through
 // run_operation or their own command; the rest stay visible but are gated in
 // the current state or have no command yet.
@@ -196,7 +200,7 @@ func (d *RunSceneData) runInputEnums(id string) map[string][]string {
 	}
 	targets = append(targets, d.actorIDs...)
 	for _, b := range d.Boxes {
-		if b.OpenedBy == "" && !b.Defeated {
+		if b.unopened() {
 			boxes = append(boxes, b.ID)
 			targets = append(targets, b.ID)
 		}
