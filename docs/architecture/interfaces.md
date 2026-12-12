@@ -55,10 +55,7 @@ outcome categories.
 
 ## Personal Access Tokens and dual authentication
 
-Bearer credentials with the PAT prefix go to digest lookup. Other bearer
-credentials go to the session store. Both paths retain the same player ban and
-ownership checks.
-
 Creation reveals the secret once. Storage keeps only its digest, listing
-exposes metadata, and revocation is owner-scoped. Operation schemas are in
-[OpenAPI's player paths](../api/paths/player.json).
+exposes metadata, and revocation is owner-scoped. See the OpenAPI
+[bearer authentication contract](../api/base.json) and
+[player operations](../api/paths/player.json).

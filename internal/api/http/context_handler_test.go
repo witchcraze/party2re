@@ -76,7 +76,7 @@ func contextRouter(t *testing.T, readers *contextReaders, timers timer.Service, 
 	}
 	players := &stubPlayerService{authenticateFn: func(ctx context.Context, session string) (coreplayer.Player, error) {
 		if session != "session" {
-			return coreplayer.Player{}, errors.New("invalid session")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		}
 		return coreplayer.Player{ID: "player-1"}, nil
 	}}

@@ -619,7 +619,7 @@ func (r *raceSafeGatewayChars) Authenticate(_ context.Context, token string) (co
 	case "peer-session":
 		return coreplayer.Player{ID: "peer-owner"}, nil
 	default:
-		return coreplayer.Player{}, errors.New("invalid session")
+		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 }
 

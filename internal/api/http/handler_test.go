@@ -891,7 +891,7 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 			if sessionID == "valid-session" {
 				return coreplayer.Player{ID: "player-123"}, nil
 			}
-			return coreplayer.Player{}, errors.New("invalid session")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 		deleteAccountFn: func(ctx context.Context, playerID, password string) error {
 			if playerID == "player-other" {
@@ -982,7 +982,7 @@ func TestCharacterDeletionEndpoints(t *testing.T) {
 			if sessionID == "valid-session" {
 				return coreplayer.Player{ID: "player-123"}, nil
 			}
-			return coreplayer.Player{}, errors.New("invalid session")
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
 	charSvc := &stubCharacterService{

@@ -30,7 +30,7 @@ type depotGatewayPlayer struct {
 
 func (p depotGatewayPlayer) Authenticate(_ context.Context, token string) (coreplayer.Player, error) {
 	if token != "session" {
-		return coreplayer.Player{}, errors.New("invalid session")
+		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 	return coreplayer.Player{ID: p.owner}, nil
 }

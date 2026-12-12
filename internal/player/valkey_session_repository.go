@@ -153,15 +153,18 @@ func (r *ValkeySessionRepository) FindByID(ctx context.Context, id string) (core
 	sessionKey := r.sessionKey(id)
 	cmd := r.client.B().Get().Key(sessionKey).Build()
 	val, err := r.client.Do(ctx, cmd).ToString()
-	if err != nil {
+	if valkey.IsValkeyNil(err) {
 		return coreplayer.Session{}, coreplayer.ErrInvalidSession
+	}
+	if err != nil {
+		return coreplayer.Session{}, fmt.Errorf("read session from valkey: %w", err)
 	}
 
 	var sess coreplayer.Session
 	trimmed := strings.TrimSpace(val)
 	if strings.HasPrefix(trimmed, "{") {
 		if err := json.Unmarshal([]byte(trimmed), &sess); err != nil {
-			return coreplayer.Session{}, coreplayer.ErrInvalidSession
+			return coreplayer.Session{}, fmt.Errorf("decode session from valkey: %w", err)
 		}
 	} else {
 		// Direct string token -> player_id mapping

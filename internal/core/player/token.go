@@ -11,6 +11,7 @@ import (
 )
 
 var (
+	ErrAPITokenNotFound          = errors.New("api token not found")
 	ErrInvalidAPITokenName       = errors.New("api token name is invalid")
 	ErrInvalidAPITokenExpiration = errors.New("api token expiration must be in the future")
 )

@@ -264,8 +264,9 @@ func TestValkeySessionRepository_FindByID_MockClient(t *testing.T) {
 	clCorrupt := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeStringResult("{corrupt-json")
 	}))
-	if _, err := NewValkeySessionRepository(clCorrupt).FindByID(ctx, "corrupt-tok"); !errors.Is(err, coreplayer.ErrInvalidSession) {
-		t.Errorf("expected ErrInvalidSession on corrupt JSON, got %v", err)
+	var syntaxErr *json.SyntaxError
+	if _, err := NewValkeySessionRepository(clCorrupt).FindByID(ctx, "corrupt-tok"); !errors.As(err, &syntaxErr) {
+		t.Errorf("expected a decode error on corrupt JSON, got %v", err)
 	}
 
 	// 5. Expired session JSON
@@ -277,12 +278,13 @@ func TestValkeySessionRepository_FindByID_MockClient(t *testing.T) {
 		t.Errorf("expected ErrInvalidSession on expired session, got %v", err)
 	}
 
-	// 6. Transient network error rejects the session
+	// 6. Transient network error is propagated
+	storeErr := errors.New("valkey cluster down")
 	clTrans := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeErrorResult(errors.New("valkey cluster down"))
+		return valkeytest.MakeErrorResult(storeErr)
 	}))
-	if _, err := NewValkeySessionRepository(clTrans).FindByID(ctx, "tok-trans"); !errors.Is(err, coreplayer.ErrInvalidSession) {
-		t.Errorf("expected ErrInvalidSession on Valkey error, got %v", err)
+	if _, err := NewValkeySessionRepository(clTrans).FindByID(ctx, "tok-trans"); !errors.Is(err, storeErr) {
+		t.Errorf("expected Valkey error, got %v", err)
 	}
 }
 

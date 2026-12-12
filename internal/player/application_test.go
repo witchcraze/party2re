@@ -46,6 +46,7 @@ type playerRepositoryStub struct {
 	value          coreplayer.Player
 	players        []coreplayer.Player
 	saveErr        error
+	usernameErr    error
 	findByIDErr    error
 	deleteErr      error
 	listErr        error
@@ -93,8 +94,11 @@ func (r *playerRepositoryStub) LockRegistrationForUpdate(context.Context) error 
 }
 
 func (r *playerRepositoryStub) FindByUsername(context.Context, string) (coreplayer.Player, error) {
+	if r.usernameErr != nil {
+		return coreplayer.Player{}, r.usernameErr
+	}
 	if r.value.ID == "" && r.value.Username == "" {
-		return coreplayer.Player{}, errors.New("player not found")
+		return coreplayer.Player{}, coreplayer.ErrPlayerNotFound
 	}
 	return r.value, nil
 }
@@ -154,6 +158,7 @@ func (r *playerRepositoryStub) UpdateLastLogin(ctx context.Context, id string, i
 type sessionRepositoryStub struct {
 	value         coreplayer.Session
 	saveErr       error
+	findErr       error
 	revokeErr     error
 	deleteByIDErr error
 }
@@ -167,8 +172,11 @@ func (r *sessionRepositoryStub) Save(_ context.Context, s coreplayer.Session) er
 }
 
 func (r *sessionRepositoryStub) FindByID(context.Context, string) (coreplayer.Session, error) {
+	if r.findErr != nil {
+		return coreplayer.Session{}, r.findErr
+	}
 	if r.value.ID == "" {
-		return coreplayer.Session{}, errors.New("session not found")
+		return coreplayer.Session{}, coreplayer.ErrInvalidSession
 	}
 	return r.value, nil
 }
@@ -241,6 +249,30 @@ func TestLoginFailureDoesNotLogAuthenticationValues(t *testing.T) {
 	}
 	if strings.Contains(logOutput, "session") && strings.Contains(logOutput, "session_id") {
 		t.Fatalf("log contains session field: %s", logOutput)
+	}
+}
+
+func TestLoginLookupErrors(t *testing.T) {
+	t.Parallel()
+	lookupErr := errors.New("database unavailable")
+	for _, tc := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{"missing owner", fmt.Errorf("lookup: %w", coreplayer.ErrPlayerNotFound), coreplayer.ErrAuthentication},
+		{"failed lookup", lookupErr, lookupErr},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sessions := &sessionRepositoryStub{}
+			svc, err := NewService(&playerRepositoryStub{usernameErr: tc.err}, sessions)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.Login(context.Background(), "alice", testPlayerPassword); !errors.Is(err, tc.want) || sessions.value.ID != "" {
+				t.Fatalf("Login error = %v, want %v; saved session = %t", err, tc.want, sessions.value.ID != "")
+			}
+		})
 	}
 }
 
@@ -411,6 +443,7 @@ type apiTokenRepositoryStub struct {
 	lastUsedCalls  map[string]time.Time
 	deletedPlayers []string
 	saveErr        error
+	findErr        error
 	revokeErr      error
 	deleteErr      error
 }
@@ -433,9 +466,12 @@ func (r *apiTokenRepositoryStub) Save(_ context.Context, t coreplayer.APIToken) 
 }
 
 func (r *apiTokenRepositoryStub) FindByTokenHash(_ context.Context, hash string) (coreplayer.APIToken, error) {
+	if r.findErr != nil {
+		return coreplayer.APIToken{}, r.findErr
+	}
 	t, ok := r.tokensByHash[hash]
 	if !ok {
-		return coreplayer.APIToken{}, errors.New("token not found")
+		return coreplayer.APIToken{}, coreplayer.ErrAPITokenNotFound
 	}
 	return t, nil
 }
@@ -838,38 +874,68 @@ func TestAuthenticateErrorBranches(t *testing.T) {
 			t.Fatalf("expected ErrAuthentication, got %v", err)
 		}
 	})
-
-	t.Run("api token valid but players.FindByID returns error", func(t *testing.T) {
-		expectedErr := errors.New("db find error")
-		players := &playerRepositoryStub{findByIDErr: expectedErr}
-		tokens := newAPITokenRepositoryStub()
-		tok, plaintext, _ := coreplayer.NewAPIToken("player-1", "Test", nil, now)
-		_ = tokens.Save(ctx, tok)
-
-		svc, _ := NewService(players, &sessionRepositoryStub{}, WithAPITokenRepository(tokens))
+	t.Run("missing and revoked sessions are invalid", func(t *testing.T) {
+		sessions := &sessionRepositoryStub{}
+		svc, err := NewService(&playerRepositoryStub{}, sessions)
+		if err != nil {
+			t.Fatal(err)
+		}
 		svc.now = func() time.Time { return now }
-
-		_, err := svc.Authenticate(ctx, plaintext)
-		if !errors.Is(err, expectedErr) {
-			t.Fatalf("expected %v, got %v", expectedErr, err)
+		if _, err := svc.Authenticate(ctx, "unknown"); !errors.Is(err, coreplayer.ErrAuthentication) {
+			t.Errorf("missing session: %v", err)
+		}
+		sessions.value = coreplayer.Session{ID: "revoked", PlayerID: "player-1", ExpiresAt: now.Add(time.Hour), RevokedAt: &now}
+		if _, err := svc.Authenticate(ctx, "revoked"); !errors.Is(err, coreplayer.ErrAuthentication) {
+			t.Errorf("revoked session: %v", err)
 		}
 	})
 
-	t.Run("session valid but players.FindByID returns error", func(t *testing.T) {
-		expectedErr := errors.New("db find error")
-		players := &playerRepositoryStub{findByIDErr: expectedErr}
-		sessions := &sessionRepositoryStub{
-			value: coreplayer.Session{ID: "sess-1", PlayerID: "player-1", ExpiresAt: now.Add(time.Hour)},
-		}
-
-		svc, _ := NewService(players, sessions)
-		svc.now = func() time.Time { return now }
-
-		_, err := svc.Authenticate(ctx, "sess-1")
-		if !errors.Is(err, expectedErr) {
-			t.Fatalf("expected %v, got %v", expectedErr, err)
-		}
-	})
+	lookupErr := errors.New("storage unavailable")
+	for _, tc := range []struct {
+		name          string
+		credentialErr error
+		ownerErr      error
+		banned        bool
+		want          error
+	}{
+		{name: "credential lookup failed", credentialErr: lookupErr, want: lookupErr},
+		{name: "owner lookup failed", ownerErr: lookupErr, want: lookupErr},
+		{name: "owner not found", ownerErr: fmt.Errorf("lookup: %w", coreplayer.ErrPlayerNotFound), want: coreplayer.ErrAuthentication},
+		{name: "owner banned", banned: true, want: coreplayer.ErrPlayerBanned},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			players := &playerRepositoryStub{value: coreplayer.Player{ID: "player-1"}, findByIDErr: tc.ownerErr}
+			if tc.banned {
+				players.value.Ban(now)
+			}
+			tokens := newAPITokenRepositoryStub()
+			tok, plaintext, err := coreplayer.NewAPIToken("player-1", "Test", nil, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tokens.Save(ctx, tok); err != nil {
+				t.Fatal(err)
+			}
+			tokens.findErr = tc.credentialErr
+			sessions := &sessionRepositoryStub{
+				value:   coreplayer.Session{ID: "sess-1", PlayerID: "player-1", ExpiresAt: now.Add(time.Hour)},
+				findErr: tc.credentialErr,
+			}
+			svc, err := NewService(players, sessions, WithAPITokenRepository(tokens))
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc.now = func() time.Time { return now }
+			for _, credential := range []string{"sess-1", plaintext} {
+				if got, err := svc.Authenticate(ctx, credential); !errors.Is(err, tc.want) || got.ID != "" {
+					t.Errorf("Authenticate error = %v, want %v; returned player = %t", err, tc.want, got.ID != "")
+				}
+			}
+			if len(tokens.lastUsedCalls) != 0 {
+				t.Error("rejected authentication updated PAT usage")
+			}
+		})
+	}
 }
 
 func TestAPITokenServiceErrorBranches(t *testing.T) {
