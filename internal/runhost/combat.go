@@ -154,7 +154,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	op.NPCComment = func() bool {
 		// The tame notice precedes delivery, even when the monster box is full.
 		return slices.ContainsFunc(fx.Defeats, func(d battle.ExplicitDefeat) bool { return d.Capture }) ||
-			state.HasNarration(corebattle.NarrateWarped, corebattle.NarratePassageFound, corebattle.NarrateTreasureScented)
+			state.HasNarration(corebattle.NarrateWarped, corebattle.NarratePassageFound, corebattle.NarrateTreasureScented, corebattle.NarrateTimeFlowed)
 	}
 	fx.Operation = r.loggedOperation(parsed)
 	hadEnemies := r.LivingEnemies()

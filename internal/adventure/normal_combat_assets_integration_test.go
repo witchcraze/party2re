@@ -100,6 +100,36 @@ func TestRunCombatHeldToolConsumesOnceAndRejectsAtomically(t *testing.T) {
 	}
 }
 
+func TestRunCombatEnhancedItem87NoticeSkipsReadyNPC(t *testing.T) {
+	f, _ := assetRunCombat(t, 1)
+	grantHeldTo(t, f, 0, "item-087")
+	foe := runEnemy("ready-foe", 900)
+	foe.Name, foe.Temporary = "87", corebattle.TemporaryDefense
+	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+		a := r.Actor(f.actors[0].ID)
+		a.Jobs.JobID, a.Jobs.SP = "job-78", 250
+		r.Battle.Fields.AntiTurns = 3
+		r.Battle.SkillBans = map[string]int{"job-79-entry-2": 2}
+	}, foe)
+	if before := readStockRoom(t, f, cmd.RunID); before.NextNPC(f.clock.Now()) != foe.ID {
+		t.Fatal("fixture needs a ready NPC")
+	}
+
+	f.send(t, cmd.RunID, 0, "job-78-entry-0", "")
+	after := readStockRoom(t, f, cmd.RunID)
+	if target := after.Actor(foe.ID); target == nil || target.Temporary != "" || len(heldItems(t, f, 0)) != 0 || after.Battle.Fields.AntiTurns != 2 {
+		t.Fatal("enhanced tool did not reset, consume, or reach the early tail")
+	}
+	if !after.LastActions[foe.ID].IsZero() || after.Battle.SkillBans["job-79-entry-2"] != 2 {
+		t.Error("time notice allowed the late tail or the NPC response")
+	}
+	if row := after.Log[len(after.Log)-1]; !slices.ContainsFunc(row.Narration, func(n runhost.LoggedNarration) bool {
+		return n.Kind == corebattle.NarrateTimeFlowed
+	}) {
+		t.Error("time notice missing from the NPC row")
+	}
+}
+
 func TestRunCombatHeldJobRecall(t *testing.T) {
 	f, depots := assetRunCombat(t, 1)
 	grantHeldTo(t, f, 0, "item-168")
