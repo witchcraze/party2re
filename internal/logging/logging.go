@@ -25,7 +25,15 @@ type redactedError struct {
 func (e redactedError) Error() string { return e.cause }
 
 // WithRedactedCause keeps the error type and passes only safe text to the logger.
+// It returns nil when err is nil.
 func WithRedactedCause(err error, cause string) error {
+	if err == nil {
+		return nil
+	}
+	if redacted, ok := err.(redactedError); ok {
+		redacted.cause = cause
+		return redacted
+	}
 	return redactedError{originalType: reflect.TypeOf(err), cause: cause}
 }
 
@@ -87,7 +95,7 @@ func (l *slogLogger) log(ctx context.Context, level slog.Level, operation string
 	record = append(record, safe...)
 	if err != nil {
 		errorType := reflect.TypeOf(err)
-		if redacted, ok := err.(redactedError); ok {
+		if redacted, ok := err.(redactedError); ok && redacted.originalType != nil {
 			errorType = redacted.originalType
 		}
 		cause := err.Error()

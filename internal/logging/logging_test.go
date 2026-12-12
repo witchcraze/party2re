@@ -114,6 +114,44 @@ func TestLoggerRedactsErrorCauseUnlessDebug(t *testing.T) {
 	}
 }
 
+func TestWithRedactedCauseNil(t *testing.T) {
+	if err := WithRedactedCause(nil, "safe cause"); err != nil {
+		t.Fatalf("WithRedactedCause(nil, ...) = %v, want nil", err)
+	}
+}
+
+func TestWithRedactedCause(t *testing.T) {
+	const firstCause = "backend message redacted"
+	const secondCause = "backend lookup failed"
+	original := errors.New("private backend message")
+	redacted := WithRedactedCause(original, firstCause)
+	for _, tc := range []struct {
+		name  string
+		err   error
+		kind  string
+		cause string
+	}{
+		{"once", redacted, "*errors.errorString", firstCause},
+		{"twice", WithRedactedCause(redacted, secondCause), "*errors.errorString", secondCause},
+		{"missing original type", redactedError{cause: firstCause}, "logging.redactedError", firstCause},
+	} {
+		for _, level := range []slog.Level{slog.LevelInfo, slog.LevelDebug} {
+			t.Run(tc.name+"/"+level.String(), func(t *testing.T) {
+				var output bytes.Buffer
+				NewJSON(&output, level).Error(t.Context(), "http.request", tc.err)
+
+				var record map[string]any
+				if err := json.Unmarshal(output.Bytes(), &record); err != nil {
+					t.Fatal(err)
+				}
+				if record["error"] != tc.kind || record["cause"] != tc.cause {
+					t.Fatalf("error = %q, cause = %q, want %q and %q", record["error"], record["cause"], tc.kind, tc.cause)
+				}
+			})
+		}
+	}
+}
+
 func TestNopLoggerDiscardsOutput(t *testing.T) {
 	logger := Nop()
 	ctx := context.Background()
