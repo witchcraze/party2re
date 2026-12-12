@@ -78,9 +78,11 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 		return Receipt{}, ErrConflict
 	}
 	cmd := Command{PlayerID: player, ActorID: actor, RunID: runID, ID: key, Action: "join"}
+	attempt := id.New()
 	var result Receipt
 	var roomName string
 	err := s.cfg.Store.WithRunForUpdate(ctx, runID, false, func(ctx context.Context) error {
+		roomName = ""
 		old, err := s.cfg.Store.FindRunReceipt(ctx, runID, key)
 		if err != nil {
 			return err
@@ -172,14 +174,18 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 		if err := s.cfg.Store.SaveRun(ctx, *run, version); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[actor]}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[actor], JoinAttempt: attempt}
 		roomName = r.Admission.Name
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
-	if err == nil {
-		result.JoinedRoomName = roomName
+	resolved, err := s.resolveReceipt(ctx, cmd, result, err)
+	if err != nil {
+		return Receipt{}, err
 	}
-	return s.resolveReceipt(ctx, cmd, result, err)
+	if resolved.JoinAttempt == attempt {
+		resolved.JoinedRoomName = roomName
+	}
+	return resolved, nil
 }
 
 // disposeIdle deletes a retained run that has had no members and no room
