@@ -10,11 +10,13 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/altar"
 	"github.com/witchcraze/party2re/internal/blackmarket"
+	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/collection"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/god"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -123,7 +125,7 @@ func newMiscServices(
 	if soc != nil && soc.guild != nil {
 		helperGuild = &helperGuildAdapter{guild: soc.guild}
 	}
-	species, err := stagedata.LoadSpeciesCatalog()
+	species, err := loadSpeciesCatalog()
 	if err != nil {
 		return nil, err
 	}
@@ -422,6 +424,18 @@ type secretShopHelperAdapter struct {
 
 func (a secretShopHelperAdapter) GetActiveHelperItemIDs(ctx context.Context) ([]string, error) {
 	return a.helper.GetActiveHelperItemIDs(ctx, time.Now().UTC())
+}
+
+func loadSpeciesCatalog() (stagedata.SpeciesCatalog, error) {
+	species, err := stagedata.LoadSpeciesCatalog()
+	if err != nil {
+		return stagedata.SpeciesCatalog{}, err
+	}
+	bossEntries, err := boss.SpeciesEntries()
+	if err != nil {
+		return stagedata.SpeciesCatalog{}, err
+	}
+	return species.With(dungeon.SpeciesEntries()...).With(bossEntries...).WithAliases(dungeon.SuspendedSpeciesEntries()...), nil
 }
 
 type helperFarmAdapter struct {

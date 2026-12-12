@@ -157,25 +157,25 @@ func routeDestination(r *Run, cell byte, rng RandomSource) (int, json.RawMessage
 
 // Distinctive names are replaced (rule 00 §3), reusing the shared catalog's.
 var (
-	nm14Helmfish = DungeonMonster{ID: "nm14-helmfish", Name: "ヘルムフィッシュ", HP: 138, Attack: 98, Defense: 132, Agility: 95, ExpReward: 41, GoldReward: 8,
+	nm14Helmfish = DungeonMonster{ID: "nm14-helmfish", Name: "ヘルムフィッシュ", SpeciesID: "monster-1102", HP: 138, Attack: 98, Defense: 132, Agility: 95, ExpReward: 41, GoldReward: 8,
 		combat: enemyCombat(corebattle.LifetimeActor{
 			Participant: corebattle.Participant{MP: 84},
 			Jobs:        corebattle.BattleJobs{JobID: "job-07", SP: 2, OldJobID: "job-21", OldSP: 20},
 		}),
 	}
-	nm14Turtle = DungeonMonster{ID: "nm14-turtle-warrior", Name: "亀戦士", HP: 118, Attack: 101, Defense: 111, Agility: 42, ExpReward: 37, GoldReward: 22,
+	nm14Turtle = DungeonMonster{ID: "nm14-turtle-warrior", Name: "亀戦士", SpeciesID: "monster-217", HP: 118, Attack: 101, Defense: 111, Agility: 42, ExpReward: 37, GoldReward: 22,
 		combat: enemyCombat(corebattle.LifetimeActor{
 			Participant: corebattle.Participant{MP: 72},
 			Jobs:        corebattle.BattleJobs{JobID: "job-01", SP: 50, OldJobID: "job-07", OldSP: 2},
 		}),
 	}
-	nm14Marine = DungeonMonster{ID: "nm14-sea-slime", Name: "海原スライム", HP: 142, Attack: 88, Defense: 138, Agility: 53, ExpReward: 38, GoldReward: 25,
+	nm14Marine = DungeonMonster{ID: "nm14-sea-slime", Name: "海原スライム", SpeciesID: "monster-1101", HP: 142, Attack: 88, Defense: 138, Agility: 53, ExpReward: 38, GoldReward: 25,
 		combat: enemyCombat(corebattle.LifetimeActor{
 			Participant: corebattle.Participant{MP: 76},
 			Jobs:        corebattle.BattleJobs{JobID: "job-03", SP: 17, OldJobID: "job-41", OldSP: 100},
 		}),
 	}
-	nm14Mimic = DungeonMonster{ID: "nm14-ship-mimic", Name: "ミミック", HP: 300, Attack: 280, Defense: 65, Agility: 600, ExpReward: 40, GoldReward: 100,
+	nm14Mimic = DungeonMonster{ID: "nm14-ship-mimic", Name: "ミミック", SpeciesID: "monster-091", HP: 300, Attack: 280, Defense: 65, Agility: 600, ExpReward: 40, GoldReward: 100,
 		combat: enemyCombat(corebattle.LifetimeActor{
 			Participant: corebattle.Participant{MP: 68},
 			Jobs:        corebattle.BattleJobs{JobID: "job-93", SP: 10},
@@ -184,21 +184,21 @@ var (
 	}
 	// nm14ChestGroup is _T.cgi's get_monster_data_tre2; its mimic is slower than the single one.
 	nm14ChestGroup = []DungeonMonster{
-		{ID: "nm14-man-eater", Name: "人食い箱", HP: 100, Attack: 250, Defense: 35, Agility: 100, ExpReward: 20, GoldReward: 70,
+		{ID: "nm14-man-eater", Name: "人食い箱", SpeciesID: "monster-090", HP: 100, Attack: 250, Defense: 35, Agility: 100, ExpReward: 20, GoldReward: 70,
 			combat: enemyCombat(corebattle.LifetimeActor{
 				Participant: corebattle.Participant{MP: 42},
 				Jobs:        corebattle.BattleJobs{JobID: "job-92", SP: 30},
 				Temporary:   corebattle.TemporaryDouble,
 			}),
 		},
-		{ID: "nm14-group-mimic", Name: "ミミック", HP: 300, Attack: 280, Defense: 65, Agility: 200, ExpReward: 40, GoldReward: 100,
+		{ID: "nm14-group-mimic", Name: "ミミック", SpeciesID: "monster-091", HP: 300, Attack: 280, Defense: 65, Agility: 200, ExpReward: 40, GoldReward: 100,
 			combat: enemyCombat(corebattle.LifetimeActor{
 				Participant: corebattle.Participant{MP: 68},
 				Jobs:        corebattle.BattleJobs{JobID: "job-93", SP: 10},
 				Temporary:   corebattle.TemporaryDouble,
 			}),
 		},
-		{ID: "nm14-armored-chest", Name: "魔装の宝箱", HP: 500, Attack: 300, Defense: 95, Agility: 400, ExpReward: 70, GoldReward: 200,
+		{ID: "nm14-armored-chest", Name: "魔装の宝箱", SpeciesID: "monster-092", HP: 500, Attack: 300, Defense: 95, Agility: 400, ExpReward: 70, GoldReward: 200,
 			combat: enemyCombat(corebattle.LifetimeActor{
 				Participant: corebattle.Participant{MP: 69},
 				Jobs:        corebattle.BattleJobs{JobID: "job-93", SP: 20},
@@ -210,7 +210,7 @@ var (
 
 // nm14Skeleton and nm14Kraken flank the P and K bosses (_dataP.cgi, _dataK.cgi).
 func nm14Skeleton(suffix string) DungeonMonster {
-	return DungeonMonster{ID: "nm14-pirate-skeleton-" + strings.ToLower(suffix), Name: "カイゾクガイコツ" + suffix, HP: 330, Attack: 148, Defense: 47, Agility: 86, ExpReward: 70, GoldReward: 43,
+	return DungeonMonster{ID: "nm14-pirate-skeleton-" + strings.ToLower(suffix), Name: "カイゾクガイコツ" + suffix, SpeciesID: "monster-1103", HP: 330, Attack: 148, Defense: 47, Agility: 86, ExpReward: 70, GoldReward: 43,
 		combat: enemyCombat(corebattle.LifetimeActor{
 			Participant:   corebattle.Participant{MP: 102},
 			Jobs:          corebattle.BattleJobs{JobID: "job-81", SP: 55},
@@ -220,7 +220,7 @@ func nm14Skeleton(suffix string) DungeonMonster {
 }
 
 func nm14Kraken(suffix string) DungeonMonster {
-	return DungeonMonster{ID: "nm14-emerald-kraken-" + strings.ToLower(suffix), Name: "エメラルドクラーケン" + suffix, HP: 1500, Attack: 230, Defense: 160, Agility: 80, ExpReward: 480, GoldReward: 300,
+	return DungeonMonster{ID: "nm14-emerald-kraken-" + strings.ToLower(suffix), Name: "エメラルドクラーケン" + suffix, SpeciesID: "monster-1109", HP: 1500, Attack: 230, Defense: 160, Agility: 80, ExpReward: 480, GoldReward: 300,
 		combat: enemyCombat(corebattle.LifetimeActor{
 			Participant:   corebattle.Participant{MP: 250},
 			Jobs:          corebattle.BattleJobs{JobID: "job-76", SP: 190, OldJobID: "job-20", OldSP: 10},
@@ -232,7 +232,7 @@ func nm14Kraken(suffix string) DungeonMonster {
 
 // Map14 loads a different custom skill for the diver at each destination.
 func map14Diver(loadout corebattle.NPCLoadout) DungeonMonster {
-	return DungeonMonster{ID: "nm14-diver-chick", Name: "ダイバーピヨコ", HP: 250, Attack: 150, Defense: 101, Agility: 108, ExpReward: 54, GoldReward: 54,
+	return DungeonMonster{ID: "nm14-diver-chick", Name: "ダイバーピヨコ", SpeciesID: "monster-1107", HP: 250, Attack: 150, Defense: 101, Agility: 108, ExpReward: 54, GoldReward: 54,
 		combat: enemyCombat(corebattle.LifetimeActor{
 			Participant: corebattle.Participant{MP: 97, CMP: 80},
 			Jobs:        corebattle.BattleJobs{JobID: "job-44", SP: 120, OldJobID: "job-10", OldSP: 1},
@@ -246,14 +246,14 @@ func map14Diver(loadout corebattle.NPCLoadout) DungeonMonster {
 var nm14Pools = [3]EncounterPool{
 	{
 		Monsters: []DungeonMonster{
-			{ID: "nm14-numb-jelly", Name: "麻痺クラゲ", HP: 106, Attack: 97, Defense: 43, Agility: 67, ExpReward: 32, GoldReward: 23,
+			{ID: "nm14-numb-jelly", Name: "麻痺クラゲ", SpeciesID: "monster-012", HP: 106, Attack: 97, Defense: 43, Agility: 67, ExpReward: 32, GoldReward: 23,
 				combat: enemyCombat(corebattle.LifetimeActor{
 					Participant: corebattle.Participant{MP: 43},
 					Jobs:        corebattle.BattleJobs{JobID: "job-91", SP: 20},
 				}),
 			},
 			nm14Marine,
-			{ID: "nm14-shell-slime", Name: "シェルスライム", HP: 85, Attack: 90, Defense: 130, Agility: 40, ExpReward: 34, GoldReward: 29,
+			{ID: "nm14-shell-slime", Name: "シェルスライム", SpeciesID: "monster-015", HP: 85, Attack: 90, Defense: 130, Agility: 40, ExpReward: 34, GoldReward: 29,
 				combat: enemyCombat(corebattle.LifetimeActor{
 					Participant: corebattle.Participant{MP: 89},
 					Jobs:        corebattle.BattleJobs{JobID: "job-39", SP: 16},
@@ -270,7 +270,7 @@ var nm14Pools = [3]EncounterPool{
 	},
 	{
 		Monsters: []DungeonMonster{
-			{ID: "nm14-pirate-skeleton", Name: "カイゾクガイコツ", HP: 154, Attack: 108, Defense: 20, Agility: 76, ExpReward: 41, GoldReward: 36,
+			{ID: "nm14-pirate-skeleton", Name: "カイゾクガイコツ", SpeciesID: "monster-1103", HP: 154, Attack: 108, Defense: 20, Agility: 76, ExpReward: 41, GoldReward: 36,
 				combat: enemyCombat(corebattle.LifetimeActor{
 					Participant: corebattle.Participant{MP: 42},
 					Jobs:        corebattle.BattleJobs{JobID: "job-81", SP: 55},
@@ -284,7 +284,7 @@ var nm14Pools = [3]EncounterPool{
 			nm14Turtle,
 		},
 		Appears: []int{0, 0, 0, 0, 0, 1, 1, 2, 3},
-		Bosses: []DungeonMonster{nm14Skeleton("A"), {ID: "nm14-captain-skeleton", Name: "キャプテンガイコツ", HP: 1500, Attack: 248, Defense: 82, Agility: 140, ExpReward: 500, GoldReward: 320,
+		Bosses: []DungeonMonster{nm14Skeleton("A"), {ID: "nm14-captain-skeleton", Name: "キャプテンガイコツ", SpeciesID: "monster-1104", HP: 1500, Attack: 248, Defense: 82, Agility: 140, ExpReward: 500, GoldReward: 320,
 			combat: enemyCombat(corebattle.LifetimeActor{
 				Participant:   corebattle.Participant{MP: 548},
 				Jobs:          corebattle.BattleJobs{JobID: "job-81", SP: 130, OldJobID: "job-02", OldSP: 20},
@@ -296,7 +296,7 @@ var nm14Pools = [3]EncounterPool{
 	{
 		Monsters: []DungeonMonster{
 			nm14Marine,
-			{ID: "nm14-cleio", Name: "クレイオー", HP: 15, Attack: 35, Defense: 1200, Agility: 600, ExpReward: 200, GoldReward: 500,
+			{ID: "nm14-cleio", Name: "クレイオー", SpeciesID: "monster-1105", HP: 15, Attack: 35, Defense: 1200, Agility: 600, ExpReward: 200, GoldReward: 500,
 				combat: enemyCombat(corebattle.LifetimeActor{
 					Participant: corebattle.Participant{MP: 89, ItemDefinitionIDs: []string{"item-148"}},
 					Jobs:        corebattle.BattleJobs{JobID: "job-13", SP: 100, OldJobID: "job-14", OldSP: 45},
@@ -304,7 +304,7 @@ var nm14Pools = [3]EncounterPool{
 				}),
 			},
 			nm14Helmfish,
-			{ID: "nm14-luminous-tentacles", Name: "ルミナステンタクルス", HP: 147, Attack: 118, Defense: 72, Agility: 15, ExpReward: 45, GoldReward: 20,
+			{ID: "nm14-luminous-tentacles", Name: "ルミナステンタクルス", SpeciesID: "monster-1106", HP: 147, Attack: 118, Defense: 72, Agility: 15, ExpReward: 45, GoldReward: 20,
 				combat: enemyCombat(corebattle.LifetimeActor{
 					Participant: corebattle.Participant{MP: 93},
 					Jobs:        corebattle.BattleJobs{JobID: "job-34", SP: 30, OldJobID: "job-76", OldSP: 10},
@@ -314,7 +314,7 @@ var nm14Pools = [3]EncounterPool{
 				Source: "ff97fc5:map/14/_dataK.cgi:141", CustomName: "ウルトラダイビングクロスチョップ",
 				Gems: [3]string{"gem_sky_atk_1", "gem_crisis_strike"}, GemCosts: [3]int{29, 22},
 			}),
-			{ID: "nm14-light-jaws-shell", Name: "ライトジョーズシェル", HP: 320, Attack: 170, Defense: 200, Agility: 10, ExpReward: 62, GoldReward: 90,
+			{ID: "nm14-light-jaws-shell", Name: "ライトジョーズシェル", SpeciesID: "monster-1108", HP: 320, Attack: 170, Defense: 200, Agility: 10, ExpReward: 62, GoldReward: 90,
 				combat: enemyCombat(corebattle.LifetimeActor{
 					Participant: corebattle.Participant{MP: 208},
 					Jobs:        corebattle.BattleJobs{JobID: "job-403", SP: 40, OldJobID: "job-51", OldSP: 110},
@@ -323,7 +323,7 @@ var nm14Pools = [3]EncounterPool{
 			},
 		},
 		Appears: []int{0, 0, 0, 1, 2, 2, 2, 3, 3, 4, 5},
-		Bosses: []DungeonMonster{nm14Kraken("A"), {ID: "nm14-leviakel", Name: "リヴァイケル", HP: 5800, Attack: 300, Defense: 200, Agility: 160, ExpReward: 800, GoldReward: 1000,
+		Bosses: []DungeonMonster{nm14Kraken("A"), {ID: "nm14-leviakel", Name: "リヴァイケル", SpeciesID: "monster-1110", HP: 5800, Attack: 300, Defense: 200, Agility: 160, ExpReward: 800, GoldReward: 1000,
 			combat: enemyCombat(corebattle.LifetimeActor{
 				Participant:   corebattle.Participant{MP: 1500},
 				Jobs:          corebattle.BattleJobs{JobID: "job-403", SP: 190, OldJobID: "job-83", OldSP: 35},

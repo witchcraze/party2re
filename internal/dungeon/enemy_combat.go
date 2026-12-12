@@ -9,7 +9,7 @@ import (
 // Maxima stay unset unless the source gives them; spawn fills the rest.
 func enemyCombat(a corebattle.LifetimeActor) *corebattle.LifetimeActor {
 	p := stagedata.Monster{
-		ID: a.ID, Name: a.Name, EncounterIdentity: a.EncounterIdentity,
+		ID: a.ID, Name: a.Name, SpeciesID: a.SpeciesID, EncounterIdentity: a.EncounterIdentity,
 		HP: a.HP, MP: a.MP, Attack: a.Attack, Defense: a.Defense, Agility: a.Agility, CMP: a.CMP,
 		ExperienceReward: a.ExperienceReward, GoldReward: a.GoldReward, Combat: &a,
 	}.NPCPayload()
@@ -24,7 +24,7 @@ func (m DungeonMonster) payload() corebattle.LifetimeActor {
 		a = *m.combat
 	}
 	return stagedata.Monster{
-		ID: m.ID, Name: m.Name, EncounterIdentity: m.ID,
+		ID: m.ID, Name: m.Name, SpeciesID: m.SpeciesID, EncounterIdentity: m.ID,
 		HP: m.HP, MP: a.MP, Attack: m.Attack, Defense: m.Defense, Agility: m.Agility, CMP: a.CMP,
 		ExperienceReward: m.ExpReward, GoldReward: m.GoldReward, Combat: m.combat,
 	}.NPCPayload()
@@ -47,7 +47,7 @@ func spawnRoster(roster []DungeonMonster, party int, rng RandomSource) []corebat
 
 // nativeEnemy is a map-owned monster block: its stats and source combat payload.
 func nativeEnemy(id, name string, hp, at, df, ag, exp, gold int, a corebattle.LifetimeActor) DungeonMonster {
-	return DungeonMonster{ID: id, Name: name, HP: hp, Attack: at, Defense: df, Agility: ag, ExpReward: exp, GoldReward: gold, combat: enemyCombat(a)}
+	return DungeonMonster{ID: id, Name: name, SpeciesID: a.SpeciesID, HP: hp, Attack: at, Defense: df, Agility: ag, ExpReward: exp, GoldReward: gold, combat: enemyCombat(a)}
 }
 
 // npcJobs is a monster block's job, sp, old_job and old_sp.
