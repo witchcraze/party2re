@@ -64,7 +64,16 @@ func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.
 	// An unavailable scene has no place; its member entry simply expires. A casino
 	// room keeps no member list (_casino.cgi read_member); its roster is the room view.
 	_, inRoom := activityFact(current, "casino")
-	if h.placeMembers == nil || inRoom || !h.sceneAdapters[location].placeLog || (current.Navigation != nil && current.Navigation.Unavailable) {
+	if inRoom || !h.sceneAdapters[location].placeLog || (current.Navigation != nil && current.Navigation.Unavailable) {
+		return ctx, nil
+	}
+	if visiting := h.sceneAdapters[location].visiting; visiting != nil {
+		var err error
+		if ctx, err = visiting(h, ctx); err != nil {
+			return ctx, err
+		}
+	}
+	if h.placeMembers == nil {
 		return ctx, nil
 	}
 	profile, err := h.characters.GetProfile(ctx, characterID)
@@ -74,11 +83,6 @@ func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.
 	place, err := h.scenePlace(ctx, current)
 	if err != nil {
 		return ctx, err
-	}
-	if visiting := h.sceneAdapters[location].visiting; visiting != nil {
-		if ctx, err = visiting(h, ctx); err != nil {
-			return ctx, err
-		}
 	}
 	if err := h.placeMembers.Refresh(ctx, place, placelog.Member{
 		CharacterID: characterID, Name: profile.Character.Name, Color: profile.Character.Color,

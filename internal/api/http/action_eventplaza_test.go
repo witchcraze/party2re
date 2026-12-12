@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -64,14 +65,14 @@ func newPlazaFixture(t *testing.T, tier, nextTier int) *plazaFixture {
 	return f
 }
 
-func (f *plazaFixture) router(t *testing.T, destination string) (*gatewayNavigationStore, http.Handler) {
+func (f *plazaFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "eventplaza", Parent: "town"}))
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithPlayerContext(pc), WithPlaceLog(f.log), WithPlaceMembers(f.members), WithEventPlaza(f),
-		func(h *Handler) { h.homes, h.jobs = f.gatewayFixture, &townJobs{} })
+		append([]Option{WithPlayerContext(pc), WithPlaceLog(f.log), WithPlaceMembers(f.members), WithEventPlaza(f),
+			func(h *Handler) { h.homes, h.jobs = f.gatewayFixture, &townJobs{} }}, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,6 +153,7 @@ func TestEventPlazaBuyErrors(t *testing.T) {
 		{eventplaza.ErrItemUnavailable, "EVENTPLAZA_ITEM_UNAVAILABLE", "", 409},
 		{eventplaza.ErrInsufficientGold, "EVENTPLAZA_INSUFFICIENT_GOLD", "お金が足らないようですが…", 409},
 		{eventplaza.ErrCharacterNotFound, "CHARACTER_NOT_FOUND", "", 404},
+		{corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{eventplaza.ErrDepotNotConfigured, "EXECUTION_FAILED", "", 500},
 		{errors.New("storage"), "EXECUTION_FAILED", "", 500},
 	} {
@@ -202,6 +204,18 @@ func TestEventPlazaMerchantTalks(t *testing.T) {
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("npc_talk", `{}`), nil)
 	if reply := tavernResult[NPCResult](t, raw); status != 200 || reply.NPCName != "@旅の商人" || reply.Private || len(f.log.rows) != 2 {
 		t.Fatalf("%d %+v", status, reply)
+	}
+}
+
+// The merchant does not depend on the optional member list.
+func TestEventPlazaMerchantWithoutPlaceMembers(t *testing.T) {
+	for action, params := range map[string]string{"eventplaza_buy": `{"item_id":"item-081"}`, "npc_talk": `{}`} {
+		f := newPlazaFixture(t, 1, 1)
+		_, router := f.router(t, "eventplaza", WithPlaceMembers(nil))
+		status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(action, params), nil)
+		if status != 200 || f.visits != 1 || len(f.log.rows) != 2 || f.log.rows[0].Name != "@旅の商人" {
+			t.Fatalf("%s: %d %s", action, status, got)
+		}
 	}
 }
 

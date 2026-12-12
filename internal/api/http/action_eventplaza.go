@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -93,7 +94,7 @@ func eventPlazaRejection(err error) (int, ErrorDetail) {
 		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_ITEM_UNAVAILABLE", Message: "The traveling merchant does not sell this item now."}
 	case errors.Is(err, eventplaza.ErrInsufficientGold):
 		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_INSUFFICIENT_GOLD", Message: "お金が足らないようですが…"}
-	case errors.Is(err, eventplaza.ErrCharacterNotFound):
+	case errors.Is(err, eventplaza.ErrCharacterNotFound), errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	default:
 		return 0, ErrorDetail{}
