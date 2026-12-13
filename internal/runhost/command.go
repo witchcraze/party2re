@@ -42,6 +42,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return ErrConflict
 			}
 			result = *old
+			result.KickApplied = false
 			return nil
 		}
 		run, err := s.cfg.Store.FindRun(ctx, cmd.RunID)
@@ -272,7 +273,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, ReplayCopy: replayCopy, Kick: kick}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, ReplayCopy: replayCopy, Kick: kick, KickApplied: kick != nil}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	if err == nil && len(unsealers) > 0 && s.cfg.Unsealed != nil {

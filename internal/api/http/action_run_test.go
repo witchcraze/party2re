@@ -45,6 +45,7 @@ type runStub struct {
 	blocked      string
 	delivery     *runhost.DeliveryOutcome
 	kick         *runhost.KickNotice
+	skipReplay   bool
 	after        func()
 	speeches     []runhost.Speech
 	invites      []runhost.Invite
@@ -69,6 +70,7 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 		if r.Command != cmd {
 			return runhost.Receipt{}, runhost.ErrConflict
 		}
+		r.KickApplied = false
 		return r, nil
 	}
 	if s.err != nil {
@@ -84,6 +86,7 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 	}
 	if cmd.Action == "kick" {
 		r.Kick = s.kick
+		r.KickApplied = s.kick != nil
 	}
 	s.receipts[cmd.RunID+"/"+cmd.ID] = r
 	if s.after != nil {
@@ -93,6 +96,9 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 }
 
 func (s *runStub) GetRunReceipt(_ context.Context, cmd runhost.Command) (*runhost.Receipt, error) {
+	if s.skipReplay {
+		return nil, nil
+	}
 	r, ok := s.receipts[cmd.RunID+"/"+cmd.ID]
 	if !ok {
 		return nil, nil
@@ -1221,6 +1227,12 @@ func TestRunGatewayRoundZeroKick(t *testing.T) {
 	}
 	if status, _ := f.post(router, "run_operation", kick); status != 200 || len(log.rows) != 1 {
 		t.Fatalf("retry: status=%d notices=%d", status, len(log.rows))
+	}
+	f.runs.skipReplay = true
+	status, overlap := f.post(router, "run_operation", kick)
+	f.runs.skipReplay = false
+	if status != 200 || string(overlap["result"]) != string(got["result"]) || len(f.runs.commands) != 2 || len(log.rows) != 1 {
+		t.Fatalf("overlapping command replay: status=%d commands=%d notices=%d result=%s", status, len(f.runs.commands), len(log.rows), overlap["result"])
 	}
 
 	f.runs.err = runhost.ErrKickSelf
