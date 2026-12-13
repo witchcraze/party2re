@@ -14,6 +14,12 @@ copies and leaves the counterpart's ([Home letters](home.md#2-player-to-player-l
 
 ## Player account deletion
 
+Under the [single-character design](player-and-character.md#29-character-creation-and-joining-news),
+manual deletion and enabled expiry remove the login identity and free its
+registration place (`party2/delete.cgi:48–58`, `login.cgi:190–223,246`).
+Until [lifecycle cutover](https://github.com/witchcraze/party2re/issues/3737),
+separate character deletion and the character-only expiry policy below remain in effect.
+
 One SQL transaction first locks the player row (Rank 1, as a ban does, so the two
 serialize), then deletes every owned character under the
 [character boundary](#character-deletion) (one lock pass across all of them) and

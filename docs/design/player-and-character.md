@@ -24,11 +24,27 @@ Account BAN does not prevent a different account from registering at the same IP
 
 ### 2.9 Character Creation and Joining News
 
-Legacy `new_entry.cgi:155–206` registers the account and its character together. They are separate here, and only character creation emits [joining news](notifications.md#character-joining-news). Creation, birth memory, news and [referral delivery](#210-registration-referral-delivery) commit in one transaction, which is stricter than the legacy file writes.
+**Adopted target ([#3734](https://github.com/witchcraze/party2re/issues/3734)).**
+One registration creates one playable character with the login name. Legacy
+creates the named directory (`new_entry.cgi:130–131,155–206`), loads it on login
+(`login.cgi:36`, `lib/system.cgi:132–146`) and moves it on rename
+(`lib/name_change.cgi:120–141`). A successful rename therefore changes the next
+login name, while internal IDs remain stable. Include the account, birth memory,
+[joining news](notifications.md#character-joining-news) and referral in one commit.
+
+Go still allows [separate creation](https://github.com/witchcraze/party2re/issues/3735)
+and [independent names](https://github.com/witchcraze/party2re/issues/3736).
+At cutover existing development databases require an explicit rebuild from
+empty. Never choose a sibling, merge credentials or reset data automatically.
+See [deletion and expiry](player-deletion.md#player-account-deletion).
 
 ### 2.10 Registration Referral Delivery
 
-**Decision ([#1102](https://github.com/witchcraze/party2re/issues/1102)):** legacy account registration rewards the referrer (`new_entry.cgi:33–39,66–70,214–217`); here every character creation does, including additional characters and a referrer on the same account. Delivery stays unconditional: as in `lib/system.cgi:818–835`, it appends the item even at or above depot capacity ([Depot](depot.md#capacity-formula)).
+Registration rewards the referrer once (`new_entry.cgi:33–39,66–70,214–217`).
+Until the cutover, [#1102](https://github.com/witchcraze/party2re/issues/1102)
+applies per character, including same-account referrals. Delivery remains
+unconditional even at [Depot capacity](depot.md#capacity-formula)
+(`lib/system.cgi:818–835`).
 
 ### 2.11 Character Name Uniqueness
 
@@ -47,6 +63,11 @@ Presence and its message belong to a Character, identified by stable character
 ID. Multiple sessions/PATs for one character count once; different characters of
 one Player count separately. This is recent recorded game activity, not a live
 connection or a claim that the character can currently act.
+
+**Login form.** At or above the [server-published threshold](https://github.com/witchcraze/party2re/issues/3732)
+the browser replaces the form with a restriction notice (`index.cgi:30–44`,
+reference default 999 in `config.cgi_origin:49`). This is independent of
+registration capacity. As in `login.cgi`, authentication has no online-count gate.
 
 **Legacy evidence.** `login.cgi:20,25–30,106–109,126–138` validates a 60-character
 message, saves it on the character and prepends a public snapshot on game entry.

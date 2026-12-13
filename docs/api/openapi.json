@@ -13356,7 +13356,7 @@
       },
       "DepotSceneData": {
         "additionalProperties": false,
-        "description": "Owned read-only Depot inventory/capacity. Offset pages preserve GetDepot order (currently instance ID ascending in persistence); no cross-page snapshot is promised. Missing depots remain empty in-memory projections. GET never creates, sorts or saves storage. REST operations remain registered pending verified mutation replacements.",
+        "description": "Owned read-only Depot inventory/capacity. Offset pages preserve GetDepot order (currently instance ID ascending in persistence); no cross-page snapshot is promised. Missing depots remain empty in-memory projections. GET never creates, sorts or saves storage.",
         "properties": {
           "capacity": {
             "maximum": 500,
@@ -22326,7 +22326,7 @@
       },
       "SecretShopCatalogSceneData": {
         "additionalProperties": false,
-        "description": "Qualified read-only SecretShop observation. GET does not invoke NPC actions or purchase. Status and purchase REST operations are retired; NPC interaction REST operations remain registered.",
+        "description": "Qualified read-only SecretShop observation. GET does not invoke NPC actions or purchase.",
         "properties": {
           "is_eligible": {
             "const": true,
@@ -22461,7 +22461,7 @@
       },
       "SecretShopProductSceneData": {
         "additionalProperties": false,
-        "description": "Qualified read-only SecretShop observation. GET does not invoke NPC actions or purchase. Status and purchase REST operations are retired; NPC interaction REST operations remain registered.",
+        "description": "Qualified read-only SecretShop observation. GET does not invoke NPC actions or purchase.",
         "properties": {
           "is_eligible": {
             "const": true,

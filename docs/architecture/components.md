@@ -1,18 +1,12 @@
 # Components
 
-This document defines the responsibilities and boundaries of the application components.
-
-These are conceptual boundaries. The primary implementation language is Go.
-
-## Component Definition Model
-
-Each component is described by:
-
-- **Responsibility**: what the component owns and what invariants it protects.
-- **Dependencies**: direct package or service dependencies.
-- **Persistence Requirements**: database tables, keyspace patterns, and row-lock hierarchy tiers.
-
----
+Party2 grows by adding game systems. A small core and explicit feature contracts
+keep those additions local. Running the modules in one Go process keeps deployment
+simple while leaving component implementations replaceable. Shared services own
+common work such as combat and scheduling. Features own settlement and use
+explicit calls for mandatory work and [events](cross-domain-primitives.md) for
+optional reactions. The [clean-room rules](../../.agents/rules/00-migration-constraints.md)
+govern use of the original game as a behavioral reference.
 
 ## Core Components
 

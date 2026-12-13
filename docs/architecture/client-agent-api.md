@@ -1,6 +1,25 @@
-# Client & Agent API — CQRS & Server-Driven UI Architecture
+# Client and agent API
 
-This document defines the HTTP observation (`GET /api/v1/characters/{id}/context`) and command (`POST /api/v1/characters/{id}/actions`) Gateway contracts, service boundaries, and client recovery behavior.
+## Browser contract (planned)
+
+The browser and agents use the same Gateway. The browser ships static TypeScript
+compiled for same-origin delivery. Generate its types and HTTP bindings from
+[OpenAPI](../api/openapi.json). Use Japanese and English dictionaries for controls,
+error codes and known IDs. Start with the browser locale and allow switching.
+Keep player text verbatim and fall back to source labels for untranslated content.
+
+The [single-character design](../design/player-and-character.md#29-character-creation-and-joining-news)
+keeps one login form with an optional message. One submission authenticates,
+resolves the caller's character and explicitly enters play. The owned lookup
+also works for an agent with only a personal token. Follow the
+[presence policy](../design/player-and-character.md#212-public-presence-and-login-message)
+for the public list, login notice and safe text and image rendering.
+
+Use owned context for the status header, including the [planned carried items](https://github.com/witchcraze/party2re/issues/3733)
+(`party2/lib/system.cgi:538–554`). Manage these through shops and Depot.
+The quest scene already supplies creatable stages. Starting an Adventure
+opens a [run](#normal-run-commands-and-recovery) whose operations produce
+the results. Keep the last known outcome during [recovery](#outcome-responses).
 
 ---
 
@@ -18,7 +37,7 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### Public presence and message boundary
 
-`GET /api/v1/presence` is anonymous and its only write discards records that the observation hides for good; `presence_enter` and `presence_refresh` are owned commands. [Presence design](../design/player-and-character.md#212-public-presence-and-login-message) owns the public facts and recording rules. The API returns player text as data; clients render it as escaped text.
+`GET /api/v1/presence` is anonymous. Its only write discards records the observation hides permanently. `presence_enter` and `presence_refresh` are owned commands. Passive reads never renew activity.
 
 `player_inspect` uses a viewer-independent read port for permitted character facts, including coarse whereabouts ([Player inspection design](../design/player-and-character.md#215-player-inspection-しらべる)).
 
@@ -103,11 +122,3 @@ Every command with a known outcome, rejections included, records the actor's [ga
 | Unexpected execution error | 500, `success: false`, `error.code: EXECUTION_FAILED`; no context | Treat the mutation outcome as unknown; do not automatically resend. |
 
 `error` and `context_error` use `{ code, message }` (`CONTEXT_REFRESH_FAILED` with a safe public message on refresh error; omitted when refresh succeeds). Lost responses, timeouts, or 500 errors leave outcome unknown; any explicit POST retry must follow the command's receipt contract.
-
----
-
-## 3. Related documents
-
-- [OpenAPI](../api/openapi.json): registered routes and transport schemas.
-- [Components](components.md#playercontext): observation/command responsibility boundaries.
-- [Action preconditions](../design/action-preconditions.md): game-entry eligibility and behavioral evidence.
