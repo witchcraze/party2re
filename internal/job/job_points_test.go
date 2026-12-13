@@ -84,7 +84,7 @@ func TestChangeJobRestoresLatestMasteredSPAndNotStaleOrUnmastered(t *testing.T) 
 		if err != nil {
 			t.Fatalf("ChangeJob(%s) failed: %v", target, err)
 		}
-		return c, st
+		return c, st.CharacterJob
 	}
 
 	// Leave job-01 at SP 80 -> job-02

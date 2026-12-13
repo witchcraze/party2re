@@ -18,13 +18,14 @@ import (
 type jobTempleFixture struct {
 	*gatewayFixture
 	JobService
+	log       fakePlaceLog
 	status    jobapp.TempleStatus
 	statusErr error
 	calls     []string
 }
 
 func (f *jobTempleFixture) ListDefinitions() []corejob.Definition {
-	return []corejob.Definition{{ID: "starter", Name: "----"}, {ID: "job-01", Name: "戦士"}, {ID: "job-05", Name: "僧侶"}}
+	return []corejob.Definition{{ID: "starter", Name: "----"}, {ID: "job-01", Name: "戦士"}, {ID: "job-05", Name: "僧侶"}, {ID: "job-33", Name: "賢者"}}
 }
 
 func (f *jobTempleFixture) TempleStatus(context.Context, string) (jobapp.TempleStatus, error) {
@@ -37,20 +38,31 @@ func (f *jobTempleFixture) done(ctx context.Context, actor, call string) (corech
 	return corecharacter.Character{ID: actor, Name: "勇者", JobID: "job-05"}, corejob.CharacterJob{CurrentJobID: "job-05"}, err
 }
 
-func (f *jobTempleFixture) ChangeJob(ctx context.Context, actor, target string) (corecharacter.Character, corejob.CharacterJob, error) {
-	return f.done(ctx, actor, "change "+target)
+func (f *jobTempleFixture) ChangeJob(ctx context.Context, actor, target string) (corecharacter.Character, jobapp.ChangeResult, error) {
+	char, job, err := f.done(ctx, actor, "change "+target)
+	char.JobID, job.CurrentJobID = target, target
+	res := jobapp.ChangeResult{CharacterJob: job}
+	if target == "job-33" {
+		res.ConsumedItemID = "item-027"
+		res.MasteredJobID = "job-01"
+		res.CompletedAll = true
+	}
+	return char, res, err
 }
 
 func (f *jobTempleFixture) ExchangeJob(ctx context.Context, actor, job, old string) (corecharacter.Character, corejob.CharacterJob, error) {
-	return f.done(ctx, actor, "exchange "+job+" "+old)
+	char, state, err := f.done(ctx, actor, "exchange "+job+" "+old)
+	char.JobID, char.OldJobID = job, old
+	return char, state, err
 }
 
 func (f *jobTempleFixture) RestoreJobMemory(ctx context.Context, actor string) (corecharacter.Character, corejob.CharacterJob, error) {
 	return f.done(ctx, actor, "restore")
 }
 
-func (f *jobTempleFixture) RecallFutureMemory(ctx context.Context, actor, memory string) (corecharacter.Character, corejob.CharacterJob, error) {
-	return f.done(ctx, actor, "future "+memory)
+func (f *jobTempleFixture) RecallFutureMemory(ctx context.Context, actor, memory string) (corecharacter.Character, jobapp.FutureRecallResult, error) {
+	char, job, err := f.done(ctx, actor, "future "+memory)
+	return char, jobapp.FutureRecallResult{CharacterJob: job, MemoryNumber: 2}, err
 }
 
 func newJobTempleFixture(t *testing.T) (*jobTempleFixture, *gatewayNavigationStore, http.Handler) {
@@ -66,7 +78,7 @@ func newJobTempleFixture(t *testing.T) (*jobTempleFixture, *gatewayNavigationSto
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "job", Parent: "town"}))
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithJob(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}), func(h *Handler) { h.homes = f.gatewayFixture })
+		WithJob(f), WithPlayerContext(pc), WithPlaceLog(&f.log), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,14 +146,14 @@ func TestJobTempleSceneFailsOnRequiredRead(t *testing.T) {
 
 func TestJobTempleCommands(t *testing.T) {
 	for _, tc := range []struct {
-		action, params, call, message string
+		action, params, call, actor, message string
 	}{
-		{"job_change", `{"job_id":"job-05"}`, "change job-05", "勇者よ！僧侶となり新たな道を歩むが良い"},
+		{"job_change", `{"job_id":"job-05"}`, "change job-05", "＠てんしょく>僧侶", "勇者よ！僧侶となり新たな道を歩むが良い"},
 		// job_change.cgi:164-179 names the consumed item before the blessing.
-		{"job_change", `{"job_id":"job-33"}`, "change job-33", "賢者の悟りを使いました！ 勇者よ！僧侶となり新たな道を歩むが良い"},
-		{"job_recall", `{"job_id":"job-05","old_job_id":"job-01"}`, "exchange job-05 job-01", "勇者の記憶を呼び起こしたぞ！"},
-		{"job_restore", `{}`, "restore", "勇者を元の職業に戻したぞ！"},
-		{"job_future_recall", `{"memory_id":"fm1"}`, "future fm1", "勇者の記憶を呼び起こしたぞ"},
+		{"job_change", `{"job_id":"job-33"}`, "change job-33", "＠てんしょく>賢者 勇者は 戦士 をマスターしました！ 勇者は 全ジョブ をコンプリートしました！", "賢者の悟りを使いました！ 勇者よ！賢者となり新たな道を歩むが良い"},
+		{"job_recall", `{"job_id":"job-05","old_job_id":"job-01"}`, "exchange job-05 job-01", "＠おもいだす>僧侶＠まえ>戦士", "勇者の記憶を呼び起こしたぞ！"},
+		{"job_restore", `{}`, "restore", "＠おもいだす>はい", "勇者を元の職業に戻したぞ！"},
+		{"job_future_recall", `{"memory_id":"fm1"}`, "future fm1", "＠よびおこす>2", "勇者の記憶を呼び起こしたぞ"},
 	} {
 		t.Run(tc.action+tc.call, func(t *testing.T) {
 			f, _, router := newJobTempleFixture(t)
@@ -150,8 +162,13 @@ func TestJobTempleCommands(t *testing.T) {
 				f.char.JobMemory = nil
 			}
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+			assertEcho(t, &f.log, status, raw, echoCase{action: tc.action, actor: tc.actor, reply: tc.message})
 			got := tavernResult[JobTempleResult](t, raw)
-			if status != 200 || len(f.calls) != 1 || got.Message != tc.message || got.Character.JobID != "job-05" {
+			wantJob := "job-05"
+			if tc.call == "change job-33" {
+				wantJob = "job-33"
+			}
+			if status != 200 || len(f.calls) != 1 || got.Message != tc.message || got.Character.JobID != wantJob {
 				t.Fatalf("%d %v %+v", status, f.calls, got)
 			}
 		})
@@ -190,7 +207,7 @@ func TestJobTempleCommandErrors(t *testing.T) {
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("job_change", `{"job_id":"job-01"}`), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || strings.Contains(fmt.Sprint(got), "private") {
+			if f.log.writes != 0 || status != tc.status || strings.Contains(fmt.Sprint(got), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 		})

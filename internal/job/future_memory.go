@@ -3,6 +3,7 @@ package job
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -62,19 +63,25 @@ func (s *Service) SaveFutureMemorySnapshot(ctx context.Context, char corecharact
 	return snapshot, nil
 }
 
+// FutureRecallResult includes the one-based position before the snapshot was consumed.
+type FutureRecallResult struct {
+	corejob.CharacterJob
+	MemoryNumber int
+}
+
 // RecallFutureMemory restores the character's state from a saved future memory snapshot
 // (legacy "よびおこす" action), restoring stats and recorded job SP, and consumes the snapshot.
-func (s *Service) RecallFutureMemory(ctx context.Context, characterID, memoryID string) (corecharacter.Character, corejob.CharacterJob, error) {
+func (s *Service) RecallFutureMemory(ctx context.Context, characterID, memoryID string) (corecharacter.Character, FutureRecallResult, error) {
 	if s.characters == nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, errors.New("character repository is nil")
+		return corecharacter.Character{}, FutureRecallResult{}, errors.New("character repository is nil")
 	}
 	if s.futureMemories == nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, errors.New("future memory repository is nil")
+		return corecharacter.Character{}, FutureRecallResult{}, errors.New("future memory repository is nil")
 	}
 
 	if s.economy != nil {
 		var recalledChar corecharacter.Character
-		var recalledState corejob.CharacterJob
+		var recalledState FutureRecallResult
 
 		req := economy.TransactionRequest{
 			CharacterID: characterID,
@@ -88,16 +95,11 @@ func (s *Service) RecallFutureMemory(ctx context.Context, characterID, memoryID 
 			if err != nil {
 				return err
 			}
-			var targetMemory *corecharacter.FutureMemory
-			for _, m := range memories {
-				if m.ID == memoryID {
-					targetMemory = &m
-					break
-				}
-			}
-			if targetMemory == nil {
+			i := slices.IndexFunc(memories, func(m corecharacter.FutureMemory) bool { return m.ID == memoryID })
+			if i < 0 {
 				return ErrFutureMemoryNotFound
 			}
+			targetMemory := &memories[i]
 
 			state, err := s.loadState(tc.Context, tc.Character)
 			if err != nil {
@@ -123,60 +125,55 @@ func (s *Service) RecallFutureMemory(ctx context.Context, characterID, memoryID 
 			}
 
 			recalledChar = tc.Character
-			recalledState = state
+			recalledState = FutureRecallResult{CharacterJob: state, MemoryNumber: i + 1}
 			return nil
 		})
 		if err != nil {
-			return corecharacter.Character{}, corejob.CharacterJob{}, err
+			return corecharacter.Character{}, FutureRecallResult{}, err
 		}
 		return recalledChar, recalledState, nil
 	}
 
 	char, err := s.characters.FindByID(ctx, characterID)
 	if err != nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, err
+		return corecharacter.Character{}, FutureRecallResult{}, err
 	}
 	if char.JobMemory != nil {
-		return char, corejob.CharacterJob{}, corejob.ErrJobUnavailable
+		return char, FutureRecallResult{}, corejob.ErrJobUnavailable
 	}
 	memories, err := s.futureMemories.FindByCharacterID(ctx, characterID)
 	if err != nil {
-		return char, corejob.CharacterJob{}, err
+		return char, FutureRecallResult{}, err
 	}
-	var targetMemory *corecharacter.FutureMemory
-	for _, m := range memories {
-		if m.ID == memoryID {
-			targetMemory = &m
-			break
-		}
+	i := slices.IndexFunc(memories, func(m corecharacter.FutureMemory) bool { return m.ID == memoryID })
+	if i < 0 {
+		return char, FutureRecallResult{}, ErrFutureMemoryNotFound
 	}
-	if targetMemory == nil {
-		return char, corejob.CharacterJob{}, ErrFutureMemoryNotFound
-	}
+	targetMemory := &memories[i]
 
 	state, err := s.loadState(ctx, char)
 	if err != nil {
-		return char, corejob.CharacterJob{}, err
+		return char, FutureRecallResult{}, err
 	}
 	jobSP, oldJobSP := futureMemoryPoints(state, char, *targetMemory)
 
 	if err := char.ApplyFutureMemory(*targetMemory, jobSP, oldJobSP); err != nil {
-		return char, corejob.CharacterJob{}, err
+		return char, FutureRecallResult{}, err
 	}
 	if err := s.characters.Update(ctx, char); err != nil {
-		return char, corejob.CharacterJob{}, err
+		return char, FutureRecallResult{}, err
 	}
 	if err := s.futureMemories.Delete(ctx, characterID, memoryID); err != nil {
-		return char, corejob.CharacterJob{}, err
+		return char, FutureRecallResult{}, err
 	}
 	state.RestoreCurrentJob(char.JobID)
 	if err := s.repository.Save(ctx, state); err != nil {
-		return char, corejob.CharacterJob{}, err
+		return char, FutureRecallResult{}, err
 	}
 	if err := s.resetCostume(ctx, characterID); err != nil {
-		return char, corejob.CharacterJob{}, err
+		return char, FutureRecallResult{}, err
 	}
-	return char, state, nil
+	return char, FutureRecallResult{CharacterJob: state, MemoryNumber: i + 1}, nil
 }
 
 // Future save updates existing records only (_data.cgi:1854–1867).

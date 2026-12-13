@@ -242,6 +242,9 @@ func TestChangeJob_NearCompleteMasteryNotifiesNewsAndLegend(t *testing.T) {
 	if updatedChar.JobID != "job-02" {
 		t.Fatalf("expected job-02, got %s", updatedChar.JobID)
 	}
+	if updatedState.MasteredJobID != char.JobID || !updatedState.CompletedAll {
+		t.Fatalf("missing mastery: %+v", updatedState)
+	}
 	if updatedState.CurrentJobID != "job-02" {
 		t.Fatalf("expected current job state job-02, got %s", updatedState.CurrentJobID)
 	}
