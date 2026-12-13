@@ -43,6 +43,7 @@ func newRewards(t *testing.T, before, after []coreitem.Instance) []coreitem.Inst
 }
 
 func TestSealedKey_SourcesAndBoxes(t *testing.T) {
+	t.Parallel()
 	f := newBookFixture(t, bookFailures{})
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -94,6 +95,7 @@ func TestSealedKey_SourcesAndBoxes(t *testing.T) {
 }
 
 func TestSealedKey_SaveFailureRollsBack(t *testing.T) {
+	t.Parallel()
 	f := newBookFixture(t, bookFailures{characterSave: true})
 	ctx := context.Background()
 	for _, keySource := range []string{"inventory", "depot"} {
@@ -113,6 +115,7 @@ func TestSealedKey_SaveFailureRollsBack(t *testing.T) {
 // Depot keys racing for fewer boxes open each box once; every key is consumed
 // (D4) and the Depot gains exactly one reward set per box.
 func TestSealedKey_ConcurrentUsesOpenEachBoxOnce(t *testing.T) {
+	t.Parallel()
 	f := newBookFixture(t, bookFailures{})
 	ctx := context.Background()
 	c := f.character(t, "m")

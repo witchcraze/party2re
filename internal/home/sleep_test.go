@@ -121,6 +121,7 @@ func (m *mockOnlineCounter) GetOnlineCount(ctx context.Context) (int, error) {
 }
 
 func TestCalculateSleepDuration(t *testing.T) {
+	t.Parallel()
 	base := 60 * time.Second
 
 	tests := []struct {
@@ -145,6 +146,7 @@ func TestCalculateSleepDuration(t *testing.T) {
 }
 
 func TestSleepAndWake_Lifecycle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -265,6 +267,7 @@ func TestSleepAndWake_Lifecycle(t *testing.T) {
 }
 
 func TestSleep_JobMemoryReversal(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -331,6 +334,7 @@ func TestSleep_JobMemoryReversal(t *testing.T) {
 }
 
 func TestSleep_PersistentJobMemoryRetained(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -397,6 +401,7 @@ func TestSleep_PersistentJobMemoryRetained(t *testing.T) {
 }
 
 func TestSleep_VisitingPrivateHome(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -493,6 +498,7 @@ func TestSleep_VisitingPrivateHome(t *testing.T) {
 }
 
 func TestSleep_JobMemoryRevertUpdateErrorPropagates(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -541,6 +547,7 @@ func TestSleep_JobMemoryRevertUpdateErrorPropagates(t *testing.T) {
 }
 
 func TestSleep_JobStateRestorerErrorPropagates(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -594,6 +601,7 @@ func TestSleep_JobStateRestorerErrorPropagates(t *testing.T) {
 }
 
 func TestSleep_TransactionalJobMemoryReversal(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	char := corecharacter.Character{
 		ID:       "c1",
@@ -660,6 +668,7 @@ func TestSleep_TransactionalJobMemoryReversal(t *testing.T) {
 }
 
 func TestSleep_TransactionalJobStateRestorerFailureRollback(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	char := corecharacter.Character{
 		ID:    "c1",
@@ -716,6 +725,7 @@ func TestSleep_TransactionalJobStateRestorerFailureRollback(t *testing.T) {
 }
 
 func TestWake_ResetsCostume(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -757,6 +767,7 @@ func TestWake_ResetsCostume(t *testing.T) {
 }
 
 func TestSleep_AppliesNeruEffects_AndPenaltyWakePreservesThem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -829,6 +840,7 @@ func TestSleep_AppliesNeruEffects_AndPenaltyWakePreservesThem(t *testing.T) {
 }
 
 func TestSleep_PropagatesNeruHookErrors_AndRollsBack(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	errAlchemy := errors.New("alchemy completion error")
 	errDungeonLock := errors.New("valkey dungeon_once unlock error")
@@ -930,6 +942,7 @@ func TestSleep_PropagatesNeruHookErrors_AndRollsBack(t *testing.T) {
 }
 
 func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	errFullness := errors.New("tavern fullness error")
 	errCostume := errors.New("costume reset error")
@@ -1039,6 +1052,7 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 }
 
 func TestWake_HealthyContrast_CompletesAllHooksAndClearsRecovery(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -1109,6 +1123,7 @@ func TestWake_HealthyContrast_CompletesAllHooksAndClearsRecovery(t *testing.T) {
 }
 
 func TestWake_RetryAfterHookFailure(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -1158,6 +1173,7 @@ func TestWake_RetryAfterHookFailure(t *testing.T) {
 }
 
 func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -1342,6 +1358,7 @@ func (c *callTrackingTimer) IsLocked(ctx context.Context, category, targetID str
 }
 
 func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("post-claim SQL FindByID failure halts Wake without running hooks, clearing pending_wake, or leaking claim", func(t *testing.T) {

@@ -32,6 +32,7 @@ func (m *mockCostumeApplier) ApplyCostume(_ context.Context, charID string, item
 }
 
 func TestUseHomeItem_CostumeConsumption(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	tests := []struct {

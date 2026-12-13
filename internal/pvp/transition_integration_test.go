@@ -83,11 +83,7 @@ func newTransitionFixture(t *testing.T) *transitionFixture {
 	}
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{os.Getenv("PARTY2_VALKEY_ADDR")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenIsolatedValkey(t, "party2:test:pvp:")
 	chars, err := database.NewCharacterRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -148,6 +144,7 @@ func newTransitionFixture(t *testing.T) *transitionFixture {
 }
 
 func TestPvPSeparateRoomAdmissionIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	ctx := context.Background()
 	if err := f.create(t); err != nil {
@@ -389,6 +386,7 @@ func TestPvPFinancialPublicationIntegration(t *testing.T) {
 }
 
 func TestPvPFinancialRollbackIntegration(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"create", "join", "leave", "handover", "disband"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newTransitionFixture(t)

@@ -81,6 +81,7 @@ func (m *mockCatalog) FindByID(id string) (coreitem.Definition, error) {
 }
 
 func TestItemUsage(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	chars := map[string]corecharacter.Character{
@@ -475,6 +476,7 @@ func TestItemUsage(t *testing.T) {
 }
 
 func TestUseHomeItem_AuthenticCatalogMatrix(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cat, err := coreitem.InitialCatalog()
 	if err != nil {
@@ -708,6 +710,7 @@ func (m *transactionalMockDepotManager) ConsumeOne(ctx context.Context, characte
 }
 
 func TestUseHomeItem_TransactionalSuccess(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cat, err := coreitem.InitialCatalog()
 	if err != nil {
@@ -789,6 +792,7 @@ func TestUseHomeItem_TransactionalSuccess(t *testing.T) {
 }
 
 func TestUseHomeItem_TransactionalRollback(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cat, err := coreitem.InitialCatalog()
 	if err != nil {
@@ -895,6 +899,7 @@ func TestUseHomeItem_TransactionalRollback(t *testing.T) {
 }
 
 func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cat, err := coreitem.InitialCatalog()
 	if err != nil {
@@ -993,6 +998,7 @@ func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
 }
 
 func TestUseHomeItem_CrystalOre(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	chars := map[string]corecharacter.Character{
@@ -1097,6 +1103,7 @@ func TestUseHomeItem_CrystalOre(t *testing.T) {
 }
 
 func TestItemUsage_AuthenticEquipmentAppraisal(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	cat, err := coreitem.DefaultCatalog()
@@ -1254,6 +1261,7 @@ func (f *fixedDeterministicRNG) IntN(n int) int   { return f.val }
 func (f *fixedDeterministicRNG) Float64() float64 { return float64(f.val) }
 
 func TestUseHomeItem_Seeds_ParityAndVitality(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cat, err := coreitem.InitialCatalog()
 	if err != nil {
@@ -1506,6 +1514,7 @@ func TestUseHomeItem_Seeds_ParityAndVitality(t *testing.T) {
 // Item use needs the transaction runner, and unsupported items are rejected
 // before any transaction starts.
 func TestUseHomeItem_RejectsWithoutRunnerOrDispatch(t *testing.T) {
+	t.Parallel()
 	chars := map[string]corecharacter.Character{"c": {ID: "c", Name: "c"}}
 	inv, _ := coreinventory.New("c")
 	_ = inv.Add(coreitem.Instance{ID: "seed", DefinitionID: "item-seed6", Quantity: 1})

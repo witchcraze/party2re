@@ -94,6 +94,7 @@ func (r *transactionalCharRepo) getLockCalls() []string {
 }
 
 func TestSettlement_LeaveRoom_LeaderDisband_RollbackOnFailure(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := newTransactionalCharRepo()
 	roomRepo := pvp.NewMemoryRoomRepository()
@@ -181,6 +182,7 @@ func TestSettlement_LeaveRoom_LeaderDisband_RollbackOnFailure(t *testing.T) {
 }
 
 func TestSettlement_LeaveRoom_NonLeader_RollbackOnFailure(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := newTransactionalCharRepo()
 	roomRepo := pvp.NewMemoryRoomRepository()

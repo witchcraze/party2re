@@ -20,6 +20,7 @@ func (boostedBuilder) BuildLifetimeActorFromCharacter(_ context.Context, char co
 }
 
 func TestColosseum_JoinSnapshotsBattleLineMaxHP(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
 	svc, err := pvp.NewService(pvp.NewMemoryRoomRepository(), charRepo,

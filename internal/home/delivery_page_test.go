@@ -25,6 +25,7 @@ func (r *noticePageRepository) ListDeliveryNoticesPage(_ context.Context, actor 
 	return []DeliveryNotice{{ID: "b", CreatedAt: time.Unix(1, 0)}, {ID: "a", CreatedAt: time.Unix(1, 0)}}, r.fail
 }
 func TestDeliveryNoticePageBoundary(t *testing.T) {
+	t.Parallel()
 	repo := &noticePageRepository{}
 	chars := &mockCharReader{chars: map[string]corecharacter.Character{"owner": {ID: "owner", PlayerID: "player"}}}
 	svc, err := NewService(repo, chars)

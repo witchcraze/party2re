@@ -165,6 +165,7 @@ func assertPrizeItems(t *testing.T, before, after depot.Depot, prize casino.Priz
 }
 
 func TestExchangePrizeDatabaseDeliversPastCapacity(t *testing.T) {
+	t.Parallel()
 	for _, cost := range []int64{30000, 8000, 100} {
 		t.Run(fmt.Sprint(cost), func(t *testing.T) {
 			prize, err := casino.GetPrizeByCost(cost)
@@ -199,6 +200,7 @@ func TestExchangePrizeDatabaseDeliversPastCapacity(t *testing.T) {
 }
 
 func TestExchangePrizeDatabaseLateFailureRollback(t *testing.T) {
+	t.Parallel()
 	for _, cost := range []int64{30000, 8000, 100} {
 		for _, stage := range []string{"after_depot_save", "after_coin_debit"} {
 			t.Run(fmt.Sprintf("%d/%s", cost, stage), func(t *testing.T) {
@@ -268,6 +270,7 @@ func TestExchangePrizeDatabaseLateFailureRollback(t *testing.T) {
 }
 
 func TestConcurrencyStressCasinoPrizeConservation(t *testing.T) {
+	t.Parallel()
 	for _, cost := range []int64{30000, 8000, 100} {
 		t.Run(fmt.Sprint(cost), func(t *testing.T) {
 			cfg := testutil.GetStressConfig()

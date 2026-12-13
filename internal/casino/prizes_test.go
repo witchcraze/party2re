@@ -24,6 +24,7 @@ func (r prizeCharacterLockFailure) FindByIDForUpdate(context.Context, string) (c
 }
 
 func TestExchangePrize_CharacterLockFailure(t *testing.T) {
+	t.Parallel()
 	repo := newMockPrizeCasinoRepo()
 	depots := newMockDepotRepo()
 	const charID = "char-lock-failure"
@@ -136,6 +137,7 @@ func (m *mockPrizeCasinoRepo) DeductBetAndCreditPayout(ctx context.Context, char
 }
 
 func TestPrizeCatalog(t *testing.T) {
+	t.Parallel()
 	prizes := casino.GetPrizes()
 	if len(prizes) != 18 {
 		t.Fatalf("expected 18 casino prizes matching legacy casino.cgi, got %d", len(prizes))
@@ -163,6 +165,7 @@ func TestPrizeCatalog(t *testing.T) {
 }
 
 func TestExchangePrize_SuccessAndDepotRouting(t *testing.T) {
+	t.Parallel()
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
@@ -209,6 +212,7 @@ func TestExchangePrize_SuccessAndDepotRouting(t *testing.T) {
 }
 
 func TestExchangePrize_InsufficientCoins(t *testing.T) {
+	t.Parallel()
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
@@ -231,6 +235,7 @@ func TestExchangePrize_InsufficientCoins(t *testing.T) {
 }
 
 func TestExchangePrize_DepotFullDeliversOverCapacity(t *testing.T) {
+	t.Parallel()
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
@@ -260,6 +265,7 @@ func TestExchangePrize_DepotFullDeliversOverCapacity(t *testing.T) {
 }
 
 func TestExchangePrize_BulkEquipmentDistinctIDs(t *testing.T) {
+	t.Parallel()
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
@@ -323,6 +329,7 @@ func TestExchangePrize_BulkEquipmentDistinctIDs(t *testing.T) {
 }
 
 func TestExchangePrize_BulkEquipmentPastCapacity(t *testing.T) {
+	t.Parallel()
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
@@ -352,6 +359,7 @@ func TestExchangePrize_BulkEquipmentPastCapacity(t *testing.T) {
 }
 
 func TestExchangePrize_OverflowRejected(t *testing.T) {
+	t.Parallel()
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 

@@ -70,6 +70,7 @@ func (v viewDepot) FindByCharacterID(context.Context, string) (depot.Depot, erro
 }
 
 func TestHomeViewPrivacyAndRequiredReads(t *testing.T) {
+	t.Parallel()
 	chars := &mockCharReader{chars: map[string]corecharacter.Character{
 		"owner":   {ID: "owner", PlayerID: "player", Name: "Owner", Money: 123456789},
 		"visitor": {ID: "visitor", PlayerID: "other"},

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,6 +24,28 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
+var homeBaseTables = sync.OnceValues(func() ([]string, error) {
+	source, err := database.OpenFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	defer source.Close() //lint:ignore error-swallow test schema lookup read completed
+	rows, err := source.QueryContext(context.Background(), "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //lint:ignore error-swallow test schema lookup read completed
+	var tables []string
+	for rows.Next() {
+		var table string
+		if err := rows.Scan(&table); err != nil {
+			return nil, err
+		}
+		tables = append(tables, table)
+	}
+	return tables, rows.Err()
+})
+
 // BuildHouse checks town capacity, so it needs a dedicated database.
 func homeIsolatedDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -30,38 +53,15 @@ func homeIsolatedDB(t *testing.T) *sql.DB {
 		t.Skip("PARTY2_DB_DSN is not configured")
 	}
 	// Estate reclamation traverses the full schema, unlike subset-based fixtures.
-	// Schema source for a dedicated DB; close it when the schema copy finishes.
-	source, err := database.OpenFromEnvironment()
+	tables, err := homeBaseTables()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
-		if err := source.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	ctx := context.Background()
-	rows, err := source.QueryContext(ctx, "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tables []string
-	for rows.Next() {
-		var table string
-		if err := rows.Scan(&table); err != nil {
-			rows.Close()
-			t.Fatal(err)
-		}
-		tables = append(tables, table)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	rows.Close()
 	return database.CreateTestDatabase(t, tables...)
 }
 
 func TestHomeServiceIntegration(t *testing.T) {
+	t.Parallel()
 	db := homeIsolatedDB(t)
 
 	ctx := context.Background()
@@ -296,6 +296,7 @@ func (a *testDepotManagerAdapter) ConsumeOne(ctx context.Context, characterID, i
 }
 
 func TestHomeItemUsage_Integration(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	ctx := context.Background()
@@ -304,6 +305,9 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
+	invSeedID := "inv-seed-" + char.ID[:8]
+	depotSeedID := "depot-seed-" + char.ID[:8]
 
 	homeRepo, err := database.NewHomeRepository(db)
 	if err != nil {
@@ -354,14 +358,14 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 	if err != nil {
 		inv, _ = coreinventory.New(char.ID)
 	}
-	if err := inv.Add(coreitem.Instance{ID: "inv-seed-1", DefinitionID: "item-018", Quantity: 1}); err != nil {
+	if err := inv.Add(coreitem.Instance{ID: invSeedID, DefinitionID: "item-018", Quantity: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := invRepo.Save(ctx, inv); err != nil {
 		t.Fatal(err)
 	}
 
-	resInv, err := svc.UseHomeItem(ctx, char.ID, "inv-seed-1", "inventory")
+	resInv, err := svc.UseHomeItem(ctx, char.ID, invSeedID, "inventory")
 	if err != nil {
 		t.Fatalf("UseHomeItem inventory failed: %v", err)
 	}
@@ -382,7 +386,7 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, found := reloadedInv.Find("inv-seed-1"); found {
+	if _, found := reloadedInv.Find(invSeedID); found {
 		t.Errorf("expected inv-seed-1 to be deleted from inventory")
 	}
 
@@ -392,12 +396,12 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 	if err != nil {
 		dp, _ = depot.NewDepot(char.ID)
 	}
-	dp.Items = append(dp.Items, coreitem.Instance{ID: "depot-seed-1", DefinitionID: "item-019", Quantity: 1})
+	dp.Items = append(dp.Items, coreitem.Instance{ID: depotSeedID, DefinitionID: "item-019", Quantity: 1})
 	if err := depotRepo.Save(ctx, dp); err != nil {
 		t.Fatal(err)
 	}
 
-	resDepot, err := svc.UseHomeItem(ctx, char.ID, "depot-seed-1", "depot")
+	resDepot, err := svc.UseHomeItem(ctx, char.ID, depotSeedID, "depot")
 	if err != nil {
 		t.Fatalf("UseHomeItem depot failed: %v", err)
 	}
@@ -419,13 +423,14 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, it := range reloadedDepot.Items {
-		if it.ID == "depot-seed-1" {
+		if it.ID == depotSeedID {
 			t.Errorf("expected depot-seed-1 to be removed from depot")
 		}
 	}
 }
 
 func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	ctx := context.Background()
@@ -434,6 +439,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	homeRepo, err := database.NewHomeRepository(db)
 	if err != nil {
@@ -492,7 +498,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 	dp, _ := depot.NewDepot(char.ID)
 	for i := 0; i < 15; i++ {
 		dp.Items = append(dp.Items, coreitem.Instance{
-			ID:           fmt.Sprintf("stress-depot-seed-%d", i),
+			ID:           fmt.Sprintf("stress-depot-seed-%s-%d", char.ID[:8], i),
 			DefinitionID: "item-019",
 			Quantity:     1,
 		})
@@ -519,7 +525,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 			itemID = seed.ID
 			source = "inventory"
 		} else {
-			itemID = fmt.Sprintf("stress-depot-seed-%d", curOp-15)
+			itemID = fmt.Sprintf("stress-depot-seed-%s-%d", char.ID[:8], curOp-15)
 			source = "depot"
 		}
 

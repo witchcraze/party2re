@@ -187,6 +187,7 @@ func (f *publicationFixture) assertApplied(t *testing.T, ctx context.Context, sc
 }
 
 func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	defer raw.Close()

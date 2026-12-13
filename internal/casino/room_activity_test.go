@@ -14,6 +14,7 @@ import (
 )
 
 func TestCharacterRoomObservationUsesActualAdmission(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := casino.NewMemoryRoomRepository()
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"actor": {ID: "actor", PlayerID: "owner"}, "spectator": {ID: "spectator", PlayerID: "owner"}, "other": {ID: "other", PlayerID: "another"}}}
@@ -82,6 +83,7 @@ func (r *failedActivityIndex) GetCharacterRoom(context.Context, string) (string,
 }
 
 func TestCharacterRoomObservationPropagatesIndexFailure(t *testing.T) {
+	t.Parallel()
 	want := errors.New("activity index failed")
 	repo := &failedActivityIndex{RoomRepository: casino.NewMemoryRoomRepository(), err: want}
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"actor": {ID: "actor", PlayerID: "owner"}}}
@@ -115,6 +117,7 @@ func TestCharacterRoomObservationPropagatesIndexFailure(t *testing.T) {
 // Room speech renews the room; it must reject non-members and ended rooms and,
 // racing admissions under the room lock, never drop a member it did not read.
 func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := casino.NewMemoryRoomRepository()
 	cfg := testutil.GetStressConfig()

@@ -13,6 +13,7 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 // showdownFaultValkeyClient intercepts Valkey commands and selectively injects an error into
@@ -65,6 +66,7 @@ func (c *showdownFaultValkeyClient) DoMulti(ctx context.Context, multi ...valkey
 //     Subsequent ZADD fails.
 //  4. In buggy code: SQL rolls back, leaving accounts at 490/500, Valkey pot=0. 10 coins lost.
 func TestSettlementBoundary_ReproductionIssue1080(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" {
 		t.Skip("PARTY2_DB_DSN is not configured")
 	}
@@ -74,13 +76,9 @@ func TestSettlementBoundary_ReproductionIssue1080(t *testing.T) {
 
 	db := database.OpenTestDB(t)
 
-	rawValkey := openIsolatedTestValkey(t, 13)
-	t.Cleanup(rawValkey.Close)
+	rawValkey := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
-	if err := rawValkey.Do(ctx, rawValkey.B().Flushdb().Build()).Error(); err != nil {
-		t.Fatalf("flush isolated valkey DB 13: %v", err)
-	}
 
 	faultClient := &showdownFaultValkeyClient{Client: rawValkey}
 	roomRepo, err := casino.NewValkeyRoomRepository(faultClient)
@@ -256,19 +254,16 @@ func TestSettlementBoundary_ReproductionIssue1080(t *testing.T) {
 // room payload SET fails (pre-payload failure), the SQL transaction rolls back completely:
 // balances are untouched, win counters are not incremented, and room state in Valkey is preserved.
 func TestSettlementBoundary_IndianPoker_PrePayloadFailureRollback(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("Integration environment not configured")
 	}
 
 	db := database.OpenTestDB(t)
 
-	rawValkey := openIsolatedTestValkey(t, 13)
-	t.Cleanup(rawValkey.Close)
+	rawValkey := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
-	if err := rawValkey.Do(ctx, rawValkey.B().Flushdb().Build()).Error(); err != nil {
-		t.Fatalf("flush isolated valkey DB 13: %v", err)
-	}
 
 	faultClient := &showdownFaultValkeyClient{Client: rawValkey}
 	roomRepo, err := casino.NewValkeyRoomRepository(faultClient)
@@ -379,19 +374,16 @@ func TestSettlementBoundary_IndianPoker_PrePayloadFailureRollback(t *testing.T) 
 
 // TestSettlementBoundary_IndianPoker_HealthySettlementContrast tests normal settlement without faults.
 func TestSettlementBoundary_IndianPoker_HealthySettlementContrast(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("Integration environment not configured")
 	}
 
 	db := database.OpenTestDB(t)
 
-	rawValkey := openIsolatedTestValkey(t, 13)
-	t.Cleanup(rawValkey.Close)
+	rawValkey := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
-	if err := rawValkey.Do(ctx, rawValkey.B().Flushdb().Build()).Error(); err != nil {
-		t.Fatalf("flush isolated valkey DB 13: %v", err)
-	}
 
 	roomRepo, err := casino.NewValkeyRoomRepository(rawValkey)
 	if err != nil {

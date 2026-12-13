@@ -163,7 +163,7 @@ type bookFixture struct {
 
 func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 	t.Helper()
-	db := homeIsolatedDB(t)
+	db := database.OpenTestDB(t)
 	var repo costume.Repository = costume.NewMemoryCostumeRepository()
 	if os.Getenv("PARTY2_VALKEY_ADDR") != "" {
 		client := testutil.OpenValkey(t)
@@ -257,10 +257,11 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 
 func (f *bookFixture) character(t *testing.T, gender string) corecharacter.Character {
 	t.Helper()
-	c, err := database.CreateTestCharacter(context.Background(), f.db, "Book"+gender)
+	c, err := database.CreateTestCharacter(context.Background(), f.db, id.New()[:corecharacter.MaxNameLength])
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, f.db, c)
 	if _, err := f.db.Exec(`UPDATE characters SET gender = ? WHERE id = ?`, gender, c.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -268,6 +269,9 @@ func (f *bookFixture) character(t *testing.T, gender string) corecharacter.Chara
 	t.Cleanup(func() {
 		if err := f.costume.repo.ClearActiveCostume(context.Background(), c.ID); err != nil {
 			t.Errorf("cleanup ClearActiveCostume %s: %v", c.ID, err)
+		}
+		if _, err := f.db.ExecContext(context.Background(), `DELETE FROM news_articles WHERE content = ?`, c.Name+"がムッツリスケベになりました！"); err != nil {
+			t.Errorf("cleanup news_articles %s: %v", c.ID, err)
 		}
 	})
 	return c
@@ -348,6 +352,7 @@ func (f *bookFixture) newsCount(t *testing.T, c corecharacter.Character) int {
 }
 
 func TestPersonalityBook_BothSourcesAndProfiles(t *testing.T) {
+	t.Parallel()
 	f := newBookFixture(t, bookFailures{})
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -389,6 +394,7 @@ func TestPersonalityBook_BothSourcesAndProfiles(t *testing.T) {
 }
 
 func TestPersonalityBook_ProfileFailureRollsBack(t *testing.T) {
+	t.Parallel()
 	f := newBookFixture(t, bookFailures{profileSave: true})
 	ctx := context.Background()
 	for _, source := range []string{"inventory", "depot"} {
@@ -411,6 +417,7 @@ func TestPersonalityBook_ProfileFailureRollsBack(t *testing.T) {
 // both sources, Depot consumption) restores the previous appearance, for the book
 // and for an ordinary costume sharing the same path.
 func TestItemAppearance_RestoredWhenTransactionFails(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, tc := range []struct {
 		name   string
@@ -450,6 +457,7 @@ func TestItemAppearance_RestoredWhenTransactionFails(t *testing.T) {
 // A newer appearance stored before the failed use is compensated (here written
 // directly, as a later locked writer or a reset would) is never overwritten.
 func TestItemAppearance_UndoKeepsNewerChange(t *testing.T) {
+	t.Parallel()
 	f := newBookFixture(t, bookFailures{depotConsume: true})
 	ctx := context.Background()
 	c := f.character(t, "m")
@@ -487,6 +495,7 @@ func TestItemAppearance_UndoKeepsNewerChange(t *testing.T) {
 // lock, so it is ordered with every other character-locked appearance writer in
 // database commit order; an appearance-store failure rolls the use back.
 func TestItemAppearance_WrittenUnderCharacterLockAndStoreFailureRollsBack(t *testing.T) {
+	t.Parallel()
 	f := newBookFixture(t, bookFailures{})
 	ctx := context.Background()
 	for _, source := range []string{"inventory", "depot"} {
@@ -532,6 +541,7 @@ func TestItemAppearance_WrittenUnderCharacterLockAndStoreFailureRollsBack(t *tes
 // appearance because rollback hooks finish before the transaction releases the
 // character row lock.
 func TestItemAppearance_OverlappingFailedUsesPreservePriorState(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, tc := range []struct {
 		name      string
@@ -654,6 +664,7 @@ func TestItemAppearance_OverlappingFailedUsesPreservePriorState(t *testing.T) {
 // later rolls back, promoted hooks restore Valkey appearance before releasing
 // the SQL lock and propagate any undo errors.
 func TestItemAppearance_AmbientTxRollbackRestoresPriorStateAndJoinsUndoError(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	f := newBookFixture(t, bookFailures{})
 	outerErr := errors.New("outer ambient failure")
@@ -745,6 +756,7 @@ func TestItemAppearance_AmbientTxRollbackRestoresPriorStateAndJoinsUndoError(t *
 // held until compensation finishes so concurrent writers cannot observe or
 // inherit the failed appearance.
 func TestItemAppearance_ContextCancelHoldsLockUntilUndoAndBlocksConcurrentWriter(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	for _, tc := range []struct {
@@ -921,6 +933,7 @@ func TestItemAppearance_ContextCancelHoldsLockUntilUndoAndBlocksConcurrentWriter
 // indeterminate (or committed) after lock release: Valkey compensation must not
 // run and the commit error must propagate directly without being masked as no_effect.
 func TestItemAppearance_CommitErrorSkipsRollbackAndPropagatesError(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	f := newBookFixture(t, bookFailures{})
 	c := f.character(t, "m")

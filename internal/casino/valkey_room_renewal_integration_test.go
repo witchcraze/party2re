@@ -86,13 +86,6 @@ func openIsolatedTestValkey(t *testing.T, dbIndex int) valkeygo.Client {
 	return client
 }
 
-func cleanupTestDB(t *testing.T, client valkeygo.Client) {
-	t.Helper()
-	if err := client.Do(context.Background(), client.B().Flushdb().Build()).Error(); err != nil {
-		t.Errorf("cleanup FLUSHDB isolated Valkey DB: %v", err)
-	}
-}
-
 // TestValkeyRoomRenewal_RealValkeyIndexFailureAndPartialEffect verifies the reproduction
 // and acceptance criteria described in Issue #1070:
 // 1. Seed a room/member with an older active-index score (> 30m ago); pot=50.
@@ -101,11 +94,8 @@ func cleanupTestDB(t *testing.T, client valkeygo.Client) {
 // 4. ListRooms leaves the index untouched, and the sweep rechecks the live roster under lock.
 // 5. Healthy contrast: working UpdateRoom restores lobby discovery.
 func TestValkeyRoomRenewal_RealValkeyIndexFailureAndPartialEffect(t *testing.T) {
-	rawClient := openIsolatedTestValkey(t, 14)
-	defer rawClient.Close()
-
-	cleanupTestDB(t, rawClient)
-	defer cleanupTestDB(t, rawClient)
+	t.Parallel()
+	rawClient := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
 	faultClient := &faultValkeyClient{Client: rawClient}
@@ -242,11 +232,8 @@ func TestValkeyRoomRenewal_RealValkeyIndexFailureAndPartialEffect(t *testing.T) 
 // a normal gameplay command caller using the shared writer propagates the write error,
 // and that its partial outcome in the payload is preserved rather than authorizing blind command retry.
 func TestValkeyRoomRenewal_CommandCallerPreservesPartialEffectOnWriteFailure(t *testing.T) {
-	rawClient := openIsolatedTestValkey(t, 15)
-	defer rawClient.Close()
-
-	cleanupTestDB(t, rawClient)
-	defer cleanupTestDB(t, rawClient)
+	t.Parallel()
+	rawClient := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
 	faultClient := &faultValkeyClient{Client: rawClient}
@@ -393,6 +380,7 @@ func registerCasinoValkeyCleanup(t *testing.T, client valkeygo.Client, roomIDs [
 }
 
 func TestValkeyRoomRenewal_PreservesAdmissionDiscoveryAcrossOriginalDeadline(t *testing.T) {
+	t.Parallel()
 	rawClient := openIsolatedTestValkey(t, 0)
 	t.Cleanup(rawClient.Close)
 
@@ -578,6 +566,7 @@ func TestValkeyRoomRenewal_PreservesAdmissionDiscoveryAcrossOriginalDeadline(t *
 }
 
 func TestValkeyRoomRenewal_LifecycleCleanupAndCrossRoomIsolation(t *testing.T) {
+	t.Parallel()
 	rawClient := openIsolatedTestValkey(t, 0)
 	t.Cleanup(rawClient.Close)
 
@@ -761,6 +750,7 @@ func TestValkeyRoomRenewal_LifecycleCleanupAndCrossRoomIsolation(t *testing.T) {
 }
 
 func TestValkeyRoomRenewal_ConcurrentMembershipAndRenewalSafety(t *testing.T) {
+	t.Parallel()
 	rawClient := openIsolatedTestValkey(t, 0)
 	t.Cleanup(rawClient.Close)
 
@@ -855,6 +845,7 @@ func TestValkeyRoomRenewal_ConcurrentMembershipAndRenewalSafety(t *testing.T) {
 }
 
 func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing.T) {
+	t.Parallel()
 	rawClient := openIsolatedTestValkey(t, 0)
 	t.Cleanup(rawClient.Close)
 
@@ -1154,6 +1145,7 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 }
 
 func TestValkeyRoomRenewal_CreateRoomClaimConflictBlocksJoinAndPropagatesErrors(t *testing.T) {
+	t.Parallel()
 	rawClient := openIsolatedTestValkey(t, 0)
 	t.Cleanup(rawClient.Close)
 

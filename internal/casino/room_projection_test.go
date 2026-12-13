@@ -15,6 +15,7 @@ import (
 )
 
 func TestRoomProjections(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, game := range []casino.GameType{casino.GameTypeIndian, casino.GameTypeHighLow, casino.GameTypeDoppel} {
 		for _, phaseCase := range []struct {
@@ -124,6 +125,7 @@ func (r failingProjectionRepo) ListIdleRoomIDs(context.Context, time.Time) ([]st
 }
 
 func TestRoomProjectionExpiryFailure(t *testing.T) {
+	t.Parallel()
 	failure := errors.New("expiry unavailable")
 	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(failingProjectionRepo{casino.NewMemoryRoomRepository(), failure}))
 	if err != nil {
@@ -138,6 +140,7 @@ func TestRoomProjectionExpiryFailure(t *testing.T) {
 }
 
 func TestGameVisibilityExceptions(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, tc := range []struct {
 		game           casino.GameType
@@ -179,6 +182,7 @@ func TestGameVisibilityExceptions(t *testing.T) {
 }
 
 func TestRoomViewExpiredAndEmptyLobby(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := casino.NewMemoryRoomRepository()
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"self": {ID: "self", PlayerID: "owner"}}}

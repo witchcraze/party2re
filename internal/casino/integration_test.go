@@ -15,6 +15,7 @@ import (
 )
 
 func TestCasinoRoomMultiplayerDatabaseIntegration(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	casinoRepo, err := database.NewCasinoRepository(db)
@@ -119,6 +120,7 @@ func TestCasinoRoomMultiplayerDatabaseIntegration(t *testing.T) {
 }
 
 func TestCasinoPrizeDepotDatabaseIntegration(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	casinoRepo, err := database.NewCasinoRepository(db)
@@ -207,6 +209,7 @@ func TestCasinoPrizeDepotDatabaseIntegration(t *testing.T) {
 }
 
 func TestCasinoSlotMachineDatabaseIntegration(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	casinoRepo, err := database.NewCasinoRepository(db)
@@ -268,6 +271,7 @@ func TestCasinoSlotMachineDatabaseIntegration(t *testing.T) {
 }
 
 func TestCasinoSlotMachine_ConcurrencyExploitPrevented(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	casinoRepo, err := database.NewCasinoRepository(db)
@@ -363,6 +367,7 @@ func TestCasinoSlotMachine_ConcurrencyExploitPrevented(t *testing.T) {
 }
 
 func TestCasinoIndianPoker_ConcurrencyExploitPrevented(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	casinoRepo, err := database.NewCasinoRepository(db)
@@ -476,6 +481,7 @@ func TestCasinoIndianPoker_ConcurrencyExploitPrevented(t *testing.T) {
 }
 
 func TestCasinoBulkEquipmentPrizeDepotDatabaseIntegration(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	casinoRepo, err := database.NewCasinoRepository(db)
@@ -591,6 +597,7 @@ func TestCasinoBulkEquipmentPrizeDepotDatabaseIntegration(t *testing.T) {
 }
 
 func TestExchangeGoldToCoins_RealDB_OverflowAndBoundary(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	casinoRepo, err := database.NewCasinoRepository(db)

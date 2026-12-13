@@ -332,6 +332,7 @@ func (m *mockHomeRepo) ClearDeliveryNotices(ctx context.Context, characterID str
 }
 
 func TestHomeService(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	chars := &mockCharReader{
 		chars: map[string]corecharacter.Character{
@@ -841,6 +842,7 @@ func TestConcurrentTalkToCompanion(t *testing.T) {
 }
 
 func TestListInboxByCursor(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	chars := &mockCharReader{
 		chars: map[string]corecharacter.Character{
@@ -878,6 +880,7 @@ func TestListInboxByCursor(t *testing.T) {
 }
 
 func TestListOutboxByCursor(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	chars := &mockCharReader{
 		chars: map[string]corecharacter.Character{
@@ -915,6 +918,7 @@ func TestListOutboxByCursor(t *testing.T) {
 }
 
 func TestSendLetterStoresBodyWithoutLineBreaks(t *testing.T) {
+	t.Parallel()
 	repo := newMockHomeRepo()
 	chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1", Name: "Hero"}}}
 	service, err := NewService(repo, chars)
@@ -931,6 +935,7 @@ func TestSendLetterStoresBodyWithoutLineBreaks(t *testing.T) {
 }
 
 func TestSendLetterLimits(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := newMockHomeRepo()
 	chars := &mockCharReader{chars: map[string]corecharacter.Character{

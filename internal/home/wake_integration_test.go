@@ -105,6 +105,7 @@ func (r *failingTavernStatusReader) ResetFullness(ctx context.Context, id string
 }
 
 func TestWake_SQLRecovery(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("SQL and Valkey integration environment is not configured")
 	}
@@ -297,6 +298,7 @@ func TestWake_SQLRecovery(t *testing.T) {
 }
 
 func TestWake_RealTavernFullnessReset(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("SQL and Valkey integration environment is not configured")
 	}

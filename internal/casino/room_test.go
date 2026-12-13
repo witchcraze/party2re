@@ -17,6 +17,7 @@ func newMockMemoryRoomRepo() *casino.MemoryRoomRepository {
 }
 
 func TestCasinoRoomLobby(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := casino.NewMemoryRoomRepository()
@@ -271,6 +272,7 @@ func TestCasinoRoomLobby(t *testing.T) {
 }
 
 func TestRoom_UnifiedStartAndActionDispatch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
@@ -336,6 +338,7 @@ func TestRoom_UnifiedStartAndActionDispatch(t *testing.T) {
 }
 
 func TestRoom_LeaveRoomFatigue(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := casino.NewMemoryRoomRepository()
@@ -410,6 +413,7 @@ func TestRoom_LeaveRoomFatigue(t *testing.T) {
 }
 
 func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("Indian Poker showdown increments winner CasinoWins", func(t *testing.T) {
@@ -548,6 +552,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 }
 
 func TestCasinoKickResultAndReplay(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := casino.NewMemoryRoomRepository()
@@ -595,6 +600,7 @@ func TestCasinoKickResultAndReplay(t *testing.T) {
 }
 
 func TestCasino_PasswordVerifierContract(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := casino.NewMemoryRoomRepository()

@@ -15,6 +15,7 @@ import (
 )
 
 func TestProjectionStorageFailures(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	failure := errors.New("store unavailable")
 	for _, stage := range []string{"list", "room", "expiry-index", "expiry-read", "delete-character", "delete-room", "delete-index"} {
@@ -68,6 +69,7 @@ func TestProjectionStorageFailures(t *testing.T) {
 }
 
 func TestExpiryRechecksActivityUnderLock(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	base := newInMemoryValkeyClient()
 	enumerated := make(chan struct{})
@@ -140,6 +142,7 @@ func (r failedEnrichment) FindByID(context.Context, string) (corecharacter.Chara
 }
 
 func TestProjectionRequiredEnrichmentFailure(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	failure := errors.New("name unavailable")
 	repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), casino.WithValkeyCharacterRepository(failedEnrichment{failure: failure}))

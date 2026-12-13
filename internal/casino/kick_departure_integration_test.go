@@ -38,6 +38,7 @@ func kickService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence casi
 }
 
 func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -194,6 +195,7 @@ func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
 }
 
 func TestKickDepartureRecovery_PreservesLongerWaitAndSkipsExpired(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -278,6 +280,7 @@ func TestKickDepartureRecovery_PreservesLongerWaitAndSkipsExpired(t *testing.T) 
 }
 
 func TestKickDepartureRecovery_RejectsStaleKickAfterNewAdmission(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -350,6 +353,7 @@ func TestKickDepartureRecovery_RejectsStaleKickAfterNewAdmission(t *testing.T) {
 }
 
 func TestKickDepartureRecovery_ConcurrentKickAndRejoin(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)

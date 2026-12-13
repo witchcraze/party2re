@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/valkey-io/valkey-go"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 func registerPvPCharacterCleanup(t *testing.T, db *sql.DB, store *database.PvPTransitionRepository, baseRooms *pvp.ValkeyRoomRepository, chars ...corecharacter.Character) {
@@ -54,16 +54,13 @@ func registerPvPCharacterCleanup(t *testing.T, db *sql.DB, store *database.PvPTr
 }
 
 func TestPvPKickIntegration(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("PARTY2_DB_DSN and PARTY2_VALKEY_ADDR are required")
 	}
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{os.Getenv("PARTY2_VALKEY_ADDR")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenIsolatedValkey(t, "party2:test:pvp:")
 
 	chars, _ := database.NewCharacterRepository(db)
 	store, _ := database.NewPvPTransitionRepository(db)

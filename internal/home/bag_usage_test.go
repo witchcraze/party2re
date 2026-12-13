@@ -55,6 +55,7 @@ func expectedBagWeights() map[string]map[int]int {
 }
 
 func TestRewardBag_PoolWeightsAndEndpoints(t *testing.T) {
+	t.Parallel()
 	cat, err := coreitem.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)
@@ -89,6 +90,7 @@ func TestRewardBag_PoolWeightsAndEndpoints(t *testing.T) {
 }
 
 func TestRewardBag_CountEndpoints(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		countRoll int
@@ -108,6 +110,7 @@ func TestRewardBag_CountEndpoints(t *testing.T) {
 }
 
 func TestUseHomeItem_RewardBag_BothSourcesDeliverAboveCapacity(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cat, err := coreitem.InitialCatalog()
 	if err != nil {

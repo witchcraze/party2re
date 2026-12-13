@@ -43,6 +43,7 @@ func (f bagFixture) charRepo(t *testing.T) *database.CharacterRepository {
 }
 
 func TestHomeOrb_Integration_OffersEachOrbFromEitherSource(t *testing.T) {
+	t.Parallel()
 	for i, rune := range "srbgyp" {
 		def := fmt.Sprintf("item-%03d", 60+i)
 		for _, source := range []string{"inventory", "depot"} {
@@ -65,6 +66,7 @@ func TestHomeOrb_Integration_OffersEachOrbFromEitherSource(t *testing.T) {
 }
 
 func TestHomeOrb_Integration_DuplicateKeepsItem(t *testing.T) {
+	t.Parallel()
 	f := newBagFixture(t, "OrbDup", "item-061", "depot", 0)
 	f.setOrb(t, "sr")
 	res, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID, "depot")
@@ -78,6 +80,7 @@ func TestHomeOrb_Integration_DuplicateKeepsItem(t *testing.T) {
 
 // Legacy appends to any string without the rune, including Ramia's G state.
 func TestHomeOrb_Integration_AddsAfterAwakening(t *testing.T) {
+	t.Parallel()
 	f := newBagFixture(t, "OrbG", "item-065", "inventory", 0)
 	f.setOrb(t, "G")
 	if _, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID, "inventory"); err != nil {
@@ -89,6 +92,7 @@ func TestHomeOrb_Integration_AddsAfterAwakening(t *testing.T) {
 }
 
 func TestHomeOrb_Integration_SaveFailureKeepsItemAndOrbs(t *testing.T) {
+	t.Parallel()
 	f := newBagFixture(t, "OrbFail", "item-060", "depot", 0)
 	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
 		UseHomeItem(context.Background(), f.charID, f.bagID, "depot"); err == nil {
@@ -100,6 +104,7 @@ func TestHomeOrb_Integration_SaveFailureKeepsItemAndOrbs(t *testing.T) {
 }
 
 func TestHomeOrb_Integration_ConcurrentUseOffersOnce(t *testing.T) {
+	t.Parallel()
 	for _, source := range []string{"inventory", "depot"} {
 		t.Run(source, func(t *testing.T) {
 			f := newBagFixture(t, "OrbRace", "item-062", source, 0)

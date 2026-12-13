@@ -103,6 +103,7 @@ func newTestValkeyClient() valkey.Client {
 }
 
 func TestPVP_WithRoomLock_ReentrancyAndMutualExclusion_Memory(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := pvp.NewMemoryRoomRepository()
 
@@ -147,6 +148,7 @@ func TestPVP_WithRoomLock_ReentrancyAndMutualExclusion_Memory(t *testing.T) {
 }
 
 func TestPVP_WithRoomLock_ReentrancyAndMutualExclusion_Valkey(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	client := newTestValkeyClient()
 	repo, err := pvp.NewValkeyRoomRepository(client)
@@ -304,10 +306,12 @@ func testConcurrentJoinRoomStress(t *testing.T, roomRepo pvp.RoomRepository) {
 }
 
 func TestPVP_ConcurrentJoinRoom_Memory(t *testing.T) {
+	t.Parallel()
 	testConcurrentJoinRoomStress(t, pvp.NewMemoryRoomRepository())
 }
 
 func TestPVP_ConcurrentJoinRoom_Valkey(t *testing.T) {
+	t.Parallel()
 	client := newTestValkeyClient()
 	repo, err := pvp.NewValkeyRoomRepository(client)
 	if err != nil {

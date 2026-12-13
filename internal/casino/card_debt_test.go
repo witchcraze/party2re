@@ -8,6 +8,7 @@ import (
 )
 
 func TestCardGameBetsCanOverdraw(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	for _, tc := range []struct {
 		game        casino.GameType

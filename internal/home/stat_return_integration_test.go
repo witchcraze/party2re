@@ -46,6 +46,7 @@ func (f bagFixture) stats(t *testing.T) corecharacter.Stats {
 // Legacy Home calls the 113/114 callbacks without stats and discards the
 // returned hash: use consumes one and changes no stat, even with a full Depot.
 func TestHomeStatReturnItems_Integration_ConsumeWithoutStatGain(t *testing.T) {
+	t.Parallel()
 	statCases := map[string]corecharacter.Stats{
 		"normal":   {HP: 300, MaxHP: 300, MP: 200, MaxMP: 200, Attack: 50, Defense: 40, Agility: 30},
 		"near_max": {HP: 950, MaxHP: 950, MP: 999, MaxMP: 999, Attack: 50, Defense: 40, Agility: 30},
@@ -73,6 +74,7 @@ func TestHomeStatReturnItems_Integration_ConsumeWithoutStatGain(t *testing.T) {
 }
 
 func TestHomeStatReturnItems_Integration_SaveFailureKeepsItem(t *testing.T) {
+	t.Parallel()
 	f := newBagFixture(t, "StatReturnFail", "item-114", "depot", 0)
 	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
 		UseHomeItem(context.Background(), f.charID, f.bagID, "depot"); err == nil {

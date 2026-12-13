@@ -17,6 +17,7 @@ func (r stubActivityReader) LastSave(_ context.Context, characterID string) (tim
 }
 
 func TestPvPInactivity_SleepDeadlineAnchoredToLastSave(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	// Use a fixed clock anchored in the future relative to wall clock so memory timer
 	// (which compares against time.Now()) records unexpired locks accurately.

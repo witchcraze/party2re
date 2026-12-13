@@ -35,6 +35,7 @@ func assertPvPForfeited(t *testing.T, f *transitionFixture) {
 }
 
 func TestPvPLostRoomRecoveryConcurrentIntegration(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"recruiting", "in_progress"} {
 		t.Run(phase, func(t *testing.T) {
 			f := newTransitionFixture(t)
@@ -93,6 +94,7 @@ func TestPvPLostRoomRecoveryConcurrentIntegration(t *testing.T) {
 }
 
 func TestPvPLostRoomRecoveryPublicationRetryIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	f.prepare(t, "leave")
 	ctx := context.Background()
@@ -117,6 +119,7 @@ func TestPvPLostRoomRecoveryPublicationRetryIntegration(t *testing.T) {
 }
 
 func TestPvPLostRoomRecoversPendingPublicationBeforeAbandoningIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	f.prepare(t, "leave")
 	ctx := context.Background()
@@ -147,6 +150,7 @@ func (r unavailablePvPRooms) GetRoom(context.Context, string) (pvp.RoomDetail, e
 }
 
 func TestPvPLostRoomRecoveryRejectsUnownedAndUnavailableIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	if err := f.create(t); err != nil {
 		t.Fatal(err)

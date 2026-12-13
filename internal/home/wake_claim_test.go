@@ -28,6 +28,7 @@ func newWakeTestService(t *testing.T, tm TimerService, chars map[string]corechar
 // Issue #1118: PendingWake flag in SQL ensures that even after long absence
 // where Valkey keys expire, recovery is never lost and completes on next Wake.
 func TestSleep_PendingWakePersistedAndSurvivesValkeyExpiry(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	mt := &mockTimer{}
 	svc, repo := newWakeTestService(t, mt, map[string]corecharacter.Character{
@@ -68,6 +69,7 @@ func TestSleep_PendingWakePersistedAndSurvivesValkeyExpiry(t *testing.T) {
 }
 
 func TestSleepAndWake_RecoversZeroHPSurvivor(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	mt := &mockTimer{}
 	svc, repo := newWakeTestService(t, mt, map[string]corecharacter.Character{
@@ -109,6 +111,7 @@ func (b *blockingCostume) ResetCostume(ctx context.Context, _ string) error {
 
 // Concurrent Wake must be serialized; concurrent attempt receives ErrWakeInProgress.
 func TestWake_ConcurrentWakeIsSerialized(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	svc, _ := newWakeTestService(t, tm, map[string]corecharacter.Character{
@@ -154,6 +157,7 @@ func TestWake_ConcurrentWakeIsSerialized(t *testing.T) {
 }
 
 func TestWake_HookFailureRetainsPendingWakeInSQL(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	fullness := &mockFullnessResetter{err: errors.New("transient tavern error")}
@@ -192,6 +196,7 @@ func TestWake_HookFailureRetainsPendingWakeInSQL(t *testing.T) {
 // Issue #1229: Sleep must be rejected while Wake is in progress, and an older
 // Wake must never clear a newly accepted sleep cycle's recovery obligation.
 func TestSleep_RejectedDuringWakeAndPreservesSubsequentSleepCycle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	svc, repo := newWakeTestService(t, tm, map[string]corecharacter.Character{
@@ -279,6 +284,7 @@ func TestSleep_RejectedDuringWakeAndPreservesSubsequentSleepCycle(t *testing.T) 
 // hook, Wake must abort finalization with ErrStillSleeping rather than clearing
 // PendingWake, CategoryAsleep, or dungeon_once.
 func TestWake_AbortsFinalizationIfNewSleepTimerActive(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	svc, repo := newWakeTestService(t, tm, map[string]corecharacter.Character{
@@ -316,6 +322,7 @@ type costumeResetFunc func(context.Context, string) error
 func (f costumeResetFunc) ResetCostume(ctx context.Context, id string) error { return f(ctx, id) }
 
 func TestSleep_TimerSetFailurePreservesTemporaryJobMemoryAndRevertsPendingWake(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	errTimerWrite := errors.New("valkey timer write failed")
 
@@ -404,6 +411,7 @@ func TestSleep_TimerSetFailurePreservesTemporaryJobMemoryAndRevertsPendingWake(t
 }
 
 func TestSleep_RollbackSucceedsOnCanceledContextAndSurfacesRollbackError(t *testing.T) {
+	t.Parallel()
 	t.Run("canceled_context_still_rolls_back_pending_wake_and_locks", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -469,6 +477,7 @@ func TestSleep_RollbackSucceedsOnCanceledContextAndSurfacesRollbackError(t *test
 
 // Issue #1228: Keep-alive renewal extends the wake claim lease during slow recovery hooks.
 func TestWake_KeepAliveRenewsLeaseDuringSlowHook(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	repo := &mockCharRepo{
@@ -553,6 +562,7 @@ func TestWake_KeepAliveRenewsLeaseDuringSlowHook(t *testing.T) {
 // the previous Wake must abort immediately, never delete successor's claim or quotas,
 // and never finalize pending_wake in SQL.
 func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	repo := &mockCharRepo{
@@ -639,6 +649,7 @@ func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
 
 // Issue #1228: ReleaseLockWithToken must only delete the lock if the token matches.
 func TestWake_ReleaseLockWithToken_MismatchDoesNotDelete(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 
@@ -696,6 +707,7 @@ func (t *interceptReleaseWithClaimTimer) ReleaseLockWithClaim(ctx context.Contex
 // ReleaseLockWithClaim must atomically fail, leaving the successor's
 // dungeon_once lock and waking claim intact and skipping later neru hooks.
 func TestSleep_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	baseTM := timer.NewMemoryService()
 	const successorToken = "successor-token-sleep-dungeon-guard"
@@ -754,6 +766,7 @@ func TestSleep_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState
 // If claim ownership is lost during the Wake costume hook, Wake must abort
 // before touching SQL PendingWake, the asleep lock, or the successor's waking claim.
 func TestWake_ClaimLostDuringCostumeHook_AbortsBeforeFinalizing(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	if err := tm.SetLock(ctx, timer.CategoryAsleep, "c1", time.Hour); err != nil {
@@ -832,6 +845,7 @@ func (b *blockingClaimCostumeResetter) ResetCostumeWithClaim(ctx context.Context
 // and the successor completes and player resumes play (modifying state), the resumed old hook
 // must detect ownership loss and never corrupt the successor's refreshed state.
 func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	repo := &mockCharRepo{
@@ -929,6 +943,7 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 // Issue #1228: In in-memory configuration with actual store.Service and MemoryCostumeRepository,
 // successful Wake must clear active costume from MemoryCostumeRepository.
 func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	repo := &mockCharRepo{
@@ -973,6 +988,7 @@ func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
 // Issue #1228: If ownership cannot be verified atomically (e.g. timer is nil),
 // Wake must refuse unsafe deletion rather than falling back to unconditional deletion.
 func TestWake_CostumeRefusesUnsafeDeletionWhenTimerNil(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -1025,6 +1041,7 @@ func (l *legacyCostumeHook) ResetCostume(ctx context.Context, characterID string
 // Verifies that a legacy CostumeResetter (without CostumeClaimResetter) is safely called
 // under executeRecoveryHook claim verification on normal Wake.
 func TestWake_LegacyCostumeResetter_ExecutesOnValidWake(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	repo := &mockCharRepo{
@@ -1057,6 +1074,7 @@ func TestWake_LegacyCostumeResetter_ExecutesOnValidWake(t *testing.T) {
 // claim expires, successor Wake completes, and player registers a new costume,
 // resuming the old processing must never delete the successor's newly registered costume.
 func TestWake_PauseImmediatelyAfterOwnershipVerification_PreservesSuccessorNewCostume(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	repo := &mockCharRepo{
@@ -1180,6 +1198,7 @@ func (f jobRestoreHook) RestoreActiveJob(ctx context.Context, characterID, jobID
 
 // Issue #1450: Sleep must renew its waking claim lease during slow startup steps.
 func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tm := timer.NewMemoryService()
 	repo := &mockCharRepo{
@@ -1266,6 +1285,7 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 // (whether the paused step errors or attempts to proceed) must NOT roll back or overwrite the
 // successor cycle's SQL pending_wake, CategorySleep / CategoryAsleep locks, or temporary JobMemory.
 func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	for _, pausePoint := range []string{"asleep_error", "asleep_proceed", "job_revert_error", "job_revert_proceed"} {

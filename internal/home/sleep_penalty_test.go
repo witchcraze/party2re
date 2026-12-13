@@ -11,6 +11,7 @@ import (
 )
 
 func TestWakeEnforcesDurablePenaltyWithoutTimer(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
 	deadline := now.Add(time.Hour)
@@ -68,6 +69,7 @@ func (t *concurrentPublishTimer) GetRemainingLock(ctx context.Context, category,
 }
 
 func TestGetSleepStatusReadsPendingWakeBeforeDeadline(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	chars := &mockCharRepo{chars: map[string]corecharacter.Character{
 		"actor": {ID: "actor", Name: "Actor"},

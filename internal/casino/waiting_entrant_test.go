@@ -99,6 +99,7 @@ func assertWaitingRejected(t *testing.T, svc *casino.Service, accounts *mockPriz
 // 待機中 as acted, resets keep it and showdowns skip it
 // (casino_indian.cgi:66-102,118-141,156).
 func TestIndianWaitingEntrantSitsOut(t *testing.T) {
+	t.Parallel()
 	svc, accounts, rooms, id := waitingRoom(t, casino.GameTypeIndian, nil)
 	assertWaitingRejected(t, svc, accounts, rooms, id, "call")
 	play(t, svc, id, "w1", "call")
@@ -123,6 +124,7 @@ func TestIndianWaitingEntrantSitsOut(t *testing.T) {
 }
 
 func TestHighLowWaitingEntrantSitsOut(t *testing.T) {
+	t.Parallel()
 	svc, accounts, rooms, id := waitingRoom(t, casino.GameTypeHighLow, nil)
 	assertWaitingRejected(t, svc, accounts, rooms, id, "high")
 	play(t, svc, id, "w1", "call")
@@ -144,6 +146,7 @@ func TestHighLowWaitingEntrantSitsOut(t *testing.T) {
 // Doppel registers no marks for a member with an action, and is_all_select
 // and battle skip it (casino_doppel.cgi:11-12,41-42,93-111).
 func TestDoppelWaitingEntrantSitsOut(t *testing.T) {
+	t.Parallel()
 	svc, accounts, rooms, id := waitingRoom(t, casino.GameTypeDoppel, nil)
 	ctx := context.Background()
 	room, err := rooms.GetRoom(ctx, id)
@@ -178,6 +181,7 @@ func TestDoppelWaitingEntrantSitsOut(t *testing.T) {
 // つづける is registered only while now_bet < max_bet && coin >= now_bet
 // (casino_highlow.cgi:13-16).
 func TestHighLowCallEligibility(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t.Run("short of coins", func(t *testing.T) {
 		svc, accounts, rooms, id := waitingRoom(t, casino.GameTypeHighLow, map[string]int64{"w1": 9})
@@ -212,6 +216,7 @@ func TestHighLowCallEligibility(t *testing.T) {
 // The coin condition reads only the acting player's balance after paying
 // ($m{coin} <= 0, casino_indian.cgi:128, casino_highlow.cgi:146).
 func TestRoundCoinConditionUsesActor(t *testing.T) {
+	t.Parallel()
 	for _, game := range []casino.GameType{casino.GameTypeIndian, casino.GameTypeHighLow} {
 		t.Run(string(game)+" earlier all-in continues", func(t *testing.T) {
 			svc, _, _, id := waitingRoom(t, game, map[string]int64{"w1": 10})
@@ -233,6 +238,7 @@ func TestRoundCoinConditionUsesActor(t *testing.T) {
 // High & Low has no all-but-one-folded rule: a lone caller continues and can
 // declare next round; only everyone folding voids the pot (casino_highlow.cgi:146,207-210).
 func TestHighLowLoneCallerContinues(t *testing.T) {
+	t.Parallel()
 	svc, accounts, _, id := startedRoom(t, casino.GameTypeHighLow, nil, false)
 	play(t, svc, id, "w1", "call")
 	if d := play(t, svc, id, "w2", "fold"); d.Room.Round != 2 {
