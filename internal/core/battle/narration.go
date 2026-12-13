@@ -311,6 +311,12 @@ const (
 	NarrateJoinedSpaced      NarrationKind = "joined_spaced"
 	NarrateNetScattered      NarrationKind = "net_scattered"
 	NarrateMelted            NarrationKind = "melted" // Target's temporary Status.
+	NarrateCurseStarted      NarrationKind = "curse_started"
+	NarrateCurseWeakened     NarrationKind = "curse_weakened"
+	NarrateCurseEnded        NarrationKind = "curse_ended"
+	NarrateCurseReleased     NarrationKind = "curse_released"
+	NarrateSoulExtracted     NarrationKind = "soul_extracted"
+	NarrateSpecterAbsorbed   NarrationKind = "specter_absorbed"
 	NarrateDreadStance       NarrationKind = "dread_stance"
 	NarrateShield            NarrationKind = "shield"
 )

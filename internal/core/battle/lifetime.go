@@ -37,6 +37,7 @@ type LifetimeActor struct {
 	SummonForm        int             `json:"summon_form,omitempty"`
 	CrystalReward     int             `json:"crystal_reward,omitempty"`
 	Tension           float64         `json:"tension"`
+	Curse             int             `json:"curse,omitempty"`
 	Hit               int             `json:"hit"`
 	Temporary         TemporaryEffect `json:"temporary,omitempty"`
 	Face              string          `json:"face,omitempty"` // Cosmetic expression displayed alongside battle effects.

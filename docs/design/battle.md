@@ -52,7 +52,7 @@ The [run host](../architecture/transient-run-state.md#run-host-durable-command-b
 
 ### Operation boundaries
 
-Normal-action temporary expiry preserves the player mirror-sharing/item163 exceptions and consumes the original random draw even for empty temporary state. Reflection/cover redirects persist; only one-hit defense is consumed at its damage-helper point. Reset restores tension1/hit95 and clears status/effects, then reapplies current equipment separately for requester, actor and target; a cached encounter-start profile cannot replace equipment callbacks. HP/MP/CMP, consumed items, bans and history survive reset. Explicit advance performs the first living item188 holder's ally revival pass, resets members with current equipment, reapplies living holders' revival temporary effect, and clears temporary/anti fields while retaining the default.
+Normal-action temporary expiry preserves the player mirror-sharing/item163 exceptions and consumes the original random draw even for empty temporary state. Reflection/cover redirects persist; only one-hit defense is consumed at its damage-helper point. Reset restores tension1/hit95 and clears status/effects, then reapplies current equipment separately for requester, actor and target; a cached encounter-start profile cannot replace equipment callbacks. HP/MP/CMP, consumed items, bans, history and the Pharaoh's pending curse survive reset (`_battle.cgi:1390–1408`). Explicit advance performs the first living item188 holder's ally revival pass, resets members with current equipment, reapplies living holders' revival temporary effect, and clears temporary/anti fields while retaining the default.
 
 ### Normal-adventure action and target matrix
 
@@ -87,18 +87,11 @@ Target rules are per helper, not one global living-target filter:
 
 **NPC order decision:** preserve the original head rotation, including skipped heads. For enemy order `[A,B,C]`, when A is not interval-ready and B acts, the result is `[B,C,A]`, not `[A,C,B]`. Only B's action timestamp changes. With no eligible living NPC, no rotation occurs. Selection is `_npc_action.cgi:90–92`; rotation is `149–153`. Persist semantic order independently of SQL lock order.
 
-Adventure's ordinary tables retain all 315 source template sites (74 boss, 241 monster), including branch order and weighted appearances. Stage15 copies each ordered ally's jobs/current stats and maximum resources, and generates ten monster slots with jobs 0–87 and previous job 36/SP999. Preserve the complete generated summon pool as well as selected enemies. Stage25 chooses one of three three-boss rosters; stage26 uses room-marker priority spring/summer/autumn/winter, defaulting to spring. Reload never selects a branch or rolls stats again. Ordinary stage23 has the job21/SP10/MP30 boss; job406 is EX-only (`stage/15.cgi:13–66`; `25.cgi:16–204`; `26.cgi:16–28,623–1218`; `23.cgi:15–55`). The floor-12 EX tables (`@ex_bosses`, stages 22–25 and each stage26 season) use the same template conventions, boss scaling and summon pool; colliding source names share the ordinary encounter identity.
+Keep encounter rolls and roster choices across reloads. Supplied maxima survive the initial roll, so current HP can start below the maximum (`_npc_action.cgi:600–613`). Stage15 copies the party and generates its summon pool at encounter creation (`stage/15.cgi:10–61`). Stage26 reads room markers in spring, summer, autumn, winter order and defaults to spring regardless of the date (`stage/26.cgi:16–28`).
 
-Initialization rolls each current stat as floor(base×(0.9+rand(0.3)+(party size−2)×0.1)); supplied nonzero maxima win. Hard ordinary monsters scale SP, previous SP and rewards by 1.5 before stat rolls. Custom CMP cost uses occupied slots, including duplicates, with the 1/1.1/1.2 multiplier for one/two/three slots.
+Read ordinary and EX rosters separately. Stage23's job406 and snow field belong to the EX branch (`stage/23.cgi:15–55`). Despite its name, `createExBossField` also runs on ordinary stage24 floor 10. Only the EX branch installs the default field (`vs_monster.cgi:139–151`, `_npc_action.cgi:722`). Adventure owns [travel and EX progression](adventure.md#combat-travel-and-encounter-replacement).
 
-Ordinary stage24 floor10 applies the special party caps (HP/MP maxima 999, base stats 255, doubled for over-level actors), then shared equipment reset; it does not install an EX default field. Adventure owns [travel and EX progression](adventure.md#combat-travel-and-encounter-replacement), including tool150's all-member reset. Curse/specter hooks require a reachable producer; numeric ordinary stages supply none, and unsupported specter payloads remain gated.
-
-### Effect lifetime
-
-| State / trigger | Required original behavior and evidence |
-| --- | --- |
-| Reset / death / advance | `reset_status:1390–1408` clears status/tmp/extended/tension/hit, recalculates stats and reapplies equipment effects. `reset_status_all:1411–1428` can revive fallen allies via item188 before reset. `vs_monster.cgi:74–76` resets and deletes temporary/anti fields on explicit advance. HP/MP, consumed items and earned assets are not restored |
-| Summons, transformed jobs, ordinary boss payloads | `_add_party:9793–9828` creates ordered allies with rolled stats; `add_boss:600–633` initializes full supplied attributes and gem cost. NPC curse and specter/absorber hooks (`116–135,471–491`) change state/roster/resources |
+The mode supplies a normal attack independently of job 0. Duplicate names retain their draw weight but share the last eligible binding (`vs_monster.cgi:11–14`, `_npc_action.cgi:182–224,313–322`). Map 17's Pharaoh supplies job 505 outside the numeric stage tables (`map/17/___data.cgi:34–52`). Its curse precedes even incapacitation checks, while specter absorption can follow a skipped action (`_npc_action.cgi:116–137,471–491`).
 
 ### Dynamic effects and catalog admission
 
@@ -261,16 +254,6 @@ Transformation separates run job identity, participant copying, previous-job mem
 Combat recall uses the actor's frozen [job history](jobs-and-skills.md). Temporary appearance references follow the [battle artwork contract](../assets/required-images.md#img-005-battle--temporary-transformation-appearances).
 
 Reset/advance keeps copied maxima/base stats, jobs, icon, history and original identity. Exit writes only eligible current HP/MP clamped to the permanent maxima (`_battle.cgi:1184–1218,1390–1428`).
-
-#### Ordinary NPC and stage-boss state
-
-Ordinary bosses keep current/previous job and independent SP, equipment, HP/MP/CMP and supplied maxima, hit/tension, temporary/extended state, abilities, custom skill and ordered gem slots. Preserve multiple bosses and branch-selected rosters, not just the last monster in a stage catalog. `add_boss:600–633` rolls HP/MP/attack/defense/agility/CMP as described in the [action matrix](#normal-adventure-action-and-target-matrix). Freeze roster selection and rolls once.
-
-The ordinary stage sources are `stage/0.cgi` through `stage/27.cgi` (stage15: `stage/15.cgi:10–61`; stage26: `26.cgi:16–28,623–1205`). Stage26's season selection does not read the calendar. Read the ordinary `@bosses` branch separately from `@ex_bosses`/`@exx_bosses` and `king*.cgi`. Stage23's ordinary boss uses job21/SP10/MP30 (`stage/23.cgi:15–31`); job406 and the declared snow default belong to its EX branch. Stage24's **ordinary floor 10** invokes `createExBossField` despite its name (`vs_monster.cgi:143–151`); the default named field in `add_ex_boss:722` belongs to the later EX branch, so it is not applied merely because `stage/24.cgi` declares `$ex_field`.
-
-NPC action selection starts with the mode's SP0/MP0 normal attack (`vs_monster.cgi:11–14`), independently of job0's five SP-gated positions. Current and previous jobs have independent gates, followed by the eligible custom action. Selection draws uniformly over the resulting slots. Duplicate names keep their slots, and each uses the last eligible binding for that name. The selected cost is charged once after the callback, including an accepted no-effect summon (`_npc_action.cgi:158–322`). Paralysis and sleep cures skip action on that operation. The special boss-field and named-field extra cure draws are separate branches. NPC poison, regeneration and rage run inside the normal-action block (`324–361`). Item, field and ability tails outside that block (`364–495`) can still run after incapacitation.
-
-The NPC curse hook releases its stored count of 400-base all-enemy attacks **before** action selection, clears the payload and rebuilds living opponents (`116–135`); damage can reduce that count (`_skill.cgi:8896–8902`). Specter absorption is a distinct tail (`471–491`). Neither hook is reachable from ordinary stages: numeric stage files do not initialize these payloads, and the producer `skill_505` is outside the ordinary player-job draw. Raid producers are out of scope; a future catalog entry reaching a shared hook must certify producer and consumer together.
 
 ## Source pitfalls
 

@@ -72,6 +72,11 @@ func (s *LifetimeState) validateHelper(c *RosterContext, p HelperPayload, rng ra
 	if s.rosterIdentity(p.Identity) != nil {
 		return nil
 	}
+	return s.validateHelperRoll(&c.DamageContext, p)
+}
+
+// Overwriting an existing helper still rolls its stats and rewards.
+func (s *LifetimeState) validateHelperRoll(c *DamageContext, p HelperPayload) error {
 	if p.Jobs.SP < 0 || p.Jobs.OldSP < 0 {
 		return ErrInvalidParticipant
 	}

@@ -38,7 +38,7 @@ func TestDungeonMonstersHaveSpeciesID(t *testing.T) {
 			_ = i
 		}
 	}
-	// Verify event-owned rosters across all maps, including suspended Map 17.
+	// Verify event-owned rosters across all maps.
 	check("map6", nm6SilverDrop, nm6Slime, nm6SilverKing, nm6KingSlime)
 	check("map6/chests", nm6Chests...)
 	check("map6/hounds", nm6Hounds...)
@@ -80,7 +80,7 @@ func TestDungeonSpeciesEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog := base.With(SpeciesEntries()...).WithAliases(SuspendedSpeciesEntries()...)
+	catalog := base.With(SpeciesEntries()...)
 	for id, want := range map[string]string{
 		"monster-002": "スライム",
 		"monster-208": "チビボム",
@@ -100,25 +100,21 @@ func TestDungeonSpeciesEntries(t *testing.T) {
 		"nm10-quicksilver-king": "monster-238",
 		"nm11-bomb-king":        "monster-579",
 		"nm16-white-knight-A":   "monster-501",
-		// Historical Map 17 captures whose species are supported elsewhere.
-		"nm17-blood-hand":   "monster-064",
-		"nm17-mummy":        "monster-041",
-		"nm17-wraith":       "monster-072",
-		"nm17-mimic":        "monster-091",
-		"nm17-ooze-pharaoh": "monster-234",
-		"nm17-calamity-box": "monster-092",
+		"nm17-pharaoh":          "monster-1811",
+		"nm17-blood-hand":       "monster-064",
+		"nm17-mummy":            "monster-041",
+		"nm17-wraith":           "monster-072",
+		"nm17-mimic":            "monster-091",
+		"nm17-ooze-pharaoh":     "monster-234",
+		"nm17-calamity-box":     "monster-092",
 	} {
 		if got := catalog.CanonicalID(alias); got != want {
 			t.Errorf("catalog.CanonicalID(%q) = %q, want %q", alias, got, want)
 		}
 	}
-	// Suspended Map 17 unique species remain excluded from supported entries and aliases.
-	for _, uniqueID := range []string{"monster-1801", "monster-1802", "monster-1806", "monster-1807", "monster-1808", "monster-1809", "monster-1810", "monster-1811", "monster-1812", "monster-1821"} {
-		if _, ok := catalog.Name(uniqueID); ok {
-			t.Errorf("suspended Map 17 unique species %s should not be listed as supported", uniqueID)
+	for _, id := range []string{"monster-1801", "monster-1802", "monster-1806", "monster-1807", "monster-1808", "monster-1809", "monster-1810", "monster-1811", "monster-1812", "monster-1821"} {
+		if _, ok := catalog.Name(id); !ok {
+			t.Errorf("missing Map 17 species %s", id)
 		}
-	}
-	if got := catalog.CanonicalID("nm17-pharaoh"); got != "nm17-pharaoh" {
-		t.Errorf("catalog.CanonicalID(nm17-pharaoh) = %q, want unchanged nm17-pharaoh", got)
 	}
 }

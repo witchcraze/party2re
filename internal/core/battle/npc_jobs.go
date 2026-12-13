@@ -132,6 +132,14 @@ func NPCJobEntries(job int) []CallbackEntry {
 			{ID: "npc-job-504-position-4", Name: "flame-inferno", MPCost: 60},
 			{ID: "npc-job-504-position-5", Name: "demon-whip", RequiredSP: 100, MPCost: 44},
 		}
+	case 505:
+		return []CallbackEntry{
+			{ID: "npc-job-505-position-0", Name: "overflowing-curse", MPCost: 40},
+			{ID: "npc-job-505-position-1", Name: "sandstorm", MPCost: 43},
+			{ID: "npc-job-505-position-2", Name: "palermo-meteor", MPCost: 99},
+			{ID: "npc-job-505-position-3", Name: "blood-sword-arts", MPCost: 67},
+			{ID: "npc-job-505-position-4", Name: "necromancy", MPCost: 30},
+		}
 	case 506:
 		return []CallbackEntry{
 			{ID: "npc-job-506-position-0", Name: "catastrophe"},

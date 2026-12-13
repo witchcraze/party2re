@@ -32,9 +32,6 @@ func TestListedMapsCarryOnlyBoundNPCJobs(t *testing.T) {
 
 	literal := regexp.MustCompile(`"(job-\d+)"`)
 	for _, m := range DefaultDungeonCatalog() {
-		if m.suspended {
-			continue
-		}
 		number := strings.TrimPrefix(m.ID, "native-map-")
 		var files []string
 		for _, pattern := range []string{"native_map" + number + ".go", "native_map" + number + "_*.go"} {

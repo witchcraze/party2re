@@ -251,7 +251,7 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 			continue
 		}
 		var survival []damageSurvival
-		keepDead := a.ID == context.carryFallenID && a.ID != context.ActorID
+		keepDead := slices.Contains(context.carryFallenIDs, a.ID) && a.ID != context.ActorID
 		for _, state := range states {
 			b := state.State.actor(a.ID)
 			if b == nil || (b.HP <= 0 && !keepDead) {

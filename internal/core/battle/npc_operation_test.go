@@ -135,7 +135,7 @@ func TestOrdinarySpecialBossFieldCapsAndResetExcludesDefault(t *testing.T) {
 	}
 }
 
-func TestNPCPoisonAndProducerGatesPrecedeMutation(t *testing.T) {
+func TestNPCPoisonGatesPrecedeMutation(t *testing.T) {
 	s, c := equipmentTailFixture(true, 1)
 	a := s.actor("self")
 	a.Status, a.HP = StatusPoison, 10
@@ -145,12 +145,6 @@ func TestNPCPoisonAndProducerGatesPrecedeMutation(t *testing.T) {
 		t.Fatal(s, err)
 	}
 	a.Status = StatusKinju
-	before = s.callbackCopy()
-	if _, err := s.BeginNPCAction(&c, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-		t.Fatal(s, err)
-	}
-	a.Status = ""
-	a.Abilities = []string{"specter"}
 	before = s.callbackCopy()
 	if _, err := s.BeginNPCAction(&c, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
 		t.Fatal(s, err)

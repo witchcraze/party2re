@@ -261,6 +261,12 @@ var runNarrationTemplates = map[corebattle.NarrationKind]string{
 	corebattle.NarrateJoinedSpaced:      "{target}が戦闘に参加した！ ",
 	corebattle.NarrateNetScattered:      "{actor}は辺り一面に糸を撒き散らした！",
 	corebattle.NarrateMelted:            "{target}の {effect}が溶けていく… ",
+	corebattle.NarrateCurseStarted:      "{actor}を禍々しい呪いがつつみこむ！",
+	corebattle.NarrateCurseWeakened:     "{target}の呪いが弱まった！",
+	corebattle.NarrateCurseEnded:        "\n",
+	corebattle.NarrateCurseReleased:     "{actor}の呪いがおそいかかる！",
+	corebattle.NarrateSoulExtracted:     "{target}の霊魂を抜き出した！ ",
+	corebattle.NarrateSpecterAbsorbed:   "{actor}が{target}に吸収されていく！",
 	corebattle.NarrateDreadStance:       "{actor}はおぞましいかまえをとった！ ",
 	corebattle.NarrateShield:            "シールドが{target}をおおう！",
 }

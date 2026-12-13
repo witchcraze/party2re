@@ -71,11 +71,15 @@ func (s *LifetimeState) CompleteOperation(c LifetimeCompletion, partyIDs []strin
 		}
 		// NPC flush is outside its normal-action block. Player flush is inside
 		// the eligible tail; suppression is not a universal poison/effect skip.
-		if c.End.Flush(actor) {
-			s.Narrate(Narration{Kind: NarrateRecoil, Actor: actor.ID, Amount: *c.End.DarknessDebit})
-		}
+		s.flushRecoil(actor, c.End)
 	}
 	return result, nil
+}
+
+func (s *LifetimeState) flushRecoil(actor *LifetimeActor, end EndProcessing) {
+	if end.Flush(actor) {
+		s.Narrate(Narration{Kind: NarrateRecoil, Actor: actor.ID, Amount: *end.DarknessDebit})
+	}
 }
 
 func (s *LifetimeState) actor(id string) *LifetimeActor {

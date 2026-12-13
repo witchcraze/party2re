@@ -25,7 +25,7 @@ var npcNarrationRows = map[string]string{
 	"tension_drop":                         "npc-job-96-position-1",
 	"escaped":                              "npc-job-99-position-0",
 	"hatched":                              "npc-job-101-position-0 npc-job-101-position-1",
-	"damage damage damage":                 "npc-job-97-position-0 npc-job-97-position-1 npc-job-402-position-0 npc-job-403-position-2 npc-job-408-position-1 npc-job-504-position-4 npc-job-503-position-2 npc-job-503-position-2-wounded",
+	"damage damage damage":                 "npc-job-97-position-0 npc-job-97-position-1 npc-job-402-position-0 npc-job-403-position-2 npc-job-408-position-1 npc-job-504-position-4 npc-job-503-position-2 npc-job-503-position-2-wounded npc-job-505-position-3",
 	"all_dispelled":                        "npc-job-97-position-2 npc-job-98-position-1",
 	"stat_lowered stat_up":                 "npc-job-97-position-3 npc-job-404-position-3",
 	"damage recoil":                        "npc-job-97-position-5",
@@ -57,7 +57,7 @@ var npcNarrationRows = map[string]string{
 	"stat_up stat_up stat_up stat_up stat_up stat_up stat_up stat_up stat_up status fortified": "npc-job-405-position-1",
 	"healed healed healed soul_purified tension new_world dispel damage":                       "npc-job-405-position-3",
 	"barrier_cut damage":                              "npc-job-405-position-4 npc-job-405-position-4-wounded",
-	"damage stat_down":                                "npc-job-405-position-5 npc-job-405-position-5-wounded npc-job-408-position-0 npc-job-506-position-0",
+	"damage stat_down":                                "npc-job-405-position-5 npc-job-405-position-5-wounded npc-job-408-position-0 npc-job-505-position-1 npc-job-506-position-0",
 	"snowfall status stat_down snowman":               "npc-job-406-position-0",
 	"damage status damage status damage status":       "npc-job-406-position-2",
 	"ice_vanished joined_spaced joined_spaced healed": "npc-job-407-position-0 npc-job-407-position-1",
@@ -74,7 +74,10 @@ var npcNarrationRows = map[string]string{
 	"net_scattered stat_down status": "npc-job-504-position-1",
 	"melted died":                    "npc-job-504-position-2",
 	"resisted":                       "npc-job-504-position-3",
-	"damage stat_down stat_up damage stat_down stat_up":         "npc-job-504-position-5",
+	"damage stat_down stat_up damage stat_down stat_up": "npc-job-504-position-5",
+	"curse_started":                                             "npc-job-505-position-0",
+	"damage damage damage damage":                               "npc-job-505-position-2",
+	"damage defeated soul_extracted":                            "npc-job-505-position-4",
 	"dread_stance stat_up stat_up stat_up healed healed healed": "npc-job-506-position-1",
 	"damage tension recoil":                                     "npc-job-503-position-1",
 	// The fallen member's raise and heal go to the caster (_check_party).
@@ -100,6 +103,12 @@ func init() {
 		s.Actors[2].EncounterIdentity = "ice"
 	}
 	narrationSetups["npc-job-407-position-0"], narrationSetups["npc-job-407-position-1"] = ice, ice
+	narrationSetups["npc-job-505-position-1"] = func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
+		s.Actors[3].Hit = 95
+	}
+	narrationSetups["npc-job-505-position-4"] = func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
+		s.Actors[3].HP = 1
+	}
 	narrationSetups["npc-job-504-position-2"] = func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
 		s.Actors[3].Temporary = corebattle.TemporaryDefense
 	}

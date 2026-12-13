@@ -36,8 +36,7 @@ func collectDungeonSpeciesEntries(d Dungeon, add func(...DungeonMonster)) {
 	}
 }
 
-// SpeciesEntries returns the icon-derived species definitions for every supported
-// (non-suspended) dungeon encounter in the default catalog.
+// SpeciesEntries returns the icon-derived species definitions for every dungeon encounter in the default catalog.
 func SpeciesEntries() []stagedata.SpeciesEntry {
 	var entries []stagedata.SpeciesEntry
 	add := func(monsters ...DungeonMonster) {
@@ -57,9 +56,6 @@ func SpeciesEntries() []stagedata.SpeciesEntry {
 		add(p.Bosses...)
 	}
 	for _, d := range DefaultDungeonCatalog() {
-		if d.suspended {
-			continue
-		}
 		collectDungeonSpeciesEntries(d, add)
 	}
 	// Event-owned map rosters not stored directly on Floor.Pools or Floor.Bosses.
@@ -91,31 +87,5 @@ func SpeciesEntries() []stagedata.SpeciesEntry {
 	add(nm16Ghosts...)
 	add(nm16Hydras...)
 	addPool(nm16SealedPool)
-	return entries
-}
-
-// SuspendedSpeciesEntries returns encounter species entries from suspended dungeons
-// so historical ranch rows whose species are already supported elsewhere can still
-// resolve to their canonical species ID without exposing suspended-only species.
-func SuspendedSpeciesEntries() []stagedata.SpeciesEntry {
-	var entries []stagedata.SpeciesEntry
-	add := func(monsters ...DungeonMonster) {
-		for _, m := range monsters {
-			if m.SpeciesID == "" {
-				continue
-			}
-			entries = append(entries, stagedata.SpeciesEntry{
-				SpeciesID: m.SpeciesID,
-				Name:      m.Name,
-				Aliases:   []string{m.ID},
-			})
-		}
-	}
-	for _, d := range DefaultDungeonCatalog() {
-		if !d.suspended {
-			continue
-		}
-		collectDungeonSpeciesEntries(d, add)
-	}
 	return entries
 }

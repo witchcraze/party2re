@@ -237,26 +237,6 @@ func TestNPCCustomOriginalOrder(t *testing.T) {
 	}
 }
 
-func TestNPCUnsupportedProducerCannotBypassSelection(t *testing.T) {
-	s, _, f, d := npcSelectionFixture()
-	s.Actors[0].Abilities = []string{"specter"}
-	rng := &npcSelectionRNG{}
-	before, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := applyNPCAction(d, &s, &f, NPCDefaultSeed(), rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	after, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(before) != string(after) || rng.calls != 0 {
-		t.Fatal("unsupported producer mutated/drew")
-	}
-}
-
 func TestNPCCustomNameOverridesPriorBindingsWithoutLosingWeight(t *testing.T) {
 	s, _, f, d := npcSelectionFixture()
 	d.RegisterDefenseGems()

@@ -386,7 +386,7 @@ func TestRunFixedTreasureDeliversItem265Once(t *testing.T) {
 		dir, key      string
 	}{
 		{mapDef(t, dungeon.NativeMap15ID), 4, 2, 2, "north", "z"}, // z at (2,1)
-		{dungeon.Map17ForTest(), 5, 9, 8, "west", "D"},            // D at (8,8)
+		{mapDef(t, dungeon.NativeMap17ID), 5, 9, 8, "west", "D"},  // D at (8,8)
 	} {
 		t.Run(c.d.ID, func(t *testing.T) {
 			f, runID, _ := reachTreasure(t, 1, c.d, c.variant, c.x, c.y, c.dir)
