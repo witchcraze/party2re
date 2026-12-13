@@ -81,7 +81,7 @@ func TestWithJobAssetsPreservesKnownAndUnknownHands(t *testing.T) {
 				Inventory: inv,
 			}
 			runner := &mockJobAssetRunner{tc: tc}
-			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{JobAssetRunner: runner}}
+			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{JobAssetRunner: runner}}}
 
 			r := &State{ID: runID, Roster: []string{charID}, Recipients: map[string]Recipient{charID: {PlayerID: playerID}}}
 			cmd := Command{
@@ -122,7 +122,7 @@ func ptr(s string) *string {
 func TestWithJobAssetsRequiresTheRunCommand(t *testing.T) {
 	r := &State{ID: "run-1", Roster: []string{"actor-1"}, Recipients: map[string]Recipient{"actor-1": {PlayerID: "player-1"}}}
 	cmd := Command{RunID: "run-1", PlayerID: "player-1", ActorID: "actor-1"}
-	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{JobAssetRunner: &mockJobAssetRunner{}}}
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{JobAssetRunner: &mockJobAssetRunner{}}}}
 	err := svc.withJobAssets(context.Background(), r, cmd, func(*corebattle.JobAssets, *corecharacter.Character) error {
 		t.Fatal("mutation outside Command")
 		return nil

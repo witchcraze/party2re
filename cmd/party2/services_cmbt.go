@@ -102,6 +102,7 @@ func newCmbtServices(
 	core *coreServices,
 	soc *socServices,
 	econ *econServices,
+	misc *miscServices,
 	valkeyClient valkeygo.Client,
 ) (*cmbtServices, error) {
 	customSkillRepo, err := database.NewCustomSkillRepository(db)
@@ -313,18 +314,42 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	normalService, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-		Store: normalRepo, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, History: adventureRepo,
-		Stages: adventureStages, Monsters: adventureMonsters, Admission: lobbyAdmissionAdapter{service: partyService, store: partyRepo, onCleanup: replayArchive.DeleteLobbyScenes},
-		Jobs:    core.jobCatalog,
-		Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{}, CheckEntry: admission.busy,
-		OnceQuota: onceQuota, Unsealed: unseal, Scenes: replayArchive,
+	shared := runhost.Common{
+		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
+		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
+	}
+	if soc.placeLog != nil {
+		// A waiting room's log opens its run's log (_battle.cgi:20).
+		shared.WaitingLog = func(ctx context.Context, roomID string) ([]placelog.Entry, error) {
+			return soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
+		}
+		shared.LogLimit = soc.placeLog.Limit()
+	}
+	if misc != nil && misc.tavern != nil {
+		shared.ExitEffects = buildRoomExitHook(misc.tavern, func(itemName string, paid bool) *runhost.DeliveryOutcome {
+			return &runhost.DeliveryOutcome{ItemName: itemName, Paid: paid}
+		})
+	}
+	if misc != nil && misc.chapel != nil {
+		shared.Blessings = chapelBlessingAdapter{svc: misc.chapel}
+	}
+	withEntry := func(check func(context.Context, string) error) runhost.Common {
+		c := shared
+		c.CheckEntry = check
+		return c
+	}
+	normalService, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
+		Common: withEntry(admission.busy), Store: normalRepo, History: adventureRepo,
+		Stages: adventureStages, Monsters: adventureMonsters,
+		Admission:     lobbyAdmissionAdapter{service: partyService, store: partyRepo, onCleanup: replayArchive.DeleteLobbyScenes},
+		WaitingScenes: replayArchive.AdoptLobbyScenes,
+		OnceQuota:     onceQuota, Unsealed: unseal, Scenes: replayArchive,
 	})
 	if err != nil {
 		return nil, err
 	}
-	challengeRuns, err := newChallengeRuns(db, challengeHOF, core, econ, battleAdapter, lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindChallenge}, normalPenaltyAdapter{timers: soc.timer}, admission.busy, helperToolNumbers(helperRepo), challengeTiers)
+	challengeRuns, err := newChallengeRuns(db, challengeHOF, withEntry(admission.busy), lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindChallenge}, challengeTiers)
 	if err != nil {
 		return nil, err
 	}
@@ -396,15 +421,13 @@ func newCmbtServices(
 		return nil, err
 	}
 	bossService, err = boss.NewRunService(boss.RunConfig{
-		Store: bossStore, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
-		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{},
-		CheckEntry:  func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) },
+		Common:      withEntry(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }),
+		Store:       bossStore,
 		UnsealClock: bossRepo,
 		News: boss.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
 			_, err := soc.notification.PublishNews(ctx, cat, title, content, author, pubAt)
 			return err
 		}),
-		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	})
 	if err != nil {
 		return nil, err
@@ -414,10 +437,8 @@ func newCmbtServices(
 		return nil, err
 	}
 	pvpRuns, err := pvp.NewRunService(pvp.RunConfig{
-		Store: pvpRunStore, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
-		Jobs: core.jobCatalog, Lobby: pvpService, Prizes: pvpPrizeRemitter{remittances: econ.depotRepo, notifier: soc.home},
-		Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{}, CheckEntry: gates(activityBusy, gvgLobbyBusy),
-		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
+		Common: withEntry(gates(activityBusy, gvgLobbyBusy)),
+		Store:  pvpRunStore, Lobby: pvpService, Prizes: pvpPrizeRemitter{remittances: econ.depotRepo, notifier: soc.home},
 	})
 	if err != nil {
 		return nil, err
@@ -427,10 +448,8 @@ func newCmbtServices(
 		return nil, err
 	}
 	gvgRuns, err := gvg.NewRunService(gvg.RunConfig{
-		Store: gvgRunStore, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
-		Jobs: core.jobCatalog, Lobby: gvgService, Rewards: gvgRepo,
-		Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{}, CheckEntry: gates(activityBusy, pvpLobbyBusy),
-		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
+		Common: withEntry(gates(activityBusy, pvpLobbyBusy)),
+		Store:  gvgRunStore, Lobby: gvgService, Rewards: gvgRepo,
 	})
 	if err != nil {
 		return nil, err
@@ -447,31 +466,12 @@ func newCmbtServices(
 	gvgService.SetEntryCheck(runEntry)
 	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) })
 	partyService.SetLobbyDisposeHook(replayArchive.DeleteLobbyScenes)
-	normalService.SetWaitingScenes(replayArchive.AdoptLobbyScenes)
-	dungeonRuns, err := newDungeonRuns(db, core, econ, battleAdapter, lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon},
-		normalPenaltyAdapter{timers: soc.timer}, onceQuota, func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }, helperToolNumbers(helperRepo))
+	dungeonRuns, err := newDungeonRuns(db, withEntry(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }),
+		lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon}, onceQuota)
 	if err != nil {
 		return nil, err
 	}
 	dungeonStages.runs = dungeonRuns
-	if soc.placeLog != nil {
-		// A waiting room's log opens its run's log (_battle.cgi:20).
-		waitingLog := func(ctx context.Context, roomID string) ([]placelog.Entry, error) {
-			return soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
-		}
-		limit := soc.placeLog.Limit()
-		normalService.SetWaitingLog(waitingLog)
-		challengeRuns.SetWaitingLog(waitingLog)
-		dungeonRuns.SetWaitingLog(waitingLog)
-		pvpRuns.SetWaitingLog(waitingLog)
-		gvgRuns.SetWaitingLog(waitingLog)
-		normalService.SetLogLimit(limit)
-		challengeRuns.SetLogLimit(limit)
-		dungeonRuns.SetLogLimit(limit)
-		pvpRuns.SetLogLimit(limit)
-		gvgRuns.SetLogLimit(limit)
-		bossService.SetLogLimit(limit)
-	}
 
 	return &cmbtServices{
 		gems:        customSkillGemCatalog{catalog: gemCatalog},

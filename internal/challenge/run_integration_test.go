@@ -150,9 +150,12 @@ func newRunFixtureAtStage(t *testing.T, db *sql.DB, count int, stage string) *ru
 		f.actors, ids = append(f.actors, c), append(ids, c.ID)
 	}
 	f.cfg = challenge.RunConfig{
-		Store: f.store, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, HallOfFame: f.repo,
-		Jobs: jobs, Admission: runLobby{ids: ids, tier: f.tier}, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{}, Tiers: weakTier(f.tier),
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
+		Common: runhost.Common{
+			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
+			Jobs: jobs, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
+		},
+		Store: f.store, HallOfFame: f.repo, Admission: runLobby{ids: ids, tier: f.tier}, Tiers: weakTier(f.tier),
 	}
 	f.restart(t)
 	t.Cleanup(func() {

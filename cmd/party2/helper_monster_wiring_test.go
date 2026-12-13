@@ -146,11 +146,11 @@ func TestHelperCompletesWithCapturedStageMonster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	combat, err := newCmbtServices(db, core, soc, econ, client)
+	misc, err := newMiscServices(db, core, soc, econ, client)
 	if err != nil {
 		t.Fatal(err)
 	}
-	misc, err := newMiscServices(db, core, soc, econ, client)
+	combat, err := newCmbtServices(db, core, soc, econ, misc, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,11 +179,13 @@ func TestHelperCompletesWithCapturedStageMonster(t *testing.T) {
 	}
 	clock := &helperCaptureClock{now: time.Now().UTC()}
 	normal, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-		Store: runs, Characters: core.charRepo, Inventories: core.invRepo,
-		Builder: combat.battle, Settler: combat.battle, History: history,
-		Stages: combat.stages, Monsters: monsters, Jobs: core.jobCatalog,
-		Clock: clock, Penalty: normalPenaltyAdapter{timers: soc.timer}, RNG: helperCaptureRolls{},
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		Common: runhost.Common{
+			Characters: core.charRepo, Inventories: core.invRepo,
+			Builder: combat.battle, Settler: combat.battle, Jobs: core.jobCatalog,
+			Clock: clock, Penalty: normalPenaltyAdapter{timers: soc.timer}, RNG: helperCaptureRolls{},
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		},
+		Store: runs, History: history, Stages: combat.stages, Monsters: monsters,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -283,11 +285,11 @@ func TestHelperCompletesWithCapturedDungeonBombKing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	combat, err := newCmbtServices(db, core, soc, econ, client)
+	misc, err := newMiscServices(db, core, soc, econ, client)
 	if err != nil {
 		t.Fatal(err)
 	}
-	misc, err := newMiscServices(db, core, soc, econ, client)
+	combat, err := newCmbtServices(db, core, soc, econ, misc, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,10 +310,13 @@ func TestHelperCompletesWithCapturedDungeonBombKing(t *testing.T) {
 	}
 	clock := &helperCaptureClock{now: time.Now().UTC()}
 	dng, err := dungeon.NewRunService(dungeon.RunConfig{
-		Store: runs, Characters: core.charRepo, Inventories: core.invRepo,
-		Builder: combat.battle, Settler: combat.battle, Jobs: core.jobCatalog,
-		Clock: clock, Penalty: normalPenaltyAdapter{timers: soc.timer}, RNG: helperCaptureRolls{},
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		Common: runhost.Common{
+			Characters: core.charRepo, Inventories: core.invRepo,
+			Builder: combat.battle, Settler: combat.battle, Jobs: core.jobCatalog,
+			Clock: clock, Penalty: normalPenaltyAdapter{timers: soc.timer}, RNG: helperCaptureRolls{},
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		},
+		Store: runs,
 	})
 	if err != nil {
 		t.Fatal(err)

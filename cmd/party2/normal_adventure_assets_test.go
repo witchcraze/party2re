@@ -45,17 +45,16 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	combat, err := newCmbtServices(db, core, soc, econ, client)
+	misc, err := newMiscServices(db, core, soc, econ, client)
 	if err != nil {
 		t.Fatal(err)
 	}
-	misc, err := newMiscServices(db, core, soc, econ, client)
+	combat, err := newCmbtServices(db, core, soc, econ, misc, client)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Exercise the later production Store reconfiguration too.
 	econ.initStore(core, soc.guild, soc.timer, client, storeDelivery{econ.depotRepo, soc.home, core.itemCatalog})
-	combat.normal.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 	chars := make([]corecharacter.Character, 2)
 	for i := range chars {
 		c, err := database.CreateTestCharacterWithFunds(ctx, db, "Assets_"+id.New()[:8], 10000)

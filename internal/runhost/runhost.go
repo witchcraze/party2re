@@ -387,45 +387,25 @@ type Effects struct {
 	Committed func(context.Context)
 }
 
-type Config[R any] struct {
-	// Kind namespaces run identities derived from admission generations.
-	Kind string
-	// MaxMembers caps an admitted roster; zero is legacy $max_party (4).
-	MaxMembers  int
-	Store       Store[R]
+// Common holds the mode-neutral dependencies and hooks shared by every room
+// library's run configuration.
+type Common struct {
 	Characters  Characters
 	Inventories Inventories
 	Builder     ActorBuilder
 	Settler     Settler
 	Jobs        job.DefinitionProvider
-	Lobby       Lobby
 	WaitingLog  func(context.Context, string) ([]placelog.Entry, error)
 	// LogLimit caps the rows kept in State.Log; non-positive uses placelog.DefaultLimit.
-	LogLimit      int
-	WaitingScenes func(context.Context, string, string) error
-	Penalty       Penalty
-	Activity      ActivityReader
-	ActionWait    ActionWait
-	Clock         Clock
-	RNG           random.Generator
-	CheckEntry    func(context.Context, string) error
-	ExitEffects   func(context.Context, string) (*DeliveryOutcome, error)
-	Room          Room[R]
-	// ObserveRoom projects mode-specific facts from the owned snapshot for the
-	// observing actor.
-	ObserveRoom func(r *R, actor string) any
-	// CombatRoom is Room's part of explicit combat; nil keeps the host defaults.
-	CombatRoom CombatRoom[R]
-	// SystemRoom enables Open, Join and retained empty runs; nil disables them.
-	SystemRoom SystemRoom[R]
-	Blessings  Blessings
-	// Scenes records the room's operations for Replay under SceneView's title;
-	// nil records none, as for every kind legacy does not record.
-	Scenes    SceneRecorder
-	SceneView func(*R) SceneView
-	// Unsealed runs after a command's stage19 treasure creation commits, never
-	// on receipt replay; it receives the run name and the party, leader first.
-	Unsealed func(ctx context.Context, name string, unsealers []corebattle.LifetimeActor)
+	LogLimit    int
+	Penalty     Penalty
+	Activity    ActivityReader
+	ActionWait  ActionWait
+	Clock       Clock
+	RNG         random.Generator
+	CheckEntry  func(context.Context, string) error
+	ExitEffects func(context.Context, string) (*DeliveryOutcome, error)
+	Blessings   Blessings
 
 	// The requester's asset session for combat callbacks (job50/job78/job86);
 	// without a runner, combat runs without one. JobAssetEquipment keeps
@@ -434,6 +414,32 @@ type Config[R any] struct {
 	JobAssetHelpers   func(context.Context) ([]int, error)
 	JobAssetDepots    JobAssetDepots
 	JobAssetEquipment depot.EquipmentRepository
+}
+
+type Config[R any] struct {
+	Common
+	// Kind namespaces run identities derived from admission generations.
+	Kind string
+	// MaxMembers caps an admitted roster; zero is legacy $max_party (4).
+	MaxMembers    int
+	Store         Store[R]
+	Lobby         Lobby
+	WaitingScenes func(context.Context, string, string) error
+	Room          Room[R]
+	// ObserveRoom projects mode-specific facts from the owned snapshot for the
+	// observing actor.
+	ObserveRoom func(r *R, actor string) any
+	// CombatRoom is Room's part of explicit combat; nil keeps the host defaults.
+	CombatRoom CombatRoom[R]
+	// SystemRoom enables Open, Join and retained empty runs; nil disables them.
+	SystemRoom SystemRoom[R]
+	// Scenes records the room's operations for Replay under SceneView's title;
+	// nil records none, as for every kind legacy does not record.
+	Scenes    SceneRecorder
+	SceneView func(*R) SceneView
+	// Unsealed runs after a command's stage19 treasure creation commits, never
+	// on receipt replay; it receives the run name and the party, leader first.
+	Unsealed func(ctx context.Context, name string, unsealers []corebattle.LifetimeActor)
 }
 
 type Service[R any, P Snapshot[R]] struct {
@@ -457,12 +463,6 @@ func (s *Service[R, P]) maxMembers() int {
 	}
 	return 4
 }
-
-func (s *Service[R, P]) SetExitEffects(apply func(context.Context, string) (*DeliveryOutcome, error)) {
-	s.cfg.ExitEffects = apply
-}
-
-func (s *Service[R, P]) SetBlessings(provider Blessings) { s.cfg.Blessings = provider }
 
 // ID derives a run identity from an admission generation.
 func (s *Service[R, P]) ID(generation string) string {

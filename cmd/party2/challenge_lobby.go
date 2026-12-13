@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/witchcraze/party2re/internal/adventure"
-	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
@@ -42,16 +40,12 @@ func (s challengeLobbyStages) ChallengeRecord(ctx context.Context, stageID strin
 // newChallengeRuns composes the Challenge room library on the shared run host:
 // the Challenge repository keeps the hall of fame, and lobby starts hand off a
 // Challenge room's roster.
-func newChallengeRuns(db *sql.DB, hof challenge.HallOfFame, core *coreServices, econ *econServices, builder *battle.Service, lobby runhost.Lobby, penalty runhost.Penalty,
-	checkEntry func(context.Context, string) error, helpers func(context.Context) ([]int, error), tiers map[string]challenge.ChallengeTier) (*challenge.RunService, error) {
+func newChallengeRuns(db *sql.DB, hof challenge.HallOfFame, common runhost.Common, lobby runhost.Lobby, tiers map[string]challenge.ChallengeTier) (*challenge.RunService, error) {
 	store, err := database.NewRunRepository[challenge.Run](db)
 	if err != nil {
 		return nil, err
 	}
 	return challenge.NewRunService(challenge.RunConfig{
-		Store: store, Characters: core.charRepo, Inventories: core.invRepo, Builder: builder, Settler: builder, HallOfFame: hof,
-		Jobs: core.jobCatalog, Admission: lobby, Penalty: penalty, Activity: core.activity, Clock: adventure.RealClock{},
-		CheckEntry: checkEntry, Tiers: tiers,
-		JobAssetRunner: core.economy, JobAssetHelpers: helpers, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
+		Common: common, Store: store, HallOfFame: hof, Admission: lobby, Tiers: tiers,
 	})
 }

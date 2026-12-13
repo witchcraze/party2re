@@ -51,7 +51,7 @@
       "name": "job_asset_runner",
       "target_module": "economy",
       "relation_type": "consumer_interface",
-      "source_ref": "internal/runhost/runhost.go#Config"
+      "source_ref": "internal/runhost/runhost.go#Common"
     },
     {
       "name": "job_asset_depots",

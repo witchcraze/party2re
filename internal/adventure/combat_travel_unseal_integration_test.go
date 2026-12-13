@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/progression"
@@ -16,7 +15,7 @@ import (
 )
 
 type unsealSettlement struct {
-	adventure.PostBattleSettler
+	runhost.Settler
 	last                atomic.Bool
 	manufacturedVictory atomic.Bool
 }
@@ -26,13 +25,13 @@ func (s *unsealSettlement) ApplyPostBattleResult(ctx context.Context, req battle
 	if req.UnsealDemonKing && req.BattleResult.Outcome == corebattle.OutcomeWin {
 		s.manufacturedVictory.Store(true)
 	}
-	return s.PostBattleSettler.ApplyPostBattleResult(ctx, req)
+	return s.Settler.ApplyPostBattleResult(ctx, req)
 }
 
 func TestCombatTravelUnsealNotOnAssignmentOrExit(t *testing.T) {
 	f := newNormalFixture(t, 1)
 	installTravel(t, f)
-	spy := &unsealSettlement{PostBattleSettler: f.cfg.Settler}
+	spy := &unsealSettlement{Settler: f.cfg.Settler}
 	f.cfg.Settler = spy
 	f.restart(t)
 	addTravelTool(t, f, 0, "item-150")
@@ -61,7 +60,7 @@ func TestCombatTravelUnsealTreasureReceiptSQL(t *testing.T) {
 		t.Run(map[int]string{1: "solo-runner", 2: "party-provider"}[count], func(t *testing.T) {
 			f := newNormalFixture(t, count)
 			installTravel(t, f)
-			spy := &unsealSettlement{PostBattleSettler: f.cfg.Settler}
+			spy := &unsealSettlement{Settler: f.cfg.Settler}
 			f.cfg.Settler = spy
 			var opened atomic.Int32
 			f.cfg.Unsealed = func(context.Context, string, []corebattle.LifetimeActor) { opened.Add(1) }

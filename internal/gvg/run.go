@@ -4,10 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
-	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -64,28 +61,12 @@ type GuildRewards interface {
 }
 
 type RunConfig struct {
-	Store       runhost.Store[Run]
-	Characters  runhost.Characters
-	Inventories runhost.Inventories
-	Builder     runhost.ActorBuilder
-	Settler     runhost.Settler
-	Jobs        job.DefinitionProvider
+	runhost.Common
+	Store runhost.Store[Run]
 	// Lobby is the round-0 room whose first かいし hands the match to the host.
 	// NewRunService binds its roster writers to the handoff boundary.
-	Lobby       *Service
-	Rewards     GuildRewards
-	Blessings   runhost.Blessings
-	Penalty     runhost.Penalty
-	Activity    runhost.ActivityReader
-	Clock       runhost.Clock
-	RNG         random.Generator
-	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
-
-	JobAssetRunner    economy.TransactionRunner
-	JobAssetHelpers   func(context.Context) ([]int, error)
-	JobAssetDepots    runhost.JobAssetDepots
-	JobAssetEquipment depot.EquipmentRepository
+	Lobby   *Service
+	Rewards GuildRewards
 }
 
 // RunService runs GvG rounds on the shared run host: the host owns commands,
@@ -106,14 +87,16 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	s := &RunService{cfg: cfg}
 	room := matchRoom{s: s}
 	host, err := runhost.NewService[Run](runhost.Config[Run]{
-		Kind: runKind, MaxMembers: MaxMembers, Store: cfg.Store, Characters: cfg.Characters, Inventories: cfg.Inventories,
-		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: matchLobby{s: s}, Penalty: cfg.Penalty, Activity: cfg.Activity,
-		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
+		Common:     cfg.Common,
+		Kind:       runKind,
+		MaxMembers: MaxMembers,
+		Store:      cfg.Store,
+		Lobby:      matchLobby{s: s},
+		Room:       room,
+		CombatRoom: room,
 		ObserveRoom: func(r *Run, _ string) any {
 			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins}
 		},
-		Blessings: cfg.Blessings, JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
-		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment,
 	})
 	if err != nil {
 		return nil, err

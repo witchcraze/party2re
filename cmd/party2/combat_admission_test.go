@@ -46,7 +46,11 @@ func TestCombatAdmissionProduction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	combat, err := newCmbtServices(db, core, soc, econ, client)
+	misc, err := newMiscServices(db, core, soc, econ, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	combat, err := newCmbtServices(db, core, soc, econ, misc, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,9 +105,6 @@ func TestCombatAdmissionProduction(t *testing.T) {
 			}
 		}
 	})
-	// This fixture constructs combat services without the later Tavern wiring.
-	combat.challenge.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
-	combat.dungeon.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 	// A Dungeon lobby hands its consented cross-account roster to the run host.
 	t.Run("dungeon", func(t *testing.T) {
 		lead, mate := newRosterChar(t), newRosterChar(t)
@@ -163,7 +164,6 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		}
 	})
 	t.Run("normal run owns live state", func(t *testing.T) {
-		combat.normal.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 		for _, c := range chars {
 			for _, host := range []runExiter{combat.normal, combat.challenge} {
 				if err := exitRun(ctx, host, c); err != nil {
@@ -217,8 +217,6 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		// This fixture constructs combat services without the later Tavern wiring.
-		combat.normal.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
 		if _, err := combat.normal.Command(ctx, runhost.Command{PlayerID: member.PlayerID, ActorID: member.ID, RunID: entry.Command.RunID, ID: "exit", Version: 1, Action: "exit"}); err != nil {
 			t.Fatal(err)
 		}
@@ -274,12 +272,14 @@ func stage26Fixture(t *testing.T, names ...string) (*coreServices, *socServices,
 	if err != nil {
 		t.Fatal(err)
 	}
-	combat, err := newCmbtServices(db, core, soc, econ, client)
+	misc, err := newMiscServices(db, core, soc, econ, client)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The fixture constructs combat services without the later Tavern wiring.
-	combat.normal.SetExitEffects(func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil })
+	combat, err := newCmbtServices(db, core, soc, econ, misc, client)
+	if err != nil {
+		t.Fatal(err)
+	}
 	chars := make([]corecharacter.Character, len(names))
 	for i, name := range names {
 		c, err := database.CreateTestCharacterWithFunds(ctx, db, name+id.New()[:8], 1000)

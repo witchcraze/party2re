@@ -101,7 +101,7 @@ func newNativeFixture(t *testing.T, hero corecharacter.Character, opts ...func(*
 		rng:   &scriptedRNG{},
 		items: map[string][]string{},
 	}
-	f.cfg = dungeon.RunConfig{Characters: f.chars, RNG: f.rng, Clock: fixtureClock{}}
+	f.cfg = dungeon.RunConfig{Common: runhost.Common{Characters: f.chars, RNG: f.rng, Clock: fixtureClock{}}}
 	for _, o := range opts {
 		o(&f.cfg)
 	}

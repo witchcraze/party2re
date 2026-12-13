@@ -263,9 +263,12 @@ func activeReferralRun(t *testing.T, f referralFixture) (*database.RunRepository
 		t.Fatal(err)
 	}
 	normalService, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-		Store: runRepo, Characters: f.core.charRepo, Inventories: f.core.invRepo,
-		Builder: referralRunBuilder{}, Settler: referralRunSettler{}, History: history,
-		Stages: stages, Monsters: monsters, Clock: adventure.RealClock{}, Penalty: referralRunPenalty{},
+		Common: runhost.Common{
+			Characters: f.core.charRepo, Inventories: f.core.invRepo,
+			Builder: referralRunBuilder{}, Settler: referralRunSettler{},
+			Clock: adventure.RealClock{}, Penalty: referralRunPenalty{},
+		},
+		Store: runRepo, History: history, Stages: stages, Monsters: monsters,
 	})
 	if err != nil {
 		t.Fatal(err)

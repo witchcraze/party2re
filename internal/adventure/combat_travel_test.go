@@ -32,7 +32,7 @@ func travelFixture(t *testing.T) (*NormalRunService, *NormalRun, *ordinaryRNG, c
 	}
 	r := &NormalRun{State: runhost.State{ID: "travel", Admission: runhost.Admission{Speed: 3}, Round: 0, Roster: []string{"b", "a"}, LeaderID: "b", Battle: corebattle.LifetimeState{Actors: party}, LastActions: map[string]time.Time{}, Recipients: map[string]runhost.Recipient{"a": {Conditional: runhost.Earnings{Gold: 7}}}}, Stage: stage, Mode: "try"}
 	rng := &ordinaryRNG{}
-	s := &NormalRunService{cfg: NormalRunConfig{Stages: stages, Monsters: monsters, Characters: levelCharacters{}, RNG: rng}}
+	s := &NormalRunService{cfg: NormalRunConfig{Common: runhost.Common{Characters: levelCharacters{}, RNG: rng}, Stages: stages, Monsters: monsters}}
 	frame := corebattle.EquipmentResetContext{TargetContext: corebattle.TargetContext{ActorID: "a", PartyIDs: []string{"a", "b"}, Command: "tool"}}
 	return s, r, rng, frame
 }

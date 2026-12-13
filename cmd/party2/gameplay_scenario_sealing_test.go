@@ -76,8 +76,13 @@ func (a *scenarioApp) openSealingRooms() {
 		a.t.Fatal(err)
 	}
 	// Opening builds no actor and settles nothing; the app's own service plays the rooms.
-	svc, err := boss.NewRunService(boss.RunConfig{Store: store, Characters: chars, Clock: adventure.RealClock{}, UnsealClock: clock,
-		Builder: struct{ runhost.ActorBuilder }{}, Settler: struct{ runhost.Settler }{}, Penalty: struct{ runhost.Penalty }{}})
+	svc, err := boss.NewRunService(boss.RunConfig{
+		Common: runhost.Common{
+			Characters: chars, Clock: adventure.RealClock{},
+			Builder: struct{ runhost.ActorBuilder }{}, Settler: struct{ runhost.Settler }{}, Penalty: struct{ runhost.Penalty }{},
+		},
+		Store: store, UnsealClock: clock,
+	})
 	if err != nil {
 		a.t.Fatal(err)
 	}

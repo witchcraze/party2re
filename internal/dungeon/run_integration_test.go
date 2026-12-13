@@ -206,12 +206,16 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 		f.actors, ids = append(f.actors, c), append(ids, c.ID)
 	}
 	f.cfg = dungeon.RunConfig{
-		Store: f.store, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
-		Jobs: jobs, Admission: runLobby{ids: ids}, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
-		Dungeons:       []dungeon.Dungeon{testDungeon()},
-		ExitEffects:    func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
-		JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
-		JobAssetHelpers: func(context.Context) ([]int, error) { return []int{}, nil },
+		Common: runhost.Common{
+			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
+			Jobs: jobs, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
+			ExitEffects:       func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
+			JobAssetRunner:    runner,
+			JobAssetDepots:    depots,
+			JobAssetEquipment: equips,
+			JobAssetHelpers:   func(context.Context) ([]int, error) { return []int{}, nil },
+		},
+		Store: f.store, Admission: runLobby{ids: ids}, Dungeons: []dungeon.Dungeon{testDungeon()},
 	}
 	f.restart(t)
 	return f

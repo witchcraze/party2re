@@ -8,10 +8,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
-	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -57,28 +54,12 @@ type UnsealClockReader interface {
 type VictoryBanquetHook func(ctx context.Context) error
 
 type RunConfig struct {
+	runhost.Common
 	Store       runhost.Store[Run]
-	Characters  runhost.Characters
-	Inventories runhost.Inventories
-	Builder     runhost.ActorBuilder
-	Settler     runhost.Settler
-	Jobs        job.DefinitionProvider
-	Blessings   runhost.Blessings
-	Penalty     runhost.Penalty
-	Activity    runhost.ActivityReader
-	Clock       runhost.Clock
-	RNG         random.Generator
-	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
 	UnsealClock UnsealClockReader
 	News        NewsPublisher
 	// Stages overrides the shipped catalog.
 	Stages []BossStage
-
-	JobAssetRunner    economy.TransactionRunner
-	JobAssetHelpers   func(context.Context) ([]int, error)
-	JobAssetDepots    runhost.JobAssetDepots
-	JobAssetEquipment depot.EquipmentRepository
 }
 
 // RunService runs sealing rooms on the shared run host: the host owns
@@ -113,11 +94,13 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	}
 	room := sealingRoom{s: s}
 	host, err := runhost.NewService[Run](runhost.Config[Run]{
-		Kind: runKind, MaxMembers: maxMembers, Store: cfg.Store, Characters: cfg.Characters, Inventories: cfg.Inventories,
-		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Penalty: cfg.Penalty, Activity: cfg.Activity, Clock: cfg.Clock, RNG: cfg.RNG,
-		CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room, SystemRoom: room,
-		Blessings: cfg.Blessings, JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
-		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment,
+		Common:      cfg.Common,
+		Kind:        runKind,
+		MaxMembers:  maxMembers,
+		Store:       cfg.Store,
+		Room:        room,
+		CombatRoom:  room,
+		SystemRoom:  room,
 		ObserveRoom: func(r *Run, _ string) any { return RoomObservation{Name: r.Admission.Name} },
 	})
 	if err != nil {
@@ -129,10 +112,3 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 
 // SetBanquet sets the celebration hook run after a sealing commits.
 func (s *RunService) SetBanquet(hook VictoryBanquetHook) { s.banquet = hook }
-
-// SetBlessings sets the Chapel blessing reader for both the host's combat
-// and ＠ふういん's treasure count.
-func (s *RunService) SetBlessings(provider runhost.Blessings) {
-	s.cfg.Blessings = provider
-	s.Service.SetBlessings(provider)
-}

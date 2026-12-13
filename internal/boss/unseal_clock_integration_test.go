@@ -132,8 +132,9 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	bossSvc, err := boss.NewRunService(boss.RunConfig{
-		Store: bossStore, Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter,
-		Penalty: stubNormalPenalty{}, Clock: clock, UnsealClock: bossRepo,
+		Common:      runhost.Common{Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter, Penalty: stubNormalPenalty{}, Clock: clock},
+		Store:       bossStore,
+		UnsealClock: bossRepo,
 		// Unseal news fails after commit; the committed settlement must stand.
 		News: boss.NewsPublisherFunc(func(_ context.Context, _, _, content, _ string, _ time.Time) error {
 			if strings.Contains(content, "封印が解かれました") {
@@ -172,11 +173,12 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 		return rooms
 	}
 	normalSvc, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-		Store: normalStore, Characters: chars, Inventories: invs,
-		Builder: adapter, Settler: adapter, History: advRepo,
-		Stages: stages, Monsters: monsters,
-		Penalty: stubNormalPenalty{}, Clock: clock, RNG: fixedZeroRNG{},
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil }, Unsealed: unseal,
+		Common: runhost.Common{
+			Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter,
+			Penalty: stubNormalPenalty{}, Clock: clock, RNG: fixedZeroRNG{},
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		},
+		Store: normalStore, History: advRepo, Stages: stages, Monsters: monsters, Unsealed: unseal,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -49,7 +49,7 @@ func spawnRun(t *testing.T, stage string, round int, rng *scriptRNG, edit ...fun
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := RunConfig{Tiers: tiers, RNG: rng, Clock: fixedClock(time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC))}
+	cfg := RunConfig{Common: runhost.Common{RNG: rng, Clock: fixedClock(time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC))}, Tiers: tiers}
 	r := &Run{State: runhost.State{ID: "run", Round: round, Admission: runhost.Admission{StageID: stage}}}
 	r.Battle.Actors = []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "hero", HP: 10, TeamID: "allies"}}}
 	for _, e := range edit {

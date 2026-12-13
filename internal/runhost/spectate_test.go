@@ -57,7 +57,7 @@ func TestRoomPasswordVerifierContract(t *testing.T) {
 }
 
 func TestEnrollPropagatesPasswordLengthError(t *testing.T) {
-	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Characters: stubChars{player: "p1"}}}
+	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{Characters: stubChars{player: "p1"}}}}
 	_, err := s.Enroll(context.Background(), "p1", "solo-key", Admission{
 		ActorID:  "a1",
 		Password: strings.Repeat("a", 73),
