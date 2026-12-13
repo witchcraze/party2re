@@ -347,7 +347,7 @@ func (s *Service) Sell(ctx context.Context, characterID string, shopType ShopTyp
 		totalPayout = s.CalculateSellPrice(definition.Price)
 
 		if s.equipment != nil {
-			eq, err := s.equipment.FindByCharacterIDForUpdate(tc, characterID)
+			eq, err := s.equipment.FindByCharacterIDForUpdate(tc, tc.Character.ID)
 			if err != nil {
 				return err
 			}

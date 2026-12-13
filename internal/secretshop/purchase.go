@@ -68,7 +68,7 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			return ErrInsufficientFunds
 		}
 
-		inv, err := s.inventoryRepo.FindByCharacterIDForUpdate(tc, characterID)
+		inv, err := s.inventoryRepo.FindByCharacterIDForUpdate(tc, tc.Character.ID)
 		if err != nil {
 			return err
 		}
@@ -92,7 +92,7 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 						handKind = def.LegacyHandKind()
 					}
 				}
-				if err := s.collectionRecorder.RecordItemDiscovered(tc, characterID, shopItem.ItemDefinitionID, shopItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
+				if err := s.collectionRecorder.RecordItemDiscovered(tc, tc.Character.ID, shopItem.ItemDefinitionID, shopItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
 					return err
 				}
 			}

@@ -116,7 +116,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 				if err := s.inventories.Save(tc, tc.Inventory); err != nil {
 					return err
 				}
-				eq, err := s.equipment.FindByCharacterIDForUpdate(tc, characterID)
+				eq, err := s.equipment.FindByCharacterIDForUpdate(tc, tc.Character.ID)
 				if err != nil {
 					return err
 				}
@@ -139,7 +139,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 			}
 
 			if s.recorder != nil {
-				if err := s.recorder.RecordItemDiscovered(tc, characterID, definition.ID, definition.Name, item.LegacyCollectionCategory(definition.LegacyHandKind())); err != nil {
+				if err := s.recorder.RecordItemDiscovered(tc, tc.Character.ID, definition.ID, definition.Name, item.LegacyCollectionCategory(definition.LegacyHandKind())); err != nil {
 					return err
 				}
 			}

@@ -52,7 +52,7 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 						handKind = def.LegacyHandKind()
 					}
 				}
-				if err := s.recorder.RecordItemDiscovered(tc, characterID, targetItem.ItemID, targetItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
+				if err := s.recorder.RecordItemDiscovered(tc, tc.Character.ID, targetItem.ItemID, targetItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
 					return err
 				}
 			}
