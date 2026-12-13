@@ -235,3 +235,77 @@ func TestJobEncounterSQLPairedTreasureCommandsConserveCounterAndStock(t *testing
 		t.Fatal("stock duplicated/lost", total)
 	}
 }
+
+func TestJobEncounterSQLBypassItem206UsesOriginalEnemies(t *testing.T) {
+	for _, scenario := range []string{"non-colliding", "colliding"} {
+		t.Run(scenario, func(t *testing.T) {
+			f := newNormalFixture(t, 1)
+			installJobEncounter(t, f)
+			run := f.enter(t, "normal").Command.RunID
+			setJobEncounterRoom(t, f, run, "job-78-entry-2")
+			f.stage(t, run, func(r *adventure.NormalRun) {
+				r.Round = 2
+				r.DiscardEncounter()
+				a := runActorByID(r, f.actors[0].ID)
+				a.ItemDefinitionIDs = []string{"item-206"}
+				a.Status = corebattle.StatusPoison
+				r.Battle.Fields = corebattle.LifetimeFields{}
+				a.BaseStats.Attack, a.BaseStats.Agility = 1, 1
+				a.HP, a.MaxHP, a.Attack = 100, 500, 1
+				r.Battle.SkillBans = map[string]int{"job-79-entry-2": 2}
+				foe := runEnemy("old-foe-id", 900)
+				foe.Name, foe.EncounterIdentity = "Old Foe", "old-foe-identity"
+				if scenario == "colliding" {
+					foe.ID, foe.Name = "old-colliding-id", "Old Colliding"
+					foe.EncounterIdentity = r.Stage.Ordinary.MonsterIDs[0] + "A"
+				}
+				r.Battle.Actors, r.Enemies = append(r.Battle.Actors, foe), []string{foe.ID}
+			})
+			f.clock.add(3 * time.Second)
+			before, err := f.store.FindRun(context.Background(), run)
+			if err != nil {
+				t.Fatal(err)
+			}
+			logBefore := len(before.Log)
+			a := f.actors[0]
+			cmd := runhost.Command{RunID: run, PlayerID: a.PlayerID, ActorID: a.ID, ID: id.New(), Version: before.Version, Action: "job-78-entry-2"}
+			if _, err := f.svc.Command(context.Background(), cmd); err != nil {
+				t.Fatal(err)
+			}
+			after, err := f.store.FindRun(context.Background(), run)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if after.Actor("old-foe-id") != nil || after.Actor("old-colliding-id") != nil {
+				t.Fatal("old enemy survived replacement")
+			}
+			if len(after.Enemies) == 0 || after.Round != 3 || after.Battle.SkillBans["job-79-entry-2"] != 2 {
+				t.Fatalf("round=%d enemies=%v bans=%v", after.Round, after.Enemies, after.Battle.SkillBans)
+			}
+			var damaged []string
+			for _, entry := range after.Log[logBefore:] {
+				for _, n := range entry.Narration {
+					if n.Kind == corebattle.NarrateDamage && n.Target != nil {
+						damaged = append(damaged, n.Target.Name)
+					}
+				}
+			}
+			gen := after.Actor(after.Enemies[0])
+			switch scenario {
+			case "non-colliding":
+				if !slices.Equal(damaged, []string{"Old Foe"}) || gen.HP != gen.MaxHP {
+					t.Fatalf("non-colliding hit wrong target: damaged=%v gen.HP=%d/%d", damaged, gen.HP, gen.MaxHP)
+				}
+			case "colliding":
+				if !slices.Equal(damaged, []string{gen.Name}) || gen.HP >= gen.MaxHP {
+					t.Fatalf("colliding did not overwrite payload: damaged=%v gen.HP=%d/%d", damaged, gen.HP, gen.MaxHP)
+				}
+			}
+			f.restart(t)
+			reloaded, err := f.store.FindRun(context.Background(), run)
+			if err != nil || !slices.Equal(reloaded.Enemies, after.Enemies) || reloaded.Actor(after.Enemies[0]).HP != gen.HP {
+				t.Fatalf("reload mismatch: err=%v", err)
+			}
+		})
+	}
+}

@@ -98,7 +98,7 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	for id, effect := range su.room.ToolEffects {
 		base.Invocations.Entries[toolEntry(id)] = effect
 	}
-	su.defs = withHeldTravel(r, base, su.room.Tools)
+	su.defs = withHeldTravel(r, base, su.room.Tools, su.rooms)
 	su.callback = corebattle.CallbackContext{TargetContext: frame, Damage: &su.ports.damage, Status: su.ports.status, Defeat: su.ports.defeat, Inspection: inspection, Assets: assets}
 	return su, nil
 }

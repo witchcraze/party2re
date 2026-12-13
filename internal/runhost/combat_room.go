@@ -3,6 +3,7 @@ package runhost
 import (
 	"context"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -111,6 +112,10 @@ type roomPorts struct {
 	// the stored-tool history it keeps (_battle.cgi:761 `return if $mes`).
 	selection bool
 	history   map[string]map[string]bool
+	// retainedOldEnemies and replacedNewEnemies hold the pre-replacement enemy
+	// view for pre-level-up tails while keeping the generated encounter to save.
+	retainedOldEnemies []string
+	replacedNewEnemies []string
 }
 
 // adoptRoom runs a room mutation inside the player step: r first receives the
@@ -132,6 +137,68 @@ func (r *State) adoptRoom(work *corebattle.LifetimeState, frame corebattle.Targe
 	return projected, nil
 }
 
+// adoptCombatRoom runs adoptRoom for a player combat callback. When the room
+// replaces the encounter, it keeps the original enemy array for pre-level-up
+// tails, maps colliding EncounterIdentities onto the new payload (matching
+// legacy `%ms` overwrites), and records the generated encounter for save.
+func (r *State) adoptCombatRoom(work *corebattle.LifetimeState, frame corebattle.TargetContext, rooms *roomPorts, mutate func() error) (corebattle.TargetContext, error) {
+	beforeActors := slices.Clone(work.Actors)
+	beforeEnemies := slices.Clone(frame.EnemyIDs)
+	projected, err := r.adoptRoom(work, frame, mutate)
+	if err != nil || rooms == nil || slices.Equal(projected.EnemyIDs, beforeEnemies) {
+		return projected, err
+	}
+	newEnemies := slices.Clone(projected.EnemyIDs)
+	newByIdentity := make(map[string]string, len(newEnemies))
+	for _, id := range newEnemies {
+		if a := findActor(work.Actors, id); a != nil && a.EncounterIdentity != "" {
+			newByIdentity[a.EncounterIdentity] = id
+		}
+	}
+	originalView := make([]string, 0, len(beforeEnemies))
+	usedNew := make(map[string]bool, len(beforeEnemies))
+	var retainedOld []string
+	for _, oldID := range beforeEnemies {
+		oa := findActor(beforeActors, oldID)
+		if oa == nil {
+			continue
+		}
+		if oa.EncounterIdentity != "" {
+			if newID, ok := newByIdentity[oa.EncounterIdentity]; ok && !usedNew[newID] {
+				originalView = append(originalView, newID)
+				usedNew[newID] = true
+				continue
+			}
+		}
+		originalView = append(originalView, oldID)
+		retainedOld = append(retainedOld, oldID)
+		work.Actors = append(work.Actors, oa.Clone())
+	}
+	for _, newID := range newEnemies {
+		if !usedNew[newID] {
+			projected.MemberOnlyIDs = append(projected.MemberOnlyIDs, newID)
+		}
+	}
+	projected.EnemyIDs = originalView
+	projected.PhantomTargetID, projected.PhantomEnemyIDs = "", nil
+	rooms.retainedOldEnemies = retainedOld
+	rooms.replacedNewEnemies = newEnemies
+	return projected, nil
+}
+
+func (rooms *roomPorts) finishEncounterReplacement(state *corebattle.LifetimeState, target *corebattle.TargetContext) {
+	if rooms == nil || (len(rooms.retainedOldEnemies) == 0 && len(rooms.replacedNewEnemies) == 0) {
+		return
+	}
+	state.Actors = slices.DeleteFunc(state.Actors, func(a corebattle.LifetimeActor) bool {
+		return slices.Contains(rooms.retainedOldEnemies, a.ID)
+	})
+	target.MemberOnlyIDs = slices.DeleteFunc(target.MemberOnlyIDs, func(id string) bool {
+		return slices.Contains(rooms.retainedOldEnemies, id) || slices.Contains(rooms.replacedNewEnemies, id)
+	})
+	target.EnemyIDs = slices.Clone(rooms.replacedNewEnemies)
+}
+
 // bindRoomPorts supplies the asset, stored-travel and encounter contexts. work
 // is the state the player step executes on.
 func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, frame corebattle.TargetContext, reset *corebattle.EquipmentResetContext, contexts *skill.PlayerCallbackContexts, p runPorts, assets *corebattle.JobAssets) *roomPorts {
@@ -142,7 +209,7 @@ func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, fr
 			stored := *room.StoredTravel
 			apply := stored.Apply
 			stored.Apply = func(s *corebattle.LifetimeState, tool, target string, at corebattle.TargetContext) (corebattle.TargetContext, error) {
-				return r.adoptRoom(work, at, func() error {
+				return r.adoptCombatRoom(work, at, rooms, func() error {
 					_, err := apply(s, tool, target, at)
 					return err
 				})
@@ -161,7 +228,7 @@ func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, fr
 	if room.JobRoom.Validate != nil && room.JobRoom.Apply != nil {
 		jobRoom.Validate = room.JobRoom.Validate
 		jobRoom.Apply = func(id string) (corebattle.TargetContext, error) {
-			projected, err := r.adoptRoom(work, frame, func() error { return room.JobRoom.Apply(id) })
+			projected, err := r.adoptCombatRoom(work, frame, rooms, func() error { return room.JobRoom.Apply(id) })
 			if err == nil {
 				jobRoom.Floor, jobRoom.Cursor = r.Round, reset.Cursor
 			}
@@ -175,7 +242,7 @@ func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, fr
 
 // withHeldTravel returns a catalog that also binds the room's held travel
 // tools. Stored job50 travel keeps the base catalog so it reaches its own port.
-func withHeldTravel(r *State, defs skill.BattleDefinitions, tools map[string]corebattle.CallbackDefinition) skill.BattleDefinitions {
+func withHeldTravel(r *State, defs skill.BattleDefinitions, tools map[string]corebattle.CallbackDefinition, rooms *roomPorts) skill.BattleDefinitions {
 	if len(tools) == 0 {
 		return defs
 	}
@@ -184,7 +251,7 @@ func withHeldTravel(r *State, defs skill.BattleDefinitions, tools map[string]cor
 	for id, tool := range tools {
 		apply := tool.Execute
 		tool.Execute = func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			projected, err := r.adoptRoom(s, f.TargetContext, func() error { return apply(s, f, rng) })
+			projected, err := r.adoptCombatRoom(s, f.TargetContext, rooms, func() error { return apply(s, f, rng) })
 			f.TargetContext = projected
 			return err
 		}

@@ -180,6 +180,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		}
 		fx.Narration = append(fx.Narration, f)
 	}
+	rooms.finishEncounterReplacement(state, &result.Target)
 	if err := r.ReconcileCombat(*state, result.Target); err != nil {
 		return fx, err
 	}
