@@ -373,3 +373,30 @@ func TestGuildCommandErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestGuildRoomDecorationCaptions(t *testing.T) {
+	f, _, _, router := newGuildFixture(t, "guild", true, guild.RoleMember)
+	f.decorations = []guild.Decoration{
+		{ID: "d1", Kind: "bronze_medal", Icon: "bronze.svg", Ordinal: 1},
+		{ID: "d2", Kind: "bronze_medal", Icon: "bronze.svg", Ordinal: 2},
+		{ID: "d3", Kind: guild.GoldMedal, Icon: "gold.svg"},
+		{ID: "d4", Kind: guild.GoldMedal, Icon: "gold.svg", Ordinal: 3},
+		{ID: "d5", Kind: "order", Icon: "order.svg"},
+	}
+	want := []string{"銅メダル1", "銅メダル2", "金メダル", "金メダル3", "勲章"}
+	for range 2 {
+		status, observation := navigationGET(t, router)
+		if status != 200 {
+			t.Fatalf("status=%d", status)
+		}
+		var got []string
+		for _, m := range observation.Scene.Members {
+			if m.Kind == "npc" {
+				got = append(got, m.Name)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("decoration captions = %v, want %v", got, want)
+		}
+	}
+}

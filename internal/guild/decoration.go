@@ -17,6 +17,7 @@ type Decoration struct {
 	ID        string    `json:"id"`
 	Kind      string    `json:"kind"`
 	Icon      string    `json:"icon"`
+	Ordinal   int       `json:"ordinal,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -28,16 +29,17 @@ func NewMedalDecoration(kind string, at time.Time) Decoration {
 	}
 }
 
-// WinMedalPromotion returns the tiers cleared by a match win and the medal
-// that survives. The newly awarded medal counts toward each reached tier.
-func WinMedalPromotion(counts map[string]int) (cleared []string, awarded string) {
+// WinMedalPromotion returns the tiers cleared by a match win, the medal that
+// survives, and that tier's count including the new award.
+func WinMedalPromotion(counts map[string]int) (cleared []string, awarded string, ordinal int) {
 	for _, kind := range medalKinds[:len(medalKinds)-1] {
-		if counts[kind]+1 < 5 {
-			return cleared, kind
+		if next := counts[kind] + 1; next < 5 {
+			return cleared, kind, next
 		}
 		cleared = append(cleared, kind)
 	}
-	return cleared, medalKinds[len(medalKinds)-1]
+	top := medalKinds[len(medalKinds)-1]
+	return cleared, top, counts[top] + 1
 }
 
 // MakeGorgeous grants the guild decoration from an admitted Heaven wish.

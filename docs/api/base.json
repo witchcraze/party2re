@@ -20845,6 +20845,11 @@
             "type": "string",
             "description": "Appearance identity reference; resolve via the asset catalog or its placeholder, not a legacy image URL."
           },
+          "ordinal": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Award-time count of entries in this tier for GvG victory medals; omitted for wish medals and historical rows without a recorded ordinal."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"

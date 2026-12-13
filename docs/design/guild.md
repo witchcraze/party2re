@@ -20,7 +20,7 @@ Dissolution news is published only if dissolution commits: member removal writes
 
 **Reconstruction decision:** decorative NPC entries belong to guild display storage, separately from the player roster, because legacy `log_member.cgi` mixes players and display objects. Decorations confer no affiliation or authority and do not participate in player capacity or leadership succession.
 
-**Legacy finding:** Heaven's gold medals and GvG medals enter the same display, so wishes can leave a tier above the promotion threshold. A later GvG victory reaching that tier clears all its medals in exchange for one medal at the next tier (`party2/lib/god.cgi:43–55`, `party2/lib/vs_guild.cgi:216–229`).
+**Legacy finding:** Heaven's gold medals and GvG medals enter the same display, so wishes can leave a tier above the promotion threshold. A later GvG victory reaching that tier clears all its medals in exchange for one medal at the next tier (`party2/lib/god.cgi:43–55`, `party2/lib/vs_guild.cgi:216–229`). Each GvG victory medal captures its award-time tier count (including wish medals in that tier) as its caption suffix, whereas Heaven wish medals use the plain tier caption (`party2/lib/vs_guild.cgi:208–229`, `party2/lib/god.cgi:43–55`). Historical decoration rows migrated from aggregate counts before ordinal tracking have no recoverable award-time count and render with the plain tier caption.
 
 ## Inactivity and point decay
 

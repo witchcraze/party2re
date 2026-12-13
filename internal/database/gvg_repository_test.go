@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -61,5 +62,55 @@ func TestGvGRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertRewards(a, 10, "silver_medal", 1)
+	if medals, err := guildRepo.ListDecorations(ctx, a); err != nil || medals[0].Ordinal != 1 {
+		t.Fatalf("promoted silver ordinal: %+v, %v", medals, err)
+	}
 	assertRewards(b, 4, "", 0)
+
+	// Two consecutive victories record award-time ordinals 1 and 2 on bronze medals.
+	if err := gvgRepo.AwardGuilds(ctx, nil, b); err != nil {
+		t.Fatal(err)
+	}
+	if err := gvgRepo.AwardGuilds(ctx, nil, b); err != nil {
+		t.Fatal(err)
+	}
+	medals, err := guildRepo.ListDecorations(ctx, b)
+	if err != nil || len(medals) != 2 || medals[0].Kind != "bronze_medal" || medals[0].Ordinal != 1 || medals[1].Kind != "bronze_medal" || medals[1].Ordinal != 2 {
+		t.Fatalf("consecutive bronze ordinals: %+v, %v", medals, err)
+	}
+
+	// Promoting into a tier containing a Heaven wish medal and a historical row
+	// (no ordinal) counts both in the new medal's ordinal while leaving them plain.
+	c := makeGuild("GvG C ")
+	for range 4 {
+		if err := guildRepo.AddDecoration(ctx, c, guild.NewMedalDecoration("bronze_medal", time.Now())); err != nil {
+			t.Fatal(err)
+		}
+		if err := guildRepo.AddDecoration(ctx, c, guild.NewMedalDecoration("silver_medal", time.Now())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := guildRepo.AddDecoration(ctx, c, guild.NewMedalDecoration(guild.GoldMedal, time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if err := guildRepo.AddDecoration(ctx, c, guild.NewMedalDecoration(guild.GoldMedal, time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if err := gvgRepo.AwardGuilds(ctx, nil, c); err != nil {
+		t.Fatal(err)
+	}
+	promoted, err := guildRepo.ListDecorations(ctx, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]int, 0, len(promoted))
+	for _, m := range promoted {
+		if m.Kind != guild.GoldMedal {
+			t.Fatalf("unexpected medal after promotion: %+v", promoted)
+		}
+		got = append(got, m.Ordinal)
+	}
+	if !slices.Equal(got, []int{0, 0, 3}) {
+		t.Fatalf("gold ordinals = %v, want [0 0 3]", got)
+	}
 }

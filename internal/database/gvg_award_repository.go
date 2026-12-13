@@ -61,11 +61,13 @@ func (r *GuildRepository) awardWinMedal(ctx context.Context, guildID string) err
 	for _, decoration := range decorations {
 		counts[decoration.Kind]++
 	}
-	cleared, awarded := guild.WinMedalPromotion(counts)
+	cleared, awarded, ordinal := guild.WinMedalPromotion(counts)
 	for _, kind := range cleared {
 		if _, err := e.ExecContext(ctx, `DELETE FROM guild_decorations WHERE guild_id = ? AND kind = ?`, guildID, kind); err != nil {
 			return err
 		}
 	}
-	return r.AddDecoration(ctx, guildID, guild.NewMedalDecoration(awarded, time.Now()))
+	medal := guild.NewMedalDecoration(awarded, time.Now())
+	medal.Ordinal = ordinal
+	return r.AddDecoration(ctx, guildID, medal)
 }
