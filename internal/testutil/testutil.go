@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/go-sql-driver/mysql"
 )
 
 // ConcurrencyStressConfig defines configuration for concurrent stress execution.
@@ -44,10 +46,12 @@ func IsDeadlockError(err error) bool {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
+	var mysqlErr *mysql.MySQLError
+	if errors.As(err, &mysqlErr) {
+		return mysqlErr.Number == 1213 || mysqlErr.Number == 1205
+	}
 	errStr := strings.ToLower(err.Error())
-	return strings.Contains(errStr, "1213") ||
-		strings.Contains(errStr, "deadlock") ||
-		strings.Contains(errStr, "1205") ||
+	return strings.Contains(errStr, "deadlock") ||
 		strings.Contains(errStr, "lock wait timeout")
 }
 
