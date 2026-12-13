@@ -3410,7 +3410,8 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 128,
-                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                      "pattern": "[^\t-\r    -     　]",
+                      "description": "Caller-minted command identity. Must contain at least one non-whitespace character and fit within 128 UTF-8 bytes (maxLength is a character upper bound; multibyte characters count by UTF-8 byte length). Resend the same identity and input only to resolve an unknown outcome."
                     },
                     "allow_spectators": {
                       "type": "boolean",
@@ -3613,7 +3614,8 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 128,
-                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                      "pattern": "[^\t-\r    -     　]",
+                      "description": "Caller-minted command identity. Must contain at least one non-whitespace character and fit within 128 UTF-8 bytes (maxLength is a character upper bound; multibyte characters count by UTF-8 byte length). Resend the same identity and input only to resolve an unknown outcome."
                     },
                     "allow_spectators": {
                       "type": "boolean",
@@ -3759,7 +3761,8 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 128,
-                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                      "pattern": "[^\t-\r    -     　]",
+                      "description": "Caller-minted command identity. Must contain at least one non-whitespace character and fit within 128 UTF-8 bytes (maxLength is a character upper bound; multibyte characters count by UTF-8 byte length). Resend the same identity and input only to resolve an unknown outcome."
                     },
                     "allow_spectators": {
                       "type": "boolean",
@@ -3849,7 +3852,8 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 128,
-                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                      "pattern": "[^\t-\r    -     　]",
+                      "description": "Caller-minted command identity. Must contain at least one non-whitespace character and fit within 128 UTF-8 bytes (maxLength is a character upper bound; multibyte characters count by UTF-8 byte length). Resend the same identity and input only to resolve an unknown outcome."
                     }
                   },
                   "required": [
@@ -4823,7 +4827,8 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 128,
-                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                      "pattern": "[^\t-\r    -     　]",
+                      "description": "Caller-minted command identity. Must contain at least one non-whitespace character and fit within 128 UTF-8 bytes (maxLength is a character upper bound; multibyte characters count by UTF-8 byte length). Resend the same identity and input only to resolve an unknown outcome."
                     },
                     "operation": {
                       "type": "string",
@@ -4901,7 +4906,8 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 128,
-                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                      "pattern": "[^\t-\r    -     　]",
+                      "description": "Caller-minted command identity. Must contain at least one non-whitespace character and fit within 128 UTF-8 bytes (maxLength is a character upper bound; multibyte characters count by UTF-8 byte length). Resend the same identity and input only to resolve an unknown outcome."
                     },
                     "box_id": {
                       "type": "string",
@@ -4953,7 +4959,8 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 128,
-                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                      "pattern": "[^\t-\r    -     　]",
+                      "description": "Caller-minted command identity. Must contain at least one non-whitespace character and fit within 128 UTF-8 bytes (maxLength is a character upper bound; multibyte characters count by UTF-8 byte length). Resend the same identity and input only to resolve an unknown outcome."
                     }
                   },
                   "required": [
@@ -5000,7 +5007,8 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 128,
-                      "description": "Caller-minted command identity. Resend the same identity and input only to resolve an unknown outcome."
+                      "pattern": "[^\t-\r    -     　]",
+                      "description": "Caller-minted command identity. Must contain at least one non-whitespace character and fit within 128 UTF-8 bytes (maxLength is a character upper bound; multibyte characters count by UTF-8 byte length). Resend the same identity and input only to resolve an unknown outcome."
                     }
                   },
                   "required": [
