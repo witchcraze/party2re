@@ -16,7 +16,8 @@ import (
 )
 
 // An idle waiting lobby's sleep ends in sleep.cgi's recovery (quest.cgi:172–184,
-// sleep.cgi:19–38), even when a penalty write fails between members.
+// sleep.cgi:19–38), even when a penalty write fails before commit or lobby
+// deletion fails before or after applying.
 func TestPartyIdleTimeoutWakeProductionWiring(t *testing.T) {
 	fault := &valkeyCommandFault{Client: newIsolatedValkeyClient(t)}
 	f := newHookWiringFixture(t, fault)
@@ -68,7 +69,14 @@ func TestPartyIdleTimeoutWakeProductionWiring(t *testing.T) {
 		}
 		return ms
 	}
+	isDeleteLobbyCmd := func(command []string, lobbyID string) bool {
+		if len(command) == 0 || (command[0] != "EVALSHA" && command[0] != "EVAL") {
+			return false
+		}
+		return slices.Contains(command, "delete") && slices.Contains(command, lobbyID)
+	}
 
+	// 1. Pre-commit failure rolls back SQL wake obligations and preserves the frozen fixed deadline.
 	sleepErr := errors.New("sleep write failed")
 	fault.before = func(_ context.Context, command []string) error {
 		if len(command) >= 2 && command[0] == "SET" && command[1] == timer.PrefixTimer+timer.CategorySleep+":"+actors[1] {
@@ -89,18 +97,26 @@ func TestPartyIdleTimeoutWakeProductionWiring(t *testing.T) {
 	}
 	until := deadline(actors[0])
 
-	fault.before = nil
+	// 2. Post-commit Valkey deletion failure before applying commits pending_wake once;
+	// a Wake in between stays consumed and later HP/MP/fatigue survive the cleanup retry.
+	deleteErr := errors.New("delete lobby failed before applying")
+	fault.before = func(_ context.Context, command []string) error {
+		if isDeleteLobbyCmd(command, lobby.ID) {
+			return deleteErr
+		}
+		return nil
+	}
 	// The failed lobby is due again only after the millisecond of its retry score.
 	time.Sleep(time.Millisecond)
-	if err := f.cmbt.party.SweepIdle(ctx); err != nil {
-		t.Fatal(err)
+	if err := f.cmbt.party.SweepIdle(ctx); !errors.Is(err, deleteErr) {
+		t.Fatalf("post-commit delete failure sweep = %v, want %v", err, deleteErr)
 	}
-	if _, err := repo.GetParty(ctx, lobby.ID); !errors.Is(err, party.ErrNotFound) {
-		t.Fatalf("timed out lobby = %v", err)
+	if _, err := repo.GetParty(ctx, lobby.ID); err != nil {
+		t.Fatalf("frozen lobby missing after failed delete: %v", err)
 	}
 	for _, actor := range actors {
 		if c := load(actor); !c.PendingWake || c.Stats.HP != 5 || c.Tired != 40 || deadline(actor) != until {
-			t.Fatalf("%s after timeout: pending=%t HP=%d tired=%d deadline=%d, want deadline %d", actor, c.PendingWake, c.Stats.HP, c.Tired, deadline(actor), until)
+			t.Fatalf("%s after commit: pending=%t HP=%d tired=%d deadline=%d, want deadline %d", actor, c.PendingWake, c.Stats.HP, c.Tired, deadline(actor), until)
 		}
 		if _, err := f.soc.home.Wake(ctx, actor); !errors.Is(err, home.ErrStillSleeping) {
 			t.Fatalf("early wake = %v", err)
@@ -119,7 +135,93 @@ func TestPartyIdleTimeoutWakeProductionWiring(t *testing.T) {
 			t.Fatalf("%s after wake: %+v", actor, c)
 		}
 		if again, err := f.soc.home.Wake(ctx, actor); err != nil || again.Recovered {
-			t.Fatalf("second wake = %+v %v", again, err)
+			t.Fatalf("immediate second wake = %+v %v", again, err)
 		}
+		if _, err := f.db.ExecContext(ctx, `UPDATE characters SET hp = 1, mp = 2, tired = 15 WHERE id = ?`, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	fault.before = nil
+	time.Sleep(time.Millisecond)
+	if err := f.cmbt.party.SweepIdle(ctx); err != nil {
+		t.Fatalf("cleanup retry sweep = %v", err)
+	}
+	if _, err := repo.GetParty(ctx, lobby.ID); !errors.Is(err, party.ErrNotFound) {
+		t.Fatalf("timed out lobby after cleanup retry = %v", err)
+	}
+	for _, actor := range actors {
+		if c := load(actor); c.PendingWake || c.Stats.HP != 1 || c.Stats.MP != 2 || c.Tired != 15 {
+			t.Fatalf("%s after cleanup retry: pending=%t HP=%d MP=%d tired=%d", actor, c.PendingWake, c.Stats.HP, c.Stats.MP, c.Tired)
+		}
+		if remaining := deadline(actor); remaining > 0 {
+			t.Fatalf("%s sleep timer resurrected until %d", actor, remaining)
+		}
+		if again, err := f.soc.home.Wake(ctx, actor); err != nil || again.Recovered {
+			t.Fatalf("second wake after cleanup retry = %+v %v", again, err)
+		}
+		if c := load(actor); c.Stats.HP != 1 || c.Stats.MP != 2 || c.Tired != 15 {
+			t.Fatalf("%s stats mutated by second wake: %+v", actor, c)
+		}
+	}
+
+	// 3. Uncertain post-commit deletion failure (error after applying) with an already-elapsed
+	// sleep deadline still grants one Wake and a subsequent retry has no additional effects.
+	actor := actors[0]
+	if _, err := f.db.ExecContext(ctx, `UPDATE characters SET hp = 5, max_hp = 30, mp = 1, max_mp = 6, tired = 40 WHERE id = ?`, actor); err != nil {
+		t.Fatal(err)
+	}
+	elapsedSave := time.Now().UTC().Add(-2 * time.Hour)
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, FALSE) ON DUPLICATE KEY UPDATE last_gameplay_at = VALUES(last_gameplay_at), is_baseline = FALSE`, actor, elapsedSave.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	afterLobby := party.Party{ID: id.New(), LeaderCharacterID: actor, Name: "AfterDelete", StageID: "stage-00", Speed: 3, MaxMembers: 4, Status: party.StatusRecruiting, CreatedAt: createdAt, UpdatedAt: createdAt}
+	if err := repo.SaveParty(ctx, afterLobby); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := f.db.ExecContext(context.Background(), `DELETE FROM runs WHERE run_id = ?`, f.cmbt.normal.ID("party:"+afterLobby.ID)); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := repo.AddMember(ctx, party.Member{PartyID: afterLobby.ID, CharacterID: actor, IsLeader: true, JoinedAt: createdAt}); err != nil {
+		t.Fatal(err)
+	}
+
+	deleteAfterErr := errors.New("delete reply lost after applying")
+	fault.after = func(command []string) error {
+		if isDeleteLobbyCmd(command, afterLobby.ID) {
+			return deleteAfterErr
+		}
+		return nil
+	}
+	if err := f.cmbt.party.SweepIdle(ctx); !errors.Is(err, deleteAfterErr) {
+		t.Fatalf("after-delete fault sweep = %v, want %v", err, deleteAfterErr)
+	}
+	fault.after = nil
+	if _, err := repo.GetParty(ctx, afterLobby.ID); !errors.Is(err, party.ErrNotFound) {
+		t.Fatalf("afterLobby should already be deleted: %v", err)
+	}
+	if c := load(actor); !c.PendingWake {
+		t.Fatalf("%s missing pending_wake for initially elapsed deadline", actor)
+	}
+	if remaining := deadline(actor); remaining > 0 {
+		t.Fatalf("%s unexpectedly got sleep timer %d for elapsed deadline", actor, remaining)
+	}
+	if woke, err := f.soc.home.Wake(ctx, actor); err != nil || !woke.Recovered || woke.Character.Stats.HP != 30 {
+		t.Fatalf("wake after elapsed deadline = %+v %v", woke, err)
+	}
+	if _, err := f.db.ExecContext(ctx, `UPDATE characters SET hp = 1, mp = 2, tired = 15 WHERE id = ?`, actor); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Millisecond)
+	if err := f.cmbt.party.SweepIdle(ctx); err != nil {
+		t.Fatalf("retry sweep with missing lobby = %v", err)
+	}
+	if c := load(actor); c.PendingWake || c.Stats.HP != 1 || c.Stats.MP != 2 || c.Tired != 15 {
+		t.Fatalf("%s after missing-lobby retry: %+v", actor, c)
+	}
+	if again, err := f.soc.home.Wake(ctx, actor); err != nil || again.Recovered {
+		t.Fatalf("second wake after missing-lobby retry = %+v %v", again, err)
 	}
 }

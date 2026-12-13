@@ -213,3 +213,38 @@ func (r *RunRepository[R, P]) FindStartKey(ctx context.Context, startKey string)
 	}
 	return runID, err
 }
+
+// IsLobbyTimedOut reports whether the waiting lobby's idle timeout already
+// committed on its coordination row.
+func (r *RunRepository[R, P]) IsLobbyTimedOut(ctx context.Context, id string) (bool, error) {
+	var timedOutAt sql.NullTime
+	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT lobby_timed_out_at FROM runs WHERE run_id=?`, id).Scan(&timedOutAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return timedOutAt.Valid, nil
+}
+
+// MarkLobbyTimedOut records waiting-lobby timeout settlement on the locked
+// coordination row and refreshes disposed_at so retention outlives the frozen
+// Valkey lobby's retry lifetime.
+func (r *RunRepository[R, P]) MarkLobbyTimedOut(ctx context.Context, id string) error {
+	if ctx.Value(runLock{}) != id {
+		return runhost.ErrConflict
+	}
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET lobby_timed_out_at=UTC_TIMESTAMP(6),disposed_at=UTC_TIMESTAMP(6) WHERE run_id=? AND version=0 AND admission_json IS NULL AND lobby_timed_out_at IS NULL`, id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return runhost.ErrConflict
+	}
+	return nil
+}

@@ -112,9 +112,15 @@ func (s *Service) sweepLobby(ctx context.Context, id string) error {
 			if err != nil || deadlines == nil {
 				return err
 			}
+			if err := runhost.MarkWaitingLobbyTimedOut(ctx); err != nil {
+				return err
+			}
 			timedOut = true
 			return s.sleepTimedOutMembers(ctx, members, deadlines)
 		})
+		if errors.Is(err, runhost.ErrLobbyTimedOut) {
+			return s.repo.DeleteParty(ctx, id)
+		}
 		if err != nil || !timedOut {
 			return err
 		}

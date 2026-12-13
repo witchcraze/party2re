@@ -3,6 +3,7 @@ package runhost
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +19,13 @@ import (
 type StartKeyStore interface {
 	WithSoloStartForUpdate(ctx context.Context, startKey, newRunID string, fn func(context.Context, string) error) error
 	FindStartKey(ctx context.Context, startKey string) (string, error)
+}
+
+// LobbyTimeoutStore checks and records waiting-lobby idle timeout settlement on
+// the lobby's coordination row.
+type LobbyTimeoutStore interface {
+	IsLobbyTimedOut(ctx context.Context, id string) (bool, error)
+	MarkLobbyTimedOut(ctx context.Context, id string) error
 }
 
 func (s *Service[R, P]) authorize(ctx context.Context, player, actor string) error {
@@ -381,6 +389,22 @@ type HandedOffError struct{ Admission Admission }
 func (HandedOffError) Error() string { return ErrBusy.Error() }
 func (HandedOffError) Unwrap() error { return ErrBusy }
 
+// ErrLobbyTimedOut is WithWaitingLobby's ErrBusy for a lobby whose idle timeout
+// already committed on its coordination row and only awaits Valkey cleanup.
+var ErrLobbyTimedOut = fmt.Errorf("waiting lobby timed out: %w", ErrBusy)
+
+type lobbyTimeoutMarkerKey struct{}
+
+// MarkWaitingLobbyTimedOut records waiting-lobby timeout settlement on the
+// locked coordination row inside a WithWaitingLobby transaction.
+func MarkWaitingLobbyTimedOut(ctx context.Context) error {
+	mark, ok := ctx.Value(lobbyTimeoutMarkerKey{}).(func(context.Context) error)
+	if !ok {
+		return nil
+	}
+	return mark(ctx)
+}
+
 // WithWaitingLobby serializes roster writers with the one-way SQL handoff, even
 // when the Valkey coordination lease expires during an in-flight admission.
 // Transaction: WithRunForUpdate. Lock Order: run(0) -> callback characters/assets(2+).
@@ -394,6 +418,17 @@ func (s *Service[R, P]) WithWaitingLobby(ctx context.Context, partyID string, fn
 		if a != nil {
 			return HandedOffError{Admission: *a}
 		}
-		return fn(context.WithValue(ctx, admissionContext{}, id))
+		timedOut, err := s.cfg.Store.IsLobbyTimedOut(ctx, id)
+		if err != nil {
+			return err
+		}
+		if timedOut {
+			return ErrLobbyTimedOut
+		}
+		ctx = context.WithValue(ctx, admissionContext{}, id)
+		ctx = context.WithValue(ctx, lobbyTimeoutMarkerKey{}, func(ctx context.Context) error {
+			return s.cfg.Store.MarkLobbyTimedOut(ctx, id)
+		})
+		return fn(ctx)
 	})
 }

@@ -592,3 +592,56 @@ func TestSoloStartKeyLookupMigrationAndReuse(t *testing.T) {
 		t.Fatalf("second claim = %v, want ErrConflict", err)
 	}
 }
+
+func TestWaitingLobbyTimeoutMarkerAndRetention(t *testing.T) {
+	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := retentionFixture{t: t, db: db, repo: repo}
+	ctx := context.Background()
+
+	// Seed an unadmitted coordination row already past 24h retention (e.g., a long-lived waiting lobby).
+	f.exec(`INSERT INTO runs (run_id,disposed_at) VALUES ('lobby-old', UTC_TIMESTAMP(6) - INTERVAL 25 HOUR)`)
+	if timedOut, err := repo.IsLobbyTimedOut(ctx, "lobby-old"); err != nil || timedOut {
+		t.Fatalf("initial IsLobbyTimedOut = %v, %v; want false", timedOut, err)
+	}
+
+	// Marking timeout commits the marker and refreshes disposed_at so retention outlives the frozen Valkey lobby.
+	if err := repo.WithRunForUpdate(ctx, "lobby-old", true, func(ctx context.Context) error {
+		return repo.MarkLobbyTimedOut(ctx, "lobby-old")
+	}); err != nil {
+		t.Fatalf("MarkLobbyTimedOut: %v", err)
+	}
+	if timedOut, err := repo.IsLobbyTimedOut(ctx, "lobby-old"); err != nil || !timedOut {
+		t.Fatalf("IsLobbyTimedOut after mark = %v, %v; want true", timedOut, err)
+	}
+	f.retire(100)
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='lobby-old'`); n != 1 {
+		t.Fatal("timed-out lobby marker was retired before its refreshed retention window elapsed")
+	}
+
+	// A timed-out coordination row cannot be marked twice or admitted into a run.
+	if err := repo.WithRunForUpdate(ctx, "lobby-old", true, func(ctx context.Context) error {
+		if err := repo.MarkLobbyTimedOut(ctx, "lobby-old"); !errors.Is(err, runhost.ErrConflict) {
+			t.Fatalf("second MarkLobbyTimedOut = %v, want ErrConflict", err)
+		}
+		if err := repo.SaveRun(ctx, retentionRun{State: runhost.State{ID: "lobby-old", Version: 1, Encoding: 1, Kind: "normal", Roster: []string{"m1"}, LastActivity: time.Now().UTC()}}, 0); !errors.Is(err, runhost.ErrConflict) {
+			t.Fatalf("SaveRun on timed-out lobby = %v, want ErrConflict", err)
+		}
+		if err := repo.OpenRun(ctx, retentionRun{State: runhost.State{ID: "lobby-old", Version: 1, Encoding: 1, Kind: "normal", LastActivity: time.Now().UTC()}}, "slot-timed-out"); !errors.Is(err, runhost.ErrConflict) {
+			t.Fatalf("OpenRun on timed-out lobby = %v, want ErrConflict", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Once aged past 24h after settlement, RetireDisposedRuns cleans up the row.
+	f.exec(`UPDATE runs SET disposed_at=UTC_TIMESTAMP(6) - INTERVAL 25 HOUR WHERE run_id='lobby-old'`)
+	f.retire(100)
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='lobby-old'`); n != 0 {
+		t.Fatal("aged timed-out lobby marker survived retirement")
+	}
+}

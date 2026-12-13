@@ -332,3 +332,62 @@ func TestResolveRolledBackRelease(t *testing.T) {
 		t.Fatalf("absent resolveRolledBackRelease: err=%v released=%d", err, released)
 	}
 }
+
+type waitingLobbyStore struct {
+	Store[testRun]
+	timedOut bool
+	readErr  error
+	markErr  error
+	marked   []string
+}
+
+func (s *waitingLobbyStore) WithRunForUpdate(ctx context.Context, _ string, _ bool, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+func (s *waitingLobbyStore) FindAdmission(context.Context, string) (*Admission, error) {
+	return nil, nil
+}
+
+func (s *waitingLobbyStore) IsLobbyTimedOut(context.Context, string) (bool, error) {
+	return s.timedOut, s.readErr
+}
+
+func (s *waitingLobbyStore) MarkLobbyTimedOut(_ context.Context, id string) error {
+	s.marked = append(s.marked, id)
+	if s.markErr != nil {
+		return s.markErr
+	}
+	s.timedOut = true
+	return nil
+}
+
+func TestWithWaitingLobbyTimeoutMarker(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. Failed completion read propagates without invoking fn.
+	readErr := errors.New("db read failed")
+	s1 := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: &waitingLobbyStore{readErr: readErr}}}
+	called := false
+	if err := s1.WithWaitingLobby(ctx, "p1", func(context.Context) error { called = true; return nil }); !errors.Is(err, readErr) || called {
+		t.Fatalf("read error: err=%v called=%v", err, called)
+	}
+
+	// 2. Marking inside WithWaitingLobby records the marker; subsequent calls return ErrLobbyTimedOut (wrapping ErrBusy).
+	store2 := &waitingLobbyStore{}
+	s2 := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store2}}
+	if err := s2.WithWaitingLobby(ctx, "p2", func(ctx context.Context) error {
+		return MarkWaitingLobbyTimedOut(ctx)
+	}); err != nil {
+		t.Fatalf("mark timeout: %v", err)
+	}
+	wantID := s2.ID("party:p2")
+	if len(store2.marked) != 1 || store2.marked[0] != wantID {
+		t.Fatalf("marked = %v, want [%s]", store2.marked, wantID)
+	}
+	called = false
+	err := s2.WithWaitingLobby(ctx, "p2", func(context.Context) error { called = true; return nil })
+	if !errors.Is(err, ErrLobbyTimedOut) || !errors.Is(err, ErrBusy) || called {
+		t.Fatalf("after timeout: err=%v called=%v", err, called)
+	}
+}
