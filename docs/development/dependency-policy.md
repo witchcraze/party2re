@@ -1,23 +1,10 @@
 # Dependency and License Policy
 
-## Before adding a dependency
-
-Check:
-
-1. whether the standard library can solve the requirement;
-2. why the dependency is necessary;
-3. its direct license;
-4. relevant transitive dependency licenses;
-5. maintenance and project health;
-6. known security concerns;
-7. compatibility with the eventual project license.
-
-Record the reason and license information in the Issue/PR.
+New dependencies must satisfy the [dependency and license gate](../../.agents/rules/01-development-workflow.md#6-dependency-and-license-gate) and record their rationale and license in the Issue or PR.
 
 ## License record
 
-`THIRD_PARTY_LICENSES.md` is the authoritative human-readable record for
-software dependencies.
+[`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) is the authoritative human-readable record for software dependencies. Update it in the same Issue or PR that adds or updates a Go module or standalone analysis tool. Keep `README.md` linked to it rather than duplicating the inventory.
 
 For each direct dependency, record:
 
@@ -28,36 +15,21 @@ For each direct dependency, record:
 - relevant copyright and distribution notices;
 - relevant transitive dependency licenses when they affect distribution.
 
-Update the file in the same Issue/PR that adds or changes a dependency. Keep
-`README.md` concise: it should describe the policy and link to
-`THIRD_PARTY_LICENSES.md`, not duplicate the full dependency inventory.
+[`go.mod`](../../go.mod), [`go.sum`](../../go.sum), and [`tools/go.mod`](../../tools/go.mod) are the authoritative machine-readable dependency and toolchain manifests. Software dependency records do not replace provenance and license records for creative assets.
 
-`go.mod` and `go.sum` remain the machine-readable dependency records.
-Software dependency records do not replace the separate provenance and license
-records for images, fonts, or other creative assets.
+## Scheduled updates
 
-The standard development workflow uses the host Go toolchain for formatting,
-testing, static analysis, and dependency management (`go.mod` / `go.sum`).
-Docker Compose provides backing services (MariaDB and Valkey) and an optional
-containerized development and test environment (`make test-docker`).
-Dependencies must be tracked through standard Go modules; any new dependency
-must satisfy the review criteria above and be documented in `THIRD_PARTY_LICENSES.md`.
+[`.github/dependabot.yml`](../../.github/dependabot.yml) schedules update PRs for Go modules, standalone analysis tools, GitHub Actions, and Docker base images. Update PRs use normal CI and manual review without automatic merges.
+
+When reviewing an update PR, keep the Go version aligned across `go.mod`, `tools/go.mod`, `Dockerfile`, and `Dockerfile.dev`, and review and refresh `THIRD_PARTY_LICENSES.md` when Go module or tool versions change (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)).
 
 ## Project license
 
-Candidates are currently:
-
-- MIT
-- Apache-2.0
-- AGPLv3
-
-The final license will be selected after implementation dependencies are known.
+Candidate project licenses are MIT, Apache-2.0, and AGPLv3, with the final choice decided once implementation dependencies settle (see [`README.md`](../../README.md#ライセンス)).
 
 ## Assets
 
-Images will be recreated rather than copied from the old Party2 implementation.
-
-Creative Commons licenses are candidates for project assets, with the exact license determined per asset/source.
+Images are recreated rather than copied from the original Party2 implementation, with Creative Commons licenses as candidates determined per asset/source.
 
 ## No unknown provenance
 
@@ -65,12 +37,10 @@ Do not add code, images, fonts, or other assets when their provenance or license
 
 ## Dependency minimization
 
-Dependencies are not forbidden, but each dependency should justify its maintenance and licensing cost.
-
-Do not add a dependency simply because it provides a small convenience that can reasonably be implemented without it.
+Dependencies are not forbidden, but each dependency should justify its maintenance and licensing cost. Do not add a dependency simply because it provides a small convenience that can reasonably be implemented without it.
 
 ## Related documents
 
-- [`../../AGENTS.md`](../../AGENTS.md) — mandatory dependency and license rules.
-- [Workflow rules](../../.agents/rules/01-development-workflow.md#6-dependency-and-license-gate) — dependency review gate.
-- [`../../README.md`](../../README.md) — current project-level license candidates.
+- [Workflow rules](../../.agents/rules/01-development-workflow.md#6-dependency-and-license-gate) — mandatory dependency and license gate.
+- [`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) — current dependency and license inventory.
+- [`README.md`](../../README.md#ライセンス) — project-level license candidates.

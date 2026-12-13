@@ -1,0 +1,486 @@
+package architecture_test
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+var (
+	goDirectivePattern   = regexp.MustCompile(`(?m)^go\s+(\S+)\s*$`)
+	dockerGolangPattern  = regexp.MustCompile(`(?m)^FROM\s+(?:--\S+\s+)*golang:([^\s@-]+)(?:-[^\s@]+)?(?:@\S+)?(?:\s|$)`)
+	singleRequirePattern = regexp.MustCompile(`^require\s+(\S+)\s+(\S+)`)
+	blockRequirePattern  = regexp.MustCompile(`^(\S+)\s+(v\S+)`)
+)
+
+type goModRequirement struct {
+	module   string
+	version  string
+	indirect bool
+}
+
+type dependabotUpdateEntry struct {
+	ecosystem string
+	directory string
+	interval  string
+	hasGroups bool
+}
+
+func parseGoDirective(data []byte) (string, error) {
+	m := goDirectivePattern.FindSubmatch(data)
+	if m == nil {
+		return "", fmt.Errorf("missing go directive")
+	}
+	return string(m[1]), nil
+}
+
+func parseDockerfileGolangVersion(data []byte) (string, error) {
+	m := dockerGolangPattern.FindSubmatch(data)
+	if m == nil {
+		return "", fmt.Errorf("missing FROM golang:<version> instruction")
+	}
+	return string(m[1]), nil
+}
+
+func parseGoModRequirements(data []byte) []goModRequirement {
+	var reqs []goModRequirement
+	inRequireBlock := false
+	for _, rawLine := range strings.Split(string(data), "\n") {
+		code, comment, hasComment := strings.Cut(rawLine, "//")
+		line := strings.TrimSpace(code)
+		indirect := hasComment && strings.Contains(comment, "indirect")
+
+		if line == "" {
+			continue
+		}
+		if line == "require (" {
+			inRequireBlock = true
+			continue
+		}
+		if inRequireBlock {
+			if line == ")" {
+				inRequireBlock = false
+				continue
+			}
+			if m := blockRequirePattern.FindStringSubmatch(line); m != nil {
+				reqs = append(reqs, goModRequirement{module: m[1], version: m[2], indirect: indirect})
+			}
+			continue
+		}
+		if m := singleRequirePattern.FindStringSubmatch(line); m != nil {
+			reqs = append(reqs, goModRequirement{module: m[1], version: m[2], indirect: indirect})
+		}
+	}
+	return reqs
+}
+
+func parseThirdPartyLicenseRows(data []byte) map[string]string {
+	rows := make(map[string]string)
+	for _, rawLine := range strings.Split(string(data), "\n") {
+		line := strings.TrimSpace(rawLine)
+		if !strings.HasPrefix(line, "|") {
+			continue
+		}
+		parts := strings.Split(line, "|")
+		if len(parts) < 4 {
+			continue
+		}
+		pkg := strings.TrimSpace(parts[1])
+		pkg = strings.Trim(pkg, "`")
+		version := strings.TrimSpace(parts[2])
+		if pkg == "" || pkg == "Package" || strings.HasPrefix(pkg, "---") || version == "" || strings.HasPrefix(version, "---") {
+			continue
+		}
+		rows[pkg] = version
+	}
+	return rows
+}
+
+func checkToolchainAlignment(root string) []string {
+	type target struct {
+		path  string
+		parse func([]byte) (string, error)
+	}
+	targets := []target{
+		{path: "go.mod", parse: parseGoDirective},
+		{path: "tools/go.mod", parse: parseGoDirective},
+		{path: "Dockerfile", parse: parseDockerfileGolangVersion},
+		{path: "Dockerfile.dev", parse: parseDockerfileGolangVersion},
+	}
+
+	versions := make(map[string]string, len(targets))
+	var problems []string
+	for _, tgt := range targets {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(tgt.path)))
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("read %s: %v", tgt.path, err))
+			continue
+		}
+		ver, err := tgt.parse(data)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", tgt.path, err))
+			continue
+		}
+		versions[tgt.path] = ver
+	}
+	if len(problems) > 0 {
+		return problems
+	}
+
+	baseline := versions["go.mod"]
+	for _, tgt := range targets[1:] {
+		if got := versions[tgt.path]; got != baseline {
+			problems = append(problems, fmt.Sprintf("Go version mismatch: go.mod has %s, %s has %s (keep go.mod, tools/go.mod, Dockerfile, and Dockerfile.dev aligned)",
+				baseline, tgt.path, got))
+		}
+	}
+	return problems
+}
+
+func checkThirdPartyLicensesSync(root string) ([]string, error) {
+	rootModData, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		return nil, err
+	}
+	toolsModData, err := os.ReadFile(filepath.Join(root, "tools", "go.mod"))
+	if err != nil {
+		return nil, err
+	}
+	licensesData, err := os.ReadFile(filepath.Join(root, "THIRD_PARTY_LICENSES.md"))
+	if err != nil {
+		return nil, err
+	}
+
+	licensed := parseThirdPartyLicenseRows(licensesData)
+	matched := make(map[string]bool)
+	var problems []string
+
+	for _, req := range parseGoModRequirements(rootModData) {
+		gotVer, ok := licensed[req.module]
+		if !ok {
+			problems = append(problems, fmt.Sprintf("go.mod requires %s %s, missing from THIRD_PARTY_LICENSES.md (review license and update THIRD_PARTY_LICENSES.md)", req.module, req.version))
+			continue
+		}
+		matched[req.module] = true
+		if gotVer != req.version {
+			problems = append(problems, fmt.Sprintf("%s: go.mod has %s, THIRD_PARTY_LICENSES.md has %s (review license changes and update THIRD_PARTY_LICENSES.md)", req.module, req.version, gotVer))
+		}
+	}
+
+	for _, req := range parseGoModRequirements(toolsModData) {
+		if req.indirect {
+			continue
+		}
+		var found []string
+		for pkg := range licensed {
+			if pkg == req.module || strings.HasPrefix(pkg, req.module+"/") {
+				found = append(found, pkg)
+			}
+		}
+		slices.Sort(found)
+		if len(found) == 0 {
+			problems = append(problems, fmt.Sprintf("tools/go.mod requires %s %s, missing from THIRD_PARTY_LICENSES.md (review license and update THIRD_PARTY_LICENSES.md)", req.module, req.version))
+			continue
+		}
+		for _, pkg := range found {
+			matched[pkg] = true
+			if gotVer := licensed[pkg]; gotVer != req.version {
+				problems = append(problems, fmt.Sprintf("%s: tools/go.mod has %s %s, THIRD_PARTY_LICENSES.md has %s (review license changes and update THIRD_PARTY_LICENSES.md)", pkg, req.module, req.version, gotVer))
+			}
+		}
+	}
+
+	var extra []string
+	for pkg := range licensed {
+		if !matched[pkg] {
+			extra = append(extra, pkg)
+		}
+	}
+	slices.Sort(extra)
+	for _, pkg := range extra {
+		problems = append(problems, fmt.Sprintf("THIRD_PARTY_LICENSES.md lists %s %s, which is not in go.mod or direct tools/go.mod", pkg, licensed[pkg]))
+	}
+
+	return problems, nil
+}
+
+func parseDependabotConfig(data []byte) (string, []dependabotUpdateEntry, error) {
+	var version string
+	var entries []dependabotUpdateEntry
+	var current *dependabotUpdateEntry
+	inSchedule := false
+	inGroups := false
+
+	unquote := func(s string) string {
+		s = strings.TrimSpace(s)
+		if len(s) >= 2 && ((s[0] == '"' && s[len(s)-1] == '"') || (s[0] == '\'' && s[len(s)-1] == '\'')) {
+			return s[1 : len(s)-1]
+		}
+		return s
+	}
+
+	for _, rawLine := range strings.Split(string(data), "\n") {
+		code, _, _ := strings.Cut(rawLine, "#")
+		if strings.TrimSpace(code) == "" {
+			continue
+		}
+		indent := len(code) - len(strings.TrimLeft(code, " "))
+		trimmed := strings.TrimSpace(code)
+
+		if indent == 0 {
+			inSchedule = false
+			inGroups = false
+			if val, ok := strings.CutPrefix(trimmed, "version:"); ok {
+				version = unquote(val)
+			}
+			continue
+		}
+
+		if strings.HasPrefix(trimmed, "- ") && indent <= 2 {
+			entries = append(entries, dependabotUpdateEntry{})
+			current = &entries[len(entries)-1]
+			inSchedule = false
+			inGroups = false
+			trimmed = strings.TrimSpace(strings.TrimPrefix(trimmed, "- "))
+			indent += 2
+		}
+		if current == nil {
+			continue
+		}
+		if indent <= 4 {
+			inSchedule = false
+			inGroups = false
+			switch {
+			case strings.HasPrefix(trimmed, "package-ecosystem:"):
+				current.ecosystem = unquote(strings.TrimPrefix(trimmed, "package-ecosystem:"))
+			case strings.HasPrefix(trimmed, "directory:"):
+				current.directory = unquote(strings.TrimPrefix(trimmed, "directory:"))
+			case trimmed == "schedule:":
+				inSchedule = true
+			case trimmed == "groups:":
+				inGroups = true
+			}
+			continue
+		}
+		if inSchedule && strings.HasPrefix(trimmed, "interval:") {
+			current.interval = unquote(strings.TrimPrefix(trimmed, "interval:"))
+		}
+		if inGroups && strings.HasSuffix(trimmed, ":") {
+			current.hasGroups = true
+		}
+	}
+
+	if version == "" {
+		return "", nil, fmt.Errorf("missing top-level version")
+	}
+	return version, entries, nil
+}
+
+func checkDependabotConfig(root string) []string {
+	// Reference "dependabot.yml" as a literal so scripts/changedpkgs runs this package on config edits.
+	cfgPath := filepath.Join(root, ".github", "dependabot.yml")
+	data, err := os.ReadFile(cfgPath)
+	if err != nil {
+		return []string{fmt.Sprintf("read .github/dependabot.yml: %v", err)}
+	}
+	version, entries, err := parseDependabotConfig(data)
+	if err != nil {
+		return []string{fmt.Sprintf(".github/dependabot.yml: %v", err)}
+	}
+
+	var problems []string
+	if version != "2" {
+		problems = append(problems, fmt.Sprintf(".github/dependabot.yml version = %q, want \"2\"", version))
+	}
+
+	type targetKey struct {
+		ecosystem string
+		directory string
+	}
+	seen := make(map[targetKey]dependabotUpdateEntry, len(entries))
+	for _, entry := range entries {
+		key := targetKey{ecosystem: entry.ecosystem, directory: entry.directory}
+		seen[key] = entry
+		if entry.interval == "" {
+			problems = append(problems, fmt.Sprintf(".github/dependabot.yml (%s, %s): missing schedule.interval", entry.ecosystem, entry.directory))
+		}
+		if !entry.hasGroups {
+			problems = append(problems, fmt.Sprintf(".github/dependabot.yml (%s, %s): missing update group configuration", entry.ecosystem, entry.directory))
+		}
+		if entry.directory == "" || !strings.HasPrefix(entry.directory, "/") {
+			problems = append(problems, fmt.Sprintf(".github/dependabot.yml (%s): directory %q must start with '/'", entry.ecosystem, entry.directory))
+			continue
+		}
+		rel := strings.TrimPrefix(entry.directory, "/")
+		dirOnDisk := root
+		if rel != "" {
+			dirOnDisk = filepath.Join(root, filepath.FromSlash(rel))
+		}
+		if info, err := os.Stat(dirOnDisk); err != nil || !info.IsDir() {
+			problems = append(problems, fmt.Sprintf(".github/dependabot.yml (%s): directory %q does not exist on disk", entry.ecosystem, entry.directory))
+		}
+	}
+
+	required := []targetKey{
+		{ecosystem: "gomod", directory: "/"},
+		{ecosystem: "gomod", directory: "/tools"},
+		{ecosystem: "github-actions", directory: "/"},
+		{ecosystem: "docker", directory: "/"},
+	}
+	for _, req := range required {
+		if _, ok := seen[req]; !ok {
+			problems = append(problems, fmt.Sprintf(".github/dependabot.yml missing required entry (%s, %s)", req.ecosystem, req.directory))
+		}
+	}
+	return problems
+}
+
+func TestGoToolchainVersionAlignment(t *testing.T) {
+	for _, problem := range checkToolchainAlignment("../..") {
+		t.Error(problem)
+	}
+}
+
+func TestGoToolchainVersionAlignment_SelfTest(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/app\n\ngo 1.27.4\n")
+	write("tools/go.mod", "module example.com/app/tools\n\ngo 1.27.4\n")
+	write("Dockerfile", "FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie AS builder\n")
+	write("Dockerfile.dev", "FROM golang:1.27.4-trixie\n")
+
+	if probs := checkToolchainAlignment(root); len(probs) != 0 {
+		t.Fatalf("aligned fixtures reported problems: %v", probs)
+	}
+
+	write("Dockerfile.dev", "FROM golang:1.27.5-trixie\n")
+	probs := checkToolchainAlignment(root)
+	if len(probs) != 1 || !strings.Contains(probs[0], "Dockerfile.dev") {
+		t.Fatalf("mismatched Dockerfile.dev = %v, want mismatch for Dockerfile.dev", probs)
+	}
+}
+
+func TestThirdPartyLicensesSync(t *testing.T) {
+	problems, err := checkThirdPartyLicensesSync("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range problems {
+		t.Error(problem)
+	}
+}
+
+func TestThirdPartyLicensesSync_SelfTest(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/app\n\ngo 1.27.4\n\nrequire example.com/a v1.0.0\n\nrequire (\n\texample.com/b v2.0.0 // indirect\n)\n")
+	write("tools/go.mod", "module example.com/app/tools\n\ngo 1.27.4\n\nrequire (\n\texample.com/t v0.5.0\n\texample.com/ignored v0.1.0 // indirect\n)\n")
+	write("THIRD_PARTY_LICENSES.md", strings.Join([]string{
+		"| Package | Version | Purpose | License | Source |",
+		"| --- | --- | --- | --- | --- |",
+		"| `example.com/a` | v1.0.0 | A | MIT | https://example.com/a |",
+		"| `example.com/t/cmd/tool` | v0.5.0 | T | BSD-3-Clause | https://example.com/t |",
+		"| `example.com/b` | v2.0.0 | B | MIT | https://example.com/b |",
+	}, "\n"))
+
+	probs, err := checkThirdPartyLicensesSync(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(probs) != 0 {
+		t.Fatalf("synced fixtures reported problems: %v", probs)
+	}
+
+	write("go.mod", "module example.com/app\n\ngo 1.27.4\n\nrequire example.com/a v1.1.0\n\nrequire (\n\texample.com/b v2.0.0 // indirect\n)\n")
+	probs, err = checkThirdPartyLicensesSync(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(probs) != 1 || !strings.Contains(probs[0], "example.com/a") {
+		t.Fatalf("drifted version = %v, want drift for example.com/a", probs)
+	}
+}
+
+func TestDependabotConfigValid(t *testing.T) {
+	for _, problem := range checkDependabotConfig("../..") {
+		t.Error(problem)
+	}
+}
+
+func TestDependabotConfigValid_SelfTest(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(root, "tools"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(".github/dependabot.yml", `version: 2
+updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      go-modules:
+        patterns: ["*"]
+  - package-ecosystem: "gomod"
+    directory: "/tools"
+    schedule:
+      interval: "weekly"
+    groups:
+      go-tools:
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      golang-images:
+        patterns: ["golang"]
+`)
+	if probs := checkDependabotConfig(root); len(probs) != 0 {
+		t.Fatalf("valid dependabot fixture reported problems: %v", probs)
+	}
+
+	write(".github/dependabot.yml", "version: 2\nupdates:\n  - package-ecosystem: \"gomod\"\n    directory: \"/missing\"\n")
+	if probs := checkDependabotConfig(root); len(probs) == 0 {
+		t.Fatal("invalid dependabot fixture reported no problems")
+	}
+}
