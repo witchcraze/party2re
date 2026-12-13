@@ -218,7 +218,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 func (s *Service[R, P]) answerNPC(run *R, npc string, cmd Command, requester *corecharacter.Character, su *combatSetup, assets *corebattle.JobAssets, result corebattle.PlayerOperationResult, now time.Time, fx *Effects) error {
 	r := P(run).Host()
 	fx.Responder = r.Actor(npc).Name
-	converted, err := s.respond(run, npc, cmd.ActorID, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, su.room, fx)
+	converted, err := s.respond(run, npc, cmd.ActorID, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, result.Cursor, su.room, fx)
 	if err != nil {
 		return err
 	}
@@ -232,7 +232,7 @@ func (s *Service[R, P]) answerNPC(run *R, npc string, cmd Command, requester *co
 // respond runs the selected NPC's response on the saved state. Its opponents
 // are the living members of other teams in member order. It returns the
 // members the response converted to the NPC's side.
-func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *corecharacter.Character, level *int, seals *corebattle.WeaponSealTable, rewards *corebattle.DefeatRewards, assets *corebattle.JobAssets, divisor int, guaranteedHit bool, room RoomCombat, fx *Effects) ([]string, error) {
+func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *corecharacter.Character, level *int, seals *corebattle.WeaponSealTable, rewards *corebattle.DefeatRewards, assets *corebattle.JobAssets, divisor int, guaranteedHit bool, cursor corebattle.TargetCursor, room RoomCombat, fx *Effects) ([]string, error) {
 	r := P(run).Host()
 	team := r.Actor(npc).TeamID
 	frame := corebattle.TargetContext{ActorID: npc}
@@ -250,6 +250,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	}
 	ports := newRunPorts(frame, level, seals, r.Battle.Fields.Current(), rewards, true, s.cfg.RNG)
 	ports.damage.GuaranteedHit = guaranteedHit
+	ports.damage.Cursor, ports.defeat.Cursor = cursor, cursor
 	op := corebattle.NPCOperation{Damage: ports.damage, Defeat: ports.defeat, Field: corebattle.NamedFieldContext{DamageContext: ports.damage, Death: ports.defeat}, Assets: assets, ArithmeticDivisor: divisor}
 	saved := cloneBattle(r.Battle)
 	actor := findActor(saved.Actors, npc)

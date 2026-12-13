@@ -39,6 +39,8 @@ type PlayerActionFacts struct {
 	// ArithmeticDivisor is the callback frame's final job72 divisor.
 	ArithmeticDivisor int
 	GuaranteedHit     bool
+	// Cursor is the callback frame's final request cursor (`$y`).
+	Cursor TargetCursor
 }
 
 // PlayerOperation is rebuilt per request. Tail carries the actor's target
@@ -71,6 +73,9 @@ type PlayerOperationResult struct {
 	// GuaranteedHit is request-global in the source (`$is_hit`), so the same
 	// command's NPC response shares it.
 	GuaranteedHit bool
+	// Cursor is request-global in the source (`$y`), so the same command's
+	// NPC response continues from it.
+	Cursor TargetCursor
 	LifetimeResult
 }
 
@@ -139,7 +144,7 @@ func (s *LifetimeState) ApplyPlayerOperation(op *PlayerOperation, rng random.Gen
 	if outerRollbacks != nil {
 		*outerRollbacks = append(*outerRollbacks, opRollbacks...)
 	}
-	result.Target, result.ArithmeticDivisor, result.GuaranteedHit = work.Tail.TargetContext, work.Tail.ArithmeticDivisor, work.Tail.GuaranteedHit
+	result.Target, result.ArithmeticDivisor, result.GuaranteedHit, result.Cursor = work.Tail.TargetContext, work.Tail.ArithmeticDivisor, work.Tail.GuaranteedHit, work.Tail.Cursor
 	return result, nil
 }
 
@@ -164,7 +169,9 @@ func (s *LifetimeState) applyPlayerOperation(op *PlayerOperation, rng random.Gen
 		s.actor(id).EnterSealField()
 	}
 	defeat := func(target string) error {
+		c.DefeatContext.Cursor = c.Cursor
 		_, err := s.ApplyDefeat(c.DefeatContext, target, rng)
+		c.Cursor = c.DefeatContext.Cursor
 		return err
 	}
 	decision, err := s.actor(id).CheckPlayerIncapacitation(rng)
@@ -270,6 +277,10 @@ func (s *LifetimeState) recordPlayerFacts(c *PlayerTailContext, f PlayerActionFa
 	if f.GuaranteedHit {
 		c.GuaranteedHit = true
 	}
+	if f.Cursor != (TargetCursor{}) {
+		c.Cursor = f.Cursor
+		c.DefeatContext.Cursor = f.Cursor
+	}
 }
 
 // finishPlayerOperation is _battle.cgi:861–1172, reached by every accepted
@@ -297,11 +308,15 @@ func (s *LifetimeState) finishPlayerOperation(op *PlayerOperation, result Player
 	if err := equipment("item-164-operation-tail", "item-209-operation-tail"); err != nil {
 		return result, err
 	}
-	op.Field.TargetContext = c.TargetContext
+	op.Field.TargetContext, op.Field.Cursor = c.TargetContext, c.Cursor
+	if op.Field.Death != nil {
+		op.Field.Death.Cursor = c.Cursor
+	}
 	if err := s.ApplyNamedFieldTail(&op.Field, NamedFieldTail{Before: fieldBefore, ResponseEnabled: op.ResponseEnabled, Suppressed: c.Completion.Suppressed, Grave: grave}, rng); err != nil {
 		return result, err
 	}
-	c.TargetContext = op.Field.TargetContext
+	c.TargetContext, c.Cursor = op.Field.TargetContext, op.Field.Cursor
+	c.DefeatContext.Cursor = c.Cursor
 	c.Completion.EnemiesRemain = len(c.EnemyIDs) > 0
 	s.Narrate(s.Fields.FinishOperation(c.Completion.EnemiesRemain, c.Completion.Suppressed)...)
 	if err := equipment("item-206-operation-tail"); err != nil {

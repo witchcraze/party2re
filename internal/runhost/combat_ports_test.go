@@ -1,12 +1,15 @@
 package runhost
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/skill"
 )
 
@@ -176,5 +179,148 @@ func TestRunPortsVenomStatusRejectionPrecedesAllDamage(t *testing.T) {
 	}
 	if string(before) != string(after) || roster.DamageCalls != 0 {
 		t.Fatalf("rejected venom mutated state or dealt damage: damageCalls=%d", roster.DamageCalls)
+	}
+}
+
+type cursorCombatRoom struct {
+	Room[testRun]
+	combat RoomCombat
+}
+
+func (cursorCombatRoom) Conditional(*testRun) bool { return true }
+
+func (r cursorCombatRoom) Choices(*testRun, string) []Choice { return nil }
+func (r cursorCombatRoom) Responds(*testRun) bool            { return true }
+func (r cursorCombatRoom) Combat(context.Context, *testRun, string, *corebattle.EquipmentResetContext, bool) (RoomCombat, error) {
+	return r.combat, nil
+}
+
+type cursorJobProvider struct{}
+
+func (cursorJobProvider) FindByID(id string) (job.Definition, error) {
+	return job.Definition{ID: id, Name: "戦士"}, nil
+}
+
+func (cursorJobProvider) FindAll() []job.Definition { return nil }
+
+func TestRunHostCarriesRequestCursorToNPCResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		accessory string
+		wantGuard bool
+	}{
+		{name: "item159_holder_defeated_by_counter_gets_guard", accessory: "item-159", wantGuard: true},
+		{name: "no_cursor_setter_guards_no_member", accessory: "", wantGuard: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+			var items []string
+			if tc.accessory != "" {
+				items = []string{tc.accessory}
+			}
+			run := &testRun{State: State{
+				ID:        "run-cursor",
+				Kind:      "normal",
+				Round:     1,
+				Admission: Admission{Name: "冒険", Speed: 10},
+				LeaderID:  "player",
+				Roster:    []string{"player", "ally"},
+				Enemies:   []string{"boss"},
+				LastActions: map[string]time.Time{
+					"player": now.Add(-20 * time.Second),
+					"ally":   now.Add(-20 * time.Second),
+					"boss":   now.Add(-20 * time.Second),
+				},
+				Recipients: map[string]Recipient{
+					"player": {PlayerID: "owner"},
+					"ally":   {PlayerID: "owner-2"},
+				},
+				Battle: corebattle.LifetimeState{
+					Actors: []corebattle.LifetimeActor{
+						{
+							Participant: corebattle.Participant{
+								ID: "player", Name: "Alice", TeamID: "party",
+								HP: 1, MaxHP: 100, Attack: 100, Defense: 10, Agility: 50,
+								Gear:              &corebattle.BattleGearStats{AccessoryID: tc.accessory},
+								ItemDefinitionIDs: items,
+							},
+							Jobs: corebattle.BattleJobs{JobID: "job-1"},
+							Hit:  95, Tension: 1,
+						},
+						{
+							Participant: corebattle.Participant{
+								ID: "ally", Name: "Bob", TeamID: "party",
+								HP: 100, MaxHP: 100, Attack: 50, Defense: 50, Agility: 50,
+								Gear: &corebattle.BattleGearStats{},
+							},
+							Jobs: corebattle.BattleJobs{JobID: "job-1"},
+							Hit:  95, Tension: 1,
+						},
+						{
+							Participant: corebattle.Participant{
+								ID: "boss", Name: "XS-0", TeamID: "enemy",
+								HP: 500, MaxHP: 1000, MP: 200, MaxMP: 200, Attack: 200, Defense: 50, Agility: 50,
+								Gear: &corebattle.BattleGearStats{},
+							},
+							Jobs: corebattle.BattleJobs{JobID: "job-503"},
+							NPC:  true, Hit: 95, Tension: 1,
+							Temporary: corebattle.TemporaryReflectAttack,
+						},
+					},
+				},
+			}}
+			summon := corebattle.LifetimeActor{
+				Participant: corebattle.Participant{
+					ID: "drone", Name: "ドローン", TeamID: "enemy",
+					HP: 100, MaxHP: 100, Attack: 40, Defense: 20, Agility: 20,
+					Gear: &corebattle.BattleGearStats{},
+				},
+				NPC: true, EncounterIdentity: "drone-1", Hit: 95, Tension: 1,
+			}
+			room := cursorCombatRoom{combat: RoomCombat{
+				NPCSkills: []corebattle.CallbackBinding{{CallbackEntry: corebattle.CallbackEntry{ID: "npc-job-503-position-6"}, Invocation: corebattle.CallbackInvocation{Kind: "entry", EntryID: "npc-job-503-position-6"}}},
+				Summons: func() Summons {
+					return Summons{
+						EnemyTeamID: "enemy",
+						EnemyPool:   []corebattle.LifetimeActor{summon},
+					}
+				},
+			}}
+			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+				Common: Common{
+					Jobs:  cursorJobProvider{},
+					Clock: fixedClock{now: now},
+					RNG:   &fixedRNG{value: 0.5},
+				},
+				Kind:       "normal",
+				Room:       room,
+				CombatRoom: room,
+			}}
+			requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 100}}
+			cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "boss"}
+
+			fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+			if err != nil {
+				t.Fatalf("execute failed: %v", err)
+			}
+			if fx.Responder != "XS-0" {
+				t.Fatalf("expected boss NPC response, got responder=%q", fx.Responder)
+			}
+			player := run.Actor("player")
+			if player.HP != 0 {
+				t.Fatalf("expected player to fall to counter, got HP=%d", player.HP)
+			}
+			if tc.wantGuard {
+				if player.Temporary != corebattle.TemporaryOneHitDefense {
+					t.Fatalf("expected fallen item-159 holder to receive one-hit defense, got Temporary=%q", player.Temporary)
+				}
+			} else {
+				for _, a := range run.Battle.Actors {
+					if a.Temporary == corebattle.TemporaryOneHitDefense {
+						t.Fatalf("expected no member to receive one-hit defense without cursor, but %s got it", a.ID)
+					}
+				}
+			}
+		})
 	}
 }
