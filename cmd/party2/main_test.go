@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	nethttp "net/http"
 	"os"
@@ -277,5 +280,32 @@ func TestRunWithConfigFailsWhenContextAlreadyCanceled(t *testing.T) {
 	err = runWithConfig(ctx, cfg, logging.Nop())
 	if err == nil {
 		t.Fatal("expected runWithConfig to fail when context is canceled, got nil")
+	}
+}
+
+func TestConfigureLoggingInstallsRedactedDefaultSlog(t *testing.T) {
+	origDefault := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(origDefault) })
+
+	var output bytes.Buffer
+	logger := configureLogging(&output, "verbose")
+
+	err := errors.New("db error: Duplicate entry 'synthetic-quoted-secret' for key 'name'")
+	slog.WarnContext(t.Context(), "action wait not released", slog.String("error", err.Error()))
+	slog.ErrorContext(t.Context(), "contest settlement scheduling failed", slog.Any("error", err))
+	logger.Error(t.Context(), "application.check", err)
+
+	lines := strings.Split(strings.TrimSpace(output.String()), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("expected 4 JSON log records (invalid level + 2 slog + 1 logger), got %d: %s", len(lines), output.String())
+	}
+	for i, line := range lines {
+		var rec map[string]any
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("line %d is not JSON: %v (%s)", i, err, line)
+		}
+		if strings.Contains(line, "synthetic-quoted-secret") {
+			t.Fatalf("line %d leaked quoted value at default level: %s", i, line)
+		}
 	}
 }

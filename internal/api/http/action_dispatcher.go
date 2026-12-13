@@ -381,7 +381,7 @@ func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, p
 	if !detail.unsaved && !h.saveActivity(w, r, charID, action) {
 		return
 	}
-	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID)
+	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID, action)
 	writeJSON(w, status, actionRejectionResponse{actionFailureResponse: actionFailureResponse{Error: detail}, Context: observation, ContextError: refreshError})
 }
 
@@ -389,7 +389,7 @@ func (h *Handler) writeActionSuccess(w http.ResponseWriter, r *http.Request, pla
 	if !h.saveActivity(w, r, charID, action) {
 		return
 	}
-	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID)
+	observation, refreshError := h.refreshActionContext(r.Context(), playerID, charID, action)
 	writeJSON(w, http.StatusOK, actionSuccessResponse{Success: true, Action: action, Result: result, Context: observation, ContextError: refreshError})
 }
 
@@ -405,14 +405,20 @@ func (h *Handler) saveActivity(w http.ResponseWriter, r *http.Request, charID, a
 	return true
 }
 
-func (h *Handler) refreshActionContext(ctx context.Context, playerID, charID string) (*PlayerContextResponse, *ErrorDetail) {
+func (h *Handler) refreshActionContext(ctx context.Context, playerID, charID, action string) (*PlayerContextResponse, *ErrorDetail) {
 	failure := &ErrorDetail{Code: "CONTEXT_REFRESH_FAILED", Message: "状態を再取得してください。操作を再送しないでください。"}
 	result, err := h.playerContext.Query(ctx, charID, playerID)
 	if err != nil {
+		if h.logger != nil {
+			h.logger.Error(ctx, "http.action.context_refresh", err, slog.String("action", action), slog.String("character_id", charID))
+		}
 		return nil, failure
 	}
 	observation, err := h.playerContextResponse(ctx, result, time.Now().UTC())
 	if err != nil {
+		if h.logger != nil {
+			h.logger.Error(ctx, "http.action.context_refresh", err, slog.String("action", action), slog.String("character_id", charID))
+		}
 		return nil, failure
 	}
 	return &observation, nil

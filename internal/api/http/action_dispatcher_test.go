@@ -725,3 +725,69 @@ func (s gatewayTimers) IsLocked(ctx context.Context, category, id string) (bool,
 	}
 	return s.TimerReader.IsLocked(ctx, category, id)
 }
+
+func TestActionGatewayContextRefreshFailureLogsCause(t *testing.T) {
+	for _, stage := range []string{"query", "profile"} {
+		for _, tc := range []struct {
+			name  string
+			level slog.Level
+			cause string
+		}{
+			{"default redacts the cause", slog.LevelInfo, "refresh read failed: Duplicate entry '[REDACTED]'"},
+			{"debug keeps the cause", slog.LevelDebug, "refresh read failed: Duplicate entry 'fixture-secret-value'"},
+		} {
+			t.Run(stage+"/"+tc.name, func(t *testing.T) {
+				f := newGatewayFixture(t)
+				causeErr := errors.New("refresh read failed: Duplicate entry 'fixture-secret-value'")
+				f.afterExecute = func() {
+					if stage == "query" {
+						f.queryErr = causeErr
+					} else {
+						f.profileErr = causeErr
+					}
+				}
+				var output bytes.Buffer
+				status, got := gatewayRequest(
+					t,
+					f.router("bank_deposit", timer.NewMemoryService(), WithLogger(logging.NewJSON(&output, tc.level))),
+					"hero", "session", "application/json",
+					`{"action":"bank_deposit","params":{"amount":10}}`,
+					nil,
+				)
+				if status != http.StatusOK || string(got["context"]) != "null" {
+					t.Fatalf("status=%d response=%s", status, got)
+				}
+				var detail ErrorDetail
+				if err := json.Unmarshal(got["context_error"], &detail); err != nil || detail.Code != "CONTEXT_REFRESH_FAILED" {
+					t.Fatalf("context_error=%s err=%v", got["context_error"], err)
+				}
+
+				lines := strings.Split(strings.TrimSpace(output.String()), "\n")
+				if len(lines) != 1 || lines[0] == "" {
+					t.Fatalf("expected exactly one log record, got %d: %s", len(lines), output.String())
+				}
+				var record struct {
+					Level       string `json:"level"`
+					Operation   string `json:"operation"`
+					Action      string `json:"action"`
+					CharacterID string `json:"character_id"`
+					Error       string `json:"error"`
+					Cause       string `json:"cause"`
+				}
+				if err := json.Unmarshal([]byte(lines[0]), &record); err != nil {
+					t.Fatalf("decode log record: %v (%s)", err, lines[0])
+				}
+				wantCause := tc.cause
+				if stage == "query" {
+					wantCause = "load context scheduled actions: " + tc.cause
+				}
+				if record.Level != "ERROR" || record.Operation != "http.action.context_refresh" || record.Action != "bank_deposit" || record.CharacterID != "hero" || record.Error == "" || record.Cause != wantCause {
+					t.Fatalf("got log %+v, want cause %q", record, wantCause)
+				}
+				if tc.level > slog.LevelDebug && strings.Contains(lines[0], "fixture-secret-value") {
+					t.Fatalf("secret leaked in default log: %s", lines[0])
+				}
+			})
+		}
+	}
+}

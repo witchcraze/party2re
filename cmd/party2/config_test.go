@@ -301,9 +301,18 @@ func TestConfigInactivityRetention(t *testing.T) {
 }
 
 func TestResolveLogLevel(t *testing.T) {
-	for raw, want := range map[string]slog.Level{"": slog.LevelInfo, " debug ": slog.LevelDebug, "ERROR": slog.LevelError, "verbose": slog.LevelInfo} {
-		if got := resolveLogLevel(raw); got != want {
-			t.Errorf("resolveLogLevel(%q) = %v, want %v", raw, got, want)
+	for _, tc := range []struct {
+		raw   string
+		want  slog.Level
+		valid bool
+	}{
+		{"", slog.LevelInfo, true},
+		{" debug ", slog.LevelDebug, true},
+		{"ERROR", slog.LevelError, true},
+		{"verbose", slog.LevelInfo, false},
+	} {
+		if got, valid := resolveLogLevel(tc.raw); got != tc.want || valid != tc.valid {
+			t.Errorf("resolveLogLevel(%q) = (%v, %t), want (%v, %t)", tc.raw, got, valid, tc.want, tc.valid)
 		}
 	}
 }

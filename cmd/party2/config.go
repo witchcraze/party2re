@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/valkey"
@@ -176,14 +178,25 @@ func resolvePositiveInt(name, raw string, def int) int {
 	return parsed
 }
 
-func resolveLogLevel(raw string) slog.Level {
+func configureLogging(w io.Writer, rawLevel string) logging.Logger {
+	raw := strings.TrimSpace(rawLevel)
+	logLevel, valid := resolveLogLevel(raw)
+	handler := logging.NewJSONHandler(w, logLevel)
+	slog.SetDefault(slog.New(handler))
+	if !valid {
+		slog.Warn("invalid PARTY2_LOG_LEVEL; using default", slog.String("value", raw), slog.String("default", logLevel.String()))
+	}
+	return logging.New(handler)
+}
+
+func resolveLogLevel(raw string) (slog.Level, bool) {
 	level := slog.LevelInfo
 	if val := strings.TrimSpace(raw); val != "" {
 		if err := level.UnmarshalText([]byte(val)); err != nil {
-			slog.Warn("invalid PARTY2_LOG_LEVEL; using default", slog.String("value", val), slog.String("default", level.String()))
+			return level, false
 		}
 	}
-	return level
+	return level, true
 }
 
 func resolveServerAddr() string {
