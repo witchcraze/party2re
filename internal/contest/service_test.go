@@ -1824,3 +1824,129 @@ func TestPastResultsCarryCommentsOrFail(t *testing.T) {
 		t.Fatalf("hidden vote read failure: %v", err)
 	}
 }
+
+type recordedRoundTransition struct {
+	round          int
+	expectedStatus string
+	newStatus      string
+}
+
+type recordingTransitionContestRepo struct {
+	*mockContestRepo
+	transitions []recordedRoundTransition
+	savedRounds []int
+}
+
+func (r *recordingTransitionContestRepo) SaveRound(ctx context.Context, round contest.ContestRound) error {
+	r.savedRounds = append(r.savedRounds, round.Round)
+	return r.mockContestRepo.SaveRound(ctx, round)
+}
+
+func (r *recordingTransitionContestRepo) TransitionRound(ctx context.Context, round contest.ContestRound, expectedStatus string) error {
+	r.transitions = append(r.transitions, recordedRoundTransition{
+		round:          round.Round,
+		expectedStatus: expectedStatus,
+		newStatus:      round.Status,
+	})
+	return r.mockContestRepo.TransitionRound(ctx, round, expectedStatus)
+}
+
+func TestSettleContest_UsesExpectedStatusForExistingRoundTransitions(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+
+	addEntries := func(repo *mockContestRepo, charRepo *mockCharRepo, round, count int) {
+		for i := 0; i < count; i++ {
+			cid := fmt.Sprintf("char-r%d-%d", round, i)
+			charRepo.characters[cid] = corecharacter.Character{ID: cid, Name: cid}
+			repo.entries[fmt.Sprintf("entry-r%d-%d", round, i)] = contest.ContestEntry{
+				ID:            fmt.Sprintf("entry-r%d-%d", round, i),
+				Round:         round,
+				CharacterID:   cid,
+				CharacterName: cid,
+				Title:         fmt.Sprintf("title-%d-%d", round, i),
+				Votes:         count - i,
+				CreatedAt:     now.Add(time.Duration(i) * time.Minute),
+			}
+		}
+	}
+
+	t.Run("settle active and promote preparing", func(t *testing.T) {
+		base := newMockContestRepo()
+		charRepo := newMockCharRepo()
+		base.rounds[1] = contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: now.Add(-10 * 24 * time.Hour), EndTime: now.Add(-time.Hour)}
+		base.rounds[2] = contest.ContestRound{Round: 2, Status: contest.StatusPreparing, StartTime: now.Add(-time.Hour), EndTime: now.Add(9 * 24 * time.Hour)}
+		addEntries(base, charRepo, 1, contest.MinEntriesForContest)
+		addEntries(base, charRepo, 2, contest.MinEntriesForContest)
+
+		rec := &recordingTransitionContestRepo{mockContestRepo: base}
+		svc, err := contest.NewService(
+			charRepo,
+			rec,
+			contest.WithPrizeDelivery(&mockPrizes{}),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := svc.SettleContest(ctx, false); err != nil {
+			t.Fatalf("SettleContest failed: %v", err)
+		}
+
+		want := []recordedRoundTransition{
+			{round: 1, expectedStatus: contest.StatusActive, newStatus: contest.StatusSettled},
+			{round: 2, expectedStatus: contest.StatusPreparing, newStatus: contest.StatusActive},
+		}
+		if len(rec.transitions) != len(want) {
+			t.Fatalf("transitions = %+v, want %+v", rec.transitions, want)
+		}
+		for i := range want {
+			if rec.transitions[i] != want[i] {
+				t.Fatalf("transition[%d] = %+v, want %+v", i, rec.transitions[i], want[i])
+			}
+		}
+		if len(rec.savedRounds) != 1 || rec.savedRounds[0] != 3 {
+			t.Fatalf("savedRounds = %v, want [3] (only newly created preparing round)", rec.savedRounds)
+		}
+	})
+
+	t.Run("postpone active and preparing keeps originally read statuses", func(t *testing.T) {
+		base := newMockContestRepo()
+		charRepo := newMockCharRepo()
+		base.rounds[1] = contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: now.Add(-10 * 24 * time.Hour), EndTime: now.Add(-time.Hour)}
+		base.rounds[2] = contest.ContestRound{Round: 2, Status: contest.StatusPreparing, StartTime: now.Add(-time.Hour), EndTime: now.Add(9 * 24 * time.Hour)}
+		addEntries(base, charRepo, 1, 2)
+		addEntries(base, charRepo, 2, 1)
+
+		rec := &recordingTransitionContestRepo{mockContestRepo: base}
+		svc, err := contest.NewService(
+			charRepo,
+			rec,
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := svc.SettleContest(ctx, false); err != nil {
+			t.Fatalf("SettleContest failed: %v", err)
+		}
+
+		want := []recordedRoundTransition{
+			{round: 1, expectedStatus: contest.StatusActive, newStatus: contest.StatusActive},
+			{round: 2, expectedStatus: contest.StatusPreparing, newStatus: contest.StatusPreparing},
+		}
+		if len(rec.transitions) != len(want) {
+			t.Fatalf("transitions = %+v, want %+v", rec.transitions, want)
+		}
+		for i := range want {
+			if rec.transitions[i] != want[i] {
+				t.Fatalf("transition[%d] = %+v, want %+v", i, rec.transitions[i], want[i])
+			}
+		}
+		if len(rec.savedRounds) != 0 {
+			t.Fatalf("savedRounds = %v, want empty for postponement", rec.savedRounds)
+		}
+	})
+}

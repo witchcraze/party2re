@@ -28,6 +28,7 @@ var (
 	ErrContestNotReadyToSettle    = errors.New("contest round is still active and has not reached its end time")
 	ErrCommentTooLong             = errors.New("comment exceeds maximum length of 100 characters")
 	ErrScheduleFailed             = errors.New("contest settlement schedule failed")
+	ErrRoundTransitionConflict    = errors.New("contest round transition conflict")
 )
 
 const (
@@ -264,6 +265,7 @@ type ContestRoundRepository interface {
 	GetPreparingRoundForUpdate(ctx context.Context) (ContestRound, error)
 	GetLatestSettledRound(ctx context.Context) (ContestRound, error)
 	SaveRound(ctx context.Context, round ContestRound) error
+	TransitionRound(ctx context.Context, round ContestRound, expectedStatus string) error
 }
 
 // ContestEntryRepository defines photo contest entry submission and query operations.

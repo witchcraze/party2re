@@ -3,10 +3,12 @@ package database_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
@@ -258,5 +260,123 @@ func TestContestRepository_Database(t *testing.T) {
 	_, err = repo.FindPhotoByID(ctx, photoID)
 	if !errors.Is(err, contest.ErrPhotoNotFound) {
 		t.Errorf("expected ErrPhotoNotFound, got %v", err)
+	}
+}
+
+func TestContestRepository_TransitionRound_Database(t *testing.T) {
+	dsn := os.Getenv("PARTY2_DB_DSN")
+	if dsn == "" {
+		t.Skip("PARTY2_DB_DSN is not set")
+	}
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, foundRows := range []bool{false, true} {
+		t.Run(fmt.Sprintf("clientFoundRows=%t", foundRows), func(t *testing.T) {
+			cfgCopy := *cfg
+			cfgCopy.ClientFoundRows = foundRows
+			t.Setenv("PARTY2_DB_DSN", cfgCopy.FormatDSN())
+
+			db := database.CreateTestDatabase(t, "contest_rounds")
+			repo, err := database.NewContestRepository(db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+
+			round := contest.ContestRound{
+				Round:     10,
+				Status:    contest.StatusPreparing,
+				StartTime: now,
+				EndTime:   now.Add(10 * 24 * time.Hour),
+				CreatedAt: now,
+				UpdatedAt: now,
+			}
+			if err := repo.SaveRound(ctx, round); err != nil {
+				t.Fatalf("SaveRound failed: %v", err)
+			}
+
+			// Same-state deadline extension with updated timestamps succeeds.
+			extended := round
+			extended.EndTime = now.Add(20 * 24 * time.Hour)
+			extended.UpdatedAt = now.Add(time.Minute)
+			if err := repo.TransitionRound(ctx, extended, contest.StatusPreparing); err != nil {
+				t.Fatalf("same-state deadline update failed: %v", err)
+			}
+
+			// Same-state no-op with identical values must not return a spurious conflict.
+			if err := repo.TransitionRound(ctx, extended, contest.StatusPreparing); err != nil {
+				t.Fatalf("same-state no-op transition failed: %v", err)
+			}
+
+			// Matching transition: preparing -> active.
+			promoted := extended
+			promoted.Status = contest.StatusActive
+			promoted.StartTime = now.Add(2 * time.Minute)
+			promoted.EndTime = now.Add(12 * 24 * time.Hour)
+			promoted.UpdatedAt = now.Add(2 * time.Minute)
+			if err := repo.TransitionRound(ctx, promoted, contest.StatusPreparing); err != nil {
+				t.Fatalf("preparing -> active transition failed: %v", err)
+			}
+			got, err := repo.GetRoundByNumber(ctx, round.Round)
+			if err != nil {
+				t.Fatalf("GetRoundByNumber failed: %v", err)
+			}
+			if got.Status != contest.StatusActive || !got.EndTime.Equal(promoted.EndTime) {
+				t.Fatalf("unexpected promoted round: %+v", got)
+			}
+
+			// Mismatched expected status must return conflict and leave the row untouched.
+			stalePromote := promoted
+			stalePromote.EndTime = now.Add(99 * 24 * time.Hour)
+			if err := repo.TransitionRound(ctx, stalePromote, contest.StatusPreparing); !errors.Is(err, contest.ErrRoundTransitionConflict) {
+				t.Fatalf("mismatched status transition err = %v, want ErrRoundTransitionConflict", err)
+			}
+			// Empty expected status must also return conflict.
+			if err := repo.TransitionRound(ctx, stalePromote, ""); !errors.Is(err, contest.ErrRoundTransitionConflict) {
+				t.Fatalf("empty expected status err = %v, want ErrRoundTransitionConflict", err)
+			}
+			got, err = repo.GetRoundByNumber(ctx, round.Round)
+			if err != nil {
+				t.Fatalf("GetRoundByNumber after conflict failed: %v", err)
+			}
+			if got.Status != contest.StatusActive || !got.EndTime.Equal(promoted.EndTime) {
+				t.Fatalf("row mutated after conflict: %+v", got)
+			}
+
+			// Matching transition: active -> settled.
+			settled := promoted
+			settled.Status = contest.StatusSettled
+			settled.UpdatedAt = now.Add(3 * time.Minute)
+			if err := repo.TransitionRound(ctx, settled, contest.StatusActive); err != nil {
+				t.Fatalf("active -> settled transition failed: %v", err)
+			}
+
+			// Same-state update against a mismatched persisted status must still conflict.
+			if err := repo.TransitionRound(ctx, promoted, contest.StatusActive); !errors.Is(err, contest.ErrRoundTransitionConflict) {
+				t.Fatalf("same-state update on settled row err = %v, want ErrRoundTransitionConflict", err)
+			}
+
+			// Missing row must return conflict and must not insert a new row.
+			missing := contest.ContestRound{
+				Round:     999,
+				Status:    contest.StatusActive,
+				StartTime: now,
+				EndTime:   now.Add(24 * time.Hour),
+				UpdatedAt: now,
+			}
+			if err := repo.TransitionRound(ctx, missing, contest.StatusPreparing); !errors.Is(err, contest.ErrRoundTransitionConflict) {
+				t.Fatalf("missing row transition err = %v, want ErrRoundTransitionConflict", err)
+			}
+			if err := repo.TransitionRound(ctx, missing, contest.StatusActive); !errors.Is(err, contest.ErrRoundTransitionConflict) {
+				t.Fatalf("missing row same-state transition err = %v, want ErrRoundTransitionConflict", err)
+			}
+			if _, err := repo.GetRoundByNumber(ctx, missing.Round); !errors.Is(err, contest.ErrContestNotFound) {
+				t.Fatalf("missing row should not be inserted, got err = %v", err)
+			}
+		})
 	}
 }
