@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -633,5 +634,82 @@ func TestPurchaseItem_ShieldAndAccessoryRecordAsItem(t *testing.T) {
 		if last.ItemID != tc.wantID || last.Category != "item" {
 			t.Errorf("recorded = %+v, want ItemID=%s Category=item", last, tc.wantID)
 		}
+	}
+}
+
+type trackingCharRepo struct {
+	*mockCharacterRepo
+	locks *[]string
+}
+
+func (r *trackingCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	*r.locks = append(*r.locks, "characters")
+	return r.mockCharacterRepo.FindByIDForUpdate(ctx, id)
+}
+
+type trackingInvRepo struct {
+	*mockInventoryRepo
+	locks *[]string
+}
+
+func (r *trackingInvRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error) {
+	*r.locks = append(*r.locks, "inventory_items")
+	return r.mockInventoryRepo.FindByCharacterIDForUpdate(ctx, characterID)
+}
+
+type trackingDepotRepo struct {
+	*mockDepotRepo
+	locks *[]string
+}
+
+func (r *trackingDepotRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error) {
+	*r.locks = append(*r.locks, "depots")
+	return r.mockDepotRepo.FindByCharacterIDForUpdate(ctx, characterID)
+}
+
+func TestPurchaseItem_SingleReadAndLockOrder(t *testing.T) {
+	chars := newMockCharacterRepo()
+	invs := newMockInventoryRepo()
+	depots := newMockDepotRepo()
+	chars.chars["hero"] = createTestCharacter("hero", "Hero", 1, 7, 50000)
+
+	catalog, err := secretshop.LoadDefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var locks []string
+	svc, err := secretshop.NewService(
+		&trackingCharRepo{mockCharacterRepo: chars, locks: &locks},
+		&trackingInvRepo{mockInventoryRepo: invs, locks: &locks},
+		catalog,
+		secretshop.WithDepotRepository(&trackingDepotRepo{mockDepotRepo: depots, locks: &locks}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Empty tool hand -> inventory
+	res, err := svc.PurchaseItem(context.Background(), "hero", "secret_item_herbal_root")
+	if err != nil {
+		t.Fatalf("PurchaseItem (inventory) failed: %v", err)
+	}
+	if res.TransferredToDepot {
+		t.Fatalf("expected inventory delivery on first purchase")
+	}
+	if want := []string{"characters", "inventory_items"}; !slices.Equal(locks, want) {
+		t.Fatalf("inventory purchase locks = %v, want %v", locks, want)
+	}
+
+	// 2. Occupied tool hand -> depot
+	locks = nil
+	res, err = svc.PurchaseItem(context.Background(), "hero", "secret_item_herbal_root")
+	if err != nil {
+		t.Fatalf("PurchaseItem (depot) failed: %v", err)
+	}
+	if !res.TransferredToDepot {
+		t.Fatalf("expected depot delivery on second purchase")
+	}
+	if want := []string{"characters", "inventory_items", "depots"}; !slices.Equal(locks, want) {
+		t.Fatalf("depot purchase locks = %v, want %v", locks, want)
 	}
 }

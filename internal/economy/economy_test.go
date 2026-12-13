@@ -357,7 +357,7 @@ func TestSmallMedals(t *testing.T) {
 	}
 }
 
-func TestExchange(t *testing.T) {
+func TestExecuteTransaction_VacatesHandSlotForGrant(t *testing.T) {
 	t.Parallel()
 
 	charRepo := newMockCharRepo()
@@ -377,19 +377,23 @@ func TestExchange(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		req := economy.ExchangeRequest{
-			CharacterID:        "char-2",
-			DeductGold:         300,
-			DeductMedals:       2,
-			ConsumeInstanceID:  inst.ID,
-			ConsumeInstanceQty: 1,
-			GrantDefinitionID:  "item-002",
-			GrantQuantity:      1,
+		req := economy.TransactionRequest{
+			CharacterID: "char-2",
+			Cost: economy.ResourceCost{
+				Gold:            300,
+				SmallMedals:     2,
+				ItemInstanceID:  inst.ID,
+				ItemInstanceQty: 1,
+			},
+			Grant: economy.ResourceGrant{
+				ItemDefinitionID: "item-002",
+				ItemQuantity:     1,
+			},
 		}
 
-		res, err := svc.Exchange(context.Background(), req)
+		res, err := svc.ExecuteTransaction(context.Background(), req, nil)
 		if err != nil {
-			t.Fatalf("unexpected exchange error: %v", err)
+			t.Fatalf("unexpected transaction error: %v", err)
 		}
 
 		if res.Character.Money != 700 {

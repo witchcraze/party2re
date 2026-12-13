@@ -46,7 +46,7 @@ func (r *trackingInvRepo) Save(_ context.Context, inv coreinventory.Inventory) e
 	return nil
 }
 
-func TestExchange_TrimsCharacterID(t *testing.T) {
+func TestExecuteTransaction_TrimsCharacterID(t *testing.T) {
 	charRepo := newMockCharRepo()
 	charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1"}
 	invRepo := newTrackingInvRepo()
@@ -60,11 +60,13 @@ func TestExchange_TrimsCharacterID(t *testing.T) {
 		return nil
 	})
 
-	_, err = svc.Exchange(context.Background(), economy.ExchangeRequest{
-		CharacterID:       " \tchar-1\n",
-		GrantDefinitionID: "item-001",
-		GrantQuantity:     1,
-	})
+	_, err = svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
+		CharacterID: " \tchar-1\n",
+		Grant: economy.ResourceGrant{
+			ItemDefinitionID: "item-001",
+			ItemQuantity:     1,
+		},
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +78,7 @@ func TestExchange_TrimsCharacterID(t *testing.T) {
 	}
 }
 
-func TestExchange_ZeroItemQuantitiesSkipInventory(t *testing.T) {
+func TestExecuteTransaction_ZeroItemQuantitiesSkipInventory(t *testing.T) {
 	charRepo := newMockCharRepo()
 	charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 100}
 	invRepo := newTrackingInvRepo()
@@ -86,12 +88,17 @@ func TestExchange_ZeroItemQuantitiesSkipInventory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = svc.Exchange(context.Background(), economy.ExchangeRequest{
-		CharacterID:       "char-1",
-		DeductGold:        10,
-		ConsumeInstanceID: "instance-1",
-		GrantDefinitionID: "item-001",
-	})
+	_, err = svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
+		CharacterID: "char-1",
+		Cost: economy.ResourceCost{
+			Gold:             10,
+			ItemInstanceID:   "instance-1",
+			ItemDefinitionID: "item-001",
+		},
+		Grant: economy.ResourceGrant{
+			ItemDefinitionID: "item-001",
+		},
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,31 +121,6 @@ func TestFindInventory_DatabaseReadErrorPropagation(t *testing.T) {
 	charRepo.chars[char.ID] = char
 
 	dbErr := errors.New("simulated database query failure or connection drop")
-
-	t.Run("Exchange aborts on read error without saving", func(t *testing.T) {
-		invRepo := newTrackingInvRepo()
-		invRepo.readErr = dbErr
-
-		svc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
-		if err != nil {
-			t.Fatalf("NewService failed: %v", err)
-		}
-
-		_, err = svc.Exchange(ctx, economy.ExchangeRequest{
-			CharacterID:       char.ID,
-			GrantDefinitionID: "item-001",
-			GrantQuantity:     1,
-		})
-		if err == nil {
-			t.Fatal("expected error, got nil")
-		}
-		if !errors.Is(err, dbErr) {
-			t.Fatalf("expected error to wrap %v, got %v", dbErr, err)
-		}
-		if invRepo.saveHits != 0 {
-			t.Fatalf("expected 0 Save calls on read error, got %d", invRepo.saveHits)
-		}
-	})
 
 	t.Run("ExecuteTransaction with inventory aborts on read error without saving", func(t *testing.T) {
 		invRepo := newTrackingInvRepo()
@@ -167,7 +149,7 @@ func TestFindInventory_DatabaseReadErrorPropagation(t *testing.T) {
 	})
 }
 
-func TestExchange_CharacterReadErrorPropagation(t *testing.T) {
+func TestExecuteTransaction_CharacterReadErrorPropagation(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -182,12 +164,14 @@ func TestExchange_CharacterReadErrorPropagation(t *testing.T) {
 			t.Fatalf("NewService failed: %v", err)
 		}
 
-		_, err = svc.Exchange(ctx, economy.ExchangeRequest{
-			CharacterID:       "missing-char",
-			AddGold:           1,
-			GrantDefinitionID: "item-001",
-			GrantQuantity:     1,
-		})
+		_, err = svc.ExecuteTransaction(ctx, economy.TransactionRequest{
+			CharacterID: "missing-char",
+			Grant: economy.ResourceGrant{
+				Gold:             1,
+				ItemDefinitionID: "item-001",
+				ItemQuantity:     1,
+			},
+		}, nil)
 		if !errors.Is(err, economy.ErrCharacterNotFound) {
 			t.Fatalf("expected ErrCharacterNotFound, got %v", err)
 		}
@@ -207,10 +191,12 @@ func TestExchange_CharacterReadErrorPropagation(t *testing.T) {
 			t.Fatalf("NewService failed: %v", err)
 		}
 
-		_, err = svc.Exchange(ctx, economy.ExchangeRequest{
+		_, err = svc.ExecuteTransaction(ctx, economy.TransactionRequest{
 			CharacterID: "char-1",
-			AddGold:     1,
-		})
+			Grant: economy.ResourceGrant{
+				Gold: 1,
+			},
+		}, nil)
 		if !errors.Is(err, dbErr) {
 			t.Fatalf("expected error %v, got %v", dbErr, err)
 		}

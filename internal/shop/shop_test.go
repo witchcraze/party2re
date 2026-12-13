@@ -3,6 +3,7 @@ package shop_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 
@@ -643,11 +644,9 @@ func TestService_Sell_LockHierarchy(t *testing.T) {
 		t.Fatalf("Sell() failed: %v", err)
 	}
 
-	if len(lockOrder) < 2 {
-		t.Fatalf("expected at least 2 lock acquisitions, got %v", lockOrder)
-	}
-	if lockOrder[0] != "characters" {
-		t.Errorf("lock hierarchy violation: expected 'characters' locked first, got %v", lockOrder)
+	want := []string{"characters", "inventory_items"}
+	if !slices.Equal(lockOrder, want) {
+		t.Fatalf("lockOrder = %v, want %v", lockOrder, want)
 	}
 }
 
@@ -852,5 +851,82 @@ func TestPurchaseEquipsGearInEmptySlot(t *testing.T) {
 	}
 	if eqAfterSell.Slots[item.SlotBody] != resArmor.ItemInstance.ID {
 		t.Fatal("armor should remain equipped")
+	}
+}
+
+type orderTrackingDepotRepo struct {
+	*depotRepoStub
+	lockOrder *[]string
+	mu        sync.Mutex
+}
+
+func (r *orderTrackingDepotRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error) {
+	r.mu.Lock()
+	*r.lockOrder = append(*r.lockOrder, "depots")
+	r.mu.Unlock()
+	return r.depotRepoStub.FindByCharacterIDForUpdate(ctx, characterID)
+}
+
+func TestService_PurchaseAndBatch_SingleReadAndLockOrder(t *testing.T) {
+	charRepo := newCharacterRepoStub()
+	invRepo := newInventoryRepoStub()
+	depotRepo := newDepotRepoStub()
+	var lockOrder []string
+
+	trackedChar := &orderTrackingCharRepo{characterRepoStub: charRepo, lockOrder: &lockOrder}
+	trackedInv := &orderTrackingInvRepo{inventoryRepoStub: invRepo, lockOrder: &lockOrder}
+	trackedDepot := &orderTrackingDepotRepo{depotRepoStub: depotRepo, lockOrder: &lockOrder}
+
+	potion, err := item.NewDefinition("item-001", "Herb", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, err := item.NewCatalog([]item.Definition{potion})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := shop.NewService(
+		trackedChar,
+		trackedInv,
+		cat,
+		shop.WithTransactionProvider(&mockTxProvider{}),
+		shop.WithDepotRepository(trackedDepot),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	char := createTestCharacter(t, charRepo, "LockHero", 5000)
+
+	// 1. PurchaseInShop into empty hand: single character lock -> single inventory lock
+	if _, err := service.PurchaseInShop(context.Background(), char.ID, shop.ShopTypeItem, "item-001"); err != nil {
+		t.Fatalf("PurchaseInShop (inventory) failed: %v", err)
+	}
+	if want := []string{"characters", "inventory_items"}; !slices.Equal(lockOrder, want) {
+		t.Fatalf("inventory purchase lockOrder = %v, want %v", lockOrder, want)
+	}
+
+	// 2. PurchaseInShop with occupied hand: single character -> single inventory -> depot
+	lockOrder = nil
+	res, err := service.PurchaseInShop(context.Background(), char.ID, shop.ShopTypeItem, "item-001")
+	if err != nil {
+		t.Fatalf("PurchaseInShop (depot) failed: %v", err)
+	}
+	if !res.TransferredToDepot {
+		t.Fatalf("expected TransferredToDepot = true")
+	}
+	if want := []string{"characters", "inventory_items", "depots"}; !slices.Equal(lockOrder, want) {
+		t.Fatalf("depot purchase lockOrder = %v, want %v", lockOrder, want)
+	}
+
+	// 3. BatchPurchase: single character -> depot (no inventory lock)
+	lockOrder = nil
+	if _, err := service.BatchPurchase(context.Background(), char.ID, shop.ShopTypeItem, []shop.BatchPurchaseItemRequest{
+		{ItemDefinitionID: "item-001", Quantity: 2},
+	}); err != nil {
+		t.Fatalf("BatchPurchase failed: %v", err)
+	}
+	if want := []string{"characters", "depots"}; !slices.Equal(lockOrder, want) {
+		t.Fatalf("batch purchase lockOrder = %v, want %v", lockOrder, want)
 	}
 }

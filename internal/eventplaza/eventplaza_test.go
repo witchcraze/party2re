@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -455,5 +456,86 @@ func TestPurchaseBazaarItem_AccessoryRecordsAsItem(t *testing.T) {
 	}
 	if len(recorder.calls) != 1 || recorder.calls[0] != (recordedBazaarCollection{itemID: "item-090", category: "item"}) {
 		t.Fatalf("recorded = %+v, want item-090 with category item", recorder.calls)
+	}
+}
+
+type lockTrackingCharRepo struct {
+	*memoryCharacterRepo
+	locks *[]string
+}
+
+func (r *lockTrackingCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	*r.locks = append(*r.locks, "characters")
+	return r.memoryCharacterRepo.FindByIDForUpdate(ctx, id)
+}
+
+type lockTrackingInvRepo struct {
+	*memoryInventoryRepo
+	locks *[]string
+}
+
+func (r *lockTrackingInvRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error) {
+	*r.locks = append(*r.locks, "inventory_items")
+	return r.memoryInventoryRepo.FindByCharacterIDForUpdate(ctx, characterID)
+}
+
+type lockTrackingDepotRepo struct {
+	*memoryDepotRepo
+	locks *[]string
+}
+
+func (r *lockTrackingDepotRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error) {
+	*r.locks = append(*r.locks, "depots")
+	return r.memoryDepotRepo.FindByCharacterIDForUpdate(ctx, characterID)
+}
+
+type noopTxProvider struct{}
+
+func (noopTxProvider) RunInTx(ctx context.Context, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+func TestPurchaseBazaarItem_SingleReadAndLockOrder(t *testing.T) {
+	chars := newMemoryCharacterRepo()
+	invs := newMemoryInventoryRepo()
+	depots := newMemoryDepotRepo()
+	chars.characters["hero"] = corecharacter.Character{ID: "hero", Name: "Hero", Money: 50000}
+
+	var locks []string
+	svc, err := NewService(
+		&struct{ PresenceTracker }{},
+		noVisitors,
+		&lockTrackingCharRepo{memoryCharacterRepo: chars, locks: &locks},
+		&lockTrackingInvRepo{memoryInventoryRepo: invs, locks: &locks},
+		WithTransactionProvider(noopTxProvider{}),
+		WithDepotRepository(&lockTrackingDepotRepo{memoryDepotRepo: depots, locks: &locks}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Empty tool hand -> inventory
+	res, err := svc.PurchaseBazaarItem(context.Background(), "hero", "item-072", 1)
+	if err != nil {
+		t.Fatalf("PurchaseBazaarItem (inventory) failed: %v", err)
+	}
+	if res.TransferredToDepot {
+		t.Fatalf("expected inventory delivery on first purchase")
+	}
+	if want := []string{"characters", "inventory_items"}; !slices.Equal(locks, want) {
+		t.Fatalf("inventory purchase locks = %v, want %v", locks, want)
+	}
+
+	// 2. Occupied tool hand -> depot
+	locks = nil
+	res, err = svc.PurchaseBazaarItem(context.Background(), "hero", "item-072", 1)
+	if err != nil {
+		t.Fatalf("PurchaseBazaarItem (depot) failed: %v", err)
+	}
+	if !res.TransferredToDepot {
+		t.Fatalf("expected depot delivery on second purchase")
+	}
+	if want := []string{"characters", "inventory_items", "depots"}; !slices.Equal(locks, want) {
+		t.Fatalf("depot purchase locks = %v, want %v", locks, want)
 	}
 }
