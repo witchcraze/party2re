@@ -230,6 +230,10 @@ func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackC
 	if work.Damage != nil {
 		damage = *work.Damage
 	}
+	cursor := damage.Cursor
+	if work.Defeat != nil && work.Defeat.Cursor != (corebattle.TargetCursor{}) {
+		cursor = work.Defeat.Cursor
+	}
 	facts := corebattle.PlayerActionFacts{
 		DamageCalls: damage.DamageCalls - base.DamageCalls,
 		HealCalls:   damage.HealCalls - base.HealCalls,
@@ -237,6 +241,7 @@ func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackC
 		// Execute-time divisor only; nested callbacks already wrote it back.
 		ArithmeticDivisor: work.ArithmeticDivisor,
 		GuaranteedHit:     damage.GuaranteedHit,
+		Cursor:            cursor,
 	}
 	if !slices.Equal(work.EnemyIDs, frame.EnemyIDs) || !slices.Equal(work.PartyIDs, frame.PartyIDs) || !slices.Equal(work.MemberOnlyIDs, frame.MemberOnlyIDs) {
 		facts.Target = work.TargetContext

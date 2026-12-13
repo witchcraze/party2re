@@ -710,3 +710,91 @@ func TestPlayerOperationCMPChargeSingleIncrementClampAndRestore(t *testing.T) {
 		}
 	})
 }
+
+func TestPlayerOperationCarriesRequestCursor(t *testing.T) {
+	t.Run("action_item159_reset_reaches_tail_and_result", func(t *testing.T) {
+		s, op, _ := playerOperationFixture()
+		s.Actors[0].Gear = &BattleGearStats{AccessoryID: "item-159"}
+		s.Actors[0].ItemDefinitionIDs = []string{"item-159", "item-206"}
+		s.Actors[0].BaseStats.Attack, s.Actors[0].BaseStats.Defense, s.Actors[0].BaseStats.Agility = 100, 100, 100
+		s.Actors[0].Attack, s.Actors[0].Defense, s.Actors[0].Agility = 100, 100, 100
+		want := TargetCursor{Source: "item159", ActorID: "a"}
+		setCursor := true
+		op.First.Execute = func(state *LifetimeState, rng random.Generator) (PlayerActionFacts, error) {
+			if !setCursor {
+				return PlayerActionFacts{}, nil
+			}
+			defeat := nativeDefeatContext(op.Tail.TargetContext)
+			state.actor("a").HP = 0
+			if _, err := state.ApplyDefeat(defeat, "a", rng); err != nil {
+				return PlayerActionFacts{}, err
+			}
+			return PlayerActionFacts{Cursor: defeat.Cursor}, nil
+		}
+
+		res, err := s.ApplyPlayerOperation(op, &playerOperationRNG{})
+		if err != nil || !res.Accepted || res.Cursor != want {
+			t.Fatalf("first result=%+v err=%v, want cursor %+v", res, err, want)
+		}
+		if op.Tail.Cursor != (TargetCursor{}) || op.Tail.DefeatContext.Cursor != (TargetCursor{}) {
+			t.Fatalf("caller op mutated: tail=%+v defeat=%+v", op.Tail.Cursor, op.Tail.DefeatContext.Cursor)
+		}
+
+		// A later operation that sets no cursor leaves the tail and result empty.
+		s.Actors[0].HP = 100
+		setCursor = false
+		res, err = s.ApplyPlayerOperation(op, &playerOperationRNG{})
+		if err != nil || !res.Accepted || res.Cursor != (TargetCursor{}) {
+			t.Fatalf("second result=%+v err=%v, want empty cursor", res, err)
+		}
+	})
+
+	t.Run("second_action_preserves_or_updates_cursor", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			second TargetCursor
+			want   TargetCursor
+		}{
+			{"preserved_when_second_empty", TargetCursor{}, TargetCursor{Source: "item159", ActorID: "a"}},
+			{"updated_when_second_sets", TargetCursor{Source: "item159", ActorID: "b"}, TargetCursor{Source: "item159", ActorID: "b"}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				s, op, _ := playerOperationFixture()
+				s.Actors[0].Extended = ExtendedAdditional
+				op.First.Whitelisted = true
+				op.First.Execute = func(*LifetimeState, random.Generator) (PlayerActionFacts, error) {
+					return PlayerActionFacts{Cursor: TargetCursor{Source: "item159", ActorID: "a"}}, nil
+				}
+				op.Second = &PlayerAction{
+					EntryID:     "second",
+					Whitelisted: true,
+					Validate:    func(*LifetimeState) error { return nil },
+					Execute: func(*LifetimeState, random.Generator) (PlayerActionFacts, error) {
+						return PlayerActionFacts{Cursor: tc.second}, nil
+					},
+				}
+				res, err := s.ApplyPlayerOperation(op, &playerOperationRNG{})
+				if err != nil || !res.Accepted || res.Cursor != tc.want {
+					t.Fatalf("result=%+v err=%v, want cursor %+v", res, err, tc.want)
+				}
+			})
+		}
+	})
+
+	t.Run("tail_defeat_updates_result_cursor", func(t *testing.T) {
+		s, op, _ := playerOperationFixture()
+		s.Actors[1].HP = 0
+		s.Actors[1].Temporary = TemporaryDeathMark
+		s.Actors[1].Gear = &BattleGearStats{AccessoryID: "item-159"}
+		s.Actors[1].ItemDefinitionIDs = []string{"item-159"}
+		op.First.Execute = func(state *LifetimeState, _ random.Generator) (PlayerActionFacts, error) {
+			state.actor("b").HP = 50
+			return PlayerActionFacts{}, nil
+		}
+		res, err := s.ApplyPlayerOperation(op, &playerOperationRNG{})
+		want := TargetCursor{Source: "item159", ActorID: "b"}
+		if err != nil || !res.Accepted || res.Cursor != want {
+			t.Fatalf("result=%+v err=%v, want cursor %+v", res, err, want)
+		}
+	})
+}
