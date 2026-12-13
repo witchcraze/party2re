@@ -51,11 +51,12 @@ func (b TreasureBox) defaultCombatActor() corebattle.LifetimeActor {
 			Gear:      &corebattle.BattleGearStats{},
 			OverLevel: b.Fixed,
 		},
-		Jobs:         jobs,
-		OriginalJobs: jobs,
-		Tension:      1,
-		Temporary:    corebattle.TemporaryNullMagic,
-		NPC:          true,
+		EncounterIdentity: b.Name,
+		Jobs:              jobs,
+		OriginalJobs:      jobs,
+		Tension:           1,
+		Temporary:         corebattle.TemporaryNullMagic,
+		NPC:               true,
 	}
 }
 
