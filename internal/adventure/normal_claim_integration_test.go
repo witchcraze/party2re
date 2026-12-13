@@ -13,6 +13,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -408,6 +409,206 @@ func TestNormalRunStage25EXChestOrbAppliesBeforeTailLevel(t *testing.T) {
 		}
 		if inv := heldItems(t, f, 0); len(inv) != 1 || inv[0].DefinitionID != "item-152" || inv[0].Quantity != 1 {
 			t.Fatalf("inventory = %+v, want only item-152", inv)
+		}
+	})
+}
+
+func TestNormalRunChestAwardVisibleToEarlyBattleEffects(t *testing.T) {
+	setup := func(t *testing.T, boxItem, heldTool string, inspected int, stageActor func(*corebattle.LifetimeActor)) (*normalFixture, string, corecharacter.Character) {
+		t.Helper()
+		f := newNormalFixture(t, 1)
+		f.rng.floatVal = 0.5
+		c := f.actors[0]
+		if heldTool != "" {
+			inst, err := item.NewInstance(heldTool, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := f.invs.Save(t.Context(), coreinventory.Inventory{CharacterID: c.ID, Items: []item.Instance{inst}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		runID := f.enter(t, adventure.CrawlModeNormal).Command.RunID
+		f.stage(t, runID, func(r *adventure.NormalRun) {
+			r.Round = 11
+			r.Boxes = []runhost.TreasureBox{{ID: "award-box", Name: "宝箱A", ItemID: boxItem}}
+			p := r.Recipients[c.ID]
+			p.Inspected = inspected
+			r.Recipients[c.ID] = p
+			a := r.Actor(c.ID)
+			if heldTool != "" {
+				a.SetHeldTool(heldTool)
+			}
+			if stageActor != nil {
+				stageActor(a)
+			}
+		})
+		return f, runID, c
+	}
+
+	t.Run("item164 hand award absorbs surviving temporary effect, rolls back on late failure, and replays cleanly", func(t *testing.T) {
+		f, runID, c := setup(t, "item-164", "", 0, func(a *corebattle.LifetimeActor) {
+			a.Temporary = corebattle.TemporaryCovering
+			a.Tension = 1
+		})
+		beforeRun := readStockRoom(t, f, runID)
+		cmd := actorCommand(f, beforeRun, 0, "item164-hand", "chest", "award-box")
+		f.clock.add(3 * time.Second)
+
+		f.store.failWrite.Store(true)
+		if _, err := f.svc.Command(t.Context(), cmd); err == nil {
+			t.Fatal("late receipt failure committed item164 chest claim")
+		}
+		f.store.failWrite.Store(false)
+
+		if got := heldItems(t, f, 0); len(got) != 0 {
+			t.Fatalf("failed claim leaked inventory: %+v", got)
+		}
+		if dep, err := f.depots.FindByCharacterID(t.Context(), c.ID); err != nil || len(dep.Items) != 0 {
+			t.Fatalf("failed claim leaked depot: %+v err=%v", dep, err)
+		}
+		if after := readStockRoom(t, f, runID); !reflect.DeepEqual(after, beforeRun) {
+			t.Fatalf("failed claim mutated run: %+v", after)
+		}
+
+		receipt, err := f.svc.Command(t.Context(), cmd)
+		if err != nil || receipt.Box == nil || receipt.Box.DeliveredTo != "inventory" {
+			t.Fatalf("chest claim failed: %+v err=%v", receipt, err)
+		}
+		actor := readStockRoom(t, f, runID).Actor(c.ID)
+		if actor.HeldToolID == nil || *actor.HeldToolID != "item-164" || actor.Gear.AccessoryID != "item-164" {
+			t.Fatalf("saved actor hand = %+v, want item-164", actor)
+		}
+		if actor.Temporary != "" {
+			t.Fatalf("temporary effect = %q, want absorbed by newly awarded item-164", actor.Temporary)
+		}
+		if actor.Tension != 1 {
+			t.Fatalf("tension = %v, want 1 (0.5 draw skips bonus)", actor.Tension)
+		}
+		if inv := heldItems(t, f, 0); len(inv) != 1 || inv[0].DefinitionID != "item-164" || inv[0].Quantity != 1 {
+			t.Fatalf("inventory = %+v, want single item-164", inv)
+		}
+
+		f.restart(t)
+		draws := f.rng.calls.Load()
+		replay, err := f.svc.Command(t.Context(), cmd)
+		if err != nil || !reflect.DeepEqual(replay, receipt) || f.rng.calls.Load() != draws {
+			t.Fatalf("replay = %+v (calls=%d->%d) err=%v", replay, draws, f.rng.calls.Load(), err)
+		}
+		if inv := heldItems(t, f, 0); len(inv) != 1 || inv[0].DefinitionID != "item-164" || inv[0].Quantity != 1 {
+			t.Fatalf("replay duplicated inventory: %+v", inv)
+		}
+		if after := readStockRoom(t, f, runID).Actor(c.ID); after.Temporary != "" || after.Tension != 1 {
+			t.Fatalf("replay changed actor effects: %+v", after)
+		}
+	})
+
+	t.Run("depot delivery with occupied hand preserves initial hand and temporary effect", func(t *testing.T) {
+		f, runID, c := setup(t, "item-164", "item-001", 0, func(a *corebattle.LifetimeActor) {
+			a.Temporary = corebattle.TemporaryCovering
+			a.Tension = 1
+		})
+		receipt := f.send(t, runID, 0, "chest", "award-box")
+		if receipt.Box == nil || receipt.Box.DeliveredTo != "depot" {
+			t.Fatalf("box delivery = %+v, want depot", receipt.Box)
+		}
+		actor := readStockRoom(t, f, runID).Actor(c.ID)
+		if actor.HeldToolID == nil || *actor.HeldToolID != "item-001" {
+			t.Fatalf("saved actor hand = %+v, want item-001", actor)
+		}
+		if actor.Temporary != corebattle.TemporaryCovering {
+			t.Fatalf("temporary effect = %q, want %q preserved on depot delivery", actor.Temporary, corebattle.TemporaryCovering)
+		}
+		if inv := heldItems(t, f, 0); len(inv) != 1 || inv[0].DefinitionID != "item-001" {
+			t.Fatalf("inventory = %+v, want item-001", inv)
+		}
+		if dep, err := f.depots.FindByCharacterID(t.Context(), c.ID); err != nil || len(dep.Items) != 1 || dep.Items[0].DefinitionID != "item-164" {
+			t.Fatalf("depot = %+v err=%v", dep, err)
+		}
+	})
+
+	t.Run("lost delivery with full depot preserves initial hand and temporary effect", func(t *testing.T) {
+		f, runID, c := setup(t, "item-164", "item-001", 0, func(a *corebattle.LifetimeActor) {
+			a.Temporary = corebattle.TemporaryCovering
+			a.Tension = 1
+		})
+		dep, err := depot.FindOrCreate(t.Context(), f.depots, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range dep.Capacity {
+			filler, err := item.NewInstance("item-001", 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dep.AppendDelivery(filler)
+		}
+		if err := f.depots.Save(t.Context(), dep); err != nil {
+			t.Fatal(err)
+		}
+		receipt := f.send(t, runID, 0, "chest", "award-box")
+		if receipt.Box == nil || receipt.Box.DeliveredTo != "lost" {
+			t.Fatalf("box delivery = %+v, want lost", receipt.Box)
+		}
+		actor := readStockRoom(t, f, runID).Actor(c.ID)
+		if actor.HeldToolID == nil || *actor.HeldToolID != "item-001" {
+			t.Fatalf("saved actor hand = %+v, want item-001", actor)
+		}
+		if actor.Temporary != corebattle.TemporaryCovering {
+			t.Fatalf("temporary effect = %q, want %q preserved on lost delivery", actor.Temporary, corebattle.TemporaryCovering)
+		}
+	})
+
+	t.Run("pocket replacement delivers item164 to hand and absorbs temporary effect", func(t *testing.T) {
+		f, runID, c := setup(t, "item-164", runhost.ItemTreasurePocket, 1, func(a *corebattle.LifetimeActor) {
+			a.Temporary = corebattle.TemporaryCovering
+			a.Tension = 1
+		})
+		receipt := f.send(t, runID, 0, "chest", "award-box")
+		if receipt.Box == nil || receipt.Box.DeliveredTo != "inventory" {
+			t.Fatalf("box delivery = %+v, want inventory", receipt.Box)
+		}
+		actor := readStockRoom(t, f, runID).Actor(c.ID)
+		if actor.HeldToolID == nil || *actor.HeldToolID != "item-164" || actor.Temporary != "" {
+			t.Fatalf("saved actor = %+v, want item-164 with absorbed temporary effect", actor)
+		}
+		if inv := heldItems(t, f, 0); len(inv) != 1 || inv[0].DefinitionID != "item-164" || inv[0].Quantity != 1 {
+			t.Fatalf("inventory = %+v, want single item-164", inv)
+		}
+	})
+
+	t.Run("newly awarded item193 revives and is consumed within the same chest command", func(t *testing.T) {
+		f, runID, c := setup(t, "item-193", "", 0, func(a *corebattle.LifetimeActor) {
+			a.MaxHP, a.HP = 100, 1
+			a.Status = corebattle.StatusDeadlyPoison
+		})
+		beforeRun := readStockRoom(t, f, runID)
+		cmd := actorCommand(f, beforeRun, 0, "item193-consume", "chest", "award-box")
+		f.clock.add(3 * time.Second)
+
+		receipt, err := f.svc.Command(t.Context(), cmd)
+		if err != nil || receipt.Box == nil || receipt.Box.DeliveredTo != "inventory" {
+			t.Fatalf("chest claim failed: %+v err=%v", receipt, err)
+		}
+		actor := readStockRoom(t, f, runID).Actor(c.ID)
+		if actor.HP != 50 || actor.Status != corebattle.StatusDofuu {
+			t.Fatalf("saved actor = HP:%d Status:%q, want HP:50 Status:%q", actor.HP, actor.Status, corebattle.StatusDofuu)
+		}
+		if actor.HeldToolID == nil || *actor.HeldToolID != "" {
+			t.Fatalf("saved actor hand = %v, want empty after same-command consumption", actor.HeldToolID)
+		}
+		if inv := heldItems(t, f, 0); len(inv) != 0 {
+			t.Fatalf("inventory = %+v, want empty after same-command consumption", inv)
+		}
+
+		f.restart(t)
+		draws := f.rng.calls.Load()
+		replay, err := f.svc.Command(t.Context(), cmd)
+		if err != nil || !reflect.DeepEqual(replay, receipt) || f.rng.calls.Load() != draws {
+			t.Fatalf("replay = %+v (calls=%d->%d) err=%v", replay, draws, f.rng.calls.Load(), err)
+		}
+		if inv := heldItems(t, f, 0); len(inv) != 0 {
+			t.Fatalf("replay mutated inventory: %+v", inv)
 		}
 	})
 }

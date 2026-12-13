@@ -31,10 +31,30 @@ func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, req
 		if err != nil {
 			return err
 		}
+		if box.ItemID != "" || len(consumed) > 0 {
+			chestReq := battle.ApplyPostBattleRequest{
+				CharacterIDs:         request.CharacterIDs,
+				BattleResult:         corebattle.PartyBattleResult{Outcome: corebattle.OutcomeWin, ConsumedItems: consumed},
+				RecipientRewards:     map[string]corebattle.Reward{},
+				RecipientCharacterID: cmd.ActorID,
+				DeferGrowth:          true,
+			}
+			if box.ItemID != "" {
+				chestReq.RecipientDrops = map[string][]string{cmd.ActorID: {box.ItemID}}
+			}
+			chestResp, err := s.cfg.Settler.ApplyPostBattleResult(ctx, chestReq)
+			if err != nil {
+				return err
+			}
+			boxes := []TreasureBox{*box}
+			UpdateTreasureDeliveries(boxes, chestResp)
+			*box = boxes[0]
+			if drops := chestResp.InventoryDrops[cmd.ActorID]; len(drops) > 0 {
+				r.Actor(cmd.ActorID).SetHeldTool(drops[0].DefinitionID)
+			}
+		}
 		opened := *box
-		result.box, result.Consumed, result.NPCComment = &opened, consumed, true
-		request.RecipientDrops = map[string][]string{cmd.ActorID: {box.ItemID}}
-		request.BattleResult.Outcome = corebattle.OutcomeWin
+		result.box, result.NPCComment = &opened, true
 	case "exit":
 		if err := s.prepareExit(run, cmd.ActorID, requester.Stats.MaxHP, requester.Stats.MaxMP, request); err != nil {
 			return err
@@ -123,10 +143,6 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 	}
 	op.NPCComment = func() bool { return result.NPCComment }
 	op.LevelUp = func(work *corebattle.LifetimeState, rng random.Generator) (bool, error) {
-		if result.box != nil {
-			// The chest's line already gates the late tail. Growth uses the delivered hand.
-			return false, nil
-		}
 		var released int
 		if !conditional || result.exited {
 			_, due, err := s.retainedDue(ctx, cmd.ActorID, r.Recipients[cmd.ActorID].Pending)
