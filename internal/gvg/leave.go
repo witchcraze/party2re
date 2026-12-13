@@ -120,6 +120,13 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 	if completed {
 		completedKickTarget = receipt.TargetID
 	}
+	if len(detail.Room.pendingKicks) > 0 {
+		remaining, err := s.unloggedKicks(ctx, detail.Room.ID, detail.Room.pendingKicks)
+		if err != nil {
+			return "", err
+		}
+		detail.Room.pendingKicks = remaining
+	}
 	if s.exitClaims == nil {
 		return completedKickTarget, s.dropMovedMembers(ctx, detail)
 	}

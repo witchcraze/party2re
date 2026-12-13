@@ -107,8 +107,7 @@ type Admission struct {
 	Speed        int                        `json:"speed"`
 	// Name is the quest name players gave the room (legacy $p_name).
 	Name string `json:"name,omitempty"`
-	// MaxMembers and NeedJoin are the room's legacy $p_join and $need_join,
-	// shown on the public quest list.
+	// MaxMembers and NeedJoin are legacy $p_join and $need_join for the quest list.
 	MaxMembers int    `json:"max_members,omitempty"`
 	NeedJoin   string `json:"need_join,omitempty"`
 	// Bet is a PvP room's per-member stake (legacy $bet), shown on the quest list.
@@ -125,7 +124,8 @@ type Admission struct {
 	// ChallengeRecord distinguishes a saved zero from lobbies created before record capture.
 	ChallengeRecord *int `json:"challenge_record,omitempty"`
 	// Lobby carries a room library's own lobby facts, which its Open adopts.
-	Lobby json.RawMessage `json:"lobby,omitempty"`
+	Lobby       json.RawMessage `json:"lobby,omitempty"`
+	WaitingRows []LogRow        `json:"-"`
 }
 
 type Earnings struct {

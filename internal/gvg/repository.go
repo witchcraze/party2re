@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -81,6 +82,7 @@ func (m *MemoryRoomRepository) saveRoom(room GvGRoom, members []GvGMember) { //l
 
 	roomCopy := room
 	roomCopy.GuildColors = maps.Clone(room.GuildColors)
+	roomCopy.pendingKicks = slices.Clone(room.pendingKicks)
 
 	m.rooms[room.ID] = RoomDetail{
 		Room:    roomCopy,
@@ -101,6 +103,7 @@ func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail
 
 	roomCopy := detail.Room
 	roomCopy.GuildColors = maps.Clone(detail.Room.GuildColors)
+	roomCopy.pendingKicks = slices.Clone(detail.Room.pendingKicks)
 
 	return RoomDetail{Room: roomCopy, Members: membersCopy}, nil
 }
@@ -197,8 +200,10 @@ type storedRoomDetail struct {
 	PasswordHash string                               `json:"password_hash,omitempty"`
 	GuildColors  map[string]MatchGuild                `json:"guild_colors,omitempty"`
 	Kick         *kickPublication                     `json:"kick,omitempty"`
+	PendingKicks []kickPublication                    `json:"pending_kicks,omitempty"`
 	SleepUntil   time.Time                            `json:"sleep_until,omitzero"`
 	SleepUntils  map[string]time.Time                 `json:"sleep_untils,omitempty"`
+	MemberColors map[string]string                    `json:"member_colors,omitempty"`
 	BattleActors map[string]*corebattle.LifetimeActor `json:"battle_actors,omitempty"`
 }
 
@@ -260,10 +265,17 @@ func marshalRoom(detail RoomDetail) ([]byte, error) {
 		PasswordHash: detail.Room.PasswordHash,
 		GuildColors:  detail.Room.GuildColors,
 		Kick:         detail.Room.kick,
+		PendingKicks: detail.Room.pendingKicks,
 		SleepUntil:   detail.Room.sleepUntil,
 		SleepUntils:  detail.Room.sleepUntils,
 	}
 	for _, m := range detail.Members {
+		if m.characterColor != "" {
+			if stored.MemberColors == nil {
+				stored.MemberColors = make(map[string]string)
+			}
+			stored.MemberColors[m.CharacterID] = m.characterColor
+		}
 		if m.battleActor == nil {
 			continue
 		}
@@ -303,8 +315,9 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, id string) (RoomDeta
 		return RoomDetail{}, err
 	}
 	detail.Room.PasswordHash, detail.Room.GuildColors = detail.PasswordHash, detail.GuildColors
-	detail.Room.kick, detail.Room.sleepUntil, detail.Room.sleepUntils = detail.Kick, detail.SleepUntil, detail.SleepUntils
+	detail.Room.kick, detail.Room.pendingKicks, detail.Room.sleepUntil, detail.Room.sleepUntils = detail.Kick, detail.PendingKicks, detail.SleepUntil, detail.SleepUntils
 	for i := range detail.Members {
+		detail.Members[i].characterColor = detail.MemberColors[detail.Members[i].CharacterID]
 		detail.Members[i].battleActor = detail.BattleActors[detail.Members[i].CharacterID]
 	}
 	return detail.RoomDetail, nil

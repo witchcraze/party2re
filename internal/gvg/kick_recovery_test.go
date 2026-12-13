@@ -346,6 +346,12 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	if len(run.Roster) != 2 || run.Actor(target) != nil || run.Pool != detail.Room.PrizePool {
 		t.Fatalf("handoff roster=%+v pool=%d", run.Roster, run.Pool)
 	}
+	if len(run.Log) < 2 || run.Log[0].SpeakerCharacterID != leader || run.Log[0].Name != f.actors[0].Name ||
+		run.Log[0].Kicked != f.actors[2].Name || run.Log[0].Operation == nil ||
+		run.Log[0].Operation.First.Name != "きっく" || run.Log[0].Operation.First.Target == nil ||
+		run.Log[0].Operation.First.Target.Name != f.actors[2].Name {
+		t.Fatalf("handoff run log missing recovered kick before first kaishi: %+v", run.Log)
+	}
 	if _, err := repo.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatalf("handoff left lobby body: %v", err)
 	}
@@ -358,7 +364,7 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	var reports atomic.Int32
 	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(_, _ int) error {
 		res, err := f.lobby.ReplayKick(ctx, f.roomID, leader, target)
-		if err != nil || res == nil || res.TargetName != f.actors[2].Name {
+		if err != nil || res == nil || res.TargetName != f.actors[2].Name || !res.PublicLogged {
 			return fmt.Errorf("kick replay after handoff: %+v %v", res, err)
 		}
 		if !res.AlreadyReported {

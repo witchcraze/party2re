@@ -25,7 +25,8 @@ func (s gvgLeaveStub) LeaveRoom(ctx context.Context, charID, roomID string) (gvg
 
 type gvgKickStub struct {
 	GvGService
-	err error
+	err    error
+	replay func() (*gvg.KickResult, error)
 }
 
 func (s gvgKickStub) KickMember(_ context.Context, roomID, leaderID, targetID string) (gvg.KickResult, error) {
@@ -35,7 +36,10 @@ func (s gvgKickStub) KickMember(_ context.Context, roomID, leaderID, targetID st
 	return gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", TargetName: "Ally"}, s.err
 }
 
-func (gvgKickStub) ReplayKick(context.Context, string, string, string) (*gvg.KickResult, error) {
+func (s gvgKickStub) ReplayKick(context.Context, string, string, string) (*gvg.KickResult, error) {
+	if s.replay != nil {
+		return s.replay()
+	}
 	return nil, nil
 }
 
@@ -139,6 +143,29 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 	}
 	if len(log.rows) != 2 || log.rows[0].SpeakerCharacterID != "hero" || log.rows[1].RecipientCharacterID != "ally" {
 		t.Fatalf("kick was not logged once: %+v", log.rows)
+	}
+}
+
+func TestGvGKickReplaySkipsWaitingRoomEchoWhenPublicLogged(t *testing.T) {
+	f := newGatewayFixture(t)
+	reported := false
+	stub := gvgKickStub{replay: func() (*gvg.KickResult, error) {
+		already := reported
+		reported = true
+		return &gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", LeaderColor: "#00ff00", TargetName: "Ally", AlreadyReported: already, PublicLogged: true}, nil
+	}}
+	pc := playercontext.NewService(f, f, timer.NewMemoryService())
+	log := &fakePlaceLog{}
+	router := f.router("rescue_request", timer.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc), WithPlaceLog(log))
+	const kick = `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`
+	for range 2 {
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil)
+		if status != 200 || !strings.Contains(string(raw["result"]), "Allyをきっくしました") {
+			t.Fatalf("replay: status=%d response=%s", status, raw)
+		}
+	}
+	if len(log.rows) != 1 || log.places[0] != questLobbyPlace || log.rows[0].RecipientCharacterID != "ally" {
+		t.Fatalf("expected only once-only private notice, got rows=%+v places=%+v", log.rows, log.places)
 	}
 }
 

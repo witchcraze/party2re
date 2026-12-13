@@ -207,17 +207,30 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		var run R
 		r := P(&run).Host()
 		*r = State{ID: cmd.RunID, Encoding: 1, Version: 1, Kind: s.cfg.Kind, Admission: a, LeaderID: a.ActorID, Roster: slices.Clone(a.CharacterIDs), LastActions: map[string]time.Time{}, Recipients: map[string]Recipient{}, StartedAt: s.cfg.Clock.Now(), LastActivity: s.cfg.Clock.Now()}
-		if a.PartyID != "" && s.cfg.WaitingLog != nil {
+		if a.PartyID != "" {
 			// Legacy keeps one log from round 0 (_battle.cgi:20): the waiting
 			// room's rows, newest first, open the run's log before the first かいし.
-			rows, err := s.cfg.WaitingLog(ctx, a.PartyID)
-			if err != nil {
-				return err
+			var waiting []LogRow
+			if s.cfg.WaitingLog != nil {
+				rows, err := s.cfg.WaitingLog(ctx, a.PartyID)
+				if err != nil {
+					return err
+				}
+				waiting = make([]LogRow, 0, len(rows)+len(a.WaitingRows))
+				for i := len(rows) - 1; i >= 0; i-- {
+					waiting = append(waiting, LogRow{Entry: rows[i]})
+				}
 			}
-			limit := s.logLimit()
-			for i := len(rows) - 1; i >= 0; i-- {
-				r.writeLog(limit, LogRow{Entry: rows[i]})
+			if len(a.WaitingRows) > 0 {
+				waiting = append(waiting, a.WaitingRows...)
+				slices.SortStableFunc(waiting, func(x, y LogRow) int {
+					return x.OccurredAt.Compare(y.OccurredAt)
+				})
 			}
+			if len(waiting) > 0 {
+				r.writeLog(s.logLimit(), waiting...)
+			}
+			r.Admission.WaitingRows = nil
 		}
 		if err := economy.LockInOrder(ctx, ids, func(ctx context.Context, id string) error {
 			c, err := s.cfg.Characters.FindByIDForUpdate(ctx, id)
