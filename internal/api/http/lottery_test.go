@@ -56,9 +56,10 @@ func (f *lotteryFixture) HasPurchasedTakarakuji(context.Context, string) (bool, 
 func (f *lotteryFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	timers := timer.NewMemoryService()
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
-		playercontext.SceneDefinition{ID: "lottery", Parent: "town"}, playercontext.SceneDefinition{ID: "takarakuji", Parent: "town"}))
+		playercontext.SceneDefinition{ID: "lottery", Parent: "town"}, playercontext.SceneDefinition{ID: "takarakuji", Parent: "town"}), playercontext.WithActionWait(timers, time.Minute))
 	opts := append([]Option{WithLottery(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
@@ -145,8 +146,19 @@ func TestRaffleMessagesFollowLegacy(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newLotteryFixture(t)
 			f.raffle, f.remaining = tc.res, tc.remaining
-			_, router := f.router(t, "lottery")
+			log := &fakePlaceLog{}
+			_, router := f.router(t, "lottery", WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("lottery_raffle", `{}`), nil)
+			if strings.HasPrefix(tc.name, "miss") {
+				if log.writes != 0 || waitMS(t, raw) != 0 {
+					t.Fatalf("private miss: %+v wait %d", log.rows, waitMS(t, raw))
+				}
+			} else {
+				assertEcho(t, log, status, raw, echoCase{action: "lottery_raffle", actor: "＠ふくびき", reply: tc.want})
+				if waitMS(t, raw) == 0 {
+					t.Fatal("win released wait")
+				}
+			}
 			if got := tavernResult[LotteryRaffleResult](t, raw); status != 200 || got.Message != tc.want || got.RemainingTickets != tc.remaining {
 				t.Fatalf("raffle: %d %q", status, got.Message)
 			}
@@ -169,8 +181,10 @@ func TestTakarakujiPurchaseReplies(t *testing.T) {
 			f := newLotteryFixture(t)
 			f.char.Money = 0 // sold-out and one-per-person come before funds
 			f.executionErr = tc.err
-			_, router := f.router(t, "takarakuji")
+			log := &fakePlaceLog{}
+			_, router := f.router(t, "takarakuji", WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("takarakuji_buy", `{}`), nil)
+			assertEcho(t, log, status, raw, echoCase{action: "takarakuji_buy", actor: "＠かう>たからくじ", reply: tc.want})
 			got := tavernResult[TakarakujiBuyResult](t, raw)
 			if status != 200 || f.executions != 1 || got.Purchased != tc.purchased || got.Message != tc.want || (got.Ticket != nil) != tc.purchased {
 				t.Fatalf("buy: %d %+v", status, got)
@@ -201,10 +215,11 @@ func TestLotteryCommandErrors(t *testing.T) {
 		t.Run(tc.code, func(t *testing.T) {
 			f := newLotteryFixture(t)
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			_, router := f.router(t, tc.scene)
+			log := &fakePlaceLog{}
+			_, router := f.router(t, tc.scene, WithPlaceLog(log))
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, `{}`), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || strings.Contains(fmt.Sprint(got), "private") || !strings.Contains(string(got["error"]), tc.text) {
+			if log.writes != 0 || status != tc.status || strings.Contains(fmt.Sprint(got), "private") || !strings.Contains(string(got["error"]), tc.text) {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 		})

@@ -44,6 +44,7 @@ type TavernSceneData struct {
 // TavernOrderResult is a ＠ちゅうもん outcome. full reports the legacy refusal
 // while already full, which changes nothing.
 type TavernOrderResult struct {
+	orderName      string
 	Full           bool   `json:"full"`
 	ItemID         string `json:"item_id,omitempty"`
 	ItemName       string `json:"item_name,omitempty"`
@@ -63,6 +64,18 @@ type TavernDeliveryResult struct {
 	Message  string                      `json:"message"`
 }
 
+func (r TavernOrderResult) placeEcho() commandEcho {
+	return commandEcho{target: r.orderName, reply: r.Message}
+}
+
+func (r TavernDeliveryResult) placeEcho() commandEcho {
+	target := "キャンセル"
+	if r.Delivery != nil {
+		target = r.Delivery.ItemName
+	}
+	return commandEcho{target: target, reply: r.Message}
+}
+
 // WithTavern configures the tavern scene observation and its commands.
 func WithTavern(service TavernService) Option {
 	return func(h *Handler) {
@@ -73,17 +86,17 @@ func WithTavern(service TavernService) Option {
 			withActionCommand[struct{}]("tavern_delivery_cancel", nil, nil)(h)
 			return
 		}
-		withActionCommand("tavern_order", h.tavernOrder, tavernRejection)(h)
-		withActionCommand("tavern_delivery_reserve", func(ctx context.Context, actor string, p tavernItemRequest) (any, error) {
+		withEchoCommand("tavern_order", h.tavernOrder, tavernRejection)(h)
+		withEchoCommand("tavern_delivery_reserve", func(ctx context.Context, actor string, p tavernItemRequest) (TavernDeliveryResult, error) {
 			d, err := service.ReserveDelivery(ctx, actor, p.ItemID)
 			if err != nil {
-				return nil, err
+				return TavernDeliveryResult{}, err
 			}
 			return TavernDeliveryResult{Delivery: &d, Message: "冒険が終わったら" + d.ItemName + "が届くようにしたわ"}, nil
 		}, tavernRejection)(h)
-		withActionCommand("tavern_delivery_cancel", func(ctx context.Context, actor string, _ struct{}) (any, error) {
+		withEchoCommand("tavern_delivery_cancel", func(ctx context.Context, actor string, _ struct{}) (TavernDeliveryResult, error) {
 			if err := service.CancelDelivery(ctx, actor); err != nil {
-				return nil, err
+				return TavernDeliveryResult{}, err
 			}
 			return TavernDeliveryResult{Message: "でりばりーをキャンセルしたわ"}, nil
 		}, tavernRejection)(h)
@@ -92,23 +105,23 @@ func WithTavern(service TavernService) Option {
 
 // tavernOrder is ＠ちゅうもん; the reply follows bar.cgi chuumon. The profile is
 // read first, so a read failure rejects before the meal commits.
-func (h *Handler) tavernOrder(ctx context.Context, actor string, p tavernItemRequest) (any, error) {
+func (h *Handler) tavernOrder(ctx context.Context, actor string, p tavernItemRequest) (TavernOrderResult, error) {
 	profile, err := h.characters.GetProfile(ctx, actor)
 	if err != nil {
-		return nil, err
+		return TavernOrderResult{}, err
 	}
 	res, err := h.tavern.OrderMeal(ctx, actor, p.ItemID)
-	if errors.Is(err, tavern.ErrAlreadyFull) {
-		return TavernOrderResult{Full: true, Message: "そんなに飲み食いするとお腹がこわれちゃうわよ？"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	name := res.Item.Name
+	var name string
 	for _, m := range h.tavernMenu(profile) {
-		if m.ID == res.Item.ID {
+		if m.ID == p.ItemID {
 			name = m.OrderName
 		}
+	}
+	if errors.Is(err, tavern.ErrAlreadyFull) {
+		return TavernOrderResult{orderName: name, Full: true, Message: "そんなに飲み食いするとお腹がこわれちゃうわよ？"}, nil
+	}
+	if err != nil {
+		return TavernOrderResult{}, err
 	}
 	who := profile.Character.Name
 	msg := "おまたせ、" + name + "よ♪"
@@ -119,7 +132,7 @@ func (h *Handler) tavernOrder(ctx context.Context, actor string, p tavernItemReq
 		msg += who + "のＭＰが回復した！"
 	}
 	msg += fmt.Sprintf("福引券を%d枚もらった！", res.Item.Tickets)
-	return TavernOrderResult{ItemID: res.Item.ID, ItemName: name, HPHealed: res.HPHealed, MPHealed: res.MPHealed,
+	return TavernOrderResult{orderName: name, ItemID: res.Item.ID, ItemName: name, HPHealed: res.HPHealed, MPHealed: res.MPHealed,
 		CurrentHP: res.CurrentHP, CurrentMP: res.CurrentMP, RemainingGold: res.RemainingGold,
 		TicketsAwarded: res.TicketsAwarded, TotalTickets: res.TotalTickets, Message: msg}, nil
 }

@@ -395,15 +395,15 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "oracle_wallpaper", Label: "壁紙を張り替える", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"wallpaper"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "oracle_blackmarket", Label: "やみいちば", Category: "shop", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "shop_secretshop", Label: "ひみつのみせ", Category: "shop", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "plantation_sow", Label: "種をまく", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"seed_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "plantation_fertilize", Label: "肥料をまく", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"fertilizer_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "plantation_harvest", Label: "収穫する", Category: "growth", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "plantation_sow", LegacyVerb: "たねをまく", Label: "種をまく", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"seed_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "plantation_fertilize", LegacyVerb: "ひりょう", Label: "肥料をまく", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"fertilizer_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "plantation_harvest", LegacyVerb: "しゅうかく", Label: "収穫する", Category: "growth", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Monster Grandpa (farm.cgi): instance IDs come from the farm scene.
-	{ID: "farm_bring_home", Label: "つれてく", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "farm_rename", Label: "なづける", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id", "custom_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "farm_deposit", Label: "あずける", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "farm_send", Label: "おくる", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id", "recipient_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "farm_release", Label: "わかれる", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "farm_bring_home", LegacyVerb: "つれてく", Label: "つれてく", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "farm_rename", LegacyVerb: "なづける", Label: "なづける", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id", "custom_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "farm_deposit", LegacyVerb: "あずける", Label: "あずける", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "farm_send", LegacyVerb: "おくる", Label: "おくる", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id", "recipient_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "farm_release", LegacyVerb: "わかれる", Label: "わかれる", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 
 	// =========================================================================
 	// Category: entertainment (Casino, Lottery & Tavern)
@@ -411,13 +411,13 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// ＄すろっと answers with $mes and sets $m{wt} to a tenth of $act_time (casino.cgi:552-554), which the next
 	// request truncates to no wait (lib/system.cgi:159); request frequency is the HTTP rate limit (#1106).
 	{ID: "casino_slot", Label: "カジノスロット", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"bet"}, RequiredGates: GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate},
-	{ID: "lottery_raffle", Label: "福引を引く", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "lottery_raffle", LegacyVerb: "ふくびき", Label: "福引を引く", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// No currency gate: takarakuzi.cgi kau answers sold-out and one-per-person before funds.
-	{ID: "takarakuji_buy", Label: "宝くじ購入", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "takarakuji_buy", LegacyVerb: "かう", Label: "宝くじ購入", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// No currency gate: bar.cgi chuumon answers fullness before funds, so OrderMeal owns both.
-	{ID: "tavern_order", Label: "酒場で食事注文", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "tavern_delivery_reserve", Label: "でりばりーを頼む", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "tavern_delivery_cancel", Label: "でりばりーをキャンセル", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "tavern_order", LegacyVerb: "ちゅうもん", Label: "酒場で食事注文", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "tavern_delivery_reserve", LegacyVerb: "でりばりー", Label: "でりばりーを頼む", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "tavern_delivery_cancel", LegacyVerb: "でりばりー", Label: "でりばりーをキャンセル", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "contest_enter", Label: "フォトコンテスト応募", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"photo_id", "title"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "contest_vote", Label: "フォトコンテストに投票", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"entry_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "contest_photo_delete", Label: "スクリーンショットを消す", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"photo_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
@@ -433,7 +433,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "job_recall", Label: "転職の神殿で職業を思いだす", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"job_id", "old_job_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "job_restore", Label: "転職の神殿で元の職業に戻る", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "job_future_recall", Label: "転職の神殿で未来の記憶を呼び起こす", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"memory_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "medal_claim", Label: "小さなメダル景品交換", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "medal_claim", LegacyVerb: "こうかん", Label: "小さなメダル景品交換", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Naming Hall (name_change.cgi); ＠ぱすわーど awaits #3662.
 	{ID: "name_change", Label: "なまえ", LegacyVerb: "なまえ", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "gender_change", Label: "せいてんかん", LegacyVerb: "せいてんかん", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"gender"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},

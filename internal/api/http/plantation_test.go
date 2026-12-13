@@ -92,19 +92,21 @@ func TestPlantationCommandReplies(t *testing.T) {
 	for _, tc := range []struct {
 		action, params string
 		harvest        plantation.HarvestResult
-		want           string
+		actor, want    string
 	}{
-		{"plantation_sow", `{"seed_id":"red"}`, plantation.HarvestResult{}, "赤の種をまいたよ！"},
-		{"plantation_fertilize", `{"fertilizer_id":"chemical"}`, plantation.HarvestResult{}, "化学肥料をまくよ！"},
-		{"plantation_harvest", `{}`, plantation.HarvestResult{Withered: true, SeedName: "金の種"}, "金の種は芽が出なかったよ…"},
+		{"plantation_sow", `{"seed_id":"red"}`, plantation.HarvestResult{}, "＠たねをまく>赤の種", "赤の種をまいたよ！"},
+		{"plantation_fertilize", `{"fertilizer_id":"chemical"}`, plantation.HarvestResult{}, "＠ひりょう>化学肥料", "化学肥料をまくよ！"},
+		{"plantation_harvest", `{}`, plantation.HarvestResult{Withered: true, SeedName: "金の種"}, "＠しゅうかく", "金の種は芽が出なかったよ…"},
 		{"plantation_harvest", `{}`, plantation.HarvestResult{Yields: []plantation.HarvestYield{{ItemName: "力の種", Quantity: 2}, {ItemName: "薬草", Quantity: 1}}},
-			"収穫したよ！\n力の種を2個\n薬草を1個\n倉庫に送っておいたよ"},
+			"＠しゅうかく", "収穫したよ！\n力の種を2個\n薬草を1個\n倉庫に送っておいたよ"},
 	} {
 		t.Run(tc.action+tc.want, func(t *testing.T) {
 			f := newPlantationFixture(t)
 			f.harvest = tc.harvest
-			_, router := f.router(t, "plantation")
+			log := &fakePlaceLog{}
+			_, router := f.router(t, "plantation", WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+			assertEcho(t, log, status, raw, echoCase{action: tc.action, actor: tc.actor, reply: tc.want})
 			if got := tavernResult[PlantationResult](t, raw); status != 200 || got.Message != tc.want {
 				t.Fatalf("%s: %d %q", tc.action, status, got.Message)
 			}
@@ -132,10 +134,11 @@ func TestPlantationCommandErrors(t *testing.T) {
 		t.Run(tc.action+tc.code, func(t *testing.T) {
 			f := newPlantationFixture(t)
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			_, router := f.router(t, "plantation")
+			log := &fakePlaceLog{}
+			_, router := f.router(t, "plantation", WithPlaceLog(log))
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || strings.Contains(fmt.Sprint(got), "private") || !strings.Contains(string(got["error"]), tc.text) {
+			if log.writes != 0 || status != tc.status || strings.Contains(fmt.Sprint(got), "private") || !strings.Contains(string(got["error"]), tc.text) {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 		})

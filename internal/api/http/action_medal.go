@@ -43,6 +43,10 @@ type MedalClaimResult struct {
 	Message     string `json:"message"`
 }
 
+func (r MedalClaimResult) placeEcho() commandEcho {
+	return commandEcho{target: fmt.Sprintf("%d枚", r.Cost), reply: r.Message}
+}
+
 // medalShort carries the tier for medal.cgi's not-enough-medals $mes.
 type medalShort struct{ cost int }
 
@@ -57,14 +61,14 @@ func WithMedal(service MedalService) Option {
 			withActionCommand[medalClaimRequest]("medal_claim", nil, nil)(h)
 			return
 		}
-		withActionCommand("medal_claim", func(ctx context.Context, actor string, p medalClaimRequest) (any, error) {
+		withEchoCommand("medal_claim", func(ctx context.Context, actor string, p medalClaimRequest) (MedalClaimResult, error) {
 			reward := medalRewardView(service.GetRewards(), p.ItemID)
 			char, err := service.Claim(ctx, actor, p.ItemID)
 			if errors.Is(err, medal.ErrInsufficientMedals) {
-				return nil, medalShort{reward.Cost}
+				return MedalClaimResult{}, medalShort{reward.Cost}
 			}
 			if err != nil {
-				return nil, err
+				return MedalClaimResult{}, err
 			}
 			return MedalClaimResult{MedalReward: reward, SmallMedals: char.SmallMedals,
 				Message: fmt.Sprintf("メダル%d枚の賞品と交換するのじゃな！%sは%sの預かり所に送っておいたぞ！", reward.Cost, reward.ItemName, char.Name)}, nil
