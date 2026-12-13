@@ -22,19 +22,25 @@ const claimableEarnings = `(COALESCE(JSON_EXTRACT(recipient_json,'$.pending.expe
 // receipts; once a batch has none left it deletes the batch's recipient rows without
 // claimable earnings or a penalty in effect, then the run rows. Surviving recipient
 // rows are deleted by the claim that pays them. The tables are shared, so any kind's
-// sweep retires any kind's run.
-// Transaction: RunInTx. Lock Order: runs(0, ascending) -> recipients(8).
+// sweep retires any kind's run and prunes retired Replay data.
+// Transaction: RunInTx for runs, then separate Replay cleanup. Lock Order: runs(0, ascending) -> recipients(8).
 func (r *RunRepository[R, P]) RetireDisposedRuns(ctx context.Context, retention time.Duration, limit int) error {
+	if err := r.retireRunRows(ctx, retention, limit); err != nil {
+		return err
+	}
+	return r.retireReplay(ctx, limit)
+}
+
+func (r *RunRepository[R, P]) retireRunRows(ctx context.Context, retention time.Duration, limit int) error {
 	return RunInTx(ctx, r.db, func(ctx context.Context) error {
 		e := ExecutorFromContext(ctx, r.db)
 		ids, err := r.runIDs(ctx, `SELECT run_id FROM runs WHERE `+retirable+` ORDER BY disposed_at, run_id LIMIT ?`, retention.Microseconds(), limit)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
-		// Another sweep may retire a candidate and a start reuse its ID before this lock,
-		// so the locking read re-checks the conditions on the row it locks.
+		// Recheck reused IDs under lock and force the same primary-index order as deletion.
 		in := "?" + strings.Repeat(",?", len(ids)-1)
-		if ids, err = r.runIDs(ctx, `SELECT run_id FROM runs WHERE run_id IN (`+in+`) AND `+retirable+` ORDER BY run_id FOR UPDATE`, append(ids, retention.Microseconds())...); err != nil || len(ids) == 0 {
+		if ids, err = r.runIDs(ctx, `SELECT run_id FROM runs FORCE INDEX (PRIMARY) WHERE run_id IN (`+in+`) AND `+retirable+` ORDER BY run_id FOR UPDATE`, append(ids, retention.Microseconds())...); err != nil || len(ids) == 0 {
 			return err
 		}
 		in = "?" + strings.Repeat(",?", len(ids)-1)

@@ -21,9 +21,9 @@ Scenes are structured facts rendered by HTTP, like the [quest-room log](../archi
 
 ## Ordering and byte budget
 
-**Decision (2026-11-04):** count the persisted UTF-8 scene encoding instead of legacy HTML bytes. Capture stops only once the total is *greater than* 2,097,152, so the last scene may cross it (`lib/system.cgi:1499–1521`): there is no strict cap, eviction or age-based pruning.
+**Decision (2026-11-04):** count persisted UTF-8 scene bytes. Capture stops once the total exceeds 2,097,152, so the last scene may cross it (`lib/system.cgi:1499–1521`).
 
-An exit copies the scenes before its own to that character's only slot; an empty source keeps the previous copy. Timeout is not an exit.
+An exit copies the scenes before its own to that character's only slot. An empty source keeps the previous copy. See [retention](../architecture/transient-run-state.md#one-command-one-bounded-sql-transaction) for the lifetime of archived scenes.
 
 ## Command commit and publication failure
 
