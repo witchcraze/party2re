@@ -449,3 +449,68 @@ func skipNextCallback(t *testing.T, f *normalFixture, run, actor string) {
 		t.Fatal(err)
 	}
 }
+
+func TestCombatTravelSQL150TemporaryFieldUsesOriginalEnemies(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		empty     bool
+		wantField string
+		wantTurns int
+	}{
+		{name: "empty", empty: true, wantField: "burn", wantTurns: 1},
+		{name: "occupied", empty: false, wantField: "", wantTurns: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newNormalFixture(t, 1)
+			installTravel(t, f)
+			addTravelTool(t, f, 0, "item-150")
+			run := f.enter(t, "normal").Command.RunID
+			if tc.empty {
+				f.stage(t, run, func(r *adventure.NormalRun) {
+					r.DiscardEncounter()
+					r.Round = 2
+				})
+			} else {
+				f.send(t, run, 0, "advance", "")
+			}
+			f.stage(t, run, func(r *adventure.NormalRun) {
+				r.Battle.Fields = corebattle.LifetimeFields{Temporary: "burn", Turns: 1}
+			})
+			cmd := travelCommand(t, f, run, 0, `{"floor":1}`)
+			if _, err := f.svc.Command(context.Background(), cmd); err != nil {
+				t.Fatal(err)
+			}
+			r, err := f.store.FindRun(context.Background(), run)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Battle.Fields.Temporary != tc.wantField || r.Battle.Fields.Turns != tc.wantTurns {
+				t.Fatalf("fields=%+v, want temp=%q turns=%d", r.Battle.Fields, tc.wantField, tc.wantTurns)
+			}
+			if len(r.Enemies) == 0 || r.Round != 1 || r.EncounterFloor != 1 {
+				t.Fatalf("generated encounter not saved: round=%d floor=%d enemies=%v", r.Round, r.EncounterFloor, r.Enemies)
+			}
+			for _, enemy := range r.Enemies {
+				if !r.LastActions[enemy].IsZero() {
+					t.Fatalf("generated member answered: %s", enemy)
+				}
+			}
+			var expired bool
+			for _, entry := range r.Log {
+				for _, n := range entry.Narration {
+					if n.Kind == corebattle.NarrateFieldExpired {
+						expired = true
+					}
+				}
+			}
+			if expired == tc.empty {
+				t.Fatalf("NarrateFieldExpired=%v, empty=%v", expired, tc.empty)
+			}
+			f.restart(t)
+			reloaded, err := f.store.FindRun(context.Background(), run)
+			if err != nil || !slices.Equal(reloaded.Enemies, r.Enemies) || reloaded.Battle.Fields != r.Battle.Fields {
+				t.Fatalf("reload mismatch: err=%v reloaded=%+v", err, reloaded)
+			}
+		})
+	}
+}
