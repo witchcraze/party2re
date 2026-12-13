@@ -386,6 +386,13 @@ func (o *operations) parseEntry(c candidate, target, input string, legacy bool) 
 	if rule.exclusiveTargetInput && input != "" && target != "" {
 		return parsedAction{}, ErrConflict
 	}
+	if entry == "job-50-entry-7" && target == jobRecallItem && input != "" {
+		trimmed := strings.TrimSpace(input)
+		if len(trimmed) > 1 && trimmed[0] == '>' {
+			trimmed = trimmed[1:]
+		}
+		input = o.jobRecallID(trimmed)
+	}
 	var args []string
 	if rule.singleInputArg && input != "" {
 		args = []string{input}

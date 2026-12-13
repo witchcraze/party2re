@@ -308,3 +308,39 @@ func TestStoredToolReturnWingFallsBackOutsideTravelAndUsesTravelPortInAdventure(
 		t.Fatalf("adventure narration = %+v, want %+v", got, wantAdventure)
 	}
 }
+
+func TestStoredToolJobRecallSelectionOutcome(t *testing.T) {
+	memory := corebattle.StoredTool{InstanceID: "memory", DefinitionID: "item-168", Category: item.UsageCategoryCombatOnly}
+	setup := func(target string) (corebattle.LifetimeState, corebattle.CallbackContext, BattleDefinitions) {
+		s, c, f, _ := jobAssetFixture()
+		var d BattleDefinitions
+		d.RegisterPlayerCallbacks(PlayerCallbackContexts{
+			JobAssets:       c,
+			Transformations: &corebattle.TransformationContext{EffectContext: c.EffectContext},
+		}, 2)
+		s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-50", SP: 200, OldJobID: "job-01", OldSP: 5}
+		sp17 := 17
+		s.Actors[0].JobHistory = map[string]*int{"job-01": &s.Actors[0].Jobs.OldSP, "job-03": &sp17}
+		f.Assets.StoredTools = []corebattle.StoredTool{memory}
+		f.Assets.StoredItem, f.Assets.StoredTarget = "item-168", target
+		return s, f, d
+	}
+
+	for _, target := range []string{"", "unknown", "job-01", "job-50"} {
+		s, f, d := setup(target)
+		runStored(t, &s, &f, d)
+		if !f.Assets.SelectionError || !s.StoredToolHistory["party"]["item-168"] ||
+			!reflect.DeepEqual(f.Assets.StoredOutcomes, []corebattle.StoredToolOutcome{{InstanceID: "memory", Result: corebattle.StoredToolRetained}}) ||
+			s.Actors[0].Jobs.OldJobID != "job-01" || s.Actors[0].Jobs.OldSP != 5 {
+			t.Fatalf("target %q: jobs=%+v outcomes=%+v selection=%v history=%v", target, s.Actors[0].Jobs, f.Assets.StoredOutcomes, f.Assets.SelectionError, s.StoredToolHistory)
+		}
+	}
+
+	s, f, d := setup("job-03")
+	runStored(t, &s, &f, d)
+	if f.Assets.SelectionError || !s.StoredToolHistory["party"]["item-168"] ||
+		!reflect.DeepEqual(f.Assets.StoredOutcomes, []corebattle.StoredToolOutcome{{InstanceID: "memory", Result: corebattle.StoredToolConsumed}}) ||
+		s.Actors[0].Jobs.OldJobID != "job-03" || s.Actors[0].Jobs.OldSP != 17 {
+		t.Fatalf("valid target: jobs=%+v outcomes=%+v selection=%v", s.Actors[0].Jobs, f.Assets.StoredOutcomes, f.Assets.SelectionError)
+	}
+}
