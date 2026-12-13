@@ -325,3 +325,101 @@ func TestClaimChestMapAllowanceFollowsLastOpenedKey(t *testing.T) {
 		t.Fatal("map openings spent the ordinary allowance", r.Recipients["a"].Inspected)
 	}
 }
+
+func TestTreasureBoxEncounterIdentityAndAdoptCombatRoomCollision(t *testing.T) {
+	r, _ := treasureCombatRun(t)
+	r.Boxes = []TreasureBox{
+		{ID: "old-box-1", Name: "普通の宝箱A", ItemID: "item-001"},
+		{ID: "old-box-2", Name: "大きい宝箱B", ItemID: "item-001"},
+	}
+	state, frame, _, err := r.ProjectCombat("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"old-box-1", "old-box-2"} {
+		a := findActor(state.Actors, id)
+		if a == nil || a.EncounterIdentity != a.Name {
+			t.Fatalf("box %s EncounterIdentity=%+v", id, a)
+		}
+	}
+	rooms := &roomPorts{}
+	projected, err := r.adoptCombatRoom(&state, frame, rooms, func() error {
+		r.Boxes = []TreasureBox{
+			{ID: "new-box-1", Name: "普通の宝箱A", ItemID: "item-001"},
+			{ID: "new-box-2", Name: "黒い宝箱B", ItemID: "item-001"},
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(projected.EnemyIDs, []string{"new-box-1", "old-box-2"}) {
+		t.Fatalf("projected.EnemyIDs=%v, want [new-box-1 old-box-2]", projected.EnemyIDs)
+	}
+	if !slices.Equal(rooms.retainedOldEnemies, []string{"old-box-2"}) || !slices.Equal(rooms.replacedNewEnemies, []string{"new-box-1", "new-box-2"}) {
+		t.Fatalf("rooms=%+v", rooms)
+	}
+	if !slices.Contains(projected.MemberOnlyIDs, "new-box-2") || findActor(state.Actors, "old-box-1") != nil || findActor(state.Actors, "old-box-2") == nil {
+		t.Fatalf("unexpected actors/memberOnly: memberOnly=%v", projected.MemberOnlyIDs)
+	}
+}
+
+func TestTreasureBoxReusedIDsAndCombatBackfillInAdoptCombatRoom(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		oldBoxes   []TreasureBox
+		newBoxes   []TreasureBox
+		wantEnemy  []string
+		wantRetain int
+	}{
+		{
+			name:       "same IDs non-colliding names",
+			oldBoxes:   []TreasureBox{{ID: "box-1", Name: "普通の宝箱A", ItemID: "item-001", Combat: &corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "box-1", Name: "普通の宝箱A", TeamID: "enemies", HP: 900, MaxHP: 1000}, NPC: true}}},
+			newBoxes:   []TreasureBox{{ID: "box-1", Name: "黒い宝箱A", ItemID: "item-001"}},
+			wantEnemy:  []string{"box-1#retained"},
+			wantRetain: 1,
+		},
+		{
+			name:       "partial ID overlap",
+			oldBoxes:   []TreasureBox{{ID: "box-1", Name: "普通の宝箱A", OpenedBy: "a"}, {ID: "box-2", Name: "大きい宝箱B", ItemID: "item-001"}},
+			newBoxes:   []TreasureBox{{ID: "box-1", Name: "丸い宝箱A", ItemID: "item-001"}, {ID: "box-2", Name: "黒い宝箱B", ItemID: "item-001"}},
+			wantEnemy:  []string{"box-2#retained"},
+			wantRetain: 1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, _ := treasureCombatRun(t)
+			r.Boxes = tc.oldBoxes
+			state, frame, _, err := r.ProjectCombat("a")
+			if err != nil {
+				t.Fatal(err)
+			}
+			rooms := &roomPorts{}
+			projected, err := r.adoptCombatRoom(&state, frame, rooms, func() error {
+				r.Boxes = tc.newBoxes
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(projected.EnemyIDs, tc.wantEnemy) || len(rooms.retainedOldEnemies) != tc.wantRetain {
+				t.Fatalf("projected=%v retained=%v", projected.EnemyIDs, rooms.retainedOldEnemies)
+			}
+			// Ensure no duplicate actor IDs in state.Actors.
+			seen := map[string]bool{}
+			for _, a := range state.Actors {
+				if seen[a.ID] {
+					t.Fatalf("duplicate actor ID %s", a.ID)
+				}
+				seen[a.ID] = true
+			}
+			rooms.finishEncounterReplacement(&state, &projected)
+			if err := r.ReconcileCombat(state, projected); err != nil {
+				t.Fatal(err)
+			}
+			if len(r.Boxes) != len(tc.newBoxes) || r.Boxes[0].Name != tc.newBoxes[0].Name {
+				t.Fatalf("boxes=%+v", r.Boxes)
+			}
+		})
+	}
+}

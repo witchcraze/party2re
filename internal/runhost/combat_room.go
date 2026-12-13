@@ -144,9 +144,22 @@ func (r *State) adoptRoom(work *corebattle.LifetimeState, frame corebattle.Targe
 func (r *State) adoptCombatRoom(work *corebattle.LifetimeState, frame corebattle.TargetContext, rooms *roomPorts, mutate func() error) (corebattle.TargetContext, error) {
 	beforeActors := slices.Clone(work.Actors)
 	beforeEnemies := slices.Clone(frame.EnemyIDs)
+	beforeBoxes := slices.Clone(r.Boxes)
 	projected, err := r.adoptRoom(work, frame, mutate)
-	if err != nil || rooms == nil || slices.Equal(projected.EnemyIDs, beforeEnemies) {
+	if err != nil || rooms == nil {
 		return projected, err
+	}
+	boxesChanged := len(beforeBoxes) != len(r.Boxes)
+	if !boxesChanged {
+		for i := range beforeBoxes {
+			if beforeBoxes[i].ID != r.Boxes[i].ID || beforeBoxes[i].Name != r.Boxes[i].Name {
+				boxesChanged = true
+				break
+			}
+		}
+	}
+	if slices.Equal(projected.EnemyIDs, beforeEnemies) && !boxesChanged {
+		return projected, nil
 	}
 	newEnemies := slices.Clone(projected.EnemyIDs)
 	newByIdentity := make(map[string]string, len(newEnemies))
@@ -170,9 +183,15 @@ func (r *State) adoptCombatRoom(work *corebattle.LifetimeState, frame corebattle
 				continue
 			}
 		}
-		originalView = append(originalView, oldID)
-		retainedOld = append(retainedOld, oldID)
-		work.Actors = append(work.Actors, oa.Clone())
+		retainedID := oldID
+		for findActor(work.Actors, retainedID) != nil {
+			retainedID += "#retained"
+		}
+		clone := oa.Clone()
+		clone.ID = retainedID
+		originalView = append(originalView, retainedID)
+		retainedOld = append(retainedOld, retainedID)
+		work.Actors = append(work.Actors, clone)
 	}
 	for _, newID := range newEnemies {
 		if !usedNew[newID] {

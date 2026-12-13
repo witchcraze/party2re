@@ -51,17 +51,22 @@ func (b TreasureBox) defaultCombatActor() corebattle.LifetimeActor {
 			Gear:      &corebattle.BattleGearStats{},
 			OverLevel: b.Fixed,
 		},
-		Jobs:         jobs,
-		OriginalJobs: jobs,
-		Tension:      1,
-		Temporary:    corebattle.TemporaryNullMagic,
-		NPC:          true,
+		EncounterIdentity: b.Name,
+		Jobs:              jobs,
+		OriginalJobs:      jobs,
+		Tension:           1,
+		Temporary:         corebattle.TemporaryNullMagic,
+		NPC:               true,
 	}
 }
 
 func (b TreasureBox) combatActor() corebattle.LifetimeActor {
 	if b.Combat != nil {
-		return b.Combat.Clone()
+		a := b.Combat.Clone()
+		if a.EncounterIdentity == "" {
+			a.EncounterIdentity = b.Name
+		}
+		return a
 	}
 	return b.defaultCombatActor()
 }
