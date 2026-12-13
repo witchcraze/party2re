@@ -12,7 +12,7 @@ import (
 
 // prepareExit is nigeru's settlement input (_battle.cgi:1184): the actor's own
 // HP/MP, the room's exit bonus and fatigue.
-func (s *Service[R, P]) prepareExit(run *R, actor string, request *battle.ApplyPostBattleRequest) error {
+func (s *Service[R, P]) prepareExit(run *R, actor string, maxHP, maxMP int, request *battle.ApplyPostBattleRequest) error {
 	r := P(run).Host()
 	a := r.Actor(actor)
 	if a == nil {
@@ -36,9 +36,15 @@ func (s *Service[R, P]) prepareExit(run *R, actor string, request *battle.ApplyP
 	r.Recipients[actor] = p
 	request.CharacterIDs = []string{actor}
 	request.ExitFatigue = fatigue
-	request.BattleResult.RemainingHP = map[string]int{actor: a.HP}
-	request.BattleResult.RemainingMP = map[string]int{actor: a.MP}
+	request.BattleResult.RemainingHP = map[string]int{actor: min(a.HP, maxHP)}
+	request.BattleResult.RemainingMP = map[string]int{actor: min(a.MP, maxMP)}
 	return nil
+}
+
+// exitSurvives reports whether the room outlives actor's exit (_battle.cgi:1331).
+func (s *Service[R, P]) exitSurvives(run *R) bool {
+	r := P(run).Host()
+	return len(r.Roster) > 1 || (s.cfg.SystemRoom != nil && s.cfg.SystemRoom.Retain(run))
 }
 
 // finishExit runs the exit effects and record after settlement, then removes
