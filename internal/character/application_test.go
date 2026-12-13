@@ -71,17 +71,25 @@ func (r *mockRepository) FindByNameForUpdate(_ context.Context, name string) (co
 	return r.FindByName(context.Background(), name)
 }
 
-func (r *mockRepository) FindByPlayerID(_ context.Context, playerID string) ([]corecharacter.Character, error) {
+func (r *mockRepository) FindByPlayerID(_ context.Context, playerID string) (corecharacter.Character, error) {
 	if r.err != nil {
-		return nil, r.err
+		return corecharacter.Character{}, r.err
 	}
-	var res []corecharacter.Character
 	for _, c := range r.characters {
 		if c.PlayerID == playerID {
-			res = append(res, c)
+			return c, nil
 		}
 	}
-	return res, nil
+	return corecharacter.Character{}, ErrNotFound
+}
+
+type foreignOwnerRepository struct {
+	Repository
+	char corecharacter.Character
+}
+
+func (r foreignOwnerRepository) FindByPlayerID(context.Context, string) (corecharacter.Character, error) {
+	return r.char, nil
 }
 
 func (r *mockRepository) Update(_ context.Context, value corecharacter.Character) error {
@@ -266,10 +274,31 @@ func TestService_CreateAndGet(t *testing.T) {
 		t.Fatalf("fetched ID mismatch: %s != %s", fetched.ID, char.ID)
 	}
 
-	list, err := service.FindByPlayerID(context.Background(), "player-1")
-	if err != nil || len(list) != 1 {
-		t.Fatalf("FindByPlayerID() error = %v, len = %d", err, len(list))
+	owned, err := service.GetForPlayer(context.Background(), "player-1")
+	if err != nil || owned.ID != char.ID {
+		t.Fatalf("GetForPlayer() = (%+v, %v), want %s", owned, err, char.ID)
 	}
+	if _, err := service.GetForPlayer(context.Background(), "   "); !errors.Is(err, ErrInvalidPlayer) {
+		t.Fatalf("GetForPlayer(blank) = %v, want ErrInvalidPlayer", err)
+	}
+	if _, err := service.GetForPlayer(context.Background(), "missing-player"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetForPlayer(missing) = %v, want ErrNotFound", err)
+	}
+	foreignSvc, err := NewService(foreignOwnerRepository{Repository: repo, char: char})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := foreignSvc.GetForPlayer(context.Background(), "player-other"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("GetForPlayer(foreign) = %v, want ErrForbidden", err)
+	}
+	if err := foreignSvc.DeleteByPlayerID(context.Background(), "player-other"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("DeleteByPlayerID(foreign) = %v, want ErrForbidden", err)
+	}
+	repo.err = errors.New("storage down")
+	if _, err := service.GetForPlayer(context.Background(), "player-1"); !errors.Is(err, repo.err) {
+		t.Fatalf("GetForPlayer(storage err) = %v, want %v", err, repo.err)
+	}
+	repo.err = nil
 }
 
 func TestService_ChangeName(t *testing.T) {
@@ -678,7 +707,7 @@ func TestService_Delete(t *testing.T) {
 		}
 	})
 
-	t.Run("player deletion releases shared rows, runs hooks once, then deletes in ascending order", func(t *testing.T) {
+	t.Run("player deletion releases shared rows, runs hooks, locks letters, then deletes character", func(t *testing.T) {
 		repo := newMockRepository()
 		var hooked []string
 		service, _ := NewService(repo, WithCleanupHook(CleanupHookFunc(func(_ context.Context, ids ...string) error {
@@ -687,15 +716,28 @@ func TestService_Delete(t *testing.T) {
 			return nil
 		})))
 		a, _ := service.CreateWithOptions(ctx, "player-123", "HeroA", CreationOptions{JobID: "job-01", Gender: "m"})
-		b, _ := service.CreateWithOptions(ctx, "player-123", "HeroB", CreationOptions{JobID: "job-01", Gender: "m"})
-		lo, hi := min(a.ID, b.ID), max(a.ID, b.ID)
 
 		if err := service.DeleteByPlayerID(ctx, "player-123"); err != nil {
 			t.Fatalf("DeleteByPlayerID() error = %v", err)
 		}
-		want := []string{"shared:" + lo, "shared:" + hi, "hook", "letters:" + lo + "," + hi, "delete:" + lo, "delete:" + hi}
-		if !slices.Equal(repo.deletionLog, want) || !slices.Equal(hooked, []string{lo, hi}) {
+		want := []string{"shared:" + a.ID, "hook", "letters:" + a.ID, "delete:" + a.ID}
+		if !slices.Equal(repo.deletionLog, want) || !slices.Equal(hooked, []string{a.ID}) {
 			t.Fatalf("deletion order = %v (hook %v), want %v", repo.deletionLog, hooked, want)
+		}
+	})
+
+	t.Run("player deletion succeeds when account has no character and propagates storage errors", func(t *testing.T) {
+		repo := newMockRepository()
+		service, _ := NewService(repo)
+		if err := service.DeleteByPlayerID(ctx, "non-playable"); err != nil {
+			t.Fatalf("DeleteByPlayerID(missing) = %v, want nil", err)
+		}
+		if len(repo.deletionLog) != 0 {
+			t.Fatalf("unexpected deletion operations for missing character: %v", repo.deletionLog)
+		}
+		repo.err = errors.New("storage down")
+		if err := service.DeleteByPlayerID(ctx, "non-playable"); !errors.Is(err, repo.err) {
+			t.Fatalf("DeleteByPlayerID(storage err) = %v, want %v", err, repo.err)
 		}
 	})
 
@@ -876,13 +918,13 @@ func TestService_ReadExistingLongerNames(t *testing.T) {
 		t.Fatalf("Get() name = %q, want %q", fetched.Name, longName)
 	}
 
-	// 2. FindByPlayerID preserves long name without error or truncation
-	list, err := service.FindByPlayerID(context.Background(), "player-long")
+	// 2. GetForPlayer preserves long name without error or truncation
+	owned, err := service.GetForPlayer(context.Background(), "player-long")
 	if err != nil {
-		t.Fatalf("FindByPlayerID() failed for pre-existing long name: %v", err)
+		t.Fatalf("GetForPlayer() failed for pre-existing long name: %v", err)
 	}
-	if len(list) != 1 || list[0].Name != longName {
-		t.Fatalf("FindByPlayerID() returned %+v, want name %q", list, longName)
+	if owned.Name != longName {
+		t.Fatalf("GetForPlayer() returned %+v, want name %q", owned, longName)
 	}
 }
 

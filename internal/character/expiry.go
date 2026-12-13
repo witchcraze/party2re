@@ -153,7 +153,7 @@ func (x *InactivityExpiry) Handle(ctx context.Context, _ corescheduling.Schedule
 // Lock Order: the character deletion's, then character_activity(9)
 func (x *InactivityExpiry) expire(ctx context.Context, characterID string, now int64) error {
 	return x.characters.runInTx(ctx, func(ctx context.Context) error {
-		return x.characters.deleteCharacters(ctx, []string{characterID}, func(ctx context.Context, id string) error {
+		return x.characters.deleteCharacter(ctx, characterID, func(ctx context.Context, id string) error {
 			// Gameplay commands write the save clock last and may not hold the characters
 			// row, so it is locked only after everything such a command could hold.
 			return x.repo.DeleteIf(ctx, id, func(ctx context.Context) error {

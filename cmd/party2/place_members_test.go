@@ -29,13 +29,19 @@ func (p *logoutPlayers) Authenticate(_ context.Context, sessionID string) (corep
 
 func (p *logoutPlayers) Logout(context.Context, string) error { p.loggedOut = true; return nil }
 
-type logoutCharacters struct{}
+type logoutCharacters struct {
+	char *corecharacter.Character
+	err  error
+}
 
-func (logoutCharacters) FindByPlayerID(_ context.Context, playerID string) ([]corecharacter.Character, error) {
-	if playerID != "p" {
-		return nil, nil
+func (c logoutCharacters) GetForPlayer(_ context.Context, playerID string) (corecharacter.Character, error) {
+	if c.err != nil {
+		return corecharacter.Character{}, c.err
 	}
-	return []corecharacter.Character{{ID: "a"}, {ID: "b"}}, nil
+	if c.char == nil || playerID != "p" {
+		return corecharacter.Character{}, corecharacter.ErrNotFound
+	}
+	return *c.char, nil
 }
 
 type leaveRecorder struct {
@@ -48,25 +54,38 @@ func (l *leaveRecorder) Leave(_ context.Context, id string) error {
 	return l.err
 }
 
-func TestLogoutLeavesEveryCharacterAndAlwaysLogsOut(t *testing.T) {
+func TestLogoutLeavesCharacterAndAlwaysLogsOut(t *testing.T) {
+	hero := &corecharacter.Character{ID: "a", PlayerID: "p"}
+
 	players, members := &logoutPlayers{}, &leaveRecorder{}
-	s := placeMemberLogout{PlayerService: players, characters: logoutCharacters{}, members: members}
-	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || !slices.Equal(members.left, []string{"a", "b"}) {
+	s := placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
+	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || !slices.Equal(members.left, []string{"a"}) {
 		t.Fatalf("logout: %v, logged out %v, left %v", err, players.loggedOut, members.left)
+	}
+	// Missing character (non-playable account) and lookup errors never block logout.
+	players, members = &logoutPlayers{}, &leaveRecorder{}
+	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{}, members: members}
+	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || len(members.left) != 0 {
+		t.Fatalf("missing character: %v, logged out %v, left %v", err, players.loggedOut, members.left)
+	}
+	players, members = &logoutPlayers{}, &leaveRecorder{}
+	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{err: errors.New("storage down")}, members: members}
+	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || len(members.left) != 0 {
+		t.Fatalf("lookup failed: %v, logged out %v, left %v", err, players.loggedOut, members.left)
 	}
 	// A failed removal or an unknown session never blocks logout.
 	players, members = &logoutPlayers{}, &leaveRecorder{err: errors.New("down")}
-	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{}, members: members}
+	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
 	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut {
 		t.Fatalf("failed leave blocked logout: %v %v", err, players.loggedOut)
 	}
 	players, members = &logoutPlayers{}, &leaveRecorder{}
-	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{}, members: members}
+	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
 	if err := s.Logout(context.Background(), "x"); err != nil || !players.loggedOut || len(members.left) != 0 {
 		t.Fatalf("unknown session: %v %v %v", err, players.loggedOut, members.left)
 	}
 	players, members = &logoutPlayers{authErr: errors.New("lookup failed")}, &leaveRecorder{}
-	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{}, members: members}
+	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
 	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || len(members.left) != 0 {
 		t.Fatalf("session lookup failed: %v %v %v", err, players.loggedOut, members.left)
 	}

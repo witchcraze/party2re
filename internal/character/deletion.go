@@ -2,7 +2,7 @@ package character
 
 import (
 	"context"
-	"slices"
+	"errors"
 	"strings"
 )
 
@@ -22,55 +22,43 @@ func (s *Service) Delete(ctx context.Context, playerID, characterID string) erro
 		if playerID != "" && char.PlayerID != playerID {
 			return ErrForbidden
 		}
-		return s.deleteCharacters(txCtx, []string{characterID}, s.repository.Delete)
+		return s.deleteCharacter(txCtx, characterID, s.repository.Delete)
 	})
 }
 
-// DeleteByPlayerID deletes every character of the player in one transaction; a failure
-// leaves all of them intact.
+// DeleteByPlayerID deletes the player's character in one transaction; a failure
+// leaves it intact.
 func (s *Service) DeleteByPlayerID(ctx context.Context, playerID string) error {
 	playerID = strings.TrimSpace(playerID)
 	if playerID == "" {
 		return ErrInvalidPlayer
 	}
 	return s.runInTx(ctx, func(txCtx context.Context) error {
-		chars, err := s.repository.FindByPlayerID(txCtx, playerID)
+		char, err := s.GetForPlayer(txCtx, playerID)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		ids := make([]string, len(chars))
-		for i, c := range chars {
-			ids[i] = c.ID
-		}
-		return s.deleteCharacters(txCtx, ids, s.repository.Delete)
+		return s.deleteCharacter(txCtx, char.ID, s.repository.Delete)
 	})
 }
 
-// deleteCharacters runs inside the caller's transaction in lock-rank order: shared rows
-// (Rank 0), cleanup hooks (characters ascending, then feature rows), then
-// the complete mailbox set, then remove for each character's records in ascending ID order.
-func (s *Service) deleteCharacters(ctx context.Context, ids []string, remove func(context.Context, string) error) error {
-	if len(ids) == 0 {
-		return nil
-	}
-	slices.Sort(ids)
-	for _, id := range ids {
-		if err := s.repository.DeleteSharedRows(ctx, id); err != nil {
-			return err
-		}
-	}
-	for _, hook := range s.cleanupHooks {
-		if err := hook.CleanupCharacters(ctx, ids...); err != nil {
-			return err
-		}
-	}
-	if err := s.repository.LockDeletionLetters(ctx, ids...); err != nil {
+// deleteCharacter runs inside the caller's transaction in lock-rank order: shared rows
+// (Rank 0), cleanup hooks (character, then feature rows), then the mailbox set, then
+// remove for the character's records.
+func (s *Service) deleteCharacter(ctx context.Context, id string, remove func(context.Context, string) error) error {
+	if err := s.repository.DeleteSharedRows(ctx, id); err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if err := remove(ctx, id); err != nil {
+	for _, hook := range s.cleanupHooks {
+		if err := hook.CleanupCharacters(ctx, id); err != nil {
 			return err
 		}
 	}
-	return nil
+	if err := s.repository.LockDeletionLetters(ctx, id); err != nil {
+		return err
+	}
+	return remove(ctx, id)
 }

@@ -105,19 +105,12 @@ func (r *CharacterRepository) findByIDWithQuery(ctx context.Context, id string, 
 	return scanCharacterRow(ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, query, id))
 }
 
-func (r *CharacterRepository) FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error) {
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
+func (r *CharacterRepository) FindByPlayerID(ctx context.Context, playerID string) (corecharacter.Character, error) {
+	return scanCharacterRow(ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT `+characterColumns+`
 		FROM characters
 		WHERE player_id = ?
-		ORDER BY created_at ASC
-	`, playerID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	return scanCharacterRows(rows)
+	`, playerID))
 }
 
 func (r *CharacterRepository) Update(ctx context.Context, value corecharacter.Character) error {

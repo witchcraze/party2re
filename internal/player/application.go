@@ -52,7 +52,7 @@ type APITokenRepository interface {
 
 type CharacterService interface {
 	CreateWithOptions(ctx context.Context, playerID, name string, options corecharacter.CreationOptions) (corecharacter.Character, error)
-	FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error)
+	GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error)
 	DeleteByPlayerID(ctx context.Context, playerID string) error
 }
 
@@ -422,15 +422,14 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 		if s.characters == nil || s.guildCleaner == nil {
 			return nil
 		}
-		chars, err := s.characters.FindByPlayerID(txCtx, playerID)
+		char, err := s.characters.GetForPlayer(txCtx, playerID)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		ids := make([]string, len(chars))
-		for i, char := range chars {
-			ids[i] = char.ID
-		}
-		return s.guildCleaner.RemoveFromGuilds(txCtx, ids...)
+		return s.guildCleaner.RemoveFromGuilds(txCtx, char.ID)
 	})
 	if err != nil {
 		s.logger.Error(ctx, "player.ban", err, slog.String("player_id", playerID))

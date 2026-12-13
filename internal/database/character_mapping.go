@@ -96,22 +96,6 @@ func scanCharacterRow(scanner rowScanner) (corecharacter.Character, error) {
 	return value, nil
 }
 
-// scanCharacterRows scans multiple database rows into a slice of corecharacter.Character.
-func scanCharacterRows(rows *sql.Rows) ([]corecharacter.Character, error) {
-	var characters []corecharacter.Character
-	for rows.Next() {
-		char, err := scanCharacterRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		characters = append(characters, char)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return characters, nil
-}
-
 // executeCharacterUpdate runs the standard UPDATE characters query with full state persistence.
 func executeCharacterUpdate(ctx context.Context, executor sqlContextExecutor, value corecharacter.Character) (int64, error) {
 	memoryJobID, memoryOldJobID := "", ""

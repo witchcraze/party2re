@@ -399,12 +399,12 @@ func RegisterCharacterCleanup(t testing.TB, db *sql.DB, chars ...corecharacter.C
 		}
 
 		for _, pid := range playerIDs {
-			remaining, err := charRepo.FindByPlayerID(cleanupCtx, pid)
-			if err != nil {
-				t.Errorf("cleanup FindByPlayerID %s: %v", pid, err)
+			_, err := charRepo.FindByPlayerID(cleanupCtx, pid)
+			if err == nil {
 				continue
 			}
-			if len(remaining) != 0 {
+			if !errors.Is(err, corecharacter.ErrNotFound) {
+				t.Errorf("cleanup FindByPlayerID %s: %v", pid, err)
 				continue
 			}
 			if err := playerRepo.Delete(cleanupCtx, pid); err != nil {

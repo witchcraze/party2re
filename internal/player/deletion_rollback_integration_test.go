@@ -52,9 +52,9 @@ func (r *failingCharacterRepo) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-func (r *failingCharacterRepo) FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error) {
+func (r *failingCharacterRepo) FindByPlayerID(ctx context.Context, playerID string) (corecharacter.Character, error) {
 	if r.failListing {
-		return nil, errInjected
+		return corecharacter.Character{}, errInjected
 	}
 	return r.CharacterRepository.FindByPlayerID(ctx, playerID)
 }
@@ -382,6 +382,15 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 	}
 	if _, err := f.accounts.Authenticate(ctx, token); err == nil {
 		t.Fatal("API token still authenticates after account deletion")
+	}
+
+	// Non-playable account without a character deletes cleanly.
+	noChar := f.player(t)
+	if err := f.accounts.DeleteAccount(ctx, noChar.ID, ""); err != nil {
+		t.Fatalf("DeleteAccount(without character) = %v", err)
+	}
+	if n := f.count(t, `SELECT COUNT(*) FROM players WHERE id = ?`, noChar.ID); n != 0 {
+		t.Fatalf("player without character survived deletion: %d", n)
 	}
 }
 

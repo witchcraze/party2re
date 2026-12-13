@@ -237,7 +237,7 @@ func newHTTPHandler(
 	var players http.PlayerService = core.playerService
 	if soc.placeMembers != nil {
 		opts = append(opts, http.WithPlaceMembers(soc.placeMembers))
-		players = placeMemberLogout{PlayerService: core.playerService, characters: core.charRepo, members: soc.placeMembers}
+		players = placeMemberLogout{PlayerService: core.playerService, characters: core.charService, members: soc.placeMembers}
 	}
 	pc := newPlayerContext(core, soc, econ, cmbt, misc, playercontext.WithActionWait(soc.timer, cfg.ActionWait))
 	if misc.casino != nil {

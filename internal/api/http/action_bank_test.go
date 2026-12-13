@@ -429,14 +429,13 @@ func (r *realCharRepoForBankTest) FindByID(_ context.Context, id string) (corech
 	return c, nil
 }
 
-func (r *realCharRepoForBankTest) FindByPlayerID(_ context.Context, playerID string) ([]corecharacter.Character, error) {
-	var list []corecharacter.Character
+func (r *realCharRepoForBankTest) FindByPlayerID(_ context.Context, playerID string) (corecharacter.Character, error) {
 	for _, c := range r.chars {
 		if c.PlayerID == playerID {
-			list = append(list, c)
+			return c, nil
 		}
 	}
-	return list, nil
+	return corecharacter.Character{}, corecharacter.ErrNotFound
 }
 
 func (r *realCharRepoForBankTest) Update(_ context.Context, c corecharacter.Character) error {
