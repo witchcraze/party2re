@@ -23578,6 +23578,7 @@
         ]
       },
       "ChapelPrayResult": {
+        "description": "A repeat prayer succeeds with a public refusal and the unchanged blessing. It retains the normal action wait.",
         "type": "object",
         "additionalProperties": false,
         "properties": {

@@ -24,27 +24,32 @@ func WithChapel(c ChapelService) Option {
 			withActionCommand[prayChapelRequest]("chapel_pray", nil, nil)(h)
 			return
 		}
-		withActionCommand("chapel_pray", func(ctx context.Context, actorID string, params prayChapelRequest) (any, error) {
+		withEchoCommand("chapel_pray", func(ctx context.Context, actorID string, params prayChapelRequest) (chapelBlessingResponse, error) {
 			kind, err := chapel.ParseBlessingType(params.Blessing)
 			if err != nil || kind == chapel.BlessingNone {
-				return nil, chapel.ErrInvalidBlessing
+				return chapelBlessingResponse{}, chapel.ErrInvalidBlessing
 			}
 			actor, err := h.characters.Get(ctx, actorID)
 			if err != nil {
-				return nil, err
+				return chapelBlessingResponse{}, err
 			}
-			blessing, err := c.SelectBlessing(ctx, actorID, kind)
-			if err != nil {
-				return nil, err
-			}
-			var blessingName string
+			var name string
 			for _, info := range chapel.AvailableBlessings {
-				if info.Type == blessing.ActiveBlessing {
-					blessingName = info.Name
+				if info.Type == kind {
+					name = info.Name
 					break
 				}
 			}
-			return chapelBlessingResponse{Blessing: blessing, Message: fmt.Sprintf("%sは「%s」と祈るのですね…", actor.Name, blessingName)}, nil
+			blessing, err := c.SelectBlessing(ctx, actorID, kind)
+			if errors.Is(err, chapel.ErrAlreadyPrayed) {
+				blessing, err = c.GetBlessing(ctx, actorID)
+				return chapelBlessingResponse{Blessing: blessing, Message: chapel.MsgAlreadyPrayed, commandEcho: commandEcho{target: name, reply: chapel.MsgAlreadyPrayed}}, err
+			}
+			if err != nil {
+				return chapelBlessingResponse{}, err
+			}
+			return chapelBlessingResponse{Blessing: blessing, Message: fmt.Sprintf("%sは「%s」と祈るのですね…", actor.Name, name),
+				commandEcho: commandEcho{target: name, reply: fmt.Sprintf("%sは「%s」 と祈るのですね…", actor.Name, name)}}, nil
 		}, chapelActionRejection)(h)
 	}
 }
@@ -53,8 +58,6 @@ func chapelActionRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, chapel.ErrInvalidBlessing):
 		return http.StatusBadRequest, ErrorDetail{Code: "CHAPEL_INVALID_BLESSING", Message: "Select a valid prayer."}
-	case errors.Is(err, chapel.ErrAlreadyPrayed):
-		return http.StatusConflict, ErrorDetail{Code: "CHAPEL_ALREADY_PRAYED", Message: chapel.MsgAlreadyPrayed}
 	case errors.Is(err, chapel.ErrInvalidCharacterID):
 		return http.StatusBadRequest, ErrorDetail{Code: "CHAPEL_INVALID_CHARACTER_ID", Message: "Invalid chapel character ID."}
 	case errors.Is(err, corecharacter.ErrNotFound):
@@ -69,6 +72,7 @@ type prayChapelRequest struct {
 }
 
 type chapelBlessingResponse struct {
+	commandEcho
 	Blessing chapel.CharacterBlessing `json:"blessing"`
 	Message  string                   `json:"message"`
 }

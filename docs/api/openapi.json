@@ -2282,6 +2282,7 @@
       },
       "ChapelPrayResult": {
         "additionalProperties": false,
+        "description": "A repeat prayer succeeds with a public refusal and the unchanged blessing. It retains the normal action wait.",
         "properties": {
           "blessing": {
             "$ref": "#/components/schemas/ChapelCharacterBlessing"

@@ -64,6 +64,14 @@ type WishingWellExchangeResult struct {
 	Message   string            `json:"message"`
 }
 
+func (r AltarPrayResult) placeEcho() commandEcho { return commandEcho{reply: r.Message} }
+func (r AltarWishResult) placeEcho() commandEcho {
+	return commandEcho{target: r.ItemName, reply: r.Message}
+}
+func (r WishingWellExchangeResult) placeEcho() commandEcho {
+	return commandEcho{verb: r.StatName, target: fmt.Sprint(r.SPConsumed), reply: r.Message}
+}
+
 const (
 	altarOrbsInsufficientReply = "オーブが足りません。オーブが足りません。オーブを６つ集めてください"
 	altarAwakeningReply        = "時は来たれり。今こそ目覚める時。大空はお前のもの。舞い上がれ空高く！"
@@ -94,17 +102,17 @@ func WithAltar(service AltarService) Option {
 			withActionCommand[altarWishRequest]("altar_wish", nil, nil)(h)
 			return
 		}
-		withActionCommand("altar_pray", func(ctx context.Context, actor string, _ struct{}) (any, error) {
+		withEchoCommand("altar_pray", func(ctx context.Context, actor string, _ struct{}) (AltarPrayResult, error) {
 			res, err := service.Pray(ctx, actor)
 			if err != nil {
-				return nil, err
+				return AltarPrayResult{}, err
 			}
 			return AltarPrayResult{res, altarAwakeningReply}, nil
 		}, altarActionRejection)(h)
-		withActionCommand("altar_wish", func(ctx context.Context, actor string, p altarWishRequest) (any, error) {
+		withEchoCommand("altar_wish", func(ctx context.Context, actor string, p altarWishRequest) (AltarWishResult, error) {
 			res, err := service.Wish(ctx, actor, p.ItemID)
 			if err != nil {
-				return nil, err
+				return AltarWishResult{}, err
 			}
 			return altarWishReply(res), nil
 		}, altarActionRejection)(h)
@@ -118,10 +126,10 @@ func WithWishingWell(service WishingWellService) Option {
 			withActionCommand[wishingWellExchangeRequest]("wishingwell_exchange", nil, nil)(h)
 			return
 		}
-		withActionCommand("wishingwell_exchange", func(ctx context.Context, actor string, p wishingWellExchangeRequest) (any, error) {
+		withEchoCommand("wishingwell_exchange", func(ctx context.Context, actor string, p wishingWellExchangeRequest) (WishingWellExchangeResult, error) {
 			res, err := service.Exchange(ctx, wishingwell.ExchangeRequest{CharacterID: actor, Stat: p.Stat, SP: p.SP})
 			if err != nil {
-				return nil, err
+				return WishingWellExchangeResult{}, err
 			}
 			return wishingWellExchangeReply(res), nil
 		}, wishingWellActionRejection)(h)

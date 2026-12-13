@@ -35,6 +35,13 @@ type godWishResponse struct {
 	NPCSpeech string            `json:"npc_speech"`
 }
 
+func (r godWishResponse) placeEcho() commandEcho {
+	if r.Refused {
+		return commandEcho{}
+	}
+	return commandEcho{target: r.Wish.Name, reply: r.NPCSpeech}
+}
+
 // WithGod configures the god scenes and the god_wish command.
 func WithGod(service GodService) Option {
 	return func(h *Handler) {
@@ -43,10 +50,10 @@ func WithGod(service GodService) Option {
 			withActionCommand[godWishRequest]("god_wish", nil, nil)(h)
 			return
 		}
-		withActionCommand("god_wish", func(ctx context.Context, actor string, p godWishRequest) (any, error) {
+		withEchoCommand("god_wish", func(ctx context.Context, actor string, p godWishRequest) (godWishResponse, error) {
 			res, err := service.GrantWish(ctx, actor, p.WishID)
 			if err != nil {
-				return nil, err
+				return godWishResponse{}, err
 			}
 			return godWishResponse{WishResult: res, Character: toCharacterResponse(res.Character), NPCSpeech: godWishNPCSpeech(res)}, nil
 		}, godActionRejection)(h)

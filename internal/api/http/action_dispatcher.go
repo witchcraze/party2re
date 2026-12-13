@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -83,6 +84,7 @@ func withActionCommand[P any](id string, execute func(context.Context, string, P
 // actorFirst prefixes with the actor's name ($m). The zero value is a private
 // $mes outcome. Results embed it unexported, so it is never serialized.
 type commandEcho struct {
+	verb                   string // Commands with a result-dependent verb, such as a Wishing Well stat.
 	target, outcome, reply string
 	actorFirst             bool
 }
@@ -329,7 +331,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					slog.WarnContext(r.Context(), "action wait not released", slog.String("action", req.Action), slog.String("error", releaseErr.Error()))
 				}
 			} else {
-				row := "＠" + def.LegacyVerb
+				row := "＠" + cmp.Or(e.verb, def.LegacyVerb)
 				if e.target != "" {
 					row += ">" + e.target
 				}
