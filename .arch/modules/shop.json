@@ -28,7 +28,7 @@
     {
       "method": "PurchaseInShop",
       "source_ref": "internal/shop/purchase.go#Service.PurchaseInShop",
-      "transaction_type": "RunInTx",
+      "transaction_type": "ExecuteTransaction",
       "lock_sequence": [
         {
           "table": "characters",
@@ -78,7 +78,7 @@
     {
       "method": "Sell",
       "source_ref": "internal/shop/shop.go#Service.Sell",
-      "transaction_type": "RunInTx",
+      "transaction_type": "ExecuteTransaction",
       "lock_sequence": [
         {
           "table": "characters",

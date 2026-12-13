@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -33,36 +32,18 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 	}
 	targetItem := goods[index]
 
-	var result BazaarPurchaseResult
+	var transferredToDepot bool
 
-	operation := func(txCtx context.Context) error {
-		char, err := s.characterRepo.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return ErrCharacterNotFound
-			}
-			return err
-		}
-
-		if char.Money < targetItem.Price {
-			return ErrInsufficientGold
-		}
-
-		inv, err := s.inventoryRepo.FindByCharacterIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		if !inv.IsFull(targetItem.ItemID) {
-			res, err := s.economy.Exchange(txCtx, economy.ExchangeRequest{
-				CharacterID:       characterID,
-				DeductGold:        targetItem.Price,
-				GrantDefinitionID: targetItem.ItemID,
-				GrantQuantity:     1,
+	res, err := s.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID:   characterID,
+		Cost:          economy.ResourceCost{Gold: targetItem.Price},
+		LockInventory: true,
+	}, func(tc *economy.TxContext) error {
+		if !tc.Inventory.IsFull(targetItem.ItemID) {
+			tc.AddGrant(economy.ResourceGrant{
+				ItemDefinitionID: targetItem.ItemID,
+				ItemQuantity:     1,
 			})
-			if err != nil {
-				return purchaseExchangeError(err)
-			}
 
 			if s.recorder != nil {
 				handKind := coreitem.LegacyHandKindByID(targetItem.ItemID)
@@ -71,12 +52,10 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 						handKind = def.LegacyHandKind()
 					}
 				}
-				if err := s.recorder.RecordItemDiscovered(txCtx, characterID, targetItem.ItemID, targetItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
+				if err := s.recorder.RecordItemDiscovered(tc, tc.Character.ID, targetItem.ItemID, targetItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
 					return err
 				}
 			}
-
-			result = BazaarPurchaseResult{Item: targetItem, RemainingGold: res.Character.Money}
 			return nil
 		}
 
@@ -84,17 +63,10 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 			return ErrDepotNotConfigured
 		}
 
-		dep, err := s.depotRepo.FindByCharacterIDForUpdate(txCtx, characterID)
+		dep, err := depot.FindOrCreate(tc, s.depotRepo, tc.Character)
 		if err != nil {
-			if !errors.Is(err, depot.ErrNotFound) {
-				return err
-			}
-			dep, err = depot.NewDepotWithCapacity(characterID, char.JobLevel, 0, char.OverDepot)
-			if err != nil {
-				return err
-			}
+			return err
 		}
-		dep.RefreshCapacity(char.JobLevel, char.OverDepot)
 
 		inst, err := coreitem.NewInstance(targetItem.ItemID, 1)
 		if err != nil {
@@ -103,40 +75,29 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 
 		dep.Deliver(inst)
 
-		res, err := s.economy.Exchange(txCtx, economy.ExchangeRequest{
-			CharacterID: characterID,
-			DeductGold:  targetItem.Price,
-		})
-		if err != nil {
-			return purchaseExchangeError(err)
-		}
-
-		if err := s.depotRepo.Save(txCtx, dep); err != nil {
+		if err := s.depotRepo.Save(tc, dep); err != nil {
 			return err
 		}
 
-		result = BazaarPurchaseResult{Item: targetItem, RemainingGold: res.Character.Money, TransferredToDepot: true}
+		transferredToDepot = true
 		return nil
+	})
+	if err != nil {
+		return BazaarPurchaseResult{}, purchaseTransactionError(err)
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, operation); err != nil {
-			return BazaarPurchaseResult{}, err
-		}
-	} else {
-		if err := operation(ctx); err != nil {
-			return BazaarPurchaseResult{}, err
-		}
-	}
-
-	return result, nil
+	return BazaarPurchaseResult{
+		Item:               targetItem,
+		RemainingGold:      res.Character.Money,
+		TransferredToDepot: transferredToDepot,
+	}, nil
 }
 
-func purchaseExchangeError(err error) error {
+func purchaseTransactionError(err error) error {
 	switch {
 	case errors.Is(err, economy.ErrInsufficientGold):
 		return ErrInsufficientGold
-	case errors.Is(err, economy.ErrCharacterNotFound):
+	case errors.Is(err, economy.ErrCharacterNotFound), errors.Is(err, economy.ErrInvalidCharacterID):
 		return ErrCharacterNotFound
 	}
 	return err

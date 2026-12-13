@@ -320,21 +320,16 @@ func (s *Service) Sell(ctx context.Context, characterID string, shopType ShopTyp
 		return SaleResult{}, corecharacter.ErrNotFound
 	}
 
-	var result SaleResult
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
-		// 1. Lock Character first (Deterministic lock order: characters -> inventory_items)
-		char, err := s.findCharacter(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		// 2. Lock Inventory next
-		inv, err := s.findInventory(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		instance, found := inv.Find(itemInstanceID)
+	var (
+		soldInstance item.Instance
+		itemName     string
+		totalPayout  int
+	)
+	res, err := s.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID:   characterID,
+		LockInventory: true,
+	}, func(tc *economy.TxContext) error {
+		instance, found := tc.Inventory.Find(itemInstanceID)
 		if !found {
 			return ErrUnownedItem
 		}
@@ -345,65 +340,53 @@ func (s *Service) Sell(ctx context.Context, characterID string, shopType ShopTyp
 		if err != nil {
 			return ErrItemNotFound
 		}
+		if instance.Quantity < 1 {
+			return ErrInvalidQuantity
+		}
 
-		totalPayout := s.CalculateSellPrice(definition.Price)
+		totalPayout = s.CalculateSellPrice(definition.Price)
 
 		if s.equipment != nil {
-			eq, err := s.equipment.FindByCharacterIDForUpdate(txCtx, characterID)
+			eq, err := s.equipment.FindByCharacterIDForUpdate(tc, tc.Character.ID)
 			if err != nil {
 				return err
 			}
-			unlinked, err := eq.Detach(&char, itemInstanceID)
+			unlinked, err := eq.Detach(&tc.Character, itemInstanceID)
 			if err != nil {
 				return err
 			}
 			if unlinked {
-				if err := s.characters.Update(txCtx, char); err != nil {
-					return err
-				}
-				if err := s.equipment.Save(txCtx, eq); err != nil {
+				if err := s.equipment.Save(tc, eq); err != nil {
 					return err
 				}
 			}
 		}
 
-		res, err := s.economy.Exchange(txCtx, economy.ExchangeRequest{
-			CharacterID:        characterID,
-			AddGold:            totalPayout,
-			ConsumeInstanceID:  itemInstanceID,
-			ConsumeInstanceQty: 1,
-		})
-		if err != nil {
-			if errors.Is(err, economy.ErrGoldOverflow) {
-				return ErrPriceOverflow
-			}
-			if errors.Is(err, economy.ErrCharacterNotFound) {
-				return corecharacter.ErrNotFound
-			}
-			if errors.Is(err, economy.ErrItemNotFound) {
-				return ErrUnownedItem
-			}
-			if errors.Is(err, economy.ErrInsufficientItemQuantity) {
-				return ErrInvalidQuantity
-			}
+		if err := tc.Inventory.Consume(itemInstanceID, 1); err != nil {
 			return err
 		}
+		tc.AddGrant(economy.ResourceGrant{Gold: totalPayout})
 
-		soldInstance := instance
+		soldInstance = instance
 		soldInstance.Quantity = 1
-
-		result = SaleResult{
-			Character:    res.Character,
-			Inventory:    res.Inventory,
-			SoldInstance: soldInstance,
-			ItemName:     definition.Name,
-			TotalPayout:  totalPayout,
-		}
+		itemName = definition.Name
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, economy.ErrGoldOverflow) {
+			return SaleResult{}, ErrPriceOverflow
+		}
+		if errors.Is(err, economy.ErrCharacterNotFound) || errors.Is(err, economy.ErrInvalidCharacterID) {
+			return SaleResult{}, corecharacter.ErrNotFound
+		}
 		return SaleResult{}, err
 	}
 
-	return result, nil
+	return SaleResult{
+		Character:    res.Character,
+		Inventory:    res.Inventory,
+		SoldInstance: soldInstance,
+		ItemName:     itemName,
+		TotalPayout:  totalPayout,
+	}, nil
 }

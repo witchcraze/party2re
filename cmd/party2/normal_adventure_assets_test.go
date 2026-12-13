@@ -144,8 +144,12 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				name string
 				run  func() error
 			}{
-				{"exchange", func() error {
-					_, err := core.economy.Exchange(ctx, economy.ExchangeRequest{CharacterID: actor.ID, DeductGold: 1, GrantDefinitionID: "item-001", GrantQuantity: 1})
+				{"execute-transaction", func() error {
+					_, err := core.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
+						CharacterID: actor.ID,
+						Cost:        economy.ResourceCost{Gold: 1},
+						Grant:       economy.ResourceGrant{ItemDefinitionID: "item-001", ItemQuantity: 1},
+					}, nil)
 					return err
 				}},
 				{"shop", func() error {

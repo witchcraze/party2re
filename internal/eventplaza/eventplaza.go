@@ -105,8 +105,6 @@ func (realClock) Now() time.Time {
 type Service struct {
 	presenceTracker PresenceTracker
 	visitors        VisitorCount
-	characterRepo   CharacterRepository
-	inventoryRepo   InventoryRepository
 	depotRepo       DepotRepository
 	helper          HelperProvider
 	recorder        CollectionRecorder
@@ -187,8 +185,6 @@ func NewService(
 	svc := &Service{
 		presenceTracker: tracker,
 		visitors:        visitors,
-		characterRepo:   characterRepo,
-		inventoryRepo:   inventoryRepo,
 		clock:           realClock{},
 		bazaarCatalog:   catalog,
 		rng:             random.Default(),

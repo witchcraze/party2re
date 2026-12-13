@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -30,29 +29,29 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 		return nil, ErrCharacterNotFound
 	}
 
-	var result *PurchaseResult
+	var (
+		shopItem           Item
+		totalPrice         int
+		grantedID          string
+		transferredToDepot bool
+	)
 
-	operation := func(txCtx context.Context) error {
-		char, err := s.characterRepo.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return ErrCharacterNotFound
-			}
-			return err
-		}
-
-		if !CheckEligibility(char) {
+	res, err := s.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: characterID,
+	}, func(tc *economy.TxContext) error {
+		if !CheckEligibility(tc.Character) {
 			return ErrAccessDenied
 		}
 
-		shopItem, ok := s.catalog.FindByID(itemID)
+		var ok bool
+		shopItem, ok = s.catalog.FindByID(itemID)
 		if !ok {
 			return ErrItemNotFound
 		}
 
 		// Check helper quest exclusion filter if configured
 		if s.helperFilter != nil {
-			activeHelperItemIDs, err := s.helperFilter.GetActiveHelperItemIDs(txCtx)
+			activeHelperItemIDs, err := s.helperFilter.GetActiveHelperItemIDs(tc)
 			if err != nil {
 				return err
 			}
@@ -61,32 +60,28 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			}
 		}
 
-		totalPrice := shopItem.Price
-		if char.Money < totalPrice {
+		totalPrice = shopItem.Price
+		if tc.Character.Money < totalPrice {
+			return ErrInsufficientFunds
+		}
+		if err := tc.Character.DeductMoney(totalPrice); err != nil {
 			return ErrInsufficientFunds
 		}
 
-		inv, err := s.inventoryRepo.FindByCharacterIDForUpdate(txCtx, characterID)
+		inv, err := s.inventoryRepo.FindByCharacterIDForUpdate(tc, tc.Character.ID)
 		if err != nil {
 			return err
 		}
 
-		occupied := inv.IsFull(shopItem.ItemDefinitionID)
-
-		if !occupied {
-			res, err := s.economy.Exchange(txCtx, economy.ExchangeRequest{
-				CharacterID:       characterID,
-				DeductGold:        totalPrice,
-				GrantDefinitionID: shopItem.ItemDefinitionID,
-				GrantQuantity:     1,
-			})
+		if !inv.IsFull(shopItem.ItemDefinitionID) {
+			newInst, err := coreitem.NewInstance(shopItem.ItemDefinitionID, 1)
 			if err != nil {
-				if errors.Is(err, economy.ErrInsufficientGold) {
-					return ErrInsufficientFunds
-				}
-				if errors.Is(err, economy.ErrCharacterNotFound) {
-					return ErrCharacterNotFound
-				}
+				return err
+			}
+			if err := inv.Add(newInst); err != nil {
+				return err
+			}
+			if err := s.inventoryRepo.Save(tc, inv); err != nil {
 				return err
 			}
 
@@ -97,20 +92,12 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 						handKind = def.LegacyHandKind()
 					}
 				}
-				if err := s.collectionRecorder.RecordItemDiscovered(txCtx, characterID, shopItem.ItemDefinitionID, shopItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
+				if err := s.collectionRecorder.RecordItemDiscovered(tc, tc.Character.ID, shopItem.ItemDefinitionID, shopItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
 					return err
 				}
 			}
 
-			result = &PurchaseResult{
-				CharacterID:         char.ID,
-				ActorName:           char.Name,
-				Item:                shopItem,
-				TotalPrice:          totalPrice,
-				RemainingGold:       res.Character.Money,
-				InventoryInstanceID: res.GrantedItem.ID,
-				TransferredToDepot:  false,
-			}
+			grantedID = newInst.ID
 			return nil
 		}
 
@@ -119,7 +106,7 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			return ErrDepotNotConfigured
 		}
 
-		dep, err := depot.FindOrCreate(txCtx, s.depotRepo, char)
+		dep, err := depot.FindOrCreate(tc, s.depotRepo, tc.Character)
 		if err != nil {
 			return err
 		}
@@ -130,45 +117,31 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 		}
 		dep.Deliver(inst)
 
-		res, err := s.economy.Exchange(txCtx, economy.ExchangeRequest{
-			CharacterID: characterID,
-			DeductGold:  totalPrice,
-		})
-		if err != nil {
-			if errors.Is(err, economy.ErrInsufficientGold) {
-				return ErrInsufficientFunds
-			}
-			if errors.Is(err, economy.ErrCharacterNotFound) {
-				return ErrCharacterNotFound
-			}
+		if err := s.depotRepo.Save(tc, dep); err != nil {
 			return err
 		}
 
-		if err := s.depotRepo.Save(txCtx, dep); err != nil {
-			return err
-		}
-
-		result = &PurchaseResult{
-			CharacterID:         char.ID,
-			ActorName:           char.Name,
-			Item:                shopItem,
-			TotalPrice:          totalPrice,
-			RemainingGold:       res.Character.Money,
-			InventoryInstanceID: inst.ID,
-			TransferredToDepot:  true,
-		}
+		grantedID = inst.ID
+		transferredToDepot = true
 		return nil
+	})
+	if err != nil {
+		if errors.Is(err, economy.ErrInsufficientGold) {
+			return nil, ErrInsufficientFunds
+		}
+		if errors.Is(err, economy.ErrCharacterNotFound) || errors.Is(err, economy.ErrInvalidCharacterID) {
+			return nil, ErrCharacterNotFound
+		}
+		return nil, err
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, operation); err != nil {
-			return nil, err
-		}
-	} else {
-		if err := operation(ctx); err != nil {
-			return nil, err
-		}
-	}
-
-	return result, nil
+	return &PurchaseResult{
+		CharacterID:         res.Character.ID,
+		ActorName:           res.Character.Name,
+		Item:                shopItem,
+		TotalPrice:          totalPrice,
+		RemainingGold:       res.Character.Money,
+		InventoryInstanceID: grantedID,
+		TransferredToDepot:  transferredToDepot,
+	}, nil
 }
