@@ -1,6 +1,7 @@
 package runhost
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"time"
@@ -202,11 +203,32 @@ type Champions struct {
 	Guild string   `json:"guild"`
 }
 
+// SetWaitingLog connects the waiting rooms' logs that open their runs' logs.
+func (s *Service[R, P]) SetWaitingLog(read func(context.Context, string) ([]placelog.Entry, error)) {
+	s.cfg.WaitingLog = read
+}
+
+// SetLogLimit sets the maximum number of rows kept in a run's log.
+// Non-positive values fall back to placelog.DefaultLimit.
+func (s *Service[R, P]) SetLogLimit(limit int) {
+	s.cfg.LogLimit = limit
+}
+
+func (s *Service[R, P]) logLimit() int {
+	if s.cfg.LogLimit > 0 {
+		return s.cfg.LogLimit
+	}
+	return placelog.DefaultLimit
+}
+
 // writeLog appends one accepted operation's rows, the actor row then at most
 // one NPC row, keeping the newest $max_log rows, private ones included.
-func (r *State) writeLog(rows ...LogRow) {
+func (r *State) writeLog(limit int, rows ...LogRow) {
+	if limit <= 0 {
+		limit = placelog.DefaultLimit
+	}
 	r.Log = append(r.Log, rows...)
-	if over := len(r.Log) - placelog.DefaultLimit; over > 0 {
+	if over := len(r.Log) - limit; over > 0 {
 		r.Log = slices.Delete(r.Log, 0, over)
 	}
 }
@@ -226,7 +248,7 @@ func (r *State) visibleLog(viewer string) []LogRow {
 // and colour as they are now, then the NPC row when the command produced one:
 // an NPC's response, a warp, a team room's round, a box's content or nigeru's
 // leader handover.
-func (r *State) logCommand(now time.Time, actor corecharacter.Character, op *LoggedOperation, fx Effects, box *TreasureBox, leaderChanged bool) {
+func (r *State) logCommand(limit int, now time.Time, actor corecharacter.Character, op *LoggedOperation, fx Effects, box *TreasureBox, leaderChanged bool) {
 	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op, Narration: fx.Narration, WallBump: fx.WallBump, Kicked: fx.Kicked}}
 	npc := LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerNPC, Name: fx.Responder}, Operation: fx.Response, Narration: fx.ResponseNarration, Round: fx.Round}
 	if box != nil {
@@ -241,7 +263,7 @@ func (r *State) logCommand(now time.Time, actor corecharacter.Character, op *Log
 	if npc.Name != "" || len(npc.Narration) > 0 || npc.Round != nil || npc.Treasure != nil || npc.Leader != nil {
 		rows = append(rows, npc)
 	}
-	r.writeLog(rows...)
+	r.writeLog(limit, rows...)
 }
 
 // loggedName names a submitted target or input as the room shows it now:

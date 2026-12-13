@@ -43,14 +43,15 @@ import (
 // router with real MariaDB, Valkey and authentication. Nothing is a double, so
 // a scenario acts only on what registration, context and outcomes return.
 type scenarioApp struct {
-	t          *testing.T
-	db         *sql.DB
-	valkey     valkeygo.Client
-	router     http.Handler
-	worker     *scheduling.Worker
-	adminKey   string
-	maxPlayers int
-	remoteAddr string
+	t             *testing.T
+	db            *sql.DB
+	valkey        valkeygo.Client
+	router        http.Handler
+	worker        *scheduling.Worker
+	adminKey      string
+	maxPlayers    int
+	placeLogLimit int
+	remoteAddr    string
 }
 
 func newScenarioApp(t *testing.T) *scenarioApp {
@@ -253,6 +254,9 @@ func (a *scenarioApp) restart() {
 	cfg.Player.MaxPlayers = a.maxPlayers
 	if a.adminKey != "" {
 		cfg.Admin.APIKey = a.adminKey
+	}
+	if a.placeLogLimit > 0 {
+		cfg.PlaceLog.Limit = a.placeLogLimit
 	}
 	app, err := wireApp(a.db, a.valkey, cfg, logging.Nop())
 	if err != nil {

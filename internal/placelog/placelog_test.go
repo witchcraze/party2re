@@ -14,6 +14,19 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
+func TestLogLimit(t *testing.T) {
+	client := valkeytest.NewMockClient()
+	if got := placelog.New(client, placelog.Config{}).Limit(); got != placelog.DefaultLimit {
+		t.Fatalf("default limit = %d, want %d", got, placelog.DefaultLimit)
+	}
+	if got := placelog.New(client, placelog.Config{Limit: -5}).Limit(); got != placelog.DefaultLimit {
+		t.Fatalf("negative limit = %d, want %d", got, placelog.DefaultLimit)
+	}
+	if got := placelog.New(client, placelog.Config{Limit: 40}).Limit(); got != 40 {
+		t.Fatalf("configured limit = %d, want 40", got)
+	}
+}
+
 func TestEntryVisibleTo(t *testing.T) {
 	public := placelog.Entry{SpeakerCharacterID: "a"}
 	whisper := placelog.Entry{SpeakerCharacterID: "a", RecipientCharacterID: "b"}

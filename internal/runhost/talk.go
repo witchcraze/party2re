@@ -63,7 +63,7 @@ func (s *Service[R, P]) Speak(ctx context.Context, speech Speech) error {
 			}
 		}
 		scene := s.beginScene(run, id.New(), speaker.ID)
-		r.writeLog(LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: speaker.ID,
+		r.writeLog(s.logLimit(), LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: speaker.ID,
 			Name: speaker.Name, Color: speaker.Color, Text: speech.Text, RecipientCharacterID: speech.RecipientID}})
 		r.LastActivity = now
 		if err := s.stageScene(ctx, r, scene, r.visibleLog("")); err != nil {

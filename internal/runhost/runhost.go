@@ -391,15 +391,17 @@ type Config[R any] struct {
 	// Kind namespaces run identities derived from admission generations.
 	Kind string
 	// MaxMembers caps an admitted roster; zero is legacy $max_party (4).
-	MaxMembers    int
-	Store         Store[R]
-	Characters    Characters
-	Inventories   Inventories
-	Builder       ActorBuilder
-	Settler       Settler
-	Jobs          job.DefinitionProvider
-	Lobby         Lobby
-	WaitingLog    func(context.Context, string) ([]placelog.Entry, error)
+	MaxMembers  int
+	Store       Store[R]
+	Characters  Characters
+	Inventories Inventories
+	Builder     ActorBuilder
+	Settler     Settler
+	Jobs        job.DefinitionProvider
+	Lobby       Lobby
+	WaitingLog  func(context.Context, string) ([]placelog.Entry, error)
+	// LogLimit caps the rows kept in State.Log; non-positive uses placelog.DefaultLimit.
+	LogLimit      int
 	WaitingScenes func(context.Context, string, string) error
 	Penalty       Penalty
 	Activity      ActivityReader
@@ -461,11 +463,6 @@ func (s *Service[R, P]) SetExitEffects(apply func(context.Context, string) (*Del
 }
 
 func (s *Service[R, P]) SetBlessings(provider Blessings) { s.cfg.Blessings = provider }
-
-// SetWaitingLog connects the waiting rooms' logs that open their runs' logs.
-func (s *Service[R, P]) SetWaitingLog(read func(context.Context, string) ([]placelog.Entry, error)) {
-	s.cfg.WaitingLog = read
-}
 
 // ID derives a run identity from an admission generation.
 func (s *Service[R, P]) ID(generation string) string {
