@@ -13,8 +13,9 @@ import (
 )
 
 var (
-	ErrNotFound      = corecharacter.ErrNotFound
-	ErrInvalidPlayer = errors.New("player ID is required")
+	ErrNotFound           = corecharacter.ErrNotFound
+	ErrInvalidPlayer      = errors.New("player ID is required")
+	ErrMultipleCharacters = errors.New("player has multiple characters")
 )
 
 type Repository interface {
@@ -226,7 +227,7 @@ func (s *Service) Get(ctx context.Context, id string) (corecharacter.Character, 
 	return s.repository.FindByID(ctx, id)
 }
 
-func (s *Service) ListByPlayer(ctx context.Context, playerID string) ([]corecharacter.Character, error) {
+func (s *Service) FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error) {
 	playerID = strings.TrimSpace(playerID)
 	if playerID == "" {
 		return nil, ErrInvalidPlayer
@@ -234,8 +235,19 @@ func (s *Service) ListByPlayer(ctx context.Context, playerID string) ([]corechar
 	return s.repository.FindByPlayerID(ctx, playerID)
 }
 
-func (s *Service) FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error) {
-	return s.ListByPlayer(ctx, playerID)
+func (s *Service) GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error) {
+	chars, err := s.FindByPlayerID(ctx, playerID)
+	switch {
+	case err != nil:
+		return corecharacter.Character{}, err
+	case len(chars) == 0:
+		return corecharacter.Character{}, ErrNotFound
+	case len(chars) > 1:
+		return corecharacter.Character{}, ErrMultipleCharacters
+	case chars[0].PlayerID != playerID:
+		return corecharacter.Character{}, ErrForbidden
+	}
+	return chars[0], nil
 }
 
 // lockReferrer locks a passive referral recipient. The repository decides whether

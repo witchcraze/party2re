@@ -108,6 +108,9 @@ func (s *stubCharacterService) CreateWithOptions(ctx context.Context, playerID, 
 	}
 	return corecharacter.Character{ID: "char-1", PlayerID: playerID, Name: name, JobID: options.JobID, Gender: options.Gender}, nil
 }
+func (s *stubCharacterService) GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error) {
+	return corecharacter.Character{ID: "char-1", PlayerID: playerID}, nil
+}
 func (s *stubCharacterService) Get(ctx context.Context, id string) (corecharacter.Character, error) {
 	if s.getFn != nil {
 		return s.getFn(ctx, id)

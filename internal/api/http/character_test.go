@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
@@ -16,62 +17,71 @@ import (
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
-type stubCharacterServiceExtended struct {
-	createFn     func(ctx context.Context, playerID, name string) (corecharacter.Character, error)
-	getFn        func(ctx context.Context, id string) (corecharacter.Character, error)
-	getProfileFn func(ctx context.Context, characterID string) (character.ProfileView, error)
-	deleteFn     func(ctx context.Context, playerID, characterID string) error
+type ownedCharacterRepository struct {
+	character.Repository
+	rows []corecharacter.Character
+	err  error
 }
 
-func (s *stubCharacterServiceExtended) CreateWithOptions(ctx context.Context, playerID, name string, options character.CreationOptions) (corecharacter.Character, error) {
-	if s.createFn != nil {
-		return s.createFn(ctx, playerID, name)
+func (r ownedCharacterRepository) FindByPlayerID(_ context.Context, playerID string) ([]corecharacter.Character, error) {
+	if playerID != "owner" {
+		return nil, fmt.Errorf("unexpected player %q", playerID)
 	}
-	return corecharacter.Character{ID: "char-1", PlayerID: playerID, Name: name, JobID: options.JobID, Gender: options.Gender}, nil
+	return r.rows, r.err
 }
 
-func (s *stubCharacterServiceExtended) Get(ctx context.Context, id string) (corecharacter.Character, error) {
-	if s.getFn != nil {
-		return s.getFn(ctx, id)
+func TestGetMyCharacter(t *testing.T) {
+	players := &stubPlayerService{authenticateFn: func(_ context.Context, token string) (coreplayer.Player, error) {
+		if token != "session" {
+			return coreplayer.Player{}, coreplayer.ErrAuthentication
+		}
+		return coreplayer.Player{ID: "owner"}, nil
+	}}
+	hero := corecharacter.Character{ID: "private-hero", PlayerID: "owner"}
+	for _, tc := range []struct {
+		name, token string
+		rows        []corecharacter.Character
+		err         error
+		status      int
+	}{
+		{"missing credential", "", nil, nil, 401},
+		{"invalid credential", "invalid", nil, nil, 401},
+		{"none", "session", nil, nil, 404},
+		{"one", "session", []corecharacter.Character{hero}, nil, 200},
+		{"multiple", "session", []corecharacter.Character{hero, {ID: "sibling", PlayerID: "owner"}}, nil, 409},
+		{"foreign", "session", []corecharacter.Character{{ID: "private-peer", PlayerID: "peer"}}, nil, 403},
+		{"failure", "session", nil, errors.New("private-storage"), 500},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chars, err := character.NewService(ownedCharacterRepository{rows: tc.rows, err: tc.err})
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{}).Router()
+			req := httptest.NewRequest(http.MethodGet, "/players/me/character?player_id=peer", nil)
+			if tc.token != "" {
+				req.Header.Set("Authorization", bearerToken(tc.token))
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.status {
+				t.Fatalf("got %d, want %d: %s", rec.Code, tc.status, rec.Body)
+			}
+			if tc.status == http.StatusOK {
+				var got struct{ ID string }
+				decodeResponseBody(t, rec.Body.Bytes(), &got)
+				if got.ID != hero.ID {
+					t.Fatalf("got character %q", got.ID)
+				}
+			} else {
+				var got struct{ Error string }
+				decodeResponseBody(t, rec.Body.Bytes(), &got)
+				if got.Error == "" || strings.Contains(rec.Body.String(), "private-") {
+					t.Fatalf("unexpected error: %s", rec.Body)
+				}
+			}
+		})
 	}
-	return corecharacter.Character{ID: id, PlayerID: "player-1", Name: "Hero", Gender: "m", Money: 999999}, nil
-}
-
-func (s *stubCharacterServiceExtended) ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error) {
-	return corecharacter.Character{ID: characterID, PlayerID: "player-1", Name: newName, Money: 500000}, nil
-}
-
-func (s *stubCharacterServiceExtended) ChangeGender(ctx context.Context, characterID, newGender string) (corecharacter.Character, error) {
-	return corecharacter.Character{ID: characterID, PlayerID: "player-1", Gender: newGender, Money: 990000}, nil
-}
-
-func (s *stubCharacterServiceExtended) Trajectory(context.Context, string) ([]character.Memory, error) {
-	return nil, nil
-}
-
-func (s *stubCharacterServiceExtended) GetProfile(ctx context.Context, characterID string) (character.ProfileView, error) {
-	if s.getProfileFn != nil {
-		return s.getProfileFn(ctx, characterID)
-	}
-	return character.ProfileView{
-		Character: corecharacter.Character{ID: characterID, Name: "Hero"},
-		Profile: character.Profile{
-			CharacterID: characterID,
-			AvatarURL:   "https://i.imgur.com/AvATest.gif",
-			AuraEffect:  3,
-		},
-	}, nil
-}
-
-func (s *stubCharacterServiceExtended) UpdateProfile(context.Context, string, map[string]string) (character.Profile, error) {
-	panic("profile writes are a Gateway command")
-}
-
-func (s *stubCharacterServiceExtended) Delete(ctx context.Context, playerID, characterID string) error {
-	if s.deleteFn != nil {
-		return s.deleteFn(ctx, playerID, characterID)
-	}
-	return nil
 }
 
 func TestCharacterProfileHTTP(t *testing.T) {
@@ -83,7 +93,9 @@ func TestCharacterProfileHTTP(t *testing.T) {
 			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
-	charSvc := &stubCharacterServiceExtended{}
+	charSvc := &stubCharacterService{getProfileFn: func(context.Context, string) (character.ProfileView, error) {
+		return character.ProfileView{Profile: character.Profile{AvatarURL: "https://i.imgur.com/AvATest.gif", AuraEffect: 3}}, nil
+	}}
 
 	handler, err := apihttp.NewHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
 	if err != nil {
@@ -142,7 +154,7 @@ func TestCreateCharacterEndpoint(t *testing.T) {
 			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 	}
-	charSvc := &stubCharacterServiceExtended{}
+	charSvc := &stubCharacterService{}
 
 	handler, err := apihttp.NewHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
 	if err != nil {
@@ -219,7 +231,7 @@ func TestCharacterHandlersWriteError(t *testing.T) {
 			return coreplayer.Player{ID: "player-1", Username: "player1"}, nil
 		},
 	}
-	charSvc := &stubCharacterServiceExtended{}
+	charSvc := &stubCharacterService{}
 	h, err := apihttp.NewHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
 	if err != nil {
 		t.Fatal(err)
