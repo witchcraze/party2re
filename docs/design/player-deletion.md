@@ -1,34 +1,17 @@
 # Player and Character Deletion
 
-Routes, authorization and responses: [OpenAPI](../api/openapi.json).
-
-## Character deletion
-
-Character deletion is one SQL transaction: guild departure (succession or
-dissolution, including its news) and all dependent-record cleanup commit or roll
-back together. Concurrent market creation and purchase participate in the
-[SQL transaction contract](../architecture/cross-domain-primitives.md#43-lock-acquisition-and-ambient-transactions).
-
-Mailbox letters are per-owner copies: deletion removes only the deleted character's
-copies and leaves the counterpart's ([Home letters](home.md#2-player-to-player-letters)).
-
 ## Player account deletion
 
-Under the [single-character design](player-and-character.md#29-character-creation-and-joining-news),
-manual deletion and enabled expiry remove the login identity and free its
-registration place (`party2/delete.cgi:48–58`, `login.cgi:190–223,246`).
-Until [lifecycle cutover](https://github.com/witchcraze/party2re/issues/3737),
-separate character deletion and the character-only expiry policy below remain in effect.
+[Manual deletion](../api/paths/player.json) and enabled expiry remove the login
+identity and its sole character together, freeing the registration place
+(`party2/delete.cgi:48–58`, `login.cgi:190–223,246`). Guild succession or dissolution
+and its news share the [transaction](../architecture/cross-domain-primitives.md#43-lock-acquisition-and-ambient-transactions).
+Other players keep their [letter copies](home.md#2-player-to-player-letters).
 
-One SQL transaction first locks the player row (Rank 1, as a ban does, so the two
-serialize), then deletes the owned character under the
-[character boundary](#character-deletion) and
-finally the player row with its notifications and API tokens. The character Rank 0
-rows follow the player lock; their other lockers never wait on a player row.
-
-Interactive sessions live in Valkey, outside that transaction, and are invalidated
-only after commit. If that invalidation fails, a leftover session no longer
-resolves to a player, so it cannot authenticate.
+Deletion locks the player before shared market rows to serialize with bans.
+This exception is safe only while market holders never wait on a player lock.
+Sessions are invalidated after commit so rollback preserves access. A surviving
+session cannot authenticate without its player.
 
 ## Inactivity retention
 
@@ -37,15 +20,10 @@ list (`party2/login.cgi:112–119,190–223`), with no administrator or ban exem
 `config.cgi_origin:55` gives 365 days as a reference default only; the active legacy
 configuration is unavailable.
 
-The approved policy ([#1103](https://github.com/witchcraze/party2re/issues/1103))
-keeps the legacy conditions and departs from legacy as follows:
+The [approved policy](https://github.com/witchcraze/party2re/issues/1103) keeps
+the legacy conditions with these safeguards.
 
-- Expiry still uses [character deletion](#character-deletion). The account and
-  credentials remain, so expiry frees no registration slot.
-- A daily scheduled run replaces the login trigger.
-- Deletion is off unless the operator enables it and states a
-  [retention period](../development/environment-variables.md#optional-variables); 365
-  is never assumed.
+- A daily run replaces the login trigger and requires [explicit opt-in and a retention period](../development/environment-variables.md#optional-variables).
 - While any character still has its rollout baseline, nothing is deleted until both the
   retention and the beginner period have passed since that baseline.
 - A character without a valid save clock is kept and reported as an error.

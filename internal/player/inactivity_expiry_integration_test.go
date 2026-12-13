@@ -3,50 +3,27 @@ package player_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	corescheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
-// expiryFixture limits the sweep to its own characters, as the database is shared.
 type expiryFixture struct {
 	*deletionFixture
-	*database.CharacterRepository
-	expiry     *character.InactivityExpiry
-	activity   *character.ActivityService
-	failDelete string        // character whose deletion fails after its SQL cleanup ran
-	deleting   chan struct{} // receives when a record deletion starts
-}
-
-func (f *expiryFixture) ListRetentionEvidence(ctx context.Context) ([]character.RetentionEvidence, error) {
-	list, err := f.CharacterRepository.ListRetentionEvidence(ctx)
-	return slices.DeleteFunc(list, func(e character.RetentionEvidence) bool { return !slices.Contains(f.characterIDs, e.CharacterID) }), err
-}
-
-func (f *expiryFixture) DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error {
-	if f.deleting != nil {
-		f.deleting <- struct{}{}
-	}
-	if err := f.CharacterRepository.DeleteIf(ctx, id, confirm); err != nil {
-		return err
-	}
-	if id == f.failDelete {
-		return errInjected
-	}
-	return nil
+	expiry   *character.InactivityExpiry
+	activity *character.ActivityService
 }
 
 func newExpiryFixture(t *testing.T) *expiryFixture {
 	t.Helper()
-	f := &expiryFixture{deletionFixture: newDeletionFixture(t)}
-	f.CharacterRepository = f.chars.CharacterRepository
+	f := &expiryFixture{deletionFixture: newDeletionFixtureWithDB(t, database.CreateTestDatabase(t, allTestTables(t)...))}
 	clock, err := database.NewActivityRepository(f.db)
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +31,7 @@ func newExpiryFixture(t *testing.T) *expiryFixture {
 	if f.activity, err = character.NewActivityService(clock, database.NewTransactionProvider(f.db), nil); err != nil {
 		t.Fatal(err)
 	}
-	f.expiry, err = character.NewInactivityExpiry(f.charSvc, f, struct{ corescheduling.Scheduler }{}, 30*24*time.Hour, logging.Nop(), nil)
+	f.expiry, err = character.NewInactivityExpiry(f.accounts, f.chars, struct{ corescheduling.Scheduler }{}, 30*24*time.Hour, logging.Nop(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +76,7 @@ func (f *expiryFixture) play(id string, whileLocked func()) (played bool, err er
 	return played, err
 }
 
-func TestInactivityExpiryKeepsAccountAndActivePeer(t *testing.T) {
+func TestInactivityExpiryDeletesOnlyExpiredAccounts(t *testing.T) {
 	f := newExpiryFixture(t)
 	ctx := t.Context()
 	owner, banned := f.player(t), f.player(t)
@@ -112,12 +89,23 @@ func TestInactivityExpiryKeepsAccountAndActivePeer(t *testing.T) {
 	if _, err := f.db.ExecContext(ctx, `UPDATE characters SET level = 50 WHERE id = ?`, peer.ID); err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := f.accounts.CreateAPIToken(ctx, owner.ID, "keep", nil)
+	_, token, err := f.accounts.CreateAPIToken(ctx, owner.ID, "expire", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	f.failDelete = gone.ID
+	session, err := coreplayer.NewSession(owner.ID, time.Now(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.sessions.Save(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	before, err := f.players.CountActive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.chars.failDelete = gone.ID
 	if err := f.sweep(); !errors.Is(err, errInjected) {
 		t.Fatalf("sweep = %v, want injected failure", err)
 	}
@@ -125,7 +113,13 @@ func TestInactivityExpiryKeepsAccountAndActivePeer(t *testing.T) {
 	if f.leader(t, shared.ID) != gone.ID || f.exists(t, last.ID) {
 		t.Fatal("a failed deletion must roll back alone")
 	}
-	f.failDelete = ""
+	if _, err := f.accounts.Authenticate(ctx, token); err != nil {
+		t.Fatalf("rollback invalidated API token: %v", err)
+	}
+	if _, err := f.accounts.Authenticate(ctx, session.ID); err != nil {
+		t.Fatalf("rollback invalidated session: %v", err)
+	}
+	f.chars.failDelete = ""
 	if err := f.sweep(); err != nil {
 		t.Fatal(err)
 	}
@@ -133,11 +127,27 @@ func TestInactivityExpiryKeepsAccountAndActivePeer(t *testing.T) {
 	if f.exists(t, gone.ID) || f.leader(t, shared.ID) != heir.ID || f.leader(t, alone.ID) != "" || f.dissolutionNews(t, alone) != 1 {
 		t.Fatal("expired characters or their guild state remain")
 	}
-	if n := f.count(t, `SELECT COUNT(*) FROM players WHERE id IN (?, ?)`, owner.ID, banned.ID); n != 2 {
-		t.Fatalf("%d accounts remain, want 2", n)
+	if n := f.count(t, `SELECT COUNT(*) FROM players WHERE id IN (?, ?)`, owner.ID, banned.ID); n != 0 {
+		t.Fatalf("%d expired accounts remain", n)
 	}
-	if _, err := f.accounts.Authenticate(ctx, token); err != nil {
-		t.Fatalf("API token of the surviving account: %v", err)
+	if after, err := f.players.CountActive(ctx); err != nil || after != before-1 {
+		t.Fatalf("active players = %d, want %d: %v", after, before-1, err)
+	}
+	if _, err := f.sessions.FindByID(ctx, session.ID); !errors.Is(err, coreplayer.ErrInvalidSession) {
+		t.Fatalf("session after commit: %v", err)
+	}
+	// Simulate a session that survived a Valkey invalidation failure.
+	if err := f.sessions.Save(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.accounts.Authenticate(ctx, session.ID); !errors.Is(err, coreplayer.ErrAuthentication) {
+		t.Fatalf("stale session: %v", err)
+	}
+	if f.count(t, `SELECT COUNT(*) FROM player_api_tokens WHERE player_id = ?`, owner.ID) != 0 {
+		t.Fatal("expired API token still stored")
+	}
+	if _, err := f.accounts.Authenticate(ctx, token); !errors.Is(err, coreplayer.ErrAuthentication) {
+		t.Fatalf("expired API token: %v", err)
 	}
 }
 
@@ -146,7 +156,7 @@ func TestInactivityExpiryKeepsAccountAndActivePeer(t *testing.T) {
 func TestInactivityExpirySparesRacingCommand(t *testing.T) {
 	f := newExpiryFixture(t)
 	hero := f.idle(t, "", 40)
-	f.deleting = make(chan struct{}, 1)
+	f.chars.deleting = make(chan struct{}, 1)
 	locked := make(chan struct{})
 	errSweep, errPlay := testutil.RunRace2(
 		func() error {
@@ -157,7 +167,7 @@ func TestInactivityExpirySparesRacingCommand(t *testing.T) {
 			_, err := f.play(hero.ID, func() {
 				close(locked)
 				select {
-				case <-f.deleting:
+				case <-f.chars.deleting:
 					// Let the deletion reach the locked item.
 					<-time.After(200 * time.Millisecond)
 				case <-time.After(30 * time.Second):
@@ -201,6 +211,9 @@ func TestInactivityExpiryRacingGameplay(t *testing.T) {
 	}
 	survivors := 0
 	for i, hero := range heroes {
+		if (f.count(t, `SELECT COUNT(*) FROM players WHERE id = ?`, hero.PlayerID) == 1) != played[i] {
+			t.Errorf("player %s: played = %t, account survival mismatch", hero.PlayerID, played[i])
+		}
 		if f.exists(t, hero.ID) != played[i] {
 			t.Errorf("character %d: played = %t, exists = %t", i, played[i], !played[i])
 		}

@@ -23,7 +23,7 @@ type Repository interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 	FindByPlayerID(ctx context.Context, playerID string) (corecharacter.Character, error)
 	Update(ctx context.Context, value corecharacter.Character) error
-	Delete(ctx context.Context, id string) error
+	DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error
 	// DeleteSharedRows removes the character's Rank 0 rows (listings, sales, unneeded admissions).
 	DeleteSharedRows(ctx context.Context, id string) error
 	// LockDeletionLetters locks the complete deletion mailbox set after cleanup hooks.

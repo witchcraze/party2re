@@ -199,7 +199,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	}
 	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE run_id = ?`, runID, 2)
 	var rejected apihttp.StructuredErrorResponse
-	a.call(rivalToken, http.MethodDelete, "/characters/"+rival, "", http.StatusConflict, &rejected)
+	a.call(rivalToken, http.MethodDelete, "/players/me", "", http.StatusConflict, &rejected)
 	if rejected.Error.Code != "RUN_BUSY" {
 		t.Fatalf("delete enrolled character: %+v", rejected.Error)
 	}

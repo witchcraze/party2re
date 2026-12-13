@@ -25,8 +25,8 @@ type crossedMailboxRepo struct {
 	release            chan struct{}
 }
 
-func (r *crossedMailboxRepo) Delete(ctx context.Context, characterID string) error {
-	if err := r.CharacterRepository.Delete(ctx, characterID); err != nil {
+func (r *crossedMailboxRepo) DeleteIf(ctx context.Context, characterID string, confirm func(context.Context) error) error {
+	if err := r.CharacterRepository.DeleteIf(ctx, characterID, confirm); err != nil {
 		return err
 	}
 	if characterID == r.firstA {

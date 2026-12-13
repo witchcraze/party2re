@@ -60,7 +60,6 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /challenges/hall-of-fame", "", "", "", 200},
 		{"GET /challenges/hall-of-fame/{tier_id}", "/challenges/hall-of-fame/0", "", "", 200},
 		{"GET /challenges/tiers", "", "", "", 200},
-		{"DELETE /characters/{id}", "", "player", "", 200},
 		{"GET /characters/{id}", "", "player", "", 200},
 		{"GET /characters/{id}/profile", "", "", "", 200},
 		{"GET /characters/{id}/trajectory", "", "", "", 200},

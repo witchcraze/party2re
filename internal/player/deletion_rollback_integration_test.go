@@ -28,6 +28,7 @@ var errInjected = errors.New("injected deletion failure")
 type failingCharacterRepo struct {
 	*database.CharacterRepository
 	failDelete     string // character ID whose deletion fails after its SQL cleanup ran
+	deleting       chan struct{}
 	failListing    bool
 	failLetterLock bool
 }
@@ -42,8 +43,11 @@ func (r *failingCharacterRepo) LockDeletionLetters(ctx context.Context, ids ...s
 	return nil
 }
 
-func (r *failingCharacterRepo) Delete(ctx context.Context, id string) error {
-	if err := r.CharacterRepository.Delete(ctx, id); err != nil {
+func (r *failingCharacterRepo) DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error {
+	if r.deleting != nil && confirm != nil {
+		r.deleting <- struct{}{}
+	}
+	if err := r.CharacterRepository.DeleteIf(ctx, id, confirm); err != nil {
 		return err
 	}
 	if id == r.failDelete {
@@ -75,16 +79,16 @@ func (r *failingPlayerRepo) Delete(ctx context.Context, id string) error {
 }
 
 type deletionFixture struct {
-	db           *sql.DB
-	chars        *failingCharacterRepo
-	players      *failingPlayerRepo
-	guilds       *guild.Service
-	charSvc      *character.Service
-	accounts     *player.Service
-	tokens       *database.PlayerAPITokenRepository
-	playerIDs    []string
-	characterIDs []string
-	newsIDs      []string
+	db        *sql.DB
+	chars     *failingCharacterRepo
+	players   *failingPlayerRepo
+	guilds    *guild.Service
+	charSvc   *character.Service
+	accounts  *player.Service
+	tokens    *database.PlayerAPITokenRepository
+	playerIDs []string
+	sessions  *memorySessionRepository
+	newsIDs   []string
 }
 
 func newDeletionFixture(t *testing.T) *deletionFixture {
@@ -137,7 +141,8 @@ func newDeletionFixtureWithDB(t *testing.T, db *sql.DB) *deletionFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.accounts, err = player.NewService(f.players, newMemorySessionRepository(),
+	f.sessions = newMemorySessionRepository()
+	f.accounts, err = player.NewService(f.players, f.sessions,
 		player.WithCharacterService(f.charSvc), player.WithAPITokenRepository(f.tokens), player.WithTransactionProvider(tx))
 	if err != nil {
 		t.Fatal(err)
@@ -148,12 +153,10 @@ func newDeletionFixtureWithDB(t *testing.T, db *sql.DB) *deletionFixture {
 		// Workers join before cleanup; rollback injections must not prevent teardown.
 		f.chars.failDelete, f.chars.failListing, f.players.failDelete = "", false, false
 		f.chars.failLetterLock = false
-		for _, charID := range f.characterIDs {
-			if err := f.charSvc.Delete(ctx, "", charID); err != nil && !errors.Is(err, character.ErrNotFound) {
+		for _, playerID := range f.playerIDs {
+			if err := f.charSvc.DeleteByPlayerID(ctx, playerID, nil); err != nil {
 				t.Error(err)
 			}
-		}
-		for _, playerID := range f.playerIDs {
 			if err := f.players.PlayerRepository.Delete(ctx, playerID); err != nil {
 				t.Error(err)
 			}
@@ -192,7 +195,6 @@ func (f *deletionFixture) character(t *testing.T, playerID string) corecharacter
 		t.Fatal(err)
 	}
 	f.playerIDs = append(f.playerIDs, c.PlayerID)
-	f.characterIDs = append(f.characterIDs, c.ID)
 	if playerID != "" {
 		if _, err := f.db.ExecContext(ctx, `UPDATE characters SET player_id = ? WHERE id = ?`, playerID, c.ID); err != nil {
 			t.Fatal(err)
@@ -341,7 +343,7 @@ func TestCharacterDeletionRollsBackGuildDeparture(t *testing.T) {
 
 	for _, c := range []corecharacter.Character{leader, solo} {
 		f.chars.failDelete = c.ID
-		if err := f.charSvc.Delete(ctx, c.PlayerID, c.ID); !errors.Is(err, errInjected) {
+		if err := f.charSvc.DeleteByPlayerID(ctx, c.PlayerID, nil); !errors.Is(err, errInjected) {
 			t.Fatalf("Delete(%s) = %v, want injected failure", c.ID, err)
 		}
 	}
@@ -416,10 +418,10 @@ func TestAccountDeletionRacingGuildDeparture(t *testing.T) {
 		if f.leader(t, g.ID) != y.ID || f.count(t, `SELECT COUNT(*) FROM guild_members WHERE guild_id = ?`, g.ID) != 1 {
 			t.Fatalf("round %d: guild should be left to its only survivor", round)
 		}
-		if err := f.charSvc.Delete(ctx, "", x.ID); err != nil {
+		if err := f.charSvc.DeleteByPlayerID(ctx, x.PlayerID, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.charSvc.Delete(ctx, "", y.ID); err != nil {
+		if err := f.charSvc.DeleteByPlayerID(ctx, y.PlayerID, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -452,8 +454,8 @@ func TestMutualCharacterDeletionDoesNotDeadlock(t *testing.T) {
 			letters = append(letters, l.ID)
 		}
 		errA, errB := testutil.RunRace2(
-			func() error { return f.charSvc.Delete(ctx, a.PlayerID, a.ID) },
-			func() error { return f.charSvc.Delete(ctx, b.PlayerID, b.ID) },
+			func() error { return f.charSvc.DeleteByPlayerID(ctx, a.PlayerID, nil) },
+			func() error { return f.charSvc.DeleteByPlayerID(ctx, b.PlayerID, nil) },
 		)
 		if errA != nil || errB != nil {
 			t.Fatalf("round %d: A=%v B=%v", round, errA, errB)
@@ -606,7 +608,7 @@ func TestCharacterDeletionSerializesWithListingPurchase(t *testing.T) {
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
-		done <- f.charSvc.Delete(ctx, seller.PlayerID, seller.ID)
+		done <- f.charSvc.DeleteByPlayerID(ctx, seller.PlayerID, nil)
 	}()
 	t.Cleanup(func() {
 		if err := purchase.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {

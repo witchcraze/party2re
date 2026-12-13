@@ -12,45 +12,16 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
-	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 // Deleting an identity removes only that identity's mailbox copies (#1094).
 func TestIdentityDeletionPreservesSurvivingMailboxCopies(t *testing.T) {
-	db := database.OpenTestDB(t)
-	ctx := context.Background()
-
-	charRepo, err := database.NewCharacterRepository(db)
+	f := newExpiryFixture(t)
+	ctx := t.Context()
+	homes, err := database.NewHomeRepository(f.db)
 	if err != nil {
 		t.Fatal(err)
-	}
-	homes, err := database.NewHomeRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tx := database.NewTransactionProvider(db)
-	chars, err := character.NewService(charRepo, character.WithTransactionProvider(tx))
-	if err != nil {
-		t.Fatal(err)
-	}
-	players, err := database.NewPlayerRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	accounts, err := player.NewService(players, newMemorySessionRepository(),
-		player.WithCharacterService(chars), player.WithTransactionProvider(tx))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	newChar := func(t *testing.T) corecharacter.Character {
-		t.Helper()
-		c, err := database.CreateTestCharacter(ctx, db, "Mail")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return c
 	}
 	base := time.Now().UTC().Add(-time.Hour).Truncate(time.Microsecond)
 	n := 0
@@ -100,7 +71,7 @@ func TestIdentityDeletionPreservesSurvivingMailboxCopies(t *testing.T) {
 	}
 
 	run := func(t *testing.T, deleteA func(a corecharacter.Character) error) {
-		a, b, c := newChar(t), newChar(t), newChar(t)
+		a, b, c := f.idle(t, "", 40), f.idle(t, "", 1), f.idle(t, "", 1)
 		toB := send(t, a, b, nil)      // unread inbox copy
 		toBRead := send(t, a, b, read) // read inbox copy
 		toBHiddenForB := send(t, a, b, func(l *home.Letter) { l.IsDeletedByRecipient = true })
@@ -113,7 +84,7 @@ func TestIdentityDeletionPreservesSurvivingMailboxCopies(t *testing.T) {
 		if err := deleteA(a); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := charRepo.FindByID(ctx, a.ID); !errors.Is(err, corecharacter.ErrNotFound) {
+		if _, err := f.chars.FindByID(ctx, a.ID); !errors.Is(err, corecharacter.ErrNotFound) {
 			t.Fatalf("character A still exists: %v", err)
 		}
 
@@ -160,28 +131,28 @@ func TestIdentityDeletionPreservesSurvivingMailboxCopies(t *testing.T) {
 		gone(t, fromB.ID)
 
 		// Removing the second owner purges whatever both owners have left.
-		if err := chars.Delete(ctx, b.PlayerID, b.ID); err != nil {
+		if err := f.accounts.DeleteAccount(ctx, b.PlayerID, ""); err != nil {
 			t.Fatal(err)
 		}
 		gone(t, toBRead.ID)
 		gone(t, toBHiddenForA.ID)
-		if err := chars.Delete(ctx, c.PlayerID, c.ID); err != nil {
+		if err := f.accounts.DeleteAccount(ctx, c.PlayerID, ""); err != nil {
 			t.Fatal(err)
 		}
 		gone(t, unrelated.ID)
 	}
 
-	t.Run("character deletion", func(t *testing.T) {
-		run(t, func(a corecharacter.Character) error { return chars.Delete(ctx, a.PlayerID, a.ID) })
+	t.Run("expiry", func(t *testing.T) {
+		run(t, func(corecharacter.Character) error { return f.sweep() })
 	})
 	t.Run("account deletion", func(t *testing.T) {
-		run(t, func(a corecharacter.Character) error { return accounts.DeleteAccount(ctx, a.PlayerID, "") })
+		run(t, func(a corecharacter.Character) error { return f.accounts.DeleteAccount(ctx, a.PlayerID, "") })
 	})
 }
 
 // A letter delivered while its recipient is being deleted must not outlive both owners' copies.
 func TestCharacterDeletionRacingLetterDelivery(t *testing.T) {
-	db := database.OpenTestDB(t)
+	db := database.CreateTestDatabase(t, allTestTables(t)...)
 	ctx := context.Background()
 	charRepo, err := database.NewCharacterRepository(db)
 	if err != nil {
@@ -210,7 +181,7 @@ func TestCharacterDeletionRacingLetterDelivery(t *testing.T) {
 		for i := range from {
 			from[i] = newChar()
 		}
-		fns := []func() error{func() error { return chars.Delete(ctx, target.PlayerID, target.ID) }}
+		fns := []func() error{func() error { return chars.DeleteByPlayerID(ctx, target.PlayerID, nil) }}
 		for _, s := range from {
 			fns = append(fns, func() error {
 				err := homes.CreateLetter(ctx, home.Letter{
@@ -237,7 +208,7 @@ func TestCharacterDeletionRacingLetterDelivery(t *testing.T) {
 			t.Fatalf("round %d: %d letters keep a copy for the deleted recipient", round, leaked)
 		}
 		for _, s := range from {
-			if err := chars.Delete(ctx, s.PlayerID, s.ID); err != nil {
+			if err := chars.DeleteByPlayerID(ctx, s.PlayerID, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

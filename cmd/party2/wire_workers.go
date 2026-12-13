@@ -75,7 +75,7 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 // registerInactivityExpiry registers the handler even while disabled, so a run reserved
 // before disabling completes without deleting anything.
 func registerInactivityExpiry(core *coreServices, soc *socServices, retention time.Duration, logger logging.Logger) error {
-	expiry, err := character.NewInactivityExpiry(core.charService, normalWriter(core), soc.sched, retention, logger, nil)
+	expiry, err := character.NewInactivityExpiry(core.playerService, core.charRepo, soc.sched, retention, logger, nil)
 	if err != nil {
 		return err
 	}

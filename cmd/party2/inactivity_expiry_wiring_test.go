@@ -12,7 +12,7 @@ import (
 )
 
 // The production composition deletes nothing until it is enabled, even from a run
-// reserved earlier, and then removes only expired characters.
+// reserved earlier, and then removes only expired accounts.
 func TestInactivityExpiryProductionWiring(t *testing.T) {
 	t.Setenv("PARTY2_INACTIVITY_DELETE_ENABLED", "")
 	a := newIsolatedScenarioApp(t)
@@ -34,7 +34,7 @@ func TestInactivityExpiryProductionWiring(t *testing.T) {
 		t.Helper()
 		a.call(token, http.MethodGet, "/characters/"+id, "", want, nil)
 	}
-	_, _, token, idle := a.registerAccountViaHTTP(true)
+	owner, _, token, idle := a.registerAccountViaHTTP(false)
 	_, _, activeToken, active := a.registerAccountViaHTTP(true)
 	if _, err := a.db.ExecContext(t.Context(), `UPDATE character_activity SET last_gameplay_at = last_gameplay_at - 31 * 86400`); err != nil {
 		t.Fatal(err)
@@ -55,6 +55,8 @@ func TestInactivityExpiryProductionWiring(t *testing.T) {
 	}
 	owned(token, idle, http.StatusOK)
 	run("due")
-	owned(token, idle, http.StatusNotFound)
+	owned(token, idle, http.StatusUnauthorized)
+	a.assertRowCount(`SELECT COUNT(*) FROM players WHERE id = ?`, owner, 0)
+	a.assertRowCount(`SELECT COUNT(*) FROM characters WHERE id = ?`, idle, 0)
 	owned(activeToken, active, http.StatusOK)
 }

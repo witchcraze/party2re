@@ -19,7 +19,6 @@ type CharacterService interface {
 	GetProfile(ctx context.Context, characterID string) (character.ProfileView, error)
 	UpdateProfile(ctx context.Context, characterID string, bio map[string]string) (character.Profile, error)
 	Trajectory(ctx context.Context, characterID string) ([]character.Memory, error)
-	Delete(ctx context.Context, playerID, characterID string) error
 }
 
 type characterProfileResponse struct {
@@ -103,23 +102,6 @@ func (h *Handler) handleGetMyCharacter(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleGetCharacter(w http.ResponseWriter, r *http.Request) {
 	h.withAuthenticatedCharacter(w, r, r.PathValue("id"), func(_ coreplayer.Player, char corecharacter.Character) {
 		writeJSON(w, http.StatusOK, toCharacterResponse(char))
-	})
-}
-
-func (h *Handler) handleDeleteCharacter(w http.ResponseWriter, r *http.Request) {
-	h.withAuthenticatedCharacter(w, r, r.PathValue("id"), func(player coreplayer.Player, char corecharacter.Character) {
-		if err := h.characters.Delete(r.Context(), player.ID, char.ID); err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				writeError(w, http.StatusNotFound, err)
-				return
-			}
-			writeDeletionError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"deleted":      true,
-			"character_id": char.ID,
-		})
 	})
 }
 
