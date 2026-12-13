@@ -128,13 +128,26 @@ func validCommandID(key string) bool {
 	return strings.TrimSpace(key) != "" && len(key) <= 128
 }
 
+type soloStartResult struct {
+	RunReceiptResponse
+	commandEcho
+}
+
 func registerSoloStartCommand(h *Handler, id string, svc soloStartService, mode string, reject func(error) (int, ErrorDetail)) {
 	if reject == nil {
 		reject = runRejection
 	}
 	registerRunCommandWithRejection(h, id, func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
 		receipt, err := svc.Enroll(ctx, player, p.CommandID, p.admission(actor, mode))
-		return toRunReceipt(receipt), err
+		if err != nil {
+			return nil, err
+		}
+		res := toRunReceipt(receipt)
+		if a := receipt.SoloAnnouncement; a != nil && a.Name != "" && a.StageName != "" {
+			echo := questCreationEcho(a.Name, "＠冒険場所>"+a.StageName, 1, a.Speed, a.HasPassword, "合言葉")
+			return soloStartResult{res, echo}, nil
+		}
+		return res, nil
 	}, soloStartReplay(svc.ReplaySolo, mode), reject)
 }
 

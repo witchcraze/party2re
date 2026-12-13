@@ -66,6 +66,7 @@ func (room mapRoom) Open(ctx context.Context, r *Run) (func(context.Context) err
 	if len(d.Variants) == 0 {
 		return nil, errInvalidFloor
 	}
+	r.Admission.StageName = d.Name
 	var release func(context.Context) error
 	if d.Once && r.Admission.PartyID == "" {
 		if s.cfg.Quota == nil {

@@ -3,6 +3,7 @@ package adventure_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/adventure"
@@ -69,5 +70,52 @@ func TestNormalRunAdmissionSnapshotIsImmutable(t *testing.T) {
 	}
 	if _, err := f.svc.Enroll(context.Background(), f.actors[0].PlayerID, "start", runhost.Admission{ActorID: f.actors[0].ID, Name: "solo-quest", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3}); err != nil {
 		t.Fatal("original admission receipt lost", err)
+	}
+}
+
+func TestNormalRunSoloAnnouncementFacts(t *testing.T) {
+	f := newNormalFixture(t, 1)
+	c := f.actors[0]
+	ctx := context.Background()
+	stage, err := f.cfg.Stages.FindByID(adventure.StarterAdventure)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	protected := runhost.Admission{ActorID: c.ID, Name: "solo-pw", StageID: " " + adventure.StarterAdventure + " ", Mode: "normal", Speed: 18, Password: "secret"}
+	entry, err := f.svc.Enroll(ctx, c.PlayerID, "solo-pw-key", protected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := runhost.SoloAnnouncement{Name: "solo-pw", StageName: stage.Name, Speed: 18, HasPassword: true}
+	if entry.SoloAnnouncement == nil || *entry.SoloAnnouncement != want {
+		t.Fatalf("fresh protected SoloAnnouncement = %+v, want %+v", entry.SoloAnnouncement, want)
+	}
+
+	// Duplicate Enroll and ReplaySolo on the committed key return no announcement.
+	dup, err := f.svc.Enroll(ctx, c.PlayerID, "solo-pw-key", protected)
+	if err != nil || dup.SoloAnnouncement != nil {
+		t.Fatalf("duplicate Enroll: announcement=%+v err=%v", dup.SoloAnnouncement, err)
+	}
+	replayed, err := f.svc.ReplaySolo(ctx, c.PlayerID, "solo-pw-key", protected)
+	if err != nil || replayed == nil || replayed.SoloAnnouncement != nil {
+		t.Fatalf("ReplaySolo: receipt=%+v err=%v", replayed, err)
+	}
+	saved, err := f.store.FindRunReceipt(ctx, entry.Command.RunID, "enroll")
+	if err != nil || saved == nil || saved.SoloAnnouncement != nil || strings.Contains(saved.Command.Input, "secret") || strings.Contains(saved.Command.Input, "password_hash") {
+		t.Fatalf("saved receipt leaked password or kept announcement: %+v err=%v", saved, err)
+	}
+
+	f.send(t, entry.Command.RunID, 0, "exit", "")
+
+	// Unprotected solo start sets HasPassword=false.
+	open := runhost.Admission{ActorID: c.ID, Name: "solo-open", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3}
+	openEntry, err := f.svc.Enroll(ctx, c.PlayerID, "solo-open-key", open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantOpen := runhost.SoloAnnouncement{Name: "solo-open", StageName: stage.Name, Speed: 3, HasPassword: false}
+	if openEntry.SoloAnnouncement == nil || *openEntry.SoloAnnouncement != wantOpen {
+		t.Fatalf("fresh open SoloAnnouncement = %+v, want %+v", openEntry.SoloAnnouncement, wantOpen)
 	}
 }

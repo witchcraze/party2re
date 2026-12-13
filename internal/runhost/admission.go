@@ -14,6 +14,15 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 )
 
+// SoloAnnouncement holds the public facts of a fresh, committed solo
+// admission for its quest-lobby creation announcement (no passwords or hashes).
+type SoloAnnouncement struct {
+	Name        string
+	StageName   string
+	Speed       int
+	HasPassword bool
+}
+
 // StartKeyStore maps a solo start retry identity to its committed run ID for
 // the duration of retention without reusing the run ID after retirement.
 type StartKeyStore interface {
@@ -191,6 +200,11 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 	var result Receipt
 	var release func(context.Context) error
 	var rolledBack bool
+	var attempt string
+	var announced *SoloAnnouncement
+	if a.PartyID == "" {
+		attempt = id.New()
+	}
 	admit := func(ctx context.Context, runID string) error {
 		cmd.RunID = runID
 		old, err := s.cfg.Store.FindRunReceipt(ctx, cmd.RunID, cmd.ID)
@@ -320,7 +334,15 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 				return err
 			}
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[a.ActorID]}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[a.ActorID], EnrollAttempt: attempt}
+		if attempt != "" {
+			announced = &SoloAnnouncement{
+				Name:        r.Admission.Name,
+				StageName:   r.Admission.StageName,
+				Speed:       r.Admission.Speed,
+				HasPassword: r.Admission.PasswordHash != "",
+			}
+		}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	}
 	if a.PartyID == "" {
@@ -341,10 +363,19 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 	if rolledBack || cmd.RunID == "" {
 		return Receipt{}, err
 	}
+	var resolved Receipt
 	if err != nil && release != nil {
-		return s.resolveRolledBackRelease(ctx, cmd, err, release)
+		resolved, err = s.resolveRolledBackRelease(ctx, cmd, err, release)
+	} else {
+		resolved, err = s.resolveReceipt(ctx, cmd, result, err)
 	}
-	return s.resolveReceipt(ctx, cmd, result, err)
+	if err != nil {
+		return Receipt{}, err
+	}
+	if attempt != "" && resolved.EnrollAttempt == attempt {
+		resolved.SoloAnnouncement = announced
+	}
+	return resolved, nil
 }
 
 func actorRun(r *State, actor string, now time.Time) *ActorRun {

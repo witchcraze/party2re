@@ -48,6 +48,8 @@ type runStub struct {
 	kick         *runhost.KickNotice
 	skipReplay   bool
 	after        func()
+	onEnroll     func()
+	announcement *runhost.SoloAnnouncement
 	speeches     []runhost.Speech
 	invites      []runhost.Invite
 }
@@ -145,7 +147,10 @@ func (s *runStub) Enroll(_ context.Context, player, key string, a runhost.Admiss
 	if s.err != nil {
 		return runhost.Receipt{}, s.err
 	}
-	return runhost.Receipt{Command: runhost.Command{PlayerID: player, ActorID: actor, RunID: "run", ID: "enroll", Action: "enroll"}, Version: 1}, nil
+	if s.onEnroll != nil {
+		s.onEnroll()
+	}
+	return runhost.Receipt{Command: runhost.Command{PlayerID: player, ActorID: actor, RunID: "run", ID: "enroll", Action: "enroll"}, Version: 1, SoloAnnouncement: s.announcement}, nil
 }
 
 func (s *runStub) EnterParty(_ context.Context, player, actor, partyID string) (runhost.Receipt, error) {

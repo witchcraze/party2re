@@ -102,6 +102,7 @@ type Admission struct {
 	CharacterIDs []string                   `json:"character_ids"`
 	Actors       []corebattle.LifetimeActor `json:"actors,omitempty"`
 	StageID      string                     `json:"stage_id"`
+	StageName    string                     `json:"-"`
 	Season       string                     `json:"season"`
 	Mode         string                     `json:"mode"`
 	Speed        int                        `json:"speed"`
@@ -194,11 +195,11 @@ type Receipt struct {
 	// reports that its publication has not completed.
 	ReplayCopy    string `json:"replay_copy,omitempty"`
 	ReplayPending bool   `json:"-"`
-	// JoinAttempt identifies the Join call that committed this receipt so lost-ack
-	// recovery restores JoinedRoomName only for its own commit.
-	JoinAttempt string `json:"join_attempt,omitempty"`
-	// JoinedRoomName is returned only by a fresh system-room join for its lobby announcement.
-	JoinedRoomName string `json:"-"`
+	// JoinAttempt/EnrollAttempt restore transient lobby announcements only for the committing call.
+	JoinAttempt      string            `json:"join_attempt,omitempty"`
+	JoinedRoomName   string            `json:"-"`
+	EnrollAttempt    string            `json:"enroll_attempt,omitempty"`
+	SoloAnnouncement *SoloAnnouncement `json:"-"`
 }
 
 type ActorRun struct {
