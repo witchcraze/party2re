@@ -288,6 +288,17 @@ func (m *mockContestRepo) SaveRound(ctx context.Context, round contest.ContestRo
 	return nil
 }
 
+func (m *mockContestRepo) TransitionRound(ctx context.Context, round contest.ContestRound, expectedStatus string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	existing, ok := m.rounds[round.Round]
+	if !ok || existing.Status != expectedStatus {
+		return contest.ErrRoundTransitionConflict
+	}
+	m.rounds[round.Round] = round
+	return nil
+}
+
 func (m *mockContestRepo) SaveEntry(ctx context.Context, entry contest.ContestEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

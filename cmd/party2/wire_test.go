@@ -473,6 +473,29 @@ func (m *stubContestRepo) SaveRound(_ context.Context, round contest.ContestRoun
 	return nil
 }
 
+func (m *stubContestRepo) TransitionRound(_ context.Context, round contest.ContestRound, expectedStatus string) error {
+	switch {
+	case m.activeRound.Round == round.Round:
+		if m.activeRound.Status != expectedStatus {
+			return contest.ErrRoundTransitionConflict
+		}
+		m.activeRound = round
+		m.activeErr = nil
+	case m.prepRound.Round == round.Round:
+		if m.prepRound.Status != expectedStatus {
+			return contest.ErrRoundTransitionConflict
+		}
+		m.prepRound = round
+		m.prepErr = nil
+	default:
+		return contest.ErrRoundTransitionConflict
+	}
+	if m.saveRoundFn != nil {
+		return m.saveRoundFn(round)
+	}
+	return nil
+}
+
 func TestRegisterWorkerHandlers_ContestSettlement(t *testing.T) {
 	repo := &mockSchedRepo{}
 	worker := scheduling.NewWorker(repo, time.Second, logging.Nop())

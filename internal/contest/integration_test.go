@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ import (
 
 func contestIntegrationDB(t *testing.T) (*sql.DB, *database.ContestRepository, *database.CharacterRepository, database.TransactionProvider) {
 	t.Helper()
-	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_photos", "screenshot_feed", "screenshot_feed_lock", "contest_rounds", "contest_entries", "contest_votes", "contest_legends"}...)
+	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_photos", "screenshot_feed", "screenshot_feed_lock", "guilds", "guild_members", "character_memories", "contest_rounds", "contest_entries", "contest_votes", "contest_legends"}...)
 	contestRepo, err := database.NewContestRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -1580,5 +1581,339 @@ func TestCaptureScreenshot_MultiCharacterFeedCapConcurrency_DatabaseIntegration(
 	}
 	if feed.Total != contest.MaxScreenshotFeedEntries {
 		t.Fatalf("expected public feed capped at %d after multi-character concurrent captures, got %d", contest.MaxScreenshotFeedEntries, feed.Total)
+	}
+}
+
+type dbTxPrizeDelivery struct {
+	db *sql.DB
+}
+
+func (d *dbTxPrizeDelivery) HoldGold(ctx context.Context, characterID string, amount int, _ string) error {
+	_, err := database.ExecutorFromContext(ctx, d.db).ExecContext(ctx,
+		"UPDATE characters SET money = money + ? WHERE id = ?", amount, characterID)
+	return err
+}
+
+func (d *dbTxPrizeDelivery) DeliverMedals(ctx context.Context, recipient corecharacter.Character, quantity, _ int) error {
+	_, err := database.ExecutorFromContext(ctx, d.db).ExecContext(ctx,
+		"UPDATE characters SET deposit = deposit + ? WHERE id = ?", quantity, recipient.ID)
+	return err
+}
+
+type failingTransitionContestRepo struct {
+	*database.ContestRepository
+	failOnRound int
+}
+
+func (r *failingTransitionContestRepo) TransitionRound(ctx context.Context, round contest.ContestRound, expectedStatus string) error {
+	if round.Round == r.failOnRound {
+		// Pass a mismatched status to the real MariaDB guarded UPDATE to trigger a real conflict.
+		return r.ContestRepository.TransitionRound(ctx, round, contest.StatusSettled)
+	}
+	return r.ContestRepository.TransitionRound(ctx, round, expectedStatus)
+}
+
+func seedContestRoundWithEntries(t *testing.T, ctx context.Context, db *sql.DB, repo *database.ContestRepository, roundNum int, status string, startTime, endTime time.Time, entryCount int) ([]corecharacter.Character, []contest.ContestEntry) {
+	t.Helper()
+	if err := repo.SaveRound(ctx, contest.ContestRound{
+		Round:     roundNum,
+		Status:    status,
+		StartTime: startTime,
+		EndTime:   endTime,
+		CreatedAt: startTime,
+		UpdatedAt: startTime,
+	}); err != nil {
+		t.Fatalf("SaveRound(%d) failed: %v", roundNum, err)
+	}
+
+	chars := make([]corecharacter.Character, 0, entryCount)
+	entries := make([]contest.ContestEntry, 0, entryCount)
+	for i := 0; i < entryCount; i++ {
+		c, err := database.CreateTestCharacterWithFunds(ctx, db, fmt.Sprintf("CR%d-%d-%s", roundNum, i, id.New()[:4]), 1000)
+		if err != nil {
+			t.Fatalf("CreateTestCharacterWithFunds failed: %v", err)
+		}
+		chars = append(chars, c)
+		e := contest.ContestEntry{
+			ID:            id.New(),
+			Round:         roundNum,
+			CharacterID:   c.ID,
+			CharacterName: c.Name,
+			Title:         fmt.Sprintf("R%d-Entry-%d", roundNum, i),
+			PhotoID:       id.New(),
+			Votes:         10 - i,
+			CreatedAt:     startTime.Add(time.Duration(i) * time.Minute),
+			UpdatedAt:     startTime.Add(time.Duration(i) * time.Minute),
+		}
+		if err := repo.SaveEntry(ctx, e); err != nil {
+			t.Fatalf("SaveEntry failed: %v", err)
+		}
+		entries = append(entries, e)
+	}
+	return chars, entries
+}
+
+func TestContestSettlement_TransitionConflictRollsBack_DatabaseIntegration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	cases := []struct {
+		name        string
+		failOnRound int
+	}{
+		{name: "active settlement transition conflict", failOnRound: 1},
+		{name: "preparing promotion transition conflict after active settle", failOnRound: 2},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+			memRepo, err := database.NewCharacterMemoryRepository(db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+
+			chars1, entries1 := seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusActive, now.Add(-10*24*time.Hour), now.Add(-time.Hour), contest.MinEntriesForContest)
+			_, _ = seedContestRoundWithEntries(t, ctx, db, contestRepo, 2, contest.StatusPreparing, now.Add(-time.Hour), now.Add(9*24*time.Hour), contest.MinEntriesForContest)
+
+			voter, err := database.CreateTestCharacterWithFunds(ctx, db, "Voter-"+id.New()[:4], 1000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := contestRepo.SaveVote(ctx, contest.ContestVote{
+				ID:                 id.New(),
+				Round:              1,
+				EntryID:            entries1[0].ID,
+				VoterCharacterID:   voter.ID,
+				VoterCharacterName: voter.Name,
+				CreatedAt:          now.Add(-2 * time.Hour),
+			}); err != nil {
+				t.Fatal(err)
+			}
+
+			wrappedRepo := &failingTransitionContestRepo{
+				ContestRepository: contestRepo,
+				failOnRound:       tc.failOnRound,
+			}
+			svc, err := contest.NewService(
+				charRepo,
+				wrappedRepo,
+				contest.WithTransactionProvider(txProvider),
+				contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
+				contest.WithMemoryRecorder(memRepo.AppendMemory),
+				contest.WithNowFunc(func() time.Time { return now }),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := svc.SettleContest(ctx, true); !errors.Is(err, contest.ErrRoundTransitionConflict) {
+				t.Fatalf("SettleContest err = %v, want ErrRoundTransitionConflict", err)
+			}
+
+			// Round 1 must still be active and Round 2 still preparing.
+			r1, err := contestRepo.GetRoundByNumber(ctx, 1)
+			if err != nil || r1.Status != contest.StatusActive {
+				t.Fatalf("round 1 after rollback = %+v, err=%v; want active", r1, err)
+			}
+			r2, err := contestRepo.GetRoundByNumber(ctx, 2)
+			if err != nil || r2.Status != contest.StatusPreparing {
+				t.Fatalf("round 2 after rollback = %+v, err=%v; want preparing", r2, err)
+			}
+			if _, err := contestRepo.GetRoundByNumber(ctx, 3); !errors.Is(err, contest.ErrContestNotFound) {
+				t.Fatalf("round 3 should not exist after rollback, got err=%v", err)
+			}
+
+			// Rankings, Hall of Fame legend, and prize gold/medals must all be rolled back.
+			entriesAfter, err := contestRepo.ListEntriesByRound(ctx, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range entriesAfter {
+				if e.Ranking != 0 {
+					t.Fatalf("entry %s ranking = %d after rollback, want 0", e.ID, e.Ranking)
+				}
+			}
+			legends, total, err := contestRepo.ListLegends(ctx, 10, 0)
+			if err != nil || total != 0 || len(legends) != 0 {
+				t.Fatalf("legends after rollback = %d (total=%d, err=%v), want 0", len(legends), total, err)
+			}
+			for _, c := range append(chars1, voter) {
+				got, err := charRepo.FindByID(ctx, c.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Money != 1000 || got.Deposit != 0 {
+					t.Fatalf("character %s funds mutated after rollback: money=%d deposit=%d, want 1000/0", c.ID, got.Money, got.Deposit)
+				}
+				mems, err := memRepo.ListMemories(ctx, c.ID, 10)
+				if err != nil || len(mems) != 0 {
+					t.Fatalf("character %s memories mutated after rollback: %+v (err=%v)", c.ID, mems, err)
+				}
+			}
+		})
+	}
+}
+
+func TestContestSettlement_SameStatePostponement_DatabaseIntegration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("preparing-only repeated postponement at same timestamp", func(t *testing.T) {
+		db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+		now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+
+		_, _ = seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusPreparing, now.Add(-10*24*time.Hour), now.Add(-time.Hour), 2)
+
+		svc, err := contest.NewService(
+			charRepo,
+			contestRepo,
+			contest.WithTransactionProvider(txProvider),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for attempt := 1; attempt <= 2; attempt++ {
+			res, err := svc.SettleContest(ctx, true)
+			if err != nil {
+				t.Fatalf("attempt %d SettleContest failed: %v", attempt, err)
+			}
+			if !res.Postponed || res.EntryCount != 2 {
+				t.Fatalf("attempt %d unexpected result: %+v", attempt, res)
+			}
+		}
+	})
+
+	t.Run("active and preparing repeated postponement at same timestamp", func(t *testing.T) {
+		db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+		now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+
+		_, _ = seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusActive, now.Add(-10*24*time.Hour), now.Add(-time.Hour), 2)
+		_, _ = seedContestRoundWithEntries(t, ctx, db, contestRepo, 2, contest.StatusPreparing, now.Add(-time.Hour), now.Add(9*24*time.Hour), 2)
+
+		svc, err := contest.NewService(
+			charRepo,
+			contestRepo,
+			contest.WithTransactionProvider(txProvider),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for attempt := 1; attempt <= 2; attempt++ {
+			res, err := svc.SettleContest(ctx, true)
+			if err != nil {
+				t.Fatalf("attempt %d SettleContest failed: %v", attempt, err)
+			}
+			if !res.Postponed || res.EntryCount != 2 {
+				t.Fatalf("attempt %d unexpected result: %+v", attempt, res)
+			}
+		}
+	})
+}
+
+func TestContestSettlement_ConcurrencyStress_DatabaseIntegration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+	memRepo, err := database.NewCharacterMemoryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+	chars1, entries1 := seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusActive, now.Add(-10*24*time.Hour), now.Add(-time.Hour), contest.MinEntriesForContest)
+	chars2, _ := seedContestRoundWithEntries(t, ctx, db, contestRepo, 2, contest.StatusPreparing, now.Add(-time.Hour), now.Add(9*24*time.Hour), contest.MinEntriesForContest)
+
+	voter, err := database.CreateTestCharacterWithFunds(ctx, db, "StressVoter-"+id.New()[:4], 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := contestRepo.SaveVote(ctx, contest.ContestVote{
+		ID:                 id.New(),
+		Round:              1,
+		EntryID:            entries1[0].ID,
+		VoterCharacterID:   voter.ID,
+		VoterCharacterName: voter.Name,
+		CreatedAt:          now.Add(-2 * time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	svc, err := contest.NewService(
+		charRepo,
+		contestRepo,
+		contest.WithTransactionProvider(txProvider),
+		contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
+		contest.WithMemoryRecorder(memRepo.AppendMemory),
+		contest.WithNowFunc(func() time.Time { return now }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var settledCount atomic.Int32
+	cfg := testutil.GetStressConfig()
+	res := testutil.RunConcurrentStressTest(t, cfg, func(_, _ int) error {
+		out, err := svc.SettleContest(ctx, false)
+		if err != nil {
+			if errors.Is(err, contest.ErrContestNotReadyToSettle) || errors.Is(err, contest.ErrRoundTransitionConflict) {
+				return nil
+			}
+			return err
+		}
+		if out.PrizesDistributed {
+			settledCount.Add(1)
+		}
+		return nil
+	})
+	if res.Deadlocks > 0 || res.Failures > 0 {
+		t.Fatalf("unexpected concurrency failures: %+v", res)
+	}
+	if got := settledCount.Load(); got != 1 {
+		t.Fatalf("expected exactly 1 settlement with prize distribution, got %d", got)
+	}
+
+	r1, err := contestRepo.GetRoundByNumber(ctx, 1)
+	if err != nil || r1.Status != contest.StatusSettled {
+		t.Fatalf("round 1 = %+v (err=%v), want settled", r1, err)
+	}
+	r2, err := contestRepo.GetRoundByNumber(ctx, 2)
+	if err != nil || r2.Status != contest.StatusActive {
+		t.Fatalf("round 2 = %+v (err=%v), want active", r2, err)
+	}
+	r3, err := contestRepo.GetRoundByNumber(ctx, 3)
+	if err != nil || r3.Status != contest.StatusPreparing {
+		t.Fatalf("round 3 = %+v (err=%v), want preparing", r3, err)
+	}
+
+	legends, totalLegends, err := contestRepo.ListLegends(ctx, 10, 0)
+	if err != nil || totalLegends != 1 || len(legends) != 1 || legends[0].Round != 1 {
+		t.Fatalf("unexpected legends: total=%d legends=%+v err=%v", totalLegends, legends, err)
+	}
+
+	// Verify reward conservation: total gold and medal deltas across all characters equal exactly one settlement.
+	allChars := append(append([]corecharacter.Character{}, chars1...), chars2...)
+	allChars = append(allChars, voter)
+	var totalGoldDelta, totalMedals int64
+	for _, c := range allChars {
+		got, err := charRepo.FindByID(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		totalGoldDelta += int64(got.Money - 1000)
+		totalMedals += int64(got.Deposit)
+	}
+	wantGold := int64(contest.PrizeFirst.Gold + contest.PrizeSecond.Gold + contest.PrizeThird.Gold)
+	wantMedals := int64(contest.PrizeFirst.Medals + contest.PrizeSecond.Medals + contest.PrizeThird.Medals + 1)
+	if totalGoldDelta != wantGold {
+		t.Fatalf("gold delta = %d, want %d (reward conservation violated)", totalGoldDelta, wantGold)
+	}
+	if totalMedals != wantMedals {
+		t.Fatalf("medal total = %d, want %d (reward conservation violated)", totalMedals, wantMedals)
 	}
 }

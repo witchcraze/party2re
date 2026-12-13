@@ -120,6 +120,49 @@ func (r *ContestRepository) SaveRound(ctx context.Context, cr contest.ContestRou
 	return err
 }
 
+func (r *ContestRepository) TransitionRound(ctx context.Context, cr contest.ContestRound, expectedStatus string) error {
+	if expectedStatus == "" {
+		return contest.ErrRoundTransitionConflict
+	}
+	if cr.UpdatedAt.IsZero() {
+		cr.UpdatedAt = time.Now().UTC()
+	}
+
+	exec := ExecutorFromContext(ctx, r.db)
+	res, err := exec.ExecContext(ctx, `
+		UPDATE contest_rounds
+		SET status = ?, start_time = ?, end_time = ?, updated_at = ?
+		WHERE round = ? AND status = ?
+	`, cr.Status, cr.StartTime, cr.EndTime, cr.UpdatedAt, cr.Round, expectedStatus)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected > 0 {
+		return nil
+	}
+	// With clientFoundRows=false, a same-state update whose values already match the
+	// persisted row reports 0 rows affected; verify the row still matches expectedStatus.
+	if cr.Status == expectedStatus {
+		var currentStatus string
+		err := exec.QueryRowContext(ctx, `
+			SELECT status
+			FROM contest_rounds
+			WHERE round = ?
+		`, cr.Round).Scan(&currentStatus)
+		if err == nil && currentStatus == expectedStatus {
+			return nil
+		}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	return contest.ErrRoundTransitionConflict
+}
+
 func (r *ContestRepository) scanRound(row interface{ Scan(...any) error }) (contest.ContestRound, error) {
 	var cr contest.ContestRound
 	err := row.Scan(&cr.Round, &cr.Status, &cr.StartTime, &cr.EndTime, &cr.CreatedAt, &cr.UpdatedAt)
