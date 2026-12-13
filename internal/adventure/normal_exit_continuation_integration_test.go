@@ -437,9 +437,16 @@ func TestLivingExitContinuation(t *testing.T) {
 		if gotA.Stats.HP != 10 {
 			t.Fatalf("character HP = %d, want 10 (pre-tail snapshot)", gotA.Stats.HP)
 		}
-		stats, err := f.history.GetAggregatedStats(t.Context(), a.ID)
-		if err != nil || stats.TotalAdventures != 1 || stats.TotalDefeats != 0 {
-			t.Fatalf("history stats = %+v err=%v, want 1 adventure and 0 defeats", stats, err)
+		var persisted, cleared int
+		if err := f.db.QueryRowContext(t.Context(), `
+			SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_cleared THEN 1 ELSE 0 END), 0)
+			FROM adventures WHERE character_id = ? AND resolved = TRUE
+		`, a.ID).Scan(&persisted, &cleared); err != nil || persisted != 1 || cleared != 0 {
+			t.Fatalf("persisted=%d cleared=%d err=%v, want 1 row and 0 clears", persisted, cleared, err)
+		}
+		counts, err := f.history.GetStageClearCounts(t.Context(), a.ID)
+		if err != nil || len(counts) != 0 {
+			t.Fatalf("clear counts = %+v err=%v, want empty", counts, err)
 		}
 	})
 }

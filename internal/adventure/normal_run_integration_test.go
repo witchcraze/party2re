@@ -367,9 +367,15 @@ func TestNormalRunRollbackDefeatExitAndChronicle(t *testing.T) {
 	if _, err := f.svc.Command(context.Background(), cmd); err != nil {
 		t.Fatal("receipt lost after disposal", err)
 	}
-	stats, err := f.history.GetAggregatedStats(context.Background(), c.ID)
-	if err != nil || stats.TotalAdventures != 1 || stats.TotalDefeats != 1 || stats.TotalGoldEarned != 5 {
-		t.Fatal(stats, err)
+	var persisted, cleared int
+	if err := f.db.QueryRowContext(context.Background(), `
+		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_cleared THEN 1 ELSE 0 END), 0)
+		FROM adventures WHERE character_id = ? AND resolved = TRUE
+	`, c.ID).Scan(&persisted, &cleared); err != nil || persisted != 1 || cleared != 0 {
+		t.Fatal(persisted, cleared, err)
+	}
+	if counts, err := f.history.GetStageClearCounts(context.Background(), c.ID); err != nil || len(counts) != 0 {
+		t.Fatal(counts, err)
 	}
 	after, err = f.chars.FindByID(context.Background(), c.ID)
 	if err != nil || after.Money != c.Money+5 || after.Tired != before.Tired+1 || after.Stats.HP != 0 {

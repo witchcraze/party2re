@@ -31,8 +31,8 @@ func (r *repositoryStub) Save(_ context.Context, value Adventure) error {
 	return nil
 }
 
-func (r *repositoryStub) GetAggregatedStats(_ context.Context, characterID string) (AggregatedStats, error) {
-	return AggregatedStats{}, nil
+func (r *repositoryStub) GetStageClearCounts(_ context.Context, _ string) ([]StageClearCount, error) {
+	return nil, nil
 }
 
 type characterRepositoryStub struct {

@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -15,7 +13,6 @@ import (
 const StarterAdventure = "stage-00"
 
 var (
-	ErrNotFound             = errors.New("adventure not found")
 	ErrCannotUseInCombat    = item.ErrCannotUseInCombat
 	ErrCharacterUnconscious = runhost.ErrCharacterUnconscious
 	ErrCharacterExhausted   = runhost.ErrCharacterExhausted
@@ -30,30 +27,20 @@ func ValidateCombatItem(def item.Definition) error { //lint:ignore production-de
 	return nil
 }
 
-// Adventure represents a completed or active dungeon crawl record.
-// Fictional 1-hour expedition timer fields (AvailableAt, Claimed) are purged per Issue #478.
+// Adventure represents a persisted per-run stage clear record.
 type Adventure struct {
-	ID                 string
-	CharacterID        string
-	Type               string
-	StageID            string
-	Season             string
-	SeasonalSubID      int
-	MonsterID          string
-	StartedAt          time.Time
-	FloorsCleared      int
-	IsCleared          bool
-	PartySize          int
-	ExperienceReward   int
-	BattleResult       corebattle.Result
-	RewardItemID       string `json:"-"` // Retained for previously stored adventure history.
-	RewardItemQuantity int    `json:"-"`
-	Resolved           bool
+	ID            string
+	CharacterID   string
+	StageID       string
+	Season        string
+	SeasonalSubID int
+	IsCleared     bool
+	Resolved      bool
 }
 
 type Repository interface {
 	Save(ctx context.Context, value Adventure) error
-	GetAggregatedStats(ctx context.Context, characterID string) (AggregatedStats, error)
+	GetStageClearCounts(ctx context.Context, characterID string) ([]StageClearCount, error)
 }
 
 type CharacterRepository interface {

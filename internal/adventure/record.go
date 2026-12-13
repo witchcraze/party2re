@@ -44,7 +44,7 @@ type RecordEntryResult struct {
 }
 
 type RecordRepository interface {
-	GetAggregatedStats(context.Context, string) (AggregatedStats, error)
+	GetStageClearCounts(context.Context, string) ([]StageClearCount, error)
 	GetRecordUnlocks(context.Context, string) (RecordUnlocks, error)
 	SaveRecordUnlocks(context.Context, string, RecordUnlocks) error
 }
@@ -81,11 +81,11 @@ func (s *RecordService) OpenOwnRecord(ctx context.Context, playerID, actor strin
 		if err != nil {
 			return err
 		}
-		stats, err := s.records.GetAggregatedStats(ctx, actor)
+		counts, err := s.records.GetStageClearCounts(ctx, actor)
 		if err != nil {
 			return err
 		}
-		for _, stage := range stats.StageStats {
+		for _, stage := range counts {
 			result.TotalClears += stage.ClearCount
 		}
 		result.NewlyUnlocked = unlocks.unlock(result.TotalClears)

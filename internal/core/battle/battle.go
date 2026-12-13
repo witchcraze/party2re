@@ -53,16 +53,7 @@ type Outcome string
 const (
 	OutcomeWin    Outcome = "win"
 	OutcomeDefeat Outcome = "defeat"
-	OutcomeDraw   Outcome = "draw"
 )
-
-type Result struct {
-	Outcome  Outcome
-	WinnerID string
-	LoserID  string
-	Turns    int
-	Reward   Reward
-}
 
 type Reward struct {
 	Experience  int

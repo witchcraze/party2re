@@ -2,57 +2,27 @@
 
 ## Overview
 
-The Adventure system reconstructs the operation-driven stage adventure of legacy Party2 (`quest.cgi`, `vs_monster.cgi`, `_battle.cgi`). Evidence paths are under `party2/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e`.
-
-Solo and Party starts enroll a floor-0 run on the run host; each later operation is a Gateway [run command](../architecture/client-agent-api.md#normal-run-commands-and-recovery). Grid dungeons and endurance challenges are separate modes; see [Dungeon](dungeon.md) and [Challenge](challenge.md).
-
-## Original interaction contract and reconstruction target
-
-These are source-inspected requirements, not a claim of full CGI execution or complete skill/formula parity.
-
-- **Admission and progress are separate.** A normal quest is created at floor 0 (`lib/quest.cgi:579–586`). The first `すすむ` requires the leader; later advances are not leader-only. Living enemies prevent advancing (`lib/vs_monster.cgi:35–82`). Advancing creates the next encounter; it does not resolve the battle or continue to another floor.
-- **Players choose actions.** `lib/_skill.cgi:set_action` derives available actions from the actor's job, learned skills, resources and situation; `lib/_battle.cgi:561–659` parses an action and target and checks actor state. A server-selected skill or lowest-HP target is not a replacement. Some skills have additional-action behavior.
-- [Battle](battle.md#explicit-action-resumption-requirements) owns action intervals and NPC selection. Treasure floors disable NPC actions at dispatch, so the restriction carries through an advance out of that room (`lib/vs_monster.cgi:37–53`).
-- **Treasure and exit are individual operations.** `しらべる` selects a chest and checks the actor's allowance/item rules (`lib/_npc_action.cgi:5–85`); entering the treasure room does not open chests. `にげる` distinguishes a participant from a spectator, removes that actor and applies participant exit effects (`lib/_battle.cgi:1184–1278`). Participants leave at different times; one exit is not a party-wide finish.
-
-The state between operations must be enough to resume the same encounter: roster and roles, living/fallen participants, resources, statuses/effects and lifetimes, chosen encounter, field state, consumed items, actor/NPC timing, progression and earned-reward/exit facts. Persisting only HP/MP and re-resolving the floor loses these facts; Party lobbies and adventure audit rows cannot resume combat.
+The Adventure system reconstructs the operation-driven stage adventure of legacy Party2 (`quest.cgi`, `vs_monster.cgi`, `_battle.cgi`). Evidence paths are under `party2/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e`. Gateway run commands are defined in [client-agent-api.md](../architecture/client-agent-api.md#normal-run-commands-and-recovery); Grid dungeons and endurance challenges are separate modes ([Dungeon](dungeon.md), [Challenge](challenge.md)).
 
 ## Resumable normal-run transitions
 
-**Decision (#1325, 2026-10-11):** SQL is the run authority ([run host boundary](../architecture/transient-run-state.md#run-host-durable-command-boundary-1325)), with the idle-cleanup timing below. The [interaction contract](#original-interaction-contract-and-reconstruction-target) above owns the preconditions of advancing, acting, inspecting and exiting; each transition adds these facts:
-
-| Transition | Preconditions and resulting facts |
-| --- | --- |
-| Waiting admission | Party owns create/join; solo uses the same enrollment boundary without a lobby. Enrollment keeps ordered participants, leader, stage/mode and speed and creates floor 0 without combat |
-| Encounter creation (`すすむ`) | Clear applicable statuses and temporary/anti fields, advance exactly one floor and create its encounter; no automatic allied action |
-| Defeat | Resolve revival and death effects within the operation. Keep fallen membership and earned facts; do not exit everyone, halve prior EXP or erase gold. With no living allies, offer permitted exit/recovery, not an automatic payout |
-| Ordinary boss defeat | Keep clear facts and allow explicit advance into treasure floor 11; treasure is not generated or opened by victory alone |
-| Treasure inspection (`しらべる`) | Claim/delivery is individual and atomic. Stay in the room until explicit exit |
-| Individual exit (`にげる`) | Participant receives only outstanding personal effects/history and releases ownership; others' encounter/resources/timing are kept. Spectators receive no combat rewards |
-| Leadership and room disposal | On leader exit, choose the first remaining real participant in roster order, not lock order. Dispose the room only after the last real participant leaves and settlement is durable; NPCs do not keep an empty room alive |
-| Idle cleanup | Separate due detection, participant recovery/penalty and physical deletion; expired storage never proves rewards or mandatory work were processed |
-
-Evidence: `quest.cgi:579–586`; `vs_monster.cgi:37–82,89–109`; `_battle.cgi:640–665,1169–1178,1184–1227,1330–1345`. Fallen actors are restricted but not universally barred: `_battle.cgi:646–665` allows whisper/screenshot before the fallen check and has a specific self-revival exception. Spectators get only whisper/exit/screenshot (`_skill.cgi:22–30`). An unsupported exception must stay an explicit cutover blocker, not disappear from discovery.
+**Decision (#1325, 2026-10-11):** SQL is the run authority ([run host boundary](../architecture/transient-run-state.md#run-host-durable-command-boundary-1325)), with the idle-cleanup timing below. Leader handoff on exit selects the first remaining real participant in roster order (not lock order), and a room is disposed only after the last real participant exits and settles because NPCs never keep an empty room alive.
 
 ### Normal-run operation discovery
 
-**Decision (#1327, 2026-10-12):** normal-run discovery follows original behavior. The [Battle action matrix](battle.md#normal-adventure-action-and-target-matrix) owns shared targeting and effect rules. The legacy free-text path supplies the optional second command; its typed Gateway form is `run_operation`'s additional submission.
+**Decision (#1327, 2026-10-12):** normal-run discovery follows original behavior. The [Battle action matrix](battle.md#normal-adventure-action-and-target-matrix) owns shared targeting and effect rules; `run_operation`'s additional submission covers the legacy free-text second command.
 
 **Decision ([#2528](https://github.com/witchcraze/party2re/pull/2528), 2026-11-21):** although original `lib/_battle.cgi:28–275` passes defeated chests into `defeat`, intentionally suppress chest defeat rewards, monster capture, and monster-book registration; defeating a box makes it fallen and removes it from the next request's opposing pool without opening it or granting defeat drops (approved departure from the `get_exp`/`get_money` field-overload side effect).
 
 ### Earnings and inactivity evidence
 
-**Cooperative credit decision.** Adventure keeps its approved party bonus on EXP and gold. The original stage 26 side-count adjustment instead persists in the fallen row's EXP before payout (`_battle.cgi:90,1793–1802`). [#793](https://github.com/witchcraze/party2re/issues/793) and [#1490](https://github.com/witchcraze/party2re/pull/1490).
+**Cooperative credit decision.** Adventure keeps its approved party bonus on EXP and gold. The original stage 26 side-count adjustment instead persists in the fallen row's EXP before payout (`_battle.cgi:90,1793–1802`; [#793](https://github.com/witchcraze/party2re/issues/793), [#1490](https://github.com/witchcraze/party2re/pull/1490)).
 
-**Decision (#2347).** The acting character's direct earnings use the recipient ledger and settle with the same command. The player step sees their direct EXP as soon as it is earned, alongside saved EXP and stock released in that operation. This preserves the timing in `_battle.cgi:209–228,912,927` while letting the ledger, progression and receipt commit together. Try stock stays conditional and is excluded from that branch. A crystal drop is decided once per encounter identity, including a failed roll. The original guard at `_battle.cgi:145–150` remembers successful drops only.
+**Decision (#2347).** Direct earnings settle via the recipient ledger in the same command, preserving `_battle.cgi:209–228,912,927` timing while committing ledger, progression and receipt together. A crystal drop is decided once per encounter identity, including a failed roll, whereas `_battle.cgi:145–150` remembers successful drops only.
 
-**Try mode.** `vs_monster.cgi:91–102` calls `success_try` only on explicit ordinary treasure-floor creation. `_battle.cgi:1915–1949` multiplies each real recipient's pending EXP/gold/crystals by 1.5 (truncated), rewrites pending stock and returns the room to normal mode. The generic release at `912` excludes Try mode. A retry must not apply 1.5 twice. **Pitfall:** on exit while Try is still active, `get_stock` reads and clears pending stock **without crediting it**; after treasure entry the converted stock is credited once on a later action or exit. Falling alone does not trigger the exit disposition.
+**Try-mode pitfall (`_battle.cgi:1915–1949`).** Exiting while Try mode is still active clears pending stock without crediting it; only after treasure-floor conversion does stock release once on a later action or exit.
 
-**Idle cleanup.** `quest.cgi:80–91,172–183` checks **strictly more than 1800 seconds** since the room log changed, clears each non-NPC member's location, sets `sleep=3600` and deletes the room. It calls neither `nigeru` nor `get_stock`, and user-owned stock lives outside the room, so pending earnings survive and are credited once at the owner's next stock-releasing normal command. There is no timeout bonus and no release at cleanup. GET never performs cleanup or renews its deadline.
-
-**Decision (#1325, 2026-10-11; #2987):** keep the strict 30-minute threshold; keep earned assets; apply a recoverable one-hour sleep penalty to remaining real participants, anchored to each member's persisted last gameplay save (`character_activity.last_gameplay_at` + 3600s, skipping the sleep lock—but not `pending_wake`—when already elapsed, and never shortening a longer sleep; matching `system.cgi:861–883` + `sleep.cgi:19`). Persist each member's deadline before any timer projection; a failed timer write cannot release ownership or extend the hour on retry. Record a distinct timeout history disposition. No exit fatigue, history or recovery is inferred for timeout.
-
-**Decision (#2985, 2026-11-28):** the scheduled worker cleans up idle rooms without any member action, in place of legacy's cleanup on every quest-list view; a member's cleanup command still applies between ticks.
+**Idle cleanup Decisions (#1325, 2026-10-11; #2987; #2985).** Keep the strict >1800-second idle threshold and preserve pending earnings without timeout bonuses or stock release at cleanup (`quest.cgi:80–91,172–183`). Apply a recoverable 1-hour sleep penalty to remaining real participants anchored to `character_activity.last_gameplay_at` + 3600s, skipping the sleep lock—but not `pending_wake`—when already elapsed and never shortening a longer sleep (`system.cgi:861–883` + `sleep.cgi:19`). Persist each member's deadline before any timer projection so a failed timer write cannot extend the hour on retry. The scheduled worker replaces legacy's cleanup on quest-list views. No exit fatigue or recovery is inferred for timeout.
 
 ### Room activity contract
 
@@ -70,17 +40,13 @@ Room activity and actor battle eligibility are separate clocks. `party.cgi:21–
 
 ### Combat travel and encounter replacement
 
-Travel can be used between encounters and on floor 0, bypassing the leader restriction for initial advance (`_skill.cgi:150–151,758–764`; `vs_monster.cgi:37–82`). Native travel takes an explicit floor or stage argument in place of Perl's implicit actor default and unanchored digit match.
+Native travel takes an explicit floor or stage argument in place of Perl's implicit actor default and unanchored digit match (`_skill.cgi:150–151,758–764`).
 
-**Coordinate assignment preserves the encounter.** Old enemies can respond under new coordinates, and old unopened boxes still block advance (`_battle.cgi:761–1178`; `_npc_action.cgi:89–155`). A responding enemy summons from the destination's table because `_add_enemy` loads the stage file after assignment (`_skill.cgi:9860–9871`). Explicit `すすむ` increments the assigned floor, so a stage-changing tool leads to destination floor **2** and tool107 can lead to treasure without a boss fight (`vs_monster.cgi:37–82`).
-
-**Reload returns to the action.** Tool150 writes the warp notice before reload. The action still reaches the field and level-up steps, then the notice skips the late combat block (`_data.cgi:1625–1630`; `system.cgi:456–470`; `_battle.cgi:912–938`). An NPC's own job78.2 runs inside its response. The NPC rebuilds the member list after its callback, so the floor advance and all-member reset survive while the generated encounter is discarded (`_skill.cgi:6116–6133`; `_npc_action.cgi:141–151`).
-
-Job79's time callback removes the enemy head from the current enemy pool while member-based helpers can still reach it. It returns last when the next request rebuilds sides (`_battle.cgi:453–493`).
-
-**Room facts survive travel.** Member persistence updates coordinates while retaining `$r_stage` and records (`_battle.cgi:464–468,496–554`; `quest.cgi:1287–1296`). Earnings, `$is_clear` and EX markers carry through coordinate assignment. Clear credit uses the retained flag for the destination (`vs_monster.cgi:91–110`), and advance from assigned floor 10 still runs the destination's [EX unlock check](#ex-unlock-and-continuation) (`vs_monster.cgi:52–80,227–249`). Exit calculates fatigue from the assigned floor (`_battle.cgi:1208–1222`).
-
-**Unseal trigger.** Each creation or recreation of ordinary stage19 floor-11 treasure unseals, regardless of clear, victory or Try success (`vs_monster.cgi:91–110`). Assignment, inspection and exit emit no unseal event. The [Boss lifecycle](boss.md#unseal-to-sealing-room-lifecycle) covers settlement and room opening.
+- **Coordinate assignment preserves the encounter.** Old enemies can respond under new coordinates and unopened boxes still block advance (`_battle.cgi:761–1178`; `_npc_action.cgi:89–155`). A responding enemy summons from the destination's table (`_skill.cgi:9860–9871`). Explicit `すすむ` increments the assigned floor, so stage travel advances to floor **2** and tool107 can lead to treasure without a boss fight (`vs_monster.cgi:37–82`).
+- **Reload returns to the action.** Tool150 writes the warp notice before reload; the action still reaches field and level-up steps before the notice skips the late combat block (`_data.cgi:1625–1630`; `system.cgi:456–470`; `_battle.cgi:912–938`). An NPC's own job78.2 rebuilds the member list after its callback, so the floor advance and all-member reset survive while the generated encounter is discarded (`_skill.cgi:6116–6133`; `_npc_action.cgi:141–151`).
+- **Job79 ordering.** Job79's time callback removes the enemy head from the current enemy pool while member-based helpers can still reach it; it returns last when the next request rebuilds sides (`_battle.cgi:453–493`).
+- **Room facts survive travel.** Member persistence keeps `$r_stage`, records, earnings, `$is_clear` and EX markers across coordinate assignment (`_battle.cgi:464–468,496–554`; `quest.cgi:1287–1296`). Clear credit and floor-10 EX unlock follow the destination (`vs_monster.cgi:52–80,91–110,227–249`).
+- **Unseal trigger.** Each creation or recreation of ordinary stage19 floor-11 treasure unseals ([Boss lifecycle](boss.md#unseal-to-sealing-room-lifecycle)); assignment, inspection and exit emit no unseal event (`vs_monster.cgi:91–110`).
 
 ### Treasure creation and inspection
 
@@ -88,25 +54,16 @@ Job79's time callback removes the enemy head from the current enemy pool while m
 
 ### EX unlock and continuation
 
-**Decision (#1191, 2026-11-03).** EX eligibility is a durable **room-wide marker**, separate from stage clear, the special boss stat cap and named fields. Moving stages never clears it; the current stage must also support EX (22–26). All five stage predicates read the same `ex.cgi`, not a per-stage achievement.
+**Decision (#1191, 2026-11-03).** EX eligibility is a durable **room-wide marker**, separate from stage clear, the special boss stat cap and named fields. Moving stages never clears it; all five EX stages (22–26) read the same `ex.cgi` marker rather than per-stage achievements.
 
-| Marker producer | Condition and evidence |
-| --- | --- |
-| Stage22 defeat hook | Each player-credited defeat of the source Royal Bee identity draws `rand(3) < 1`, in defeat order and even when the marker exists; NPC killers, self-defeat and revival never reach the hook. Use a server-owned catalog identity, never display names (`_battle.cgi:28–51,142,277–280`) |
-| Stage23 explicit advance | Leaving assigned floor 10 with at least two ordered allies in active battle membership, including helpers/fallen allies; no boss-victory requirement (`vs_monster.cgi:52,240–245`) |
-| Stage24 encounter creation | Creating ordinary floor-10 enemies, including tool150; coordinate assignment alone does not qualify (`vs_monster.cgi:143–152`) |
-| Stage25 explicit advance | Leaving assigned floor 10, with no party-size or victory requirement (`vs_monster.cgi:245–249`) |
-| Stage26 room creation | After selecting the season, draw `rand(3) < 1` exactly once (`quest.cgi:596–600`); travel never repeats it. Lobbies select the season at creation; solo admission in the run's creation transaction (`quest.cgi:1246–1255`) |
-
-An EX room continues 11→12→13, where 13 is terminal; a room without EX ends at 11 (`vs_monster.cgi:54–153`). Entering 12 restores every active ally, including helpers and fallen members, before stages 24/25 apply the boss cap. The cap lowers maxima but leaves current HP/MP above them (`_npc_action.cgi:717–721`; `_battle.cgi:1485–1530`).
-
-**Pitfall (fixed chests).** `shiraberu` marks a fixed chest (`over_lv`) in `$ms{$m}{is_get_fixed}`, but that key is not in `@battle_datas` (`config.cgi_origin:102–104`), so it is lost when the request ends. Fixed chests therefore have no lasting per-actor limit and never consume item215. They also leave the ordinary allowance untouched (`_npc_action.cgi:42–54`). The reconstruction reproduces this rather than repairing it.
+- **Boss cap HP/MP preservation.** Stages 24 and 25 lower HP/MP maxima after ally restoration, leaving current HP/MP above the lowered maxima (`_npc_action.cgi:717–721`; `_battle.cgi:1485–1530`).
+- **Pitfall (fixed chests).** `shiraberu` marks a fixed chest (`over_lv`) in `$ms{$m}{is_get_fixed}`, which is omitted from `@battle_datas` (`config.cgi_origin:102–104`), so it resets each request, never consumes item215 and leaves the ordinary chest allowance untouched (`_npc_action.cgi:42–54`). The reconstruction reproduces this rather than repairing it.
 
 ## Stage admission
 
-- **Stage admission (#1194, #2840).** Where the legacy creation form (`quest.cgi` `tsukuru` / `get_limited_stages`) and `check_create_quest` / `exclude_job_lv_stage` diverged, party2re applies the form's rules to both listing and admission, as players experienced them. This means the form's job-level and JST seasonal rules for stages 22, 23, 25 and 27. Stages 15–21 are never created: the form never lists them and players reach them only by [combat travel](#combat-travel-and-encounter-replacement), although `check_create_quest` accepted them at `stage <= job_lv + 2`. There is no character-level gate. Gates apply only to the room's creator (solo start or Party creation); legacy `add_member` and the first `すすむ` never re-check members (`vs_monster.cgi:56–82`).
-- **Once-daily lock** (stage26, dungeon16; `quest.cgi:594–599` `$m{once}=1`). The quota is consumed at party creation or solo start, only for the creator/leader, and is not restored by leaving or start failure. It clears only on waking at Home.
+- **Stage admission (#1194, #2840).** Where the legacy creation form (`quest.cgi` `tsukuru` / `get_limited_stages`) and `check_create_quest` / `exclude_job_lv_stage` diverged, party2re applies the form's rules to both listing and admission (no character-level gate; stages 15–21 are never created and are reached only by [combat travel](#combat-travel-and-encounter-replacement)). Gates apply only to the room creator (`vs_monster.cgi:56–82`).
+- **Once-daily lock** (stage26, dungeon16; `quest.cgi:594–599`). Consumed at party creation or solo start for the creator/leader only, never restored on leave or start failure, and cleared only on waking at Home.
 
 ## Records
 
-The legacy owner view unlocks record rewards while displaying them; the reconstruction moves that unlock to the owner's entry command so record GETs stay read-only under the [Gateway contract](../architecture/client-agent-api.md).
+The legacy owner view unlocks record rewards while displaying them; the reconstruction moves that unlock to the owner's entry command so record GETs stay read-only under the [Gateway contract](../architecture/client-agent-api.md). **Open gap ([#3771](https://github.com/witchcraze/party2re/issues/3771)):** `vs_monster.cgi:107–123,148` credits the current `$stage` (and season only for stage 26) on floor-11 entry while resetting `$is_clear = 0`, whereas Go currently records `Admission.StageID` at exit/timeout and marks `StageCleared` on floor-10 defeat.

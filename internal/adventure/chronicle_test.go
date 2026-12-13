@@ -8,15 +8,15 @@ import (
 )
 
 type chronicleRepositoryStub struct {
-	aggregatedStats AggregatedStats
+	clearCounts []StageClearCount
 }
 
 func (r *chronicleRepositoryStub) Save(_ context.Context, _ Adventure) error {
 	return nil
 }
 
-func (r *chronicleRepositoryStub) GetAggregatedStats(_ context.Context, _ string) (AggregatedStats, error) {
-	return r.aggregatedStats, nil
+func (r *chronicleRepositoryStub) GetStageClearCounts(_ context.Context, _ string) ([]StageClearCount, error) {
+	return r.clearCounts, nil
 }
 
 func TestGetChronicle(t *testing.T) {
@@ -32,15 +32,13 @@ func TestGetChronicle(t *testing.T) {
 		value: corecharacter.Character{ID: "char-1", PlayerID: "p1", Name: "Hero", Level: 5},
 	}
 
-	stats := AggregatedStats{
-		StageStats: []StageStatData{
-			{StageID: "stage-01", TotalAttempts: 60, ClearCount: 50},
-			{StageID: "stage-02", TotalAttempts: 40, ClearCount: 30},
-			{StageID: "stage-retired", TotalAttempts: 1, ClearCount: 1},
-		},
+	counts := []StageClearCount{
+		{StageID: "stage-01", ClearCount: 50},
+		{StageID: "stage-02", ClearCount: 30},
+		{StageID: "stage-retired", ClearCount: 1},
 	}
 
-	repo := &chronicleRepositoryStub{aggregatedStats: stats}
+	repo := &chronicleRepositoryStub{clearCounts: counts}
 	service, err := NewServiceWithCatalogs(repo, charStub, stages)
 	if err != nil {
 		t.Fatalf("new service: %v", err)
