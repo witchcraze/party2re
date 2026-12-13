@@ -31,22 +31,18 @@ func (s *LifetimeState) CallingRandomReachable(c TargetContext) bool {
 	return h != nil && h.HP > 0 && !callingArcher(h)
 }
 
-func callingStatusContext(c *RosterContext) StatusContext {
-	return StatusContext{EffectContext: c.EffectContext, Defeat: c.Death}
-}
-
 func (s *LifetimeState) applyCallingStatus(c *RosterContext, e TargetEffect, chance float64, area, death bool, rng random.Generator) (bool, error) {
-	child := callingStatusContext(c)
 	var hits []StatusApplication
-	var err error
-	if area {
-		hits, err = s.ApplyAreaStatus(&child, e, chance, false, death, rng)
-	} else {
-		var hit StatusApplication
-		hit, err = s.ApplyStatus(&child, e, chance, false, death, rng)
+	err := withStatus(&c.EffectContext, c.Death, func(sc *StatusContext) error {
+		var err error
+		if area {
+			hits, err = s.ApplyAreaStatus(sc, e, chance, false, death, rng)
+			return err
+		}
+		hit, err := s.ApplyStatus(sc, e, chance, false, death, rng)
 		hits = []StatusApplication{hit}
-	}
-	c.EffectContext = child.EffectContext
+		return err
+	})
 	applied := false
 	for _, hit := range hits {
 		applied = applied || hit.Applied

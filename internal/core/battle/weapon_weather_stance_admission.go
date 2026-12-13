@@ -63,16 +63,17 @@ func (s *LifetimeState) ValidateWeaponWeatherStance(c *WeaponWeatherStanceContex
 		}
 		return nil
 	case "job-28-entry-1", "job-28-entry-5", "job-28-entry-6":
-		status := child.statusContext()
-		e, chance, death := controlSymbol("", StatusDofuu, CategoryPhysical), 80.0, false
-		if id == "job-28-entry-5" {
-			return p.ValidateAreaStatus(&status, e, 65, false, false, rng)
-		}
-		if id == "job-28-entry-6" {
-			e.Payload.Symbol, chance, death = "death", 25, true
-		}
-		e.TargetID = child.shift()
-		return p.ValidateStatus(&status, e, chance, false, death, rng)
+		return withStatus(&child.EffectContext, child.StatusDefeat, func(sc *StatusContext) error {
+			e, chance, death := controlSymbol("", StatusDofuu, CategoryPhysical), 80.0, false
+			if id == "job-28-entry-5" {
+				return p.ValidateAreaStatus(sc, e, 65, false, false, rng)
+			}
+			if id == "job-28-entry-6" {
+				e.Payload.Symbol, chance, death = "death", 25, true
+			}
+			e.TargetID = child.shift()
+			return p.ValidateStatus(sc, e, chance, false, death, rng)
+		})
 	}
 	return ErrUnsupportedEffect
 }

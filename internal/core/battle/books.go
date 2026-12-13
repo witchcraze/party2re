@@ -171,14 +171,6 @@ func bookMagician(id string) bool {
 	return false
 }
 
-func (c *BookContext) status() *StatusContext {
-	return &StatusContext{EffectContext: c.EffectContext}
-}
-
-func (c *BookContext) keepStatus(sc *StatusContext) {
-	c.EffectContext = sc.EffectContext
-}
-
 // ValidateBookAction is the ordinary held-book discovery and submission gate:
 // player actor, enemies, the held book and item249-adjusted MP, but neither SP
 // nor an uncursed actor (_skill.cgi:34,136–145,260–283). The consumer debits
@@ -237,12 +229,14 @@ func (s *LifetimeState) ValidateBook(c *BookContext, id string, rng random.Gener
 		}
 		return p.ValidateDamage(&child.DamageContext, dualAgilityEffect(child.shift(), power, CategoryMagic, true), rng)
 	case bookStatus:
-		e := controlSymbol("", b.symbol, CategoryMagic)
-		if b.party {
-			return p.ValidateAreaStatus(child.status(), e, power, false, false, rng)
-		}
-		e.TargetID = child.shift()
-		return p.ValidateStatus(child.status(), e, power, false, false, rng)
+		return withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+			e := controlSymbol("", b.symbol, CategoryMagic)
+			if b.party {
+				return p.ValidateAreaStatus(sc, e, power, false, false, rng)
+			}
+			e.TargetID = child.shift()
+			return p.ValidateStatus(sc, e, power, false, false, rng)
+		})
 	case bookReflect:
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), "reflection", CategoryMagic), rng)
 	case bookCure:
@@ -299,15 +293,16 @@ func (s *LifetimeState) ApplyBook(c *BookContext, id string, rng random.Generato
 		}
 		return err
 	case bookStatus:
-		sc, e := c.status(), controlSymbol("", b.symbol, CategoryMagic)
-		if b.party {
-			_, err = s.ApplyAreaStatus(sc, e, power, false, false, rng)
-		} else {
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			e := controlSymbol("", b.symbol, CategoryMagic)
+			if b.party {
+				_, err := s.ApplyAreaStatus(sc, e, power, false, false, rng)
+				return err
+			}
 			e.TargetID = c.shift()
-			_, err = s.ApplyStatus(sc, e, power, false, false, rng)
-		}
-		c.keepStatus(sc)
-		return err
+			_, err := s.ApplyStatus(sc, e, power, false, false, rng)
+			return err
+		})
 	case bookReflect:
 		r, err := s.ResolvePartyTarget(c.TargetContext, controlSymbol(c.shift(), "reflection", CategoryMagic), rng)
 		if err != nil {
@@ -320,27 +315,31 @@ func (s *LifetimeState) ApplyBook(c *BookContext, id string, rng random.Generato
 		}
 		return nil
 	case bookCure:
-		sc, e := c.status(), controlSymbol("", b.symbol, CategoryMagic)
-		switch {
-		case b.party:
-			_, err = s.ApplyPartyCure(sc, e, rng)
-		case b.symbol != "":
-			e.TargetID = c.shift()
-			_, err = s.ApplyCure(sc, e, rng)
-		default:
-			// Book221 resolves with an untyped intent, then cures that status as magic.
-			var r TargetResolution
-			r, err = s.ResolvePartyTarget(c.TargetContext, controlSymbol(c.shift(), "current_status_cure", CategoryUntyped), rng)
-			if err == nil {
-				c.targetResources(r)
-				if r.Resolved {
-					e.TargetID, e.Payload.Symbol = r.TargetID, s.actor(r.TargetID).Status
-					_, err = s.ApplyCure(sc, e, rng)
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			e := controlSymbol("", b.symbol, CategoryMagic)
+			switch {
+			case b.party:
+				_, err := s.ApplyPartyCure(sc, e, rng)
+				return err
+			case b.symbol != "":
+				e.TargetID = c.shift()
+				_, err := s.ApplyCure(sc, e, rng)
+				return err
+			default:
+				// Book221 resolves with an untyped intent, then cures that status as magic.
+				r, err := s.ResolvePartyTarget(sc.TargetContext, controlSymbol(c.shift(), "current_status_cure", CategoryUntyped), rng)
+				if err != nil {
+					return err
 				}
+				sc.targetResources(r)
+				if !r.Resolved {
+					return nil
+				}
+				e.TargetID, e.Payload.Symbol = r.TargetID, s.actor(r.TargetID).Status
+				_, err = s.ApplyCure(sc, e, rng)
+				return err
 			}
-		}
-		c.keepStatus(sc)
-		return err
+		})
 	}
 	switch {
 	case b.stat != "" && b.party:

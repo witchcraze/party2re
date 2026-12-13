@@ -229,10 +229,10 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 }
 
 func (s *LifetimeState) controlStatus(c *ControlClimaxContext, e TargetEffect, chance float64, rng random.Generator) error {
-	status := StatusContext{EffectContext: c.EffectContext}
-	_, err := s.ApplyStatus(&status, e, chance, false, false, rng)
-	c.EffectContext = status.EffectContext
-	return err
+	return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+		_, err := s.ApplyStatus(sc, e, chance, false, false, rng)
+		return err
+	})
 }
 
 func possessionContext(c TargetContext, id string) TargetContext {

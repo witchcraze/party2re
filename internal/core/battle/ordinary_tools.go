@@ -170,8 +170,10 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 					e.TargetID, e.Payload.Symbol = r.TargetID, s.actor(r.TargetID).Status
 				}
 			}
-			status := StatusContext{EffectContext: c.EffectContext}
-			if _, err := s.ApplyCure(&status, e, rng); err != nil {
+			if err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+				_, err := s.ApplyCure(sc, e, rng)
+				return err
+			}); err != nil {
 				return err
 			}
 		case "tool-41":

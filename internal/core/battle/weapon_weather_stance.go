@@ -10,10 +10,6 @@ type WeaponWeatherStanceContext struct {
 	StatusDefeat *DefeatContext
 }
 
-func (c *WeaponWeatherStanceContext) statusContext() StatusContext {
-	return StatusContext{EffectContext: c.EffectContext, Defeat: c.StatusDefeat}
-}
-
 func weaponWeatherDamage(id string, a *LifetimeActor) (TargetEffect, bool, bool) {
 	e := dualAgilityEffect("", 0, CategoryPhysical, false)
 	area := false
@@ -113,31 +109,33 @@ func (s *LifetimeState) ApplyWeaponWeatherStance(c *WeaponWeatherStanceContext, 
 		_, err = s.ApplyStatDown(&c.EffectContext, controlEffect(t.ID, .2, CategoryPhysical), StatAttack, rng)
 		return err
 	}
-	child := c.statusContext()
-	var err error
-	switch id {
-	case "job-27-entry-4":
-		_, err = s.ApplyPartyCure(&child, controlSymbol("", StatusSleep, CategoryMagic), rng)
-	case "job-27-entry-8":
+	if id == "job-27-entry-8" {
 		c.PartyHealCalls++
-		child.EffectContext = c.EffectContext
 		for _, target := range c.PartyIDs {
-			if _, err = s.ApplyHealing(&c.EffectContext, controlEffect(target, 300, CategoryUntyped), rng); err != nil {
+			if _, err := s.ApplyHealing(&c.EffectContext, controlEffect(target, 300, CategoryUntyped), rng); err != nil {
 				return err
 			}
-			child.EffectContext = c.EffectContext
-			if _, err = s.ApplyCure(&child, controlSymbol(target, s.actor(target).Status, CategoryUntyped), rng); err != nil {
+			if err := withStatus(&c.EffectContext, c.StatusDefeat, func(sc *StatusContext) error {
+				_, err := s.ApplyCure(sc, controlSymbol(target, s.actor(target).Status, CategoryUntyped), rng)
+				return err
+			}); err != nil {
 				return err
 			}
-			c.EffectContext = child.EffectContext
 		}
-	case "job-28-entry-1":
-		_, err = s.ApplyStatus(&child, controlSymbol(c.shift(), StatusDofuu, CategoryPhysical), 80, false, false, rng)
-	case "job-28-entry-5":
-		_, err = s.ApplyAreaStatus(&child, controlSymbol("", StatusDofuu, CategoryPhysical), 65, false, false, rng)
-	case "job-28-entry-6":
-		_, err = s.ApplyStatus(&child, controlSymbol(c.shift(), "death", CategoryPhysical), 25, false, true, rng)
+		return nil
 	}
-	c.EffectContext = child.EffectContext
-	return err
+	return withStatus(&c.EffectContext, c.StatusDefeat, func(sc *StatusContext) error {
+		var err error
+		switch id {
+		case "job-27-entry-4":
+			_, err = s.ApplyPartyCure(sc, controlSymbol("", StatusSleep, CategoryMagic), rng)
+		case "job-28-entry-1":
+			_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), StatusDofuu, CategoryPhysical), 80, false, false, rng)
+		case "job-28-entry-5":
+			_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDofuu, CategoryPhysical), 65, false, false, rng)
+		case "job-28-entry-6":
+			_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), "death", CategoryPhysical), 25, false, true, rng)
+		}
+		return err
+	})
 }

@@ -136,10 +136,10 @@ func (s *LifetimeState) ApplyHybridBreath(c *HybridBreathContext, id string, rng
 		if id == "job-41-entry-3" {
 			status, category, chance = StatusParalyze, CategoryBreath, 35
 		}
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err := s.ApplyAreaStatus(&child, controlSymbol("", status, category), chance, false, false, rng)
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", status, category), chance, false, false, rng)
+			return err
+		})
 	case "job-41-entry-5":
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "assault", CategoryUntyped), rng)
 		if err != nil {

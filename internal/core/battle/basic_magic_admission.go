@@ -32,7 +32,9 @@ func (s *LifetimeState) ValidateBasicMagic(c *BasicMagicContext, id string, rng 
 	case "job-6-entry-4":
 		return p.ValidatePartyStat(&child.EffectContext, .2, CategoryMagic, StatHit, true, rng)
 	case "job-6-entry-6":
-		return p.ValidateStatus(&StatusContext{EffectContext: child.EffectContext}, controlSymbol(child.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
+		return withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(child.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
+		})
 	case "job-5-entry-0", "job-5-entry-4", "job-5-entry-6", "job-5-entry-9",
 		"job-6-entry-0", "job-6-entry-1", "job-6-entry-3", "job-6-entry-5", "job-6-entry-7", "job-6-entry-8", "job-6-entry-9":
 		power, width, area := p.basicMagicDamage(&child, id)

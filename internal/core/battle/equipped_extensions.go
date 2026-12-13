@@ -263,10 +263,10 @@ func (s *LifetimeState) applyProjectile(c *DamageContext, defeat *DefeatContext,
 	if _, err := s.ApplyDamage(c, dualAgilityEffect(target, math.Trunc(power), CategoryPhysical, true), rng); err != nil || !job26 {
 		return err
 	}
-	status := StatusContext{EffectContext: c.EffectContext, Defeat: defeat}
-	_, err = s.ApplyStatus(&status, controlSymbol(target, StatusDeadlyPoison, CategoryPhysical), v.chance, false, false, rng)
-	c.EffectContext = status.EffectContext
-	return err
+	return withStatus(&c.EffectContext, defeat, func(sc *StatusContext) error {
+		_, err := s.ApplyStatus(sc, controlSymbol(target, StatusDeadlyPoison, CategoryPhysical), v.chance, false, false, rng)
+		return err
+	})
 }
 
 // validateProjectile runs on the caller's private projection, which it may change.
@@ -303,8 +303,9 @@ func (s *LifetimeState) validateProjectile(c *DamageContext, defeat *DefeatConte
 			continue
 		}
 		for _, next := range states {
-			status := StatusContext{EffectContext: next.Context.EffectContext, Defeat: defeat}
-			if err := next.State.ValidateStatus(&status, controlSymbol(id, StatusDeadlyPoison, CategoryPhysical), v.chance, false, false, rng); err != nil {
+			if err := withStatus(&next.Context.EffectContext, defeat, func(sc *StatusContext) error {
+				return next.State.ValidateStatus(sc, controlSymbol(id, StatusDeadlyPoison, CategoryPhysical), v.chance, false, false, rng)
+			}); err != nil {
 				return err
 			}
 		}

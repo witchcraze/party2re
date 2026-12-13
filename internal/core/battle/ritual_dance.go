@@ -46,20 +46,19 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 	a := s.actor(c.ActorID)
 	switch id {
 	case "job-75-entry-0", "job-76-entry-1":
-		sc := StatusContext{EffectContext: c.EffectContext}
-		var err error
-		if id == "job-75-entry-0" {
-			for _, target := range c.EnemyIDs {
-				status := []string{StatusMagicSeal, StatusPhysicalSeal, StatusKinju}[int(rng.Float64()*3)]
-				if _, err = s.ApplyStatus(&sc, controlSymbol(target, status, CategoryMagic), 75, false, false, rng); err != nil {
-					break
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			if id == "job-75-entry-0" {
+				for _, target := range c.EnemyIDs {
+					status := []string{StatusMagicSeal, StatusPhysicalSeal, StatusKinju}[int(rng.Float64()*3)]
+					if _, err := s.ApplyStatus(sc, controlSymbol(target, status, CategoryMagic), 75, false, false, rng); err != nil {
+						return err
+					}
 				}
+				return nil
 			}
-		} else {
-			_, err = s.ApplyAreaStatus(&sc, controlSymbol("", StatusSleep, CategorySong), 50, false, false, rng)
-		}
-		c.EffectContext = sc.EffectContext
-		return err
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", StatusSleep, CategorySong), 50, false, false, rng)
+			return err
+		})
 	case "job-75-entry-1":
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlEffect(c.shift(), 0, CategoryUntyped), rng)
 		if err != nil {
@@ -105,10 +104,10 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 			}
 		case "job-76-entry-4":
 			if t.Status != "" {
-				sc := StatusContext{EffectContext: c.EffectContext}
-				_, err := s.ApplyCure(&sc, controlSymbol(t.ID, t.Status, CategoryUntyped), rng)
-				c.EffectContext = sc.EffectContext
-				return err
+				return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+					_, err := s.ApplyCure(sc, controlSymbol(t.ID, t.Status, CategoryUntyped), rng)
+					return err
+				})
 			}
 			t.Temporary = []TemporaryEffect{TemporaryNullAttack, TemporaryReduceAttack}[int(rng.Float64()*2)]
 			s.Narrate(Narration{Kind: NarrateLotusLeaf, Target: t.ID})

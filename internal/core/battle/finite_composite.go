@@ -66,13 +66,16 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 		}
 		if branch == 5 {
 			stat = StatAgility
-			status := StatusContext{EffectContext: c.EffectContext}
-			for _, id := range c.PartyIDs {
-				if _, err := s.ApplyCure(&status, controlSymbol(id, s.actor(id).Status, CategoryUntyped), rng); err != nil {
-					return err
+			if err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+				for _, id := range c.PartyIDs {
+					if _, err := s.ApplyCure(sc, controlSymbol(id, s.actor(id).Status, CategoryUntyped), rng); err != nil {
+						return err
+					}
 				}
+				return nil
+			}); err != nil {
+				return err
 			}
-			c.EffectContext = status.EffectContext
 		}
 		_, err := s.ApplyPartyStat(&c.EffectContext, 1, CategoryUntyped, stat, false, rng)
 		return err

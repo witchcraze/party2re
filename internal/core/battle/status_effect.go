@@ -12,6 +12,14 @@ type StatusContext struct {
 	Defeat *DefeatContext
 }
 
+// withStatus runs fn with a StatusContext derived from c and defeat, then
+// copies updated effect facts back to c on return.
+func withStatus(c *EffectContext, defeat *DefeatContext, fn func(*StatusContext) error) error {
+	sc := StatusContext{EffectContext: *c, Defeat: defeat}
+	defer func() { *c = sc.EffectContext }()
+	return fn(&sc)
+}
+
 type StatusApplication struct {
 	TargetResolution
 	Returned, Applied bool

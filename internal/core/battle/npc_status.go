@@ -115,13 +115,12 @@ func npcStatusStrike(id string, attack int) (float64, CallbackCategory, bool, st
 }
 
 func (s *LifetimeState) npcStatus(c *NPCStatusContext, e TargetEffect, chance float64, area, death bool, rng random.Generator) error {
-	status := StatusContext{EffectContext: c.EffectContext, Defeat: c.Death}
-	var err error
-	if area {
-		_, err = s.ApplyAreaStatus(&status, e, chance, false, death, rng)
-	} else {
-		_, err = s.ApplyStatus(&status, e, chance, false, death, rng)
-	}
-	c.EffectContext = status.EffectContext
-	return err
+	return withStatus(&c.EffectContext, c.Death, func(sc *StatusContext) error {
+		if area {
+			_, err := s.ApplyAreaStatus(sc, e, chance, false, death, rng)
+			return err
+		}
+		_, err := s.ApplyStatus(sc, e, chance, false, death, rng)
+		return err
+	})
 }

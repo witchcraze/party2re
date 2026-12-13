@@ -180,13 +180,13 @@ func (s *LifetimeState) applyEquipment208(c *EquipmentTailContext, rng random.Ge
 		for _, id := range c.PartyIDs {
 			t := s.actor(id)
 			if hasItem(t.ItemDefinitionIDs, "item-208") && t.Status != "" {
-				child := StatusContext{EffectContext: c.EffectContext}
-				previous := child.targetResources
-				child.targetResources = func(r TargetResolution) { applyStatusResources(s, r) }
-				_, err := s.ApplyCure(&child, controlSymbol(id, t.Status, CategoryUntyped), rng)
-				c.EffectContext = child.EffectContext
-				c.EffectContext.targetResources = previous
-				if err != nil {
+				if err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+					previous := sc.targetResources
+					sc.targetResources = func(r TargetResolution) { applyStatusResources(s, r) }
+					defer func() { sc.targetResources = previous }()
+					_, err := s.ApplyCure(sc, controlSymbol(id, t.Status, CategoryUntyped), rng)
+					return err
+				}); err != nil {
 					return err
 				}
 			}

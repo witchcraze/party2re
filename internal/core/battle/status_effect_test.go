@@ -86,3 +86,59 @@ func TestAbilityCureSpecificThenGeneralAndPoisonVariants(t *testing.T) {
 		}
 	}
 }
+
+func TestWithStatusCopiesEffectFactsToNextEffect(t *testing.T) {
+	t.Run("copies counters cursor and flag on success and error", func(t *testing.T) {
+		for _, wantErr := range []error{nil, errors.New("boom")} {
+			defeat := nativeDefeatContext(TargetContext{ActorID: "self"})
+			effect := EffectContext{
+				TargetContext: TargetContext{ActorID: "self", PhantomTargetID: "enemy"},
+				TensionCalls:  1,
+			}
+			err := withStatus(&effect, defeat, func(sc *StatusContext) error {
+				if sc.Defeat != defeat || sc.TensionCalls != 1 || sc.PhantomTargetID != "enemy" {
+					t.Fatalf("bridge did not inherit context: %+v", sc)
+				}
+				sc.TensionCalls++
+				sc.DamageCalls++
+				sc.AdditionalEffect = true
+				sc.Item195Activated = true
+				sc.PhantomTargetID = "next"
+				return wantErr
+			})
+			if !errors.Is(err, wantErr) {
+				t.Fatalf("err = %v, want %v", err, wantErr)
+			}
+			if effect.TensionCalls != 2 || effect.DamageCalls != 1 || !effect.AdditionalEffect || !effect.Item195Activated || effect.PhantomTargetID != "next" {
+				t.Fatalf("effect facts not copied back: %+v", effect)
+			}
+		}
+	})
+
+	t.Run("counter and flag written in status call affect caller next effect", func(t *testing.T) {
+		s, base := statusFixture()
+		s.actor("self").ItemDefinitionIDs = []string{"item-239"}
+		effect := base.EffectContext
+		rng := &targetRNG{t: t}
+		if err := withStatus(&effect, nil, func(sc *StatusContext) error {
+			if _, err := s.ApplyPartyCure(sc, TargetEffect{Category: CategoryMagic, Payload: CallbackPayload{Symbol: StatusSleep}}, rng); err != nil {
+				return err
+			}
+			sc.DamageCalls++
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rng.done()
+		if !effect.AdditionalEffect || effect.DamageCalls != 1 {
+			t.Fatalf("caller did not receive status updates: %+v", effect)
+		}
+		v, _, err := s.ModifyEffect(&effect, TargetEffect{TargetID: "ally", Category: CategoryMagic, Payload: CallbackPayload{Number: 100}}, ModifierHPHealing, "", &targetRNG{t: t})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v != 0 {
+			t.Fatalf("next effect did not observe DamageCalls from bridged status call: got %v, want 0", v)
+		}
+	})
+}
