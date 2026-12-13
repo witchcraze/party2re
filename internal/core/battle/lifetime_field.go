@@ -1,6 +1,6 @@
 package battle
 
-// LifetimeFields holds named fields, independently of batch elemental FieldState.
+// LifetimeFields holds named battle fields.
 // Default survives temporary expiry and anti-field creation. Special boss-marker
 // flags are separate encounter facts; they are never inferred from a field name.
 type LifetimeFields struct {
