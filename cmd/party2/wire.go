@@ -218,6 +218,7 @@ func newHTTPHandler(
 	soc *socServices,
 	misc *miscServices,
 ) (*http.Handler, error) {
+	inspector := character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog}
 	opts := []http.Option{
 		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),
@@ -279,7 +280,8 @@ func newHTTPHandler(
 		http.WithPvP(cmbt.pvp),
 		http.WithGvG(cmbt.gvg),
 		http.WithReplay(cmbt.replay),
-		http.WithPlayerInspect(playerInspectAdapter{status: character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog}, guild: soc.guild, skills: cmbt.customSkill, presence: core.presence, activity: core.activity, location: pc, gems: cmbt.gems, now: time.Now}),
+		http.WithShareCards(shareCardAdapter{profiles: core.charService, players: core.playerRepo, equipment: inspector, presence: core.presence, activity: core.activity, homes: soc.home, members: soc.placeMembers, now: time.Now}, cfg.Server.PublicBaseURL),
+		http.WithPlayerInspect(playerInspectAdapter{status: inspector, guild: soc.guild, skills: cmbt.customSkill, presence: core.presence, activity: core.activity, location: pc, gems: cmbt.gems, now: time.Now}),
 		http.WithNotification(soc.notification),
 		http.WithHome(soc.home),
 		http.WithCustomSkill(cmbt.customSkill),

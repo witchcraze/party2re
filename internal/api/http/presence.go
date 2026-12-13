@@ -27,8 +27,19 @@ func WithPresence(presence PresenceService) Option {
 			h.actionCommands["presence_enter"] = actionCommand{}
 			return
 		}
-		h.actionCommands["presence_enter"] = actionCommand{verbatim: true, prepare: preparePresenceEnter(presence)}
+		h.actionCommands["presence_enter"] = actionCommand{verbatim: true, prepare: preparePresenceEnter(presence), reject: presenceEnterRejection}
 	}
+}
+
+// presenceEnterRejection covers a character deleted or moved after admission.
+func presenceEnterRejection(err error) (int, ErrorDetail) {
+	switch {
+	case errors.Is(err, character.ErrNotFound):
+		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
+	case errors.Is(err, character.ErrForbidden):
+		return http.StatusForbidden, ErrorDetail{Code: "FORBIDDEN", Message: "Character does not belong to this player."}
+	}
+	return 0, ErrorDetail{}
 }
 
 // preparePresenceEnter answers login.cgi: an invalid message ends through &error before

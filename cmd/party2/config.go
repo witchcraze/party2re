@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"math"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -26,6 +28,7 @@ type Config struct {
 	Server struct {
 		Addr           string
 		TrustedProxies string
+		PublicBaseURL  string
 	}
 	Admin struct {
 		APIKey string
@@ -70,6 +73,11 @@ func ConfigFromEnv() (Config, error) {
 		}
 	}
 
+	publicBaseURL, err := parsePublicBaseURL(os.Getenv("PARTY2_PUBLIC_BASE_URL"))
+	if err != nil {
+		return Config{}, err
+	}
+
 	const defaultMaxPlayers = 999
 	maxPlayers := defaultMaxPlayers
 	if val := strings.TrimSpace(os.Getenv("PARTY2_MAX_PLAYERS")); val != "" {
@@ -96,9 +104,11 @@ func ConfigFromEnv() (Config, error) {
 		Server: struct {
 			Addr           string
 			TrustedProxies string
+			PublicBaseURL  string
 		}{
 			Addr:           resolveServerAddr(),
 			TrustedProxies: trustedProxies,
+			PublicBaseURL:  publicBaseURL,
 		},
 		Admin: struct{ APIKey string }{
 			APIKey: strings.TrimSpace(adminKey),
@@ -128,6 +138,19 @@ func ConfigFromEnv() (Config, error) {
 		PlaceMemberTTL:      time.Duration(resolvePositiveInt("PARTY2_PLACE_MEMBER_SECONDS", os.Getenv("PARTY2_PLACE_MEMBER_SECONDS"), int(placelog.DefaultMemberTTL/time.Second))) * time.Second,
 		InactivityRetention: inactivityRetention,
 	}, nil
+}
+
+// parsePublicBaseURL returns the URL without a trailing slash; empty disables share pages.
+func parsePublicBaseURL(raw string) (string, error) {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	if raw == "" {
+		return "", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") {
+		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL without credentials, query or fragment")
+	}
+	return raw, nil
 }
 
 // parseInactivityRetention never falls back to a default period: deletion is permanent.

@@ -24,6 +24,9 @@ func TestMembersReadFailure(t *testing.T) {
 	if _, err := broken.Read(context.Background(), placelog.Place{Kind: "facility", ID: "bank"}, time.Now()); err == nil {
 		t.Fatal("store failure must not read as an empty member list")
 	}
+	if _, err := broken.Stored(context.Background(), placelog.Place{Kind: "facility", ID: "bank"}); err == nil {
+		t.Fatal("store failure must not read as an empty stored list")
+	}
 }
 
 func realMembers(t *testing.T) (*placelog.Members, valkey.Client, placelog.Place) {
@@ -768,5 +771,43 @@ func BenchmarkValkeyMembersRefreshExpiredCohort(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+// my2.cgi prints the file as the last Home request left it, so a timed-out row stays
+// until the next refresh purges it, and reading purges nothing.
+func TestValkeyMembersStoredKeepsExpiredUntilRefresh(t *testing.T) {
+	s, client, p := realMembers(t)
+	ctx, t0 := context.Background(), time.Unix(1_800_000_000, 0)
+	a, b := newMember(t, client, "A"), newMember(t, client, "B")
+	stored := func() []string {
+		t.Helper()
+		rows, err := s.Stored(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names := []string{}
+		for _, m := range rows {
+			names = append(names, m.Name)
+		}
+		return names
+	}
+	if err := s.Refresh(ctx, p, a, t0); err != nil {
+		t.Fatal(err)
+	}
+	late := t0.Add(400 * time.Second)
+	if got := memberIDs(t, s, p, late); len(got) != 0 {
+		t.Fatalf("live rows = %v", got)
+	}
+	for range 2 {
+		if got := stored(); !slices.Equal(got, []string{"A"}) {
+			t.Fatalf("stored rows = %v", got)
+		}
+	}
+	if err := s.Refresh(ctx, p, b, late); err != nil {
+		t.Fatal(err)
+	}
+	if got := stored(); !slices.Equal(got, []string{"B"}) {
+		t.Fatalf("stored rows after a visit = %v", got)
 	}
 }

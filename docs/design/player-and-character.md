@@ -76,8 +76,9 @@ The adopted window is **900 seconds**, using `config.cgi_origin:51–52`'s 15-mi
 reference default; the active legacy configuration remains unavailable.
 
 **Recording.** Every [gameplay save](player-deletion.md#gameplay-save-clock) advances
-the sampled clock as legacy does: equality does not refresh it, and game entry publishes
-its own snapshot without resetting it. Session and PAT play are the same. Decisions:
+the sampled clock as legacy does: equality does not refresh it. Game entry is such a save
+(`login.cgi` calls `write_user` first), so it samples when the clock is due; its separate
+entry snapshot never resets a running clock. Session and PAT play are the same. Decisions:
 
 - One entry and one sample per character replace the append-only log; a valid entry is
   preferred, matching legacy prepend versus append order. As in legacy, a list read
@@ -107,49 +108,21 @@ rank later than `characters`, so nothing it writes may lock or reference that ro
 
 ---
 
-### 2.13 External Character and Home Cards (Adopted, Not Implemented)
+### 2.13 External Character and Home Cards
 
-The decision in [#1108](https://github.com/witchcraze/party2re/issues/1108)
-retains both external cards, including wallet/experience, last game update and
-Home visitors. Public share pages with social-preview metadata replace legacy
-`document.write`; the same cards remain embeddable in blogs through iframes.
-The [delivery contract](../architecture/client-agent-api.md#external-share-and-embed-boundary)
-owns transport and rendering. Existing public profile GET behavior is unchanged.
+Public share pages replace legacy `document.write` snippets ([#1108](https://github.com/witchcraze/party2re/issues/1108));
+the [delivery contract](../architecture/client-agent-api.md#external-share-and-embed-boundary) owns transport.
+Wallet gold, experience and Home visitors are intentionally public. Player IDs, usernames,
+network data, credentials, biography, letters, inventory, bank balance and timers are not.
 
-| Card | Public facts |
-| --- | --- |
-| Character | Character ID/name, gender, level, job ID/name, safe icon, equipped weapon/armor/carried item catalog names, base attack/defense/agility, SP, maximum HP/MP, experience and wallet gold. Equipment bonuses are not added to the base stats. |
-| Home | Owner ID/name, safe background, and the first **at most three local members** in the Home roster's order: resident NPCs/pets and visiting characters, with display name, validated color and safe icon. This is not the pet-only list or the global online list. |
-| Both | Current saved login message (empty uses the game title), online indicator, and last successful game-save date/time when offline. No profile comment substitution. |
-
-Legacy `my.cgi:14–65` and `my2.cgi:14–61` dispatch directly to `run`, with no
-action table; `player.cgi:41–50` supplies both snippets and a referral link.
-`my.cgi:28–51` reads raw character stats, separately from equipment names.
-`my2.cgi:27–51` chooses one taught phrase uniformly, independently of a speaker
-or whether any member remains, and reads the first three stored local members
-without renewing/pruning their presence. With no taught phrase, omit the phrase;
-do not fabricate a greeting or require a pet. Visitors come from the Home place's
-[member list](../architecture/place-log.md#members), never from card requests; the
-pet-only adapter is insufficient. Existing `TalkToCompanion` has different speaker/pet gates.
-
-Cards deliberately retain a different online test from the §2.12 list:
-`now < sampled_save_at + 900s`; equality is offline, and a forced entry snapshot
-alone does not extend this clock. Read the clock even if list pruning removed
-its snapshot; no sample means offline. Message and card facts are current saved
-values, not the chosen list snapshot. Offline last-update presentation uses the
-successful gameplay-save clock (legacy `ldate`, `system.cgi:29–46`), not account
-login, profile edits or the sampled clock. Do not disclose any other activity
-timestamps or invent historical dates during rollout; show an unavailable date
-when no actual save is known. The 900-second reference window is shared with §2.12; account/session validity is never an online signal.
-
-Character and Home delivery remain separate work in [#1819](https://github.com/witchcraze/party2re/issues/1819)
-and [#1820](https://github.com/witchcraze/party2re/issues/1820).
-
-These are intentionally public gameplay facts, including visitors and wallet
-gold, not permission to serialize Character/Profile/Home aggregates. Exclude
-Player IDs/usernames, IP/host, tokens, credentials, private biography, letters,
-notices, inventory contents, bank balances and timers. Apply §2.12's shared text
-and image-output safety without changing existing message input policy.
+- Online is `now < sampled_save_at + 900s`, unlike the inclusive §2.12 list, and ignores list
+  snapshots and pruning. The offline date is the last [gameplay save](player-deletion.md#gameplay-save-clock);
+  account login and profile edits are not substitutes.
+- `my2.cgi:39–47` reads the member file directly, so a visitor whose stay timed out remains on
+  the card until the next command in that Home. Its phrase is independent of any speaker or
+  member, unlike `＠はなす`.
+- No wallpaper or monster artwork exists yet ([#654](https://github.com/witchcraze/party2re/issues/654)):
+  the Home card uses legacy's fallback background color and a placeholder icon.
 
 ### 2.14 Trajectory (軌跡)
 

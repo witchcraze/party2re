@@ -43,7 +43,7 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### External share and embed boundary
 
-The planned `GET /share/characters/{id}` and `GET /share/homes/{id}` serve anonymous, server-rendered HTML for direct sharing and blog iframes. The [external-card decision](../design/player-and-character.md#213-external-character-and-home-cards-adopted-not-implemented) defines the public facts; HTTP owns rendering, URL validation, and social preview metadata using configured absolute HTTPS URLs and an app-owned static preview image. Limit external framing to the script-free share routes, apply anonymous rate limits and `Cache-Control: no-store`, return the same anonymous 404 for missing/deleted/banned identities, and return a non-personal error page on failed required reads (social platforms can retain cached previews after removal).
+`GET /share/characters/{id}` and `GET /share/homes/{id}` serve anonymous, server-rendered HTML for direct sharing and blog iframes ([public facts](../design/player-and-character.md#213-external-character-and-home-cards)). Only these script-free, sandboxed pages may be framed by other sites. Canonical and preview URLs come from [`PARTY2_PUBLIC_BASE_URL`](../development/environment-variables.md#optional-variables), never from the request. Missing, deleted and banned identities share one 404 page, and a failed required read returns a non-personal error page instead of a partial card. Pages are `no-store`, but social platforms cache previews, so removal does not revoke them immediately; metadata therefore excludes presence, message and time.
 
 ### Approved navigation and progressive observation contract
 

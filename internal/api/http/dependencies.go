@@ -20,6 +20,8 @@ type Handler struct {
 	characters     CharacterService
 	activity       ActivityRecorder
 	presence       PresenceService
+	shareCards     ShareCardReader
+	publicBaseURL  string
 	adventures     AdventureService
 	recordEntry    AdventureRecordService
 	homeImages     HomeImageService
