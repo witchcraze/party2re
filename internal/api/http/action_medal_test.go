@@ -147,13 +147,25 @@ func TestHelperCompleteReplies(t *testing.T) {
 	}{
 		{"resolve", `{"quest_id":"q1"}`, helperquest.CompletionResult{Character: &corecharacter.Character{Name: "勇者"}, CompletedQuest: &done, Renewed: []helperquest.Quest{{Title: "かわいいのでその3"}}},
 			"こんぼう 2 本 たしかに受け取りました。こちらが報酬の 応用錬金レシピ になります！勇者さんの預り所に送っておきますね！\n『かわいいのでその3』は誰も解決できそうにないので、新しい依頼がきました！"},
-		{"renew only", `{}`, helperquest.CompletionResult{}, ""},
+		{"renew only", `{}`, helperquest.CompletionResult{Renewed: []helperquest.Quest{{Title: "秋"}}}, "『秋』は誰も解決できそうにないので、新しい依頼がきました！"},
+		{"no renewal", `{}`, helperquest.CompletionResult{}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newMedalHelperFixture(t)
 			f.completion = tc.completion
 			_, router := f.router(t, "helper")
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("helper_complete", tc.params), nil)
+			if tc.want == "" {
+				if f.log.writes != 0 {
+					t.Fatalf("private list logged: %+v", f.log.rows)
+				}
+			} else {
+				actor := "＠かいけつ"
+				if tc.name == "resolve" {
+					actor += ">趣味でその7"
+				}
+				assertEcho(t, &f.log, status, raw, echoCase{action: "helper_complete", actor: actor, reply: tc.want})
+			}
 			got := tavernResult[HelperCompleteResult](t, raw)
 			if status != 200 || got.Message != tc.want || got.Renewed == nil || (tc.completion.CompletedQuest == nil) != (got.CompletedQuest == nil) {
 				t.Fatalf("%d %+v", status, got)

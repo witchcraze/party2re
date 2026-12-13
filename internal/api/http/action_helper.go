@@ -43,6 +43,14 @@ type HelperCompleteResult struct {
 	Message        string              `json:"message"`
 }
 
+func (r HelperCompleteResult) placeEcho() commandEcho {
+	e := commandEcho{reply: r.Message}
+	if r.CompletedQuest != nil {
+		e.target = r.CompletedQuest.Title
+	}
+	return e
+}
+
 // helperRefusal carries the request for helper.cgi's refusal $mes.
 type helperRefusal struct {
 	quest helperquest.Quest
@@ -60,16 +68,16 @@ func WithHelper(service HelperService) Option {
 			withActionCommand[helperCompleteRequest]("helper_complete", nil, nil)(h)
 			return
 		}
-		withActionCommand("helper_complete", func(ctx context.Context, actor string, p helperCompleteRequest) (any, error) {
+		withEchoCommand("helper_complete", func(ctx context.Context, actor string, p helperCompleteRequest) (HelperCompleteResult, error) {
 			now := time.Now().UTC()
 			res, err := service.CompleteQuest(ctx, actor, p.QuestID, now)
 			if errors.Is(err, helperquest.ErrGuildRequired) || errors.Is(err, helperquest.ErrInsufficientItems) {
 				if quest, ok := findHelperQuest(ctx, service, p.QuestID, now); ok {
-					return nil, helperRefusal{quest, err}
+					return HelperCompleteResult{}, helperRefusal{quest, err}
 				}
 			}
 			if err != nil {
-				return nil, err
+				return HelperCompleteResult{}, err
 			}
 			return helperCompleteResult(res), nil
 		}, helperActionRejection)(h)
