@@ -182,7 +182,7 @@ func TestGodGuildDecoration_PersistenceAndMembership(t *testing.T) {
 		t.Fatal("repeated wishes must append separate medals")
 	}
 	for _, d := range detail.Decorations {
-		if d.Kind != guild.GoldMedal || d.Icon != "assets/images/placeholders/guild/gold-medal.svg" || d.CreatedAt.IsZero() {
+		if d.Kind != guild.GoldMedal || d.Icon != "assets/images/placeholders/guild/gold-medal.svg" || d.Ordinal != 0 || d.CreatedAt.IsZero() {
 			t.Fatalf("unexpected decoration: %+v", d)
 		}
 	}

@@ -97,4 +97,17 @@ func TestGvGMedalMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMedals(map[string]int{"order": 2, "trophy": 2, "championship_cup": 3, "champion_cup": 4}, false)
+	medals, err := repo.ListDecorations(ctx, g.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var orderOrdinals []int
+	for _, m := range medals {
+		if m.Kind == "order" {
+			orderOrdinals = append(orderOrdinals, m.Ordinal)
+		}
+	}
+	if !reflect.DeepEqual(orderOrdinals, []int{0, 2}) {
+		t.Fatalf("order ordinals after promotion = %v, want [0 2]", orderOrdinals)
+	}
 }

@@ -14591,6 +14591,11 @@
               "champion_cup"
             ],
             "type": "string"
+          },
+          "ordinal": {
+            "description": "Award-time count of entries in this tier for GvG victory medals; omitted for wish medals and historical rows without a recorded ordinal.",
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [

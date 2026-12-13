@@ -285,8 +285,8 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	}
 	roomScene := a.enter(leaverToken, leaver, observer, "guild")
 	detail := sceneData[apihttp.GuildRoomSceneData](t, roomScene).View
-	if len(detail.Decorations) != 1 || detail.Decorations[0].Kind != "order" || !slices.ContainsFunc(roomScene.Scene.Members, func(m apihttp.PlaceMember) bool {
-		return m.Kind == "npc" && m.Name == "勲章" && m.IconURL == detail.Decorations[0].Icon
+	if len(detail.Decorations) != 1 || detail.Decorations[0].Kind != "order" || detail.Decorations[0].Ordinal != 1 || !slices.ContainsFunc(roomScene.Scene.Members, func(m apihttp.PlaceMember) bool {
+		return m.Kind == "npc" && m.Name == "勲章1" && m.IconURL == detail.Decorations[0].Icon
 	}) {
 		t.Fatalf("guild room after promotion and restart: %+v / %+v", detail.Decorations, roomScene.Scene.Members)
 	}

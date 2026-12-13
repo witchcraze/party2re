@@ -211,6 +211,14 @@ var decorationNames = map[string]string{
 	"champion_cup":     "王者杯",
 }
 
+func decorationCaption(d guild.Decoration) string {
+	name := cmp.Or(decorationNames[d.Kind], d.Kind)
+	if d.Ordinal > 0 {
+		return name + strconv.Itoa(d.Ordinal)
+	}
+	return name
+}
+
 var (
 	guildAssociationCommands = []string{"guild_create", "guild_mark", "guild_wallpaper", "guild_leave", "guild_disband"}
 	// guildAssociationFacility is join_guild.cgi; ＠さんか applies to the selected guild.
@@ -275,7 +283,7 @@ var (
 				p.hide = []string{"guild_color", "guild_message", "guild_assign"}
 			}
 			for _, decoration := range d.View.Decorations {
-				p.members = append(p.members, PlaceMember{Kind: "npc", Name: cmp.Or(decorationNames[decoration.Kind], decoration.Kind), Color: npcColor, IconURL: decoration.Icon})
+				p.members = append(p.members, PlaceMember{Kind: "npc", Name: decorationCaption(decoration), Color: npcColor, IconURL: decoration.Icon})
 			}
 			return p
 		},
