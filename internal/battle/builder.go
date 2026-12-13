@@ -124,7 +124,7 @@ func BuildParticipantFromDataWithRNG(
 		WithDefense(finalDef).
 		WithAgility(finalAgi)
 
-	// Collect item definition IDs and find passive abilities & active combat items
+	// Collect item definition IDs and find passive abilities
 	itemDefIDs := make([]string, 0, len(inv.Items)+len(equip.Slots))
 	hasToukiShield := false
 	hasDokuroAmulet := false
