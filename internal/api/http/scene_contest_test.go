@@ -27,6 +27,7 @@ type contestFixture struct {
 	captureErr  error
 	captured    []contest.ScreenshotCapture
 	entryErr    error
+	wait        time.Duration
 }
 
 func (f *contestFixture) GetOverview(context.Context) (contest.ContestOverview, error) {
@@ -77,7 +78,8 @@ func (f *contestFixture) ReconcileSettlementSchedule(context.Context) error { re
 func (f *contestFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	timers := timer.NewMemoryService()
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, f.wait), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "contest", Parent: "town"}, playercontext.SceneDefinition{ID: "home", Parent: "town"},
 		playercontext.SceneDefinition{ID: "home_inbox", Parent: "home"}))
@@ -139,8 +141,8 @@ func TestContestCommandReplies(t *testing.T) {
 		want           string
 		warning        bool
 	}{
-		{"contest_enter", `{"photo_id":"p-new","title":"春光"}`, nil, "第4回フォトコンテストに『春光』という題名でエントリーしました", false},
-		{"contest_enter", `{"photo_id":"p-new","title":"春光"}`, fmt.Errorf("%w: queue", contest.ErrScheduleFailed), "第4回フォトコンテストに『春光』という題名でエントリーしました", true},
+		{"contest_enter", `{"photo_id":"p-old","title":"春光"}`, nil, "第4回フォトコンテストに『春光』という題名でエントリーしました", false},
+		{"contest_enter", `{"photo_id":"p-old","title":"春光"}`, fmt.Errorf("%w: queue", contest.ErrScheduleFailed), "第4回フォトコンテストに『春光』という題名でエントリーしました", true},
 		{"contest_vote", `{"entry_id":"e9","comment":"すてき"}`, nil, "夕焼けに投票しました", false},
 		{"contest_vote", `{"entry_id":"e9"}`, nil, "夕焼けに投票しました", false},
 		{"contest_photo_delete", `{"photo_id":"p-old"}`, nil, "2枚目のスクリーンショットを削除しましたわよ", false},
@@ -148,13 +150,34 @@ func TestContestCommandReplies(t *testing.T) {
 		t.Run(tc.action+tc.want, func(t *testing.T) {
 			f := newContestFixture(t)
 			f.entryErr = tc.entryErr
-			_, router := f.router(t, "contest")
+			log := &fakePlaceLog{}
+			f.wait = time.Minute
+			_, router := f.router(t, "contest", WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+			if tc.action == "contest_enter" {
+				assertEcho(t, log, status, raw, echoCase{action: tc.action, actor: "＠えんとりー>2枚目＠だいめい>春光", reply: tc.want})
+				if waitMS(t, raw) == 0 {
+					t.Fatal("entry released wait")
+				}
+			} else if log.writes != 0 || waitMS(t, raw) != 0 {
+				t.Fatalf("private response: rows %+v wait %d", log.rows, waitMS(t, raw))
+			}
 			got := tavernResult[ContestResult](t, raw)
 			if status != 200 || got.Message != tc.want || (got.Warning != "") != tc.warning {
 				t.Fatalf("%s: %d %+v", tc.action, status, got)
 			}
 		})
+	}
+}
+
+func TestContestEntryNeedsPhotoNumberBeforeCommit(t *testing.T) {
+	f := newContestFixture(t)
+	f.photosErr = errors.New("album unavailable")
+	log := &fakePlaceLog{}
+	_, router := f.router(t, "contest", WithPlaceLog(log))
+	status, _ := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("contest_enter", `{"photo_id":"p-new","title":"春光"}`), nil)
+	if status != 500 || f.executions != 0 || log.writes != 0 {
+		t.Fatalf("entry without album: %d calls %d writes %d", status, f.executions, log.writes)
 	}
 }
 
@@ -165,21 +188,21 @@ func TestContestCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"contest_enter", `{"photo_id":"p","title":""}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名を記入してください", 409},
-		{"contest_enter", `{"photo_id":"p","title":"春 光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p","title":"春\u00A0光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p","title":"春\u2003光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p","title":" 春光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p","title":"春＠光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な文字( ＠ )が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p","title":"a<b"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", `題名に不正な文字( ,;"'&<>@ )が含まれています`, 409},
-		{"contest_enter", `{"photo_id":"p","title":"` + strings.Repeat("あ", 41) + `"}`, contest.ErrTitleTooLong, "CONTEST_REFUSED", "題名は40文字までです", 409},
-		{"contest_enter", `{"photo_id":"p","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", "【春光】という作品で、すでにエントリー済みです", 409},
-		{"contest_enter", `{"photo_id":"p","title":"夏"}`, contest.ErrDuplicateTitle, "CONTEST_DUPLICATE_TITLE", "同じタイトルの作品がすでにエントリーされています", 409},
-		{"contest_enter", `{"photo_id":"p","title":"夏"}`, contest.ErrConsecutiveEntryDisallowed, "CONTEST_CONSECUTIVE_ENTRY", "連続でコンテストにエントリーすることはできません", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":""}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名を記入してください", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"春 光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"春\u00A0光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"春\u2003光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":" 春光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"春＠光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な文字( ＠ )が含まれています", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"a<b"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", `題名に不正な文字( ,;"'&<>@ )が含まれています`, 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"` + strings.Repeat("あ", 41) + `"}`, contest.ErrTitleTooLong, "CONTEST_REFUSED", "題名は40文字までです", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", "【春光】という作品で、すでにエントリー済みです", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrDuplicateTitle, "CONTEST_DUPLICATE_TITLE", "同じタイトルの作品がすでにエントリーされています", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrConsecutiveEntryDisallowed, "CONTEST_CONSECUTIVE_ENTRY", "連続でコンテストにエントリーすることはできません", 409},
 		{"contest_vote", `{"entry_id":"e9"}`, contest.ErrAlreadyVoted, "CONTEST_REFUSED", "第3回のフォトコンテストには、すでに投票済みです", 409},
 		{"contest_vote", `{"entry_id":"x"}`, contest.ErrEntryNotFound, "CONTEST_ENTRY_NOT_FOUND", "", 400},
 		{"contest_photo_delete", `{"photo_id":"x"}`, contest.ErrPhotoNotFound, "CONTEST_PHOTO_NOT_FOUND", "", 400},
-		{"contest_enter", `{"photo_id":"p","title":"夏"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {
 		t.Run(tc.action+tc.code+tc.params, func(t *testing.T) {
 			f := newContestFixture(t)

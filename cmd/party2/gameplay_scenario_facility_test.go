@@ -462,7 +462,9 @@ func TestGameplayScenario_ContestVote(t *testing.T) {
 	}
 	params := map[string]any{"entry_id": entries[0].ID, "comment": "すてき"}
 	a.offered(token, hero, open, "contest_vote", params, http.StatusOK)
-	a.rejectedByWait(token, hero, "contest_vote", params)
+	if deadline := a.actionWaitDeadline(hero); deadline != -2 {
+		t.Fatalf("private vote retained wait: %d", deadline)
+	}
 	a.restart()
 	a.context(token, hero)
 	a.assertRowCount(`SELECT COALESCE(SUM(votes), 0) FROM contest_entries WHERE id = ?`, entries[0].ID, 1)

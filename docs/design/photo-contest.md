@@ -1,9 +1,5 @@
 # Photo Contest Design
 
-## Overview
-
-Photo contests (`internal/contest`; legacy `photo.cgi`, `contest.cgi`, `screen_shot.cgi`) cover screenshots, entries, voting, settlement with prizes, and the hall of fame. Validation, limits, and transport are owned by code and [OpenAPI](../api/openapi.json).
-
 ## Round lifecycle
 
 - Postponement uses the current check time (`contest.cgi:256`) so a delayed settlement still schedules a future deadline.

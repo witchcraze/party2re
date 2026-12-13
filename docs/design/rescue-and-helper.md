@@ -1,8 +1,6 @@
 # Rescue & Helper Quest Design
 
-## Overview
-
-Helper quests (`helper.cgi`) are a request board where players turn in Depot items or ranch monsters for rewards; emergency rescue (`rescue.cgi`) recovers a character stuck in an activity. Candidate pools, reward weights, transport and storage are owned by code, [OpenAPI](../api/openapi.json) and migrations. Evidence: `party2/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e`.
+Evidence: `party2/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e`.
 
 ## Helper quests
 
@@ -11,11 +9,8 @@ Helper quests (`helper.cgi`) are a request board where players turn in Depot ite
 
 ### Lifecycle and Expiration
 
-- Requests expire after 6 days, strictly (`now > expires_at`).
 - **Pitfall:** `kaiketsu` (`lib/helper.cgi:92–145`) checks materials and conditions **before** the deadline, so an eligible player can still complete a target after it expires.
-- Completing a target also exchanges every expired non-target request one for one. Submitting an empty target (legacy `かいけつ` without arguments) exchanges all expired requests without materials, rewards, help count or guild points.
 - Targets of stored uncompleted requests are not sold in shops, also after their deadline (`system.cgi:1424–1438`, `get_helper_item`), until no uncompleted request needs them.
-- Each request is completed by one character only; completion, replacement and exchanges commit together.
 
 ### Initial supply (#1226)
 

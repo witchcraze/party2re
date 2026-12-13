@@ -49,6 +49,7 @@ type ContestSceneData struct {
 // ContestResult is a contest hall command outcome with the host's reply.
 // Warning reports a committed entry whose settlement scheduling failed.
 type ContestResult struct {
+	commandEcho
 	Entry   *contest.ContestEntry `json:"entry,omitempty"`
 	Vote    *contest.ContestVote  `json:"vote,omitempty"`
 	Message string                `json:"message"`
@@ -70,6 +71,18 @@ type contestRefusal struct {
 func (e contestRefusal) Error() string { return e.err.Error() }
 func (e contestRefusal) Unwrap() error { return e.err }
 
+func (h *Handler) photoNumber(ctx context.Context, actor, id string) (int, error) {
+	photos, err := h.contest.ListPhotos(ctx, actor)
+	if err != nil {
+		return 0, err
+	}
+	i := slices.IndexFunc(photos, func(ph contest.Photo) bool { return ph.ID == id })
+	if i < 0 {
+		return 0, contest.ErrPhotoNotFound
+	}
+	return i + 1, nil
+}
+
 func (h *Handler) registerContestCommands() {
 	service := h.contest
 	if service == nil {
@@ -78,31 +91,38 @@ func (h *Handler) registerContestCommands() {
 		withActionCommand[contestPhotoRequest]("contest_photo_delete", nil, nil)(h)
 		return
 	}
-	withActionCommand("contest_enter", func(ctx context.Context, actor string, p contestEnterRequest) (any, error) {
+	withEchoCommand("contest_enter", func(ctx context.Context, actor string, p contestEnterRequest) (ContestResult, error) {
+		p.PhotoID = strings.TrimSpace(p.PhotoID)
+		n, err := h.photoNumber(ctx, actor, p.PhotoID)
+		if err != nil {
+			return ContestResult{}, err
+		}
 		entry, err := service.EnterContest(ctx, actor, p.PhotoID, p.Title)
+		var warning string
 		switch {
 		case errors.Is(err, contest.ErrScheduleFailed):
-			return ContestResult{Entry: &entry, Message: entryMessage(entry), Warning: "entry saved, but settlement scheduling failed"}, nil
+			warning = "entry saved, but settlement scheduling failed"
 		case errors.Is(err, contest.ErrInvalidTitle), errors.Is(err, contest.ErrTitleTooLong):
-			return nil, contestRefusal{entryTitleMessage(p.Title), err}
+			return ContestResult{}, contestRefusal{entryTitleMessage(p.Title), err}
 		case err != nil:
-			return nil, err
+			return ContestResult{}, err
 		}
-		return ContestResult{Entry: &entry, Message: entryMessage(entry)}, nil
+		msg := entryMessage(entry)
+		return ContestResult{Entry: &entry, Message: msg, Warning: warning, commandEcho: commandEcho{target: fmt.Sprintf("%d枚目＠だいめい>%s", n, entry.Title), reply: msg}}, nil
 	}, contestRejection)(h)
-	withActionCommand("contest_vote", func(ctx context.Context, actor string, p contestVoteRequest) (any, error) {
+	withEchoCommand("contest_vote", func(ctx context.Context, actor string, p contestVoteRequest) (ContestResult, error) {
 		p.EntryID = strings.TrimSpace(p.EntryID)
 		// The reply names the entry and round, so read them before voting.
 		overview, err := service.GetOverview(ctx)
 		if err != nil {
-			return nil, err
+			return ContestResult{}, err
 		}
 		vote, err := service.Vote(ctx, actor, p.EntryID, p.Comment)
 		if errors.Is(err, contest.ErrAlreadyVoted) && overview.ActiveRound != nil {
-			return nil, contestRefusal{fmt.Sprintf("第%d回のフォトコンテストには、すでに投票済みです", overview.ActiveRound.Round), err}
+			return ContestResult{}, contestRefusal{fmt.Sprintf("第%d回のフォトコンテストには、すでに投票済みです", overview.ActiveRound.Round), err}
 		}
 		if err != nil {
-			return nil, err
+			return ContestResult{}, err
 		}
 		title := p.EntryID
 		if i := slices.IndexFunc(overview.ActiveEntries, func(e contest.OpenEntry) bool { return e.ID == p.EntryID }); i >= 0 {
@@ -110,16 +130,16 @@ func (h *Handler) registerContestCommands() {
 		}
 		return ContestResult{Vote: &vote, Message: title + "に投票しました"}, nil
 	}, contestRejection)(h)
-	withActionCommand("contest_photo_delete", func(ctx context.Context, actor string, p contestPhotoRequest) (any, error) {
+	withEchoCommand("contest_photo_delete", func(ctx context.Context, actor string, p contestPhotoRequest) (ContestResult, error) {
 		p.PhotoID = strings.TrimSpace(p.PhotoID)
-		photos, err := service.ListPhotos(ctx, actor)
+		n, err := h.photoNumber(ctx, actor, p.PhotoID)
 		if err != nil {
-			return nil, err
+			return ContestResult{}, err
 		}
 		if err := service.DeletePhoto(ctx, actor, p.PhotoID); err != nil {
-			return nil, err
+			return ContestResult{}, err
 		}
-		n := slices.IndexFunc(photos, func(ph contest.Photo) bool { return ph.ID == p.PhotoID }) + 1
+
 		return ContestResult{Message: fmt.Sprintf("%d枚目のスクリーンショットを削除しましたわよ", n)}, nil
 	}, contestRejection)(h)
 }

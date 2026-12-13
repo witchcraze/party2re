@@ -418,9 +418,9 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "tavern_order", LegacyVerb: "ちゅうもん", Label: "酒場で食事注文", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "tavern_delivery_reserve", LegacyVerb: "でりばりー", Label: "でりばりーを頼む", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "tavern_delivery_cancel", LegacyVerb: "でりばりー", Label: "でりばりーをキャンセル", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "contest_enter", Label: "フォトコンテスト応募", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"photo_id", "title"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "contest_vote", Label: "フォトコンテストに投票", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"entry_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "contest_photo_delete", Label: "スクリーンショットを消す", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"photo_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "contest_enter", LegacyVerb: "えんとりー", Label: "フォトコンテスト応募", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"photo_id", "title"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "contest_vote", LegacyVerb: "とうひょう", Label: "フォトコンテストに投票", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"entry_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "contest_photo_delete", LegacyVerb: "けす", Label: "スクリーンショットを消す", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"photo_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 
 	// =========================================================================
 	// Category: growth (Sanctuary, Progression & Limit Break)
@@ -453,7 +453,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// =========================================================================
 	// Category: social (Companions, Quests & Public Facilities)
 	// =========================================================================
-	{ID: "helper_complete", Label: "手助けクエストを解決する", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "helper_complete", LegacyVerb: "かいけつ", Label: "手助けクエストを解決する", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Common しらべる on a player (lib/system.cgi shiraberu): usable in every
 	// scene, so it carries no location gate; the private $mes starts no wait.
 	{ID: "player_inspect", Label: "しらべる", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck, WaitExempt: WaitPrivate, GlobalSupport: true},
