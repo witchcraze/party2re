@@ -66,8 +66,11 @@ The room and its mappings share one expiry. A mapping that names another room
 wins over a stale roster, which drops that member without exit effects.
 
 Roster writers reconcile committed exits and finish kicks before handoff. A
-kick removes the member with its wait deadline. The mapping blocks readmission
-until the wait is published, and the leader can recover the receipt after handoff.
+kick removes the member with its wait deadline; the mapping blocks readmission
+until the wait is published. Any recovered kick that has not yet emitted its
+waiting-room echo hands its public row into the started run's log before the
+first `かいし`, so leader replay after handoff only emits the once-only private
+notice.
 
 Idle lobbies follow the [Party](#party-waiting-lobbies) deadline, retry evidence
 and publication order. The sweep closes the room to other writers before applying

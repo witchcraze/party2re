@@ -75,8 +75,9 @@ type GvGRoom struct {
 	Round       int                   `json:"round"`
 	CreatedAt   time.Time             `json:"created_at"`
 	// UpdatedAt is the room log's last write; joining writes the quest list's log instead (quest.cgi:86–91,1047–1077).
-	UpdatedAt time.Time `json:"updated_at"`
-	kick      *kickPublication
+	UpdatedAt    time.Time `json:"updated_at"`
+	kick         *kickPublication
+	pendingKicks []kickPublication
 	// sleepUntil freezes a timed-out room for the sweep that is removing it.
 	sleepUntil  time.Time
 	sleepUntils map[string]time.Time
@@ -91,22 +92,23 @@ func (r GvGRoom) sleepUntilFor(characterID string) time.Time {
 
 // GvGMember represents a participant in a guild battle room.
 type GvGMember struct {
-	RoomID        string    `json:"room_id"`
-	CharacterID   string    `json:"character_id"`
-	JoinID        string    `json:"join_id,omitempty"`
-	CharacterName string    `json:"character_name"`
-	JobID         string    `json:"job_id"`
-	Level         int       `json:"level"`
-	HP            int       `json:"hp"`
-	MaxHP         int       `json:"max_hp"`
-	MP            *int      `json:"mp,omitempty"`
-	MaxMP         *int      `json:"max_mp,omitempty"`
-	GuildID       string    `json:"guild_id"`
-	GuildName     string    `json:"guild_name"`
-	GuildColor    string    `json:"guild_color"`
-	IsLeader      bool      `json:"is_leader"`
-	JoinedAt      time.Time `json:"joined_at"`
-	battleActor   *corebattle.LifetimeActor
+	RoomID         string    `json:"room_id"`
+	CharacterID    string    `json:"character_id"`
+	JoinID         string    `json:"join_id,omitempty"`
+	CharacterName  string    `json:"character_name"`
+	JobID          string    `json:"job_id"`
+	Level          int       `json:"level"`
+	HP             int       `json:"hp"`
+	MaxHP          int       `json:"max_hp"`
+	MP             *int      `json:"mp,omitempty"`
+	MaxMP          *int      `json:"max_mp,omitempty"`
+	GuildID        string    `json:"guild_id"`
+	GuildName      string    `json:"guild_name"`
+	GuildColor     string    `json:"guild_color"`
+	IsLeader       bool      `json:"is_leader"`
+	JoinedAt       time.Time `json:"joined_at"`
+	characterColor string
+	battleActor    *corebattle.LifetimeActor
 }
 
 // RoomDetail contains composite room data and members.
@@ -130,8 +132,10 @@ type LeaveResult struct {
 type KickResult struct {
 	RoomName        string
 	LeaderName      string
+	LeaderColor     string `json:",omitempty"`
 	TargetName      string
 	AlreadyReported bool `json:"-"`
+	PublicLogged    bool `json:"-"`
 }
 
 // RoomSummary provides concise listing information.
