@@ -9,7 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/secretshop"
 )
 
-// WithSecretShop configures the REST service and its Gateway purchase command.
+// WithSecretShop configures the SecretShop scene and purchase command.
 func WithSecretShop(service SecretShopService) Option {
 	return func(h *Handler) {
 		h.secretshop = service

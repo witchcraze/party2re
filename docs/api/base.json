@@ -14777,7 +14777,7 @@
           "items",
           "page"
         ],
-        "description": "Qualified read-only SecretShop observation. GET does not invoke NPC actions or purchase. Status and purchase REST operations are retired; NPC interaction REST operations remain registered."
+        "description": "Qualified read-only SecretShop observation. GET does not invoke NPC actions or purchase."
       },
       "SecretShopProductSceneData": {
         "type": "object",
@@ -14810,7 +14810,7 @@
           "is_eligible",
           "product"
         ],
-        "description": "Qualified read-only SecretShop observation. GET does not invoke NPC actions or purchase. Status and purchase REST operations are retired; NPC interaction REST operations remain registered."
+        "description": "Qualified read-only SecretShop observation. GET does not invoke NPC actions or purchase."
       },
       "DepotSceneItem": {
         "type": "object",
@@ -14909,7 +14909,7 @@
           "next_expansion_cost",
           "pending_remittances"
         ],
-        "description": "Owned read-only Depot inventory/capacity. Offset pages preserve GetDepot order (currently instance ID ascending in persistence); no cross-page snapshot is promised. Missing depots remain empty in-memory projections. GET never creates, sorts or saves storage. REST operations remain registered pending verified mutation replacements."
+        "description": "Owned read-only Depot inventory/capacity. Offset pages preserve GetDepot order (currently instance ID ascending in persistence); no cross-page snapshot is promised. Missing depots remain empty in-memory projections. GET never creates, sorts or saves storage."
       },
       "ContestLegend": {
         "properties": {
