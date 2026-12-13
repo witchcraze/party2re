@@ -181,12 +181,12 @@ func resolvePositiveInt(name, raw string, def int) int {
 func configureLogging(w io.Writer, rawLevel string) logging.Logger {
 	raw := strings.TrimSpace(rawLevel)
 	logLevel, valid := resolveLogLevel(raw)
-	handler := logging.NewJSONHandler(w, logLevel)
+	logger, handler := logging.NewJSONWithHandler(w, logLevel)
 	slog.SetDefault(slog.New(handler))
 	if !valid {
 		slog.Warn("invalid PARTY2_LOG_LEVEL; using default", slog.String("value", raw), slog.String("default", logLevel.String()))
 	}
-	return logging.New(handler)
+	return logger
 }
 
 func resolveLogLevel(raw string) (slog.Level, bool) {

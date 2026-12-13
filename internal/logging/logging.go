@@ -45,16 +45,18 @@ func WithCorrelationID(ctx context.Context, id string) context.Context { //lint:
 	return context.WithValue(ctx, correlationIDKey{}, id)
 }
 
-// NewJSONHandler creates a slog.Handler that writes JSON records at or above
-// level to w using the application redaction policy. Error attributes and
-// error values redact quoted text and credentials unless level enables debug
-// records. A nil writer discards output.
-func NewJSONHandler(w io.Writer, level slog.Level) slog.Handler {
+// NewJSONWithHandler creates a structured logger and its underlying sanitizing
+// slog.Handler writing JSON records at or above level to w. Sharing the handler
+// with slog.SetDefault enforces the same format, level, and redaction policy
+// for process-wide slog callers. Error attributes and error values redact
+// quoted text and credentials unless level enables debug records. A nil writer
+// discards output.
+func NewJSONWithHandler(w io.Writer, level slog.Level) (Logger, slog.Handler) {
 	if w == nil {
 		w = io.Discard
 	}
 	debug := level <= slog.LevelDebug
-	return &sanitizingHandler{
+	h := &sanitizingHandler{
 		next: slog.NewJSONHandler(w, &slog.HandlerOptions{
 			Level: level,
 			ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {
@@ -62,21 +64,15 @@ func NewJSONHandler(w io.Writer, level slog.Level) slog.Handler {
 			},
 		}),
 	}
-}
-
-// New creates a structured logger backed by h. A nil handler discards output.
-func New(h slog.Handler) Logger {
-	if h == nil {
-		h = NewJSONHandler(io.Discard, slog.LevelInfo)
-	}
-	return &slogLogger{logger: slog.New(h)}
+	return &slogLogger{logger: slog.New(h)}, h
 }
 
 // NewJSON creates a structured logger that writes JSON records at or above level
 // to w. Error text is redacted unless level enables debug records. A nil writer
 // discards output.
 func NewJSON(w io.Writer, level slog.Level) Logger {
-	return New(NewJSONHandler(w, level))
+	logger, _ := NewJSONWithHandler(w, level)
+	return logger
 }
 
 // Nop creates a logger that discards records.

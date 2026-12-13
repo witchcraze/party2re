@@ -245,7 +245,7 @@ func TestNewJSONHandlerRedactsProcessWideSlogErrorsUnlessDebug(t *testing.T) {
 			} {
 				t.Run(attrCase.name, func(t *testing.T) {
 					var output bytes.Buffer
-					l := slog.New(NewJSONHandler(&output, tc.level))
+					l := slog.New(func() slog.Handler { _, h := NewJSONWithHandler(&output, tc.level); return h }())
 					l.WarnContext(t.Context(), "action wait not released",
 						slog.String("action", "bank_deposit"),
 						attrCase.attr,
@@ -272,7 +272,7 @@ func TestNewJSONHandlerRedactsProcessWideSlogErrorsUnlessDebug(t *testing.T) {
 
 			// WithRedactedCause stays redacted even when debug is enabled.
 			var redactedOut bytes.Buffer
-			slog.New(NewJSONHandler(&redactedOut, tc.level)).ErrorContext(
+			slog.New(func() slog.Handler { _, h := NewJSONWithHandler(&redactedOut, tc.level); return h }()).ErrorContext(
 				t.Context(), "contest settlement scheduling failed",
 				slog.Any("error", WithRedactedCause(rawErr, "safe cause")),
 			)
@@ -289,7 +289,7 @@ func TestNewJSONHandlerRedactsProcessWideSlogErrorsUnlessDebug(t *testing.T) {
 
 func TestNewJSONHandlerHonorsLevelCorrelationIDAndSensitiveFiltering(t *testing.T) {
 	var output bytes.Buffer
-	h := NewJSONHandler(&output, slog.LevelWarn)
+	_, h := NewJSONWithHandler(&output, slog.LevelWarn)
 	l := slog.New(h).With(
 		slog.String("password", "attached-secret"),
 		slog.String("component", "test"),
@@ -336,7 +336,8 @@ func TestNewJSONHandlerHonorsLevelCorrelationIDAndSensitiveFiltering(t *testing.
 		}
 	}
 
-	// Nil handler and nil writer safely discard output.
-	New(nil).Info(t.Context(), "discarded")
-	slog.New(NewJSONHandler(nil, slog.LevelInfo)).Warn("discarded")
+	// Nil writer safely discards output for both logger and handler.
+	nilLogger, nilHandler := NewJSONWithHandler(nil, slog.LevelInfo)
+	nilLogger.Info(t.Context(), "discarded")
+	slog.New(nilHandler).Warn("discarded")
 }
