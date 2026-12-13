@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -40,6 +41,7 @@ type CharacterReader interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
 	FindByName(ctx context.Context, name string) (corecharacter.Character, error)
+	Update(ctx context.Context, c corecharacter.Character) error
 }
 
 type SleepTimer interface {
@@ -256,10 +258,23 @@ func (s *Service) projectSentences(ctx context.Context, now time.Time) {
 		if err != nil {
 			return err
 		}
+		slices.SortFunc(sentences, func(a, b Sentence) int {
+			return strings.Compare(a.CharacterID, b.CharacterID)
+		})
 		for _, sentence := range sentences {
 			if sentence.SleepUntil.After(now) {
 				if err := s.timer.SetLockUntil(ctx, timer.CategorySleep, sentence.CharacterID, sentence.SleepUntil); err != nil {
 					continue
+				}
+			}
+			c, err := s.characters.FindByIDForUpdate(ctx, sentence.CharacterID)
+			if err != nil && !errors.Is(err, corecharacter.ErrNotFound) {
+				return err
+			}
+			if err == nil && !c.PendingWake {
+				c.PendingWake = true
+				if err := s.characters.Update(ctx, c); err != nil {
+					return err
 				}
 			}
 			if err := s.repo.DeleteSentence(ctx, sentence); err != nil {

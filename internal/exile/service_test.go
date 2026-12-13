@@ -121,6 +121,10 @@ func (c chars) FindByName(_ context.Context, name string) (corecharacter.Charact
 	}
 	return corecharacter.Character{}, corecharacter.ErrNotFound
 }
+func (c chars) Update(_ context.Context, v corecharacter.Character) error {
+	c[v.ID] = v
+	return nil
+}
 
 // sleeps records each deadline as the remaining sleep at the fixture time.
 type sleeps struct {
@@ -258,8 +262,8 @@ func TestVoteGuiltyAfterTenApprovals(t *testing.T) {
 		t.Fatalf("double vote: %v", err)
 	}
 	r, err := f.svc.Vote(ctx, "v08", "bad", true, f.now)
-	if err != nil || r.Verdict != exile.VerdictGuilty || r.Approvals != 10 || len(f.repo.petitions) != 0 || f.sleeps.set["bad"] != time.Hour || len(f.sleeps.set) != 1 || len(f.repo.sentences) != 0 {
-		t.Fatalf("guilty verdict: %+v %v %v", r, err, f.sleeps.set)
+	if err != nil || r.Verdict != exile.VerdictGuilty || r.Approvals != 10 || len(f.repo.petitions) != 0 || f.sleeps.set["bad"] != time.Hour || len(f.sleeps.set) != 1 || len(f.repo.sentences) != 0 || !f.chars["bad"].PendingWake {
+		t.Fatalf("guilty verdict: %+v %v %v pending=%v", r, err, f.sleeps.set, f.chars["bad"].PendingWake)
 	}
 }
 
@@ -285,37 +289,41 @@ func TestVoteAcquittalSentencesApplicant(t *testing.T) {
 			if len(f.sleeps.set) != 0 {
 				t.Fatalf("deleted applicant sentenced: %v", f.sleeps.set)
 			}
-		} else if f.sleeps.set["app"] != want["app"] || len(f.sleeps.set) != 1 {
-			t.Fatalf("applicant sleep: %v", f.sleeps.set)
+		} else if f.sleeps.set["app"] != want["app"] || len(f.sleeps.set) != 1 || !f.chars["app"].PendingWake {
+			t.Fatalf("applicant sleep: %v pending=%v", f.sleeps.set, f.chars["app"].PendingWake)
 		}
 	}
 }
 
 // SQL is authoritative: a timer failure (or a stop before projection) keeps
-// the committed verdict and its sentence row, and the next board command
-// projects the same deadline. Expired sentences are dropped unprojected.
+// the committed verdict, its sentence row, and PendingWake false until the next
+// board command projects the deadline. Expired sentences still set PendingWake
+// and deleted targets drop cleanly.
 func TestVerdictSurvivesTimerFailureAndIsProjectedLater(t *testing.T) {
 	f := newFixture(t, 9)
 	f.approveUntilLast(t)
 	f.sleeps.err = errors.New("valkey down")
 	r, err := f.svc.Vote(context.Background(), "v08", "bad", true, f.now)
-	if err != nil || r.Verdict != exile.VerdictGuilty || len(f.repo.petitions) != 0 || len(f.repo.sentences) != 1 || len(f.sleeps.set) != 0 {
-		t.Fatalf("committed verdict lost: %+v %v %+v", r, err, f.repo.sentences)
+	if err != nil || r.Verdict != exile.VerdictGuilty || len(f.repo.petitions) != 0 || len(f.repo.sentences) != 1 || len(f.sleeps.set) != 0 || f.chars["bad"].PendingWake {
+		t.Fatalf("committed verdict lost or set PendingWake early: %+v %v %+v pending=%v", r, err, f.repo.sentences, f.chars["bad"].PendingWake)
 	}
 	f.sleeps.err = nil
 	f.chars["v09"] = corecharacter.Character{ID: "v09", Name: "v09", JobLevel: 50}
 	f.chars["other"] = corecharacter.Character{ID: "other", Name: "other"}
 	f.now = f.now.Add(10 * time.Minute)
 	f.petition(t, "v09", "other")
-	if f.sleeps.set["bad"] != time.Hour || len(f.repo.sentences) != 0 {
-		t.Fatalf("sentence not projected on next command: %v %+v", f.sleeps.set, f.repo.sentences)
+	if f.sleeps.set["bad"] != time.Hour || len(f.repo.sentences) != 0 || !f.chars["bad"].PendingWake {
+		t.Fatalf("sentence not projected on next command: %v %+v pending=%v", f.sleeps.set, f.repo.sentences, f.chars["bad"].PendingWake)
 	}
-	f.repo.sentences = []exile.Sentence{{CharacterID: "app", SleepUntil: f.now.Add(-time.Second)}}
+	f.repo.sentences = []exile.Sentence{
+		{CharacterID: "app", SleepUntil: f.now.Add(-time.Second)},
+		{CharacterID: "deleted", SleepUntil: f.now.Add(-time.Second)},
+	}
 	if _, err := f.svc.Vote(context.Background(), "v00", "other", true, f.now); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := f.sleeps.set["app"]; ok || len(f.repo.sentences) != 0 {
-		t.Fatalf("expired sentence projected or kept: %v %+v", f.sleeps.set, f.repo.sentences)
+	if _, ok := f.sleeps.set["app"]; ok || len(f.repo.sentences) != 0 || !f.chars["app"].PendingWake {
+		t.Fatalf("expired sentence not reconciled: %v %+v pending=%v", f.sleeps.set, f.repo.sentences, f.chars["app"].PendingWake)
 	}
 }
 

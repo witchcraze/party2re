@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -201,5 +202,72 @@ func TestConfirmedRoomEntrySurvivesSelectionFailure(t *testing.T) {
 	}
 	if status, observed := navigationGET(t, router); status != 200 || observed.Scene.LocationID != "pvp" || f.executions != 1 {
 		t.Fatalf("GET replayed entry: %d %+v", status, observed)
+	}
+}
+
+func TestSleepPreemptsLiveLobbyAndWakesBackIntoRoom(t *testing.T) {
+	f := newGatewayFixture(t)
+	facts := []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}}}
+	timers := timer.NewMemoryService()
+	if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+	type roomParams struct {
+		RoomID string `json:"room_id"`
+	}
+	leaveExec := func(ctx context.Context, actor string, _ roomParams) (any, error) {
+		_, err := f.execute(ctx, actor, 0)
+		return leaveResponse{Message: escapeMessage}, err
+	}
+	wakeExec := func(ctx context.Context, actor string, _ struct{}) (any, error) {
+		_, err := f.execute(ctx, actor, 0)
+		if err == nil {
+			_ = timers.ReleaseLock(ctx, timer.CategoryAsleep, "hero")
+		}
+		return newWakeResponse(home.WakeResult{Recovered: true, Character: f.char}), err
+	}
+	router := f.router("rescue_request", timers,
+		WithPlayerContext(pc),
+		withActionCommand("gvg_leave", leaveExec, gatewayRejection),
+		withActionCommand("home_wake", wakeExec, gatewayRejection),
+	)
+
+	status, obs := navigationGET(t, router)
+	if status != 200 || obs.Scene.Kind != "activity" || obs.Scene.LocationID != "sleep" {
+		t.Fatalf("sleeping live room scene = %d %+v", status, obs.Scene)
+	}
+	for _, id := range []string{"gvg_start", "gvg_leave", "home_wake"} {
+		if slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == id }) {
+			t.Fatalf("action %s offered while sleeping: %+v", id, obs.AvailableActions)
+		}
+	}
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"gvg_leave","params":{"room_id":"room"}}`, nil); status != 409 || f.executions != 0 {
+		t.Fatalf("sleeping gvg_leave = %d %s", status, raw)
+	}
+
+	if err := timers.ReleaseLock(context.Background(), timer.CategorySleep, "hero"); err != nil {
+		t.Fatal(err)
+	}
+	status, obs = navigationGET(t, router)
+	if status != 200 || obs.Scene.LocationID != "sleep" || !slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == "home_wake" }) {
+		t.Fatalf("wakeable scene = %d %+v", status, obs)
+	}
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"home_wake"}`, nil)
+	if status != 200 || string(raw["success"]) != "true" || f.executions != 1 {
+		t.Fatalf("home_wake = %d %s", status, raw)
+	}
+	status, obs = navigationGET(t, router)
+	if status != 200 || obs.Scene.LocationID != "gvg" || !slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == "gvg_leave" }) {
+		t.Fatalf("resumed room scene = %d %+v", status, obs)
+	}
+
+	// Preflight sleep check also rejects an ordinary live leave if sleep begins concurrently.
+	f.sleep = home.SleepStatus{Sleeping: true, RemainingSeconds: 60}
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"gvg_leave","params":{"room_id":"room"}}`, nil); status != 409 || f.executions != 1 {
+		t.Fatalf("concurrent sleep gvg_leave = %d %s", status, raw)
 	}
 }

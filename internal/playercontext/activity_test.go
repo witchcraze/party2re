@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -146,5 +147,101 @@ func TestRunObserverMapsActivitiesSharesObservationAndFailsClosed(t *testing.T) 
 	obsErr = errors.New("run storage unavailable")
 	if got, err := s.Query(ctx, "hero", "owner"); !errors.Is(err, obsErr) || got.Run != nil || got.Snapshot.LocationID != "" {
 		t.Fatalf("observation failure must fail closed: %+v err=%v", got, err)
+	}
+}
+
+func TestSleepPreemptsSingleLiveActivityAndRestoresOnWake(t *testing.T) {
+	cases := []struct {
+		name     string
+		activity Activity
+		contID   string
+		leaveID  string
+	}{
+		{
+			name:     "adventure",
+			activity: Activity{Kind: "adventure", ID: "run-1", Phase: "active", Actions: []string{"run_operation", "run_exit"}},
+			contID:   "run_operation",
+			leaveID:  "run_exit",
+		},
+		{
+			name:     "gvg",
+			activity: Activity{Kind: "gvg", ID: "room-1", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}},
+			contID:   "gvg_start",
+			leaveID:  "gvg_leave",
+		},
+		{
+			name:     "casino",
+			activity: Activity{Kind: "casino", ID: "casino-1", Phase: "playing", Actions: []string{"casino_room_action", "casino_room_leave"}},
+			contID:   "casino_room_action",
+			leaveID:  "casino_room_leave",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			snapshot := healthySnapshot()
+			snapshot.Activities = []Activity{tc.activity}
+			snapshot.Sleeping = true
+			snapshot.SleepRemaining = time.Hour
+
+			if got := activityLocation(snapshot.ActiveActivities()); got != "sleep" {
+				t.Fatalf("active sleep location = %q, want sleep", got)
+			}
+			actions := Evaluate(snapshot)
+			if slices.Contains(actions, tc.contID) || slices.Contains(actions, tc.leaveID) || slices.Contains(actions, "home_wake") {
+				t.Fatalf("sleeping actions leaked %v", actions)
+			}
+			if !slices.Contains(actions, "rescue_request") || !slices.Contains(actions, "presence_refresh") {
+				t.Fatalf("missing exempt actions: %v", actions)
+			}
+
+			// Expired sleep waiting for Wake still preempts the live room and offers Wake.
+			snapshot.SleepRemaining = 0
+			snapshot.CanWake = true
+			if got := activityLocation(snapshot.ActiveActivities()); got != "sleep" {
+				t.Fatalf("pending wake location = %q, want sleep", got)
+			}
+			actions = Evaluate(snapshot)
+			if !slices.Contains(actions, "home_wake") || slices.Contains(actions, tc.contID) || slices.Contains(actions, tc.leaveID) {
+				t.Fatalf("pending wake actions = %v", actions)
+			}
+
+			// After Wake clears sleep, the surviving room resumes cleanly.
+			snapshot.Sleeping = false
+			snapshot.CanWake = false
+			if got := activityLocation(snapshot.ActiveActivities()); got != tc.activity.Kind {
+				t.Fatalf("awake location = %q, want %s", got, tc.activity.Kind)
+			}
+			actions = Evaluate(snapshot)
+			if !slices.Contains(actions, tc.contID) || !slices.Contains(actions, tc.leaveID) {
+				t.Fatalf("awake actions missing %s/%s: %v", tc.contID, tc.leaveID, actions)
+			}
+		})
+	}
+
+	// Linked party + run is still one live activity preempted by sleep.
+	linked := healthySnapshot()
+	linked.Sleeping = true
+	linked.SleepRemaining = time.Minute
+	linked.Activities = []Activity{
+		{Kind: "party", ID: "party-1", Phase: "in_progress", Actions: []string{"party_leave"}},
+		{Kind: "adventure", ID: "run-1", PartyID: "party-1", Phase: "active", Actions: []string{"run_operation", "run_exit"}},
+	}
+	if got := activityLocation(linked.ActiveActivities()); got != "sleep" {
+		t.Fatalf("linked sleep location = %q, want sleep", got)
+	}
+	if actions := Evaluate(linked); slices.Contains(actions, "party_leave") || slices.Contains(actions, "run_exit") || slices.Contains(actions, "run_operation") {
+		t.Fatalf("linked sleep leaked actions: %v", actions)
+	}
+
+	// Timeout recovery (BlocksWake / recovery_pending) stays an activity_conflict with run_recover.
+	recovery := healthySnapshot()
+	recovery.Sleeping = true
+	recovery.CanWake = false
+	recovery.Activities = []Activity{{Kind: "adventure", ID: "run-1", Phase: "recovery_pending", BlocksWake: true, Actions: []string{"run_recover"}}}
+	if got := activityLocation(recovery.ActiveActivities()); got != "activity_conflict" {
+		t.Fatalf("recovery location = %q, want activity_conflict", got)
+	}
+	if actions := Evaluate(recovery); !slices.Contains(actions, "run_recover") || slices.Contains(actions, "home_wake") {
+		t.Fatalf("recovery actions = %v", actions)
 	}
 }
