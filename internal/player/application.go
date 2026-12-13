@@ -166,6 +166,10 @@ func (s *Service) Register(ctx context.Context, username, password string, optio
 	if password == username || utf8.RuneCountInString(password) < 15 {
 		return coreplayer.Player{}, coreplayer.ErrInvalidPassword
 	}
+	if err := options.Validate(); err != nil {
+		s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "invalid_request"))
+		return coreplayer.Player{}, err
+	}
 	if s.characters == nil || s.txProvider == nil {
 		return coreplayer.Player{}, errors.New("registration requires transactional character creation")
 	}

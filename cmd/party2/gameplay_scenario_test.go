@@ -22,6 +22,7 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -48,6 +49,7 @@ type scenarioApp struct {
 	router     http.Handler
 	worker     *scheduling.Worker
 	adminKey   string
+	maxPlayers int
 	remoteAddr string
 }
 
@@ -247,8 +249,8 @@ func (a *scenarioApp) restart() {
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	// Registration caps have dedicated DB coverage; this journey must ignore unrelated players.
-	cfg.Player.MaxPlayers = 0
+	// Only isolated scenarios can opt into a population limit.
+	cfg.Player.MaxPlayers = a.maxPlayers
 	if a.adminKey != "" {
 		cfg.Admin.APIKey = a.adminKey
 	}
@@ -557,6 +559,45 @@ func (a *scenarioApp) enter(token, characterID string, observed scenarioContext,
 		a.elapseActionWait(characterID)
 		observed = a.command(token, characterID, "scene_page", nav.Page.Next, http.StatusOK).Context
 	}
+}
+
+func TestRegistrationValidationPrecedesConflicts(t *testing.T) {
+	t.Parallel()
+	a := newIsolatedScenarioApp(t)
+	if _, err := database.CreateTestPlayerWithUsername(t.Context(), a.db, "Taken"); err != nil {
+		t.Fatal(err)
+	}
+	check := func(name, conflict string) {
+		t.Helper()
+		register := func(job, gender string, status int, out any) {
+			t.Helper()
+			body := fmt.Sprintf(`{"username":%q,"password":"scenario-pass-1","job_id":%q,"gender":%q}`, name, job, gender)
+			a.call("", http.MethodPost, "/players", body, status, out)
+		}
+		for _, tc := range []struct {
+			job, gender string
+			want        error
+		}{
+			{"job-13", "m", corecharacter.ErrInvalidStarterJob},
+			{"job-01", "x", corecharacter.ErrInvalidGender},
+			{"job-13", "x", corecharacter.ErrInvalidGender},
+		} {
+			var response struct{ Error string }
+			register(tc.job, tc.gender, http.StatusUnprocessableEntity, &response)
+			if response.Error != tc.want.Error() {
+				t.Fatalf("%s: got %q, want %v", name, response.Error, tc.want)
+			}
+		}
+		var response apihttp.StructuredErrorResponse
+		register("job-01", "m", http.StatusConflict, &response)
+		if response.Error.Code != conflict {
+			t.Fatalf("%s: got %q, want %s", name, response.Error.Code, conflict)
+		}
+	}
+	check("Taken", "name_taken")
+	a.maxPlayers = 1
+	a.restart()
+	check("New", "registration_limit_reached")
 }
 
 func TestGameplayScenario_RegistrationIgnoresUnrelatedPopulation(t *testing.T) {

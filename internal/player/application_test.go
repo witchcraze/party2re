@@ -667,6 +667,30 @@ func TestNewServiceValidation(t *testing.T) {
 	})
 }
 
+func TestInvalidRegistrationOptionsSkipPlayerCreation(t *testing.T) {
+	t.Parallel()
+	var output bytes.Buffer
+	tx := &txProviderStub{}
+	svc, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{},
+		WithCharacterService(&charServiceStub{}), WithTransactionProvider(tx),
+		WithLogger(logging.NewJSON(&output, slog.LevelInfo)),
+		WithNow(func() time.Time {
+			t.Fatal("started player creation")
+			return time.Time{}
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.Register(t.Context(), "alice", "password-value!", corecharacter.CreationOptions{Gender: "m"})
+	if !errors.Is(err, corecharacter.ErrInvalidStarterJob) || tx.called {
+		t.Fatalf("err=%v transaction=%v", err, tx.called)
+	}
+	var record map[string]any
+	if err := json.Unmarshal(output.Bytes(), &record); err != nil || record["level"] != "WARN" || record["reason"] != "invalid_request" {
+		t.Fatalf("unexpected registration log: %s", output.String())
+	}
+}
+
 func TestRegistrationCredentials(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
