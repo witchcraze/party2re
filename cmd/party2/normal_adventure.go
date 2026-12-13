@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -44,7 +45,9 @@ func (a lobbyAdmissionAdapter) CleanupLobby(ctx context.Context, snapshot runhos
 		return err
 	}
 	if a.onCleanup != nil {
-		return a.onCleanup(ctx, snapshot.PartyID)
+		if err := a.onCleanup(ctx, snapshot.PartyID); err != nil {
+			slog.WarnContext(ctx, "waiting lobby staging cleanup after handoff failed", slog.String("party_id", snapshot.PartyID), slog.String("error", err.Error()))
+		}
 	}
 	return nil
 }

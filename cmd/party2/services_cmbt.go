@@ -452,6 +452,7 @@ func newCmbtServices(
 	gvgService.SetEntryCheck(runEntry)
 	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) })
 	partyService.SetLobbyDisposeHook(replayArchive.DeleteLobbyScenes)
+	normalService.SetWaitingScenes(replayArchive.AdoptLobbyScenes)
 	dungeonRuns, err := newDungeonRuns(db, core, econ, battleAdapter, lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon},
 		normalPenaltyAdapter{timers: soc.timer}, onceQuota, func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }, helperToolNumbers(helperRepo))
 	if err != nil {
@@ -464,7 +465,6 @@ func newCmbtServices(
 			return soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
 		}
 		normalService.SetWaitingLog(waitingLog)
-		normalService.SetWaitingScenes(replayArchive.AdoptLobbyScenes)
 		challengeRuns.SetWaitingLog(waitingLog)
 		dungeonRuns.SetWaitingLog(waitingLog)
 		pvpRuns.SetWaitingLog(waitingLog)

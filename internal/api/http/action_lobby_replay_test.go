@@ -2,20 +2,17 @@ package http
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/contest"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
-	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/replay"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -130,6 +127,10 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 	t.Helper()
 	f := newBankGatewayFixture(t)
 	f.char.Color = "#336699"
+	var chars CharacterService = f.gatewayFixture
+	if role == "spectator" {
+		chars = &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: corecharacter.Character{ID: "bob", Name: "Bob", Color: "#cc5500"}}
+	}
 	timers := timer.NewMemoryService()
 	actions := []string{"place_say", "place_whisper", "place_screenshot", "party_kick", "party_invite", "pvp_invite", "gvg_invite"}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
@@ -179,7 +180,7 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 	} else if kind == "gvg" {
 		baseOpts = append(baseOpts, WithParty(&lobbyReplayPartyStub{detail: party.PartyDetail{Party: party.Party{ID: "OTHER"}}}), WithGvG(noopGvGRenewStub{}))
 	}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(baseOpts, opts...)...)
+	h, err := NewHandler(f.gatewayFixture, chars, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(baseOpts, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,6 +273,9 @@ func TestWaitingAdventurePartyLobbyRecordsReplayScenes(t *testing.T) {
 	if specArchive.scenes[0].facts.Team != "" {
 		t.Fatalf("spectator scene team = %q, want empty", specArchive.scenes[0].facts.Team)
 	}
+	if specArchive.scenes[0].facts.Color != "#cc5500" {
+		t.Fatalf("spectator scene leader color = %q, want #cc5500", specArchive.scenes[0].facts.Color)
+	}
 }
 
 func TestNonAdventureWaitingRoomsRecordNoReplayScenes(t *testing.T) {
@@ -311,8 +315,4 @@ func TestNonAdventureWaitingRoomsRecordNoReplayScenes(t *testing.T) {
 			}
 		})
 	}
-	_ = adventure.Stage{}
-	_ = pvp.ErrRoomNotFound
-	_ = gvg.ErrRoomNotFound
-	_ = json.RawMessage(nil)
 }
