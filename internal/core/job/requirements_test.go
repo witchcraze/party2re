@@ -242,30 +242,7 @@ func TestValidateRequirements_SpecialEquipmentAndItem(t *testing.T) {
 	}
 }
 
-func TestIsItemAndArmorConsumed(t *testing.T) {
-	// Standard item job: consumed on first change
-	if !job.IsItemConsumed("job-34", "job-01", "starter") {
-		t.Errorf("expected item to be consumed for hero from warrior")
-	}
-	// Not consumed if already hero
-	if job.IsItemConsumed("job-34", "job-34", "starter") {
-		t.Errorf("expected item NOT to be consumed if already hero")
-	}
-	if job.IsItemConsumed("job-34", "job-01", "job-34") {
-		t.Errorf("expected item NOT to be consumed if old job is hero")
-	}
-
-	// Sage and Gambler from Asobinin: NOT consumed
-	if job.IsItemConsumed("job-33", "job-08", "starter") {
-		t.Errorf("expected sage item NOT consumed from asobinin")
-	}
-	if job.IsItemConsumed("job-46", "job-08", "starter") {
-		t.Errorf("expected gambler item NOT consumed from asobinin")
-	}
-	if job.IsItemConsumed("job-33", "job-01", "job-08") {
-		t.Errorf("expected sage item NOT consumed with asobinin old job")
-	}
-
+func TestIsArmorConsumed(t *testing.T) {
 	// Armor consumption (job-84)
 	if !job.IsArmorConsumed("job-84", "job-01", "starter") {
 		t.Errorf("expected armor consumed for job-84 from job-01")

@@ -239,30 +239,7 @@ func ValidateRequirements(target Definition, ctx ChangeContext) error {
 	return nil
 }
 
-// IsItemConsumed returns whether the job change consumes an item from inventory.
-// Matches legacy Party2 job_change.cgi:164-179:
-// Special jobs requiring items consume them UNLESS:
-// 1. Current or old job is the target job (_is_need_job($i)), OR
-// 2. Target is 賢者 or ギャンブラー AND current or old job is 遊び人 (job-08).
-func IsItemConsumed(targetID, currentJobID, oldJobID string) bool {
-	reqItem := (Definition{ID: targetID}).RequiredItem()
-	if reqItem == "" || targetID == "job-84" {
-		// job-84 uses armor, not standard item
-		return false
-	}
-	if currentJobID == targetID || oldJobID == targetID {
-		return false
-	}
-	if (targetID == "job-33" || targetID == "job-46") && (currentJobID == "job-08" || oldJobID == "job-08") {
-		return false
-	}
-	return true
-}
-
-// IsItemExempt reports whether item consumption is exempted for the given job change.
-// This is the inverse of the non-item-existence part of IsItemConsumed and is used by the
-// application layer when the item's definition comes from the catalog (not legacyItemRequirements).
-// Matches legacy job_change.cgi:164-179 exemption conditions.
+// IsItemExempt reports whether the change waives consumption (job_change.cgi:164–179).
 func IsItemExempt(targetID, currentJobID, oldJobID string) bool {
 	if currentJobID == targetID || oldJobID == targetID {
 		return true

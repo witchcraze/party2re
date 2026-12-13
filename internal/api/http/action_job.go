@@ -2,10 +2,10 @@ package http
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
@@ -18,10 +18,10 @@ import (
 type JobService interface {
 	ListDefinitions() []corejob.Definition
 	TempleStatus(ctx context.Context, characterID string) (jobapp.TempleStatus, error)
-	ChangeJob(ctx context.Context, characterID string, targetJobID string) (corecharacter.Character, corejob.CharacterJob, error)
+	ChangeJob(ctx context.Context, characterID string, targetJobID string) (corecharacter.Character, jobapp.ChangeResult, error)
 	ExchangeJob(ctx context.Context, characterID string, targetJobID, targetOldJobID string) (corecharacter.Character, corejob.CharacterJob, error)
 	RestoreJobMemory(ctx context.Context, characterID string) (corecharacter.Character, corejob.CharacterJob, error)
-	RecallFutureMemory(ctx context.Context, characterID, memoryID string) (corecharacter.Character, corejob.CharacterJob, error)
+	RecallFutureMemory(ctx context.Context, characterID, memoryID string) (corecharacter.Character, jobapp.FutureRecallResult, error)
 	GetJobMastery(ctx context.Context, characterID string) (jobapp.CharacterJobMastery, error)
 }
 
@@ -69,6 +69,7 @@ type JobTempleSceneData struct {
 
 // JobTempleResult is the character after a temple command and the priest's reply.
 type JobTempleResult struct {
+	commandEcho
 	Character characterResponse    `json:"character"`
 	Job       corejob.CharacterJob `json:"job"`
 	Message   string               `json:"message"`
@@ -85,53 +86,52 @@ func WithJob(jobs JobService) Option {
 			withActionCommand[jobFutureRecallRequest]("job_future_recall", nil, nil)(h)
 			return
 		}
-		// job_change.cgi $npc_com replies; formats index their arguments so
-		// one that omits the job name reports no extra argument.
-		reply := func(format string) func(corecharacter.Character, corejob.CharacterJob, error) (any, error) {
-			return func(char corecharacter.Character, job corejob.CharacterJob, err error) (any, error) {
-				if err != nil {
-					return nil, err
-				}
-				return JobTempleResult{Character: toCharacterResponse(char), Job: job, Message: fmt.Sprintf(format, char.Name, h.jobName(char.JobID))}, nil
+		withEchoCommand("job_change", func(ctx context.Context, actor string, p jobChangeRequest) (JobTempleResult, error) {
+			char, res, err := jobs.ChangeJob(ctx, actor, p.JobID)
+			if err != nil {
+				return JobTempleResult{}, err
 			}
-		}
-		// job_change reads the pre-change jobs to name the consumed item or armor.
-		def, _ := actionDefinition("job_change")
-		if h.actionCommands == nil {
-			h.actionCommands = make(map[string]actionCommand)
-		}
-		h.actionCommands["job_change"] = actionCommand{reject: jobActionRejection, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
-			var p jobChangeRequest
-			if err := decodeActionParams(raw, def.RequiredParams, &p); err != nil {
-				return nil, err
+			name := h.jobName(char.JobID)
+			msg := char.Name + "よ！" + name + "となり新たな道を歩むが良い"
+			if res.ConsumedItemID != "" {
+				msg = itemName(res.ConsumedItemID) + "を使いました！ " + msg
 			}
-			return func(ctx context.Context, _ string, actor string, current playercontext.Result) (any, error) {
-				before := current.Snapshot.Character
-				used := ""
-				if corejob.IsItemConsumed(p.JobID, before.JobID, before.OldJobID) {
-					used = itemName(corejob.Definition{ID: p.JobID}.RequiredItem()) + "を使いました！ "
-				} else if corejob.IsArmorConsumed(p.JobID, before.JobID, before.OldJobID) {
-					used = itemName("armor-29") + "を使いました！ "
-				}
-				result, err := reply("%[1]sよ！%[2]sとなり新たな道を歩むが良い")(jobs.ChangeJob(ctx, actor, p.JobID))
-				if err != nil {
-					return nil, err
-				}
-				r := result.(JobTempleResult)
-				r.Message = used + r.Message
-				return r, nil
-			}, nil
-		}}
-		withActionCommand("job_recall", func(ctx context.Context, actor string, p jobRecallRequest) (any, error) {
-			return reply("%[1]sの記憶を呼び起こしたぞ！")(jobs.ExchangeJob(ctx, actor, p.JobID, p.OldJobID))
+			var events []string
+			if res.MasteredJobID != "" {
+				events = append(events, char.Name+"は "+h.jobName(res.MasteredJobID)+" をマスターしました！")
+			}
+			if res.CompletedAll {
+				events = append(events, char.Name+"は 全ジョブ をコンプリートしました！")
+			}
+			return templeReply(char, res.CharacterJob, name, strings.Join(events, " "), msg), nil
 		}, jobActionRejection)(h)
-		withActionCommand("job_restore", func(ctx context.Context, actor string, _ struct{}) (any, error) {
-			return reply("%[1]sを元の職業に戻したぞ！")(jobs.RestoreJobMemory(ctx, actor))
+		withEchoCommand("job_recall", func(ctx context.Context, actor string, p jobRecallRequest) (JobTempleResult, error) {
+			char, job, err := jobs.ExchangeJob(ctx, actor, p.JobID, p.OldJobID)
+			if err != nil {
+				return JobTempleResult{}, err
+			}
+			return templeReply(char, job, h.jobName(char.JobID), "", char.Name+"の記憶を呼び起こしたぞ！"), nil
 		}, jobActionRejection)(h)
-		withActionCommand("job_future_recall", func(ctx context.Context, actor string, p jobFutureRecallRequest) (any, error) {
-			return reply("%[1]sの記憶を呼び起こしたぞ")(jobs.RecallFutureMemory(ctx, actor, p.MemoryID))
+		withEchoCommand("job_restore", func(ctx context.Context, actor string, _ struct{}) (JobTempleResult, error) {
+			char, job, err := jobs.RestoreJobMemory(ctx, actor)
+			if err != nil {
+				return JobTempleResult{}, err
+			}
+			return templeReply(char, job, "はい", "", char.Name+"を元の職業に戻したぞ！"), nil
+		}, jobActionRejection)(h)
+		withEchoCommand("job_future_recall", func(ctx context.Context, actor string, p jobFutureRecallRequest) (JobTempleResult, error) {
+			char, res, err := jobs.RecallFutureMemory(ctx, actor, p.MemoryID)
+			if err != nil {
+				return JobTempleResult{}, err
+			}
+			return templeReply(char, res.CharacterJob, fmt.Sprint(res.MemoryNumber), "", char.Name+"の記憶を呼び起こしたぞ"), nil
 		}, jobActionRejection)(h)
 	}
+}
+
+func templeReply(char corecharacter.Character, job corejob.CharacterJob, target, outcome, msg string) JobTempleResult {
+	return JobTempleResult{Character: toCharacterResponse(char), Job: job, Message: msg,
+		commandEcho: commandEcho{target: target, outcome: outcome, reply: msg}}
 }
 
 // jobName is the display name of jobID, or "" without a job service.

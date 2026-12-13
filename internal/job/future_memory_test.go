@@ -178,6 +178,9 @@ func TestFutureMemory_TransactionalLifecycle(t *testing.T) {
 		t.Fatalf("RecallFutureMemory failed: %v", err)
 	}
 
+	if restoredState.MemoryNumber != 1 {
+		t.Fatalf("recalled number %d", restoredState.MemoryNumber)
+	}
 	if restoredChar.JobID != "job-05" || restoredChar.OldJobID != "job-01" || restoredChar.Level != 50 ||
 		restoredChar.Experience != 12000 || !restoredChar.OverLevel {
 		t.Fatalf("unexpected restored char: %#v", restoredChar)

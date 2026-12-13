@@ -9,11 +9,9 @@ import (
 )
 
 type stubJobService struct {
-	listDefinitionsFn    func() []corejob.Definition
-	changeJobFn          func(ctx context.Context, characterID, targetJobID string) (corecharacter.Character, corejob.CharacterJob, error)
-	exchangeJobFn        func(ctx context.Context, characterID, targetJobID, targetOldJobID string) (corecharacter.Character, corejob.CharacterJob, error)
-	recallFutureMemoryFn func(ctx context.Context, characterID, memoryID string) (corecharacter.Character, corejob.CharacterJob, error)
-	getJobMasteryFn      func(ctx context.Context, characterID string) (jobapp.CharacterJobMastery, error)
+	listDefinitionsFn func() []corejob.Definition
+	exchangeJobFn     func(ctx context.Context, characterID, targetJobID, targetOldJobID string) (corecharacter.Character, corejob.CharacterJob, error)
+	getJobMasteryFn   func(ctx context.Context, characterID string) (jobapp.CharacterJobMastery, error)
 }
 
 func (s *stubJobService) ListDefinitions() []corejob.Definition {
@@ -23,11 +21,8 @@ func (s *stubJobService) ListDefinitions() []corejob.Definition {
 	return nil
 }
 
-func (s *stubJobService) ChangeJob(ctx context.Context, characterID, targetJobID string) (corecharacter.Character, corejob.CharacterJob, error) {
-	if s.changeJobFn != nil {
-		return s.changeJobFn(ctx, characterID, targetJobID)
-	}
-	return corecharacter.Character{}, corejob.CharacterJob{}, nil
+func (s *stubJobService) ChangeJob(ctx context.Context, characterID, targetJobID string) (corecharacter.Character, jobapp.ChangeResult, error) {
+	return corecharacter.Character{}, jobapp.ChangeResult{}, nil
 }
 
 func (s *stubJobService) RestoreJobMemory(context.Context, string) (corecharacter.Character, corejob.CharacterJob, error) {
@@ -41,11 +36,8 @@ func (s *stubJobService) ExchangeJob(ctx context.Context, characterID, targetJob
 	return corecharacter.Character{}, corejob.CharacterJob{}, nil
 }
 
-func (s *stubJobService) RecallFutureMemory(ctx context.Context, characterID, memoryID string) (corecharacter.Character, corejob.CharacterJob, error) {
-	if s.recallFutureMemoryFn != nil {
-		return s.recallFutureMemoryFn(ctx, characterID, memoryID)
-	}
-	return corecharacter.Character{}, corejob.CharacterJob{}, nil
+func (s *stubJobService) RecallFutureMemory(ctx context.Context, characterID, memoryID string) (corecharacter.Character, jobapp.FutureRecallResult, error) {
+	return corecharacter.Character{}, jobapp.FutureRecallResult{}, nil
 }
 
 func (s *stubJobService) TempleStatus(context.Context, string) (jobapp.TempleStatus, error) {

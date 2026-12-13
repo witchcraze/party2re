@@ -18,26 +18,34 @@ var ErrRequiredArmor = errors.New("equipped armor-29 (炎の鎧) is required")
 // ErrRequiredItem is returned when a required job-change item is missing.
 var ErrRequiredItem = errors.New("required job-change item is missing")
 
+// ChangeResult carries the effects of this change separately from persisted job history.
+type ChangeResult struct {
+	corejob.CharacterJob
+	ConsumedItemID string
+	MasteredJobID  string
+	CompletedAll   bool
+}
+
 // ChangeJob performs a normal Dharma job change for characterID into targetJobID.
 // Transaction: delegates to economy.TransactionRunner.ExecuteTransaction.
 // Lock Order: characters(2) -> inventory_items(3) -> equipment_slots(3) -> character_jobs(4).
-func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID string) (corecharacter.Character, corejob.CharacterJob, error) {
+func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID string) (corecharacter.Character, ChangeResult, error) {
 	if s.characters == nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, errors.New("character repository not configured")
+		return corecharacter.Character{}, ChangeResult{}, errors.New("character repository not configured")
 	}
 	if s.economy == nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, errors.New("economy service not configured")
+		return corecharacter.Character{}, ChangeResult{}, errors.New("economy service not configured")
 	}
 	char, err := s.characters.FindByID(ctx, characterID)
 	if err != nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, err
+		return corecharacter.Character{}, ChangeResult{}, err
 	}
 	targetDef, err := s.GetDefinition(targetJobID)
 	if err != nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, err
+		return corecharacter.Character{}, ChangeResult{}, err
 	}
 	if char.JobMemory != nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
+		return corecharacter.Character{}, ChangeResult{}, corejob.ErrJobUnavailable
 	}
 
 	requiredItem := targetDef.RequiredItem()
@@ -67,7 +75,7 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 	}
 
 	var updated corecharacter.Character
-	var updatedState corejob.CharacterJob
+	var result ChangeResult
 	_, err = s.economy.ExecuteTransaction(ctx, req, func(tc *economy.TxContext) error {
 		if tc.Character.JobMemory != nil {
 			return corejob.ErrJobUnavailable
@@ -96,7 +104,11 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 		if err := corejob.ValidateRequirements(targetDef, reqCtx); err != nil {
 			return err
 		}
+		if consumesItem {
+			result.ConsumedItemID = requiredItem
+		}
 		if lockedEquip != nil {
+			result.ConsumedItemID = "armor-29"
 			if err := s.consumeEquippedArmor(tc.Context, lockedEquip, &tc.Inventory); err != nil {
 				return err
 			}
@@ -106,12 +118,17 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 			s.jobName(tc.Character.JobID)+"から"+targetDef.Name+"に転職"); err != nil {
 			return err
 		}
+		mastered, completed := currentState.MasteredJobCount(), currentState.AllJobsMastered
 		if err := s.recordDeparture(tc.Context, &currentState, tc.Character.SP); err != nil {
 			return err
 		}
 		if err := s.checkAndNotifyCompletion(tc.Context, tc.Character.Name, &currentState); err != nil {
 			return err
 		}
+		if currentState.MasteredJobCount() > mastered {
+			result.MasteredJobID = currentState.CurrentJobID
+		}
+		result.CompletedAll = !completed && currentState.AllJobsMastered
 		if err := currentState.ChangeTo(targetDef, tc.Character.Level, tc.Character.Gender); err != nil {
 			return err
 		}
@@ -141,16 +158,16 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 				return err
 			}
 		}
-		updated, updatedState = tc.Character, currentState
+		updated, result.CharacterJob = tc.Character, currentState
 		return nil
 	})
 	if err != nil {
 		if errors.Is(err, economy.ErrItemNotFound) || errors.Is(err, economy.ErrInsufficientItemQuantity) {
-			return corecharacter.Character{}, corejob.CharacterJob{}, ErrRequiredItem
+			return corecharacter.Character{}, ChangeResult{}, ErrRequiredItem
 		}
-		return corecharacter.Character{}, corejob.CharacterJob{}, err
+		return corecharacter.Character{}, ChangeResult{}, err
 	}
-	return updated, updatedState, nil
+	return updated, result, nil
 }
 
 // ApplyGrantedJobChange applies a job change another facility awards (god.cgi

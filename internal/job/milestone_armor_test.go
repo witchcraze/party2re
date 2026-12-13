@@ -153,7 +153,10 @@ func TestChangeJob_FireFighterArmorConsumption(t *testing.T) {
 	}
 
 	// 1. Change to job-84 with armor-29 equipped -> success, armor consumed
-	updatedChar, _, err := svc.ChangeJob(ctx, char.ID, "job-84")
+	updatedChar, outcome, err := svc.ChangeJob(ctx, char.ID, "job-84")
+	if outcome.ConsumedItemID != "armor-29" {
+		t.Fatalf("consumed %q: %v", outcome.ConsumedItemID, err)
+	}
 	if err != nil {
 		t.Fatalf("expected job-84 change to succeed with armor-29 equipped, got %v", err)
 	}

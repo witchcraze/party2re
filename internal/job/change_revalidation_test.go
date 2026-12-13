@@ -93,12 +93,15 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 			t.Fatal(err)
 		}
 
-		updated, _, err := svc.ChangeJob(ctx, preflight.ID, "job-46")
+		updated, outcome, err := svc.ChangeJob(ctx, preflight.ID, "job-46")
 		if err != nil {
 			t.Fatalf("expected success when item-039 is present, got %v", err)
 		}
 		if updated.JobID != "job-46" || updated.OldJobID != "job-01" || updated.OldSP != 45 {
 			t.Fatalf("unexpected updated character: %+v", updated)
+		}
+		if outcome.ConsumedItemID != "item-039" {
+			t.Fatalf("consumed %q", outcome.ConsumedItemID)
 		}
 		if invRepo.inv.Quantity("item-039") != 0 {
 			t.Fatalf("expected item-039 consumed when locked job is job-01, got %d", invRepo.inv.Quantity("item-039"))
@@ -134,12 +137,15 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 			t.Fatal(err)
 		}
 
-		updated, _, err := svc.ChangeJob(ctx, preflight.ID, "job-46")
+		updated, outcome, err := svc.ChangeJob(ctx, preflight.ID, "job-46")
 		if err != nil {
 			t.Fatalf("expected success when locked job is job-08 with item-039, got %v", err)
 		}
 		if updated.JobID != "job-46" || updated.OldJobID != "job-08" {
 			t.Fatalf("unexpected updated character: %+v", updated)
+		}
+		if outcome.ConsumedItemID != "" {
+			t.Fatalf("exempt change reported %q", outcome.ConsumedItemID)
 		}
 		if invRepo.inv.Quantity("item-039") != 1 {
 			t.Fatalf("expected item-039 preserved when locked job is job-08, got %d", invRepo.inv.Quantity("item-039"))
