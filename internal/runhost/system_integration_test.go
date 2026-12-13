@@ -688,7 +688,8 @@ func TestSystemRunSweepBatchIntegration(t *testing.T) {
 // not starve an unlocked overdue room ordered behind it, and that cursor wrap
 // disposes the contended room once unlocked.
 func TestSystemRunSweepDeadlineAdvancesPastContendedRoomIntegration(t *testing.T) {
-	db := database.CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	db := database.CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments", "characters",
+		"replay_scene_sources", "replay_scenes", "replay_archive_copies", "replay_latest_slots")
 	repo, err := database.NewRunRepository[sysRun](db)
 	if err != nil {
 		t.Fatal(err)

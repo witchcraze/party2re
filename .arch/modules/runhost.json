@@ -194,10 +194,22 @@
           "table": "runs / run_receipts / run_recipients",
           "tier": 0,
           "mode": "SELECT ... FOR UPDATE (ascending run_id) / DELETE (via RetireDisposedRuns)",
-          "note": "Separate RunInTx after the rooms: locks a bounded batch of unadmitted coordination rows or runs disposed past retention with no enrollment, deletes receipts, then locks the batch's recipient rows (tier 8) and deletes those without claimable earnings or a penalty in effect, then the runs."
+          "note": "Separate RunInTx after the rooms. The locking eligibility recheck uses the primary index, before receipt deletion, recipient locks (tier 8) and run deletion."
+        },
+        {
+          "table": "replay_latest_slots / replay_archive_copies",
+          "tier": 8,
+          "mode": "DELETE (one selected ID per statement)",
+          "note": "After run retirement, remove orphaned recipient references and obsolete retired copies selected from consistent reads."
+        },
+        {
+          "table": "replay_scene_sources / replay_scenes",
+          "tier": 8,
+          "mode": "SELECT ... FOR UPDATE / DELETE",
+          "note": "One RunInTx per source. Recheck reachability after locking the source, then delete its scenes and source in that transaction."
         }
       ],
-      "note": "Scheduled worker entry point; reads a bounded batch of due candidates via ListIdleCandidates, then per room one WithRunForUpdate transaction that deletes an empty idle retained run or commits the timeout, and a second (recoverTimeout) that projects penalties; finally one RetireDisposedRuns transaction. Never atomic across rooms."
+      "note": "Scheduled worker delegates bounded retirement to RetireDisposedRuns after per-room timeout and timer projection."
     },
     {
       "method": "executeCombat",

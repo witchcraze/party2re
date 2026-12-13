@@ -20,6 +20,9 @@ type retentionRun struct{ runhost.State }
 
 func (r *retentionRun) Host() *runhost.State { return &r.State }
 
+var runRetentionTables = []string{"runs", "run_receipts", "run_recipients", "run_enrollments", "characters",
+	"replay_scene_sources", "replay_scenes", "replay_archive_copies", "replay_latest_slots"}
+
 type retentionFixture struct {
 	t    *testing.T
 	db   *sql.DB
@@ -88,7 +91,7 @@ func hours(h int) *time.Duration { d := time.Duration(h) * time.Hour; return &d 
 
 // Retirement deletes rows across the shared tables, so it runs on a dedicated DB.
 func TestRetireDisposedRuns(t *testing.T) {
-	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	db := CreateTestDatabase(t, runRetentionTables...)
 	repo, err := NewRunRepository[retentionRun](db)
 	if err != nil {
 		t.Fatal(err)
@@ -101,6 +104,12 @@ func TestRetireDisposedRuns(t *testing.T) {
 	f.recipient("old", "paid", runhost.Recipient{Disposition: "exit", Applied: runhost.Earnings{Gold: 3}})
 	f.recipient("old", "earned", unpaid)
 	f.recipient("old", "asleep", runhost.Recipient{Disposition: "timeout", PenaltyUntil: time.Now().UTC().Add(time.Hour)})
+	experience := runhost.Earnings{EXP: 4}
+	crystals := runhost.Earnings{Crystals: 6}
+	f.recipient("old", "exp", runhost.Recipient{Disposition: "timeout", Pending: experience})
+	f.recipient("old", "crystals", runhost.Recipient{Disposition: "timeout", Pending: crystals})
+	f.recipient("old", "zero", runhost.Recipient{Disposition: "timeout"})
+	f.exec(`INSERT INTO run_recipients (run_id,character_id,roster_order,disposition,recipient_json) VALUES ('old','missing',0,'timeout','{}')`)
 	f.seed("recent", false, hours(23), nil, 1)
 	f.recipient("recent", "earned", unpaid)
 	f.seed("live", true, nil, nil, 1)
@@ -138,11 +147,17 @@ func TestRetireDisposedRuns(t *testing.T) {
 	if a, err := repo.FindAdmission(ctx, "old"); err != nil || a != nil {
 		t.Fatalf("retired admission = %v %v", a, err)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='old'`); n != 2 {
-		t.Fatalf("old recipients = %d, want unpaid and penalized rows", n)
+	if n := f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='old'`); n != 4 {
+		t.Fatalf("old recipients = %d, want three unpaid rows and the penalized row", n)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='old' AND character_id='paid'`); n != 0 {
-		t.Fatal("paid recipient survived retirement")
+	if n := f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='old' AND character_id IN ('paid','missing','zero')`); n != 0 {
+		t.Fatalf("rows without pending earnings after retirement = %d, want 0", n)
+	}
+	for actor, want := range map[string]runhost.Earnings{"exp": experience, "crystals": crystals} {
+		found, err := repo.FindRetainedEarnings(ctx, actor)
+		if err != nil || len(found) != 1 || found[0].RunID != "old" || found[0].Recipient.Pending != want {
+			t.Fatalf("retired earnings for %s = %+v, %v, want %v", actor, found, err, want)
+		}
 	}
 	for _, id := range []string{"recent", "live", "retained", "pending", "legacy"} {
 		if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id=?`, id); n != 1 {
@@ -210,7 +225,7 @@ func TestRetireDisposedRuns(t *testing.T) {
 // A sweep that read a candidate before another sweep retired it and a start reused
 // its ID must not retire the new live run once it gets the lock.
 func TestRetireDisposedRunsRechecksReusedRunID(t *testing.T) {
-	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	db := CreateTestDatabase(t, runRetentionTables...)
 	repo, err := NewRunRepository[retentionRun](db)
 	if err != nil {
 		t.Fatal(err)
@@ -305,7 +320,7 @@ func TestCharacterDeletionRemovesRunRecipients(t *testing.T) {
 }
 
 func TestRetireUnadmittedCoordinationRows(t *testing.T) {
-	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	db := CreateTestDatabase(t, runRetentionTables...)
 	repo, err := NewRunRepository[retentionRun](db)
 	if err != nil {
 		t.Fatal(err)
@@ -375,7 +390,7 @@ func TestRetireUnadmittedCoordinationRows(t *testing.T) {
 }
 
 func TestListIdleCandidates(t *testing.T) {
-	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	db := CreateTestDatabase(t, runRetentionTables...)
 	repo, err := NewRunRepository[retentionRun](db)
 	if err != nil {
 		t.Fatal(err)
@@ -498,7 +513,7 @@ func TestListIdleCandidates(t *testing.T) {
 }
 
 func TestSoloStartKeyLookupMigrationAndReuse(t *testing.T) {
-	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	db := CreateTestDatabase(t, runRetentionTables...)
 	repo, err := NewRunRepository[retentionRun](db)
 	if err != nil {
 		t.Fatal(err)
@@ -594,7 +609,7 @@ func TestSoloStartKeyLookupMigrationAndReuse(t *testing.T) {
 }
 
 func TestWaitingLobbyTimeoutMarkerAndRetention(t *testing.T) {
-	db := CreateTestDatabase(t, "runs", "run_receipts", "run_recipients", "run_enrollments")
+	db := CreateTestDatabase(t, runRetentionTables...)
 	repo, err := NewRunRepository[retentionRun](db)
 	if err != nil {
 		t.Fatal(err)

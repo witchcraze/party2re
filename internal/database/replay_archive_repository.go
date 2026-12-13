@@ -12,8 +12,8 @@ import (
 )
 
 // ReplayRepository stores Replay scenes and archive copies. Staging locks only the run's source row,
-// after the caller's run/character locks. Publication runs after commit and serializes per recipient
-// on the slot row.
+// after the caller's run/character locks. Publication runs after commit and locks the recipient
+// character before touching its slot or copies.
 type ReplayRepository struct {
 	db *sql.DB
 }
@@ -97,18 +97,22 @@ func (r *ReplayRepository) lockSceneSource(ctx context.Context, runID string) (t
 }
 
 func (r *ReplayRepository) PublishPending(ctx context.Context, recipientID string) error {
-	// Create the per-recipient mutex row before locking: duplicate-key S locks inside one tx deadlock.
-	if _, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx,
-		`INSERT IGNORE INTO replay_latest_slots (recipient_id, copy_id, copy_seq) VALUES (?, '', 0)`, recipientID); err != nil {
-		return err
-	}
 	var unreadable error
 	err := RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		exec := ExecutorFromContext(txCtx, r.db)
 		unreadable = nil
+		// Serialize publication with other publishers and character deletion.
+		var recipient string
+		err := exec.QueryRowContext(txCtx, `SELECT id FROM characters WHERE id=? FOR UPDATE`, recipientID).Scan(&recipient)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil // a delayed publisher must not recreate a deleted character's slot
+		}
+		if err != nil {
+			return err
+		}
 		var slotSeq int64
 		if err := exec.QueryRowContext(txCtx,
-			`SELECT copy_seq FROM replay_latest_slots WHERE recipient_id = ? FOR UPDATE`, recipientID).Scan(&slotSeq); err != nil {
+			`SELECT COALESCE((SELECT copy_seq FROM replay_latest_slots WHERE recipient_id=?), 0)`, recipientID).Scan(&slotSeq); err != nil {
 			return err
 		}
 		list, err := r.pendingCopies(txCtx, recipientID)
@@ -135,7 +139,8 @@ func (r *ReplayRepository) PublishPending(ctx context.Context, recipientID strin
 		if chosen >= 0 {
 			c := list[chosen]
 			if _, err := exec.ExecContext(txCtx,
-				`UPDATE replay_latest_slots SET copy_id = ?, copy_seq = ? WHERE recipient_id = ?`, c.id, c.seq, recipientID); err != nil {
+				`INSERT INTO replay_latest_slots (recipient_id,copy_id,copy_seq) VALUES (?,?,?)
+				 ON DUPLICATE KEY UPDATE copy_id=VALUES(copy_id), copy_seq=VALUES(copy_seq)`, recipientID, c.id, c.seq); err != nil {
 				return err
 			}
 			if err := r.setCopyStatus(txCtx, "published", list[chosen:chosen+1]); err != nil {
@@ -190,7 +195,7 @@ type pendingCopy struct {
 	prefixLen int
 }
 
-// pendingCopies runs under the slot lock, so a plain read cannot race another publisher.
+// pendingCopies runs under the recipient lock, so a plain read cannot race another publisher.
 func (r *ReplayRepository) pendingCopies(ctx context.Context, recipientID string) ([]pendingCopy, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx,
 		`SELECT seq, id, run_id, prefix_len FROM replay_archive_copies
@@ -212,32 +217,40 @@ func (r *ReplayRepository) pendingCopies(ctx context.Context, recipientID string
 
 func (r *ReplayRepository) FindLatest(ctx context.Context, recipientID string, offset, limit int) (replay.StoredArchive, error) {
 	exec := ExecutorFromContext(ctx, r.db)
-	var out replay.StoredArchive
-	if err := exec.QueryRowContext(ctx,
-		`SELECT EXISTS(SELECT 1 FROM replay_archive_copies c
-		   WHERE c.recipient_id = ? AND c.status = 'pending'
-		     AND c.seq > COALESCE((SELECT copy_seq FROM replay_latest_slots WHERE recipient_id = ?), 0))`,
-		recipientID, recipientID).Scan(&out.Pending); err != nil {
-		return replay.StoredArchive{}, err
-	}
-	var runID string
-	err := exec.QueryRowContext(ctx,
-		`SELECT c.id, c.run_id, c.prefix_len FROM replay_latest_slots s
-		 JOIN replay_archive_copies c ON c.id = s.copy_id WHERE s.recipient_id = ?`, recipientID).Scan(&out.CopyID, &runID, &out.Total)
-	if errors.Is(err, sql.ErrNoRows) {
-		return out, nil
-	}
+	// Read the slot and frames in one snapshot so reclamation after replacement cannot leave a partial archive.
+	rows, err := exec.QueryContext(ctx, `SELECT COALESCE(c.id,''), COALESCE(c.prefix_len,0), f.scene_json,
+		EXISTS (SELECT 1 FROM replay_archive_copies p WHERE p.recipient_id=recipient.id
+		        AND p.status='pending' AND p.seq>COALESCE(s.copy_seq,0))
+		FROM (SELECT ? AS id) recipient
+		LEFT JOIN replay_latest_slots s ON s.recipient_id=recipient.id
+		LEFT JOIN replay_archive_copies c ON c.id=s.copy_id AND c.recipient_id=s.recipient_id
+		LEFT JOIN replay_scenes f ON f.run_id=c.run_id AND f.seq>?
+		    AND f.seq<=LEAST(c.prefix_len, LEAST(c.prefix_len, ?) + LEAST(c.prefix_len, ?))
+		ORDER BY f.seq`, recipientID, offset, offset, limit)
 	if err != nil {
 		return replay.StoredArchive{}, err
 	}
-	from := min(offset, out.Total)
-	if out.Scenes, err = r.frames(ctx, runID, from, min(from+limit, out.Total)); err != nil {
+	defer rows.Close()
+	var out replay.StoredArchive
+	for rows.Next() {
+		var scene sql.NullString
+		if err := rows.Scan(&out.CopyID, &out.Total, &scene, &out.Pending); err != nil {
+			return replay.StoredArchive{}, err
+		}
+		if scene.Valid {
+			out.Scenes = append(out.Scenes, scene.String)
+		}
+	}
+	if err := rows.Err(); err != nil {
 		return replay.StoredArchive{}, err
+	}
+	if len(out.Scenes) != min(limit, out.Total-min(offset, out.Total)) {
+		return replay.StoredArchive{}, replay.ErrArchiveSourceUnavailable
 	}
 	return out, nil
 }
 
-// frames reads a run's scenes after from up to to, oldest first; scenes are immutable, so no snapshot is needed.
+// frames reads the frozen range of a pending copy while publication holds the recipient lock.
 func (r *ReplayRepository) frames(ctx context.Context, runID string, from, to int) ([]string, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx,
 		`SELECT scene_json FROM replay_scenes WHERE run_id = ? AND seq > ? AND seq <= ? ORDER BY seq`, runID, from, to)

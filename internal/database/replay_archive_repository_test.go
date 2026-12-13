@@ -46,7 +46,6 @@ type archiveFixture struct {
 	repo *database.ReplayRepository
 	svc  *replay.ArchiveService
 	runs []string
-	recs []string
 }
 
 func newArchiveFixture(t *testing.T) *archiveFixture {
@@ -67,11 +66,6 @@ func newArchiveFixture(t *testing.T) *archiveFixture {
 				}
 			}
 		}
-		for _, rec := range f.recs {
-			if _, err := db.ExecContext(ctx, "DELETE FROM replay_latest_slots WHERE recipient_id = ?", rec); err != nil {
-				t.Error(err)
-			}
-		}
 	})
 	return f
 }
@@ -85,7 +79,15 @@ func (f *archiveFixture) service(repo replay.ArchiveRepository) *replay.ArchiveS
 }
 
 func (f *archiveFixture) run() string { r := "run-" + id.New(); f.runs = append(f.runs, r); return r }
-func (f *archiveFixture) rec() string { r := "chr-" + id.New(); f.recs = append(f.recs, r); return r }
+func (f *archiveFixture) rec() string {
+	f.t.Helper()
+	c, err := database.CreateTestCharacterWithFunds(context.Background(), f.db, id.New()[:8], 0)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	database.RegisterCharacterCleanup(f.t, f.db, c)
+	return c.ID
+}
 
 func sceneFacts(run, cmd, title string) runhost.SceneFacts {
 	return runhost.SceneFacts{RunID: run, CommandID: cmd, ActorID: "actor", SceneView: runhost.SceneView{Title: title}, Team: "allies",
@@ -370,6 +372,48 @@ func TestReplayArchiveConcurrentPublicationKeepsNewestSlot(t *testing.T) {
 	got := f.latest(rec)
 	if copies != staged || pending != 0 || got.CopyID != newest || len(got.Scenes) != 1 {
 		t.Fatalf("copies=%d staged=%d pending=%d slot=%s newest=%s scenes=%d", copies, staged, pending, got.CopyID, newest, len(got.Scenes))
+	}
+}
+
+func TestCharacterDeletionRemovesReplayArchive(t *testing.T) {
+	f := newArchiveFixture(t)
+	ctx := context.Background()
+	run, rec, other := f.run(), f.rec(), f.rec()
+	f.scene(run, "scene", "shared")
+	f.exit(run, "exit-rec", rec)
+	f.exit(run, "exit-other", other)
+	for _, recipient := range []string{rec, other} {
+		if err := f.svc.Publish(ctx, recipient); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.exit(run, "exit-again", rec)
+	chars, err := database.NewCharacterRepository(f.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	abort := errors.New("cancel deletion")
+	if err := chars.DeleteIf(ctx, rec, func(context.Context) error { return abort }); !errors.Is(err, abort) {
+		t.Fatalf("delete rollback err = %v", err)
+	}
+	if got := f.latest(rec); titles(got) != "shared" || !got.Pending {
+		t.Fatalf("after aborted deletion = %+v", got)
+	}
+	if delErr, pubErr := testutil.RunRace2(func() error { return chars.Delete(ctx, rec) }, func() error {
+		return f.svc.Publish(ctx, rec)
+	}); delErr != nil || pubErr != nil {
+		t.Fatalf("delete=%v publish=%v", delErr, pubErr)
+	}
+	if err := f.svc.Publish(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	var remaining int
+	if err := f.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM replay_latest_slots WHERE recipient_id=?) +
+		(SELECT COUNT(*) FROM replay_archive_copies WHERE recipient_id=?)`, rec, rec).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("deleted character's Replay rows = %d, err=%v", remaining, err)
+	}
+	if got := f.latest(other); titles(got) != "shared" {
+		t.Fatalf("other recipient lost shared Replay: %+v", got)
 	}
 }
 

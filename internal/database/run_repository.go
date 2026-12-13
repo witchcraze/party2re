@@ -390,7 +390,7 @@ AND (EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=runs.run_id) OR slot
 func (r *RunRepository[R, P]) FindRetainedEarnings(ctx context.Context, actor string) ([]runhost.RetainedEarnings, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `SELECT p.run_id,p.recipient_json FROM run_recipients p
 WHERE p.character_id=? AND p.disposition IN ('timeout',?)
-AND (JSON_EXTRACT(p.recipient_json,'$.pending.experience')>0 OR JSON_EXTRACT(p.recipient_json,'$.pending.gold')>0 OR JSON_EXTRACT(p.recipient_json,'$.pending.crystals')>0)
+AND `+claimableEarnings+`
 AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.character_id=p.character_id AND e.run_id=p.run_id)
 ORDER BY p.penalty_until, p.run_id`, actor, runhost.DispositionRemoved)
 	if err != nil {

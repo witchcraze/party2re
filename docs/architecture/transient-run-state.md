@@ -173,23 +173,22 @@ retries credit each balance once.
 Pre-commit failures roll back all effects; lost commit acknowledgements resolve
 from the owned receipt under the run lock without rerolling. A solo start
 claiming a once-quota releases only its own token on confirmed rollback.
-Unsupported encodings and store errors fail closed without memory fallback, and
-optional Replay publication follows the
-[Replay source/copy contract](../design/replay.md#command-commit-and-publication-failure).
+Unsupported encodings and store errors fail closed.
 
-**Retention (decision #2891).** Disposed runs (including unadmitted lobby
-coordination rows, #3346) keep their admission and receipts for 24 hours so late
-acknowledgement recovery works overnight and stale lobbies past their 2-hour TTL
-cannot re-admit into a retired identity; the scheduled idle sweep then retires
-them in bounded batches with recipient rows holding no claimable earnings or
-active penalty. Live, retained, and timer-pending runs are never retired, while
-claimable recipient rows outlive their run until paid or removed by character
-deletion. Each solo admission gets a fresh run identity while a durable
-start-key lookup deduplicates retries only during retention, so retired-room
-commands and Replay sources never collide with a new room created after
-retirement (decision #3385; rejected: reusing the run ID with a client-visible
-generation token). Rejected: unbounded retention and immediate retirement at
-disposal.
+**Retention (decision #2891).** Disposed runs and unadmitted lobby rows keep
+admission and receipts for 24 hours for overnight acknowledgement recovery and
+to outlast the lobby TTL. The idle sweep retires them in bounded batches, leaving
+live, retained and timer-pending runs alone. Recipient rows carrying unpaid
+earnings or active penalties survive retirement. Solo starts deduplicate by
+start key during retention. Fresh run identities after retirement avoid both
+collisions with retired commands or Replay sources and a client-visible
+generation token (decision #3385).
+
+Replay scenes outlive run retirement for as long as a pending copy or a current
+personal slot needs them. The sweep reclaims unused retired sources and copies.
+Character deletion removes its personal slot and copies. Pending publication
+recovers independently of receipt expiry under the
+[Replay publication contract](../design/replay.md#command-commit-and-publication-failure).
 
 ### System-opened rooms
 
