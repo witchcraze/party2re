@@ -15,6 +15,7 @@ import (
 type CharacterService interface {
 	CreateWithOptions(ctx context.Context, playerID string, name string, options character.CreationOptions) (corecharacter.Character, error)
 	Get(ctx context.Context, id string) (corecharacter.Character, error)
+	GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error)
 	ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error)
 	ChangeGender(ctx context.Context, characterID, newGender string) (corecharacter.Character, error)
 	GetProfile(ctx context.Context, characterID string) (character.ProfileView, error)
@@ -115,6 +116,26 @@ func (h *Handler) handleCreateCharacter(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, http.StatusCreated, toCharacterResponse(char))
+}
+
+func (h *Handler) handleGetMyCharacter(w http.ResponseWriter, r *http.Request) {
+	player, ok := h.authenticatePlayer(w, r)
+	if !ok {
+		return
+	}
+	char, err := h.characters.GetForPlayer(r.Context(), player.ID)
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, toCharacterResponse(char))
+	case errors.Is(err, character.ErrNotFound):
+		writeError(w, http.StatusNotFound, character.ErrNotFound)
+	case errors.Is(err, character.ErrMultipleCharacters):
+		writeError(w, http.StatusConflict, character.ErrMultipleCharacters)
+	case errors.Is(err, character.ErrForbidden):
+		writeError(w, http.StatusForbidden, character.ErrForbidden)
+	default:
+		writeError(w, http.StatusInternalServerError, err)
+	}
 }
 
 func (h *Handler) handleGetCharacter(w http.ResponseWriter, r *http.Request) {

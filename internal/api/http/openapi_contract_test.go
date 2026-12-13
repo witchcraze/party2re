@@ -91,6 +91,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"DELETE /player/tokens/{id}", "/player/tokens/token-1", "player", "", 200},
 		{"POST /players", "", "", credentials, 201},
 		{"DELETE /players/me", "", "player", `{"password":"test-password"}`, 200},
+		{"GET /players/me/character", "", "player", "", 200},
 		{"DELETE /players/{id}", "/players/p1", "player", `{"password":"test-password"}`, 200},
 		{"GET /rankings/alchemy", "", "", "", 200},
 		{"GET /rankings/casino-wins", "", "", "", 200},

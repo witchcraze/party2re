@@ -264,9 +264,9 @@ func TestService_CreateAndGet(t *testing.T) {
 		t.Fatalf("fetched ID mismatch: %s != %s", fetched.ID, char.ID)
 	}
 
-	list, err := service.ListByPlayer(context.Background(), "player-1")
+	list, err := service.FindByPlayerID(context.Background(), "player-1")
 	if err != nil || len(list) != 1 {
-		t.Fatalf("ListByPlayer() error = %v, len = %d", err, len(list))
+		t.Fatalf("FindByPlayerID() error = %v, len = %d", err, len(list))
 	}
 }
 
@@ -874,13 +874,13 @@ func TestService_ReadExistingLongerNames(t *testing.T) {
 		t.Fatalf("Get() name = %q, want %q", fetched.Name, longName)
 	}
 
-	// 2. ListByPlayer preserves long name without error or truncation
-	list, err := service.ListByPlayer(context.Background(), "player-long")
+	// 2. FindByPlayerID preserves long name without error or truncation
+	list, err := service.FindByPlayerID(context.Background(), "player-long")
 	if err != nil {
-		t.Fatalf("ListByPlayer() failed for pre-existing long name: %v", err)
+		t.Fatalf("FindByPlayerID() failed for pre-existing long name: %v", err)
 	}
 	if len(list) != 1 || list[0].Name != longName {
-		t.Fatalf("ListByPlayer() returned %+v, want name %q", list, longName)
+		t.Fatalf("FindByPlayerID() returned %+v, want name %q", list, longName)
 	}
 }
 

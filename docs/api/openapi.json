@@ -27508,6 +27508,70 @@
         ]
       }
     },
+    "/players/me/character": {
+      "get": {
+        "description": "Resolve the character for a session or personal access token without entering play.",
+        "operationId": "getMyCharacter",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterResponse"
+                }
+              }
+            },
+            "description": "The authenticated player owns exactly one character.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "The player has no character."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "The player has multiple characters. No character was selected."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get the signed-in player's sole character",
+        "tags": [
+          "Player"
+        ]
+      }
+    },
     "/players/{id}": {
       "delete": {
         "operationId": "deletePlayerByID",

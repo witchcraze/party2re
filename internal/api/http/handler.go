@@ -24,6 +24,7 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /api/v1/presence", h.handleGetPresence)
 
 	mux.HandleFunc("POST /players", h.handleRegisterPlayer)
+	mux.HandleFunc("GET /players/me/character", h.handleGetMyCharacter)
 	mux.HandleFunc("DELETE /players/me", h.handleDeletePlayerMe)
 	mux.HandleFunc("DELETE /players/{id}", h.handleDeletePlayerByID)
 	mux.HandleFunc("POST /sessions", h.handleLogin)

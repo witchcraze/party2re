@@ -39,7 +39,7 @@ func TestCharacterProfilePublicProjection(t *testing.T) {
 					AvatarURL: "https://i.imgur.com/AvATest.gif", AuraEffect: 3, BioData: tc.bio,
 				},
 			}
-			service := &stubCharacterServiceExtended{getProfileFn: func(ctx context.Context, id string) (character.ProfileView, error) {
+			service := &stubCharacterService{getProfileFn: func(ctx context.Context, id string) (character.ProfileView, error) {
 				if id != view.Character.ID {
 					t.Fatalf("unexpected profile ID %q", id)
 				}

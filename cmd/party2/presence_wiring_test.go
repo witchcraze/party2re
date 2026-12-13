@@ -104,6 +104,13 @@ func TestPublicPresenceProductionWiring(t *testing.T) {
 	// A PAT enters like a session; an omitted message is kept and "" clears it.
 	var pat struct{ Token string }
 	a.call(token, http.MethodPost, "/player/tokens", `{"name":"bot"}`, http.StatusCreated, &pat)
+	for _, credential := range []string{token, pat.Token} {
+		var owned struct{ ID string }
+		a.call(credential, http.MethodGet, "/players/me/character", "", http.StatusOK, &owned)
+		if owned.ID != hero {
+			t.Fatalf("resolved character %q, want %q", owned.ID, hero)
+		}
+	}
 	enter(pat.Token, `{}`, http.StatusOK)
 	if row := a.presence().find(hero); row["login_message"] != message {
 		t.Fatalf("omitted message: %+v", row)
