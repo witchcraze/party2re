@@ -110,7 +110,8 @@ func WithJob(jobs JobService) Option {
 			if err != nil {
 				return JobTempleResult{}, err
 			}
-			return templeReply(char, job, h.jobName(char.JobID), "", char.Name+"の記憶を呼び起こしたぞ！"), nil
+			target := h.jobName(char.JobID) + "＠まえ>" + h.jobName(char.OldJobID)
+			return templeReply(char, job, target, "", char.Name+"の記憶を呼び起こしたぞ！"), nil
 		}, jobActionRejection)(h)
 		withEchoCommand("job_restore", func(ctx context.Context, actor string, _ struct{}) (JobTempleResult, error) {
 			char, job, err := jobs.RestoreJobMemory(ctx, actor)

@@ -51,7 +51,9 @@ func (f *jobTempleFixture) ChangeJob(ctx context.Context, actor, target string) 
 }
 
 func (f *jobTempleFixture) ExchangeJob(ctx context.Context, actor, job, old string) (corecharacter.Character, corejob.CharacterJob, error) {
-	return f.done(ctx, actor, "exchange "+job+" "+old)
+	char, state, err := f.done(ctx, actor, "exchange "+job+" "+old)
+	char.JobID, char.OldJobID = job, old
+	return char, state, err
 }
 
 func (f *jobTempleFixture) RestoreJobMemory(ctx context.Context, actor string) (corecharacter.Character, corejob.CharacterJob, error) {
@@ -149,7 +151,7 @@ func TestJobTempleCommands(t *testing.T) {
 		{"job_change", `{"job_id":"job-05"}`, "change job-05", "＠てんしょく>僧侶", "勇者よ！僧侶となり新たな道を歩むが良い"},
 		// job_change.cgi:164-179 names the consumed item before the blessing.
 		{"job_change", `{"job_id":"job-33"}`, "change job-33", "＠てんしょく>賢者 勇者は 戦士 をマスターしました！ 勇者は 全ジョブ をコンプリートしました！", "賢者の悟りを使いました！ 勇者よ！賢者となり新たな道を歩むが良い"},
-		{"job_recall", `{"job_id":"job-05","old_job_id":"job-01"}`, "exchange job-05 job-01", "＠おもいだす>僧侶", "勇者の記憶を呼び起こしたぞ！"},
+		{"job_recall", `{"job_id":"job-05","old_job_id":"job-01"}`, "exchange job-05 job-01", "＠おもいだす>僧侶＠まえ>戦士", "勇者の記憶を呼び起こしたぞ！"},
 		{"job_restore", `{}`, "restore", "＠おもいだす>はい", "勇者を元の職業に戻したぞ！"},
 		{"job_future_recall", `{"memory_id":"fm1"}`, "future fm1", "＠よびおこす>2", "勇者の記憶を呼び起こしたぞ"},
 	} {
