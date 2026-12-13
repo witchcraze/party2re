@@ -99,6 +99,11 @@ func New(client valkey.Client, cfg Config) *Log {
 	return &Log{client: client, cfg: cfg}
 }
 
+// Limit returns the effective maximum number of rows retained per place.
+func (l *Log) Limit() int {
+	return l.cfg.Limit
+}
+
 func key(p Place) (string, error) {
 	if strings.TrimSpace(p.Kind) == "" || strings.TrimSpace(p.ID) == "" || strings.Contains(p.Kind, ":") {
 		return "", fmt.Errorf("placelog: invalid place %q/%q", p.Kind, p.ID)

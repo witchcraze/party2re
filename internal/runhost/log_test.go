@@ -89,7 +89,7 @@ func TestLogCommandAttachesNarrationToActorAndNPCRows(t *testing.T) {
 	theirs := []LoggedNarration{{Kind: corebattle.NarrateMiss, Target: &LoggedName{Name: "アリス"}}}
 	op := &LoggedOperation{First: LoggedStep{Name: "こうげき"}}
 	fx := Effects{Narration: mine, Responder: "スライム", Response: op, ResponseNarration: theirs}
-	r.logCommand(time.Unix(0, 0), corecharacter.Character{ID: "p", Name: "アリス"}, op, fx, nil, false)
+	r.logCommand(0, time.Unix(0, 0), corecharacter.Character{ID: "p", Name: "アリス"}, op, fx, nil, false)
 	if len(r.Log) != 2 || !slices.Equal(r.Log[0].Narration, mine) || r.Log[1].Operation != op || len(r.Log[1].Narration) != 1 || r.Log[1].Narration[0].Kind != corebattle.NarrateMiss {
 		t.Fatalf("%+v", r.Log)
 	}
@@ -107,5 +107,23 @@ func TestNameRequesterAccessory(t *testing.T) {
 	}
 	if got := nameRequesterAccessory(facts(), &corebattle.LifetimeActor{Participant: corebattle.Participant{Gear: &corebattle.BattleGearStats{}}}); got[0].Item != "なし" {
 		t.Fatal(got)
+	}
+}
+
+func TestWriteLogRespectsConfiguredLimit(t *testing.T) {
+	var r State
+	for i := range 42 {
+		r.writeLog(40, LogRow{Entry: placelog.Entry{OccurredAt: time.Unix(int64(i), 0)}})
+	}
+	if len(r.Log) != 40 || !r.Log[0].OccurredAt.Equal(time.Unix(2, 0)) || !r.Log[39].OccurredAt.Equal(time.Unix(41, 0)) {
+		t.Fatalf("custom limit log: len=%d first=%v last=%v", len(r.Log), r.Log[0].OccurredAt, r.Log[len(r.Log)-1].OccurredAt)
+	}
+
+	var def State
+	for i := range placelog.DefaultLimit + 3 {
+		def.writeLog(0, LogRow{Entry: placelog.Entry{OccurredAt: time.Unix(int64(i), 0)}})
+	}
+	if len(def.Log) != placelog.DefaultLimit || !def.Log[0].OccurredAt.Equal(time.Unix(3, 0)) {
+		t.Fatalf("default limit log: len=%d first=%v", len(def.Log), def.Log[0].OccurredAt)
 	}
 }

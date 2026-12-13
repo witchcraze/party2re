@@ -54,7 +54,7 @@ func (s *Service[R, P]) OpenTeamMatch(ctx context.Context, r *State) error {
 	if err := s.startTeamRound(r, leader); err != nil {
 		return err
 	}
-	r.logCommand(now, leader, &LoggedOperation{First: LoggedStep{Name: KaishiLabel}}, Effects{Round: &RoundResult{Started: r.Round}}, nil, false)
+	r.logCommand(s.logLimit(), now, leader, &LoggedOperation{First: LoggedStep{Name: KaishiLabel}}, Effects{Round: &RoundResult{Started: r.Round}}, nil, false)
 	return nil
 }
 

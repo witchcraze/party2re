@@ -214,8 +214,9 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 			if err != nil {
 				return err
 			}
+			limit := s.logLimit()
 			for i := len(rows) - 1; i >= 0; i-- {
-				r.writeLog(LogRow{Entry: rows[i]})
+				r.writeLog(limit, LogRow{Entry: rows[i]})
 			}
 		}
 		if err := economy.LockInOrder(ctx, ids, func(ctx context.Context, id string) error {

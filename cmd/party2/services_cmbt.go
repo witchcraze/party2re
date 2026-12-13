@@ -464,11 +464,18 @@ func newCmbtServices(
 		waitingLog := func(ctx context.Context, roomID string) ([]placelog.Entry, error) {
 			return soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
 		}
+		limit := soc.placeLog.Limit()
 		normalService.SetWaitingLog(waitingLog)
 		challengeRuns.SetWaitingLog(waitingLog)
 		dungeonRuns.SetWaitingLog(waitingLog)
 		pvpRuns.SetWaitingLog(waitingLog)
 		gvgRuns.SetWaitingLog(waitingLog)
+		normalService.SetLogLimit(limit)
+		challengeRuns.SetLogLimit(limit)
+		dungeonRuns.SetLogLimit(limit)
+		pvpRuns.SetLogLimit(limit)
+		gvgRuns.SetLogLimit(limit)
+		bossService.SetLogLimit(limit)
 	}
 
 	return &cmbtServices{

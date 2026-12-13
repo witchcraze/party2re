@@ -233,7 +233,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if effects.Operation != nil {
 				op = effects.Operation
 			}
-			r.logCommand(now, requester, op, effects, box, exited && wasLeader)
+			r.logCommand(s.logLimit(), now, requester, op, effects, box, exited && wasLeader)
 			if err := s.stageScene(ctx, r, scene, r.visibleLog("")); err != nil {
 				return err
 			}

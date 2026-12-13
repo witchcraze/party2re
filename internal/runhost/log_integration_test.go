@@ -130,6 +130,32 @@ func TestRunLogCapIntegration(t *testing.T) {
 	}
 }
 
+func TestRunLogCustomLimitIntegration(t *testing.T) {
+	const customLimit = 40
+	f := newSysFixture(t, 6)
+	f.svc.SetLogLimit(customLimit)
+	ctx := context.Background()
+	slot := "test:" + id.New()
+	runID := f.open(t, slot)
+	a := f.character(t)
+	var times []time.Time
+	for range customLimit + 2 {
+		if _, err := f.db.ExecContext(ctx, `UPDATE characters SET tired=0 WHERE id=?`, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.Join(ctx, a.PlayerID, a.ID, runID, id.New()); err != nil {
+			t.Fatal(err)
+		}
+		f.clock.nanos.Add(int64(time.Second))
+		times = append(times, f.clock.Now())
+		f.exit(t, a, runID)
+	}
+	got := f.log(t, slot)
+	if len(got) != customLimit || !got[0].OccurredAt.Equal(times[2]) || !got[len(got)-1].OccurredAt.Equal(times[len(times)-1]) {
+		t.Fatalf("custom-capped log has %d rows from %v, want %d from %v", len(got), got[0].OccurredAt, customLimit, times[2])
+	}
+}
+
 // Concurrent exits land in the log in commit (version) order.
 func TestRunLogCommitOrderStressIntegration(t *testing.T) {
 	f := newSysFixture(t, 6)
