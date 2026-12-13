@@ -43,7 +43,7 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### External share and embed boundary
 
-`GET /share/characters/{id}` and the planned `GET /share/homes/{id}` serve anonymous, server-rendered HTML for direct sharing and blog iframes ([public facts](../design/player-and-character.md#213-external-character-and-home-cards)). Only these script-free, sandboxed pages may be framed by other sites. Canonical and preview URLs come from [`PARTY2_PUBLIC_BASE_URL`](../development/environment-variables.md#optional-variables), never from the request. Missing, deleted and banned identities share one 404 page, and a failed required read returns a non-personal error page instead of a partial card. Pages are `no-store`, but social platforms cache previews, so removal does not revoke them immediately; metadata therefore excludes presence, message and time.
+`GET /share/characters/{id}` and `GET /share/homes/{id}` serve anonymous, server-rendered HTML for direct sharing and blog iframes ([public facts](../design/player-and-character.md#213-external-character-and-home-cards)). Only these script-free, sandboxed pages may be framed by other sites. Canonical and preview URLs come from [`PARTY2_PUBLIC_BASE_URL`](../development/environment-variables.md#optional-variables), never from the request. Missing, deleted and banned identities share one 404 page, and a failed required read returns a non-personal error page instead of a partial card. Pages are `no-store`, but social platforms cache previews, so removal does not revoke them immediately; metadata therefore excludes presence, message and time.
 
 ### Approved navigation and progressive observation contract
 

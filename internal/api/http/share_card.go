@@ -2,6 +2,7 @@ package http
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	_ "embed"
@@ -19,34 +20,55 @@ import (
 
 const gameTitle = "＠パーティーII"
 
-// CharacterCard is the complete set of facts an anonymous share card may show.
-type CharacterCard struct {
-	CharacterID, Name, Gender, JobID    string
-	Weapon, Armor, Item                 string
-	IconURL, LoginMessage               string
-	Level, Attack, Defense, Agility, SP int
-	MaxHP, MaxMP, Experience, Money     int
-	Online                              bool
+// ShareOwner is what both anonymous share cards may show about their character.
+type ShareOwner struct {
+	CharacterID, Name, LoginMessage string
+	Online                          bool
 	// LastSavedAt is zero when no gameplay save is known.
 	LastSavedAt time.Time
 }
 
-// CharacterCardReader returns corecharacter.ErrNotFound for missing and banned identities alike.
-type CharacterCardReader interface {
-	CharacterCard(ctx context.Context, characterID string) (CharacterCard, error)
+// CharacterCard is the complete set of facts the character card may show.
+type CharacterCard struct {
+	ShareOwner
+	Gender, JobID, IconURL              string
+	Weapon, Armor, Item                 string
+	Level, Attack, Defense, Agility, SP int
+	MaxHP, MaxMP, Experience, Money     int
 }
 
-// WithCharacterCards serves the public share pages under the given public HTTPS base URL.
-func WithCharacterCards(cards CharacterCardReader, publicBaseURL string) Option {
+// HomeCard is the complete set of facts the Home card may show.
+type HomeCard struct {
+	ShareOwner
+	// Phrase is empty when none is taught.
+	Phrase  string
+	Members []HomeCardMember
+}
+
+// HomeCardMember is one local member; a resident has no color of its own.
+type HomeCardMember struct{ Name, Color, IconURL string }
+
+// ShareCardReader returns corecharacter.ErrNotFound for missing and banned identities alike.
+type ShareCardReader interface {
+	CharacterCard(ctx context.Context, characterID string) (CharacterCard, error)
+	HomeCard(ctx context.Context, characterID string) (HomeCard, error)
+}
+
+// WithShareCards serves the public share pages under the given public HTTPS base URL.
+func WithShareCards(cards ShareCardReader, publicBaseURL string) Option {
 	return func(h *Handler) {
-		h.characterCards, h.publicBaseURL = cards, publicBaseURL
+		h.shareCards, h.publicBaseURL = cards, publicBaseURL
 	}
 }
 
 //go:embed share_preview.png
 var sharePreviewPNG []byte
 
-const sharePreviewPath = "/share/preview.png"
+const (
+	sharePreviewPath = "/share/preview.png"
+	// sharePlaceholder is sharePreviewPath relative to a card, under any public base path.
+	sharePlaceholder = "../preview.png"
+)
 
 const shareStyle = `body{margin:0;background:#000;color:#fff;font:12px sans-serif}
 main{display:inline-grid;grid-template-columns:auto auto;gap:4px;padding:4px}
@@ -58,24 +80,32 @@ th{text-align:left;font-weight:normal}
 td{text-align:right}
 .online{color:#ff0}
 .message{grid-column:1/-1;overflow-wrap:anywhere}
-a{color:#6cf}`
+a{color:#6cf}
+.home{display:block;max-width:300px}
+.home h1,.home p{font:inherit;margin:4px 0}
+.roster{display:flex;gap:4px;min-height:80px;align-items:flex-end;background:#333}
+.roster div{text-align:center}
+.roster img{display:block;margin:auto}`
 
 const shareHead = `<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>` + shareStyle + `</style>
 `
 
-var characterCardTemplate = template.Must(template.New("card").Parse(shareHead + `<title>{{.Name}} | {{.Title}}</title>
+const shareMeta = `<title>{{.Heading}} | {{.Title}}</title>
 <link rel="canonical" href="{{.URL}}">
-<meta name="description" content="{{.Name}}のキャラクターカード">
+<meta name="description" content="{{.Summary}}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{.Title}}">
-<meta property="og:title" content="{{.Name}} | {{.Title}}">
-<meta property="og:description" content="{{.Name}}のキャラクターカード">
+<meta property="og:title" content="{{.Heading}} | {{.Title}}">
+<meta property="og:description" content="{{.Summary}}">
 <meta property="og:url" content="{{.URL}}">
 <meta property="og:image" content="{{.ImageURL}}">
 <meta name="twitter:card" content="summary">
-</head><body><main data-character-id="{{.CharacterID}}">
+</head><body>
+`
+
+var characterCardTemplate = template.Must(template.New("character").Parse(shareHead + shareMeta + `<main data-character-id="{{.CharacterID}}">
 <div><section>{{.Name}}<br>Lv.{{.Level}} {{.GenderLabel}}<br><span data-job-id="{{.JobID}}">{{.JobName}}</span><br>
 <a href="{{.URL}}" target="_blank" rel="noopener"><img src="{{.Icon}}" alt="{{.Name}}" referrerpolicy="no-referrer"></a></section>
 <section class="equipment">E: {{or .Weapon "なし"}}<br>E: {{or .Armor "なし"}}<br>E: {{or .Item "なし"}}</section>
@@ -90,6 +120,15 @@ var characterCardTemplate = template.Must(template.New("card").Parse(shareHead +
 <tr><th scope="row">経験値</th><td>{{.Experience}}</td></tr>
 <tr><th scope="row">ゴールド</th><td>{{.Money}}</td></tr>
 </table>
+<a class="message" href="{{.URL}}" target="_blank" rel="noopener">{{or .LoginMessage .Title}}</a>
+</main></body></html>
+`))
+
+var homeCardTemplate = template.Must(template.New("home").Parse(shareHead + shareMeta + `<main class="home" data-character-id="{{.CharacterID}}">
+<h1>【{{.Heading}}】</h1>
+<div class="roster">{{range .Members}}<div><font color="{{.Color}}">{{.Name}}</font><img src="{{.IconURL}}" alt="" referrerpolicy="no-referrer"></div>{{end}}</div>
+{{if .Phrase}}<p>{{.Phrase}}</p>
+{{end}}<p>{{if .Online}}<b class="online">ログイン中</b>{{else}}最終更新日: {{.LastSaved}}{{end}}</p>
 <a class="message" href="{{.URL}}" target="_blank" rel="noopener">{{or .LoginMessage .Title}}</a>
 </main></body></html>
 `))
@@ -109,11 +148,19 @@ var shareCSP = func() string {
 }()
 
 func (h *Handler) handleShareCharacter(w http.ResponseWriter, r *http.Request) {
-	if h.characterCards == nil || h.publicBaseURL == "" {
+	h.serveSharePage(w, r, h.characterCardPage)
+}
+
+func (h *Handler) handleShareHome(w http.ResponseWriter, r *http.Request) {
+	h.serveSharePage(w, r, h.homeCardPage)
+}
+
+func (h *Handler) serveSharePage(w http.ResponseWriter, r *http.Request, render func(context.Context, string) ([]byte, error)) {
+	if h.shareCards == nil || h.publicBaseURL == "" {
 		writeError(w, http.StatusNotImplemented, errors.New("share pages are not configured"))
 		return
 	}
-	page, err := h.characterCardPage(r.Context(), r.PathValue("id"))
+	page, err := render(r.Context(), r.PathValue("id"))
 	switch {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		writeSharePage(w, http.StatusNotFound, []byte(shareNotFoundPage))
@@ -125,35 +172,59 @@ func (h *Handler) handleShareCharacter(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// shareView is the page frame both cards share.
+type shareView struct{ Title, Heading, Summary, URL, ImageURL, LastSaved string }
+
+func (h *Handler) shareView(owner ShareOwner, path, heading, summary string) shareView {
+	saved := "不明"
+	if !owner.LastSavedAt.IsZero() {
+		saved = owner.LastSavedAt.In(timer.JST).Format("1/2 15:04")
+	}
+	return shareView{Title: gameTitle, Heading: heading, Summary: summary,
+		URL: h.publicBaseURL + path + url.PathEscape(owner.CharacterID), ImageURL: h.publicBaseURL + sharePreviewPath, LastSaved: saved}
+}
+
 func (h *Handler) characterCardPage(ctx context.Context, characterID string) ([]byte, error) {
-	card, err := h.characterCards.CharacterCard(ctx, characterID)
+	card, err := h.shareCards.CharacterCard(ctx, characterID)
 	if err != nil {
 		return nil, err
 	}
 	view := struct {
+		shareView
 		CharacterCard
-		Title, URL, ImageURL, Icon, GenderLabel, JobName, LastSaved string
+		Icon, GenderLabel, JobName string
 	}{
-		CharacterCard: card, Title: gameTitle,
-		URL:      h.publicBaseURL + "/share/characters/" + url.PathEscape(card.CharacterID),
-		ImageURL: h.publicBaseURL + sharePreviewPath,
-		Icon:     card.IconURL, GenderLabel: genderLabels[card.Gender], JobName: h.jobName(card.JobID),
-		LastSaved: "不明",
+		shareView:     h.shareView(card.ShareOwner, "/share/characters/", card.Name, card.Name+"のキャラクターカード"),
+		CharacterCard: card, Icon: cmp.Or(card.IconURL, sharePlaceholder),
+		GenderLabel: genderLabels[card.Gender], JobName: h.jobName(card.JobID),
 	}
 	if view.GenderLabel == "" || view.JobName == "" {
 		return nil, fmt.Errorf("share card has unresolved gender %q or job %q", card.Gender, card.JobID)
 	}
-	if view.Icon == "" {
-		view.Icon = "../preview.png" // resolves under any public base path
-	}
-	if !card.LastSavedAt.IsZero() {
-		view.LastSaved = card.LastSavedAt.In(timer.JST).Format("1/2 15:04")
-	}
-	var page bytes.Buffer
-	if err := characterCardTemplate.Execute(&page, view); err != nil {
+	return renderSharePage(characterCardTemplate, view)
+}
+
+func (h *Handler) homeCardPage(ctx context.Context, characterID string) ([]byte, error) {
+	card, err := h.shareCards.HomeCard(ctx, characterID)
+	if err != nil {
 		return nil, err
 	}
-	return page.Bytes(), nil
+	for i, m := range card.Members {
+		card.Members[i].Color, card.Members[i].IconURL = cmp.Or(m.Color, npcColor), cmp.Or(m.IconURL, sharePlaceholder)
+	}
+	heading := card.Name + "の家"
+	return renderSharePage(homeCardTemplate, struct {
+		shareView
+		HomeCard
+	}{h.shareView(card.ShareOwner, "/share/homes/", heading, heading+"のカード"), card})
+}
+
+func renderSharePage(page *template.Template, view any) ([]byte, error) {
+	var out bytes.Buffer
+	if err := page.Execute(&out, view); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
 }
 
 // writeSharePage replaces the API's frame denial for this response only.

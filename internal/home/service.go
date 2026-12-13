@@ -362,6 +362,15 @@ func (s *Service) randomFloat() float64 {
 	return s.rng.Float64()
 }
 
+// RandomPhrase picks one taught phrase uniformly, or "" when none is taught.
+func (s *Service) RandomPhrase(ctx context.Context, characterID string) (string, error) {
+	phrases, err := s.repo.ListCompanionPhrases(ctx, characterID)
+	if err != nil || len(phrases) == 0 {
+		return "", err
+	}
+	return phrases[s.randomInt(len(phrases))].Phrase, nil
+}
+
 // TalkToCompanion returns a greeting phrase spoken by the companion.
 func (s *Service) TalkToCompanion(ctx context.Context, characterID string) (CompanionTalkResult, error) {
 	_, err := s.charReader.FindByID(ctx, characterID)
@@ -386,15 +395,9 @@ func (s *Service) TalkToCompanion(ctx context.Context, characterID string) (Comp
 	petIdx := s.randomInt(len(pets))
 	petName := pets[petIdx].DisplayName()
 
-	phrases, err := s.repo.ListCompanionPhrases(ctx, characterID)
+	phrase, err := s.RandomPhrase(ctx, characterID)
 	if err != nil {
 		return CompanionTalkResult{}, err
-	}
-
-	var phrase string
-	if len(phrases) > 0 {
-		phraseIdx := s.randomInt(len(phrases))
-		phrase = phrases[phraseIdx].Phrase
 	}
 
 	return CompanionTalkResult{

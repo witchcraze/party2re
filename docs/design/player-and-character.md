@@ -110,24 +110,19 @@ rank later than `characters`, so nothing it writes may lock or reference that ro
 
 ### 2.13 External Character and Home Cards
 
-Public share pages replace legacy `document.write` snippets ([#1108](https://github.com/witchcraze/party2re/issues/1108)):
-the character card is served, and the Home card is [#1820](https://github.com/witchcraze/party2re/issues/1820).
-The [delivery contract](../architecture/client-agent-api.md#external-share-and-embed-boundary) owns transport.
+Public share pages replace legacy `document.write` snippets ([#1108](https://github.com/witchcraze/party2re/issues/1108));
+the [delivery contract](../architecture/client-agent-api.md#external-share-and-embed-boundary) owns transport.
+Wallet gold, experience and Home visitors are intentionally public. Player IDs, usernames,
+network data, credentials, biography, letters, inventory, bank balance and timers are not.
 
-Both cards show the current saved login message (empty uses the game title), an online
-indicator and, when offline, the last [gameplay save](player-deletion.md#gameplay-save-clock),
-or "unknown" when none is recorded; account login and profile edits are not substitutes.
-Online is `now < sampled_save_at + 900s`, unlike the inclusive §2.12 list, and ignores list
-snapshots and pruning. Wallet gold, experience and Home visitors are intentionally public;
-Player IDs, usernames, network data, credentials, biography, letters, inventory, bank
-balance and timers are not.
-
-The Home card adds owner ID/name, safe background and the first **at most three local
-members** in roster order, residents and visiting characters alike, with display name,
-validated color and safe icon. Visitors come from the Home place's
-[member list](../architecture/place-log.md#members), never from card requests.
-`my2.cgi:27–51` picks one taught phrase uniformly, independently of a speaker or of any
-member remaining, so `TalkToCompanion`'s gates do not apply. With no taught phrase, omit it.
+- Online is `now < sampled_save_at + 900s`, unlike the inclusive §2.12 list, and ignores list
+  snapshots and pruning. The offline date is the last [gameplay save](player-deletion.md#gameplay-save-clock);
+  account login and profile edits are not substitutes.
+- `my2.cgi:39–47` reads the member file directly, so a visitor whose stay timed out remains on
+  the card until the next command in that Home. Its phrase is independent of any speaker or
+  member, unlike `＠はなす`.
+- No wallpaper or monster artwork exists yet ([#654](https://github.com/witchcraze/party2re/issues/654)):
+  the Home card uses legacy's fallback background color and a placeholder icon.
 
 ### 2.14 Trajectory (軌跡)
 

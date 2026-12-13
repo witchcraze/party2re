@@ -797,6 +797,22 @@ func TestTeachCompanionPhraseLimit(t *testing.T) {
 	}
 }
 
+func TestRandomPhraseNeedsNoResident(t *testing.T) {
+	t.Parallel()
+	repo, rng := newMockHomeRepo(), &scriptedRNG{vals: []int{2}}
+	repo.phrases["char-1"] = []CompanionPhrase{{Phrase: "a"}, {Phrase: "b"}, {Phrase: "c"}}
+	service, err := NewService(repo, &mockCharReader{}, WithRNG(rng))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := service.RandomPhrase(t.Context(), "char-1"); err != nil || got != "c" || len(rng.bounds) != 1 || rng.bounds[0] != 3 {
+		t.Errorf("phrase %q, %v, bounds %v", got, err, rng.bounds)
+	}
+	if got, err := service.RandomPhrase(t.Context(), "untaught"); err != nil || got != "" {
+		t.Errorf("untaught: %q, %v", got, err)
+	}
+}
+
 func TestConcurrentTalkToCompanion(t *testing.T) {
 	t.Parallel()
 
