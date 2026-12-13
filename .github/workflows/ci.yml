@@ -91,7 +91,7 @@ jobs:
           go test -timeout=30m -count=1 -coverprofile=coverage.out -covermode=atomic "${shard_pkgs[@]}"
 
       - name: Upload shard coverage
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-shard-${{ matrix.shard }}
           path: coverage.out
@@ -146,7 +146,7 @@ jobs:
           go tool cover -func=coverage.out | tee coverage.txt
 
       - name: Upload coverage reports
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: go-coverage
           path: |
