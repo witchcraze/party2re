@@ -24,14 +24,15 @@ func TestCombinedSpeciesCatalogAndHelperGeneration(t *testing.T) {
 
 	// Shared stage/map species, map-only species, and sealed-room-only species.
 	for id, want := range map[string]string{
-		"monster-002": "スライム",
-		"monster-223": "地獄の騎士",
-		"monster-238": "流銀スライムキング",
-		"monster-501": "白騎士",
-		"monster-511": "四賢者",
-		"monster-565": "サイクロプス",
-		"monster-570": "悪魔の鏡",
-		"monster-579": "爆弾王",
+		"monster-002":  "スライム",
+		"monster-223":  "地獄の騎士",
+		"monster-238":  "流銀スライムキング",
+		"monster-501":  "白騎士",
+		"monster-511":  "四賢者",
+		"monster-565":  "サイクロプス",
+		"monster-570":  "悪魔の鏡",
+		"monster-579":  "爆弾王",
+		"monster-1811": "ファラオ",
 	} {
 		if got, ok := species.Name(id); !ok || got != want {
 			t.Errorf("species.Name(%q) = %q, %t, want %q", id, got, ok, want)
@@ -58,7 +59,7 @@ func TestCombinedSpeciesCatalogAndHelperGeneration(t *testing.T) {
 			t.Errorf("species.CanonicalID(%q) = %q, want %q", alias, got, want)
 		}
 	}
-	for _, missing := range []string{"monster-005", "monster-515", "monster-578", "monster-1801", "monster-1807", "monster-1811", "monster-1821"} {
+	for _, missing := range []string{"monster-005", "monster-515", "monster-578"} {
 		if _, ok := species.Name(missing); ok {
 			t.Errorf("unexpected species for unavailable slot %s", missing)
 		}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -23,12 +24,20 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 		}
 		var text strings.Builder
 		text.WriteString(r.Text)
+		// A pending curse resolves before the NPC chooses its operation.
+		for i, f := range r.Narration {
+			if f.Kind == corebattle.NarrateCurseEnded {
+				text.WriteString(runNarrationText(r.Narration[:i+1]))
+				r.Narration = r.Narration[i+1:]
+				break
+			}
+		}
 		if op := r.Operation; op != nil {
 			text.WriteString(runOperationText(*op))
 		}
 		if len(r.Narration) > 0 {
 			// action and npc_turn write the line, a space, then the narration.
-			if text.Len() > 0 {
+			if r.Text != "" || r.Operation != nil {
 				text.WriteString(" ")
 			}
 			text.WriteString(runNarrationText(r.Narration))

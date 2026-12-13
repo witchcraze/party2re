@@ -16,6 +16,11 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		fact runhost.LoggedNarration
 		want string
 	}{
+		{runhost.LoggedNarration{Kind: corebattle.NarrateCurseStarted, Actor: foe, Target: hero}, "@スライムを禍々しい呪いがつつみこむ！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateCurseWeakened, Actor: foe, Target: hero}, "Heroの呪いが弱まった！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateCurseReleased, Actor: foe, Target: hero}, "@スライムの呪いがおそいかかる！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateSoulExtracted, Actor: foe, Target: hero}, "Heroの霊魂を抜き出した！ "},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateSpecterAbsorbed, Actor: foe, Target: hero}, "@スライムがHeroに吸収されていく！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateCritical}, "会心の一撃！！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateFollowUp}, "＠ついげき "},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateTension, Target: hero, Amount: 5}, "Heroのテンションが 5％ になった！"},
@@ -296,5 +301,22 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		if got := runNarrationFact(tc.fact); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.fact.Kind, got, tc.want)
 		}
+	}
+}
+
+func TestRunCursePrecedesOperation(t *testing.T) {
+	npc := &runhost.LoggedName{Name: "ファラオ", NPC: true}
+	row := runhost.LogRow{
+		Operation: &runhost.LoggedOperation{First: runhost.LoggedStep{Name: "あふれるのろい"}},
+		Narration: []runhost.LoggedNarration{
+			{Kind: corebattle.NarrateCurseReleased, Actor: npc},
+			{Kind: corebattle.NarrateDamage, Target: &runhost.LoggedName{Name: "Hero"}, Amount: 360},
+			{Kind: corebattle.NarrateCurseEnded},
+			{Kind: corebattle.NarrateCurseStarted, Actor: npc},
+		},
+	}
+	got := runLogEntries([]runhost.LogRow{row})[0].Text
+	if got != "@ファラオの呪いがおそいかかる！Heroに 360 のダメージ！\n＠あふれるのろい @ファラオを禍々しい呪いがつつみこむ！" {
+		t.Fatal(got)
 	}
 }

@@ -1,7 +1,5 @@
 package battle
 
-import "fmt"
-
 // NPCLoadout preserves supplied catalog facts independently of hydrated callbacks.
 // Source is provenance only; display names and assets are native.
 type NPCLoadout struct {
@@ -35,13 +33,13 @@ func (load *NPCLoadout) validate() error {
 	return nil
 }
 
-// ValidateOrdinaryNPC excludes shared hooks with no ordinary producer proof.
+// ValidateOrdinaryNPC checks the persisted response inputs.
 func (a LifetimeActor) ValidateOrdinaryNPC() error {
 	if !a.NPC {
 		return ErrInvalidParticipant
 	}
-	if hasAbility(a.Abilities, "specter") {
-		return fmt.Errorf("%w: npc specter producer", ErrUnsupportedEffect)
+	if a.Curse < 0 || a.Curse > 3 {
+		return ErrInvalidParticipant
 	}
 	return a.NPCLoadout.validate()
 }

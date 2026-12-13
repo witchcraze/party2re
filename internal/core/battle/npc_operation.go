@@ -151,6 +151,9 @@ func (s *LifetimeState) FinishNPCTails(c *EquipmentTailContext, field *NamedFiel
 			return err
 		}
 	}
+	if err := s.absorbSpecter(c, rng); err != nil {
+		return err
+	}
 	c.Completion.End = c.End
 	if s.npcResponse != nil {
 		c.Completion.End = s.npcResponse.end

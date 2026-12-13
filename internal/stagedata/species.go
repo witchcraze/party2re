@@ -119,22 +119,6 @@ func (c SpeciesCatalog) With(entries ...SpeciesEntry) SpeciesCatalog {
 	return out
 }
 
-// WithAliases returns a copy of the catalog extended with historical aliases for
-// species already supported by the catalog, without adding new supported species.
-func (c SpeciesCatalog) WithAliases(entries ...SpeciesEntry) SpeciesCatalog {
-	out := c.clone()
-	for _, entry := range entries {
-		if entry.SpeciesID == "" {
-			continue
-		}
-		if _, ok := out.names[entry.SpeciesID]; !ok {
-			continue
-		}
-		out.addAliases(entry.SpeciesID, entry.Aliases)
-	}
-	return out
-}
-
 func (c SpeciesCatalog) Name(id string) (string, bool) {
 	name, ok := c.names[id]
 	return name, ok

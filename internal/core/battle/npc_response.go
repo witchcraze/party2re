@@ -94,9 +94,34 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 		frame.Defeat.TargetContext = frame.TargetContext
 		frame.Damage.Defeat = frame.Defeat
 	}
-	result, err := work.applyNPCResponse(&op.Field, &frame, prepare, rng)
-	if err != nil {
-		return NPCOperationResult{}, err
+	work.npcResponse = &npcResponseFacts{}
+	if a.Curse > 0 {
+		p, projected := work.callbackCopy(), cloneCallbackContext(frame)
+		for range a.Curse {
+			if err := p.admitAreaDamage(projected.Damage, dualAgilityEffect("", 400, CategoryUntyped, true), rng); err != nil {
+				return NPCOperationResult{}, err
+			}
+		}
+		p.finishCurse(&projected)
+		if len(projected.EnemyIDs) > 0 && p.actor(a.ID).HP > 0 {
+			if _, _, _, err := p.prepareNPCResponse(&op.Field, &projected, prepare, rng); err != nil {
+				return NPCOperationResult{}, err
+			}
+		}
+		if err := work.releaseCurse(&frame, rng); err != nil {
+			return NPCOperationResult{}, err
+		}
+	}
+	var result NPCOperationResult
+	if len(frame.EnemyIDs) > 0 && work.actor(a.ID).HP > 0 {
+		var err error
+		result, err = work.applyNPCResponse(&op.Field, &frame, prepare, rng)
+		if err != nil {
+			return NPCOperationResult{}, err
+		}
+	} else {
+		work.flushRecoil(work.actor(a.ID), work.npcResponse.end)
+		result = NPCOperationResult{Target: frame.TargetContext, NextSeed: slices.Clone(seed), Defeats: work.npcResponse.defeats}
 	}
 	for _, a := range work.Actors {
 		count := 0
@@ -118,24 +143,28 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	return result, nil
 }
 
-func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *CallbackContext, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (NPCOperationResult, error) {
-	result := NPCOperationResult{}
+func (s *LifetimeState) prepareNPCResponse(field *NamedFieldContext, frame *CallbackContext, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (EquipmentTailContext, NamedFieldTail, NPCActionPlan, error) {
 	c := EquipmentTailContext{DamageContext: *frame.Damage, Defeat: frame.Defeat}
 	c.Completion = LifetimeCompletion{Accepted: true, NPC: true, ActorID: c.ActorID}
 	snapshot, err := s.CaptureEquipmentTail(c.TargetContext)
 	if err != nil {
-		return result, err
+		return c, NamedFieldTail{}, NPCActionPlan{}, err
 	}
 	c.Snapshot = snapshot
 	tail := NamedFieldTail{Before: s.Fields.Current(), Grave: s.SnapshotGrave(), NPC: true}
 	plan, err := prepare(s, frame)
 	if err != nil {
+		return c, NamedFieldTail{}, NPCActionPlan{}, err
+	}
+	return c, tail, plan, s.validateNPCResponse(&c, field, tail, frame, plan, rng)
+}
+
+func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *CallbackContext, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (NPCOperationResult, error) {
+	result := NPCOperationResult{}
+	c, tail, plan, err := s.prepareNPCResponse(field, frame, prepare, rng)
+	if err != nil {
 		return result, err
 	}
-	if err := s.validateNPCResponse(&c, field, tail, frame, plan, rng); err != nil {
-		return result, err
-	}
-	s.npcResponse = &npcResponseFacts{}
 	decision, err := s.beginNPCAction(&c, rng)
 	if err != nil {
 		return result, err
@@ -319,5 +348,5 @@ func (s *LifetimeState) validateNPCIdleTails(c *EquipmentTailContext, field *Nam
 			return err
 		}
 	}
-	return nil
+	return p.validateSpecter(c, rng)
 }

@@ -18,10 +18,8 @@ type DamageContext struct {
 	shareCursor bool
 	// revivalPaths is set only on the private context owned by damage admission.
 	revivalPaths map[string][]damageSurvival
-	// carryFallenID retains dead paths alongside living ones for a non-actor
-	// participant (such as job-65 barrage's helper) whose post-defeat stats
-	// govern subsequent hits.
-	carryFallenID string
+	// Keep fallen alternatives when a later effect reads the defeated member.
+	carryFallenIDs []string
 }
 
 // ToolCategoryContext records the only checked package-category producers.
@@ -219,6 +217,10 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 	before := t.HP
 	t.HP -= r.Amount
 	s.Narrate(Narration{Kind: NarrateDamage, Target: t.ID, Amount: r.Amount})
+	if t.Curse > 0 && r.Amount >= 300 {
+		t.Curse = max(0, t.Curse-r.Amount/300)
+		s.Narrate(Narration{Kind: NarrateCurseWeakened, Target: t.ID})
+	}
 	if !retain {
 		a.Tension = 1
 	}

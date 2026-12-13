@@ -43,8 +43,7 @@ func (room mapRoom) Prepare(a *runhost.Admission) error {
 }
 
 // AdmitMember gates only the leader, who started the room; joiners are not
-// gated (add_member, quest.cgi:928–1079). The host checks committed receipts
-// before calling this gate so a suspended map can still replay an admission.
+// gated (add_member, quest.cgi:928–1079).
 func (room mapRoom) AdmitMember(ctx context.Context, r *Run, id string) error {
 	if id != r.Admission.ActorID {
 		return nil

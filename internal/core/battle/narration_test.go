@@ -297,3 +297,22 @@ func TestHelperExtensionNarration(t *testing.T) {
 		wantKinds(t, s.TakeNarration(), want)
 	}
 }
+
+func TestCurseWeakensPerLandedHit(t *testing.T) {
+	s, c := narrationDamageFixture()
+	s.actor("self").Tension = 1
+	a := s.actor("enemy")
+	a.HP, a.Curse = 5000, 3
+	for _, tc := range []struct{ damage, remaining int }{{299, 3}, {300, 2}, {900, 0}, {600, 0}} {
+		previous := a.Curse
+		got, err := s.ApplyDamage(&c, dualAgilityEffect(a.ID, float64(tc.damage), CategoryUntyped, true), fixedFloatRNG{1.0 / 3})
+		if err != nil || got.Amount != tc.damage || a.Curse != tc.remaining {
+			t.Fatal(tc, got, a.Curse, err)
+		}
+		want := []NarrationKind{NarrateDamage}
+		if tc.remaining < previous {
+			want = append(want, NarrateCurseWeakened)
+		}
+		wantKinds(t, s.TakeNarration(), want...)
+	}
+}

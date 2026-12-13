@@ -12,7 +12,7 @@ import (
 func (s *RunService) ListDungeons(ctx context.Context, viewer corecharacter.Character) ([]Dungeon, error) {
 	out := make([]Dungeon, 0, len(s.cfg.Dungeons))
 	for _, d := range s.cfg.Dungeons {
-		if d.suspended || viewer.JobLevel < d.LeaderJobLevel {
+		if viewer.JobLevel < d.LeaderJobLevel {
 			continue
 		}
 		if d.Once {
@@ -38,9 +38,6 @@ func (s *RunService) AdmitLeader(stageID string, c corecharacter.Character) (Dun
 	d, err := s.FindDungeon(stageID)
 	if err != nil {
 		return Dungeon{}, err
-	}
-	if d.suspended {
-		return Dungeon{}, ErrDungeonNotFound
 	}
 	if c.JobLevel < d.LeaderJobLevel {
 		return Dungeon{}, ErrJobLevelRequired
