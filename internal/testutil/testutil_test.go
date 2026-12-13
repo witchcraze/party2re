@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/go-sql-driver/mysql"
 )
 
 func TestGetStressConfig(t *testing.T) {
@@ -38,9 +40,19 @@ func TestIsDeadlockError(t *testing.T) {
 		{"nil error", nil, false},
 		{"standard deadline exceeded", context.DeadlineExceeded, true},
 		{"wrapped deadline exceeded", fmt.Errorf("operation: %w", context.DeadlineExceeded), true},
-		{"mariadb 1213 deadlock", errors.New("Error 1213 (40001): Deadlock found when trying to get lock"), true},
-		{"mariadb 1205 lock wait timeout", errors.New("Error 1205 (HY000): Lock wait timeout exceeded; try restarting transaction"), true},
+		{"typed mysql 1213 deadlock", &mysql.MySQLError{Number: 1213, Message: "Deadlock found when trying to get lock"}, true},
+		{"wrapped typed mysql 1213", fmt.Errorf("tx commit: %w", &mysql.MySQLError{Number: 1213, Message: "custom"}), true},
+		{"typed mysql 1205 lock wait timeout", &mysql.MySQLError{Number: 1205, Message: "Lock wait timeout exceeded"}, true},
+		{"wrapped typed mysql 1205", fmt.Errorf("tx update: %w", &mysql.MySQLError{Number: 1205, Message: "custom"}), true},
+		{"unrelated typed mysql error with 1213 in message", &mysql.MySQLError{Number: 1062, Message: "Duplicate entry '1213' for key 'PRIMARY'"}, false},
+		{"wrapped unrelated typed mysql error with deadlock text", fmt.Errorf("insert: %w", &mysql.MySQLError{Number: 1062, Message: "Duplicate entry 'deadlock' for key 'uq_characters_name'"}), false},
+		{"unrelated typed mysql error with lock wait timeout text", &mysql.MySQLError{Number: 1452, Message: "lock wait timeout in user payload"}, false},
+		{"mariadb 1213 deadlock text", errors.New("Error 1213 (40001): Deadlock found when trying to get lock"), true},
+		{"mariadb 1205 lock wait timeout text", errors.New("Error 1205 (HY000): Lock wait timeout exceeded; try restarting transaction"), true},
 		{"generic deadlock text", errors.New("detected deadlock in transaction"), true},
+		{"generic lock wait timeout text", errors.New("lock wait timeout"), true},
+		{"ordinary error containing 1213", errors.New("character 1213 not found"), false},
+		{"ordinary error containing 1205", errors.New("item 1205 not found"), false},
 		{"unrelated error", errors.New("item not found"), false},
 	}
 
@@ -91,6 +103,37 @@ func TestRunConcurrentStressTest(t *testing.T) {
 	}
 	if res.Duration <= 0 {
 		t.Errorf("expected non-zero duration, got %v", res.Duration)
+	}
+}
+
+func TestRunConcurrentStressTest_NumericIDErrorClassifiedAsWorkerFailure(t *testing.T) {
+	cfg := ConcurrencyStressConfig{
+		Workers:      3,
+		OpsPerWorker: 2,
+	}
+
+	res := RunConcurrentStressTest(t, cfg, func(workerID int, op int) error {
+		switch {
+		case workerID == 0 && op == 0:
+			return errors.New("character 1213 not found")
+		case workerID == 1 && op == 0:
+			return errors.New("item 1205 not found")
+		default:
+			return nil
+		}
+	})
+
+	if res.TotalOps != 6 {
+		t.Errorf("expected TotalOps 6, got %d", res.TotalOps)
+	}
+	if res.Successes != 4 {
+		t.Errorf("expected 4 successes, got %d", res.Successes)
+	}
+	if res.Failures != 2 {
+		t.Errorf("expected 2 failures, got %d", res.Failures)
+	}
+	if res.Deadlocks != 0 {
+		t.Errorf("expected 0 deadlocks, got %d", res.Deadlocks)
 	}
 }
 
