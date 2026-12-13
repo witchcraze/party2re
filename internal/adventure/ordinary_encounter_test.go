@@ -45,7 +45,7 @@ func TestOrdinaryAdvanceFreezesCompleteEncounterAndCaps(t *testing.T) {
 	helper.BaseStats.Attack = 600
 	party = append(party, helper)
 	r := NormalRun{State: runhost.State{ID: "run", Round: 9, Roster: []string{"a", "b"}, Battle: corebattle.LifetimeState{Actors: party}}, Stage: stage}
-	s := NormalRunService{cfg: NormalRunConfig{Monsters: monsters, Characters: levelCharacters{}, RNG: &ordinaryRNG{}}}
+	s := NormalRunService{cfg: NormalRunConfig{Common: runhost.Common{Characters: levelCharacters{}, RNG: &ordinaryRNG{}}, Monsters: monsters}}
 	if err := s.advance(context.Background(), &r, "a"); err != nil {
 		t.Fatal(err)
 	}

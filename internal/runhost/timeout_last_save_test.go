@@ -101,19 +101,21 @@ func TestRunHostTimeout_AnchoredToLastSaveAndFixedAcrossRetry(t *testing.T) {
 	room := sysRoom{capacity: 4, retain: &retain}
 
 	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{
-		Kind:        "timeout-last-save-test",
-		MaxMembers:  4,
-		Store:       wrappedStore,
-		Characters:  chars,
-		Inventories: invs,
-		Builder:     adapter,
-		Settler:     adapter,
-		Penalty:     penalty,
-		Activity:    activity,
-		Clock:       clock,
-		Room:        room,
-		SystemRoom:  room,
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		Common: runhost.Common{
+			Characters:  chars,
+			Inventories: invs,
+			Builder:     adapter,
+			Settler:     adapter,
+			Penalty:     penalty,
+			Activity:    activity,
+			Clock:       clock,
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		},
+		Kind:       "timeout-last-save-test",
+		MaxMembers: 4,
+		Store:      wrappedStore,
+		Room:       room,
+		SystemRoom: room,
 	})
 	if err != nil {
 		t.Fatal(err)

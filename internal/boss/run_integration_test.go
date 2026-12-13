@@ -170,6 +170,7 @@ type sealFixture struct {
 	banquet  atomic.Int32
 	news     atomic.Int32
 	stage    boss.BossStage
+	cfg      boss.RunConfig
 	svc      *boss.RunService
 }
 
@@ -230,23 +231,32 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(f.invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner), battle.WithMonsterTamer(sealTamer{}))
 	stage.ID = "kt-" + id.New()[:12]
 	f.stage = stage
-	f.svc, err = boss.NewRunService(boss.RunConfig{
-		Store: lossyStore{Store: store, lose: &f.lose, rollback: &f.rollback, owned: f.owned}, Characters: f.chars, Inventories: f.invs, Builder: adapter, Settler: adapter,
-		Jobs: jobs, Penalty: sealPenalty{}, Clock: f.clock, RNG: rng, UnsealClock: sealUnsealClock{at: &t0},
-		// As in production, so job-asset bodies (ゆびをふる's ゴールドハンマー) are admissible.
-		JobAssetRunner: runner, JobAssetHelpers: func(context.Context) ([]int, error) { return nil, nil }, JobAssetDepots: depots, JobAssetEquipment: equips,
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+	f.cfg = boss.RunConfig{
+		Common: runhost.Common{
+			Characters: f.chars, Inventories: f.invs, Builder: adapter, Settler: adapter,
+			Jobs: jobs, Penalty: sealPenalty{}, Clock: f.clock, RNG: rng,
+			// As in production, so job-asset bodies (ゆびをふる's ゴールドハンマー) are admissible.
+			JobAssetRunner: runner, JobAssetHelpers: func(context.Context) ([]int, error) { return nil, nil }, JobAssetDepots: depots, JobAssetEquipment: equips,
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		},
+		Store: lossyStore{Store: store, lose: &f.lose, rollback: &f.rollback, owned: f.owned}, UnsealClock: sealUnsealClock{at: &t0},
 		News: boss.NewsPublisherFunc(func(context.Context, string, string, string, string, time.Time) error {
 			f.news.Add(1)
 			return nil
 		}),
 		Stages: []boss.BossStage{f.stage},
-	})
-	if err != nil {
+	}
+	f.restart(t)
+	return f
+}
+
+func (f *sealFixture) restart(t *testing.T) {
+	t.Helper()
+	var err error
+	if f.svc, err = boss.NewRunService(f.cfg); err != nil {
 		t.Fatal(err)
 	}
 	f.svc.SetBanquet(func(context.Context) error { f.banquet.Add(1); return nil })
-	return f
 }
 
 func (f *sealFixture) open(t *testing.T) string {
@@ -578,11 +588,12 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 	}
 }
 
-// ＠ふういん reads the Chapel blessing set through production wiring (SetBlessings):
+// ＠ふういん reads the Chapel blessing set through runhost.Common:
 // the treasure blessing adds a chest on a 1/5 roll (_npc_action.cgi:501).
 func TestSealingRoomTreasureBlessing(t *testing.T) {
 	f := newSealFixture(t, fixedRNG{v: 0})
-	f.svc.SetBlessings(dropBlessing{})
+	f.cfg.Blessings = dropBlessing{}
+	f.restart(t)
 	runID := f.open(t)
 	a := f.hero(t)
 	f.join(t, a, runID)

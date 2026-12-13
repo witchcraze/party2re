@@ -1,15 +1,11 @@
 package dungeon
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 
-	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -41,29 +37,13 @@ type Run struct {
 func (r *Run) Host() *runhost.State { return &r.State }
 
 type RunConfig struct {
-	Store       runhost.Store[Run]
-	Characters  runhost.Characters
-	Inventories runhost.Inventories
-	Builder     runhost.ActorBuilder
-	Settler     runhost.Settler
-	Jobs        job.DefinitionProvider
-	Admission   runhost.Lobby
-	Blessings   runhost.Blessings
-	Penalty     runhost.Penalty
-	Activity    runhost.ActivityReader
-	Clock       runhost.Clock
-	RNG         random.Generator
-	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
+	runhost.Common
+	Store     runhost.Store[Run]
+	Admission runhost.Lobby
 	// Quota is the leader's once quota for a Once map (timer.CategoryDungeonOnce).
 	Quota *timer.OnceQuota
 	// Dungeons overrides the shipped catalog.
 	Dungeons []Dungeon
-
-	JobAssetRunner    economy.TransactionRunner
-	JobAssetHelpers   func(context.Context) ([]int, error)
-	JobAssetDepots    runhost.JobAssetDepots
-	JobAssetEquipment depot.EquipmentRepository
 }
 
 // RunService runs Dungeon expeditions on the shared run host: the host owns
@@ -91,12 +71,13 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	}
 	room := mapRoom{s: s}
 	host, err := runhost.NewService[Run](runhost.Config[Run]{
-		Kind: runKind, Store: cfg.Store, Characters: cfg.Characters, Inventories: cfg.Inventories,
-		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: cfg.Admission, Penalty: cfg.Penalty, Activity: cfg.Activity,
-		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
-		ObserveRoom: room.observe, Blessings: cfg.Blessings,
-		JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
-		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment,
+		Common:      cfg.Common,
+		Kind:        runKind,
+		Store:       cfg.Store,
+		Lobby:       cfg.Admission,
+		Room:        room,
+		CombatRoom:  room,
+		ObserveRoom: room.observe,
 	})
 	if err != nil {
 		return nil, err

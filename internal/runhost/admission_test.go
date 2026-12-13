@@ -65,10 +65,9 @@ func TestObserveRunUsesSingleActorReadAndChecksOwnership(t *testing.T) {
 	now := time.Date(2026, 2, 1, 1, 0, 0, 0, time.UTC)
 	svc := func(run *testRun, err error) *Service[testRun, *testRun] {
 		return &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Kind:       "normal",
-			Store:      publicRunStore{run: run, err: err},
-			Characters: stubChars{player: "owner"},
-			Clock:      fixedClock{now: now},
+			Common: Common{Characters: stubChars{player: "owner"}, Clock: fixedClock{now: now}},
+			Kind:   "normal",
+			Store:  publicRunStore{run: run, err: err},
 		}}
 	}
 
@@ -138,10 +137,10 @@ func TestReplaySoloPreSpectatorAndFlaggedReceipts(t *testing.T) {
 	ctx := context.Background()
 	svc := func(receipt *Receipt) *Service[testRun, *testRun] {
 		return &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Kind:       "normal",
-			Store:      &receiptStore{receipt: receipt},
-			Characters: stubChars{player: "owner"},
-			Room:       soloRoom{},
+			Common: Common{Characters: stubChars{player: "owner"}},
+			Kind:   "normal",
+			Store:  &receiptStore{receipt: receipt},
+			Room:   soloRoom{},
 		}}
 	}
 	s := svc(nil)

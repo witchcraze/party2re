@@ -39,11 +39,11 @@ func TestResolveConsumed(t *testing.T) {
 	repoErr := errors.New("inventory read failed")
 
 	t.Run("resolves definition-only held item beside non-hand gear", func(t *testing.T) {
-		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Inventories: stubConsumedInventories{
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{Inventories: stubConsumedInventories{
 			byChar: map[string]coreinventory.Inventory{
 				"member": {CharacterID: "member", Items: []item.Instance{weapon, amulet}},
 			},
-		}}}
+		}}}}
 		consumed := map[string][]corebattle.ConsumedItem{
 			"member": {{ID: "item-193", Quantity: 1}},
 		}
@@ -144,7 +144,7 @@ func TestResolveConsumed(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Inventories: tc.invs}}
+			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{Inventories: tc.invs}}}
 			if err := svc.resolveConsumed(ctx, r, "actor", tc.consumed); !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}

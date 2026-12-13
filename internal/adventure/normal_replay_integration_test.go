@@ -550,7 +550,8 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 	adm, lobbyID := f.waitingParty(t, "normal")
 	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), lobbyID) })
 	adm.service.SetLobbyDisposeHook(f.scenes.DeleteLobbyScenes)
-	f.svc.SetWaitingScenes(f.scenes.AdoptLobbyScenes)
+	f.cfg.WaitingScenes = f.scenes.AdoptLobbyScenes
+	f.restart(t)
 
 	actor0 := corebattle.LifetimeActor{ID: f.actors[0].ID, Name: f.actors[0].Name, TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}
 	actor1 := corebattle.LifetimeActor{ID: f.actors[1].ID, Name: f.actors[1].Name, TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}

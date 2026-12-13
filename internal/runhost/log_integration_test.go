@@ -133,7 +133,8 @@ func TestRunLogCapIntegration(t *testing.T) {
 func TestRunLogCustomLimitIntegration(t *testing.T) {
 	const customLimit = 40
 	f := newSysFixture(t, 6)
-	f.svc.SetLogLimit(customLimit)
+	f.cfg.LogLimit = customLimit
+	f.restart(t)
 	ctx := context.Background()
 	slot := "test:" + id.New()
 	runID := f.open(t, slot)

@@ -198,6 +198,7 @@ type sysFixture struct {
 	saved               atomic.Pointer[sysRun]
 	owned               map[string]bool
 	svc                 *runhost.Service[sysRun, *sysRun]
+	cfg                 runhost.Config[sysRun]
 }
 
 func newSysFixture(t *testing.T, capacity int) *sysFixture {
@@ -240,15 +241,25 @@ func newSysFixture(t *testing.T, capacity int) *sysFixture {
 	}
 	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
 	room := sysRoom{capacity: capacity, retain: &f.retain}
-	f.svc, err = runhost.NewService[sysRun](runhost.Config[sysRun]{
-		Kind: "system-test", MaxMembers: 6, Store: lossyStore{Store: store, lose: &f.lose, failSave: &f.failSave, failRecoveryReceipt: &f.failRecoveryReceipt, failReceipt: &f.failReceipt, owned: f.owned, saved: &f.saved}, Characters: f.chars, Inventories: invs,
-		Builder: adapter, Settler: adapter, Penalty: sysPenalty{}, Clock: f.clock, Room: room, SystemRoom: room,
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-	})
-	if err != nil {
+	f.cfg = runhost.Config[sysRun]{
+		Common: runhost.Common{
+			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
+			Penalty: sysPenalty{}, Clock: f.clock,
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		},
+		Kind: "system-test", MaxMembers: 6, Store: lossyStore{Store: store, lose: &f.lose, failSave: &f.failSave, failRecoveryReceipt: &f.failRecoveryReceipt, failReceipt: &f.failReceipt, owned: f.owned, saved: &f.saved},
+		Room: room, SystemRoom: room,
+	}
+	f.restart(t)
+	return f
+}
+
+func (f *sysFixture) restart(t *testing.T) {
+	t.Helper()
+	var err error
+	if f.svc, err = runhost.NewService[sysRun](f.cfg); err != nil {
 		t.Fatal(err)
 	}
-	return f
 }
 
 func (f *sysFixture) character(t *testing.T) corecharacter.Character {
@@ -701,9 +712,12 @@ func TestSystemRunSweepDeadlineAdvancesPastContendedRoomIntegration(t *testing.T
 	room := sysRoom{capacity: 6, retain: &retain}
 	deps := &noopSweepDeps{}
 	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{
-		Kind: "system-deadline-test", MaxMembers: 6, Store: repo,
-		Characters: deps, Builder: deps, Settler: deps,
-		Penalty: sysPenalty{}, Clock: clock, Room: room, SystemRoom: room,
+		Common:     runhost.Common{Characters: deps, Builder: deps, Settler: deps, Penalty: sysPenalty{}, Clock: clock},
+		Kind:       "system-deadline-test",
+		MaxMembers: 6,
+		Store:      repo,
+		Room:       room,
+		SystemRoom: room,
 	})
 	if err != nil {
 		t.Fatal(err)

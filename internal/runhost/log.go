@@ -1,7 +1,6 @@
 package runhost
 
 import (
-	"context"
 	"maps"
 	"slices"
 	"time"
@@ -201,17 +200,6 @@ type Payout struct {
 type Champions struct {
 	Names []string `json:"names"`
 	Guild string   `json:"guild"`
-}
-
-// SetWaitingLog connects the waiting rooms' logs that open their runs' logs.
-func (s *Service[R, P]) SetWaitingLog(read func(context.Context, string) ([]placelog.Entry, error)) {
-	s.cfg.WaitingLog = read
-}
-
-// SetLogLimit sets the maximum number of rows kept in a run's log.
-// Non-positive values fall back to placelog.DefaultLimit.
-func (s *Service[R, P]) SetLogLimit(limit int) {
-	s.cfg.LogLimit = limit
 }
 
 func (s *Service[R, P]) logLimit() int {

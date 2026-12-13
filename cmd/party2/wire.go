@@ -64,11 +64,11 @@ func wireApp(
 	if err := core.initPlayerAndChar(soc.guildRepo, soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, referrals.DeliverReferral, imageUnlocks{adventureRecords}, cfg.Player.MaxPlayers, logger); err != nil {
 		return nil, err
 	}
-	cmbt, err := newCmbtServices(db, core, soc, econ, valkeyClient)
+	misc, err := newMiscServices(db, core, soc, econ, valkeyClient)
 	if err != nil {
 		return nil, err
 	}
-	misc, err := newMiscServices(db, core, soc, econ, valkeyClient)
+	cmbt, err := newCmbtServices(db, core, soc, econ, misc, valkeyClient)
 	if err != nil {
 		return nil, err
 	}
@@ -138,28 +138,7 @@ func wireHooks(
 		}
 	}
 	if misc.tavern != nil {
-		runExitHook := buildRoomExitHook(misc.tavern, func(itemName string, paid bool) *runhost.DeliveryOutcome {
-			return &runhost.DeliveryOutcome{ItemName: itemName, Paid: paid}
-		})
-		if cmbt.challenge != nil {
-			cmbt.challenge.SetExitEffects(runExitHook)
-		}
 		soc.home.SetFullnessResetter(misc.tavern)
-		if cmbt.normal != nil {
-			cmbt.normal.SetExitEffects(runExitHook)
-		}
-		if cmbt.boss != nil {
-			cmbt.boss.SetExitEffects(runExitHook)
-		}
-		if cmbt.pvpRuns != nil {
-			cmbt.pvpRuns.SetExitEffects(runExitHook)
-		}
-		if cmbt.gvgRuns != nil {
-			cmbt.gvgRuns.SetExitEffects(runExitHook)
-		}
-		if cmbt.dungeon != nil {
-			cmbt.dungeon.SetExitEffects(runExitHook)
-		}
 		if cmbt.party != nil {
 			cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})
 		}
@@ -182,24 +161,6 @@ func wireHooks(
 	}
 	if misc.chapel != nil {
 		soc.home.SetBlessingCleaner(misc.chapel)
-		if cmbt.normal != nil {
-			cmbt.normal.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
-		}
-		if cmbt.boss != nil {
-			cmbt.boss.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
-		}
-		if cmbt.pvpRuns != nil {
-			cmbt.pvpRuns.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
-		}
-		if cmbt.gvgRuns != nil {
-			cmbt.gvgRuns.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
-		}
-		if cmbt.challenge != nil {
-			cmbt.challenge.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
-		}
-		if cmbt.dungeon != nil {
-			cmbt.dungeon.SetBlessings(chapelBlessingAdapter{svc: misc.chapel})
-		}
 	}
 	if econ.alchemy != nil {
 		soc.home.SetAlchemyCompleter(econ.alchemy)

@@ -4,10 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
-	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -46,28 +43,12 @@ func ReadStageRecord(ctx context.Context, hof HallOfFame, stageID string) (int, 
 }
 
 type RunConfig struct {
-	Store       runhost.Store[Run]
-	Characters  runhost.Characters
-	Inventories runhost.Inventories
-	Builder     runhost.ActorBuilder
-	Settler     runhost.Settler
-	HallOfFame  HallOfFame
-	Jobs        job.DefinitionProvider
-	Admission   runhost.Lobby
-	Blessings   runhost.Blessings
-	Penalty     runhost.Penalty
-	Activity    runhost.ActivityReader
-	Clock       runhost.Clock
-	RNG         random.Generator
-	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) (*runhost.DeliveryOutcome, error)
+	runhost.Common
+	Store      runhost.Store[Run]
+	HallOfFame HallOfFame
+	Admission  runhost.Lobby
 	// Tiers overrides the shipped catalog.
 	Tiers map[string]ChallengeTier
-
-	JobAssetRunner    economy.TransactionRunner
-	JobAssetHelpers   func(context.Context) ([]int, error)
-	JobAssetDepots    runhost.JobAssetDepots
-	JobAssetEquipment depot.EquipmentRepository
 }
 
 // RunService runs Challenge waves on the shared run host: the host owns
@@ -99,12 +80,13 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	s := &RunService{cfg: cfg, summons: summons}
 	room := stageRoom{s: s}
 	host, err := runhost.NewService[Run](runhost.Config[Run]{
-		Kind: runKind, Store: cfg.Store, Characters: cfg.Characters, Inventories: cfg.Inventories,
-		Builder: cfg.Builder, Settler: cfg.Settler, Jobs: cfg.Jobs, Lobby: cfg.Admission, Penalty: cfg.Penalty, Activity: cfg.Activity,
-		Clock: cfg.Clock, RNG: cfg.RNG, CheckEntry: cfg.CheckEntry, ExitEffects: cfg.ExitEffects, Room: room, CombatRoom: room,
-		ObserveRoom: room.observe, Blessings: cfg.Blessings,
-		JobAssetRunner: cfg.JobAssetRunner, JobAssetHelpers: cfg.JobAssetHelpers,
-		JobAssetDepots: cfg.JobAssetDepots, JobAssetEquipment: cfg.JobAssetEquipment,
+		Common:      cfg.Common,
+		Kind:        runKind,
+		Store:       cfg.Store,
+		Lobby:       cfg.Admission,
+		Room:        room,
+		CombatRoom:  room,
+		ObserveRoom: room.observe,
 	})
 	if err != nil {
 		return nil, err
@@ -150,10 +132,4 @@ func (s *RunService) GetHallOfFame(ctx context.Context, stageID string) (*HallOf
 // ListHallOfFame lists every stage's world record.
 func (s *RunService) ListHallOfFame(ctx context.Context) ([]HallOfFameEntry, error) {
 	return s.cfg.HallOfFame.ListHallOfFame(ctx)
-}
-
-// SetBlessings installs provider for both the host and the treasure wave roll.
-func (s *RunService) SetBlessings(provider runhost.Blessings) {
-	s.cfg.Blessings = provider
-	s.Service.SetBlessings(provider)
 }

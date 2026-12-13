@@ -181,14 +181,16 @@ func TestSweepIdleStopsOnCancel(t *testing.T) {
 	}
 	deps := &noopSweepDeps{}
 	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
-		Kind:       "normal",
-		Store:      store,
-		Characters: deps,
-		Builder:    deps,
-		Settler:    deps,
-		Clock:      clock,
-		Penalty:    sysPenalty{},
-		Room:       sysRoom{},
+		Common: runhost.Common{
+			Characters: deps,
+			Builder:    deps,
+			Settler:    deps,
+			Clock:      clock,
+			Penalty:    sysPenalty{},
+		},
+		Kind:  "normal",
+		Store: store,
+		Room:  sysRoom{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -224,8 +226,8 @@ func TestSweepIdleRetiresDisposedRuns(t *testing.T) {
 	store := &retireStore{err: errors.New("store down")}
 	deps := &noopSweepDeps{}
 	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
-		Kind: "normal", Store: store, Characters: deps, Builder: deps, Settler: deps,
-		Clock: &sysClock{}, Penalty: sysPenalty{}, Room: sysRoom{},
+		Common: runhost.Common{Characters: deps, Builder: deps, Settler: deps, Clock: &sysClock{}, Penalty: sysPenalty{}},
+		Kind:   "normal", Store: store, Room: sysRoom{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -287,8 +289,8 @@ func TestSweepIdleCursorProgressesPastFailingBatch(t *testing.T) {
 	}
 	deps := &noopSweepDeps{}
 	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
-		Kind: "normal", Store: store, Characters: deps, Builder: deps, Settler: deps,
-		Clock: &sysClock{}, Penalty: sysPenalty{}, Room: sysRoom{},
+		Common: runhost.Common{Characters: deps, Builder: deps, Settler: deps, Clock: &sysClock{}, Penalty: sysPenalty{}},
+		Kind:   "normal", Store: store, Room: sysRoom{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -381,8 +383,8 @@ func TestSweepIdleDeadlineAdvancesCursor(t *testing.T) {
 	}
 	deps := &noopSweepDeps{}
 	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
-		Kind: "normal", Store: store, Characters: deps, Builder: deps, Settler: deps,
-		Clock: &sysClock{}, Penalty: sysPenalty{}, Room: sysRoom{},
+		Common: runhost.Common{Characters: deps, Builder: deps, Settler: deps, Clock: &sysClock{}, Penalty: sysPenalty{}},
+		Kind:   "normal", Store: store, Room: sysRoom{},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -43,7 +43,7 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmbt, err := newCmbtServices(db, core, soc, econ, client)
+	cmbt, err := newCmbtServices(db, core, soc, econ, misc, client)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,10 +28,11 @@ func TestRunExitEffectsOutcomeReplayAndRollback(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				f := newSysFixture(t, 6)
 				var calls atomic.Int32
-				f.svc.SetExitEffects(func(_ context.Context, _ string) (*runhost.DeliveryOutcome, error) {
+				f.cfg.ExitEffects = func(_ context.Context, _ string) (*runhost.DeliveryOutcome, error) {
 					calls.Add(1)
 					return tc.want, nil
-				})
+				}
+				f.restart(t)
 				c := f.character(t)
 				runID := f.open(t, "test:"+id.New())
 				joined, err := f.svc.Join(ctx, c.PlayerID, c.ID, runID, id.New())
@@ -60,9 +61,10 @@ func TestRunExitEffectsOutcomeReplayAndRollback(t *testing.T) {
 	t.Run("exit effects failure rolls back exit settlement", func(t *testing.T) {
 		f := newSysFixture(t, 6)
 		exitErr := errors.New("exit effects failed")
-		f.svc.SetExitEffects(func(_ context.Context, _ string) (*runhost.DeliveryOutcome, error) {
+		f.cfg.ExitEffects = func(_ context.Context, _ string) (*runhost.DeliveryOutcome, error) {
 			return nil, exitErr
-		})
+		}
+		f.restart(t)
 		c := f.character(t)
 		before, err := f.chars.FindByID(ctx, c.ID)
 		if err != nil {
@@ -104,12 +106,13 @@ func TestRunExitEffectsOutcomeReplayAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.svc.SetExitEffects(func(txCtx context.Context, actorID string) (*runhost.DeliveryOutcome, error) {
+		f.cfg.ExitEffects = func(txCtx context.Context, actorID string) (*runhost.DeliveryOutcome, error) {
 			if _, err := database.ExecutorFromContext(txCtx, f.db).ExecContext(txCtx, `UPDATE characters SET money = money + 77 WHERE id = ?`, actorID); err != nil {
 				return nil, err
 			}
 			return &runhost.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, nil
-		})
+		}
+		f.restart(t)
 		f.failSave.Store(true)
 		cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: id.New(), Version: joined.Version, Action: "exit"}
 		if _, err := f.svc.Command(ctx, cmd); err == nil {
@@ -129,10 +132,11 @@ func TestRunWatcherExitSkipsExitEffects(t *testing.T) {
 	f := newSysFixture(t, 6)
 	ctx := context.Background()
 	var calls atomic.Int32
-	f.svc.SetExitEffects(func(_ context.Context, _ string) (*runhost.DeliveryOutcome, error) {
+	f.cfg.ExitEffects = func(_ context.Context, _ string) (*runhost.DeliveryOutcome, error) {
 		calls.Add(1)
 		return &runhost.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, nil
-	})
+	}
+	f.restart(t)
 	c := f.character(t)
 	runID := f.open(t, "test:"+id.New())
 	joined, err := f.svc.Join(ctx, c.PlayerID, c.ID, runID, id.New())

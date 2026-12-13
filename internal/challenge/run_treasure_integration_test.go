@@ -150,39 +150,32 @@ func (b *blessingProvider) GetActiveBlessing(context.Context, string) (string, e
 	return b.value, b.err
 }
 
-// The treasure blessing reaches set_monster's box count whether it is
-// configured at construction or installed later (_npc_action.cgi:498–505).
-func TestRunTreasureBlessingEitherWayIntegration(t *testing.T) {
-	for _, later := range []bool{false, true} {
-		f := newRunFixture(t, 2)
-		tier := f.cfg.Tiers[f.tier]
-		tier.TreasureRound, tier.TreasureItemPool = 1, []string{"item-004"}
-		f.cfg.Tiers[f.tier] = tier
-		blessing := &blessingProvider{value: "DROP", err: errors.New("blessing read failure")}
-		if !later {
-			f.cfg.Blessings = blessing
-		}
-		f.restart(t)
-		if later {
-			f.svc.SetBlessings(blessing)
-		}
-		runID := f.enterParty(t)
-		f.clock.add(3 * time.Second)
-		failed, err := f.command(t, runID, 0, "advance", "")
-		if !errors.Is(err, blessing.err) {
-			t.Fatalf("later=%v: blessing failure hidden: %v", later, err)
-		}
-		if r := f.run(t, runID); r.Round != 0 || len(r.Boxes) != 0 {
-			t.Fatalf("later=%v: failed advance committed", later)
-		}
-		if receipt, err := f.store.FindRunReceipt(context.Background(), runID, failed.ID); err != nil || receipt != nil {
-			t.Fatalf("later=%v: failed advance stored a receipt: %+v %v", later, receipt, err)
-		}
-		blessing.err = nil
-		f.send(t, runID, 0, "advance", "")
-		// Two living members plus the blessing's bonus box under the zero RNG.
-		if r := f.run(t, runID); len(r.Boxes) != 3 {
-			t.Fatalf("later=%v: boxes %+v", later, r.Boxes)
-		}
+// The treasure blessing reaches set_monster's box count from runhost.Common
+// (_npc_action.cgi:498–505).
+func TestRunTreasureBlessingIntegration(t *testing.T) {
+	f := newRunFixture(t, 2)
+	tier := f.cfg.Tiers[f.tier]
+	tier.TreasureRound, tier.TreasureItemPool = 1, []string{"item-004"}
+	f.cfg.Tiers[f.tier] = tier
+	blessing := &blessingProvider{value: "DROP", err: errors.New("blessing read failure")}
+	f.cfg.Blessings = blessing
+	f.restart(t)
+	runID := f.enterParty(t)
+	f.clock.add(3 * time.Second)
+	failed, err := f.command(t, runID, 0, "advance", "")
+	if !errors.Is(err, blessing.err) {
+		t.Fatalf("blessing failure hidden: %v", err)
+	}
+	if r := f.run(t, runID); r.Round != 0 || len(r.Boxes) != 0 {
+		t.Fatalf("failed advance committed")
+	}
+	if receipt, err := f.store.FindRunReceipt(context.Background(), runID, failed.ID); err != nil || receipt != nil {
+		t.Fatalf("failed advance stored a receipt: %+v %v", receipt, err)
+	}
+	blessing.err = nil
+	f.send(t, runID, 0, "advance", "")
+	// Two living members plus the blessing's bonus box under the zero RNG.
+	if r := f.run(t, runID); len(r.Boxes) != 3 {
+		t.Fatalf("boxes %+v", r.Boxes)
 	}
 }

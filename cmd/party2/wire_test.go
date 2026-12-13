@@ -48,7 +48,7 @@ func TestRoomWiringRequiresValkey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if combat, err := newCmbtServices(db, core, soc, econ, nil); combat != nil || !errors.Is(err, pvp.ErrInvalidDependencies) {
+	if combat, err := newCmbtServices(db, core, soc, econ, nil, nil); combat != nil || !errors.Is(err, pvp.ErrInvalidDependencies) {
 		t.Errorf("combat wiring error = %v, want missing PvP Valkey dependency", err)
 	}
 	if misc, err := newMiscServices(db, core, soc, econ, nil); misc != nil || !errors.Is(err, casino.ErrNilValkeyClient) {
@@ -262,7 +262,7 @@ func TestWirePartyLeaveTavernIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmbt, err := newCmbtServices(db, core, soc, econ, client)
+	cmbt, err := newCmbtServices(db, core, soc, econ, misc, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,7 @@ func TestWireQuestRunKindsNameStages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmbt, err := newCmbtServices(db, core, soc, econ, client)
+	cmbt, err := newCmbtServices(db, core, soc, econ, nil, client)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -141,9 +141,12 @@ func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *
 		}
 	}
 	f.cfg = pvp.RunConfig{
-		Store: f.store, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
-		Lobby: f.lobby, Prizes: prizes, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
+		Common: runhost.Common{
+			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
+			Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
+		},
+		Store: f.store, Lobby: f.lobby, Prizes: prizes,
 	}
 	f.restart(t)
 	return f

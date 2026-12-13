@@ -201,9 +201,12 @@ func newRoomFixture(t *testing.T, req gvg.CreateRoomRequest, teams ...int) *matc
 		_ = f.rooms.DeleteRoom(context.Background(), f.roomID)
 	})
 	f.cfg = gvg.RunConfig{
-		Store: f.runs, Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
-		Lobby: f.lobby, Rewards: f.gvgDB, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
-		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		Common: runhost.Common{
+			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
+			Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+		},
+		Store: f.runs, Lobby: f.lobby, Rewards: f.gvgDB,
 	}
 	f.restart(t)
 	for _, c := range f.actors[1:] {
