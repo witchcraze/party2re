@@ -136,7 +136,12 @@ func (r *mockRepository) LockDeletionLetters(_ context.Context, ids ...string) e
 	return r.err
 }
 
-func (r *mockRepository) Delete(_ context.Context, id string) error {
+func (r *mockRepository) DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error {
+	if confirm != nil {
+		if err := confirm(ctx); err != nil {
+			return err
+		}
+	}
 	r.deletionLog = append(r.deletionLog, "delete:"+id)
 	if r.err != nil {
 		return r.err
@@ -291,7 +296,7 @@ func TestService_CreateAndGet(t *testing.T) {
 	if _, err := foreignSvc.GetForPlayer(context.Background(), "player-other"); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("GetForPlayer(foreign) = %v, want ErrForbidden", err)
 	}
-	if err := foreignSvc.DeleteByPlayerID(context.Background(), "player-other"); !errors.Is(err, ErrForbidden) {
+	if err := foreignSvc.DeleteByPlayerID(context.Background(), "player-other", nil); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("DeleteByPlayerID(foreign) = %v, want ErrForbidden", err)
 	}
 	repo.err = errors.New("storage down")
@@ -680,7 +685,7 @@ func TestService_Delete(t *testing.T) {
 			t.Fatalf("CreateWithOptions() error = %v", err)
 		}
 
-		if err := service.Delete(ctx, "player-123", char.ID); err != nil {
+		if err := service.DeleteByPlayerID(ctx, "player-123", nil); err != nil {
 			t.Fatalf("Delete() error = %v", err)
 		}
 
@@ -699,7 +704,7 @@ func TestService_Delete(t *testing.T) {
 		service, _ := NewService(repo, WithCleanupHook(CleanupHookFunc(func(context.Context, ...string) error { return hookErr })))
 		char, _ := service.CreateWithOptions(ctx, "player-123", "Hero", CreationOptions{JobID: "job-01", Gender: "m"})
 
-		if err := service.Delete(ctx, "player-123", char.ID); !errors.Is(err, hookErr) {
+		if err := service.DeleteByPlayerID(ctx, "player-123", nil); !errors.Is(err, hookErr) {
 			t.Fatalf("Delete() error = %v, want hook error", err)
 		}
 		if _, err := service.Get(ctx, char.ID); err != nil {
@@ -717,7 +722,7 @@ func TestService_Delete(t *testing.T) {
 		})))
 		a, _ := service.CreateWithOptions(ctx, "player-123", "HeroA", CreationOptions{JobID: "job-01", Gender: "m"})
 
-		if err := service.DeleteByPlayerID(ctx, "player-123"); err != nil {
+		if err := service.DeleteByPlayerID(ctx, "player-123", nil); err != nil {
 			t.Fatalf("DeleteByPlayerID() error = %v", err)
 		}
 		want := []string{"shared:" + a.ID, "hook", "letters:" + a.ID, "delete:" + a.ID}
@@ -729,45 +734,26 @@ func TestService_Delete(t *testing.T) {
 	t.Run("player deletion succeeds when account has no character and propagates storage errors", func(t *testing.T) {
 		repo := newMockRepository()
 		service, _ := NewService(repo)
-		if err := service.DeleteByPlayerID(ctx, "non-playable"); err != nil {
+		if err := service.DeleteByPlayerID(ctx, "non-playable", nil); err != nil {
 			t.Fatalf("DeleteByPlayerID(missing) = %v, want nil", err)
 		}
 		if len(repo.deletionLog) != 0 {
 			t.Fatalf("unexpected deletion operations for missing character: %v", repo.deletionLog)
 		}
 		repo.err = errors.New("storage down")
-		if err := service.DeleteByPlayerID(ctx, "non-playable"); !errors.Is(err, repo.err) {
+		if err := service.DeleteByPlayerID(ctx, "non-playable", nil); !errors.Is(err, repo.err) {
 			t.Fatalf("DeleteByPlayerID(storage err) = %v, want %v", err, repo.err)
 		}
 	})
 
-	t.Run("rejects deletion by non-owner player", func(t *testing.T) {
-		repo := newMockRepository()
-		service, _ := NewService(repo)
-		char, _ := service.CreateWithOptions(ctx, "player-owner", "OwnHero", CreationOptions{JobID: "job-01", Gender: "m"})
-
-		err := service.Delete(ctx, "player-intruder", char.ID)
-		if !errors.Is(err, ErrForbidden) {
-			t.Fatalf("expected ErrForbidden, got %v", err)
-		}
-	})
-
-	t.Run("allows deletion when playerID is empty (system/admin delete)", func(t *testing.T) {
-		repo := newMockRepository()
-		service, _ := NewService(repo)
-		char, _ := service.CreateWithOptions(ctx, "player-owner", "OwnHero", CreationOptions{JobID: "job-01", Gender: "m"})
-
-		if err := service.Delete(ctx, "", char.ID); err != nil {
-			t.Fatalf("expected nil error for admin delete, got %v", err)
-		}
-	})
-
-	t.Run("returns ErrNotFound for nonexistent character", func(t *testing.T) {
-		repo := newMockRepository()
-		service, _ := NewService(repo)
-
-		if err := service.Delete(ctx, "player-123", "nonexistent-id"); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("expected ErrNotFound, got %v", err)
+	t.Run("expiry requires the current character", func(t *testing.T) {
+		service, _ := NewService(newMockRepository())
+		err := service.DeleteByPlayerID(ctx, "missing", func(context.Context, string) error {
+			t.Fatal("confirmed expiry without a character")
+			return nil
+		})
+		if !errors.Is(err, ErrNotFound) {
+			t.Fatalf("expiry = %v", err)
 		}
 	})
 }

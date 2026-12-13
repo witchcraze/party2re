@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	corescheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -25,6 +26,7 @@ var errStillActive = errors.New("character is no longer expired")
 
 // RetentionEvidence is the stored state that decides whether a character expired.
 type RetentionEvidence struct {
+	PlayerID    string
 	CharacterID string
 	Level       int
 	JobLevel    int
@@ -45,31 +47,33 @@ func (e RetentionEvidence) valid(now int64) bool { return e.LastSave > 0 && e.La
 
 func seconds(d time.Duration) int64 { return int64(d / time.Second) }
 
-// ExpiryRepository reads retention evidence and deletes a character on condition.
+// ExpiryRepository reads retention evidence.
 type ExpiryRepository interface {
 	ListRetentionEvidence(ctx context.Context) ([]RetentionEvidence, error)
 	// LockRetentionEvidence locks the save clock against concurrent gameplay saves.
 	LockRetentionEvidence(ctx context.Context, characterID string) (RetentionEvidence, error)
-	// DeleteIf is Repository.Delete with confirm run after every other record is gone and
-	// right before the character row; its error aborts the deletion.
-	DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error
 }
 
-// InactivityExpiry deletes inactive characters once a day.
+// AccountExpirer commits the identity deletion only if confirm accepts the current character.
+type AccountExpirer interface {
+	ExpireAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error
+}
+
+// InactivityExpiry deletes inactive accounts once a day.
 type InactivityExpiry struct {
-	characters *Service
-	repo       ExpiryRepository
-	scheduler  corescheduling.Scheduler
-	retention  time.Duration
-	logger     logging.Logger
-	now        func() time.Time
+	accounts  AccountExpirer
+	repo      ExpiryRepository
+	scheduler corescheduling.Scheduler
+	retention time.Duration
+	logger    logging.Logger
+	now       func() time.Time
 }
 
 // NewInactivityExpiry builds the daily deletion. A zero retention disables it: it then
 // reserves no run, and a run reserved earlier does nothing. now defaults to time.Now.
-func NewInactivityExpiry(characters *Service, repo ExpiryRepository, scheduler corescheduling.Scheduler, retention time.Duration, logger logging.Logger, now func() time.Time) (*InactivityExpiry, error) {
-	if characters == nil || characters.txProvider == nil || repo == nil || scheduler == nil || logger == nil {
-		return nil, errors.New("inactivity expiry requires a transactional character service, repository, scheduler and logger")
+func NewInactivityExpiry(accounts AccountExpirer, repo ExpiryRepository, scheduler corescheduling.Scheduler, retention time.Duration, logger logging.Logger, now func() time.Time) (*InactivityExpiry, error) {
+	if accounts == nil || repo == nil || scheduler == nil || logger == nil {
+		return nil, errors.New("inactivity expiry requires an account service, repository, scheduler and logger")
 	}
 	if retention < 0 {
 		return nil, errors.New("inactivity retention must not be negative")
@@ -77,7 +81,7 @@ func NewInactivityExpiry(characters *Service, repo ExpiryRepository, scheduler c
 	if now == nil {
 		now = time.Now
 	}
-	return &InactivityExpiry{characters: characters, repo: repo, scheduler: scheduler, retention: retention, logger: logger, now: now}, nil
+	return &InactivityExpiry{accounts: accounts, repo: repo, scheduler: scheduler, retention: retention, logger: logger, now: now}, nil
 }
 
 // Reconcile ensures the next JST midnight run is reserved.
@@ -95,7 +99,7 @@ func (x *InactivityExpiry) Reconcile(ctx context.Context) error {
 	})
 }
 
-// Handle deletes every expired character, each in its own transaction. A character that
+// Handle deletes every expired account, each in its own transaction. A character that
 // fails or lacks valid evidence is kept and reported without stopping the others.
 func (x *InactivityExpiry) Handle(ctx context.Context, _ corescheduling.ScheduledAction) error {
 	if x.retention == 0 {
@@ -136,11 +140,11 @@ func (x *InactivityExpiry) Handle(ctx context.Context, _ corescheduling.Schedule
 		if !e.expired(now, x.retention) {
 			continue
 		}
-		switch err := x.expire(ctx, e.CharacterID, now); {
+		switch err := x.expire(ctx, e, now); {
 		case err == nil:
-			x.logger.Info(ctx, "Deleted inactive character",
+			x.logger.Info(ctx, "Deleted inactive account",
 				slog.String("character_id", e.CharacterID), slog.Time("last_save", time.Unix(e.LastSave, 0).UTC()))
-		case errors.Is(err, errStillActive), errors.Is(err, ErrNotFound):
+		case errors.Is(err, errStillActive), errors.Is(err, ErrNotFound), errors.Is(err, coreplayer.ErrPlayerNotFound):
 		default:
 			errs = append(errs, fmt.Errorf("expire character %s: %w", e.CharacterID, err))
 		}
@@ -148,21 +152,18 @@ func (x *InactivityExpiry) Handle(ctx context.Context, _ corescheduling.Schedule
 	return errors.Join(errs...)
 }
 
-// expire deletes the character unless it was played or advanced since it was listed.
-// Transaction: RunInTx
-// Lock Order: the character deletion's, then character_activity(9)
-func (x *InactivityExpiry) expire(ctx context.Context, characterID string, now int64) error {
-	return x.characters.runInTx(ctx, func(ctx context.Context) error {
-		return x.characters.deleteCharacter(ctx, characterID, func(ctx context.Context, id string) error {
-			// Gameplay commands write the save clock last and may not hold the characters
-			// row, so it is locked only after everything such a command could hold.
-			return x.repo.DeleteIf(ctx, id, func(ctx context.Context) error {
-				e, err := x.repo.LockRetentionEvidence(ctx, id)
-				if err == nil && !e.expired(now, x.retention) {
-					return errStillActive
-				}
-				return err
-			})
-		})
+func (x *InactivityExpiry) expire(ctx context.Context, listed RetentionEvidence, now int64) error {
+	return x.accounts.ExpireAccount(ctx, listed.PlayerID, func(ctx context.Context, id string) error {
+		if id != listed.CharacterID {
+			return errStillActive
+		}
+		current, err := x.repo.LockRetentionEvidence(ctx, id)
+		if err != nil {
+			return err
+		}
+		if current.PlayerID != listed.PlayerID || !current.expired(now, x.retention) {
+			return errStillActive
+		}
+		return nil
 	})
 }

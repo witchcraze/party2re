@@ -13,10 +13,6 @@ import (
 
 const expiryDay = 24 * time.Hour
 
-type directTx struct{}
-
-func (directTx) RunInTx(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
-
 // expiryRepo answers the locking read from current, which defaults to the listed evidence.
 type expiryRepo struct {
 	listed  []RetentionEvidence
@@ -37,11 +33,12 @@ func (r *expiryRepo) LockRetentionEvidence(_ context.Context, id string) (Retent
 	return r.listed[i], nil
 }
 
-func (r *expiryRepo) DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error {
+func (r *expiryRepo) ExpireAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
+	id := playerID[len("owner-"):]
 	if err := r.fail[id]; err != nil {
 		return err
 	}
-	if err := confirm(ctx); err != nil {
+	if err := confirm(ctx, id); err != nil {
 		return err
 	}
 	r.deleted = append(r.deleted, id)
@@ -74,11 +71,7 @@ var expiryNow = time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC)
 
 func newExpiry(t *testing.T, repo *expiryRepo, queue *expiryQueue, retention time.Duration, now time.Time) *InactivityExpiry {
 	t.Helper()
-	svc, err := NewService(newMockRepository(), WithTransactionProvider(directTx{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	x, err := NewInactivityExpiry(svc, repo, queue, retention, logging.Nop(), func() time.Time { return now })
+	x, err := NewInactivityExpiry(repo, repo, queue, retention, logging.Nop(), func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +79,7 @@ func newExpiry(t *testing.T, repo *expiryRepo, queue *expiryQueue, retention tim
 }
 
 func idleFor(id string, level, jobLevel int, idle time.Duration) RetentionEvidence {
-	return RetentionEvidence{CharacterID: id, Level: level, JobLevel: jobLevel, LastSave: expiryNow.Add(-idle).Unix()}
+	return RetentionEvidence{PlayerID: "owner-" + id, CharacterID: id, Level: level, JobLevel: jobLevel, LastSave: expiryNow.Add(-idle).Unix()}
 }
 
 func TestInactivityExpiryPredicates(t *testing.T) {
@@ -143,6 +136,7 @@ func TestInactivityExpiryGuards(t *testing.T) {
 		{"invalid baseline behind a waiting one", expiryRepo{listed: []RetentionEvidence{baseline(expiryDay), {CharacterID: "zero", Baseline: true}, old}}, general, expiryNow, nil, true},
 		{"missing and future clocks are kept and reported", expiryRepo{listed: []RetentionEvidence{{CharacterID: "missing"}, idleFor("future", 1, 0, -time.Second), old}}, general, expiryNow, []string{"old"}, true},
 		{"unset system clock", expiryRepo{listed: []RetentionEvidence{old}}, general, time.Unix(0, 0), nil, true},
+		{"ownership changed", expiryRepo{listed: []RetentionEvidence{old}, current: map[string]RetentionEvidence{"old": {CharacterID: "old", PlayerID: "other", LastSave: old.LastSave}}}, general, expiryNow, nil, false},
 		{"saved since listing", expiryRepo{listed: []RetentionEvidence{old}, current: map[string]RetentionEvidence{"old": idleFor("old", 50, 3, -time.Second)}}, general, expiryNow, nil, false},
 		{"advanced since listing", expiryRepo{listed: []RetentionEvidence{idleFor("new", 2, 0, 8*expiryDay)}, current: map[string]RetentionEvidence{"new": idleFor("new", 3, 0, 8*expiryDay)}}, general, expiryNow, nil, false},
 		{"deleted since listing", expiryRepo{listed: []RetentionEvidence{old}, fail: map[string]error{"old": ErrNotFound}}, general, expiryNow, nil, false},

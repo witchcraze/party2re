@@ -20,7 +20,7 @@ Account BAN does not prevent a different account from registering at the same IP
 
 ### 2.8 Registration Population Limit & Capacity Reconciliation (#1105)
 
-Registration reserves a place atomically. Bans and account deletion free it
+Registration reserves a place atomically. Bans and [account deletion](player-deletion.md#player-account-deletion) free it
 ([#1105](https://github.com/witchcraze/party2re/issues/1105)). The limit applies
 only at registration, independently of online presence.
 
@@ -37,8 +37,7 @@ Unicode code points and a bcrypt limit of 72 UTF-8 bytes. The eight-character
 name limit prevents reuse of the login name as the password.
 
 Legacy moves the directory on rename (`lib/name_change.cgi:120–141`).
-[Login-name synchronization](https://github.com/witchcraze/party2re/issues/3736)
-and [deletion and expiry](player-deletion.md#player-account-deletion) are separate.
+[Login-name synchronization](https://github.com/witchcraze/party2re/issues/3736) remains open.
 
 ### 2.10 Registration Referral Delivery
 

@@ -374,7 +374,7 @@ func (c *charServiceStub) GetForPlayer(ctx context.Context, playerID string) (co
 	return *c.char, nil
 }
 
-func (c *charServiceStub) DeleteByPlayerID(ctx context.Context, playerID string) error {
+func (c *charServiceStub) DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
 	if c.deleteErr != nil {
 		return c.deleteErr
 	}

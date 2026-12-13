@@ -443,7 +443,12 @@ func (r *realCharRepoForBankTest) Update(_ context.Context, c corecharacter.Char
 	return nil
 }
 
-func (r *realCharRepoForBankTest) Delete(_ context.Context, id string) error {
+func (r *realCharRepoForBankTest) DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error {
+	if confirm != nil {
+		if err := confirm(ctx); err != nil {
+			return err
+		}
+	}
 	delete(r.chars, id)
 	return nil
 }

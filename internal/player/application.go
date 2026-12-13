@@ -53,7 +53,7 @@ type APITokenRepository interface {
 type CharacterService interface {
 	CreateWithOptions(ctx context.Context, playerID, name string, options corecharacter.CreationOptions) (corecharacter.Character, error)
 	GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error)
-	DeleteByPlayerID(ctx context.Context, playerID string) error
+	DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) error
 }
 
 type GuildMembershipCleaner interface {
@@ -343,7 +343,7 @@ func (s *Service) RevokeAPIToken(ctx context.Context, playerID, tokenID string) 
 	return nil
 }
 
-// DeleteAccount deletes a player account and cascades through all characters and resources.
+// DeleteAccount deletes the authenticated player and their character.
 func (s *Service) DeleteAccount(ctx context.Context, playerID, password string) error {
 	playerID = strings.TrimSpace(playerID)
 	if playerID == "" {
@@ -360,22 +360,35 @@ func (s *Service) DeleteAccount(ctx context.Context, playerID, password string) 
 		return coreplayer.ErrAuthentication
 	}
 
-	// Characters, guild departures and player rows (including API tokens) commit together.
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.deleteAccount(ctx, playerID, nil)
+}
+
+// ExpireAccount requires the worker to confirm eligibility for the locked character.
+func (s *Service) ExpireAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
+	if s.txProvider == nil || s.characters == nil || confirm == nil {
+		return errors.New("account expiry requires transactional character deletion and confirmation")
+	}
+	return s.deleteAccount(ctx, playerID, confirm)
+}
+
+func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
+	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		// Rank 1 before characters, as BanPlayer does, so a concurrent ban serializes instead of deadlocking.
 		// Character deletion's Rank 0 rows follow; no Rank 0 holder waits on a player row.
 		if _, err := s.players.FindByIDForUpdate(txCtx, playerID); err != nil {
 			return err
 		}
 		if s.characters != nil {
-			if err := s.characters.DeleteByPlayerID(txCtx, playerID); err != nil {
+			if err := s.characters.DeleteByPlayerID(txCtx, playerID, confirm); err != nil {
 				return err
 			}
 		}
 		return s.players.Delete(txCtx, playerID)
 	})
 	if err != nil {
-		s.logger.Error(ctx, "player.delete", err, slog.String("player_id", playerID))
+		if confirm == nil {
+			s.logger.Error(ctx, "player.delete", err, slog.String("player_id", playerID))
+		}
 		return err
 	}
 

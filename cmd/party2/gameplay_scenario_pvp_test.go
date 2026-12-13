@@ -123,7 +123,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
 	leaderPlayer, leaderName, leaderToken, leader := a.registerAccountViaHTTP(true)
-	rivalToken, rival := a.register()
+	rivalPlayer, _, rivalToken, rival := a.registerAccount(false)
 	ctx := context.Background()
 	// The leader fells the rival in one blow; the rival is the stronger
 	// opponent, so the leader also earns kill_p (_battle.cgi:231–241).
@@ -239,7 +239,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	a.spectateQuestRow(watcherToken, watcher, roomID, "pw")
 	for _, deletion := range []struct{ token, path, body string }{
 		{leaderToken, "/players/me", `{"password":"scenario-pass-1"}`},
-		{rivalToken, "/characters/" + rival, ""},
+		{rivalToken, "/players/me", ""},
 	} {
 		var rejected apihttp.StructuredErrorResponse
 		a.call(deletion.token, http.MethodDelete, deletion.path, deletion.body, http.StatusConflict, &rejected)
@@ -387,7 +387,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 			t.Fatalf("%s money=%d err=%v; want %d", want.id, money, err, want.money)
 		}
 	}
-	a.call(rivalToken, http.MethodDelete, "/characters/"+rival, "", http.StatusOK, nil)
+	a.call(rivalToken, http.MethodDelete, "/players/me", "", http.StatusOK, nil)
 	a.assertRowCount(`SELECT COUNT(*) FROM characters WHERE id = ?`, rival, 0)
-	// The leader's account cleanup deletes the account and its character after exit.
+	a.assertRowCount(`SELECT COUNT(*) FROM players WHERE id = ?`, rivalPlayer, 0)
 }

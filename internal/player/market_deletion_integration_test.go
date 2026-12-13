@@ -108,12 +108,10 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					t.Cleanup(func() {
 						cleanupCtx, stop := context.WithTimeout(context.Background(), 60*time.Second)
 						defer stop()
-						for _, charID := range []string{seller.ID, buyer.ID} {
-							if err := f.charSvc.Delete(cleanupCtx, "", charID); err != nil && !errors.Is(err, character.ErrNotFound) {
+						for _, playerID := range []string{seller.PlayerID, buyer.PlayerID} {
+							if err := f.charSvc.DeleteByPlayerID(cleanupCtx, playerID, nil); err != nil {
 								t.Error(err)
 							}
-						}
-						for _, playerID := range []string{seller.PlayerID, buyer.PlayerID} {
 							if err := f.players.PlayerRepository.Delete(cleanupCtx, playerID); err != nil {
 								t.Error(err)
 							}
@@ -197,7 +195,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					var sellerDepot depot.Depot
 					errDelete, errBuy := testutil.RunRace2(func() error {
 						if mode == "character" {
-							return chars.Delete(ctx, seller.PlayerID, seller.ID)
+							return chars.DeleteByPlayerID(ctx, seller.PlayerID, nil)
 						}
 						return accounts.DeleteAccount(ctx, seller.PlayerID, "")
 					}, func() (err error) {

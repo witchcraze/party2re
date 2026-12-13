@@ -94,7 +94,6 @@ type stubCharacterService struct {
 	trajectoryFn func(ctx context.Context, characterID string) ([]character.Memory, error)
 	getFn        func(ctx context.Context, id string) (corecharacter.Character, error)
 	getProfileFn func(ctx context.Context, characterID string) (character.ProfileView, error)
-	deleteFn     func(ctx context.Context, playerID, characterID string) error
 }
 
 func (s *stubCharacterService) GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error) {
@@ -126,12 +125,6 @@ func (s *stubCharacterService) GetProfile(ctx context.Context, characterID strin
 }
 func (s *stubCharacterService) UpdateProfile(_ context.Context, characterID string, bio map[string]string) (character.Profile, error) {
 	return character.Profile{CharacterID: characterID, BioData: bio}, nil
-}
-func (s *stubCharacterService) Delete(ctx context.Context, playerID, characterID string) error {
-	if s.deleteFn != nil {
-		return s.deleteFn(ctx, playerID, characterID)
-	}
-	return nil
 }
 
 type stubAdventureService struct {
@@ -879,80 +872,13 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 	})
 }
 
-func TestCharacterDeletionEndpoints(t *testing.T) {
-	var deletedCharID string
-	playerSvc := &stubPlayerService{
-		authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
-			if sessionID == "valid-session" {
-				return coreplayer.Player{ID: "player-123"}, nil
-			}
-			return coreplayer.Player{}, coreplayer.ErrAuthentication
-		},
+func TestCharacterDeletionRetired(t *testing.T) {
+	h := newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
+	rec := httptest.NewRecorder()
+	h.Router().ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/characters/hero", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("standalone deletion status = %d, want 405", rec.Code)
 	}
-	charSvc := &stubCharacterService{
-		getFn: func(ctx context.Context, id string) (corecharacter.Character, error) {
-			if id == "char-mine" {
-				return corecharacter.Character{ID: id, PlayerID: "player-123"}, nil
-			}
-			if id == "char-other" {
-				return corecharacter.Character{ID: id, PlayerID: "player-999"}, nil
-			}
-			return corecharacter.Character{}, corecharacter.ErrNotFound
-		},
-		deleteFn: func(ctx context.Context, playerID, characterID string) error {
-			deletedCharID = characterID
-			return nil
-		},
-	}
-
-	h := newTestHandler(t, playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
-	router := h.Router()
-
-	t.Run("DELETE /characters/{id} rejects unauthorized", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodDelete, "/characters/char-mine", nil)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("expected 401 Unauthorized, got %d", rec.Code)
-		}
-	})
-
-	t.Run("DELETE /characters/{id} rejects non-owner character", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodDelete, "/characters/char-other", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected 403 Forbidden, got %d", rec.Code)
-		}
-	})
-
-	t.Run("DELETE /characters/{id} returns 404 for nonexistent character", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodDelete, "/characters/char-unknown", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("expected 404 Not Found, got %d", rec.Code)
-		}
-	})
-
-	t.Run("DELETE /characters/{id} succeeds for owned character", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodDelete, "/characters/char-mine", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
-		}
-		if deletedCharID != "char-mine" {
-			t.Errorf("expected deleted character char-mine, got %s", deletedCharID)
-		}
-	})
 }
 
 func TestDeletionRunConflict(t *testing.T) {
@@ -963,13 +889,7 @@ func TestDeletionRunConflict(t *testing.T) {
 		},
 		deleteAccountFn: func(context.Context, string, string) error { return busy },
 	}
-	charSvc := &stubCharacterService{
-		getFn: func(_ context.Context, id string) (corecharacter.Character, error) {
-			return corecharacter.Character{ID: id, PlayerID: "owner"}, nil
-		},
-		deleteFn: func(context.Context, string, string) error { return busy },
-	}
-	h := newTestHandler(t, playerSvc, charSvc, &stubAdventureService{}, &stubShopService{}, apihttp.WithAdminAPIKey("test-admin"))
+	h := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithAdminAPIKey("test-admin"))
 	router := h.Router()
 	for _, tc := range []struct {
 		path     string
@@ -978,7 +898,6 @@ func TestDeletionRunConflict(t *testing.T) {
 		{path: "/players/me"},
 		{path: "/players/owner"},
 		{path: "/players/other", adminKey: "test-admin"},
-		{path: "/characters/hero"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)
