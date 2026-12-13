@@ -46,7 +46,7 @@ func TestSweepIdleBoundary(t *testing.T) {
 	}{
 		{name: "within 30 minutes", age: 29 * time.Minute},
 		{name: "over 30 minutes", age: 31 * time.Minute, swept: true},
-		{name: "renewed", age: 31 * time.Minute, act: func(ctx context.Context, s *gvg.Service, id string) error { return s.RenewRoom(ctx, id, "c2") }},
+		{name: "renewed", age: 31 * time.Minute, act: func(ctx context.Context, s *gvg.Service, id string) error { return s.RenewRoom(ctx, id, "c2", nil) }},
 		{name: "joined", age: 31 * time.Minute, swept: true, act: func(ctx context.Context, s *gvg.Service, id string) error {
 			_, err := s.JoinRoom(ctx, "c4", id, "")
 			return err
@@ -227,7 +227,7 @@ func TestGvGRoomAndMappingsShareOneLifetime(t *testing.T) {
 	if got := expiry(); got != joined {
 		t.Fatalf("reads moved the deadline from %d to %d", joined, got)
 	}
-	if err := svc.RenewRoom(t.Context(), roomID, joiner); err != nil {
+	if err := svc.RenewRoom(t.Context(), roomID, joiner, nil); err != nil {
 		t.Fatal(err)
 	}
 	if renewed := expiry(); renewed < joined+(24*time.Minute).Milliseconds() {
@@ -257,7 +257,7 @@ func TestGvGRenewalKeepsANewerMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RenewRoom(ctx, old, leader); err != nil {
+	if err := svc.RenewRoom(ctx, old, leader, nil); err != nil {
 		t.Fatal(err)
 	}
 	if mapped, err := rooms.GetCharacterRoom(ctx, moved); err != nil || mapped != newer {

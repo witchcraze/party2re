@@ -74,7 +74,7 @@ func TestPvPInactivity_SleepDeadlineAnchoredToLastSave(t *testing.T) {
 
 	// Advance to t0+10m and renew room activity.
 	now = t0.Add(10 * time.Minute)
-	if err := svc.RenewRoom(ctx, room.Room.ID, alice.ID); err != nil {
+	if err := svc.RenewRoom(ctx, room.Room.ID, alice.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 

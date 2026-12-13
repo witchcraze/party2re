@@ -272,39 +272,46 @@ func (h *Handler) writeSpeech(ctx context.Context, current playercontext.Result,
 			return SpeechResult{}, err
 		}
 	}
-	// So does a waiting quest room's (quest.cgi:86–91).
+	// So does a waiting quest room's (quest.cgi:86–91): admission runs first,
+	// then the log append, then the renewal inside the room's lobby boundary.
 	if place.Kind == placelog.KindQuestRoom {
-		if err := h.renewWaitingRoom(ctx, place.ID, char.ID); err != nil {
+		if err := h.renewWaitingRoom(ctx, place.ID, char.ID, func(ctx context.Context) error {
+			return h.placeLog.Append(ctx, place, row)
+		}); err != nil {
 			return SpeechResult{}, err
 		}
-	}
-	if err := h.placeLog.Append(ctx, place, row); err != nil {
-		return SpeechResult{}, err
-	}
-	if place.Kind == placelog.KindQuestRoom {
 		if err := h.recordLobbyScene(ctx, current, place.ID, place); err != nil {
 			return SpeechResult{}, err
 		}
+		return SpeechResult{Text: row.Text, Private: recipientID != ""}, nil
+	}
+	if err := h.placeLog.Append(ctx, place, row); err != nil {
+		return SpeechResult{}, err
 	}
 	return SpeechResult{Text: row.Text, Private: recipientID != ""}, nil
 }
 
 // renewWaitingRoom asks each kind's waiting rooms in turn; the kind holding
-// roomID renews it, or rejects a speaker who is neither a member nor a
-// spectator it admits.
-func (h *Handler) renewWaitingRoom(ctx context.Context, roomID, characterID string) error {
+// roomID validates admission, runs publish, and renews the room, or rejects a
+// speaker who is neither a member nor a spectator it admits.
+func (h *Handler) renewWaitingRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
+	published := false
+	wrapped := func(ctx context.Context) error {
+		published = true
+		return publish(ctx)
+	}
 	if h.parties != nil {
-		if err := h.parties.RenewLobby(ctx, roomID, characterID); !errors.Is(err, party.ErrNotFound) {
+		if err := h.parties.RenewLobby(ctx, roomID, characterID, wrapped); published || !errors.Is(err, party.ErrNotFound) {
 			return err
 		}
 	}
 	if h.pvp != nil {
-		if err := h.pvp.RenewRoom(ctx, roomID, characterID); !errors.Is(err, pvp.ErrRoomNotFound) {
+		if err := h.pvp.RenewRoom(ctx, roomID, characterID, wrapped); published || !errors.Is(err, pvp.ErrRoomNotFound) {
 			return err
 		}
 	}
 	if h.gvg != nil {
-		return h.gvg.RenewRoom(ctx, roomID, characterID)
+		return h.gvg.RenewRoom(ctx, roomID, characterID, wrapped)
 	}
 	return party.ErrNotFound
 }

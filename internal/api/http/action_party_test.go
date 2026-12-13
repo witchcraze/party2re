@@ -85,9 +85,15 @@ func (s *partyLobbyStub) KickMember(_ context.Context, partyID, leader, target s
 	return party.KickResult{PartyName: "PartyOne", LeaderName: "Hero", TargetName: "Ally"}, s.err
 }
 
-func (s *partyLobbyStub) RenewLobby(_ context.Context, partyID, actor string) error {
+func (s *partyLobbyStub) RenewLobby(ctx context.Context, partyID, actor string, publish func(context.Context) error) error {
 	s.calls = append(s.calls, "renew/"+partyID+"/"+actor)
-	return s.err
+	if s.err != nil {
+		return s.err
+	}
+	if publish != nil {
+		return publish(ctx)
+	}
+	return nil
 }
 
 func (s *partyLobbyStub) GetParty(context.Context, string) (party.PartyDetail, error) {

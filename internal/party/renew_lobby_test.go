@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type lobbyStore interface {
@@ -62,7 +63,7 @@ func TestRenewLobbyAdmitsMembersAndVisitors(t *testing.T) {
 				{closed.ID, ally, nil},
 				{open.ID, outsider, nil},
 			} {
-				if err := svc.RenewLobby(ctx, tc.lobby, tc.actor); !errors.Is(err, tc.want) {
+				if err := svc.RenewLobby(ctx, tc.lobby, tc.actor, nil); !errors.Is(err, tc.want) {
 					t.Fatalf("renew %s by %s = %v, want %v", tc.lobby, tc.actor, err, tc.want)
 				}
 			}
@@ -86,9 +87,98 @@ func TestRenewLobbyAdmitsMembersAndVisitors(t *testing.T) {
 			if err := svc.SweepIdle(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if err := svc.RenewLobby(ctx, closed.ID, ally); !errors.Is(err, party.ErrNotFound) && !errors.Is(err, party.ErrPartyNotRecruiting) {
+			if err := svc.RenewLobby(ctx, closed.ID, ally, nil); !errors.Is(err, party.ErrNotFound) && !errors.Is(err, party.ErrPartyNotRecruiting) {
 				t.Fatalf("renew after timeout = %v", err)
 			}
 		})
+	}
+}
+
+type failingRenewIdleStore struct {
+	party.LobbyTimeoutRepository
+	failRemaining int
+	calls         int
+	err           error
+}
+
+func (f *failingRenewIdleStore) RenewLobby(ctx context.Context, id, characterID string, now time.Time) error {
+	f.calls++
+	if f.failRemaining > 0 {
+		f.failRemaining--
+		return f.err
+	}
+	return f.LobbyTimeoutRepository.RenewLobby(ctx, id, characterID, now)
+}
+
+func TestRenewLobbySpeechPublishAndBoundedRecovery(t *testing.T) {
+	ctx := t.Context()
+	start := time.Now().UTC().Truncate(time.Millisecond)
+	now := start
+	clock := func() time.Time { return now }
+
+	repo := party.NewMemoryRepository(party.WithLobbyClock(clock))
+	p := sampleTestParty(id.New(), id.New(), "SpeechLobby")
+	ally := id.New()
+	seedIdleLobby(t, repo, p, ally)
+	store := &failingRenewIdleStore{LobbyTimeoutRepository: repo}
+	svc := newIdleService(t, repo, store, &sleepRecorder{deadlines: map[string][]time.Time{}}, clock)
+
+	dueAt := func(at time.Duration) bool {
+		ids, err := repo.DueLobbies(ctx, start.Add(at), 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.Contains(ids, p.ID)
+	}
+
+	// 1. Unadmitted outsider does not run publish or renew.
+	now = start.Add(20 * time.Minute)
+	pubCalls := 0
+	if err := svc.RenewLobby(ctx, p.ID, "outsider", func(context.Context) error { pubCalls++; return nil }); !errors.Is(err, party.ErrCharacterNotInParty) {
+		t.Fatalf("outsider renew = %v, want ErrCharacterNotInParty", err)
+	}
+	if pubCalls != 0 || store.calls != 0 || !dueAt(31*time.Minute) {
+		t.Fatalf("outsider touched publish=%d renew=%d due31m=%v", pubCalls, store.calls, dueAt(31*time.Minute))
+	}
+
+	// 2. Known publish failure leaves the original idle deadline unchanged.
+	appendErr := errors.New("placelog append failed")
+	if err := svc.RenewLobby(ctx, p.ID, ally, func(context.Context) error { pubCalls++; return appendErr }); !errors.Is(err, appendErr) {
+		t.Fatalf("publish failure = %v, want %v", err, appendErr)
+	}
+	if pubCalls != 1 || store.calls != 0 || !dueAt(31*time.Minute) {
+		t.Fatalf("publish failure renewed lobby: pub=%d renew=%d due31m=%v", pubCalls, store.calls, dueAt(31*time.Minute))
+	}
+
+	// 3. Transient renewal failure after a committed publish retries once and succeeds.
+	store.failRemaining = 1
+	store.err = errors.New("valkey transient")
+	if err := svc.RenewLobby(ctx, p.ID, ally, func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("transient renewal failure = %v, want nil", err)
+	}
+	if pubCalls != 2 || store.calls != 2 || dueAt(49*time.Minute) || !dueAt(51*time.Minute) {
+		t.Fatalf("transient retry state: pub=%d renew=%d due49m=%v due51m=%v", pubCalls, store.calls, dueAt(49*time.Minute), dueAt(51*time.Minute))
+	}
+
+	// 4. Persistent renewal failure after a committed publish returns a bounded nil outcome (1 retry max).
+	now = start.Add(40 * time.Minute)
+	store.calls = 0
+	store.failRemaining = 5
+	if err := svc.RenewLobby(ctx, p.ID, ally, func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("persistent renewal failure after publish = %v, want bounded nil", err)
+	}
+	if pubCalls != 3 || store.calls != 2 {
+		t.Fatalf("persistent retry count: pub=%d renew=%d, want pub=3 renew=2", pubCalls, store.calls)
+	}
+
+	// 5. Handoff boundary rejects without calling publish or renewing.
+	svc.SetLobbyBoundary(func(context.Context, string, func(context.Context) error) error {
+		return runhost.HandedOffError{}
+	})
+	if err := svc.RenewLobby(ctx, p.ID, ally, func(context.Context) error { pubCalls++; return nil }); !errors.Is(err, party.ErrPartyNotRecruiting) {
+		t.Fatalf("handed-off renew = %v, want ErrPartyNotRecruiting", err)
+	}
+	if pubCalls != 3 {
+		t.Fatalf("handed-off lobby invoked publish: pub=%d", pubCalls)
 	}
 }

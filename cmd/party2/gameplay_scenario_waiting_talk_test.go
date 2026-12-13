@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
 
@@ -238,4 +239,212 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 	if shot.Photo.Capture.Title != "clan-talk(1先勝) 0回戦目" || len(shot.Photo.Capture.Members) != 1 {
 		t.Fatalf("gvg capture: %+v", shot.Photo.Capture)
 	}
+}
+
+// A definite place-log append failure must not renew waiting Party, PvP, or GvG
+// rooms, while healthy comments and whispers still renew them once and
+// screenshots leave the deadline unchanged.
+func TestGameplayScenario_WaitingRoomTalkAppendFailurePreservesDeadline(t *testing.T) {
+	t.Parallel()
+	a := newScenarioApp(t)
+	ctx := context.Background()
+	_, recipientName, _, _ := a.registerAccount(true)
+
+	corruptLogKey := func(roomID string) {
+		t.Helper()
+		key := "party2:placelog:" + placelog.KindQuestRoom + ":" + roomID
+		t.Cleanup(func() {
+			if err := a.valkey.Do(context.Background(), a.valkey.B().Del().Key(key).Build()).Error(); err != nil {
+				t.Errorf("cleanup corrupt log key %s: %v", key, err)
+			}
+		})
+		if err := a.valkey.Do(ctx, a.valkey.B().Set().Key(key).Value("wrong-type-string").Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clearLogKey := func(roomID string) {
+		t.Helper()
+		key := "party2:placelog:" + placelog.KindQuestRoom + ":" + roomID
+		if err := a.valkey.Do(ctx, a.valkey.B().Del().Key(key).Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 1. Party waiting room.
+	partyToken, partyLeader := a.register()
+	a.enter(partyToken, partyLeader, a.context(partyToken, partyLeader), "quest")
+	var lobby party.PartyDetail
+	if err := json.Unmarshal(a.offered(partyToken, partyLeader, a.context(partyToken, partyLeader), "party_create",
+		map[string]any{"name": "fail-party", "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK).Result, &lobby); err != nil {
+		t.Fatal(err)
+	}
+	partyID := lobby.Party.ID
+	a.elapseActionWait(partyLeader)
+	partyScore := func() float64 {
+		t.Helper()
+		score, err := a.valkey.Do(ctx, a.valkey.B().Zscore().Key(party.DefaultLobbiesIndexKey).Member(partyID).Build()).AsFloat64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return score
+	}
+	ageParty := func() float64 {
+		t.Helper()
+		due := float64(time.Now().Add(time.Minute).UnixMilli())
+		if err := a.valkey.Do(ctx, a.valkey.B().Zadd().Key(party.DefaultLobbiesIndexKey).Xx().ScoreMember().ScoreMember(due, partyID).Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+		return due
+	}
+	// Healthy contrast: comment renews the Party idle score.
+	due := ageParty()
+	a.offered(partyToken, partyLeader, a.context(partyToken, partyLeader), "place_say", map[string]any{"text": "party-healthy"}, http.StatusOK)
+	if got := partyScore(); got <= due+float64(5*time.Minute/time.Millisecond) {
+		t.Fatalf("healthy party comment did not renew score: got=%v aged=%v", got, due)
+	}
+	// Definite append failure leaves Party idle score unchanged.
+	due = ageParty()
+	corruptLogKey(partyID)
+	if fail := a.command(partyToken, partyLeader, "place_say", map[string]any{"text": "party-fail-say"}, http.StatusInternalServerError); fail.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("party say append failure = %+v, want EXECUTION_FAILED", fail.Error)
+	}
+	if got := partyScore(); got != due {
+		t.Fatalf("party say append failure changed idle score: got=%v want=%v", got, due)
+	}
+	if fail := a.command(partyToken, partyLeader, "place_whisper", map[string]any{"recipient_name": recipientName, "text": "party-fail-whisper"}, http.StatusInternalServerError); fail.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("party whisper append failure = %+v, want EXECUTION_FAILED", fail.Error)
+	}
+	if got := partyScore(); got != due {
+		t.Fatalf("party whisper append failure changed idle score: got=%v want=%v", got, due)
+	}
+	// Dissolve the waiting lobby and confirm cleanup.
+	clearLogKey(partyID)
+	a.elapseActionWait(partyLeader)
+	a.offered(partyToken, partyLeader, a.context(partyToken, partyLeader), "party_leave", nil, http.StatusOK)
+
+	// 2. PvP waiting room.
+	pvpToken, pvpLeader := a.register()
+	if _, err := a.db.ExecContext(ctx, `UPDATE characters SET money = 1000 WHERE id = ?`, pvpLeader); err != nil {
+		t.Fatal(err)
+	}
+	var arena pvp.RoomDetail
+	if err := json.Unmarshal(a.offered(pvpToken, pvpLeader, a.enter(pvpToken, pvpLeader, a.context(pvpToken, pvpLeader), "quest"), "pvp_create",
+		map[string]any{"name": "fail-pvp", "bet": 100, "max_members": 2, "target_wins": 1}, http.StatusOK).Result, &arena); err != nil {
+		t.Fatal(err)
+	}
+	pvpID := arena.Room.ID
+	a.elapseActionWait(pvpLeader)
+	pvpLastActivity := func() time.Time {
+		t.Helper()
+		var last time.Time
+		if err := a.db.QueryRowContext(ctx, `SELECT last_activity_at FROM pvp_room_transitions WHERE room_id = ?`, pvpID).Scan(&last); err != nil {
+			t.Fatal(err)
+		}
+		return last.UTC()
+	}
+	agePvP := func() time.Time {
+		t.Helper()
+		aged := time.Now().UTC().Add(-29 * time.Minute).Truncate(time.Second)
+		if _, err := a.db.ExecContext(ctx, `UPDATE pvp_room_transitions SET last_activity_at = ? WHERE room_id = ?`, aged, pvpID); err != nil {
+			t.Fatal(err)
+		}
+		return aged
+	}
+	// Healthy contrast: comment renews PvP transition last_activity_at.
+	agedPvP := agePvP()
+	a.offered(pvpToken, pvpLeader, a.context(pvpToken, pvpLeader), "place_say", map[string]any{"text": "pvp-healthy"}, http.StatusOK)
+	if got := pvpLastActivity(); !got.After(agedPvP.Add(5 * time.Minute)) {
+		t.Fatalf("healthy pvp comment did not renew last_activity_at: got=%s aged=%s", got, agedPvP)
+	}
+	// Definite append failure leaves PvP transition last_activity_at unchanged.
+	agedPvP = agePvP()
+	corruptLogKey(pvpID)
+	if fail := a.command(pvpToken, pvpLeader, "place_say", map[string]any{"text": "pvp-fail-say"}, http.StatusInternalServerError); fail.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("pvp say append failure = %+v, want EXECUTION_FAILED", fail.Error)
+	}
+	if got := pvpLastActivity(); !got.Equal(agedPvP) {
+		t.Fatalf("pvp say append failure changed last_activity_at: got=%s want=%s", got, agedPvP)
+	}
+	if fail := a.command(pvpToken, pvpLeader, "place_whisper", map[string]any{"recipient_name": recipientName, "text": "pvp-fail-whisper"}, http.StatusInternalServerError); fail.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("pvp whisper append failure = %+v, want EXECUTION_FAILED", fail.Error)
+	}
+	if got := pvpLastActivity(); !got.Equal(agedPvP) {
+		t.Fatalf("pvp whisper append failure changed last_activity_at: got=%s want=%s", got, agedPvP)
+	}
+	clearLogKey(pvpID)
+	a.elapseActionWait(pvpLeader)
+	a.offered(pvpToken, pvpLeader, a.context(pvpToken, pvpLeader), "pvp_leave", nil, http.StatusOK)
+
+	// 3. GvG waiting room.
+	gvgToken, gvgLeader := a.register()
+	guilds, err := database.NewGuildRepository(a.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	g, _, _, err := guilds.CreateGuild(ctx, guild.Guild{ID: id.New(), Name: "f" + id.New()[:7], LeaderCharacterID: gvgLeader, Color: guild.DefaultColor, CreatedAt: now, UpdatedAt: now},
+		guild.Member{CharacterID: gvgLeader, Role: guild.RoleLeader, Title: guild.DefaultTitleLeader, JoinedAt: now}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := a.db.ExecContext(context.Background(), "DELETE FROM guilds WHERE id = ?", g.ID); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := guilds.UpdateColor(ctx, g.ID, "#"+strings.ToUpper(id.New()[:6])); err != nil {
+		t.Fatal(err)
+	}
+	var clanwar gvg.RoomDetail
+	if err := json.Unmarshal(a.offered(gvgToken, gvgLeader, a.enter(gvgToken, gvgLeader, a.context(gvgToken, gvgLeader), "quest"), "gvg_create",
+		map[string]any{"name": "fail-gvg", "target_wins": 1}, http.StatusOK).Result, &clanwar); err != nil {
+		t.Fatal(err)
+	}
+	gvgID := clanwar.Room.ID
+	a.elapseActionWait(gvgLeader)
+	gvgScore := func() float64 {
+		t.Helper()
+		score, err := a.valkey.Do(ctx, a.valkey.B().Zscore().Key(gvg.DefaultRoomsActiveIndexKey).Member(gvgID).Build()).AsFloat64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return score
+	}
+	ageGvG := func() float64 {
+		t.Helper()
+		aged := float64(time.Now().UTC().Add(-29 * time.Minute).Unix())
+		if err := a.valkey.Do(ctx, a.valkey.B().Zadd().Key(gvg.DefaultRoomsActiveIndexKey).Xx().ScoreMember().ScoreMember(aged, gvgID).Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{gvg.DefaultRoomKeyPrefix + gvgID, gvg.DefaultCharacterKeyPrefix + gvgLeader} {
+			if err := a.valkey.Do(ctx, a.valkey.B().Pexpire().Key(key).Milliseconds(60_000).Build()).Error(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return aged
+	}
+	// Healthy contrast: comment renews GvG active score.
+	agedGvG := ageGvG()
+	a.offered(gvgToken, gvgLeader, a.context(gvgToken, gvgLeader), "place_say", map[string]any{"text": "gvg-healthy"}, http.StatusOK)
+	if got := gvgScore(); got <= agedGvG+float64(5*time.Minute/time.Second) {
+		t.Fatalf("healthy gvg comment did not renew score: got=%v aged=%v", got, agedGvG)
+	}
+	// Definite append failure leaves GvG active score unchanged.
+	agedGvG = ageGvG()
+	corruptLogKey(gvgID)
+	if fail := a.command(gvgToken, gvgLeader, "place_say", map[string]any{"text": "gvg-fail-say"}, http.StatusInternalServerError); fail.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("gvg say append failure = %+v, want EXECUTION_FAILED", fail.Error)
+	}
+	if got := gvgScore(); got != agedGvG {
+		t.Fatalf("gvg say append failure changed active score: got=%v want=%v", got, agedGvG)
+	}
+	if fail := a.command(gvgToken, gvgLeader, "place_whisper", map[string]any{"recipient_name": recipientName, "text": "gvg-fail-whisper"}, http.StatusInternalServerError); fail.Error.Code != "EXECUTION_FAILED" {
+		t.Fatalf("gvg whisper append failure = %+v, want EXECUTION_FAILED", fail.Error)
+	}
+	if got := gvgScore(); got != agedGvG {
+		t.Fatalf("gvg whisper append failure changed active score: got=%v want=%v", got, agedGvG)
+	}
+	clearLogKey(gvgID)
+	a.elapseActionWait(gvgLeader)
+	a.offered(gvgToken, gvgLeader, a.context(gvgToken, gvgLeader), "gvg_leave", nil, http.StatusOK)
 }

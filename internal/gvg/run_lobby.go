@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"strconv"
-	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -189,11 +189,14 @@ func (s *Service) removeHandedOffRoom(ctx context.Context, roomID string, ids []
 	return nil
 }
 
-// RenewRoom keeps a waiting room alive when a member, or a spectator of a room
-// open to visitors, talks in it: legacy times rooms out by their log's last
-// write (quest.cgi:86–91).
+// RenewRoom validates waiting-room admission under the room lock and handoff
+// guard, runs publish (when provided) to append the room log, and then extends
+// the room deadline: legacy times rooms out by their log's last write
+// (quest.cgi:86–91). A failed publish leaves the deadline unchanged; after a
+// committed publish, renewal retries once and falls back to a bounded warning
+// so callers do not blindly resubmit the same chat row.
 // Transaction: WithWaitingLobby. Lock Order: runs(0) -> gvg_exit_claims(0) -> characters(2).
-func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) error {
+func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
 	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		return s.withWaitingLobby(lockedCtx, roomID, func(ctx context.Context) error {
 			detail, err := s.repo.GetRoom(ctx, roomID)
@@ -212,8 +215,27 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) err
 			if _, member := findMember(detail.Members, characterID); !member && !detail.Room.AllowSpectators {
 				return ErrCharacterNotInRoom
 			}
-			detail.Room.UpdatedAt = time.Now().UTC()
-			return s.repo.SaveRoom(ctx, detail.Room, detail.Members)
+			if publish != nil {
+				if err := publish(ctx); err != nil {
+					return err
+				}
+			}
+			detail.Room.UpdatedAt = s.now()
+			err = s.repo.SaveRoom(ctx, detail.Room, detail.Members)
+			if err == nil {
+				return nil
+			}
+			if publish == nil {
+				return err
+			}
+			if ctx.Err() == nil {
+				err = s.repo.SaveRoom(ctx, detail.Room, detail.Members)
+			}
+			if err != nil {
+				slog.WarnContext(ctx, "waiting gvg room renewal failed after speech log append",
+					slog.String("room_id", roomID), slog.String("character_id", characterID), slog.String("error", err.Error()))
+			}
+			return nil
 		})
 	})
 	if errors.Is(err, errHandedOff) {
