@@ -36,8 +36,8 @@ func TestResourceRegistrationAndBoundaries(t *testing.T) {
 			c.Defeat = nativeDefeatContext(c.TargetContext) // High-HP fixture cannot reach defeat.
 			var d BattleDefinitions
 			d.RegisterResources(&c)
-			if len(d.Invocations.JobTables) != 0 || len(d.Gems) != 0 {
-				t.Fatal("partial table or scalar effects")
+			if len(d.Invocations.JobTables) != 0 {
+				t.Fatal("partial table")
 			}
 			w, ok := want[entry.ID]
 			if !ok || entry.SourceID != w[0] || entry.CMPCost != w[1] {

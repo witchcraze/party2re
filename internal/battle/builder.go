@@ -2,8 +2,6 @@ package battle
 
 import (
 	"context"
-	"slices"
-	"sort"
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -11,8 +9,6 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/skill"
-	"github.com/witchcraze/party2re/internal/customskill"
 )
 
 // Legacy item IDs with passive or active combat mechanics.
@@ -75,24 +71,7 @@ func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corech
 		return corebattle.Participant{}, err
 	}
 
-	var skills []skill.Definition
-	if s.skillProvider != nil {
-		if char.JobID != "" {
-			skills = append(skills, s.skillProvider.SkillsForJob(char.JobID)...)
-		}
-		if char.OldJobID != "" && char.OldJobID != char.JobID {
-			skills = append(skills, s.skillProvider.SkillsForJob(char.OldJobID)...)
-		}
-	}
-
-	var cs *customskill.CustomSkill
-	if s.customSkills != nil {
-		if custom, err := s.customSkills.FindCustomSkill(ctx, charID); err == nil {
-			cs = custom
-		}
-	}
-
-	return BuildParticipantFromDataWithRNG(char, inv, equip, skills, cs, s.rng, s.battleDefinitions)
+	return BuildParticipantFromDataWithRNG(char, inv, equip, s.rng)
 }
 
 // BuildParticipantWithCurrentHP loads a character and constructs a Participant with current HP overridden.
@@ -112,11 +91,8 @@ func BuildParticipantFromData( //lint:ignore production-deadcode tracked in #341
 	char corecharacter.Character,
 	inv coreinventory.Inventory,
 	equip coreequipment.Equipment,
-	skills []skill.Definition,
-	cs *customskill.CustomSkill,
-	definitions skill.BattleDefinitions,
 ) (corebattle.Participant, error) {
-	return BuildParticipantFromDataWithRNG(char, inv, equip, skills, cs, nil, definitions)
+	return BuildParticipantFromDataWithRNG(char, inv, equip, nil)
 }
 
 // BuildParticipantFromDataWithRNG constructs a Participant directly from domain structs with custom RNG.
@@ -124,10 +100,7 @@ func BuildParticipantFromDataWithRNG(
 	char corecharacter.Character,
 	inv coreinventory.Inventory,
 	equip coreequipment.Equipment,
-	skills []skill.Definition,
-	cs *customskill.CustomSkill,
 	rng corecharacter.RandomSource,
-	native skill.BattleDefinitions,
 ) (corebattle.Participant, error) {
 	builder := corebattle.NewParticipantBuilder(char.ID).
 		WithName(char.Name).
@@ -151,7 +124,7 @@ func BuildParticipantFromDataWithRNG(
 		WithDefense(finalDef).
 		WithAgility(finalAgi)
 
-	// Collect item definition IDs and find passive abilities & active combat items
+	// Collect item definition IDs and find passive abilities
 	itemDefIDs := make([]string, 0, len(inv.Items)+len(equip.Slots))
 	hasToukiShield := false
 	hasDokuroAmulet := false
@@ -235,39 +208,6 @@ func BuildParticipantFromDataWithRNG(
 
 	if len(abilities) > 0 {
 		builder.WithAbilities(abilities...)
-	}
-
-	// Bind job skills unlocked by SP threshold (current and previous job)
-	seenSkills := make(map[string]bool)
-	var unlockedSkills []skill.Definition
-	for _, sk := range skills {
-		if seenSkills[sk.ID] {
-			continue
-		}
-		if sk.IsUnlocked(char) {
-			seenSkills[sk.ID] = true
-			unlockedSkills = append(unlockedSkills, sk)
-		}
-	}
-	sort.SliceStable(unlockedSkills, func(i, j int) bool {
-		iCurrent := slices.Contains(unlockedSkills[i].RequiredJobIDs, char.JobID)
-		jCurrent := slices.Contains(unlockedSkills[j].RequiredJobIDs, char.JobID)
-		if iCurrent != jCurrent {
-			return iCurrent
-		}
-		return unlockedSkills[i].RequiredSP > unlockedSkills[j].RequiredSP
-	})
-	for _, sk := range unlockedSkills {
-		if action, err := native.JobAction(sk); err == nil {
-			builder.WithSkills(action)
-		}
-	}
-
-	// Bind custom skill if available
-	if cs != nil && cs.Name != "" {
-		if action, err := native.CustomAction("custom-skill-"+char.ID, cs.Name, cs.Comment, cs.CMP, cs.Gems); err == nil {
-			builder.WithCustomSkills(action)
-		}
 	}
 
 	builder.WithItems(itemDefIDs...)

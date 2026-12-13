@@ -232,10 +232,6 @@ func TestTransformationUnsupportedAndFailureDoNotAdvance(t *testing.T) {
 	if !errors.Is(err, sentinel) || s.actor("self").Jobs.JobID != "job-82" || s.actor("self").Status != "" {
 		t.Fatal(err, s)
 	}
-	// Generic batch DTOs cannot acquire transformation or indirect support.
-	if !errors.Is(ValidateSkillAction(ActionSkill{Kind: "transform"}), ErrUnsupportedEffect) || !errors.Is(ValidateCustomSkillAction(ActionCustomSkill{Gems: []GemEffect{{Kind: "transform"}}}), ErrUnsupportedEffect) {
-		t.Fatal("batch bypass admitted")
-	}
 }
 
 func TestTransformationSerializedContinuationAndReset(t *testing.T) {

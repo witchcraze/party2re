@@ -178,10 +178,6 @@ func TestCombatWiring_WeaponSealsSkillsAndAbilities(t *testing.T) {
 				t.Fatalf("BuildParticipant failed: %v", err)
 			}
 
-			if tt.sealID >= 7 && tt.sealID <= 9 && len(p.Skills) != 0 {
-				t.Errorf("active seal bypassed explicit admission: %+v", p.Skills)
-			}
-
 			if tt.wantAbility != "" {
 				found := false
 				for _, ab := range p.Abilities {

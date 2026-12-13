@@ -17,7 +17,7 @@ type OrdinaryToolEntry struct {
 }
 
 // OrdinaryToolEntries is the finite subset at ff97fc5:_data.cgi:623–1889,2013.
-// These identities require explicit callbacks, never the batch scalar mapper.
+// These identities require explicit callbacks.
 func OrdinaryToolEntries() []OrdinaryToolEntry {
 	var entries []OrdinaryToolEntry
 	for _, source := range []int{1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 41, 42, 75, 76, 77, 79, 80, 81, 82, 83, 86, 87, 101, 102, 103, 130, 151, 213, 248} {

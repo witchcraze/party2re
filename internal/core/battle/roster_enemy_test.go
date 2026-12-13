@@ -10,7 +10,7 @@ import (
 )
 
 func enemySummonPayload() LifetimeActor {
-	return LifetimeActor{Participant: Participant{ID: "species", Name: "敵", HP: 101, MP: 51, Attack: 41, Defense: 31, Agility: 21, CMP: 11, MaxHP: 777, BaseStats: BattleBaseStats{Attack: 222}, Gear: &BattleGearStats{}, ExperienceReward: 11, GoldReward: 7, Status: StatusPoison, CustomSkills: []ActionCustomSkill{{ID: "custom", CMPCost: 47, Gems: []GemEffect{{Kind: "unresolved"}}}}}, EncounterIdentity: "species", Jobs: BattleJobs{JobID: "job-2", SP: 13, OldJobID: "job-3", OldSP: 9}, Hit: 80, Tension: 2, Extended: ExtendedFlame, ExtendedTurns: 4, CrystalReward: 3}
+	return LifetimeActor{Participant: Participant{ID: "species", Name: "敵", HP: 101, MP: 51, Attack: 41, Defense: 31, Agility: 21, CMP: 11, MaxHP: 777, BaseStats: BattleBaseStats{Attack: 222}, Gear: &BattleGearStats{}, ExperienceReward: 11, GoldReward: 7, Status: StatusPoison}, EncounterIdentity: "species", Jobs: BattleJobs{JobID: "job-2", SP: 13, OldJobID: "job-3", OldSP: 9}, NPCLoadout: &NPCLoadout{CustomName: "custom", CustomCost: 47, Gems: [3]string{"unresolved"}}, Hit: 80, Tension: 2, Extended: ExtendedFlame, ExtendedTurns: 4, CrystalReward: 3}
 }
 
 func TestEnemySummonScalingPayloadAndTwoSuffixAttempts(t *testing.T) {
@@ -24,7 +24,7 @@ func TestEnemySummonScalingPayloadAndTwoSuffixAttempts(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := s.actor(r.HelperID)
-	if [6]int{a.HP, a.MP, a.Attack, a.Defense, a.Agility, a.CMP} != ([6]int{143, 72, 57, 43, 29, 15}) || a.MaxHP != 777 || a.MaxMP != 72 || a.MaxCMP != 15 || a.BaseStats.Attack != 222 || a.BaseStats.Defense != 43 || a.Jobs.SP != 19 || a.Jobs.OldSP != 13 || a.Hit != 80 || a.Tension != 2 || a.Status != StatusPoison || a.ExtendedTurns != 4 || a.ExperienceReward != 16 || a.GoldReward != 10 || a.CrystalReward != 4 || a.CustomSkills[0].CMPCost != 47 {
+	if [6]int{a.HP, a.MP, a.Attack, a.Defense, a.Agility, a.CMP} != ([6]int{143, 72, 57, 43, 29, 15}) || a.MaxHP != 777 || a.MaxMP != 72 || a.MaxCMP != 15 || a.BaseStats.Attack != 222 || a.BaseStats.Defense != 43 || a.Jobs.SP != 19 || a.Jobs.OldSP != 13 || a.Hit != 80 || a.Tension != 2 || a.Status != StatusPoison || a.ExtendedTurns != 4 || a.ExperienceReward != 16 || a.GoldReward != 10 || a.CrystalReward != 4 || a.NPCLoadout.CustomCost != 47 {
 		t.Fatal(a)
 	}
 	if !reflect.DeepEqual(c.EnemyIDs, []string{"enemy", r.HelperID}) {
@@ -38,7 +38,7 @@ func TestEnemySummonScalingPayloadAndTwoSuffixAttempts(t *testing.T) {
 		t.Fatal("two occupied suffixes", r, err)
 	}
 	// Live incarnations must not mutate the server-owned payload on use/reload.
-	a.CustomSkills[0].Gems[0].Kind = "changed"
+	a.NPCLoadout.Gems[0] = "changed"
 	a.Gear.WeaponID = "changed"
 	after, _ := json.Marshal(c.EnemyPool)
 	if string(before) != string(after) {

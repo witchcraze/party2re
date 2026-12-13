@@ -56,8 +56,7 @@ func TestApplyPostBattleResult_GoldBlessing_LuckyRoll(t *testing.T) {
 	_ = invRepo.Save(ctx, inv)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			char.ID: 100,
 		},
@@ -105,8 +104,7 @@ func TestApplyPostBattleResult_GoldBlessing_UnluckyRoll(t *testing.T) {
 	_ = invRepo.Save(ctx, inv)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			char.ID: 100,
 		},
@@ -154,8 +152,7 @@ func TestApplyPostBattleResult_ExpBlessing_LuckyRoll(t *testing.T) {
 	_ = invRepo.Save(ctx, inv)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			char.ID: 100,
 		},
@@ -197,8 +194,7 @@ func TestApplyPostBattleResult_ExpBlessing_UnluckyRoll(t *testing.T) {
 	_ = invRepo.Save(ctx, inv)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			char.ID: 100,
 		},
@@ -242,8 +238,7 @@ func TestApplyPostBattleResult_DropBlessing_DoesNotDuplicateDrops(t *testing.T) 
 			_ = invRepo.Save(ctx, inv)
 
 			battleRes := corebattle.PartyBattleResult{
-				Outcome:    corebattle.OutcomeWin,
-				WinnerSide: "allies",
+				Outcome: corebattle.OutcomeWin,
 				RemainingHP: map[string]int{
 					char.ID: 100,
 				},
@@ -283,8 +278,7 @@ func TestApplyPostBattleResult_JapaneseBlessingNames(t *testing.T) {
 	_ = invRepo.Save(ctx, inv)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			char.ID: 100,
 		},
@@ -419,7 +413,6 @@ func TestApplyPostBattleResult_TreasureRoutingByDropKind(t *testing.T) {
 
 			battleRes := corebattle.PartyBattleResult{
 				Outcome:     corebattle.OutcomeWin,
-				WinnerSide:  "allies",
 				RemainingHP: map[string]int{char.ID: 100},
 			}
 

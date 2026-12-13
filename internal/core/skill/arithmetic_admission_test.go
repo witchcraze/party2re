@@ -38,7 +38,7 @@ func TestArithmeticRegistryAdmitsWholeDiscoveredCallback(t *testing.T) {
 	}
 }
 
-func TestArithmeticRegistrationKeepsBatchAndIndirectClosuresGated(t *testing.T) {
+func TestArithmeticRegistrationKeepsIndirectClosuresGated(t *testing.T) {
 	definitions := BattleDefinitions{ArithmeticSkills: make(map[string]bool)}
 	s := corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "self", TeamID: "party", HP: 1000, MP: 0}}}}
 	c := corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}}}
@@ -49,13 +49,7 @@ func TestArithmeticRegistrationKeepsBatchAndIndirectClosuresGated(t *testing.T) 
 			if err != nil || got != entry {
 				t.Fatal(entry, got, err)
 			}
-			if _, err := definitions.JobAction(Definition{ID: entry.ID}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(entry, err)
-			}
 		}
-	}
-	if _, err := definitions.JobAction(Definition{ID: "random"}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
 	}
 	if _, err := definitions.ArithmeticAction(nil, &c, "job-31-gravity", "", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInvalidRequest) {
 		t.Fatal(err)

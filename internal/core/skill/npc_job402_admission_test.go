@@ -130,7 +130,7 @@ func TestNPC402AdmissionSuccessIsPureAndNoEffectIsAccepted(t *testing.T) {
 func TestNPC402WholePoolRegistrationAndUnknownDescendants(t *testing.T) {
 	s, c, d := npc402Fixture()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if len(d.Invocations.Entries) != 6 || len(d.JobSkills) != 0 {
+	if len(d.Invocations.Entries) != 6 {
 		t.Fatal(d)
 	}
 	for _, id := range []string{"npc-job-402-position-6", "item-110", "gem-101", "gem-102"} {

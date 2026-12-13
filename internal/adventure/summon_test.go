@@ -11,8 +11,8 @@ func TestSummonPoolUsesCurrentSeasonAndCompleteOrderedPayload(t *testing.T) {
 	var monsters []Monster
 	for _, id := range []string{"ordinary", "boss", "winter"} {
 		monsters = append(monsters, Monster{ID: id, Name: id, HP: 1, Combat: &corebattle.LifetimeActor{
-			Participant: corebattle.Participant{CustomSkills: []corebattle.ActionCustomSkill{{CMPCost: 47}}},
-			Jobs:        corebattle.BattleJobs{JobID: "job-2", OldJobID: "job-3", SP: 12, OldSP: 34},
+			NPCLoadout: &corebattle.NPCLoadout{CustomName: "custom", Gems: [3]string{"gem-a"}, GemCosts: [3]int{47}},
+			Jobs:       corebattle.BattleJobs{JobID: "job-2", OldJobID: "job-3", SP: 12, OldSP: 34},
 		}})
 	}
 	catalog, err := NewMonsterCatalog(monsters)
@@ -20,7 +20,7 @@ func TestSummonPoolUsesCurrentSeasonAndCompleteOrderedPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	pool := stage.ForSeason("winter").SummonPool(catalog)
-	if len(pool) != 2 || pool[0].ID != "winter" || pool[1].ID != "boss" || len(pool[0].CustomSkills) != 1 || pool[0].CustomSkills[0].CMPCost != 47 || pool[0].Jobs.OldSP != 34 {
+	if len(pool) != 2 || pool[0].ID != "winter" || pool[1].ID != "boss" || pool[0].NPCLoadout == nil || pool[0].NPCLoadout.CustomCost != 47 || pool[0].Jobs.OldSP != 34 {
 		t.Fatal(pool)
 	}
 	delete(catalog.monsters, "boss")

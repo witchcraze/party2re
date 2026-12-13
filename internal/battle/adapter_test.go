@@ -13,7 +13,6 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -171,12 +170,6 @@ func (m mockJobProvider) FindByID(id string) (job.Definition, error) {
 	return d, nil
 }
 
-type mockSkillProvider map[string][]skill.Definition
-
-func (m mockSkillProvider) SkillsForJob(jobID string) []skill.Definition {
-	return m[jobID]
-}
-
 type mockCustomSkillRepo map[string]*customskill.CustomSkill
 
 func (m mockCustomSkillRepo) FindCustomSkill(_ context.Context, characterID string) (*customskill.CustomSkill, error) {
@@ -229,32 +222,10 @@ func TestBuildParticipant(t *testing.T) {
 	}
 	_ = charRepo.Update(ctx, char)
 
-	skillDef, _ := skill.NewDefinition(
-		"sk-01", "ギガデイン", []string{"job-pharaoh"}, 20, 15,
-		corebattle.Effect{Kind: "attack", Power: 80},
-	)
-	skillProv := mockSkillProvider{"job-pharaoh": []skill.Definition{skillDef}}
-
-	csRepo := mockCustomSkillRepo{
-		"char-hero": &customskill.CustomSkill{
-			CharacterID: "char-hero",
-			Name:        "真・奥義天翔",
-			Comment:     "燃え盛れ我が闘気！",
-			CMP:         25,
-			Gems:        [3]string{"fixture-attack"},
-		},
-	}
-
 	svc := battle.NewService(
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
-		battle.WithSkillProvider(skillProv),
-		battle.WithBattleDefinitions(skill.BattleDefinitions{
-			JobSkills: map[string]corebattle.ActionSkill{"sk-01": {Kind: corebattle.ActionKindAttack, Power: 80}},
-			Gems:      map[string]corebattle.GemEffect{"fixture-attack": {Kind: corebattle.ActionKindAttack, Power: 20}},
-		}),
-		battle.WithCustomSkillRepository(csRepo),
 	)
 
 	part, err := svc.BuildParticipant(ctx, "char-hero")
@@ -299,18 +270,7 @@ func TestBuildParticipant(t *testing.T) {
 			if tc.ability != "" && !slices.Contains(part.Abilities, tc.ability) {
 				t.Errorf("%s ability missing: %v", tc.ability, part.Abilities)
 			}
-			if len(part.ActionItems) != 0 {
-				t.Errorf("unexpected batch tools: %+v", part.ActionItems)
-			}
 		})
-	}
-
-	// 4. Skills & Custom Skills validation
-	if len(part.Skills) != 1 || part.Skills[0].ID != "sk-01" {
-		t.Errorf("skills mismatch: %+v", part.Skills)
-	}
-	if len(part.CustomSkills) != 1 || part.CustomSkills[0].Name != "真・奥義天翔" {
-		t.Errorf("custom skills mismatch: %+v", part.CustomSkills)
 	}
 }
 
@@ -462,8 +422,7 @@ func TestApplyPostBattleResult_SingleCharacterWithRunner(t *testing.T) {
 	)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			"char-1": 65,
 		},
@@ -577,8 +536,7 @@ func TestApplyPostBattleResult_MultiCharacterPartyWithProvider(t *testing.T) {
 	)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			"char-alpha": 80,
 			"char-beta":  0, // Fallen member -> persists HP 0

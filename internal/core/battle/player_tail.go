@@ -21,7 +21,7 @@ type PlayerTailContext struct {
 }
 
 // PlayerTailEntries are passive producer identities, never submitted commands,
-// job tables, random skills or batch scalar payloads. Source: _battle.cgi:
+// job tables or random skills. Source: _battle.cgi:
 // 615–622,829–832,923–992,1039–1069,1091–1095.
 func PlayerTailEntries() []string {
 	return []string{

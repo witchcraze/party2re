@@ -56,9 +56,8 @@ func TestInvocationExecutionRejectionRestoresNestedStateAndContext(t *testing.T)
 	a.JobHistory = map[string]*int{"job-59": &sp}
 	a.Abilities = []string{"original"}
 	a.ItemDefinitionIDs = []string{"item-1"}
-	a.CustomSkills = []ActionCustomSkill{{Gems: []GemEffect{{Kind: "heal"}}}}
 	// Callers can hold these slices independently of the actor record.
-	abilities, items, customs, gems := a.Abilities, a.ItemDefinitionIDs, a.CustomSkills, a.CustomSkills[0].Gems
+	abilities, items := a.Abilities, a.ItemDefinitionIDs
 	s.SkillBans = map[string]int{"original": 3}
 	s.SkillHistory = map[string]map[string]bool{"self": {"original": true}}
 	frame := CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
@@ -66,7 +65,7 @@ func TestInvocationExecutionRejectionRestoresNestedStateAndContext(t *testing.T)
 		a := &s.Actors[0]
 		*a.Gear.WeaponAttack = 0
 		*a.JobHistory["job-59"] = 0
-		a.Abilities[0], a.ItemDefinitionIDs[0], a.CustomSkills[0].Gems[0].Kind = "changed", "changed", "changed"
+		a.Abilities[0], a.ItemDefinitionIDs[0] = "changed", "changed"
 		s.SkillBans["original"], s.SkillHistory["self"]["original"] = 0, false
 		f.PartyIDs[0], f.EnemyIDs[0], f.Arguments[0] = "changed", "changed", "changed"
 		return nil
@@ -83,10 +82,10 @@ func TestInvocationExecutionRejectionRestoresNestedStateAndContext(t *testing.T)
 	if err := s.ApplyInvocations(&frame, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
-	if abilities[0] != "original" || items[0] != "item-1" || gems[0].Kind != "heal" || &customs[0].Gems[0] != &gems[0] {
-		t.Fatal("rejection kept a change in an independently held slice", abilities, items, customs, gems)
+	if abilities[0] != "original" || items[0] != "item-1" {
+		t.Fatal("rejection kept a change in an independently held slice", abilities, items)
 	}
-	if weapon != 123 || sp != 150 || a.Abilities[0] != "original" || a.ItemDefinitionIDs[0] != "item-1" || a.CustomSkills[0].Gems[0].Kind != "heal" || s.SkillBans["original"] != 3 || !s.SkillHistory["self"]["original"] || !reflect.DeepEqual(frame.PartyIDs, []string{"player"}) || frame.EnemyIDs[0] != "enemy" || frame.Arguments[0] != "enemy" {
+	if weapon != 123 || sp != 150 || a.Abilities[0] != "original" || a.ItemDefinitionIDs[0] != "item-1" || s.SkillBans["original"] != 3 || !s.SkillHistory["self"]["original"] || !reflect.DeepEqual(frame.PartyIDs, []string{"player"}) || frame.EnemyIDs[0] != "enemy" || frame.Arguments[0] != "enemy" {
 		t.Fatal("rejection kept an independently observed referent change", s, frame)
 	}
 }

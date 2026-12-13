@@ -134,12 +134,6 @@ func (actor LifetimeActor) Clone() LifetimeActor {
 	a.Abilities = slices.Clone(a.Abilities)
 	a.ItemDefinitionIDs = slices.Clone(a.ItemDefinitionIDs)
 	a.ConsumedItems = slices.Clone(a.ConsumedItems)
-	a.Skills = slices.Clone(a.Skills)
-	a.ActionItems = slices.Clone(a.ActionItems)
-	a.CustomSkills = slices.Clone(a.CustomSkills)
-	for j := range a.CustomSkills {
-		a.CustomSkills[j].Gems = slices.Clone(a.CustomSkills[j].Gems)
-	}
 	a.JobHistory = maps.Clone(a.JobHistory)
 	for id, sp := range a.JobHistory {
 		if sp != nil {

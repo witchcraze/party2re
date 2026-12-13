@@ -79,27 +79,24 @@ func NewParticipantFromCharacterWithHP(char corecharacter.Character, currentHP i
 
 // ParticipantBuilder provides a fluent builder pattern for constructing Participants.
 type ParticipantBuilder struct {
-	id           string
-	name         string
-	teamID       string
-	hp           int
-	maxHP        int
-	mp           int
-	maxMP        int
-	cmp          int
-	maxCMP       int
-	attack       int
-	defense      int
-	agility      int
-	baseStats    BattleBaseStats
-	overLevel    bool
-	abilities    []string
-	skills       []ActionSkill
-	customSkills []ActionCustomSkill
-	defending    bool
-	status       string
-	items        []string
-	actionItems  []ActionItem
+	id        string
+	name      string
+	teamID    string
+	hp        int
+	maxHP     int
+	mp        int
+	maxMP     int
+	cmp       int
+	maxCMP    int
+	attack    int
+	defense   int
+	agility   int
+	baseStats BattleBaseStats
+	overLevel bool
+	abilities []string
+	defending bool
+	status    string
+	items     []string
 }
 
 // NewParticipantBuilder initializes a new builder with an ID.
@@ -194,18 +191,6 @@ func (b *ParticipantBuilder) WithAbilities(abilities ...string) *ParticipantBuil
 	return b
 }
 
-// WithSkills sets actionable job skills.
-func (b *ParticipantBuilder) WithSkills(skills ...ActionSkill) *ParticipantBuilder {
-	b.skills = append(b.skills, skills...)
-	return b
-}
-
-// WithCustomSkills sets actionable custom skills.
-func (b *ParticipantBuilder) WithCustomSkills(skills ...ActionCustomSkill) *ParticipantBuilder {
-	b.customSkills = append(b.customSkills, skills...)
-	return b
-}
-
 // WithDefending sets the initial defending stance.
 func (b *ParticipantBuilder) WithDefending(defending bool) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
 	b.defending = defending
@@ -221,12 +206,6 @@ func (b *ParticipantBuilder) WithStatus(status string) *ParticipantBuilder { //l
 // WithItems sets equipped item definition IDs used by legacy battle synergies.
 func (b *ParticipantBuilder) WithItems(itemIDs ...string) *ParticipantBuilder {
 	b.items = append(b.items, itemIDs...)
-	return b
-}
-
-// WithActionItems sets actionable combat items (@どうぐ).
-func (b *ParticipantBuilder) WithActionItems(items ...ActionItem) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
-	b.actionItems = append(b.actionItems, items...)
 	return b
 }
 
@@ -248,15 +227,9 @@ func (b *ParticipantBuilder) Build() (Participant, error) {
 	p.Agility = b.agility
 	p.BaseStats, p.OverLevel = b.baseStats, b.overLevel
 	p.Abilities = b.abilities
-	p.Skills = b.skills
-	p.CustomSkills = b.customSkills
 	p.Defending = b.defending
 	p.Status = b.status
 	p.ItemDefinitionIDs = b.items
-	p.ActionItems = b.actionItems
-	if err := validateParticipant(p); err != nil {
-		return Participant{}, err
-	}
 	return p, nil
 }
 
