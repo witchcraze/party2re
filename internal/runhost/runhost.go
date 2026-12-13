@@ -391,24 +391,24 @@ type Config[R any] struct {
 	// Kind namespaces run identities derived from admission generations.
 	Kind string
 	// MaxMembers caps an admitted roster; zero is legacy $max_party (4).
-	MaxMembers  int
-	Store       Store[R]
-	Characters  Characters
-	Inventories Inventories
-	Builder     ActorBuilder
-	Settler     Settler
-	Jobs        job.DefinitionProvider
-	Lobby       Lobby
-	// WaitingLog reads a waiting room's whole log, newest first, by room ID.
-	WaitingLog  func(context.Context, string) ([]placelog.Entry, error)
-	Penalty     Penalty
-	Activity    ActivityReader
-	ActionWait  ActionWait
-	Clock       Clock
-	RNG         random.Generator
-	CheckEntry  func(context.Context, string) error
-	ExitEffects func(context.Context, string) (*DeliveryOutcome, error)
-	Room        Room[R]
+	MaxMembers    int
+	Store         Store[R]
+	Characters    Characters
+	Inventories   Inventories
+	Builder       ActorBuilder
+	Settler       Settler
+	Jobs          job.DefinitionProvider
+	Lobby         Lobby
+	WaitingLog    func(context.Context, string) ([]placelog.Entry, error)
+	WaitingScenes func(context.Context, string, string) error
+	Penalty       Penalty
+	Activity      ActivityReader
+	ActionWait    ActionWait
+	Clock         Clock
+	RNG           random.Generator
+	CheckEntry    func(context.Context, string) error
+	ExitEffects   func(context.Context, string) (*DeliveryOutcome, error)
+	Room          Room[R]
 	// ObserveRoom projects mode-specific facts from the owned snapshot for the
 	// observing actor.
 	ObserveRoom func(r *R, actor string) any

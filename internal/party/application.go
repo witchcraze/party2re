@@ -3,6 +3,7 @@ package party
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -32,6 +33,21 @@ type Service struct {
 	dungeonStages        DungeonStages
 	clock                func() time.Time
 	rng                  func(n int) int
+	onLobbyDispose       func(context.Context, string) error
+}
+
+// SetLobbyDisposeHook registers cleanup run when a waiting lobby is disposed without handoff.
+func (s *Service) SetLobbyDisposeHook(fn func(context.Context, string) error) {
+	s.onLobbyDispose = fn
+}
+
+func (s *Service) disposeLobby(ctx context.Context, partyID string) {
+	if s.onLobbyDispose == nil {
+		return
+	}
+	if err := s.onLobbyDispose(ctx, partyID); err != nil {
+		slog.WarnContext(ctx, "waiting lobby staging cleanup failed", slog.String("party_id", partyID), slog.String("error", err.Error()))
+	}
 }
 
 func NewService(
@@ -316,7 +332,11 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 		}
 
 		if len(members) == 1 {
-			return s.repo.DeleteParty(txCtx, partyID)
+			if err := s.repo.DeleteParty(txCtx, partyID); err != nil {
+				return err
+			}
+			s.disposeLobby(txCtx, partyID)
+			return nil
 		}
 		return s.repo.RemoveMember(txCtx, partyID, characterID)
 	})

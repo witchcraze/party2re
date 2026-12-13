@@ -812,3 +812,47 @@ func TestSweepIdleRetriesOnlyCleanupAfterCommittedTimeout(t *testing.T) {
 		t.Fatalf("lobby after cleanup-only sweep = %v, want ErrNotFound", err)
 	}
 }
+
+func TestLobbyDisposeHookOnLeaveAndSweepIdle(t *testing.T) {
+	ctx := t.Context()
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	repo := party.NewMemoryRepository(party.WithLobbyClock(func() time.Time { return now }))
+	sleep := &sleepRecorder{deadlines: make(map[string][]time.Time)}
+	service := newIdleService(t, repo, repo, sleep, func() time.Time { return now })
+
+	var disposed []string
+	service.SetLobbyDisposeHook(func(_ context.Context, partyID string) error {
+		disposed = append(disposed, partyID)
+		return nil
+	})
+
+	leaveLobby := sampleTestParty("leave-lobby", "l1", "Leave")
+	seedIdleLobby(t, repo, leaveLobby, "l2")
+	idleLobby := sampleTestParty("idle-lobby", "i1", "Idle")
+	seedIdleLobby(t, repo, idleLobby)
+
+	// Non-last member leaving does not dispose the lobby.
+	if _, err := service.LeaveParty(ctx, leaveLobby.ID, "l2"); err != nil {
+		t.Fatal(err)
+	}
+	if len(disposed) != 0 {
+		t.Fatalf("disposed after non-last leave = %v, want empty", disposed)
+	}
+
+	// Last member leaving disposes the lobby.
+	if _, err := service.LeaveParty(ctx, leaveLobby.ID, "l1"); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(disposed, []string{leaveLobby.ID}) {
+		t.Fatalf("disposed after last leave = %v, want [%s]", disposed, leaveLobby.ID)
+	}
+
+	// Idle sweep disposes the timed-out lobby.
+	now = now.Add(30*time.Minute + time.Second)
+	if err := service.SweepIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(disposed, []string{leaveLobby.ID, idleLobby.ID}) {
+		t.Fatalf("disposed after idle sweep = %v, want [%s %s]", disposed, leaveLobby.ID, idleLobby.ID)
+	}
+}

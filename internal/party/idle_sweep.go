@@ -119,13 +119,21 @@ func (s *Service) sweepLobby(ctx context.Context, id string) error {
 			return s.sleepTimedOutMembers(ctx, members, deadlines)
 		})
 		if errors.Is(err, runhost.ErrLobbyTimedOut) {
-			return s.repo.DeleteParty(ctx, id)
+			if err := s.repo.DeleteParty(ctx, id); err != nil {
+				return err
+			}
+			s.disposeLobby(ctx, id)
+			return nil
 		}
 		if err != nil || !timedOut {
 			return err
 		}
 		// The frozen roster is the retry evidence, so it outlives the SQL commit.
-		return s.repo.DeleteParty(ctx, id)
+		if err := s.repo.DeleteParty(ctx, id); err != nil {
+			return err
+		}
+		s.disposeLobby(ctx, id)
+		return nil
 	})
 }
 
