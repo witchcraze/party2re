@@ -45,23 +45,63 @@ func WithCorrelationID(ctx context.Context, id string) context.Context { //lint:
 	return context.WithValue(ctx, correlationIDKey{}, id)
 }
 
+// NewJSONWithHandler creates a structured logger and its underlying sanitizing
+// slog.Handler writing JSON records at or above level to w. Sharing the handler
+// with slog.SetDefault enforces the same format, level, and redaction policy
+// for process-wide slog callers. Error attributes and error values redact
+// quoted text and credentials unless level enables debug records. A nil writer
+// discards output.
+func NewJSONWithHandler(w io.Writer, level slog.Level) (Logger, slog.Handler) {
+	if w == nil {
+		w = io.Discard
+	}
+	debug := level <= slog.LevelDebug
+	h := &sanitizingHandler{
+		next: slog.NewJSONHandler(w, &slog.HandlerOptions{
+			Level: level,
+			ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {
+				return sanitizeAttr(groups, attr, debug)
+			},
+		}),
+	}
+	return &slogLogger{logger: slog.New(h)}, h
+}
+
 // NewJSON creates a structured logger that writes JSON records at or above level
 // to w. Error text is redacted unless level enables debug records. A nil writer
 // discards output.
 func NewJSON(w io.Writer, level slog.Level) Logger {
-	if w == nil {
-		w = io.Discard
-	}
-	return &slogLogger{
-		logger: slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{
-			Level: level,
-		})),
-	}
+	logger, _ := NewJSONWithHandler(w, level)
+	return logger
 }
 
 // Nop creates a logger that discards records.
 func Nop() Logger {
 	return NewJSON(io.Discard, slog.LevelInfo)
+}
+
+type sanitizingHandler struct {
+	next slog.Handler
+}
+
+func (h *sanitizingHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	return h.next.Enabled(ctx, level)
+}
+
+func (h *sanitizingHandler) Handle(ctx context.Context, r slog.Record) error {
+	if correlationID, ok := ctx.Value(correlationIDKey{}).(string); ok && correlationID != "" {
+		r = r.Clone()
+		r.AddAttrs(slog.String("correlation_id", correlationID))
+	}
+	return h.next.Handle(ctx, r)
+}
+
+func (h *sanitizingHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return &sanitizingHandler{next: h.next.WithAttrs(attrs)}
+}
+
+func (h *sanitizingHandler) WithGroup(name string) slog.Handler {
+	return &sanitizingHandler{next: h.next.WithGroup(name)}
 }
 
 type slogLogger struct {
@@ -81,28 +121,15 @@ func (l *slogLogger) Error(ctx context.Context, operation string, err error, att
 }
 
 func (l *slogLogger) log(ctx context.Context, level slog.Level, operation string, err error, attrs []slog.Attr) {
-	safe := make([]slog.Attr, 0, len(attrs)+3)
-	for _, attr := range attrs {
-		if sanitized, ok := sanitizeAttr(attr); ok {
-			safe = append(safe, sanitized)
-		}
-	}
-
-	record := []slog.Attr{slog.String("operation", operation)}
-	if correlationID, ok := ctx.Value(correlationIDKey{}).(string); ok && correlationID != "" {
-		record = append(record, slog.String("correlation_id", correlationID))
-	}
-	record = append(record, safe...)
+	record := make([]slog.Attr, 0, len(attrs)+3)
+	record = append(record, slog.String("operation", operation))
+	record = append(record, attrs...)
 	if err != nil {
 		errorType := reflect.TypeOf(err)
 		if redacted, ok := err.(redactedError); ok && redacted.originalType != nil {
 			errorType = redacted.originalType
 		}
-		cause := err.Error()
-		if !l.logger.Enabled(ctx, slog.LevelDebug) {
-			cause = redactText(cause)
-		}
-		record = append(record, slog.String("error", errorType.String()), slog.String("cause", cause))
+		record = append(record, slog.String("error", errorType.String()), slog.String("cause", err.Error()))
 	}
 	l.logger.LogAttrs(ctx, level, operation, record...)
 }
@@ -118,7 +145,6 @@ var sensitiveKeys = map[string]struct{}{
 	"databaseurl":      {},
 	"dbdsn":            {},
 	"dsn":              {},
-	"error":            {},
 	"password":         {},
 	"passwordhash":     {},
 	"passwd":           {},
@@ -147,25 +173,56 @@ func redactText(text string) string {
 	return redactCredentials(quotedText.ReplaceAllString(text, "'[REDACTED]'"))
 }
 
-func sanitizeAttr(attr slog.Attr) (slog.Attr, bool) {
-	if isSensitiveKey(attr.Key) {
-		return slog.Attr{}, false
+func sanitizeAttr(groups []string, attr slog.Attr, debug bool) slog.Attr {
+	if len(groups) == 0 && (attr.Key == slog.TimeKey || attr.Key == slog.LevelKey || attr.Key == slog.SourceKey) {
+		return attr
 	}
-	if attr.Value.Kind() == slog.KindGroup {
-		group := attr.Value.Group()
-		safe := make([]slog.Attr, 0, len(group))
-		for _, child := range group {
-			if sanitized, ok := sanitizeAttr(child); ok {
-				safe = append(safe, sanitized)
-			}
+	for _, group := range groups {
+		if isSensitiveKey(group) {
+			return slog.Attr{}
 		}
-		attr.Value = slog.GroupValue(safe...)
-		return attr, true
+	}
+	if isSensitiveKey(attr.Key) {
+		return slog.Attr{}
+	}
+	if attr.Value.Kind() == slog.KindAny {
+		if err, ok := attr.Value.Any().(error); ok {
+			text := formatErrorValue(err)
+			if !debug {
+				text = redactText(text)
+			}
+			return slog.String(attr.Key, text)
+		}
 	}
 	if attr.Value.Kind() == slog.KindString {
+		if isErrorTextKey(attr.Key) {
+			if !debug {
+				attr.Value = slog.StringValue(redactText(attr.Value.String()))
+			}
+			return attr
+		}
 		attr.Value = slog.StringValue(redactCredentials(attr.Value.String()))
 	}
-	return attr, true
+	return attr
+}
+
+func formatErrorValue(err error) string {
+	if err == nil {
+		return ""
+	}
+	if v := reflect.ValueOf(err); v.Kind() == reflect.Pointer && v.IsNil() {
+		return "<nil>"
+	}
+	return err.Error()
+}
+
+func isErrorTextKey(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(key)) {
+	case "error", "err", "cause":
+		return true
+	default:
+		return false
+	}
 }
 
 func isSensitiveKey(key string) bool {
