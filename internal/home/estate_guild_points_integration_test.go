@@ -81,6 +81,7 @@ func (t *transientFailGP) AddGuildPoints(ctx context.Context, charID string, poi
 }
 
 func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
+	t.Parallel()
 	db := homeIsolatedDB(t)
 	ctx := context.Background()
 

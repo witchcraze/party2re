@@ -9,6 +9,7 @@ import (
 )
 
 func TestParseHighLowAction(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		input   string
 		want    casino.HighLowAction
@@ -42,6 +43,7 @@ func TestParseHighLowAction(t *testing.T) {
 }
 
 func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
@@ -221,6 +223,7 @@ func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
 }
 
 func TestMultiplayerHighLow_TwoPlayer_LowProhibited(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
@@ -254,6 +257,7 @@ func TestMultiplayerHighLow_TwoPlayer_LowProhibited(t *testing.T) {
 }
 
 func TestMultiplayerHighLow_SingleWinner_And_AllFold(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()

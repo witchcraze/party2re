@@ -55,6 +55,7 @@ func (g *houseGuildPointLog) AddGuildPoints(_ context.Context, characterID strin
 
 // Uses a dedicated DB: the limit counts every active house in the town.
 func TestBuildHouseTownCapacitySerializesBuilders(t *testing.T) {
+	t.Parallel()
 	db := homeIsolatedDB(t)
 	ctx := context.Background()
 	homes, err := database.NewHomeRepository(db)

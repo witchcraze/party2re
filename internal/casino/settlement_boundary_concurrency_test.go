@@ -53,6 +53,7 @@ func (c *concurrentFaultValkeyClient) DoMulti(ctx context.Context, multi ...valk
 // TestSettlementBoundary_ConcurrencyStress verifies coin conservation and absence of deadlocks
 // across concurrent Indian Poker games with interleaved secondary synchronization failures.
 func TestSettlementBoundary_ConcurrencyStress(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" {
 		t.Skip("PARTY2_DB_DSN is not configured")
 	}
@@ -62,18 +63,9 @@ func TestSettlementBoundary_ConcurrencyStress(t *testing.T) {
 
 	db := database.OpenTestDB(t)
 
-	rawValkey := openIsolatedTestValkey(t, 12)
-	t.Cleanup(rawValkey.Close)
+	rawValkey := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
-	if err := rawValkey.Do(ctx, rawValkey.B().Flushdb().Build()).Error(); err != nil {
-		t.Fatalf("flush isolated valkey DB 12: %v", err)
-	}
-	t.Cleanup(func() {
-		if err := rawValkey.Do(context.Background(), rawValkey.B().Flushdb().Build()).Error(); err != nil {
-			t.Errorf("cleanup flush isolated valkey DB 12: %v", err)
-		}
-	})
 
 	faultClient := &concurrentFaultValkeyClient{Client: rawValkey}
 	roomRepo, err := casino.NewValkeyRoomRepository(faultClient)

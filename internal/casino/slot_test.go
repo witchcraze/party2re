@@ -7,6 +7,7 @@ import (
 )
 
 func TestEvaluateSpin(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name           string
 		bet            int64
@@ -101,6 +102,7 @@ func TestEvaluateSpin(t *testing.T) {
 }
 
 func TestSpinSlotMachine_Validation(t *testing.T) {
+	t.Parallel()
 	_, err := casino.SpinSlotMachine(99) // Invalid bet rate
 	if err != casino.ErrInvalidBetRate {
 		t.Errorf("expected ErrInvalidBetRate, got %v", err)

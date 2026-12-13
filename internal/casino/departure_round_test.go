@@ -55,6 +55,7 @@ func setupThreePlayerDepartureRoom(t *testing.T, game casino.GameType, coins map
 }
 
 func TestLeaveRoom_IndianPokerRoundReevaluation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("last unacted leaver with coins advances round", func(t *testing.T) {
@@ -117,6 +118,7 @@ func TestLeaveRoom_IndianPokerRoundReevaluation(t *testing.T) {
 }
 
 func TestLeaveRoom_HighLowRoundReevaluation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("last unacted leaver with coins advances round", func(t *testing.T) {
@@ -172,6 +174,7 @@ func TestLeaveRoom_HighLowRoundReevaluation(t *testing.T) {
 }
 
 func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("mark range stays at starting count after departure and settles on last unacted leaver", func(t *testing.T) {

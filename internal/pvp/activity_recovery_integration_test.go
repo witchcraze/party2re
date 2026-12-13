@@ -148,6 +148,7 @@ func (af *activityFixture) assertConverged(t *testing.T, roomID string, wantActi
 }
 
 func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
+	t.Parallel()
 	t0 := time.Now().UTC().Truncate(time.Second)
 
 	for _, op := range []string{"select"} {
@@ -308,6 +309,7 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 }
 
 func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
+	t.Parallel()
 	t0 := time.Now().UTC().Truncate(time.Second)
 
 	t.Run("stale cached version rejected for SelectTeam", func(t *testing.T) {

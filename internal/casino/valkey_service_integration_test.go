@@ -150,6 +150,7 @@ func newInMemoryValkeyClient() valkey.Client {
 }
 
 func TestCasinoService_EndToEndWithValkeyRoomRepository(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	client := newInMemoryValkeyClient()
@@ -238,6 +239,7 @@ func TestCasinoService_EndToEndWithValkeyRoomRepository(t *testing.T) {
 }
 
 func TestValkeyService_ConcurrentIndianPokerTurns(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	client := newInMemoryValkeyClient()
@@ -338,6 +340,7 @@ func TestValkeyService_ConcurrentIndianPokerTurns(t *testing.T) {
 }
 
 func TestValkeyService_ConcurrentJoinsRespectMaxPlayers(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	client := newInMemoryValkeyClient()
@@ -409,6 +412,7 @@ func TestValkeyService_ConcurrentJoinsRespectMaxPlayers(t *testing.T) {
 }
 
 func TestValkeyService_PasswordVerifierRoundTrip(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	client := newInMemoryValkeyClient()
 	repo1, err := casino.NewValkeyRoomRepository(client)
@@ -469,6 +473,7 @@ func TestValkeyService_PasswordVerifierRoundTrip(t *testing.T) {
 }
 
 func TestValkeyService_DoppelStartingPlayerCountRoundTrip(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	client := newInMemoryValkeyClient()
 	repo1, err := casino.NewValkeyRoomRepository(client)

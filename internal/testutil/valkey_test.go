@@ -63,3 +63,40 @@ func TestOpenValkeyLifecycle(t *testing.T) {
 		t.Fatalf("client not closed after test cleanup: %v", err)
 	}
 }
+
+func TestOpenIsolatedValkeyIsolationAndCleanup(t *testing.T) {
+	if os.Getenv("PARTY2_VALKEY_ADDR") == "" {
+		t.Skip("PARTY2_VALKEY_ADDR is not configured")
+	}
+	ctx := context.Background()
+	raw := testutil.OpenValkey(t)
+	sharedKey := "party2:test:shared-key"
+
+	t.Run("isolated clients do not collide", func(t *testing.T) {
+		c1 := testutil.OpenIsolatedValkey(t, "party2:test:iso:")
+		c2 := testutil.OpenIsolatedValkey(t, "party2:test:iso:")
+
+		if err := c1.Do(ctx, c1.B().Set().Key(sharedKey).Value("v1").Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+		if err := c2.Do(ctx, c2.B().Set().Key(sharedKey).Value("v2").Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+		// Lua EVAL key rewriting also stays isolated.
+		if err := c1.Do(ctx, c1.B().Eval().Script(`return redis.call("GET", KEYS[1])`).Numkeys(1).Key(sharedKey).Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+
+		v1, err := c1.Do(ctx, c1.B().Get().Key(sharedKey).Build()).ToString()
+		if err != nil || v1 != "v1" {
+			t.Fatalf("c1 got %q, err=%v; want v1", v1, err)
+		}
+		v2, err := c2.Do(ctx, c2.B().Get().Key(sharedKey).Build()).ToString()
+		if err != nil || v2 != "v2" {
+			t.Fatalf("c2 got %q, err=%v; want v2", v2, err)
+		}
+		if err := raw.Do(ctx, raw.B().Get().Key(sharedKey).Build()).Error(); !valkeygo.IsValkeyNil(err) {
+			t.Fatalf("unprefixed key unexpectedly exists: %v", err)
+		}
+	})
+}

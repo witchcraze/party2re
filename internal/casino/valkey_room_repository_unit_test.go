@@ -13,6 +13,7 @@ import (
 )
 
 func TestValkeyRoomRepository_New(t *testing.T) {
+	t.Parallel()
 	repo, err := casino.NewValkeyRoomRepository(nil)
 	if !errors.Is(err, casino.ErrNilValkeyClient) || repo != nil {
 		t.Fatalf("expected ErrNilValkeyClient on nil client, got repo=%v, err=%v", repo, err)
@@ -26,6 +27,7 @@ func TestValkeyRoomRepository_New(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_CreateRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := casino.Room{
@@ -127,6 +129,7 @@ func TestValkeyRoomRepository_CreateRoom(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_GetRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := casino.Room{
@@ -192,6 +195,7 @@ func TestValkeyRoomRepository_GetRoom(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_UpdateRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := casino.Room{
@@ -252,6 +256,7 @@ func TestValkeyRoomRepository_UpdateRoom(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_DeleteRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := casino.Room{ID: "casino-del-1"}
@@ -301,6 +306,7 @@ func TestValkeyRoomRepository_DeleteRoom(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_ListActiveRoomsAndGetByName(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room1 := casino.Room{
@@ -366,6 +372,7 @@ func TestValkeyRoomRepository_ListActiveRoomsAndGetByName(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_MemberLifecycle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := casino.Room{
@@ -463,6 +470,7 @@ func TestValkeyRoomRepository_MemberLifecycle(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_PurgeMissingRoomIndex(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
@@ -496,6 +504,7 @@ func TestValkeyRoomRepository_PurgeMissingRoomIndex(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_SaveRoomDetail_PropagatesActiveIndexErrors(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := casino.Room{
@@ -565,6 +574,7 @@ func TestValkeyRoomRepository_SaveRoomDetail_PropagatesActiveIndexErrors(t *test
 }
 
 func TestValkeyRoomRepository_SaveRoomDetail_DisbandedAndRemoveErrors(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := casino.Room{

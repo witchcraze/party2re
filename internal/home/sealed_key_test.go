@@ -5,6 +5,7 @@ import "testing"
 // The legacy item-259 list has 51 entries (_data.cgi), slot 0 being item 059;
 // 2..4 draws pick slots 1..50.
 func TestSealedBoxPool_DrawBounds(t *testing.T) {
+	t.Parallel()
 	if n := len(sealedBoxPool.slots); n != 51 || sealedBoxPool.slots[0] != 59 {
 		t.Fatalf("pool: len=%d slot0=%d", n, sealedBoxPool.slots[0])
 	}

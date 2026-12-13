@@ -10,6 +10,7 @@ import (
 )
 
 func TestCasinoValkeyFixtureCleanup(t *testing.T) {
+	t.Parallel()
 	observer := openIsolatedTestValkey(t, 0)
 	t.Cleanup(observer.Close)
 	ctx := context.Background()

@@ -49,6 +49,7 @@ func (m *mockCasinoRepo) DeductBetAndCreditPayout(ctx context.Context, charID st
 }
 
 func TestCasinoService_Exchanges(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var currentCoins int64 = 0
 	repo := &mockCasinoRepo{
@@ -142,6 +143,7 @@ func TestCasinoService_Exchanges(t *testing.T) {
 }
 
 func TestCasinoService_SpinSlot(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var currentCoins int64 = 100
 
@@ -229,6 +231,7 @@ func (s *stubTransactionRunner) ExecuteTransaction(ctx context.Context, req econ
 }
 
 func TestCasinoService_Exchanges_WithTransactionRunner(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var currentCoins int64 = 100
 
@@ -316,6 +319,7 @@ func (r *inMemoryInvRepo) Save(_ context.Context, _ coreinventory.Inventory) err
 }
 
 func TestCasinoService_Exchanges_WithEconomyService(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	charRepo := &inMemoryCharRepo{
 		chars: make(map[string]corecharacter.Character),
@@ -377,6 +381,7 @@ func TestCasinoService_Exchanges_WithEconomyService(t *testing.T) {
 }
 
 func TestCasinoService_SpinSlot_AuthenticMechanics(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	setupService := func(char corecharacter.Character, coins int64, hasWish5 bool, isWin bool, wish5Win bool) (*casino.Service, *inMemoryCharRepo, *mockCasinoRepo) {
@@ -524,6 +529,7 @@ func TestCasinoService_SpinSlot_AuthenticMechanics(t *testing.T) {
 }
 
 func TestCasinoService_PurgeIdleRooms(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	roomRepo := newMockMemoryRoomRepo()
 	now := time.Now().UTC()

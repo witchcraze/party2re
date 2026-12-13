@@ -10,6 +10,7 @@ import (
 )
 
 func TestParseDoppelMark(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		input   string
 		want    int
@@ -45,6 +46,7 @@ func TestParseDoppelMark(t *testing.T) {
 }
 
 func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
@@ -190,6 +192,7 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 }
 
 func TestMultiplayerDoppel_ParentWins_LeaderKept(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
@@ -253,6 +256,7 @@ func TestMultiplayerDoppel_ParentWins_LeaderKept(t *testing.T) {
 }
 
 func TestMultiplayerDoppel_MarkOutOfRange(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
@@ -293,6 +297,7 @@ func TestMultiplayerDoppel_MarkOutOfRange(t *testing.T) {
 }
 
 func TestMultiplayerDoppel_EightPlayersCapAndMissingCountFailClosed(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()

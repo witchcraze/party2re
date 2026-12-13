@@ -50,6 +50,7 @@ func (r *pausedDeparturePreflight) FindPendingDeparture(ctx context.Context, act
 }
 
 func TestDepartureRecovery_AdmissionAfterEmptyPreflight(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -189,6 +190,7 @@ func (r pausedDepartureCommit) CommitDeparture(ctx context.Context, d *casino.De
 }
 
 func TestDepartureRecovery_RejectsClaimAfterNewAdmission(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)

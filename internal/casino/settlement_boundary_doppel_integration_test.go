@@ -13,6 +13,7 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 // dpFaultValkeyClient intercepts Valkey commands and selectively injects
@@ -59,19 +60,16 @@ func (c *dpFaultValkeyClient) DoMulti(ctx context.Context, multi ...valkeygo.Com
 }
 
 func TestSettlementBoundary_Doppel_PostPayloadSecondarySyncFailure(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("Integration environment not configured")
 	}
 
 	db := database.OpenTestDB(t)
 
-	rawValkey := openIsolatedTestValkey(t, 13)
-	t.Cleanup(rawValkey.Close)
+	rawValkey := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
-	if err := rawValkey.Do(ctx, rawValkey.B().Flushdb().Build()).Error(); err != nil {
-		t.Fatalf("flush isolated valkey DB 13: %v", err)
-	}
 
 	faultClient := &dpFaultValkeyClient{Client: rawValkey}
 	roomRepo, err := casino.NewValkeyRoomRepository(faultClient)
@@ -185,19 +183,16 @@ func TestSettlementBoundary_Doppel_PostPayloadSecondarySyncFailure(t *testing.T)
 }
 
 func TestSettlementBoundary_Doppel_PrePayloadFailureRollback(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("Integration environment not configured")
 	}
 
 	db := database.OpenTestDB(t)
 
-	rawValkey := openIsolatedTestValkey(t, 13)
-	t.Cleanup(rawValkey.Close)
+	rawValkey := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
-	if err := rawValkey.Do(ctx, rawValkey.B().Flushdb().Build()).Error(); err != nil {
-		t.Fatalf("flush isolated valkey DB 13: %v", err)
-	}
 
 	faultClient := &dpFaultValkeyClient{Client: rawValkey}
 	roomRepo, err := casino.NewValkeyRoomRepository(faultClient)

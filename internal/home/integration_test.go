@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,6 +24,28 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
+var homeBaseTables = sync.OnceValues(func() ([]string, error) {
+	source, err := database.OpenFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	defer source.Close() //lint:ignore error-swallow test schema lookup read completed
+	rows, err := source.QueryContext(context.Background(), "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //lint:ignore error-swallow test schema lookup read completed
+	var tables []string
+	for rows.Next() {
+		var table string
+		if err := rows.Scan(&table); err != nil {
+			return nil, err
+		}
+		tables = append(tables, table)
+	}
+	return tables, rows.Err()
+})
+
 // BuildHouse checks town capacity, so it needs a dedicated database.
 func homeIsolatedDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -30,38 +53,15 @@ func homeIsolatedDB(t *testing.T) *sql.DB {
 		t.Skip("PARTY2_DB_DSN is not configured")
 	}
 	// Estate reclamation traverses the full schema, unlike subset-based fixtures.
-	// Schema source for a dedicated DB; close it when the schema copy finishes.
-	source, err := database.OpenFromEnvironment()
+	tables, err := homeBaseTables()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
-		if err := source.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	ctx := context.Background()
-	rows, err := source.QueryContext(ctx, "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tables []string
-	for rows.Next() {
-		var table string
-		if err := rows.Scan(&table); err != nil {
-			rows.Close()
-			t.Fatal(err)
-		}
-		tables = append(tables, table)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	rows.Close()
 	return database.CreateTestDatabase(t, tables...)
 }
 
 func TestHomeServiceIntegration(t *testing.T) {
+	t.Parallel()
 	db := homeIsolatedDB(t)
 
 	ctx := context.Background()
@@ -296,6 +296,7 @@ func (a *testDepotManagerAdapter) ConsumeOne(ctx context.Context, characterID, i
 }
 
 func TestHomeItemUsage_Integration(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	ctx := context.Background()
@@ -426,6 +427,7 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 }
 
 func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	ctx := context.Background()

@@ -9,6 +9,7 @@ import (
 )
 
 func TestPvPIntegration_DisbandRefundTransactional(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
 	ctx := context.Background()

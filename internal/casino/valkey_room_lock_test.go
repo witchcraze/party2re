@@ -13,13 +13,13 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
 func TestValkeyRoomLock_MutualExclusion(t *testing.T) {
 	t.Parallel()
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	repo, err := casino.NewValkeyRoomRepository(raw)
 	if err != nil {
@@ -102,8 +102,8 @@ func TestValkeyRoomLock_MutualExclusion(t *testing.T) {
 }
 
 func TestValkeyRoomLock_Reentrancy(t *testing.T) {
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	t.Parallel()
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	repo, err := casino.NewValkeyRoomRepository(raw)
 	if err != nil {
@@ -133,8 +133,8 @@ func TestValkeyRoomLock_Reentrancy(t *testing.T) {
 }
 
 func TestValkeyRoomLock_Cancellation(t *testing.T) {
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	t.Parallel()
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	repo, err := casino.NewValkeyRoomRepository(raw)
 	if err != nil {
@@ -190,6 +190,7 @@ func TestValkeyRoomLock_Cancellation(t *testing.T) {
 }
 
 func TestValkeyRoomLock_AlreadyDoneContext(t *testing.T) {
+	t.Parallel()
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
 	expired, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
@@ -217,8 +218,8 @@ func TestValkeyRoomLock_AlreadyDoneContext(t *testing.T) {
 }
 
 func TestValkeyRoomLock_CallerDeadlineTimeout(t *testing.T) {
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	t.Parallel()
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	repo, err := casino.NewValkeyRoomRepository(raw)
 	if err != nil {
@@ -264,8 +265,8 @@ func TestValkeyRoomLock_CallerDeadlineTimeout(t *testing.T) {
 }
 
 func TestValkeyRoomLock_TokenCheckedRelease(t *testing.T) {
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	t.Parallel()
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	repo, err := casino.NewValkeyRoomRepository(raw)
 	if err != nil {
@@ -351,9 +352,9 @@ func (r *countingDepartureRepository) FindDeparture(ctx context.Context, roomID 
 }
 
 func TestValkeyRoomLock_GameDispatch(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 	ctx := context.Background()
 	f := departureFixture(t, ctx, db, raw)
 	for actor := range f.actors {
@@ -391,9 +392,9 @@ func TestValkeyRoomLock_GameDispatch(t *testing.T) {
 }
 
 func TestValkeyRoomLock_GameDispatchRecoversDeparture(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 	ctx := context.Background()
 	for _, name := range []string{"target room", "different room"} {
 		t.Run(name, func(t *testing.T) {
@@ -430,10 +431,10 @@ func TestValkeyRoomLock_GameDispatchRecoversDeparture(t *testing.T) {
 }
 
 func TestRoomDetail_SingleLockAcquisitionPerAction(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
 	charA, err := database.CreateTestCharacterWithFunds(ctx, db, "PlayerA", 10000)
@@ -632,8 +633,7 @@ func TestRoomDetail_SingleLockAcquisitionPerAction(t *testing.T) {
 func TestValkeyRoomLock_LeaseSafetyAndContentionHoldTiming(t *testing.T) {
 	db := database.OpenTestDB(t)
 
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	ctx := context.Background()
 	charA, err := database.CreateTestCharacterWithFunds(ctx, db, "LeaseSafeA", 50000)
@@ -809,8 +809,7 @@ func TestValkeyRoomLock_LeaseSafetyAndContentionHoldTiming(t *testing.T) {
 
 func TestValkeyRoomLock_HonorsCallerDeadlineBeyondDefault(t *testing.T) {
 	t.Parallel()
-	raw := openIsolatedTestValkey(t, 11)
-	t.Cleanup(raw.Close)
+	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
 	repo, err := casino.NewValkeyRoomRepository(raw)
 	if err != nil {

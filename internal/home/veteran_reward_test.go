@@ -24,6 +24,7 @@ const rngTop = 0.9999999999 // largest practical rand(0.5)+1 draw
 // Expected values are computed independently from legacy _data.cgi:1994:
 // gold += int((exp-98010) * (rand(0.5)+1)), gold capped at 999999, exp=98010.
 func TestUseHomeItem_VeteranReward_Boundaries(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name                string
 		level, exp, gold    int
@@ -70,6 +71,7 @@ func TestUseHomeItem_VeteranReward_Boundaries(t *testing.T) {
 }
 
 func TestUseHomeItem_VeteranReward_FailureRollsBack(t *testing.T) {
+	t.Parallel()
 	for _, exp := range []int{98000, 98020} {
 		svc, runner, _ := newVeteranRewardService(t, 99, exp, 100, 0)
 		runner.failOnCommit = true

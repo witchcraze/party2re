@@ -89,6 +89,7 @@ func assertSweptTimeout(t *testing.T, f *transitionFixture, timeoutAt time.Time)
 
 // The sweep stands in for legacy's quest-list cleanup (quest.cgi:80-91): no member acts.
 func TestPvPSweepInactiveRoomsIntegration(t *testing.T) {
+	t.Parallel()
 	f, clock, _, now := newSweepFixture(t)
 	ctx := context.Background()
 
@@ -122,6 +123,7 @@ func TestPvPSweepInactiveRoomsIntegration(t *testing.T) {
 }
 
 func TestPvPSweepRacesLiveMutationsIntegration(t *testing.T) {
+	t.Parallel()
 	f, clock, _, now := newSweepFixture(t)
 	ctx := context.Background()
 	roomID := f.room.Room.ID
@@ -175,6 +177,7 @@ func TestPvPSweepRacesLiveMutationsIntegration(t *testing.T) {
 
 // A failed sweep publication stays pending with its fixed deadline; the next tick completes it.
 func TestPvPSweepRetriesFailedPublicationIntegration(t *testing.T) {
+	t.Parallel()
 	f, clock, timers, now := newSweepFixture(t)
 	ctx := context.Background()
 	timeoutAt := now.Add(pvp.InactivityTimeout + time.Second)
@@ -196,6 +199,7 @@ func TestPvPSweepRetriesFailedPublicationIntegration(t *testing.T) {
 }
 
 func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestPvPRejectsStaleFinancialSnapshotIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	f.prepare(t, "leave")
 	ctx := context.Background()
@@ -59,6 +60,7 @@ func (c *pvpCommandFailure) Do(ctx context.Context, cmd valkey.Completed) valkey
 }
 
 func TestPvPValkeyCommandRejectionIntegration(t *testing.T) {
+	t.Parallel()
 	for _, command := range []string{"SET", "ZADD", "DEL"} {
 		t.Run(command, func(t *testing.T) {
 			f := newTransitionFixture(t)

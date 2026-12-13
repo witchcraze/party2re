@@ -69,6 +69,7 @@ func (r *failingRoomRepo) DeleteCharacterRoom(ctx context.Context, characterID, 
 }
 
 func TestPvPLeaveSideEffects(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("pre-start leave calls settler with round 0 fatigue and postExitHook", func(t *testing.T) {
@@ -165,6 +166,7 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 }
 
 func TestPvPKickMember(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("leader kick removes target without bet refund or exit hooks and sets 60s wait", func(t *testing.T) {

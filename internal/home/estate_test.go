@@ -169,6 +169,7 @@ func (m *mockTimer) ReleaseLockWithClaim(ctx context.Context, category, targetID
 }
 
 func TestEstateService(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	chars := map[string]corecharacter.Character{
 		"char-1": {ID: "char-1", PlayerID: "p1", Name: "Hero", Money: 10000},
@@ -267,6 +268,7 @@ func TestEstateService(t *testing.T) {
 }
 
 func TestBuildHouse_Transactional(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	fixedTime := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 
@@ -697,6 +699,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 }
 
 func TestSetCharacterColorKeepsConcurrentResourceUpdates(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	// stale is the snapshot the color change read first; db holds the state
 	// after a concurrent reward committed 50G.
@@ -741,6 +744,7 @@ func TestSetCharacterColorKeepsConcurrentResourceUpdates(t *testing.T) {
 }
 
 func TestSetCharacterColorRequiresTransactionRunner(t *testing.T) {
+	t.Parallel()
 	chars := map[string]corecharacter.Character{
 		"char-1": {ID: "char-1", PlayerID: "player-1", Name: "Hero", Money: 100, Color: corecharacter.DefaultColor},
 	}
@@ -761,6 +765,7 @@ func TestSetCharacterColorRequiresTransactionRunner(t *testing.T) {
 }
 
 func TestSetCharacterColorUnknownCharacter(t *testing.T) {
+	t.Parallel()
 	chars := map[string]corecharacter.Character{}
 	svc, err := NewService(
 		newMockHomeRepo(chars),
@@ -845,6 +850,7 @@ func (barrierInvRepo) Save(context.Context, coreinventory.Inventory) error {
 }
 
 func TestSetCharacterColorBarrierSerializesWithReward(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	txProvider := &rowLockTxProvider{contended: make(chan struct{})}
 	repo := &barrierCharRepo{

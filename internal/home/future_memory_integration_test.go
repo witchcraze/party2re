@@ -196,6 +196,7 @@ func (f futureMemoryFixture) jobState(t *testing.T) corejob.CharacterJob {
 }
 
 func TestHomeFutureMemory_Integration_BothSourcesAndOverFutureBoundary(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name       string
 		overFuture int
@@ -263,6 +264,7 @@ func TestHomeFutureMemory_Integration_BothSourcesAndOverFutureBoundary(t *testin
 }
 
 func TestHomeFutureMemory_Integration_RejectsActiveJobMemory(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []corecharacter.JobMemoryKind{corecharacter.JobMemoryKindPersistent, corecharacter.JobMemoryKindTemporary} {
 		for _, source := range []string{"inventory", "depot"} {
 			t.Run(string(kind)+"/"+source, func(t *testing.T) {
@@ -286,6 +288,7 @@ func TestHomeFutureMemory_Integration_RejectsActiveJobMemory(t *testing.T) {
 }
 
 func TestHomeFutureMemory_Integration_ConcurrentLastSlot(t *testing.T) {
+	t.Parallel()
 	f := newFutureMemoryFixture(t, "FutMemCc", 0, []string{"cc-inv"}, []string{"cc-dep"})
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -325,6 +328,7 @@ func (s failingFutureMemorySaver) SaveFutureMemorySnapshot(ctx context.Context, 
 }
 
 func TestHomeFutureMemory_Integration_FailureRollsBackAndRetrySucceeds(t *testing.T) {
+	t.Parallel()
 	for _, source := range []string{"inventory", "depot"} {
 		t.Run(source, func(t *testing.T) {
 			f := newFutureMemoryFixture(t, "FutMemRb", 0, []string{"rb-inv"}, []string{"rb-dep"})

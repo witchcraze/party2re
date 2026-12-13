@@ -36,6 +36,7 @@ func (r *publicationErrorRooms) UpdateRoomDetail(ctx context.Context, detail cas
 
 // SQL must roll back a rejected payload and commit an applied payload even if secondary sync fails.
 func TestActionPublication_TransactionOutcome(t *testing.T) {
+	t.Parallel()
 	for _, game := range []casino.GameType{casino.GameTypeIndian, casino.GameTypeHighLow, casino.GameTypeDoppel} {
 		for _, secondary := range []bool{false, true} {
 			name := string(game) + "/primary"

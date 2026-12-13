@@ -10,6 +10,7 @@ import (
 )
 
 func TestValidateLetter(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name                 string
 		senderCharacterID    string
@@ -112,6 +113,7 @@ func TestValidateLetter(t *testing.T) {
 }
 
 func TestValidatePhrase(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		phrase    string
@@ -181,6 +183,7 @@ func TestValidatePhrase(t *testing.T) {
 }
 
 func TestIsLetterThrottled(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 900_000_000, time.UTC)
 	tests := []struct {
 		name         string

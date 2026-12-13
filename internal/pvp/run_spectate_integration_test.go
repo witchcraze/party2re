@@ -13,6 +13,7 @@ import (
 // The first かいし freezes the room's 見学可 and 合言葉 into the run, which
 // ＠けんがく checks without changing the run (quest.cgi:801,1109–1156).
 func TestRunHandoffCarriesTheVisitorFlagAndPassword(t *testing.T) {
+	t.Parallel()
 	for _, allow := range []bool{true, false} {
 		f := newRoomFixture(t, pvp.CreateRoomRequest{TargetWins: 1, AllowSpectators: allow, Password: " pw "}, pvp.ColorRed, pvp.ColorBlue)
 		ctx := context.Background()

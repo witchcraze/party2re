@@ -11,6 +11,7 @@ const sacredManaDefinition = "item-203"
 // Item 203 credits exactly 200 SP from either source, over-level or not and
 // with a full Depot, and consumes one; a failed save rolls back both.
 func TestSacredMana_CreditsSPAndConsumes(t *testing.T) {
+	t.Parallel()
 	f := newBookFixture(t, bookFailures{})
 	ctx := context.Background()
 	for _, tc := range []struct {

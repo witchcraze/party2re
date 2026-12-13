@@ -13,6 +13,7 @@ import (
 )
 
 func TestDeliveryNoticesPageIntegration(t *testing.T) {
+	t.Parallel()
 	db := homeIsolatedDB(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

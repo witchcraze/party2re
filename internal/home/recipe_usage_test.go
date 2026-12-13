@@ -120,6 +120,7 @@ func setupRecipeTestEnvironment() (
 }
 
 func TestRecipeScroll_Pools(t *testing.T) {
+	t.Parallel()
 	if len(basicRecipePool) != 34 {
 		t.Fatalf("expected 34 items in basicRecipePool, got %d", len(basicRecipePool))
 	}
@@ -129,6 +130,7 @@ func TestRecipeScroll_Pools(t *testing.T) {
 }
 
 func TestRecipeScroll_BasicRecipe_Learn(t *testing.T) {
+	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
 	inv, _ := coreinventory.New("char-hero")
@@ -182,6 +184,7 @@ func TestRecipeScroll_BasicRecipe_Learn(t *testing.T) {
 }
 
 func TestRecipeScroll_AdvancedRecipe_Learn(t *testing.T) {
+	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
 	inv, _ := coreinventory.New("char-hero")
@@ -225,6 +228,7 @@ func TestRecipeScroll_AdvancedRecipe_Learn(t *testing.T) {
 }
 
 func TestRecipeScroll_GodRecipe_Learn(t *testing.T) {
+	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
 	inv, _ := coreinventory.New("char-hero")
@@ -268,6 +272,7 @@ func TestRecipeScroll_GodRecipe_Learn(t *testing.T) {
 }
 
 func TestRecipeScroll_ExhaustedPool_StillConsumesItem(t *testing.T) {
+	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
 	inv, _ := coreinventory.New("char-hero")
@@ -312,6 +317,7 @@ func TestRecipeScroll_ExhaustedPool_StillConsumesItem(t *testing.T) {
 }
 
 func TestRecipeScroll_LearnerUnavailable(t *testing.T) {
+	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
 	inv, _ := coreinventory.New("char-hero")
@@ -345,6 +351,7 @@ func TestRecipeScroll_LearnerUnavailable(t *testing.T) {
 }
 
 func TestRecipeScroll_LearnerUnexpectedError(t *testing.T) {
+	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
 	inv, _ := coreinventory.New("char-hero")
@@ -383,6 +390,7 @@ func TestRecipeScroll_LearnerUnexpectedError(t *testing.T) {
 }
 
 func TestRecipeScroll_WithTransactionRunner(t *testing.T) {
+	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
 	char := chars["char-hero"]
@@ -447,6 +455,7 @@ func TestRecipeScroll_WithTransactionRunner(t *testing.T) {
 }
 
 func TestRecipeScroll_DepotConsumption(t *testing.T) {
+	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
 	dp, _ := depot.NewDepot("char-hero")

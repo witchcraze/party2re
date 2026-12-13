@@ -8,6 +8,7 @@ import (
 )
 
 func TestMultiplayerIndianPoker_FullLifecycle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
@@ -180,6 +181,7 @@ func TestMultiplayerIndianPoker_FullLifecycle(t *testing.T) {
 }
 
 func TestMultiplayerIndianPoker_AllFoldWinner(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()

@@ -143,6 +143,7 @@ func assertDeparture(t *testing.T, ctx context.Context, f *publicationFixture, a
 }
 
 func TestDepartureRecovery_InterruptionWindows(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -259,6 +260,7 @@ func TestDepartureRecovery_InterruptionWindows(t *testing.T) {
 }
 
 func TestDepartureRecovery_RolesAndDisband(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -334,6 +336,7 @@ func TestDepartureRecovery_RolesAndDisband(t *testing.T) {
 }
 
 func TestDepartureRecovery_ConcurrentDuplicateAndRejoin(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -369,6 +372,7 @@ func TestDepartureRecovery_ConcurrentDuplicateAndRejoin(t *testing.T) {
 }
 
 func TestDepartureRecovery_LostValkeyAndExpiry(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -448,6 +452,7 @@ func TestDepartureRecovery_LostValkeyAndExpiry(t *testing.T) {
 }
 
 func TestDepartureRecovery_PersistentFailureDoesNotBlockOtherRooms(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -482,6 +487,7 @@ func TestDepartureRecovery_PersistentFailureDoesNotBlockOtherRooms(t *testing.T)
 }
 
 func TestDepartureRecovery_RejectsAmbientTransactionAndStaleRoom(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
@@ -509,6 +515,7 @@ func TestDepartureRecovery_RejectsAmbientTransactionAndStaleRoom(t *testing.T) {
 }
 
 func TestDepartureRecovery_SettlingDeparture(t *testing.T) {
+	t.Parallel()
 	db := database.OpenTestDB(t)
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)

@@ -71,6 +71,7 @@ func setupService() (*pvp.Service, *mockCharRepo, *pvp.MemoryRoomRepository) {
 }
 
 func TestColosseum_CreateRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	svc, charRepo, _ := setupService()
 
@@ -174,6 +175,7 @@ func TestColosseum_CreateRoom(t *testing.T) {
 }
 
 func TestColosseum_AdmissionRunLookupErrors(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	svc, chars, rooms := setupService()
 	leader := createTestCharacter("leader", "Leader", 500)
@@ -226,6 +228,7 @@ func TestColosseum_AdmissionRunLookupErrors(t *testing.T) {
 }
 
 func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	svc, charRepo, rooms := setupService()
 
@@ -367,6 +370,7 @@ func TestColosseum_JoinAndLeaveRoom(t *testing.T) {
 }
 
 func TestColosseum_SelectTeam(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	svc, charRepo, _ := setupService()
 
@@ -399,6 +403,7 @@ func TestColosseum_SelectTeam(t *testing.T) {
 }
 
 func TestColosseum_PasswordVerifierContract(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	svc, charRepo, roomRepo := setupService()
 

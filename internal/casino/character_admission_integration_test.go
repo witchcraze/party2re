@@ -16,6 +16,7 @@ import (
 )
 
 func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
+	t.Parallel()
 	for _, contender := range []string{"join", "spectate", "create", "same-room-retry", "absent-mapping"} {
 		t.Run(contender, func(t *testing.T) {
 			raw := openIsolatedTestValkey(t, 0)
@@ -189,6 +190,7 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 }
 
 func TestCharacterAdmission_ConcurrentCreateAndCancellation(t *testing.T) {
+	t.Parallel()
 	raw := openIsolatedTestValkey(t, 0)
 	t.Cleanup(raw.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

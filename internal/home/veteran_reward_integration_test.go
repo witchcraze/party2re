@@ -143,6 +143,7 @@ func (f veteranFixture) state(t *testing.T, source string) (corecharacter.Charac
 }
 
 func TestHomeVeteranReward_Integration_PersistsBothSources(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name         string
 		exp, gold    int
@@ -175,6 +176,7 @@ func TestHomeVeteranReward_Integration_PersistsBothSources(t *testing.T) {
 }
 
 func TestHomeVeteranReward_Integration_DepotFailureRollsBack(t *testing.T) {
+	t.Parallel()
 	f := newVeteranFixture(t, 99, 98020, 100)
 	svc := f.newSvc(failingConsumeDepot{&testDepotManagerAdapter{repo: f.depotRepo}})
 	if _, err := svc.UseHomeItem(context.Background(), f.char.ID, f.ids["depot"], "depot"); err == nil {

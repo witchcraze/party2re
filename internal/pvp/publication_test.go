@@ -21,6 +21,7 @@ func (r *failingPublicationRooms) SaveRoom(ctx context.Context, room pvp.Colosse
 }
 
 func TestCreatePublicationRetryPreservesBet(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	chars := newMockCharRepo()
 	chars.add(createTestCharacter("leader", "Leader", 1000))

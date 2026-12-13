@@ -61,6 +61,7 @@ func newClockedService(t *testing.T, outcome corebattle.Outcome, start time.Time
 }
 
 func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
 	svc, chars, _, trans, timers, now := newClockedService(t, corebattle.OutcomeWin, t0)
@@ -151,6 +152,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 }
 
 func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
 
@@ -230,6 +232,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 }
 
 func TestPvPInactivity_LazyCleanupOnOtherMutations(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
 
@@ -281,6 +284,7 @@ func TestPvPInactivity_LazyCleanupOnOtherMutations(t *testing.T) {
 }
 
 func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("preserves existing longer sleep", func(t *testing.T) {
@@ -392,6 +396,7 @@ func (r *failingDeleteRooms) SaveRoom(ctx context.Context, room pvp.ColosseumRoo
 }
 
 func TestPvPSweepInactiveRooms_OnlyOverdueRooms(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
 	svc, chars, _, trans, timers, now := newClockedService(t, corebattle.OutcomeWin, t0)
@@ -429,6 +434,7 @@ func TestPvPSweepInactiveRooms_OnlyOverdueRooms(t *testing.T) {
 }
 
 func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *testing.T) {
+	t.Parallel()
 	t.Run("skips occupied memory lock and sweeps next room within bounded context", func(t *testing.T) {
 		ctx := context.Background()
 		t0 := time.Now().UTC().Truncate(time.Second)
@@ -567,6 +573,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 // Talk renews a waiting room for its members, and for visitors only where
 // the room allows spectators.
 func TestPvPRenewRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
 	svc, chars, _, trans, _, now := newClockedService(t, corebattle.OutcomeWin, t0)
@@ -629,6 +636,7 @@ func (f *failingCommitTransitionRepo) CommitTransition(ctx context.Context, t pv
 }
 
 func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
 	now := t0

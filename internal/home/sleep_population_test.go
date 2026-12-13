@@ -26,6 +26,7 @@ func newPopulationSleepService(t *testing.T, counter OnlineCounter, opts ...Serv
 }
 
 func TestSleepDurationFromObservedPopulation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cases := []struct {
 		name  string
@@ -90,6 +91,7 @@ func (c *orderCheckingCounter) GetOnlineCount(ctx context.Context) (int, error) 
 }
 
 func TestSleepCountsPopulationBeforeAnySleepEffect(t *testing.T) {
+	t.Parallel()
 	counter := &orderCheckingCounter{t: t, count: 19}
 	svc, chars, tm := newPopulationSleepService(t, counter)
 	counter.chars, counter.tm = chars, tm
@@ -100,6 +102,7 @@ func TestSleepCountsPopulationBeforeAnySleepEffect(t *testing.T) {
 }
 
 func TestSleepPopulationFailureStopsBeforeEffects(t *testing.T) {
+	t.Parallel()
 	injected := errors.New("count failed")
 	cases := []struct {
 		name    string

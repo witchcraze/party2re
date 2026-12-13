@@ -224,6 +224,7 @@ func (f *matchFixture) prize(t *testing.T, i int) int {
 }
 
 func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
+	t.Parallel()
 	f := newMatchFixture(t, 1, pvp.ColorRed, pvp.ColorBlue)
 	ctx := context.Background()
 	loser := f.character(t, 1)
@@ -390,6 +391,7 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 // The first かいし checks two colors, then every color, then the leader
 // (vs_player.cgi:75–93); a rejection leaves the lobby intact.
 func TestRunDefeatPersistsAccessoryEXPAcrossRounds(t *testing.T) {
+	t.Parallel()
 	f := newMatchFixture(t, 2, pvp.ColorRed, pvp.ColorBlue)
 	entry, err := f.start(t, 0)
 	if err != nil {
@@ -435,6 +437,7 @@ func TestRunDefeatPersistsAccessoryEXPAcrossRounds(t *testing.T) {
 }
 
 func TestRunDefeatCreditIgnoresOppositionSize(t *testing.T) {
+	t.Parallel()
 	for _, colors := range [][]string{{pvp.ColorRed, pvp.ColorBlue}, {pvp.ColorRed, pvp.ColorBlue, pvp.ColorBlue}} {
 		f := newMatchFixture(t, 2, colors...)
 		entry, err := f.start(t, 0)
@@ -457,6 +460,7 @@ func TestRunDefeatCreditIgnoresOppositionSize(t *testing.T) {
 }
 
 func TestRunFirstKaishiChecks(t *testing.T) {
+	t.Parallel()
 	f := newMatchFixture(t, 1, pvp.ColorRed, pvp.ColorRed, "")
 	if _, err := f.start(t, 1); !errors.Is(err, pvp.ErrTeamsNotConfigured) {
 		t.Fatal(err)
@@ -484,6 +488,7 @@ func TestRunFirstKaishiChecks(t *testing.T) {
 // Later かいし: a draw adds no tally, round 10 still starts round 11, and
 // round 11 is never counted (vs_player.cgi:101–104,118–120,181).
 func TestRunKaishiTallyAndRoundLimit(t *testing.T) {
+	t.Parallel()
 	f := newMatchFixture(t, 3, pvp.ColorRed, pvp.ColorBlue)
 	entry, err := f.start(t, 0)
 	if err != nil {
@@ -525,6 +530,7 @@ func TestRunKaishiTallyAndRoundLimit(t *testing.T) {
 
 // Competing first かいし and later かいし apply once with conserved gold.
 func TestRunPairedKaishiAppliesOnce(t *testing.T) {
+	t.Parallel()
 	f := newMatchFixture(t, 2, pvp.ColorRed, pvp.ColorBlue)
 	a := f.actors[0]
 	var runID atomic.Value
@@ -565,6 +571,7 @@ func TestRunPairedKaishiAppliesOnce(t *testing.T) {
 // A Colosseum takes up to eight members, and round 1 groups them by color
 // (quest.cgi:24, _battle.cgi:1433–1457).
 func TestRunHandoffGroupsAFullerRoomByColor(t *testing.T) {
+	t.Parallel()
 	f := newMatchFixture(t, 1, pvp.ColorRed, pvp.ColorBlue, pvp.ColorRed, pvp.ColorBlue, pvp.ColorRed)
 	entry, err := f.start(t, 0)
 	if err != nil {
@@ -581,6 +588,7 @@ func TestRunHandoffGroupsAFullerRoomByColor(t *testing.T) {
 }
 
 func TestRunMatchDoublesFieldDurationAndExercisesTails(t *testing.T) {
+	t.Parallel()
 	f := newMatchFixture(t, 2, pvp.ColorRed, pvp.ColorBlue)
 	ctx := context.Background()
 	for i, jobID := range []string{"job-84", "starter"} {

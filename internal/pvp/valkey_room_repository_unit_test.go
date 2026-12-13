@@ -15,6 +15,7 @@ import (
 )
 
 func TestValkeyRoomRepository_New(t *testing.T) {
+	t.Parallel()
 	// Nil client check
 	repo, err := pvp.NewValkeyRoomRepository(nil)
 	if !errors.Is(err, pvp.ErrInvalidDependencies) || repo != nil {
@@ -30,6 +31,7 @@ func TestValkeyRoomRepository_New(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_SaveRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := pvp.ColosseumRoom{
@@ -127,6 +129,7 @@ func TestValkeyRoomRepository_SaveRoom(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_GetRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	room := pvp.ColosseumRoom{
@@ -183,6 +186,7 @@ func TestValkeyRoomRepository_GetRoom(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_DeleteRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// 1. Success
@@ -221,6 +225,7 @@ func TestValkeyRoomRepository_DeleteRoom(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_ListRooms(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	r1 := pvp.RoomDetail{
@@ -355,6 +360,7 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 }
 
 func TestValkeyRoomRepository_CharacterRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// 1. SetCharacterRoom success & error

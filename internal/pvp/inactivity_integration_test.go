@@ -49,6 +49,7 @@ func pexpireAt(t *testing.T, client valkey.Client, key string) int64 {
 }
 
 func TestPvPActivityTTLsAndEvictionProtectionIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -123,6 +124,7 @@ func TestPvPActivityTTLsAndEvictionProtectionIntegration(t *testing.T) {
 }
 
 func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -213,6 +215,7 @@ func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
 }
 
 func TestPvPInactivityInterruptedCleanupIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTransitionFixture(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -297,6 +300,7 @@ func (r *afterCommitTransitionRepo) CommitTransition(ctx context.Context, t pvp.
 }
 
 func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	newClocked := func(t *testing.T, start time.Time) (*transitionFixture, timer.Service, *atomic.Int64) {
@@ -436,6 +440,7 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 }
 
 func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("healthy pre-expiry join contrast", func(t *testing.T) {

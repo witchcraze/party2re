@@ -24,6 +24,7 @@ func (f bagFixture) godVisit(t *testing.T) string {
 }
 
 func TestHomeGodReins_Integration_EntersRealmFromEitherSource(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ def, realm string }{
 		{"item-059", corecharacter.GodVisitHeaven},
 		{"item-262", corecharacter.GodVisitUnderworld},
@@ -46,6 +47,7 @@ func TestHomeGodReins_Integration_EntersRealmFromEitherSource(t *testing.T) {
 }
 
 func TestHomeGodReins_Integration_AlreadyAdmittedKeepsReins(t *testing.T) {
+	t.Parallel()
 	f := newBagFixture(t, "ReinsTwice", "item-262", "inventory", 0)
 	db := database.OpenTestDB(t)
 	repo, err := database.NewCharacterRepository(db)
@@ -78,6 +80,7 @@ func (failConsume) ConsumeOne(context.Context, string, string) error {
 }
 
 func TestHomeGodReins_Integration_SaveFailureKeepsReinsAndVisit(t *testing.T) {
+	t.Parallel()
 	f := newBagFixture(t, "ReinsFail", "item-059", "depot", 0)
 	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
 		UseHomeItem(context.Background(), f.charID, f.bagID, "depot"); err == nil {

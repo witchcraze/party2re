@@ -147,6 +147,7 @@ func rewardsOf(dp depot.Depot, bagID string) []string {
 }
 
 func TestHomeRewardBag_Integration_SourcesAndCapacity(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		bagDef string
 		roll   int // constRNG: count roll and every slot roll
@@ -202,6 +203,7 @@ func (f failAfterDelivery) AppendDeliveries(ctx context.Context, characterID str
 }
 
 func TestHomeRewardBag_Integration_FailureRollsBack(t *testing.T) {
+	t.Parallel()
 	for _, source := range []string{"inventory", "depot"} {
 		t.Run(source, func(t *testing.T) {
 			f := newBagFixture(t, "BagFail", "item-199", source, 0)
@@ -219,6 +221,7 @@ func TestHomeRewardBag_Integration_FailureRollsBack(t *testing.T) {
 }
 
 func TestHomeRewardBag_Integration_ConcurrentDoubleUse(t *testing.T) {
+	t.Parallel()
 	for _, source := range []string{"inventory", "depot"} {
 		t.Run(source, func(t *testing.T) {
 			f := newBagFixture(t, "BagCc", "item-199", source, 0)
