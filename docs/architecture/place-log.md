@@ -72,7 +72,7 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 
 A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A waiting Party, PvP or GvG room is its own place, keyed by room ID, until its start.
 
-- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`), renewing the room under the [room activity contract](../design/adventure.md#room-activity-contract), checked first.
+- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`). Comments and whispers check admission first, append the log row, and then renew the room under the [room activity contract](../design/adventure.md#room-activity-contract); a failed append leaves the idle deadline unchanged, a committed append whose renewal or acknowledgement fails finishes with a bounded outcome after one retry so callers need not blindly resubmit, and screenshots never renew.
 - **Decision (#3485, 2026-12-10): one log.** The start copies every row, private ones included, into the run's log before its first row, as legacy keeps one file. A row written to the waiting room while the start commits may be lost (display-only).
 
 ### Quest rooms

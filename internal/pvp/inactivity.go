@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -182,10 +183,13 @@ func (s *Service) checkInactiveLocked(lockedCtx context.Context, roomID string) 
 	return detail, nil
 }
 
-// RenewRoom keeps a waiting room alive when a member, or a spectator of a room
-// open to visitors, talks in it: legacy times rooms out by their log's last
-// write (quest.cgi:86–91).
-func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) error {
+// RenewRoom validates waiting-room admission under the room lock, runs publish
+// (when provided) to append the room log, and then commits and publishes the
+// activity transition: legacy times rooms out by their log's last write
+// (quest.cgi:86–91). A failed publish leaves the transition deadline unchanged;
+// after a committed publish, renewal or acknowledgement failure uses bounded
+// recovery so callers do not blindly resubmit the same chat row.
+func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
 	return s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		detail, err := s.checkInactiveLocked(lockedCtx, roomID)
 		if err != nil {
@@ -197,9 +201,37 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) err
 		if !detail.Room.AllowSpectators && !slices.ContainsFunc(detail.Members, func(m RoomMember) bool { return m.CharacterID == characterID }) {
 			return ErrCharacterNotInRoom
 		}
+		if publish != nil {
+			if err := publish(lockedCtx); err != nil {
+				return err
+			}
+		}
 		now := s.now()
 		detail.Room.UpdatedAt, detail.Room.LastActivityAt = now, now
-		return s.commitActivityTransition(lockedCtx, lastTransitionFromContext(lockedCtx), Transition{Kind: "renew", ActorID: characterID, Detail: detail, LastActivityAt: now})
+		last := lastTransitionFromContext(lockedCtx)
+		t := Transition{Kind: "renew", ActorID: characterID, Detail: detail, LastActivityAt: now}
+		if publish == nil {
+			return s.commitActivityTransition(lockedCtx, last, t)
+		}
+		committed, err := s.commitSQL(lockedCtx, t, nil)
+		if err != nil && !errors.Is(err, ErrTransitionConflict) && !errors.Is(err, ErrRoomInactive) && lockedCtx.Err() == nil {
+			committed, err = s.commitSQL(lockedCtx, t, nil)
+		}
+		if err != nil {
+			slog.WarnContext(lockedCtx, "waiting pvp room renewal commit failed after speech log append",
+				slog.String("room_id", roomID), slog.String("character_id", characterID), slog.String("error", err.Error()))
+			return nil
+		}
+		if _, err := s.publishTransition(lockedCtx, committed); err != nil {
+			if lockedCtx.Err() == nil {
+				_, err = s.publishTransition(lockedCtx, committed)
+			}
+			if err != nil {
+				slog.WarnContext(lockedCtx, "waiting pvp room renewal publication failed after speech log append",
+					slog.String("room_id", roomID), slog.String("character_id", characterID), slog.String("error", err.Error()))
+			}
+		}
+		return nil
 	})
 }
 

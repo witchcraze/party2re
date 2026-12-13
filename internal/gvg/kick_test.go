@@ -74,7 +74,7 @@ func TestKickMember(t *testing.T) {
 func TestRenewRoom(t *testing.T) {
 	ctx := context.Background()
 	svc, rooms, _, roomID := setupTwoGuildRoom(t)
-	if err := svc.RenewRoom(ctx, roomID, "outsider"); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+	if err := svc.RenewRoom(ctx, roomID, "outsider", nil); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
 		t.Fatalf("outsider renewed a closed room: %v", err)
 	}
 	d, err := rooms.GetRoom(ctx, roomID)
@@ -87,11 +87,111 @@ func TestRenewRoom(t *testing.T) {
 	}
 	for _, actor := range []string{"c2", "outsider"} {
 		before := time.Now().UTC().Add(-time.Second)
-		if err := svc.RenewRoom(ctx, roomID, actor); err != nil {
+		if err := svc.RenewRoom(ctx, roomID, actor, nil); err != nil {
 			t.Fatalf("renew by %s: %v", actor, err)
 		}
 		if after, err := rooms.GetRoom(ctx, roomID); err != nil || after.Room.UpdatedAt.Before(before) || len(after.Members) != len(d.Members) {
 			t.Fatalf("renew by %s saved %+v (err=%v)", actor, after, err)
 		}
+	}
+}
+
+type failingGvGSaveRepo struct {
+	gvg.RoomRepository
+	failSaveRemaining int
+	saveCalls         int
+	saveErr           error
+}
+
+func (f *failingGvGSaveRepo) SaveRoom(ctx context.Context, room gvg.GvGRoom, members []gvg.GvGMember) error {
+	f.saveCalls++
+	if f.failSaveRemaining > 0 {
+		f.failSaveRemaining--
+		return f.saveErr
+	}
+	return f.RoomRepository.SaveRoom(ctx, room, members)
+}
+
+func TestRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Now().UTC().Truncate(time.Second)
+	now := t0
+	baseRooms := gvg.NewMemoryRoomRepository()
+	rooms := &failingGvGSaveRepo{RoomRepository: baseRooms}
+	svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms, gvg.WithClock(func() time.Time { return now }))
+
+	d, err := baseRooms.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Room.UpdatedAt = t0
+	if err := baseRooms.SaveRoom(ctx, d.Room, d.Members); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Outsider is rejected without calling publish or advancing UpdatedAt.
+	now = t0.Add(10 * time.Minute)
+	pubCalls := 0
+	if err := svc.RenewRoom(ctx, roomID, "outsider", func(context.Context) error { pubCalls++; return nil }); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+		t.Fatalf("outsider renew = %v, want ErrCharacterNotInRoom", err)
+	}
+	if pubCalls != 0 {
+		t.Fatalf("outsider called publish %d times", pubCalls)
+	}
+
+	// 2. Known publish failure leaves UpdatedAt unchanged.
+	appendErr := errors.New("placelog append failed")
+	if err := svc.RenewRoom(ctx, roomID, "c1", func(context.Context) error { pubCalls++; return appendErr }); !errors.Is(err, appendErr) {
+		t.Fatalf("publish failure = %v, want %v", err, appendErr)
+	}
+	afterFail, err := baseRooms.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pubCalls != 1 || !afterFail.Room.UpdatedAt.Equal(t0) {
+		t.Fatalf("publish failure changed UpdatedAt: got %s want %s", afterFail.Room.UpdatedAt, t0)
+	}
+
+	// 3. Transient SaveRoom failure after committed publish retries once and succeeds.
+	rooms.saveCalls = 0
+	rooms.failSaveRemaining = 1
+	rooms.saveErr = errors.New("valkey save transient")
+	if err := svc.RenewRoom(ctx, roomID, "c1", func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("transient save failure = %v, want nil", err)
+	}
+	afterRetry, err := baseRooms.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rooms.saveCalls != 2 || !afterRetry.Room.UpdatedAt.Equal(now) {
+		t.Fatalf("transient retry: saveCalls=%d updated=%s want %s", rooms.saveCalls, afterRetry.Room.UpdatedAt, now)
+	}
+
+	// 4. Persistent SaveRoom failure after committed publish returns bounded nil (1 retry max).
+	now = t0.Add(20 * time.Minute)
+	rooms.saveCalls = 0
+	rooms.failSaveRemaining = 5
+	if err := svc.RenewRoom(ctx, roomID, "c1", func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("persistent save failure = %v, want bounded nil", err)
+	}
+	if rooms.saveCalls != 2 {
+		t.Fatalf("persistent save retry count = %d, want 2", rooms.saveCalls)
+	}
+
+	// 5. Started room rejects without calling publish.
+	rooms.failSaveRemaining = 0
+	started, err := baseRooms.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started.Room.Round = 1
+	if err := baseRooms.SaveRoom(ctx, started.Room, started.Members); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RenewRoom(ctx, roomID, "c1", func(context.Context) error { pubCalls++; return nil }); !errors.Is(err, gvg.ErrMatchAlreadyStarted) {
+		t.Fatalf("started room renew = %v, want ErrMatchAlreadyStarted", err)
+	}
+	if pubCalls != 3 {
+		t.Fatalf("started room called publish: pub=%d", pubCalls)
 	}
 }

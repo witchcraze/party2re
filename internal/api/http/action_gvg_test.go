@@ -124,7 +124,7 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil); status != 500 || len(log.rows) != 0 {
 		t.Fatalf("interrupted kick: status=%d response=%s rows=%+v", status, raw, log.rows)
 	}
-	if err := service.RenewRoom(ctx, room.ID, "hero"); err != nil {
+	if err := service.RenewRoom(ctx, room.ID, "hero", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := rooms.DeleteRoom(ctx, room.ID); err != nil {

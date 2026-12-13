@@ -583,15 +583,144 @@ func TestPvPRenewRoom(t *testing.T) {
 	}
 
 	*now = t0.Add(10 * time.Minute)
-	if err := svc.RenewRoom(ctx, closed.Room.ID, "outsider"); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
+	if err := svc.RenewRoom(ctx, closed.Room.ID, "outsider", nil); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
 		t.Fatalf("outsider renewed a closed room: %v", err)
 	}
 	for _, tc := range []struct{ room, actor string }{{closed.Room.ID, alice.ID}, {open.Room.ID, "outsider"}} {
-		if err := svc.RenewRoom(ctx, tc.room, tc.actor); err != nil {
+		if err := svc.RenewRoom(ctx, tc.room, tc.actor, nil); err != nil {
 			t.Fatalf("renew %s by %s: %v", tc.room, tc.actor, err)
 		}
 		if tr, err := trans.FindTransition(ctx, tc.room); err != nil || !tr.LastActivityAt.Equal(*now) {
 			t.Fatalf("renew %s left LastActivityAt %s (err=%v)", tc.room, tr.LastActivityAt, err)
 		}
+	}
+}
+
+type failingSaveRoomRepo struct {
+	pvp.RoomRepository
+	failSaveRemaining int
+	saveCalls         int
+	saveErr           error
+}
+
+func (f *failingSaveRoomRepo) SaveRoom(ctx context.Context, room pvp.ColosseumRoom, members []pvp.RoomMember) error {
+	f.saveCalls++
+	if f.failSaveRemaining > 0 {
+		f.failSaveRemaining--
+		return f.saveErr
+	}
+	return f.RoomRepository.SaveRoom(ctx, room, members)
+}
+
+type failingCommitTransitionRepo struct {
+	pvp.TransitionRepository
+	failCommitRemaining int
+	commitCalls         int
+	commitErr           error
+}
+
+func (f *failingCommitTransitionRepo) CommitTransition(ctx context.Context, t pvp.Transition, mutate func(context.Context) error) error {
+	f.commitCalls++
+	if f.failCommitRemaining > 0 {
+		f.failCommitRemaining--
+		return f.commitErr
+	}
+	return f.TransitionRepository.CommitTransition(ctx, t, mutate)
+}
+
+func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Now().UTC().Truncate(time.Second)
+	now := t0
+	baseRooms := pvp.NewMemoryRoomRepository()
+	rooms := &failingSaveRoomRepo{RoomRepository: baseRooms}
+	baseTrans := pvp.NewMemoryTransitionRepository()
+	trans := &failingCommitTransitionRepo{TransitionRepository: baseTrans}
+	chars := newMockCharRepo()
+	alice := createTestCharacter("char-pvp-speech-1", "Alice", 500)
+	chars.add(alice)
+	svc, err := pvp.NewService(
+		rooms, chars,
+		pvp.WithTransitionRepository(trans),
+		pvp.WithTimerService(timer.NewMemoryService()),
+		pvp.WithClock(func() time.Time { return now }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "SpeechPvP", Bet: 100, MaxMembers: 2, TargetWins: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	trBefore, err := trans.FindTransition(ctx, created.Room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Outsider is rejected without calling publish or advancing transition.
+	now = t0.Add(10 * time.Minute)
+	pubCalls := 0
+	if err := svc.RenewRoom(ctx, created.Room.ID, "outsider", func(context.Context) error { pubCalls++; return nil }); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
+		t.Fatalf("outsider renew = %v, want ErrCharacterNotInRoom", err)
+	}
+	if pubCalls != 0 {
+		t.Fatalf("outsider called publish %d times", pubCalls)
+	}
+
+	// 2. Known publish failure leaves PvP transition version and LastActivityAt unchanged.
+	appendErr := errors.New("placelog append failed")
+	if err := svc.RenewRoom(ctx, created.Room.ID, alice.ID, func(context.Context) error { pubCalls++; return appendErr }); !errors.Is(err, appendErr) {
+		t.Fatalf("publish failure = %v, want %v", err, appendErr)
+	}
+	trAfterFail, err := trans.FindTransition(ctx, created.Room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pubCalls != 1 || trAfterFail.Version != trBefore.Version || !trAfterFail.LastActivityAt.Equal(trBefore.LastActivityAt) {
+		t.Fatalf("publish failure mutated transition: before=(v%d,%s) after=(v%d,%s)", trBefore.Version, trBefore.LastActivityAt, trAfterFail.Version, trAfterFail.LastActivityAt)
+	}
+
+	// 3. Publication failure after committed append + SQL commit retries once, returns bounded nil,
+	//    leaves the new LastActivityAt durably pending, and self-heals on next room access.
+	rooms.saveCalls = 0
+	rooms.failSaveRemaining = 5
+	rooms.saveErr = errors.New("valkey save down")
+	if err := svc.RenewRoom(ctx, created.Room.ID, alice.ID, func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("publication failure after publish = %v, want bounded nil", err)
+	}
+	if rooms.saveCalls != 2 {
+		t.Fatalf("publication retry count = %d, want 2", rooms.saveCalls)
+	}
+	trPending, err := trans.FindTransition(ctx, created.Room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !trPending.Pending || !trPending.LastActivityAt.Equal(now) {
+		t.Fatalf("expected pending renewed transition at %s, got pending=%v last=%s", now, trPending.Pending, trPending.LastActivityAt)
+	}
+	// Once Valkey recovers, next access acknowledges the pending renewal.
+	rooms.failSaveRemaining = 0
+	now = t0.Add(15 * time.Minute)
+	if err := svc.RenewRoom(ctx, created.Room.ID, alice.ID, func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("recovered renew = %v", err)
+	}
+	trHealed, err := trans.FindTransition(ctx, created.Room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trHealed.Pending || !trHealed.LastActivityAt.Equal(now) {
+		t.Fatalf("expected healed transition at %s, got pending=%v last=%s", now, trHealed.Pending, trHealed.LastActivityAt)
+	}
+
+	// 4. SQL commit failure after committed publish retries once and returns bounded nil.
+	now = t0.Add(20 * time.Minute)
+	trans.commitCalls = 0
+	trans.failCommitRemaining = 5
+	trans.commitErr = errors.New("sql unavailable")
+	if err := svc.RenewRoom(ctx, created.Room.ID, alice.ID, func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("commit failure after publish = %v, want bounded nil", err)
+	}
+	if trans.commitCalls != 2 {
+		t.Fatalf("commit retry count = %d, want 2", trans.commitCalls)
 	}
 }

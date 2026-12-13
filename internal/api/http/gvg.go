@@ -14,7 +14,7 @@ type GvGService interface {
 	LeaveRoom(ctx context.Context, charID string, roomID string) (gvg.LeaveResult, error)
 	KickMember(ctx context.Context, roomID, leaderID, targetID string) (gvg.KickResult, error)
 	ReplayKick(ctx context.Context, roomID, leaderID, targetID string) (*gvg.KickResult, error)
-	RenewRoom(ctx context.Context, roomID, characterID string) error
+	RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error
 }
 
 // WithGvG configures the gvg service for the Handler.

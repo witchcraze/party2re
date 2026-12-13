@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -168,12 +170,56 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, members []Member, de
 	})
 }
 
-// RenewLobby keeps a waiting lobby alive when a member, or a spectator of a
-// lobby open to visitors, talks in it: legacy times rooms out by their log's
-// last write (quest.cgi:86–91).
-func (s *Service) RenewLobby(ctx context.Context, partyID, characterID string) error {
+// RenewLobby validates waiting-lobby admission under the handoff boundary,
+// runs publish (when provided) to append the room log, and then extends the
+// lobby's idle deadline: legacy times rooms out by their log's last write
+// (quest.cgi:86–91). A failed publish leaves the deadline unchanged; after a
+// committed publish, renewal retries once and falls back to a bounded warning
+// so callers do not blindly resubmit the same chat row.
+func (s *Service) RenewLobby(ctx context.Context, partyID, characterID string, publish func(context.Context) error) error {
 	if s.idleStore == nil {
 		return errors.New("party lobby idle store is not configured")
 	}
-	return s.idleStore.RenewLobby(ctx, partyID, characterID, s.now())
+	if _, err := s.repo.GetParty(ctx, partyID); err != nil {
+		return err
+	}
+	err := s.repo.WithPartyAdventureLock(ctx, partyID, func(ctx context.Context) error {
+		return s.withWaitingLobby(ctx, partyID, func(ctx context.Context) error {
+			detail, err := s.GetParty(ctx, partyID)
+			if err != nil {
+				return err
+			}
+			if detail.Party.Status != StatusRecruiting || detail.Party.sleepUntil != 0 {
+				return ErrPartyNotRecruiting
+			}
+			if !detail.Party.AllowSpectators && !slices.ContainsFunc(detail.Members, func(m Member) bool { return m.CharacterID == characterID }) {
+				return ErrCharacterNotInParty
+			}
+			if publish != nil {
+				if err := publish(ctx); err != nil {
+					return err
+				}
+			}
+			err = s.idleStore.RenewLobby(ctx, partyID, characterID, s.now())
+			if err == nil {
+				return nil
+			}
+			if publish == nil {
+				return err
+			}
+			if !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrPartyNotRecruiting) && !errors.Is(err, ErrCharacterNotInParty) && ctx.Err() == nil {
+				err = s.idleStore.RenewLobby(ctx, partyID, characterID, s.now())
+			}
+			if err != nil {
+				slog.WarnContext(ctx, "waiting party lobby renewal failed after speech log append",
+					slog.String("party_id", partyID), slog.String("character_id", characterID), slog.String("error", err.Error()))
+			}
+			return nil
+		})
+	})
+	var handed runhost.HandedOffError
+	if errors.As(err, &handed) || errors.Is(err, runhost.ErrLobbyTimedOut) {
+		return ErrPartyNotRecruiting
+	}
+	return err
 }

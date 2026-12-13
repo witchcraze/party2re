@@ -85,19 +85,24 @@ func (s *lobbyReplayPartyStub) KickMember(_ context.Context, partyID, leaderChar
 	s.kicked = true
 	return party.KickResult{PartyName: s.detail.Party.Name, LeaderName: "Hero", TargetName: targetName}, nil
 }
-func (s *lobbyReplayPartyStub) RenewLobby(_ context.Context, partyID, characterID string) error {
+func (s *lobbyReplayPartyStub) RenewLobby(ctx context.Context, partyID, characterID string, publish func(context.Context) error) error {
 	if partyID != s.detail.Party.ID {
 		return party.ErrNotFound
 	}
-	if s.detail.Party.AllowSpectators {
-		return nil
-	}
+	admitted := s.detail.Party.AllowSpectators
 	for _, m := range s.detail.Members {
 		if m.CharacterID == characterID {
-			return nil
+			admitted = true
+			break
 		}
 	}
-	return party.ErrCharacterNotInParty
+	if !admitted {
+		return party.ErrCharacterNotInParty
+	}
+	if publish != nil {
+		return publish(ctx)
+	}
+	return nil
 }
 func (s *lobbyReplayPartyStub) GetParty(_ context.Context, partyID string) (party.PartyDetail, error) {
 	if partyID != s.detail.Party.ID {
@@ -108,7 +113,12 @@ func (s *lobbyReplayPartyStub) GetParty(_ context.Context, partyID string) (part
 
 type noopPvPRenewStub struct{ PvPService }
 
-func (noopPvPRenewStub) RenewRoom(context.Context, string, string) error { return nil }
+func (noopPvPRenewStub) RenewRoom(ctx context.Context, _, _ string, publish func(context.Context) error) error {
+	if publish != nil {
+		return publish(ctx)
+	}
+	return nil
+}
 
 type noopContestScreenshotStub struct{ ContestService }
 
@@ -121,7 +131,12 @@ func (noopContestScreenshotStub) CaptureScreenshot(_ context.Context, _ string, 
 
 type noopGvGRenewStub struct{ GvGService }
 
-func (noopGvGRenewStub) RenewRoom(context.Context, string, string) error { return nil }
+func (noopGvGRenewStub) RenewRoom(ctx context.Context, _, _ string, publish func(context.Context) error) error {
+	if publish != nil {
+		return publish(ctx)
+	}
+	return nil
+}
 
 func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opts ...Option) (*recordingLobbyArchive, *fakePlaceLog, *lobbyReplayPartyStub, http.Handler) {
 	t.Helper()
