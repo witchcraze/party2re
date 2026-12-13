@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -25,6 +26,7 @@ type godGatewayFixture struct {
 	wishID   string
 	grant    god.WishResult
 	forfeits int
+	wait     time.Duration
 }
 
 func (f *godGatewayFixture) GetWishes(_ context.Context, actor string, realm god.Realm) ([]god.Wish, error) {
@@ -47,7 +49,8 @@ func (f *godGatewayFixture) router(t *testing.T, options ...Option) (*gatewayNav
 	visit := func(realm string) func(corecharacter.Character) bool {
 		return func(c corecharacter.Character) bool { return c.GodVisit == realm }
 	}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	timers := timer.NewMemoryService()
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, f.wait), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "god", Parent: "town", CanEnter: playercontext.ByCharacter(visit(corecharacter.GodVisitHeaven))},
 		playercontext.SceneDefinition{ID: "u_god", Parent: "town", CanEnter: playercontext.ByCharacter(visit(corecharacter.GodVisitUnderworld))}),
@@ -135,8 +138,10 @@ func TestGodWishCommand(t *testing.T) {
 	} {
 		t.Run(tc.visit+tc.wish, func(t *testing.T) {
 			f := newGodFixture(t, tc.visit)
+			f.wait = time.Minute
 			f.grant = god.WishResult{Character: corecharacter.Character{ID: "hero", Name: "Hero"}, Wish: god.Wish{ID: tc.wish, Name: "お金がほしい"}, Refused: tc.refused}
-			_, router := f.router(t)
+			log := &fakePlaceLog{}
+			_, router := f.router(t, WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("god_wish", fmt.Sprintf(`{"wish_id":%q}`, tc.wish)), nil)
 			var result struct {
 				NPCSpeech string   `json:"npc_speech"`
@@ -145,6 +150,20 @@ func TestGodWishCommand(t *testing.T) {
 			}
 			if err := json.Unmarshal(raw["result"], &result); err != nil || status != 200 || f.wishID != tc.wish || result.NPCSpeech != tc.speech || result.Wish.ID != tc.wish || result.Refused != tc.refused || bytes.Contains(raw["result"], []byte(`"message"`)) {
 				t.Fatalf("%d %s %v", status, raw, err)
+			}
+			if tc.refused {
+				if log.writes != 0 || waitMS(t, raw) != 0 {
+					t.Fatal("private wish logged or wait retained")
+				}
+			} else {
+				assertEcho(t, log, status, raw, echoCase{action: "god_wish", actor: "＠ねがう>お金がほしい", reply: tc.speech})
+				speaker := "@神"
+				if tc.visit == corecharacter.GodVisitUnderworld {
+					speaker = "@神?"
+				}
+				if log.rows[0].Name != speaker || waitMS(t, raw) == 0 {
+					t.Fatalf("speaker or wait: %+v", log.rows)
+				}
 			}
 			assertGatewayResultCharacter(t, raw["result"], f.grant.Character)
 			assertGatewayContext(t, raw)

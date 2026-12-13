@@ -187,7 +187,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// すくしょ sets $mes without logging or starting the wait (lib/system.cgi:165-192,651).
 	{ID: "place_screenshot", Label: "すくしょ", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate},
 	{
-		ID:             "chapel_pray",
+		ID: "chapel_pray", LegacyVerb: "いのる",
 		Label:          "礼拝堂で祈る（祈願）",
 		Category:       "home",
 		OperationID:    "executeCharacterAction",
@@ -425,10 +425,10 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// =========================================================================
 	// Category: growth (Sanctuary, Progression & Limit Break)
 	// =========================================================================
-	{ID: "wishingwell_exchange", Label: "願いの泉でSP交換", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"stat", "sp"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "altar_pray", Label: "復活の祭壇（祈り）", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "altar_wish", Label: "復活の祭壇（願い）", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "god_wish", Label: "神の願い・限界突破", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"wish_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "wishingwell_exchange", LegacyVerb: "{stat}", Label: "願いの泉でSP交換", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"stat", "sp"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "altar_pray", LegacyVerb: "いのる", Label: "復活の祭壇（祈り）", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "altar_wish", LegacyVerb: "ねがう", Label: "復活の祭壇（願い）", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "god_wish", LegacyVerb: "ねがう", Label: "神の願い・限界突破", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"wish_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "job_change", Label: "転職の神殿で転職", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"job_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "job_recall", Label: "転職の神殿で職業を思いだす", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"job_id", "old_job_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "job_restore", Label: "転職の神殿で元の職業に戻る", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},

@@ -20,6 +20,7 @@ import (
 type chapelGatewayFixture struct {
 	*gatewayFixture
 	ChapelService
+	log         fakePlaceLog
 	blessing    chapel.CharacterBlessing
 	blessingErr error
 }
@@ -54,14 +55,14 @@ func chapelGatewayRouter(t *testing.T, configured bool) (*chapelGatewayFixture, 
 	f.char.Name = "Hero"
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
 	timers := timer.NewMemoryService()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, time.Minute), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	var service ChapelService
 	if configured {
 		service = f
 	}
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithChapel(service), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+		WithChapel(service), WithPlaceLog(&f.log), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,13 +195,17 @@ func TestChapelGatewayInputsAndGuards(t *testing.T) {
 }
 
 func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
-	for _, rejected := range []bool{false, true} {
+	for _, repeat := range []bool{false, true} {
 		for _, failure := range []string{"", "query", "blessing"} {
-			t.Run(fmt.Sprintf("%t/%s", rejected, failure), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%t/%s", repeat, failure), func(t *testing.T) {
 				f, store, _, router := chapelGatewayRouter(t, true)
-				want := 200
-				if rejected {
-					f.executionErr, want = fmt.Errorf("wrapped: %w", chapel.ErrAlreadyPrayed), 409
+				wantBlessing, wantMessage := chapel.BlessingDrop, "Heroは「宝箱がほしい」と祈るのですね…"
+				reply := "Heroは「宝箱がほしい」 と祈るのですね…"
+				if repeat {
+					f.executionErr = fmt.Errorf("wrapped: %w", chapel.ErrAlreadyPrayed)
+					f.blessing.ActiveBlessing = chapel.BlessingGold
+					wantBlessing, wantMessage = chapel.BlessingGold, chapel.MsgAlreadyPrayed
+					reply = chapel.MsgAlreadyPrayed
 				}
 				f.afterExecute = func() {
 					f.char.Name = "Renamed after prayer"
@@ -212,24 +217,24 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 					}
 				}
 				status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"chapel_pray","params":{"blessing":"DROP"}}`, nil)
-				if status != want || f.executions != 1 {
+				if repeat && failure == "blessing" {
+					if status != 500 || f.log.writes != 0 {
+						t.Fatalf("missing blessing: %d %+v", status, f.log.rows)
+					}
+					return
+				}
+				if status != 200 || f.executions != 1 {
 					t.Fatalf("lost outcome: %d %s", status, got)
 				}
-				if rejected {
-					assertGatewayError(t, got, "CHAPEL_ALREADY_PRAYED")
-				} else if string(got["success"]) != "true" || !strings.Contains(string(got["result"]), `"active_blessing":"DROP"`) {
-					t.Fatalf("lost blessing: %s", got)
+				result := tavernResult[chapelBlessingResponse](t, got)
+				if result.Blessing.ActiveBlessing != wantBlessing || result.Message != wantMessage || f.characterCalls != 2 {
+					t.Fatalf("prayer: %+v reads=%d", result, f.characterCalls)
 				}
-				if !rejected {
-					var result chapelBlessingResponse
-					if err := json.Unmarshal(got["result"], &result); err != nil {
-						t.Fatal(err)
-					}
-					if result.Message != "Heroは「宝箱がほしい」と祈るのですね…" || f.characterCalls != 2 {
-						t.Fatalf("lost confirmation or read name after prayer: %+v reads=%d", result, f.characterCalls)
-					}
-				}
+				assertEcho(t, &f.log, status, got, echoCase{action: "chapel_pray", actor: "＠いのる>宝箱がほしい", reply: reply})
 				if failure == "" {
+					if waitMS(t, got) == 0 {
+						t.Fatal("public prayer released wait")
+					}
 					assertGatewayContext(t, got)
 				} else {
 					assertLoopRefreshFailure(t, got)

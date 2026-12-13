@@ -54,7 +54,8 @@ func (f *faithGatewayFixture) Wish(ctx context.Context, actor, itemID string) (a
 func (f *faithGatewayFixture) Exchange(ctx context.Context, req wishingwell.ExchangeRequest) (wishingwell.ExchangeResult, error) {
 	f.inputs = []any{req.CharacterID, req.Stat, req.SP}
 	_, err := f.execute(ctx, req.CharacterID, 0)
-	return wishingwell.ExchangeResult{CharacterID: req.CharacterID, Stat: corecharacter.SPExchangeStat(req.Stat), StatName: "ＨＰ", SPConsumed: req.SP, StatIncrease: 6, Character: f.char}, err
+	stat := corecharacter.SPExchangeStat(req.Stat)
+	return wishingwell.ExchangeResult{CharacterID: req.CharacterID, Stat: stat, StatName: stat.JapaneseName(), SPConsumed: req.SP, StatIncrease: req.SP * corecharacter.SPExchangeRate(stat), Character: f.char}, err
 }
 
 func (f *faithGatewayFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
@@ -132,8 +133,11 @@ func TestFaithGatewayReplies(t *testing.T) {
 	for _, input := range faithInputs {
 		t.Run(input.action, func(t *testing.T) {
 			f := newFaithFixture(t)
-			_, router := f.router(t, input.scene)
+			log := &fakePlaceLog{}
+			_, router := f.router(t, input.scene, WithPlaceLog(log))
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(input.action, input.params), nil)
+			actor := map[string]string{"altar_pray": "＠いのる", "altar_wish": "＠ねがう>真実の鏡", "wishingwell_exchange": "＠ＨＰ>3"}[input.action]
+			assertEcho(t, log, status, got, echoCase{action: input.action, actor: actor, reply: want[input.action]})
 			var result struct {
 				Message string `json:"message"`
 			}
@@ -145,6 +149,19 @@ func TestFaithGatewayReplies(t *testing.T) {
 	inventory := altarWishReply(altar.WishResult{CharacterName: "Hero", ItemName: "宝の地図", DeliveredTo: "inventory"}).Message
 	if inventory != "宝の地図 ですね。冒険中に使うことで未知の世界へと行くことができるでしょう" {
 		t.Fatalf("inventory reply %q", inventory)
+	}
+}
+
+func TestWishingWellStatVerbs(t *testing.T) {
+	for _, tc := range []struct {
+		stat, verb string
+		gain       int
+	}{{"mmp", "ＭＰ", 4}, {"at", "攻撃力", 2}, {"df", "守備力", 2}, {"ag", "素早さ", 2}} {
+		log := &fakePlaceLog{}
+		_, router := newFaithFixture(t).router(t, "wishingwell", WithPlaceLog(log))
+		params := fmt.Sprintf(`{"stat":%q,"sp":2}`, tc.stat)
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("wishingwell_exchange", params), nil)
+		assertEcho(t, log, status, raw, echoCase{action: tc.stat, actor: "＠" + tc.verb + ">2", reply: fmt.Sprintf("SP 2 のかわりに %s を %d あたえましょう", tc.verb, tc.gain)})
 	}
 }
 
@@ -173,7 +190,8 @@ func TestFaithGatewayErrors(t *testing.T) {
 			input := faithInputs[slices.IndexFunc(faithInputs, func(i struct{ scene, action, params string }) bool { return i.action == tc.action })]
 			f := newFaithFixture(t)
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			_, router := f.router(t, input.scene)
+			log := &fakePlaceLog{}
+			_, router := f.router(t, input.scene, WithPlaceLog(log))
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, input.params), nil)
 			assertGatewayError(t, got, tc.code)
 			var detail ErrorDetail
@@ -186,7 +204,7 @@ func TestFaithGatewayErrors(t *testing.T) {
 			if strings.Contains(detail.Message, "Ramia") {
 				t.Fatalf("legacy phoenix name remained in error message: %q", detail.Message)
 			}
-			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
+			if log.writes != 0 || status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 		})
