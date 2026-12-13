@@ -109,24 +109,54 @@ func (s Snapshot) ActiveActivities() []Activity {
 }
 
 func activityLocation(facts []Activity) string {
-	location := ""
+	hasSleep := false
+	blocksWake := false
+	nonSleep := ""
+	conflict := false
 	for _, fact := range facts {
+		if fact.Kind == "sleep" {
+			hasSleep = true
+			continue
+		}
+		if fact.BlocksWake {
+			blocksWake = true
+		}
 		// An explicitly linked party roster and its run are one activity.
 		if fact.Kind == "party" && slices.ContainsFunc(facts, func(run Activity) bool {
 			return run.Kind == "adventure" && run.PartyID == fact.ID
 		}) {
 			continue
 		}
-		if location != "" {
+		if nonSleep != "" {
+			conflict = true
+		} else {
+			nonSleep = fact.Kind
+		}
+	}
+	if conflict {
+		return "activity_conflict"
+	}
+	if hasSleep {
+		if blocksWake {
 			return "activity_conflict"
 		}
-		location = fact.Kind
+		return "sleep"
 	}
-	return location
+	return nonSleep
 }
 
 func continuationAllowed(action ActionDefinition, s *Snapshot, location string) bool {
-	if !action.Recovery && (s.Sleeping || location != action.ActivityKind) {
+	if s.Sleeping {
+		if !action.Recovery {
+			return false
+		}
+		return slices.ContainsFunc(s.Activities, func(a Activity) bool {
+			return a.Kind == action.ActivityKind &&
+				(a.Phase == "recovery_pending" || a.Phase == "idle_due" || location == "activity_conflict") &&
+				slices.Contains(a.Actions, action.ID)
+		})
+	}
+	if !action.Recovery && location != action.ActivityKind {
 		return false
 	}
 	return slices.ContainsFunc(s.Activities, func(a Activity) bool {

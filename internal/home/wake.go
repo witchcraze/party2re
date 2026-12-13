@@ -325,7 +325,7 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 func (s *Service) recoverVitality(ctx context.Context, characterID string, char corecharacter.Character, keeper *wakeClaimKeeper) (corecharacter.Character, error) {
 	// Commit vitality recovery before mandatory hooks and Valkey cleanup.
 	// Mutate the runner's current locked state, preserving unrelated assets.
-	return s.mutateCharacter(ctx, characterID, char, func(txCtx context.Context, c *corecharacter.Character) error {
+	return s.mutateWakeCharacter(ctx, characterID, char, func(txCtx context.Context, c *corecharacter.Character) error {
 		if err := keeper.checkOwnership(txCtx); err != nil {
 			return err
 		}
@@ -339,7 +339,7 @@ func (s *Service) recoverVitality(ctx context.Context, characterID string, char 
 }
 
 func (s *Service) finalizePendingWake(ctx context.Context, characterID string, keeper *wakeClaimKeeper) (corecharacter.Character, error) {
-	return s.mutateCharacter(ctx, characterID, corecharacter.Character{}, func(txCtx context.Context, c *corecharacter.Character) error {
+	return s.mutateWakeCharacter(ctx, characterID, corecharacter.Character{}, func(txCtx context.Context, c *corecharacter.Character) error {
 		if err := keeper.checkOwnership(txCtx); err != nil {
 			return err
 		}
@@ -352,6 +352,35 @@ func (s *Service) finalizePendingWake(ctx context.Context, characterID string, k
 		c.PendingWake = false
 		return nil
 	})
+}
+
+// Wake restores only HP, MP, tired, and pending_wake (sleep.cgi:30-38), never
+// gold, medals, inventory, or runs. Locking the character row (Rank 2) directly
+// without economy.TransactionRunner's normalGuard lets a sleeper wake inside a
+// surviving run without deadlocking runhost (Rank 0 -> Rank 2).
+func (s *Service) mutateWakeCharacter(ctx context.Context, characterID string, fallback corecharacter.Character, fn func(context.Context, *corecharacter.Character) error) (corecharacter.Character, error) {
+	if s.txProvider != nil && s.charUpdater != nil {
+		var updated corecharacter.Character
+		err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+			c, err := s.charUpdater.FindByIDForUpdate(txCtx, characterID)
+			if err != nil {
+				return err
+			}
+			if err := fn(txCtx, &c); err != nil {
+				return err
+			}
+			if err := s.charUpdater.Update(txCtx, c); err != nil {
+				return err
+			}
+			updated = c
+			return nil
+		})
+		if err != nil {
+			return corecharacter.Character{}, err
+		}
+		return updated, nil
+	}
+	return s.mutateCharacter(ctx, characterID, fallback, fn)
 }
 
 func (s *Service) executeRecoveryHook(wakeCtx, hookCtx context.Context, keeper *wakeClaimKeeper, hookFn func() error) error {
