@@ -45,15 +45,16 @@ func (p *LifetimeState) admitNPCRandomArea(c *DamageContext, lower, upper float6
 
 // npcAreaStatus is _st_ds with the bypass flag, sharing c's effect counters.
 func (s *LifetimeState) npcAreaStatus(c *DamageContext, status StatusEffect, category CallbackCategory, chance float64, rng random.Generator) error {
-	child := StatusContext{EffectContext: c.EffectContext, Defeat: c.Defeat}
-	_, err := s.ApplyAreaStatus(&child, controlSymbol("", status, category), chance, true, false, rng)
-	c.EffectContext = child.EffectContext
-	return err
+	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+		_, err := s.ApplyAreaStatus(sc, controlSymbol("", status, category), chance, true, false, rng)
+		return err
+	})
 }
 
 func (p *LifetimeState) validateNPCAreaStatus(c *DamageContext, status StatusEffect, category CallbackCategory, chance float64, rng random.Generator) error {
-	child := StatusContext{EffectContext: c.EffectContext, Defeat: c.Defeat}
-	return p.ValidateAreaStatus(&child, controlSymbol("", status, category), chance, true, false, rng)
+	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+		return p.ValidateAreaStatus(sc, controlSymbol("", status, category), chance, true, false, rng)
+	})
 }
 
 func (p *LifetimeState) validateNPCStatDowns(c *DamageContext, power float64, category CallbackCategory, rng random.Generator, stats ...BattleStat) error {
@@ -127,10 +128,10 @@ func validateNPCScatterNet(p *LifetimeState, c *DamageContext, _ string, rng ran
 // included, the counter its HP mod 3 picks; dance is never picked.
 func applyNPCScatterNet(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 	s.Narrate(Narration{Kind: NarrateNetScattered, Actor: c.ActorID})
-	cure := StatusContext{EffectContext: c.EffectContext, Defeat: c.Defeat}
-	_, err := s.ApplyCure(&cure, npcNetCure(s, c), rng)
-	c.EffectContext = cure.EffectContext
-	if err != nil {
+	if err := withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+		_, err := s.ApplyCure(sc, npcNetCure(s, c), rng)
+		return err
+	}); err != nil {
 		return err
 	}
 	counters := [...]TemporaryEffect{TemporaryReflectAttack, TemporaryReflectMagic, TemporaryReflectBreath}

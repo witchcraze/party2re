@@ -156,10 +156,10 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.shift(), 1, CategoryMagic), StatAttack, rng)
 		return err
 	case "job-33-entry-7":
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err := s.ApplyCure(&child, controlSymbol(c.ActorID, a.Status, CategoryUntyped), rng)
-		c.EffectContext = child.EffectContext
-		if err != nil {
+		if err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyCure(sc, controlSymbol(c.ActorID, a.Status, CategoryUntyped), rng)
+			return err
+		}); err != nil {
 			return err
 		}
 		a.Extended, a.ExtendedTurns = ExtendedAdditional, 5

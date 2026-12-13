@@ -167,10 +167,10 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 		if _, err := s.ApplyAreaDamage(&c.DamageContext, power, CategoryMagic, true, rng); err != nil {
 			return err
 		}
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err := s.ApplyAreaStatus(&child, controlSymbol("", status, CategoryMagic), chance, false, false, rng)
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", status, CategoryMagic), chance, false, false, rng)
+			return err
+		})
 	case "job-48-entry-2":
 		c.AdditionalEffect = true
 		r, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), 300, CategoryMagic, true), rng)
@@ -192,10 +192,10 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 		if !r.Resolved {
 			return nil
 		}
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err = s.ApplyCure(&child, controlSymbol(r.TargetID, s.actor(r.TargetID).Status, CategoryUntyped), rng)
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyCure(sc, controlSymbol(r.TargetID, s.actor(r.TargetID).Status, CategoryUntyped), rng)
+			return err
+		})
 	case "job-49-entry-1", "job-52-entry-1":
 		stat, coefficient := StatDefense, .6
 		if id == "job-52-entry-1" {

@@ -18,10 +18,14 @@ func (s *LifetimeState) ValidateNPCStatus(c *NPCStatusContext, id string, rng ra
 	p, child := s.callbackCopy(), *c
 	child.Arguments = slices.Clone(c.Arguments)
 	a := p.actor(c.ActorID)
-	status := StatusContext{EffectContext: child.EffectContext, Defeat: child.Death}
+	withChildStatus := func(fn func(*StatusContext) error) error {
+		return withStatus(&child.EffectContext, child.Death, fn)
+	}
 	switch id {
 	case "npc-job-88-position-0":
-		return p.ValidateAreaStatus(&status, controlSymbol("", StatusDofuu, CategoryPhysical), 60, false, false, rng)
+		return withChildStatus(func(sc *StatusContext) error {
+			return p.ValidateAreaStatus(sc, controlSymbol("", StatusDofuu, CategoryPhysical), 60, false, false, rng)
+		})
 	case "npc-job-88-position-1":
 		if a.Gear == nil {
 			return ErrUnsupportedEffect
@@ -40,19 +44,33 @@ func (s *LifetimeState) ValidateNPCStatus(c *NPCStatusContext, id string, rng ra
 		child.AdditionalEffect = true
 		return p.validateNPCStatusStrike(&child, dualAgilityEffect(child.shift(), power, category, direct), symbol, chance, rng)
 	case "npc-job-90-position-2":
-		return p.ValidateAreaStatus(&status, controlSymbol("", StatusDeadlyPoison, CategoryBreath), 60, false, false, rng)
+		return withChildStatus(func(sc *StatusContext) error {
+			return p.ValidateAreaStatus(sc, controlSymbol("", StatusDeadlyPoison, CategoryBreath), 60, false, false, rng)
+		})
 	case "npc-job-91-position-2":
-		return p.ValidateAreaStatus(&status, controlSymbol("", StatusParalyze, CategoryBreath), 35, false, false, rng)
+		return withChildStatus(func(sc *StatusContext) error {
+			return p.ValidateAreaStatus(sc, controlSymbol("", StatusParalyze, CategoryBreath), 35, false, false, rng)
+		})
 	case "npc-job-92-position-0":
-		return p.ValidateStatus(&status, controlSymbol(child.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
+		return withChildStatus(func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(child.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
+		})
 	case "npc-job-92-position-2":
-		return p.ValidateAreaStatus(&status, controlSymbol("", StatusSleep, CategoryBreath), 35, false, false, rng)
+		return withChildStatus(func(sc *StatusContext) error {
+			return p.ValidateAreaStatus(sc, controlSymbol("", StatusSleep, CategoryBreath), 35, false, false, rng)
+		})
 	case "npc-job-93-position-0":
-		return p.ValidateStatus(&status, controlSymbol(child.shift(), "death", CategoryMagic), 20, false, true, rng)
+		return withChildStatus(func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(child.shift(), "death", CategoryMagic), 20, false, true, rng)
+		})
 	case "npc-job-93-position-1":
-		return p.ValidateAreaStatus(&status, controlSymbol("", "death", CategoryMagic), 20, false, true, rng)
+		return withChildStatus(func(sc *StatusContext) error {
+			return p.ValidateAreaStatus(sc, controlSymbol("", "death", CategoryMagic), 20, false, true, rng)
+		})
 	case "npc-job-93-position-2":
-		return p.ValidateAreaStatus(&status, controlSymbol("", "death", CategoryDance), 17, false, true, rng)
+		return withChildStatus(func(sc *StatusContext) error {
+			return p.ValidateAreaStatus(sc, controlSymbol("", "death", CategoryDance), 17, false, true, rng)
+		})
 	case "npc-job-93-position-3":
 		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "life-reduction", CategoryMagic), false)
 		if err != nil {
@@ -71,7 +89,12 @@ func (s *LifetimeState) ValidateNPCStatus(c *NPCStatusContext, id string, rng ra
 			return ErrUnsupportedEffect
 		}
 		e := controlSymbol("", "death", CategoryUntyped)
-		states, err := p.projectAreaDeath(&status, e, 60, false, true, rng)
+		var states []LifetimeState
+		err := withChildStatus(func(sc *StatusContext) error {
+			var err error
+			states, err = p.projectAreaDeath(sc, e, 60, false, true, rng)
+			return err
+		})
 		if err != nil {
 			return err
 		}
@@ -123,8 +146,9 @@ func (s *LifetimeState) validateNPCStatusStrike(c *NPCStatusContext, e TargetEff
 		child.DamageCalls++
 		child.Item185Activated = child.Item185Activated || hasItem(t.ItemDefinitionIDs, "item-185")
 		child.Item195Activated = child.Item195Activated || hasItem(t.ItemDefinitionIDs, "item-195")
-		status := StatusContext{EffectContext: child.EffectContext}
-		if err := p.ValidateStatus(&status, controlSymbol(t.ID, symbol, e.Category), chance, false, false, rng); err != nil {
+		if err := withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(t.ID, symbol, e.Category), chance, false, false, rng)
+		}); err != nil {
 			return err
 		}
 	}

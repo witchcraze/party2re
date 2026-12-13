@@ -81,10 +81,10 @@ func (s *LifetimeState) ApplyBasicMagic(c *BasicMagicContext, id string, rng ran
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.shift(), .4, CategoryMagic), StatDefense, rng)
 		return err
 	case "job-5-entry-2":
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err := s.ApplyCure(&child, controlSymbol(c.shift(), StatusDeadlyPoison, CategoryMagic), rng)
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyCure(sc, controlSymbol(c.shift(), StatusDeadlyPoison, CategoryMagic), rng)
+			return err
+		})
 	case "job-5-entry-3", "job-5-entry-5", "job-5-entry-8":
 		power := 90.0
 		if id == "job-5-entry-3" {
@@ -102,10 +102,10 @@ func (s *LifetimeState) ApplyBasicMagic(c *BasicMagicContext, id string, rng ran
 		_, err := s.ApplyPartyStat(&c.EffectContext, .2, CategoryMagic, StatHit, true, rng)
 		return err
 	case "job-6-entry-6":
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err := s.ApplyStatus(&child, controlSymbol(c.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(c.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
+			return err
+		})
 	}
 	power, width, area := s.basicMagicDamage(c, id)
 	if width != 0 {

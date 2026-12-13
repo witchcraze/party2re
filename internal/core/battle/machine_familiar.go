@@ -95,10 +95,10 @@ func (s *LifetimeState) ApplyMachineFamiliar(c *MachineFamiliarContext, id strin
 		if _, err := s.ApplyHealing(&c.EffectContext, controlEffect(r.TargetID, 150, CategoryMagic), rng); err != nil {
 			return err
 		}
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err = s.ApplyCure(&child, controlSymbol(r.TargetID, s.actor(r.TargetID).Status, CategoryMagic), rng)
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyCure(sc, controlSymbol(r.TargetID, s.actor(r.TargetID).Status, CategoryMagic), rng)
+			return err
+		})
 	case "job-82-entry-3":
 		stat := []BattleStat{StatAttack, StatDefense, StatAgility}[int(rng.Float64()*3)]
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, .18, CategoryUntyped), stat, rng)

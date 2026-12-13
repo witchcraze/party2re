@@ -64,8 +64,9 @@ func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random
 	damage := *f.Damage
 	damage.TargetContext = f.TargetContext
 	seal := func(p *LifetimeState, c DamageContext, target string, chance float64) error {
-		status := StatusContext{EffectContext: c.EffectContext, Defeat: f.Defeat}
-		return p.ValidateStatus(&status, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
+		return withStatus(&c.EffectContext, f.Defeat, func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
+		})
 	}
 	switch id {
 	case "npc-job-406-position-0":
@@ -121,10 +122,10 @@ func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Ge
 	damage, restore := s.ownNPCDamage(f)
 	defer restore()
 	seal := func(target string, chance float64) error {
-		status := StatusContext{EffectContext: damage.EffectContext, Defeat: f.Defeat}
-		_, err := s.ApplyStatus(&status, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
-		damage.EffectContext = status.EffectContext
-		return err
+		return withStatus(&damage.EffectContext, f.Defeat, func(sc *StatusContext) error {
+			_, err := s.ApplyStatus(sc, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
+			return err
+		})
 	}
 	switch id {
 	case "npc-job-406-position-0":

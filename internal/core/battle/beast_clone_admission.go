@@ -24,8 +24,9 @@ func (s *LifetimeState) ValidateBeastClone(c *BeastCloneContext, id string, rng 
 		if area {
 			return p.validateControlStatuses(&child.DamageContext, []string{status}, category, chance, rng)
 		}
-		sc := child.statusContext()
-		return p.ValidateStatus(&sc, controlSymbol(child.shift(), status, category), chance, false, id == "job-26-entry-5", rng)
+		return withStatus(&child.EffectContext, child.StatusDefeat, func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(child.shift(), status, category), chance, false, id == "job-26-entry-5", rng)
+		})
 	}
 	a := p.actor(child.ActorID)
 	switch id {
@@ -112,8 +113,9 @@ func (s *LifetimeState) validateBeastParalysis(c *BeastCloneContext, target stri
 		target.HP = min(target.HP, 999)
 		tail.DamageCalls++
 		tail.Item195Activated = tail.Item195Activated || hasItem(target.ItemDefinitionIDs, "item-195")
-		sc := tail.statusContext()
-		if err := q.ValidateStatus(&sc, controlSymbol(target.ID, StatusParalyze, CategoryPhysical), 40, false, false, rng); err != nil {
+		if err := withStatus(&tail.EffectContext, tail.StatusDefeat, func(sc *StatusContext) error {
+			return q.ValidateStatus(sc, controlSymbol(target.ID, StatusParalyze, CategoryPhysical), 40, false, false, rng)
+		}); err != nil {
 			return err
 		}
 	}

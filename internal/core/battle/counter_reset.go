@@ -62,10 +62,6 @@ func counterResetTemporary(id string) TemporaryEffect {
 	return ""
 }
 
-func (c *CounterResetContext) statusContext() StatusContext {
-	return StatusContext{EffectContext: c.EffectContext, Defeat: c.StatusDefeat}
-}
-
 // ApplyCounterReset executes intrinsic callbacks. The enclosing invocation
 // retains ordinary costs and indirect MP restoration, including no-effect.
 func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng random.Generator) error {
@@ -136,22 +132,22 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 				return err
 			}
 		}
-		child := c.statusContext()
-		var err error
-		switch id {
-		case "job-35-entry-2":
-			_, err = s.ApplyStatus(&child, controlSymbol(c.shift(), "death", CategoryMagic), 20, false, true, rng)
-		case "job-35-entry-6":
-			_, err = s.ApplyAreaStatus(&child, controlSymbol("", StatusParalyze, CategoryMagic), 20, false, false, rng)
-		case "job-37-entry-0":
-			_, err = s.ApplyAreaStatus(&child, controlSymbol("", StatusMagicSeal, CategoryMagic), 70, false, false, rng)
-		case "job-37-entry-2":
-			_, err = s.ApplyAreaStatus(&child, controlSymbol("", StatusDanceSeal, CategoryDance), 70, false, false, rng)
-		case "job-37-entry-5":
-			_, err = s.ApplyStatus(&child, controlSymbol(c.shift(), StatusPhysicalSeal, CategoryUntyped), 80, false, false, rng)
-		}
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, c.StatusDefeat, func(sc *StatusContext) error {
+			var err error
+			switch id {
+			case "job-35-entry-2":
+				_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), "death", CategoryMagic), 20, false, true, rng)
+			case "job-35-entry-6":
+				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusParalyze, CategoryMagic), 20, false, false, rng)
+			case "job-37-entry-0":
+				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusMagicSeal, CategoryMagic), 70, false, false, rng)
+			case "job-37-entry-2":
+				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDanceSeal, CategoryDance), 70, false, false, rng)
+			case "job-37-entry-5":
+				_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), StatusPhysicalSeal, CategoryUntyped), 80, false, false, rng)
+			}
+			return err
+		})
 	}
 	return nil
 }

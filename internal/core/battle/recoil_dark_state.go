@@ -90,10 +90,10 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 		s.Narrate(Narration{Kind: NarrateDeflectStance, Target: a.ID})
 	case "job-21-entry-2", "job-22-entry-2", "job-38-entry-4":
 		symbol, category, chance := recoilDarkStatus(id)
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err := s.ApplyAreaStatus(&child, controlSymbol("", symbol, category), chance, false, false, rng)
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", symbol, category), chance, false, false, rng)
+			return err
+		})
 	case "job-21-entry-5":
 		return s.applyRawRecoilStrike(c, rng)
 	case "job-21-entry-6":

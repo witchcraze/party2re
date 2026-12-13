@@ -24,7 +24,9 @@ func (s *LifetimeState) ValidateRecoilDarkState(c *RecoilDarkStateContext, id st
 		return nil
 	case "job-21-entry-2", "job-22-entry-2", "job-38-entry-4":
 		symbol, category, chance := recoilDarkStatus(id)
-		return p.ValidateAreaStatus(&StatusContext{EffectContext: child.EffectContext}, controlSymbol("", symbol, category), chance, false, false, rng)
+		return withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+			return p.ValidateAreaStatus(sc, controlSymbol("", symbol, category), chance, false, false, rng)
+		})
 	case "job-21-entry-5":
 		return p.validateRawRecoilStrike(&child, rng)
 	case "job-21-entry-6":

@@ -60,11 +60,12 @@ func validateNPCDystopia(p *LifetimeState, c *DamageContext, _ string, rng rando
 	if err := p.admitAreaDamage(c, npcDystopiaHit(p, c), rng); err != nil {
 		return err
 	}
-	status := StatusContext{EffectContext: c.EffectContext, Defeat: c.Defeat}
-	if err := p.ValidateAreaStatus(&status, npcDystopiaBind, 40, true, false, rng); err != nil {
-		return err
-	}
-	return p.ValidateAreaStatus(&status, npcDystopiaDeath, 4, false, true, rng)
+	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+		if err := p.ValidateAreaStatus(sc, npcDystopiaBind, 40, true, false, rng); err != nil {
+			return err
+		}
+		return p.ValidateAreaStatus(sc, npcDystopiaDeath, 4, false, true, rng)
+	})
 }
 
 func applyNPCDystopia(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
@@ -72,16 +73,16 @@ func applyNPCDystopia(s *LifetimeState, c *DamageContext, _ string, rng random.G
 	if _, err := s.ApplyAreaDamage(c, npcDystopiaHit(s, c).Payload.Number, CategoryUntyped, true, rng); err != nil {
 		return err
 	}
-	status := StatusContext{EffectContext: c.EffectContext, Defeat: c.Defeat}
-	defer func() { c.EffectContext = status.EffectContext }()
-	if _, err := s.ApplyAreaStatus(&status, npcDystopiaBind, 40, true, false, rng); err != nil {
+	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+		if _, err := s.ApplyAreaStatus(sc, npcDystopiaBind, 40, true, false, rng); err != nil {
+			return err
+		}
+		if _, err := s.ApplyAreaStatus(sc, npcDystopiaDeath, 4, false, true, rng); err != nil || len(c.PartyIDs) > 1 {
+			return err
+		}
+		_, err := s.ApplyAreaStatus(sc, npcDystopiaDeath, 40, false, true, rng)
 		return err
-	}
-	if _, err := s.ApplyAreaStatus(&status, npcDystopiaDeath, 4, false, true, rng); err != nil || len(c.PartyIDs) > 1 {
-		return err
-	}
-	_, err := s.ApplyAreaStatus(&status, npcDystopiaDeath, 40, false, true, rng)
-	return err
+	})
 }
 
 // validateNPCCalamity admits the second hit also against each member whose

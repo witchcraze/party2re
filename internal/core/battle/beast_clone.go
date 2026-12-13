@@ -81,20 +81,15 @@ func beastStatus(id string) (string, CallbackCategory, float64, bool) {
 	return "", "", 0, false
 }
 
-func (c *BeastCloneContext) statusContext() StatusContext {
-	return StatusContext{EffectContext: c.EffectContext, Defeat: c.StatusDefeat}
-}
-
 func (s *LifetimeState) applyBeastStatus(c *BeastCloneContext, e TargetEffect, chance float64, area, death bool, rng random.Generator) error {
-	child := c.statusContext()
-	var err error
-	if area {
-		_, err = s.ApplyAreaStatus(&child, e, chance, false, death, rng)
-	} else {
-		_, err = s.ApplyStatus(&child, e, chance, false, death, rng)
-	}
-	c.EffectContext = child.EffectContext
-	return err
+	return withStatus(&c.EffectContext, c.StatusDefeat, func(sc *StatusContext) error {
+		if area {
+			_, err := s.ApplyAreaStatus(sc, e, chance, false, death, rng)
+			return err
+		}
+		_, err := s.ApplyStatus(sc, e, chance, false, death, rng)
+		return err
+	})
 }
 
 // ApplyBeastClone composes intrinsic bodies. Listed charges and indirect MP

@@ -195,9 +195,10 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 	case 41:
 		_, err = s.ApplyAreaDamage(&c.DamageContext, 400, CategoryUntyped, true, rng)
 	case 42:
-		status := StatusContext{EffectContext: c.EffectContext, Defeat: c.DefeatContext}
-		_, err = s.ApplyAreaStatus(&status, controlSymbol("", "instant_death", CategoryUntyped), 40, false, true, rng)
-		c.EffectContext = status.EffectContext
+		err = withStatus(&c.EffectContext, c.DefeatContext, func(sc *StatusContext) error {
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", "instant_death", CategoryUntyped), 40, false, true, rng)
+			return err
+		})
 	case 78:
 		roster := *c.Roster
 		roster.TargetContext = c.TargetContext

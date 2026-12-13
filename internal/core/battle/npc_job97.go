@@ -35,7 +35,10 @@ func (s *LifetimeState) ApplyNPCJob97(c *NPCJob97Context, id string, rng random.
 	case "npc-job-97-position-2":
 		reset := *c.EquipmentReset
 		reset.Cursor = c.Cursor
-		_, err := s.ApplyStatusEntry(&StatusContext{EffectContext: c.EffectContext}, &reset, "job-35-entry-1", "", rng)
+		err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyStatusEntry(sc, &reset, "job-35-entry-1", "", rng)
+			return err
+		})
 		c.Cursor, *c.EquipmentReset = reset.Cursor, reset
 		return err
 	case "npc-job-97-position-3":
@@ -76,10 +79,10 @@ func (s *LifetimeState) ApplyNPCJob97(c *NPCJob97Context, id string, rng random.
 		if _, err := s.ApplyAreaDamage(&c.DamageContext, power, CategoryMagic, true, rng); err != nil {
 			return err
 		}
-		child := StatusContext{EffectContext: c.EffectContext}
-		_, err := s.ApplyAreaStatus(&child, controlSymbol("", status, CategoryMagic), chance, false, false, rng)
-		c.EffectContext = child.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyAreaStatus(sc, controlSymbol("", status, CategoryMagic), chance, false, false, rng)
+			return err
+		})
 	case "npc-job-97-position-9":
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "life-reduction", CategoryMagic), rng)
 		if err != nil {

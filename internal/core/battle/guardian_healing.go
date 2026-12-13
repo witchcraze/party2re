@@ -109,20 +109,20 @@ func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id strin
 		}
 		s.actor(c.ActorID).Tension = saved
 	default:
-		sc := StatusContext{EffectContext: c.EffectContext}
-		var err error
-		switch id {
-		case "job-17-entry-3":
-			_, err = s.ApplyPartyCure(&sc, controlSymbol("", StatusParalyze, CategoryMagic), rng)
-		case "job-18-entry-0":
-			_, err = s.ApplyCure(&sc, controlSymbol(c.shift(), StatusDeadlyPoison, CategoryMagic), rng)
-		case "job-18-entry-1":
-			_, err = s.ApplyAreaStatus(&sc, controlSymbol("", StatusDanceSeal, CategoryDance), 70, false, false, rng)
-		case "job-18-entry-2":
-			_, err = s.ApplyPartyCure(&sc, controlSymbol("", StatusSleep, CategorySong), rng)
-		}
-		c.EffectContext = sc.EffectContext
-		return err
+		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			var err error
+			switch id {
+			case "job-17-entry-3":
+				_, err = s.ApplyPartyCure(sc, controlSymbol("", StatusParalyze, CategoryMagic), rng)
+			case "job-18-entry-0":
+				_, err = s.ApplyCure(sc, controlSymbol(c.shift(), StatusDeadlyPoison, CategoryMagic), rng)
+			case "job-18-entry-1":
+				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDanceSeal, CategoryDance), 70, false, false, rng)
+			case "job-18-entry-2":
+				_, err = s.ApplyPartyCure(sc, controlSymbol("", StatusSleep, CategorySong), rng)
+			}
+			return err
+		})
 	}
 	return nil
 }

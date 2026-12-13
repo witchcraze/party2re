@@ -16,12 +16,13 @@ func (s *LifetimeState) ValidateCounterReset(c *CounterResetContext, id string, 
 	}
 	p, child := s.callbackCopy(), *c
 	child.Arguments = append([]string(nil), c.Arguments...)
-	status := child.statusContext()
 	switch id {
 	case "job-35-entry-5", "job-37-entry-1", "job-37-entry-3":
 		return nil
 	case "job-35-entry-2":
-		return p.ValidateStatus(&status, controlSymbol(child.shift(), "death", CategoryMagic), 20, false, true, rng)
+		return withStatus(&child.EffectContext, child.StatusDefeat, func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(child.shift(), "death", CategoryMagic), 20, false, true, rng)
+		})
 	case "job-35-entry-3":
 		return p.validateAreaDamage(&child.DamageContext, dualAgilityEffect("", 180, CategoryBreath, true), rng)
 	case "job-35-entry-4", "job-37-entry-6":
@@ -36,7 +37,9 @@ func (s *LifetimeState) ValidateCounterReset(c *CounterResetContext, id string, 
 	case "job-37-entry-4":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), string(TemporaryReflectMagic), CategoryMagic), rng)
 	case "job-37-entry-5":
-		return p.ValidateStatus(&status, controlSymbol(child.shift(), StatusPhysicalSeal, CategoryUntyped), 80, false, false, rng)
+		return withStatus(&child.EffectContext, child.StatusDefeat, func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(child.shift(), StatusPhysicalSeal, CategoryUntyped), 80, false, false, rng)
+		})
 	case "job-37-entry-7":
 		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "break", CategoryPhysical), false)
 		return err

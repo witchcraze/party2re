@@ -37,7 +37,10 @@ func (s *LifetimeState) ApplyNPCJob98(c *NPCJob98Context, id string, rng random.
 		// This is the same all-member, tension-preserving dispel as job35.1.
 		reset := *c.EquipmentReset
 		reset.Cursor = c.Cursor
-		_, err := s.ApplyStatusEntry(&StatusContext{EffectContext: c.EffectContext}, &reset, "job-35-entry-1", "", rng)
+		err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
+			_, err := s.ApplyStatusEntry(sc, &reset, "job-35-entry-1", "", rng)
+			return err
+		})
 		c.Cursor, *c.EquipmentReset = reset.Cursor, reset
 		return err
 	case "npc-job-98-position-2":

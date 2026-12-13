@@ -35,7 +35,9 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 		if id == "job-53-entry-4" {
 			status = StatusPhysicalSeal
 		}
-		return p.ValidateStatus(&StatusContext{EffectContext: child.EffectContext}, controlSymbol(child.shift(), status, CategoryBreath), 80, false, false, rng)
+		return withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(child.shift(), status, CategoryBreath), 80, false, false, rng)
+		})
 	case "job-53-entry-2", "job-58-entry-2":
 		statuses, category, chance := []string{StatusDeadlyPoison, StatusParalyze, StatusSleep}, CategoryBreath, 60.0
 		if id == "job-58-entry-2" {
@@ -140,7 +142,9 @@ func (s *LifetimeState) validateControlStatuses(c *DamageContext, statuses []str
 			p.actor(c.ActorID).Status = state
 			for _, status := range statuses {
 				e := controlSymbol(target, status, category)
-				if err := p.ValidateStatus(&StatusContext{EffectContext: child.EffectContext}, e, chance, false, false, rng); err != nil {
+				if err := withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+					return p.ValidateStatus(sc, e, chance, false, false, rng)
+				}); err != nil {
 					return err
 				}
 			}

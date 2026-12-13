@@ -28,7 +28,9 @@ func (s *LifetimeState) ValidateNPCJob97(c *NPCJob97Context, id string, rng rand
 			return dualAgilityEffect("", float64(actor.Attack)*coefficient, CategoryPhysical, false)
 		}, rng)
 	case "npc-job-97-position-2":
-		return p.ValidateStatusEntry(&StatusContext{EffectContext: child.EffectContext}, child.EquipmentReset, "job-35-entry-1", "", rng)
+		return withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+			return p.ValidateStatusEntry(sc, child.EquipmentReset, "job-35-entry-1", "", rng)
+		})
 	case "npc-job-97-position-3":
 		a.Defense -= int(float64(a.Defense) * .5)
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(c.ActorID, 1, CategoryUntyped), StatAttack, rng)

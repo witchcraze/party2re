@@ -8,15 +8,16 @@ func (s *LifetimeState) validateCallingBody(c *RosterContext, job int, helperID,
 	p, child := s.callbackCopy(), *c
 	h := p.actor(helperID)
 	status := func(value string, category CallbackCategory, chance float64, area, death bool) error {
-		e := controlSymbol(targetID, value, category)
-		sc := callingStatusContext(&child)
-		if area {
-			if !death {
-				return p.validateControlStatuses(&child.DamageContext, []string{value}, category, chance, rng)
-			}
-			return p.ValidateAreaStatus(&sc, e, chance, false, death, rng)
+		if area && !death {
+			return p.validateControlStatuses(&child.DamageContext, []string{value}, category, chance, rng)
 		}
-		return p.ValidateStatus(&sc, e, chance, false, death, rng)
+		return withStatus(&child.EffectContext, child.Death, func(sc *StatusContext) error {
+			e := controlSymbol(targetID, value, category)
+			if area {
+				return p.ValidateAreaStatus(sc, e, chance, false, death, rng)
+			}
+			return p.ValidateStatus(sc, e, chance, false, death, rng)
+		})
 	}
 	switch job {
 	case 61:

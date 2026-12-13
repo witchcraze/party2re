@@ -76,8 +76,9 @@ func (s *LifetimeState) validateEnhancedTool(c *JobAssetContext, rng random.Gene
 	case 41:
 		return p.validateAreaDamage(&child.DamageContext, dualAgilityEffect("", 400, CategoryUntyped, true), rng)
 	case 42:
-		status := StatusContext{EffectContext: child.EffectContext, Defeat: child.DefeatContext}
-		return p.ValidateAreaStatus(&status, controlSymbol("", "instant_death", CategoryUntyped), 40, false, true, rng)
+		return withStatus(&child.EffectContext, child.DefeatContext, func(sc *StatusContext) error {
+			return p.ValidateAreaStatus(sc, controlSymbol("", "instant_death", CategoryUntyped), 40, false, true, rng)
+		})
 	case 78:
 		if c.Roster == nil {
 			return ErrUnsupportedEffect

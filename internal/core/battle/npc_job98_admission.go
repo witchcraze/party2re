@@ -22,7 +22,9 @@ func (s *LifetimeState) ValidateNPCJob98(c *NPCJob98Context, id string, rng rand
 		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "life-to-one", CategoryMagic), false)
 		return err
 	case "npc-job-98-position-1":
-		return p.ValidateStatusEntry(&StatusContext{EffectContext: child.EffectContext}, child.EquipmentReset, "job-35-entry-1", "", rng)
+		return withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+			return p.ValidateStatusEntry(sc, child.EquipmentReset, "job-35-entry-1", "", rng)
+		})
 	case "npc-job-98-position-2":
 		return nil // Only a category cure and living-party temporary writes.
 	case "npc-job-98-position-3":
