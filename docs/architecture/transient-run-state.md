@@ -23,8 +23,12 @@ Waiting-lobby idle deadlines follow the
 [recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi), so it survives
 cache loss and restarts. The frozen Valkey roster and its fixed per-member sleep deadlines (`last_gameplay_at + 3600s`) are
 the retry evidence: every unexpired sleep is published before the obligations commit (elapsed members still receive `pending_wake` without a sleep lock), which
-rules out an early Wake, and the lobby is deleted only afterwards. A lobby lost
-from Valkey before that commit loses its unapplied penalties.
+rules out an early Wake, and the lobby is deleted only afterwards. The same SQL
+transaction marks `runs.lobby_timed_out_at` and refreshes `runs.disposed_at` on
+the lobby's coordination row so the marker outlives the frozen Valkey lobby's
+2-hour TTL (kept for the 24-hour run retention window); retries after commit
+only repeat Valkey deletion without re-setting `pending_wake` or sleep locks. A
+lobby lost from Valkey before that commit loses its unapplied penalties.
 
 Manual lobby writers publish the Valkey roster inside their SQL transaction, so
 a rollback or unknown Valkey reply after publication leaves the published roster.
@@ -95,8 +99,8 @@ participants whose one-hour sleep has already elapsed), publishes any unexpired
 longer sleep wins and early Wake stays blocked, and commits before removing the
 room. Failures before commit roll back `pending_wake` and retain the roster for
 retry; if Valkey `DeleteRoom` fails after the SQL commit, a retry may re-set
-`pending_wake` for an already-elapsed participant who woke in between (matching
-Party waiting-lobby timeouts without adding a separate exit-claim table).
+`pending_wake` for an already-elapsed participant who woke in between (Casino
+rooms have no SQL coordination row or exit-claim table).
 
 ## Run host: durable command boundary (#1325)
 

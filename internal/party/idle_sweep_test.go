@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -767,5 +768,47 @@ func seedIdleLobby(t *testing.T, repo party.Repository, p party.Party, allies ..
 		if err := repo.AddMember(t.Context(), m); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestSweepIdleRetriesOnlyCleanupAfterCommittedTimeout(t *testing.T) {
+	ctx := t.Context()
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	repo := party.NewMemoryRepository(party.WithLobbyClock(func() time.Time { return now }))
+	sleep := &sleepRecorder{deadlines: make(map[string][]time.Time)}
+	service := newIdleService(t, repo, repo, sleep, func() time.Time { return now })
+
+	p := sampleTestParty("already-settled", "leader", "Settled")
+	seedIdleLobby(t, repo, p, "ally")
+	now = now.Add(30*time.Minute + time.Second)
+
+	// 1. A failed completion read propagates without sleeping members or deleting the lobby.
+	readErr := errors.New("completion read failed")
+	service.SetLobbyBoundary(func(context.Context, string, func(context.Context) error) error {
+		return readErr
+	})
+	if err := service.SweepIdle(ctx); !errors.Is(err, readErr) {
+		t.Fatalf("read error sweep = %v, want %v", err, readErr)
+	}
+	if len(sleep.deadlines) != 0 {
+		t.Fatalf("read error wrote sleep deadlines: %v", sleep.deadlines)
+	}
+	if _, err := repo.GetParty(ctx, p.ID); err != nil {
+		t.Fatalf("read error deleted lobby: %v", err)
+	}
+
+	// 2. ErrLobbyTimedOut skips member sleep writes and only retries lobby deletion.
+	now = now.Add(time.Second)
+	service.SetLobbyBoundary(func(context.Context, string, func(context.Context) error) error {
+		return runhost.ErrLobbyTimedOut
+	})
+	if err := service.SweepIdle(ctx); err != nil {
+		t.Fatalf("cleanup-only sweep = %v", err)
+	}
+	if len(sleep.deadlines) != 0 {
+		t.Fatalf("cleanup-only sweep wrote sleep deadlines: %v", sleep.deadlines)
+	}
+	if _, err := repo.GetParty(ctx, p.ID); !errors.Is(err, party.ErrNotFound) {
+		t.Fatalf("lobby after cleanup-only sweep = %v, want ErrNotFound", err)
 	}
 }

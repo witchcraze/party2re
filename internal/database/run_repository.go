@@ -118,7 +118,7 @@ func (r *RunRepository[R, P]) updateRun(ctx context.Context, value R, expected i
 		return err
 	}
 	// Disposal releases a system run's slot for the room's next opening and starts retention.
-	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET version=?,admission_json=?,state_json=?,slot=IF(?,NULL,slot),disposed_at=IF(?,UTC_TIMESTAMP(6),NULL) WHERE run_id=? AND version=? AND (admission_json IS NULL OR BINARY admission_json=BINARY ?)`, run.Version, admission, state, disposed, disposed, run.ID, expected, admission)
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET version=?,admission_json=?,state_json=?,slot=IF(?,NULL,slot),disposed_at=IF(?,UTC_TIMESTAMP(6),NULL) WHERE run_id=? AND version=? AND lobby_timed_out_at IS NULL AND (admission_json IS NULL OR BINARY admission_json=BINARY ?)`, run.Version, admission, state, disposed, disposed, run.ID, expected, admission)
 	if err != nil {
 		return err
 	}
@@ -150,7 +150,7 @@ func (r *RunRepository[R, P]) OpenRun(ctx context.Context, value R, slot string)
 	if err != nil {
 		return err
 	}
-	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET version=1,admission_json=?,state_json=?,slot=?,disposed_at=NULL WHERE run_id=? AND version=0 AND admission_json IS NULL`, admission, data, slot, run.ID)
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `UPDATE runs SET version=1,admission_json=?,state_json=?,slot=?,disposed_at=NULL WHERE run_id=? AND version=0 AND admission_json IS NULL AND lobby_timed_out_at IS NULL`, admission, data, slot, run.ID)
 	var duplicate *mysql.MySQLError
 	if errors.As(err, &duplicate) && duplicate.Number == 1062 {
 		return runhost.ErrConflict
