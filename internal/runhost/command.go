@@ -187,33 +187,6 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return err
 			}
 			tames = response.MonsterTames[cmd.ActorID]
-			if box != nil {
-				boxes := []TreasureBox{*box}
-				UpdateTreasureDeliveries(boxes, response)
-				*box = boxes[0]
-				for i := range r.Boxes {
-					if r.Boxes[i].ID == box.ID {
-						r.Boxes[i].DeliveredTo = box.DeliveredTo
-						break
-					}
-				}
-				if drops := response.InventoryDrops[cmd.ActorID]; len(drops) > 0 {
-					r.Actor(cmd.ActorID).SetHeldTool(drops[0].DefinitionID)
-				}
-				requester, err = s.cfg.Characters.FindByID(ctx, cmd.ActorID)
-				if err != nil {
-					return err
-				}
-				grown, err := s.growTail(&r.Battle, &requester, nil, false, 0, 0, s.cfg.RNG)
-				if err != nil {
-					return err
-				}
-				if grown {
-					if err := s.cfg.Characters.Update(ctx, requester); err != nil {
-						return err
-					}
-				}
-			}
 			if effects.Settled != nil {
 				if err := effects.Settled(ctx); err != nil {
 					return err
