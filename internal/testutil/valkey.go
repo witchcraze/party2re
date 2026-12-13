@@ -29,9 +29,11 @@ func OpenValkey(t testing.TB) valkeygo.Client {
 	return client
 }
 
-// OpenIsolatedValkey opens a Valkey client that namespaces every key under
-// <prefix><unique>: and deletes touched keys during t.Cleanup.
+// OpenIsolatedValkey opens a Valkey client that namespaces keys under
+// <prefix><unique>: for Do, DoMulti, Dedicated, and Dedicate commands (including
+// Lua KEYS arguments) and deletes touched keys during t.Cleanup.
 // Pass a test-scoped prefix such as "party2:test:casino:" from *_test.go files.
+// Cache, stream, pub/sub, SCAN, and FLUSHDB/FLUSHALL commands are not namespaced.
 func OpenIsolatedValkey(t testing.TB, prefix string) valkeygo.Client {
 	t.Helper()
 	raw := OpenValkey(t)

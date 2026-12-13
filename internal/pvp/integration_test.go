@@ -28,6 +28,7 @@ func TestPvPIntegration_DisbandRefundTransactional(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c1, c2)
 
 	// Give initial money: 1000G each
 	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 1000 WHERE id IN (?, ?)", c1.ID, c2.ID); err != nil {
