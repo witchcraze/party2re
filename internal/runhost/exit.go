@@ -12,7 +12,7 @@ import (
 
 // prepareExit is nigeru's settlement input (_battle.cgi:1184): the actor's own
 // HP/MP, the room's exit bonus and fatigue.
-func (s *Service[R, P]) prepareExit(run *R, actor string, request *battle.ApplyPostBattleRequest) error {
+func (s *Service[R, P]) prepareExit(run *R, actor string, maxHP, maxMP int, request *battle.ApplyPostBattleRequest) error {
 	r := P(run).Host()
 	a := r.Actor(actor)
 	if a == nil {
@@ -34,16 +34,21 @@ func (s *Service[R, P]) prepareExit(run *R, actor string, request *battle.ApplyP
 	}
 	p.Disposition = "exit"
 	r.Recipients[actor] = p
-	request.CharacterIDs = []string{actor}
 	request.ExitFatigue = fatigue
-	request.BattleResult.RemainingHP = map[string]int{actor: a.HP}
-	request.BattleResult.RemainingMP = map[string]int{actor: a.MP}
+	request.BattleResult.RemainingHP = map[string]int{actor: min(a.HP, maxHP)}
+	request.BattleResult.RemainingMP = map[string]int{actor: min(a.MP, maxMP)}
 	return nil
+}
+
+// exitSurvives reports whether the room outlives actor's exit (_battle.cgi:1331).
+func (s *Service[R, P]) exitSurvives(run *R) bool {
+	r := P(run).Host()
+	return len(r.Roster) > 1 || (s.cfg.SystemRoom != nil && s.cfg.SystemRoom.Retain(run))
 }
 
 // finishExit runs the exit effects and record after settlement, then removes
 // the actor and hands leadership to the next roster member.
-func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*DeliveryOutcome, error) {
+func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string, exitHP int) (*DeliveryOutcome, error) {
 	if s.cfg.ExitEffects == nil {
 		return nil, ErrUnavailable
 	}
@@ -51,10 +56,14 @@ func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*
 	if err != nil {
 		return nil, err
 	}
+	r := P(run).Host()
+	// Restore the pre-tail HP snapshot before Record so tail poison does not turn a living exit into defeat.
+	if a := r.Actor(actor); a != nil {
+		a.HP = exitHP
+	}
 	if err := s.cfg.Room.Record(ctx, run, actor, "exit"); err != nil {
 		return nil, err
 	}
-	r := P(run).Host()
 	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return id == actor })
 	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return a.ID == actor })
 	if r.LeaderID == actor {

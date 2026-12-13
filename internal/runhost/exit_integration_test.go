@@ -169,3 +169,66 @@ func TestRunWatcherExitSkipsExitEffects(t *testing.T) {
 		t.Fatalf("watcher exit ran ExitEffects: calls=%d delivery=%+v", calls.Load(), receipt.Delivery)
 	}
 }
+
+func TestRetainedSystemRoomSoloExitContinuation(t *testing.T) {
+	for _, retain := range []bool{true, false} {
+		name := "retained"
+		if !retain {
+			name = "disposed"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := newSysFixture(t, 6)
+			f.retain.Store(retain)
+			ctx := context.Background()
+			c := f.character(t)
+			runID := f.open(t, "test:"+id.New())
+			joined, err := f.svc.Join(ctx, c.PlayerID, c.ID, runID, id.New())
+			if err != nil {
+				t.Fatal(err)
+			}
+			store, err := database.NewRunRepository[sysRun](f.db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := store.WithRunForUpdate(ctx, runID, false, func(txCtx context.Context) error {
+				r, err := store.FindRun(txCtx, runID)
+				if err != nil {
+					return err
+				}
+				r.Battle.Fields.Temporary, r.Battle.Fields.Turns = "burn", 2
+				r.Version++
+				return store.SaveRun(txCtx, *r, joined.Version)
+			}); err != nil {
+				t.Fatal(err)
+			}
+			version := f.version(t, runID)
+			receipt, err := f.svc.Command(ctx, runhost.Command{
+				PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID,
+				ID: id.New(), Version: version, Action: "exit",
+			})
+			if err != nil {
+				t.Fatalf("solo exit: %v", err)
+			}
+			if receipt.Disposition != "exit" {
+				t.Fatalf("unexpected receipt: %+v", receipt)
+			}
+			var saved *sysRun
+			if err := store.WithRunForUpdate(ctx, runID, false, func(txCtx context.Context) error {
+				var err error
+				saved, err = store.FindRun(txCtx, runID)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if !retain {
+				if saved != nil {
+					t.Fatalf("disposed run still exists: %+v", saved)
+				}
+				return
+			}
+			if saved == nil || !saved.Retained || saved.Battle.Fields.Turns != 1 {
+				t.Fatalf("retained solo exit did not run tail: saved=%+v", saved)
+			}
+		})
+	}
+}

@@ -20,7 +20,7 @@ type roomOperation struct {
 	kicked string
 }
 
-func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, request *battle.ApplyPostBattleRequest, result *roomOperation) error {
+func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, requester *corecharacter.Character, request *battle.ApplyPostBattleRequest, result *roomOperation) error {
 	r := P(run).Host()
 	switch cmd.Action {
 	case "chest":
@@ -36,10 +36,12 @@ func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, req
 		request.RecipientDrops = map[string][]string{cmd.ActorID: {box.ItemID}}
 		request.BattleResult.Outcome = corebattle.OutcomeWin
 	case "exit":
-		if err := s.prepareExit(run, cmd.ActorID, request); err != nil {
+		if err := s.prepareExit(run, cmd.ActorID, requester.Stats.MaxHP, requester.Stats.MaxMP, request); err != nil {
 			return err
 		}
 		result.exited = true
+		result.ResponseDisabled = true
+		result.NPCComment = r.LeaderID == cmd.ActorID
 	case "kick":
 		return r.kick(cmd, result)
 	default:
@@ -62,7 +64,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 	}
 	if actor.HP <= 0 {
 		// Fallen かいし and にげる dispatch before the player operation.
-		err := s.roomAction(ctx, run, cmd, request, &result)
+		err := s.roomAction(ctx, run, cmd, requester, request, &result)
 		result.RoomActivity, result.ReleaseStock = true, true
 		return result, err
 	}
@@ -81,10 +83,13 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		Execute: func(work *corebattle.LifetimeState, _ random.Generator) (corebattle.PlayerActionFacts, error) {
 			actors := work.Actors
 			next, err := r.adoptRoom(work, frame, func() error {
-				return s.roomAction(ctx, run, cmd, request, &result)
+				return s.roomAction(ctx, run, cmd, requester, request, &result)
 			})
-			if err != nil || result.exited {
-				return corebattle.PlayerActionFacts{Inert: result.exited}, err
+			if err != nil {
+				return corebattle.PlayerActionFacts{}, err
+			}
+			if result.exited && !s.exitSurvives(run) {
+				return corebattle.PlayerActionFacts{Inert: true}, nil
 			}
 			if result.box != nil {
 				// An opened chest is still in this turn's enemy array (_npc_action.cgi:56).
@@ -123,7 +128,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 			return false, nil
 		}
 		var released int
-		if !conditional {
+		if !conditional || result.exited {
 			_, due, err := s.retainedDue(ctx, cmd.ActorID, r.Recipients[cmd.ActorID].Pending)
 			if err != nil {
 				return false, err
@@ -135,7 +140,11 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		if err != nil {
 			return false, err
 		}
-		grown, err := s.growTail(work, &current, nil, conditional, released, result.Earnings[cmd.ActorID].EXP, rng)
+		earned := result.Earnings[cmd.ActorID].EXP
+		if conditional {
+			earned = 0
+		}
+		grown, err := s.growTail(work, &current, nil, conditional && !result.exited, released, earned, rng)
 		if err != nil || !grown {
 			return grown, err
 		}
@@ -147,7 +156,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		return result, err
 	}
 	result.RoomActivity, result.ActorActivity, result.ReleaseStock = true, true, true
-	if result.exited {
+	if result.exited && !turn.Accepted {
 		return result, nil
 	}
 	if !turn.Accepted {

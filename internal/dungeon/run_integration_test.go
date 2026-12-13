@@ -581,10 +581,10 @@ func reached(t *testing.T, level, exp int) int {
 	}
 }
 
-// Credited EXP levels the killer once at its own action tail with job growth,
-// however many thresholds it crosses; exit applies stock without levelling
-// (#2765). Every action tail levels, so a measured member never acts between
-// gaining EXP and the measured step.
+// Credited EXP levels the actor once at its own action tail with job growth,
+// however many thresholds it crosses, including a living exit when the room
+// survives (_battle.cgi:762,935–937,1331). Every action tail levels, so a
+// measured member never acts between gaining EXP and the measured step.
 func TestRunLevelsOnlyAtActionTail(t *testing.T) {
 	f := newRunFixture(t, 3)
 	ctx := context.Background()
@@ -611,8 +611,8 @@ func TestRunLevelsOnlyAtActionTail(t *testing.T) {
 		before := f.character(t, i)
 		f.send(t, runID, i, "exit", "")
 		after := f.character(t, i)
-		if n := reached(t, before.Level, after.Experience); !wantCrossed(n) || after.Level != before.Level {
-			t.Fatalf("exit levelling: reached %d, level %d→%d", n, before.Level, after.Level)
+		if n := reached(t, before.Level, after.Experience); !wantCrossed(n) || after.Level != before.Level+1 || after.Stats.MaxHP <= before.Stats.MaxHP {
+			t.Fatalf("exit levelling: reached %d, level %d→%d, max HP %d→%d", n, before.Level, after.Level, before.Stats.MaxHP, after.Stats.MaxHP)
 		}
 	}
 	one := func(n int) bool { return n == 1 }

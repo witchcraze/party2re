@@ -91,7 +91,11 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 		}
 
 		// 2. Apply HP, MP, fatigue
-		s.applyResourceUpdates(&tc.Character, charID, req.BattleResult, req.ExitFatigue)
+		fatigue := req.ExitFatigue
+		if req.RecipientCharacterID != "" && charID != req.RecipientCharacterID {
+			fatigue = 0
+		}
+		s.applyResourceUpdates(&tc.Character, charID, req.BattleResult, fatigue)
 
 		// 3. Read the hand before consumption for orb settlement.
 		held, _ := tc.Inventory.HeldTool()
@@ -209,7 +213,11 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 			equip := equips[id]
 			var equipModified bool
 
-			s.applyResourceUpdates(&char, id, req.BattleResult, req.ExitFatigue)
+			fatigue := req.ExitFatigue
+			if req.RecipientCharacterID != "" && id != req.RecipientCharacterID {
+				fatigue = 0
+			}
+			s.applyResourceUpdates(&char, id, req.BattleResult, fatigue)
 
 			held, _ := inv.HeldTool()
 			heldDefID := held.DefinitionID
