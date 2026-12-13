@@ -62,7 +62,11 @@ func (b TreasureBox) defaultCombatActor() corebattle.LifetimeActor {
 
 func (b TreasureBox) combatActor() corebattle.LifetimeActor {
 	if b.Combat != nil {
-		return b.Combat.Clone()
+		a := b.Combat.Clone()
+		if a.EncounterIdentity == "" {
+			a.EncounterIdentity = b.Name
+		}
+		return a
 	}
 	return b.defaultCombatActor()
 }
