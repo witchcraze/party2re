@@ -121,7 +121,7 @@ func (h *Handler) registerSpeech() {
 	}}
 	h.registerInvite("pvp_invite", questLobbyPlace, pvp.ErrCharacterNotInRoom, nil)
 	h.registerInvite("gvg_invite", questLobbyPlace, gvg.ErrCharacterNotInRoom, nil)
-	h.registerInvite("party_invite", questLobbyPlace, party.ErrCharacterNotInParty, nil)
+	h.registerInvite("party_invite", questLobbyPlace, party.ErrCharacterNotInParty, h.recordPartyInvite)
 	h.registerInvite("run_invite", questLobbyPlace, runhost.ErrNotParticipant, h.recordRunInvite)
 	h.registerInvite("casino_room_invite", placelog.Place{Kind: placelog.KindFacility, ID: "casino"}, casino.ErrMemberNotFound, nil)
 }
@@ -217,6 +217,12 @@ func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom 
 	}}
 }
 
+// recordPartyInvite stages a waiting Adventure party lobby's invitation scene
+// with the quest lobby's comment window (_skill.cgi:769–777, party.cgi:21–26).
+func (h *Handler) recordPartyInvite(ctx context.Context, current playercontext.Result, partyID string) error {
+	return h.recordLobbyScene(ctx, current, partyID, questLobbyPlace)
+}
+
 // recordRunInvite stages the run's scene, whose comment window legacy points
 // at the quest lobby (_skill.cgi:769–777, party.cgi:20–27).
 func (h *Handler) recordRunInvite(ctx context.Context, current playercontext.Result, runID string) error {
@@ -274,6 +280,11 @@ func (h *Handler) writeSpeech(ctx context.Context, current playercontext.Result,
 	}
 	if err := h.placeLog.Append(ctx, place, row); err != nil {
 		return SpeechResult{}, err
+	}
+	if place.Kind == placelog.KindQuestRoom {
+		if err := h.recordLobbyScene(ctx, current, place.ID, place); err != nil {
+			return SpeechResult{}, err
+		}
 	}
 	return SpeechResult{Text: row.Text, Private: recipientID != ""}, nil
 }

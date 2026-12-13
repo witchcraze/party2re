@@ -199,7 +199,9 @@ func partyKickCommand(service PartyService) Option {
 				return nil, err
 			}
 			h.appendKickPlaceLog(ctx, questLobbyPlace, res.PartyName, res.LeaderName, p.TargetCharacterID)
-			return kickEcho(res.TargetName), nil
+			out := kickEcho(res.TargetName)
+			out.partyID = p.PartyID
+			return out, nil
 		}, partyKickRejection)(h)
 	}
 }
@@ -213,6 +215,7 @@ const (
 
 type kickResult struct {
 	Message string `json:"message"`
+	partyID string
 	commandEcho
 }
 

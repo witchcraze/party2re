@@ -52,6 +52,7 @@ var requiredDocumentedKeys = []string{
 	"party2:party:lobby:",
 	"party2:party:lobbies",
 	"party2:party:character:",
+	"party2:party:replay:",
 	"party2:timer:",
 	"party2:costume:active:",
 	"party2:pvp:room:",

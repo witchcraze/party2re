@@ -12,9 +12,10 @@ import (
 
 // lobbyAdmissionAdapter hands a run host the roster of a Party lobby of kind.
 type lobbyAdmissionAdapter struct {
-	service *party.Service
-	store   *party.ValkeyRepository
-	kind    string
+	service   *party.Service
+	store     *party.ValkeyRepository
+	kind      string
+	onCleanup func(context.Context, string) error
 }
 
 func (a lobbyAdmissionAdapter) CheckSoloAdmission(ctx context.Context, actor string) error {
@@ -39,7 +40,13 @@ func (a lobbyAdmissionAdapter) CleanupLobby(ctx context.Context, snapshot runhos
 	for _, id := range snapshot.CharacterIDs {
 		state.Members = append(state.Members, party.Member{PartyID: snapshot.PartyID, CharacterID: id})
 	}
-	return a.store.CleanupParty(ctx, state)
+	if err := a.store.CleanupParty(ctx, state); err != nil {
+		return err
+	}
+	if a.onCleanup != nil {
+		return a.onCleanup(ctx, snapshot.PartyID)
+	}
+	return nil
 }
 
 type normalPenaltyAdapter struct {

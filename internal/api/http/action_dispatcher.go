@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -344,6 +345,11 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					reply = char.Name + reply
 				}
 				h.appendNPCLog(r.Context(), current, row, name, reply, "")
+				if kr, ok := result.(kickResult); ok && kr.partyID != "" {
+					if err := h.recordLobbyScene(r.Context(), current, kr.partyID, placelog.Place{Kind: placelog.KindQuestRoom, ID: kr.partyID}); err != nil {
+						slog.WarnContext(r.Context(), "lobby replay scene not recorded", slog.String("party_id", kr.partyID), slog.String("error", err.Error()))
+					}
+				}
 			}
 		}
 		if npc, ok := result.(NPCResult); ok && npc.Private {

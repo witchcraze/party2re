@@ -43,6 +43,11 @@ type SceneRecorder interface {
 	Publish(ctx context.Context, recipientID string) error
 }
 
+// SetWaitingScenes connects pre-run Replay scene adoption for waiting lobbies.
+func (s *Service[R, P]) SetWaitingScenes(adopt func(context.Context, string, string) error) {
+	s.cfg.WaitingScenes = adopt
+}
+
 // beginScene takes the facts an operation's scene shows from before it runs;
 // nil means the room records none.
 func (s *Service[R, P]) beginScene(run *R, commandID, actor string) *SceneFacts {

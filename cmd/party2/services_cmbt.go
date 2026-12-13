@@ -187,6 +187,7 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
+	replayArchive.SetLobbyScenes(replay.NewValkeyLobbySceneStore(valkeyClient, party.DefaultLobbyTTL))
 
 	customSkillService, err := customskill.NewService(customSkillRepo, normalWriter(core))
 	if err != nil {
@@ -319,7 +320,7 @@ func newCmbtServices(
 	}
 	normalService, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
 		Store: normalRepo, Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, History: adventureRepo,
-		Stages: adventureStages, Monsters: adventureMonsters, Admission: lobbyAdmissionAdapter{service: partyService, store: partyRepo},
+		Stages: adventureStages, Monsters: adventureMonsters, Admission: lobbyAdmissionAdapter{service: partyService, store: partyRepo, onCleanup: replayArchive.DeleteLobbyScenes},
 		Jobs:    core.jobCatalog,
 		Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{}, CheckEntry: admission.busy,
 		OnceQuota: onceQuota, Unsealed: unseal, Scenes: replayArchive,
@@ -450,6 +451,7 @@ func newCmbtServices(
 	pvpService.SetEntryCheck(runEntry)
 	gvgService.SetEntryCheck(runEntry)
 	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) })
+	partyService.SetLobbyDisposeHook(replayArchive.DeleteLobbyScenes)
 	dungeonRuns, err := newDungeonRuns(db, core, econ, battleAdapter, lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon},
 		normalPenaltyAdapter{timers: soc.timer}, onceQuota, func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }, helperToolNumbers(helperRepo))
 	if err != nil {
@@ -462,6 +464,7 @@ func newCmbtServices(
 			return soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
 		}
 		normalService.SetWaitingLog(waitingLog)
+		normalService.SetWaitingScenes(replayArchive.AdoptLobbyScenes)
 		challengeRuns.SetWaitingLog(waitingLog)
 		dungeonRuns.SetWaitingLog(waitingLog)
 		pvpRuns.SetWaitingLog(waitingLog)

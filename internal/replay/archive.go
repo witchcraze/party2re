@@ -55,6 +55,7 @@ type LatestArchive struct {
 type ArchiveService struct {
 	repo       ArchiveRepository
 	characters CharacterRepository
+	lobby      LobbySceneStore
 }
 
 func NewArchiveService(repo ArchiveRepository, characters CharacterRepository) (*ArchiveService, error) {
@@ -62,6 +63,58 @@ func NewArchiveService(repo ArchiveRepository, characters CharacterRepository) (
 		return nil, errors.New("replay archive repository and characters are required")
 	}
 	return &ArchiveService{repo: repo, characters: characters}, nil
+}
+
+// SetLobbyScenes connects the lobby-owned store for pre-run Adventure party scenes.
+func (s *ArchiveService) SetLobbyScenes(store LobbySceneStore) {
+	s.lobby = store
+}
+
+// StageLobbyScene projects one waiting Adventure party lobby operation into the lobby's staging store.
+func (s *ArchiveService) StageLobbyScene(ctx context.Context, partyID string, f runhost.SceneFacts) (bool, error) {
+	if s.lobby == nil {
+		return false, nil
+	}
+	if blank(partyID, f.CommandID, f.ActorID) {
+		return false, ErrInvalidScene
+	}
+	scene, err := Project(f)
+	if err != nil {
+		return false, err
+	}
+	encoded, err := EncodeScene(scene)
+	if err != nil {
+		return false, err
+	}
+	return s.lobby.Append(ctx, partyID, LobbyScene{CommandID: f.CommandID, ActorID: f.ActorID, SceneJSON: encoded}, MaxSourceBytes)
+}
+
+// AdoptLobbyScenes copies staged pre-run scenes into the run's Replay source inside the caller's start transaction.
+func (s *ArchiveService) AdoptLobbyScenes(ctx context.Context, partyID, runID string) error {
+	if s.lobby == nil {
+		return nil
+	}
+	if blank(partyID, runID) {
+		return ErrInvalidReplay
+	}
+	scenes, err := s.lobby.Read(ctx, partyID)
+	if err != nil {
+		return err
+	}
+	for _, sc := range scenes {
+		if _, err := s.repo.AppendScene(ctx, runID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceBytes); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DeleteLobbyScenes removes staged pre-run scenes on lobby disposal or post-handoff cleanup.
+func (s *ArchiveService) DeleteLobbyScenes(ctx context.Context, partyID string) error {
+	if s.lobby == nil || strings.TrimSpace(partyID) == "" {
+		return nil
+	}
+	return s.lobby.Delete(ctx, partyID)
 }
 
 // StageScene projects one eligible operation inside the caller's command transaction.

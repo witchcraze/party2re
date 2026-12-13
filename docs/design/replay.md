@@ -18,6 +18,7 @@ Scenes are structured facts rendered by HTTP, like the [quest-room log](../archi
 - The title and stage background are fixed before the operation (`get_header_data`); members and comments are taken after it. A field is shown only if one existed before the operation, so one the operation creates first appears in the next scene.
 - The room shares one sequence of its submitters' differing views.
 - Every type-1 member has the leader's color, unopened chests are members, and the overlay images the renderer reads are never set.
+- **Decision (#3590, 2026-12-13):** a waiting Adventure party lobby stages its pre-run scenes in Valkey under a lobby-owned key ([keyspace](../architecture/valkey-keyspace.md)) within the same 2,097,152-byte budget. The start transaction adopts them into the run's Replay source atomically with run creation, so SQL retention never sweeps active lobbies' scenes; lobby disposal deletes unadopted staging (with the lobby safety TTL as fallback).
 
 ## Ordering and byte budget
 

@@ -68,6 +68,7 @@ type Handler struct {
 	bank             BankService
 	blacksmith       BlacksmithService
 	replay           ReplayArchive
+	lobbyScenes      LobbySceneRecorder
 	maintenance      MaintenanceService
 	limiter          RateLimiter
 	rateLimitCfg     RateLimitConfig

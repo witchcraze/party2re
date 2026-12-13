@@ -301,6 +301,11 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		if err := s.cfg.Store.SaveRun(ctx, run, 0); err != nil {
 			return err
 		}
+		if a.PartyID != "" && s.cfg.WaitingScenes != nil {
+			if err := s.cfg.WaitingScenes(ctx, a.PartyID, cmd.RunID); err != nil {
+				return err
+			}
+		}
 		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[a.ActorID]}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	}

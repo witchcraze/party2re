@@ -4,11 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/valkey-io/valkey-go"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -525,5 +529,105 @@ func TestNormalRunReplayConcurrentOperationsAndExits(t *testing.T) {
 	var copies int
 	if err := f.db.QueryRow(`SELECT COUNT(*) FROM replay_archive_copies WHERE run_id = ?`, runID).Scan(&copies); err != nil || copies != 2 {
 		t.Fatalf("copies = %d %v", copies, err)
+	}
+}
+
+func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
+	addr := os.Getenv("PARTY2_VALKEY_ADDR")
+	if addr == "" {
+		t.Skip("PARTY2_VALKEY_ADDR is required")
+	}
+	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+
+	f := newReplayFixture(t, 2)
+	lobbyStore := replay.NewValkeyLobbySceneStore(client, party.DefaultLobbyTTL)
+	f.scenes.SetLobbyScenes(lobbyStore)
+
+	adm, lobbyID := f.waitingParty(t, "normal")
+	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), lobbyID) })
+	adm.service.SetLobbyDisposeHook(f.scenes.DeleteLobbyScenes)
+	f.svc.SetWaitingScenes(f.scenes.AdoptLobbyScenes)
+
+	actor0 := corebattle.LifetimeActor{ID: f.actors[0].ID, Name: f.actors[0].Name, TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}
+	actor1 := corebattle.LifetimeActor{ID: f.actors[1].ID, Name: f.actors[1].Name, TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}
+
+	// Stage two pre-run scenes in the waiting Adventure party lobby.
+	for i, text := range []string{"ロビー発言1", "ロビー発言2"} {
+		ok, err := f.scenes.StageLobbyScene(t.Context(), lobbyID, runhost.SceneFacts{
+			CommandID: fmt.Sprintf("lobby-cmd-%d", i+1),
+			ActorID:   f.actors[0].ID,
+			SceneView: runhost.SceneView{Title: "はじまりの森", Floor: 0, Background: adventure.StarterAdventure, Color: f.actors[0].Color},
+			Team:      "allies",
+			Actors:    []corebattle.LifetimeActor{actor0, actor1},
+			Log:       []runhost.LogRow{{Entry: placelog.Entry{Name: f.actors[0].Name, Text: text}}},
+		})
+		if err != nil || !ok {
+			t.Fatalf("StageLobbyScene %d = (%v, %v)", i+1, ok, err)
+		}
+	}
+
+	// Retention sweep while the lobby is active must preserve its pre-run scenes.
+	if err := f.store.RetireDisposedRuns(t.Context(), 0, 50); err != nil {
+		t.Fatalf("RetireDisposedRuns: %v", err)
+	}
+	staged, err := lobbyStore.Read(t.Context(), lobbyID)
+	if err != nil || len(staged) != 2 {
+		t.Fatalf("pre-run scenes after retention sweep = (%d, %v), want 2", len(staged), err)
+	}
+
+	// Start the run: the start transaction adopts pre-run scenes into SQL.
+	entry, err := f.svc.EnterParty(t.Context(), f.actors[0].PlayerID, f.actors[0].ID, lobbyID)
+	if err != nil {
+		t.Fatalf("EnterParty: %v", err)
+	}
+	runID := entry.Command.RunID
+	if err := f.scenes.DeleteLobbyScenes(t.Context(), lobbyID); err != nil {
+		t.Fatalf("DeleteLobbyScenes: %v", err)
+	}
+	if n := f.staged(t, runID); n != 2 {
+		t.Fatalf("adopted SQL scenes = %d, want 2", n)
+	}
+	if left, err := lobbyStore.Read(t.Context(), lobbyID); err != nil || len(left) != 0 {
+		t.Fatalf("Valkey staging after handoff cleanup = (%d, %v), want 0", len(left), err)
+	}
+
+	// Perform one in-run operation and exit: copied personal Replay starts with the two lobby scenes.
+	f.send(t, runID, 0, "advance", "")
+	f.command(t, f.exitCommand(t, runID, 0))
+	got := f.latest(t, f.actors[0])
+	if got.Total != 3 || len(got.Scenes) != 3 {
+		t.Fatalf("copied replay = total %d len %d, want 3", got.Total, len(got.Scenes))
+	}
+	if got.Scenes[0].Floor != 0 || len(got.Scenes[0].Comments) != 1 || got.Scenes[0].Comments[0].Text != "ロビー発言1" {
+		t.Fatalf("scene 0 = %+v", got.Scenes[0])
+	}
+	if got.Scenes[1].Floor != 0 || len(got.Scenes[1].Comments) != 1 || got.Scenes[1].Comments[0].Text != "ロビー発言2" {
+		t.Fatalf("scene 1 = %+v", got.Scenes[1])
+	}
+
+	// Disposing a waiting lobby without starting cleans up unadopted staging.
+	disposed, err := adm.service.CreateParty(t.Context(), f.actors[0].ID, party.CreatePartyRequest{
+		Name: "disposed-lobby", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4,
+	})
+	if err != nil {
+		t.Fatalf("CreateParty disposed: %v", err)
+	}
+	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), disposed.Party.ID) })
+	if ok, err := f.scenes.StageLobbyScene(t.Context(), disposed.Party.ID, runhost.SceneFacts{
+		CommandID: "disposed-cmd", ActorID: f.actors[0].ID,
+		SceneView: runhost.SceneView{Title: "はじまりの森", Floor: 0, Background: adventure.StarterAdventure},
+		Team:      "allies", Actors: []corebattle.LifetimeActor{actor0},
+	}); err != nil || !ok {
+		t.Fatalf("StageLobbyScene disposed = (%v, %v)", ok, err)
+	}
+	if _, err := adm.service.LeaveParty(t.Context(), disposed.Party.ID, f.actors[0].ID); err != nil {
+		t.Fatalf("LeaveParty disposed: %v", err)
+	}
+	if left, err := lobbyStore.Read(t.Context(), disposed.Party.ID); err != nil || len(left) != 0 {
+		t.Fatalf("disposed lobby staging = (%d, %v), want 0", len(left), err)
 	}
 }
