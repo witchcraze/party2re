@@ -38,10 +38,15 @@ type PlantationSceneData struct {
 
 // PlantationResult is a seed garden command outcome with the gardener's reply.
 type PlantationResult struct {
+	target   string
 	Plot     *plantation.Plot          `json:"plot,omitempty"`
 	Withered bool                      `json:"withered,omitempty"`
 	Yields   []plantation.HarvestYield `json:"yields,omitempty"`
 	Message  string                    `json:"message"`
+}
+
+func (r PlantationResult) placeEcho() commandEcho {
+	return commandEcho{target: r.target, reply: r.Message}
 }
 
 // WithPlantation configures the seed garden scene observation and its commands.
@@ -54,24 +59,24 @@ func WithPlantation(service PlantationService) Option {
 			withActionCommand[struct{}]("plantation_harvest", nil, nil)(h)
 			return
 		}
-		withActionCommand("plantation_sow", func(ctx context.Context, actor string, p plantationSowRequest) (any, error) {
+		withEchoCommand("plantation_sow", func(ctx context.Context, actor string, p plantationSowRequest) (PlantationResult, error) {
 			res, err := service.Sow(ctx, actor, p.SeedID)
 			if err != nil {
-				return nil, err
+				return PlantationResult{}, err
 			}
-			return PlantationResult{Plot: &res.Plot, Message: res.SeedName + "をまいたよ！"}, nil
+			return PlantationResult{target: res.SeedName, Plot: &res.Plot, Message: res.SeedName + "をまいたよ！"}, nil
 		}, plantationRejection)(h)
-		withActionCommand("plantation_fertilize", func(ctx context.Context, actor string, p plantationFertilizeRequest) (any, error) {
+		withEchoCommand("plantation_fertilize", func(ctx context.Context, actor string, p plantationFertilizeRequest) (PlantationResult, error) {
 			res, err := service.Fertilize(ctx, actor, p.FertilizerID)
 			if err != nil {
-				return nil, err
+				return PlantationResult{}, err
 			}
-			return PlantationResult{Plot: &res.Plot, Message: res.FertilizerName + "をまくよ！"}, nil
+			return PlantationResult{target: res.FertilizerName, Plot: &res.Plot, Message: res.FertilizerName + "をまくよ！"}, nil
 		}, plantationRejection)(h)
-		withActionCommand("plantation_harvest", func(ctx context.Context, actor string, _ struct{}) (any, error) {
+		withEchoCommand("plantation_harvest", func(ctx context.Context, actor string, _ struct{}) (PlantationResult, error) {
 			res, err := service.Harvest(ctx, actor)
 			if err != nil {
-				return nil, err
+				return PlantationResult{}, err
 			}
 			return PlantationResult{Withered: res.Withered, Yields: res.Yields, Message: harvestMessage(res)}, nil
 		}, plantationRejection)(h)

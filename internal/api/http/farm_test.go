@@ -100,18 +100,20 @@ func TestFarmSceneObservesBoxAndHome(t *testing.T) {
 }
 
 func TestFarmCommandReplies(t *testing.T) {
-	for _, tc := range []struct{ action, params, call, want string }{
-		{"farm_bring_home", `{"instance_id":"m1"}`, "home:m1", "スラりんを勇者の家に送っておいたぞ"},
-		{"farm_rename", `{"instance_id":"m1","custom_name":"スラきち"}`, "rename:m1:スラきち", "スラりんをスラきちと名づけたぞ"},
-		{"farm_deposit", `{"instance_id":"m2"}`, "box:m2", "スラりんを預かっておくぞ"},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, "send:m1:bob", "スラりんをBobのモンスター預かり所に送っておいたぞ"},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, "send:m1:hero", "スラりんを勇者のモンスター預かり所に送っておいたぞ"},
-		{"farm_release", `{"instance_id":"m1"}`, "release:m1", "スラりんを野生に帰しといたぞ"},
+	for _, tc := range []struct{ action, params, call, actor, want string }{
+		{"farm_bring_home", `{"instance_id":"m1"}`, "home:m1", "＠つれてく>スラりん", "スラりんを勇者の家に送っておいたぞ"},
+		{"farm_rename", `{"instance_id":"m1","custom_name":"スラきち"}`, "rename:m1:スラきち", "＠なづける>スラりん＠なまえ>スラきち", "スラりんをスラきちと名づけたぞ"},
+		{"farm_deposit", `{"instance_id":"m2"}`, "box:m2", "＠あずける>スラりん", "スラりんを預かっておくぞ"},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, "send:m1:bob", "＠おくる>スラりん＠あいて>Bob", "スラりんをBobのモンスター預かり所に送っておいたぞ"},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, "send:m1:hero", "＠おくる>スラりん＠あいて>勇者", "スラりんを勇者のモンスター預かり所に送っておいたぞ"},
+		{"farm_release", `{"instance_id":"m1"}`, "release:m1", "＠わかれる>スラりん", "スラりんを野生に帰しといたぞ"},
 	} {
 		t.Run(tc.action+"/"+tc.call, func(t *testing.T) {
 			f := newFarmFixture(t)
-			_, router := f.router(t, "farm")
+			log := &fakePlaceLog{}
+			_, router := f.router(t, "farm", WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+			assertEcho(t, log, status, raw, echoCase{action: tc.action, actor: tc.actor, reply: tc.want})
 			if got := tavernResult[FarmResult](t, raw); status != 200 || got.Message != tc.want || len(f.calls) != 1 || f.calls[0] != tc.call {
 				t.Fatalf("%s: %d %q %v", tc.action, status, got.Message, f.calls)
 			}
@@ -141,10 +143,11 @@ func TestFarmCommandErrors(t *testing.T) {
 		t.Run(tc.action+tc.code, func(t *testing.T) {
 			f := newFarmFixture(t)
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			_, router := f.router(t, "farm")
+			log := &fakePlaceLog{}
+			_, router := f.router(t, "farm", WithPlaceLog(log))
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || strings.Contains(fmt.Sprint(got), "private") || !strings.Contains(string(got["error"]), tc.text) {
+			if log.writes != 0 || status != tc.status || strings.Contains(fmt.Sprint(got), "private") || !strings.Contains(string(got["error"]), tc.text) {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 		})

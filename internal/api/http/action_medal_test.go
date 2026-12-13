@@ -17,6 +17,7 @@ import (
 )
 
 type medalHelperFixture struct {
+	log fakePlaceLog
 	*gatewayFixture
 	questsErr                error
 	quests                   []helperquest.Quest
@@ -58,7 +59,7 @@ func (f *medalHelperFixture) router(t *testing.T, destination string) (*gatewayN
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "medal", Parent: "town"}, playercontext.SceneDefinition{ID: "helper", Parent: "town"}))
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithMedal(f), WithHelper(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}), func(h *Handler) { h.homes = f.gatewayFixture })
+		WithMedal(f), WithHelper(f), WithPlayerContext(pc), WithPlaceLog(&f.log), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +129,7 @@ func TestMedalCommands(t *testing.T) {
 		got.Message != "メダル3枚の賞品と交換するのじゃな！戦士のパジャマは勇者の預かり所に送っておいたぞ！" {
 		t.Fatalf("medal_claim: %d %+v", status, got)
 	}
+	assertEcho(t, &f.log, status, raw, echoCase{action: "medal_claim", actor: "＠こうかん>3枚", reply: got.Message})
 	for _, body := range []string{saleGatewayBody("medal_claim", `{}`), saleGatewayBody("medal_claim", `{"item_id":"armor-32","x":1}`), saleGatewayBody("helper_complete", `{"quest_id":1}`)} {
 		before := f.executions
 		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 400 || f.executions != before {
@@ -181,7 +183,7 @@ func TestMedalAndHelperCommandErrors(t *testing.T) {
 			_, router := f.router(t, tc.scene)
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || strings.Contains(fmt.Sprint(got), "private") || !strings.Contains(string(got["error"]), tc.text) {
+			if f.log.writes != 0 || status != tc.status || strings.Contains(fmt.Sprint(got), "private") || !strings.Contains(string(got["error"]), tc.text) {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 		})

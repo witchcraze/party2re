@@ -64,6 +64,17 @@ type TakarakujiBuyResult struct {
 	Message       string                    `json:"message"`
 }
 
+func (r LotteryRaffleResult) placeEcho() commandEcho {
+	if r.Prize.Tier == lottery.PrizeTierMiss {
+		return commandEcho{}
+	}
+	return commandEcho{reply: r.Message}
+}
+
+func (r TakarakujiBuyResult) placeEcho() commandEcho {
+	return commandEcho{target: "たからくじ", reply: r.Message}
+}
+
 // WithLottery configures the raffle hall and takarakuji shop.
 func WithLottery(service LotteryService) Option {
 	return func(h *Handler) {
@@ -73,14 +84,14 @@ func WithLottery(service LotteryService) Option {
 			withActionCommand[struct{}]("takarakuji_buy", nil, nil)(h)
 			return
 		}
-		withActionCommand("lottery_raffle", func(ctx context.Context, actor string, _ struct{}) (any, error) {
+		withEchoCommand("lottery_raffle", func(ctx context.Context, actor string, _ struct{}) (LotteryRaffleResult, error) {
 			res, remaining, char, err := service.PlayRaffle(ctx, actor)
 			if err != nil {
-				return nil, err
+				return LotteryRaffleResult{}, err
 			}
 			return LotteryRaffleResult{RaffleResult: res, RemainingTickets: remaining, Message: raffleMessage(res, remaining, char.Name)}, nil
 		}, lotteryRejection)(h)
-		withActionCommand("takarakuji_buy", func(ctx context.Context, actor string, _ struct{}) (any, error) {
+		withEchoCommand("takarakuji_buy", func(ctx context.Context, actor string, _ struct{}) (TakarakujiBuyResult, error) {
 			res, err := service.BuyTakarakujiTicket(ctx, actor)
 			switch {
 			case errors.Is(err, lottery.ErrSoldOut):
@@ -88,7 +99,7 @@ func WithLottery(service LotteryService) Option {
 			case errors.Is(err, lottery.ErrAlreadyPurchased):
 				return TakarakujiBuyResult{Message: "おひとりさまおひとつ！"}, nil
 			case err != nil:
-				return nil, err
+				return TakarakujiBuyResult{}, err
 			}
 			return TakarakujiBuyResult{Purchased: true, Ticket: &res.Ticket, RemainingGold: &res.RemainingGold,
 				Message: "ありがとー。当たってたら " + drawDateLabel(res.DrawDate) + " に賞品が届くからね"}, nil

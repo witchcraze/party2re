@@ -44,6 +44,7 @@ type FarmSceneData struct {
 
 // FarmResult is a Monster Grandpa command outcome with @モンジィ's reply.
 type FarmResult struct {
+	target  string
 	Monster monster.MonsterInstance `json:"monster"`
 	Message string                  `json:"message"`
 }
@@ -52,6 +53,8 @@ type FarmResult struct {
 type farmRecipientFullError struct{ name string }
 
 func (e farmRecipientFullError) Error() string { return "recipient monster box is full: " + e.name }
+
+func (r FarmResult) placeEcho() commandEcho { return commandEcho{target: r.target, reply: r.Message} }
 
 // WithMonster configures the Monster Grandpa scene observation and its commands.
 func WithMonster(service MonsterService) Option {
@@ -66,65 +69,65 @@ func WithMonster(service MonsterService) Option {
 			return
 		}
 		// Replies are farm.cgi's $npc_com lines.
-		withActionCommand("farm_bring_home", func(ctx context.Context, actor string, p farmMonsterRequest) (any, error) {
+		withEchoCommand("farm_bring_home", func(ctx context.Context, actor string, p farmMonsterRequest) (FarmResult, error) {
 			char, err := h.characters.Get(ctx, actor)
 			if err != nil {
-				return nil, err
+				return FarmResult{}, err
 			}
 			inst, err := service.BringToHome(ctx, actor, p.InstanceID)
 			if err != nil {
-				return nil, err
+				return FarmResult{}, err
 			}
-			return FarmResult{Monster: inst, Message: inst.CustomName + "を" + char.Name + "の家に送っておいたぞ"}, nil
+			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を" + char.Name + "の家に送っておいたぞ"}, nil
 		}, farmRejection)(h)
-		withActionCommand("farm_rename", func(ctx context.Context, actor string, p farmRenameRequest) (any, error) {
+		withEchoCommand("farm_rename", func(ctx context.Context, actor string, p farmRenameRequest) (FarmResult, error) {
 			inst, former, err := service.Rename(ctx, actor, p.InstanceID, p.CustomName)
 			if err != nil {
-				return nil, err
+				return FarmResult{}, err
 			}
-			return FarmResult{Monster: inst, Message: former + "を" + inst.CustomName + "と名づけたぞ"}, nil
+			return FarmResult{target: former + "＠なまえ>" + inst.CustomName, Monster: inst, Message: former + "を" + inst.CustomName + "と名づけたぞ"}, nil
 		}, farmRejection)(h)
-		withActionCommand("farm_deposit", func(ctx context.Context, actor string, p farmMonsterRequest) (any, error) {
+		withEchoCommand("farm_deposit", func(ctx context.Context, actor string, p farmMonsterRequest) (FarmResult, error) {
 			inst, err := service.DepositToBox(ctx, actor, p.InstanceID)
 			if err != nil {
-				return nil, err
+				return FarmResult{}, err
 			}
-			return FarmResult{Monster: inst, Message: inst.CustomName + "を預かっておくぞ"}, nil
+			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を預かっておくぞ"}, nil
 		}, farmRejection)(h)
 		// Legacy addresses a gift by the recipient's name (okuru).
-		withActionCommand("farm_send", func(ctx context.Context, actor string, p farmSendRequest) (any, error) {
+		withEchoCommand("farm_send", func(ctx context.Context, actor string, p farmSendRequest) (FarmResult, error) {
 			if h.characterNames == nil {
-				return nil, errSceneNotConfigured
+				return FarmResult{}, errSceneNotConfigured
 			}
 			name, err := validation.ValidateCharacterName(p.RecipientName)
 			if err != nil {
-				return nil, recipientNotFoundError{name: p.RecipientName}
+				return FarmResult{}, recipientNotFoundError{name: p.RecipientName}
 			}
 			recipient, err := h.characterNames.FindByName(ctx, name)
 			if errors.Is(err, corecharacter.ErrNotFound) {
-				return nil, recipientNotFoundError{name: name}
+				return FarmResult{}, recipientNotFoundError{name: name}
 			}
 			if err != nil {
-				return nil, err
+				return FarmResult{}, err
 			}
 			inst, err := service.SendMonster(ctx, actor, recipient.ID, p.InstanceID)
 			if errors.Is(err, monster.ErrRecipientNotFound) {
-				return nil, recipientNotFoundError{name: name}
+				return FarmResult{}, recipientNotFoundError{name: name}
 			}
 			if errors.Is(err, monster.ErrRecipientBoxFull) {
-				return nil, farmRecipientFullError{name: name}
+				return FarmResult{}, farmRecipientFullError{name: name}
 			}
 			if err != nil {
-				return nil, err
+				return FarmResult{}, err
 			}
-			return FarmResult{Monster: inst, Message: inst.CustomName + "を" + name + "のモンスター預かり所に送っておいたぞ"}, nil
+			return FarmResult{target: inst.CustomName + "＠あいて>" + name, Monster: inst, Message: inst.CustomName + "を" + name + "のモンスター預かり所に送っておいたぞ"}, nil
 		}, farmRejection)(h)
-		withActionCommand("farm_release", func(ctx context.Context, actor string, p farmMonsterRequest) (any, error) {
+		withEchoCommand("farm_release", func(ctx context.Context, actor string, p farmMonsterRequest) (FarmResult, error) {
 			inst, err := service.ReleaseMonster(ctx, actor, p.InstanceID)
 			if err != nil {
-				return nil, err
+				return FarmResult{}, err
 			}
-			return FarmResult{Monster: inst, Message: inst.CustomName + "を野生に帰しといたぞ"}, nil
+			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を野生に帰しといたぞ"}, nil
 		}, farmRejection)(h)
 	}
 }

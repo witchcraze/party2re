@@ -143,23 +143,31 @@ func tavernResult[T any](t *testing.T, raw map[string]json.RawMessage) T {
 func TestTavernOrderRepliesLikeLegacy(t *testing.T) {
 	f := newTavernFixture(t)
 	f.bio = map[string]string{"like_food": "ラーメン"}
-	_, router := f.router(t, "tavern")
+	log := &fakePlaceLog{}
+	_, router := f.router(t, "tavern", WithPlaceLog(log))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_order", `{"item_id":"tavern_course"}`), nil)
 	got := tavernResult[TavernOrderResult](t, raw)
 	if status != 200 || got.Full || got.ItemName != "ラーメン" || got.TicketsAwarded != 15 ||
 		got.Message != "おまたせ、ラーメンよ♪勇者のＨＰが回復した！勇者のＭＰが回復した！福引券を15枚もらった！" {
 		t.Fatalf("order: %d %+v", status, got)
 	}
+	assertEcho(t, log, status, raw, echoCase{actor: "＠ちゅうもん>ラーメン", reply: got.Message})
+	log.rows = nil
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_order", `{"item_id":"tavern_water"}`), nil)
-	if got := tavernResult[TavernOrderResult](t, raw); status != 200 || got.Message != "おまたせ、癒しの湧き水よ♪勇者のＨＰが回復した！福引券を1枚もらった！" {
+	got = tavernResult[TavernOrderResult](t, raw)
+	if status != 200 || got.Message != "おまたせ、癒しの湧き水よ♪勇者のＨＰが回復した！福引券を1枚もらった！" {
 		t.Fatalf("drink order: %d %+v", status, got)
 	}
+	assertEcho(t, log, status, raw, echoCase{actor: "＠ちゅうもん>癒しの湧き水", reply: got.Message})
+	log.rows = nil
 
 	f.executionErr = fmt.Errorf("wrapped: %w", tavern.ErrAlreadyFull)
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_order", `{"item_id":"tavern_water"}`), nil)
-	if got := tavernResult[TavernOrderResult](t, raw); status != 200 || !got.Full || got.Message != "そんなに飲み食いするとお腹がこわれちゃうわよ？" {
+	got = tavernResult[TavernOrderResult](t, raw)
+	if status != 200 || !got.Full || got.Message != "そんなに飲み食いするとお腹がこわれちゃうわよ？" {
 		t.Fatalf("already full: %d %+v", status, got)
 	}
+	assertEcho(t, log, status, raw, echoCase{actor: "＠ちゅうもん>癒しの湧き水", reply: got.Message})
 }
 
 // Legacy chuumon answers fullness before funds, and an empty wallet still reaches the barkeep.
@@ -203,15 +211,22 @@ func TestTavernOrderRejectsBeforeCommitWhenProfileFails(t *testing.T) {
 
 func TestTavernDeliveryCommands(t *testing.T) {
 	f := newTavernFixture(t)
-	_, router := f.router(t, "tavern")
+	log := &fakePlaceLog{}
+	_, router := f.router(t, "tavern", WithPlaceLog(log))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_delivery_reserve", `{"item_id":"tavern_course"}`), nil)
-	if got := tavernResult[TavernDeliveryResult](t, raw); status != 200 || got.Delivery == nil || got.Message != "冒険が終わったらフルコース料理が届くようにしたわ" {
+	got := tavernResult[TavernDeliveryResult](t, raw)
+	if status != 200 || got.Delivery == nil || got.Message != "冒険が終わったらフルコース料理が届くようにしたわ" {
 		t.Fatalf("reserve: %d %+v", status, got)
 	}
+	assertEcho(t, log, status, raw, echoCase{actor: "＠でりばりー>フルコース料理", reply: got.Message})
+	log.rows = nil
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_delivery_cancel", `{}`), nil)
-	if got := tavernResult[TavernDeliveryResult](t, raw); status != 200 || got.Delivery != nil || got.Message != "でりばりーをキャンセルしたわ" {
+	got = tavernResult[TavernDeliveryResult](t, raw)
+	if status != 200 || got.Delivery != nil || got.Message != "でりばりーをキャンセルしたわ" {
 		t.Fatalf("cancel: %d %+v", status, got)
 	}
+	assertEcho(t, log, status, raw, echoCase{actor: "＠でりばりー>キャンセル", reply: got.Message})
+	log.rows = nil
 	if fmt.Sprint(f.inputs) != "[tavern_course]" {
 		t.Fatalf("inputs %v", f.inputs)
 	}
@@ -233,10 +248,11 @@ func TestTavernCommandErrors(t *testing.T) {
 		t.Run(tc.action+tc.code, func(t *testing.T) {
 			f := newTavernFixture(t)
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			_, router := f.router(t, "tavern")
+			log := &fakePlaceLog{}
+			_, router := f.router(t, "tavern", WithPlaceLog(log))
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || strings.Contains(fmt.Sprint(got), "private") {
+			if log.writes != 0 || status != tc.status || strings.Contains(fmt.Sprint(got), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 		})
