@@ -10,28 +10,6 @@ Domain contracts and formulas are owned by the code and tests under `internal/co
 
 Evidence paths are under `party2/lib/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e` unless stated otherwise. Numeric item, gem and job references are provenance identifiers, not authorization to reuse distinctive display names.
 
-## Batch resolver
-
-The batch resolver (`ResolvePartyBattle`) is the automatic, agility-ordered resolver used by non-interactive combat modes. It is not the original command-by-command normal-adventure combat (`_battle.cgi`, `_skill.cgi`); see [Adventure](adventure.md#original-interaction-contract-and-reconstruction-target). Reconstruction reuses verified combat effects, but not the batch action selection, agility round order or automatic termination as the interaction rule.
-
-Legacy rules the batch resolver preserves:
-
-- Virulent poison (劇毒) deals 10% MaxHP (capped at 950–1049 when >999) to every other afflicted living party member on each ally action (`_battle.cgi:792–807`), then to the afflicted actor (`_battle.cgi:810`); no natural cure.
-- Deadly poison (猛毒) deals the same damage to the actor at the end of its own turn (`_battle.cgi:810`); no natural cure.
-- Poison (毒) deals the same damage at the end of the actor's turn and then cures at 1/5 if the actor is alive (`_battle.cgi:840`).
-
-Known differences of the batch resolver, outside the explicit-action reconstruction:
-
-- Revival uses `CheckRevival`'s ability-based approximation (fixed undying recovery, quarter-HP item193, trigger consumption). The explicit engine uses [the ordered revival contract](#resources-revival-and-roster-changes).
-- The 100-iteration draw is a safeguard, not a legacy termination rule; an interactive encounter must not inherit it or any other fictional operation timeout.
-- Cursed actors skip current/previous-job and custom skills without MP/CMP debit. Holding item249 applies the per-entry magician-name classification (`_battle.cgi:764–780,1804–1825`; `_skill.cgi:68–77,263–273`) rather than halving every magic-category skill.
-
-Magic rules shared with the explicit engine (`_skill.cgi:8811–8823,9081–9135,9954–10144`):
-
-- Magic attacks use direct base power without physical attack scaling and bypass defense. Item149 (×1.1 direct) skips the tension multiplier and keeps tension; item143 doubles (truncated) when power <300; a `kinju` target takes ×1.25; item144 scales area hits ×1.3 when modified power <300. Tension is consumed on the first effective hit. Successive area targets decay ×0.85 unless item144 is held with initial power ≤300.
-- Magic healing applies item146 (×1.8), item256 (×1.2 plus living-ally splash capped at 30% of the primary target's MaxHP), caster `sabaku` (×0.7–0.9) and target virulent-poison truncation `int(v×0.1)` before variance and tension, then resets tension to 1 regardless of item149.
-- A magic category seal cures at 25%; on failure MP is still debited and the effect aborts without consuming tension.
-
 ## Explicit-action resumption requirements
 
 The [run host](../architecture/transient-run-state.md#run-host-durable-command-boundary-1325) owns storage, clock eligibility and settlement. Core battle runs the shared player step for combat and room actions. Room libraries supply their callbacks and response restrictions.
@@ -39,7 +17,7 @@ The [run host](../architecture/transient-run-state.md#run-host-durable-command-b
 | Concern | Legacy evidence and required continuation state |
 | --- | --- |
 | Action eligibility | `_battle.cgi:453–468,640–644,1174–1178`: per-actor previous-action time and room speed, accepted at the exact interval boundary. No all-player barrier or automatic action when due |
-| Action/target validation | `_skill.cgi:set_action` (`22–79,85–283,286–309`) derives current/previous-job and custom choices from actor resources and situation; `_battle.cgi:561–575,640–675,761–789` dispatches the choice and charges resources. Skill-specific target helpers remain authoritative; the batch lowest-HP selection is not a user target |
+| Action/target validation | `_skill.cgi:set_action` (`22–79,85–283,286–309`) derives current/previous-job and custom choices from actor resources and situation; `_battle.cgi:561–575,640–675,761–789` dispatches the choice and charges resources. Skill-specific target helpers remain authoritative |
 | NPC response | `_battle.cgi:1169–1171`, `_npc_action.cgi:89–155`: inspect living enemies in persisted order, skip actors below their interval, process at most one eligible NPC and preserve resulting order/timestamps. Suppression and additional effects belong to the submitted operation, not extra whole-party rounds |
 
 ### Shared continuation rules
@@ -191,7 +169,7 @@ Distinguish helper rejection, accepted no-effect, actual application and failure
 
 Item212 inheritance includes fallen holders, and its stat cap applies only to the party side (`_battle.cgi:114–139`).
 
-**Fields.** Named-field reads and eligible field tails have different predicates: tails check before **or** after field name, response eligibility (or PvP), no anti-field and no suppression, while helper modifiers often read the name without an anti check. Sanctuary, seal, den, phantom and fortress require certified producers as well as consumers; no ordinary-run fortress producer is certified. Snow has no evidenced shared numeric modifier. Field tails are not a global round/end-turn hook and do not change the batch engine's elemental fields.
+**Fields.** Named-field reads and eligible field tails have different predicates: tails check before **or** after field name, response eligibility (or PvP), no anti-field and no suppression, while helper modifiers often read the name without an anti check. Sanctuary, seal, den, phantom and fortress require certified producers as well as consumers; no ordinary-run fortress producer is certified. Snow has no evidenced shared numeric modifier. Field tails are not a global round/end-turn hook.
 
 **Recoil.** Immediate recoil and deferred darkness debit are different operations. `_risk` counts, rounds value+1, and item160 can turn it into recovery/cure/AT; `__risk` only debits a living actor nonlethally. Darkness queues the first hit's half damage capped at 500; a prior immediate recoil removes that queued entry. Gems101/102 register bare code references, but every reachable queue lookup or execution dereferences hash fields and fails, so no successful execution exists at the reference revision. Native admission rejects the entire invoking entry instead of reproducing partial CGI failure. Repairing the representation requires an explicit gameplay decision; these gems stay unavailable.
 

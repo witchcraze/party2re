@@ -2,7 +2,6 @@ package battle
 
 // LifetimeState is the shared, serializable effect portion of an explicit battle.
 // Encounter admission, receipts, timestamps and rewards belong to the consumer.
-// Batch resolvers deliberately retain their existing round-based contract.
 type LifetimeState struct {
 	Actors           []LifetimeActor            `json:"actors"`
 	Fields           LifetimeFields             `json:"fields"`

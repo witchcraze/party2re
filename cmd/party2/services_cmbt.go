@@ -105,8 +105,6 @@ func newCmbtServices(
 	econ *econServices,
 	valkeyClient valkeygo.Client,
 ) (*cmbtServices, error) {
-	battleEngine := corebattle.Engine{}
-
 	customSkillRepo, err := database.NewCustomSkillRepository(db)
 	if err != nil {
 		return nil, err
@@ -121,7 +119,6 @@ func newCmbtServices(
 		battle.WithInventoryRepository(core.invRepo),
 		battle.WithEquipmentRepository(econ.equipRepo),
 		battle.WithDepotRepository(econ.depotRepo),
-		battle.WithBattleEngine(battleEngine),
 		battle.WithCustomSkillRepository(customSkillRepo),
 		battle.WithJobDefinitionProvider(core.jobCatalog),
 		battle.WithJobHistoryRepository(core.charJobRepo),

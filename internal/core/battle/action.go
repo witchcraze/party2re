@@ -4,6 +4,15 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 )
 
+const (
+	ElementFire  = "fire"
+	ElementWater = "water"
+	ElementWind  = "wind"
+	ElementEarth = "earth"
+	ElementLight = "light"
+	ElementDark  = "dark"
+)
+
 // Target scopes for battle actions and skills.
 const (
 	TargetScopeSingleEnemy = "single_enemy"
@@ -78,22 +87,6 @@ type ActionSkill struct {
 	Category        string `json:"category,omitempty"`          // "magic", "physical", etc.
 	Direct          bool   `json:"direct,omitempty"`            // direct damage (bypasses defense)
 	Item249Modifier int    `json:"item_249_modifier,omitempty"` // 1: halve MP (magician), 2: double MP (non-magician)
-}
-
-// EffectiveMPCost returns the MP cost for the actor, applying the explicit
-// item-249 classification when set on the skill definition (_skill.cgi:68-77,263-273, _battle.cgi:764-780,1804-1825).
-func (sk ActionSkill) EffectiveMPCost(actor Participant) int {
-	if !hasItem(actor.ItemDefinitionIDs, "item-249") {
-		return sk.MPCost
-	}
-	switch sk.Item249Modifier {
-	case 1:
-		return sk.MPCost / 2
-	case 2:
-		return sk.MPCost * 2
-	default:
-		return sk.MPCost
-	}
 }
 
 // ActionCustomSkill represents a crafted custom skill blending gems with incantation.

@@ -13,7 +13,6 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 func TestBuildParticipantWithBufferedConsumption(t *testing.T) {
@@ -36,18 +35,8 @@ func TestBuildParticipantWithBufferedConsumption(t *testing.T) {
 	if p.HP != 1 || p.MP != 0 || !slices.Contains(p.Abilities, "dokuro_amulet") {
 		t.Fatalf("initial: %+v", p)
 	}
-	// The concrete amulet revives once when a faster, lethal enemy strikes.
-	enemy := corebattle.MustNewParticipant("enemy", 5, 2, 0)
-	enemy.Agility = 1000
-	res, err := (corebattle.Engine{}).ResolvePartyBattle(corebattle.PartyBattleRequest{Allies: []corebattle.Participant{p}, Enemies: []corebattle.Participant{enemy}, RNG: random.NewDeterministic(1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	consumed := res.ConsumedItems["hero"]
-	if res.WinnerSide != "allies" || len(consumed) != 1 || consumed[0].ID != battle.ItemDokuroAmulet {
-		t.Fatalf("revival result: %+v", res)
-	}
-	p, err = svc.BuildParticipantWithState(ctx, "hero", res.RemainingHP["hero"], &mp, consumed)
+	consumed := []corebattle.ConsumedItem{{ID: battle.ItemDokuroAmulet, Quantity: 1}}
+	p, err = svc.BuildParticipantWithState(ctx, "hero", 25, &mp, consumed)
 	if err != nil {
 		t.Fatal(err)
 	}

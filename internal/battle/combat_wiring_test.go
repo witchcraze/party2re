@@ -5,28 +5,11 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/battle"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/pvp"
 )
-
-type captureEngine struct {
-	lastReq corebattle.PartyBattleRequest
-}
-
-func (c *captureEngine) ResolvePartyBattle(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error) {
-	c.lastReq = req
-	return corebattle.PartyBattleResult{
-		Outcome:     corebattle.OutcomeWin,
-		WinnerSide:  pvp.ColorRed,
-		WinnerTeam:  pvp.ColorRed,
-		Turns:       1,
-		RemainingHP: map[string]int{"char-pvp": 100, "char-opp": 0},
-	}, nil
-}
 
 func setupEquippedCharacter(ctx context.Context, charRepo *mockCharRepo, invRepo *mockInvRepo, equipRepo *mockEquipRepo, charID string, atk, def, agi int) {
 	char := corecharacter.Character{

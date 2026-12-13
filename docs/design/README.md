@@ -78,7 +78,7 @@ graph TD
 - [`god.md`](god.md) — Heaven and Underworld wish decisions and legacy pitfalls.
 
 ### 3. Combat, Adventure & Dungeon Exploration
-- [`battle.md`](battle.md) — Deterministic turn resolver, multi-participant factions, status effects, formulas, and Battle Adapter.
+- [`battle.md`](battle.md) — Explicit-action combat contracts, callback admission, NPC order, and legacy pitfalls.
 - [`adventure.md`](adventure.md) — Operation-driven normal runs, stage admission, treasure rooms, EX continuation and adventure records.
 - [`dungeon.md`](dungeon.md) — 2D grid tile matrix exploration, hazard traps, `@ちず` scouting jobs, and escape portals.
 - [`challenge.md`](challenge.md) — Treasure, the stage record as legacy `$win`, and individual exit.

@@ -76,11 +76,6 @@ type ParticipantBuilder interface {
 	BuildParticipantWithCurrentHP(ctx context.Context, characterID string, currentHP int) (corebattle.Participant, error)
 }
 
-// BattleEngine defines the core party battle resolver.
-type BattleEngine interface {
-	ResolvePartyBattle(req corebattle.PartyBattleRequest) (corebattle.PartyBattleResult, error)
-}
-
 // Service orchestrates battle participation mapping and post-battle state application.
 type Service struct {
 	charRepo           CharacterRepository
@@ -94,7 +89,6 @@ type Service struct {
 	jobHistory         JobHistoryRepository
 	txRunner           economy.TransactionRunner
 	txProvider         TransactionProvider
-	engine             BattleEngine
 	rng                corecharacter.RandomSource
 	monsterTamer       MonsterTamer
 	blessingProvider   BlessingProvider
@@ -175,13 +169,6 @@ func WithTransactionProvider(provider TransactionProvider) Option {
 	}
 }
 
-// WithBattleEngine sets the underlying core BattleEngine.
-func WithBattleEngine(engine BattleEngine) Option {
-	return func(s *Service) {
-		s.engine = engine
-	}
-}
-
 // WithRandomSource sets the random number generator.
 func WithRandomSource(rng corecharacter.RandomSource) Option {
 	return func(s *Service) {
@@ -258,9 +245,7 @@ func (s *Service) SetMonsterDefeatRecorder(recorder MonsterDefeatRecorder) {
 
 // NewService creates a new battle adapter Service.
 func NewService(opts ...Option) *Service {
-	s := &Service{
-		engine: corebattle.Engine{},
-	}
+	s := &Service{}
 	for _, opt := range opts {
 		opt(s)
 	}

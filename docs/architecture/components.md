@@ -19,38 +19,34 @@ after committing their MariaDB changes.
 
 ### Character
 
-**Responsibility:** The player's in-game character identity and fundamental attributes.
-Linked to `Player` via `player_id`. Owns character creation invariants requiring valid starter jobs (1..12) and gender (`'m'` or `'f'`), character customization (naming hall, gender changes, profile bio/avatar, aura effect 0..8), the public trajectory log that other features append milestones to through `corecharacter.MemoryRecorder`, wallet operations (`Money`, strictly capped at 999,999G), crystal currency operations (`AddCrystal`, `DeductCrystal`, strictly capped at 999,999), vitality (`Stats.ClampVitality`, `RecoverVitality`, `ApplyCombatSurvival`), and fatigue management (`AddTired`, `ReduceTired`; no upper or lower bound). Direct field mutations on currency (`Money`, `SmallMedals`, `Crystal`), progression, and resource fields are mechanically prohibited outside Core and database mappers via Go AST static analysis.
+**Responsibility:** The player's in-game character identity, fundamental attributes, wallet, crystal currency, vitality, fatigue, customization, and public trajectory log (`corecharacter.MemoryRecorder`), linked to `Player` via `player_id`.
+Direct mutations on currency (`Money`, `SmallMedals`, `Crystal`), progression, and resource fields are mechanically prohibited outside Core and database mappers via Go AST static analysis.
 
 ### Progression
 
-**Responsibility:** Level, cumulative experience, stats, and character progression formulas.
-Consumes job growth definitions. Provides canonical domain helpers (`ApplyExperience`, `ApplyExperienceWithJob`, `MaxLevelForCharacter`) to calculate cumulative thresholds (`level²×10`), award Skill Points (SP) per level, trigger skill learning, and apply celestial OverLevel limit breaks up to Lv 150. Direct field mutation of `Experience`, `Level`, and `SP` is mechanically prohibited by AST linters.
+**Responsibility:** Level, cumulative experience, stat growth, SP awards, skill learning, and celestial OverLevel limit breaks, consuming job growth definitions.
+Direct field mutation of `Experience`, `Level`, and `SP` is mechanically prohibited by AST linters.
 
 ### Job
 
-**Responsibility:** Job catalog definitions, availability rules, and character job history.
-Job definitions are content data loaded and validated at startup from `internal/core/job/data/`. Exposes definitions through a lookup contract. `CharacterJob` encapsulates transitions (`ChangeTo`), first-time mastery (`RecordMastery`, `Master`), departure/future-save SP recording and resolution (`RecordJobSP`, `SavedSP`, `HasRecordedJob`), prerequisite tree checks (`_is_need_job`), milestone counters (`MonsterKills`, `PvPWins`, `HeroCount`, `MaoCount`, `CasinoWins`, `JobLevel`), and CMP tier rating (`c_mp_tier`). Coordinates level-20 job change transactions, atomic equipped armor consumption for FireFighter (`job-84`), item possession and consumption validation, two-job memory exchange (`おもいだす`), future-memory snapshots (`よびおこす`), and character job mastery catalog / completion percentage calculation (`job_master.cgi`).
+**Responsibility:** Job catalog definitions (loaded and validated at startup from `internal/core/job/data/`), job-change rules and transactions, mastery tracking, saved-SP / job-memory exchange and future snapshots, milestone counters, and CMP tier rating.
 
 ### Item
 
-**Responsibility:** Item definitions, 5-category catalog resolution, and item instances.
-Separates definitions from instances. Enforces domain stackability invariants (`IsStackable() == (Slot == SlotNone)`), ensuring equipment items and enhanced items cannot stack (`Quantity` strictly 1) across storage systems (`internal/depot`, `internal/core/inventory`).
+**Responsibility:** Item definitions, category resolution, and item instances, enforcing stackability invariants across inventory and storage systems.
 
 ### Inventory
 
-**Responsibility:** Ownership and storage of active character item instances.
-Encapsulates item storage mutations via `Add`, `Consume`, `ConsumeItem`, `ConsumeOne`, `ConsumeOneItem`, and `Update` with quantity validation. Direct mutations of `Inventory.Items` outside Core and database mapping are prohibited via AST static analysis.
+**Responsibility:** Ownership and storage of active character item instances with quantity validation.
+Direct mutations of `Inventory.Items` outside Core and database mapping are prohibited via AST static analysis.
 
 ### Equipment
 
-**Responsibility:** Slot assignments and un-equipping for eligible item instances.
-Encapsulates slot assignments via `Equip` and `Unequip` across 4 equipment slots (weapon, armor, shield, accessory) with suitability and ownership checks.
+**Responsibility:** Slot assignments across equipment slots with suitability and ownership checks.
 
 ### Currency
 
-**Responsibility:** Generic ownership and movement invariants of game currencies.
-Provides boundary interfaces for gold, small medals, casino coins, and crystal currencies without hard-coding ad-hoc rules into unrelated modules.
+**Responsibility:** Generic ownership and movement invariants of game currencies across gold, small medals, casino coins, and crystal currencies.
 
 ### PlayerContext
 
@@ -68,7 +64,7 @@ query to observe unfinished actions. See the [scheduled work lifecycle](valkey-k
 
 ### Domain Events
 
-**Responsibility:** Publish meaningful domain facts (`BattleFinished`, `CharacterLeveledUp`, `ItemObtained`, etc.) to decouple optional consumers via a two-phase in-memory dispatcher (`internal/core/event`). Async publication has no durable delivery guarantee and no ambient outer-commit hook; see [runtime primitives](cross-domain-primitives.md).
+**Responsibility:** Publish meaningful domain facts to decouple optional consumers via a two-phase in-memory dispatcher (`internal/core/event`). Async publication has no durable delivery guarantee and no ambient outer-commit hook; see [runtime primitives](cross-domain-primitives.md).
 
 ---
 
@@ -76,11 +72,9 @@ query to observe unfinished actions. See the [scheduled work lifecycle](valkey-k
 
 ### Battle
 
-**Responsibility:** Deterministic combat resolution and post-battle state application.
-Battle engine operates independently of callers (adventures, arena, GvG, bosses, dungeons, challenges):
-- **Turn Resolver (`internal/core/battle`)**: Deterministic 1v1 and party combat (capacity supplied by the feature, including six-member king encounters) as well as multi-team combat (3+ factions up to 8 participants) with agility-ordered actions, MP/CMP skill costs, elemental field states, anti-field cancellation, and pre-death survival triggers.
+**Responsibility:** Explicit combat operations and post-battle state application, independent of callers (adventures, arena, GvG, bosses, dungeons, challenges):
 - **Explicit operations (`internal/core/battle`, `internal/core/skill`)**: Core runs a single player submission or selected NPC response against serializable battle facts. The NPC operation returns ordered defeats, new item consumption and a response seed scoped to the current request. The consumer supplies fresh callback ports and owns actor selection, rotation, reward settlement and durable writes.
-- **Battle Adapter (`internal/battle`)**: Standardized integration service bridging Character/Party entities to combat `Participant` models. Calculates authentic equipment stats across 71 weapons, 55 armors, and accessories, binds passive triggers, and provides atomic `ApplyPostBattleResult` enforcing deterministic row-lock hierarchy (Rank 2: Characters ascending -> Rank 3: Inventories/Equipment ascending -> Rank 5: Depots ascending), item consumption persistence, recipient-targeted drop distribution, milestone counter increments (`char.MonsterKills` on strong enemies, `char.MaoCount` on stage 19 floor 11 treasure-created unseal event), progression error propagation, and depot overflow fallback.
+- **Battle Adapter (`internal/battle`)**: Standardized integration service bridging Character/Party entities to combat models. Calculates equipment stats, binds passive triggers, and provides atomic `ApplyPostBattleResult` enforcing the [deterministic lock hierarchy](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking), item consumption persistence, recipient-targeted drop distribution, milestone counter updates, progression error propagation, and depot overflow fallback.
 - **AST Guard**: Prohibits direct construction of un-adapted participants in feature modules (`battle_adapter_lint_test.go`).
 - **Stage data (`internal/stagedata`)**: The legacy stage transcription (enemy templates with battle payloads, `@appears`, boss rosters, `@treasures`) and shared `add_monster` encounter roll used by Adventure, Challenge, and Dungeon, so no feature owns another's content.
 
@@ -96,12 +90,12 @@ execution after the [lobby handoff](transient-run-state.md#authority-and-ownersh
 
 ### Common Foundation Packages
 
-- **ID Generation (`internal/id`)**: Centralized 16-byte (32 hex characters) cryptographically secure identifiers (`id.New()`, `id.Sort2(a, b)`).
-- **Pagination (`internal/pagination`)**: Reusable offset and keyset cursor containers (`Page[T]`, `CursorPage[T]`) with token encoding/decoding (`EncodeCursor`, `DecodeCursor`).
+- **ID Generation (`internal/id`)**: Centralized cryptographically secure identifiers and deterministic pair sorting.
+- **Pagination (`internal/pagination`)**: Reusable offset and keyset cursor containers and token encoding/decoding.
 - **Validation (`internal/validation`)**: Legacy input normalization, field-agnostic text safety and prohibited-character profiles. The Gateway normalizes and checks every string parameter before decoding; services choose each field's profile at their boundary ([security rule §6](../../.agents/rules/06-security.md#6-text-input-validation)).
-- **Random Number Generation (`internal/core/random`)**: Centralized thread-safe pseudo-random generator backed by `math/rand/v2` and deterministic seeded generator for reproducible tests. Direct imports of `math/rand` in production packages are prohibited by AST linter.
-- **Concurrency & Cancellation**: Cooperative context cancellation across services; raw `time.Sleep` is prohibited by AST linter.
-- **Database Infrastructure (`internal/database`)**: Ambient transaction propagation (`RunInTx`, `ExecutorFromContext`) and connection pool lifecycle management.
+- **Random Number Generation (`internal/core/random`)**: Centralized thread-safe pseudo-random generator and deterministic seeded generator for reproducible tests ([architecture rule §7](../../.agents/rules/03-architecture.md#7-shared-components)).
+- **Concurrency & Cancellation**: Cooperative context cancellation across services ([architecture rule §12](../../.agents/rules/03-architecture.md#12-cancellation)).
+- **Database Infrastructure (`internal/database`)**: Ambient transaction propagation and connection pool lifecycle management.
 
 ---
 
@@ -125,21 +119,12 @@ These sources replace a manually maintained package/table inventory here.
 
 ## Transaction Orchestration & Persistence Tiers
 
-### Cross-Module Application Orchestrator Pattern
-
-Cross-module workflows spanning multiple repositories use the **Application Orchestrator Pattern**:
-- **Ambient Context Boundary**: Transactions are started at the application service level via `database.RunInTx(ctx, db, fn)`.
-- **Automatic Participation**: Repositories resolve SQL executors via `database.ExecutorFromContext(ctx, r.db)` without explicit transaction passing across domain boundaries.
-- **Deadlock-Free Lock Ordering**: Enforced mechanically by Go AST static analysis (`make lock-lint`), requiring all transactions to acquire row locks strictly in ascending rank order (Rank 0 through 8). Multi-character operations order locks by ascending ID (`id.Sort2`).
-- **Cross-Domain Application Primitives (`internal/economy`)**: Single-character currency/inventory operations route through `economy.TransactionRunner`, while multi-aggregate and P2P operations use `TransactionProvider` (`RunInTx`). Raw `database.RunInTx` in feature packages is prohibited by AST static analysis.
-
-### Storage authority
+Transactions, ambient context propagation, lock-ordering enforcement (`make lock-lint`), and cross-domain transaction boundaries follow [runtime primitives](../../.agents/rules/03-architecture.md#10-runtime-primitives), [transactions and locking](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking), and [cross-domain primitives](cross-domain-primitives.md).
 
 The [database rules](../../.agents/rules/05-database-and-caching.md#3-storage-authority)
 own persistence selection, storage-tier authority, and lock requirements;
 [Valkey keyspace and lifetimes](valkey-keyspace.md) indexes current Valkey keys
-and lifetimes. Bank savings belong to Character; maintenance is SQL-backed with
-a Valkey projection. A queue or lease does not establish cross-store rollback,
+and lifetimes. A queue or lease does not establish cross-store rollback,
 crash recovery or exactly-once settlement.
 
 ---
@@ -147,24 +132,8 @@ crash recovery or exactly-once settlement.
 ## Component Configuration Lifecycle and Composition Root
 
 The composition root (`cmd/party2`) injects typed settings under the
-[configuration rules](../../.agents/rules/03-architecture.md#8-configuration).
-Production startup requires healthy MariaDB and Valkey connections. If either
-fails its startup check, the process exits with an error and releases resources
-before serving requests or starting the worker.
+[configuration rules](../../.agents/rules/03-architecture.md#8-configuration)
+and satisfies the [startup and teardown rules](../../.agents/rules/05-database-and-caching.md#7-startup-and-teardown).
 
 Full application startup registers worker handlers and restores recurring
 reservations before starting the worker. Domain hooks can be wired independently.
-
----
-
-## Component Review Criteria
-
-For every new component or refactoring, verify:
-
-1. What does this component own?
-2. What does it deliberately not own?
-3. What are its public inputs and outputs?
-4. Which dependencies are necessary?
-5. Could another implementation replace it without changing consumers?
-6. Would adding another component of the same kind require changes here?
-7. Is the component boundary justified by an actual responsibility rather than speculative abstraction?

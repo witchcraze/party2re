@@ -220,7 +220,7 @@ func BuildParticipantFromDataWithRNG(
 	}
 
 	// Active seals 7..9 use explicit callbacks and previous-job admission.
-	// Bind only passive abilities (10..12) in the batch participant.
+	// Bind only passive abilities (10..12) on the participant.
 	// Active only when a weapon is equipped in main hand (_data.cgi:2209-2230)
 	if instID, ok := equip.Equipped(item.SlotMainHand); ok && instID != "" && char.WeaponSeal > 0 {
 		switch char.WeaponSeal {
@@ -278,23 +278,4 @@ func BuildParticipantFromDataWithRNG(
 	p.Gear = &eqStats.Gear
 	p.MaxHP, p.MaxMP = HeldVitalityMaxima(inv, p.MaxHP, p.MaxMP)
 	return p, nil
-}
-
-// BuildPartyBattleRequest constructs a PartyBattleRequest with provided combatants and rewards.
-func BuildPartyBattleRequest( //lint:ignore production-deadcode tracked in #3374
-	allies []corebattle.Participant,
-	enemies []corebattle.Participant,
-	victoryReward corebattle.Reward,
-	defeatReward corebattle.Reward,
-	drawReward corebattle.Reward,
-	field *corebattle.FieldState,
-) corebattle.PartyBattleRequest {
-	return corebattle.PartyBattleRequest{
-		Allies:        allies,
-		Enemies:       enemies,
-		InitialField:  field,
-		VictoryReward: victoryReward,
-		DefeatReward:  defeatReward,
-		DrawReward:    drawReward,
-	}
 }
