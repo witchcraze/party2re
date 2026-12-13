@@ -80,9 +80,19 @@ func parseGoModRequirements(data []byte) []goModRequirement {
 
 func parseThirdPartyLicenseRows(data []byte) map[string]string {
 	rows := make(map[string]string)
+	inInventorySection := false
 	for _, rawLine := range strings.Split(string(data), "\n") {
 		line := strings.TrimSpace(rawLine)
-		if !strings.HasPrefix(line, "|") {
+		if heading, ok := strings.CutPrefix(line, "## "); ok {
+			switch strings.TrimSpace(heading) {
+			case "Direct dependencies", "Development tools", "Indirect dependencies":
+				inInventorySection = true
+			default:
+				inInventorySection = false
+			}
+			continue
+		}
+		if !inInventorySection || !strings.HasPrefix(line, "|") {
 			continue
 		}
 		parts := strings.Split(line, "|")
@@ -212,6 +222,9 @@ func parseDependabotConfig(data []byte) (string, []dependabotUpdateEntry, error)
 	var version string
 	var entries []dependabotUpdateEntry
 	var current *dependabotUpdateEntry
+	inUpdates := false
+	entryDashIndent := -1
+	entryKeyIndent := -1
 	inSchedule := false
 	inGroups := false
 
@@ -223,6 +236,21 @@ func parseDependabotConfig(data []byte) (string, []dependabotUpdateEntry, error)
 		return s
 	}
 
+	applyEntryKey := func(trimmed string) {
+		inSchedule = false
+		inGroups = false
+		switch {
+		case strings.HasPrefix(trimmed, "package-ecosystem:"):
+			current.ecosystem = unquote(strings.TrimPrefix(trimmed, "package-ecosystem:"))
+		case strings.HasPrefix(trimmed, "directory:"):
+			current.directory = unquote(strings.TrimPrefix(trimmed, "directory:"))
+		case trimmed == "schedule:":
+			inSchedule = true
+		case trimmed == "groups:":
+			inGroups = true
+		}
+	}
+
 	for _, rawLine := range strings.Split(string(data), "\n") {
 		code, _, _ := strings.Cut(rawLine, "#")
 		if strings.TrimSpace(code) == "" {
@@ -231,7 +259,11 @@ func parseDependabotConfig(data []byte) (string, []dependabotUpdateEntry, error)
 		indent := len(code) - len(strings.TrimLeft(code, " "))
 		trimmed := strings.TrimSpace(code)
 
-		if indent == 0 {
+		if indent == 0 && !strings.HasPrefix(trimmed, "- ") {
+			current = nil
+			inUpdates = trimmed == "updates:"
+			entryDashIndent = -1
+			entryKeyIndent = -1
 			inSchedule = false
 			inGroups = false
 			if val, ok := strings.CutPrefix(trimmed, "version:"); ok {
@@ -240,37 +272,29 @@ func parseDependabotConfig(data []byte) (string, []dependabotUpdateEntry, error)
 			continue
 		}
 
-		if strings.HasPrefix(trimmed, "- ") && indent <= 2 {
+		if inUpdates && strings.HasPrefix(trimmed, "- ") && (entryDashIndent == -1 || indent == entryDashIndent) {
 			entries = append(entries, dependabotUpdateEntry{})
 			current = &entries[len(entries)-1]
-			inSchedule = false
-			inGroups = false
-			trimmed = strings.TrimSpace(strings.TrimPrefix(trimmed, "- "))
-			indent += 2
+			entryDashIndent = indent
+			entryKeyIndent = indent + 2
+			afterDash := strings.TrimSpace(strings.TrimPrefix(trimmed, "- "))
+			applyEntryKey(afterDash)
+			continue
 		}
 		if current == nil {
 			continue
 		}
-		if indent <= 4 {
-			inSchedule = false
-			inGroups = false
-			switch {
-			case strings.HasPrefix(trimmed, "package-ecosystem:"):
-				current.ecosystem = unquote(strings.TrimPrefix(trimmed, "package-ecosystem:"))
-			case strings.HasPrefix(trimmed, "directory:"):
-				current.directory = unquote(strings.TrimPrefix(trimmed, "directory:"))
-			case trimmed == "schedule:":
-				inSchedule = true
-			case trimmed == "groups:":
-				inGroups = true
-			}
+		if indent == entryKeyIndent {
+			applyEntryKey(trimmed)
 			continue
 		}
-		if inSchedule && strings.HasPrefix(trimmed, "interval:") {
-			current.interval = unquote(strings.TrimPrefix(trimmed, "interval:"))
-		}
-		if inGroups && strings.HasSuffix(trimmed, ":") {
-			current.hasGroups = true
+		if indent > entryKeyIndent {
+			if inSchedule && strings.HasPrefix(trimmed, "interval:") {
+				current.interval = unquote(strings.TrimPrefix(trimmed, "interval:"))
+			}
+			if inGroups && strings.HasSuffix(trimmed, ":") {
+				current.hasGroups = true
+			}
 		}
 	}
 
@@ -308,7 +332,7 @@ func checkDependabotConfig(root string) []string {
 		if entry.interval == "" {
 			problems = append(problems, fmt.Sprintf(".github/dependabot.yml (%s, %s): missing schedule.interval", entry.ecosystem, entry.directory))
 		}
-		if !entry.hasGroups {
+		if entry.ecosystem == "gomod" && !entry.hasGroups {
 			problems = append(problems, fmt.Sprintf(".github/dependabot.yml (%s, %s): missing update group configuration", entry.ecosystem, entry.directory))
 		}
 		if entry.directory == "" || !strings.HasPrefix(entry.directory, "/") {
@@ -398,11 +422,25 @@ func TestThirdPartyLicensesSync_SelfTest(t *testing.T) {
 	write("go.mod", "module example.com/app\n\ngo 1.27.4\n\nrequire example.com/a v1.0.0\n\nrequire (\n\texample.com/b v2.0.0 // indirect\n)\n")
 	write("tools/go.mod", "module example.com/app/tools\n\ngo 1.27.4\n\nrequire (\n\texample.com/t v0.5.0\n\texample.com/ignored v0.1.0 // indirect\n)\n")
 	write("THIRD_PARTY_LICENSES.md", strings.Join([]string{
+		"## Direct dependencies",
 		"| Package | Version | Purpose | License | Source |",
 		"| --- | --- | --- | --- | --- |",
 		"| `example.com/a` | v1.0.0 | A | MIT | https://example.com/a |",
+		"",
+		"## Development tools",
+		"| Package | Version | Purpose | License | Source |",
+		"| --- | --- | --- | --- | --- |",
 		"| `example.com/t/cmd/tool` | v0.5.0 | T | BSD-3-Clause | https://example.com/t |",
+		"",
+		"## Indirect dependencies",
+		"| Package | Version | Purpose | License | Source |",
+		"| --- | --- | --- | --- | --- |",
 		"| `example.com/b` | v2.0.0 | B | MIT | https://example.com/b |",
+		"",
+		"## Distribution notices",
+		"| Notice | Scope |",
+		"| --- | --- |",
+		"| `ignored-table-row` | not an inventory section |",
 	}, "\n"))
 
 	probs, err := checkThirdPartyLicensesSync(root)
@@ -477,6 +515,61 @@ updates:
 `)
 	if probs := checkDependabotConfig(root); len(probs) != 0 {
 		t.Fatalf("valid dependabot fixture reported problems: %v", probs)
+	}
+
+	write(".github/dependabot.yml", `version: 2
+updates:
+- package-ecosystem: "gomod"
+  directory: "/"
+  schedule:
+    interval: "weekly"
+  groups:
+    go-modules:
+      patterns: ["*"]
+- package-ecosystem: "gomod"
+  directory: "/tools"
+  schedule:
+    interval: "weekly"
+  groups:
+    go-tools:
+      patterns: ["*"]
+- package-ecosystem: "github-actions"
+  directory: "/"
+  schedule:
+    interval: "weekly"
+- package-ecosystem: "docker"
+  directory: "/"
+  schedule:
+    interval: "weekly"
+`)
+	if probs := checkDependabotConfig(root); len(probs) != 0 {
+		t.Fatalf("valid dependabot fixture (0-indented sequence, ungrouped non-gomod) reported problems: %v", probs)
+	}
+
+	write(".github/dependabot.yml", `version: 2
+updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "gomod"
+    directory: "/tools"
+    schedule:
+      interval: "weekly"
+    groups:
+      go-tools:
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+`)
+	if probs := checkDependabotConfig(root); len(probs) != 1 || !strings.Contains(probs[0], "missing update group configuration") {
+		t.Fatalf("ungrouped gomod fixture = %v, want missing update group configuration", probs)
 	}
 
 	write(".github/dependabot.yml", "version: 2\nupdates:\n  - package-ecosystem: \"gomod\"\n    directory: \"/missing\"\n")
