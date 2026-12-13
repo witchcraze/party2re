@@ -30,7 +30,9 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 
 	players := &stubPlayerService{
 		authenticateFn: alwaysAuthPlayer(player),
-		registerFn:     func(context.Context, string, string) (coreplayer.Player, error) { return player, nil },
+		registerFn: func(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {
+			return player, nil
+		},
 		loginFn: func(context.Context, string, string) (coreplayer.Session, error) {
 			return coreplayer.Session{ID: "s1", PlayerID: player.ID, CreatedAt: now, ExpiresAt: expires}, nil
 		},
@@ -45,8 +47,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		},
 	}
 	chars := &stubCharacterService{
-		createFn: func(context.Context, string, string) (corecharacter.Character, error) { return char, nil },
-		getFn:    func(context.Context, string) (corecharacter.Character, error) { return char, nil },
+		getFn: func(context.Context, string) (corecharacter.Character, error) { return char, nil },
 		getProfileFn: func(context.Context, string) (character.ProfileView, error) {
 			return character.ProfileView{Character: char, Profile: character.Profile{
 				CharacterID: char.ID, BioData: map[string]string{"hobby": "Walking"}, UpdatedAt: now,

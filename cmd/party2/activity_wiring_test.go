@@ -13,8 +13,8 @@ import (
 func TestGameplayActivityProductionWiring(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
-	token, hero := a.register()
-	peerToken, peer := a.register()
+	_, _, token, hero := a.registerAccountViaHTTP(true)
+	_, _, peerToken, peer := a.registerAccountViaHTTP(true)
 
 	stored := func(id string) (at int64, baseline bool) {
 		t.Helper()

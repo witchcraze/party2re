@@ -154,8 +154,8 @@ case "$method $path" in
     "POST /sessions")
         write_resp "201" '{"id":"session-token-1","player_id":"player-1"}'
         ;;
-    "POST /characters")
-        write_resp "201" '{"id":"char-1","player_id":"player-1"}'
+    "GET /players/me/character")
+        write_resp "200" '{"id":"char-1","player_id":"player-1"}'
         ;;
     "GET /api/v1/characters/char-1/context")
         if [ "${CURL_CONTEXT_STATUS:-200}" != "200" ]; then
@@ -233,7 +233,7 @@ func TestDockerSmoke_HappyPath(t *testing.T) {
 	}{
 		{method: "POST", url: "http://127.0.0.1:49152/players"},
 		{method: "POST", url: "http://127.0.0.1:49152/sessions"},
-		{method: "POST", url: "http://127.0.0.1:49152/characters"},
+		{method: "GET", url: "http://127.0.0.1:49152/players/me/character"},
 		{method: "GET", url: "http://127.0.0.1:49152/api/v1/characters/char-1/context"},
 		{method: "DELETE", url: "http://127.0.0.1:49152/players/me"},
 	} {

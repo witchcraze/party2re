@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/character"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -19,7 +21,7 @@ type AdminPlayerService interface {
 // PlayerService defines the player account operations exposed over HTTP.
 type PlayerService interface {
 	AdminPlayerService
-	Register(ctx context.Context, username, password string) (coreplayer.Player, error)
+	Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error)
 	Login(ctx context.Context, username, password string, clientIP ...string) (coreplayer.Session, error)
 	Logout(ctx context.Context, sessionID string) error
 	Authenticate(ctx context.Context, sessionID string) (coreplayer.Player, error)
@@ -30,8 +32,11 @@ type PlayerService interface {
 }
 
 type registerPlayerRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
+	JobID               string `json:"job_id"`
+	Gender              string `json:"gender"`
+	ReferrerCharacterID string `json:"referrer_character_id"`
+	Username            string `json:"username"`
+	Password            string `json:"password"`
 }
 
 type playerResponse struct {
@@ -45,13 +50,21 @@ func (h *Handler) handleRegisterPlayer(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	p, err := h.players.Register(r.Context(), req.Username, req.Password)
+	p, err := h.players.Register(r.Context(), req.Username, req.Password, corecharacter.CreationOptions{
+		JobID: req.JobID, Gender: req.Gender, ReferrerCharacterID: req.ReferrerCharacterID,
+	})
 	if err != nil {
-		if errors.Is(err, coreplayer.ErrRegistrationLimitReached) {
+		switch {
+		case errors.Is(err, coreplayer.ErrRegistrationLimitReached):
 			writeAppError(w, http.StatusConflict, "registration_limit_reached", "現在定員のため、新規登録は受け付けておりません")
-			return
+		case errors.Is(err, coreplayer.ErrUsernameTaken), errors.Is(err, character.ErrNameAlreadyTaken):
+			writeAppError(w, http.StatusConflict, "name_taken", "その名前はすでに登録されています")
+		case errors.Is(err, corecharacter.ErrInvalidName), errors.Is(err, corecharacter.ErrInvalidGender), errors.Is(err, corecharacter.ErrInvalidStarterJob),
+			errors.Is(err, coreplayer.ErrInvalidPassword), errors.Is(err, coreplayer.ErrPasswordTooLong):
+			writeError(w, http.StatusUnprocessableEntity, err)
+		default:
+			writeError(w, http.StatusInternalServerError, err)
 		}
-		writeError(w, http.StatusUnprocessableEntity, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, playerResponse{

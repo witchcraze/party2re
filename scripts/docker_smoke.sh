@@ -139,15 +139,14 @@ if [ "$health_status" != "ok" ]; then
 fi
 
 smoke_name="s$(python3 -c 'import secrets; print(secrets.token_hex(4)[:7])')"
-smoke_pass="smoke-pass-1"
+smoke_pass="smoke-password-1"
 creds=$(printf '{"username":"%s","password":"%s"}' "$smoke_name" "$smoke_pass")
 
-request POST /players 201 "$creds"
+request POST /players 201 "$(printf '{"username":"%s","password":"%s","job_id":"job-01","gender":"m"}' "$smoke_name" "$smoke_pass")"
 request POST /sessions 201 "$creds"
 token=$(printf '%s' "$LAST_BODY" | json_field id)
 
-char_req=$(printf '{"name":"%s","job_id":"job-01","gender":"m"}' "$smoke_name")
-request POST /characters 201 "$char_req" "$token"
+request GET /players/me/character 200 "" "$token"
 char_id=$(printf '%s' "$LAST_BODY" | json_field id)
 
 request GET "/api/v1/characters/${char_id}/context" 200 "" "$token"

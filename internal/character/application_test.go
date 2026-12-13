@@ -30,6 +30,8 @@ func newMockRepository() *mockRepository {
 	}
 }
 
+func (*mockRepository) RecordFirstSave(context.Context, string) error { return nil }
+
 func (r *mockRepository) Save(_ context.Context, value corecharacter.Character) error {
 	if r.err != nil {
 		return r.err

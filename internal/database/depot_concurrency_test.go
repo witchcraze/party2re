@@ -69,10 +69,7 @@ func TestDepotRepositoryConcurrentAdjacentSaveNoDeadlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := CreateTestPlayer(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
+
 	chars, err := NewCharacterRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +79,10 @@ func TestDepotRepositoryConcurrentAdjacentSaveNoDeadlock(t *testing.T) {
 	expected := make([][]item.Instance, 2)
 	for worker, characterID := range characterIDs {
 		char, err := corecharacter.New(fmt.Sprintf("AdjChar%d", worker))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := CreateTestPlayer(ctx, db)
 		if err != nil {
 			t.Fatal(err)
 		}

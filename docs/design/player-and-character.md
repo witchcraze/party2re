@@ -20,39 +20,37 @@ Account BAN does not prevent a different account from registering at the same IP
 
 ### 2.8 Registration Population Limit & Capacity Reconciliation (#1105)
 
-**Decision (#1105):** the limit applies to Player accounts at registration only; character creation neither consumes nor checks it. `PARTY2_MAX_PLAYERS` defaults to the legacy 999, and 0 or negative disables the limit. Only non-banned accounts count, so, unlike legacy exile, whose decrement is commented out (`lib/exile.cgi:177`), banned accounts free their slot; account deletion frees it too. At the limit, registration is rejected with the legacy message, atomically under concurrent registrations.
+Registration reserves a place atomically. Bans and account deletion free it
+([#1105](https://github.com/witchcraze/party2re/issues/1105)). The limit applies
+only at registration, independently of online presence.
 
 ### 2.9 Character Creation and Joining News
 
-**Adopted target ([#3734](https://github.com/witchcraze/party2re/issues/3734)).**
-One registration creates one playable character with the login name. Legacy
-creates the named directory (`new_entry.cgi:130–131,155–206`), loads it on login
-(`login.cgi:36`, `lib/system.cgi:132–146`) and moves it on rename
-(`lib/name_change.cgi:120–141`). A successful rename therefore changes the next
-login name, while internal IDs remain stable. Include the account, birth memory,
-[joining news](notifications.md#character-joining-news) and referral in one commit.
+One registration creates the account and its only character under the same
+name (`new_entry.cgi:130–131,155–206`). The first save, depot, birth memory,
+[joining news](notifications.md#character-joining-news) and referral commit together.
+Development databases require an explicit rebuild from empty. Existing accounts
+are not migrated.
 
-Go still allows [separate creation](https://github.com/witchcraze/party2re/issues/3735)
-and [independent names](https://github.com/witchcraze/party2re/issues/3736).
-At cutover existing development databases require an explicit rebuild from
-empty. Never choose a sibling, merge credentials or reset data automatically.
-See [deletion and expiry](player-deletion.md#player-account-deletion).
+Registration accepts Japanese and symbols in passwords, with a minimum of 15
+Unicode code points and a bcrypt limit of 72 UTF-8 bytes. The eight-character
+name limit prevents reuse of the login name as the password.
+
+Legacy moves the directory on rename (`lib/name_change.cgi:120–141`).
+[Login-name synchronization](https://github.com/witchcraze/party2re/issues/3736)
+and [deletion and expiry](player-deletion.md#player-account-deletion) are separate.
 
 ### 2.10 Registration Referral Delivery
 
 Registration rewards the referrer once (`new_entry.cgi:33–39,66–70,214–217`).
-Until the cutover, [#1102](https://github.com/witchcraze/party2re/issues/1102)
-applies per character, including same-account referrals. Delivery remains
-unconditional even at [Depot capacity](depot.md#capacity-formula)
+Delivery can exceed [Depot capacity](depot.md#capacity-formula)
 (`lib/system.cgi:818–835`).
 
 ### 2.11 Character Name Uniqueness
 
-Creation and Naming Hall rename contend for one exact stored name, as legacy's
-registration directory derives from the exact name bytes
-(`new_entry.cgi:130–131`): `Hero`, `hero` and `Héro` are distinct. NFC
-normalization of new input is the reconstruction's addition; names stored before
-it are kept as they are.
+Registration and Naming Hall use exact names after legacy input filtering and
+NFC normalization. As with the legacy directory (`new_entry.cgi:130–131`),
+`Hero`, `hero` and `Héro` are distinct.
 
 ### 2.12 Public Presence and Login Message
 
@@ -60,9 +58,8 @@ The decision in [#1104](https://github.com/witchcraze/party2re/issues/1104)
 preserves **sampled presence**, independently of account authentication and the
 [continuous retention clock](player-deletion.md#inactivity-retention).
 Presence and its message belong to a Character, identified by stable character
-ID. Multiple sessions/PATs for one character count once; different characters of
-one Player count separately. This is recent recorded game activity, not a live
-connection or a claim that the character can currently act.
+ID. Multiple sessions and tokens count once. Presence measures recent recorded
+activity, independently of a live connection or a claim that the character can currently act.
 
 **Login form.** At or above the [server-published threshold](https://github.com/witchcraze/party2re/issues/3732)
 the browser replaces the form with a restriction notice (`index.cgi:30–44`,

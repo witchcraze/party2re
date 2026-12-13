@@ -899,10 +899,6 @@ func TestMonsterFixtureCleanup(t *testing.T) {
 	observer := OpenTestDB(t)
 
 	ctx := context.Background()
-	obsCharRepo, err := NewCharacterRepository(observer)
-	if err != nil {
-		t.Fatalf("NewCharacterRepository observer: %v", err)
-	}
 	obsMonRepo, err := NewMonsterRepository(observer)
 	if err != nil {
 		t.Fatalf("NewMonsterRepository observer: %v", err)
@@ -1002,34 +998,6 @@ func TestMonsterFixtureCleanup(t *testing.T) {
 		return
 	})
 
-	sharedPlayer, err := CreateTestPlayer(ctx, observer)
-	if err != nil {
-		t.Fatalf("CreateTestPlayer shared: %v", err)
-	}
-	sharedChar1, err := corecharacter.New("ShrMon1")
-	if err != nil {
-		t.Fatalf("corecharacter.New sharedChar1: %v", err)
-	}
-	sharedChar1.PlayerID = sharedPlayer.ID
-	if err := obsCharRepo.Save(ctx, sharedChar1); err != nil {
-		t.Fatalf("Save sharedChar1: %v", err)
-	}
-	sharedChar2, err := corecharacter.New("ShrMon2")
-	if err != nil {
-		t.Fatalf("corecharacter.New sharedChar2: %v", err)
-	}
-	sharedChar2.PlayerID = sharedPlayer.ID
-	if err := obsCharRepo.Save(ctx, sharedChar2); err != nil {
-		t.Fatalf("Save sharedChar2: %v", err)
-	}
-	RegisterCharacterCleanup(t, observer, sharedChar2)
-
-	t.Run("shared player retained while sibling remains", func(t *testing.T) {
-		db, _, _, _ := openMonsterTestDB(t)
-		RegisterCharacterCleanup(t, db, sharedChar1)
-		seedOwnedFixtures(t, db, sharedChar1.ID)
-	})
-
 	assertRowCount := func(query, arg string, want int) {
 		t.Helper()
 		assertFixtureRowCount(t, ctx, observer, query, arg, want)
@@ -1042,13 +1010,6 @@ func TestMonsterFixtureCleanup(t *testing.T) {
 		assertRowCount("SELECT COUNT(*) FROM home_members WHERE character_id = ?", c.ID, 0)
 		assertRowCount("SELECT COUNT(*) FROM players WHERE id = ?", c.PlayerID, 0)
 	}
-
-	assertRowCount("SELECT COUNT(*) FROM characters WHERE id = ?", sharedChar1.ID, 0)
-	assertRowCount("SELECT COUNT(*) FROM character_depots WHERE character_id = ?", sharedChar1.ID, 0)
-	assertRowCount("SELECT COUNT(*) FROM character_monsters WHERE character_id = ?", sharedChar1.ID, 0)
-	assertRowCount("SELECT COUNT(*) FROM home_members WHERE character_id = ?", sharedChar1.ID, 0)
-	assertRowCount("SELECT COUNT(*) FROM characters WHERE id = ?", sharedChar2.ID, 1)
-	assertRowCount("SELECT COUNT(*) FROM players WHERE id = ?", sharedPlayer.ID, 1)
 
 	assertRowCount("SELECT COUNT(*) FROM characters WHERE id = ?", unrelated.ID, 1)
 	assertRowCount("SELECT COUNT(*) FROM character_depots WHERE character_id = ?", unrelated.ID, 1)

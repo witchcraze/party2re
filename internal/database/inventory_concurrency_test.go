@@ -23,10 +23,7 @@ func TestInventoryRepositoryConcurrentAdjacentSaveNoDeadlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := CreateTestPlayer(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
+
 	chars, err := NewCharacterRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -37,6 +34,10 @@ func TestInventoryRepositoryConcurrentAdjacentSaveNoDeadlock(t *testing.T) {
 	expected := make([][]item.Instance, 2)
 	for worker, characterID := range characterIDs {
 		char, err := corecharacter.New(fmt.Sprintf("AdjInv%d", worker))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := CreateTestPlayer(ctx, db)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -160,16 +161,16 @@ func TestCharacterDeleteAndAdjacentInventorySaveNoDeadlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := CreateTestPlayer(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	characterIDs := []string{"00000000000000000000000000000001", "00000000000000000000000000000002"}
 	for round := 0; round < 10; round++ {
 		var survivorInv, survivorDepot, survivorGems []item.Instance
 		for worker, characterID := range characterIDs {
 			char, err := corecharacter.New(fmt.Sprintf("Del%d_%d", round, worker))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := CreateTestPlayer(ctx, db)
 			if err != nil {
 				t.Fatal(err)
 			}

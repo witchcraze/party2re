@@ -34,8 +34,8 @@ func TestInactivityExpiryProductionWiring(t *testing.T) {
 		t.Helper()
 		a.call(token, http.MethodGet, "/characters/"+id, "", want, nil)
 	}
-	token, idle := a.register()
-	activeToken, active := a.register()
+	_, _, token, idle := a.registerAccountViaHTTP(true)
+	_, _, activeToken, active := a.registerAccountViaHTTP(true)
 	if _, err := a.db.ExecContext(t.Context(), `UPDATE character_activity SET last_gameplay_at = last_gameplay_at - 31 * 86400`); err != nil {
 		t.Fatal(err)
 	}

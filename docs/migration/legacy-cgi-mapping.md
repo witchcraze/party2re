@@ -33,7 +33,7 @@ It is structured into **7 Domain Clusters (CL-01 to CL-07)** for navigation. CL-
 | :--- | :--- | :--- | :--- | :---: | :--- |
 | `index.cgi`, `_side_menu.cgi` | メインポータル・ナビゲーション | Client Presentation | N/A | Planned | サーバー側ではなくフロントエンドUIで提供 |
 | `login.cgi` | 認証・セッション発行・日次処理 | `internal/player/` | [Reload-sleep policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure)<br/>[PAT contract](../architecture/interfaces.md#personal-access-tokens-and-dual-authentication)<br/>[api/paths/auth.json](../api/paths/auth.json) | Approved reload-sleep departure (#1106); review against source | |
-| `new_entry.cgi` | キャラクター新規作成 | `internal/player/`<br/>`internal/character/` | [Registration capacity](../design/player-and-character.md#28-registration-population-limit--capacity-reconciliation-1105)<br/>[api/paths/auth.json](../api/paths/auth.json)<br/>[api/paths/character.json](../api/paths/character.json) | Reconciled registration population limits (#1105); review against source | キャラ名は1〜8文字・空白拒否（`new_entry.cgi:110–114`）。 |
+| `new_entry.cgi` | アカウント・キャラクター新規登録 | `internal/player/`<br/>`internal/character/` | [Registration](../design/player-and-character.md#29-character-creation-and-joining-news)<br/>[api/paths/auth.json](../api/paths/auth.json) | [Registration capacity](../design/player-and-character.md#28-registration-population-limit--capacity-reconciliation-1105) | |
 | `player.cgi`, `player_old.cgi` | プレイヤーの軌跡 (Memory log & 4大コンプリート率) | `internal/character/` | [Trajectory](../design/player-and-character.md#214-trajectory-軌跡)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | ヘッダーは`write_memory`呼出時点の状態。ブログパーツと紹介リンクは下の行が所有 |
 | `my.cgi` → `run`; `player.cgi:41–43` | 外部キャラクターカードと埋込例 | Planned public share presentation | [Card decision](../design/player-and-character.md#213-external-character-and-home-cards-adopted-not-implemented) / [delivery](../architecture/client-agent-api.md#external-share-and-embed-boundary) | Adopted; unimplemented ([#1819](https://github.com/witchcraze/party2re/issues/1819)) | 公開URL＋OGPとブログ用iframeへ置換。原典の能力・装備・EXP・所持金・message・online/最終更新表示を維持。 |
 | `my2.cgi` → `run`; `player.cgi:44–46` | 外部自宅カードと埋込例 | Planned public share presentation | [Card decision](../design/player-and-character.md#213-external-character-and-home-cards-adopted-not-implemented) / [delivery](../architecture/client-agent-api.md#external-share-and-embed-boundary) | Adopted; unimplemented ([#1820](https://github.com/witchcraze/party2re/issues/1820)) | 訪問者も含むローカルメンバー先頭3件と、話者/ペット有無に依存しないランダム台詞。ペット専用一覧で代用しない。 |
@@ -45,21 +45,16 @@ It is structured into **7 Domain Clusters (CL-01 to CL-07)** for navigation. CL-
 
 #### Registration dispatch and referral reconciliation
 
-`new_entry.cgi:19` dispatches on `mode`, rather than an `@actions` array.
-This table reconciles its form/submission paths, registration denial and referral branch;
-other registration policies remain in the owning player/character design.
+`new_entry.cgi:19` dispatches on `mode`.
 
 | Legacy path | Go boundary / transport | Reconciliation |
 | --- | --- | --- |
 | `admin_delete_user`, optional `is_add_bl` (`admin.cgi:92,100–116`) | `player.Service.BanPlayer`; POST `/admin/players/{id}/ban` | Account soft-ban replaces deletion (#200). Separate IP denial at BAN time is adopted, defaults off and remains planned. |
 | `mode=new_entry` → `check_black_list` (`new_entry.cgi:66–70,240–245`) | `player.Service.Register`; POST `/players` | IP-based registration denial is adopted but unimplemented; management/release is independent of account BAN. See the [IP policy and follow-up](../design/admin.md#33-optional-ip-registration-denial-planned). |
-| Default → `new_form` (`26–61`), optional `yid` (`33–39`) | Client registration form; optional `referrer_character_id` on POST `/characters` | Client presentation replaces CGI HTML; explicit character ID replaces hex-name encoding. |
-| `mode=new_entry` → `new_entry` → `create_user` (`66–70,155–217`) | `character.Service.CreateWithOptions`; POST `/characters` | Character creation represents each legacy registration, including additional characters; account registration does not grant a referral reward. |
-| Registration name checks/directory creation (`130–131,155–159`) and Naming Hall `なまえ` → `namae` (`lib/name_change.cgi`) | `CreateWithOptions`; POST `/characters`. `ChangeName`; `name_change` | One exact name across both operations ([uniqueness](../design/player-and-character.md#211-character-name-uniqueness)). |
-| `create_user` referral branch → `send_item` (`214–217`; `system.cgi:818–835`) | `CreateWithOptions` → composition-root `referralDeliveryAdapter.DeliverReferral` → Depot and Home notice contracts | Existing referrer/depot receives one separate item-023 plus a notice. Missing recipient/depot is a no-op; full depot still receives the item. Creation, referral and joining news commit/roll back together. |
-
-The [registration/referral design](../design/player-and-character.md#210-registration-referral-delivery)
-owns the approved lifecycle and delivery policies.
+| Default → `new_form` (`26–61`), optional `yid` (`33–39`) | Client form → POST `/players` | `referrer_character_id` replaces the hex-encoded name. |
+| `mode=new_entry` → `check_entry` → `check_registered` → `create_user` (`66–70,104–139,155–217`) | POST `/players` → `player.Service.Register` → `character.Service.CreateWithOptions` | [One account and one character](../design/player-and-character.md#29-character-creation-and-joining-news) commit with the referral. |
+| Registration directory (`130–131,155–159`) and Naming Hall `なまえ` → `namae` (`lib/name_change.cgi`) | POST `/players` → `Register`<br/>`name_change` → `ChangeName` | [Exact name uniqueness](../design/player-and-character.md#211-character-name-uniqueness) applies to both. |
+| `create_user` → `send_item` (`214–217`, `lib/system.cgi:818–835`) | `referralDeliveryAdapter.DeliverReferral` | [Referral delivery](../design/player-and-character.md#210-registration-referral-delivery) grants item-023 and a notice once if the referrer and depot exist. |
 
 ---
 

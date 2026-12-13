@@ -414,6 +414,8 @@ type realCharRepoForBankTest struct {
 	chars map[string]corecharacter.Character
 }
 
+func (*realCharRepoForBankTest) RecordFirstSave(context.Context, string) error { return nil }
+
 func (r *realCharRepoForBankTest) Save(_ context.Context, c corecharacter.Character) error {
 	r.chars[c.ID] = c
 	return nil

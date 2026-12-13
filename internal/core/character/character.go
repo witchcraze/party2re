@@ -151,6 +151,21 @@ func New(name string, opts ...string) (Character, error) { //lint:ignore product
 	return NewWithOptions(name, jobID, gender, cryptoRandomSource{})
 }
 
+type CreationOptions struct {
+	JobID               string
+	Gender              string
+	ReferrerCharacterID string
+}
+
+// Validate checks gender before the starter job, as in new_entry.cgi:119–128.
+func (o CreationOptions) Validate() error {
+	if _, err := validateGender(o.Gender); err != nil {
+		return err
+	}
+	_, err := validateStarterJob(o.JobID)
+	return err
+}
+
 func NewWithOptions(name, jobID, gender string, random RandomSource) (Character, error) {
 	if !utf8.ValidString(name) {
 		return Character{}, ErrInvalidName

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	gamehttp "github.com/witchcraze/party2re/internal/api/http"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/maintenance"
 	"github.com/witchcraze/party2re/internal/ratelimit"
@@ -59,7 +60,6 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /challenges/hall-of-fame", "", "", "", 200},
 		{"GET /challenges/hall-of-fame/{tier_id}", "/challenges/hall-of-fame/0", "", "", 200},
 		{"GET /challenges/tiers", "", "", "", 200},
-		{"POST /characters", "", "player", `{"name":"Hero"}`, 201},
 		{"DELETE /characters/{id}", "", "player", "", 200},
 		{"GET /characters/{id}", "", "player", "", 200},
 		{"GET /characters/{id}/profile", "", "", "", 200},
@@ -89,7 +89,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /player/tokens", "", "player", "", 200},
 		{"POST /player/tokens", "", "player", `{"name":"Contract test"}`, 201},
 		{"DELETE /player/tokens/{id}", "/player/tokens/token-1", "player", "", 200},
-		{"POST /players", "", "", credentials, 201},
+		{"POST /players", "", "", `{"username":"alice","password":"some-long-secret","job_id":"job-01","gender":"m"}`, 201},
 		{"DELETE /players/me", "", "player", `{"password":"test-password"}`, 200},
 		{"GET /players/me/character", "", "player", "", 200},
 		{"DELETE /players/{id}", "/players/p1", "player", `{"password":"test-password"}`, 200},
@@ -569,7 +569,9 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 			PublicLimit: 10, PublicWindow: time.Minute, GeneralLimit: 60, GeneralWindow: time.Minute,
 		}
 		players := &stubPlayerService{
-			registerFn:     func(context.Context, string, string) (coreplayer.Player, error) { return coreplayer.Player{}, nil },
+			registerFn: func(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {
+				return coreplayer.Player{}, nil
+			},
 			logoutFn:       func(context.Context, string) error { return nil },
 			authenticateFn: alwaysAuthPlayer(coreplayer.Player{ID: "p1", Username: "alice"}),
 		}

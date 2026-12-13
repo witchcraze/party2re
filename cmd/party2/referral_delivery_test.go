@@ -12,10 +12,10 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
-	"github.com/witchcraze/party2re/internal/character"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/home"
@@ -33,7 +33,6 @@ type referralFixture struct {
 	depots   *database.DepotRepository
 	home     *home.Service
 	referrer corecharacter.Character
-	playerID string
 }
 
 type referralRunBuilder struct{}
@@ -97,17 +96,17 @@ func newReferralFixture(t *testing.T) referralFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	player, err := database.CreateTestPlayer(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return referralFixture{db, core, depots, homes, referrer, player.ID}
+	return referralFixture{db, core, depots, homes, referrer}
 }
 
 func (f referralFixture) create(ctx context.Context, name, referrerID string) (corecharacter.Character, error) {
-	return f.core.charService.CreateWithOptions(ctx, f.playerID, name, character.CreationOptions{
+	p, err := f.core.playerService.Register(ctx, name, "referral-test-password", corecharacter.CreationOptions{
 		JobID: "job-01", Gender: "m", ReferrerCharacterID: referrerID,
 	})
+	if err != nil {
+		return corecharacter.Character{}, err
+	}
+	return f.core.charService.GetForPlayer(ctx, p.ID)
 }
 
 func (f referralFixture) assertCounts(t *testing.T, creations, rewards int) {
@@ -117,8 +116,8 @@ func (f referralFixture) assertCounts(t *testing.T, creations, rewards int) {
 		table string
 		want  int
 	}{
-		{"characters", 1 + creations}, {"character_depots", 1 + creations}, {"news_articles", creations},
-		{"character_memories", creations},
+		{"players", 1 + creations}, {"characters", 1 + creations}, {"character_depots", 1 + creations}, {"news_articles", creations},
+		{"character_memories", creations}, {"character_activity", creations},
 		{"depot_items", rewards}, {"character_delivery_notices", rewards},
 	} {
 		var count int
@@ -135,9 +134,26 @@ func (f referralFixture) assertCounts(t *testing.T, creations, rewards int) {
 	}
 }
 
+func TestRegistrationRequiresJobAndGender(t *testing.T) {
+	f := newReferralFixture(t)
+	for _, tc := range []struct {
+		opts corecharacter.CreationOptions
+		want error
+	}{
+		{corecharacter.CreationOptions{Gender: "m"}, corecharacter.ErrInvalidStarterJob},
+		{corecharacter.CreationOptions{JobID: "job-01"}, corecharacter.ErrInvalidGender},
+	} {
+		_, err := f.core.playerService.Register(t.Context(), "Joining", "referral-test-password", tc.opts)
+		if !errors.Is(err, tc.want) {
+			t.Fatalf("got %v, want %v", err, tc.want)
+		}
+		f.assertCounts(t, 0, 0)
+	}
+}
+
 func TestRegistrationReferralLifecycle(t *testing.T) {
 	t.Parallel()
-	for _, scenario := range []string{"eligible", "ambient_commit", "no_referral", "nonexistent", "missing_depot", "same_account", "full", "overfull", "existing_medal"} {
+	for _, scenario := range []string{"eligible", "ambient_commit", "no_referral", "nonexistent", "missing_depot", "full", "overfull", "existing_medal"} {
 		t.Run(scenario, func(t *testing.T) {
 			t.Parallel()
 			f := newReferralFixture(t)
@@ -148,8 +164,6 @@ func TestRegistrationReferralLifecycle(t *testing.T) {
 				target, want = "", 0
 			case "nonexistent":
 				target, want = "nonexistent-character", 0
-			case "same_account":
-				f.playerID = f.referrer.PlayerID
 			case "missing_depot":
 				want = 0
 				if _, err := f.db.ExecContext(ctx, "DELETE FROM character_depots WHERE character_id = ?", f.referrer.ID); err != nil {
@@ -197,10 +211,10 @@ func TestRegistrationReferralLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if created.SmallMedals != 0 || created.Money != 200 || created.PlayerID != f.playerID {
+			if created.SmallMedals != 0 || created.Money != 200 || created.PlayerID == f.referrer.PlayerID {
 				t.Fatalf("joining character=%+v", created)
 			}
-			if _, err := f.create(ctx, "Joining", target); !errors.Is(err, character.ErrNameAlreadyTaken) {
+			if _, err := f.create(ctx, "Joining", target); !errors.Is(err, coreplayer.ErrUsernameTaken) {
 				t.Fatalf("retry must fail without a second reward: %v", err)
 			}
 			if scenario != "missing_depot" {
@@ -314,8 +328,8 @@ func TestRegistrationReferralToActiveRunRecipient(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if created.PlayerID != f.playerID {
-					t.Fatalf("created character belongs to %q, want %q", created.PlayerID, f.playerID)
+				if created.PlayerID == f.referrer.PlayerID {
+					t.Fatalf("created character belongs to referrer %q", created.PlayerID)
 				}
 				f.assertCounts(t, 1, 1)
 			}
@@ -334,7 +348,7 @@ func TestRegistrationReferralToActiveRunRecipient(t *testing.T) {
 
 func TestRegistrationReferralAtomicity(t *testing.T) {
 	t.Parallel()
-	for _, stage := range []string{"characters", "character_depots", "character_memories", "depot_items", "character_delivery_notices", "news_articles", "ambient_rollback", "commit_failure"} {
+	for _, stage := range []string{"players", "character_activity", "characters", "character_depots", "character_memories", "depot_items", "character_delivery_notices", "news_articles", "ambient_rollback", "commit_failure"} {
 		t.Run(stage, func(t *testing.T) {
 			t.Parallel()
 			f := newReferralFixture(t)
@@ -399,7 +413,7 @@ func TestRegistrationReferralConcurrentRetry(t *testing.T) {
 	for _, err := range results {
 		if err == nil {
 			successes++
-		} else if !errors.Is(err, character.ErrNameAlreadyTaken) {
+		} else if !errors.Is(err, coreplayer.ErrUsernameTaken) {
 			t.Fatalf("unexpected concurrent retry error: %v", err)
 		}
 	}

@@ -26,7 +26,7 @@ import (
 // -------------------------------------------------------------------
 
 type stubPlayerService struct {
-	registerFn       func(ctx context.Context, username, password string) (coreplayer.Player, error)
+	registerFn       func(ctx context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error)
 	loginFn          func(ctx context.Context, username, password string) (coreplayer.Session, error)
 	logoutFn         func(ctx context.Context, sessionID string) error
 	authenticateFn   func(ctx context.Context, sessionID string) (coreplayer.Player, error)
@@ -38,8 +38,8 @@ type stubPlayerService struct {
 	banPlayerFn      func(ctx context.Context, playerID string) error
 }
 
-func (s *stubPlayerService) Register(ctx context.Context, username, password string) (coreplayer.Player, error) {
-	return s.registerFn(ctx, username, password)
+func (s *stubPlayerService) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error) {
+	return s.registerFn(ctx, username, password, options)
 }
 func (s *stubPlayerService) Login(ctx context.Context, username, password string, clientIP ...string) (coreplayer.Session, error) {
 	if s.loginFn != nil {
@@ -91,23 +91,12 @@ func (s *stubPlayerService) BanPlayer(ctx context.Context, playerID string) erro
 }
 
 type stubCharacterService struct {
-	trajectoryFn        func(ctx context.Context, characterID string) ([]character.Memory, error)
-	createFn            func(ctx context.Context, playerID, name string) (corecharacter.Character, error)
-	createWithOptionsFn func(ctx context.Context, playerID, name string, options character.CreationOptions) (corecharacter.Character, error)
-	getFn               func(ctx context.Context, id string) (corecharacter.Character, error)
-	getProfileFn        func(ctx context.Context, characterID string) (character.ProfileView, error)
-	deleteFn            func(ctx context.Context, playerID, characterID string) error
+	trajectoryFn func(ctx context.Context, characterID string) ([]character.Memory, error)
+	getFn        func(ctx context.Context, id string) (corecharacter.Character, error)
+	getProfileFn func(ctx context.Context, characterID string) (character.ProfileView, error)
+	deleteFn     func(ctx context.Context, playerID, characterID string) error
 }
 
-func (s *stubCharacterService) CreateWithOptions(ctx context.Context, playerID, name string, options character.CreationOptions) (corecharacter.Character, error) {
-	if s.createWithOptionsFn != nil {
-		return s.createWithOptionsFn(ctx, playerID, name, options)
-	}
-	if s.createFn != nil {
-		return s.createFn(ctx, playerID, name)
-	}
-	return corecharacter.Character{ID: "char-1", PlayerID: playerID, Name: name, JobID: options.JobID, Gender: options.Gender}, nil
-}
 func (s *stubCharacterService) GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error) {
 	return corecharacter.Character{ID: "char-1", PlayerID: playerID}, nil
 }
@@ -311,14 +300,17 @@ func TestHandleRegisterPlayer_Success(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	player := coreplayer.Player{ID: "p1", Username: "alice", CreatedAt: now}
 	ps := &stubPlayerService{
-		registerFn: func(_ context.Context, username, password string) (coreplayer.Player, error) {
+		registerFn: func(_ context.Context, username, password string, opts corecharacter.CreationOptions) (coreplayer.Player, error) {
+			if username != "alice" || password != "some-long-secret" || opts.JobID != "job-12" || opts.Gender != "f" || opts.ReferrerCharacterID != "ref" {
+				t.Fatalf("registration input lost: %+v", opts)
+			}
 			return player, nil
 		},
 	}
 	h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
 
 	rec := httptest.NewRecorder()
-	req := jsonRequest(t, http.MethodPost, "/players", `{"username":"alice","password":"secret"}`)
+	req := jsonRequest(t, http.MethodPost, "/players", `{"username":"alice","password":"some-long-secret","job_id":"job-12","gender":"f","referrer_character_id":"ref"}`)
 	h.Router().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusCreated {
@@ -336,8 +328,8 @@ func TestHandleRegisterPlayer_Success(t *testing.T) {
 
 func TestHandleRegisterPlayer_ServiceError(t *testing.T) {
 	ps := &stubPlayerService{
-		registerFn: func(_ context.Context, username, password string) (coreplayer.Player, error) {
-			return coreplayer.Player{}, errors.New("username taken")
+		registerFn: func(_ context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error) {
+			return coreplayer.Player{}, corecharacter.ErrInvalidName
 		},
 	}
 	h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
@@ -351,30 +343,26 @@ func TestHandleRegisterPlayer_ServiceError(t *testing.T) {
 	}
 }
 
-func TestHandleRegisterPlayer_RegistrationLimitReached(t *testing.T) {
-	ps := &stubPlayerService{
-		registerFn: func(_ context.Context, username, password string) (coreplayer.Player, error) {
-			return coreplayer.Player{}, coreplayer.ErrRegistrationLimitReached
-		},
-	}
-	h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
-
-	rec := httptest.NewRecorder()
-	req := jsonRequest(t, http.MethodPost, "/players", `{"username":"alice","password":"secret"}`)
-	h.Router().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
-	}
-
-	var resp apihttp.StructuredErrorResponse
-	decodeResponseBody(t, rec.Body.Bytes(), &resp)
-	if resp.Error.Code != "registration_limit_reached" {
-		t.Errorf("error code = %q, want registration_limit_reached", resp.Error.Code)
-	}
-	wantMsg := "現在定員のため、新規登録は受け付けておりません"
-	if resp.Error.Message != wantMsg {
-		t.Errorf("error message = %q, want %q", resp.Error.Message, wantMsg)
+func TestHandleRegisterPlayer_Conflicts(t *testing.T) {
+	for _, tc := range []struct {
+		err           error
+		code, message string
+	}{
+		{coreplayer.ErrRegistrationLimitReached, "registration_limit_reached", "現在定員のため、新規登録は受け付けておりません"},
+		{coreplayer.ErrUsernameTaken, "name_taken", "その名前はすでに登録されています"},
+		{character.ErrNameAlreadyTaken, "name_taken", "その名前はすでに登録されています"},
+	} {
+		ps := &stubPlayerService{registerFn: func(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {
+			return coreplayer.Player{}, tc.err
+		}}
+		h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
+		rec := httptest.NewRecorder()
+		h.Router().ServeHTTP(rec, jsonRequest(t, http.MethodPost, "/players", "{}"))
+		var resp apihttp.StructuredErrorResponse
+		decodeResponseBody(t, rec.Body.Bytes(), &resp)
+		if rec.Code != http.StatusConflict || resp.Error.Code != tc.code || resp.Error.Message != tc.message {
+			t.Errorf("%v: status=%d body=%s", tc.err, rec.Code, rec.Body)
+		}
 	}
 }
 
@@ -485,93 +473,6 @@ func TestHandleLogout_MissingSession(t *testing.T) {
 
 // -------------------------------------------------------------------
 // Character creation
-// -------------------------------------------------------------------
-
-func TestHandleCreateCharacter_Success(t *testing.T) {
-	player := coreplayer.Player{ID: "p1", Username: "alice"}
-	char := corecharacter.Character{ID: "c1", PlayerID: "p1", Name: "Hero", JobID: "starter", Gender: "unspecified", Level: 1}
-	var createdPlayerID string
-	ps := &stubPlayerService{
-		authenticateFn: alwaysAuthPlayer(player),
-	}
-	cs := &stubCharacterService{
-		createFn: func(_ context.Context, playerID, name string) (corecharacter.Character, error) {
-			createdPlayerID = playerID
-			return char, nil
-		},
-	}
-	h := newTestHandler(t, ps, cs, &stubAdventureService{}, &stubShopService{})
-
-	rec := httptest.NewRecorder()
-	req := jsonRequest(t, http.MethodPost, "/characters", `{"name":"Hero"}`)
-	req.Header.Set("Authorization", bearerToken("sess1"))
-	h.Router().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusCreated {
-		t.Errorf("status = %d, want %d\nbody: %s", rec.Code, http.StatusCreated, rec.Body.String())
-	}
-	if createdPlayerID != "p1" {
-		t.Errorf("createdPlayerID = %q, want p1", createdPlayerID)
-	}
-	var resp map[string]any
-	decodeResponseBody(t, rec.Body.Bytes(), &resp)
-	if resp["id"] != "c1" {
-		t.Errorf("id = %v, want c1", resp["id"])
-	}
-	if resp["player_id"] != "p1" {
-		t.Errorf("player_id = %v, want p1", resp["player_id"])
-	}
-}
-
-func TestHandleCreateCharacter_Unauthenticated(t *testing.T) {
-	h := newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
-	rec := httptest.NewRecorder()
-	req := jsonRequest(t, http.MethodPost, "/characters", `{"name":"Hero"}`)
-	// No Authorization header.
-	h.Router().ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
-	}
-}
-
-func TestHandleCreateCharacter_InvalidSession(t *testing.T) {
-	ps := &stubPlayerService{
-		authenticateFn: func(_ context.Context, sessionID string) (coreplayer.Player, error) {
-			return coreplayer.Player{}, coreplayer.ErrAuthentication
-		},
-	}
-	h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
-	rec := httptest.NewRecorder()
-	req := jsonRequest(t, http.MethodPost, "/characters", `{"name":"Hero"}`)
-	req.Header.Set("Authorization", bearerToken("bad-sess"))
-	h.Router().ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
-	}
-}
-
-func TestHandleCreateCharacter_InvalidName(t *testing.T) {
-	player := coreplayer.Player{ID: "p1"}
-	ps := &stubPlayerService{authenticateFn: alwaysAuthPlayer(player)}
-	cs := &stubCharacterService{
-		createWithOptionsFn: func(_ context.Context, _ string, _ string, _ character.CreationOptions) (corecharacter.Character, error) {
-			return corecharacter.Character{}, character.ErrInvalidName
-		},
-	}
-	h := newTestHandler(t, ps, cs, &stubAdventureService{}, &stubShopService{})
-
-	rec := httptest.NewRecorder()
-	req := jsonRequest(t, http.MethodPost, "/characters", `{"name":"TooLongName","job_id":"job-01","gender":"m"}`)
-	req.Header.Set("Authorization", bearerToken("sess1"))
-	h.Router().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Errorf("status = %d, want %d\nbody: %s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
-	}
-}
-
-// -------------------------------------------------------------------
-// Character get
 // -------------------------------------------------------------------
 
 func TestHandleGetCharacter_Success(t *testing.T) {
@@ -704,7 +605,7 @@ func TestSecurityHeaders_HealthEndpoint(t *testing.T) {
 func TestSecurityHeaders_PostPlayers(t *testing.T) {
 	player := coreplayer.Player{ID: "p1", Username: "alice"}
 	ps := &stubPlayerService{
-		registerFn: func(_ context.Context, username, password string) (coreplayer.Player, error) {
+		registerFn: func(_ context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error) {
 			return player, nil
 		},
 	}
@@ -811,7 +712,7 @@ func TestCORS_PreflightOptions_Allowed(t *testing.T) {
 		apihttp.WithAllowedOrigins("https://app.party2.game"),
 	)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodOptions, "/characters", nil)
+	req := httptest.NewRequest(http.MethodOptions, "/players", nil)
 	req.Header.Set("Origin", "https://app.party2.game")
 	h.Router().ServeHTTP(rec, req)
 
@@ -838,7 +739,7 @@ func TestCORS_PreflightOptions_Disallowed(t *testing.T) {
 		apihttp.WithAllowedOrigins("https://app.party2.game"),
 	)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodOptions, "/characters", nil)
+	req := httptest.NewRequest(http.MethodOptions, "/players", nil)
 	req.Header.Set("Origin", "https://unauthorized.evil.com")
 	h.Router().ServeHTTP(rec, req)
 

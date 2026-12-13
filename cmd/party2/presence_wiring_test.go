@@ -57,7 +57,7 @@ func TestPublicPresenceProductionWiring(t *testing.T) {
 	a := newIsolatedScenarioApp(t)
 	a.adminKey = "presence-admin-" + id.New()[:8]
 	a.restart()
-	playerID, name, token, hero := a.registerAccount(false)
+	playerID, name, token, hero := a.registerAccountViaHTTP(false)
 	peerToken, peer := a.register()
 	actions := "/api/v1/characters/" + hero + "/actions"
 	enter := func(token, body string, status int) {

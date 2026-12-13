@@ -197,13 +197,13 @@ func TestRegisterLogsStructuredSafeOperation(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
 	logger := logging.NewJSON(&output, slog.LevelInfo)
-	service, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithLogger(logger))
+	service, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}), WithLogger(logger))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	ctx := logging.WithCorrelationID(context.Background(), "request-123")
-	if _, err := service.Register(ctx, "alice", "password-value"); err != nil {
+	if _, err := service.Register(ctx, "alice", "password-value!", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -220,7 +220,7 @@ func TestRegisterLogsStructuredSafeOperation(t *testing.T) {
 	if record["username"] != "alice" {
 		t.Fatalf("username = %#v", record["username"])
 	}
-	if strings.Contains(output.String(), "password-value") {
+	if strings.Contains(output.String(), "password-value!") {
 		t.Fatalf("log contains password: %s", output.String())
 	}
 }
@@ -358,6 +358,10 @@ type charServiceStub struct {
 	findErr   error
 	deleteErr error
 	deleted   []string
+}
+
+func (*charServiceStub) CreateWithOptions(context.Context, string, string, corecharacter.CreationOptions) (corecharacter.Character, error) {
+	return corecharacter.Character{}, nil
 }
 
 func (c *charServiceStub) FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error) {
@@ -663,13 +667,63 @@ func TestNewServiceValidation(t *testing.T) {
 	})
 }
 
+func TestInvalidRegistrationOptionsSkipPlayerCreation(t *testing.T) {
+	t.Parallel()
+	var output bytes.Buffer
+	tx := &txProviderStub{}
+	svc, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{},
+		WithCharacterService(&charServiceStub{}), WithTransactionProvider(tx),
+		WithLogger(logging.NewJSON(&output, slog.LevelInfo)),
+		WithNow(func() time.Time {
+			t.Fatal("started player creation")
+			return time.Time{}
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.Register(t.Context(), "alice", "password-value!", corecharacter.CreationOptions{Gender: "m"})
+	if !errors.Is(err, corecharacter.ErrInvalidStarterJob) || tx.called {
+		t.Fatalf("err=%v transaction=%v", err, tx.called)
+	}
+	var record map[string]any
+	if err := json.Unmarshal(output.Bytes(), &record); err != nil || record["level"] != "WARN" || record["reason"] != "invalid_request" {
+		t.Fatalf("unexpected registration log: %s", output.String())
+	}
+}
+
+func TestRegistrationCredentials(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, password string
+		want           error
+	}{
+		{"alice", strings.Repeat("あ", 14), coreplayer.ErrInvalidPassword},
+		{"alice" + strings.Repeat("\n", 10), "alice" + strings.Repeat("\n", 10), coreplayer.ErrInvalidPassword},
+		{"alice", strings.Repeat("あ", 14) + "!", nil},
+		{"alice", strings.Repeat("あ", 24), nil},
+		{"alice", strings.Repeat("あ", 24) + "!", coreplayer.ErrPasswordTooLong},
+		{"0", "validpassword12", corecharacter.ErrInvalidName},
+		{"123456789", "validpassword12", corecharacter.ErrInvalidName},
+	} {
+		players := &playerRepositoryStub{}
+		svc, err := NewService(players, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = svc.Register(t.Context(), tc.name, tc.password, corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
+		if !errors.Is(err, tc.want) || (err != nil && len(players.players) != 0) {
+			t.Fatalf("name %q, password bytes %d: err %v, want %v, saved %d", tc.name, len(tc.password), err, tc.want, len(players.players))
+		}
+	}
+}
+
 func TestRegisterErrorBranches(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("invalid username returns error", func(t *testing.T) {
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{})
-		_, err := svc.Register(ctx, "", "validpassword")
+		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}))
+		_, err := svc.Register(ctx, "", "validpassword12", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
 		if err == nil {
 			t.Fatal("expected error for empty username, got nil")
 		}
@@ -678,8 +732,8 @@ func TestRegisterErrorBranches(t *testing.T) {
 	t.Run("players.Save returns error", func(t *testing.T) {
 		expectedErr := errors.New("db save error")
 		players := &playerRepositoryStub{saveErr: expectedErr}
-		svc, _ := NewService(players, &sessionRepositoryStub{})
-		_, err := svc.Register(ctx, "validuser", "validpassword")
+		svc, _ := NewService(players, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}))
+		_, err := svc.Register(ctx, "valid", "validpassword12", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
 		if !errors.Is(err, expectedErr) {
 			t.Fatalf("expected error %v, got %v", expectedErr, err)
 		}
@@ -687,10 +741,10 @@ func TestRegisterErrorBranches(t *testing.T) {
 
 	t.Run("population limit threshold reached returns ErrRegistrationLimitReached", func(t *testing.T) {
 		players := &playerRepositoryStub{}
-		svc, _ := NewService(players, &sessionRepositoryStub{}, WithMaxPlayers(2))
+		svc, _ := NewService(players, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}), WithMaxPlayers(2))
 
 		// 1st registration succeeds (0 -> 1)
-		p1, err := svc.Register(ctx, "player1", "password123")
+		p1, err := svc.Register(ctx, "player1", "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
 		if err != nil {
 			t.Fatalf("expected player1 to register successfully, got %v", err)
 		}
@@ -699,7 +753,7 @@ func TestRegisterErrorBranches(t *testing.T) {
 		}
 
 		// 2nd registration succeeds (1 -> 2)
-		p2, err := svc.Register(ctx, "player2", "password123")
+		p2, err := svc.Register(ctx, "player2", "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
 		if err != nil {
 			t.Fatalf("expected player2 to register successfully, got %v", err)
 		}
@@ -708,7 +762,7 @@ func TestRegisterErrorBranches(t *testing.T) {
 		}
 
 		// 3rd registration fails (2 -> reaches limit 2)
-		_, err = svc.Register(ctx, "player3", "password123")
+		_, err = svc.Register(ctx, "player3", "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
 		if !errors.Is(err, ErrRegistrationLimitReached) {
 			t.Fatalf("expected ErrRegistrationLimitReached, got %v", err)
 		}
@@ -718,7 +772,7 @@ func TestRegisterErrorBranches(t *testing.T) {
 		players.players[0].Ban(banTime)
 
 		// Now registration of player3 succeeds (1 -> 2)
-		p3, err := svc.Register(ctx, "player3", "password123")
+		p3, err := svc.Register(ctx, "player3", "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
 		if err != nil {
 			t.Fatalf("expected player3 to register after soft-ban freed slot, got %v", err)
 		}
@@ -732,28 +786,28 @@ func TestRegisterErrorBranches(t *testing.T) {
 		players := &playerRepositoryStub{activeCount: &activeCount}
 
 		// limit 0
-		svc0, _ := NewService(players, &sessionRepositoryStub{}, WithMaxPlayers(0))
-		if _, err := svc0.Register(ctx, "unlimited1", "password123"); err != nil {
+		svc0, _ := NewService(players, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}), WithMaxPlayers(0))
+		if _, err := svc0.Register(ctx, "unlim1", "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"}); err != nil {
 			t.Fatalf("expected limit 0 to be unlimited, got %v", err)
 		}
 
 		// limit -1
-		svcNeg, _ := NewService(players, &sessionRepositoryStub{}, WithMaxPlayers(-1))
-		if _, err := svcNeg.Register(ctx, "unlimited2", "password123"); err != nil {
+		svcNeg, _ := NewService(players, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}), WithMaxPlayers(-1))
+		if _, err := svcNeg.Register(ctx, "unlim2", "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"}); err != nil {
 			t.Fatalf("expected negative limit to be unlimited, got %v", err)
 		}
 	})
 
 	t.Run("lock or count error is propagated", func(t *testing.T) {
 		lockErr := errors.New("lock timeout")
-		svcLock, _ := NewService(&playerRepositoryStub{lockErr: lockErr}, &sessionRepositoryStub{}, WithMaxPlayers(10))
-		if _, err := svcLock.Register(ctx, "user1", "password123"); !errors.Is(err, lockErr) {
+		svcLock, _ := NewService(&playerRepositoryStub{lockErr: lockErr}, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}), WithMaxPlayers(10))
+		if _, err := svcLock.Register(ctx, "user1", "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"}); !errors.Is(err, lockErr) {
 			t.Fatalf("expected lockErr, got %v", err)
 		}
 
 		countErr := errors.New("count failed")
-		svcCount, _ := NewService(&playerRepositoryStub{countActiveErr: countErr}, &sessionRepositoryStub{}, WithMaxPlayers(10))
-		if _, err := svcCount.Register(ctx, "user2", "password123"); !errors.Is(err, countErr) {
+		svcCount, _ := NewService(&playerRepositoryStub{countActiveErr: countErr}, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}), WithMaxPlayers(10))
+		if _, err := svcCount.Register(ctx, "user2", "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"}); !errors.Is(err, countErr) {
 			t.Fatalf("expected countErr, got %v", err)
 		}
 	})
@@ -769,7 +823,7 @@ func TestRegisterPopulationLimit_ConcurrentStress(t *testing.T) {
 	}
 	players := &playerRepositoryStub{players: initialPlayers}
 	// Limit is 5, currently 3 active players, room for exactly M = 2 more!
-	svc, err := NewService(players, &sessionRepositoryStub{}, WithMaxPlayers(5))
+	svc, err := NewService(players, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(&txProviderStub{}), WithMaxPlayers(5))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -780,8 +834,8 @@ func TestRegisterPopulationLimit_ConcurrentStress(t *testing.T) {
 	}
 
 	res := testutil.RunConcurrentStressTest(t, cfg, func(workerID, op int) error {
-		username := fmt.Sprintf("worker_%d_op_%d", workerID, op)
-		_, err := svc.Register(ctx, username, "password123")
+		username := fmt.Sprintf("w%dop%d", workerID, op)
+		_, err := svc.Register(ctx, username, "password1234567", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
 		return err
 	})
 

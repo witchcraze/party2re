@@ -22,7 +22,7 @@ func TestDeletionFixtureReclaimsOwnedRecords(t *testing.T) {
 			f := newDeletionFixture(t)
 			fixture = f
 			owner := f.player(t)
-			a, b := f.character(t, owner.ID), f.character(t, owner.ID)
+			a, b := f.character(t, owner.ID), f.character(t, "")
 			other := f.character(t, "")
 			g := f.createGuild(t, a, b, other)
 			guildID = g.ID

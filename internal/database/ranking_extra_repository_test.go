@@ -49,15 +49,15 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	charID := c.ID
 
 	// Seed characters that outrank the fixture by score or level.
-	interferePlayer, err := CreateTestPlayer(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	const numInterfering = 11
 	for i := 0; i < numInterfering; i++ {
 		intCharName := fmt.Sprintf("x%02d%05d", i, time.Now().UnixNano()%100000)
 		intChar, err := corecharacter.NewWithOptions(intCharName, "job-01", "m", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		interferePlayer, err := CreateTestPlayer(ctx, db)
 		if err != nil {
 			t.Fatal(err)
 		}
