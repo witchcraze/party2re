@@ -145,6 +145,19 @@ func TestConfigFromEnv(t *testing.T) {
 		}
 	})
 
+	t.Run("PARTY2_PUBLIC_BASE_URL parsing", func(t *testing.T) {
+		for raw, want := range map[string]string{"": "", " https://game.example/ ": "https://game.example", "https://game.example/api": "https://game.example/api"} {
+			if got, err := parsePublicBaseURL(raw); err != nil || got != want {
+				t.Errorf("%q: %q, %v", raw, got, err)
+			}
+		}
+		for _, raw := range []string{"http://game.example", "game.example", "https://", "https://:443", "https://u:p@game.example", "https://game.example/?a=b", "https://game.example/#x", "javascript:alert(1)"} {
+			if got, err := parsePublicBaseURL(raw); err == nil {
+				t.Errorf("%q accepted as %q", raw, got)
+			}
+		}
+	})
+
 	t.Run("PARTY2_HOME_COMPANION_PHRASE_LIMIT parsing", func(t *testing.T) {
 		t.Setenv("PARTY2_DB_DSN", "test:test@tcp(127.0.0.1:3306)/test_db")
 		t.Setenv("PARTY2_MAX_PLAYERS", "")
@@ -228,6 +241,7 @@ func TestConfigStructParallelCreation(t *testing.T) {
 		Server: struct {
 			Addr           string
 			TrustedProxies string
+			PublicBaseURL  string
 		}{Addr: ":8080", TrustedProxies: "127.0.0.1/32"},
 		Admin:  struct{ APIKey string }{APIKey: "test-admin-key"},
 		CORS:   struct{ AllowedOrigins string }{AllowedOrigins: "http://example.com"},

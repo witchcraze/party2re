@@ -129,3 +129,18 @@ func TestPresenceEnterWithoutServiceIsNotImplemented(t *testing.T) {
 		t.Fatalf("%d %s", status, raw["error"])
 	}
 }
+
+func TestPresenceEnterRejectsVanishedOrForeignCharacter(t *testing.T) {
+	t.Parallel()
+	for err, want := range map[error]int{
+		character.ErrNotFound:    http.StatusNotFound,
+		character.ErrForbidden:   http.StatusForbidden,
+		errors.New("store down"): http.StatusInternalServerError,
+	} {
+		router := newGatewayFixture(t).router("rescue_request", timer.NewMemoryService(), WithPresence(&fakePresence{err: err}))
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_enter","params":{}}`, t.Context())
+		if status != want {
+			t.Errorf("%v: %d %s", err, status, raw["error"])
+		}
+	}
+}

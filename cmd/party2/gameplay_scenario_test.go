@@ -252,6 +252,7 @@ func (a *scenarioApp) restart() {
 	}
 	// Only isolated scenarios can opt into a population limit.
 	cfg.Player.MaxPlayers = a.maxPlayers
+	cfg.Server.PublicBaseURL = "https://party2.example"
 	if a.adminKey != "" {
 		cfg.Admin.APIKey = a.adminKey
 	}

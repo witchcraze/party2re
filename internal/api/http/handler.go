@@ -22,6 +22,8 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("POST /admin/guilds/decay-points", h.handleAdminDecayGuildPoints)
 	mux.HandleFunc("GET /guilds", h.handleGetGuildListing)
 	mux.HandleFunc("GET /api/v1/presence", h.handleGetPresence)
+	mux.HandleFunc("GET /share/characters/{id}", h.handleShareCharacter)
+	mux.HandleFunc("GET /share/preview.png", h.handleSharePreview)
 
 	mux.HandleFunc("POST /players", h.handleRegisterPlayer)
 	mux.HandleFunc("GET /players/me/character", h.handleGetMyCharacter)
