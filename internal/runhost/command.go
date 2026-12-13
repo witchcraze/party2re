@@ -161,6 +161,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		}
 		if cmd.Action != "cleanup" && cmd.Action != StockLevelAction {
 			releaseStock = (releaseStock && effects.ReleaseStock) || exited
+			if exited && s.cfg.Room.Conditional(run) {
+				delete(effects.Earnings, cmd.ActorID)
+			}
 			if err := r.RecordEarnings(effects.Earnings, s.cfg.Room.Conditional(run)); err != nil {
 				return err
 			}
@@ -247,7 +250,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 						return err
 					}
 				}
-				if delivery, err = s.finishExit(ctx, run, cmd.ActorID); err != nil {
+				if delivery, err = s.finishExit(ctx, run, cmd.ActorID, request.BattleResult.RemainingHP[cmd.ActorID]); err != nil {
 					return err
 				}
 			}

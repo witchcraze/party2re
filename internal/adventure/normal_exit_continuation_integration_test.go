@@ -247,4 +247,199 @@ func TestLivingExitContinuation(t *testing.T) {
 			t.Fatalf("fallen exit grew: lv:%d exp:%d, want lv:1 exp:10", got.Level, got.Experience)
 		}
 	})
+
+	t.Run("ally item-193 revival during surviving exit consumes ally tool without leaking exit fatigue", func(t *testing.T) {
+		f := newReplayFixture(t, 2)
+		f.cfg.RNG = &midRNG{}
+		f.restart(t)
+		a, b := f.actors[0], f.actors[1]
+		addTravelTool(t, f.normalFixture, 1, "item-193")
+
+		_, lobby := f.waitingParty(t, adventure.CrawlModeNormal)
+		entry, err := f.svc.EnterParty(t.Context(), a.PlayerID, a.ID, lobby)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID := entry.Command.RunID
+		f.stage(t, runID, func(r *adventure.NormalRun) {
+			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			enemy := runEnemy("ready", 900)
+			r.Battle.Actors = append(r.Battle.Actors, enemy)
+			r.Enemies = append(r.Enemies, enemy.ID)
+			ally := r.Actor(b.ID)
+			ally.HP, ally.MaxHP, ally.Status = 5, 100, corebattle.StatusVirulentPoison
+			ally.SetHeldTool("item-193")
+			r.LastActions[a.ID] = f.clock.Now()
+		})
+		f.clock.add(3 * time.Second)
+		before := readStockRoom(t, f.normalFixture, runID)
+		cmd := runhost.Command{
+			PlayerID: a.PlayerID, ActorID: a.ID, RunID: runID,
+			ID: id.New(), Version: before.Version, Action: "exit",
+		}
+		receipt := replayReceipt(t, f.normalFixture, cmd)
+		if receipt.Disposition != "exit" {
+			t.Fatalf("unexpected receipt: %+v", receipt)
+		}
+		invB, err := f.invs.FindByCharacterID(t.Context(), b.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if held, ok := invB.HeldTool(); !ok || held.ID != "" {
+			t.Fatalf("ally item-193 was not consumed on surviving exit: %+v", invB.Items)
+		}
+		gotA, err := f.chars.FindByID(t.Context(), a.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotB, err := f.chars.FindByID(t.Context(), b.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gotB.Tired != b.Tired {
+			t.Fatalf("exit fatigue leaked to ally: got %d, want %d", gotB.Tired, b.Tired)
+		}
+		if gotA.Tired != a.Tired+adventure.CalculateExitFatigue(1, adventure.CrawlModeNormal) {
+			t.Fatalf("exiter tired = %d, want %d", gotA.Tired, a.Tired+adventure.CalculateExitFatigue(1, adventure.CrawlModeNormal))
+		}
+	})
+
+	t.Run("try mode surviving exit forfeits conditional tail defeat EXP and grows only on unconditional bonus", func(t *testing.T) {
+		// Subcase A: item-206 tail kills an enemy in Try mode -> no phantom level-up and no orphaned Conditional stock.
+		f := newReplayFixture(t, 2)
+		f.cfg.RNG = &scriptRNG{draws: []float64{0.1, 0.5, 0.5, 0.1, 0.5}}
+		f.restart(t)
+		a := f.actors[0]
+		a.Level, a.Experience, a.JobID = 1, 9, "job-01"
+		if err := f.chars.Update(t.Context(), a); err != nil {
+			t.Fatal(err)
+		}
+		f.actors[0] = a
+
+		_, lobby := f.waitingParty(t, adventure.CrawlModeTry)
+		entry, err := f.svc.EnterParty(t.Context(), a.PlayerID, a.ID, lobby)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID := entry.Command.RunID
+		f.stage(t, runID, func(r *adventure.NormalRun) {
+			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			enemy := runEnemy("weak", 1)
+			enemy.ExperienceReward = 50
+			r.Battle.Actors = append(r.Battle.Actors, enemy)
+			r.Enemies = append(r.Enemies, enemy.ID)
+			act := r.Actor(a.ID)
+			act.HP, act.MaxHP, act.Attack = 100, 100, 500
+			act.Status = corebattle.StatusPoison
+			act.ItemDefinitionIDs = []string{"item-246", "item-206"}
+			r.LastActions[a.ID] = f.clock.Now()
+		})
+		f.clock.add(3 * time.Second)
+		before := readStockRoom(t, f.normalFixture, runID)
+		cmd := runhost.Command{
+			PlayerID: a.PlayerID, ActorID: a.ID, RunID: runID,
+			ID: id.New(), Version: before.Version, Action: "exit",
+		}
+		receipt := replayReceipt(t, f.normalFixture, cmd)
+		if receipt.Disposition != "exit" {
+			t.Fatalf("unexpected receipt: %+v", receipt)
+		}
+		if receipt.Recipient.Conditional != (runhost.Earnings{}) {
+			t.Fatalf("exited try recipient retained conditional stock: %+v", receipt.Recipient.Conditional)
+		}
+		gotA, err := f.chars.FindByID(t.Context(), a.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gotA.Level != 1 || gotA.Experience != 9 {
+			t.Fatalf("try mode exit phantom-leveled: lv:%d exp:%d, want lv:1 exp:9", gotA.Level, gotA.Experience)
+		}
+
+		// Subcase B: item-105 unconditional exit bonus in Try mode DOES level up once.
+		f2 := newReplayFixture(t, 2)
+		f2.cfg.RNG = &midRNG{}
+		f2.restart(t)
+		a2 := f2.actors[0]
+		a2.Level, a2.Experience, a2.JobID = 1, 0, "job-01"
+		if err := f2.chars.Update(t.Context(), a2); err != nil {
+			t.Fatal(err)
+		}
+		f2.actors[0] = a2
+		_, lobby2 := f2.waitingParty(t, adventure.CrawlModeTry)
+		entry2, err := f2.svc.EnterParty(t.Context(), a2.PlayerID, a2.ID, lobby2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID2 := entry2.Command.RunID
+		f2.stage(t, runID2, func(r *adventure.NormalRun) {
+			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			act := r.Actor(a2.ID)
+			act.Gear = &corebattle.BattleGearStats{AccessoryID: "item-105"}
+			act.ItemDefinitionIDs = []string{"item-105"}
+			r.LastActions[a2.ID] = f2.clock.Now()
+		})
+		f2.clock.add(3 * time.Second)
+		before2 := readStockRoom(t, f2.normalFixture, runID2)
+		cmd2 := runhost.Command{
+			PlayerID: a2.PlayerID, ActorID: a2.ID, RunID: runID2,
+			ID: id.New(), Version: before2.Version, Action: "exit",
+		}
+		receipt2 := replayReceipt(t, f2.normalFixture, cmd2)
+		if receipt2.Disposition != "exit" {
+			t.Fatalf("unexpected receipt: %+v", receipt2)
+		}
+		gotA2, err := f2.chars.FindByID(t.Context(), a2.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gotA2.Level != 2 || gotA2.Experience != 20 {
+			t.Fatalf("try mode item-105 exit = lv:%d exp:%d, want lv:2 exp:20", gotA2.Level, gotA2.Experience)
+		}
+	})
+
+	t.Run("living exit felled by tail poison keeps living HP snapshot and non-defeat history", func(t *testing.T) {
+		f := newReplayFixture(t, 2)
+		f.cfg.RNG = &midRNG{}
+		f.restart(t)
+		a := f.actors[0]
+		a.Stats.HP, a.Stats.MaxHP = 100, 100
+		if err := f.chars.Update(t.Context(), a); err != nil {
+			t.Fatal(err)
+		}
+		f.actors[0] = a
+
+		_, lobby := f.waitingParty(t, adventure.CrawlModeNormal)
+		entry, err := f.svc.EnterParty(t.Context(), a.PlayerID, a.ID, lobby)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID := entry.Command.RunID
+		f.stage(t, runID, func(r *adventure.NormalRun) {
+			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			act := r.Actor(a.ID)
+			act.HP, act.MaxHP, act.Status = 10, 100, corebattle.StatusPoison
+			r.LastActions[a.ID] = f.clock.Now()
+		})
+		f.clock.add(3 * time.Second)
+		before := readStockRoom(t, f.normalFixture, runID)
+		cmd := runhost.Command{
+			PlayerID: a.PlayerID, ActorID: a.ID, RunID: runID,
+			ID: id.New(), Version: before.Version, Action: "exit",
+		}
+		receipt := replayReceipt(t, f.normalFixture, cmd)
+		if receipt.Disposition != "exit" {
+			t.Fatalf("unexpected receipt: %+v", receipt)
+		}
+		gotA, err := f.chars.FindByID(t.Context(), a.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gotA.Stats.HP != 10 {
+			t.Fatalf("character HP = %d, want 10 (pre-tail snapshot)", gotA.Stats.HP)
+		}
+		stats, err := f.history.GetAggregatedStats(t.Context(), a.ID)
+		if err != nil || stats.TotalAdventures != 1 || stats.TotalDefeats != 0 {
+			t.Fatalf("history stats = %+v err=%v, want 1 adventure and 0 defeats", stats, err)
+		}
+	})
 }

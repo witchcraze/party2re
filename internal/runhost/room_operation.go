@@ -140,7 +140,11 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		if err != nil {
 			return false, err
 		}
-		grown, err := s.growTail(work, &current, nil, conditional && !result.exited, released, result.Earnings[cmd.ActorID].EXP, rng)
+		earned := result.Earnings[cmd.ActorID].EXP
+		if conditional {
+			earned = 0
+		}
+		grown, err := s.growTail(work, &current, nil, conditional && !result.exited, released, earned, rng)
 		if err != nil || !grown {
 			return grown, err
 		}
