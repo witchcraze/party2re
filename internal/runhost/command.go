@@ -223,7 +223,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 						return err
 					}
 				}
-				if delivery, err = s.finishExit(ctx, run, cmd.ActorID, request.BattleResult.RemainingHP[cmd.ActorID]); err != nil {
+				if delivery, err = s.finishExit(ctx, run, cmd.ActorID); err != nil {
 					return err
 				}
 			}

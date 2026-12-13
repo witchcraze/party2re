@@ -48,7 +48,7 @@ func (s *Service[R, P]) exitSurvives(run *R) bool {
 
 // finishExit runs the exit effects and record after settlement, then removes
 // the actor and hands leadership to the next roster member.
-func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string, exitHP int) (*DeliveryOutcome, error) {
+func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*DeliveryOutcome, error) {
 	if s.cfg.ExitEffects == nil {
 		return nil, ErrUnavailable
 	}
@@ -57,10 +57,6 @@ func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string, ex
 		return nil, err
 	}
 	r := P(run).Host()
-	// Restore the pre-tail HP snapshot before Record so tail poison does not turn a living exit into defeat.
-	if a := r.Actor(actor); a != nil {
-		a.HP = exitHP
-	}
 	if err := s.cfg.Room.Record(ctx, run, actor, "exit"); err != nil {
 		return nil, err
 	}

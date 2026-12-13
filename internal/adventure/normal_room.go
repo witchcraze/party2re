@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -94,18 +93,16 @@ func (room stageRoom) Exit(r *NormalRun, actor string) (runhost.Earnings, int, e
 	return bonus, CalculateExitFatigue(r.Round, r.Mode), nil
 }
 
-func (room stageRoom) Record(ctx context.Context, r *NormalRun, actor, disposition string) error {
-	p := r.Recipients[actor]
-	outcome := corebattle.OutcomeDraw
-	winner := ""
-	if disposition == "timeout" {
-		outcome = corebattle.Outcome("timeout")
-	} else if a := r.Actor(actor); a != nil && a.HP <= 0 {
-		outcome = corebattle.OutcomeDefeat
-	} else if r.StageCleared {
-		outcome, winner = corebattle.OutcomeWin, actor
-	}
-	return room.s.cfg.History.Save(ctx, Adventure{ID: room.s.ID(r.ID + ":" + actor), CharacterID: actor, Type: r.Admission.StageID, StageID: r.Admission.StageID, Season: r.RecordSeason, SeasonalSubID: SeasonToSubID(r.RecordSeason), StartedAt: r.StartedAt, FloorsCleared: r.FloorsCleared, IsCleared: r.StageCleared, PartySize: len(r.Admission.CharacterIDs), ExperienceReward: p.Applied.EXP, Resolved: true, BattleResult: corebattle.Result{Outcome: outcome, WinnerID: winner, Reward: runhost.Reward(p.Applied)}})
+func (room stageRoom) Record(ctx context.Context, r *NormalRun, actor, _ string) error {
+	return room.s.cfg.History.Save(ctx, Adventure{
+		ID:            room.s.ID(r.ID + ":" + actor),
+		CharacterID:   actor,
+		StageID:       r.Admission.StageID,
+		Season:        r.RecordSeason,
+		SeasonalSubID: SeasonToSubID(r.RecordSeason),
+		IsCleared:     r.StageCleared,
+		Resolved:      true,
+	})
 }
 
 // sceneView is get_header_data (vs_monster.cgi:19–33).

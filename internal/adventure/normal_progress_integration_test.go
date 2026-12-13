@@ -56,9 +56,9 @@ func TestNormalRunOrdinaryBossRequiresExplicitTreasureAdvance(t *testing.T) {
 		}
 	}
 	f.send(t, runID, 0, "exit", "")
-	stats, err := f.history.GetAggregatedStats(context.Background(), f.actors[0].ID)
-	if err != nil || stats.TotalVictories != 1 || stats.TotalAdventures != 1 {
-		t.Fatal(stats, err)
+	counts, err := f.history.GetStageClearCounts(context.Background(), f.actors[0].ID)
+	if err != nil || len(counts) != 1 || counts[0].StageID != adventure.StarterAdventure || counts[0].ClearCount != 1 {
+		t.Fatal(counts, err)
 	}
 }
 
@@ -284,16 +284,18 @@ func TestNormalRunPairedCommandExitAndCleanupStress(t *testing.T) {
 				if after.Money-before.Money+recipient.Pending.Gold+recipient.Conditional.Gold != 5 {
 					t.Fatal("asset conservation failed", after, err)
 				}
-				history, err := f.history.GetAggregatedStats(context.Background(), before.ID)
-				if err != nil {
+				var count int
+				if err := f.db.QueryRowContext(context.Background(), `
+					SELECT COUNT(*) FROM adventures WHERE character_id = ? AND resolved = TRUE
+				`, before.ID).Scan(&count); err != nil {
 					t.Fatal(err)
 				}
 				want := 0
 				if recipient.Disposition != "" {
 					want = 1
 				}
-				if history.TotalAdventures != want {
-					t.Fatal("history repeated or missing", history)
+				if count != want {
+					t.Fatal("history repeated or missing", count)
 				}
 			}
 		})

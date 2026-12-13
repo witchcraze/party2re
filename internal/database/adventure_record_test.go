@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -20,11 +19,11 @@ type failingRecordRepository struct {
 	failRead bool
 }
 
-func (r failingRecordRepository) GetAggregatedStats(ctx context.Context, actor string) (adventure.AggregatedStats, error) {
+func (r failingRecordRepository) GetStageClearCounts(ctx context.Context, actor string) ([]adventure.StageClearCount, error) {
 	if r.failRead {
-		return adventure.AggregatedStats{}, errors.New("record read failed")
+		return nil, errors.New("record read failed")
 	}
-	return r.RecordRepository.GetAggregatedStats(ctx, actor)
+	return r.RecordRepository.GetStageClearCounts(ctx, actor)
 }
 
 func (r failingRecordRepository) SaveRecordUnlocks(ctx context.Context, actor string, u adventure.RecordUnlocks) error {
@@ -67,9 +66,8 @@ func TestAdventureRecordPersistenceAndEntry(t *testing.T) {
 			subID = 1 + i%4
 			season = adventure.SubIDToSeason(subID)
 		}
-		if err := repo.Save(ctx, adventure.Adventure{ID: id.New(), CharacterID: c.ID, Type: stage, StageID: stage,
-			Season: season, SeasonalSubID: subID, StartedAt: time.Now(), IsCleared: true, Resolved: true,
-			BattleResult: corebattle.Result{Outcome: corebattle.OutcomeDefeat}}); err != nil {
+		if err := repo.Save(ctx, adventure.Adventure{ID: id.New(), CharacterID: c.ID, StageID: stage,
+			Season: season, SeasonalSubID: subID, IsCleared: true, Resolved: true}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -4,21 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 
 	"github.com/witchcraze/party2re/internal/adventure"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
-
-const adventureSelectColumns = `id, character_id, adventure_type, started_at, experience_reward,
-			outcome, winner_id, loser_id, battle_turns, floors_cleared, is_cleared,
-			seasonal_sub_id, season,
-			party_size, reward_experience, reward_currency, reward_crystals,
-			reward_item_definition_id, reward_item_quantity, resolved`
-
-type adventureRowScanner interface {
-	Scan(dest ...any) error
-}
 
 type AdventureRepository struct {
 	db *sql.DB
@@ -36,152 +24,46 @@ func (r *AdventureRepository) Save(ctx context.Context, value adventure.Adventur
 
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO adventures
-			(id, character_id, adventure_type, started_at, experience_reward,
-			 outcome, winner_id, loser_id, battle_turns, floors_cleared, is_cleared,
-			 seasonal_sub_id, season,
-			 party_size, reward_experience, reward_currency, reward_crystals,
-			 reward_item_definition_id, reward_item_quantity, resolved)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(id, character_id, adventure_type, is_cleared, seasonal_sub_id, season, resolved)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
-			outcome = VALUES(outcome), winner_id = VALUES(winner_id), loser_id = VALUES(loser_id),
-			battle_turns = VALUES(battle_turns), floors_cleared = VALUES(floors_cleared),
-			is_cleared = VALUES(is_cleared), seasonal_sub_id = VALUES(seasonal_sub_id), season = VALUES(season),
-			party_size = VALUES(party_size),
-			reward_experience = VALUES(reward_experience),
-			reward_currency = VALUES(reward_currency),
-			reward_crystals = VALUES(reward_crystals),
-			reward_item_definition_id = VALUES(reward_item_definition_id),
-			reward_item_quantity = VALUES(reward_item_quantity),
+			is_cleared = VALUES(is_cleared),
+			seasonal_sub_id = VALUES(seasonal_sub_id),
+			season = VALUES(season),
 			resolved = VALUES(resolved)
-	`, value.ID, value.CharacterID, value.Type, value.StartedAt,
-		value.ExperienceReward, nullableString(string(value.BattleResult.Outcome), value.Resolved),
-		nullableString(value.BattleResult.WinnerID, value.Resolved),
-		nullableString(value.BattleResult.LoserID, value.Resolved),
-		nullableInt(value.BattleResult.Turns, value.Resolved),
-		value.FloorsCleared, value.IsCleared,
-		subID, season,
-		value.PartySize,
-		value.BattleResult.Reward.Experience, value.BattleResult.Reward.Currency,
-		value.BattleResult.Reward.Crystals,
-		nullableString(value.RewardItemID, value.Resolved),
-		value.RewardItemQuantity, value.Resolved)
+	`, value.ID, value.CharacterID, value.StageID, value.IsCleared, subID, season, value.Resolved)
 	return err
 }
 
-func (r *AdventureRepository) FindByID(ctx context.Context, id string) (adventure.Adventure, error) {
-	query := fmt.Sprintf("SELECT %s FROM adventures WHERE id = ?", adventureSelectColumns)
-	value, err := scanAdventure(ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, query, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return adventure.Adventure{}, adventure.ErrNotFound
-	}
-	if err != nil {
-		return adventure.Adventure{}, err
-	}
-	return value, nil
-}
-
-func scanAdventure(scanner adventureRowScanner) (adventure.Adventure, error) {
-	var value adventure.Adventure
-	var outcome, winnerID, loserID, rewardItemID, seasonStr sql.NullString
-	var turns sql.NullInt64
-	var seasonalSubID, rewardExperience, rewardCurrency, rewardCrystals int
-	if err := scanner.Scan(&value.ID, &value.CharacterID, &value.Type, &value.StartedAt,
-		&value.ExperienceReward, &outcome, &winnerID, &loserID, &turns,
-		&value.FloorsCleared, &value.IsCleared,
-		&seasonalSubID, &seasonStr,
-		&value.PartySize,
-		&rewardExperience, &rewardCurrency, &rewardCrystals,
-		&rewardItemID, &value.RewardItemQuantity, &value.Resolved); err != nil {
-		return adventure.Adventure{}, err
-	}
-	value.RewardItemID = rewardItemID.String
-	value.StageID = value.Type
-	value.Season, value.SeasonalSubID = adventure.NormalizeSeason(seasonStr.String, seasonalSubID)
-	value.BattleResult = corebattle.Result{
-		Outcome:  corebattle.Outcome(outcome.String),
-		WinnerID: winnerID.String,
-		LoserID:  loserID.String,
-		Turns:    int(turns.Int64),
-		Reward: corebattle.Reward{
-			Experience: rewardExperience,
-			Currency:   rewardCurrency,
-			Crystals:   rewardCrystals,
-		},
-	}
-	return value, nil
-}
-
-func nullableString(value string, valid bool) any {
-	if !valid {
-		return nil
-	}
-	return value
-}
-
-func nullableInt(value int, valid bool) any {
-	if !valid {
-		return nil
-	}
-	return value
-}
-
-func (r *AdventureRepository) GetAggregatedStats(ctx context.Context, characterID string) (adventure.AggregatedStats, error) {
-	var stats adventure.AggregatedStats
-	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT
-			COUNT(*),
-			COALESCE(SUM(CASE WHEN (outcome = 'win' AND winner_id = ?) OR is_cleared = TRUE THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN (outcome = 'win' AND winner_id != ? AND is_cleared = FALSE) OR outcome IN ('defeat', 'loss') THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN outcome = 'draw' THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(battle_turns), 0),
-			COALESCE(SUM(reward_experience), 0),
-			COALESCE(SUM(reward_currency), 0),
-			COALESCE(SUM(reward_crystals), 0)
-		FROM adventures
-		WHERE character_id = ? AND resolved = TRUE
-	`, characterID, characterID, characterID).Scan(
-		&stats.TotalAdventures,
-		&stats.TotalVictories,
-		&stats.TotalDefeats,
-		&stats.TotalDraws,
-		&stats.TotalTurns,
-		&stats.TotalExpEarned,
-		&stats.TotalGoldEarned,
-		&stats.TotalCrystalsEarned,
-	)
-	if err != nil {
-		return adventure.AggregatedStats{}, err
-	}
-
+func (r *AdventureRepository) GetStageClearCounts(ctx context.Context, characterID string) ([]adventure.StageClearCount, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
 		SELECT
 			adventure_type,
 			seasonal_sub_id,
 			season,
-			COUNT(*) AS total_attempts,
-			COALESCE(SUM(CASE WHEN (outcome = 'win' AND winner_id = ?) OR is_cleared = TRUE THEN 1 ELSE 0 END), 0) AS clear_count
+			COUNT(*) AS clear_count
 		FROM adventures
-		WHERE character_id = ? AND resolved = TRUE
+		WHERE character_id = ? AND resolved = TRUE AND is_cleared = TRUE
 		GROUP BY adventure_type, seasonal_sub_id, season
 		ORDER BY adventure_type ASC, seasonal_sub_id ASC
-	`, characterID, characterID)
+	`, characterID)
 	if err != nil {
-		return adventure.AggregatedStats{}, err
+		return nil, err
 	}
 	defer rows.Close()
 
+	var counts []adventure.StageClearCount
 	for rows.Next() {
-		var item adventure.StageStatData
+		var item adventure.StageClearCount
 		var seasonStr string
-		if err := rows.Scan(&item.StageID, &item.SeasonalSubID, &seasonStr, &item.TotalAttempts, &item.ClearCount); err != nil {
-			return adventure.AggregatedStats{}, err
+		if err := rows.Scan(&item.StageID, &item.SeasonalSubID, &seasonStr, &item.ClearCount); err != nil {
+			return nil, err
 		}
 		item.Season, item.SeasonalSubID = adventure.NormalizeSeason(seasonStr, item.SeasonalSubID)
-		stats.StageStats = append(stats.StageStats, item)
+		counts = append(counts, item)
 	}
 	if err := rows.Err(); err != nil {
-		return adventure.AggregatedStats{}, err
+		return nil, err
 	}
-
-	return stats, nil
+	return counts, nil
 }

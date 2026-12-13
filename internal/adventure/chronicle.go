@@ -6,26 +6,12 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
-// StageStatData holds raw count data for a specific stage from the repository.
-type StageStatData struct {
+// StageClearCount holds raw per-stage clear count data from the repository.
+type StageClearCount struct {
 	StageID       string
 	SeasonalSubID int
 	Season        string
-	TotalAttempts int
 	ClearCount    int
-}
-
-// AggregatedStats holds raw summary counters aggregated from the persistence layer.
-type AggregatedStats struct {
-	TotalAdventures     int
-	TotalVictories      int
-	TotalDefeats        int
-	TotalDraws          int
-	TotalTurns          int
-	TotalExpEarned      int
-	TotalGoldEarned     int
-	TotalCrystalsEarned int
-	StageStats          []StageStatData
 }
 
 // StageClearStat is one stage's clear count in a character's adventure record.
@@ -51,13 +37,13 @@ func (s *Service) GetChronicle(ctx context.Context, characterID string) (Adventu
 		return AdventureChronicle{}, err
 	}
 
-	rawStats, err := s.adventures.GetAggregatedStats(ctx, characterID)
+	rawStats, err := s.adventures.GetStageClearCounts(ctx, characterID)
 	if err != nil {
 		return AdventureChronicle{}, err
 	}
 
-	stages := make([]StageClearStat, 0, len(rawStats.StageStats))
-	for _, ss := range rawStats.StageStats {
+	stages := make([]StageClearStat, 0, len(rawStats))
+	for _, ss := range rawStats {
 		stageName := ss.StageID
 		if s.stages != nil {
 			if st, err := s.stages.FindByID(ss.StageID); err == nil {
