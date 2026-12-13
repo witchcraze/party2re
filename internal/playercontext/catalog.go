@@ -89,14 +89,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// =========================================================================
 	// Category: adventure (Combat & Expeditions)
 	// =========================================================================
-	{
-		ID:             "adventure_start",
-		Label:          "冒険に出る",
-		Category:       "adventure",
-		OperationID:    "executeCharacterAction",
-		RequiredParams: []string{"name", "stage_id", "speed", "command_id"},
-		RequiredGates:  GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck,
-	},
+	{ID: "adventure_start", LegacyVerb: "パーティー", Label: "冒険に出る", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{
 		ID:             "party_create",
 		LegacyVerb:     "パーティー",
@@ -139,7 +132,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// ＠ダンジョン (quest.cgi dungeon, type 2): a room waiting for members, or one
 	// entered alone.
 	{ID: "dungeon_create", Label: "ダンジョンをつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "max_members"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "ダンジョン"},
-	{ID: "dungeon_start", Label: "ダンジョンを探索する", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "dungeon_start", Label: "ダンジョンを探索する", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "stage_id", "speed", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "ダンジョン"},
 	// ＠とうぎじょう / ＠ギルドバトル (quest.cgi tougijyou, girudobatoru) and
 	// ＠さんか into their waiting rooms (add_member types 4 and 5).
 	{ID: "pvp_create", Label: "闘技場をつくる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"name", "bet"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "闘技場"},

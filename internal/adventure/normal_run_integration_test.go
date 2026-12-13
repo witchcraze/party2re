@@ -264,7 +264,13 @@ func TestNormalRunAdmissionReceiptRestart(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	f.restart(t)
-	if again := f.enter(t, "normal"); !reflect.DeepEqual(entry, again) {
+	retry := f.enter(t, "normal")
+	if retry.SoloAnnouncement != nil {
+		t.Fatalf("admission retry repeated announcement: %+v", retry.SoloAnnouncement)
+	}
+	wantReceipt := entry
+	wantReceipt.SoloAnnouncement = nil
+	if !reflect.DeepEqual(wantReceipt, retry) {
 		t.Fatal("admission retry changed receipt")
 	}
 	c := f.actors[0]

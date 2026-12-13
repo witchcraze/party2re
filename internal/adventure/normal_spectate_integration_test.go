@@ -131,7 +131,9 @@ func TestNormalRunSoloRoomPassword(t *testing.T) {
 		t.Fatalf("verifier leaked into command identity: adm=%+v err=%v", adm, err)
 	}
 	again, err := f.svc.ReplaySolo(ctx, c.PlayerID, "solo-pw", start)
-	if err != nil || again == nil || !reflect.DeepEqual(*again, entry) {
+	wantReceipt := entry
+	wantReceipt.SoloAnnouncement = nil
+	if err != nil || again == nil || again.SoloAnnouncement != nil || !reflect.DeepEqual(*again, wantReceipt) {
 		t.Fatalf("replay: %+v %v", again, err)
 	}
 }

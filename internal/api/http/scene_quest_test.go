@@ -698,3 +698,146 @@ func TestSealingJoinCommandIDValidation(t *testing.T) {
 		t.Fatalf("owned replay join: status=%d receipt=%d joins=%v body=%s", status, runs.receiptCalls, rooms.joins, raw)
 	}
 }
+
+func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		action       string
+		params       string
+		announcement runhost.SoloAnnouncement
+		want         string
+	}{
+		{
+			name:         "adventure_unprotected",
+			action:       "adventure_start",
+			params:       `{"name":"SoloParty","stage_id":"stage-00","speed":3,"command_id":"k1"}`,
+			announcement: runhost.SoloAnnouncement{Name: "SoloParty", StageName: "はじまりの森", Speed: 3, HasPassword: false},
+			want:         "＠パーティー>SoloParty＠冒険場所>はじまりの森＠参加人数>1人＠さくさく",
+		},
+		{
+			name:         "adventure_protected",
+			action:       "adventure_start",
+			params:       `{"name":"SecretParty","stage_id":"stage-00","speed":18,"command_id":"k2","password":"secret"}`,
+			announcement: runhost.SoloAnnouncement{Name: "SecretParty", StageName: "はじまりの森", Speed: 18, HasPassword: true},
+			want:         "＠パーティー>SecretParty＠冒険場所>はじまりの森＠参加人数>1人＠まったり＠合言葉>必要",
+		},
+		{
+			name:         "dungeon_unprotected",
+			action:       "dungeon_start",
+			params:       `{"name":"SoloDelve","stage_id":"native-map-16","speed":25,"command_id":"k3"}`,
+			announcement: runhost.SoloAnnouncement{Name: "SoloDelve", StageName: "幻影の迷宮", Speed: 25, HasPassword: false},
+			want:         "＠ダンジョン>SoloDelve＠冒険場所>幻影の迷宮＠参加人数>1人＠じっくり",
+		},
+		{
+			name:         "dungeon_protected",
+			action:       "dungeon_start",
+			params:       `{"name":"SecretDelve","stage_id":"native-map-16","speed":18,"command_id":"k4","password":"secret"}`,
+			announcement: runhost.SoloAnnouncement{Name: "SecretDelve", StageName: "幻影の迷宮", Speed: 18, HasPassword: true},
+			want:         "＠ダンジョン>SecretDelve＠冒険場所>幻影の迷宮＠参加人数>1人＠まったり＠合言葉>必要",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+			f.char.JobLevel = 1
+			log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+			inRun := false
+			ann := tc.announcement
+			runs := &runStub{
+				t:            t,
+				announcement: &ann,
+				onEnroll:     func() { inRun = true },
+			}
+			quest := playercontext.Selection{Destination: "quest"}
+			store.selection = quest
+			pc := playercontext.NewService(f, f, timer.NewMemoryService(),
+				playercontext.WithNavigation(store,
+					playercontext.SceneDefinition{ID: "town", Pageable: true},
+					playercontext.SceneDefinition{ID: "quest", Parent: "town", Pageable: true},
+				),
+				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+					if !inRun {
+						return nil, nil
+					}
+					return []playercontext.Activity{{Kind: "adventure", ID: "run", Phase: "running", Role: "leader", Actions: []string{"run_operation", "run_exit"}}}, nil
+				}),
+			)
+			h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
+				WithNormalRuns(runs),
+				WithDungeon(dungeonQuotaStub{runs}),
+				WithParty(&partyLobbyStub{}),
+				WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),
+				WithPlayerContext(pc),
+				WithPlaceLog(log),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			body := fmt.Sprintf(`{"action":%q,"params":%s}`, tc.action, tc.params)
+			status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", body, nil)
+			if status != http.StatusOK || strings.Contains(string(raw["result"]), "secret") {
+				t.Fatalf("fresh solo start: status=%d raw=%s", status, raw)
+			}
+			// Announcement lands in questLobbyPlace even though the actor entered the solo run during Enroll.
+			if len(log.byPlace) != 1 {
+				t.Fatalf("unexpected log places: %+v", log.byPlace)
+			}
+			assertQuestLogRow(t, log, f, tc.want)
+			// Another character in the quest lobby sees the public announcement.
+			otherView, err := log.Read(context.Background(), questLobbyPlace, "other-char")
+			if err != nil || len(otherView) != 1 || otherView[0].Text != tc.want {
+				t.Fatalf("other character quest log = %+v, err=%v", otherView, err)
+			}
+
+			// Replay of the committed key returns 200 and adds no second row.
+			runs.replay = &runhost.Receipt{
+				Command: runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "run", ID: "enroll", Action: "enroll"},
+				Version: 1,
+			}
+			if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", body, nil); status != http.StatusOK || log.writes != 1 || len(log.byPlace[questLobbyPlace]) != 1 {
+				t.Fatalf("replay solo start: status=%d raw=%s writes=%d log=%+v", status, raw, log.writes, log.byPlace)
+			}
+		})
+	}
+
+	t.Run("rejection_adds_no_row", func(t *testing.T) {
+		f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+		f.char.JobLevel = 1
+		log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+		runs := &runStub{t: t, err: adventure.ErrStageNotFound}
+		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithNormalRuns(runs), WithDungeon(dungeonQuotaStub{runs}), WithPlaceLog(log))
+		store.selection = quest
+
+		if status, _ := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"adventure_start","params":{"name":"Bad","stage_id":"stage-00","speed":3,"command_id":"rej"}}`, nil); status != http.StatusUnprocessableEntity || log.writes != 0 || len(log.byPlace[questLobbyPlace]) != 0 {
+			t.Fatalf("rejected solo start: status=%d writes=%d log=%+v", status, log.writes, log.byPlace)
+		}
+	})
+
+	t.Run("duplicate_enroll_without_announcement_adds_no_row", func(t *testing.T) {
+		f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+		f.char.JobLevel = 1
+		log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+		runs := &runStub{t: t} // SoloAnnouncement == nil
+		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithNormalRuns(runs), WithDungeon(dungeonQuotaStub{runs}), WithPlaceLog(log))
+		store.selection = quest
+
+		if status, _ := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"dungeon_start","params":{"name":"Dup","stage_id":"native-map-16","speed":3,"command_id":"dup"}}`, nil); status != http.StatusOK || log.writes != 0 || len(log.byPlace[questLobbyPlace]) != 0 {
+			t.Fatalf("duplicate enroll: status=%d writes=%d log=%+v", status, log.writes, log.byPlace)
+		}
+	})
+
+	t.Run("log_append_failure_keeps_committed_result", func(t *testing.T) {
+		f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+		f.char.JobLevel = 1
+		log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}, err: errors.New("valkey unavailable")}
+		ann := runhost.SoloAnnouncement{Name: "SoloParty", StageName: "はじまりの森", Speed: 3}
+		runs := &runStub{t: t, announcement: &ann}
+		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithNormalRuns(runs), WithPlaceLog(log))
+		store.selection = quest
+
+		status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"adventure_start","params":{"name":"SoloParty","stage_id":"stage-00","speed":3,"command_id":"kfail"}}`, nil)
+		if status != http.StatusOK || !strings.Contains(string(raw["result"]), `"run_id":"run"`) {
+			t.Fatalf("log failure solo start: status=%d raw=%s", status, raw)
+		}
+	})
+}

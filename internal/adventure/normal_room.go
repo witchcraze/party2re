@@ -48,6 +48,7 @@ func (room stageRoom) Open(ctx context.Context, r *NormalRun) (func(context.Cont
 	if err != nil {
 		return nil, err
 	}
+	r.Admission.StageName = stage.Name
 	leader, err := s.cfg.Characters.FindByID(ctx, a.ActorID)
 	if err != nil {
 		return nil, err

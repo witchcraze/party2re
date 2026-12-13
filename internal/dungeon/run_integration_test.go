@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -807,6 +808,9 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EnterParty: %v", err)
 	}
+	if partyReceipt.SoloAnnouncement != nil {
+		t.Fatalf("EnterParty SoloAnnouncement = %+v, want nil", partyReceipt.SoloAnnouncement)
+	}
 	if used, err := quota.Used(ctx, c.ID); err != nil || used {
 		t.Fatalf("successful EnterParty claimed quota: used=%v err=%v", used, err)
 	}
@@ -817,6 +821,10 @@ func TestRunOnceMap_RealStoreAndValkeyOutcomes(t *testing.T) {
 	ackReceipt, err := f.svc.Enroll(ctx, c.PlayerID, "lost-ack", soloAdmission("delve"))
 	if err != nil || ackReceipt.Command.RunID == "" || ackReceipt.Version != 1 {
 		t.Fatalf("lost commit ack Enroll = %+v, %v", ackReceipt, err)
+	}
+	wantAckAnn := runhost.SoloAnnouncement{Name: "delve", StageName: once.Name, Speed: 3, HasPassword: false}
+	if ackReceipt.SoloAnnouncement == nil || *ackReceipt.SoloAnnouncement != wantAckAnn {
+		t.Fatalf("lost commit ack SoloAnnouncement = %+v, want %+v", ackReceipt.SoloAnnouncement, wantAckAnn)
 	}
 	if mapped, err := f.store.FindStartKey(ctx, soloRunID("lost-ack")); err != nil || mapped != ackReceipt.Command.RunID {
 		t.Fatalf("FindStartKey(lost-ack) = %q, %v; want %q", mapped, err, ackReceipt.Command.RunID)
@@ -1040,5 +1048,34 @@ func TestRunMap15SummonDrawsFromDataFile(t *testing.T) {
 				t.Fatalf("summoned %s with HP %d on team %q, want PR-4 I with HP 142 on team %q", a.Name, a.HP, a.TeamID, wantTeam)
 			}
 		})
+	}
+}
+
+func TestDungeonSoloAnnouncementFacts(t *testing.T) {
+	f := newRunFixture(t, 1)
+	d := testDungeon()
+	c := f.actors[0]
+	ctx := context.Background()
+
+	protected := runhost.Admission{ActorID: c.ID, Name: "solo-delve", StageID: " " + d.ID + " ", Speed: 25, Password: "secret"}
+	entry, err := f.svc.Enroll(ctx, c.PlayerID, "solo-delve-"+c.ID, protected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := runhost.SoloAnnouncement{Name: "solo-delve", StageName: d.Name, Speed: 25, HasPassword: true}
+	if entry.SoloAnnouncement == nil || *entry.SoloAnnouncement != want {
+		t.Fatalf("fresh protected dungeon SoloAnnouncement = %+v, want %+v", entry.SoloAnnouncement, want)
+	}
+	dup, err := f.svc.Enroll(ctx, c.PlayerID, "solo-delve-"+c.ID, protected)
+	if err != nil || dup.SoloAnnouncement != nil {
+		t.Fatalf("duplicate dungeon Enroll: announcement=%+v err=%v", dup.SoloAnnouncement, err)
+	}
+	replayed, err := f.svc.ReplaySolo(ctx, c.PlayerID, "solo-delve-"+c.ID, protected)
+	if err != nil || replayed == nil || replayed.SoloAnnouncement != nil {
+		t.Fatalf("dungeon ReplaySolo: receipt=%+v err=%v", replayed, err)
+	}
+	saved, err := f.store.FindRunReceipt(ctx, entry.Command.RunID, "enroll")
+	if err != nil || saved == nil || saved.SoloAnnouncement != nil || strings.Contains(saved.Command.Input, "secret") || strings.Contains(saved.Command.Input, "password_hash") {
+		t.Fatalf("saved dungeon receipt leaked password or kept announcement: %+v err=%v", saved, err)
 	}
 }
