@@ -36,7 +36,7 @@ func productionDeadCode(t *testing.T, pattern string) []unreachableFunction {
 	t.Helper()
 	const repoRoot = "../.."
 	// Keep the analysis tool's dependencies outside the application module graph.
-	cmd := exec.CommandContext(t.Context(), "go", "run", "golang.org/x/tools/cmd/deadcode@v0.53.0", "-json", "-generated", "-test=false",
+	cmd := exec.CommandContext(t.Context(), "go", "run", "-modfile=tools/go.mod", "golang.org/x/tools/cmd/deadcode", "-json", "-generated", "-test=false",
 		"-filter=^github[.]com/witchcraze/party2re/(internal|cmd)(/|$)", pattern)
 	cmd.Dir = repoRoot
 	output, err := cmd.Output()
@@ -125,7 +125,7 @@ func unusedUnexportedDefinitions(t *testing.T, patterns ...string) []staticcheck
 		t.Fatal(err)
 	}
 
-	args := append([]string{"run", "honnef.co/go/tools/cmd/staticcheck@v0.8.2", "-checks", "U1000", "-tests=false", "-f", "json"}, patterns...)
+	args := append([]string{"run", "-modfile=tools/go.mod", "honnef.co/go/tools/cmd/staticcheck", "-checks", "U1000", "-tests=false", "-f", "json"}, patterns...)
 	cmd := exec.CommandContext(t.Context(), "go", args...)
 	cmd.Dir = repoRoot
 	var stdout, stderr bytes.Buffer
