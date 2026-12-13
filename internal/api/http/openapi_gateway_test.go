@@ -599,3 +599,59 @@ func decodeGatewayFixture(t *testing.T, raw string) any {
 	}
 	return value
 }
+
+func TestOpenAPIRunCommandIDContract(t *testing.T) {
+	schemas := gatewayFixtureSchemas(t)
+	requestSchema := schemas["CharacterActionRequest"].(map[string]any)
+	allOf := requestSchema["allOf"].([]any)
+
+	actions := []string{
+		"adventure_start",
+		"challenge_start",
+		"dungeon_start",
+		"sealing_join",
+		"run_operation",
+		"run_chest",
+		"run_exit",
+		"run_recover",
+	}
+	byAction := map[string]map[string]any{}
+	for _, entry := range allOf {
+		cond := entry.(map[string]any)
+		action := cond["if"].(map[string]any)["properties"].(map[string]any)["action"].(map[string]any)["const"].(string)
+		byAction[action] = cond["then"].(map[string]any)["properties"].(map[string]any)["params"].(map[string]any)
+	}
+
+	valid128Bytes := strings.Repeat("界", 42) + "ab"
+	for _, action := range actions {
+		t.Run(action, func(t *testing.T) {
+			paramsSchema, ok := byAction[action]
+			if !ok {
+				t.Fatalf("missing action %s in CharacterActionRequest", action)
+			}
+			prop := paramsSchema["properties"].(map[string]any)["command_id"].(map[string]any)
+			if prop["minLength"] != json.Number("1") || prop["maxLength"] != json.Number("128") {
+				t.Fatalf("unexpected length bounds: %+v", prop)
+			}
+			if _, ok := prop["pattern"].(string); !ok {
+				t.Fatalf("missing nonblank pattern on %s.command_id: %+v", action, prop)
+			}
+			desc, _ := prop["description"].(string)
+			for _, want := range []string{"non-whitespace", "128 UTF-8 bytes", "multibyte"} {
+				if !strings.Contains(desc, want) {
+					t.Fatalf("%s.command_id description %q missing %q", action, desc, want)
+				}
+			}
+			for _, invalid := range []string{"", "   ", "\t", "\u3000"} {
+				if err := checkOpenAPIPayload(schemas, prop, invalid); err == nil {
+					t.Fatalf("schema accepted blank command_id %q", invalid)
+				}
+			}
+			for _, valid := range []string{"k1", " k1 ", valid128Bytes} {
+				if err := checkOpenAPIPayload(schemas, prop, valid); err != nil {
+					t.Fatalf("schema rejected valid command_id %q: %v", valid, err)
+				}
+			}
+		})
+	}
+}

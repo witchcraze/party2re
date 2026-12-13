@@ -32,6 +32,7 @@ type runStub struct {
 	obs          *runhost.Observation
 	obsQueue     []*runhost.Observation
 	observeCalls int
+	receiptCalls int
 	observeErr   error
 	receipts     map[string]runhost.Receipt
 	commands     []runhost.Command
@@ -96,6 +97,7 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 }
 
 func (s *runStub) GetRunReceipt(_ context.Context, cmd runhost.Command) (*runhost.Receipt, error) {
+	s.receiptCalls++
 	if s.skipReplay {
 		return nil, nil
 	}
@@ -165,9 +167,10 @@ func (s *runStub) ReplaySolo(_ context.Context, _ string, _ string, a runhost.Ad
 
 type runGatewayFixture struct {
 	*gatewayFixture
-	runs        *runStub
-	facts       []playercontext.Activity
-	activityErr error
+	runs          *runStub
+	facts         []playercontext.Activity
+	activityErr   error
+	activityCalls int
 }
 
 func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
@@ -191,6 +194,7 @@ func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
 
 func (f *runGatewayFixture) router(opts ...Option) http.Handler {
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+		f.activityCalls++
 		return f.facts, f.activityErr
 	}))
 	opts = append([]Option{WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)
@@ -1243,12 +1247,25 @@ func TestRunGatewayRoundZeroKick(t *testing.T) {
 	assertGatewayError(t, got, "RUN_CANNOT_KICK_SELF")
 }
 
+func assertNoGatewayContext(t *testing.T, got map[string]json.RawMessage) {
+	t.Helper()
+	if _, ok := got["context"]; ok {
+		t.Fatalf("expected no context in parameter-validation response, got %s", got)
+	}
+}
+
 func TestRunGatewaySoloStartCommandIDValidation(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	f.facts = nil
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(),
-		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}))
+	timers := timer.NewMemoryService()
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			f.activityCalls++
+			return f.facts, f.activityErr
+		}),
+	)
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithPlayerContext(pc),
 		WithNormalRuns(f.runs),
@@ -1260,6 +1277,10 @@ func TestRunGatewaySoloStartCommandIDValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	router := h.Router()
+
+	valid128Bytes := strings.Repeat("界", 42) + "ab"
+	invalid129Bytes := strings.Repeat("界", 43)
+	validSpaced := " " + strings.Repeat("界", 41) + " "
 
 	cases := []struct {
 		action string
@@ -1287,19 +1308,52 @@ func TestRunGatewaySoloStartCommandIDValidation(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
-			for _, invalid := range []string{"", "   ", "\t", strings.Repeat("a", 129)} {
-				f.runs.enters, f.runs.replays = nil, nil
+			store.selection = playercontext.Selection{Destination: "quest"}
+			f.runs.replay = nil
+			for _, invalid := range []string{"", "   ", "\t", "\u3000", strings.Repeat("a", 129), invalid129Bytes} {
+				f.runs.enters, f.runs.replays, f.activityCalls = nil, nil, 0
 				status, got := f.post(router, tc.action, tc.body(invalid))
-				if status != http.StatusBadRequest || len(f.runs.enters) != 0 || len(f.runs.replays) != 0 {
-					t.Fatalf("command_id=%q: status=%d enters=%v replays=%v body=%s", invalid, status, f.runs.enters, f.runs.replays, got)
+				if status != http.StatusBadRequest || len(f.runs.enters) != 0 || len(f.runs.replays) != 0 || f.activityCalls != 0 {
+					t.Fatalf("eligible command_id=%q: status=%d enters=%v replays=%v activity=%d body=%s", invalid, status, f.runs.enters, f.runs.replays, f.activityCalls, got)
 				}
 				assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+				assertNoGatewayContext(t, got)
 			}
 
-			f.runs.enters, f.runs.replays = nil, nil
-			status, got := f.post(router, tc.action, tc.body(strings.Repeat("a", 128)))
-			if status != http.StatusOK || len(f.runs.enters) != 1 {
-				t.Fatalf("128-byte command_id: status=%d enters=%v body=%s", status, f.runs.enters, got)
+			for _, valid := range []string{strings.Repeat("a", 128), valid128Bytes, validSpaced} {
+				f.runs.enters, f.runs.replays = nil, nil
+				status, got := f.post(router, tc.action, tc.body(valid))
+				if status != http.StatusOK || len(f.runs.enters) != 1 || !strings.Contains(f.runs.enters[0], "/"+valid+"/") {
+					t.Fatalf("valid command_id=%q: status=%d enters=%v body=%s", valid, status, f.runs.enters, got)
+				}
+			}
+
+			// Unavailable location: invalid command_id still fails at parameter boundary with no preflight.
+			store.selection = playercontext.Selection{Destination: "town"}
+			for _, invalid := range []string{"   ", invalid129Bytes} {
+				f.runs.enters, f.runs.replays, f.activityCalls = nil, nil, 0
+				status, got := f.post(router, tc.action, tc.body(invalid))
+				if status != http.StatusBadRequest || len(f.runs.enters) != 0 || len(f.runs.replays) != 0 || f.activityCalls != 0 {
+					t.Fatalf("unavailable command_id=%q: status=%d enters=%v replays=%v activity=%d body=%s", invalid, status, f.runs.enters, f.runs.replays, f.activityCalls, got)
+				}
+				assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+				assertNoGatewayContext(t, got)
+			}
+
+			// Valid command_id in unavailable location preserves eligibility rejection when no receipt exists.
+			f.runs.enters, f.runs.replays, f.activityCalls = nil, nil, 0
+			status, got := f.post(router, tc.action, tc.body(valid128Bytes))
+			if status != http.StatusConflict || len(f.runs.replays) != 1 || f.activityCalls == 0 {
+				t.Fatalf("unavailable valid command_id: status=%d replays=%d activity=%d body=%s", status, len(f.runs.replays), f.activityCalls, got)
+			}
+			assertGatewayError(t, got, "ACTION_UNAVAILABLE")
+
+			// Valid command_id with owned receipt still replays before eligibility.
+			f.runs.replay = &runhost.Receipt{Command: runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "run", ID: valid128Bytes, Action: "enroll"}, Version: 1}
+			f.runs.enters, f.runs.replays, f.activityCalls = nil, nil, 0
+			status, got = f.post(router, tc.action, tc.body(valid128Bytes))
+			if r := decodeRunReceipt(t, got); status != http.StatusOK || r.CommandID != valid128Bytes || len(f.runs.replays) != 1 || len(f.runs.enters) != 0 {
+				t.Fatalf("owned replay: status=%d receipt=%+v replays=%d enters=%v body=%s", status, r, len(f.runs.replays), f.runs.enters, got)
 			}
 		})
 	}
@@ -1314,6 +1368,9 @@ func TestRunGatewayInRunCommandIDValidation(t *testing.T) {
 		f.facts[0].Actions = append(f.facts[0].Actions, "run_chest", "run_recover")
 		return f, f.router()
 	}
+
+	valid128Bytes := strings.Repeat("界", 42) + "ab"
+	invalid129Bytes := strings.Repeat("界", 43)
 
 	cases := []struct {
 		action string
@@ -1348,33 +1405,102 @@ func TestRunGatewayInRunCommandIDValidation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
 			f, router := newRouter(t, false)
-			for _, invalid := range []string{"", "   ", "\t", strings.Repeat("a", 129)} {
-				f.runs.commands, f.runs.observeCalls, f.runs.recovered = nil, 0, 0
+			for _, invalid := range []string{"", "   ", "\t", "\u3000", strings.Repeat("a", 129), invalid129Bytes} {
+				f.runs.commands, f.runs.observeCalls, f.runs.receiptCalls, f.runs.recovered, f.activityCalls = nil, 0, 0, 0, 0
 				status, got := f.post(router, tc.action, tc.body(invalid))
-				if status != http.StatusBadRequest || len(f.runs.commands) != 0 || f.runs.observeCalls > 1 || f.runs.recovered != 0 {
-					t.Fatalf("command_id=%q: status=%d commands=%d observe=%d recovered=%d body=%s", invalid, status, len(f.runs.commands), f.runs.observeCalls, f.runs.recovered, got)
+				if status != http.StatusBadRequest || len(f.runs.commands) != 0 || f.runs.observeCalls != 0 || f.runs.receiptCalls != 0 || f.runs.recovered != 0 || f.activityCalls != 0 {
+					t.Fatalf("eligible command_id=%q: status=%d commands=%d observe=%d receipt=%d recovered=%d activity=%d body=%s", invalid, status, len(f.runs.commands), f.runs.observeCalls, f.runs.receiptCalls, f.runs.recovered, f.activityCalls, got)
 				}
 				assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+				assertNoGatewayContext(t, got)
 			}
 
-			f.runs.commands = nil
-			status, got := f.post(router, tc.action, tc.body(strings.Repeat("a", 128)))
-			if status != http.StatusOK || len(f.runs.commands) != 1 {
-				t.Fatalf("128-byte command_id: status=%d commands=%d body=%s", status, len(f.runs.commands), got)
+			for _, valid := range []string{strings.Repeat("a", 128), valid128Bytes} {
+				f.runs.commands = nil
+				status, got := f.post(router, tc.action, tc.body(valid))
+				if status != http.StatusOK || len(f.runs.commands) != 1 || f.runs.commands[0].ID != valid {
+					t.Fatalf("valid command_id=%q: status=%d commands=%+v body=%s", valid, status, f.runs.commands, got)
+				}
+			}
+
+			// Out of active run (unavailable): invalid IDs still return 400 INVALID_ACTION_PARAMS without preflight.
+			f.facts = nil
+			for _, invalid := range []string{"   ", invalid129Bytes} {
+				f.runs.commands, f.runs.observeCalls, f.runs.receiptCalls, f.runs.recovered, f.activityCalls = nil, 0, 0, 0, 0
+				status, got := f.post(router, tc.action, tc.body(invalid))
+				if status != http.StatusBadRequest || len(f.runs.commands) != 0 || f.runs.observeCalls != 0 || f.runs.receiptCalls != 0 || f.runs.recovered != 0 || f.activityCalls != 0 {
+					t.Fatalf("unavailable command_id=%q: status=%d commands=%d observe=%d receipt=%d recovered=%d activity=%d body=%s", invalid, status, len(f.runs.commands), f.runs.observeCalls, f.runs.receiptCalls, f.runs.recovered, f.activityCalls, got)
+				}
+				assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+				assertNoGatewayContext(t, got)
+			}
+
+			// Out of active run: valid ID without receipt returns 409 ACTION_UNAVAILABLE.
+			f.runs.commands, f.runs.receiptCalls, f.activityCalls = nil, 0, 0
+			status, got := f.post(router, tc.action, tc.body("fresh-valid-id"))
+			if status != http.StatusConflict || f.runs.receiptCalls != 1 || f.activityCalls == 0 || len(f.runs.commands) != 0 {
+				t.Fatalf("unavailable valid command_id: status=%d receipt=%d activity=%d commands=%d body=%s", status, f.runs.receiptCalls, f.activityCalls, len(f.runs.commands), got)
+			}
+			assertGatewayError(t, got, "ACTION_UNAVAILABLE")
+
+			// Out of active run: valid ID with owned receipt still replays before eligibility.
+			f.runs.commands, f.runs.receiptCalls = nil, 0
+			status, got = f.post(router, tc.action, tc.body(valid128Bytes))
+			if r := decodeRunReceipt(t, got); status != http.StatusOK || r.CommandID != valid128Bytes || f.runs.receiptCalls != 1 || len(f.runs.commands) != 0 {
+				t.Fatalf("owned replay: status=%d receipt=%+v receiptCalls=%d commands=%d body=%s", status, r, f.runs.receiptCalls, len(f.runs.commands), got)
 			}
 		})
 	}
 
 	t.Run("run_recover_timer_pending", func(t *testing.T) {
 		f, router := newRouter(t, true)
-		for _, invalid := range []string{"", "   ", strings.Repeat("a", 129)} {
-			f.runs.commands, f.runs.observeCalls, f.runs.recovered = nil, 0, 0
+		for _, invalid := range []string{"", "   ", strings.Repeat("a", 129), invalid129Bytes} {
+			f.runs.commands, f.runs.observeCalls, f.runs.receiptCalls, f.runs.recovered, f.activityCalls = nil, 0, 0, 0, 0
 			body := fmt.Sprintf(`{"run_id":"run","version":3,"command_id":%q}`, invalid)
 			status, got := f.post(router, "run_recover", body)
-			if status != http.StatusBadRequest || len(f.runs.commands) != 0 || f.runs.observeCalls != 1 || f.runs.recovered != 0 {
-				t.Fatalf("command_id=%q: status=%d commands=%d observe=%d recovered=%d body=%s", invalid, status, len(f.runs.commands), f.runs.observeCalls, f.runs.recovered, got)
+			if status != http.StatusBadRequest || len(f.runs.commands) != 0 || f.runs.observeCalls != 0 || f.runs.receiptCalls != 0 || f.runs.recovered != 0 || f.activityCalls != 0 {
+				t.Fatalf("command_id=%q: status=%d commands=%d observe=%d receipt=%d recovered=%d activity=%d body=%s", invalid, status, len(f.runs.commands), f.runs.observeCalls, f.runs.receiptCalls, f.runs.recovered, f.activityCalls, got)
 			}
 			assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+			assertNoGatewayContext(t, got)
 		}
 	})
+}
+
+func TestRunGatewayDiscoveryCommandIDSchema(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actions := []string{
+		"adventure_start", "challenge_start", "dungeon_start", "sealing_join",
+		"run_operation", "run_chest", "run_exit", "run_recover",
+	}
+	for _, id := range actions {
+		action, err := h.contextAction(context.Background(), id, nil, playercontext.Result{})
+		if err != nil {
+			t.Fatalf("contextAction(%s): %v", id, err)
+		}
+		var schema struct {
+			Properties map[string]struct {
+				MinLength   int    `json:"minLength"`
+				MaxLength   int    `json:"maxLength"`
+				Pattern     string `json:"pattern"`
+				Description string `json:"description"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal(action.ParamsSchema, &schema); err != nil {
+			t.Fatalf("%s params_schema: %v", id, err)
+		}
+		prop, ok := schema.Properties["command_id"]
+		if !ok || prop.MinLength != 1 || prop.MaxLength != 128 || prop.Pattern == "" {
+			t.Fatalf("%s discovery command_id schema=%+v", id, prop)
+		}
+		for _, want := range []string{"non-whitespace", "128 UTF-8 bytes", "multibyte"} {
+			if !strings.Contains(prop.Description, want) {
+				t.Fatalf("%s discovery description %q missing %q", id, prop.Description, want)
+			}
+		}
+	}
 }

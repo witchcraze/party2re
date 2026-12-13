@@ -42,6 +42,8 @@ type runParams struct {
 	CommandID string `json:"command_id"`
 }
 
+func (p runParams) commandID() string { return p.CommandID }
+
 type runOperationParams struct {
 	runParams
 	Operation         string `json:"operation"`
@@ -66,6 +68,8 @@ type soloStartParams struct {
 	Password        string `json:"password"`
 	AllowSpectators *bool  `json:"allow_spectators"`
 }
+
+func (p soloStartParams) commandID() string { return p.CommandID }
 
 // admission is the solo room's admission; a one-member room keeps the form's
 // password and 見学可, which gate only spectating.
@@ -129,9 +133,6 @@ func registerSoloStartCommand(h *Handler, id string, svc soloStartService, mode 
 		reject = runRejection
 	}
 	registerRunCommandWithRejection(h, id, func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
-		if !validCommandID(p.CommandID) {
-			return nil, errInvalidRunParams
-		}
 		receipt, err := svc.Enroll(ctx, player, p.CommandID, p.admission(actor, mode))
 		return toRunReceipt(receipt), err
 	}, soloStartReplay(svc.ReplaySolo, mode), reject)
@@ -300,6 +301,9 @@ func registerRunCommandWithRejection[P any](h *Handler, id string, execute func(
 		var params P
 		if err := decodeActionParams(raw, def.RequiredParams, &params); err != nil {
 			return nil, err
+		}
+		if key, ok := any(params).(interface{ commandID() string }); ok && !validCommandID(key.commandID()) {
+			return nil, errInvalidRunParams
 		}
 		return func(ctx context.Context, player, actor string, _ playercontext.Result) (any, error) {
 			return execute(ctx, player, actor, params)

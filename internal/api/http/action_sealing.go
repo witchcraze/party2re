@@ -40,6 +40,8 @@ type sealingJoinParams struct {
 	CommandID string `json:"command_id"`
 }
 
+func (p sealingJoinParams) commandID() string { return p.CommandID }
+
 func (p sealingJoinParams) command(player, actor string) runhost.Command {
 	return runhost.Command{PlayerID: player, ActorID: actor, RunID: p.RunID, ID: p.CommandID, Action: "join"}
 }

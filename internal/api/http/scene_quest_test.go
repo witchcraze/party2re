@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -618,4 +619,82 @@ func TestSealingJoinPlaceLogAnnouncement(t *testing.T) {
 			t.Fatalf("failed log wrote rows: writes=%d log=%+v", log.writes, log.byPlace)
 		}
 	})
+}
+
+func TestSealingJoinCommandIDValidation(t *testing.T) {
+	open := boss.QuestRoom{QuestRoom: runhost.QuestRoom{RoomID: "open", Name: "@A@", Round: 1, MemberNames: []string{}, MaxMembers: 6, AllowSpectators: true}, Joinable: true}
+	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+	rooms := &sealingRoomStub{rooms: []boss.QuestRoom{open}}
+	runs := &runStub{t: t}
+	var activityCalls int
+	quest := playercontext.Selection{Destination: "quest"}
+	pc := playercontext.NewService(f, f, timer.NewMemoryService(),
+		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			activityCalls++
+			return nil, nil
+		}),
+	)
+	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
+		WithPlayerContext(pc), WithRunHosts(runs), WithSealingRooms(rooms),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := h.Router()
+
+	valid128Bytes := strings.Repeat("界", 42) + "ab"
+	invalid129Bytes := strings.Repeat("界", 43)
+	reqBody := func(id string) string {
+		return fmt.Sprintf(`{"action":"sealing_join","params":{"run_id":"open","command_id":%q}}`, id)
+	}
+
+	// Eligible (in quest lobby with joinable room): invalid IDs fail before receipt and preflight.
+	store.selection = quest
+	for _, invalid := range []string{"", "   ", "\t", "\u3000", strings.Repeat("a", 129), invalid129Bytes} {
+		runs.receiptCalls, rooms.joins, activityCalls = 0, nil, 0
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", reqBody(invalid), nil)
+		if status != http.StatusBadRequest || runs.receiptCalls != 0 || len(rooms.joins) != 0 || activityCalls != 0 {
+			t.Fatalf("eligible command_id=%q: status=%d receipt=%d joins=%v activity=%d body=%s", invalid, status, runs.receiptCalls, rooms.joins, activityCalls, raw)
+		}
+		assertGatewayError(t, raw, "INVALID_ACTION_PARAMS")
+		assertNoGatewayContext(t, raw)
+	}
+
+	// Valid 128-byte multibyte command_id succeeds and preserves exact byte identity.
+	runs.receiptCalls, rooms.joins = 0, nil
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", reqBody(valid128Bytes), nil)
+	if status != http.StatusOK || !slices.Equal(rooms.joins, []string{"open/" + valid128Bytes}) {
+		t.Fatalf("valid 128-byte join: status=%d joins=%v body=%s", status, rooms.joins, raw)
+	}
+
+	// Unavailable (in town, no joinable sealing action): invalid IDs still return 400 without preflight.
+	store.selection = playercontext.Selection{Destination: "town"}
+	for _, invalid := range []string{"   ", invalid129Bytes} {
+		runs.receiptCalls, rooms.joins, activityCalls = 0, nil, 0
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", reqBody(invalid), nil)
+		if status != http.StatusBadRequest || runs.receiptCalls != 0 || len(rooms.joins) != 0 || activityCalls != 0 {
+			t.Fatalf("unavailable command_id=%q: status=%d receipt=%d joins=%v activity=%d body=%s", invalid, status, runs.receiptCalls, rooms.joins, activityCalls, raw)
+		}
+		assertGatewayError(t, raw, "INVALID_ACTION_PARAMS")
+		assertNoGatewayContext(t, raw)
+	}
+
+	// Unavailable with valid ID and no receipt returns 409 ACTION_UNAVAILABLE.
+	runs.receiptCalls, rooms.joins, activityCalls = 0, nil, 0
+	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", reqBody("fresh-valid-id"), nil)
+	if status != http.StatusConflict || runs.receiptCalls != 1 || activityCalls == 0 || len(rooms.joins) != 0 {
+		t.Fatalf("unavailable valid join: status=%d receipt=%d activity=%d joins=%v body=%s", status, runs.receiptCalls, activityCalls, rooms.joins, raw)
+	}
+	assertGatewayError(t, raw, "ACTION_UNAVAILABLE")
+
+	// Unavailable with valid ID and owned receipt still replays before eligibility.
+	runs.receipts = map[string]runhost.Receipt{
+		"open/" + valid128Bytes: {Command: runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "open", ID: valid128Bytes, Action: "join"}, Version: 2, Round: 1},
+	}
+	runs.receiptCalls, rooms.joins = 0, nil
+	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", reqBody(valid128Bytes), nil)
+	if status != http.StatusOK || !strings.Contains(string(raw["result"]), fmt.Sprintf(`"command_id":%q`, valid128Bytes)) || runs.receiptCalls != 1 || len(rooms.joins) != 0 {
+		t.Fatalf("owned replay join: status=%d receipt=%d joins=%v body=%s", status, runs.receiptCalls, rooms.joins, raw)
+	}
 }
