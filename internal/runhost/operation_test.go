@@ -8,6 +8,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
@@ -102,6 +103,52 @@ func TestHeldJobRecallOperation(t *testing.T) {
 	i = slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "tool" })
 	if err != nil || i < 0 || choices[i].Gated || len(choices[i].RecallJobs) != 0 {
 		t.Fatalf("empty history at floor zero: %+v, %v", choices, err)
+	}
+}
+
+func TestStoredJobRecallOperation(t *testing.T) {
+	r, ctx := operationFixture()
+	jobs, err := corejob.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx.Jobs = jobs
+	a := r.Actor("a")
+	a.Jobs = corebattle.BattleJobs{JobID: "job-50", SP: 200, OldJobID: "job-01", OldSP: 5}
+	a.MP, a.MaxMP = 200, 200
+	a.ItemDefinitionIDs = []string{"item-158"}
+	a.JobHistory = map[string]*int{"starter": new(0), "job-01": new(5), "job-03": new(17), "job-05": nil}
+	ctx.Definitions.Invocations.Entries["job-50-entry-7"] = corebattle.CallbackDefinition{
+		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
+		Execute:  func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error { return nil },
+	}
+
+	for _, tc := range []struct {
+		input     string
+		wantInput string
+		wantArgs  []string
+	}{
+		{"騎士", "job-03", []string{"item-168", "job-03"}},
+		{" >騎士 ", "job-03", []string{"item-168", "job-03"}},
+		{"job-03", "job-03", []string{"item-168", "job-03"}},
+		{"----", "starter", []string{"item-168", "starter"}},
+		{"存在しない職業", "存在しない職業", []string{"item-168", "存在しない職業"}},
+		{"", "", []string{"item-168"}},
+	} {
+		parsed, err := r.parseOperation(Command{ActorID: "a", Action: "job-50-entry-7", TargetID: "item-168", Input: tc.input}, ctx, nil)
+		if err != nil || parsed.First.TargetID != "item-168" || parsed.First.Input != tc.wantInput || !slices.Equal(parsed.First.Arguments, tc.wantArgs) {
+			t.Fatalf("input %q: %+v, %v", tc.input, parsed.First, err)
+		}
+	}
+	// Unknown historical SP is still rejected before execution when item-168 is in the depot.
+	ctx.Callback.Assets = &corebattle.JobAssets{
+		RequesterID: "a",
+		HeldToolID:  new(""),
+		StoredTools: []corebattle.StoredTool{{InstanceID: "mem", DefinitionID: "item-168", Category: coreitem.UsageCategoryCombatOnly}},
+	}
+	ctx.Definitions.RegisterJobAssets(&corebattle.JobAssetContext{DamageContext: *ctx.Callback.Damage})
+	if _, err := r.parseOperation(Command{ActorID: "a", Action: "job-50-entry-7", TargetID: "item-168", Input: "僧侶"}, ctx, nil); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatalf("unknown historical SP: %v", err)
 	}
 }
 

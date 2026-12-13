@@ -435,6 +435,71 @@ func TestRunCombatStoredToolConsumesAndTravelSelectionKeepsHistory(t *testing.T)
 	}
 }
 
+func TestRunCombatStoredJobRecall(t *testing.T) {
+	setupRoom := func(t *testing.T) (*normalFixture, *storedDepots, runhost.Command, string, []item.Instance) {
+		t.Helper()
+		f, depots := assetRunCombat(t, 1)
+		actor := f.actors[0].ID
+		cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+			a := runActorByID(r, actor)
+			a.Jobs, a.MP = corebattle.BattleJobs{JobID: "job-50", SP: 200, OldJobID: "job-01", OldSP: 5}, 50
+			a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-158")
+			a.JobHistory = map[string]*int{"job-01": new(5), "job-03": new(17)}
+		}, runEnemy("foe", 900))
+		rows := seedDepot(t, depots, actor, "item-168", "item-168")
+		return f, depots, cmd, actor, rows
+	}
+
+	// Invalid/blank selection keeps the depot row, starts no turn, and saves the
+	// team/item history across reload so a second use of item-168 in the room fails.
+	f, depots, cmd, actor, rows := setupRoom(t)
+	before := readStockRoom(t, f, cmd.RunID)
+	color := runActorByID(before, actor).TeamID
+	for _, input := range []string{"", "存在しない職業", "戦士"} {
+		invalid := combatCommand(cmd, "stored-recall-invalid-"+input, "job-50-entry-7", "item-168", input)
+		invalid.Version = readStockRoom(t, f, cmd.RunID).Version
+		receipt, err := f.svc.Command(t.Context(), invalid)
+		if err != nil {
+			t.Fatalf("input %q: %v", input, err)
+		}
+		after := readStockRoom(t, f, cmd.RunID)
+		if !after.LastActions[actor].Equal(before.LastActions[actor]) ||
+			len(after.Log) != len(before.Log) ||
+			runActorByID(after, actor).Jobs != runActorByID(before, actor).Jobs ||
+			runActorByID(after, actor).MP != runActorByID(before, actor).MP ||
+			!after.Battle.StoredToolHistory[color]["item-168"] {
+			t.Fatalf("input %q mutated turn or missed history: jobs=%+v mp=%d history=%v", input, runActorByID(after, actor).Jobs, runActorByID(after, actor).MP, after.Battle.StoredToolHistory)
+		}
+		if !reflect.DeepEqual(depotItems(t, depots, actor), rows) {
+			t.Fatalf("input %q moved depot rows: %+v", input, depotItems(t, depots, actor))
+		}
+		cmd.Version = receipt.Version
+	}
+	f.restart(t)
+	retryValid := combatCommand(cmd, "stored-recall-after-history", "job-50-entry-7", "item-168", "騎士")
+	if _, err := f.svc.Command(t.Context(), retryValid); err != nil {
+		t.Fatalf("repeat item-168 after history: %v", err)
+	}
+	reloaded := readStockRoom(t, f, cmd.RunID)
+	if runActorByID(reloaded, actor).Jobs.OldJobID != "job-01" || !reflect.DeepEqual(depotItems(t, depots, actor), rows) {
+		t.Fatalf("history did not block second stored item-168: jobs=%+v depot=%+v", runActorByID(reloaded, actor).Jobs, depotItems(t, depots, actor))
+	}
+
+	// Both display name and typed job ID recall the recorded job and SP and consume one row.
+	for _, input := range []string{"騎士", "job-03"} {
+		f, depots, cmd, actor, rows := setupRoom(t)
+		if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "stored-recall-"+input, "job-50-entry-7", "item-168", input)); err != nil {
+			t.Fatalf("valid %q: %v", input, err)
+		}
+		f.restart(t)
+		after := readStockRoom(t, f, cmd.RunID)
+		a := runActorByID(after, actor)
+		if a.Jobs.OldJobID != "job-03" || a.Jobs.OldSP != 17 || !reflect.DeepEqual(depotItems(t, depots, actor), rows[1:]) {
+			t.Fatalf("valid %q: jobs=%+v depot=%+v", input, a.Jobs, depotItems(t, depots, actor))
+		}
+	}
+}
+
 // An ambiguous hand gates job78's enhanced tool before costs or draws.
 func TestRunCombatUnknownHandGatesEnhancedTool(t *testing.T) {
 	f, depots := assetRunCombat(t, 1)
