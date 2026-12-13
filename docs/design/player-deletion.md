@@ -21,8 +21,8 @@ Until [lifecycle cutover](https://github.com/witchcraze/party2re/issues/3737),
 separate character deletion and the character-only expiry policy below remain in effect.
 
 One SQL transaction first locks the player row (Rank 1, as a ban does, so the two
-serialize), then deletes every owned character under the
-[character boundary](#character-deletion) (one lock pass across all of them) and
+serialize), then deletes the owned character under the
+[character boundary](#character-deletion) and
 finally the player row with its notifications and API tokens. The character Rank 0
 rows follow the player lock; their other lockers never wait on a player row.
 
@@ -40,9 +40,8 @@ configuration is unavailable.
 The approved policy ([#1103](https://github.com/witchcraze/party2re/issues/1103))
 keeps the legacy conditions and departs from legacy as follows:
 
-- Expiry deletes one character through [character deletion](#character-deletion), not
-  its account. The player, credentials and siblings stay even when the last character
-  expires, so expiry frees no registration slot.
+- Expiry still uses [character deletion](#character-deletion). The account and
+  credentials remain, so expiry frees no registration slot.
 - A daily scheduled run replaces the login trigger.
 - Deletion is off unless the operator enables it and states a
   [retention period](../development/environment-variables.md#optional-variables); 365

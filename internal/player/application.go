@@ -7,10 +7,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/logging"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 var ErrRegistrationLimitReached = coreplayer.ErrRegistrationLimitReached
@@ -47,6 +51,7 @@ type APITokenRepository interface {
 }
 
 type CharacterService interface {
+	CreateWithOptions(ctx context.Context, playerID, name string, options corecharacter.CreationOptions) (corecharacter.Character, error)
 	FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error)
 	DeleteByPlayerID(ctx context.Context, playerID string) error
 }
@@ -84,7 +89,7 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	}
 }
 
-// WithCharacterService sets the character service for cascading deletions.
+// WithCharacterService sets the character service for registration and account lifecycle.
 func WithCharacterService(charService CharacterService) Option {
 	return func(s *Service) {
 		s.characters = charService
@@ -153,10 +158,20 @@ func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) erro
 	return fn(ctx)
 }
 
-func (s *Service) Register(ctx context.Context, username, password string) (coreplayer.Player, error) {
-	value, err := coreplayer.New(username, password, s.now())
+func (s *Service) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error) {
+	name, err := validation.ValidateCharacterName(username)
+	if err != nil || name == "0" {
+		return coreplayer.Player{}, corecharacter.ErrInvalidName
+	}
+	if password == username || utf8.RuneCountInString(password) < 15 {
+		return coreplayer.Player{}, coreplayer.ErrInvalidPassword
+	}
+	if s.characters == nil || s.txProvider == nil {
+		return coreplayer.Player{}, errors.New("registration requires transactional character creation")
+	}
+	value, err := coreplayer.New(name, password, s.now())
 	if err != nil {
-		s.logger.Warn(ctx, "player.register", slog.String("username", username), slog.String("reason", "invalid_request"))
+		s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "invalid_request"))
 		return coreplayer.Player{}, err
 	}
 
@@ -165,7 +180,7 @@ func (s *Service) Register(ctx context.Context, username, password string) (core
 		defer s.regMu.Unlock()
 	}
 
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if s.maxPlayers > 0 {
 			if err := s.players.LockRegistrationForUpdate(txCtx); err != nil {
 				return err
@@ -178,22 +193,26 @@ func (s *Service) Register(ctx context.Context, username, password string) (core
 				return coreplayer.ErrRegistrationLimitReached
 			}
 		}
-		return s.players.Save(txCtx, value)
+		if err := s.players.Save(txCtx, value); err != nil {
+			return err
+		}
+		_, err := s.characters.CreateWithOptions(txCtx, value.ID, value.Username, options)
+		return err
 	})
 	if err != nil {
 		if errors.Is(err, coreplayer.ErrRegistrationLimitReached) {
-			s.logger.Warn(ctx, "player.register", slog.String("username", username), slog.String("reason", "registration_limit_reached"))
+			s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "registration_limit_reached"))
 			return coreplayer.Player{}, err
 		}
-		s.logger.Error(ctx, "player.register", err, slog.String("username", username))
+		s.logger.Error(ctx, "player.register", err, slog.String("username", name))
 		return coreplayer.Player{}, err
 	}
-	s.logger.Info(ctx, "player.register", slog.String("username", username), slog.String("player_id", value.ID))
+	s.logger.Info(ctx, "player.register", slog.String("username", name), slog.String("player_id", value.ID))
 	return value, nil
 }
 
 func (s *Service) Login(ctx context.Context, username, password string, clientIP ...string) (coreplayer.Session, error) {
-	value, err := s.players.FindByUsername(ctx, username)
+	value, err := s.players.FindByUsername(ctx, norm.NFC.String(validation.StripLegacyText(username)))
 	if err != nil && !errors.Is(err, coreplayer.ErrPlayerNotFound) {
 		return coreplayer.Session{}, err
 	}

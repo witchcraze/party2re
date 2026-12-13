@@ -25273,118 +25273,6 @@
         ]
       }
     },
-    "/characters": {
-      "post": {
-        "description": "Creates a character, initial depot, joining news and eligible referral delivery in one transaction. Each successful creation, including additional characters on the same account, may refer to an existing character. Retry of the same creation/name is rejected without another reward. After an uncertain response, recover by reading owned characters rather than automatically replaying POST.",
-        "operationId": "createCharacter",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "gender": {
-                    "description": "Character gender ('m' or 'f')",
-                    "type": "string"
-                  },
-                  "job": {
-                    "type": "string"
-                  },
-                  "job_id": {
-                    "description": "Starter job ID (1..12 or job-01..job-12)",
-                    "type": "string"
-                  },
-                  "name": {
-                    "description": "Character name (1..8 runes); NFC-normalized, no whitespace, exact case/accent-sensitive uniqueness shared by creation and rename",
-                    "type": "string"
-                  },
-                  "referrer_character_id": {
-                    "description": "Optional existing referrer character ID, including another character on the same account. Omitted/blank or nonexistent character/depot grants nothing. An eligible creation appends one separate item-023 and a referral delivery notice identifying the joining character, even at/above depot capacity; SmallMedals is not directly incremented. Delivery/notice persistence failures roll back creation.",
-                    "type": "string"
-                  },
-                  "sex": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "gender",
-                  "job_id",
-                  "name"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CharacterResponse"
-                }
-              }
-            },
-            "description": "Character created successfully",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request - invalid input or JSON syntax"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized - missing or invalid session token"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden - player does not own requested character or lacks permission"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Character name already taken. Creation and rename share exact, case/accent-sensitive uniqueness after existing NFC input normalization. No failed creation assets/news/referral or failed rename fee/news are committed."
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Create new character for player",
-        "tags": [
-          "Character"
-        ]
-      }
-    },
     "/characters/{id}": {
       "delete": {
         "operationId": "deleteCharacter",
@@ -27341,17 +27229,39 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
+                  "gender": {
+                    "enum": [
+                      "m",
+                      "f"
+                    ],
+                    "type": "string"
+                  },
+                  "job_id": {
+                    "description": "Starter job 1–12, e.g. job-01.",
+                    "type": "string"
+                  },
                   "password": {
+                    "description": "At most 72 UTF-8 bytes.",
+                    "minLength": 15,
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "referrer_character_id": {
+                    "description": "Optional referring character. Missing referrers receive nothing.",
                     "type": "string"
                   },
                   "username": {
+                    "description": "Login and character name, 1–8 characters after normalization.",
                     "type": "string"
                   }
                 },
                 "required": [
                   "username",
-                  "password"
+                  "password",
+                  "job_id",
+                  "gender"
                 ],
                 "type": "object"
               }
@@ -27386,8 +27296,34 @@
             "description": "Bad request - invalid input or JSON syntax"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict - registration population limit reached"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ActionErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Registration capacity reached or name taken.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "415": {
             "$ref": "#/components/responses/Error",
@@ -27409,7 +27345,7 @@
           }
         },
         "security": [],
-        "summary": "Register new player account",
+        "summary": "Register an account and its sole character atomically",
         "tags": [
           "Auth"
         ]
@@ -27545,10 +27481,6 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "The player has no character."
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "The player has multiple characters. No character was selected."
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"

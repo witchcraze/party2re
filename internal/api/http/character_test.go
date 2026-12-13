@@ -48,7 +48,6 @@ func TestGetMyCharacter(t *testing.T) {
 		{"invalid credential", "invalid", nil, nil, 401},
 		{"none", "session", nil, nil, 404},
 		{"one", "session", []corecharacter.Character{hero}, nil, 200},
-		{"multiple", "session", []corecharacter.Character{hero, {ID: "sibling", PlayerID: "owner"}}, nil, 409},
 		{"foreign", "session", []corecharacter.Character{{ID: "private-peer", PlayerID: "peer"}}, nil, 403},
 		{"failure", "session", nil, errors.New("private-storage"), 500},
 	} {
@@ -145,69 +144,14 @@ func TestCharacterProfileHTTP(t *testing.T) {
 	resp.Body.Close()
 }
 
-func TestCreateCharacterEndpoint(t *testing.T) {
-	playerSvc := &stubPlayerService{
-		authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
-			if sessionID == "valid-session" {
-				return coreplayer.Player{ID: "player-1", Username: "player1"}, nil
-			}
-			return coreplayer.Player{}, coreplayer.ErrAuthentication
-		},
-	}
-	charSvc := &stubCharacterService{}
-
-	handler, err := apihttp.NewHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
-	if err != nil {
-		t.Fatalf("NewHandler failed: %v", err)
-	}
-	server := httptest.NewServer(handler.Router())
-	defer server.Close()
-
-	client := &http.Client{}
-
-	// 1. Unauthenticated -> 401
-	body, _ := json.Marshal(map[string]string{
-		"name":   "Hero",
-		"job_id": "job-01",
-		"gender": "m",
-	})
-	req, _ := http.NewRequest(http.MethodPost, server.URL+"/characters", bytes.NewReader(body))
-	resp, err := client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401 Unauthorized, got %d", resp.StatusCode)
-	}
-
-	// 2. Authenticated valid creation -> 201
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters", bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer valid-session")
-	req.Header.Set("Content-Type", "application/json")
-	resp, err = client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusCreated {
-		t.Fatalf("expected 201 Created, got %d", resp.StatusCode)
-	}
-	var created struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&created); err != nil {
-		resp.Body.Close()
-		t.Fatalf("failed to decode 201 response: %v", err)
-	}
-	resp.Body.Close()
-	if created.ID != "char-1" || created.Name != "Hero" {
-		t.Fatalf("unexpected created character payload: %+v", created)
-	}
-
-	// 3. Error from character service (e.g. invalid job/gender) -> 422
-	charSvc.createFn = func(ctx context.Context, playerID, name string) (corecharacter.Character, error) {
-		return corecharacter.Character{}, errors.New("invalid job")
-	}
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/characters", bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer valid-session")
-	req.Header.Set("Content-Type", "application/json")
-	resp, err = client.Do(req)
-	if err != nil || resp.StatusCode != http.StatusUnprocessableEntity {
-		t.Fatalf("expected 422 Unprocessable Entity, got %d", resp.StatusCode)
+func TestStandaloneCreationRetired(t *testing.T) {
+	h := newRESTContractRouter(t)
+	req := httptest.NewRequest(http.MethodPost, "/characters", nil)
+	req.Header.Set("Authorization", "Bearer contract-session")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("standalone creation returned %d", rec.Code)
 	}
 }
 

@@ -301,29 +301,15 @@ func TestPresenceUnsafeStoredDataFailsObservation(t *testing.T) {
 	}
 }
 
-func TestPresenceBanDeleteAndSiblings(t *testing.T) {
+func TestPresenceBanDeleteAndSessions(t *testing.T) {
 	f := newPresenceFixture(t)
-	ctx := context.Background()
 	a := f.character(t, "SibA")
-	sib, err := corecharacter.New("SibB")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sib.PlayerID = a.PlayerID
-	charRepo, err := database.NewCharacterRepository(f.db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := charRepo.Save(ctx, sib); err != nil {
-		t.Fatal(err)
-	}
 	other := f.character(t, "SibC")
 	f.at(0).enter(t, a, nil)
 	f.at(0).enter(t, a, nil) // a second session for the same character
-	f.at(0).enter(t, sib, nil)
 	f.at(0).enter(t, other, nil)
-	if rows := f.observe(t); len(rows) != 3 {
-		t.Fatalf("want three distinct characters, got %v", ids(rows))
+	if rows := f.observe(t); len(rows) != 2 {
+		t.Fatalf("want two distinct characters, got %v", ids(rows))
 	}
 
 	if _, err := f.db.Exec(`UPDATE players SET banned_at = NOW(6) WHERE id = ?`, a.PlayerID); err != nil {
@@ -336,7 +322,7 @@ func TestPresenceBanDeleteAndSiblings(t *testing.T) {
 	sameIDs(t, f.at(2).observe(t), other) // unban records no activity
 
 	f.at(3).enter(t, a, nil)
-	f.at(3).enter(t, sib, nil)
+
 	for _, q := range []string{`DELETE FROM depot_items WHERE character_id = ?`, `DELETE FROM character_depots WHERE character_id = ?`, `DELETE FROM characters WHERE id = ?`} {
 		if _, err := f.db.Exec(q, a.ID); err != nil {
 			t.Fatal(err)
@@ -345,7 +331,7 @@ func TestPresenceBanDeleteAndSiblings(t *testing.T) {
 	if f.snapshotCount(t, a) != 0 {
 		t.Fatal("deleted character kept presence rows")
 	}
-	sameIDs(t, f.observe(t), sib, other) // the sibling's evidence survives
+	sameIDs(t, f.observe(t), other)
 }
 
 var errInjected = errors.New("injected failure")

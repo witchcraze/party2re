@@ -9,6 +9,12 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 )
 
+func (r *CharacterRepository) RecordFirstSave(ctx context.Context, characterID string) error {
+	return RunInTx(ctx, r.db, func(ctx context.Context) error {
+		return recordSave(ctx, ExecutorFromContext(ctx, r.db), characterID, time.Now().Unix())
+	})
+}
+
 // ActivityRepository reads the per-character gameplay save clock.
 type ActivityRepository struct {
 	db *sql.DB

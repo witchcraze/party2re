@@ -33,7 +33,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /player/tokens", h.handleListAPITokens)
 	mux.HandleFunc("DELETE /player/tokens/{id}", h.handleRevokeAPIToken)
 
-	mux.HandleFunc("POST /characters", h.handleCreateCharacter)
 	mux.HandleFunc("GET /characters/{id}", h.handleGetCharacter)
 	mux.HandleFunc("GET /api/v1/characters/{id}/context", h.handleGetPlayerContext)
 	mux.HandleFunc("POST /api/v1/characters/{id}/actions", h.handleCharacterAction)

@@ -105,24 +105,20 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 					defer cancel()
 					seller, buyer := f.character(t, ""), f.character(t, "")
-					sibling := f.character(t, "")
 					t.Cleanup(func() {
 						cleanupCtx, stop := context.WithTimeout(context.Background(), 60*time.Second)
 						defer stop()
-						for _, charID := range []string{seller.ID, buyer.ID, sibling.ID} {
+						for _, charID := range []string{seller.ID, buyer.ID} {
 							if err := f.charSvc.Delete(cleanupCtx, "", charID); err != nil && !errors.Is(err, character.ErrNotFound) {
 								t.Error(err)
 							}
 						}
-						for _, playerID := range []string{seller.PlayerID, buyer.PlayerID, sibling.PlayerID} {
+						for _, playerID := range []string{seller.PlayerID, buyer.PlayerID} {
 							if err := f.players.PlayerRepository.Delete(cleanupCtx, playerID); err != nil {
 								t.Error(err)
 							}
 						}
 					})
-					if _, err := f.db.ExecContext(ctx, `UPDATE characters SET player_id = ? WHERE id = ?`, seller.PlayerID, sibling.ID); err != nil {
-						t.Fatal(err)
-					}
 					g := f.createGuild(t, seller)
 					seller, err := f.chars.FindByID(ctx, seller.ID)
 					if err != nil {
@@ -327,14 +323,13 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 						f.count(t, `SELECT COUNT(*) FROM store_sales WHERE character_id = ?`, seller.ID) != 0 {
 						t.Fatal("seller market rows survived")
 					}
-					wantSeller, wantSibling, wantPlayer := 0, 0, 0
+					wantSeller, wantPlayer := 0, 0
 					if mode == "character" {
-						wantSibling, wantPlayer = 1, 1
+						wantPlayer = 1
 					} else if mode == "account rollback" {
-						wantSeller, wantSibling, wantPlayer = 1, 1, 1
+						wantSeller, wantPlayer = 1, 1
 					}
 					if f.count(t, `SELECT COUNT(*) FROM characters WHERE id = ?`, seller.ID) != wantSeller ||
-						f.count(t, `SELECT COUNT(*) FROM characters WHERE id = ?`, sibling.ID) != wantSibling ||
 						f.count(t, `SELECT COUNT(*) FROM players WHERE id = ?`, seller.PlayerID) != wantPlayer ||
 						f.count(t, `SELECT COUNT(*) FROM player_api_tokens WHERE player_id = ?`, seller.PlayerID) != wantPlayer ||
 						f.count(t, `SELECT COUNT(*) FROM guilds WHERE id = ?`, g.ID) != wantSeller {

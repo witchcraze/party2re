@@ -270,9 +270,9 @@ func TestAccountDeletionRollsBackOnFailure(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {
 		name   string
-		inject func(f *deletionFixture, second string)
+		inject func(f *deletionFixture, target string)
 	}{
-		{"second character fails", func(f *deletionFixture, second string) { f.chars.failDelete = second }},
+		{"character fails", func(f *deletionFixture, target string) { f.chars.failDelete = target }},
 		{"player delete fails", func(f *deletionFixture, _ string) { f.players.failDelete = true }},
 		{"character listing fails", func(f *deletionFixture, _ string) { f.chars.failListing = true }},
 		{"mailbox lock fails", func(f *deletionFixture, _ string) { f.chars.failLetterLock = true }},
@@ -281,10 +281,10 @@ func TestAccountDeletionRollsBackOnFailure(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newDeletionFixture(t)
 			owner := f.player(t)
-			a, b := f.character(t, owner.ID), f.character(t, owner.ID)
+			a, b := f.character(t, owner.ID), f.character(t, "")
 			other := f.character(t, "")
-			solo := f.createGuild(t, a)          // A alone: deletion would disband it
-			shared := f.createGuild(t, b, other) // B leads: deletion would hand over to other
+			solo := f.createGuild(t, a) // A alone: deletion would disband it
+			shared := f.createGuild(t, b, other)
 			homes, err := database.NewHomeRepository(f.db)
 			if err != nil {
 				t.Fatal(err)
@@ -307,7 +307,7 @@ func TestAccountDeletionRollsBackOnFailure(t *testing.T) {
 			if _, _, err := f.accounts.CreateAPIToken(ctx, owner.ID, "keep", nil); err != nil {
 				t.Fatal(err)
 			}
-			tc.inject(f, max(a.ID, b.ID))
+			tc.inject(f, a.ID)
 
 			if err := f.accounts.DeleteAccount(ctx, owner.ID, ""); !errors.Is(err, errInjected) {
 				t.Fatalf("DeleteAccount() = %v, want injected failure", err)
@@ -356,9 +356,9 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 	f := newDeletionFixture(t)
 	ctx := context.Background()
 	owner := f.player(t)
-	a, b := f.character(t, owner.ID), f.character(t, owner.ID)
-	other, solo := f.character(t, ""), f.character(t, owner.ID)
-	shared := f.createGuild(t, a, b, other) // both owned characters leave; other inherits
+	a := f.character(t, owner.ID)
+	other, solo := f.character(t, ""), f.character(t, "")
+	shared := f.createGuild(t, a, other)
 	alone := f.createGuild(t, solo)
 	_, token, err := f.accounts.CreateAPIToken(ctx, owner.ID, "gone", nil)
 	if err != nil {
@@ -373,6 +373,9 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 	}
 	if f.leader(t, shared.ID) != other.ID || f.count(t, `SELECT COUNT(*) FROM guild_members WHERE guild_id = ?`, shared.ID) != 1 {
 		t.Fatal("shared guild did not pass to the surviving member")
+	}
+	if err := f.accounts.DeleteAccount(ctx, solo.PlayerID, ""); err != nil {
+		t.Fatal(err)
 	}
 	if f.leader(t, alone.ID) != "" || f.dissolutionNews(t, alone) != 1 {
 		t.Fatal("sole guild was not dissolved exactly once")
@@ -390,9 +393,9 @@ func TestAccountDeletionRacingGuildDeparture(t *testing.T) {
 	cfg := testutil.GetStressConfig()
 	for round := 0; round < cfg.Workers/3+1; round++ {
 		owner := f.player(t)
-		a, b := f.character(t, owner.ID), f.character(t, owner.ID)
+		a := f.character(t, owner.ID)
 		x, y := f.character(t, ""), f.character(t, "")
-		g := f.createGuild(t, a, x, b, y)
+		g := f.createGuild(t, a, x, y)
 
 		errDelete, errLeave := testutil.RunRace2(
 			func() error { return f.accounts.DeleteAccount(ctx, owner.ID, "") },

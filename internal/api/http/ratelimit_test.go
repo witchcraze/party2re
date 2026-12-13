@@ -16,6 +16,7 @@ import (
 	"time"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ratelimit"
 )
@@ -41,7 +42,7 @@ func TestRateLimitMiddleware_PublicEndpointAllowedAndBlocked(t *testing.T) {
 	}
 
 	playerSvc := &stubPlayerService{
-		registerFn: func(ctx context.Context, username, password string) (coreplayer.Player, error) {
+		registerFn: func(ctx context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error) {
 			return coreplayer.Player{ID: "p1", Username: username}, nil
 		},
 	}
@@ -119,7 +120,7 @@ func TestRateLimitMiddleware_FailOpenOnError(t *testing.T) {
 	}
 
 	playerSvc := &stubPlayerService{
-		registerFn: func(ctx context.Context, username, password string) (coreplayer.Player, error) {
+		registerFn: func(ctx context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error) {
 			return coreplayer.Player{ID: "p1", Username: username}, nil
 		},
 	}
@@ -151,7 +152,7 @@ func TestRateLimitMiddleware_DirectConnectionCannotSpoofRateLimitIdentity(t *tes
 	}
 
 	playerSvc := &stubPlayerService{
-		registerFn: func(ctx context.Context, username, password string) (coreplayer.Player, error) {
+		registerFn: func(ctx context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error) {
 			return coreplayer.Player{ID: "p1", Username: username}, nil
 		},
 	}
@@ -207,7 +208,7 @@ func TestRateLimitMiddleware_TrustedProxyForwardingHonorsClientIP(t *testing.T) 
 	}
 
 	playerSvc := &stubPlayerService{
-		registerFn: func(ctx context.Context, username, password string) (coreplayer.Player, error) {
+		registerFn: func(ctx context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error) {
 			return coreplayer.Player{ID: "p1", Username: username}, nil
 		},
 	}

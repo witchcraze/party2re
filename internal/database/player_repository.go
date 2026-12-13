@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
@@ -58,6 +59,10 @@ func (r *PlayerRepository) Save(ctx context.Context, value coreplayer.Player) er
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx,
 		`INSERT INTO players (id, username, password_hash, banned_at, created_at, updated_at, last_ip) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		value.ID, value.Username, value.PasswordHash, bannedVal, value.CreatedAt, updatedAt, value.LastIP)
+	var duplicate *mysql.MySQLError
+	if errors.As(err, &duplicate) && duplicate.Number == 1062 && strings.Contains(duplicate.Message, "'username'") {
+		return coreplayer.ErrUsernameTaken
+	}
 	return err
 }
 

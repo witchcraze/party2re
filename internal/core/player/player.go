@@ -14,6 +14,7 @@ import (
 const bcryptCost = 12
 
 var (
+	ErrUsernameTaken            = errors.New("username is already taken")
 	ErrInvalidPlayer            = errors.New("player is invalid")
 	ErrInvalidPassword          = errors.New("password is invalid")
 	ErrPasswordTooLong          = errors.New("password exceeds maximum length")

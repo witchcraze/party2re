@@ -99,17 +99,17 @@ func (f *expiryFixture) play(id string, whileLocked func()) (played bool, err er
 	return played, err
 }
 
-func TestInactivityExpiryKeepsAccountAndSiblings(t *testing.T) {
+func TestInactivityExpiryKeepsAccountAndActivePeer(t *testing.T) {
 	f := newExpiryFixture(t)
 	ctx := t.Context()
 	owner, banned := f.player(t), f.player(t)
-	gone, sibling, heir := f.idle(t, owner.ID, 40), f.idle(t, owner.ID, 20), f.idle(t, "", 1)
+	gone, peer, heir := f.idle(t, owner.ID, 40), f.idle(t, "", 20), f.idle(t, "", 1)
 	last := f.idle(t, banned.ID, 40)
 	shared, alone := f.createGuild(t, gone, heir), f.createGuild(t, last)
 	if _, err := f.db.ExecContext(ctx, `UPDATE players SET banned_at = UTC_TIMESTAMP() WHERE id = ?`, banned.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.ExecContext(ctx, `UPDATE characters SET level = 50 WHERE id = ?`, sibling.ID); err != nil {
+	if _, err := f.db.ExecContext(ctx, `UPDATE characters SET level = 50 WHERE id = ?`, peer.ID); err != nil {
 		t.Fatal(err)
 	}
 	_, token, err := f.accounts.CreateAPIToken(ctx, owner.ID, "keep", nil)
@@ -121,7 +121,7 @@ func TestInactivityExpiryKeepsAccountAndSiblings(t *testing.T) {
 	if err := f.sweep(); !errors.Is(err, errInjected) {
 		t.Fatalf("sweep = %v, want injected failure", err)
 	}
-	f.assertIntact(t, gone, sibling, heir)
+	f.assertIntact(t, gone, peer, heir)
 	if f.leader(t, shared.ID) != gone.ID || f.exists(t, last.ID) {
 		t.Fatal("a failed deletion must roll back alone")
 	}
@@ -129,7 +129,7 @@ func TestInactivityExpiryKeepsAccountAndSiblings(t *testing.T) {
 	if err := f.sweep(); err != nil {
 		t.Fatal(err)
 	}
-	f.assertIntact(t, sibling, heir)
+	f.assertIntact(t, peer, heir)
 	if f.exists(t, gone.ID) || f.leader(t, shared.ID) != heir.ID || f.leader(t, alone.ID) != "" || f.dissolutionNews(t, alone) != 1 {
 		t.Fatal("expired characters or their guild state remain")
 	}

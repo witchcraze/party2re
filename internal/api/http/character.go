@@ -1,7 +1,6 @@
 package http
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -13,7 +12,6 @@ import (
 
 // CharacterService defines the character operations exposed over HTTP.
 type CharacterService interface {
-	CreateWithOptions(ctx context.Context, playerID string, name string, options character.CreationOptions) (corecharacter.Character, error)
 	Get(ctx context.Context, id string) (corecharacter.Character, error)
 	GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error)
 	ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error)
@@ -61,15 +59,6 @@ func (h *Handler) handleGetCharacterProfile(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, response)
 }
 
-type createCharacterRequest struct {
-	ReferrerCharacterID string `json:"referrer_character_id"`
-	Name                string `json:"name"`
-	JobID               string `json:"job_id"`
-	Job                 string `json:"job"`
-	Gender              string `json:"gender"`
-	Sex                 string `json:"sex"`
-}
-
 type characterResponse struct {
 	ID         string        `json:"id"`
 	PlayerID   string        `json:"player_id"`
@@ -93,31 +82,6 @@ type statsResponse struct {
 	Agility int `json:"agility"`
 }
 
-func (h *Handler) handleCreateCharacter(w http.ResponseWriter, r *http.Request) {
-	player, ok := h.authenticatePlayer(w, r)
-	if !ok {
-		return
-	}
-	var req createCharacterRequest
-	if !decodeJSON(w, r, &req) {
-		return
-	}
-	char, err := h.characters.CreateWithOptions(r.Context(), player.ID, req.Name, character.CreationOptions{
-		JobID:               cmp.Or(req.JobID, req.Job),
-		Gender:              cmp.Or(req.Gender, req.Sex),
-		ReferrerCharacterID: req.ReferrerCharacterID,
-	})
-	if err != nil {
-		if errors.Is(err, character.ErrNameAlreadyTaken) {
-			writeError(w, http.StatusConflict, err)
-			return
-		}
-		writeError(w, http.StatusUnprocessableEntity, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, toCharacterResponse(char))
-}
-
 func (h *Handler) handleGetMyCharacter(w http.ResponseWriter, r *http.Request) {
 	player, ok := h.authenticatePlayer(w, r)
 	if !ok {
@@ -129,8 +93,6 @@ func (h *Handler) handleGetMyCharacter(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, toCharacterResponse(char))
 	case errors.Is(err, character.ErrNotFound):
 		writeError(w, http.StatusNotFound, character.ErrNotFound)
-	case errors.Is(err, character.ErrMultipleCharacters):
-		writeError(w, http.StatusConflict, character.ErrMultipleCharacters)
 	case errors.Is(err, character.ErrForbidden):
 		writeError(w, http.StatusForbidden, character.ErrForbidden)
 	default:

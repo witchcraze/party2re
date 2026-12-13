@@ -151,6 +151,12 @@ func New(name string, opts ...string) (Character, error) { //lint:ignore product
 	return NewWithOptions(name, jobID, gender, cryptoRandomSource{})
 }
 
+type CreationOptions struct {
+	JobID               string
+	Gender              string
+	ReferrerCharacterID string
+}
+
 func NewWithOptions(name, jobID, gender string, random RandomSource) (Character, error) {
 	if !utf8.ValidString(name) {
 		return Character{}, ErrInvalidName

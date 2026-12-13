@@ -13,13 +13,13 @@ import (
 )
 
 var (
-	ErrNotFound           = corecharacter.ErrNotFound
-	ErrInvalidPlayer      = errors.New("player ID is required")
-	ErrMultipleCharacters = errors.New("player has multiple characters")
+	ErrNotFound      = corecharacter.ErrNotFound
+	ErrInvalidPlayer = errors.New("player ID is required")
 )
 
 type Repository interface {
 	Save(ctx context.Context, value corecharacter.Character) error
+	RecordFirstSave(ctx context.Context, characterID string) error
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 	FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error)
 	Update(ctx context.Context, value corecharacter.Character) error
@@ -125,11 +125,7 @@ type Service struct {
 	imageUnlocks     ImageUnlockReader
 }
 
-type CreationOptions struct {
-	JobID               string
-	Gender              string
-	ReferrerCharacterID string
-}
+type CreationOptions = corecharacter.CreationOptions
 
 func NewService(repository Repository, opts ...Option) (*Service, error) {
 	if repository == nil {
@@ -188,8 +184,7 @@ func (s *Service) CreateWithOptions(ctx context.Context, playerID, name string, 
 	if referrerID != "" && (s.referralDelivery == nil || s.txProvider == nil) {
 		return corecharacter.Character{}, errors.New("transactional referral delivery is not configured")
 	}
-	// Creation is the character's first save (new_entry.cgi:204).
-	if err := s.runInTx(withActivity(ctx, value.ID, time.Now), func(txCtx context.Context) error {
+	if err := s.runInTx(ctx, func(txCtx context.Context) error {
 		if referrerID != "" {
 			// Lock the existing recipient before creating any dependent records.
 			if _, err := s.lockReferrer(txCtx, referrerID); errors.Is(err, ErrNotFound) {
@@ -210,12 +205,15 @@ func (s *Service) CreateWithOptions(ctx context.Context, playerID, name string, 
 			return err
 		}
 		if s.news != nil {
-			return s.news.PublishNews(txCtx, "character",
+			if err := s.news.PublishNews(txCtx, "character",
 				fmt.Sprintf("冒険者 %s が参加しました", value.Name),
 				fmt.Sprintf("冒険者 %s (character_id: %s) が参加しました。", value.Name, value.ID),
-				"System", time.Now().UTC())
+				"System", time.Now().UTC()); err != nil {
+				return err
+			}
 		}
-		return nil
+		// Registration is a save even inside the account transaction (new_entry.cgi:204).
+		return s.repository.RecordFirstSave(txCtx, value.ID)
 	}); err != nil {
 		return corecharacter.Character{}, err
 	}
@@ -242,8 +240,6 @@ func (s *Service) GetForPlayer(ctx context.Context, playerID string) (corecharac
 		return corecharacter.Character{}, err
 	case len(chars) == 0:
 		return corecharacter.Character{}, ErrNotFound
-	case len(chars) > 1:
-		return corecharacter.Character{}, ErrMultipleCharacters
 	case chars[0].PlayerID != playerID:
 		return corecharacter.Character{}, ErrForbidden
 	}

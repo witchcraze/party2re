@@ -302,6 +302,10 @@ func verifyCharacterIDRequestPayloads(t *testing.T, pkg *ast.Package, handlers m
 					continue
 				}
 				for _, field := range st.Fields.List {
+					// Registration names a reward recipient, never an acting character.
+					if ts.Name.Name == "registerPlayerRequest" && field.Tag != nil && field.Tag.Value == "`json:\"referrer_character_id\"`" {
+						continue
+					}
 					if field.Tag != nil && strings.Contains(field.Tag.Value, "character_id") {
 						charReqTypes[ts.Name.Name] = true
 					}

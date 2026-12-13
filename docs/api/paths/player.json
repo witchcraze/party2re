@@ -441,10 +441,6 @@
           "$ref": "#/components/responses/Error",
           "description": "The player has no character."
         },
-        "409": {
-          "$ref": "#/components/responses/Error",
-          "description": "The player has multiple characters. No character was selected."
-        },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },

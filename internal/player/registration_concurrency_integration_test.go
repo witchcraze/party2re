@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"sync"
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/character"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/player"
@@ -25,7 +26,7 @@ func (n *nopSessionRepo) DeleteByPlayerID(context.Context, string) error  { retu
 
 func registrationIsolatedDB(t *testing.T) (*sql.DB, *database.PlayerRepository) {
 	t.Helper()
-	db := database.CreateTestDatabase(t, []string{"players", "system_maintenance", "player_notifications", "player_api_tokens"}...)
+	db := database.CreateTestDatabase(t, []string{"characters", "character_activity", "character_presence_snapshots", "character_depots", "character_profiles", "guild_members", "guilds", "players", "system_maintenance", "player_notifications", "player_api_tokens"}...)
 	repo, err := database.NewPlayerRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -47,34 +48,33 @@ func TestPlayerRegistration_ConcurrentStress_MariaDB(t *testing.T) {
 	maxPlayers := initialCount + allowedSlots
 
 	txProvider := database.NewTransactionProvider(db)
+	repo, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chars, err := character.NewService(repo, character.WithTransactionProvider(txProvider))
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc, err := player.NewService(
 		playerRepo,
 		&nopSessionRepo{},
 		player.WithTransactionProvider(txProvider),
-		player.WithMaxPlayers(maxPlayers),
+		player.WithMaxPlayers(maxPlayers), player.WithCharacterService(chars),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	var createdIDs []string
-	var mu sync.Mutex
 
 	cfg := testutil.ConcurrencyStressConfig{
 		Workers:      6,
 		OpsPerWorker: 2,
 	}
 
-	prefix := fmt.Sprintf("stresstest_%d_", time.Now().UnixNano())
-
 	res := testutil.RunConcurrentStressTest(t, cfg, func(workerID, op int) error {
-		username := fmt.Sprintf("%sw%d_op%d", prefix, workerID, op)
-		p, err := svc.Register(ctx, username, "stresspass123")
-		if err == nil {
-			mu.Lock()
-			createdIDs = append(createdIDs, p.ID)
-			mu.Unlock()
-		}
+		username := fmt.Sprintf("w%dop%d", workerID, op)
+		_, err := svc.Register(ctx, username, "stresspass12345", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"})
+
 		return err
 	})
 
@@ -100,5 +100,12 @@ func TestPlayerRegistration_ConcurrentStress_MariaDB(t *testing.T) {
 	}
 	if finalCount != maxPlayers {
 		t.Fatalf("expected final count %d, got %d", maxPlayers, finalCount)
+	}
+	var complete int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM players p
+ JOIN characters c ON c.player_id = p.id AND c.name = p.username
+ JOIN character_depots d ON d.character_id = c.id
+ JOIN character_activity a ON a.character_id = c.id WHERE a.is_baseline = FALSE`).Scan(&complete); err != nil || complete != allowedSlots {
+		t.Fatalf("complete registrations = %d, want %d, err=%v", complete, allowedSlots, err)
 	}
 }

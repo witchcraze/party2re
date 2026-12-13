@@ -291,8 +291,7 @@ func (a *scenarioApp) callWithHeaders(token, method, path, body string, headers 
 	}
 }
 
-// register creates a prehashed test player/session and registers a character
-// through POST /characters, deleting the account when the test ends.
+// Non-registration scenarios use a prehashed test account.
 func (a *scenarioApp) register() (token, characterID string) {
 	a.t.Helper()
 	_, _, token, characterID = a.registerAccount(true)
@@ -303,11 +302,11 @@ func (a *scenarioApp) registerAccount(autoCleanup bool) (playerID, name, token, 
 	a.t.Helper()
 	ctx := context.Background()
 	name = "s" + id.New()[:7]
-	p, err := database.CreateTestPlayerWithUsername(ctx, a.db, name)
+	hero, err := database.CreateTestCharacter(ctx, a.db, name)
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	sess, err := coreplayer.NewSession(p.ID, time.Now().UTC(), player.SessionDuration)
+	sess, err := coreplayer.NewSession(hero.PlayerID, time.Now().UTC(), player.SessionDuration)
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -320,18 +319,22 @@ func (a *scenarioApp) registerAccount(autoCleanup bool) (playerID, name, token, 
 			a.call(sess.ID, http.MethodDelete, "/players/me", "{}", http.StatusOK, nil)
 		})
 	}
-	var character struct{ ID string }
-	a.call(sess.ID, http.MethodPost, "/characters", `{"name":"`+name+`","job_id":"job-01","gender":"m"}`, http.StatusCreated, &character)
-	return p.ID, name, sess.ID, character.ID
+	return hero.PlayerID, hero.Name, sess.ID, hero.ID
 }
 
 // registerAccountViaHTTP exercises the public POST /players and POST /sessions
 // routes (including bcrypt hashing/verification) for account-lifecycle scenarios.
 func (a *scenarioApp) registerAccountViaHTTP(autoCleanup bool) (playerID, name, token, characterID string) {
 	a.t.Helper()
-	name = "s" + id.New()[:7]
-	credentials := `{"username":"` + name + `","password":"scenario-pass-1"}`
-	a.call("", http.MethodPost, "/players", credentials, http.StatusCreated, nil)
+	return a.registerNamedAccount("s"+id.New()[:7], autoCleanup)
+}
+
+func (a *scenarioApp) registerNamedAccount(name string, autoCleanup bool) (playerID, username, token, characterID string) {
+	a.t.Helper()
+	credentials := fmt.Sprintf(`{"username":%q,"password":"scenario-pass-1"}`, name)
+	registration := fmt.Sprintf(`{"username":%q,"password":"scenario-pass-1","job_id":"job-01","gender":"m"}`, name)
+	var account struct{ ID, Username string }
+	a.call("", http.MethodPost, "/players", registration, http.StatusCreated, &account)
 	var session struct {
 		ID       string `json:"id"`
 		PlayerID string `json:"player_id"`
@@ -344,7 +347,10 @@ func (a *scenarioApp) registerAccountViaHTTP(autoCleanup bool) (playerID, name, 
 			a.call(session.ID, http.MethodDelete, "/players/me", `{"password":"scenario-pass-1"}`, http.StatusOK, nil)
 		})
 	}
-	a.call(session.ID, http.MethodPost, "/characters", `{"name":"`+name+`","job_id":"job-01","gender":"m"}`, http.StatusCreated, &character)
+	a.call(session.ID, http.MethodGet, "/players/me/character", "", http.StatusOK, &character)
+	if session.PlayerID != account.ID || account.Username != name {
+		a.t.Fatalf("registration mismatch: account=%+v session owner=%s", account, session.PlayerID)
+	}
 	return session.PlayerID, name, session.ID, character.ID
 }
 
@@ -859,15 +865,8 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 	a.assertRowCount(`SELECT COUNT(*) FROM players WHERE id = ?`, playerA, 0)
 
 	// Legacy frees the character name upon directory deletion (new_entry.cgi, delete.cgi).
-	var reused struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	}
-	a.call(tokenC, http.MethodPost, "/characters", `{"name":"`+nameA+`","job_id":"job-01","gender":"m"}`, http.StatusCreated, &reused)
-	if reused.ID == "" || reused.Name != nameA {
-		t.Fatalf("expected reused character name %q, got %+v", nameA, reused)
-	}
-	a.call("", http.MethodGet, "/characters/"+reused.ID+"/profile", "", http.StatusOK, &profile)
+	_, _, _, reused := a.registerNamedAccount(nameA, true)
+	a.call("", http.MethodGet, "/characters/"+reused+"/profile", "", http.StatusOK, &profile)
 	if profile.Character.Name != nameA {
 		t.Fatalf("want reused profile name %q, got %q", nameA, profile.Character.Name)
 	}

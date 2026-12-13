@@ -332,3 +332,24 @@ func TestCharacterCreationNormalSuccess_Integration(t *testing.T) {
 		t.Errorf("persistedDepot.CharacterID = %q, want %q", persistedDepot.CharacterID, created.ID)
 	}
 }
+
+func TestOneCharacterPerPlayer(t *testing.T) {
+	db := characterIsolatedDB(t)
+	ctx := t.Context()
+	first, err := database.CreateTestCharacter(ctx, db, "First")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := corecharacter.New("Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.PlayerID = first.PlayerID
+	repo, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Save(ctx, second); err == nil {
+		t.Fatal("second character was persisted")
+	}
+}
