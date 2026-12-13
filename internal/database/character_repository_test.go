@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -34,6 +35,10 @@ func TestCharacterRepositoryPersistsAndLoadsCharacter(t *testing.T) {
 	}
 	want.PlayerID = player.ID
 
+	if _, err := repository.FindByPlayerID(ctx, player.ID); !errors.Is(err, corecharacter.ErrNotFound) {
+		t.Fatalf("FindByPlayerID(missing) error = %v, want ErrNotFound", err)
+	}
+
 	if err := repository.Save(ctx, want); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
@@ -64,8 +69,8 @@ func TestCharacterRepositoryPersistsAndLoadsCharacter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindByPlayerID() error = %v", err)
 	}
-	if len(byPlayer) != 1 || byPlayer[0] != want {
-		t.Fatalf("FindByPlayerID() = %#v, want [%#v]", byPlayer, want)
+	if byPlayer != want {
+		t.Fatalf("FindByPlayerID() = %#v, want %#v", byPlayer, want)
 	}
 
 	// Update character

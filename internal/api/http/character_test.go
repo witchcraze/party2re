@@ -19,15 +19,21 @@ import (
 
 type ownedCharacterRepository struct {
 	character.Repository
-	rows []corecharacter.Character
+	char *corecharacter.Character
 	err  error
 }
 
-func (r ownedCharacterRepository) FindByPlayerID(_ context.Context, playerID string) ([]corecharacter.Character, error) {
+func (r ownedCharacterRepository) FindByPlayerID(_ context.Context, playerID string) (corecharacter.Character, error) {
 	if playerID != "owner" {
-		return nil, fmt.Errorf("unexpected player %q", playerID)
+		return corecharacter.Character{}, fmt.Errorf("unexpected player %q", playerID)
 	}
-	return r.rows, r.err
+	if r.err != nil {
+		return corecharacter.Character{}, r.err
+	}
+	if r.char == nil {
+		return corecharacter.Character{}, corecharacter.ErrNotFound
+	}
+	return *r.char, nil
 }
 
 func TestGetMyCharacter(t *testing.T) {
@@ -38,21 +44,22 @@ func TestGetMyCharacter(t *testing.T) {
 		return coreplayer.Player{ID: "owner"}, nil
 	}}
 	hero := corecharacter.Character{ID: "private-hero", PlayerID: "owner"}
+	peer := corecharacter.Character{ID: "private-peer", PlayerID: "peer"}
 	for _, tc := range []struct {
 		name, token string
-		rows        []corecharacter.Character
+		char        *corecharacter.Character
 		err         error
 		status      int
 	}{
 		{"missing credential", "", nil, nil, 401},
 		{"invalid credential", "invalid", nil, nil, 401},
 		{"none", "session", nil, nil, 404},
-		{"one", "session", []corecharacter.Character{hero}, nil, 200},
-		{"foreign", "session", []corecharacter.Character{{ID: "private-peer", PlayerID: "peer"}}, nil, 403},
+		{"one", "session", &hero, nil, 200},
+		{"foreign", "session", &peer, nil, 403},
 		{"failure", "session", nil, errors.New("private-storage"), 500},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			chars, err := character.NewService(ownedCharacterRepository{rows: tc.rows, err: tc.err})
+			chars, err := character.NewService(ownedCharacterRepository{char: tc.char, err: tc.err})
 			if err != nil {
 				t.Fatal(err)
 			}

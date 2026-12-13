@@ -21,7 +21,7 @@ type Repository interface {
 	Save(ctx context.Context, value corecharacter.Character) error
 	RecordFirstSave(ctx context.Context, characterID string) error
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
-	FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error)
+	FindByPlayerID(ctx context.Context, playerID string) (corecharacter.Character, error)
 	Update(ctx context.Context, value corecharacter.Character) error
 	Delete(ctx context.Context, id string) error
 	// DeleteSharedRows removes the character's Rank 0 rows (listings, sales, unneeded admissions).
@@ -225,25 +225,19 @@ func (s *Service) Get(ctx context.Context, id string) (corecharacter.Character, 
 	return s.repository.FindByID(ctx, id)
 }
 
-func (s *Service) FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error) {
+func (s *Service) GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error) {
 	playerID = strings.TrimSpace(playerID)
 	if playerID == "" {
-		return nil, ErrInvalidPlayer
+		return corecharacter.Character{}, ErrInvalidPlayer
 	}
-	return s.repository.FindByPlayerID(ctx, playerID)
-}
-
-func (s *Service) GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error) {
-	chars, err := s.FindByPlayerID(ctx, playerID)
-	switch {
-	case err != nil:
+	char, err := s.repository.FindByPlayerID(ctx, playerID)
+	if err != nil {
 		return corecharacter.Character{}, err
-	case len(chars) == 0:
-		return corecharacter.Character{}, ErrNotFound
-	case chars[0].PlayerID != playerID:
+	}
+	if char.PlayerID != playerID {
 		return corecharacter.Character{}, ErrForbidden
 	}
-	return chars[0], nil
+	return char, nil
 }
 
 // lockReferrer locks a passive referral recipient. The repository decides whether

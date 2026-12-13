@@ -354,7 +354,7 @@ func TestAuthenticateRejectsExpiredSession(t *testing.T) {
 }
 
 type charServiceStub struct {
-	chars     []corecharacter.Character
+	char      *corecharacter.Character
 	findErr   error
 	deleteErr error
 	deleted   []string
@@ -364,19 +364,22 @@ func (*charServiceStub) CreateWithOptions(context.Context, string, string, corec
 	return corecharacter.Character{}, nil
 }
 
-func (c *charServiceStub) FindByPlayerID(ctx context.Context, playerID string) ([]corecharacter.Character, error) {
+func (c *charServiceStub) GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error) {
 	if c.findErr != nil {
-		return nil, c.findErr
+		return corecharacter.Character{}, c.findErr
 	}
-	return c.chars, nil
+	if c.char == nil {
+		return corecharacter.Character{}, corecharacter.ErrNotFound
+	}
+	return *c.char, nil
 }
 
 func (c *charServiceStub) DeleteByPlayerID(ctx context.Context, playerID string) error {
 	if c.deleteErr != nil {
 		return c.deleteErr
 	}
-	for _, char := range c.chars {
-		c.deleted = append(c.deleted, char.ID)
+	if c.char != nil {
+		c.deleted = append(c.deleted, c.char.ID)
 	}
 	return nil
 }
@@ -1085,7 +1088,7 @@ func TestDeleteAccountErrorBranches(t *testing.T) {
 		players := &playerRepositoryStub{value: player}
 		expectedErr := errors.New("char delete failed")
 		chars := &charServiceStub{
-			chars:     []corecharacter.Character{{ID: "c1", Name: "Hero"}},
+			char:      &corecharacter.Character{ID: "c1", Name: "Hero"},
 			deleteErr: expectedErr,
 		}
 		sessions := &sessionRepositoryStub{value: coreplayer.Session{ID: "s1", PlayerID: player.ID}}
@@ -1105,7 +1108,7 @@ func TestDeleteAccountErrorBranches(t *testing.T) {
 		players := &playerRepositoryStub{value: player}
 		sessions := &sessionRepositoryStub{deleteByIDErr: errors.New("valkey del 'secret-value'")}
 		chars := &charServiceStub{
-			chars: []corecharacter.Character{{ID: "c1", Name: "Hero"}},
+			char: &corecharacter.Character{ID: "c1", Name: "Hero"},
 		}
 
 		var logs bytes.Buffer
@@ -1157,10 +1160,7 @@ func TestService_BanPlayer_And_BannedLogin(t *testing.T) {
 	sessions := &sessionRepositoryStub{}
 	tokens := newAPITokenRepositoryStub()
 	chars := &charServiceStub{
-		chars: []corecharacter.Character{
-			{ID: "char-1"},
-			{ID: "char-2"},
-		},
+		char: &corecharacter.Character{ID: "char-1"},
 	}
 	guildCleaner := &guildMembershipCleanerStub{}
 
@@ -1216,8 +1216,18 @@ func TestService_BanPlayer_And_BannedLogin(t *testing.T) {
 	if len(tokens.tokens) != 0 {
 		t.Fatal("expected active API tokens to be deleted upon ban")
 	}
-	if len(guildCleaner.removed) != 2 || guildCleaner.removed[0] != "char-1" || guildCleaner.removed[1] != "char-2" {
-		t.Fatalf("expected guild cleaner to be called for characters char-1 and char-2, got %v", guildCleaner.removed)
+	if len(guildCleaner.removed) != 1 || guildCleaner.removed[0] != "char-1" {
+		t.Fatalf("expected guild cleaner to be called for character char-1, got %v", guildCleaner.removed)
+	}
+
+	// Ban non-playable account (no character) succeeds without calling guild cleaner
+	chars.char = nil
+	guildCleaner.removed = nil
+	if err := svc.BanPlayer(ctx, p.ID); err != nil {
+		t.Fatalf("BanPlayer without character failed: %v", err)
+	}
+	if len(guildCleaner.removed) != 0 {
+		t.Fatalf("expected no guild cleaner calls without character, got %v", guildCleaner.removed)
 	}
 
 	// Ban empty ID returns error
@@ -1260,8 +1270,8 @@ func TestService_BanPlayerFailsWithoutInvalidatingSessions(t *testing.T) {
 		cleaner *guildMembershipCleanerStub
 		want    error
 	}{
-		"guild cleanup": {&charServiceStub{chars: []corecharacter.Character{{ID: "c1"}}}, &guildMembershipCleanerStub{err: cleanupErr}, cleanupErr},
-		"listing":       {&charServiceStub{findErr: cleanupErr}, &guildMembershipCleanerStub{}, cleanupErr},
+		"guild cleanup": {&charServiceStub{char: &corecharacter.Character{ID: "c1"}}, &guildMembershipCleanerStub{err: cleanupErr}, cleanupErr},
+		"lookup":        {&charServiceStub{findErr: cleanupErr}, &guildMembershipCleanerStub{}, cleanupErr},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
