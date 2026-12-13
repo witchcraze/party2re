@@ -211,26 +211,18 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 }
 
 func (e *econServices) initStore(core *coreServices, gp store.GuildPointsRegistrar, t store.TimerService, valkeyClient valkeygo.Client, delivery store.DeliveryService) {
-	opts := []store.Option{
-		store.WithDeliveryService(delivery),
-		store.WithGuildPoints(gp),
-		store.WithTimer(t),
-		store.WithHomeWallpaperRepository(e.storeRepo),
-		store.WithInventoryRepository(core.invRepo),
-	}
-	if valkeyClient != nil {
-		opts = append(opts, store.WithCostumeRepository(costume.NewValkeyCostumeRepository(valkeyClient)))
-	} else {
-		opts = append(opts, store.WithCostumeRepository(costume.NewMemoryCostumeRepository()))
-	}
-
 	e.store = store.NewService(
 		e.storeRepo,
 		core.charRepo,
 		e.depotRepo,
 		core.itemCatalog,
 		core.txProvider,
-		opts...,
+		store.WithDeliveryService(delivery),
+		store.WithGuildPoints(gp),
+		store.WithTimer(t),
+		store.WithHomeWallpaperRepository(e.storeRepo),
+		store.WithInventoryRepository(core.invRepo),
+		store.WithCostumeRepository(costume.NewValkeyCostumeRepository(valkeyClient)),
 	)
 	e.store.SetMutationCheck(normalWriter(core).check)
 }

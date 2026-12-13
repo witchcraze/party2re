@@ -15,23 +15,12 @@ import (
 )
 
 func TestValkeyCostumeRepository_NilClient(t *testing.T) {
-	ctx := context.Background()
-	repo := costume.NewValkeyCostumeRepository(nil)
-
-	activeCostume, err := repo.GetActiveCostume(ctx, "c1")
-	if err != nil || activeCostume != nil {
-		t.Fatalf("expected nil costume and nil error, got: %v, %v", activeCostume, err)
-	}
-
-	err = repo.SaveActiveCostume(ctx, costume.ActiveCostume{CharacterID: "c1"})
-	if err != nil {
-		t.Fatalf("expected nil error on nil client save, got: %v", err)
-	}
-
-	err = repo.ClearActiveCostume(ctx, "c1")
-	if err != nil {
-		t.Fatalf("expected nil error on nil client clear, got: %v", err)
-	}
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("expected panic on nil Valkey client")
+		}
+	}()
+	costume.NewValkeyCostumeRepository(nil)
 }
 
 func TestValkeyCostumeRepository_GetActiveCostume(t *testing.T) {
@@ -151,14 +140,7 @@ func TestValkeyCostumeRepository_ClearActiveCostume(t *testing.T) {
 func TestValkeyCostumeRepository_ClearActiveCostumeWithClaim(t *testing.T) {
 	ctx := context.Background()
 
-	// 1. Nil client
-	nilRepo := costume.NewValkeyCostumeRepository(nil)
-	reset, err := nilRepo.ClearActiveCostumeWithClaim(ctx, "c1", "waking", "token")
-	if err != nil || reset {
-		t.Fatalf("expected false, nil on nil client, got: %v, %v", reset, err)
-	}
-
-	// 2. Empty token/character/category validation
+	// 1. Empty token/character/category validation
 	client := valkeytest.NewMockClient()
 	repo := costume.NewValkeyCostumeRepository(client)
 	if _, err := repo.ClearActiveCostumeWithClaim(ctx, "c1", "waking", ""); err == nil {
@@ -171,14 +153,14 @@ func TestValkeyCostumeRepository_ClearActiveCostumeWithClaim(t *testing.T) {
 		t.Error("expected error on empty category")
 	}
 
-	// 3. Successful atomic deletion (Lua returns 1)
+	// 2. Successful atomic deletion (Lua returns 1)
 	var recordedCmd []string
 	clientOK := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		recordedCmd = cmd.Commands()
 		return valkeytest.MakeIntResult(1)
 	}))
 	repoOK := costume.NewValkeyCostumeRepository(clientOK)
-	reset, err = repoOK.ClearActiveCostumeWithClaim(ctx, "char-123", "waking", "token-match")
+	reset, err := repoOK.ClearActiveCostumeWithClaim(ctx, "char-123", "waking", "token-match")
 	if err != nil || !reset {
 		t.Fatalf("expected true, nil on token match, got: %v, %v", reset, err)
 	}
@@ -186,7 +168,7 @@ func TestValkeyCostumeRepository_ClearActiveCostumeWithClaim(t *testing.T) {
 		t.Fatalf("unexpected Lua keys in command: %v", recordedCmd)
 	}
 
-	// 4. Token mismatch (Lua returns 0)
+	// 3. Token mismatch (Lua returns 0)
 	clientMismatch := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeIntResult(0)
 	}))

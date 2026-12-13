@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	valkeygo "github.com/valkey-io/valkey-go"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
@@ -20,20 +21,22 @@ import (
 
 type storeDeliveryFixture struct {
 	depotEquipmentFixture
-	soc    *socServices
-	sale   store.Sale
-	herbID string
+	soc          *socServices
+	valkeyClient valkeygo.Client
+	sale         store.Sale
+	herbID       string
 }
 
 func newStoreDeliveryFixture(t *testing.T, barter bool) storeDeliveryFixture {
 	t.Helper()
 	f := newDepotEquipmentFixture(t, item.SlotMainHand, false)
 	ctx := context.Background()
-	soc, err := newSocServices(f.db, f.core, f.econ, testutil.OpenValkey(t), logging.Nop())
+	valkeyClient := testutil.OpenValkey(t)
+	soc, err := newSocServices(f.db, f.core, f.econ, valkeyClient, logging.Nop())
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.econ.initStore(f.core, soc.guildRepo, soc.timer, nil, storeDelivery{f.econ.depotRepo, soc.home, f.core.itemCatalog})
+	f.econ.initStore(f.core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{f.econ.depotRepo, soc.home, f.core.itemCatalog})
 	if err := f.sender.AddMoney(corecharacter.MaxMoney); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +69,7 @@ func newStoreDeliveryFixture(t *testing.T, barter bool) storeDeliveryFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return storeDeliveryFixture{f, soc, *sale, herb.ID}
+	return storeDeliveryFixture{f, soc, valkeyClient, *sale, herb.ID}
 }
 
 func (f storeDeliveryFixture) claim(ctx context.Context) error {
@@ -214,7 +217,7 @@ func TestStoreDeliveryRollbackAndRetry_Integration(t *testing.T) {
 			case "second barter notice":
 				bad.notifier = &failStoreItemNotice{DeliveryNotifier: good.notifier, failAt: 2}
 			}
-			f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, nil, bad)
+			f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, bad)
 			before := f.snapshot(t)
 			if err := f.claim(context.Background()); !errors.Is(err, errNoticeAfterWrite) {
 				t.Fatalf("injected failure = %v", err)
@@ -222,7 +225,7 @@ func TestStoreDeliveryRollbackAndRetry_Integration(t *testing.T) {
 			if after := f.snapshot(t); !reflect.DeepEqual(before, after) {
 				t.Fatalf("rollback changed SQL state: before=%+v after=%+v", before, after)
 			}
-			f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, nil, good)
+			f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, good)
 			if err := f.claim(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -307,7 +310,7 @@ func TestStorePaymentCollection_Integration(t *testing.T) {
 func TestStoreWithdrawalSendsNoNotice_Integration(t *testing.T) {
 	f := newStoreDeliveryFixture(t, false)
 	// Withdrawal works without the payment/notice port.
-	f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, nil, nil)
+	f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, nil)
 	before := f.snapshot(t)
 	if err := f.econ.store.WithdrawListing(context.Background(), f.sender.ID, f.sale.ID); err != nil {
 		t.Fatal(err)
@@ -319,4 +322,13 @@ func TestStoreWithdrawalSendsNoNotice_Integration(t *testing.T) {
 		!reflect.DeepEqual(before.Depots[1], after.Depots[1]) {
 		t.Fatalf("withdrawal state = %+v", after)
 	}
+}
+
+func TestInitStore_PanicsOnNilValkeyClient(t *testing.T) {
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("expected panic on nil Valkey client")
+		}
+	}()
+	(&econServices{}).initStore(&coreServices{}, nil, nil, nil, nil)
 }

@@ -30,16 +30,16 @@ type ValkeyCostumeRepository struct {
 }
 
 // NewValkeyCostumeRepository creates a new Valkey-backed costume repository.
+// It panics if client is nil.
 func NewValkeyCostumeRepository(client valkey.Client) *ValkeyCostumeRepository {
+	if client == nil {
+		panic("costume: Valkey client is required")
+	}
 	return &ValkeyCostumeRepository{client: client}
 }
 
 // GetActiveCostume retrieves the active costume for a character from Valkey.
 func (r *ValkeyCostumeRepository) GetActiveCostume(ctx context.Context, characterID string) (*ActiveCostume, error) {
-	if r.client == nil {
-		return nil, nil
-	}
-
 	key := valkeyCostumeKeyPrefix + characterID
 	cmd := r.client.B().Get().Key(key).Build()
 	resp := r.client.Do(ctx, cmd)
@@ -64,10 +64,6 @@ func (r *ValkeyCostumeRepository) GetActiveCostume(ctx context.Context, characte
 
 // SaveActiveCostume stores active costume state in Valkey without a time-based expiry.
 func (r *ValkeyCostumeRepository) SaveActiveCostume(ctx context.Context, costume ActiveCostume) error {
-	if r.client == nil {
-		return nil
-	}
-
 	raw, err := json.Marshal(costume)
 	if err != nil {
 		return err
@@ -80,10 +76,6 @@ func (r *ValkeyCostumeRepository) SaveActiveCostume(ctx context.Context, costume
 
 // ClearActiveCostume deletes active costume rental state from Valkey.
 func (r *ValkeyCostumeRepository) ClearActiveCostume(ctx context.Context, characterID string) error {
-	if r.client == nil {
-		return nil
-	}
-
 	key := valkeyCostumeKeyPrefix + characterID
 	cmd := r.client.B().Del().Key(key).Build()
 	return r.client.Do(ctx, cmd).Error()
@@ -91,9 +83,6 @@ func (r *ValkeyCostumeRepository) ClearActiveCostume(ctx context.Context, charac
 
 // ClearActiveCostumeWithClaim atomically deletes active costume rental state only if claimCategory has claimToken.
 func (r *ValkeyCostumeRepository) ClearActiveCostumeWithClaim(ctx context.Context, characterID, claimCategory, claimToken string) (bool, error) {
-	if r.client == nil {
-		return false, nil
-	}
 	claimToken = strings.TrimSpace(claimToken)
 	if claimToken == "" {
 		return false, errors.New("claim token cannot be empty")
@@ -128,9 +117,6 @@ func (r *ValkeyCostumeRepository) ClearActiveCostumeWithClaim(ctx context.Contex
 // stored value matches applied (or is absent when applied carries only CharacterID,
 // undoing a reset), so a newer save or reset is never undone.
 func (r *ValkeyCostumeRepository) RestoreActiveCostume(ctx context.Context, applied ActiveCostume, previous *ActiveCostume) (bool, error) {
-	if r.client == nil {
-		return false, nil
-	}
 	characterID := strings.TrimSpace(applied.CharacterID)
 	if characterID == "" {
 		return false, errors.New("character id cannot be empty")
