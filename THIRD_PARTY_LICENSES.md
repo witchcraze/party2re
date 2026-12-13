@@ -16,7 +16,7 @@ See the [dependency policy](docs/development/dependency-policy.md) for review an
 
 | Package | Version | Purpose | License | Source |
 | --- | --- | --- | --- | --- |
-| `golang.org/x/tools/cmd/deadcode` | v0.53.0 | Check production function reachability | BSD-3-Clause | https://pkg.go.dev/golang.org/x/tools/cmd/deadcode |
+| `golang.org/x/tools/cmd/deadcode` | v0.54.0 | Check production function reachability | BSD-3-Clause | https://pkg.go.dev/golang.org/x/tools/cmd/deadcode |
 | `honnef.co/go/tools/cmd/staticcheck` | v0.8.2 | Check unused unexported production definitions (U1000) | MIT | https://pkg.go.dev/honnef.co/go/tools/cmd/staticcheck |
 
 `deadcode` depends on `golang.org/x/mod`, `golang.org/x/sync`, and `golang.org/x/telemetry` (BSD-3-Clause). `staticcheck` depends on `github.com/BurntSushi/toml` (MIT), `github.com/google/go-cmp` (BSD-3-Clause), and `golang.org/x/*` (BSD-3-Clause). Both tools run in tests only and are not shipped with the application.
