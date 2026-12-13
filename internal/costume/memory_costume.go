@@ -1,3 +1,5 @@
+//lint:file-ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
+
 package costume
 
 import (
