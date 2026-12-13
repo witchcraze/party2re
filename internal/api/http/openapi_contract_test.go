@@ -41,6 +41,8 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 
 	skipped := map[string]string{
 		"POST /api/v1/characters/{id}/actions": "covered by the shared Gateway request helpers",
+		"GET /share/characters/{id}":           "HTML, covered by TestCharacterShareCard",
+		"GET /share/preview.png":               "PNG, covered by TestCharacterShareCard",
 		"GET /api/v1/characters/{id}/context":  "covered by the shared Gateway request helpers",
 	}
 
