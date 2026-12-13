@@ -214,7 +214,7 @@ func registerInRunCommand[P any](h *Handler, id string, build func(string, strin
 		if err != nil {
 			return nil, err
 		}
-		if k := receipt.Kick; k != nil {
+		if k := receipt.Kick; k != nil && receipt.KickApplied {
 			h.appendKickPlaceLog(ctx, questLobbyPlace, k.Room, k.Leader, k.TargetID)
 		}
 		return toRunReceipt(receipt), nil

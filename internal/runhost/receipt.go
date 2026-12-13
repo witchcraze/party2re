@@ -76,7 +76,9 @@ func (s *Service[R, P]) resolveReceipt(ctx context.Context, cmd Command, result 
 	if saved == nil || !sameEnrollmentCommand(saved.Command, cmd, false) {
 		return Receipt{}, cause
 	}
-	return *saved, nil
+	res := *saved
+	res.KickApplied = false
+	return res, nil
 }
 
 func (s *Service[R, P]) resolveRolledBackRelease(ctx context.Context, cmd Command, cause error, release func(context.Context) error) (Receipt, error) {

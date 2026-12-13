@@ -88,8 +88,8 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Kick == nil || *got.Kick != (runhost.KickNotice{Room: "冒険", Leader: a.Name, TargetID: b.ID}) {
-		t.Fatalf("kick notice = %+v", got.Kick)
+	if got.Kick == nil || !got.KickApplied || *got.Kick != (runhost.KickNotice{Room: "冒険", Leader: a.Name, TargetID: b.ID}) {
+		t.Fatalf("kick notice = %+v applied=%v", got.Kick, got.KickApplied)
 	}
 	if until := wait.waits[b.ID]; !until.Equal(f.clock.Now().Add(60 * time.Second)) {
 		t.Fatalf("wait = %v", until)
@@ -112,7 +112,7 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *replayed.Kick != *got.Kick || len(wait.waits) != 0 || len(f.log(t, slot)) != 1 {
+	if *replayed.Kick != *got.Kick || replayed.KickApplied || len(wait.waits) != 0 || len(f.log(t, slot)) != 1 {
 		t.Fatalf("replay = %+v waits=%v", replayed, wait.waits)
 	}
 }

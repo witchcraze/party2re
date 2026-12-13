@@ -188,6 +188,8 @@ type Receipt struct {
 	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
 	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
 	Kick            *KickNotice      `json:"kick,omitempty"`
+	// KickApplied is true only when this Command call newly committed Kick.
+	KickApplied bool `json:"-"`
 	// ReplayCopy is the personal Replay copy an exit froze; ReplayPending
 	// reports that its publication has not completed.
 	ReplayCopy    string `json:"replay_copy,omitempty"`
