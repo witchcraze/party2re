@@ -117,7 +117,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Download shard coverage profiles
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           pattern: coverage-shard-*
           path: .coverage-shards
