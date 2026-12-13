@@ -192,12 +192,15 @@ func IsSafePresenceIcon(icon string) bool {
 	return ValidateAvatarURL(icon) == nil
 }
 
+// IsSafePresenceColor accepts only the stored #RRGGBB display color.
+func IsSafePresenceColor(color string) bool { return presenceColorPattern.MatchString(color) }
+
 func checkPublicSnapshot(row PresenceSnapshot) error {
 	if row.Name == "" ||
 		validation.ValidateVerbatimLine(row.Name, 32) != nil ||
 		validation.ValidateVerbatimLine(row.GuildName, 64) != nil ||
 		ValidateLoginMessage(row.LoginMessage) != nil ||
-		!presenceColorPattern.MatchString(row.Color) ||
+		!IsSafePresenceColor(row.Color) ||
 		ValidateAuraEffect(row.AuraEffect) != nil ||
 		!IsSafePresenceIcon(row.IconURL) {
 		return ErrUnsafePresenceData

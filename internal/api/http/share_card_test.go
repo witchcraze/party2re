@@ -18,8 +18,11 @@ import (
 
 type fakeCards struct {
 	card CharacterCard
+	home HomeCard
 	err  error
 }
+
+func (f fakeCards) HomeCard(context.Context, string) (HomeCard, error) { return f.home, f.err }
 
 func (f fakeCards) CharacterCard(context.Context, string) (CharacterCard, error) {
 	return f.card, f.err
@@ -31,16 +34,19 @@ func (shareJobs) ListDefinitions() []corejob.Definition {
 	return []corejob.Definition{{ID: "warrior", Name: "戦士"}}
 }
 
-func shareCard() CharacterCard {
-	return CharacterCard{CharacterID: "hero-1", Name: "ゆうしゃ", Gender: "m", JobID: "warrior", Level: 5,
-		Weapon: "銅の剣", Attack: 11, Defense: 12, Agility: 13, SP: 14, MaxHP: 15, MaxMP: 16, Experience: 1717, Money: 1818,
-		LastSavedAt: time.Date(2026, 1, 2, 15, 4, 0, 0, time.UTC)}
+func shareOwner() ShareOwner {
+	return ShareOwner{CharacterID: "hero-1", Name: "ゆうしゃ", LastSavedAt: time.Date(2026, 1, 2, 15, 4, 0, 0, time.UTC)}
 }
 
-func getShare(t *testing.T, cards CharacterCardReader, base, path string) *httptest.ResponseRecorder {
+func shareCard() CharacterCard {
+	return CharacterCard{ShareOwner: shareOwner(), Gender: "m", JobID: "warrior", Level: 5,
+		Weapon: "銅の剣", Attack: 11, Defense: 12, Agility: 13, SP: 14, MaxHP: 15, MaxMP: 16, Experience: 1717, Money: 1818}
+}
+
+func getShare(t *testing.T, cards ShareCardReader, base, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	h := &Handler{jobs: shareJobs{}, logger: logging.Nop()}
-	WithCharacterCards(cards, base)(h)
+	WithShareCards(cards, base)(h)
 	r := httptest.NewRequest(http.MethodGet, path, nil)
 	r.Host = "attacker.example"
 	w := httptest.NewRecorder()
@@ -123,7 +129,7 @@ func TestCharacterShareCardStates(t *testing.T) {
 	unresolved := shareCard()
 	unresolved.JobID = "secret-job"
 	for name, tc := range map[string]struct {
-		cards  CharacterCardReader
+		cards  ShareCardReader
 		base   string
 		status int
 	}{
@@ -141,5 +147,44 @@ func TestCharacterShareCardStates(t *testing.T) {
 				t.Errorf("%s leaks %q", name, leak)
 			}
 		}
+	}
+}
+
+func TestHomeShareCard(t *testing.T) {
+	t.Parallel()
+	card := HomeCard{ShareOwner: shareOwner(), Phrase: `<i>やあ</i>`, Members: []HomeCardMember{
+		{Name: "スラ"}, {Name: `"><script>x</script>`, Color: "#12abEF", IconURL: "https://i.imgur.com/abcde.gif"},
+	}}
+	w := getShare(t, fakeCards{home: card}, shareBase, "/share/homes/hero-1")
+	body := w.Body.String()
+	if w.Code != http.StatusOK || w.Header().Get("Content-Security-Policy") != shareCSP || w.Header().Get("X-Frame-Options") != "" {
+		t.Fatalf("%d %v", w.Code, w.Header())
+	}
+	for _, want := range []string{
+		`<link rel="canonical" href="https://game.example/share/homes/hero-1">`,
+		`<meta property="og:title" content="ゆうしゃの家 | ＠パーティーII">`,
+		`<h1>【ゆうしゃの家】</h1>`,
+		`<font color="` + npcColor + `">スラ</font><img src="../preview.png"`,
+		`<font color="#12abEF">&#34;&gt;&lt;script&gt;x&lt;/script&gt;</font><img src="https://i.imgur.com/abcde.gif"`,
+		`<p>&lt;i&gt;やあ&lt;/i&gt;</p>`, `最終更新日: 1/3 00:04`, `rel="noopener">＠パーティーII</a>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %s in %s", want, body)
+		}
+	}
+	if head, _, _ := strings.Cut(body, "</head>"); strings.Contains(head, "スラ") || strings.Contains(head, "やあ") {
+		t.Errorf("metadata holds transient facts: %s", head)
+	}
+
+	empty := getShare(t, fakeCards{home: HomeCard{ShareOwner: shareOwner()}}, shareBase, "/share/homes/hero-1").Body.String()
+	if !strings.Contains(empty, `<div class="roster"></div>`+"\n<p>最終更新日") {
+		t.Errorf("empty home: %s", empty)
+	}
+	missing := fakeCards{err: corecharacter.ErrNotFound}
+	if got, want := getShare(t, missing, shareBase, "/share/homes/x"), getShare(t, missing, shareBase, "/share/characters/x"); got.Code != http.StatusNotFound || got.Body.String() != want.Body.String() {
+		t.Errorf("missing home: %d %s", got.Code, got.Body)
+	}
+	if got := getShare(t, fakeCards{err: errors.New("secret dsn")}, shareBase, "/share/homes/hero-1"); got.Code != http.StatusInternalServerError || strings.Contains(got.Body.String(), "secret") {
+		t.Errorf("failed home: %d %s", got.Code, got.Body)
 	}
 }

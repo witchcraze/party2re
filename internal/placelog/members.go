@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -218,18 +219,42 @@ func (s *Members) Read(ctx context.Context, p Place, now time.Time) ([]Member, e
 	if err != nil && !errors.Is(err, valkey.Nil) {
 		return nil, err
 	}
-	profiles, err := res[2].AsStrMap()
-	if err != nil && !errors.Is(err, valkey.Nil) {
-		return nil, err
-	}
 	alive := make(map[string]bool, len(live))
 	for _, id := range live {
 		alive[id] = true
 	}
-	out := make([]Member, 0, len(live))
-	for _, id := range joined {
+	joined = slices.DeleteFunc(joined, func(id string) bool { return !alive[id] })
+	return decodeMembers(joined, res[2])
+}
+
+// Stored returns every stored row in arrival order, expired but uncleaned ones
+// included, as a legacy reader of the member file outside read_member sees them
+// (my2.cgi:39-47). It never writes.
+func (s *Members) Stored(ctx context.Context, p Place) ([]Member, error) {
+	keys, err := memberKeys(p)
+	if err != nil {
+		return nil, err
+	}
+	res := s.client.DoMulti(ctx,
+		s.client.B().Zrange().Key(keys[0]).Min("0").Max("-1").Build(),
+		s.client.B().Hgetall().Key(keys[2]).Build(),
+	)
+	joined, err := res[0].AsStrSlice()
+	if err != nil && !errors.Is(err, valkey.Nil) {
+		return nil, err
+	}
+	return decodeMembers(joined, res[1])
+}
+
+func decodeMembers(ids []string, stored valkey.ValkeyResult) ([]Member, error) {
+	profiles, err := stored.AsStrMap()
+	if err != nil && !errors.Is(err, valkey.Nil) {
+		return nil, err
+	}
+	out := make([]Member, 0, len(ids))
+	for _, id := range ids {
 		raw, ok := profiles[id]
-		if !alive[id] || !ok { // a concurrent refresh or leave between the reads
+		if !ok { // a concurrent refresh or leave between the reads
 			continue
 		}
 		var m Member

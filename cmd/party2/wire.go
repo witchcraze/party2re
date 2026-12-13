@@ -280,7 +280,7 @@ func newHTTPHandler(
 		http.WithPvP(cmbt.pvp),
 		http.WithGvG(cmbt.gvg),
 		http.WithReplay(cmbt.replay),
-		http.WithCharacterCards(characterCardAdapter{profiles: core.charService, players: core.playerRepo, equipment: inspector, presence: core.presence, activity: core.activity, now: time.Now}, cfg.Server.PublicBaseURL),
+		http.WithShareCards(shareCardAdapter{profiles: core.charService, players: core.playerRepo, equipment: inspector, presence: core.presence, activity: core.activity, homes: soc.home, members: soc.placeMembers, now: time.Now}, cfg.Server.PublicBaseURL),
 		http.WithPlayerInspect(playerInspectAdapter{status: inspector, guild: soc.guild, skills: cmbt.customSkill, presence: core.presence, activity: core.activity, location: pc, gems: cmbt.gems, now: time.Now}),
 		http.WithNotification(soc.notification),
 		http.WithHome(soc.home),
