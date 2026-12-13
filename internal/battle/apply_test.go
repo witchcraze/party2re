@@ -68,8 +68,7 @@ func TestApplyPostBattleResult_SingleCharacter_FullDepot_LostDrops(t *testing.T)
 	)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			"char-full-depot": 100,
 		},
@@ -176,8 +175,7 @@ func TestApplyPostBattleResult_MultiCharacter_FullDepot_LostDrops(t *testing.T) 
 	)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			"char-multi-1": 100,
 			"char-multi-2": 80,
@@ -254,8 +252,7 @@ func TestApplyPostBattleResult_NilDepotRepo_LostDrops(t *testing.T) {
 	)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			"char-no-depot-svc": 100,
 		},
@@ -313,8 +310,7 @@ func TestApplyPostBattleResult_ProgressionError_Propagated(t *testing.T) {
 	)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			"char-invalid-level": 100,
 		},
@@ -359,8 +355,7 @@ func TestApplyPostBattleResult_RemainingStatus(t *testing.T) {
 	)
 
 	battleRes := corebattle.PartyBattleResult{
-		Outcome:    corebattle.OutcomeWin,
-		WinnerSide: "allies",
+		Outcome: corebattle.OutcomeWin,
 		RemainingHP: map[string]int{
 			"char-status": 50,
 		},

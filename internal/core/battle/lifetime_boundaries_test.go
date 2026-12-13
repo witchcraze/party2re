@@ -103,7 +103,7 @@ func TestLifetimeTemporaryResetAndAdvance(t *testing.T) {
 		}
 	}
 	s := LifetimeState{Actors: []LifetimeActor{
-		{Participant: Participant{ID: "a", TeamID: "ally", HP: 20, MaxHP: 100, MP: 3, CMP: 2, ItemDefinitionIDs: []string{"item-188"}, ActionItems: []ActionItem{{ID: "item-001", InstanceID: "instance"}}}, Tension: 8, Hit: 4, Extended: ExtendedFrenzy, ExtendedTurns: 1},
+		{Participant: Participant{ID: "a", TeamID: "ally", HP: 20, MaxHP: 100, MP: 3, CMP: 2, ItemDefinitionIDs: []string{"item-188"}}, Tension: 8, Hit: 4, Extended: ExtendedFrenzy, ExtendedTurns: 1},
 		{Participant: Participant{ID: "b", TeamID: "enemy", HP: 5, MaxHP: 100, MP: 1, Status: StatusVirulentPoison}, Temporary: TemporaryReflectMagic},
 		{Participant: Participant{ID: "c", TeamID: "enemy"}, Temporary: TemporaryCovering},
 	}, Fields: LifetimeFields{Temporary: "temp", Turns: 3, AntiTurns: 1, Default: "default"}}
@@ -154,7 +154,7 @@ func TestLifetimeTemporaryResetAndAdvance(t *testing.T) {
 	if a.Tension != 1 || a.Hit != 95 || a.Extended != "" || a.ExtendedTurns != 0 || a.Attack != 120 || a.Agility != 0 || a.Temporary != TemporaryRevival || s.Fields.Current() != "default" || s.Fields.AntiTurns != 0 {
 		t.Fatal(s)
 	}
-	if a.HP != 20 || a.MP != 3 || a.CMP != 2 || len(a.ActionItems) != 1 || a.ActionItems[0].InstanceID != "instance" {
+	if a.HP != 20 || a.MP != 3 || a.CMP != 2 || len(a.ItemDefinitionIDs) != 1 || a.ItemDefinitionIDs[0] != "item-188" {
 		t.Fatal("reset restored assets", a)
 	}
 	a = LifetimeActor{Participant: Participant{HP: 2, MaxHP: 9, Status: StatusPoison}}

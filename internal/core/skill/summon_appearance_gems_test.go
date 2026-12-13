@@ -19,10 +19,10 @@ func summonAppearanceFixture() (corebattle.LifetimeState, corebattle.RosterConte
 		MaxHP: 777, MaxMP: 888, MaxCMP: 999, BaseStats: corebattle.BattleBaseStats{Attack: 222},
 		Gear:      &corebattle.BattleGearStats{WeaponAttack: &weapon},
 		Abilities: []string{"source"}, ItemDefinitionIDs: []string{"item-1"},
-		CustomSkills: []corebattle.ActionCustomSkill{{ID: "custom", CMPCost: 47, Gems: []corebattle.GemEffect{{Kind: "unresolved"}}}},
-		Status:       corebattle.StatusPoison, ExperienceReward: 11, GoldReward: 7,
+		Status: corebattle.StatusPoison, ExperienceReward: 11, GoldReward: 7,
 	}, EncounterIdentity: "species", Jobs: corebattle.BattleJobs{JobID: "job-2", SP: 13, OldJobID: "job-3", OldSP: 9}, JobHistory: map[string]*int{"job-7": &sp},
-		Extended: corebattle.ExtendedFlame, ExtendedTurns: 4, CrystalReward: 3}}
+		NPCLoadout: &corebattle.NPCLoadout{CustomName: "custom", CustomCost: 47, Gems: [3]string{"unresolved"}},
+		Extended:   corebattle.ExtendedFlame, ExtendedTurns: 4, CrystalReward: 3}}
 	c.AppearancePositions = []int{0}
 	c.Hard = true
 	tc := corebattle.TransformationContext{EffectContext: c.EffectContext}
@@ -83,7 +83,7 @@ func TestSummonGemBeforeRegisteredTargetHelper(t *testing.T) {
 		t.Fatal(a, f)
 	}
 	// ff97fc5:_skill.cgi:9885–9906; hard truncation precedes party-size truncation.
-	if [6]int{a.HP, a.MP, a.Attack, a.Defense, a.Agility, a.CMP} != [6]int{143, 72, 57, 43, 29, 15} || [3]int{a.MaxHP, a.MaxMP, a.MaxCMP} != [3]int{777, 888, 999} || a.BaseStats.Attack != 222 || a.BaseStats.Defense != 43 || a.Jobs.SP != 19 || a.Jobs.OldSP != 13 || a.OriginalJobs != a.Jobs || a.CustomSkills[0].CMPCost != 47 || a.Status != corebattle.StatusPoison || a.ExtendedTurns != 4 || [3]int{a.ExperienceReward, a.GoldReward, a.CrystalReward} != [3]int{16, 10, 4} || a.Hit != 95 {
+	if [6]int{a.HP, a.MP, a.Attack, a.Defense, a.Agility, a.CMP} != [6]int{143, 72, 57, 43, 29, 15} || [3]int{a.MaxHP, a.MaxMP, a.MaxCMP} != [3]int{777, 888, 999} || a.BaseStats.Attack != 222 || a.BaseStats.Defense != 43 || a.Jobs.SP != 19 || a.Jobs.OldSP != 13 || a.OriginalJobs != a.Jobs || a.NPCLoadout.CustomCost != 47 || a.Status != corebattle.StatusPoison || a.ExtendedTurns != 4 || [3]int{a.ExperienceReward, a.GoldReward, a.CrystalReward} != [3]int{16, 10, 4} || a.Hit != 95 {
 		t.Fatal(a)
 	}
 }

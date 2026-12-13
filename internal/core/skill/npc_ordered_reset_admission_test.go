@@ -68,7 +68,7 @@ func TestNPCOrderedWholeEntryAdmissionIsInert(t *testing.T) {
 func TestNPCOrderedRegistrationAndDescendants(t *testing.T) {
 	s, c, d := npcOrderedFixture()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if len(d.Invocations.Entries) != 4 || len(d.Invocations.JobTables[403].Variants[0]) != 4 || len(d.JobSkills) != 0 {
+	if len(d.Invocations.Entries) != 4 || len(d.Invocations.JobTables[403].Variants[0]) != 4 {
 		t.Fatal(d)
 	}
 	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-403-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {

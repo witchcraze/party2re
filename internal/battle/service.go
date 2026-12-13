@@ -70,7 +70,7 @@ type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-// ParticipantBuilder constructs combat participants from character state with equipment, items, and skills.
+// ParticipantBuilder constructs combat participants from character state with equipment, items, and passives.
 type ParticipantBuilder interface {
 	BuildParticipant(ctx context.Context, characterID string) (corebattle.Participant, error)
 	BuildParticipantWithCurrentHP(ctx context.Context, characterID string, currentHP int) (corebattle.Participant, error)
@@ -84,7 +84,6 @@ type Service struct {
 	depotRepo          DepotRepository
 	jobProvider        job.DefinitionProvider
 	skillProvider      SkillProvider
-	battleDefinitions  skill.BattleDefinitions
 	customSkills       CustomSkillRepository
 	jobHistory         JobHistoryRepository
 	txRunner           economy.TransactionRunner
@@ -141,11 +140,6 @@ func WithSkillProvider(provider SkillProvider) Option {
 	return func(s *Service) {
 		s.skillProvider = provider
 	}
-}
-
-// WithBattleDefinitions supplies entries certified independently of catalog eligibility.
-func WithBattleDefinitions(definitions skill.BattleDefinitions) Option {
-	return func(s *Service) { s.battleDefinitions = definitions }
 }
 
 // WithCustomSkillRepository sets the custom skill repository.

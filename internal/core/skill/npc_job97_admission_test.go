@@ -75,7 +75,7 @@ func TestNPC97WholeEntryRejectionIsInert(t *testing.T) {
 func TestNPC97WholePoolRegistrationAndNoEffect(t *testing.T) {
 	s, c, d := npc97Fixture()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if len(d.Invocations.Entries) != 11 || len(d.Invocations.JobTables[97].Variants[0]) != 11 || len(d.JobSkills) != 0 {
+	if len(d.Invocations.Entries) != 11 || len(d.Invocations.JobTables[97].Variants[0]) != 11 {
 		t.Fatal(d)
 	}
 	for _, id := range []string{"npc-job-97-position-11", "item-110", "gem-101", "gem-102"} {

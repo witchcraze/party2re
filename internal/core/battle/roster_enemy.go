@@ -24,11 +24,6 @@ func (s *LifetimeState) validateEnemySummon(c *RosterContext, id string) error {
 				return ErrInvalidParticipant
 			}
 		}
-		for _, custom := range a.CustomSkills {
-			if custom.CMPCost < 0 {
-				return ErrInvalidParticipant
-			}
-		}
 		if err := a.NPCLoadout.validate(); err != nil {
 			return err
 		}

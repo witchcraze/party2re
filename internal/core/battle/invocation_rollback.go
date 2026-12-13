@@ -24,10 +24,6 @@ type actorPtrSnapshot struct {
 	abilities    []string
 	items        []string
 	consumed     []ConsumedItem
-	skills       []ActionSkill
-	actionItems  []ActionItem
-	customSkills []ActionCustomSkill
-	gems         [][]GemEffect
 }
 
 func snapshotState(s *LifetimeState) stateSnapshot {
@@ -49,12 +45,6 @@ func snapshotState(s *LifetimeState) stateSnapshot {
 			abilities:    a.Abilities,
 			items:        a.ItemDefinitionIDs,
 			consumed:     a.ConsumedItems,
-			skills:       a.Skills,
-			actionItems:  a.ActionItems,
-			customSkills: a.CustomSkills,
-		}
-		for _, custom := range a.CustomSkills {
-			ptrs[i].gems = append(ptrs[i].gems, custom.Gems)
 		}
 	}
 	return stateSnapshot{
@@ -134,12 +124,6 @@ func (snap stateSnapshot) restore(s *LifetimeState) {
 		a.Abilities = restoreSlice(ptr.abilities, a.Abilities)
 		a.ItemDefinitionIDs = restoreSlice(ptr.items, a.ItemDefinitionIDs)
 		a.ConsumedItems = restoreSlice(ptr.consumed, a.ConsumedItems)
-		a.Skills = restoreSlice(ptr.skills, a.Skills)
-		a.ActionItems = restoreSlice(ptr.actionItems, a.ActionItems)
-		for j := range a.CustomSkills {
-			a.CustomSkills[j].Gems = restoreSlice(ptr.gems[j], a.CustomSkills[j].Gems)
-		}
-		a.CustomSkills = restoreSlice(ptr.customSkills, a.CustomSkills)
 		if ptr.jobHistory != nil {
 			clear(ptr.jobHistory)
 			maps.Copy(ptr.jobHistory, a.JobHistory)

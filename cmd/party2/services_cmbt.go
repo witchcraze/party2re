@@ -15,7 +15,6 @@ import (
 	"github.com/witchcraze/party2re/internal/challenge"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
-	coreskill "github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/database"
@@ -126,7 +125,6 @@ func newCmbtServices(
 		battle.WithTransactionRunner(core.economy),
 		battle.WithRandomSource(productionRandomSource{}),
 		battle.WithSkillProvider(core.skillCatalog),
-		battle.WithBattleDefinitions(coreskill.ProductionBattleDefinitions()),
 		battle.WithUnsealClockWriter(bossRepo),
 	)
 

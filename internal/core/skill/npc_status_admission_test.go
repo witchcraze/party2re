@@ -86,7 +86,7 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 
 func TestNPCStatusRegistrationAndIndirectAdmission(t *testing.T) {
 	s, c, d := npcStatusFixture()
-	if len(d.Invocations.Entries) != 19 || len(d.Invocations.JobTables) != 6 || len(d.JobSkills) != 0 {
+	if len(d.Invocations.Entries) != 19 || len(d.Invocations.JobTables) != 6 {
 		t.Fatal(d)
 	}
 	for _, job := range []int{88, 90, 91, 92, 93, 94} {

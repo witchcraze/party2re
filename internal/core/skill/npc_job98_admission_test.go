@@ -85,7 +85,7 @@ func TestNPC98WholeEntryRejectionIsInert(t *testing.T) {
 func TestNPC98RegistrationWholePoolAndUnsupportedDescendants(t *testing.T) {
 	s, c, d := npc98Fixture()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if len(d.Invocations.Entries) != 11 || len(d.Invocations.JobTables[98].Variants[0]) != 11 || len(d.JobSkills) != 0 {
+	if len(d.Invocations.Entries) != 11 || len(d.Invocations.JobTables[98].Variants[0]) != 11 {
 		t.Fatal(d)
 	}
 	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-98-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {

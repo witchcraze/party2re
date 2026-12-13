@@ -14,7 +14,6 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
-	"github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 )
@@ -48,7 +47,7 @@ func TestBuildParticipant_HeldStatReturnItemRaisesBattleMaximum(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			p, err := battle.BuildParticipantFromData(char, inv, coreequipment.Equipment{CharacterID: char.ID}, nil, nil, skill.BattleDefinitions{})
+			p, err := battle.BuildParticipantFromData(char, inv, coreequipment.Equipment{CharacterID: char.ID})
 			if err != nil {
 				t.Fatal(err)
 			}

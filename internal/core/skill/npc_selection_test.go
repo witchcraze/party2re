@@ -200,9 +200,8 @@ func TestNPCCustomOrderedRepeatedSlotsAndUnsupportedClosure(t *testing.T) {
 	if err != nil || !choice.Custom || len(choice.Invocations) != 3 || s.Actors[0].CMP != 128 || s.Actors[0].Temporary != corebattle.TemporaryDefense {
 		t.Fatal(choice, s.Actors[0], err)
 	}
-	// A primitive scalar payload cannot admit an unknown explicit descendant.
+	// An uncertified slot rejects before drawing/charging/executing.
 	s.Actors[0].NPCLoadout.Gems[2] = "gem-101"
-	d.Gems = map[string]corebattle.GemEffect{"gem-101": {Kind: corebattle.ActionKindHeal, Power: 100}}
 	before, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)

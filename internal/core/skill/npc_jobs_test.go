@@ -38,9 +38,9 @@ func npcJobFixture(npc bool) (corebattle.LifetimeState, corebattle.RosterContext
 	c := corebattle.RosterContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{
 		ActorID: "player", PartyIDs: []string{"player", "ally"}, EnemyIDs: []string{"npc", "other-npc"},
 	}}}, EnemyTeamID: "enemy", EnemyPool: []corebattle.LifetimeActor{{
-		Participant: corebattle.Participant{ID: "species", Name: "Stage creature", HP: 100, MP: 60, MaxHP: 900, Gear: &corebattle.BattleGearStats{},
-			CustomSkills: []corebattle.ActionCustomSkill{{ID: "deferred", CMPCost: 20, Gems: []corebattle.GemEffect{{Kind: "unsupported-until-selected"}}}}},
+		Participant:       corebattle.Participant{ID: "species", Name: "Stage creature", HP: 100, MP: 60, MaxHP: 900, Gear: &corebattle.BattleGearStats{}},
 		EncounterIdentity: "species", Jobs: corebattle.BattleJobs{JobID: "job-95", SP: 99, OldJobID: "job-99"},
+		NPCLoadout: &corebattle.NPCLoadout{CustomName: "deferred", CustomCost: 20, Gems: [3]string{"unsupported-until-selected"}},
 	}}, AppearancePositions: []int{0, 0, 999}}
 	if npc {
 		c.ActorID, c.ActorNPC = "npc", true
@@ -117,7 +117,7 @@ func TestNPCSummonPositionsRolesAndNoEffect(t *testing.T) {
 			before, _ := json.Marshal(c.EnemyPool)
 			applyNPCJob(t, &s, &c, d, entry.ID, &npcJobRNG{t: t, draws: []float64{0, 0}})
 			a := s.Actors[4]
-			if !a.NPC || a.TeamID != "enemy" || a.RosterIdentity != "species-I" || a.MaxHP != 900 || a.Jobs.JobID != "job-95" || a.CustomSkills[0].Gems[0].Kind != "unsupported-until-selected" {
+			if !a.NPC || a.TeamID != "enemy" || a.RosterIdentity != "species-I" || a.MaxHP != 900 || a.Jobs.JobID != "job-95" || a.NPCLoadout == nil || a.NPCLoadout.Gems[0] != "unsupported-until-selected" {
 				t.Fatal(a)
 			}
 			if npc && !reflect.DeepEqual(c.PartyIDs, []string{"npc", "other-npc", a.ID}) || !npc && !reflect.DeepEqual(c.EnemyIDs, []string{"npc", "other-npc", a.ID}) {

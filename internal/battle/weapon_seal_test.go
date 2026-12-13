@@ -44,7 +44,7 @@ func TestWeaponSealAdapterPreservesAdmissionFactsOnReload(t *testing.T) {
 	if err := json.Unmarshal(data, &reloaded); err != nil {
 		t.Fatal(err)
 	}
-	if reloaded.Actors[0].WeaponSeal != 7 || reloaded.Actors[0].Jobs.OldSP != 90 || reloaded.Actors[0].Gear.WeaponID != "weapon-36" || len(reloaded.Actors[0].Skills) != 0 {
+	if reloaded.Actors[0].WeaponSeal != 7 || reloaded.Actors[0].Jobs.OldSP != 90 || reloaded.Actors[0].Gear.WeaponID != "weapon-36" {
 		t.Fatal(reloaded)
 	}
 	c := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: char.ID, PartyIDs: []string{char.ID}, EnemyIDs: []string{"enemy"}}}, Defeat: acceptingDefeat(nil)}
