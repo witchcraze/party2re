@@ -48,13 +48,6 @@ type CharacterRepository interface {
 	Update(ctx context.Context, character corecharacter.Character) error
 }
 
-// InventoryRepository defines inventory persistence required for economy transactions.
-type InventoryRepository interface {
-	FindByCharacterID(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	Save(ctx context.Context, inventory coreinventory.Inventory) error
-}
-
 type noopInventoryRepo struct{}
 
 func (noopInventoryRepo) FindByCharacterID(_ context.Context, charID string) (coreinventory.Inventory, error) {
@@ -100,7 +93,6 @@ type Service struct {
 	activity         ActivityReader
 	depotRepo        DepotRepository
 	charRepo         CharacterRepository
-	invRepo          InventoryRepository
 	txProvider       TransactionProvider
 	runner           TransactionRunner
 	blessingProvider BlessingProvider
@@ -113,12 +105,6 @@ type Option func(*Service)
 func WithTransactionProvider(tx TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = tx
-	}
-}
-
-func WithTransactionRunner(runner TransactionRunner) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) {
-		s.runner = runner
 	}
 }
 
@@ -140,12 +126,6 @@ func WithCharacterRepository(charRepo CharacterRepository) Option {
 	}
 }
 
-func WithInventoryRepository(invRepo InventoryRepository) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) {
-		s.invRepo = invRepo
-	}
-}
-
 func WithRoomRepository(roomRepo RoomRepository) Option {
 	return func(s *Service) {
 		s.roomRepo = roomRepo
@@ -155,18 +135,6 @@ func WithRoomRepository(roomRepo RoomRepository) Option {
 func WithBlessingProvider(provider BlessingProvider) Option {
 	return func(s *Service) {
 		s.blessingProvider = provider
-	}
-}
-
-func WithReelRoller(roller func(bet int64) (SpinResult, error)) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) {
-		s.reelRoller = roller
-	}
-}
-
-func WithWish5Roller(roller func() bool) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) {
-		s.wish5Roller = roller
 	}
 }
 
@@ -190,11 +158,7 @@ func NewService(repo Repository, opts ...Option) (*Service, error) {
 		if s.txProvider != nil {
 			ecoOpts = append(ecoOpts, economy.WithTransactionProvider(s.txProvider))
 		}
-		invRepo := s.invRepo
-		if invRepo == nil {
-			invRepo = noopInventoryRepo{}
-		}
-		eco, err := economy.NewService(s.charRepo, invRepo, ecoOpts...)
+		eco, err := economy.NewService(s.charRepo, noopInventoryRepo{}, ecoOpts...)
 		if err != nil {
 			return nil, err
 		}

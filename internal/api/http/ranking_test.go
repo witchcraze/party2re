@@ -609,7 +609,7 @@ func TestRankingEndpoints_RealServiceSnapshotErrorsAndAbsence(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			svc, err := ranking.NewService(&snapshotReadTestRepo{getSnapshot: tc.get}, ranking.WithCacheTTL(0))
+			svc, err := ranking.NewService(&snapshotReadTestRepo{getSnapshot: tc.get})
 			if err != nil {
 				t.Fatalf("ranking.NewService: %v", err)
 			}

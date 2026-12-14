@@ -152,20 +152,21 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rankingNow := time.Now().UTC()
 	rankingRepo := &wiringWeeklyRankingRepo{
-		due: ranking.NextSundayMidnightJST(now),
+		due: ranking.NextSundayMidnightJST(rankingNow.Add(time.Hour)),
 		snapshots: map[ranking.RankingType]ranking.RankingSnapshot{
-			ranking.RankingTypePvPVictory:    {RankingType: ranking.RankingTypePvPVictory, SnapshotData: "[]", CalculatedAt: now},
-			ranking.RankingTypeMonsterKills:  {RankingType: ranking.RankingTypeMonsterKills, SnapshotData: "[]", CalculatedAt: now},
-			ranking.RankingTypeMaoCount:      {RankingType: ranking.RankingTypeMaoCount, SnapshotData: "[]", CalculatedAt: now},
-			ranking.RankingTypeHeroCount:     {RankingType: ranking.RankingTypeHeroCount, SnapshotData: "[]", CalculatedAt: now},
-			ranking.RankingTypeHelper:        {RankingType: ranking.RankingTypeHelper, SnapshotData: "[]", CalculatedAt: now},
-			ranking.RankingTypeCasinoWins:    {RankingType: ranking.RankingTypeCasinoWins, SnapshotData: "[]", CalculatedAt: now},
-			ranking.RankingTypeAlchemy:       {RankingType: ranking.RankingTypeAlchemy, SnapshotData: "[]", CalculatedAt: now},
-			ranking.RankingTypeJobPopularity: {RankingType: ranking.RankingTypeJobPopularity, SnapshotData: "[]", CalculatedAt: now},
+			ranking.RankingTypePvPVictory:    {RankingType: ranking.RankingTypePvPVictory, SnapshotData: "[]", CalculatedAt: rankingNow},
+			ranking.RankingTypeMonsterKills:  {RankingType: ranking.RankingTypeMonsterKills, SnapshotData: "[]", CalculatedAt: rankingNow},
+			ranking.RankingTypeMaoCount:      {RankingType: ranking.RankingTypeMaoCount, SnapshotData: "[]", CalculatedAt: rankingNow},
+			ranking.RankingTypeHeroCount:     {RankingType: ranking.RankingTypeHeroCount, SnapshotData: "[]", CalculatedAt: rankingNow},
+			ranking.RankingTypeHelper:        {RankingType: ranking.RankingTypeHelper, SnapshotData: "[]", CalculatedAt: rankingNow},
+			ranking.RankingTypeCasinoWins:    {RankingType: ranking.RankingTypeCasinoWins, SnapshotData: "[]", CalculatedAt: rankingNow},
+			ranking.RankingTypeAlchemy:       {RankingType: ranking.RankingTypeAlchemy, SnapshotData: "[]", CalculatedAt: rankingNow},
+			ranking.RankingTypeJobPopularity: {RankingType: ranking.RankingTypeJobPopularity, SnapshotData: "[]", CalculatedAt: rankingNow},
 		},
 	}
-	rankingSvc, err := ranking.NewService(rankingRepo, ranking.WithNowFunc(func() time.Time { return now }))
+	rankingSvc, err := ranking.NewService(rankingRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

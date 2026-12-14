@@ -132,20 +132,20 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
 		gvg.WithExitClaimRepository(gvgRepo),
-		gvg.WithPostExitHook(func(ctx context.Context, characterID string) (*gvg.DeliveryOutcome, error) {
-			if err := tavernSvc.ResetFullness(ctx, characterID); err != nil {
-				return nil, err
-			}
-			res, err := tavernSvc.ClaimDelivery(ctx, characterID)
-			if errors.Is(err, tavern.ErrNoActiveDelivery) {
-				return nil, nil
-			}
-			return &gvg.DeliveryOutcome{ItemName: res.Item.Name, Paid: true}, err
-		}),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetPostExitHook(func(ctx context.Context, characterID string) (*gvg.DeliveryOutcome, error) {
+		if err := tavernSvc.ResetFullness(ctx, characterID); err != nil {
+			return nil, err
+		}
+		res, err := tavernSvc.ClaimDelivery(ctx, characterID)
+		if errors.Is(err, tavern.ErrNoActiveDelivery) {
+			return nil, nil
+		}
+		return &gvg.DeliveryOutcome{ItemName: res.Item.Name, Paid: true}, err
+	})
 
 	detail, err := svc.CreateRoom(ctx, c1.ID, gvg.CreateRoomRequest{Name: "RejoinIntegration", MaxMembers: 2, TargetWins: 1})
 	if err != nil {
@@ -723,23 +723,23 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
 		gvg.WithExitClaimRepository(claimRepo),
-		gvg.WithPostExitHook(func(ctx context.Context, characterID string) (*gvg.DeliveryOutcome, error) {
-			if err := tavernSvc.ResetFullness(ctx, characterID); err != nil {
-				return nil, err
-			}
-			res, err := tavernSvc.ClaimDelivery(ctx, characterID)
-			if errors.Is(err, tavern.ErrNoActiveDelivery) {
-				return nil, nil
-			}
-			if unpaid, ok := errors.AsType[tavern.UnaffordableDeliveryError](err); ok {
-				return &gvg.DeliveryOutcome{ItemName: unpaid.ItemName}, nil
-			}
-			return &gvg.DeliveryOutcome{ItemName: res.Item.Name, Paid: true}, err
-		}),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetPostExitHook(func(ctx context.Context, characterID string) (*gvg.DeliveryOutcome, error) {
+		if err := tavernSvc.ResetFullness(ctx, characterID); err != nil {
+			return nil, err
+		}
+		res, err := tavernSvc.ClaimDelivery(ctx, characterID)
+		if errors.Is(err, tavern.ErrNoActiveDelivery) {
+			return nil, nil
+		}
+		if unpaid, ok := errors.AsType[tavern.UnaffordableDeliveryError](err); ok {
+			return &gvg.DeliveryOutcome{ItemName: unpaid.ItemName}, nil
+		}
+		return &gvg.DeliveryOutcome{ItemName: res.Item.Name, Paid: true}, err
+	})
 
 	detail, err := svc.CreateRoom(ctx, c1.ID, gvg.CreateRoomRequest{Name: "AtomicDelivery", MaxMembers: 4, TargetWins: 1})
 	if err != nil {

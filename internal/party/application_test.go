@@ -1021,7 +1021,8 @@ func TestLeaveParty_LegacyRound0Effects(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				tx := &mockTransactionProvider{}
 				settler := &mockTavernExitSettler{resetErr: tc.resetErr, settleErr: tc.settleErr, outcome: tc.outcome}
-				svc, repo, charRepo, _ := setupTestService(t, WithTransactionProvider(tx), WithTavernExitSettler(settler))
+				svc, repo, charRepo, _ := setupTestService(t, WithTransactionProvider(tx))
+				svc.SetTavernExitSettler(settler)
 				charRepo.chars["leader"] = corecharacter.Character{
 					ID: "leader", Name: "Hero1", Level: 5, Tired: 7,
 					Stats: corecharacter.Stats{HP: 50, MaxHP: 50, MP: 10, MaxMP: 10},

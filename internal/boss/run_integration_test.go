@@ -228,7 +228,8 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(f.invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner), battle.WithMonsterTamer(sealTamer{}))
+	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(f.invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	adapter.SetMonsterTamer(sealTamer{})
 	stage.ID = "kt-" + id.New()[:12]
 	f.stage = stage
 	f.cfg = boss.RunConfig{

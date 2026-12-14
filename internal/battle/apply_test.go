@@ -413,9 +413,9 @@ func TestApplyPostBattleResult_RecordMonsterDefeat(t *testing.T) {
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithMonsterTamer(tamer),
-		battle.WithMonsterDefeatRecorder(recorder),
 	)
+	svc.SetMonsterTamer(tamer)
+	svc.SetMonsterDefeatRecorder(recorder)
 
 	slime := battle.DefeatedMonsterRecord{
 		MonsterID:        "monster-002",
@@ -502,9 +502,9 @@ func TestApplyPostBattleResult_RecordMonsterDefeat_Single_ErrorPropagated(t *tes
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
 		battle.WithTransactionRunner(txRunner),
-		battle.WithMonsterTamer(&mockMonsterTamer{}),
-		battle.WithMonsterDefeatRecorder(recorder),
 	)
+	svc.SetMonsterTamer(&mockMonsterTamer{})
+	svc.SetMonsterDefeatRecorder(recorder)
 
 	req := battle.ApplyPostBattleRequest{
 		CharacterIDs:         []string{"char-single-err"},
@@ -568,9 +568,9 @@ func TestApplyPostBattleResult_RecordMonsterDefeat_Multi_ErrorPropagated(t *test
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithMonsterTamer(&mockMonsterTamer{}),
-		battle.WithMonsterDefeatRecorder(recorder),
 	)
+	svc.SetMonsterTamer(&mockMonsterTamer{})
+	svc.SetMonsterDefeatRecorder(recorder)
 
 	req := battle.ApplyPostBattleRequest{
 		CharacterIDs:         []string{"char-m1", "char-m2"},

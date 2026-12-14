@@ -7,6 +7,27 @@ import (
 
 var PurgeIdleRoomsAtForTest = (*Service).purgeIdleRooms
 
+// WithTransactionRunner injects a test TransactionRunner into Service.
+func WithTransactionRunner(runner TransactionRunner) Option {
+	return func(s *Service) {
+		s.runner = runner
+	}
+}
+
+// WithReelRoller injects a deterministic slot reel roller for tests.
+func WithReelRoller(roller func(bet int64) (SpinResult, error)) Option {
+	return func(s *Service) {
+		s.reelRoller = roller
+	}
+}
+
+// WithWish5Roller injects a deterministic wish-5 roller for tests.
+func WithWish5Roller(roller func() bool) Option {
+	return func(s *Service) {
+		s.wish5Roller = roller
+	}
+}
+
 // RoomSnapshotForTest exposes the trusted command snapshot to existing game fixtures.
 // Production callers can only observe rooms through the authenticated GetRoomView.
 func RoomSnapshotForTest(s *Service, ctx context.Context, roomID, characterID string) (*RoomDetail, error) {

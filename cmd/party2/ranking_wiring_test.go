@@ -217,9 +217,8 @@ func (m *threadSafeRankingSchedRepo) CancelByActorID(_ context.Context, actorID 
 }
 
 func TestRankingWeeklyPeriodicReconciliationWired(t *testing.T) {
-	now := time.Date(2026, 11, 26, 6, 0, 0, 0, time.UTC)
-	repo := &wiringWeeklyRankingRepo{due: ranking.NextSundayMidnightJST(now)}
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	repo := &wiringWeeklyRankingRepo{due: ranking.NextSundayMidnightJST(time.Now().UTC().Add(time.Hour))}
+	svc, err := ranking.NewService(repo)
 	if err != nil {
 		t.Fatal(err)
 	}

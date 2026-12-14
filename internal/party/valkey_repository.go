@@ -54,44 +54,8 @@ func mapLuaError(err error) error {
 // ValkeyRepositoryOption configures ValkeyRepository.
 type ValkeyRepositoryOption func(*repositoryConfig)
 
-// WithLobbyKeyPrefix overrides the default lobby key prefix.
-func WithLobbyKeyPrefix(prefix string) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
-	return func(r *repositoryConfig) {
-		if prefix != "" {
-			r.lobbyPrefix = prefix
-		}
-	}
-}
-
-// WithCharacterKeyPrefix overrides the default character-party index key prefix.
-func WithCharacterKeyPrefix(prefix string) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
-	return func(r *repositoryConfig) {
-		if prefix != "" {
-			r.charPrefix = prefix
-		}
-	}
-}
-
-// WithLobbiesIndexKey overrides the default lobbies index key.
-func WithLobbiesIndexKey(key string) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
-	return func(r *repositoryConfig) {
-		if key != "" {
-			r.lobbiesIndexKey = key
-		}
-	}
-}
-
-// WithLobbyTTL overrides the default lobby TTL.
-func WithLobbyTTL(d time.Duration) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
-	return func(r *repositoryConfig) {
-		if d > 0 {
-			r.lobbyTTL = d
-		}
-	}
-}
-
 // WithLobbyClock overrides the activity clock shared by lobby writes and tests.
-func WithLobbyClock(clock func() time.Time) ValkeyRepositoryOption { //lint:ignore production-deadcode tracked in #3411
+func WithLobbyClock(clock func() time.Time) ValkeyRepositoryOption { //lint:ignore production-deadcode deterministic lobby activity clock seam for cross-package wiring tests (cmd/party2)
 	return func(r *repositoryConfig) {
 		if clock != nil {
 			r.clock = clock

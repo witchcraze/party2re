@@ -293,11 +293,11 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 		leaveSvc, err := party.NewService(repo, chars, leaveTestStageProvider{}, adventure.CalculateExitFatigue,
 			party.WithLifetimeActorBuilder(adapter),
 			party.WithTransactionProvider(tx),
-			party.WithTavernExitSettler(tavernExit),
 		)
 		if err != nil {
 			t.Fatal(err)
 		}
+		leaveSvc.SetTavernExitSettler(tavernExit)
 
 		// 1. Affordable delivery + fullness reset + Valkey rollback check.
 		paidChar := newChar("LeavePaid", 0, 95, 100, 10, 30)
@@ -335,11 +335,11 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 		valkeyErr := errors.New("injected valkey failure")
 		failLeaveSvc, err := party.NewService(failingRemovePartyRepo{Repository: repo, err: valkeyErr}, chars, leaveTestStageProvider{}, adventure.CalculateExitFatigue,
 			party.WithTransactionProvider(tx),
-			party.WithTavernExitSettler(tavernExit),
 		)
 		if err != nil {
 			t.Fatal(err)
 		}
+		failLeaveSvc.SetTavernExitSettler(tavernExit)
 		if _, err := failLeaveSvc.LeaveParty(ctx, createdPaid.Party.ID, paidChar.ID); !errors.Is(err, valkeyErr) {
 			t.Fatalf("expected valkeyErr, got %v", err)
 		}

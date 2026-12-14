@@ -33,11 +33,6 @@ func WithActivityReader(reader ActivityReader) Option {
 	return func(s *Service) { s.activity = reader }
 }
 
-// WithClock overrides the service clock for deterministic boundary testing.
-func WithClock(now func() time.Time) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) { s.clock = now }
-}
-
 func (s *Service) now() time.Time {
 	if s.clock != nil {
 		return s.clock().UTC()
