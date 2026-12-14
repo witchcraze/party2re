@@ -176,10 +176,6 @@ func (s *Service) SelectBlessing(ctx context.Context, characterID string, blessi
 	return s.repo.SelectBlessing(ctx, characterID, blessing)
 }
 
-func (s *Service) Pray(ctx context.Context, characterID string, blessing BlessingType) (CharacterBlessing, error) {
-	return s.SelectBlessing(ctx, characterID, blessing)
-}
-
 func (s *Service) ClearBlessing(ctx context.Context, characterID string) error {
 	if characterID == "" {
 		return ErrInvalidCharacterID

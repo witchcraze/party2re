@@ -34,8 +34,10 @@ func (s *Service) DecayGuildPoints(ctx context.Context, factor float64) error {
 	return s.repo.DecayGuildPoints(ctx, factor, "")
 }
 
-func (s *Service) decayScheduledGuildPoints(ctx context.Context, executeAt time.Time) error {
-	date := executeAt.In(timer.JST).Format(time.DateOnly)
+// DecayDailyGuildPoints applies the decay of the current JST date unless it is already committed.
+// Running it on every worker tick retries a failed date until that date ends; earlier dates are not made up.
+func (s *Service) DecayDailyGuildPoints(ctx context.Context) error {
+	date := s.nowFunc().In(timer.JST).Format(time.DateOnly)
 	return s.repo.DecayGuildPoints(ctx, DefaultPointDecayFactor, date)
 }
 

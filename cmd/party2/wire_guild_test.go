@@ -28,7 +28,9 @@ func (r *wireGuildRepoStub) ListInactiveGuilds(context.Context, time.Time, int) 
 }
 
 func (r *wireGuildRepoStub) DecayGuildPoints(context.Context, float64, string) error {
-	r.decayCalls.Add(1)
+	if r.decayCalls.Add(1) == 1 {
+		return errors.New("transient sql error")
+	}
 	return nil
 }
 
@@ -176,30 +178,23 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 	if err := wireGuildInactivityCheck(directSched, svc); !errors.Is(err, scheduleErr) {
 		t.Fatalf("wireGuildInactivityCheck error = %v, want %v", err, scheduleErr)
 	}
-	if err := wireGuildPointDecay(directSched, svc); !errors.Is(err, scheduleErr) {
-		t.Fatalf("wireGuildPointDecay error = %v, want %v", err, scheduleErr)
-	}
 
-	for _, failType := range []string{guild.ActionTypeGuildInactivityCheck, guild.ActionTypeGuildPointDecay} {
-		t.Run(failType, func(t *testing.T) {
-			queue := &threadSafeGuildSchedRepo{
-				scheduleErr: func(a core_scheduling.ScheduledAction) error {
-					if a.ActionType == failType {
-						return scheduleErr
-					}
-					return nil
-				},
+	queue := &threadSafeGuildSchedRepo{
+		scheduleErr: func(a core_scheduling.ScheduledAction) error {
+			if a.ActionType == guild.ActionTypeGuildInactivityCheck {
+				return scheduleErr
 			}
-			soc := &socServices{
-				ranking: rankingSvc,
-				guild:   svc,
-				sched:   scheduling.NewService(queue),
-				worker:  scheduling.NewWorker(queue, time.Second, logging.Nop()),
-			}
-			if err := registerWorkers(soc, &cmbtServices{}, &miscServices{}); !errors.Is(err, scheduleErr) {
-				t.Fatalf("registerWorkers error = %v, want %v", err, scheduleErr)
-			}
-		})
+			return nil
+		},
+	}
+	soc := &socServices{
+		ranking: rankingSvc,
+		guild:   svc,
+		sched:   scheduling.NewService(queue),
+		worker:  scheduling.NewWorker(queue, time.Second, logging.Nop()),
+	}
+	if err := registerWorkers(soc, &cmbtServices{}, &miscServices{}); !errors.Is(err, scheduleErr) {
+		t.Fatalf("registerWorkers error = %v, want %v", err, scheduleErr)
 	}
 }
 
@@ -224,7 +219,7 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 		sched:  scheduling.NewService(queue),
 		worker: scheduling.NewWorker(queue, 5*time.Millisecond, logging.Nop()),
 	}
-	soc.registerWorkerHandlers(nil, nil, nil)
+	soc.registerWorkerHandlers(nil, nil)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -233,119 +228,31 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 		soc.worker.Run(ctx)
 	}()
 
-	gotActors := map[string]bool{}
-	requeued := map[string]int{}
+	// The first decay fails, so a second call shows that a later tick retries it.
+	reserved, requeued := 0, 0
+	tick := time.NewTicker(5 * time.Millisecond)
+	defer tick.Stop()
 	deadline := time.After(5 * time.Second)
-	for len(gotActors) < 2 || requeued[guild.InactivityCheckActorID] < 2 || requeued[guild.PointDecayActorID] < 2 {
+	for reserved < 1 || requeued < 2 || repo.decayCalls.Load() < 2 {
 		select {
-		case actor := <-onSched:
-			gotActors[actor] = true
-		case actor := <-onRequeue:
-			requeued[actor]++
+		case <-onSched:
+			reserved++
+		case <-onRequeue:
+			requeued++
+		case <-tick.C:
 		case <-deadline:
 			cancel()
 			<-done
-			t.Fatalf("guild reconcilers not wired or steady-state ticks stalled: gotActors=%v requeued=%v", gotActors, requeued)
+			t.Fatalf("guild reconcilers not wired or steady-state ticks stalled: reserved=%d requeued=%d decays=%d", reserved, requeued, repo.decayCalls.Load())
 		}
 	}
 	cancel()
 	<-done
 
-	if !gotActors[guild.InactivityCheckActorID] || !gotActors[guild.PointDecayActorID] {
-		t.Fatalf("missing expected guild actors: %v", gotActors)
+	if len(queue.actions) != 1 || queue.actions[0].ActorID != guild.InactivityCheckActorID || !queue.actions[0].ExecuteAt.Equal(wantNext) {
+		t.Fatalf("reservations = %+v, want one inactivity check at %v", queue.actions, wantNext)
 	}
-	for _, actor := range []string{guild.InactivityCheckActorID, guild.PointDecayActorID} {
-		pending, err := queue.FindPendingByActorID(context.Background(), actor)
-		if err != nil || len(pending) != 1 || !pending[0].ExecuteAt.Equal(wantNext) {
-			t.Fatalf("pending for %s = %+v, err = %v, want 1 reservation at %v", actor, pending, err, wantNext)
-		}
-	}
-	if repo.listInactiveCalls.Load() != 0 || repo.decayCalls.Load() != 0 {
-		t.Fatalf("reconciliation executed SQL operations: inactive=%d decay=%d", repo.listInactiveCalls.Load(), repo.decayCalls.Load())
-	}
-}
-
-func TestGuildWorker_RecoversPostDecayEnqueueFailureWithoutDuplicateDecay(t *testing.T) {
-	now := time.Date(2026, 11, 26, 15, 0, 5, 0, time.UTC) // 2026-11-27 00:00:05 JST
-	wantNext := timer.NextMidnightJST(now)
-	repo := &wireGuildRepoStub{}
-	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var failOnce atomic.Bool
-	onSched := make(chan string, 16)
-	onRequeue := make(chan string, 32)
-	queue := &threadSafeGuildSchedRepo{
-		dueAt:     now, // Keep worker FetchDue anchored to simulated clock so restored NextMidnightJST(now) stays future-dated.
-		onSched:   onSched,
-		onRequeue: onRequeue,
-		scheduleErr: func(a core_scheduling.ScheduledAction) error {
-			if a.ActionType == guild.ActionTypeGuildPointDecay && failOnce.CompareAndSwap(true, false) {
-				return errors.New("transient valkey error")
-			}
-			return nil
-		},
-	}
-
-	dueAction := core_scheduling.ScheduledAction{
-		ID:          guild.DailyPointDecayActionID(now) + ":initial",
-		ActionType:  guild.ActionTypeGuildPointDecay,
-		ActorID:     guild.PointDecayActorID,
-		ScheduledAt: now.Add(-time.Hour),
-		ExecuteAt:   now.Add(-5 * time.Second),
-		State:       core_scheduling.StatePending,
-	}
-	if err := queue.Schedule(context.Background(), dueAction); err != nil {
-		t.Fatal(err)
-	}
-	for len(onSched) > 0 {
-		<-onSched
-	}
-	failOnce.Store(true)
-
-	soc := &socServices{
-		guild:  svc,
-		sched:  scheduling.NewService(queue),
-		worker: scheduling.NewWorker(queue, 5*time.Millisecond, logging.Nop()),
-	}
-	soc.registerWorkerHandlers(nil, nil, nil)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		soc.worker.Run(ctx)
-	}()
-
-	restored := false
-	requeued := 0
-	deadline := time.After(5 * time.Second)
-	for !restored || requeued < 2 {
-		select {
-		case actor := <-onSched:
-			if actor == guild.PointDecayActorID {
-				restored = true
-			}
-		case actor := <-onRequeue:
-			if actor == guild.PointDecayActorID && restored {
-				requeued++
-			}
-		case <-deadline:
-			cancel()
-			<-done
-			t.Fatalf("timed out waiting for worker reconciler recovery/steady-state ticks: restored=%v requeued=%d", restored, requeued)
-		}
-	}
-	cancel()
-	<-done
-
-	if got := repo.decayCalls.Load(); got != 1 {
-		t.Fatalf("decayCalls = %d, want 1", got)
-	}
-	pending, err := queue.FindPendingByActorID(context.Background(), guild.PointDecayActorID)
-	if err != nil || len(pending) != 1 || !pending[0].ExecuteAt.Equal(wantNext) {
-		t.Fatalf("pending = %+v, err = %v, want 1 reservation for %v", pending, err, wantNext)
+	if got := repo.listInactiveCalls.Load(); got != 0 {
+		t.Fatalf("reconciliation ran the inactivity check %d times", got)
 	}
 }

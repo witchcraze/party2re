@@ -71,9 +71,7 @@ Valkey key.
   destructive cleanup. Keep the original retention deadline across retries.
   The worker finalizes queued terminal records without redispatching the feature
   handler. Write failures stop dependent cleanup. Feature owners reconcile
-  cross-store outcomes. Guild decay commits its
-  [daily outcome](../design/guild.md#inactivity-and-point-decay) in MariaDB
-  independently of delivery metadata.
+  cross-store outcomes.
 - **Cancellation.** A partial cancellation preserves the actor index for retry.
   Rescue coordinates receipt revalidation through confirmation under the character
   lock to protect successor work. Its [committed deadline](../design/rescue-and-helper.md#emergency-rescue)

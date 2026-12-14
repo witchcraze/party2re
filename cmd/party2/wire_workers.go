@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -49,7 +48,7 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 		soc.worker.RegisterReconciler("dungeon_run_idle_sweep", cmbt.dungeon.SweepIdle)
 	}
 
-	soc.registerWorkerHandlers(misc.chapel, misc.lottery, misc.contest)
+	soc.registerWorkerHandlers(misc.lottery, misc.contest)
 
 	if soc.sched != nil && misc.lottery != nil {
 		if err := wireTakarakujiDrawing(soc.sched, misc.lottery); err != nil {
@@ -58,9 +57,6 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 	}
 	if soc.sched != nil && soc.guild != nil {
 		if err := wireGuildInactivityCheck(soc.sched, soc.guild); err != nil {
-			return err
-		}
-		if err := wireGuildPointDecay(soc.sched, soc.guild); err != nil {
 			return err
 		}
 	}
@@ -103,11 +99,6 @@ func wireGuildInactivityCheck(sched *scheduling.Service, guildSvc *guild.Service
 	return guild.NewInactivityCheckHandler(guildSvc, guild.WithScheduler(sched)).Reconcile(context.Background())
 }
 
-// wireGuildPointDecay ensures the daily JST midnight guild point decay is scheduled.
-func wireGuildPointDecay(sched *scheduling.Service, guildSvc *guild.Service) error {
-	return guild.NewPointDecayHandler(guildSvc, guild.WithPointDecayScheduler(sched)).Reconcile(context.Background())
-}
-
 // wireTakarakujiDrawing enqueues the recurring Takarakuji drawing action if not already scheduled.
 func wireTakarakujiDrawing(sched *scheduling.Service, lotterySvc *lottery.Service) error {
 	return lottery.NewDrawHandler(lotterySvc, lottery.WithScheduler(sched)).Reconcile(context.Background())
@@ -129,11 +120,8 @@ func registerRankingWorker(soc *socServices) error {
 	return nil
 }
 
-func (s *socServices) registerWorkerHandlers(chapelService *chapel.Service, lotteryService *lottery.Service, contestService *contest.Service) {
+func (s *socServices) registerWorkerHandlers(lotteryService *lottery.Service, contestService *contest.Service) {
 	if s.worker != nil {
-		if chapelService != nil {
-			s.worker.RegisterHandler(chapel.ActionTypeChapelReset, chapel.NewResetHandler())
-		}
 		if lotteryService != nil {
 			draw := lottery.NewDrawHandler(lotteryService, lottery.WithScheduler(s.sched))
 			s.worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, draw)
@@ -144,9 +132,7 @@ func (s *socServices) registerWorkerHandlers(chapelService *chapel.Service, lott
 			s.worker.RegisterHandler(guild.ActionTypeGuildInactivityCheck, inactivity)
 			s.worker.RegisterReconciler(guild.ActionTypeGuildInactivityCheck, inactivity.Reconcile)
 
-			decay := guild.NewPointDecayHandler(s.guild, guild.WithPointDecayScheduler(s.sched))
-			s.worker.RegisterHandler(guild.ActionTypeGuildPointDecay, decay)
-			s.worker.RegisterReconciler(guild.ActionTypeGuildPointDecay, decay.Reconcile)
+			s.worker.RegisterReconciler("guild_point_decay", s.guild.DecayDailyGuildPoints)
 		}
 		if contestService != nil {
 			handler := contest.NewContestSettlementHandler(contestService, contest.WithScheduler(s.sched))
