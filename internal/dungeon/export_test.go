@@ -53,7 +53,8 @@ func (s *RunService) MoveForTest(ctx context.Context, r *Run, actor string, dir 
 }
 
 func (s *RunService) MineForTest(ctx context.Context, r *Run, actor string) error {
-	return s.mine(ctx, r, actor)
+	_, err := s.mine(ctx, r, actor)
+	return err
 }
 
 func (s *RunService) ObserveForTest(r *Run, actor string) RoomObservation {

@@ -1,6 +1,7 @@
 package dungeon
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 
@@ -42,6 +43,9 @@ type RunConfig struct {
 	Admission runhost.Lobby
 	// Quota is the leader's once quota for a Once map (timer.CategoryDungeonOnce).
 	Quota *timer.OnceQuota
+	// LoginMessage reads a character's login message ($m{mes}), which opening a
+	// door or rock by job shows; without it none shows.
+	LoginMessage func(ctx context.Context, characterID string) (string, error)
 	// Dungeons overrides the shipped catalog.
 	Dungeons []Dungeon
 }

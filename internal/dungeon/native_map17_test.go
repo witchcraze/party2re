@@ -182,7 +182,8 @@ func TestNativeMap17_SealingGate(t *testing.T) {
 		t.Fatalf("b state %s consumed %v y %d", f.run.MapState, f.run.ConsumedEvents, f.run.PosY)
 	}
 	round := f.run.Round
-	if f.moveOK(t, dungeon.DirectionSouth); len(f.run.Enemies) != 0 || f.rng.calls() != 0 {
+	// The wall draws only the bumped face (1.cgi:123–126).
+	if f.moveOK(t, dungeon.DirectionSouth); len(f.run.Enemies) != 0 || f.rng.calls() != 1 || f.member(t, "gate").Face != "＞＜" {
 		t.Fatalf("sealed B: %+v draws %d", f.run, f.rng.calls())
 	}
 	if f.run.PosX != 7 || f.run.PosY != 13 || f.run.Round != round+1 {
@@ -483,6 +484,9 @@ func TestNativeMap17_KeyDoor(t *testing.T) {
 			t.Fatalf("keyed z: y %d", f.run.PosY)
 		}
 		f.moveTo(9, 13)
+		if mark := f.observe("z").Map.Tiles[0][1]; mark != "扉" || slices.Contains(f.run.ConsumedEvents, "z") {
+			t.Fatalf("keyed z shows %q, events %v", mark, f.run.ConsumedEvents)
+		}
 	}
 }
 

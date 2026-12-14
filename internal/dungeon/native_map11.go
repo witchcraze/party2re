@@ -82,12 +82,12 @@ var nm11BossA = []DungeonMonster{
 
 // nativeMap11Events are map11's events; each treasure loads one of stages
 // from..to itself. H is map5's remedy table: only an acting job 43 spends the
-// flag.
-func nativeMap11Events(from, to int) map[byte]mapEvent {
+// flag. a and b are the two bosses whose lines differ between the maps.
+func nativeMap11Events(from, to int, a, b nativeEvent) map[byte]mapEvent {
 	treasure := treasureEvent{pools: stageTreasures(from, to), loaded: []runhost.TreasurePools{{}}}
 	return map[byte]mapEvent{
-		'A': {action: bossEvent{}, perSymbol: true},
-		'B': {action: bossEvent{}, perSymbol: true},
+		'A': {action: a, perSymbol: true},
+		'B': {action: b, perSymbol: true},
 		'C': {action: bossEvent{}, perSymbol: true},
 		'D': {action: bossEvent{}, perSymbol: true},
 		'E': {action: bossEvent{}, perSymbol: true},
@@ -107,7 +107,7 @@ func nativeMap11() Dungeon {
 		bosses[sym] = stagePool(stage).Bosses
 	}
 	marks := map[byte]string{'2': "宝", '3': "宝", '4': "宝", 'A': "◎", 'B': "◎", 'C': "◎", 'D': "◎", 'E': "◎", 'F': "◎"}
-	floor := gridFloor(Floor{Pools: []EncounterPool{{Monsters: nm11Monsters}}, Bosses: bosses, Marks: marks, events: nativeMap11Events(13, 21)}, nativeMap11Grid)
+	floor := gridFloor(Floor{Pools: []EncounterPool{{Monsters: nm11Monsters}}, Bosses: bosses, Marks: marks, events: nativeMap11Events(13, 21, announcedBoss, bossEvent{})}, nativeMap11Grid)
 	return Dungeon{
 		ID:             NativeMap11ID,
 		Name:           "試練の回廊",

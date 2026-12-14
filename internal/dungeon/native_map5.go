@@ -18,17 +18,35 @@ var nativeMap5Grids = [][]string{
 }
 
 // The lever is a once-only boss whose flag also shows every I as a passage;
-// I is never impassable (1.cgi:18–20). Repeated-lever lines are narration
-// (#948), the only L draws.
+// I is never impassable (1.cgi:18–20).
 var nativeMap5Events = map[byte]mapEvent{
 	'I': {action: hiddenEvent{key: 'L'}},
-	'L': {action: bossEvent{}, perSymbol: true, keepMark: true},
-	'T': {action: partyStatus{corebattle.StatusDeadlyPoison, mistEvent{}}},
-	't': {action: trapEvent{base: 80}},
+	'L': {action: leverEvent{}, perSymbol: true, keepMark: true},
+	'T': {action: partyStatus{corebattle.StatusDeadlyPoison, narrated{NarratePoisonGas, mistEvent{}}}},
+	't': {action: narrated{NarrateArrowRain, trapEvent{base: 80}}},
 	'H': {action: remedyEvent{}, perSymbol: true},
 	'2': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
 	'3': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
 	'4': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
+}
+
+// leverEvent is event_L: the first pull springs its boss; a pulled lever only
+// draws one of three lines (1.cgi:41–52).
+type leverEvent struct{}
+
+func (leverEvent) apply(n *nativeStep) error {
+	if !n.consumed {
+		return narrated{NarrateLeverPulled, bossEvent{}}.apply(n)
+	}
+	switch {
+	case 4*n.rng.Float64() > 1:
+		n.say(NarrateLeverUsed)
+	case 2*n.rng.Float64() > 1:
+		n.say(NarrateLeverDisliked)
+	default:
+		n.say(NarrateLeverLoved)
+	}
+	return nil
 }
 
 // nativeMap5 has round limit 60 and the menu threshold for dungeon 5 (job level 11).

@@ -208,7 +208,7 @@ func TestRunMineDepletesTheSite(t *testing.T) {
 		t.Fatal("mining not offered")
 	}
 	// Zero draws find nothing, then deplete the site (1.cgi:56–77).
-	if err := s.mine(context.Background(), r, "a"); err != nil {
+	if _, err := s.mine(context.Background(), r, "a"); err != nil {
 		t.Fatal(err)
 	}
 	st, err := decodeMapState[map16State](r.MapState, "map16")
@@ -216,7 +216,7 @@ func TestRunMineDepletesTheSite(t *testing.T) {
 		t.Fatal(st, err, r.Round)
 	}
 	before := string(r.MapState)
-	if err := s.mine(context.Background(), r, "a"); err != nil || string(r.MapState) != before {
+	if _, err := s.mine(context.Background(), r, "a"); err != nil || string(r.MapState) != before {
 		t.Fatal("depleted site changed", err)
 	}
 }

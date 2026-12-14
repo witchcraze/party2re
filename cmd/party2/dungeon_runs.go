@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 
+	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
@@ -37,12 +39,16 @@ func lobbyStageErr(err error) error {
 
 // newDungeonRuns composes the Dungeon room library on the shared run host;
 // lobby starts hand off a Dungeon room's roster.
-func newDungeonRuns(db *sql.DB, common runhost.Common, lobby runhost.Lobby, quota *timer.OnceQuota) (*dungeon.RunService, error) {
+func newDungeonRuns(db *sql.DB, common runhost.Common, lobby runhost.Lobby, quota *timer.OnceQuota, presence *character.PresenceService) (*dungeon.RunService, error) {
 	store, err := database.NewRunRepository[dungeon.Run](db)
 	if err != nil {
 		return nil, err
 	}
 	return dungeon.NewRunService(dungeon.RunConfig{
 		Common: common, Store: store, Admission: lobby, Quota: quota,
+		LoginMessage: func(ctx context.Context, id string) (string, error) {
+			state, err := presence.State(ctx, id)
+			return state.LoginMessage, err
+		},
 	})
 }

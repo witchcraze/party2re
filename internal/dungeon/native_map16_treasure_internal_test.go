@@ -28,9 +28,9 @@ func map16Dig(t *testing.T, variant, x, y int, site string, rng *seqDraws, hp ..
 	var err error
 	if site != "" {
 		r.MapState = json.RawMessage(`{"site":"` + site + `"}`)
-		err = s.mine(context.Background(), r, "a")
+		_, err = s.mine(context.Background(), r, "a")
 	} else {
-		n := s.nativeStep(r, d, d.Variants[variant-1], corecharacter.Character{ID: "a"}, x, y)
+		n := s.nativeStep(context.Background(), r, d, d.Variants[variant-1], corecharacter.Character{ID: "a"}, x, y)
 		if err = n.floor.event(n.cell).action.apply(n); err == nil {
 			err = s.applyStep(context.Background(), r, n)
 		}
@@ -111,7 +111,7 @@ func TestNativeMap16MinedTreasureClearsAllowance(t *testing.T) {
 			s.cfg.RNG = &seqDraws{floats: c.floats}
 			r.MapState = json.RawMessage(`{"site":"B"}`)
 			r.Recipients = map[string]runhost.Recipient{"a": {TreasureKey: "B"}, "c": {TreasureKey: "B"}}
-			if err := s.mine(context.Background(), r, "a"); err != nil {
+			if _, err := s.mine(context.Background(), r, "a"); err != nil {
 				t.Fatal(err)
 			}
 			for _, id := range []string{"a", "c"} {

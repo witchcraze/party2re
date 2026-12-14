@@ -22,6 +22,7 @@ var nativeMap14Floors = [4][]string{
 const map14Points = "ABCDE"
 
 const (
+	map14SeaVariant  = 3
 	map14ShipVariant = 4
 	// _allot_tre omits k, which is always eligible (_T.cgi:33,46,54).
 	map14DisablableSites = "cdefghijlno"
@@ -72,6 +73,11 @@ func (ev routeEvent) apply(n *nativeStep) error {
 	}
 	// The coordinate is kept; every point is a passage on every destination.
 	n.setFloor(v)
+	if v == map14SeaVariant {
+		n.say(NarrateDeeperSea)
+	} else {
+		n.say(NarrateShipFound)
+	}
 	if state != nil {
 		n.run.MapState = state
 	}
@@ -338,10 +344,10 @@ var nm14Pools = [3]EncounterPool{
 // nativeMap14 has round limit 200 on every floor and the leader job level 30
 // of @ex_dungeon. Points route to a destination; R returns to the main floor
 // at the same coordinate, which for _P (5,9) and _T (6,9) is a wall the party
-// walks out of; 9 is narration only. Legacy's one flag string never collides
+// walks out of; 9 only speaks. Legacy's one flag string never collides
 // across floors or with S, so separate keys match it (1.cgi:55–75).
 func nativeMap14() Dungeon {
-	back := map[byte]FloorExit{'R': {Variants: []int{1}}}
+	back := map[byte]FloorExit{'R': {Variants: []int{1}, say: NarrateFloorLeft}}
 	ship := Floor{FloorNumber: 2, Name: "宝船", Pools: nm14Pools[:1], Exits: back, Marks: map[byte]string{'R': "★"}, events: map[byte]mapEvent{}}
 	sites := map14DisablableSites + "k"
 	for i := range len(sites) {
@@ -352,9 +358,9 @@ func nativeMap14() Dungeon {
 		{Pools: nm14Pools[:1], Marks: map[byte]string{'A': "★", 'B': "★", 'C': "★", 'D': "★", 'E': "★"},
 			events: map[byte]mapEvent{'A': {action: routeEvent{}}, 'B': {action: routeEvent{}}, 'C': {action: routeEvent{}}, 'D': {action: routeEvent{}}, 'E': {action: routeEvent{}}}},
 		{FloorNumber: 2, Name: "海賊船", Pools: nm14Pools[1:2], Exits: back, Marks: map[byte]string{'P': "◎", 'R': "★", 'a': "宝", 'b': "宝"},
-			events: map[byte]mapEvent{'P': {action: bossEvent{}, perSymbol: true}, 'a': {action: nm14PirateTreasure, perSymbol: true}, 'b': {action: nm14PirateTreasure, perSymbol: true}}},
+			events: map[byte]mapEvent{'P': {action: announcedBoss, perSymbol: true}, '9': {action: narrated{line: NarrateExitNear}}, 'a': {action: nm14PirateTreasure, perSymbol: true}, 'b': {action: nm14PirateTreasure, perSymbol: true}}},
 		{FloorNumber: 2, Name: "深海峡谷最深部", Pools: nm14Pools[2:3], Exits: back, Marks: map[byte]string{'K': "◎", 'R': "★", 't': "宝", 'u': "宝", 'v': "宝"},
-			events: map[byte]mapEvent{'K': {action: bossEvent{}, perSymbol: true}, 't': {action: nm14CanyonTreasure, perSymbol: true}, 'u': {action: nm14CanyonTreasure, perSymbol: true}, 'v': {action: nm14CanyonTreasure, perSymbol: true}}},
+			events: map[byte]mapEvent{'K': {action: announcedBoss, perSymbol: true}, '9': {action: narrated{line: NarrateExitNear}}, 't': {action: nm14CanyonTreasure, perSymbol: true}, 'u': {action: nm14CanyonTreasure, perSymbol: true}, 'v': {action: nm14CanyonTreasure, perSymbol: true}}},
 		ship,
 	}
 	variants := make([]Floor, len(floors))

@@ -111,7 +111,7 @@ func nativeMap9Events() map[byte]mapEvent {
 		"4..6,13,28,29,37,38,40,40,57,60..65,87,104..107")}
 	return map[byte]mapEvent{
 		'0': {action: seal(spawnEvent{})},
-		'A': {action: seal(bossEvent{}), perSymbol: true},
+		'A': {action: seal(announcedBoss), perSymbol: true},
 		'B': {action: seal(bossEvent{pools: stageBosses}), perSymbol: true},
 		'C': {action: seal(bossEvent{pools: stageBosses}), perSymbol: true},
 		'2': {action: seal(treasure), perSymbol: true},

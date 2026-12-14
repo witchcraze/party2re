@@ -50,7 +50,8 @@ var narrationPending = map[string]string{
 // TestBattleEffectsNarrate keeps quest-room narration from going silently
 // partial (place-log.md#quest-rooms): every exported Apply* method in
 // internal/core/battle records narration itself or is listed above, and every
-// narration kind has an HTTP template or rendering case.
+// narration kind there and in internal/dungeon has an HTTP template or
+// rendering case.
 func TestBattleEffectsNarrate(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -63,8 +64,21 @@ func TestBattleEffectsNarrate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	maps, err := parser.ParseDir(fset, filepath.Join(root, "internal/dungeon"), func(fi fs.FileInfo) bool {
+		return fi.Name() == "narration.go"
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var problems []string
 	kinds := map[string]bool{}
+	for name := range maps["dungeon"].Files {
+		for _, obj := range maps["dungeon"].Files[name].Scope.Objects {
+			if strings.HasPrefix(obj.Name, "Narrate") {
+				kinds[obj.Name] = true
+			}
+		}
+	}
 	seen := map[string]bool{}
 	for _, file := range pkgs["battle"].Files {
 		for _, decl := range file.Decls {

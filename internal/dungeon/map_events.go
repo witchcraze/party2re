@@ -29,7 +29,7 @@ const (
 	cellStart = 'S'
 )
 
-var baseEvents = map[byte]mapEvent{'0': {action: spawnEvent{}}, 'B': {action: bossEvent{}}}
+var baseEvents = map[byte]mapEvent{'0': {action: spawnEvent{}}, 'B': {action: announcedBoss}}
 
 func (f Floor) event(cell byte) mapEvent {
 	if ev, ok := f.events[cell]; ok {
@@ -97,16 +97,29 @@ func (passageEvent) apply(n *nativeStep) error {
 	if exit, ok := n.floor.Exits[n.cell]; ok {
 		// The destination is drawn first, then each member's damage (map/2 event_T).
 		n.setFloor(exit.Variants[n.rng.Intn(len(exit.Variants))])
-		if exit.Trap > 0 {
-			partyTrap(n.run, float64(exit.Trap), n.rng)
+		switch {
+		case exit.Trap > 0:
+			n.tell(runhost.LoggedNarration{Kind: NarratePitfall, Actor: n.nameOf(n.run.LeaderID)})
+			n.trap(float64(exit.Trap))
+		case exit.say == NarrateFloorLeft:
+			n.tell(runhost.LoggedNarration{Kind: exit.say, Actor: n.quest(), Name: n.floor.Name})
+		default:
+			n.say(exit.say)
 		}
 	}
 	return nil
 }
 
+// hiddenEvent is a passage shown as a wall until key is consumed, when it
+// also falls silent (map/5/1.cgi:22).
 type hiddenEvent struct{ key byte }
 
-func (hiddenEvent) apply(*nativeStep) error { return nil }
+func (ev hiddenEvent) apply(n *nativeStep) error {
+	if ev.key == 0 || !slices.Contains(n.run.ConsumedEvents, string(ev.key)) {
+		n.say(NarrateHiddenPassage)
+	}
+	return nil
+}
 
 type spawnEvent struct{}
 
@@ -182,21 +195,34 @@ func (keyEvent) apply(n *nativeStep) error {
 	return nil
 }
 
-type messageEvent struct{ keyEvent }
-
+// doorEvent opens for an acting job or a consumed key, each with its own line.
 type doorEvent struct {
-	key  byte
-	jobs []string
+	key                   byte
+	jobs                  []string
+	byJob, byKey, blocked corebattle.NarrationKind
 }
 
 func (ev doorEvent) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
-	if slices.Contains(ev.jobs, n.actor.JobID) || slices.Contains(n.run.ConsumedEvents, string(ev.key)) {
+	switch {
+	case slices.Contains(ev.jobs, n.actor.JobID):
+		message, err := n.loginMessage()
+		if err != nil {
+			return err
+		}
+		if message != "" {
+			n.run.Battle.Narrate(corebattle.Narration{Kind: NarrateLoginMessage, Name: message})
+		}
+		n.say(ev.byJob)
 		n.consume(n.key)
-	} else {
+	case ev.key != 0 && slices.Contains(n.run.ConsumedEvents, string(ev.key)):
+		n.say(ev.byKey)
+		n.consume(n.key)
+	default:
 		// Locked: the round is spent and the party returns to its only approach.
+		n.say(ev.blocked)
 		n.run.PosX, n.run.PosY = n.prevX, n.prevY
 	}
 	return nil
@@ -245,7 +271,7 @@ func (ev treasureEvent) retry(cell byte, rng RandomSource) *nativeTreasure {
 func (ev treasureEvent) apply(n *nativeStep) error {
 	if !n.consumed {
 		n.consume(n.key)
-		n.treasure = ev.draw(n.cell, n.rng)
+		n.findTreasure(ev.draw(n.cell, n.rng))
 		n.treasure.count = treasureCount(n.run, n.actor.JobID, n.rng)
 	}
 	return nil
@@ -273,7 +299,7 @@ func (ev fixedTreasureEvent) apply(n *nativeStep) error {
 			count++
 		}
 	})
-	n.treasure = &nativeTreasure{key: string(n.cell), fixed: true, item: ev.item, count: count}
+	n.findTreasure(&nativeTreasure{key: string(n.cell), fixed: true, item: ev.item, count: count})
 	return nil
 }
 
@@ -283,6 +309,9 @@ func (attritionEvent) apply(n *nativeStep) error {
 	if loss := attritionLoss(n.run, n.actor); loss > 0 {
 		if a := n.run.Actor(n.actor.ID); a != nil {
 			a.HP = max(a.HP-loss, 0)
+			if a.HP == 0 {
+				n.tell(runhost.LoggedNarration{Kind: corebattle.NarrateFell, Target: n.nameOf(a.ID)})
+			}
 		}
 	}
 	return nil
@@ -311,18 +340,22 @@ func (ev trapEvent) apply(n *nativeStep) error {
 	if ev.random {
 		base *= n.rng.Float64()
 	}
-	partyTrap(n.run, base, n.rng)
+	n.trap(base)
 	return nil
 }
 
 type remedyEvent struct{}
 
 func (remedyEvent) apply(n *nativeStep) error {
-	if n.consumed || n.actor.JobID != jobRemedy {
+	if n.consumed {
 		return nil
 	}
-	fullRestore(n.run)
-	n.consume(n.key)
+	n.say(NarrateRemedyTable)
+	if n.actor.JobID == jobRemedy {
+		n.say(NarrateRemedyBrewed)
+		fullRestore(n.run)
+		n.consume(n.key)
+	}
 	return nil
 }
 
@@ -395,6 +428,12 @@ func (o healOutcome) apply(n *nativeStep) error {
 type goldOutcome int
 
 func (o goldOutcome) apply(n *nativeStep) error {
-	n.wallet = int(o) * n.rng.Intn(2000)
+	gold := n.rng.Intn(2000)
+	n.wallet = int(o) * gold
+	kind := NarrateGoldFound
+	if o < 0 {
+		kind = NarrateGoldLost
+	}
+	n.tell(runhost.LoggedNarration{Kind: kind, Actor: n.nameOf(n.actor.ID), Amount: gold})
 	return nil
 }

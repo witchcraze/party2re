@@ -61,6 +61,7 @@ const (
 	NarrateRevival       NarrationKind = "revival"
 	NarrateRevivalFailed NarrationKind = "revival_failed"
 	NarrateBackToLife    NarrationKind = "back_to_life"
+	NarrateResetRevival  NarrationKind = "reset_revival" // reset_status_all, item 188.
 	NarrateFullRecovery  NarrationKind = "full_recovery" // Stat MP: both HP and MP.
 	NarrateLifeOffered   NarrationKind = "life_offered"
 	NarrateLifeDance     NarrationKind = "life_dance"

@@ -24,7 +24,7 @@ func runNarrationText(facts []runhost.LoggedNarration) string {
 // cases below are the sentences that depend on a value beyond a placeholder.
 func runNarrationFact(f runhost.LoggedNarration) string {
 	actor, target := runFactName(f.Actor), runFactName(f.Target)
-	if t, ok := runNarrationTemplates[f.Kind]; ok {
+	if t := cmp.Or(runNarrationTemplates[f.Kind], dungeonNarrationTemplates[f.Kind]); t != "" {
 		return strings.NewReplacer("{actor}", actor, "{target}", target, "{item}", f.Item, "{name}", f.Name,
 			"{amount}", strconv.Itoa(f.Amount), "{stat}", runStatLabels[f.Stat], "{status}", runStatusLabels[f.Status],
 			"{effect}", runEffectLabel(f.Status), "{field}", runFieldNames[f.Field]).Replace(t)
@@ -105,7 +105,7 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		}
 		return "皇帝の親指は…下！"
 	}
-	return ""
+	return dungeonNarrationFact(f)
 }
 
 func runFactName(n *runhost.LoggedName) string {

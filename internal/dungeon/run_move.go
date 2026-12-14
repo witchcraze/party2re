@@ -70,53 +70,49 @@ func (s *RunService) move(ctx context.Context, r *Run, actorID string, dir Direc
 	}
 	r.Battle.Fields.ResetFloor()
 	r.DiscardEncounter()
-	n := s.nativeStep(r, d, floor, actor, x, y)
+	n := s.nativeStep(ctx, r, d, floor, actor, x, y)
 	r.Round++
+	n.tell(runhost.LoggedNarration{Kind: NarrateStep, Actor: n.quest(), Name: string(dir)})
 	if err := floor.event(n.cell).action.apply(n); err != nil {
 		return runhost.Effects{}, err
 	}
-	return runhost.Effects{NPCComment: true, ResponseDisabled: true}, s.applyStep(ctx, r, n)
+	return runhost.Effects{NPCComment: true, ResponseDisabled: true, ResponseNarration: n.found, WallBump: n.wallFace}, s.applyStep(ctx, r, n)
 }
 
 func (s *RunService) bumpWall(r *Run, actorID string, floor Floor) runhost.Effects {
-	faces := [...]string{"＞＜", "＞o＜", "＞_＜", "＝.＝", "×_×", "×o×", "×.×", "‾◇‾;", "‾□‾;"}
-	actor := r.Actor(actorID)
-	// The expression replaces the mover's state in the original (vs_dungeon.cgi:89).
-	actor.Status = ""
-	actor.Face = faces[s.cfg.RNG.Intn(len(faces))]
+	face := bumpFace(r.Actor(actorID), s.cfg.RNG)
 	if ev, ok := floor.event(cellWall).action.(scatterEvent); ok {
 		r.PosX, r.PosY = ev.landing(s.cfg.RNG)
 	}
-	return runhost.Effects{WallBump: actor.Face, ResponseDisabled: true}
+	return runhost.Effects{WallBump: face, ResponseDisabled: true}
 }
 
 // mine is map16's さいくつ at the active site: it spends no round, ignores
 // the limit and resets no one (map/16/1.cgi:37–77). A depleted site accepts
 // the command with no draw and no change.
-func (s *RunService) mine(ctx context.Context, r *Run, actorID string) error {
+func (s *RunService) mine(ctx context.Context, r *Run, actorID string) (runhost.Effects, error) {
 	d, floor, err := s.admitMap(r, actorID)
 	if err != nil {
-		return err
+		return runhost.Effects{}, err
 	}
 	st, err := decodeMapState[map16State](r.MapState, "map16")
 	if err != nil {
-		return err
+		return runhost.Effects{}, err
 	}
 	if floor.mine == nil || st.Site == "" {
-		return ErrNoMiningSite
-	}
-	if st.depleted(st.Site) {
-		return nil
+		return runhost.Effects{}, ErrNoMiningSite
 	}
 	actor, err := s.cfg.Characters.FindByID(ctx, actorID)
 	if err != nil {
-		return err
+		return runhost.Effects{}, err
 	}
-	n := s.nativeStep(r, d, floor, actor, r.PosX, r.PosY)
-	if err := floor.mine.apply(n); err != nil {
-		return err
+	n := s.nativeStep(ctx, r, d, floor, actor, r.PosX, r.PosY)
+	if st.depleted(st.Site) {
+		n.say(NarrateMineDepleted)
+	} else if err := floor.mine.apply(n); err != nil {
+		return runhost.Effects{}, err
 	}
-	return s.applyStep(ctx, r, n)
+	return runhost.Effects{NPCComment: true, ResponseNarration: n.found}, s.applyStep(ctx, r, n)
 }
 
 // canMine reports that the map16 site under the party is active; depletion
@@ -180,7 +176,7 @@ func (r *Run) eachAlly(fn func(*corebattle.LifetimeActor)) {
 	}
 }
 
-func (s *RunService) nativeStep(r *Run, d Dungeon, floor Floor, actor corecharacter.Character, x, y int) *nativeStep {
+func (s *RunService) nativeStep(ctx context.Context, r *Run, d Dungeon, floor Floor, actor corecharacter.Character, x, y int) *nativeStep {
 	prevX, prevY := r.PosX, r.PosY
 	r.PosX, r.PosY = x, y
 	cell := floor.Grid[y][x]
@@ -189,6 +185,12 @@ func (s *RunService) nativeStep(r *Run, d Dungeon, floor Floor, actor corecharac
 		run: r, actor: &actor, dungeon: d, floor: floor,
 		cell: cell, prevX: prevX, prevY: prevY, rng: s.cfg.RNG, now: s.cfg.Clock.Now().UTC(),
 		key: key, consumed: slices.Contains(r.ConsumedEvents, key),
+		loginMessage: func() (string, error) {
+			if s.cfg.LoginMessage == nil {
+				return "", nil
+			}
+			return s.cfg.LoginMessage(ctx, actor.ID)
+		},
 	}
 }
 

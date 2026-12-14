@@ -71,10 +71,11 @@ type Floor struct {
 }
 
 // FloorExit is a route or pitfall: the round carries over and the position is
-// kept; Trap is the party damage base (_trap_d), 0 for none.
+// kept; Trap is the party damage base (_trap_d), 0 for none. say is a route's line.
 type FloorExit struct {
 	Variants []int
 	Trap     int
+	say      corebattle.NarrationKind
 }
 
 // EncounterPool is one stage's content; Appears weights monster indices (empty:

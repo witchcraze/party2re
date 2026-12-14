@@ -9,6 +9,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
@@ -83,6 +84,12 @@ type nativeStep struct {
 	treasure *nativeTreasure
 	// wallet is the actor's signed gold change, applied in the command transaction.
 	wallet int
+	// found are the NPC row's facts in execution order; wallFace is the face a
+	// closed event cell gave the mover.
+	found    []runhost.LoggedNarration
+	wallFace string
+	// loginMessage reads the mover's login message ($m{mes}).
+	loginMessage func() (string, error)
 }
 
 type nativeBattle struct {
@@ -116,26 +123,19 @@ func (n *nativeStep) setFloor(variant int) {
 // fightGroup spawns an ordinary group from pool (add_monster).
 func (n *nativeStep) fightGroup(pool EncounterPool, key string) {
 	n.consume(key)
-	n.battle = &nativeBattle{enemies: pool.group(n.partySize(), n.rng)}
+	n.fight(pool.group(n.partySize(), n.rng))
 }
 
 // fightRoster spawns every member of a boss roster (add_boss).
 func (n *nativeStep) fightRoster(roster []DungeonMonster, key string) {
 	n.consume(key)
-	n.battle = &nativeBattle{enemies: spawnRoster(roster, n.partySize(), n.rng)}
+	n.fight(spawnRoster(roster, n.partySize(), n.rng))
 }
 
 // trapRoll is _trap_d's per-member damage: int(base × (0.9 + rand(0.3))).
 // The base may be fractional (map6 rand(200)).
 func trapRoll(base float64, rng RandomSource) int {
 	return int(base * (0.9 + 0.3*rng.Float64()))
-}
-
-// partyTrap hits every roster member; fallen members stay at 0.
-func partyTrap(r *Run, base float64, rng RandomSource) {
-	r.eachAlly(func(a *corebattle.LifetimeActor) {
-		a.HP = max(a.HP-trapRoll(base, rng), 0)
-	})
 }
 
 // encounterPool draws the content pool for one event; a floor with no or one

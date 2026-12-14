@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // NativeMap13ID is the channel puzzle (legacy map/13).
@@ -63,7 +64,17 @@ func (map13Channel) apply(n *nativeStep) error {
 	if err != nil {
 		return err
 	}
-	st.Channels ^= map13Bit(n.cell)
+	bit := map13Bit(n.cell)
+	st.Channels ^= bit
+	kind := NarrateChannelDimmed
+	if st.Channels&bit != 0 {
+		kind = NarrateChannelLit
+	}
+	for _, c := range map13Channels {
+		if c.cell == n.cell {
+			n.tell(runhost.LoggedNarration{Kind: kind, Name: c.name})
+		}
+	}
 	n.run.MapState = encodeMapState(st)
 	return nil
 }
@@ -92,6 +103,7 @@ func (map13Reroll) apply(n *nativeStep) error {
 		return err
 	}
 	st.Target, st.Rerolled = drawMap13Target(n.rng), st.Disclosed != 0
+	n.say(NarrateMagicShifted)
 	n.run.MapState = encodeMapState(st)
 	return nil
 }
@@ -109,11 +121,19 @@ func (map13Altar) apply(n *nativeStep) error {
 	}
 	if !st.Activated {
 		st.Activated, st.Target = true, drawMap13Target(n.rng)
+		n.say(NarrateMagicReleased)
 	}
 	if st.Channels != st.Target {
 		st.Disclosed, st.Rerolled = st.Target, false
+		n.tell(runhost.LoggedNarration{Kind: NarrateFadedCircle, Amount: int(st.Target)})
 	} else {
-		n.setFloor(map13Route(bits.OnesCount8(st.Channels), n.partySize(), n.rng))
+		route := map13Route(bits.OnesCount8(st.Channels), n.partySize(), n.rng)
+		n.setFloor(route)
+		if route == map13EX {
+			n.say(NarrateDarkLightWrapped)
+		} else {
+			n.say(NarrateLightWrapped)
+		}
 	}
 	n.run.MapState = encodeMapState(st)
 	return nil
@@ -374,8 +394,8 @@ func nativeMap13() Dungeon {
 	}
 	normal := Floor{FloorNumber: 2, Pools: nm13Pools[:1], Marks: map13Marks(),
 		events: map[byte]mapEvent{
-			'Z': {action: map13AltBoss{}, perSymbol: true}, 'Q': {action: map13Recovery{}, perSymbol: true},
-			'V': {action: map13MainBoss{roster: nm13Bosses}, perSymbol: true},
+			'Z': {action: map13AltBoss{}, perSymbol: true}, 'Q': {action: narrated{NarrateMagicCircle, map13Recovery{}}, perSymbol: true},
+			'V': {action: narrated{NarrateBossPresence, map13MainBoss{roster: nm13Bosses}}, perSymbol: true},
 			'b': {action: map13Lit('B'), perSymbol: true}, 'c': {action: map13Lit('R'), perSymbol: true},
 			'd': {action: map13Lit('W'), perSymbol: true}, 'e': {action: map13Lit('Y'), perSymbol: true},
 			'f': {action: map13MoreThan(1), perSymbol: true}, 'g': {action: map13MoreThan(2), perSymbol: true},

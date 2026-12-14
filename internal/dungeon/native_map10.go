@@ -194,7 +194,7 @@ func nativeMap10Events() map[byte]mapEvent {
 		'F': {action: seal(passageEvent{})},
 		'A': {action: seal(bossEvent{}), perSymbol: true},
 		'B': {action: seal(bossEvent{}), perSymbol: true},
-		'C': {action: seal(bossEvent{}), perSymbol: true},
+		'C': {action: seal(announcedBoss), perSymbol: true},
 		'2': {action: seal(treasure), perSymbol: true},
 		'3': {action: seal(treasure), perSymbol: true},
 		'4': {action: seal(treasure), perSymbol: true},
@@ -209,9 +209,9 @@ func nativeMap10() Dungeon {
 	pools := []EncounterPool{nm10Pool}
 	floors := [3]Floor{
 		{FloorNumber: 1, Name: name + "１階", Marks: map[byte]string{'F': "凸", 'A': "◎"},
-			Exits: map[byte]FloorExit{'F': {Variants: []int{2}}}, Bosses: map[byte][]DungeonMonster{'A': nm10Bosses[0]}},
+			Exits: map[byte]FloorExit{'F': {Variants: []int{2}, say: NarrateNextFloor}}, Bosses: map[byte][]DungeonMonster{'A': nm10Bosses[0]}},
 		{FloorNumber: 2, Name: name + "２階", Marks: map[byte]string{'F': "凸", 'B': "◎"},
-			Exits: map[byte]FloorExit{'F': {Variants: []int{3}}}, Bosses: map[byte][]DungeonMonster{'B': nm10Bosses[1]}},
+			Exits: map[byte]FloorExit{'F': {Variants: []int{3}, say: NarrateNextFloor}}, Bosses: map[byte][]DungeonMonster{'B': nm10Bosses[1]}},
 		{FloorNumber: 3, Name: name + "３階", Marks: map[byte]string{'2': "宝", '3': "宝", '4': "宝", 'C': "◎"},
 			Bosses: map[byte][]DungeonMonster{'C': nm10Bosses[2]}},
 	}

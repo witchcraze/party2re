@@ -19,12 +19,12 @@ var nativeMap7Grids = [][]string{
 // The switch K and the rock D share one flag: either one opens the rock.
 func nativeMap7Events(trapBase int) map[byte]mapEvent {
 	return map[byte]mapEvent{
-		'K': {action: keyEvent{}, flag: "DK"},
-		'D': {action: doorEvent{jobs: []string{"job-04", "job-25"}}, flag: "DK"},
-		'T': {action: partyStatus{corebattle.StatusParalyze, mistEvent{}}},
-		't': {action: trapEvent{base: trapBase}},
-		'A': {action: bossEvent{}, perSymbol: true},
-		'b': {action: bossEvent{}, perSymbol: true},
+		'K': {action: narrated{NarrateSwitchStepped, keyEvent{}}, flag: "DK"},
+		'D': {action: doorEvent{jobs: []string{"job-04", "job-25"}, byJob: NarrateRockSmashed, blocked: NarrateRockBlocked}, flag: "DK"},
+		'T': {action: partyStatus{corebattle.StatusParalyze, narrated{NarrateParalysisGas, mistEvent{}}}},
+		't': {action: narrated{NarrateHotGas, trapEvent{base: trapBase}}},
+		'A': {action: announcedBoss, perSymbol: true},
+		'b': {action: announcedBoss, perSymbol: true},
 		'2': {action: treasureEvent{pools: stageTreasures(8, 11)}, perSymbol: true},
 		'3': {action: treasureEvent{pools: stageTreasures(8, 11)}, perSymbol: true},
 		'4': {action: treasureEvent{pools: stageTreasures(8, 11)}, perSymbol: true},

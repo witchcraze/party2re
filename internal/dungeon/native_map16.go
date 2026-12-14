@@ -131,6 +131,7 @@ func (nm16Spring) apply(n *nativeStep) error {
 	if err != nil || st.SpringUsed {
 		return err
 	}
+	n.say(NarrateSpring)
 	if err := partyHeal(n.run, n.actor, 100, n.rng); err != nil {
 		return err
 	}
@@ -161,6 +162,7 @@ func (nm16Field) apply(n *nativeStep) error {
 		kind := left[n.rng.Intn(len(left))]
 		st.Kinds = append(st.Kinds, kind)
 		n.run.MapState = encodeMapState(st)
+		n.say(NarrateBossPresence)
 		n.fightRoster([]DungeonMonster{nm16GemBosses[kind]}, "")
 		return nil
 	}
@@ -252,8 +254,12 @@ func (nm16Seal) mark(r *Run, _ byte) (string, error) {
 
 func (nm16Seal) apply(n *nativeStep) error {
 	st, err := decodeMapState[map16State](n.run.MapState, "map16")
-	if err != nil || !st.Gate {
+	if err != nil {
 		return err
+	}
+	if !st.Gate {
+		n.say(NarrateOddHollow)
+		return nil
 	}
 	n.run.Battle.Fields.Default = "sealed"
 	return passageEvent{}.apply(n)
@@ -309,7 +315,9 @@ func (m nm16Mine) apply(n *nativeStep) error {
 		m.dig(n)
 		odds = 3
 	case 6*n.rng.Float64() < 1:
+		n.say(NarrateMineNothing)
 	case 4*n.rng.Float64() < 1:
+		n.say(NarrateMineMonster)
 		n.fightGroup(EncounterPool{Monsters: []DungeonMonster{m.crystal}}, "")
 		odds = 3
 	default:
@@ -327,7 +335,7 @@ func (m nm16Mine) apply(n *nativeStep) error {
 // no pocket, even at this symbol (1.cgi:79–83; regist_you_data sets the
 // actor's own field, lib/system.cgi:861–867).
 func (m nm16Mine) dig(n *nativeStep) {
-	n.treasure = m.table.draw(n.cell, n.rng)
+	n.findTreasure(m.table.draw(n.cell, n.rng))
 	n.treasure.reset = true
 	n.treasure.count = treasureCount(n.run, n.actor.JobID, n.rng)
 }
@@ -340,11 +348,11 @@ func nativeMap16() Dungeon {
 	main := Floor{
 		Pools: []EncounterPool{nm16MainPool},
 		mine:  nm16Mine{crystal: nm16MainCrystal, table: nm16MainTreasure},
-		Exits: map[byte]FloorExit{'2': {Variants: []int{2}}},
+		Exits: map[byte]FloorExit{'2': {Variants: []int{2}, say: NarrateDeeperIn}},
 		Marks: map[byte]string{'X': "◎", 'B': "★", 'C': "★", 'D': "★", '2': "凸"},
 		events: map[byte]mapEvent{
 			'B': site, 'C': site, 'D': site, 'b': approach, 'c': approach, 'd': approach,
-			'X': {action: onceEvent{monsterOutcome{monsters: []DungeonMonster{nm16MainCrystal}}}, perSymbol: true},
+			'X': {action: narrated{NarrateBossPresence, fixedMonster(nm16MainCrystal)}, perSymbol: true},
 		},
 	}
 	refill := func(ev nativeEvent) mapEvent { return mapEvent{action: nm16Refill{ev}} }
@@ -353,22 +361,22 @@ func nativeMap16() Dungeon {
 		Pools:       []EncounterPool{nm16SpringPool},
 		SummonPool:  nm16SpringPool,
 		mine:        nm16Mine{crystal: nm16SpringCrystal, table: nm16SpringTreasure},
-		Exits:       map[byte]FloorExit{'2': {Variants: []int{3}}},
+		Exits:       map[byte]FloorExit{'2': {Variants: []int{3}, say: NarrateDeeperIn}},
 		Marks:       map[byte]string{'Y': "◎", 'E': "★", 'F': "★", 'G': "★", '2': "凸"},
 		events: map[byte]mapEvent{
 			'2': {action: nm16Descent{}},
 			'0': refill(nm16Field{}), 'R': {action: nm16Spring{}},
 			'E': refill(nm16Site{}), 'F': refill(nm16Site{}), 'G': refill(nm16Site{}),
 			'e': refill(nm16Approach{}), 'f': refill(nm16Approach{}), 'g': refill(nm16Approach{}),
-			'Y': {action: nm16Refill{nm16Herald{}}, perSymbol: true},
+			'Y': {action: nm16Refill{narrated{NarrateBossPresence, nm16Herald{}}}, perSymbol: true},
 		},
 	}
 	gate := Floor{
 		FloorNumber: 3,
-		Exits:       map[byte]FloorExit{'z': {Variants: []int{4}}},
+		Exits:       map[byte]FloorExit{'z': {Variants: []int{4}, say: NarrateFeetGlow}},
 		Marks:       map[byte]string{'V': "★", 'v': "宝"},
 		events: map[byte]mapEvent{
-			'V': {action: nm16Gate{}, perSymbol: true}, 'z': {action: nm16Seal{}},
+			'V': {action: narrated{NarrateBossPresence, nm16Gate{}}, perSymbol: true}, 'z': {action: nm16Seal{}},
 			'v': {action: nm16GateTreasure, perSymbol: true},
 		},
 	}
@@ -380,7 +388,7 @@ func nativeMap16() Dungeon {
 		Marks:       map[byte]string{'Z': "◎", 'H': "★", 'Q': "○", '9': "宝"},
 		events: map[byte]mapEvent{
 			'H': {action: nm16Site{}}, 'h': {action: nm16Leave{}},
-			'Z': {action: nm16SealBoss{}, perSymbol: true}, 'Q': {action: recoveryOutcome{base: 300}, perSymbol: true},
+			'Z': {action: narrated{NarrateBossPresence, nm16SealBoss{}}, perSymbol: true}, 'Q': {action: narrated{NarrateMagicCircle, recoveryOutcome{base: 300}}, perSymbol: true},
 			'9': {action: fixedTreasureEvent{item: "item-266", retry: nm16SealedTreasure}, perSymbol: true}, // @fixed_treasures
 		},
 	}

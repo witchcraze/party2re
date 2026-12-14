@@ -71,19 +71,17 @@ func (nm17Raisable) closed(r *Run) (bool, error) {
 
 func (ev nm17Raisable) wallShown(r *Run) (bool, error) { return ev.closed(r) }
 
-// nm17Gate is B: its boss once, then after b a wall that puts the party one
-// row north (--$py) with the round spent (1.cgi:117–131).
+// nm17Gate is B: its boss once, then after b a wall whose bump puts the party
+// one row north (--$py) with the round spent (1.cgi:117–131).
 type nm17Gate struct{ roster []DungeonMonster }
 
 func (ev nm17Gate) apply(n *nativeStep) error {
 	if slices.Contains(n.run.ConsumedEvents, "b") {
 		n.run.PosY--
+		n.bump()
 		return nil
 	}
-	if n.consumed {
-		return nil
-	}
-	return fixedBoss(ev.roster...).apply(n)
+	return narrated{NarrateBossPresence, fixedBoss(ev.roster...)}.apply(n)
 }
 
 func (nm17Gate) wallShown(r *Run) (bool, error) {
@@ -115,6 +113,7 @@ func (nm17Stairs) apply(n *nativeStep) error {
 		n.run.MapState = encodeMapState(st)
 	}
 	n.setFloor(1 + st.Under)
+	n.say(NarrateDownstairs)
 	return nil
 }
 
@@ -131,16 +130,22 @@ func (ev nm17Switch) apply(n *nativeStep) error {
 		return err
 	}
 	n.consume(n.key)
+	n.say(NarrateHollowPushed)
 	switch {
 	case st.Raised && 2*n.rng.Float64() < 1:
 		st.Raised = false
+		n.say(NarrateWallsLowered)
 	case 3*n.rng.Float64() < 1:
+		n.say(NarrateHollowNothing)
 	case !st.Raised && 4*n.rng.Float64() < 1:
 		st.Raised = true
+		n.say(NarrateWallsRaised)
 	case 2*n.rng.Float64() < 1:
 		n.run.PosX, n.run.PosY = ev.x, ev.y
+		n.say(NarrateHollowWarp)
 	default:
-		n.treasure = nm17OuterTreasure.draw(n.cell, n.rng)
+		n.say(NarrateChestFell)
+		n.findTreasure(nm17OuterTreasure.draw(n.cell, n.rng))
 		n.treasure.count = treasureCount(n.run, n.actor.JobID, n.rng)
 	}
 	n.run.MapState = encodeMapState(st)
@@ -159,14 +164,29 @@ var (
 	nm17RoomTreasure = treasureEvent{pools: legacyTreasures("30,33,35", "35,37,38", "260,261,260,261,258,259,258,259,258,259,258,259,249,216,206,199,194,168,118,119,116,103..107,87,28,29,40,23,265")}
 )
 
-// onceEvent fires its event only while the cell's once-key is unspent.
-type onceEvent struct{ nativeEvent }
+// nm17Door is z: with the key every entry opens it, else the party returns to
+// its only approach with the round spent (1.cgi:134–144). It keeps no flag, so
+// its mark stays.
+type nm17Door struct{}
 
-func (o onceEvent) apply(n *nativeStep) error {
-	if n.consumed {
+func (nm17Door) apply(n *nativeStep) error {
+	if slices.Contains(n.run.ConsumedEvents, "Y") {
+		n.sayActor(NarrateTombDoorOpened)
 		return nil
 	}
-	return o.nativeEvent.apply(n)
+	n.run.PosX, n.run.PosY = n.prevX, n.prevY
+	n.sayActor(NarrateTombDoorLocked)
+	return nil
+}
+
+// nm17Omen is X: it warns on every entry while the key is held (_1.cgi:51).
+type nm17Omen struct{}
+
+func (nm17Omen) apply(n *nativeStep) error {
+	if slices.Contains(n.run.ConsumedEvents, "Y") {
+		n.say(NarrateEerieAhead)
+	}
+	return nil
 }
 
 // nm17Pair is h/i or j/k: the visit is recorded either way, then a treasure
@@ -200,20 +220,27 @@ func (ev nm17Ambush) apply(n *nativeStep) error {
 	if ev.needKey && !slices.Contains(n.run.ConsumedEvents, "Y") {
 		return nil
 	}
+	n.say(NarrateAmbush)
 	if ev.odds*n.rng.Float64() < 1 {
-		partyTrap(n.run, 100, n.rng)
+		n.trap(100)
+	} else {
+		n.say(NarrateAmbushDodged)
 	}
 	n.fightRoster([]DungeonMonster{ev.boss}, "")
 	return nil
 }
 
 // nm17Rest is n and N: once, _heals(base, '無') then _item_mp_heals(base).
-type nm17Rest struct{ base float64 }
+type nm17Rest struct {
+	base float64
+	line corebattle.NarrationKind
+}
 
 func (ev nm17Rest) apply(n *nativeStep) error {
 	if n.consumed {
 		return nil
 	}
+	n.sayActor(ev.line)
 	if err := partyHeal(n.run, n.actor, ev.base, n.rng); err != nil {
 		return err
 	}
@@ -234,6 +261,7 @@ func itemMPHeal(r *Run, base float64, rng RandomSource) {
 		if m := min(a.MP+v, a.MaxMP); m > a.MP {
 			a.MP = m
 		}
+		r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateHealed, Target: a.ID, Stat: corebattle.StatMP, Amount: v})
 	})
 }
 
@@ -250,6 +278,7 @@ func (nm17Ascent) apply(n *nativeStep) error {
 		return nil
 	}
 	n.setFloor(5)
+	n.say(NarrateDreadAscent)
 	n.fightRoster([]DungeonMonster{nm17Necro}, "")
 	return nil
 }
@@ -274,19 +303,20 @@ func (nm17Vault) treasure() (treasureEvent, bool) { return nm17RoomTreasure, tru
 // nm17Underground binds the three underground floors' shared events.
 var nm17Underground = map[byte]mapEvent{
 	'0': {action: passageEvent{}},
-	'H': {action: onceEvent{fixedMonster(nm17Robber)}, perSymbol: true},
-	'I': {action: onceEvent{fixedMonster(nm17Robber)}, perSymbol: true},
-	'J': {action: onceEvent{fixedMonster(nm17RobberChief)}, perSymbol: true},
-	'K': {action: onceEvent{fixedMonster(nm17RobberChief)}, perSymbol: true},
+	'H': {action: narrated{NarrateGraveRobber, fixedMonster(nm17Robber)}, perSymbol: true},
+	'I': {action: narrated{NarrateGraveRobber, fixedMonster(nm17Robber)}, perSymbol: true},
+	'J': {action: narrated{NarrateGraveRobber, fixedMonster(nm17RobberChief)}, perSymbol: true},
+	'K': {action: narrated{NarrateGraveRobber, fixedMonster(nm17RobberChief)}, perSymbol: true},
 	'h': {action: nm17Pair{partner: "i", boss: nm17Outer.Monsters[4]}, perSymbol: true},
 	'i': {action: nm17Pair{partner: "h", boss: nm17Outer.Monsters[4]}, perSymbol: true},
 	'j': {action: nm17Pair{partner: "k", boss: nm17Inner.Monsters[3]}, perSymbol: true},
 	'k': {action: nm17Pair{partner: "j", boss: nm17Inner.Monsters[3]}, perSymbol: true},
-	'V': {action: keyEvent{}, perSymbol: true},
+	'V': {action: narrated{NarrateEerieAhead, keyEvent{}}, perSymbol: true},
 	'v': {action: nm17Ambush{odds: 2, boss: nm17Mask}},
 	'x': {action: nm17Ambush{odds: 4, needKey: true, boss: nm17GreatMask}},
-	'Y': {action: keyEvent{}, perSymbol: true},
-	'n': {action: nm17Rest{base: 200}, perSymbol: true},
+	'X': {action: nm17Omen{}},
+	'Y': {action: narrated{NarrateTombKey, keyEvent{}}, perSymbol: true},
+	'n': {action: nm17Rest{base: 200, line: NarrateRested}, perSymbol: true},
 }
 
 // nativeMap17 has the leader job level 40 of @ex_dungeon and limit 200 on
@@ -298,37 +328,37 @@ var nm17Underground = map[byte]mapEvent{
 func nativeMap17() Dungeon {
 	passage := mapEvent{action: passageEvent{}}
 	main := Floor{
-		Exits: map[byte]FloorExit{'2': {Variants: []int{5}}},
+		Exits: map[byte]FloorExit{'2': {Variants: []int{5}, say: NarrateHiddenStairs}},
 		Marks: map[byte]string{'6': "◇", '7': "◇", '8': "◇", 'B': "◎", 'U': "凹", 'z': "扉", '2': "■", 'Z': "◎", 'w': "凸"},
 		events: map[byte]mapEvent{
 			'0': {action: nm17Spawn{}}, '9': {action: nm17Raisable{}},
-			'B': {action: nm17Gate{roster: nm17Guardians}, perSymbol: true}, 'b': {action: nm17Seal{}, perSymbol: true},
-			'U': {action: nm17Stairs{}}, 'z': {action: doorEvent{key: 'Y'}, perSymbol: true},
+			'B': {action: nm17Gate{roster: nm17Guardians}, perSymbol: true}, 'b': {action: narrated{NarrateWallAppeared, nm17Seal{}}, perSymbol: true},
+			'U': {action: nm17Stairs{}}, 'z': {action: nm17Door{}},
 			'6': {action: nm17Switch{x: 6, y: 3}, perSymbol: true},
 			'7': {action: nm17Switch{x: 4, y: 10}, perSymbol: true},
 			'8': {action: nm17Switch{x: 8, y: 16}, perSymbol: true},
-			'Z': {action: onceEvent{fixedBoss(nm17Pharaohs...)}, perSymbol: true}, 'w': {action: nm17Ascent{}},
+			'Z': {action: narrated{NarrateBossPresence, fixedBoss(nm17Pharaohs...)}, perSymbol: true}, 'w': {action: nm17Ascent{}},
 		},
 	}
 	// The three underground floors share their events, and their passages
 	// spawn nothing (event_0 is empty), as in the secret room.
 	under := Floor{
 		FloorNumber: 2,
-		Exits:       map[byte]FloorExit{'u': {Variants: []int{1}}},
+		Exits:       map[byte]FloorExit{'u': {Variants: []int{1}, say: NarrateUpstairs}},
 		Marks:       map[byte]string{'u': "凸", 'V': "◇", 'Y': "○", 'h': "宝", 'i': "宝", 'j': "宝", 'k': "宝", 'n': "☆"},
 		events:      nm17Underground,
 	}
 	room := Floor{
 		FloorNumber: 2,
 		Name:        "王墓の秘室",
-		Exits:       map[byte]FloorExit{'U': {Variants: []int{1}}},
+		Exits:       map[byte]FloorExit{'U': {Variants: []int{1}, say: NarrateDownstairs}},
 		Marks:       map[byte]string{'D': "宝", 'E': "宝", 'F': "宝", 'G': "宝", 'L': "宝", 'M': "宝", 'Q': "宝", 'O': "宝", 'N': "☆", 'U': "凹"},
 		events: map[byte]mapEvent{
 			'0': passage, 'D': {action: fixedTreasureEvent{item: "item-265", retry: nm17RoomTreasure}, perSymbol: true}, // @fixed_treasures
 			'E': {action: nm17RoomTreasure, perSymbol: true}, 'F': {action: nm17RoomTreasure, perSymbol: true}, 'G': {action: nm17RoomTreasure, perSymbol: true},
 			'L': {action: nm17Vault{open: 1, show: 1}, perSymbol: true}, 'M': {action: nm17Vault{open: 2, show: 1}, perSymbol: true},
 			'Q': {action: nm17Vault{open: 3, show: 2}, perSymbol: true}, 'O': {action: nm17Vault{open: 4, show: 2}, perSymbol: true},
-			'N': {action: nm17Rest{base: 300}, perSymbol: true},
+			'N': {action: nm17Rest{base: 300, line: NarrateRestedWell}, perSymbol: true},
 		},
 	}
 	tmpls := [5]Floor{main, under, under, under, room}

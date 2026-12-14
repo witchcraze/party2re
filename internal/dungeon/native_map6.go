@@ -1,6 +1,9 @@
 package dungeon
 
-import corebattle "github.com/witchcraze/party2re/internal/core/battle"
+import (
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/runhost"
+)
 
 // nativeMap6ID is the choice corridor (legacy map/6, five initial variants).
 const nativeMap6ID = "native-map-6"
@@ -141,7 +144,9 @@ var (
 	stageBoss    = bossOutcome{}
 	stageMonster = monsterOutcome{}
 	nm6Treasure  = treasureEvent{pools: stageTreasures(7, 11)}
-	rock         = trapEvent{base: 120}
+	rock         = narrated{NarrateRockfall, trapEvent{base: 120}}
+	rockForeseen = narrated{NarrateRockfall, narrated{line: NarrateRockfallForeseen}}
+	rockDodged   = narrated{line: NarrateRockfallDodged}
 	trap200      = trapEvent{base: 200, random: true}
 	heal100      = healOutcome{base: 100}
 )
@@ -150,6 +155,17 @@ const (
 	goldGain = goldOutcome(1)
 	goldLoss = goldOutcome(-1)
 )
+
+// signEvent is a once-read question or signboard, by its wording index.
+type signEvent int
+
+func (ev signEvent) apply(n *nativeStep) error {
+	if !n.consumed {
+		n.consume(n.key)
+		n.tell(runhost.LoggedNarration{Kind: NarrateSign, Amount: int(ev)})
+	}
+	return nil
+}
 
 // pair binds one side of an exclusive pair; odds 0 always takes first.
 func pair(flag string, odds int, first, second nativeEvent) mapEvent {
@@ -164,7 +180,7 @@ var nativeMap6Choices = [5]map[byte]mapEvent{
 		'C': pair("CD", 2, trap200, goldGain),
 		'D': pair("CD", 2, heal100, goldLoss),
 		'E': pair("EF", 3, stageBoss, stageMonster),
-		'F': pair("EF", 3, rock, nil),
+		'F': pair("EF", 3, rock, rockForeseen),
 	},
 	{
 		'A': pair("AB", 5, nm6Treasure, fixedBoss(nm6Chests...)),
@@ -177,21 +193,21 @@ var nativeMap6Choices = [5]map[byte]mapEvent{
 	{
 		'A': pair("AB", 0, stageBoss, nil),
 		'B': pair("AB", 6, nm6Treasure, fixedBoss(nm6Chests...)),
-		'D': pair("CD", 0, nil, nil),
+		'D': pair("CD", 0, narrated{line: NarrateDeadEndPassage}, nil),
 		'E': pair("EF", 2, stageBoss, stageMonster),
-		'F': pair("EF", 2, rock, nil),
+		'F': pair("EF", 2, rock, rockDodged),
 	},
 	{
 		'A': pair("AB", 0, stageBoss, nil),
 		'B': pair("AB", 6, nm6Treasure, fixedBoss(nm6Chests...)),
-		'C': pair("CD", 0, nil, nil),
+		'C': pair("CD", 0, narrated{line: NarrateHiddenPassage}, nil),
 		'E': pair("EF", 2, stageBoss, stageMonster),
-		'F': pair("EF", 2, rock, nil),
+		'F': pair("EF", 2, rock, rockDodged),
 	},
 	{
 		'A': pair("AB", 3, fixedMonster(nm6SilverDrop), fixedMonster(nm6Slime)),
 		'B': pair("AB", 7, fixedMonster(nm6SilverKing), fixedMonster(nm6KingSlime)),
-		'C': pair("CD", 3, heal100, rock),
+		'C': pair("CD", 3, narrated{NarrateCircleReacted, heal100}, rock),
 		'D': pair("CD", 3, trap200, heal100),
 		'E': pair("EF", 5, nm6Treasure, fixedBoss(nm6Chests...)),
 		'F': pair("EF", 3, goldGain, goldLoss),
@@ -204,13 +220,14 @@ func nativeMap6() Dungeon {
 	pools := stagePools(7, 11)
 	variants := make([]Floor, len(nativeMap6Grids))
 	for i, rows := range nativeMap6Grids {
+		signs := [5]int{0, 3, 6, 6, 9}[i] // 3.cgi and 4.cgi share their signs
 		events := map[byte]mapEvent{
-			'X': {action: bossEvent{}, perSymbol: true},
+			'X': {action: announcedBoss, perSymbol: true},
 			'2': {action: nm6Treasure, perSymbol: true},
 			'3': {action: nm6Treasure, perSymbol: true},
-			'5': {action: messageEvent{}, perSymbol: true},
-			'6': {action: messageEvent{}, perSymbol: true},
-			'7': {action: messageEvent{}, perSymbol: true},
+			'5': {action: signEvent(signs), perSymbol: true},
+			'6': {action: signEvent(signs + 1), perSymbol: true},
+			'7': {action: signEvent(signs + 2), perSymbol: true},
 		}
 		for sym, ev := range nativeMap6Choices[i] {
 			events[sym] = ev
