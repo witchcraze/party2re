@@ -30,6 +30,7 @@ func banishFallen(s *corebattle.LifetimeState) {
 	for i := range s.Actors {
 		if a := &s.Actors[i]; !a.NPC && a.HP <= 0 {
 			a.Banished = true
+			s.Narrate(corebattle.Narration{Kind: corebattle.NarrateBanished, Target: a.ID})
 		}
 	}
 }
