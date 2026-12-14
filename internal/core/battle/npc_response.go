@@ -156,6 +156,9 @@ func (s *LifetimeState) prepareNPCResponse(field *NamedFieldContext, frame *Call
 	if err != nil {
 		return c, NamedFieldTail{}, NPCActionPlan{}, err
 	}
+	if frame.Damage != nil && c.Damage == nil {
+		c.Damage = frame.Damage.Damage
+	}
 	return c, tail, plan, s.validateNPCResponse(&c, field, tail, frame, plan, rng)
 }
 

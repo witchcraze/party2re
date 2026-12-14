@@ -37,7 +37,32 @@ func newRunPorts(frame corebattle.TargetContext, level *int, seals *corebattle.W
 	}
 }
 
-func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, requester *corecharacter.Character, inspection map[string]corebattle.InspectionContent) skill.PlayerCallbackContexts {
+func (p *runPorts) bindEffectDamage(state *corebattle.LifetimeState, dst *corebattle.EffectContext) {
+	if dst == nil {
+		return
+	}
+	dst.Damage = func(target corebattle.TargetContext, hit corebattle.TargetEffect, rng random.Generator) error {
+		dmg := p.damage
+		if dmg.Defeat == nil {
+			dmg.Defeat = p.defeat
+		}
+		dmg.EffectContext, dmg.TargetContext = *dst, target
+		_, err := state.ApplyDamage(&dmg, hit, rng)
+		*dst = dmg.EffectContext
+		if err == nil {
+			if p.damage.End.DarknessDebit == nil && dmg.End.DarknessDebit != nil {
+				debit := *dmg.End.DarknessDebit
+				p.damage.End.DarknessDebit = &debit
+			}
+			if dmg.Cursor != (corebattle.TargetCursor{}) {
+				p.damage.Cursor = dmg.Cursor
+			}
+		}
+		return err
+	}
+}
+
+func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, requester *corecharacter.Character, inspection map[string]corebattle.InspectionContent) skill.PlayerCallbackContexts {
 	d := p.damage
 	actor := findActor(state.Actors, d.ActorID)
 	held := ""
@@ -112,7 +137,7 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 			return s.ApplyStatDown(c, e, corebattle.StatMP, rng)
 		},
 	}
-	return skill.PlayerCallbackContexts{
+	cb := skill.PlayerCallbackContexts{
 		// Operation discovery fills the submitted text and names (operations).
 		Arithmetic:          &corebattle.ArithmeticContext{NameKey: skill.OperationNameKey, Defeat: d.Defeat},
 		BaseGuard:           &corebattle.BaseGuardContext{DamageContext: d, Status: p.status},
@@ -155,6 +180,43 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 		Books: &corebattle.BookContext{DamageContext: d},
 		Tools: &corebattle.OrdinaryToolContext{DamageContext: d, OrdinaryToolInput: corebattle.OrdinaryToolInput{Inspection: inspection}, EquipmentReset: reset, Death: p.defeat},
 	}
+	for _, dst := range []*corebattle.EffectContext{
+		&p.damage.EffectContext,
+		&cb.BaseGuard.EffectContext,
+		&cb.Martial.EffectContext,
+		&cb.BasicMagic.EffectContext,
+		&cb.Incidental.EffectContext,
+		&cb.BeastClone.EffectContext,
+		&cb.Ranged.EffectContext,
+		&cb.SongDanceDrain.EffectContext,
+		&cb.AdvancedMagic.EffectContext,
+		&cb.GuardianHealing.EffectContext,
+		&cb.RecoilDarkState.EffectContext,
+		&cb.WeaponWeatherStance.EffectContext,
+		&cb.TimeMixedMagic.EffectContext,
+		&cb.ProtectiveMagic.EffectContext,
+		&cb.CounterReset.EffectContext,
+		&cb.HybridBreath.EffectContext,
+		&cb.TreatmentChance.EffectContext,
+		&cb.HighPower.EffectContext,
+		&cb.TreatmentMischief.EffectContext,
+		&cb.ControlClimax.EffectContext,
+		&cb.Roster.EffectContext,
+		&cb.DuelCrown.EffectContext,
+		&cb.RitualDance.EffectContext,
+		&cb.DualAgility.EffectContext,
+		&cb.Transformations.EffectContext,
+		&cb.MachineFamiliar.EffectContext,
+		&cb.LateBreathSong.EffectContext,
+		&cb.Resources.EffectContext,
+		&cb.Status.EffectContext,
+		&cb.Fields.EffectContext,
+		&cb.Books.EffectContext,
+		&cb.Tools.EffectContext,
+	} {
+		p.bindEffectDamage(state, dst)
+	}
+	return cb
 }
 
 // bindRunAction supplies Validate/Execute for parsed entries that parsing
@@ -220,6 +282,9 @@ func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackC
 	var base corebattle.DamageContext
 	if frame.Damage != nil {
 		base = *frame.Damage
+		defer func() {
+			frame.Damage.End, frame.Damage.Cursor = base.End, base.Cursor
+		}()
 	}
 	damage := base
 	work.Damage = &damage
@@ -229,6 +294,14 @@ func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackC
 	// Status callbacks replace the frame's Damage; later callbacks count there.
 	if work.Damage != nil {
 		damage = *work.Damage
+	}
+	if frame.Damage != nil {
+		if damage.End.DarknessDebit == nil && frame.Damage.End.DarknessDebit != nil {
+			damage.End.DarknessDebit = frame.Damage.End.DarknessDebit
+		}
+		if damage.Cursor == (corebattle.TargetCursor{}) && frame.Damage.Cursor != (corebattle.TargetCursor{}) {
+			damage.Cursor = frame.Damage.Cursor
+		}
 	}
 	cursor := damage.Cursor
 	if work.Defeat != nil && work.Defeat.Cursor != (corebattle.TargetCursor{}) {
