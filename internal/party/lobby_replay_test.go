@@ -5,7 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type stubLobbyReplayCopier struct {
@@ -270,4 +272,113 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 			t.Fatalf("outsider called replay: prepare=%d stage=%d publish=%d", copier.prepareCalls, copier.stageCalls, copier.publishCalls)
 		}
 	})
+
+	t.Run("transient pre-read GetParty or GetMembers error fails closed without leaving", func(t *testing.T) {
+		for _, tc := range []struct {
+			name         string
+			failParty    bool
+			failMembers  bool
+			expectedText string
+		}{
+			{name: "GetParty transient error", failParty: true, expectedText: "valkey read party failed"},
+			{name: "GetMembers transient error", failMembers: true, expectedText: "valkey read members failed"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				baseRepo := newMockPartyRepository()
+				repo := &transientReadErrPartyRepo{
+					mockPartyRepository: baseRepo,
+					getPartyErrOnce:     boolErr(tc.failParty, tc.expectedText),
+					getMembersErrOnce:   boolErr(tc.failMembers, tc.expectedText),
+				}
+				charRepo := newMockCharacterRepository()
+				seedPartyCharacter(charRepo, "leader", "Leader")
+				svc, err := NewService(repo, charRepo, &mockStageProvider{
+					stages: map[string]LobbyStage{"forest": {ID: "forest", Name: "はじまりの森"}},
+				}, adventure.CalculateExitFatigue)
+				if err != nil {
+					t.Fatal(err)
+				}
+				copier := &stubLobbyReplayCopier{}
+				disposed := 0
+				svc.SetLobbyDisposeHook(func(context.Context, string) error {
+					disposed++
+					return nil
+				})
+				svc.SetLobbyReplayCopier(copier)
+
+				created, err := svc.CreateParty(ctx, "leader", CreatePartyRequest{
+					Name: "adv", StageID: "forest", Speed: 3, MaxMembers: 4,
+				})
+				if err != nil {
+					t.Fatalf("CreateParty: %v", err)
+				}
+
+				_, err = svc.LeaveParty(ctx, created.Party.ID, "leader")
+				if err == nil || err.Error() != tc.expectedText {
+					t.Fatalf("LeaveParty err = %v, want %q", err, tc.expectedText)
+				}
+				if copier.prepareCalls != 0 || copier.stageCalls != 0 || copier.publishCalls != 0 || disposed != 0 {
+					t.Fatalf("unexpected side effects: prepare=%d stage=%d publish=%d dispose=%d",
+						copier.prepareCalls, copier.stageCalls, copier.publishCalls, disposed)
+				}
+				if _, err := baseRepo.GetParty(ctx, created.Party.ID); err != nil {
+					t.Fatalf("party deleted despite pre-read error: %v", err)
+				}
+			})
+		}
+	})
+
+	t.Run("ErrNotFound during pre-read defers to withWaitingLobbyTx", func(t *testing.T) {
+		svc, _, charRepo, _ := setupTestService(t)
+		seedPartyCharacter(charRepo, "leader", "Leader")
+		copier := &stubLobbyReplayCopier{}
+		svc.SetLobbyReplayCopier(copier)
+
+		if _, err := svc.LeaveParty(ctx, "missing-party", "leader"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("LeaveParty(missing) err = %v, want ErrNotFound", err)
+		}
+		if copier.prepareCalls != 0 || copier.publishCalls != 0 {
+			t.Fatalf("missing party called replay: prepare=%d publish=%d", copier.prepareCalls, copier.publishCalls)
+		}
+
+		// When the lobby was handed off to a run, the boundary error inside withWaitingLobbyTx wins.
+		handedErr := runhost.HandedOffError{Admission: runhost.Admission{PartyID: "missing-party"}}
+		svc.SetLobbyBoundary(func(context.Context, string, func(context.Context) error) error {
+			return handedErr
+		})
+		if _, err := svc.LeaveParty(ctx, "missing-party", "leader"); !errors.Is(err, runhost.ErrBusy) {
+			t.Fatalf("LeaveParty(handed off) err = %v, want ErrBusy (HandedOffError)", err)
+		}
+	})
+}
+
+type transientReadErrPartyRepo struct {
+	*mockPartyRepository
+	getPartyErrOnce   error
+	getMembersErrOnce error
+}
+
+func (r *transientReadErrPartyRepo) GetParty(ctx context.Context, id string) (Party, error) {
+	if r.getPartyErrOnce != nil {
+		err := r.getPartyErrOnce
+		r.getPartyErrOnce = nil
+		return Party{}, err
+	}
+	return r.mockPartyRepository.GetParty(ctx, id)
+}
+
+func (r *transientReadErrPartyRepo) GetMembers(ctx context.Context, partyID string) ([]Member, error) {
+	if r.getMembersErrOnce != nil {
+		err := r.getMembersErrOnce
+		r.getMembersErrOnce = nil
+		return nil, err
+	}
+	return r.mockPartyRepository.GetMembers(ctx, partyID)
+}
+
+func boolErr(enabled bool, msg string) error {
+	if !enabled {
+		return nil
+	}
+	return errors.New(msg)
 }

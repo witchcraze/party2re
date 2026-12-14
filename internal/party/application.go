@@ -308,8 +308,14 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 		var stageCopy func(context.Context, string) (string, error)
 		if s.lobbyReplay != nil {
 			p, err := s.repo.GetParty(lockCtx, partyID)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
 			if err == nil && p.Kind == "" && p.sleepUntil == 0 {
 				members, mErr := s.repo.GetMembers(lockCtx, partyID)
+				if mErr != nil && !errors.Is(mErr, ErrNotFound) {
+					return mErr
+				}
 				if mErr == nil && slices.ContainsFunc(members, func(m Member) bool { return m.CharacterID == characterID }) {
 					stageCopy, err = s.lobbyReplay.PrepareLobbyExitCopy(lockCtx, partyID)
 					if err != nil {
