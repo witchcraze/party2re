@@ -145,18 +145,19 @@ type RoomSummary struct {
 	LeaderCharacterID string `json:"leader_character_id"`
 	LeaderName        string `json:"leader_name"`
 	// MemberNames lists the leader first, then members in join order (quest.cgi:98–106).
-	MemberNames    []string  `json:"member_names"`
-	Speed          int       `json:"speed"`
-	Stage          int       `json:"stage"`
-	CurrentMembers int       `json:"current_members"`
-	MaxMembers     int       `json:"max_members"`
-	PrizePool      int       `json:"prize_pool"`
-	TargetWins     int       `json:"target_wins"`
-	HasPassword    bool      `json:"has_password"`
-	NeedJoin       string    `json:"need_join,omitempty"`
-	Status         string    `json:"status"`
-	Round          int       `json:"round"`
-	CreatedAt      time.Time `json:"created_at"`
+	MemberNames     []string  `json:"member_names"`
+	Speed           int       `json:"speed"`
+	Stage           int       `json:"stage"`
+	CurrentMembers  int       `json:"current_members"`
+	MaxMembers      int       `json:"max_members"`
+	PrizePool       int       `json:"prize_pool"`
+	TargetWins      int       `json:"target_wins"`
+	HasPassword     bool      `json:"has_password"`
+	AllowSpectators bool      `json:"allow_spectators"`
+	NeedJoin        string    `json:"need_join,omitempty"`
+	Status          string    `json:"status"`
+	Round           int       `json:"round"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 // CreateRoomRequest specifies room initialization arguments.
@@ -191,6 +192,7 @@ func newRoomSummary(d RoomDetail) RoomSummary {
 		PrizePool:         d.Room.PrizePool,
 		TargetWins:        d.Room.TargetWins,
 		HasPassword:       d.Room.PasswordHash != "",
+		AllowSpectators:   d.Room.AllowSpectators,
 		NeedJoin:          d.Room.NeedJoin,
 		Status:            d.Room.Status,
 		Round:             d.Room.Round,

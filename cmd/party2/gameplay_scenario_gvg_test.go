@@ -157,6 +157,10 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 		t.Fatalf("departed member sees the lobby: %+v", outside)
 	}
 
+	// 見学可 is on by default.
+	watcherToken, watcher := a.register()
+	a.spectateWaitingMatch(watcherToken, watcher, gvg.DefaultRoomKeyPrefix+roomID, roomID, "clanwar(1先勝) 0回戦目", 2)
+
 	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "gvg_start", nil, http.StatusOK)
 	run := started.Context.Scene.Data.Run
 	if started.Result.Round != 1 || run == nil || run.RunID != started.Result.RunID || len(run.Actors) != 2 || slices.ContainsFunc(run.Actors, func(a struct {
@@ -170,10 +174,8 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	if started.Context.Scene.Title != "clanwar(1先勝) 1回戦目" {
 		t.Fatalf("match header: %q", started.Context.Scene.Title)
 	}
-	// 見学可 is on by default; the undecided かいし below proves the run unchanged.
-	watcherToken, watcher := a.register()
-	a.spectateQuestRow(watcherToken, watcher, roomID, "pw")
 	runID := run.RunID
+	a.assertSpectatesRun(watcherToken, watcher, runID)
 	members := []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}}
 	exitMatch := func(token, id string) {
 		t.Helper()

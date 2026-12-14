@@ -307,7 +307,7 @@ func newHTTPHandler(
 		http.WithNormalRuns(cmbt.normal),
 		http.WithRunHosts(cmbt.runHosts()),
 		http.WithSealingRooms(cmbt.boss),
-		http.WithSpectating(cmbt.runHosts(), cmbt.party),
+		http.WithSpectating(cmbt.spectatedRooms()),
 		http.WithPvPRuns(cmbt.pvpRuns),
 		http.WithGvGRuns(cmbt.gvgRuns),
 		http.WithAltar(misc.altar),

@@ -73,23 +73,44 @@ func (h *routedHost) RecordInvite(_ context.Context, inv runhost.Invite) error {
 	return nil
 }
 
-// Spectating asks each kind's host in turn; the host holding the room decides.
+// Spectating asks each kind's runs, then its waiting rooms; the first holding
+// the room decides.
 func TestHostsRouteSpectatingByRoom(t *testing.T) {
 	ctx := context.Background()
 	hosts := runhost.Hosts{&routedHost{runs: map[string]bool{"n": true}}, &routedHost{runs: map[string]bool{"p": true}}}
-	if err := hosts.AdmitSpectator(ctx, "p", "pw"); err != nil {
+	waiting := runhost.WaitingRooms(func(_ context.Context, roomID string) (*runhost.WaitingRoom, error) {
+		switch roomID {
+		case "open", "closed", "p":
+			return &runhost.WaitingRoom{Spectation: runhost.Spectation{Name: roomID}, AllowSpectators: roomID != "closed"}, nil
+		}
+		return nil, nil
+	})
+	rooms := runhost.SpectatedRooms{hosts[0], hosts[1], waiting}
+	if err := rooms.AdmitSpectator(ctx, "p", "pw"); err != nil {
 		t.Fatal(err)
 	}
-	if err := hosts.AdmitSpectator(ctx, "p", "bad"); !errors.Is(err, runhost.ErrInvalidPassword) {
+	if err := rooms.AdmitSpectator(ctx, "p", "bad"); !errors.Is(err, runhost.ErrInvalidPassword) {
 		t.Fatalf("wrong password: %v", err)
 	}
-	if err := hosts.AdmitSpectator(ctx, "gone", "pw"); !errors.Is(err, runhost.ErrNotFound) {
+	if err := rooms.AdmitSpectator(ctx, "open", "any"); err != nil {
+		t.Fatalf("waiting room: %v", err)
+	}
+	if err := rooms.AdmitSpectator(ctx, "closed", ""); !errors.Is(err, runhost.ErrSpectatorsNotAllowed) {
+		t.Fatalf("closed waiting room: %v", err)
+	}
+	if err := rooms.AdmitSpectator(ctx, "gone", "pw"); !errors.Is(err, runhost.ErrNotFound) {
 		t.Fatalf("missing room: %v", err)
 	}
-	if view, err := hosts.SpectateRoom(ctx, "viewer", "p"); err != nil || view == nil || view.RunID != "p" {
+	if view, err := rooms.SpectateRoom(ctx, "viewer", "open"); err != nil || view == nil || view.Name != "open" || view.RunID != "" {
+		t.Fatalf("spectate waiting room: %+v %v", view, err)
+	}
+	if view, err := rooms.SpectateRoom(ctx, "viewer", "closed"); err != nil || view != nil {
+		t.Fatalf("spectate closed waiting room: %+v %v", view, err)
+	}
+	if view, err := rooms.SpectateRoom(ctx, "viewer", "p"); err != nil || view == nil || view.RunID != "p" {
 		t.Fatalf("spectate p: %+v %v", view, err)
 	}
-	if view, err := hosts.SpectateRoom(ctx, "viewer", "gone"); err != nil || view != nil {
+	if view, err := rooms.SpectateRoom(ctx, "viewer", "gone"); err != nil || view != nil {
 		t.Fatalf("spectate gone: %+v %v", view, err)
 	}
 	if err := hosts.Speak(ctx, runhost.Speech{RoomID: "p"}); err != nil || !slices.Equal(hosts[1].(*routedHost).calls, []string{"speak:p"}) {

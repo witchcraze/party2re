@@ -25,10 +25,11 @@ func TestNormalRunSpectatingFromLobbyIntoRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.service.AdmitSpectator(ctx, lobby, "bad"); !errors.Is(err, party.ErrInvalidPassword) {
+	waiting := runhost.WaitingRooms(a.service.WaitingRoom)
+	if err := waiting.AdmitSpectator(ctx, lobby, "bad"); !errors.Is(err, runhost.ErrInvalidPassword) {
 		t.Fatalf("lobby wrong password: %v", err)
 	}
-	if err := a.service.AdmitSpectator(ctx, lobby, "pw"); err != nil {
+	if err := waiting.AdmitSpectator(ctx, lobby, "pw"); err != nil {
 		t.Fatalf("lobby spectate: %v", err)
 	}
 	if err := f.svc.AdmitSpectator(ctx, lobby, "pw"); !errors.Is(err, runhost.ErrNotFound) {

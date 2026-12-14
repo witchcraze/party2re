@@ -204,14 +204,8 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 			members, err = h.partyLobbyMembers(ctx, lobby.ID)
 		}
 	case *SpectateSceneData:
-		switch {
-		case data.Run != nil:
-			members, err = h.roomMembers(ctx, data.Run.Actors, data.Run.Boxes...)
-		case data.Lobby != nil:
-			members, err = h.partyLobbyMembers(ctx, data.RoomID)
-		default:
-			return nil, playercontext.ErrSceneAccessDenied
-		}
+		room := cmp.Or(data.Run, data.Lobby)
+		members, err = h.roomMembers(ctx, room.Actors, room.Boxes...)
 	}
 	if err != nil {
 		return nil, err

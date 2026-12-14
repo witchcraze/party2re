@@ -3,6 +3,7 @@ package pvp_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -600,6 +602,51 @@ func TestPvPRenewRoom(t *testing.T) {
 		if tr, err := trans.FindTransition(ctx, tc.room); err != nil || !tr.LastActivityAt.Equal(*now) {
 			t.Fatalf("renew %s left LastActivityAt %s (err=%v)", tc.room, tr.LastActivityAt, err)
 		}
+	}
+}
+
+// けんがく checks only the visitor flag and password, so a full room admits a
+// spectator; a timed-out one is gone (quest.cgi:86–91,1109–1156).
+func TestPvPWaitingRoomSpectating(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	t0 := time.Now().UTC().Truncate(time.Second)
+	svc, chars, rooms, _, _, now := newClockedService(t, corebattle.OutcomeWin, t0)
+	alice, bob := createTestCharacter("char-1", "Alice", 500), createTestCharacter("char-2", "Bob", 500)
+	chars.add(alice)
+	chars.add(bob)
+	created, err := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Full", Password: "pw", Bet: 100, MaxMembers: 2, TargetWins: 3, AllowSpectators: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	roomID := created.Room.ID
+	if _, err := svc.JoinRoom(ctx, bob.ID, roomID, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	before, err := rooms.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := runhost.WaitingRooms(svc.WaitingRoom)
+	if err := waiting.AdmitSpectator(ctx, roomID, "bad"); !errors.Is(err, runhost.ErrInvalidPassword) {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if err := waiting.AdmitSpectator(ctx, roomID, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	view, err := waiting.SpectateRoom(ctx, "viewer", roomID)
+	if err != nil || view == nil || len(view.Actors) != 2 || !view.Actors[0].Leader || view.Actors[1].ID != bob.ID || !reflect.DeepEqual(view.Room, pvp.MatchObservation{Name: "Full", TargetWins: 3}) {
+		t.Fatalf("spectation: %+v %v", view, err)
+	}
+	if after, err := rooms.GetRoom(ctx, roomID); err != nil || !reflect.DeepEqual(before, after) {
+		t.Fatalf("spectating changed the room:\n%+v\n%+v %v", before, after, err)
+	}
+	if err := waiting.AdmitSpectator(ctx, "gone", ""); !errors.Is(err, runhost.ErrNotFound) {
+		t.Fatalf("missing room: %v", err)
+	}
+	*now = t0.Add(pvp.InactivityTimeout + time.Second)
+	if view, err := waiting.SpectateRoom(ctx, "viewer", roomID); err != nil || view != nil {
+		t.Fatalf("timed-out room: %+v %v", view, err)
 	}
 }
 

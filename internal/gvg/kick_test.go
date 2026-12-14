@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type recordedWaits map[string]time.Time
@@ -93,6 +94,48 @@ func TestRenewRoom(t *testing.T) {
 		if after, err := rooms.GetRoom(ctx, roomID); err != nil || after.Room.UpdatedAt.Before(before) || len(after.Members) != len(d.Members) {
 			t.Fatalf("renew by %s saved %+v (err=%v)", actor, after, err)
 		}
+	}
+}
+
+// けんがく checks only the visitor flag and password and changes nothing
+// (quest.cgi:1109–1156).
+func TestGvGWaitingRoomSpectating(t *testing.T) {
+	ctx := context.Background()
+	svc, rooms, _, roomID := setupTwoGuildRoom(t)
+	waiting := runhost.WaitingRooms(svc.WaitingRoom)
+	if err := waiting.AdmitSpectator(ctx, roomID, ""); !errors.Is(err, runhost.ErrSpectatorsNotAllowed) {
+		t.Fatalf("closed room: %v", err)
+	}
+	d, err := rooms.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Room.AllowSpectators, d.Room.MaxMembers = true, len(d.Members)
+	if d.Room.PasswordHash, err = runhost.HashPassword("pw"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rooms.SaveRoom(ctx, d.Room, d.Members); err != nil {
+		t.Fatal(err)
+	}
+	before, err := rooms.GetRoom(ctx, roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := waiting.AdmitSpectator(ctx, roomID, "bad"); !errors.Is(err, runhost.ErrInvalidPassword) {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if err := waiting.AdmitSpectator(ctx, roomID, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	view, err := waiting.SpectateRoom(ctx, "viewer", roomID)
+	if err != nil || view == nil || !reflect.DeepEqual(view.Actors, before.Actors()) || !view.Actors[0].Leader || view.Actors[0].TeamID == "" {
+		t.Fatalf("spectation: %+v %v", view, err)
+	}
+	if after, err := rooms.GetRoom(ctx, roomID); err != nil || !reflect.DeepEqual(before, after) {
+		t.Fatalf("spectating changed the room:\n%+v\n%+v %v", before, after, err)
+	}
+	if err := waiting.AdmitSpectator(ctx, "gone", "pw"); !errors.Is(err, runhost.ErrNotFound) {
+		t.Fatalf("missing room: %v", err)
 	}
 }
 
