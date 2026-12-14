@@ -226,11 +226,11 @@ func TestNativeMap15_NorthPoolOpensWalls(t *testing.T) {
 			t.Fatalf("wall shows %q, want %q", got, want)
 		}
 		err := f.move("north", dungeon.DirectionSouth)
-		wantY, wantRound := 4, round
+		wantY, wantRound, draws, face := 4, round, 1, "＞＜" // the closed wall's face
 		if open {
-			wantY, wantRound = 5, round+1
+			wantY, wantRound, draws, face = 5, round+1, 0, ""
 		}
-		if err != nil || len(f.run.Enemies) != 0 || f.run.PosY != wantY || f.run.Round != wantRound || f.rng.calls() != 0 || !slices.Equal(f.run.ConsumedEvents, flags) {
+		if err != nil || len(f.run.Enemies) != 0 || f.run.PosY != wantY || f.run.Round != wantRound || f.rng.calls() != draws || f.member(t, "north").Face != face || !slices.Equal(f.run.ConsumedEvents, flags) {
 			t.Fatalf("open=%t: y %d round %d/%d, draws %d, flags %v err=%v", open, f.run.PosY, f.run.Round, round, f.rng.calls(), f.run.ConsumedEvents, err)
 		}
 	}

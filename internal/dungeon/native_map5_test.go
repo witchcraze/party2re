@@ -78,7 +78,8 @@ func TestNativeMap5_LeverBossOnceAndReveal(t *testing.T) {
 	}
 	f.rng.intCalls, f.rng.floatCalls = 0, 0
 	f.moveOK(t, dungeon.DirectionNorth)
-	if len(f.spawned()) != 0 || f.rng.calls() != 0 {
+	// A pulled lever draws only its line (map/5/1.cgi:49–51).
+	if len(f.spawned()) != 0 || f.rng.calls() != 1 {
 		t.Fatalf("lever replay %+v rng=%d", f.run, f.rng.calls())
 	}
 }

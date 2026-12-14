@@ -23,8 +23,8 @@ const jobLockpick = "job-09"
 // Variants repeat K and 3 under one legacy flag, so they key by symbol.
 var nativeMap1Events = map[byte]mapEvent{
 	'H': {action: hiddenEvent{}},
-	'K': {action: keyEvent{}, perSymbol: true},
-	'D': {action: doorEvent{key: 'K', jobs: []string{jobLockpick}}, perSymbol: true},
+	'K': {action: narrated{NarrateKeyFound, keyEvent{}}, perSymbol: true},
+	'D': {action: doorEvent{key: 'K', jobs: []string{jobLockpick}, byJob: NarrateDoorPicked, byKey: NarrateDoorUnlocked, blocked: NarrateDoorStuck}, perSymbol: true},
 	'2': {action: treasureEvent{pools: stageTreasures(2, 2)}, perSymbol: true},
 	'3': {action: treasureEvent{pools: stageTreasures(2, 2)}, perSymbol: true},
 }

@@ -351,7 +351,7 @@ func TestRunExpeditionWithExplicitCommands(t *testing.T) {
 	r := f.run(t, runID)
 	enemy := f.enemy(t, runID)
 	if r.Round != 2 || r.PosY != 1 || r.Actor(enemy).HP != 1 || r.Actor(c.ID).HP != f.character(t, 0).Stats.HP || r.Actor(c.ID).Face != "" ||
-		len(r.Log) != 3 || !reflect.DeepEqual(r.Log[:2], log) || r.Log[2].WallBump != "" {
+		len(r.Log) != 4 || !reflect.DeepEqual(r.Log[:2], log) || r.Log[2].WallBump != "" {
 		t.Fatal("move resolved combat or skipped the event", r.Round, r.PosY, r.Actor(enemy).HP)
 	}
 	if _, err := f.command(t, runID, 0, "attack", enemy); !errors.Is(err, runhost.ErrCooldown) {

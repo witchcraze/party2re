@@ -11,8 +11,8 @@ func map13Marks() map[byte]string {
 // treasures are ungated and h holds @fixed_treasures' item 268.
 func map13EXFloor() Floor {
 	events := map[byte]mapEvent{
-		'Q': {action: map13Recovery{}, perSymbol: true},
-		'V': {action: map13MainBoss{roster: nm13EXBosses, phantomLord: nm13EXLordID}, perSymbol: true},
+		'Q': {action: narrated{NarrateMagicCircle, map13Recovery{}}, perSymbol: true},
+		'V': {action: narrated{NarrateBossPresence, map13MainBoss{roster: nm13EXBosses, phantomLord: nm13EXLordID}}, perSymbol: true},
 		'h': {action: fixedTreasureEvent{item: "item-268", retry: nm13EXTreasure}, perSymbol: true},
 	}
 	for _, c := range "bcdefg" {

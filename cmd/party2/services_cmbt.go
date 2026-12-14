@@ -467,7 +467,7 @@ func newCmbtServices(
 	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) })
 	partyService.SetLobbyDisposeHook(replayArchive.DeleteLobbyScenes)
 	dungeonRuns, err := newDungeonRuns(db, withEntry(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }),
-		lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon}, onceQuota)
+		lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon}, onceQuota, core.presence)
 	if err != nil {
 		return nil, err
 	}

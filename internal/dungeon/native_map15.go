@@ -59,8 +59,8 @@ func (ev exclusiveEvent) apply(n *nativeStep) error {
 }
 
 // gateEvent is a wall that stays while `open` is false. A closed one returns
-// the party and refunds the round; the pre-move reset has already run
-// (_1.cgi:30–37, _2.cgi:31–38).
+// the party with the wall's face and refunds the round; the pre-move reset has
+// already run (_1.cgi:30–37, _2.cgi:31–38).
 type gateEvent struct{ open func(map15State) bool }
 
 func (ev gateEvent) visible(r *Run, _ byte) (bool, error) {
@@ -73,6 +73,7 @@ func (ev gateEvent) apply(n *nativeStep) error {
 	if closed {
 		n.run.PosX, n.run.PosY = n.prevX, n.prevY
 		n.run.Round--
+		n.bump()
 	}
 	return err
 }
@@ -179,15 +180,15 @@ var (
 // nm15MainPool is the main floor's A–C outcomes (1.cgi:33–56).
 var nm15MainPool = exclusiveEvent{order: []int{2, 3, 4}, outcomes: map[int]nativeEvent{
 	2: choiceEvent{odds: 2, outcomes: [2]nativeEvent{fixedBoss(nm15Main2[0]...), fixedBoss(nm15Main2[1]...)}},
-	3: fixedBoss(nm15Bombs...),
+	3: narrated{NarratePowderRoom, fixedBoss(nm15Bombs...)},
 	4: stageMonster,
 }}
 
 // nm15NorthPool is _1's D–F outcomes (_1.cgi:43–67).
 var nm15NorthPool = exclusiveEvent{order: []int{5, 6, 7}, outcomes: map[int]nativeEvent{
 	5: fixedBoss(nm15Hazard...),
-	6: fixedBoss(nm15ShieldedBombs...),
-	7: recoveryOutcome{base: 100},
+	6: narrated{NarratePowderRoom, fixedBoss(nm15ShieldedBombs...)},
+	7: narrated{NarrateRecoveryDevice, recoveryOutcome{base: 100}},
 }}
 
 // nativeMap15 has the leader job level 50 of @ex_dungeon. The main floor's
@@ -196,11 +197,11 @@ func nativeMap15() Dungeon {
 	pool := []EncounterPool{nm15Pool}
 	floors := [4]Floor{
 		{Pools: pool,
-			Exits:  map[byte]FloorExit{'2': {Variants: []int{2}}, '4': {Variants: []int{3}}},
+			Exits:  map[byte]FloorExit{'2': {Variants: []int{2}, say: NarrateNextFloor}, '4': {Variants: []int{3}, say: NarrateNextFloor}},
 			Marks:  map[byte]string{'A': "◎", 'B': "◎", 'C': "◎", '2': "凸", '4': "凸"},
 			events: map[byte]mapEvent{'A': {action: nm15MainPool, perSymbol: true}, 'B': {action: nm15MainPool, perSymbol: true}, 'C': {action: nm15MainPool, perSymbol: true}}},
 		{FloorNumber: 2, Pools: pool, RoundLimit: 60,
-			Exits: map[byte]FloorExit{'3': {Variants: []int{4}}},
+			Exits: map[byte]FloorExit{'3': {Variants: []int{4}, say: NarrateNextFloor}},
 			Marks: map[byte]string{'D': "◎", 'E': "◎", 'F': "◎", 'a': "宝", 'd': "■", '3': "凸"},
 			events: map[byte]mapEvent{'D': {action: nm15NorthPool, perSymbol: true}, 'E': {action: nm15NorthPool, perSymbol: true}, 'F': {action: nm15NorthPool, perSymbol: true},
 				'a': {action: treasureEvent{pools: nm15DataTreasures}, perSymbol: true}, 'd': {action: gateEvent{open: func(st map15State) bool { return st.drew(5) }}}}},
@@ -208,13 +209,13 @@ func nativeMap15() Dungeon {
 		{FloorNumber: 2, Pools: pool, RoundLimit: 50,
 			Marks: map[byte]string{'J': "◎", 'K': "◎", 'Y': "◎", 'z': "宝", 'j': "宝", 'k': "宝", 'd': "■"},
 			events: map[byte]mapEvent{'J': {action: crossBossEvent{groups: nm15SouthGroups}, perSymbol: true}, 'K': {action: crossBossEvent{groups: nm15SouthGroups}, perSymbol: true},
-				'Y': {action: fortressBoss{roster: nm15Panzer}, perSymbol: true}, 'd': {action: gateEvent{open: func(st map15State) bool { return st.SouthOpen }}},
+				'Y': {action: narrated{NarrateBossPresence, fortressBoss{roster: nm15Panzer}}, perSymbol: true}, 'd': {action: gateEvent{open: func(st map15State) bool { return st.SouthOpen }}},
 				'z': {action: nm15SouthTreasure, perSymbol: true}, 'j': {action: liveTreasure{nm15SouthTreasure}, perSymbol: true}, 'k': {action: liveTreasure{nm15SouthTreasure}, perSymbol: true}}},
 		// __1's passages spawn nothing (event_0 is empty).
 		{FloorNumber: 3, RoundLimit: 90,
 			Marks: map[byte]string{'w': "宝", 'z': "宝", 'v': "宝", 'G': "○", 'X': "◎"},
-			events: map[byte]mapEvent{'0': {action: passageEvent{}}, 'G': {action: recoveryOutcome{base: 300}, perSymbol: true},
-				'X': {action: fortressBoss{roster: nm15Core}, perSymbol: true}, 'z': {action: fixedTreasureEvent{item: "item-265", retry: nm15FinalTreasure}, perSymbol: true}, // @fixed_treasures
+			events: map[byte]mapEvent{'0': {action: passageEvent{}}, 'G': {action: narrated{NarrateRecoveryDevice, recoveryOutcome{base: 300}}, perSymbol: true},
+				'X': {action: narrated{NarrateBossPresence, fortressBoss{roster: nm15Core}}, perSymbol: true}, 'z': {action: fixedTreasureEvent{item: "item-265", retry: nm15FinalTreasure}, perSymbol: true}, // @fixed_treasures
 				'w': {action: nm15FinalTreasure, perSymbol: true}, 'v': {action: nm15FinalTreasure, perSymbol: true}}},
 	}
 	variants := make([]Floor, len(floors))

@@ -124,6 +124,7 @@ func (r *State) adoptRoom(work *corebattle.LifetimeState, frame corebattle.Targe
 	if err := r.ReconcileCombat(*work, frame); err != nil {
 		return frame, err
 	}
+	r.Battle.TakeNarration() // work keeps its own facts; only the room's are carried back.
 	if err := mutate(); err != nil {
 		return frame, err
 	}
@@ -131,6 +132,7 @@ func (r *State) adoptRoom(work *corebattle.LifetimeState, frame corebattle.Targe
 	if err != nil {
 		return frame, err
 	}
+	work.Narrate(r.Battle.TakeNarration()...)
 	// Field-wise copy keeps core's unexported operation bookkeeping.
 	work.Actors, work.Fields, work.SkillBans, work.SkillHistory = next.Actors, next.Fields, next.SkillBans, next.SkillHistory
 	work.DroppedCrystals, work.SpecialBossField, work.RosterSequence, work.StoredToolHistory = next.DroppedCrystals, next.SpecialBossField, next.RosterSequence, next.StoredToolHistory

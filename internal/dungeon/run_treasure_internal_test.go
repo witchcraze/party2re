@@ -85,7 +85,7 @@ func TestRunMap0TreasureCountWithJob78AndBlessing(t *testing.T) {
 	s, r := map0Treasure([2]int{100, 100})
 	s.cfg.Blessings = blessing("DROP")
 	d := s.dungeons[r.Admission.StageID]
-	n := s.nativeStep(r, d, d.Variants[0], corecharacter.Character{ID: "a", JobID: treasureJob}, 4, 0)
+	n := s.nativeStep(context.Background(), r, d, d.Variants[0], corecharacter.Character{ID: "a", JobID: treasureJob}, 4, 0)
 	if err := n.floor.event(n.cell).action.apply(n); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestRunMapTreasureSourcesReachEveryStage(t *testing.T) {
 				if last == 0 {
 					s.cfg.RNG = &seqDraws{ints: []int{1}}
 				}
-				n := s.nativeStep(r, c.d, c.d.Variants[c.variant-1], corecharacter.Character{ID: "a", JobID: treasureJob}, x, y)
+				n := s.nativeStep(context.Background(), r, c.d, c.d.Variants[c.variant-1], corecharacter.Character{ID: "a", JobID: treasureJob}, x, y)
 				if err := n.floor.event(n.cell).action.apply(n); err != nil {
 					t.Fatal(err)
 				}
@@ -406,7 +406,7 @@ func checkFixedTreasure(t *testing.T, d Dungeon, variant, x, y int, cell byte, i
 		t.Helper()
 		r = adapterRun(d, x, y, [2]int{100, 100}, [2]int{0, 100})
 		r.MapVariant = variant
-		n := s.nativeStep(r, d, d.Variants[variant-1], corecharacter.Character{ID: "a", JobID: treasureJob}, x, y)
+		n := s.nativeStep(context.Background(), r, d, d.Variants[variant-1], corecharacter.Character{ID: "a", JobID: treasureJob}, x, y)
 		if err := ev.apply(n); err != nil {
 			t.Fatal(err)
 		}
@@ -434,7 +434,7 @@ func checkFixedTreasure(t *testing.T, d Dungeon, variant, x, y int, cell byte, i
 func TestNativeMap17SwitchTreasureDrawsOuterTable(t *testing.T) {
 	c := treasureSite{name: "map17 switch", d: nativeMap17(), variant: 1, cell: '7', owned: [2]string{"weapon-13", "item-252"}}
 	s, r, x, y := c.run(t)
-	n := s.nativeStep(r, c.d, c.d.Variants[0], corecharacter.Character{ID: "a"}, x, y)
+	n := s.nativeStep(context.Background(), r, c.d, c.d.Variants[0], corecharacter.Character{ID: "a"}, x, y)
 	n.rng = &seqDraws{floats: []float64{0.5, 0.5, 0.5}} // past nothing, raise and warp
 	if err := n.floor.event(n.cell).action.apply(n); err != nil {
 		t.Fatal(err)

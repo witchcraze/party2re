@@ -33,8 +33,8 @@ var nativeMap3Warps = [8]map[byte][2]int{
 
 // b is a boss independent of B; M (legacy T) confuses on every entry.
 var nativeMap3Events = map[byte]mapEvent{
-	'b': {action: bossEvent{}},
-	'M': {action: partyStatus{corebattle.StatusConfusion, mistEvent{}}},
+	'b': {action: announcedBoss},
+	'M': {action: partyStatus{corebattle.StatusConfusion, narrated{NarrateIllusionMist, mistEvent{}}}},
 	'2': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
 	'3': {action: treasureEvent{pools: stageTreasures(5, 8)}, perSymbol: true},
 }

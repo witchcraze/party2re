@@ -22,9 +22,9 @@ var nativeMap4Grids = [][]string{
 // Passages charge the mover instead of spawning (1.cgi:24), and every H shares one flag.
 var nativeMap4Events = map[byte]mapEvent{
 	'0': {action: attritionEvent{}},
-	'M': {action: messageEvent{}, perSymbol: true},
-	'H': {action: recoveryEvent{}, perSymbol: true},
-	'b': {action: bossEvent{}},
+	'M': {action: narrated{NarrateMazeWarning, keyEvent{}}, perSymbol: true},
+	'H': {action: narrated{NarrateDeadEndGift, recoveryEvent{}}, perSymbol: true},
+	'b': {action: announcedBoss},
 	'2': {action: treasureEvent{pools: stageTreasures(4, 8)}, perSymbol: true},
 	'3': {action: treasureEvent{pools: stageTreasures(4, 8)}, perSymbol: true},
 	'4': {action: treasureEvent{pools: stageTreasures(4, 8)}, perSymbol: true},
@@ -116,13 +116,14 @@ func rosterState(r *Run) (corebattle.LifetimeState, []string, []*corebattle.Life
 }
 
 // rosterHeal runs one healing effect on the saved roster and saves the
-// per-member HP and MP changes back to r.
+// per-member HP and MP changes and their narration back to r.
 func rosterHeal(r *Run, actor *corecharacter.Character, heal func(*corebattle.LifetimeState, *corebattle.EffectContext, randomSourceAdapter) error, rng RandomSource) error {
 	state, ids, refs := rosterState(r)
 	c := &corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: actor.ID, PartyIDs: ids}}
 	if err := heal(&state, c, randomSourceAdapter{rng}); err != nil {
 		return err
 	}
+	r.Battle.Narrate(state.TakeNarration()...)
 	for i, a := range refs {
 		if d := state.Actors[i].HP - a.HP; d != 0 {
 			a.HP = min(max(a.HP+d, 0), max(a.MaxHP, a.HP))

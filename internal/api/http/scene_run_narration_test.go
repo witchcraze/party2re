@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -318,5 +319,39 @@ func TestRunCursePrecedesOperation(t *testing.T) {
 	got := runLogEntries([]runhost.LogRow{row})[0].Text
 	if got != "@ファラオの呪いがおそいかかる！Heroに 360 のダメージ！\n＠あふれるのろい @ファラオを禍々しい呪いがつつみこむ！" {
 		t.Fatal(got)
+	}
+}
+
+// Map lines render the wording of vs_dungeon.cgi:99 and map/*/*.cgi.
+func TestRunMapNarrationLegacyWording(t *testing.T) {
+	hero, quest := &runhost.LoggedName{Name: "Hero"}, &runhost.LoggedName{Name: "探検隊"}
+	for _, tc := range []struct {
+		fact runhost.LoggedNarration
+		want string
+	}{
+		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "north"}, "探検隊は 北へと進みました…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "south"}, "探検隊は 南へと進みました…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "east"}, "探検隊は 東へと進みました…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "west"}, "探検隊は 西へと進みました…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateEnemyListed, Target: &runhost.LoggedName{Name: "スライムA", NPC: true}}, "@スライムA,"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateTreasureFound, Actor: hero, Name: "探検隊"}, "探検隊 は宝箱を発見した！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateBossPresence, Actor: hero, Name: "探検隊"}, "ただならぬ気配を感じる…。どうやら、このダンジョンのボスのようだ！\n"},
+		{runhost.LoggedNarration{Kind: dungeon.NarratePitfall, Actor: hero}, "！！！！？落とし穴だ！Heroたちは穴に落ちてしまった！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateNextFloor, Actor: hero, Name: "探検隊"}, "探検隊は次の階へと進んだ…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateFloorLeft, Actor: quest, Name: "沈没船"}, "探検隊は沈没船を後にした！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateLoginMessage, Name: "やあ"}, "\nやあ"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 0}, "\n←Yes【小さいより大きい方がいい】No→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 11}, "\n←宝【立て札】お金→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateGoldFound, Actor: hero, Amount: 120}, "Heroは 120G 拾った！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateFadedCircle, Amount: 1}, "ところどころ消えた白の魔法陣が書かれている…。"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateFadedCircle, Amount: 15}, "ところどころ消えた白金の魔法陣が書かれている…。"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelLit, Name: "white"}, "白い魔法陣が光り出した！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelLit, Name: "yellow"}, "黄色の魔法陣が光り出した！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelDimmed, Name: "white"}, "白の魔法陣の光がおさまった"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateResetRevival, Target: hero}, "Heroが生き返った "},
+	} {
+		if got := runNarrationFact(tc.fact); got != tc.want {
+			t.Errorf("%s = %q, want %q", tc.fact.Kind, got, tc.want)
+		}
 	}
 }

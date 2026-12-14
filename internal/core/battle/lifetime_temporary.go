@@ -135,6 +135,7 @@ func (s *LifetimeState) ReviveOnAdvance(partyIDs []string, rng random.Generator)
 		for _, other := range party {
 			if other.HP <= 0 && rng.Float64() < 0.5 {
 				other.HP = other.MaxHP / 2
+				s.Narrate(Narration{Kind: NarrateResetRevival, Target: other.ID})
 			}
 		}
 		break

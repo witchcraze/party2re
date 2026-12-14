@@ -75,6 +75,7 @@ var runNarrationTemplates = map[corebattle.NarrationKind]string{
 	corebattle.NarrateRevival:        "なんと、{target}が生き返りました！",
 	corebattle.NarrateRevivalFailed:  "しかし、{target}は生き返らなかった…",
 	corebattle.NarrateBackToLife:     "{target}が生き返った！",
+	corebattle.NarrateResetRevival:   "{target}が生き返った ",
 	corebattle.NarrateLifeOffered:    "{actor}は自分の命をささげました！",
 	corebattle.NarrateLifeDance:      "{actor}の命をかけた踊り！",
 	corebattle.NarrateExhausted:      "{actor}は力尽きた…",

@@ -100,7 +100,7 @@ func (room mapRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (runho
 	case actionAdvance:
 		return runhost.Effects{}, room.s.advance(ctx, r, cmd.ActorID)
 	case actionMine:
-		return runhost.Effects{NPCComment: true}, room.s.mine(ctx, r, cmd.ActorID)
+		return room.s.mine(ctx, r, cmd.ActorID)
 	default:
 		return room.s.move(ctx, r, cmd.ActorID, Direction(cmd.Action))
 	}

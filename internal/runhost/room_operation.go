@@ -84,7 +84,9 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 	}
 	if actor.HP <= 0 {
 		// Fallen かいし and にげる dispatch before the player operation.
+		names := roomNames(&r.Battle)
 		err := s.roomAction(ctx, run, cmd, requester, request, &result)
+		result.Narration = loggedNarration(&r.Battle, names, s.cfg.Jobs)
 		result.RoomActivity, result.ReleaseStock = true, true
 		return result, err
 	}

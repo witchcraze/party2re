@@ -38,14 +38,14 @@ func nativeMap2() Dungeon {
 	up := map[byte]string{'F': "凸"}
 	floors := [4]Floor{
 		{FloorNumber: 1, Name: name + "１階", Pools: []EncounterPool{s2, s3, s4}, Marks: up,
-			Exits:  map[byte]FloorExit{'F': {Variants: []int{4, 5, 6}}},
+			Exits:  map[byte]FloorExit{'F': {Variants: []int{4, 5, 6}, say: NarrateNextFloor}},
 			Bosses: map[byte][]DungeonMonster{'7': s3.Bosses}},
 		{FloorNumber: 2, Name: name + "２階", RoundLimit: 40, Pools: []EncounterPool{s3, s4, s5}, Marks: up,
-			Exits:  map[byte]FloorExit{'F': {Variants: []int{8}}, 'T': {Variants: []int{1, 2, 3}, Trap: 30}},
+			Exits:  map[byte]FloorExit{'F': {Variants: []int{8}, say: NarrateNextFloor}, 'T': {Variants: []int{1, 2, 3}, Trap: 30}},
 			Bosses: map[byte][]DungeonMonster{'8': s4.Bosses}},
 		{FloorNumber: 3, Name: name + "３階", RoundLimit: 50, Pools: []EncounterPool{s4, s5, s6},
 			Marks: map[byte]string{'F': "凸", 'B': "◎", 'Q': "　", 'T': "　"},
-			Exits: map[byte]FloorExit{'F': {Variants: []int{9, 10, 11}}, 'T': {Variants: []int{4, 5, 6, 7}, Trap: 70}}},
+			Exits: map[byte]FloorExit{'F': {Variants: []int{9, 10, 11}, say: NarrateNextFloor}, 'T': {Variants: []int{4, 5, 6, 7}, Trap: 70}}},
 		{FloorNumber: 4, Name: name + "４階[宝物庫]", RoundLimit: 50, Pools: []EncounterPool{s3, s4, s5, s6},
 			Marks: map[byte]string{'2': "宝", '3': "宝", '4': "宝"},
 			Exits: map[byte]FloorExit{'T': {Variants: []int{8}, Trap: 40}}},
@@ -54,7 +54,7 @@ func nativeMap2() Dungeon {
 	// by symbol. Only the vault has treasure cells; it loads stages 3–6.
 	vault := treasureEvent{pools: stageTreasures(3, 6)}
 	events := map[byte]mapEvent{
-		'7': {action: bossEvent{}, perSymbol: true}, '8': {action: bossEvent{}, perSymbol: true},
+		'7': {action: narrated{NarrateFloorBossPresence, bossEvent{}}, perSymbol: true}, '8': {action: narrated{NarrateFloorBossPresence, bossEvent{}}, perSymbol: true},
 		'2': {action: vault, perSymbol: true}, '3': {action: vault, perSymbol: true}, '4': {action: vault, perSymbol: true},
 	}
 	variants := make([]Floor, len(nativeMap2Floors))

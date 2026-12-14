@@ -140,8 +140,14 @@ func TestLifetimeTemporaryResetAndAdvance(t *testing.T) {
 	// First living holder revives only its side; c stays fallen.
 	s.Actors[1].TeamID = "ally"
 	s = reloadLifetime(t, s)
+	if err := s.ReviveOnAdvance([]string{"a", "b"}, fixedFloatRNG{val: 0.5}); err != nil || s.HasNarration(NarrateResetRevival) {
+		t.Fatal("failed roll", err)
+	}
 	if err := s.ReviveOnAdvance([]string{"a", "b"}, fixedFloatRNG{val: 0}); err != nil {
 		t.Fatal(err)
+	}
+	if facts := s.TakeNarration(); len(facts) != 1 || facts[0].Kind != NarrateResetRevival || facts[0].Target != "b" {
+		t.Fatal(facts)
 	}
 	s = reloadLifetime(t, s)
 	if s.Actors[1].HP != 50 || s.Actors[1].MP != 1 || s.Actors[2].HP != 0 {
