@@ -85,7 +85,7 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 		}
 		su.choices = s.cfg.CombatRoom.Choices(run, actor)
 	}
-	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.RNG, fx)
+	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.Room.Conditional(run), s.cfg.RNG, fx)
 	su.ports = newRunPorts(frame, &su.level, &su.seals, su.state.Fields.Current(), su.rewards, false, s.cfg.RNG)
 	su.ports.damage.Defeat = su.ports.defeat
 	su.contexts = su.ports.callbacks(su.room, &su.state, requester, inspection)

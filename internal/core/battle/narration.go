@@ -132,6 +132,28 @@ const (
 	NarrateCursed       NarrationKind = "cursed"
 	NarrateLastStrike   NarrationKind = "last_strike"
 	NarrateInheritAnger NarrationKind = "inherit_anger" // Actor inherits Target's anger.
+	// defeat's rewards, get_try_exp_and_money and success_try (_battle.cgi:185–258,
+	// 1915–1949). Settlement decides whether a risen monster joins or turns away.
+	NarrateGoldBlessed       NarrationKind = "gold_blessed"
+	NarrateEXPBlessed        NarrationKind = "exp_blessed"
+	NarrateEarned            NarrationKind = "earned"     // Reward; Amount 1: a crystal dropped, even when halved to none.
+	NarrateTryEarned         NarrationKind = "try_earned" // Actor's total Reward.
+	NarrateMonsterRose       NarrationKind = "monster_rose"
+	NarrateMonsterJoined     NarrationKind = "monster_joined"
+	NarrateMonsterTurnedAway NarrationKind = "monster_turned_away"
+	// lv_up and stock_lv_up (_battle.cgi:308–383).
+	NarrateSkillOrb     NarrationKind = "skill_orb"
+	NarrateLevelUp      NarrationKind = "level_up"       // Amount: the new level.
+	NarrateStockLevelUp NarrationKind = "stock_level_up" // Amount: the new level.
+	NarrateStatGrowth   NarrationKind = "stat_growth"
+	NarrateSkillLearned NarrationKind = "skill_learned" // Actor learns Name.
+	// Room notices (vs_monster.cgi:79,104,223; vs_challenge.cgi:52,87; vs_king.cgi:60).
+	NarrateStageAdvanced    NarrationKind = "stage_advanced"
+	NarratePathAhead        NarrationKind = "path_ahead"
+	NarrateWorldDarkened    NarrationKind = "world_darkened"
+	NarrateChallengeStarted NarrationKind = "challenge_started" // Amount: the round of Name.
+	NarrateRecordRaised     NarrationKind = "record_raised"     // Amount: the round of Name.
+	NarrateResealed         NarrationKind = "resealed"
 	// action's death mark, before its NarrateDied (_battle.cgi:1155–1161).
 	NarrateDeathMark NarrationKind = "death_mark"
 	// Turn-start status handling (_battle.cgi:686–739; _npc_action.cgi:234–310).
@@ -326,7 +348,14 @@ const (
 
 // NPCRow reports a $npc_com notice, which a responding NPC's text replaces.
 func (k NarrationKind) NPCRow() bool {
-	return k == NarrateWarped || k == NarrateTimeFlowed
+	switch k {
+	case NarrateWarped, NarrateTimeFlowed, NarrateMonsterRose,
+		NarrateSkillOrb, NarrateLevelUp, NarrateStockLevelUp, NarrateStatGrowth, NarrateSkillLearned,
+		NarrateStageAdvanced, NarratePathAhead, NarrateWorldDarkened,
+		NarrateChallengeStarted, NarrateRecordRaised, NarrateResealed:
+		return true
+	}
+	return false
 }
 
 // InspectedStats are current resources and equipment-free baselines.
@@ -336,10 +365,10 @@ type InspectedStats struct {
 }
 
 // Narration is one fact in execution order. Actor and Target are participant
-// IDs; Item and Job are definition IDs; Name is a place's or a submitted
-// command's display name, or a commanded helper's move key; Field is a named
-// field; Category qualifies reflect, nullify and seals. Status is a status,
-// temporary or extended effect value.
+// IDs; Item and Job are definition IDs; Name is the display name of a place, a
+// risen monster, a learned skill or a submitted command, or a commanded helper's
+// move key; Field is a named field; Category qualifies reflect, nullify and
+// seals. Status is a status, temporary or extended effect value.
 type Narration struct {
 	Kind     NarrationKind
 	Actor    string
@@ -353,6 +382,7 @@ type Narration struct {
 	Name     string
 	Field    string
 	Stats    *InspectedStats
+	Reward   *Reward
 }
 
 // Narrate records a fact on this state. Copies may share the backing array,

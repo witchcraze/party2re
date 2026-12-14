@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -125,5 +126,20 @@ func TestWriteLogRespectsConfiguredLimit(t *testing.T) {
 	}
 	if len(def.Log) != placelog.DefaultLimit || !def.Log[0].OccurredAt.Equal(time.Unix(3, 0)) {
 		t.Fatalf("default limit log: len=%d first=%v", len(def.Log), def.Log[0].OccurredAt)
+	}
+}
+
+// The full depot and the accepted ending follow their own monster, in order.
+func TestConcludeTamesFollowsEachRisenMonster(t *testing.T) {
+	rose := func(name string) LoggedNarration {
+		return LoggedNarration{Kind: corebattle.NarrateMonsterRose, Name: name}
+	}
+	got := concludeTames([]LoggedNarration{rose("a"), rose("b"), {Kind: corebattle.NarrateLevelUp}}, []battle.MonsterTameResult{{Success: true}, {BoxFull: true}})
+	var lines []string
+	for _, f := range got {
+		lines = append(lines, string(f.Kind)+f.Name)
+	}
+	if want := []string{"monster_rosea", "monster_joineda", "monster_roseb", "monster_turned_awayb", "level_up"}; !slices.Equal(lines, want) {
+		t.Fatalf("got %v, want %v", lines, want)
 	}
 }

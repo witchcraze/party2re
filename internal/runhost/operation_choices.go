@@ -247,7 +247,7 @@ func (o *operations) addJob(id string, sp int, previous bool) {
 	if sp == 0 {
 		return
 	}
-	entries, err := o.ctx.Definitions.PlayerCallbackTable(&o.state, &o.ctx.Callback, id)
+	entries, err := jobEntries(o.ctx.Definitions, &o.state, &o.ctx.Callback, o.actor, id, previous)
 	if err != nil {
 		// An unavailable table must be visible even while its metadata cannot
 		// be constructed. It is neither an executable choice nor a random pool.
@@ -255,18 +255,27 @@ func (o *operations) addJob(id string, sp int, previous bool) {
 		return
 	}
 	for _, entry := range entries {
-		if entry.ID == "job-73-gear-current" && previous || entry.ID == "job-73-gear-previous" && !previous {
-			continue
-		}
-		if entry.Extended && !o.extendedJob(id) {
-			continue
-		}
-		o.addBinding(entry.CallbackBinding, sp)
+		o.addBinding(entry, sp)
 	}
 }
 
-func (o *operations) extendedJob(id string) bool {
-	a := o.actor
+// jobEntries is skill_N's list for a in its current or previous job slot.
+func jobEntries(defs skill.BattleDefinitions, s *corebattle.LifetimeState, c *corebattle.CallbackContext, a *corebattle.LifetimeActor, id string, previous bool) ([]corebattle.CallbackBinding, error) {
+	table, err := defs.PlayerCallbackTable(s, c, id)
+	if err != nil {
+		return nil, err
+	}
+	var entries []corebattle.CallbackBinding
+	for _, entry := range table {
+		if entry.ID == "job-73-gear-current" && previous || entry.ID == "job-73-gear-previous" && !previous || entry.Extended && !extendedJob(a, id) {
+			continue
+		}
+		entries = append(entries, entry.CallbackBinding)
+	}
+	return entries, nil
+}
+
+func extendedJob(a *corebattle.LifetimeActor, id string) bool {
 	if id == "job-73" {
 		return false
 	}

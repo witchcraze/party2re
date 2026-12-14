@@ -22,18 +22,6 @@ func bindOrdinaryPlayerAction(action *parsedAction, frame corebattle.CallbackCon
 	}
 }
 
-// applyPlayerOperation keeps the run's ordered projections aligned after a
-// formation callback. The response can use the rebuilt opposing side at once.
-func (r *State) applyPlayerOperation(op *corebattle.PlayerOperation, rng random.Generator) (corebattle.PlayerOperationResult, error) {
-	result, err := r.Battle.ApplyPlayerOperation(op, rng)
-	if err != nil || !result.NormalAction || op.First.EntryID != "front" && op.First.EntryID != "back" {
-		return result, err
-	}
-	r.Enemies = slices.Clone(result.Target.EnemyIDs)
-	r.syncFormation()
-	return result, nil
-}
-
 // syncFormation reorders the roster from the member order a formation wrote.
 func (r *State) syncFormation() {
 	roster := make([]string, 0, len(r.Roster))

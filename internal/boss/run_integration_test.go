@@ -639,6 +639,10 @@ func TestSealingRoomSealLevelUpKeepsHeroCount(t *testing.T) {
 	if _, err := f.command(a, runID, "seal", ""); err != nil {
 		t.Fatal(err)
 	}
+	r := f.room(t)
+	if n := r.Log[len(r.Log)-1].Narration; len(n) < 2 || n[0].Kind != corebattle.NarrateResealed || n[0].Actor.Name != r.Admission.Name || n[1].Kind != corebattle.NarrateLevelUp {
+		t.Fatalf("seal notices = %+v", n)
+	}
 	if c := f.character(t, a.ID); c.Level != 11 || c.HeroCount != a.HeroCount+1 {
 		t.Fatalf("level=%d hero=%d, want 11 and %d", c.Level, c.HeroCount, a.HeroCount+1)
 	}

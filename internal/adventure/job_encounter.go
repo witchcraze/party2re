@@ -55,6 +55,7 @@ func (s *NormalRunService) prepareJobEncounters(ctx context.Context, r *NormalRu
 				return err
 			}
 			floor++
+			r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateStageAdvanced, Name: r.Stage.Name})
 		}
 		t, err := s.replaceCombatEncounter(ctx, r, actor, floor, blessing)
 		if err != nil {

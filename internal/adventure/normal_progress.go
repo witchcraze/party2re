@@ -56,6 +56,7 @@ func (s *NormalRunService) advance(ctx context.Context, r *NormalRun, actorID st
 	r.EncounterPool = nil
 	r.markEXOnAdvance(actorID)
 	r.Round++
+	r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateStageAdvanced, Name: r.Stage.Name})
 	switch r.Round {
 	case TreasureRoomFloor:
 		return s.createTreasureEncounter(r, actorID, blessing)
@@ -116,10 +117,18 @@ func (s *NormalRunService) createTreasureEncounter(r *NormalRun, actorID, blessi
 			if err != nil {
 				return err
 			}
+			reward := runhost.Reward(converted)
+			r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateTryEarned, Actor: id, Reward: &reward})
 			p.Conditional = runhost.Earnings{}
 			r.Recipients[id] = p
 		}
 		r.Mode = CrawlModeNormal
+	}
+	if r.HasEX() {
+		r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarratePathAhead})
+	}
+	if r.Stage.UnsealsOnTreasure {
+		r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateWorldDarkened, Actor: r.LeaderID})
 	}
 	if r.ClearPending {
 		r.StageCleared, r.ClearPending = true, false

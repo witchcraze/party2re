@@ -21,6 +21,11 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 			if r.Name != "" {
 				e.Name = "@" + r.Name
 			}
+			for _, f := range r.Narration {
+				if f.Kind == corebattle.NarrateMonsterRose {
+					e.Name = f.Name // $npc_name loses its `@` (_battle.cgi:244–249).
+				}
+			}
 		}
 		var text strings.Builder
 		text.WriteString(r.Text)
@@ -35,6 +40,16 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 		if op := r.Operation; op != nil {
 			text.WriteString(runOperationText(*op))
 		}
+		// A room action's notice precedes the level-up that follows it.
+		if t := r.Treasure; t != nil {
+			text.WriteString(runTreasureText(*t))
+		}
+		if l := r.Leader; l != nil {
+			fmt.Fprintf(&text, "%sのリーダーが%sになりました", l.Room, l.Leader)
+		}
+		if round := r.Round; round != nil {
+			text.WriteString(runRoundText(*round))
+		}
 		if len(r.Narration) > 0 {
 			// action and npc_turn write the line, a space, then the narration.
 			if r.Text != "" || r.Operation != nil {
@@ -47,15 +62,6 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 		}
 		if r.WallBump != "" {
 			fmt.Fprintf(&text, " %s は壁にぶつかった！%s", r.Name, r.WallBump)
-		}
-		if t := r.Treasure; t != nil {
-			text.WriteString(runTreasureText(*t))
-		}
-		if l := r.Leader; l != nil {
-			fmt.Fprintf(&text, "%sのリーダーが%sになりました", l.Room, l.Leader)
-		}
-		if round := r.Round; round != nil {
-			text.WriteString(runRoundText(*round))
 		}
 		e.Text = text.String()
 		out = append(out, e)

@@ -399,6 +399,8 @@ func TestRunWavesWithExplicitCommands(t *testing.T) {
 	}
 	if r := f.run(t, runID); r.Round != 2 || r.Record != 1 || r.Actor(c.ID).HP != 5 {
 		t.Fatal(r.Round, r.Record, r.Actor(c.ID).HP)
+	} else if n := r.Log[len(r.Log)-1].Narration; len(n) != 2 || n[0].Kind != corebattle.NarrateRecordRaised || n[0].Amount != 1 || n[1].Kind != corebattle.NarrateChallengeStarted || n[1].Amount != 2 || n[1].Actor.Name != "trial" {
+		t.Fatalf("advance notices = %+v", n)
 	}
 
 	stayed := f.character(t, 0)

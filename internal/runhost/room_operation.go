@@ -86,7 +86,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		// Fallen かいし and にげる dispatch before the player operation.
 		names := roomNames(&r.Battle)
 		err := s.roomAction(ctx, run, cmd, requester, request, &result)
-		result.Narration = loggedNarration(&r.Battle, names, s.cfg.Jobs)
+		result.narrate(r, &r.Battle, names, s.cfg.Jobs)
 		result.RoomActivity, result.ReleaseStock = true, true
 		return result, err
 	}
@@ -162,7 +162,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		if conditional {
 			earned = 0
 		}
-		grown, err := s.growTail(work, &current, nil, conditional && !result.exited, released, earned, rng)
+		grown, err := s.growTail(work, &current, su, conditional && !result.exited, released, earned, rng)
 		if err != nil || !grown {
 			return grown, err
 		}
@@ -189,7 +189,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		result.blockedByStatus = status
 	}
 	result.Consumed = addConsumed(result.Consumed, su.state, consumed)
-	result.Narration = append(result.Narration, loggedNarration(&su.state, names, s.cfg.Jobs)...)
+	result.narrate(r, &su.state, names, s.cfg.Jobs)
 	if err := r.ReconcileCombat(su.state, turn.Target); err != nil {
 		return result, err
 	}

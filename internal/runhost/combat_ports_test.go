@@ -504,7 +504,7 @@ func TestRunPortsJob300StrikeRunFactsDefeatAndDarkness(t *testing.T) {
 	state.Fields.Default = "darkness"
 	findActor(state.Actors, "enemy").HP = 10
 	var fx Effects
-	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", &fixedRNG{value: .5}, &fx)
+	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
 	// Fixture sets GuaranteedHit = true only after callbacks(); with Hit = 0, a frozen false value would miss or draw a hit check.
 	findActor(state.Actors, "player").Hit = 0
 	rng := &queuedFloatRNG{t: t, floats: []float64{0.0}}

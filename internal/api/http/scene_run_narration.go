@@ -15,6 +15,10 @@ import (
 func runNarrationText(facts []runhost.LoggedNarration) string {
 	var text strings.Builder
 	for _, f := range facts {
+		// These open a new line after earlier $npc_com text (_battle.cgi:250,375).
+		if text.Len() > 0 && (f.Kind == corebattle.NarrateMonsterRose || f.Kind == corebattle.NarrateStockLevelUp) {
+			text.WriteString("\n")
+		}
 		text.WriteString(runNarrationFact(f))
 	}
 	return text.String()
@@ -39,6 +43,16 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 			text += target + "はスーパーハイテンションになった！"
 		}
 		return text
+	case corebattle.NarrateEarned, corebattle.NarrateTryEarned:
+		text := "\n" + actor + "は"
+		if f.Kind == corebattle.NarrateEarned {
+			text = "\n" + actor + "たちはそれぞれ"
+		}
+		text += fmt.Sprintf(" %d の経験値と %d G", f.Reward.Experience, f.Reward.Currency)
+		if f.Reward.Crystals > 0 || f.Amount == 1 {
+			text += fmt.Sprintf(" と%dの刻印晶", f.Reward.Crystals)
+		}
+		return text + "を手に入れた！"
 	case corebattle.NarrateReflect:
 		return target + "は" + runReflectText[f.Category]
 	case corebattle.NarrateNullify:

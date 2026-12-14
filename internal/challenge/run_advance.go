@@ -35,6 +35,7 @@ func (s *RunService) advance(ctx context.Context, r *Run, actorID string) (runho
 			raised, err := s.cfg.HallOfFame.RaiseHallOfFame(ctx, entry)
 			if raised {
 				r.Record = entry.HighestRound
+				r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateRecordRaised, Name: s.cfg.Tiers[entry.TierID].Name, Amount: entry.HighestRound})
 			}
 			return err
 		}
@@ -49,6 +50,7 @@ func (s *RunService) advance(ctx context.Context, r *Run, actorID string) (runho
 	r.Battle.Fields.ResetFloor()
 	r.DiscardEncounter()
 	r.Round++
+	r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateChallengeStarted, Name: s.cfg.Tiers[r.Admission.StageID].Name, Amount: r.Round})
 	return effects, s.spawn(ctx, r, actorID, a.TeamID)
 }
 

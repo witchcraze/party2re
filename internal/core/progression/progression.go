@@ -149,45 +149,52 @@ func ApplyExperienceWithJobFull(value *character.Character, amount int, definiti
 	return applyExperience(value, amount, definition, roll, opts, nil)
 }
 
-// ApplyStockLevels advances using saved EXP and returns the uncapped growth
-// at each level for the active battle projection. A skipped stock callback
-// can still reach the ordinary single-level tail.
-func ApplyStockLevels(value *character.Character, definition job.Definition, rng random.Generator, held string, single bool) ([]character.Stats, error) {
+// LevelGrowth is the uncapped growth at each gained level and how many of them
+// the skill orb gave an additional SP.
+type LevelGrowth struct {
+	Levels   []character.Stats
+	OrbGlows int
+}
+
+// ApplyStockLevels advances using saved EXP and returns its growth for the
+// active battle projection. A skipped stock callback can still reach the
+// ordinary single-level tail.
+func ApplyStockLevels(value *character.Character, definition job.Definition, rng random.Generator, held string, single bool) (LevelGrowth, error) {
 	if value == nil {
-		return nil, ErrNilCharacter
+		return LevelGrowth{}, ErrNilCharacter
 	}
 	if definition.ID == "" || rng == nil {
-		return nil, ErrInvalidGrowth
+		return LevelGrowth{}, ErrInvalidGrowth
 	}
 	next := *value
 	stock := stockLevels{single: single}
 	opts := ApplyExperienceOptions{HasSkillOrb: held == "item-157", StatOrbItems: map[string]bool{held: true}}
 	roll := func(bound float64) (int, error) { return int(rng.Float64() * bound), nil }
 	if _, err := applyExperience(&next, 0, definition, roll, opts, &stock); err != nil {
-		return nil, err
+		return LevelGrowth{}, err
 	}
-	if len(stock.growth) > 0 {
+	if len(stock.Levels) > 0 {
 		// The character write caps once against the final level (system.cgi:49–67).
 		next.Stats.Clamp(next.OverLevel, next.Level)
 		*value = next
 	}
-	return stock.growth, nil
+	return stock.LevelGrowth, nil
 }
 
 // ApplyTailLevel is the explicit player tail's single level-up
 // (_battle.cgi:935–937). pending is EXP earned or released in the operation
 // but credited separately; it counts toward the threshold only.
-func ApplyTailLevel(value *character.Character, definition job.Definition, rng random.Generator, held string, pending int) ([]character.Stats, error) {
+func ApplyTailLevel(value *character.Character, definition job.Definition, rng random.Generator, held string, pending int) (LevelGrowth, error) {
 	if value == nil {
-		return nil, ErrNilCharacter
+		return LevelGrowth{}, ErrNilCharacter
 	}
 	if pending < 0 || pending > math.MaxInt-value.Experience {
-		return nil, ErrInvalidExperience
+		return LevelGrowth{}, ErrInvalidExperience
 	}
 	next := *value
 	next.Experience += pending
 	growth, err := ApplyStockLevels(&next, definition, rng, held, true)
-	if err != nil || len(growth) == 0 {
+	if err != nil || len(growth.Levels) == 0 {
 		return growth, err
 	}
 	next.Experience = value.Experience
@@ -211,8 +218,8 @@ func AccrueExperience(value *character.Character, amount int) error {
 type growthRoll func(bound float64) (int, error)
 
 type stockLevels struct {
+	LevelGrowth
 	single bool
-	growth []character.Stats
 }
 
 func applyExperience(value *character.Character, amount int, definition job.Definition, roll growthRoll, opts ApplyExperienceOptions, stock *stockLevels) (LevelUpResult, error) {
@@ -254,6 +261,9 @@ func applyExperience(value *character.Character, amount int, definition job.Defi
 			}
 			if bonus < 1 {
 				value.SP++
+				if stock != nil {
+					stock.OrbGlows++
+				}
 			}
 		}
 
@@ -279,7 +289,7 @@ func applyExperience(value *character.Character, amount int, definition job.Defi
 			if stock == nil {
 				value.Stats.Clamp(value.OverLevel, value.Level)
 			} else {
-				stock.growth = append(stock.growth, growth)
+				stock.Levels = append(stock.Levels, growth)
 			}
 		}
 		result.LevelsGained++

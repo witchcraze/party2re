@@ -85,7 +85,7 @@ func TestNormalRunTreasureProjectCombatStatsAndReconcile(t *testing.T) {
 	// Magic attack against unopened box is nullified by TemporaryNullMagic.
 	level := requester.Level
 	effects := Effects{}
-	rewards := defeatRewards(r, RoomCombat{}, requester, "EXP", &fixedRNG{}, &effects)
+	rewards := defeatRewards(r, RoomCombat{}, requester, "EXP", false, &fixedRNG{}, &effects)
 	reset := corebattle.EquipmentResetContext{TargetContext: frame, RequesterLevel: &level}
 	defeat := corebattle.DefeatContext{EquipmentResetContext: reset, Rewards: rewards}
 	damage := corebattle.DamageContext{
@@ -131,7 +131,7 @@ func TestNormalRunTreasureProjectCombatStatsAndReconcile(t *testing.T) {
 	reloadedEffects := Effects{}
 	credited := 0
 	room := RoomCombat{Credited: func(string, random.Generator) { credited++ }}
-	reloadedRewards := defeatRewards(&reloaded, room, requester, "MONSTER", &fixedRNG{}, &reloadedEffects)
+	reloadedRewards := defeatRewards(&reloaded, room, requester, "MONSTER", false, &fixedRNG{}, &reloadedEffects)
 	reloadedReset := corebattle.EquipmentResetContext{TargetContext: reloadedFrame, RequesterLevel: &level}
 	reloadedDefeat := corebattle.DefeatContext{EquipmentResetContext: reloadedReset, Rewards: reloadedRewards}
 	reloadedDmg := corebattle.DamageContext{

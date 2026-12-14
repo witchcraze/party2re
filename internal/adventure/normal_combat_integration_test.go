@@ -125,7 +125,7 @@ func TestRunCombatResumesOneOperationAndReplays(t *testing.T) {
 	}
 	// The actor row names the felled target as written; the responder's row follows.
 	strikeRow := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: &runhost.LoggedName{Name: "foe-a", NPC: true}}}
-	assertRunLog(t, r.Log, before, now, strikeRow, "foe-b", corebattle.NarrateDamage, corebattle.NarrateDefeated, corebattle.NarrateHealed)
+	assertRunLog(t, r.Log, before, now, strikeRow, "foe-b", corebattle.NarrateDamage, corebattle.NarrateDefeated, corebattle.NarrateEarned, corebattle.NarrateHealed)
 	after, err := f.chars.FindByID(t.Context(), cmd.ActorID)
 	if err != nil || after.Money != before.Money+5 || after.Experience != before.Experience+3 {
 		t.Fatalf("earnings not settled with the receipt: %+v %v", after, err)

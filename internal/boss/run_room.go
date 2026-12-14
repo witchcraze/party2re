@@ -49,6 +49,7 @@ func (room sealingRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (r
 		return runhost.Effects{}, runhost.ErrConflict
 	}
 	r.Round++
+	r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateResealed})
 	var names []string
 	for _, a := range partys(r, actor.TeamID) {
 		names = append(names, a.Name)

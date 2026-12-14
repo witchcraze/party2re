@@ -119,6 +119,11 @@ func TestJobEncounterSQLRollbackReceiptAndUnseal(t *testing.T) {
 			if err != nil || char.MaoCount != wantCount || char.Money != a.Money+7 {
 				t.Fatal("wrong settlement", char, err)
 			}
+			if action == "job-78-entry-2" {
+				assertNPCRow(t, after, corebattle.NarrateStageAdvanced)
+			} else if n := assertNPCRow(t, after, corebattle.NarrateWorldDarkened)[0]; n.Actor.Name != a.Name {
+				t.Fatal("unseal names the leader", n)
+			}
 			if action == "job-78-entry-2" && (after.Round != 9 || len(after.Enemies) == 0 || after.Enemies[0] == "foe") {
 				t.Fatal(after)
 			}

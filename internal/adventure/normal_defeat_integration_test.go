@@ -106,6 +106,7 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 		t.Fatal(first.MonsterTames)
 	}
 	assertCaptureSkipsTail()
+	assertNPCRow(t, readStockRoom(t, f, runID), corebattle.NarrateMonsterRose, corebattle.NarrateMonsterJoined)
 	if count, err := repo.CountByLocation(ctx, leader.ID, monster.LocationBox); err != nil || count != 1 {
 		t.Fatal("accepted defeat did not tame a monster", count, err)
 	}
@@ -129,6 +130,7 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 		t.Fatal(second.MonsterTames)
 	}
 	assertCaptureSkipsTail()
+	assertNPCRow(t, readStockRoom(t, f, runID), corebattle.NarrateMonsterRose, corebattle.NarrateMonsterTurnedAway)
 	assertBalances(2)
 	// The ally's own operation releases the stock it earned; a fall keeps it.
 	if _, err := f.svc.Command(ctx, f.idleCommand(t, runID, 1)); err != nil {

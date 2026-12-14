@@ -1,10 +1,12 @@
 package http
 
 import (
+	"slices"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -299,6 +301,18 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateDreadStance, Actor: foe}, "@スライムはおぞましいかまえをとった！ "},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateShield, Target: foe}, "シールドが@スライムをおおう！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateBanished, Target: hero}, "Heroが異空間へと吸い込まれた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateGoldBlessed, Actor: hero}, "Heroはゴールドをちょっとおまけされた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateEXPBlessed, Actor: hero}, "Heroは経験値をちょっとおまけされた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateEarned, Actor: hero, Reward: &corebattle.Reward{Experience: 25, Currency: 21}}, "\nHeroたちはそれぞれ 25 の経験値と 21 Gを手に入れた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateEarned, Actor: hero, Amount: 1, Reward: &corebattle.Reward{Experience: 25, Currency: 21}}, "\nHeroたちはそれぞれ 25 の経験値と 21 G と0の刻印晶を手に入れた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateTryEarned, Actor: hero, Reward: &corebattle.Reward{Experience: 25, Currency: 21}}, "\nHeroは 25 の経験値と 21 Gを手に入れた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateTryEarned, Actor: hero, Reward: &corebattle.Reward{Experience: 25, Currency: 21, Crystals: 3}}, "\nHeroは 25 の経験値と 21 G と3の刻印晶を手に入れた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateMonsterTurnedAway, Actor: hero, Name: "スライム"}, "しかし、Heroのモンスター預かり所はいっぱいだった。スライムは悲しそうに去っていった…"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateChallengeStarted, Actor: &runhost.LoggedName{Name: "朝の一行"}, Name: "初級", Amount: 2}, "朝の一行は 初級 Lv.2 に挑戦！\n"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateRecordRaised, Name: "初級", Amount: 1}, "初級の記録を更新しました！【Lv.1クリア】\n"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateResealed, Actor: &runhost.LoggedName{Name: "@全てを憎む者@"}}, "@全てを憎む者@を再び封印することに成功しました！イベント広場で祝賀会が開催されます！\n"},
+		{runhost.LoggedNarration{Kind: corebattle.NarratePathAhead}, "　…？　まだ奥に道があるようだ"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateWorldDarkened, Actor: hero}, "\nHeroたちは、ただならぬ雰囲気を感じた…。なんと！世界から光が消え去り、世界は真っ黒な闇におおわれてしまった！"},
 	} {
 		if got := runNarrationFact(tc.fact); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.fact.Kind, got, tc.want)
@@ -320,6 +334,33 @@ func TestRunCursePrecedesOperation(t *testing.T) {
 	got := runLogEntries([]runhost.LogRow{row})[0].Text
 	if got != "@ファラオの呪いがおそいかかる！Heroに 360 のダメージ！\n＠あふれるのろい @ファラオを禍々しい呪いがつつみこむ！" {
 		t.Fatal(got)
+	}
+}
+
+// One $npc_com accumulates the tame and the level-up; the speaker is the
+// monster's base name (_battle.cgi:244–258,308–383).
+func TestRunVictoryNoticesShareTheNPCRow(t *testing.T) {
+	hero := &runhost.LoggedName{Name: "Hero"}
+	gain := func(stat corebattle.BattleStat, n int) runhost.LoggedNarration {
+		return runhost.LoggedNarration{Kind: corebattle.NarrateStatGrowth, Stat: stat, Amount: n}
+	}
+	gains := []runhost.LoggedNarration{gain(corebattle.StatHP, 5), gain(corebattle.StatMP, 4), gain(corebattle.StatAttack, 3), gain(corebattle.StatDefense, 2), gain(corebattle.StatAgility, 1)}
+	row := runhost.LogRow{Entry: placelog.Entry{SpeakerKind: placelog.SpeakerNPC}, Narration: slices.Concat([]runhost.LoggedNarration{
+		{Kind: corebattle.NarrateMonsterRose, Actor: hero, Name: "スライム"},
+		{Kind: corebattle.NarrateMonsterJoined, Actor: hero, Name: "スライム"},
+		{Kind: corebattle.NarrateSkillOrb, Item: "スキルの宝珠"},
+		{Kind: corebattle.NarrateLevelUp, Actor: hero, Amount: 2},
+	}, gains, []runhost.LoggedNarration{{Kind: corebattle.NarrateSkillLearned, Actor: hero, Name: "ためる"}})}
+	stock := runhost.LogRow{Entry: row.Entry, Narration: slices.Concat([]runhost.LoggedNarration{
+		{Kind: corebattle.NarrateSkillOrb, Item: "スキルの宝珠"}, {Kind: corebattle.NarrateStockLevelUp, Actor: hero, Amount: 4},
+	}, gains)}
+	got := runLogEntries([]runhost.LogRow{row, stock})
+	const total = "ＨＰ＋5 ＭＰ＋4 攻撃力＋3 守備力＋2 素早さ＋1 "
+	if got[0].Name != "スライム" || got[0].Text != "なんとスライム が起き上がりこちらを見ている。スライムはうれしそうにHeroのモンスター預かり所に向かったスキルの宝珠が光った！ Heroのレベルが上がった♪Lv.2になった！"+total+"\nHeroは新しく ためる を覚えた！" {
+		t.Errorf("tame and level-up row: %q %q", got[0].Name, got[0].Text)
+	}
+	if got[1].Text != "スキルの宝珠が光った！ \nHeroのレベルが上がった♪Lv.4になった！"+total {
+		t.Errorf("stock row: %q", got[1].Text)
 	}
 }
 
