@@ -125,7 +125,9 @@ func TestPvPSweepInactiveRoomsIntegration(t *testing.T) {
 func TestPvPSweepRacesLiveMutationsIntegration(t *testing.T) {
 	t.Parallel()
 	f, clock, _, now := newSweepFixture(t)
-	ctx := context.Background()
+	// Without a deadline, the contended room lock gives up after its 5s fallback.
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
 	roomID := f.room.Room.ID
 	colors := []string{pvp.ColorRed, pvp.ColorBlue}
 
