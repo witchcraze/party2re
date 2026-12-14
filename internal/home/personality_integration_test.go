@@ -243,11 +243,11 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 		home.WithInventoryManager(invService),
 		home.WithDepotManager(depots),
 		home.WithItemCatalog(cat),
-		home.WithCostumeApplier(f.costume),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.svc.SetCostumeApplier(f.costume)
 	f.svc.SetPersonalityRecorder(struct {
 		*character.PresenceService
 		*character.Service

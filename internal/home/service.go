@@ -12,16 +12,11 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pagination"
-	"github.com/witchcraze/party2re/internal/ratelimit"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
 type CharacterReader interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
-}
-
-type Limiter interface {
-	Allow(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error)
 }
 
 // LetterListResult is a type alias for standardized generic paginated letters.

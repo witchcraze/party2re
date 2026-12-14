@@ -88,7 +88,7 @@ func WithExileChecker(checker ExileChecker) Option {
 }
 
 // WithProfileRepository sets the profile repository.
-func WithProfileRepository(repo ProfileRepository) Option { //lint:ignore production-deadcode tracked in #3412
+func WithProfileRepository(repo ProfileRepository) Option { //lint:ignore production-deadcode profile repository injection seam for cross-package tests (internal/api/http, internal/database)
 	return func(s *Service) {
 		s.profileRepo = repo
 	}

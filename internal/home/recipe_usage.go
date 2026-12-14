@@ -28,13 +28,6 @@ func (s *Service) SetRecipeLearner(l RecipeLearner) {
 	s.recipeLearner = l
 }
 
-// WithRecipeLearner configures a RecipeLearner for the Service.
-func WithRecipeLearner(l RecipeLearner) ServiceOption { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.recipeLearner = l
-	}
-}
-
 // basicRecipePool defines the 34 base items learnable via 基本錬金レシピ (Item 127).
 var basicRecipePool = []string{
 	"item-001", "item-002", "item-003", "item-007", "item-072", "item-079", "item-024", "item-025",

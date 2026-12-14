@@ -16,9 +16,6 @@ const (
 	// RamiaStayDuration is 30 minutes, reproducing legacy reborn.cgi ($time + 1800).
 	RamiaStayDuration = 30 * time.Minute
 
-	// DefaultMaxInventoryCapacity is 1, matching legacy $m{ite} single slot check.
-	DefaultMaxInventoryCapacity = 1
-
 	// Otherworld travel item definition IDs (legacy items 66..69).
 	ItemMirrorOfTruth  = "item-066" // 真実の鏡 (ラーの鏡)
 	ItemMadamsInvite   = "item-067" // マダムの招待状
@@ -136,25 +133,9 @@ type CollectionRecorder interface {
 
 type Option func(*Service)
 
-func WithMaxInventoryCapacity(cap int) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		if cap > 0 {
-			s.maxInvCap = cap
-		}
-	}
-}
-
 func WithCollectionRecorder(recorder CollectionRecorder) Option {
 	return func(s *Service) {
 		s.collector = recorder
-	}
-}
-
-func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		if fn != nil {
-			s.nowFunc = fn
-		}
 	}
 }
 
@@ -166,7 +147,6 @@ type Service struct {
 	itemDefs   ItemDefinitionProvider
 	txProvider TransactionProvider
 	collector  CollectionRecorder
-	maxInvCap  int
 	nowFunc    func() time.Time
 }
 
@@ -189,7 +169,6 @@ func NewService(
 		altars:     altars,
 		itemDefs:   itemDefs,
 		txProvider: txProvider,
-		maxInvCap:  DefaultMaxInventoryCapacity,
 		nowFunc:    time.Now,
 	}
 	for _, opt := range opts {

@@ -167,10 +167,11 @@ func homeSceneRouter(t *testing.T, options ...Option) (*homeSceneFixture, *gatew
 		{ID: "letter-2", Content: "private letter", CreatedAt: time.Unix(2, 0)}, {ID: "letter-1", Content: "older letter", CreatedAt: time.Unix(1, 0)},
 	}}
 	var err error
-	f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture, home.WithHomePetReader(f))
+	f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture)
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.viewService.SetHomePetReader(f)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "home"}}
 	service := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"},

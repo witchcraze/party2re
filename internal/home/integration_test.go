@@ -106,12 +106,12 @@ func TestHomeServiceIntegration(t *testing.T) {
 		homeRepo,
 		charRepo,
 		home.WithCharacterUpdater(charRepo),
-		home.WithHomePetReader(&testPetAdapter{repo: monsterRepo}),
 		home.WithEconomy(eco),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetHomePetReader(&testPetAdapter{repo: monsterRepo})
 
 	_ = monsterRepo.Save(ctx, monster.MonsterInstance{
 		ID:          "inst-pet-1",

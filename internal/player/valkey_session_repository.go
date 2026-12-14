@@ -22,24 +22,6 @@ const (
 // ValkeySessionOption defines configuration options for ValkeySessionRepository.
 type ValkeySessionOption func(*ValkeySessionRepository)
 
-// WithSessionKeyPrefix overrides the default session key prefix.
-func WithSessionKeyPrefix(prefix string) ValkeySessionOption { //lint:ignore production-deadcode tracked in #3412
-	return func(r *ValkeySessionRepository) {
-		if prefix != "" {
-			r.sessionPrefix = prefix
-		}
-	}
-}
-
-// WithPlayerSessionsKeyPrefix overrides the default player session index key prefix.
-func WithPlayerSessionsKeyPrefix(prefix string) ValkeySessionOption { //lint:ignore production-deadcode tracked in #3412
-	return func(r *ValkeySessionRepository) {
-		if prefix != "" {
-			r.playerPrefix = prefix
-		}
-	}
-}
-
 // ValkeySessionRepository stores player sessions in Valkey.
 type ValkeySessionRepository struct {
 	client        valkey.Client

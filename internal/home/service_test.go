@@ -360,12 +360,12 @@ func TestHomeService(t *testing.T) {
 		WithNowFunc(func() time.Time { return fixedTime }),
 		WithRNG(rng),
 		WithCharacterUpdater(charUpdater),
-		WithHomePetReader(petReader),
 		WithTransactionRunner(runner),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
+	service.SetHomePetReader(petReader)
 
 	t.Run("visit home and update companion name", func(t *testing.T) {
 		// Owner visit
@@ -778,10 +778,11 @@ func TestTeachCompanionPhraseLimit(t *testing.T) {
 			chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1"}}}
 			repo := newMockHomeRepo()
 			petReader := &mockPetReader{pets: map[string][]HomePet{"char-1": {{ID: "pet-1"}}}}
-			service, err := NewService(repo, chars, WithHomePetReader(petReader))
+			service, err := NewService(repo, chars)
 			if err != nil {
 				t.Fatal(err)
 			}
+			service.SetHomePetReader(petReader)
 			service.SetCompanionPhraseLimit(tc.set)
 
 			// Capacity is enforced by eviction in the repository, so teaching is never rejected.
@@ -828,10 +829,11 @@ func TestConcurrentTalkToCompanion(t *testing.T) {
 			"char-1": {{ID: "pet-1", CustomName: "ポチ"}},
 		},
 	}
-	service, err := NewService(repo, chars, WithHomePetReader(petReader))
+	service, err := NewService(repo, chars)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
+	service.SetHomePetReader(petReader)
 
 	for i := 0; i < 5; i++ {
 		_, _ = service.TeachCompanionPhrase(ctx, "char-1", fmt.Sprintf("phrase-%d", i))

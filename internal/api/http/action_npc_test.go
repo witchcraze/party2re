@@ -270,9 +270,10 @@ func TestPrivateNPCTalkReleasesActionWait(t *testing.T) {
 		f.expectedContext = nil
 		f.repo = &homeSceneRepository{homeGatewayRepository: homeGatewayRepository{fixture: f.homeGatewayFixture}}
 		var err error
-		if f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture, home.WithHomePetReader(f)); err != nil {
+		if f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture); err != nil {
 			t.Fatal(err)
 		}
+		f.viewService.SetHomePetReader(f)
 		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "home"}}
 		pc := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers,
 			playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{
