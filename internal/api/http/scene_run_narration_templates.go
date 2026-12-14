@@ -269,4 +269,5 @@ var runNarrationTemplates = map[corebattle.NarrationKind]string{
 	corebattle.NarrateSpecterAbsorbed:   "{actor}が{target}に吸収されていく！",
 	corebattle.NarrateDreadStance:       "{actor}はおぞましいかまえをとった！ ",
 	corebattle.NarrateShield:            "シールドが{target}をおおう！",
+	corebattle.NarrateBanished:          "{target}が異空間へと吸い込まれた！",
 }

@@ -319,6 +319,8 @@ const (
 	NarrateSpecterAbsorbed   NarrationKind = "specter_absorbed"
 	NarrateDreadStance       NarrationKind = "dread_stance"
 	NarrateShield            NarrationKind = "shield"
+	// Sealing-room boss banishment (vs_king.cgi:80–98).
+	NarrateBanished NarrationKind = "banished"
 )
 
 // NPCRow reports a $npc_com notice, which a responding NPC's text replaces.

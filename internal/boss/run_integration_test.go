@@ -525,11 +525,13 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 	f := newSealFixture(t, fixedRNG{v: 0.99}, boss.BossMonster{Name: "王", HP: 900000, Defense: 900000, Attack: 1, Agility: 1})
 	ctx := context.Background()
 	runID := f.open(t)
-	a, b := f.hero(t), f.hero(t)
+	a, b, c := f.hero(t), f.hero(t), f.hero(t)
 	f.join(t, a, runID)
 	f.join(t, b, runID)
+	f.join(t, c, runID)
 	f.editRun(t, runID, func(r *boss.Run) {
 		r.Actor(a.ID).HP = 0
+		r.Actor(c.ID).HP = 0
 		p := r.Recipients[a.ID]
 		p.Pending.Gold = 7
 		r.Recipients[a.ID] = p
@@ -539,15 +541,19 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.room(t)
-	if r.Actor(a.ID) != nil || len(r.Roster) != 1 || r.Recipients[a.ID].Disposition != runhost.DispositionRemoved || !r.Retained {
+	if r.Actor(a.ID) != nil || r.Actor(c.ID) != nil || len(r.Roster) != 1 || r.Recipients[a.ID].Disposition != runhost.DispositionRemoved || !r.Retained {
 		t.Fatalf("dejon: roster=%v recipient=%+v retained=%v", r.Roster, r.Recipients[a.ID], r.Retained)
 	}
 	wantOp := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "空間追放"}}
+	wantNarration := []runhost.LoggedNarration{
+		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: a.Name}},
+		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: c.Name}},
+	}
 	if len(r.Log) == 0 {
 		t.Fatal("dejon: empty battle log")
 	}
-	if npc := r.Log[len(r.Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Name != "王" || npc.Operation == nil || *npc.Operation != wantOp {
-		t.Fatalf("dejon NPC log row = %+v (op=%+v), want speaker=%q name=%q op=%+v", npc, npc.Operation, placelog.SpeakerNPC, "王", wantOp)
+	if npc := r.Log[len(r.Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Name != "王" || npc.Operation == nil || *npc.Operation != wantOp || !reflect.DeepEqual(npc.Narration, wantNarration) {
+		t.Fatalf("dejon NPC log row = %+v (op=%+v narration=%+v), want speaker=%q name=%q op=%+v narration=%+v", npc, npc.Operation, npc.Narration, placelog.SpeakerNPC, "王", wantOp, wantNarration)
 	}
 	if got := f.character(t, a.ID).Tired; got != a.Tired+50 {
 		t.Fatalf("dejon tired = %d, want join 20 + dejon 30", got)
@@ -577,6 +583,9 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 	}
 	if _, err := f.command(b, runID, "attack", leader); err != nil {
 		t.Fatal(err)
+	}
+	if npc := f.room(t).Log[len(f.room(t).Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Operation == nil || *npc.Operation != wantOp || len(npc.Narration) != 0 {
+		t.Fatalf("dejon with no fallen players: log row = %+v (op=%+v narration=%+v), want empty narration", npc, npc.Operation, npc.Narration)
 	}
 	if got := ledger(); got.Gold != 0 {
 		t.Fatalf("paid stock came back: %+v", got)

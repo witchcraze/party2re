@@ -297,6 +297,7 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateMelted, Target: hero, Status: string(corebattle.TemporaryDefense)}, "Heroの 防御が溶けていく… "},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateDreadStance, Actor: foe}, "@スライムはおぞましいかまえをとった！ "},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateShield, Target: foe}, "シールドが@スライムをおおう！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateBanished, Target: hero}, "Heroが異空間へと吸い込まれた！"},
 	} {
 		if got := runNarrationFact(tc.fact); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.fact.Kind, got, tc.want)
