@@ -10,7 +10,7 @@ The Adventure system reconstructs the operation-driven stage adventure of legacy
 
 ### Normal-run operation discovery
 
-**Decision (#1327, 2026-10-12):** normal-run discovery follows original behavior. The [Battle action matrix](battle.md#normal-adventure-action-and-target-matrix) owns shared targeting and effect rules; `run_operation`'s additional submission covers the legacy free-text second command.
+**Decision (#1327, 2026-10-12):** normal-run discovery follows original behavior. The [Battle design](battle.md#explicit-action-resumption-requirements) owns shared admission, targeting, and effect boundaries; `run_operation`'s additional submission covers the legacy free-text second command.
 
 **Decision ([#2528](https://github.com/witchcraze/party2re/pull/2528), 2026-11-21):** although original `lib/_battle.cgi:28–275` passes defeated chests into `defeat`, intentionally suppress chest defeat rewards, monster capture, and monster-book registration; defeating a box makes it fallen and removes it from the next request's opposing pool without opening it or granting defeat drops (approved departure from the `get_exp`/`get_money` field-overload side effect).
 
