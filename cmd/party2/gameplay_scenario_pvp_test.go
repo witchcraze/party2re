@@ -163,6 +163,9 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if room := lobby.Scene.Data.PvP; lobby.Scene.Title != "arena(2先勝) 0回戦目" || room == nil || len(room.Actors) != 2 || room.Actors[0].ID != leader || !room.Actors[0].Leader || room.Actors[0].TeamID != pvp.ColorRed || room.Actors[1].TeamID != pvp.ColorBlue {
 		t.Fatalf("lobby: %+v", lobby.Scene)
 	}
+	// 見学可 is on by default, and a full room still admits a spectator.
+	watcherToken, watcher := a.register()
+	a.spectateWaitingMatch(watcherToken, watcher, pvp.DefaultRoomKeyPrefix+roomID, roomID, "arena(2先勝) 0回戦目", 2)
 	client := a.valkey
 	a.valkey = failPvPRoomDelete{Client: client, key: pvp.DefaultRoomKeyPrefix + roomID}
 	a.restart()
@@ -234,9 +237,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if !slices.Contains(logged, "＠ぱーてぃー>レッド レッドパーティーに入りました！") || !slices.Contains(logged, "＠ぱーてぃー>ブルー ブルーパーティーに入りました！") {
 		t.Fatalf("run log after handoff: %q", logged)
 	}
-	// 見学可 is on by default; the undecided かいし below proves the run unchanged.
-	watcherToken, watcher := a.register()
-	a.spectateQuestRow(watcherToken, watcher, roomID, "pw")
+	a.assertSpectatesRun(watcherToken, watcher, runID)
 	for _, deletion := range []struct{ token, path, body string }{
 		{leaderToken, "/players/me", `{"password":"scenario-pass-1"}`},
 		{rivalToken, "/players/me", ""},

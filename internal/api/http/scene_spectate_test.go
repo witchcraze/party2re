@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -56,22 +55,16 @@ type spectatedLobbyStub struct {
 	err   error
 }
 
-func (*spectatedLobbyStub) AdmitSpectator(_ context.Context, lobbyID, _ string) error {
-	if lobbyID != "lobby-1" {
-		return party.ErrNotFound
-	}
-	return nil
-}
-
-func (s *spectatedLobbyStub) SpectateLobby(_ context.Context, lobbyID string) (*party.PartySummary, error) {
+func (s *spectatedLobbyStub) find(_ context.Context, lobbyID string) (*runhost.WaitingRoom, error) {
 	s.reads++
 	if s.err != nil {
 		return nil, s.err
 	}
 	if lobbyID != "lobby-1" || s.gone {
-		return nil, party.ErrNotFound
+		return nil, nil
 	}
-	return &party.PartySummary{ID: "lobby-1", Name: "Waiting", MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 1, AllowSpectators: true}, nil
+	return &runhost.WaitingRoom{Spectation: runhost.Spectation{Kind: "normal", Name: "Waiting", StageID: "stage-00", Speed: 3,
+		Actors: []runhost.ObservedActor{{ID: "lead", Name: "Lead", HP: 5, MaxHP: 10, Leader: true}}}, AllowSpectators: true}, nil
 }
 
 func TestSpectateEntersConfinedRoomScene(t *testing.T) {
@@ -88,13 +81,14 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		},
 		Choices: []runhost.OperationChoice{{Action: "whisper", Name: "ささやき", Kind: runhost.OperationWhisper}, {Action: "exit", Name: "にげる", Kind: runhost.OperationRoom}}}
 	runs, lobbies := &spectatedRunStub{pwHash: pwHash, run: &run}, &spectatedLobbyStub{}
+	rooms := runhost.SpectatedRooms{runs, runhost.WaitingRooms(lobbies.find)}
 	parties, placeLog := &partyLobbyStub{}, &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return false, nil }},
 		playercontext.SceneDefinition{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true,
-			ObserveSubject: ObserveSpectatedRoom(runs, lobbies)},
+			ObserveSubject: ObserveSpectatedRoom(rooms)},
 	))
 	names := func(id, name string) func(string) string {
 		return func(stageID string) string {
@@ -112,7 +106,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 			QuestRunKind{Kind: "pvp", Runs: questRunStub{}},
 			QuestRunKind{Kind: "gvg", Runs: questRunStub{}},
 		),
-		WithSpectating(runs, lobbies), WithPlayerContext(service), WithPlaceLog(placeLog))
+		WithSpectating(rooms), WithPlayerContext(service), WithPlaceLog(placeLog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +143,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 			t.Fatalf("%s: %d %s %+v", tc.body, status, raw, store.selection)
 		}
 	}
-	assertReads(0, 0)
+	assertReads(0, 1)
 
 	// The command confirms the observed room, then refreshes after saving.
 	store.afterSave = func() {
@@ -233,7 +227,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	} else {
 		assertLoopRefreshFailure(t, raw)
 	}
-	assertReads(2, 2)
+	assertReads(2, 3)
 	if len(placeLog.places)-logReads != 1 {
 		t.Fatalf("waiting lobby entry read the log %d times", len(placeLog.places)-logReads)
 	}

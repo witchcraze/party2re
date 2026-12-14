@@ -1118,10 +1118,11 @@ func TestPartyPasswordVerifierContract(t *testing.T) {
 	if _, err := svc.JoinParty(ctx, created.Party.ID, "joiner", "bad"); !errors.Is(err, ErrInvalidPassword) {
 		t.Fatalf("JoinParty(bad) = %v, want ErrInvalidPassword", err)
 	}
-	if err := svc.AdmitSpectator(ctx, created.Party.ID, "bad"); !errors.Is(err, ErrInvalidPassword) {
+	rooms := runhost.WaitingRooms(svc.WaitingRoom)
+	if err := rooms.AdmitSpectator(ctx, created.Party.ID, "bad"); !errors.Is(err, runhost.ErrInvalidPassword) {
 		t.Fatalf("AdmitSpectator(bad) = %v, want ErrInvalidPassword", err)
 	}
-	if err := svc.AdmitSpectator(ctx, created.Party.ID, "pw"); err != nil {
+	if err := rooms.AdmitSpectator(ctx, created.Party.ID, "pw"); err != nil {
 		t.Fatalf("AdmitSpectator(pw): %v", err)
 	}
 	if _, err := svc.JoinParty(ctx, created.Party.ID, "joiner", "pw"); err != nil {
@@ -1137,7 +1138,7 @@ func TestPartyPasswordVerifierContract(t *testing.T) {
 	if !newSummary(p, created.Members).HasPassword {
 		t.Fatal("legacy verifier must report HasPassword=true")
 	}
-	if err := svc.AdmitSpectator(ctx, p.ID, ""); !errors.Is(err, ErrInvalidPassword) {
+	if err := rooms.AdmitSpectator(ctx, p.ID, ""); !errors.Is(err, runhost.ErrInvalidPassword) {
 		t.Fatalf("AdmitSpectator(legacy, empty) = %v, want ErrInvalidPassword", err)
 	}
 	charRepo.chars["third"] = corecharacter.Character{ID: "third", Name: "Hero3", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}

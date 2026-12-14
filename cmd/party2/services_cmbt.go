@@ -47,31 +47,6 @@ type cmbtServices struct {
 	battle      *battle.Service
 }
 
-// runHosts routes the mode-neutral run commands and observations to every
-// run kind connected to the Gateway.
-func (c *cmbtServices) runHosts() runhost.Hosts {
-	var hosts runhost.Hosts
-	if c.normal != nil {
-		hosts = append(hosts, c.normal)
-	}
-	if c.pvpRuns != nil {
-		hosts = append(hosts, c.pvpRuns)
-	}
-	if c.gvgRuns != nil {
-		hosts = append(hosts, c.gvgRuns)
-	}
-	if c.challenge != nil {
-		hosts = append(hosts, c.challenge)
-	}
-	if c.boss != nil {
-		hosts = append(hosts, c.boss)
-	}
-	if c.dungeon != nil {
-		hosts = append(hosts, c.dungeon)
-	}
-	return hosts
-}
-
 type customSkillGemCatalog struct{ catalog *gemstore.Catalog }
 
 func (c customSkillGemCatalog) FindGemByID(id string) (customskill.GemDefinition, bool) {

@@ -163,10 +163,11 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	var arena pvp.RoomDetail
-	if err := json.Unmarshal(a.offered(pvpLeaderToken, pvpLeader, a.enter(pvpLeaderToken, pvpLeader, a.context(pvpLeaderToken, pvpLeader), "quest"), "pvp_create", map[string]any{"name": "arena-talk", "bet": 100, "max_members": 2, "target_wins": 1}, http.StatusOK).Result, &arena); err != nil {
+	if err := json.Unmarshal(a.offered(pvpLeaderToken, pvpLeader, a.enter(pvpLeaderToken, pvpLeader, a.context(pvpLeaderToken, pvpLeader), "quest"), "pvp_create", map[string]any{"name": "arena-talk", "bet": 100, "max_members": 2, "target_wins": 1, "allow_spectators": false}, http.StatusOK).Result, &arena); err != nil {
 		t.Fatal(err)
 	}
 	a.elapseActionWait(pvpLeader)
+	a.refuseQuestRow(otherToken, other, arena.Room.ID)
 	var agedPvP time.Time
 	agePvP := func() {
 		agedPvP = time.Now().UTC().Add(-10 * time.Minute).Truncate(time.Second)
@@ -205,10 +206,11 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	var clanwar gvg.RoomDetail
-	if err := json.Unmarshal(a.offered(gvgLeaderToken, gvgLeader, a.enter(gvgLeaderToken, gvgLeader, a.context(gvgLeaderToken, gvgLeader), "quest"), "gvg_create", map[string]any{"name": "clan-talk", "target_wins": 1}, http.StatusOK).Result, &clanwar); err != nil {
+	if err := json.Unmarshal(a.offered(gvgLeaderToken, gvgLeader, a.enter(gvgLeaderToken, gvgLeader, a.context(gvgLeaderToken, gvgLeader), "quest"), "gvg_create", map[string]any{"name": "clan-talk", "target_wins": 1, "allow_spectators": false}, http.StatusOK).Result, &clanwar); err != nil {
 		t.Fatal(err)
 	}
 	a.elapseActionWait(gvgLeader)
+	a.refuseQuestRow(otherToken, other, clanwar.Room.ID)
 	// The room and its member's reverse mapping expire together.
 	gvgKeys := []string{gvg.DefaultRoomKeyPrefix + clanwar.Room.ID, gvg.DefaultCharacterKeyPrefix + gvgLeader}
 	ageGvG := func() {

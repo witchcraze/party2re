@@ -4384,7 +4384,7 @@
                   "properties": {
                     "allow_spectators": {
                       "default": true,
-                      "description": "見学可 (quest.cgi:445): whether non-members may spectate the started match with run_spectate. Omitted means allowed.",
+                      "description": "見学可 (quest.cgi:445): whether non-members may spectate the room with run_spectate. Omitted means allowed.",
                       "type": "boolean"
                     },
                     "bet": {
@@ -4912,7 +4912,7 @@
                   "properties": {
                     "allow_spectators": {
                       "default": true,
-                      "description": "見学可 (quest.cgi:463): whether non-members may spectate the started match with run_spectate. Omitted means allowed.",
+                      "description": "見学可 (quest.cgi:463): whether non-members may spectate the room with run_spectate. Omitted means allowed.",
                       "type": "boolean"
                     },
                     "max_members": {
@@ -14991,6 +14991,10 @@
       "GvGRoomSummary": {
         "additionalProperties": false,
         "properties": {
+          "allow_spectators": {
+            "description": "見学可: a full room allowing spectators admits run_spectate (quest.cgi:150–163).",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -15057,6 +15061,7 @@
           "max_members",
           "prize_pool",
           "target_wins",
+          "allow_spectators",
           "has_password",
           "status",
           "round",
@@ -17533,7 +17538,7 @@
         "additionalProperties": false,
         "properties": {
           "allow_spectators": {
-            "description": "見学可: a full lobby allowing spectators admits run_spectate (quest.cgi:150–163).",
+            "description": "見学可: a full room allowing spectators admits run_spectate (quest.cgi:150–163).",
             "type": "boolean"
           },
           "created_at": {
@@ -18397,6 +18402,10 @@
       "PvPRoomSummary": {
         "additionalProperties": false,
         "properties": {
+          "allow_spectators": {
+            "description": "見学可: a full room allowing spectators admits run_spectate (quest.cgi:150–163).",
+            "type": "boolean"
+          },
           "bet": {
             "type": "integer"
           },
@@ -18467,6 +18476,7 @@
           "bet",
           "prize_pool",
           "target_wins",
+          "allow_spectators",
           "has_password",
           "status",
           "round",
@@ -18496,7 +18506,7 @@
         "additionalProperties": false,
         "properties": {
           "allow_spectators": {
-            "description": "見学可: a full lobby allowing spectators admits run_spectate (quest.cgi:150–163).",
+            "description": "見学可: a full room allowing spectators admits run_spectate (quest.cgi:150–163).",
             "type": "boolean"
           },
           "created_at": {
@@ -18674,7 +18684,7 @@
       },
       "QuestSceneData": {
         "additionalProperties": false,
-        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; pvp_join and gvg_join take an arenas or guild_battles row's id as room_id; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a lobby's id. Reading admits no one.",
+        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; pvp_join and gvg_join take an arenas or guild_battles row's id as room_id; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a waiting room's id. Reading admits no one.",
         "properties": {
           "arenas": {
             "description": "Recruiting PvP (闘技場) rooms; listed on the first page only.",
@@ -23227,10 +23237,10 @@
       },
       "SpectateSceneData": {
         "additionalProperties": false,
-        "description": "A spectated quest room (＠けんがく): the run once it started, else the waiting lobby. Navigation offers only scene_back while the room stands; reading changes nothing.",
+        "description": "A spectated quest room (＠けんがく): the run once it started, else the waiting Party, PvP or GvG room. Navigation offers only scene_back while the room stands; reading changes nothing.",
         "properties": {
           "lobby": {
-            "$ref": "#/components/schemas/PartySummary"
+            "$ref": "#/components/schemas/SpectatedRunView"
           },
           "name": {
             "type": "string"
@@ -23283,6 +23293,7 @@
             "type": "integer"
           },
           "run_id": {
+            "description": "Omitted while the room waits, at round 0.",
             "type": "string"
           },
           "speed": {
@@ -23296,7 +23307,6 @@
           }
         },
         "required": [
-          "run_id",
           "stage_id",
           "round",
           "speed",

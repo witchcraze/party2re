@@ -6,6 +6,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // Handler holds all HTTP handlers for the game API.
@@ -63,21 +64,20 @@ type Handler struct {
 	questRuns      []QuestRunKind
 	sealingRooms   SealingRoomService
 	runs           RunService
-	// spectatedRuns and spectatedLobbies serve ＠けんがく (WithSpectating).
-	spectatedRuns    RoomSpectating
-	spectatedLobbies LobbySpectating
-	altar            AltarService
-	bank             BankService
-	blacksmith       BlacksmithService
-	replay           ReplayArchive
-	lobbyScenes      LobbySceneRecorder
-	maintenance      MaintenanceService
-	limiter          RateLimiter
-	rateLimitCfg     RateLimitConfig
-	allowedOrigins   map[string]struct{}
-	trustedProxies   []netip.Prefix
-	adminAPIKey      string
-	logger           logging.Logger
+	// spectatedRooms serves ＠けんがく (WithSpectating).
+	spectatedRooms runhost.Spectating
+	altar          AltarService
+	bank           BankService
+	blacksmith     BlacksmithService
+	replay         ReplayArchive
+	lobbyScenes    LobbySceneRecorder
+	maintenance    MaintenanceService
+	limiter        RateLimiter
+	rateLimitCfg   RateLimitConfig
+	allowedOrigins map[string]struct{}
+	trustedProxies []netip.Prefix
+	adminAPIKey    string
+	logger         logging.Logger
 }
 
 // Option configures optional parameters for the Handler.

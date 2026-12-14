@@ -46,7 +46,7 @@ func PasswordMatches(hash, input string) bool {
 	return err == nil && ok
 }
 
-// Spectation is a non-member's read-only view of a run (legacy ＠けんがく):
+// Spectation is a non-member's read-only view of a room (legacy ＠けんがく):
 // what every member sees, never ledgers or action timing. Its choices are the
 // spectator's ささやき, にげる and すくしょ (_skill.cgi:22–31) and a comment, none
 // of them a run command.
@@ -88,7 +88,7 @@ func (r *State) allowsSpectators() bool {
 	return r.Retained || r.Admission.AllowSpectators
 }
 
-// AdmitSpectator checks roomID's visitor flag and password (quest.cgi:1109–1156).
+// AdmitSpectator checks roomID's visitor flag and password.
 // It writes nothing: spectating is the spectator's own location.
 func (s *Service[R, P]) AdmitSpectator(ctx context.Context, roomID, password string) error {
 	run, err := s.roomRun(ctx, roomID)
@@ -99,13 +99,7 @@ func (s *Service[R, P]) AdmitSpectator(ctx context.Context, roomID, password str
 		return ErrNotFound
 	}
 	r := P(run).Host()
-	if !r.allowsSpectators() {
-		return ErrSpectatorsNotAllowed
-	}
-	if !PasswordMatches(r.Admission.PasswordHash, password) {
-		return ErrInvalidPassword
-	}
-	return nil
+	return admitSpectator(r.allowsSpectators(), r.Admission.PasswordHash, password)
 }
 
 // SpectateRoom reads roomID's run for spectator without a lock or change; nil
@@ -137,22 +131,75 @@ func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID stri
 	return view, nil
 }
 
-// AdmitSpectator asks every kind's host; the first that holds roomID decides.
-func (h Hosts) AdmitSpectator(ctx context.Context, roomID, password string) error {
-	for _, host := range h {
-		if err := host.AdmitSpectator(ctx, roomID, password); !errors.Is(err, ErrNotFound) {
+// Spectating is the ＠けんがく port of one kind's rooms, started or waiting.
+// AdmitSpectator answers ErrNotFound, and SpectateRoom nil, for a room it does
+// not hold.
+type Spectating interface {
+	AdmitSpectator(ctx context.Context, roomID, password string) error
+	SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error)
+}
+
+// SpectatedRooms asks each kind in turn; the first that holds the room decides.
+type SpectatedRooms []Spectating
+
+func (rooms SpectatedRooms) AdmitSpectator(ctx context.Context, roomID, password string) error {
+	for _, kind := range rooms {
+		if err := kind.AdmitSpectator(ctx, roomID, password); !errors.Is(err, ErrNotFound) {
 			return err
 		}
 	}
 	return ErrNotFound
 }
 
-func (h Hosts) SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error) {
-	for _, host := range h {
-		view, err := host.SpectateRoom(ctx, spectator, roomID)
+func (rooms SpectatedRooms) SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error) {
+	for _, kind := range rooms {
+		view, err := kind.SpectateRoom(ctx, spectator, roomID)
 		if err != nil || view != nil {
 			return view, err
 		}
 	}
 	return nil, nil
+}
+
+// WaitingRoom is a round-0 room before its run exists. Legacy already keeps it
+// as a battle room, so a spectator sees the same view with no RunID.
+type WaitingRoom struct {
+	Spectation
+	AllowSpectators bool
+	PasswordHash    string
+}
+
+// WaitingRooms serves ＠けんがく over one kind's waiting rooms, found by room
+// ID; nil means none waits under it.
+type WaitingRooms func(ctx context.Context, roomID string) (*WaitingRoom, error)
+
+func (find WaitingRooms) AdmitSpectator(ctx context.Context, roomID, password string) error {
+	room, err := find(ctx, roomID)
+	if err != nil {
+		return err
+	}
+	if room == nil {
+		return ErrNotFound
+	}
+	return admitSpectator(room.AllowSpectators, room.PasswordHash, password)
+}
+
+func (find WaitingRooms) SpectateRoom(ctx context.Context, _, roomID string) (*Spectation, error) {
+	room, err := find(ctx, roomID)
+	if err != nil || room == nil || !room.AllowSpectators {
+		return nil, err
+	}
+	return &room.Spectation, nil
+}
+
+// admitSpectator is けんがく's check order, whatever the round or head count
+// (quest.cgi:1109–1156).
+func admitSpectator(allowed bool, passwordHash, password string) error {
+	if !allowed {
+		return ErrSpectatorsNotAllowed
+	}
+	if !PasswordMatches(passwordHash, password) {
+		return ErrInvalidPassword
+	}
+	return nil
 }

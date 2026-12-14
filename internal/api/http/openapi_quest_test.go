@@ -38,7 +38,7 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		"selected": {"QuestSelectedSceneData", gamehttp.QuestSelectedSceneData{Parent: "town", Party: challenge, JoinParams: gamehttp.QuestPartyParams{PartyID: "p"}}},
 		"spectated run": {"SpectateSceneData", gamehttp.SpectateSceneData{Parent: "quest", RoomID: "r", Name: "Q", Operations: []gamehttp.RunOperationView{{Operation: "exit", Name: "にげる", Kind: "room"}},
 			Run: &gamehttp.SpectatedRunView{RunID: "r", StageID: "1", StageName: "S", Round: 2, Speed: 3, Actors: []gamehttp.RunActorView{{ID: "a", Name: "A"}}, Boxes: []gamehttp.RunBoxView{}}}},
-		"spectated lobby": {"SpectateSceneData", gamehttp.SpectateSceneData{Parent: "quest", RoomID: "p", Name: "Q", Operations: []gamehttp.RunOperationView{}, Lobby: &row}},
+		"spectated lobby": {"SpectateSceneData", gamehttp.SpectateSceneData{Parent: "quest", RoomID: "p", Name: "Q", Operations: []gamehttp.RunOperationView{}, Lobby: &gamehttp.SpectatedRunView{StageID: "1", Speed: 3, Actors: []gamehttp.RunActorView{{ID: "a", Name: "A"}}, Boxes: []gamehttp.RunBoxView{}}}},
 		"open sealing row": {"QuestSealingRoom", gamehttp.QuestSealingRoom{QuestRoom: runhost.QuestRoom{RoomID: "r", Name: "@S@", Speed: 12, StageID: "king1", NeedJoin: "hp_400_o", Round: 1, LeaderName: "B", MemberNames: []string{}, MaxMembers: 6, AllowSpectators: true},
 			JoinParams: &gamehttp.QuestSealingJoinParams{RunID: "r"}}},
 		"sealed sealing row": {"QuestSealingRoom", gamehttp.QuestSealingRoom{QuestRoom: runhost.QuestRoom{RoomID: "r", Name: "@S@", Speed: 12, StageID: "king1", Round: 2, LeaderName: "B", MemberNames: []string{"A"}, MaxMembers: 6, AllowSpectators: true},

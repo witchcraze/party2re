@@ -9,8 +9,7 @@ type Host interface {
 	ObserveRun(ctx context.Context, player, actor string) (*Observation, error)
 	RecoverTimeout(ctx context.Context, player, actor, runID string) error
 	OwnsRun(ctx context.Context, runID string) (bool, error)
-	AdmitSpectator(ctx context.Context, roomID, password string) error
-	SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error)
+	Spectating
 	Speak(context.Context, Speech) error
 	RecordInvite(context.Context, Invite) error
 }
