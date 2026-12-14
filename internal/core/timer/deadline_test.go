@@ -1,8 +1,10 @@
-package timer
+package timer_test
 
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"reflect"
 	"strconv"
 	"testing"
@@ -13,26 +15,27 @@ import (
 )
 
 func TestAbsoluteLockDeadline(t *testing.T) {
-	s := NewMemoryService()
+	s := timertest.NewMemoryService()
 	until := time.Now().Add(time.Hour)
 	for range 2 {
-		if err := s.SetLockUntil(context.Background(), CategorySleep, "actor", until); err != nil {
+		if err := s.SetLockUntil(context.Background(), timer.CategorySleep, "actor", until); err != nil {
 			t.Fatal(err)
 		}
-		actual := s.(*memoryService).memory[PrefixTimer+CategorySleep+":actor"].expiresAt
+		entry, _ := s.Entry(timer.PrefixTimer + timer.CategorySleep + ":actor")
+		actual := entry.ExpiresAt
 		if !actual.Equal(until) {
 			t.Fatal("deadline changed", actual)
 		}
 	}
-	if err := s.SetLockUntil(context.Background(), CategorySleep, "actor", time.Now().Add(-time.Second)); err != nil {
+	if err := s.SetLockUntil(context.Background(), timer.CategorySleep, "actor", time.Now().Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if locked, err := s.IsLocked(context.Background(), CategorySleep, "actor"); err != nil || locked {
+	if locked, err := s.IsLocked(context.Background(), timer.CategorySleep, "actor"); err != nil || locked {
 		t.Fatal(locked, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := s.SetLockUntil(ctx, CategorySleep, "actor", until); !errors.Is(err, context.Canceled) {
+	if err := s.SetLockUntil(ctx, timer.CategorySleep, "actor", until); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }
@@ -44,10 +47,10 @@ func TestAbsoluteLockDeadlineValkey(t *testing.T) {
 		commands = append([]string(nil), cmd.Commands()...)
 		return valkeytest.MakeOKResult()
 	}))
-	if err := NewService(client).SetLockUntil(context.Background(), CategorySleep, "actor", until); err != nil {
+	if err := timer.NewService(client).SetLockUntil(context.Background(), timer.CategorySleep, "actor", until); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"SET", PrefixTimer + CategorySleep + ":actor", "1", "PXAT", strconv.FormatInt(until.UnixMilli(), 10)}
+	want := []string{"SET", timer.PrefixTimer + timer.CategorySleep + ":actor", "1", "PXAT", strconv.FormatInt(until.UnixMilli(), 10)}
 	if !reflect.DeepEqual(commands, want) {
 		t.Fatal(commands)
 	}

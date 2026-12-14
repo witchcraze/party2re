@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func TestDepotSortGatewayOutcomeAndRecovery(t *testing.T) {
@@ -157,7 +158,7 @@ func TestDepotSortGatewayGuards(t *testing.T) {
 		})
 	}
 	f := newGatewayFixture(t)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(nil), WithPlayerContext(playercontext.NewService(f, f, timer.NewMemoryService())))
+	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(nil), WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())))
 	if err != nil {
 		t.Fatal(err)
 	}

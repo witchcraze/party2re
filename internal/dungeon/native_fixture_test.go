@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 // mapDef returns a listed native map.
@@ -287,7 +288,7 @@ func (f *nativeFixture) setFloor(variant, x, y int) {
 }
 
 // withQuota gives the room a fresh once quota, which map16 consumes.
-func withQuota(c *dungeon.RunConfig) { c.Quota = timer.NewOnceQuota(timer.NewMemoryService()) }
+func withQuota(c *dungeon.RunConfig) { c.Quota = timer.NewOnceQuota(timertest.NewMemoryService()) }
 
 // openBoxes marks every chest opened.
 func (f *nativeFixture) openBoxes() {
@@ -364,7 +365,7 @@ func (zeroRNG) Float64() float64 { return 0 }
 // listAt is ListDungeons for a viewer at jobLevel whose once quota is unused.
 func listAt(t *testing.T, jobLevel int) []dungeon.Dungeon {
 	t.Helper()
-	room := dungeon.RoomForTest(dungeon.RunConfig{Quota: timer.NewOnceQuota(timer.NewMemoryService())})
+	room := dungeon.RoomForTest(dungeon.RunConfig{Quota: timer.NewOnceQuota(timertest.NewMemoryService())})
 	out, err := room.ListDungeons(t.Context(), corecharacter.Character{ID: "viewer", JobLevel: jobLevel})
 	if err != nil {
 		t.Fatal(err)

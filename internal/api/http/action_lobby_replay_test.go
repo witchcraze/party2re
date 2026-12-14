@@ -11,13 +11,13 @@ import (
 	"github.com/witchcraze/party2re/internal/contest"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/replay"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type recordingLobbyArchive struct {
@@ -160,7 +160,7 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 	if role == "spectator" || role == "leader" {
 		chars = &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: corecharacter.Character{ID: "bob", Name: "Bob", Color: "#cc5500"}}
 	}
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	actions := []string{"place_say", "place_whisper", "place_screenshot", "party_kick", "party_leave", "party_invite", "pvp_invite", "gvg_invite"}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
@@ -425,7 +425,7 @@ func TestPartyLeaveLogsAndRecordsReplayScene(t *testing.T) {
 			var opts []Option
 			if tc.conflict {
 				f := newBankGatewayFixture(t).gatewayFixture
-				opts = append(opts, WithPlayerContext(playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+				opts = append(opts, WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 					return []playercontext.Activity{{Kind: "party", ID: "ROOM", Phase: "recruiting", Role: "leader", Actions: []string{"party_leave"}}, {Kind: "pvp", ID: "other", Phase: "recruiting", Role: "member"}}, nil
 				}))))
 			}

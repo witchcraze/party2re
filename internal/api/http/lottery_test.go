@@ -11,9 +11,9 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type lotteryFixture struct {
@@ -56,7 +56,7 @@ func (f *lotteryFixture) HasPurchasedTakarakuji(context.Context, string) (bool, 
 func (f *lotteryFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "lottery", Parent: "town"}, playercontext.SceneDefinition{ID: "takarakuji", Parent: "town"}), playercontext.WithActionWait(timers, time.Minute))

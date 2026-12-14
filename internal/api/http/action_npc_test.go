@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func npcResult(t *testing.T, raw map[string]json.RawMessage) NPCResult {
@@ -309,7 +310,7 @@ func TestPrivateNPCTalkReleasesActionWait(t *testing.T) {
 
 	t.Run("guild room releases wait", func(t *testing.T) {
 		f := &guildFixture{gatewayFixture: newGatewayFixture(t), g: guild.Guild{ID: "g1", Name: "銀の盾", LeaderCharacterID: "boss", Color: "#33CCFF", Notice: "集合"}, member: true, role: guild.RoleMember}
-		timers := timer.NewMemoryService()
+		timers := timertest.NewMemoryService()
 		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "guild"}}
 		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 			playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "guild", Parent: "town"}),

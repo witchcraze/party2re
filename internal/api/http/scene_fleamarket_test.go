@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/fleamarket"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type fleaMarketSceneService struct {
@@ -66,7 +66,7 @@ func fleaMarketSceneRouter(t *testing.T, service FleaMarketService, selection pl
 	t.Helper()
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: selection}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "fleamarket", Parent: "town", Pageable: true}))
 	options := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}

@@ -25,6 +25,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -108,7 +109,7 @@ func TestCasinoGatewayCounterCommands(t *testing.T) {
 // truncates to no wait (lib/system.cgi:159), yet a running wait still rejects it.
 func TestCasinoSlotStartsNoActionWait(t *testing.T) {
 	f := newCasinoSceneFixture(t)
-	waits := timer.NewMemoryService()
+	var waits timer.Service = timertest.NewMemoryService()
 	f.waits = &waits
 	counter := &casinoCounter{CasinoService: f.service, spin: casino.SpinResult{Reels: [3]casino.SlotSymbol{casino.SymbolCherry, casino.SymbolNote, casino.SymbolSeven}}}
 	f.reads.CasinoService = counter
@@ -141,7 +142,7 @@ func TestCasinoRoomCommandsWaitRoomSpeed(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newCasinoSceneFixture(t)
-			waits := timer.NewMemoryService()
+			var waits timer.Service = timertest.NewMemoryService()
 			f.waits = &waits
 			f.room("room", casino.GameTypeIndian, true)
 			router := f.router()
@@ -390,7 +391,7 @@ func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *fault
 		t.Fatal(err)
 	}
 	f.reads = &casinoSceneReads{CasinoService: f.service, f: f.gatewayFixture}
-	waits = &faultyKickWaitService{Service: timer.NewMemoryService(), target: "peer"}
+	waits = &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
 	gw := &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: peer}
 	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true, SubjectKind: "room", SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) {
 		rows, err := f.service.ListRooms(ctx)
@@ -757,7 +758,7 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 		waits = timer.NewService(client)
 	} else {
 		roomRepo = casinotest.NewMemoryRoomRepository()
-		waits = timer.NewMemoryService()
+		waits = timertest.NewMemoryService()
 	}
 
 	svc, err := casino.NewService(chars, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars))
@@ -991,7 +992,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		waits := &faultyKickWaitService{Service: timer.NewMemoryService(), target: "peer"}
+		waits := &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
 		gw := &casinoKickLogGateway{multiActorGateway: &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: peer}, other: other}
 		scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true, SubjectKind: "room", SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) {
 			rows, err := f.service.ListRooms(ctx)

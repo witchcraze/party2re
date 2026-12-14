@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type chapelReadRepository struct {
@@ -51,7 +52,7 @@ func chapelReadRouter(t *testing.T, configured bool) (*gatewayFixture, *chapelRe
 		}
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}))
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithChapel(service), WithPlayerContext(pc))
 	if err != nil {

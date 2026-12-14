@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/rescue"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type rescueGatewayFixture struct {
@@ -145,7 +146,7 @@ func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 			t.Run(state+"/"+refresh, func(t *testing.T) {
 				f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 				f.expectedContext = context.WithValue(context.Background(), struct{}{}, "request")
-				timers := timer.NewMemoryService()
+				timers := timertest.NewMemoryService()
 				if state == "sleep" || state == "cooldown" || state == "sleeping work" {
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
@@ -235,7 +236,7 @@ func TestRescueGatewayParamsAndOwnership(t *testing.T) {
 	for _, params := range []string{"", `,"params":null`, `,"params":{}`, `,"params":{"reason":null}`, `,"params":{"reason":1}`, `,"params":{"reason":true}`, `,"params":{"reason":[]}`, `,"params":{"reason":"stuck","character_id":"other"}`, `,"params":{"reason":"stuck","player_id":"other"}`, `,"params":{"reason":"stuck","unknown":1}`} {
 		t.Run(params, func(t *testing.T) {
 			f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-			status, got := f.request(f.router(timer.NewMemoryService()), params)
+			status, got := f.request(f.router(timertest.NewMemoryService()), params)
 			if status != 400 || f.executions != 0 || f.queryCalls != 0 || f.clears != 0 {
 				t.Fatalf("status=%d executions=%d: %s", status, f.executions, got)
 			}
@@ -244,7 +245,7 @@ func TestRescueGatewayParamsAndOwnership(t *testing.T) {
 	}
 	for _, token := range []string{"", "session"} {
 		f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-		status, got := gatewayRequest(t, f.router(timer.NewMemoryService()), "other", token, "application/json", `{"action":"rescue_request","params":{"reason":"stuck"}}`, nil)
+		status, got := gatewayRequest(t, f.router(timertest.NewMemoryService()), "other", token, "application/json", `{"action":"rescue_request","params":{"reason":"stuck"}}`, nil)
 		want := 403
 		if token == "" {
 			want = 401
@@ -290,7 +291,7 @@ func TestRescueGatewayRejectionsAndUnknownFailures(t *testing.T) {
 				if refreshFails {
 					f.afterExecute = func() { f.queryErr = errors.New("secret refresh store") }
 				}
-				status, got := f.request(f.router(timer.NewMemoryService()), fmt.Sprintf(`,"params":{"reason":%q}`, tc.reason))
+				status, got := f.request(f.router(timertest.NewMemoryService()), fmt.Sprintf(`,"params":{"reason":%q}`, tc.reason))
 				if status != tc.status || f.executions != 1 || strings.Contains(string(got["error"]), "secret") {
 					t.Fatalf("status=%d executions=%d: %s", status, f.executions, got)
 				}
@@ -335,7 +336,7 @@ func TestRescueContextSleepWindow(t *testing.T) {
 		f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 		f.expectedContext = context.WithValue(context.Background(), struct{}{}, "rescue-context")
 		f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StatePending, ExecuteAt: time.Now().Add(time.Hour)}}
-		timers := timer.NewMemoryService()
+		timers := timertest.NewMemoryService()
 		router := f.router(timers)
 
 		status, _ := f.request(router, `,"params":{"reason":"stuck"}`)
@@ -388,7 +389,7 @@ func TestRescueContextSleepWindow(t *testing.T) {
 		f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 		f.expectedContext = context.WithValue(context.Background(), struct{}{}, "sleeping-rescue-context")
 		f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StatePending, ExecuteAt: time.Now().Add(time.Hour)}}
-		timers := timer.NewMemoryService()
+		timers := timertest.NewMemoryService()
 		for _, cat := range []string{timer.CategorySleep, timer.CategoryAsleep} {
 			if err := timers.SetLock(f.expectedContext, cat, "hero", time.Hour); err != nil {
 				t.Fatal(err)
@@ -414,7 +415,7 @@ func TestRescueContextSleepWindow(t *testing.T) {
 	t.Run("idle rescued character adds no sleep window", func(t *testing.T) {
 		f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 		f.expectedContext = context.WithValue(context.Background(), struct{}{}, "idle-rescue-context")
-		router := f.router(timer.NewMemoryService())
+		router := f.router(timertest.NewMemoryService())
 
 		status, _ := f.request(router, `,"params":{"reason":"accidental"}`)
 		if status != http.StatusOK {

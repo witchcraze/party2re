@@ -8,12 +8,13 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func newPopulationSleepService(t *testing.T, counter OnlineCounter, opts ...ServiceOption) (*Service, *mockCharRepo, timer.Service) {
 	t.Helper()
 	chars := &mockCharRepo{chars: map[string]corecharacter.Character{"c1": {ID: "c1", Name: "Hero"}}}
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	base := []ServiceOption{WithTimer(tm), WithCharacterUpdater(chars)}
 	if counter != nil {
 		base = append(base, WithOnlineCounter(counter))

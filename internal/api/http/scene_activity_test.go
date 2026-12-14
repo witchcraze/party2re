@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
@@ -43,7 +44,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 				}
 				return facts, readErr
 			}
-			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}), playercontext.WithActivities(read))
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}), playercontext.WithActivities(read))
 			opts := []Option{WithPlayerContext(pc)}
 			if kind == "casino" {
 				opts = append(opts, WithCasino(&casinoActivityProjection{view: &casino.RoomView{
@@ -53,7 +54,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 					Members: []casino.MemberObservation{{CharacterID: "hero", Action: "fold"}},
 				}}))
 			}
-			router := f.router("rescue_request", timer.NewMemoryService(), opts...)
+			router := f.router("rescue_request", timertest.NewMemoryService(), opts...)
 			status, observed := navigationGET(t, router)
 			if status != 200 || observed.Scene.Kind != "activity" || observed.Scene.LocationID != kind || observed.Scene.Title != tc.title || observed.Scene.Subject != nil || observed.Scene.Speaker != nil || observed.Scene.Opponent != nil || observed.Scene.BgimgURL != "" || observed.AvailableActions == nil || observed.OngoingActions == nil || store.writes != 0 || f.executions != 0 {
 				t.Fatalf("active GET: %d %+v", status, observed)
@@ -89,7 +90,7 @@ func TestWaitingRoomScene(t *testing.T) {
 				{ID: "fallen", Name: "Fallen", HP: 0, MaxHP: 1000},
 			}}
 			facts := []playercontext.Activity{{Kind: kind, ID: "room", Role: "member", Phase: "recruiting", Actions: []string{}, MatchRoom: room}}
-			timers := timer.NewMemoryService()
+			timers := timertest.NewMemoryService()
 			pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 			router := f.router("rescue_request", timers, WithPlayerContext(pc))
 
@@ -122,7 +123,7 @@ func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 	f := newGatewayFixture(t)
 	facts := []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}}}
 	var readErr error
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, readErr }))
 	type roomParams struct {
 		RoomID string `json:"room_id"`
@@ -185,12 +186,12 @@ func TestConfirmedRoomEntrySurvivesSelectionFailure(t *testing.T) {
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{}
 	facts := []playercontext.Activity{}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 	f.afterExecute = func() {
 		facts = []playercontext.Activity{{Kind: "pvp", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"pvp_team", "pvp_leave"}}}
 		store.loadErr = errors.New("selector failed")
 	}
-	router := f.router("pvp_create", timer.NewMemoryService(), WithPlayerContext(pc))
+	router := f.router("pvp_create", timertest.NewMemoryService(), WithPlayerContext(pc))
 	pc.AdmitSceneActions("town", []string{"pvp_create"}, nil, nil)
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_create","params":{"name":"Test","bet":10}}`, nil)
 	var observed PlayerContextResponse
@@ -208,7 +209,7 @@ func TestConfirmedRoomEntrySurvivesSelectionFailure(t *testing.T) {
 func TestSleepPreemptsLiveLobbyAndWakesBackIntoRoom(t *testing.T) {
 	f := newGatewayFixture(t)
 	facts := []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}}}
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
 		t.Fatal(err)
 	}

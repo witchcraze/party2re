@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/blacksmith"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type blacksmithSceneService struct {
@@ -42,7 +42,7 @@ func blacksmithSceneRouter(t *testing.T, service BlacksmithService) (*gatewayFix
 	t.Helper()
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "blacksmith"}}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "blacksmith", Parent: "town"}))
 	options := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}
 	if service != nil {

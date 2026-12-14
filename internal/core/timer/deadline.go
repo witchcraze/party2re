@@ -24,7 +24,7 @@ func deadlineKey(ctx context.Context, category, targetID string) (string, error)
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if _, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
+	if _, _, ok := ClaimFromContext(ctx); ok {
 		return "", ErrInvalidAction
 	}
 	return timerKey(category, targetID)

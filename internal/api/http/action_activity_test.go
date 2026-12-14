@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 // activityTx stands in for the root transaction: a commit records the pending save.
@@ -75,7 +75,7 @@ func TestActionGatewayRecordsGameplaySave(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(f)
 			}
-			router := f.router("bank_deposit", timer.NewMemoryService(), activity.option(t))
+			router := f.router("bank_deposit", timertest.NewMemoryService(), activity.option(t))
 			status, got := gatewayRequest(t, router, tt.path, tt.token, "application/json", tt.body, t.Context())
 			if status != tt.status || len(activity.saves) != tt.saves {
 				t.Fatalf("status %d, saves %v; want %d and %d: %s", status, activity.saves, tt.status, tt.saves, got)
@@ -99,7 +99,7 @@ func TestActionGatewayReportsUnrecordedSaveAsUnknown(t *testing.T) {
 		f, activity := newGatewayFixture(t), &activityTx{err: errors.New("clock storage down")}
 		f.executionErr = executionErr
 		var output bytes.Buffer
-		status, got := gatewayRequest(t, f.router("bank_deposit", timer.NewMemoryService(), activity.option(t), WithLogger(logging.NewJSON(&output, slog.LevelInfo))), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, t.Context())
+		status, got := gatewayRequest(t, f.router("bank_deposit", timertest.NewMemoryService(), activity.option(t), WithLogger(logging.NewJSON(&output, slog.LevelInfo))), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, t.Context())
 		if status != http.StatusInternalServerError {
 			t.Fatalf("status %d: %s", status, got)
 		}
@@ -114,7 +114,7 @@ func TestActionGatewayReportsUnrecordedSaveAsUnknown(t *testing.T) {
 func TestInvalidProfileInputRecordsNoSave(t *testing.T) {
 	for _, executionErr := range []error{character.ErrUnknownBioField, character.ErrBioValueTooLong, character.ErrBioValueInvalid} {
 		f, activity := newGatewayFixture(t), &activityTx{}
-		h := &Handler{players: f, characters: f, homes: f, playerContext: playercontext.NewService(f, f, timer.NewMemoryService())}
+		h := &Handler{players: f, characters: f, homes: f, playerContext: playercontext.NewService(f, f, timertest.NewMemoryService())}
 		activity.option(t)(h)
 		status, detail := homeProfileRejection(executionErr)
 		w := httptest.NewRecorder()

@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type stubGvGActivity map[string]time.Time
@@ -72,7 +73,7 @@ func TestSweepIdle_LastSaveDeadlinesAndRetry(t *testing.T) {
 		guilds.charGuilds[cElapsed] = g2
 		guilds.charGuilds[cLonger] = g2
 
-		baseTimers := timer.NewMemoryService()
+		baseTimers := timertest.NewMemoryService()
 		errSleep := errors.New("gvg sleep timer unavailable")
 		timers := &failingGvGSleepTimer{Service: baseTimers, failActor: cAfter, failErr: errSleep}
 

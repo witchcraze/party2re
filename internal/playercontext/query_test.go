@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type queryReaders struct {
@@ -133,7 +134,7 @@ func TestQuery_ExistingTimerLifecycle(t *testing.T) {
 	char.ID = "character"
 	char.PlayerID = "owner"
 	readers := &queryReaders{character: char, ctx: ctx}
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	service := NewService(readers, readers, timers)
 	for _, category := range []string{timer.CategorySleep, timer.CategoryAsleep} {
 		if err := timers.SetLock(ctx, category, char.ID, time.Minute); err != nil {

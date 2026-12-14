@@ -10,11 +10,12 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func actionWaitRouter(t *testing.T, destination string) (*bankGatewayFixture, timer.Service, http.Handler) {
 	t.Helper()
-	return actionWaitRouterWith(t, destination, timer.NewMemoryService(), playercontext.DefaultActionWait)
+	return actionWaitRouterWith(t, destination, timertest.NewMemoryService(), playercontext.DefaultActionWait)
 }
 
 func actionWaitRouterWith(t *testing.T, destination string, timers timer.Service, wait time.Duration, opts ...Option) (*bankGatewayFixture, timer.Service, http.Handler) {

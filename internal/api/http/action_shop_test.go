@@ -11,10 +11,10 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func TestShopSellUsesObservedHandOffer(t *testing.T) {
@@ -244,7 +244,7 @@ func TestShopSynthesizeHTTPUsesCleanRoomNamesOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "shop_accessory"}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(),
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
 		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{
 			ID: "shop_accessory", Parent: "town", SubjectKind: "item", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },

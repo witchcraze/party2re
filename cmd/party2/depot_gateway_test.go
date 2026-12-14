@@ -17,10 +17,10 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type depotGatewayPlayer struct {
@@ -50,7 +50,7 @@ func (depotGatewayObservation) FindPendingByActorID(context.Context, string) ([]
 func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 	t.Helper()
 	observation := depotGatewayObservation{}
-	pc := playercontext.NewService(f.core.charRepo, observation, timer.NewMemoryService(),
+	pc := playercontext.NewService(f.core.charRepo, observation, timertest.NewMemoryService(),
 		playercontext.WithNavigation(observation, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}))
 	chars, err := character.NewService(f.core.charRepo)
 	if err != nil {
