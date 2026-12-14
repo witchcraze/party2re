@@ -2,6 +2,7 @@ package replay_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -81,11 +82,25 @@ func runLobbySceneStoreContract(t *testing.T, store replay.LobbySceneStore, part
 type recordingArchiveRepo struct {
 	fakeArchiveRepo
 	appended []string
+	staged   []string
+	appendEr error
+	stageEr  error
 }
 
 func (r *recordingArchiveRepo) AppendScene(_ context.Context, runID, commandID, _, _ string, _ int64) (bool, error) {
+	if r.appendEr != nil {
+		return false, r.appendEr
+	}
 	r.appended = append(r.appended, runID+":"+commandID)
 	return true, nil
+}
+
+func (r *recordingArchiveRepo) StageCopy(_ context.Context, runID, commandID, recipientID string) (string, error) {
+	if r.stageEr != nil {
+		return "", r.stageEr
+	}
+	r.staged = append(r.staged, runID+":"+commandID+":"+recipientID)
+	return "copy-1", nil
 }
 
 func TestArchiveServiceStageAndAdoptLobbyScenes(t *testing.T) {
@@ -122,5 +137,75 @@ func TestArchiveServiceStageAndAdoptLobbyScenes(t *testing.T) {
 	left, err := lobby.Read(ctx, "party-1")
 	if err != nil || len(left) != 0 {
 		t.Fatalf("remaining lobby scenes = (%v, %v), want empty", left, err)
+	}
+}
+
+func TestArchiveServicePrepareLobbyExitCopy(t *testing.T) {
+	ctx := t.Context()
+	repo := &recordingArchiveRepo{}
+	svc, err := replay.NewArchiveService(repo, owners)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Nil lobby store returns (nil, nil).
+	stageFn, err := svc.PrepareLobbyExitCopy(ctx, "party-1")
+	if err != nil || stageFn != nil {
+		t.Fatalf("nil lobby PrepareLobbyExitCopy = (%v, %v), want (nil, nil)", stageFn != nil, err)
+	}
+
+	lobby := replay.NewMemoryLobbySceneStore()
+	svc.SetLobbyScenes(lobby)
+
+	// Blank partyID returns ErrInvalidReplay.
+	if _, err := svc.PrepareLobbyExitCopy(ctx, " "); !errors.Is(err, replay.ErrInvalidReplay) {
+		t.Fatalf("blank partyID err = %v, want ErrInvalidReplay", err)
+	}
+
+	// Empty lobby returns (nil, nil) without touching repo.
+	stageFn, err = svc.PrepareLobbyExitCopy(ctx, "empty-party")
+	if err != nil || stageFn != nil {
+		t.Fatalf("empty lobby PrepareLobbyExitCopy = (%v, %v), want (nil, nil)", stageFn != nil, err)
+	}
+	if len(repo.appended) != 0 || len(repo.staged) != 0 {
+		t.Fatalf("repo touched on empty lobby: appended=%v staged=%v", repo.appended, repo.staged)
+	}
+
+	// Populated lobby stages scenes under a fresh party-exit source and freezes a copy for recipient.
+	for _, cid := range []string{"cmd-1", "cmd-2"} {
+		ok, err := svc.StageLobbyScene(ctx, "party-1", runhost.SceneFacts{
+			CommandID: cid,
+			ActorID:   "hero",
+			SceneView: runhost.SceneView{Title: "はじまりの森", Floor: 0, Background: "stage-00", Color: "#FF0000"},
+			Team:      "allies",
+			Actors:    []corebattle.LifetimeActor{{ID: "hero", Name: "Hero", TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}},
+			Log:       []runhost.LogRow{{Entry: placelog.Entry{Name: "Hero", Text: "よろしく"}}},
+		})
+		if err != nil || !ok {
+			t.Fatalf("StageLobbyScene %s = (%v, %v)", cid, ok, err)
+		}
+	}
+
+	stageFn, err = svc.PrepareLobbyExitCopy(ctx, "party-1")
+	if err != nil || stageFn == nil {
+		t.Fatalf("populated PrepareLobbyExitCopy = (%v, %v)", stageFn != nil, err)
+	}
+	if _, err := stageFn(ctx, " "); !errors.Is(err, replay.ErrInvalidReplay) {
+		t.Fatalf("blank recipientID err = %v, want ErrInvalidReplay", err)
+	}
+
+	copyID, err := stageFn(ctx, "hero")
+	if err != nil || copyID != "copy-1" {
+		t.Fatalf("stageFn = (%q, %v), want (copy-1, nil)", copyID, err)
+	}
+	if len(repo.appended) != 2 || !strings.HasPrefix(repo.appended[0], "party-exit:") || !strings.HasSuffix(repo.appended[0], ":cmd-1") || !strings.HasSuffix(repo.appended[1], ":cmd-2") {
+		t.Fatalf("appended = %v", repo.appended)
+	}
+	sourceID := strings.TrimSuffix(repo.appended[0], ":cmd-1")
+	if sourceID != strings.TrimSuffix(repo.appended[1], ":cmd-2") {
+		t.Fatalf("appended used different sourceIDs: %v", repo.appended)
+	}
+	if len(repo.staged) != 1 || !strings.HasPrefix(repo.staged[0], sourceID+":") || !strings.HasSuffix(repo.staged[0], ":hero") {
+		t.Fatalf("staged = %v, want source %q for hero", repo.staged, sourceID)
 	}
 }

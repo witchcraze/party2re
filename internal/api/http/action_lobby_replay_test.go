@@ -2,6 +2,8 @@ package http
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"testing"
 
@@ -18,7 +20,8 @@ import (
 )
 
 type recordingLobbyArchive struct {
-	scenes []recordedLobbyScene
+	scenes   []recordedLobbyScene
+	stageErr error
 }
 
 type recordedLobbyScene struct {
@@ -31,6 +34,9 @@ func (r *recordingLobbyArchive) GetLatest(context.Context, string, string, int, 
 }
 
 func (r *recordingLobbyArchive) StageLobbyScene(_ context.Context, partyID string, f runhost.SceneFacts) (bool, error) {
+	if r.stageErr != nil {
+		return false, r.stageErr
+	}
 	r.scenes = append(r.scenes, recordedLobbyScene{partyID: partyID, facts: f})
 	return true, nil
 }
@@ -329,5 +335,62 @@ func TestNonAdventureWaitingRoomsRecordNoReplayScenes(t *testing.T) {
 				t.Fatalf("%s recorded %d scenes, want 0", tc.name, len(archive.scenes))
 			}
 		})
+	}
+}
+
+func TestWaitingLobbyReplayStagingFailurePreservesCommittedSpeechAndInvite(t *testing.T) {
+	archive, log, _, router := newLobbyReplayRouter(t, "party", "leader", "")
+	archive.stageErr = errors.New("valkey staging down")
+
+	decodeResult := func(raw map[string]json.RawMessage) SpeechResult {
+		t.Helper()
+		var out SpeechResult
+		if err := json.Unmarshal(raw["result"], &out); err != nil {
+			t.Fatalf("unmarshal result: %v (%s)", err, raw["result"])
+		}
+		return out
+	}
+
+	// 1. place_say commits the waiting-room place log and returns HTTP 200 even if lobby replay staging fails.
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"こんにちは"}}`, nil)
+	if status != http.StatusOK {
+		t.Fatalf("place_say on staging failure: %d %s", status, raw["error"])
+	}
+	result := decodeResult(raw)
+	if result.Text != "こんにちは" || result.Private {
+		t.Fatalf("place_say result = %+v", result)
+	}
+	roomPlace := placelog.Place{Kind: placelog.KindQuestRoom, ID: "ROOM"}
+	if len(log.byPlace[roomPlace]) != 1 || log.byPlace[roomPlace][0].Text != "こんにちは" {
+		t.Fatalf("room place log = %+v", log.byPlace[roomPlace])
+	}
+
+	// 2. place_whisper commits the whisper row and returns HTTP 200 even if lobby replay staging fails.
+	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_whisper","params":{"recipient_name":"Bob","text":"ひみつ"}}`, nil)
+	if status != http.StatusOK {
+		t.Fatalf("place_whisper on staging failure: %d %s", status, raw["error"])
+	}
+	result = decodeResult(raw)
+	if result.Text != "＠ささやき>Bob ひみつ" || !result.Private {
+		t.Fatalf("place_whisper result = %+v", result)
+	}
+	if len(log.byPlace[roomPlace]) != 2 || log.byPlace[roomPlace][0].RecipientCharacterID != "bob" {
+		t.Fatalf("room place log after whisper = %+v", log.byPlace[roomPlace])
+	}
+
+	// 3. party_invite commits the quest-lobby whisper row and returns HTTP 200 even if lobby replay staging fails.
+	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_invite","params":{"party_id":"ROOM","recipient_name":"Carol","text":"きて"}}`, nil)
+	if status != http.StatusOK {
+		t.Fatalf("party_invite on staging failure: %d %s", status, raw["error"])
+	}
+	result = decodeResult(raw)
+	if !result.Private {
+		t.Fatalf("party_invite result = %+v", result)
+	}
+	if got := log.byPlace[questLobbyPlace]; len(got) != 2 || got[0].RecipientCharacterID != "carol" {
+		t.Fatalf("quest lobby log after invite = %+v", got)
+	}
+	if len(archive.scenes) != 0 {
+		t.Fatalf("unexpected staged scenes = %d, want 0", len(archive.scenes))
 	}
 }

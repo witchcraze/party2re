@@ -550,6 +550,7 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 	adm, lobbyID := f.waitingParty(t, "normal")
 	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), lobbyID) })
 	adm.service.SetLobbyDisposeHook(f.scenes.DeleteLobbyScenes)
+	adm.service.SetLobbyReplayCopier(f.scenes)
 	f.cfg.WaitingScenes = f.scenes.AdoptLobbyScenes
 	f.restart(t)
 
@@ -630,5 +631,169 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 	}
 	if left, err := lobbyStore.Read(t.Context(), disposed.Party.ID); err != nil || len(left) != 0 {
 		t.Fatalf("disposed lobby staging = (%d, %v), want 0", len(left), err)
+	}
+	disposedCopy := f.latest(t, f.actors[0])
+	if disposedCopy.Total != 1 || len(disposedCopy.Scenes) != 1 || disposedCopy.Scenes[0].Floor != 0 {
+		t.Fatalf("last-member leave copy = %+v, want 1 floor-0 scene", disposedCopy)
+	}
+}
+
+func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
+	addr := os.Getenv("PARTY2_VALKEY_ADDR")
+	if addr == "" {
+		t.Skip("PARTY2_VALKEY_ADDR is required")
+	}
+	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+
+	f := newReplayFixture(t, 2)
+	lobbyStore := replay.NewValkeyLobbySceneStore(client, party.DefaultLobbyTTL)
+	f.scenes.SetLobbyScenes(lobbyStore)
+
+	adm, lobbyID := f.waitingParty(t, "normal")
+	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), lobbyID) })
+	// Build a party.Service wired with TransactionProvider matching cmd/party2 production setup.
+	partySvc, err := party.NewService(adm.repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue,
+		party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	partySvc.SetLobbyBoundary(f.svc.WithWaitingLobby)
+	partySvc.SetLobbyDisposeHook(f.scenes.DeleteLobbyScenes)
+	partySvc.SetLobbyReplayCopier(f.scenes)
+
+	actor0 := corebattle.LifetimeActor{ID: f.actors[0].ID, Name: f.actors[0].Name, TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}
+	actor1 := corebattle.LifetimeActor{ID: f.actors[1].ID, Name: f.actors[1].Name, TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}
+
+	stageText := func(pid string, actor corecharacter.Character, cid, text string) {
+		t.Helper()
+		ok, err := f.scenes.StageLobbyScene(t.Context(), pid, runhost.SceneFacts{
+			CommandID: cid,
+			ActorID:   actor.ID,
+			SceneView: runhost.SceneView{Title: "はじまりの森", Floor: 0, Background: adventure.StarterAdventure, Color: actor.Color},
+			Team:      "allies",
+			Actors:    []corebattle.LifetimeActor{actor0, actor1},
+			Log:       []runhost.LogRow{{Entry: placelog.Entry{Name: actor.Name, Text: text}}},
+		})
+		if err != nil || !ok {
+			t.Fatalf("StageLobbyScene(%s) = (%v, %v)", cid, ok, err)
+		}
+	}
+
+	// 1. Partial leave copies staged scenes to the leaver while keeping Valkey staging for remaining members.
+	stageText(lobbyID, f.actors[0], "leave-c1", "ロビー発言A")
+	stageText(lobbyID, f.actors[1], "leave-c2", "ロビー発言B")
+	if _, err := partySvc.LeaveParty(t.Context(), lobbyID, f.actors[1].ID); err != nil {
+		t.Fatalf("LeaveParty(member): %v", err)
+	}
+	memberCopy := f.latest(t, f.actors[1])
+	if memberCopy.Total != 2 || len(memberCopy.Scenes) != 2 ||
+		memberCopy.Scenes[0].Comments[0].Text != "ロビー発言A" ||
+		memberCopy.Scenes[1].Comments[0].Text != "ロビー発言B" {
+		t.Fatalf("partial leave copy = %+v", memberCopy)
+	}
+	if staged, err := lobbyStore.Read(t.Context(), lobbyID); err != nil || len(staged) != 2 {
+		t.Fatalf("staged scenes after partial leave = (%d, %v), want 2", len(staged), err)
+	}
+
+	// 2. Last-member leave copies all staged scenes to the leader and deletes Valkey staging.
+	stageText(lobbyID, f.actors[0], "leave-c3", "ロビー発言C")
+	if _, err := partySvc.LeaveParty(t.Context(), lobbyID, f.actors[0].ID); err != nil {
+		t.Fatalf("LeaveParty(leader): %v", err)
+	}
+	leaderCopy := f.latest(t, f.actors[0])
+	if leaderCopy.Total != 3 || len(leaderCopy.Scenes) != 3 || leaderCopy.Scenes[2].Comments[0].Text != "ロビー発言C" {
+		t.Fatalf("last-member leave copy = %+v", leaderCopy)
+	}
+	if staged, err := lobbyStore.Read(t.Context(), lobbyID); err != nil || len(staged) != 0 {
+		t.Fatalf("staged scenes after last leave = (%d, %v), want 0", len(staged), err)
+	}
+
+	// 3. Leaving with zero staged scenes preserves the existing personal Replay archive.
+	emptyLobby, err := partySvc.CreateParty(t.Context(), f.actors[0].ID, party.CreatePartyRequest{
+		Name: "empty-leave", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4,
+	})
+	if err != nil {
+		t.Fatalf("CreateParty(empty): %v", err)
+	}
+	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), emptyLobby.Party.ID) })
+	if _, err := partySvc.LeaveParty(t.Context(), emptyLobby.Party.ID, f.actors[0].ID); err != nil {
+		t.Fatalf("LeaveParty(empty): %v", err)
+	}
+	preserved := f.latest(t, f.actors[0])
+	if preserved.CopyID != leaderCopy.CopyID || preserved.Total != 3 {
+		t.Fatalf("empty leave altered archive: got %+v, want CopyID=%q Total=3", preserved, leaderCopy.CopyID)
+	}
+
+	// 4. Non-Adventure lobbies (Dungeon, Challenge) do not copy or create Replay archives.
+	for _, kind := range []string{party.KindDungeon, party.KindChallenge} {
+		pid := "nonadv-" + kind + "-" + id.New()
+		p := party.Party{
+			ID: pid, LeaderCharacterID: f.actors[0].ID, Name: kind, Kind: kind,
+			StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4, Status: party.StatusRecruiting,
+		}
+		m := party.Member{PartyID: pid, CharacterID: f.actors[0].ID, CharacterName: f.actors[0].Name, IsLeader: true, HP: 100, MaxHP: 100}
+		if err := adm.repo.SaveParty(t.Context(), p, m); err != nil {
+			t.Fatalf("SaveParty(%s): %v", kind, err)
+		}
+		t.Cleanup(func() {
+			_ = adm.repo.CleanupParty(context.Background(), party.LobbyState{Party: p, Members: []party.Member{m}})
+			_ = lobbyStore.Delete(context.Background(), pid)
+		})
+		stageText(pid, f.actors[0], "nonadv-"+kind, "無視されるべき発言")
+		if _, err := partySvc.LeaveParty(t.Context(), pid, f.actors[0].ID); err != nil {
+			t.Fatalf("LeaveParty(%s): %v", kind, err)
+		}
+		afterNonAdv := f.latest(t, f.actors[0])
+		if afterNonAdv.CopyID != leaderCopy.CopyID {
+			t.Fatalf("%s leave replaced archive: got %q, want %q", kind, afterNonAdv.CopyID, leaderCopy.CopyID)
+		}
+	}
+
+	// 5. Publish failure keeps the leave committed with Pending=true, and a later Adventure leave resumes publication.
+	pubFailLobby, err := partySvc.CreateParty(t.Context(), f.actors[0].ID, party.CreatePartyRequest{
+		Name: "pub-fail", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4,
+	})
+	if err != nil {
+		t.Fatalf("CreateParty(pub-fail): %v", err)
+	}
+	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), pubFailLobby.Party.ID) })
+	stageText(pubFailLobby.Party.ID, f.actors[0], "pub-fail-1", "保留中の発言")
+
+	f.scenes.failPublish.Store(true)
+	if _, err := partySvc.LeaveParty(t.Context(), pubFailLobby.Party.ID, f.actors[0].ID); err != nil {
+		t.Fatalf("LeaveParty(publish fail): %v", err)
+	}
+	pendingCopy := f.latest(t, f.actors[0])
+	if pendingCopy.CopyID != leaderCopy.CopyID || !pendingCopy.Pending {
+		t.Fatalf("after publish failure = %+v, want CopyID=%q Pending=true", pendingCopy, leaderCopy.CopyID)
+	}
+
+	f.scenes.failPublish.Store(false)
+	resumeLobby, err := partySvc.CreateParty(t.Context(), f.actors[0].ID, party.CreatePartyRequest{
+		Name: "pub-resume", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4,
+	})
+	if err != nil {
+		t.Fatalf("CreateParty(pub-resume): %v", err)
+	}
+	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), resumeLobby.Party.ID) })
+	if _, err := partySvc.LeaveParty(t.Context(), resumeLobby.Party.ID, f.actors[0].ID); err != nil {
+		t.Fatalf("LeaveParty(pub-resume): %v", err)
+	}
+	resumed := f.latest(t, f.actors[0])
+	if resumed.Pending || resumed.CopyID == leaderCopy.CopyID || resumed.Total != 1 || resumed.Scenes[0].Comments[0].Text != "保留中の発言" {
+		t.Fatalf("resumed copy = %+v", resumed)
+	}
+
+	// 6. Retention sweep preserves the waiting-leave archive while it sits in the character's latest slot.
+	if err := f.store.RetireDisposedRuns(t.Context(), 0, 50); err != nil {
+		t.Fatalf("RetireDisposedRuns: %v", err)
+	}
+	afterRetire := f.latest(t, f.actors[0])
+	if afterRetire.CopyID != resumed.CopyID || afterRetire.Total != 1 {
+		t.Fatalf("after retention sweep = %+v, want CopyID=%q Total=1", afterRetire, resumed.CopyID)
 	}
 }
