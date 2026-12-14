@@ -16,9 +16,6 @@ const (
 	// RamiaStayDuration is 30 minutes, reproducing legacy reborn.cgi ($time + 1800).
 	RamiaStayDuration = 30 * time.Minute
 
-	// DefaultMaxInventoryCapacity is 1, matching legacy $m{ite} single slot check.
-	DefaultMaxInventoryCapacity = 1
-
 	// Otherworld travel item definition IDs (legacy items 66..69).
 	ItemMirrorOfTruth  = "item-066" // 真実の鏡 (ラーの鏡)
 	ItemMadamsInvite   = "item-067" // マダムの招待状
@@ -150,7 +147,6 @@ type Service struct {
 	itemDefs   ItemDefinitionProvider
 	txProvider TransactionProvider
 	collector  CollectionRecorder
-	maxInvCap  int
 	nowFunc    func() time.Time
 }
 
@@ -173,7 +169,6 @@ func NewService(
 		altars:     altars,
 		itemDefs:   itemDefs,
 		txProvider: txProvider,
-		maxInvCap:  DefaultMaxInventoryCapacity,
 		nowFunc:    time.Now,
 	}
 	for _, opt := range opts {
