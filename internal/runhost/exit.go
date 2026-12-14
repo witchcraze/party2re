@@ -48,8 +48,8 @@ func (s *Service[R, P]) exitSurvives(run *R) bool {
 	return len(r.Roster) > 1 || (s.cfg.SystemRoom != nil && s.cfg.SystemRoom.Retain(run))
 }
 
-// finishExit runs the exit effects and record after settlement, then removes
-// the actor and hands leadership to the next roster member.
+// finishExit runs the exit effects after settlement, then removes the actor
+// and hands leadership to the next roster member.
 func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*DeliveryOutcome, error) {
 	if s.cfg.ExitEffects == nil {
 		return nil, ErrUnavailable
@@ -59,9 +59,6 @@ func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*
 		return nil, err
 	}
 	r := P(run).Host()
-	if err := s.cfg.Room.Record(ctx, run, actor, "exit"); err != nil {
-		return nil, err
-	}
 	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return id == actor })
 	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return a.ID == actor })
 	if r.LeaderID == actor {
@@ -84,7 +81,7 @@ type ActivityReader interface {
 
 func (s *Service[R, P]) timeout(ctx context.Context, run *R, now time.Time) error {
 	r := P(run).Host()
-	// Command already holds the character locks; preserve history write order.
+	// Command already holds the character locks; keep deterministic iteration order.
 	ids := slices.Clone(r.Roster)
 	slices.Sort(ids)
 	for _, id := range ids {
@@ -110,9 +107,6 @@ func (s *Service[R, P]) timeout(ctx context.Context, run *R, now time.Time) erro
 		r.Recipients[id] = p
 		c.PendingWake = true
 		if err := s.cfg.Characters.Update(ctx, c); err != nil {
-			return err
-		}
-		if err := s.cfg.Room.Record(ctx, run, id, "timeout"); err != nil {
 			return err
 		}
 	}

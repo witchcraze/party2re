@@ -107,7 +107,7 @@ func TestCombatTravelSQLReceiptRollbackAndTryConversion(t *testing.T) {
 		t.Fatal(retry, err)
 	}
 	r, err := f.store.FindRun(context.Background(), run)
-	if err != nil || r.Round != 11 || len(r.Enemies) != 0 || r.ClearPending || r.StageCleared || r.Mode != "normal" || r.Recipients[cmd.ActorID].Pending.Gold != 7 || r.Recipients[cmd.ActorID].Conditional.Gold != 0 {
+	if err != nil || r.Round != 11 || len(r.Enemies) != 0 || r.ClearPending || r.Mode != "normal" || r.Recipients[cmd.ActorID].Pending.Gold != 7 || r.Recipients[cmd.ActorID].Conditional.Gold != 0 {
 		t.Fatal(r, err)
 	}
 	assertNPCRow(t, r, corebattle.NarrateStageAdvanced)

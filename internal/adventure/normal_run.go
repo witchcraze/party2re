@@ -20,7 +20,6 @@ type NormalRun struct {
 	RecordSeason     string                     `json:"record_season"`
 	Mode             string                     `json:"mode"`
 	FloorsCleared    int                        `json:"floors_cleared"`
-	StageCleared     bool                       `json:"stage_cleared"`
 	ClearPending     bool                       `json:"clear_pending"`
 	EXUnlocked       bool                       `json:"ex_unlocked"`
 	EncounterFloor   int                        `json:"encounter_floor"`

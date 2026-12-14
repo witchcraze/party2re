@@ -107,9 +107,6 @@ func (room stageRoom) Exit(r *Run, actor string) (runhost.Earnings, int, error) 
 	return r.DefaultExit(actor, room.s.cfg.RNG)
 }
 
-// Record is a no-op: nigeru only prints the result screen for Challenge.
-func (stageRoom) Record(context.Context, *Run, string, string) error { return nil }
-
 func (stageRoom) Conditional(*Run) bool { return false }
 
 // Choices are add_battle_action's しらべる while a box remains and すすむ once

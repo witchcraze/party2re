@@ -69,7 +69,7 @@ func TestNormalRunEXEntryRollbackCommitUnknownReplayAndDefeat(t *testing.T) {
 	}
 
 	f.kill(t, runID, 0)
-	if r, err = f.store.FindRun(context.Background(), runID); err != nil || r.FloorsCleared != adventure.EXBossFloor || len(r.Boxes) != 0 || r.StageCleared {
+	if r, err = f.store.FindRun(context.Background(), runID); err != nil || r.FloorsCleared != adventure.EXBossFloor || len(r.Boxes) != 0 {
 		t.Fatal("EX defeat recorded incorrectly", r, err)
 	}
 	f.stage(t, runID, fall(f.actors[0].ID))

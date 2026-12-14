@@ -60,9 +60,6 @@ func (room matchRoom) Exit(r *Run, actor string) (runhost.Earnings, int, error) 
 	return r.DefaultExit(actor, room.s.cfg.RNG)
 }
 
-// Record is a no-op: nigeru writes history only for quest types 1–3.
-func (matchRoom) Record(context.Context, *Run, string, string) error { return nil }
-
 func (matchRoom) Conditional(*Run) bool { return false }
 
 // Choices is add_battle_action's かいし, offered in every round (vs_player.cgi:40–41);

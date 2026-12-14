@@ -10,6 +10,9 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -41,14 +44,21 @@ func TestNormalRunOrdinaryBossRequiresExplicitTreasureAdvance(t *testing.T) {
 		}
 		f.kill(t, runID, 0)
 		r, err = f.store.FindRun(context.Background(), runID)
-		if err != nil || r.StageCleared != (floor == 10) || r.Round != floor || len(r.Boxes) != 0 {
+		if err != nil || r.ClearPending != (floor == 10) || r.Round != floor || len(r.Boxes) != 0 {
 			t.Fatal(r, err)
 		}
 	}
+	if counts, err := f.history.GetStageClearCounts(context.Background(), f.actors[0].ID); err != nil || len(counts) != 0 {
+		t.Fatal("clear credited before floor-11 entry", counts, err)
+	}
 	f.send(t, runID, 0, "advance", "")
 	r, err := f.store.FindRun(context.Background(), runID)
-	if err != nil || r.Round != 11 || !r.StageCleared || len(r.Boxes) == 0 {
+	if err != nil || r.Round != 11 || r.ClearPending || len(r.Boxes) == 0 {
 		t.Fatal(r, err)
+	}
+	counts, err := f.history.GetStageClearCounts(context.Background(), f.actors[0].ID)
+	if err != nil || len(counts) != 1 || counts[0].StageID != adventure.StarterAdventure || counts[0].ClearCount != 1 {
+		t.Fatal("clear not credited on floor-11 entry", counts, err)
 	}
 	for _, box := range r.Boxes {
 		if box.OpenedBy != "" {
@@ -56,7 +66,7 @@ func TestNormalRunOrdinaryBossRequiresExplicitTreasureAdvance(t *testing.T) {
 		}
 	}
 	f.send(t, runID, 0, "exit", "")
-	counts, err := f.history.GetStageClearCounts(context.Background(), f.actors[0].ID)
+	counts, err = f.history.GetStageClearCounts(context.Background(), f.actors[0].ID)
 	if err != nil || len(counts) != 1 || counts[0].StageID != adventure.StarterAdventure || counts[0].ClearCount != 1 {
 		t.Fatal(counts, err)
 	}
@@ -290,14 +300,212 @@ func TestNormalRunPairedCommandExitAndCleanupStress(t *testing.T) {
 				`, before.ID).Scan(&count); err != nil {
 					t.Fatal(err)
 				}
-				want := 0
-				if recipient.Disposition != "" {
-					want = 1
-				}
-				if count != want {
-					t.Fatal("history repeated or missing", count)
+				if count != 0 {
+					t.Fatal("non-clear exit or cleanup wrote adventures row", count)
 				}
 			}
 		})
+	}
+}
+
+func TestNormalRunFloor10ExitCreditsNoClear(t *testing.T) {
+	f := newNormalFixture(t, 1)
+	runID := f.enter(t, "normal").Command.RunID
+	for floor := 1; floor <= 10; floor++ {
+		f.send(t, runID, 0, "advance", "")
+		f.kill(t, runID, 0)
+	}
+	r, err := f.store.FindRun(context.Background(), runID)
+	if err != nil || r.Round != 10 || !r.ClearPending {
+		t.Fatal(r, err)
+	}
+	f.send(t, runID, 0, "exit", "")
+	counts, err := f.history.GetStageClearCounts(context.Background(), f.actors[0].ID)
+	if err != nil || len(counts) != 0 {
+		t.Fatalf("floor-10 exit without floor-11 entry credited clear: %+v err=%v", counts, err)
+	}
+	var rows int
+	if err := f.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM adventures WHERE character_id = ?`, f.actors[0].ID).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("adventures rows = %d err=%v, want 0", rows, err)
+	}
+}
+
+func TestNormalRunCombatTravelCreditsDestinationOnFloor11(t *testing.T) {
+	advanceAndClear := func(t *testing.T, f *normalFixture, runID string, fromFloor int) {
+		t.Helper()
+		for floor := fromFloor; floor <= 10; floor++ {
+			f.send(t, runID, 0, "advance", "")
+			f.kill(t, runID, 0)
+		}
+		f.send(t, runID, 0, "advance", "")
+	}
+
+	t.Run("stage-00 to stage-15 credits stage-15 only", func(t *testing.T) {
+		f := newNormalFixture(t, 1)
+		installTravel(t, f)
+		addTravelTool(t, f, 0, "item-066")
+		runID := f.enter(t, "normal").Command.RunID
+		if _, err := f.svc.Command(context.Background(), travelCommand(t, f, runID, 0, `{}`)); err != nil {
+			t.Fatal(err)
+		}
+		advanceAndClear(t, f, runID, 2)
+		r, err := f.store.FindRun(context.Background(), runID)
+		if err != nil || r.Round != 11 || r.ClearPending || r.Stage.ID != "stage-15" {
+			t.Fatal(r, err)
+		}
+		want := []adventure.StageClearCount{{StageID: "stage-15", SeasonalSubID: 0, Season: "", ClearCount: 1}}
+		counts, err := f.history.GetStageClearCounts(context.Background(), f.actors[0].ID)
+		if err != nil || !reflect.DeepEqual(counts, want) {
+			t.Fatalf("counts = %+v, want %+v (err=%v)", counts, want, err)
+		}
+		f.send(t, runID, 0, "exit", "")
+		counts, err = f.history.GetStageClearCounts(context.Background(), f.actors[0].ID)
+		if err != nil || !reflect.DeepEqual(counts, want) {
+			t.Fatalf("post-exit counts = %+v, want %+v (err=%v)", counts, want, err)
+		}
+	})
+
+	t.Run("stage-26 to stage-15 does not attach stage-26 season", func(t *testing.T) {
+		f := newNormalFixture(t, 1)
+		f.cfg.OnceQuota = timer.NewOnceQuota(timer.NewMemoryService())
+		installTravel(t, f)
+		addTravelTool(t, f, 0, "item-066")
+		c := f.actors[0]
+		entry, err := f.svc.Enroll(context.Background(), c.PlayerID, "daily-travel", runhost.Admission{ActorID: c.ID, Name: "season-travel", StageID: "stage-26", Mode: "normal", Speed: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID := entry.Command.RunID
+		if _, err := f.svc.Command(context.Background(), travelCommand(t, f, runID, 0, `{}`)); err != nil {
+			t.Fatal(err)
+		}
+		advanceAndClear(t, f, runID, 2)
+		want := []adventure.StageClearCount{{StageID: "stage-15", SeasonalSubID: 0, Season: "", ClearCount: 1}}
+		counts, err := f.history.GetStageClearCounts(context.Background(), c.ID)
+		if err != nil || !reflect.DeepEqual(counts, want) {
+			t.Fatalf("counts = %+v, want %+v (err=%v)", counts, want, err)
+		}
+	})
+
+	t.Run("stage-26 without travel credits stage-26 season", func(t *testing.T) {
+		f := newNormalFixture(t, 1)
+		f.cfg.OnceQuota = timer.NewOnceQuota(timer.NewMemoryService())
+		f.restart(t)
+		c := f.actors[0]
+		entry, err := f.svc.Enroll(context.Background(), c.PlayerID, "daily-clear", runhost.Admission{ActorID: c.ID, Name: "season-clear", StageID: "stage-26", Mode: "normal", Speed: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID := entry.Command.RunID
+		advanceAndClear(t, f, runID, 1)
+		want := []adventure.StageClearCount{{StageID: "stage-26", SeasonalSubID: 1, Season: "spring", ClearCount: 1}}
+		counts, err := f.history.GetStageClearCounts(context.Background(), c.ID)
+		if err != nil || !reflect.DeepEqual(counts, want) {
+			t.Fatalf("counts = %+v, want %+v (err=%v)", counts, want, err)
+		}
+	})
+
+	t.Run("multiple floor-11 clears in one run credit each stage", func(t *testing.T) {
+		f := newNormalFixture(t, 1)
+		installTravel(t, f)
+		addTravelTool(t, f, 0, "item-066")
+		runID := f.enter(t, "normal").Command.RunID
+		advanceAndClear(t, f, runID, 1)
+		r, err := f.store.FindRun(context.Background(), runID)
+		if err != nil || len(r.Boxes) == 0 {
+			t.Fatal(r, err)
+		}
+		f.send(t, runID, 0, "chest", r.Boxes[0].ID)
+		if _, err := f.svc.Command(context.Background(), travelCommand(t, f, runID, 0, `{}`)); err != nil {
+			t.Fatal(err)
+		}
+		advanceAndClear(t, f, runID, 2)
+		want := []adventure.StageClearCount{
+			{StageID: "stage-00", SeasonalSubID: 0, Season: "", ClearCount: 1},
+			{StageID: "stage-15", SeasonalSubID: 0, Season: "", ClearCount: 1},
+		}
+		counts, err := f.history.GetStageClearCounts(context.Background(), f.actors[0].ID)
+		if err != nil || !reflect.DeepEqual(counts, want) {
+			t.Fatalf("counts = %+v, want %+v (err=%v)", counts, want, err)
+		}
+	})
+}
+
+func TestNormalRunPartyFloor11ClearCreditAndRollback(t *testing.T) {
+	f := newNormalFixture(t, 3)
+	_, lobby := f.waitingParty(t, "normal")
+	leader, fallen, departed := f.actors[0], f.actors[1], f.actors[2]
+	entry, err := f.svc.EnterParty(context.Background(), leader.PlayerID, leader.ID, lobby)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := entry.Command.RunID
+	for floor := 1; floor <= 10; floor++ {
+		f.send(t, runID, 0, "advance", "")
+		f.kill(t, runID, 0)
+	}
+	// Departed member exits on floor 10 before floor-11 entry; fallen member
+	// stays in r.Roster; an NPC helper sits in Battle.Actors only.
+	f.send(t, runID, 2, "exit", "")
+	f.stage(t, runID, func(r *adventure.NormalRun) {
+		runActorByID(r, fallen.ID).HP = 0
+		helper := runActorByID(r, leader.ID).Clone()
+		helper.ID, helper.NPC = "npc-helper", true
+		r.Battle.Actors = append(r.Battle.Actors, helper)
+	})
+	before, err := f.store.FindRun(context.Background(), runID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.clock.add(3 * time.Second)
+	cmd := runhost.Command{PlayerID: leader.PlayerID, ActorID: leader.ID, RunID: runID, ID: id.New(), Version: before.Version, Action: "advance"}
+
+	// SQL/history rollback leaves ClearPending intact and leaks zero rows.
+	f.history.fail.Store(true)
+	if _, err := f.svc.Command(context.Background(), cmd); err == nil {
+		t.Fatal("history failure accepted")
+	}
+	f.history.fail.Store(false)
+	afterFail, err := f.store.FindRun(context.Background(), runID)
+	if err != nil || afterFail.Round != 10 || !afterFail.ClearPending || !reflect.DeepEqual(before, afterFail) {
+		t.Fatal("rollback changed run", err)
+	}
+	if receipt, err := f.svc.GetRunReceipt(context.Background(), cmd); err != nil || receipt != nil {
+		t.Fatal("rollback persisted receipt", receipt, err)
+	}
+	for _, c := range f.actors {
+		if counts, err := f.history.GetStageClearCounts(context.Background(), c.ID); err != nil || len(counts) != 0 {
+			t.Fatalf("rollback leaked clear for %s: %+v err=%v", c.ID, counts, err)
+		}
+	}
+
+	// Lost commit ack + restart replay credits each remaining real member once.
+	f.store.loseCommit.Store(true)
+	first, err := f.svc.Command(context.Background(), cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.restart(t)
+	retry, err := f.svc.Command(context.Background(), cmd)
+	if err != nil || !reflect.DeepEqual(first, retry) {
+		t.Fatalf("replay mismatch: %v vs %v (err=%v)", first, retry, err)
+	}
+	after, err := f.store.FindRun(context.Background(), runID)
+	if err != nil || after.Round != 11 || after.ClearPending {
+		t.Fatal(after, err)
+	}
+	for _, c := range []corecharacter.Character{leader, fallen} {
+		want := []adventure.StageClearCount{{StageID: adventure.StarterAdventure, ClearCount: 1}}
+		counts, err := f.history.GetStageClearCounts(context.Background(), c.ID)
+		if err != nil || !reflect.DeepEqual(counts, want) {
+			t.Fatalf("member %s counts = %+v, want %+v (err=%v)", c.ID, counts, want, err)
+		}
+	}
+	if counts, err := f.history.GetStageClearCounts(context.Background(), departed.ID); err != nil || len(counts) != 0 {
+		t.Fatalf("departed member credited clear: %+v err=%v", counts, err)
+	}
+	var npcRows int
+	if err := f.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM adventures WHERE character_id = 'npc-helper'`).Scan(&npcRows); err != nil || npcRows != 0 {
+		t.Fatalf("npc rows = %d err=%v", npcRows, err)
 	}
 }

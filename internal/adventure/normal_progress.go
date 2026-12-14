@@ -2,6 +2,8 @@ package adventure
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
 
@@ -59,7 +61,7 @@ func (s *NormalRunService) advance(ctx context.Context, r *NormalRun, actorID st
 	r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateStageAdvanced, Name: r.Stage.Name})
 	switch r.Round {
 	case TreasureRoomFloor:
-		return s.createTreasureEncounter(r, actorID, blessing)
+		return s.createTreasureEncounter(ctx, r, actorID, blessing)
 	case EXTreasureFloor:
 		return s.createEXTreasure(r, actorID, blessing)
 	}
@@ -103,7 +105,7 @@ func (s *NormalRunService) createEncounter(ctx context.Context, r *NormalRun, ac
 }
 
 // createTreasureEncounter is shared by advance and job-driven room recreation.
-func (s *NormalRunService) createTreasureEncounter(r *NormalRun, actorID, blessing string) error {
+func (s *NormalRunService) createTreasureEncounter(ctx context.Context, r *NormalRun, actorID, blessing string) error {
 	count, _ := r.treasureCount(actorID, blessing, s.cfg.RNG.Intn)
 	r.Boxes = runhost.GenerateTreasureBoxes(count, runhost.TreasurePools{Weapons: r.Stage.TreasureWeapons, Armors: r.Stage.TreasureArmors, Items: r.Stage.TreasureItems}, s.cfg.Clock.Now(), s.cfg.RNG.Intn)
 	if r.Mode == CrawlModeTry {
@@ -131,10 +133,54 @@ func (s *NormalRunService) createTreasureEncounter(r *NormalRun, actorID, blessi
 		r.Battle.Narrate(corebattle.Narration{Kind: corebattle.NarrateWorldDarkened, Actor: r.LeaderID})
 	}
 	if r.ClearPending {
-		r.StageCleared, r.ClearPending = true, false
+		if err := s.creditStageClear(ctx, r); err != nil {
+			return err
+		}
+		r.ClearPending = false
 	}
 	r.EncounterFloor, r.EncounterStageID = r.Round, r.Stage.ID
 	return nil
+}
+
+// creditStageClear writes add_clear_stage (vs_monster.cgi:107-123,269-307)
+// for every real member currently in r.Roster using the current stage and
+// stage-26 season only.
+func (s *NormalRunService) creditStageClear(ctx context.Context, r *NormalRun) error {
+	if s.cfg.History == nil {
+		return runhost.ErrUnavailable
+	}
+	season, subID := "", 0
+	if r.Stage.ID == "stage-26" {
+		season = r.RecordSeason
+		if season == "" {
+			season = r.Stage.Season
+		}
+		subID = SeasonToSubID(season)
+		if subID == 0 {
+			return nil
+		}
+	}
+	ids := slices.Clone(r.Roster)
+	slices.Sort(ids)
+	for _, actor := range ids {
+		if err := s.cfg.History.Save(ctx, Adventure{
+			ID:            stageClearID(r.ID, r.Version, actor),
+			CharacterID:   actor,
+			StageID:       r.Stage.ID,
+			Season:        season,
+			SeasonalSubID: subID,
+			IsCleared:     true,
+			Resolved:      true,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func stageClearID(runID string, version int, actorID string) string {
+	h := sha256.Sum256([]byte(fmt.Sprintf("%s:%s:clear:%d:%s", normalRunKind, runID, version, actorID)))
+	return hex.EncodeToString(h[:16])
 }
 
 // resetContext is the all-member reset frame with the requester's saved level.

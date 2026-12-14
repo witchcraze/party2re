@@ -70,7 +70,7 @@ func TestEXEntryRostersRestorationDefaultFieldAndCaps(t *testing.T) {
 			if err := s.advance(context.Background(), r, "a"); err != nil {
 				t.Fatal(err)
 			}
-			if r.Round != EXBossFloor || r.EncounterFloor != EXBossFloor || r.EncounterStageID != stageID || r.ClearPending || r.StageCleared || len(r.EncounterPool) != len(r.Stage.Ordinary.MonsterIDs) {
+			if r.Round != EXBossFloor || r.EncounterFloor != EXBossFloor || r.EncounterStageID != stageID || r.ClearPending || len(r.EncounterPool) != len(r.Stage.Ordinary.MonsterIDs) {
 				t.Fatalf("%+v", r)
 			}
 			if len(r.Enemies) != len(want) {
@@ -250,7 +250,7 @@ func TestEXTreasureCreationPoolsCountsAndAllowanceReset(t *testing.T) {
 	for key, want := range exPools {
 		t.Run(key, func(t *testing.T) {
 			s, r, _ := exFixture(t, key)
-			r.Round, r.StageCleared = EXBossFloor, false
+			r.Round = EXBossFloor
 			r.Recipients = map[string]runhost.Recipient{"a": {Inspected: 1, Conditional: runhost.Earnings{Gold: 7}}, "b": {Inspected: 2}}
 			if !slices.Equal(r.Stage.exTreasureItems(), want.pool) || r.Stage.EX.FixedTreasure != want.fixed {
 				t.Fatalf("pool %v fixed %q", r.Stage.exTreasureItems(), r.Stage.EX.FixedTreasure)
@@ -274,7 +274,7 @@ func TestEXTreasureCreationPoolsCountsAndAllowanceReset(t *testing.T) {
 			if !reflect.DeepEqual(r.Boxes, wantBoxes) || !slices.Equal(d.calls, wantCalls) {
 				t.Fatalf("boxes %+v draws %v", r.Boxes, d.calls)
 			}
-			if r.Round != EXTreasureFloor || r.EncounterFloor != EXTreasureFloor || r.Recipients["a"].Inspected != 0 || r.Recipients["b"].Inspected != 0 || r.StageCleared || r.Recipients["a"].Conditional.Gold != 7 || r.Recipients["a"].Pending.Gold != 0 {
+			if r.Round != EXTreasureFloor || r.EncounterFloor != EXTreasureFloor || r.Recipients["a"].Inspected != 0 || r.Recipients["b"].Inspected != 0 || r.Recipients["a"].Conditional.Gold != 7 || r.Recipients["a"].Pending.Gold != 0 {
 				t.Fatalf("%+v", r)
 			}
 			if err := s.advance(context.Background(), r, "a"); !errors.Is(err, ErrInvalidFloorAction) {

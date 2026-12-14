@@ -32,7 +32,7 @@ func travelFixture(t *testing.T) (*NormalRunService, *NormalRun, *ordinaryRNG, c
 	}
 	r := &NormalRun{State: runhost.State{ID: "travel", Admission: runhost.Admission{Speed: 3}, Round: 0, Roster: []string{"b", "a"}, LeaderID: "b", Battle: corebattle.LifetimeState{Actors: party}, LastActions: map[string]time.Time{}, Recipients: map[string]runhost.Recipient{"a": {Conditional: runhost.Earnings{Gold: 7}}}}, Stage: stage, Mode: "try"}
 	rng := &ordinaryRNG{}
-	s := &NormalRunService{cfg: NormalRunConfig{Common: runhost.Common{Characters: levelCharacters{}, RNG: rng}, Stages: stages, Monsters: monsters}}
+	s := &NormalRunService{cfg: NormalRunConfig{Common: runhost.Common{Characters: levelCharacters{}, RNG: rng}, History: &repositoryStub{}, Stages: stages, Monsters: monsters}}
 	frame := corebattle.EquipmentResetContext{TargetContext: corebattle.TargetContext{ActorID: "a", PartyIDs: []string{"a", "b"}, Command: "tool"}}
 	return s, r, rng, frame
 }
@@ -71,7 +71,7 @@ func TestCombatTravelCoordinatesAndNoEffect(t *testing.T) {
 		t.Run(fmt.Sprintf("%s/%d/%s", tc.tool, tc.floor, tc.stage), func(t *testing.T) {
 			for _, enemies := range []bool{false, true} {
 				s, r, rng, _ := travelFixture(t)
-				r.Round, r.StageCleared, r.EXUnlocked, r.ClearPending = tc.floor, true, true, true
+				r.Round, r.EXUnlocked, r.ClearPending = tc.floor, true, true
 				r.Battle.Fields = corebattle.LifetimeFields{Temporary: "burn", Turns: 3, AntiTurns: 2}
 				if tc.floor == TreasureRoomFloor {
 					r.Boxes = []runhost.TreasureBox{{ID: "old-box", ItemID: "item-001"}}

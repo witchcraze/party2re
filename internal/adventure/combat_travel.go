@@ -230,7 +230,7 @@ func (s *NormalRunService) replaceCombatEncounter(ctx context.Context, r *Normal
 	var err error
 	switch floor {
 	case TreasureRoomFloor:
-		err = s.createTreasureEncounter(r, actor, blessing)
+		err = s.createTreasureEncounter(ctx, r, actor, blessing)
 	case EXTreasureFloor:
 		err = s.createEXTreasure(r, actor, blessing)
 	default:

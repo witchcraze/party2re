@@ -339,8 +339,6 @@ type Room[R any] interface {
 	Act(ctx context.Context, r *R, cmd Command) (Effects, error)
 	// Exit returns the room's exit bonus and fatigue for actor.
 	Exit(r *R, actor string) (Earnings, int, error)
-	// Record writes actor's history at exit or timeout.
-	Record(ctx context.Context, r *R, actor, disposition string) error
 	// Conditional reports whether new earnings are held until the room converts them.
 	Conditional(r *R) bool
 }

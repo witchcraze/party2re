@@ -339,7 +339,7 @@ func TestNormalRunRollbackDefeatExitAndChronicle(t *testing.T) {
 	if before.Money != c.Money+5 || before.Experience != c.Experience+3 {
 		t.Fatal("ordinary earnings not applied at action", before)
 	}
-	f.history.fail.Store(true)
+	f.store.failWrite.Store(true)
 	r, err := f.store.FindRun(context.Background(), runID)
 	if err != nil {
 		t.Fatal(err)
@@ -347,16 +347,16 @@ func TestNormalRunRollbackDefeatExitAndChronicle(t *testing.T) {
 	f.clock.add(3 * time.Second)
 	cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: "exit", Version: r.Version, Action: "exit"}
 	if _, err := f.svc.Command(context.Background(), cmd); err == nil {
-		t.Fatal("history failure accepted")
+		t.Fatal("exit write failure accepted")
 	}
 	after, err := f.chars.FindByID(context.Background(), c.ID)
 	if err != nil || !reflect.DeepEqual(before, after) {
-		t.Fatal("history failure leaked assets", err)
+		t.Fatal("exit failure leaked assets", err)
 	}
 	if got, err := f.svc.GetRunReceipt(context.Background(), cmd); err != nil || got != nil {
 		t.Fatal(got, err)
 	}
-	f.history.fail.Store(false)
+	f.store.failWrite.Store(false)
 	result, err := f.svc.Command(context.Background(), cmd)
 	if err != nil {
 		t.Fatal(err)
@@ -373,12 +373,11 @@ func TestNormalRunRollbackDefeatExitAndChronicle(t *testing.T) {
 	if _, err := f.svc.Command(context.Background(), cmd); err != nil {
 		t.Fatal("receipt lost after disposal", err)
 	}
-	var persisted, cleared int
+	var persisted int
 	if err := f.db.QueryRowContext(context.Background(), `
-		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_cleared THEN 1 ELSE 0 END), 0)
-		FROM adventures WHERE character_id = ? AND resolved = TRUE
-	`, c.ID).Scan(&persisted, &cleared); err != nil || persisted != 1 || cleared != 0 {
-		t.Fatal(persisted, cleared, err)
+		SELECT COUNT(*) FROM adventures WHERE character_id = ? AND resolved = TRUE
+	`, c.ID).Scan(&persisted); err != nil || persisted != 0 {
+		t.Fatal(persisted, err)
 	}
 	if counts, err := f.history.GetStageClearCounts(context.Background(), c.ID); err != nil || len(counts) != 0 {
 		t.Fatal(counts, err)
@@ -401,7 +400,7 @@ func TestNormalRunTryExitAndTravelTreasure(t *testing.T) {
 				f.stage(t, runID, travel10)
 				f.send(t, runID, 0, "advance", "")
 				r, err := f.store.FindRun(context.Background(), runID)
-				if err != nil || r.Mode != "normal" || r.StageCleared || r.Recipients[f.actors[0].ID].Pending.Gold != 15 {
+				if err != nil || r.Mode != "normal" || r.ClearPending || r.Recipients[f.actors[0].ID].Pending.Gold != 15 {
 					t.Fatal(r, err)
 				}
 				f.restart(t)

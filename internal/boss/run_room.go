@@ -127,9 +127,6 @@ func (room sealingRoom) Exit(r *Run, actor string) (runhost.Earnings, int, error
 	return r.DefaultExit(actor, room.s.cfg.RNG)
 }
 
-// Record is a no-op: nigeru prints no result screen for type 6.
-func (sealingRoom) Record(context.Context, *Run, string, string) error { return nil }
-
 func (sealingRoom) Conditional(*Run) bool { return false }
 
 // Join is add_member's type 6 branch (quest.cgi:928–1077): only before

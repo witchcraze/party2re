@@ -94,18 +94,6 @@ func (room stageRoom) Exit(r *NormalRun, actor string) (runhost.Earnings, int, e
 	return bonus, CalculateExitFatigue(r.Round, r.Mode), nil
 }
 
-func (room stageRoom) Record(ctx context.Context, r *NormalRun, actor, _ string) error {
-	return room.s.cfg.History.Save(ctx, Adventure{
-		ID:            room.s.ID(r.ID + ":" + actor),
-		CharacterID:   actor,
-		StageID:       r.Admission.StageID,
-		Season:        r.RecordSeason,
-		SeasonalSubID: SeasonToSubID(r.RecordSeason),
-		IsCleared:     r.StageCleared,
-		Resolved:      true,
-	})
-}
-
 // sceneView is get_header_data (vs_monster.cgi:19–33).
 func sceneView(r *NormalRun) runhost.SceneView {
 	background := r.Stage.ID
