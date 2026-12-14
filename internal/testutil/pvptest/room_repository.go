@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/pvp"
 )
@@ -89,6 +90,9 @@ func (m *MemoryRoomRepository) ListRooms(_ context.Context) ([]pvp.RoomSummary, 
 	})
 	return summaries, nil
 }
+
+// PruneIndex is a no-op: the in-memory repository lists its rooms without an index.
+func (m *MemoryRoomRepository) PruneIndex(context.Context, time.Time) error { return nil }
 
 func roomSummary(d pvp.RoomDetail) pvp.RoomSummary {
 	names := []string{d.Room.LeaderName}

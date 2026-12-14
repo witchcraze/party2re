@@ -12,8 +12,8 @@ eliminate Valkey loss, so each owner keeps its durable effects in SQL.
 
 Quest skips missing Party, PvP and GvG lobbies and fails the scene read when
 a lobby body is unreadable. An absent body never removes an index entry, which a
-concurrent publication may have just written: PvP prunes by age, and the Party
-and GvG idle sweeps remove their own entries.
+concurrent publication may have just written; each owner's idle sweep removes
+stale entries.
 
 ### Party waiting lobbies
 

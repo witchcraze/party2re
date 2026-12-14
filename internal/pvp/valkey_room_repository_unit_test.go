@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -268,8 +269,10 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 	r1JSON, _ := json.Marshal(r1)
 	r2JSON, _ := json.Marshal(r2InBattle)
 	r3JSON, _ := json.Marshal(r3)
+	idleJSON := fmt.Sprintf(`{"room":{"id":"room-idle","status":"recruiting"},"last_activity_at":%q}`,
+		time.Now().UTC().Add(-pvp.DefaultLobbyTTL-time.Minute).Format(time.RFC3339))
 
-	// 1. Success with filtering and age-based eviction
+	// 1. Success with filtering
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		cmdParts := cmd.Commands()
 		switch cmdParts[0] {
@@ -278,7 +281,7 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 			if got := cmdParts[2:]; len(got) != 2 || got[0] != "0" || got[1] != "-1" {
 				t.Errorf("index range = %v, want the whole index", got)
 			}
-			return valkeytest.MakeStringSliceResult([]string{"room-1", "room-2", "room-expired", "room-3"})
+			return valkeytest.MakeStringSliceResult([]string{"room-1", "room-2", "room-missing", "room-idle", "room-3"})
 		case "GET":
 			switch cmdParts[1] {
 			case pvp.DefaultRoomKeyPrefix + "room-1":
@@ -287,8 +290,10 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 				return valkeytest.MakeStringResult(string(r2JSON))
 			case pvp.DefaultRoomKeyPrefix + "room-3":
 				return valkeytest.MakeStringResult(string(r3JSON))
+			case pvp.DefaultRoomKeyPrefix + "room-idle":
+				return valkeytest.MakeStringResult(idleJSON)
 			default:
-				return valkeytest.MakeNilResult() // expired / missing
+				return valkeytest.MakeNilResult() // missing
 			}
 		default:
 			return valkeytest.MakeOKResult()
@@ -307,21 +312,9 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 		t.Errorf("unexpected summaries order or IDs: %+v", summaries)
 	}
 
-	// Verify lazy pruning was executed via ZREMRANGEBYSCORE with strict exclusive cutoff
-	pruned := false
 	for _, recorded := range client.RecordedCommandStrings() {
-		if recorded[0] == "ZREMRANGEBYSCORE" && recorded[1] == pvp.DefaultRoomsActiveIndexKey && recorded[2] == "-inf" && strings.HasPrefix(recorded[3], "(") {
-			pruned = true
-			break
-		}
-	}
-	if !pruned {
-		t.Error("expected lazy pruning via ZREMRANGEBYSCORE on DefaultRoomsActiveIndexKey with exclusive '(' cutoff")
-	}
-
-	for _, recorded := range client.RecordedCommandStrings() {
-		if recorded[0] == "ZREM" {
-			t.Error("listing removed a potentially publishing room from the index")
+		if recorded[0] != "ZREVRANGE" && recorded[0] != "GET" {
+			t.Errorf("listing issued a non-read command: %v", recorded)
 		}
 	}
 
@@ -333,29 +326,6 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 	repoErr, _ := pvp.NewValkeyRoomRepository(clientErr)
 	if _, err := repoErr.ListRooms(ctx); !errors.Is(err, errZrev) {
 		t.Fatalf("expected errZrev, got %v", err)
-	}
-
-	// 3. Lazy pruning error is non-fatal
-	clientPruneErr := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		cmdParts := cmd.Commands()
-		switch cmdParts[0] {
-		case "ZREMRANGEBYSCORE":
-			return valkeytest.MakeErrorResult(errors.New("prune failure"))
-		case "ZREVRANGE":
-			return valkeytest.MakeStringSliceResult([]string{"room-1"})
-		case "GET":
-			return valkeytest.MakeStringResult(string(r1JSON))
-		default:
-			return valkeytest.MakeOKResult()
-		}
-	}))
-	repoPruneErr, _ := pvp.NewValkeyRoomRepository(clientPruneErr)
-	nonFatalSummaries, err := repoPruneErr.ListRooms(ctx)
-	if err != nil {
-		t.Fatalf("expected lazy pruning error to be non-fatal, got: %v", err)
-	}
-	if len(nonFatalSummaries) != 1 || nonFatalSummaries[0].ID != "room-1" {
-		t.Fatalf("expected 1 room, got: %+v", nonFatalSummaries)
 	}
 }
 

@@ -39,6 +39,8 @@ type RoomRepository interface {
 	GetRoom(ctx context.Context, id string) (RoomDetail, error)
 	DeleteRoom(ctx context.Context, id string) error
 	ListRooms(ctx context.Context) ([]RoomSummary, error)
+	// PruneIndex drops index entries last active before cutoff, including those whose room is gone.
+	PruneIndex(ctx context.Context, cutoff time.Time) error
 	GetCharacterRoom(ctx context.Context, characterID string) (string, error)
 	SetCharacterRoom(ctx context.Context, characterID string, roomID string) error
 	DeleteCharacterRoom(ctx context.Context, characterID string, roomID string) error
@@ -136,10 +138,6 @@ func (v *ValkeyRoomRepository) DeleteRoom(ctx context.Context, id string) error 
 
 func (v *ValkeyRoomRepository) ListRooms(ctx context.Context) ([]RoomSummary, error) {
 	now := time.Now().UTC()
-	cutoff := float64(now.Add(-DefaultLobbyTTL).Unix())
-	remCmd := v.client.B().Zremrangebyscore().Key(DefaultRoomsActiveIndexKey).Min("-inf").Max("(" + strconv.FormatFloat(cutoff, 'f', 0, 64)).Build()
-	_ = v.client.Do(ctx, remCmd)
-
 	cmd := v.client.B().Zrevrange().Key(DefaultRoomsActiveIndexKey).Start(0).Stop(-1).Build()
 	res := v.client.Do(ctx, cmd)
 	if err := res.Error(); err != nil {
@@ -169,6 +167,11 @@ func (v *ValkeyRoomRepository) ListRooms(ctx context.Context) ([]RoomSummary, er
 		summaries = append(summaries, newRoomSummary(detail))
 	}
 	return summaries, nil
+}
+
+func (v *ValkeyRoomRepository) PruneIndex(ctx context.Context, cutoff time.Time) error {
+	cmd := v.client.B().Zremrangebyscore().Key(DefaultRoomsActiveIndexKey).Min("-inf").Max("(" + strconv.FormatInt(cutoff.Unix(), 10)).Build()
+	return v.client.Do(ctx, cmd).Error()
 }
 
 func (v *ValkeyRoomRepository) GetCharacterRoom(ctx context.Context, characterID string) (string, error) {
