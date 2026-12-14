@@ -2,7 +2,7 @@
 
 ## Rooms
 
-Idle-room removal sleeps the participants. The hour runs from each participant's last action, since the legacy penalty write preserves their saved timestamp (`party2/lib/casino.cgi:178–190`, `party2/lib/sleep.cgi:19`). [Home](home.md#observation-visibility-and-navigation) owns explicit Wake. [Casino room logs](../architecture/place-log.md#casino-rooms) own speech and idle renewal.
+Idle-room removal sleeps the participants. The hour runs from each participant's persisted last gameplay save, since the legacy penalty write preserves their saved timestamp (`party2/lib/casino.cgi:178–190`, `party2/lib/sleep.cgi:19`). [Home](home.md#observation-visibility-and-navigation) owns explicit Wake. [Casino room logs](../architecture/place-log.md#casino-rooms) own speech and idle renewal.
 
 ### Observation and visibility
 

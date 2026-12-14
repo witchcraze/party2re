@@ -301,6 +301,7 @@ func newMiscServices(
 		casino.WithDepotRepository(econ.depotRepo),
 		casino.WithCharacterRepository(core.charRepo),
 		casino.WithRoomRepository(casinoRoomRepo),
+		casino.WithActivityReader(core.activity),
 		casino.WithIdleRoomSleep(func(ctx context.Context, characterID string, until time.Time) error {
 			return soc.timer.ExtendLockUntil(ctx, timer.CategorySleep, characterID, until)
 		}),
