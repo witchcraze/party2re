@@ -221,7 +221,6 @@ func TestMaintenanceMiddleware_WithValkeyRepository_EliminatesRepeatedDBQueries(
 
 	valkeyRepo := maintenance.NewValkeyRepository(nil,
 		maintenance.WithFallback(dbRepo),
-		maintenance.WithMemoryCacheTTL(10*time.Second),
 	)
 
 	maintService, err := maintenance.NewService(valkeyRepo)

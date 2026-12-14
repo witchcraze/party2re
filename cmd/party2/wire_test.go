@@ -780,7 +780,7 @@ func (m *threadSafeContestSchedRepo) CancelByActorID(_ context.Context, actorID 
 }
 
 func TestContestPeriodicReconciliationWired(t *testing.T) {
-	now := time.Date(2026, 11, 26, 6, 0, 0, 0, time.UTC)
+	now := time.Now().UTC()
 	endTime := now.Add(contest.ContestCycleDays * 24 * time.Hour)
 	repo := &threadSafeContestRepo{
 		activeRound: contest.ContestRound{
@@ -790,11 +790,7 @@ func TestContestPeriodicReconciliationWired(t *testing.T) {
 			EndTime:   endTime,
 		},
 	}
-	contestSvc, err := contest.NewService(
-		&stubCharRepo{},
-		repo,
-		contest.WithNowFunc(func() time.Time { return now }),
-	)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, repo)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}

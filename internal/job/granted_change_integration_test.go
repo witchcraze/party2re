@@ -241,11 +241,11 @@ func newTestHomeService(t *testing.T, db *sql.DB, chars economy.CharacterReposit
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invSvc),
 		home.WithItemCatalog(cat),
-		home.WithCostumeApplier(applier),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetCostumeApplier(applier)
 	return svc
 }
 

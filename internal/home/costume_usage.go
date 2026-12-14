@@ -21,13 +21,6 @@ func (s *Service) SetCostumeApplier(a CostumeApplier) {
 	s.costumeApplier = a
 }
 
-// WithCostumeApplier configures the costume applier on Service initialization.
-func WithCostumeApplier(a CostumeApplier) ServiceOption { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.costumeApplier = a
-	}
-}
-
 func isCostumeItem(name string) bool {
 	switch name {
 	case "ピンクスカート", "タンクトップハンマー", "チョビヒゲタクシード", "ネコミミメイド",

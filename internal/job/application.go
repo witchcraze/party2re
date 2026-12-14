@@ -79,12 +79,6 @@ type LegendInductor interface {
 	RecordLegend(ctx context.Context, category, characterID string) error
 }
 
-type LegendInductorFunc func(ctx context.Context, category, characterID string) error
-
-func (f LegendInductorFunc) RecordLegend(ctx context.Context, category, characterID string) error { //lint:ignore production-deadcode tracked in #3412
-	return f(ctx, category, characterID)
-}
-
 type Service struct {
 	repository     Repository
 	catalog        *corejob.Catalog
@@ -108,19 +102,6 @@ type Option func(*Service)
 func WithCatalog(catalog *corejob.Catalog) Option {
 	return func(s *Service) {
 		s.catalog = catalog
-	}
-}
-
-func WithJobChangeTracker(tracker JobChangeTracker) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.jobTracker = tracker
-	}
-}
-
-// WithJobPopularityTracker sets the optional job popularity tracker (job_ranking.cgi).
-func WithJobPopularityTracker(tracker JobPopularityTracker) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.jobPopularity = tracker
 	}
 }
 
@@ -148,12 +129,6 @@ func WithEconomy(value *economy.Service) Option {
 	}
 }
 
-func WithSkillProvider(provider SkillProvider) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.skills = provider
-	}
-}
-
 func WithNewsPublisher(news NewsPublisher) Option {
 	return func(s *Service) {
 		s.news = news
@@ -167,24 +142,10 @@ func WithGuildPointAwarder(gpa GuildPointAwarder) Option {
 	}
 }
 
-// WithCostumeResetter sets the optional costume rental resetter on job change (goods.cgi:28).
-func WithCostumeResetter(c CostumeResetter) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.costume = c
-	}
-}
-
 // WithMemoryRecorder records job changes, masteries and completion in the character's trajectory.
 func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 	return func(s *Service) {
 		s.memories = recorder
-	}
-}
-
-// WithLegendInductor sets the optional Hall of Fame legend inductor (legend.cgi).
-func WithLegendInductor(inductor LegendInductor) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.legend = inductor
 	}
 }
 

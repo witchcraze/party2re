@@ -63,7 +63,7 @@ func WithTransactionProvider(tx TransactionProvider) ServiceOption {
 	}
 }
 
-func WithClock(clock func() time.Time) ServiceOption { //lint:ignore production-deadcode tracked in #3412
+func WithClock(clock func() time.Time) ServiceOption { //lint:ignore production-deadcode deterministic clock seam for cross-package wiring tests (cmd/party2)
 	return func(s *Service) {
 		s.nowFunc = clock
 	}

@@ -45,12 +45,6 @@ func WithServiceScheduler(scheduler core_scheduling.Scheduler) Option {
 	}
 }
 
-func WithSettlementActorID(actorID string) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.settlementActorID = actorID
-	}
-}
-
 // SettlementActorID returns the actor ID used for contest settlement reservations.
 func (s *Service) SettlementActorID() string {
 	if s.settlementActorID != "" {
@@ -80,12 +74,6 @@ func WithNewsPublisher(np NewsPublisher) Option {
 func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 	return func(s *Service) {
 		s.memories = recorder
-	}
-}
-
-func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.nowFunc = fn
 	}
 }
 

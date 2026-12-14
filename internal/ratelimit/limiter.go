@@ -46,20 +46,6 @@ type ValkeyLimiter struct {
 // ValkeyOption configures optional parameters on ValkeyLimiter.
 type ValkeyOption func(*ValkeyLimiter)
 
-// WithKeyPrefix overrides the default key prefix in Valkey.
-func WithKeyPrefix(prefix string) ValkeyOption { //lint:ignore production-deadcode tracked in #3412
-	return func(v *ValkeyLimiter) {
-		v.keyPrefix = prefix
-	}
-}
-
-// WithFailOpen specifies whether the limiter should allow requests when Valkey is down.
-func WithFailOpen(failOpen bool) ValkeyOption { //lint:ignore production-deadcode tracked in #3412
-	return func(v *ValkeyLimiter) {
-		v.failOpen = failOpen
-	}
-}
-
 // NewValkeyLimiter creates a distributed rate limiter. It panics if client is nil.
 func NewValkeyLimiter(client valkey.Client, opts ...ValkeyOption) *ValkeyLimiter {
 	if client == nil {

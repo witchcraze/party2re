@@ -24,12 +24,6 @@ type Service struct {
 
 type ServiceOption func(*Service)
 
-func WithNowFunc(fn func() time.Time) ServiceOption { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		s.nowFunc = fn
-	}
-}
-
 func NewService(newsRepo NewsRepository, notifRepo NotificationRepository, opts ...ServiceOption) (*Service, error) {
 	if newsRepo == nil {
 		return nil, errors.New("news repository is required")

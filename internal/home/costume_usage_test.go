@@ -164,11 +164,11 @@ func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 				WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
 				WithInventoryManager(invMgr),
 				WithItemCatalog(catalog),
-				WithCostumeApplier(applier),
 			)
 			if err != nil {
 				t.Fatalf("NewService failed: %v", err)
 			}
+			svc.SetCostumeApplier(applier)
 
 			res, err := svc.UseHomeItem(ctx, "char-1", inst.ID, "inventory")
 			if err != nil {

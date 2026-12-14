@@ -136,25 +136,9 @@ type CollectionRecorder interface {
 
 type Option func(*Service)
 
-func WithMaxInventoryCapacity(cap int) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		if cap > 0 {
-			s.maxInvCap = cap
-		}
-	}
-}
-
 func WithCollectionRecorder(recorder CollectionRecorder) Option {
 	return func(s *Service) {
 		s.collector = recorder
-	}
-}
-
-func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3412
-	return func(s *Service) {
-		if fn != nil {
-			s.nowFunc = fn
-		}
 	}
 }
 
