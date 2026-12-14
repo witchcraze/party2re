@@ -131,26 +131,3 @@ func (v *ValkeyRoomRepository) UpdateRoomDetail(ctx context.Context, detail Room
 		return syncErr
 	})
 }
-
-// UpdateRoomDetail applies the same complete-snapshot boundary as the Valkey adapter.
-func (m *MemoryRoomRepository) UpdateRoomDetail(_ context.Context, detail RoomDetail) error { //lint:ignore production-deadcode tracked in #3409
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, exists := m.rooms[detail.Room.ID]; !exists {
-		return ErrRoomNotFound
-	}
-	for charID := range m.members[detail.Room.ID] {
-		if detail.Room.Status == RoomStatusDisbanded || !slices.ContainsFunc(detail.Members, func(member RoomMember) bool { return member.CharacterID == charID }) {
-			if m.charRooms[charID] == detail.Room.ID {
-				delete(m.charRooms, charID)
-			}
-		}
-	}
-	m.rooms[detail.Room.ID] = detail.Room
-	m.syncIdleScoreLocked(detail.Room)
-	m.members[detail.Room.ID] = make(map[string]RoomMember, len(detail.Members))
-	for _, member := range detail.Members {
-		m.members[detail.Room.ID][member.CharacterID] = member
-	}
-	return nil
-}

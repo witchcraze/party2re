@@ -10,19 +10,20 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
-func newMockMemoryRoomRepo() *casino.MemoryRoomRepository {
-	return casino.NewMemoryRoomRepository()
+func newMockMemoryRoomRepo() *casinotest.MemoryRoomRepository {
+	return casinotest.NewMemoryRoomRepository()
 }
 
 func TestCasinoRoomLobby(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
-	roomRepo := casino.NewMemoryRoomRepository()
+	roomRepo := casinotest.NewMemoryRoomRepository()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -341,7 +342,7 @@ func TestRoom_LeaveRoomFatigue(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
-	roomRepo := casino.NewMemoryRoomRepository()
+	roomRepo := casinotest.NewMemoryRoomRepository()
 	charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
 
 	p1 := "part-1"
@@ -358,7 +359,7 @@ func TestRoom_LeaveRoomFatigue(t *testing.T) {
 
 	svc, err := casino.NewService(
 		casinoRepo,
-		casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo),
+		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo),
 		casino.WithCharacterRepository(charRepo),
 	)
 	if err != nil {
@@ -418,7 +419,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 
 	t.Run("Indian Poker showdown increments winner CasinoWins", func(t *testing.T) {
 		casinoRepo := newMockPrizeCasinoRepo()
-		roomRepo := casino.NewMemoryRoomRepository()
+		roomRepo := casinotest.NewMemoryRoomRepository()
 		charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
 
 		p1 := "ip-p1"
@@ -461,7 +462,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 
 	t.Run("High & Low showdown increments split winners CasinoWins", func(t *testing.T) {
 		casinoRepo := newMockPrizeCasinoRepo()
-		roomRepo := casino.NewMemoryRoomRepository()
+		roomRepo := casinotest.NewMemoryRoomRepository()
 		charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
 
 		p1 := "hl-p1"
@@ -516,7 +517,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 
 	t.Run("Doppelganger showdown increments winner CasinoWins", func(t *testing.T) {
 		casinoRepo := newMockPrizeCasinoRepo()
-		roomRepo := casino.NewMemoryRoomRepository()
+		roomRepo := casinotest.NewMemoryRoomRepository()
 		charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
 
 		leader := "dp-leader"
@@ -555,7 +556,7 @@ func TestCasinoKickResultAndReplay(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
-	roomRepo := casino.NewMemoryRoomRepository()
+	roomRepo := casinotest.NewMemoryRoomRepository()
 	charRepo := &inMemoryCharRepo{chars: map[string]corecharacter.Character{
 		"leader": {ID: "leader", Name: "Alice"},
 		"peer":   {ID: "peer", Name: "Bob"},
@@ -565,7 +566,7 @@ func TestCasinoKickResultAndReplay(t *testing.T) {
 
 	svc, err := casino.NewService(
 		casinoRepo,
-		casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()),
+		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
 		casino.WithRoomRepository(roomRepo),
 		casino.WithCharacterRepository(charRepo),
 	)
@@ -603,11 +604,11 @@ func TestCasino_PasswordVerifierContract(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
-	roomRepo := casino.NewMemoryRoomRepository()
+	roomRepo := casinotest.NewMemoryRoomRepository()
 	casinoRepo.accounts["leader"] = casino.Account{CharacterID: "leader", Coins: 500}
 	casinoRepo.accounts["joiner"] = casino.Account{CharacterID: "joiner", Coins: 500}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo))
 	if err != nil {
 		t.Fatal(err)
 	}

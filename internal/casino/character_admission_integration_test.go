@@ -13,6 +13,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
@@ -39,7 +40,7 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			svc, err := casino.NewService(accounts, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+			svc, err := casino.NewService(accounts, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +122,7 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				s, err := casino.NewService(accounts, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(r), casino.WithCharacterRepository(chars))
+				s, err := casino.NewService(accounts, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(r), casino.WithCharacterRepository(chars))
 				if err != nil {
 					t.Fatal(err)
 				}

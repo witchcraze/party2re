@@ -7,13 +7,14 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
-func setupThreePlayerDepartureRoom(t *testing.T, game casino.GameType, coins map[string]int64) (*casino.Service, *mockPrizeCasinoRepo, *casino.MemoryRoomRepository, *inMemoryCharRepo, string) {
+func setupThreePlayerDepartureRoom(t *testing.T, game casino.GameType, coins map[string]int64) (*casino.Service, *mockPrizeCasinoRepo, *casinotest.MemoryRoomRepository, *inMemoryCharRepo, string) {
 	t.Helper()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
-	roomRepo := casino.NewMemoryRoomRepository()
+	roomRepo := casinotest.NewMemoryRoomRepository()
 	charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
 	for _, id := range []string{"p1", "p2", "p3", "spec"} {
 		charRepo.chars[id] = corecharacter.Character{ID: id, PlayerID: "owner-" + id, Name: id}
@@ -23,7 +24,7 @@ func setupThreePlayerDepartureRoom(t *testing.T, game casino.GameType, coins map
 		casinoRepo,
 		casino.WithRoomRepository(roomRepo),
 		casino.WithCharacterRepository(charRepo),
-		casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()),
+		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
 	)
 	if err != nil {
 		t.Fatal(err)

@@ -1,9 +1,11 @@
-package casino
+package casinotest
 
 import (
 	"context"
 	"encoding/json"
 	"sync"
+
+	"github.com/witchcraze/party2re/internal/casino"
 )
 
 // MemoryDepartureRepository is an explicitly injected test adapter.
@@ -13,21 +15,23 @@ type MemoryDepartureRepository struct {
 	claims map[string]string
 }
 
-func NewMemoryDepartureRepository() *MemoryDepartureRepository { //lint:ignore production-deadcode tracked in #3409
+var _ casino.DepartureRepository = (*MemoryDepartureRepository)(nil)
+
+func NewMemoryDepartureRepository() *MemoryDepartureRepository {
 	return &MemoryDepartureRepository{states: make(map[string][]byte), claims: make(map[string]string)}
 }
 
-func (r *MemoryDepartureRepository) FindDeparture(_ context.Context, roomID string) (Departure, error) { //lint:ignore production-deadcode tracked in #3409
+func (r *MemoryDepartureRepository) FindDeparture(_ context.Context, roomID string) (casino.Departure, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.find(roomID)
 }
 
-func (r *MemoryDepartureRepository) find(roomID string) (Departure, error) { //lint:ignore production-deadcode tracked in #3409
-	var d Departure
+func (r *MemoryDepartureRepository) find(roomID string) (casino.Departure, error) {
+	var d casino.Departure
 	if data := r.states[roomID]; len(data) > 0 {
 		if err := json.Unmarshal(data, &d); err != nil {
-			return Departure{}, err
+			return casino.Departure{}, err
 		}
 	}
 	d.Detail.Room.PasswordHash = d.PasswordHash
@@ -35,28 +39,28 @@ func (r *MemoryDepartureRepository) find(roomID string) (Departure, error) { //l
 	return d, nil
 }
 
-func (r *MemoryDepartureRepository) FindPendingDeparture(_ context.Context, characterID string) (string, error) { //lint:ignore production-deadcode tracked in #3409
+func (r *MemoryDepartureRepository) FindPendingDeparture(_ context.Context, characterID string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.claims[characterID], nil
 }
 
-func (r *MemoryDepartureRepository) CommitDeparture(ctx context.Context, d *Departure, mutate func(context.Context) error) error { //lint:ignore production-deadcode tracked in #3409
+func (r *MemoryDepartureRepository) CommitDeparture(ctx context.Context, d *casino.Departure, mutate func(context.Context) error) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if d == nil {
-		return ErrDepartureRecovery
+		return casino.ErrDepartureRecovery
 	}
 	previous, err := r.find(d.Detail.Room.ID)
 	if err != nil {
 		return err
 	}
 	if previous.Pending || previous.Version+1 != d.Version {
-		return ErrDepartureRecovery
+		return casino.ErrDepartureRecovery
 	}
 	for _, characterID := range d.ClaimedIDs {
 		if r.claims[characterID] != "" {
-			return ErrDepartureRecovery
+			return casino.ErrDepartureRecovery
 		}
 	}
 	if err := mutate(ctx); err != nil {
@@ -73,7 +77,7 @@ func (r *MemoryDepartureRepository) CommitDeparture(ctx context.Context, d *Depa
 	return nil
 }
 
-func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, roomID string, version int) error { //lint:ignore production-deadcode tracked in #3409
+func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, roomID string, version int) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	d, err := r.find(roomID)
@@ -81,7 +85,7 @@ func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, room
 		return err
 	}
 	if d.Version != version {
-		return ErrDepartureRecovery
+		return casino.ErrDepartureRecovery
 	}
 	d.Pending = false
 	data, err := json.Marshal(d)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 func TestRoomPublication_AdapterParity(t *testing.T) {
@@ -16,7 +17,7 @@ func TestRoomPublication_AdapterParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, rooms := range map[string]casino.RoomRepository{"memory": casino.NewMemoryRoomRepository(), "valkey": valkeyRooms} {
+	for name, rooms := range map[string]casino.RoomRepository{"memory": casinotest.NewMemoryRoomRepository(), "valkey": valkeyRooms} {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
 			room := casino.Room{ID: "room", PasswordHash: "secret", HasPassword: true, Status: casino.RoomStatusInProgress, UpdatedAt: time.Now().UTC()}

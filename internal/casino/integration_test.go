@@ -12,6 +12,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 func TestCasinoRoomMultiplayerDatabaseIntegration(t *testing.T) {
@@ -22,7 +23,7 @@ func TestCasinoRoomMultiplayerDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roomRepo := casino.NewMemoryRoomRepository()
+	roomRepo := casinotest.NewMemoryRoomRepository()
 	charRepo, err := database.NewCharacterRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -374,7 +375,7 @@ func TestCasinoIndianPoker_ConcurrencyExploitPrevented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roomRepo := casino.NewMemoryRoomRepository()
+	roomRepo := casinotest.NewMemoryRoomRepository()
 	charRepo, err := database.NewCharacterRepository(db)
 	if err != nil {
 		t.Fatal(err)

@@ -24,6 +24,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -376,10 +377,10 @@ func (r *multiActorCasinoChars) Update(_ context.Context, c corecharacter.Charac
 	return nil
 }
 
-func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *faultyKickWaitService, departures *casino.MemoryDepartureRepository, router http.Handler) {
+func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *faultyKickWaitService, departures *casinotest.MemoryDepartureRepository, router http.Handler) {
 	t.Helper()
 	f = newCasinoSceneFixture(t)
-	departures = casino.NewMemoryDepartureRepository()
+	departures = casinotest.NewMemoryDepartureRepository()
 	peer := corecharacter.Character{ID: "peer", PlayerID: "peer-owner", Name: "peer", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 	peer2 := corecharacter.Character{ID: "peer2", PlayerID: "peer-owner", Name: "peer2", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 	chars := &multiActorCasinoChars{casinoSceneCharacters: f.characters, peer: peer, peer2: peer2}
@@ -755,11 +756,11 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 		}
 		waits = timer.NewService(client)
 	} else {
-		roomRepo = casino.NewMemoryRoomRepository()
+		roomRepo = casinotest.NewMemoryRoomRepository()
 		waits = timer.NewMemoryService()
 	}
 
-	svc, err := casino.NewService(chars, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars))
+	svc, err := casino.NewService(chars, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -980,7 +981,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		t.Helper()
 		f := newCasinoSceneFixture(t)
 		f.char.Name = "Hero"
-		departures := casino.NewMemoryDepartureRepository()
+		departures := casinotest.NewMemoryDepartureRepository()
 		peer := corecharacter.Character{ID: "peer", PlayerID: "peer-owner", Name: "Peer", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 		peer2 := corecharacter.Character{ID: "peer2", PlayerID: "peer-owner", Name: "Peer2", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 		other := corecharacter.Character{ID: "other", PlayerID: "peer-owner", Name: "Other", Money: 100, Stats: corecharacter.Stats{HP: 50}}
