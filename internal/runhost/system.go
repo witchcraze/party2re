@@ -206,10 +206,8 @@ func (s *Service[R, P]) disposeIdle(ctx context.Context, runID string) error {
 		version := r.Version
 		r.Version++
 		r.Retained = false
-		for _, id := range r.releaseWatchers() {
-			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
-				return err
-			}
+		if err := s.saveReleasedWatchers(ctx, r); err != nil {
+			return err
 		}
 		return s.cfg.Store.SaveRun(ctx, *run, version)
 	})
@@ -350,15 +348,8 @@ func (s *Service[R, P]) timeoutIdle(ctx context.Context, runID string) error {
 				return err
 			}
 		}
-		for _, id := range r.releaseWatchers() {
-			if _, err := s.cfg.Characters.FindByID(ctx, id); errors.Is(err, corecharacter.ErrNotFound) {
-				continue
-			} else if err != nil {
-				return err
-			}
-			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
-				return err
-			}
+		if err := s.saveReleasedWatchers(ctx, r); err != nil {
+			return err
 		}
 		return s.cfg.Store.SaveRun(ctx, *run, version)
 	})
@@ -366,4 +357,18 @@ func (s *Service[R, P]) timeoutIdle(ctx context.Context, runID string) error {
 		return err
 	}
 	return s.recoverTimeout(ctx, runID, nil)
+}
+
+func (s *Service[R, P]) saveReleasedWatchers(ctx context.Context, r *State) error {
+	for _, id := range r.releaseWatchers() {
+		if _, err := s.cfg.Characters.FindByID(ctx, id); errors.Is(err, corecharacter.ErrNotFound) {
+			continue // a deleted watcher is skipped (system.cgi regist_you_data)
+		} else if err != nil {
+			return err
+		}
+		if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
+			return err
+		}
+	}
+	return nil
 }

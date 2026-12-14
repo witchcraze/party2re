@@ -208,6 +208,117 @@ func TestRunHostTimeout_SkipsDeletedCharacterInSweepAndRecovery(t *testing.T) {
 	if len(penalty.calls[c4.ID]) != 1 {
 		t.Fatalf("c4 penalty calls=%v, want 1", penalty.calls[c4.ID])
 	}
+	// Verify deleted characters leave no orphaned run_enrollments rows that would block RetireDisposedRuns.
+	for _, cid := range []string{c1.ID, c3.ID} {
+		var count int
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, cid).Scan(&count); err != nil {
+			t.Fatalf("count run_enrollments for %s: %v", cid, err)
+		}
+		if count != 0 {
+			t.Fatalf("deleted character %s still has %d run_enrollments rows, want 0", cid, count)
+		}
+	}
+}
+
+func TestRunHostTimeout_SkipsDeletedWatcherInDisposeAndTimeout(t *testing.T) {
+	ctx := t.Context()
+	db := database.OpenTestDB(t)
+	chars, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := &sysClock{}
+	t0 := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	clock.nanos.Store(t0.UnixNano())
+	penalty := &recordingPenalty{}
+	svc, store, owned := newDeletedTimeoutService(t, chars, clock, penalty)
+
+	// Subcase 1: retained empty run (disposeIdle) with a deleted puppet watcher.
+	w1, err := database.CreateTestCharacterWithFunds(ctx, db, "wdel1-"+id.New()[:6], 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID1, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owned[runID1] = true
+	if _, err := svc.Join(ctx, w1.PlayerID, w1.ID, runID1, "join-"+w1.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.WithRunForUpdate(ctx, runID1, false, func(ctx context.Context) error {
+		run, err := store.FindRun(ctx, runID1)
+		if err != nil || run == nil {
+			return err
+		}
+		v := run.Version
+		run.Version++
+		run.Roster = nil
+		run.Retained = true
+		p := run.Recipients[w1.ID]
+		p.Disposition = "puppet"
+		run.Recipients[w1.ID] = p
+		return store.SaveRun(ctx, *run, v)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := chars.Delete(ctx, w1.ID); err != nil {
+		t.Fatalf("delete w1: %v", err)
+	}
+
+	// Subcase 2: occupied run (timeoutIdle) with a surviving roster member and a deleted puppet watcher.
+	w2, err := database.CreateTestCharacterWithFunds(ctx, db, "wdel2-"+id.New()[:6], 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alive, err := database.CreateTestCharacterWithFunds(ctx, db, "walv2-"+id.New()[:6], 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID2, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owned[runID2] = true
+	for _, c := range []corecharacter.Character{w2, alive} {
+		if _, err := svc.Join(ctx, c.PlayerID, c.ID, runID2, "join-"+c.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.WithRunForUpdate(ctx, runID2, false, func(ctx context.Context) error {
+		run, err := store.FindRun(ctx, runID2)
+		if err != nil || run == nil {
+			return err
+		}
+		v := run.Version
+		run.Version++
+		run.Roster = []string{alive.ID}
+		p := run.Recipients[w2.ID]
+		p.Disposition = "puppet"
+		run.Recipients[w2.ID] = p
+		return store.SaveRun(ctx, *run, v)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := chars.Delete(ctx, w2.ID); err != nil {
+		t.Fatalf("delete w2: %v", err)
+	}
+
+	clock.nanos.Store(t0.Add(31 * time.Minute).UnixNano())
+	if err := svc.SweepIdle(ctx); err != nil {
+		t.Fatalf("SweepIdle with deleted watchers: %v", err)
+	}
+
+	for _, runID := range []string{runID1, runID2} {
+		r, err := store.FindRun(ctx, runID)
+		if err != nil || r != nil {
+			t.Fatalf("run %s after sweep = %+v, err=%v, want nil (disposed)", runID, r, err)
+		}
+	}
+	gotAlive, err := chars.FindByID(ctx, alive.ID)
+	if err != nil || !gotAlive.PendingWake {
+		t.Fatalf("alive PendingWake=%v err=%v, want true", gotAlive.PendingWake, err)
+	}
 }
 
 func TestRunHostTimeout_FailsOnUnexpectedCharRepoError(t *testing.T) {
