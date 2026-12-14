@@ -16,8 +16,18 @@ const (
 	idleDeferTimeout      = 5 * time.Second
 )
 
+// ActivityReader reads each member's persisted last gameplay save.
+type ActivityReader interface {
+	LastSave(ctx context.Context, characterID string) (time.Time, error)
+}
+
 func WithIdleRoomSleep(apply func(context.Context, string, time.Time) error) Option {
 	return func(s *Service) { s.idleRoomSleep = apply }
+}
+
+// WithActivityReader configures the last-save clock for idle-room sleep deadlines.
+func WithActivityReader(reader ActivityReader) Option {
+	return func(s *Service) { s.activity = reader }
 }
 
 // PurgeIdleRooms applies the legacy abandonment penalty before removing the roster.
@@ -96,6 +106,15 @@ func (s *Service) sleepIdleParticipants(ctx context.Context, members []RoomMembe
 			lastAction = member.JoinedAt
 		}
 		until := lastAction.Add(idleRoomSleepDuration)
+		if s.activity != nil {
+			lastSave, err := s.activity.LastSave(ctx, member.CharacterID)
+			if err != nil {
+				return err
+			}
+			if !lastSave.IsZero() {
+				until = lastSave.UTC().Add(idleRoomSleepDuration)
+			}
+		}
 		if existing, ok := deadlines[member.CharacterID]; !ok || until.After(existing) {
 			deadlines[member.CharacterID] = until
 		}

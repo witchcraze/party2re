@@ -637,3 +637,103 @@ func (p *rollbackCharTxProvider) RunInTx(ctx context.Context, fn func(context.Co
 	}
 	return nil
 }
+
+type stubCasinoActivityReader struct {
+	saves map[string]time.Time
+	err   error
+}
+
+func (r *stubCasinoActivityReader) LastSave(_ context.Context, characterID string) (time.Time, error) {
+	if r.err != nil {
+		return time.Time{}, r.err
+	}
+	return r.saves[characterID], nil
+}
+
+func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	now := time.Now().UTC().Truncate(time.Second)
+	roomRepo := newMockMemoryRoomRepo()
+
+	idle := casino.Room{ID: "idle-activity", Status: casino.RoomStatusWaiting, UpdatedAt: now.Add(-40 * time.Minute)}
+	if err := roomRepo.CreateRoom(ctx, idle, casino.RoomMember{
+		RoomID:       idle.ID,
+		CharacterID:  "saved-newer",
+		JoinedAt:     now.Add(-50 * time.Minute),
+		LastActionAt: now.Add(-40 * time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, member := range []casino.RoomMember{
+		{RoomID: idle.ID, CharacterID: "zero-save-action", JoinedAt: now.Add(-55 * time.Minute), LastActionAt: now.Add(-45 * time.Minute)},
+		{RoomID: idle.ID, CharacterID: "zero-save-joined", JoinedAt: now.Add(-42 * time.Minute)},
+	} {
+		if err := roomRepo.AddMember(ctx, member); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	charRepo := &inMemoryCharRepo{chars: map[string]corecharacter.Character{
+		"saved-newer":      {ID: "saved-newer"},
+		"zero-save-action": {ID: "zero-save-action"},
+		"zero-save-joined": {ID: "zero-save-joined"},
+	}}
+	txProvider := &rollbackCharTxProvider{repo: charRepo}
+	readErr := errors.New("activity read failed")
+	activity := &stubCasinoActivityReader{
+		saves: map[string]time.Time{
+			"saved-newer": now.Add(-20 * time.Minute),
+		},
+		err: readErr,
+	}
+	deadlines := map[string]time.Time{}
+	svc, err := casino.NewService(
+		newMockPrizeCasinoRepo(),
+		casino.WithRoomRepository(roomRepo),
+		casino.WithCharacterRepository(charRepo),
+		casino.WithTransactionProvider(txProvider),
+		casino.WithActivityReader(activity),
+		casino.WithIdleRoomSleep(func(_ context.Context, actor string, until time.Time) error {
+			deadlines[actor] = until
+			return nil
+		}),
+	)
+	if err != nil {
+		t.Fatalf("NewService failed: %v", err)
+	}
+
+	if err := casino.PurgeIdleRoomsAtForTest(svc, ctx, now); !errors.Is(err, readErr) {
+		t.Fatalf("PurgeIdleRooms error = %v, want %v", err, readErr)
+	}
+	if len(deadlines) != 0 {
+		t.Fatalf("sleep deadlines written despite LastSave error: %v", deadlines)
+	}
+	if detail, err := roomRepo.GetRoomForPurge(ctx, idle.ID); err != nil || len(detail.Members) != 3 {
+		t.Fatalf("room not retained after LastSave error: %+v err=%v", detail, err)
+	}
+	for _, id := range []string{"saved-newer", "zero-save-action", "zero-save-joined"} {
+		if charRepo.chars[id].PendingWake {
+			t.Fatalf("%s unexpectedly marked PendingWake after LastSave error", id)
+		}
+	}
+
+	activity.err = nil
+	if err := casino.PurgeIdleRoomsAtForTest(svc, ctx, now); err != nil {
+		t.Fatalf("PurgeIdleRooms retry error = %v", err)
+	}
+	want := map[string]time.Time{
+		"saved-newer":      now.Add(40 * time.Minute),
+		"zero-save-action": now.Add(15 * time.Minute),
+		"zero-save-joined": now.Add(18 * time.Minute),
+	}
+	for id, wantUntil := range want {
+		gotUntil, ok := deadlines[id]
+		if !ok || !gotUntil.Equal(wantUntil) {
+			t.Errorf("deadline[%s] = %v (present=%v), want %v", id, gotUntil, ok, wantUntil)
+		}
+		if !charRepo.chars[id].PendingWake {
+			t.Errorf("%s missing PendingWake after purge", id)
+		}
+	}
+}
