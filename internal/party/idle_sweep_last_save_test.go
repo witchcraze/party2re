@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type stubPartyActivity map[string]time.Time
@@ -164,7 +165,7 @@ func TestSweepIdle_LastSavePreservesLongerSleep(t *testing.T) {
 		leader: {ID: leader, Name: "Leader"},
 	}}
 
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	longer := now.Add(3 * time.Hour)
 	if err := timers.SetLockUntil(ctx, timer.CategorySleep, leader, longer); err != nil {
 		t.Fatal(err)

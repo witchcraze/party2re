@@ -11,8 +11,8 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type namingFixture struct {
@@ -46,7 +46,7 @@ func newNamingFixture(t *testing.T) *namingFixture {
 func (f *namingFixture) router(t *testing.T, destination string) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "naming_hall", Parent: "town"}))
 	h, err := NewHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithPlayerContext(pc), WithPlaceLog(f.log), WithPlaceMembers(f.members),

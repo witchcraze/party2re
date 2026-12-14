@@ -118,8 +118,8 @@ func (s *service) SetLock(ctx context.Context, category, targetID string, durati
 	if err != nil {
 		return err
 	}
-	if claim, ok := ctx.Value(claimContextKey{}).(claimSpec); ok {
-		return s.setLockWithClaim(ctx, claim, k, targetID, duration)
+	if claimCategory, claimToken, ok := ClaimFromContext(ctx); ok {
+		return s.setLockWithClaim(ctx, claimSpec{category: claimCategory, token: claimToken}, k, targetID, duration)
 	}
 	if duration <= 0 {
 		cmd := s.client.B().Set().Key(k).Value("1").Build()

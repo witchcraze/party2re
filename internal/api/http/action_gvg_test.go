@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type gvgLeaveStub struct {
@@ -58,11 +58,11 @@ func TestGvGKickGateway(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "leader", Actions: []string{"gvg_leave", "gvg_kick"}}}, nil
 			}))
 			log := &fakePlaceLog{}
-			router := f.router("rescue_request", timer.NewMemoryService(), WithGvG(gvgKickStub{err: tc.err}), WithPlayerContext(pc), WithPlaceLog(log))
+			router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(gvgKickStub{err: tc.err}), WithPlayerContext(pc), WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`, nil)
 			body := string(raw["result"]) + string(raw["error"])
 			if status != tc.status || !strings.Contains(body, tc.message) {
@@ -113,14 +113,14 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	hasLobby := true
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		if !hasLobby {
 			return nil, nil
 		}
 		return []playercontext.Activity{{Kind: "gvg", ID: room.ID, Phase: gvg.StatusRecruiting, Role: "leader", Actions: []string{"gvg_kick"}}}, nil
 	}))
 	log := &fakePlaceLog{}
-	router := f.router("rescue_request", timer.NewMemoryService(), WithGvG(service), WithPlayerContext(pc), WithPlaceLog(log))
+	router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(service), WithPlayerContext(pc), WithPlaceLog(log))
 	const kick = `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil); status != 500 || len(log.rows) != 0 {
 		t.Fatalf("interrupted kick: status=%d response=%s rows=%+v", status, raw, log.rows)
@@ -151,9 +151,9 @@ func TestGvGKickReplaySkipsWaitingRoomEchoWhenPublicLogged(t *testing.T) {
 		reported = true
 		return &gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", LeaderColor: "#00ff00", TargetName: "Ally", AlreadyReported: already, PublicLogged: true}, nil
 	}}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService())
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService())
 	log := &fakePlaceLog{}
-	router := f.router("rescue_request", timer.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc), WithPlaceLog(log))
+	router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc), WithPlaceLog(log))
 	const kick = `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`
 	for range 2 {
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil)
@@ -203,10 +203,10 @@ func TestGvGLeaveGateway(t *testing.T) {
 				}
 				return tc.res, tc.err
 			}}
-			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "member", Actions: []string{"gvg_leave"}}}, nil
 			}))
-			router := f.router("rescue_request", timer.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc))
+			router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
 			if status != tc.status || calls != tc.calls {
 				t.Fatalf("status %d calls %d: %s", status, calls, raw)
@@ -229,10 +229,10 @@ func TestPvPLeaveResult(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "pvp", ID: "r1", Phase: pvp.StatusRecruiting, Role: "member", Actions: []string{"pvp_leave"}}}, nil
 			}))
-			router := f.router("rescue_request", timer.NewMemoryService(), WithPvP(pvpLeaveStub{res: tc.res}), WithPlayerContext(pc))
+			router := f.router("rescue_request", timertest.NewMemoryService(), WithPvP(pvpLeaveStub{res: tc.res}), WithPlayerContext(pc))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_leave","params":{"room_id":"r1"}}`, nil)
 			if status != 200 {
 				t.Fatalf("status %d %s", status, raw)

@@ -25,6 +25,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type partyLobbyStub struct {
@@ -125,10 +126,10 @@ func TestPartyLobbyGateway(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			stub := &partyLobbyStub{err: tc.err}
-			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "party", ID: "p1", Phase: party.StatusRecruiting, Role: "leader", Actions: tc.facts}}, nil
 			}))
-			router := f.router("rescue_request", timer.NewMemoryService(), WithParty(stub), WithPlayerContext(pc))
+			router := f.router("rescue_request", timertest.NewMemoryService(), WithParty(stub), WithPlayerContext(pc))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
 			if status != tc.status {
 				t.Fatalf("status %d %s", status, raw)
@@ -230,7 +231,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	waits := timer.NewMemoryService()
+	waits := timertest.NewMemoryService()
 	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	pc := playercontext.NewService(f, f, waits,
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
@@ -363,10 +364,10 @@ func TestPartyLeaveDeliveryNotice(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			stub := &partyLobbyStub{leaveRes: party.LeaveResult{Delivery: tc.delivery}}
-			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "party", ID: "p1", Phase: party.StatusRecruiting, Role: "leader", Actions: []string{"party_leave"}}}, nil
 			}))
-			router := f.router("rescue_request", timer.NewMemoryService(), WithParty(stub), WithPlayerContext(pc))
+			router := f.router("rescue_request", timertest.NewMemoryService(), WithParty(stub), WithPlayerContext(pc))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_leave","params":{"party_id":"p1"}}`, nil)
 			if status != http.StatusOK {
 				t.Fatalf("status %d %s", status, raw)
@@ -452,7 +453,7 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 		t.Fatal(err)
 	}
 
-	waits := timer.NewMemoryService()
+	waits := timertest.NewMemoryService()
 	nav := &gatewayNavigationStore{
 		selection: playercontext.Selection{
 			Destination: "quest",

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func invite(t *testing.T, router http.Handler, action, params string) (int, map[string]json.RawMessage) {
@@ -38,7 +38,7 @@ func pvpInviteRouter(t *testing.T, round int) (*fakePlaceLog, *fakePlaceMembers,
 func roomInviteRouter(t *testing.T, kind, action string, round int, opts ...Option) (*fakePlaceLog, *fakePlaceMembers, http.Handler) {
 	t.Helper()
 	f := newBankGatewayFixture(t)
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	actions := []string{}
 	if round == 0 {
 		actions = append(actions, action)

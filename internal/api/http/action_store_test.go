@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 // storeInputs lists each command with valid params and the service arguments they must reach.
@@ -60,7 +61,7 @@ func (f *storeGatewayFixture) BuildStore(ctx context.Context, actor, townID, sty
 
 func TestStoreBuildPresentation(t *testing.T) {
 	f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json",
+	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
 		saleGatewayBody("store_build", `{"town_id":"town2","house_style":"005"}`), nil)
 	if status != 200 {
 		t.Fatalf("build failed: %d %s", status, got)
@@ -153,7 +154,7 @@ func TestStoreGatewayInputs(t *testing.T) {
 		for _, params := range cases {
 			t.Run(input.action+params, func(t *testing.T) {
 				f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-				status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody(input.action, params), nil)
+				status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody(input.action, params), nil)
 				if status != 400 || f.executions != 0 || f.queryCalls != 0 {
 					t.Fatalf("invalid input executed: %d %s", status, got)
 				}
@@ -177,7 +178,7 @@ func TestStoreGatewayOutcomes(t *testing.T) {
 					if refreshFailure {
 						f.afterExecute = func() { f.profileErr = errors.New("private profile failure") }
 					}
-					router := f.router(t, timer.NewMemoryService())
+					router := f.router(t, timertest.NewMemoryService())
 					status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(input.action, input.params), f.expectedContext)
 					if status != want || f.executions != 1 || f.args != input.args {
 						t.Fatalf("lost outcome or explicit target: %d %q %s", status, f.args, got)
@@ -223,7 +224,7 @@ func TestStoreGatewayErrors(t *testing.T) {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("store_buy", `{"sale_id":"s"}`), nil)
+			status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("store_buy", `{"sale_id":"s"}`), nil)
 			assertGatewayError(t, got, tc.code)
 			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
@@ -244,7 +245,7 @@ func TestStoreGatewayGuardsAndDiscovery(t *testing.T) {
 		for _, condition := range []string{"anonymous", "foreign", "missing", "owner", "query", "sleep", "wake", "unfinished", "sleep read", "location"} {
 			t.Run(input.action+condition, func(t *testing.T) {
 				f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-				timers := timer.NewMemoryService()
+				timers := timertest.NewMemoryService()
 				path, token, want := "hero", "session", 409
 				var options []Option
 				switch condition {
@@ -278,7 +279,7 @@ func TestStoreGatewayGuardsAndDiscovery(t *testing.T) {
 			})
 		}
 		f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-		status, observation := navigationGET(t, f.router(t, timer.NewMemoryService()))
+		status, observation := navigationGET(t, f.router(t, timertest.NewMemoryService()))
 		if status != 200 || !slices.ContainsFunc(observation.AvailableActions, func(a ContextAction) bool {
 			return a.Action == input.action && a.RequiredParams != nil && len(a.ParamsSchema) > 0
 		}) || f.executions != 0 {
@@ -286,7 +287,7 @@ func TestStoreGatewayGuardsAndDiscovery(t *testing.T) {
 		}
 		for _, option := range []Option{WithStore(nil), func(*Handler) {}} {
 			g := newGatewayFixture(t)
-			h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timer.NewMemoryService())))
+			h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timertest.NewMemoryService())))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -300,7 +301,7 @@ func TestStoreGatewayGuardsAndDiscovery(t *testing.T) {
 
 func TestRetiredStoreRoutesDoNotReadOrExecute(t *testing.T) {
 	f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	router := f.router(t, timer.NewMemoryService())
+	router := f.router(t, timertest.NewMemoryService())
 	for _, route := range []struct{ method, path string }{
 		{nethttp.MethodPost, "/towns/town1/stores"},
 		{nethttp.MethodGet, "/towns/town1/stores"},

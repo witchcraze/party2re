@@ -13,9 +13,9 @@ import (
 
 	"github.com/witchcraze/party2re/internal/alchemy"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type alchemySceneService struct {
@@ -65,7 +65,7 @@ func alchemySceneRouter(t *testing.T, service AlchemyService, destination string
 	t.Helper()
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "alchemy", Parent: "town", Pageable: true}))
@@ -244,7 +244,7 @@ func TestAlchemyEntryOnlyClaimsForAcceptedAlchemyEntry(t *testing.T) {
 
 	store := &gatewayNavigationStore{saveErr: errors.New("private selection failure"), selection: playercontext.Selection{Destination: "town"}}
 	g := newGatewayFixture(t)
-	pc := playercontext.NewService(g, g, timer.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "alchemy", Parent: "town"}))
+	pc := playercontext.NewService(g, g, timertest.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "alchemy", Parent: "town"}))
 	h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithAlchemy(service), func(h *Handler) { h.homes = g })
 	if err != nil {
 		t.Fatal(err)

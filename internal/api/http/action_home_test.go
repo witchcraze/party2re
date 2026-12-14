@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type homeGatewayFixture struct {
@@ -32,7 +33,7 @@ type zeroPresence struct{}
 func (zeroPresence) GetOnlineCount(context.Context) (int, error) { return 0, nil }
 
 func newHomeGatewayFixture(t *testing.T) *homeGatewayFixture {
-	f := &homeGatewayFixture{gatewayFixture: newGatewayFixture(t), timers: timer.NewMemoryService()}
+	f := &homeGatewayFixture{gatewayFixture: newGatewayFixture(t), timers: timertest.NewMemoryService()}
 	f.char.Name = "Hero"
 	f.char.Stats = corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}
 	f.char.Tired = 80

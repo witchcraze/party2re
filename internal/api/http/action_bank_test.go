@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type bankGatewayFixture struct {
@@ -164,7 +165,7 @@ func TestBankGatewaySuccessAndRefreshFailure(t *testing.T) {
 						f.profileErr = errors.New("secret profile store")
 					}
 				}
-				status, got := f.request(f.router(timer.NewMemoryService()), tc.action, fmt.Sprintf(`{"amount":%d}`, tc.amount))
+				status, got := f.request(f.router(timertest.NewMemoryService()), tc.action, fmt.Sprintf(`{"amount":%d}`, tc.amount))
 				if status != 200 || string(got["success"]) != "true" {
 					t.Fatalf("status=%d: %s", status, got)
 				}
@@ -231,7 +232,7 @@ func TestBankGatewayServiceValidation(t *testing.T) {
 				if refreshFails {
 					f.afterExecute = func() { f.queryErr = errors.New("secret store") }
 				}
-				status, got := f.request(f.router(timer.NewMemoryService()), tc.action, fmt.Sprintf(`{"amount":%d}`, tc.amount))
+				status, got := f.request(f.router(timertest.NewMemoryService()), tc.action, fmt.Sprintf(`{"amount":%d}`, tc.amount))
 				if status != 400 || f.char.Money != before.Money || f.char.Deposit != before.Deposit {
 					t.Fatalf("status=%d funds=%+v: %s", status, f.char, got)
 				}
@@ -254,7 +255,7 @@ func TestBankGatewayInvalidParamsAndOwnership(t *testing.T) {
 		for _, params := range []string{"", `null`, `{}`, `[]`, `{"amount":null}`, `{"amount":"1"}`, `{"amount":1.5}`, `{"amount":true}`, `{"amount":[]}`, `{"amount":9223372036854775808}`, `{"amount":1,"character_id":"other"}`, `{"amount":1,"player_id":"other"}`, `{"amount":1,"actor_id":"other"}`} {
 			t.Run(action+params, func(t *testing.T) {
 				f := newBankGatewayFixture(t)
-				status, got := f.request(f.router(timer.NewMemoryService()), action, params)
+				status, got := f.request(f.router(timertest.NewMemoryService()), action, params)
 				if status != 400 || f.executions != 0 || f.queryCalls != 0 {
 					t.Fatalf("status=%d executions=%d: %s", status, f.executions, got)
 				}
@@ -266,7 +267,7 @@ func TestBankGatewayInvalidParamsAndOwnership(t *testing.T) {
 			status      int
 		}{{"hero", "", 401}, {"other", "session", 403}} {
 			f := newBankGatewayFixture(t)
-			status, got := gatewayRequest(t, f.router(timer.NewMemoryService()), tc.path, tc.token, "application/json", `{"action":"`+action+`","params":{"amount":1}}`, nil)
+			status, got := gatewayRequest(t, f.router(timertest.NewMemoryService()), tc.path, tc.token, "application/json", `{"action":"`+action+`","params":{"amount":1}}`, nil)
 			if status != tc.status || f.executions != 0 || f.queryCalls != 0 {
 				t.Fatalf("status=%d: %s", status, got)
 			}
@@ -279,7 +280,7 @@ func TestBankGatewayGuardsAndReadFailures(t *testing.T) {
 		for _, condition := range []string{"sleep", "pending wake", "pending", "overdue pending", "overdue processing", "shared sleep", "shared wake", "character read", "scheduled read", "sleep read", "wake read", "shared sleep read"} {
 			t.Run(action+"/"+condition, func(t *testing.T) {
 				f := newBankGatewayFixture(t)
-				timers := timer.NewMemoryService()
+				timers := timertest.NewMemoryService()
 				reader := gatewayTimers{TimerReader: timers}
 				want := 409
 				switch condition {
@@ -353,7 +354,7 @@ func TestBankGatewayExplicitErrorMappings(t *testing.T) {
 			t.Run(action+"/"+tc.code, func(t *testing.T) {
 				f := newBankGatewayFixture(t)
 				f.repositoryErr = fmt.Errorf("wrapped: %w", tc.err)
-				status, got := f.request(f.router(timer.NewMemoryService()), action, `{"amount":1}`)
+				status, got := f.request(f.router(timertest.NewMemoryService()), action, `{"amount":1}`)
 				if status != tc.status || f.char.Money != 100 || f.char.Deposit != 1000 {
 					t.Fatalf("status=%d: %s", status, got)
 				}
@@ -375,7 +376,7 @@ func TestBankGatewayUnconfigured(t *testing.T) {
 	for _, action := range []string{"bank_deposit", "bank_withdraw"} {
 		f := newBankGatewayFixture(t)
 		h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-			WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService())), WithBank(nil))
+			WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService())), WithBank(nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -545,7 +546,7 @@ func TestBankGatewayRealCharacterServiceProfileReadFailure(t *testing.T) {
 		realCharService,
 		&struct{ AdventureService }{},
 		&struct{ ShopService }{},
-		WithPlayerContext(playercontext.NewService(charRepo, emptyActionsReader{}, timer.NewMemoryService())),
+		WithPlayerContext(playercontext.NewService(charRepo, emptyActionsReader{}, timertest.NewMemoryService())),
 		WithBank(bankService),
 	)
 	if err != nil {

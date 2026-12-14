@@ -8,6 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 // Legacy dungeon 16 (quest.cgi:653,1224–1228): a solo opening consumes only
@@ -16,7 +17,7 @@ import (
 func TestOnceQuota_LeaderOnlyAndJoiners(t *testing.T) {
 	ctx := context.Background()
 	quotaMap := mapDef(t, dungeon.NativeMap16ID)
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	quota := timer.NewOnceQuota(timers)
 	f := newNativeFixture(t, createTestChar("lead", 1, 100, 10, 10), func(c *dungeon.RunConfig) {
 		c.Dungeons, c.Quota = []dungeon.Dungeon{quotaMap}, quota

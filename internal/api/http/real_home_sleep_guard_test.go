@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type inMemoryRealTimer struct {
@@ -234,7 +235,7 @@ func setupRealHomeGuardTest(
 		&stubShopService{},
 		apihttp.WithHome(homeSvc),
 		apihttp.WithBank(bankSvc),
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timer.NewMemoryService())),
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService())),
 	)
 	if err != nil {
 		t.Fatalf("apihttp.NewHandler failed: %v", err)
