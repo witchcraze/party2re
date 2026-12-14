@@ -366,8 +366,8 @@ func effectDamageRunPortsFixture(t *testing.T, jobID string, items []string) (*c
 	requester := corecharacter.Character{ID: "player", Level: level, Gender: "m"}
 	ports := newRunPorts(target, &level, &seals, "", nil, false, &fixedRNG{value: .5})
 	ports.damage.Defeat = ports.defeat
-	ports.damage.GuaranteedHit = true
 	callbacks := ports.callbacks(RoomCombat{}, state, &requester, nil)
+	ports.damage.GuaranteedHit = true
 	var defs skill.BattleDefinitions
 	defs.RegisterPlayerCallbacks(callbacks, len(target.PartyIDs))
 	defs.RegisterGemCallbacks(callbacks, &ports.damage)
@@ -505,9 +505,8 @@ func TestRunPortsJob300StrikeRunFactsDefeatAndDarkness(t *testing.T) {
 	findActor(state.Actors, "enemy").HP = 10
 	var fx Effects
 	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", &fixedRNG{value: .5}, &fx)
-	// Verify bindEffectDamage reads p.damage dynamically rather than freezing it at callbacks() time.
-	frame.Damage.GuaranteedHit = false
-	frame.Damage.GuaranteedHit = true
+	// Fixture sets GuaranteedHit = true only after callbacks(); with Hit = 0, a frozen false value would miss or draw a hit check.
+	findActor(state.Actors, "player").Hit = 0
 	rng := &queuedFloatRNG{t: t, floats: []float64{0.0}}
 
 	facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
@@ -692,5 +691,95 @@ func TestRunHostNPCResponseStatAgilityItem201(t *testing.T) {
 	player := run.Actor("player")
 	if player.HP >= player.MaxHP {
 		t.Fatalf("expected boss item-201 agility response to damage player, got HP=%d/%d", player.HP, player.MaxHP)
+	}
+}
+
+func TestRunHostNPCIdleTailSpecterPharaohItem201(t *testing.T) {
+	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+	run := &testRun{State: State{
+		ID:        "run-npc-specter-item201",
+		Kind:      "normal",
+		Round:     1,
+		Admission: Admission{Name: "冒険", Speed: 10},
+		LeaderID:  "player",
+		Roster:    []string{"player"},
+		Enemies:   []string{"specter", "pharaoh"},
+		LastActions: map[string]time.Time{
+			"player":  now.Add(-20 * time.Second),
+			"specter": now.Add(-20 * time.Second),
+			"pharaoh": now.Add(-20 * time.Second),
+		},
+		Recipients: map[string]Recipient{
+			"player": {PlayerID: "owner"},
+		},
+		Battle: corebattle.LifetimeState{
+			Actors: []corebattle.LifetimeActor{
+				{
+					Participant: corebattle.Participant{
+						ID: "player", Name: "Alice", TeamID: "party",
+						HP: 500, MaxHP: 500, Attack: 20, Defense: 20, Agility: 50,
+						BaseStats: corebattle.BattleBaseStats{Attack: 20, Defense: 20, Agility: 50},
+						Gear:      &corebattle.BattleGearStats{},
+					},
+					Jobs: corebattle.BattleJobs{JobID: "job-1"},
+					Hit:  95, Tension: 1,
+				},
+				{
+					Participant: corebattle.Participant{
+						ID: "specter", Name: "Specter", TeamID: "enemy",
+						HP: 500, MaxHP: 500, Attack: 50, Defense: 50, Agility: 50,
+						BaseStats: corebattle.BattleBaseStats{Attack: 50, Defense: 50, Agility: 50},
+						Gear:      &corebattle.BattleGearStats{},
+						Abilities: []string{"specter"},
+						Status:    corebattle.StatusParalyze,
+					},
+					NPC: true, Hit: 95, Tension: 1,
+				},
+				{
+					Participant: corebattle.Participant{
+						ID: "pharaoh", Name: "Pharaoh", TeamID: "enemy",
+						HP: 1000, MaxHP: 1000, Attack: 80, Defense: 50, Agility: 100,
+						BaseStats:         corebattle.BattleBaseStats{Attack: 80, Defense: 50, Agility: 100},
+						Gear:              &corebattle.BattleGearStats{AccessoryID: "item-201"},
+						ItemDefinitionIDs: []string{"item-201"},
+						Abilities:         []string{"pharaoh"},
+					},
+					NPC: true, Hit: 95, Tension: 1,
+				},
+			},
+		},
+	}}
+	room := cursorCombatRoom{combat: RoomCombat{}}
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		Common: Common{
+			Jobs:  cursorJobProvider{},
+			Clock: fixedClock{now: now},
+			// 0.9 picks specterStats[2] (StatAgility) during absorbSpecter.
+			RNG: &fixedRNG{value: 0.9},
+		},
+		Kind:       "normal",
+		Room:       room,
+		CombatRoom: room,
+	}}
+	requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 500}}
+	cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "pharaoh"}
+
+	fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+	if err != nil {
+		t.Fatalf("execute failed: %v", err)
+	}
+	if fx.Responder != "Specter" {
+		t.Fatalf("expected Specter NPC response, got responder=%q", fx.Responder)
+	}
+	if run.Actor("specter").HP != 0 {
+		t.Fatalf("expected Specter to be absorbed, got HP=%d", run.Actor("specter").HP)
+	}
+	pharaoh := run.Actor("pharaoh")
+	if pharaoh.Agility <= pharaoh.BaseStats.Agility {
+		t.Fatalf("expected Pharaoh agility buff from absorbSpecter, got %d (base %d)", pharaoh.Agility, pharaoh.BaseStats.Agility)
+	}
+	player := run.Actor("player")
+	if player.HP >= player.MaxHP {
+		t.Fatalf("expected item-201 damage on player during Pharaoh agility buff, got HP=%d/%d", player.HP, player.MaxHP)
 	}
 }
