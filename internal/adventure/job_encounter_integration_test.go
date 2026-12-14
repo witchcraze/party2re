@@ -105,7 +105,7 @@ func TestJobEncounterSQLRollbackReceiptAndUnseal(t *testing.T) {
 				t.Fatal("receipt replayed effect", err)
 			}
 			after, err = f.store.FindRun(context.Background(), run)
-			if err != nil || after.StageCleared || after.Recipients[a.ID].Pending.Gold != 0 || after.Battle.Fields.Default != "snow" {
+			if err != nil || after.Recipients[a.ID].Pending.Gold != 0 || after.Battle.Fields.Default != "snow" {
 				t.Fatal(after, err)
 			}
 			if after.Battle.SkillBans["job-79-entry-2"] != 2 || after.Actor("foe") != nil || len(after.LastActions) != 1 || after.LastActions[a.ID].IsZero() {
@@ -225,7 +225,7 @@ func TestJobEncounterSQLPairedTreasureCommandsConserveCounterAndStock(t *testing
 		t.Fatal(stats)
 	}
 	r, err = f.store.FindRun(context.Background(), run)
-	if err != nil || r.Version != commands[0].Version+1 || r.StageCleared {
+	if err != nil || r.Version != commands[0].Version+1 {
 		t.Fatal(r, err)
 	}
 	total := r.Recipients[a.ID].Pending.Gold

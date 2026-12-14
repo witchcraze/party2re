@@ -35,7 +35,7 @@ func TestCombatTravelExplicitAdvanceAndEXHooks(t *testing.T) {
 		if r.Round != tc.want || r.Battle.Fields.Temporary != "" || r.Battle.Fields.AntiTurns != 0 || r.Battle.Fields.Default != "snow" {
 			t.Fatal(r)
 		}
-		if tc.want == 11 && (len(r.Enemies) != 0 || r.StageCleared || r.Mode != "normal" || r.Recipients["a"].Pending.Gold != 10 || r.Recipients["a"].Conditional.Gold != 0) {
+		if tc.want == 11 && (len(r.Enemies) != 0 || r.ClearPending || r.Mode != "normal" || r.Recipients["a"].Pending.Gold != 10 || r.Recipients["a"].Conditional.Gold != 0) {
 			t.Fatal("107 fabricated boss or lost Try conversion", r)
 		}
 	}
@@ -69,7 +69,7 @@ func TestCombatTravel150BossClearMarker(t *testing.T) {
 	if _, err := s.applyCombatTravel(context.Background(), r, "a", "item-150", combatTravelInput{Floor: 10}, &reset); err != nil {
 		t.Fatal(err)
 	}
-	if !r.EXUnlocked || !r.ClearPending || r.StageCleared || !r.Battle.SpecialBossField || r.EncounterFloor != 10 || r.EncounterStageID != "stage-24" {
+	if !r.EXUnlocked || !r.ClearPending || !r.Battle.SpecialBossField || r.EncounterFloor != 10 || r.EncounterStageID != "stage-24" {
 		t.Fatal("boss creation effects missing", r)
 	}
 	if r.Actor("a").MaxHP != 999 || r.Actor("a").HP != 500 {

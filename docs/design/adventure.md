@@ -66,4 +66,4 @@ Native travel takes an explicit floor or stage argument in place of Perl's impli
 
 ## Records
 
-The legacy owner view unlocks record rewards while displaying them; the reconstruction moves that unlock to the owner's entry command so record GETs stay read-only under the [Gateway contract](../architecture/client-agent-api.md). **Open gap ([#3771](https://github.com/witchcraze/party2re/issues/3771)):** `vs_monster.cgi:107–123,148` credits the current `$stage` (and season only for stage 26) on floor-11 entry while resetting `$is_clear = 0`, whereas Go currently records `Admission.StageID` at exit/timeout and marks `StageCleared` on floor-10 defeat.
+The legacy owner view unlocks record rewards while displaying them; the reconstruction moves that unlock to the owner's entry command so record GETs stay read-only under the [Gateway contract](../architecture/client-agent-api.md).

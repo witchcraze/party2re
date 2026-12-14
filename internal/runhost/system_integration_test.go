@@ -45,10 +45,9 @@ func (sysRoom) Act(context.Context, *sysRun, runhost.Command) (runhost.Effects, 
 func (sysRoom) Exit(*sysRun, string) (runhost.Earnings, int, error) {
 	return runhost.Earnings{}, 0, nil
 }
-func (sysRoom) Record(context.Context, *sysRun, string, string) error { return nil }
-func (sysRoom) Conditional(*sysRun) bool                              { return false }
-func (room sysRoom) Retain(*sysRun) bool                              { return room.retain.Load() }
-func (sysRoom) Banish(_ *sysRun, c *corecharacter.Character) error    { c.AddTired(30); return nil }
+func (sysRoom) Conditional(*sysRun) bool                           { return false }
+func (room sysRoom) Retain(*sysRun) bool                           { return room.retain.Load() }
+func (sysRoom) Banish(_ *sysRun, c *corecharacter.Character) error { c.AddTired(30); return nil }
 func (room sysRoom) Join(r *sysRun, c *corecharacter.Character) error {
 	if len(r.Roster) >= room.capacity {
 		return runhost.ErrRoomFull

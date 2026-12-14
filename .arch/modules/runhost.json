@@ -119,7 +119,7 @@
           "note": "Requester depot for combat assets and conditional overflow delivery."
         },
         {
-          "table": "character_item_collection (Settler) / room history (Room.Record) / room records (Effects.Settled) / tavern_character_status (ExitEffects) / run_recipients / run_enrollments / run_receipts",
+          "table": "character_item_collection (Settler) / adventures (stageRoom floor-11 clear credit) / room records (Effects.Settled) / tavern_character_status (ExitEffects) / run_recipients / run_enrollments / run_receipts",
           "tier": 8,
           "mode": "INSERT / UPDATE / conditional ownership release",
           "note": "The Settler registers held hand items after a chest tool enters the empty hand; room records (Effects.Settled, e.g. GvG guild GP at tier 7) run after the Settler and before the retained-earnings claim; ExitEffects resets fullness and settles standing Tavern deliveries inside the exit transaction (characters at tier 2 is already locked); recipient history, disposition and immutable command result commit with state and assets."

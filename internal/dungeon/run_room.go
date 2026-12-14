@@ -112,10 +112,6 @@ func (room mapRoom) Exit(r *Run, actor string) (runhost.Earnings, int, error) {
 	return r.DefaultExit(actor, room.s.cfg.RNG)
 }
 
-// Record is a no-op: legacy keeps no Dungeon history, and nigeru only prints
-// the result screen.
-func (mapRoom) Record(context.Context, *Run, string, string) error { return nil }
-
 func (mapRoom) Conditional(*Run) bool { return false }
 
 // Choices are add_battle_action's entries (vs_dungeon.cgi:32–51): すすむ at

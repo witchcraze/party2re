@@ -45,10 +45,13 @@ func TestCombatTravelUnsealNotOnAssignmentOrExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err := f.store.FindRun(context.Background(), run)
-	if err != nil || !r.StageCleared || r.Stage.ID != "stage-19" || r.Round != 1 {
+	if err != nil || !r.ClearPending || r.Stage.ID != "stage-19" || r.Round != 1 {
 		t.Fatal(r, err)
 	}
 	f.send(t, run, 0, "exit", "")
+	if counts, err := f.history.GetStageClearCounts(context.Background(), f.actors[0].ID); err != nil || len(counts) != 0 {
+		t.Fatal("exit without floor-11 entry credited clear", counts, err)
+	}
 	c, err := f.chars.FindByID(context.Background(), f.actors[0].ID)
 	if err != nil || c.MaoCount != 0 || spy.last.Load() {
 		t.Fatal("coordinate travel/exit emitted an unseal event", c.MaoCount, spy.last.Load(), err)
@@ -91,7 +94,7 @@ func TestCombatTravelUnsealTreasureReceiptSQL(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if before.StageCleared || before.Round != 10 {
+			if before.ClearPending || before.Round != 10 {
 				t.Fatal(before)
 			}
 			f.clock.add(3 * time.Second)
@@ -133,7 +136,7 @@ func TestCombatTravelUnsealTreasureReceiptSQL(t *testing.T) {
 				t.Fatal("restart changed the unseal receipt", retry, err)
 			}
 			after, err = f.store.FindRun(context.Background(), run)
-			if err != nil || after.Round != 11 || after.StageCleared || len(after.Boxes) == 0 {
+			if err != nil || after.Round != 11 || after.ClearPending || len(after.Boxes) == 0 {
 				t.Fatal(after, err)
 			}
 			// Only the attempt that executed with a confirmed commit opens rooms; a
