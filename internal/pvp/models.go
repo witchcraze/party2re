@@ -155,6 +155,8 @@ type DeliveryOutcome struct {
 type LeaveResult struct {
 	RefundedBet int
 	Delivery    *DeliveryOutcome
+	RoomName    string // Set when this call left the room to other members.
+	NewLeader   string // Set when the leave handed the lead over.
 }
 
 // KickResult carries the room, leader and kicked-member display names for the kick notices.

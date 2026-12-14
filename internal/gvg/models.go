@@ -125,7 +125,9 @@ type DeliveryOutcome struct {
 
 // LeaveResult records the structured outcome of leaving a room.
 type LeaveResult struct {
-	Delivery *DeliveryOutcome
+	Delivery  *DeliveryOutcome
+	RoomName  string // Set when this call published the leave and the room keeps members.
+	NewLeader string // Set when that leave handed the lead over.
 }
 
 // KickResult carries the room, leader and kicked-member display names for the kick notices.

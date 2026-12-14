@@ -45,7 +45,7 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 			text.WriteString(runTreasureText(*t))
 		}
 		if l := r.Leader; l != nil {
-			fmt.Fprintf(&text, "%sのリーダーが%sになりました", l.Room, l.Leader)
+			text.WriteString(leaderChangeText(l.Room, l.Leader))
 		}
 		if round := r.Round; round != nil {
 			text.WriteString(runRoundText(*round))

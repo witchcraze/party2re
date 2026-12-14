@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/contest"
@@ -59,8 +60,15 @@ func (s *lobbyReplayPartyStub) GetPartySummary(context.Context, string) (party.P
 func (s *lobbyReplayPartyStub) JoinParty(context.Context, string, string, string) (party.PartyDetail, error) {
 	return party.PartyDetail{}, nil
 }
-func (s *lobbyReplayPartyStub) LeaveParty(context.Context, string, string) (party.LeaveResult, error) {
-	return party.LeaveResult{}, nil
+func (s *lobbyReplayPartyStub) LeaveParty(_ context.Context, _, characterID string) (party.LeaveResult, error) {
+	s.detail.Members = slices.DeleteFunc(s.detail.Members, func(m party.Member) bool { return m.CharacterID == characterID })
+	if len(s.detail.Members) == 0 {
+		s.detail.Party.ID = ""
+		return party.LeaveResult{}, nil
+	}
+	next := &s.detail.Members[0]
+	next.IsLeader, s.detail.Party.LeaderCharacterID = true, next.CharacterID
+	return party.LeaveResult{PartyName: s.detail.Party.Name, NewLeader: next.CharacterName}, nil
 }
 func (s *lobbyReplayPartyStub) KickMember(_ context.Context, partyID, leaderCharID, targetCharID string) (party.KickResult, error) {
 	if s.kickErr != nil {
@@ -149,11 +157,11 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 	f := newBankGatewayFixture(t)
 	f.char.Color = "#336699"
 	var chars CharacterService = f.gatewayFixture
-	if role == "spectator" {
+	if role == "spectator" || role == "leader" {
 		chars = &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: corecharacter.Character{ID: "bob", Name: "Bob", Color: "#cc5500"}}
 	}
 	timers := timer.NewMemoryService()
-	actions := []string{"place_say", "place_whisper", "place_screenshot", "party_kick", "party_invite", "pvp_invite", "gvg_invite"}
+	actions := []string{"place_say", "place_whisper", "place_screenshot", "party_kick", "party_leave", "party_invite", "pvp_invite", "gvg_invite"}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			return []playercontext.Activity{{Kind: kind, ID: "ROOM", Phase: "recruiting", Round: 0, Role: role, Actions: actions}}, nil
@@ -392,5 +400,47 @@ func TestWaitingLobbyReplayStagingFailurePreservesCommittedSpeechAndInvite(t *te
 	}
 	if len(archive.scenes) != 0 {
 		t.Fatalf("unexpected staged scenes = %d, want 0", len(archive.scenes))
+	}
+}
+
+// nigeru sets $mes only when the last member's leave deletes the room
+// (_battle.cgi:1330–1345); otherwise the room logs it and an Adventure lobby
+// records the scene the leaver's command shows (party.cgi:21–26).
+func TestPartyLeaveLogsAndRecordsReplayScene(t *testing.T) {
+	room := placelog.Place{Kind: placelog.KindQuestRoom, ID: "ROOM"}
+	for _, tc := range []struct {
+		name, partyKind string
+		last            bool
+		stageErr        error
+		rows, scenes    int
+	}{
+		{name: "adventure", rows: 2, scenes: 1},
+		{name: "last member", last: true},
+		{name: "dungeon", partyKind: party.KindDungeon, rows: 2},
+		{name: "challenge", partyKind: party.KindChallenge, rows: 2},
+		{name: "staging failure", stageErr: errors.New("valkey staging down"), rows: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			archive, log, lobby, router := newLobbyReplayRouter(t, "party", "leader", tc.partyKind)
+			archive.stageErr = tc.stageErr
+			if tc.last {
+				lobby.detail.Members = lobby.detail.Members[:1]
+			}
+			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_leave","params":{"party_id":"ROOM"}}`, nil)
+			if status != http.StatusOK {
+				t.Fatalf("party_leave: %d %s", status, raw["error"])
+			}
+			if rows := log.byPlace[room]; len(rows) != tc.rows || len(archive.scenes) != tc.scenes {
+				t.Fatalf("rows = %+v, scenes = %+v", rows, archive.scenes)
+			}
+			if tc.scenes == 0 {
+				return
+			}
+			scene := archive.scenes[0].facts
+			if archive.scenes[0].partyID != "ROOM" || len(scene.Actors) != 1 || scene.Actors[0].Name != "Bob" || scene.Color != "#cc5500" || scene.Team != "" ||
+				len(scene.Log) != 2 || scene.Log[0].Text != "冒険隊のリーダーがBobになりました" || scene.Log[1].Text != "＠にげる" {
+				t.Fatalf("departure scene = %+v", archive.scenes[0])
+			}
+		})
 	}
 }

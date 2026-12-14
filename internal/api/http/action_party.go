@@ -84,6 +84,24 @@ const escapeMessage = "戦闘から逃げ出しました"
 type leaveResponse struct {
 	Message        string `json:"message"`
 	DeliveryNotice string `json:"delivery_notice,omitempty"`
+	commandEcho
+}
+
+// leaveEcho logs ＠にげる, and the leader handover, in a room that keeps members;
+// without a roomName the leave set $mes (_battle.cgi:1330–1345).
+func leaveEcho(roomName, newLeader string) commandEcho {
+	if roomName == "" {
+		return commandEcho{}
+	}
+	echo := commandEcho{verb: "にげる"}
+	if newLeader != "" {
+		echo.reply = leaderChangeText(roomName, newLeader)
+	}
+	return echo
+}
+
+func leaderChangeText(room, leader string) string {
+	return room + "のリーダーが" + leader + "になりました"
 }
 
 type partyEntryResult struct {
@@ -162,14 +180,17 @@ func partyJoinCommand(service PartyService) Option {
 
 func partyLeaveCommand(service PartyService) Option {
 	if service == nil {
-		return withActionCommand[partyLeaveParams]("party_leave", nil, nil)
+		return withEchoCommand[partyLeaveParams, leaveResponse]("party_leave", nil, nil)
 	}
-	return withActionCommand("party_leave", func(ctx context.Context, actor string, p partyLeaveParams) (any, error) {
+	return withEchoCommand("party_leave", func(ctx context.Context, actor string, p partyLeaveParams) (leaveResponse, error) {
 		res, err := service.LeaveParty(ctx, p.PartyID, actor)
 		if err != nil {
-			return nil, err
+			return leaveResponse{}, err
 		}
-		resp := leaveResponse{Message: escapeMessage}
+		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(res.PartyName, res.NewLeader)}
+		if res.PartyName != "" {
+			resp.partyID = p.PartyID
+		}
 		if d := res.Delivery; d != nil {
 			resp.DeliveryNotice = deliveryNoticeText(d.ItemName, d.Paid)
 		}
@@ -215,7 +236,6 @@ const (
 
 type kickResult struct {
 	Message string `json:"message"`
-	partyID string
 	commandEcho
 }
 

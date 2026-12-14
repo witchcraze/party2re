@@ -85,6 +85,7 @@ func withActionCommand[P any](id string, execute func(context.Context, string, P
 // $mes outcome. Results embed it unexported, so it is never serialized.
 type commandEcho struct {
 	verb                   string // Commands with a result-dependent verb, such as a Wishing Well stat.
+	partyID                string // The waiting lobby whose Replay records the command's scene.
 	target, outcome, reply string
 	actorFirst             bool
 }
@@ -338,7 +339,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				if e.outcome != "" {
 					row += " " + e.outcome
 				}
-				name := ""
+				name := "＠" // Quest rooms have no facility NPC.
 				if npc != nil {
 					name = npc.name
 				}
@@ -347,9 +348,9 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					reply = char.Name + reply
 				}
 				h.appendNPCLog(r.Context(), current, row, name, reply, "")
-				if kr, ok := result.(kickResult); ok && kr.partyID != "" {
-					if err := h.recordLobbyScene(r.Context(), current, kr.partyID, placelog.Place{Kind: placelog.KindQuestRoom, ID: kr.partyID}); err != nil {
-						slog.WarnContext(r.Context(), "lobby replay scene not recorded", slog.String("party_id", kr.partyID), slog.String("error", err.Error()))
+				if e.partyID != "" {
+					if err := h.recordLobbyScene(r.Context(), current, e.partyID, placelog.Place{Kind: placelog.KindQuestRoom, ID: e.partyID}); err != nil {
+						slog.WarnContext(r.Context(), "lobby replay scene not recorded", slog.String("party_id", e.partyID), slog.String("error", err.Error()))
 					}
 				}
 			}
