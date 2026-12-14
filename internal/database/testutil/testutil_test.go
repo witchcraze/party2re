@@ -15,17 +15,7 @@ func TestTestutilReExports(t *testing.T) {
 
 	ctx := context.Background()
 
-	// 1. CreateTestPlayerWithUsername
-	uname := fmt.Sprintf("tu_user_%s", id.New()[:8])
-	p, err := CreateTestPlayerWithUsername(ctx, db, uname)
-	if err != nil {
-		t.Fatalf("CreateTestPlayerWithUsername failed: %v", err)
-	}
-	if p.ID == "" || p.Username != uname {
-		t.Fatalf("expected player username %s, got %s", uname, p.Username)
-	}
-
-	// 2. CreateTestCharacterWithFunds
+	// 1. CreateTestCharacterWithFunds
 	name := id.New()[:8]
 	c, err := CreateTestCharacterWithFunds(ctx, db, name, 8888)
 	if err != nil {
@@ -35,7 +25,7 @@ func TestTestutilReExports(t *testing.T) {
 		t.Fatalf("expected money 8888 and name %s, got %+v", name, c)
 	}
 
-	// 3. CreateTestGuildWithLeader
+	// 2. CreateTestGuildWithLeader
 	gname := fmt.Sprintf("TU_Gld_%s", id.New()[:8])
 	g, leader, err := CreateTestGuildWithLeader(ctx, db, gname, 10000)
 	if err != nil {
@@ -45,7 +35,7 @@ func TestTestutilReExports(t *testing.T) {
 		t.Fatalf("expected leader ID and name match: %s vs %s, %s vs %s", g.LeaderCharacterID, leader.ID, g.Name, gname)
 	}
 
-	// 4. CreateTestInventoryWithItems
+	// 3. CreateTestInventoryWithItems
 	it, _ := coreitem.NewInstance("potion-01", 1)
 	inv, err := CreateTestInventoryWithItems(ctx, db, c.ID, []coreitem.Instance{it})
 	if err != nil {
@@ -55,7 +45,7 @@ func TestTestutilReExports(t *testing.T) {
 		t.Fatalf("expected 1 item, got %d", len(inv.Items))
 	}
 
-	// 5. CreateTestDepot
+	// 4. CreateTestDepot
 	dep, err := CreateTestDepot(ctx, db, c.ID, 3, []coreitem.Instance{it})
 	if err != nil {
 		t.Fatalf("CreateTestDepot failed: %v", err)
@@ -64,7 +54,7 @@ func TestTestutilReExports(t *testing.T) {
 		t.Fatalf("expected ExDepot 3, got %d", dep.ExDepot)
 	}
 
-	// 6. RunRace2
+	// 5. RunRace2
 	err1, err2 := RunRace2(
 		func() error { return nil },
 		func() error { return nil },

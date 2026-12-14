@@ -82,7 +82,7 @@ func TestNamingHallCommands(t *testing.T) {
 		left                int
 	}{
 		{"name_change", `{"name":"賢者"}`, "＠なまえ>賢者 勇者は 500000 Gをささげました",
-			NamingResult{Name: "賢者", Gender: "m", Gold: 100000, Message: "今から 勇者 は 賢者 と名乗るがよい"}, 1},
+			NamingResult{Name: "賢者", Gender: "m", Gold: 100000, Message: "今から 勇者 は 賢者 と名乗るがよい\nログインするときのプレイヤー名も変わったから注意するんじゃぞ！\n念のため、一度ログアウトしてログインしたほうがよいぞ"}, 1},
 		{"gender_change", `{"gender":"f"}`, "＠せいてんかん>女",
 			NamingResult{Name: "勇者", Gender: "f", Gold: 590000, Message: "男をやめて女として生きていくのだな。それでは…カッ！！\n勇者は今から女としての人生の始まりじゃ"}, 0},
 	} {

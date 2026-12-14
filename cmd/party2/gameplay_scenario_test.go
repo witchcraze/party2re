@@ -513,7 +513,7 @@ func (a *scenarioApp) resetRateLimits(tokens ...string) {
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	keys := []string{"http:ip:" + ip}
+	keys := []string{"http:ip:" + ip, "http:public:" + ip + ":/sessions", "http:public:" + ip + ":/players"}
 	for _, token := range tokens {
 		sum := sha256.Sum256([]byte(token))
 		keys = append(keys, "http:auth:"+hex.EncodeToString(sum[:]))
@@ -569,7 +569,7 @@ func (a *scenarioApp) enter(token, characterID string, observed scenarioContext,
 func TestRegistrationValidationPrecedesConflicts(t *testing.T) {
 	t.Parallel()
 	a := newIsolatedScenarioApp(t)
-	if _, err := database.CreateTestPlayerWithUsername(t.Context(), a.db, "Taken"); err != nil {
+	if _, err := database.CreateTestCharacter(t.Context(), a.db, "Taken"); err != nil {
 		t.Fatal(err)
 	}
 	check := func(name, conflict string) {

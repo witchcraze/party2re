@@ -36,9 +36,6 @@ Registration accepts Japanese and symbols in passwords, with a minimum of 15
 Unicode code points and a bcrypt limit of 72 UTF-8 bytes. The eight-character
 name limit prevents reuse of the login name as the password.
 
-Legacy moves the directory on rename (`lib/name_change.cgi:120–141`).
-[Login-name synchronization](https://github.com/witchcraze/party2re/issues/3736) remains open.
-
 ### 2.10 Registration Referral Delivery
 
 Registration rewards the referrer once (`new_entry.cgi:33–39,66–70,214–217`).
@@ -47,9 +44,10 @@ Delivery can exceed [Depot capacity](depot.md#capacity-formula)
 
 ### 2.11 Character Name Uniqueness
 
-Registration and Naming Hall use exact names after legacy input filtering and
-NFC normalization. As with the legacy directory (`new_entry.cgi:130–131`),
-`Hero`, `hero` and `Héro` are distinct.
+The character name is the only login name, so a rename changes it
+(`lib/name_change.cgi:130`). Registration, login and the Naming Hall use exact
+names after legacy input filtering and NFC normalization. As with the legacy
+directory (`new_entry.cgi:130–131`), `Hero`, `hero` and `Héro` are distinct.
 
 ### 2.12 Public Presence and Login Message
 

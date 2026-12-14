@@ -102,19 +102,7 @@ func TestDatabaseTestEntityFactories(t *testing.T) {
 
 	ctx := context.Background()
 
-	// 1. CreateTestPlayerWithUsername
-	t.Run("CreateTestPlayerWithUsername", func(t *testing.T) {
-		uname := fmt.Sprintf("p_usr_%s", id.New()[:8])
-		p, err := CreateTestPlayerWithUsername(ctx, db, uname)
-		if err != nil {
-			t.Fatalf("CreateTestPlayerWithUsername error: %v", err)
-		}
-		if p.ID == "" || p.Username != uname {
-			t.Errorf("unexpected player attributes: %+v", p)
-		}
-	})
-
-	// 2. CreateTestCharacterWithFunds
+	// 1. CreateTestCharacterWithFunds
 	var charID string
 	t.Run("CreateTestCharacterWithFunds", func(t *testing.T) {
 		name := id.New()[:8]
@@ -128,7 +116,7 @@ func TestDatabaseTestEntityFactories(t *testing.T) {
 		charID = c.ID
 	})
 
-	// 3. CreateTestGuildWithLeader
+	// 2. CreateTestGuildWithLeader
 	t.Run("CreateTestGuildWithLeader", func(t *testing.T) {
 		gname := fmt.Sprintf("ApexG_%s", id.New()[:8])
 		g, leader, err := CreateTestGuildWithLeader(ctx, db, gname, 15000)
@@ -143,7 +131,7 @@ func TestDatabaseTestEntityFactories(t *testing.T) {
 		}
 	})
 
-	// 4. CreateTestInventoryWithItems
+	// 3. CreateTestInventoryWithItems
 	t.Run("CreateTestInventoryWithItems", func(t *testing.T) {
 		item1, _ := coreitem.NewInstance("weapon-01", 1)
 		item2, _ := coreitem.NewInstance("item-001", 1)
@@ -156,7 +144,7 @@ func TestDatabaseTestEntityFactories(t *testing.T) {
 		}
 	})
 
-	// 5. CreateTestDepot
+	// 4. CreateTestDepot
 	t.Run("CreateTestDepot", func(t *testing.T) {
 		depItem, _ := coreitem.NewInstance("elixir-01", 1)
 		dep, err := CreateTestDepot(ctx, db, charID, 3, []coreitem.Instance{depItem})

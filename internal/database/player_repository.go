@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-sql-driver/mysql"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
 var ErrPlayerNotFound = coreplayer.ErrPlayerNotFound
 
-const playerSelectColumns = `id, username, password_hash, banned_at, created_at, updated_at, last_ip`
+// The login name is the character's name; it is empty for a player without a character.
+const playerSelectColumns = `id, COALESCE((SELECT c.name FROM characters c WHERE c.player_id = players.id), '') AS username, password_hash, banned_at, created_at, updated_at, last_ip`
 
 func scanPlayer(scanner interface{ Scan(dest ...any) error }) (coreplayer.Player, error) {
 	var value coreplayer.Player
@@ -57,18 +57,14 @@ func (r *PlayerRepository) Save(ctx context.Context, value coreplayer.Player) er
 		updatedAt = value.CreatedAt
 	}
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx,
-		`INSERT INTO players (id, username, password_hash, banned_at, created_at, updated_at, last_ip) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		value.ID, value.Username, value.PasswordHash, bannedVal, value.CreatedAt, updatedAt, value.LastIP)
-	var duplicate *mysql.MySQLError
-	if errors.As(err, &duplicate) && duplicate.Number == 1062 && strings.Contains(duplicate.Message, "'username'") {
-		return coreplayer.ErrUsernameTaken
-	}
+		`INSERT INTO players (id, password_hash, banned_at, created_at, updated_at, last_ip) VALUES (?, ?, ?, ?, ?, ?)`,
+		value.ID, value.PasswordHash, bannedVal, value.CreatedAt, updatedAt, value.LastIP)
 	return err
 }
 
 func (r *PlayerRepository) FindByUsername(ctx context.Context, username string) (coreplayer.Player, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx,
-		fmt.Sprintf(`SELECT %s FROM players WHERE username = ?`, playerSelectColumns), username)
+		fmt.Sprintf(`SELECT %s FROM players WHERE id = (SELECT player_id FROM characters WHERE name = ?)`, playerSelectColumns), username)
 	value, err := scanPlayer(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return coreplayer.Player{}, ErrPlayerNotFound

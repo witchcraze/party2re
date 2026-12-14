@@ -103,7 +103,7 @@ func TestPlayerRegistration_ConcurrentStress_MariaDB(t *testing.T) {
 	}
 	var complete int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM players p
- JOIN characters c ON c.player_id = p.id AND c.name = p.username
+ JOIN characters c ON c.player_id = p.id
  JOIN character_depots d ON d.character_id = c.id
  JOIN character_activity a ON a.character_id = c.id WHERE a.is_baseline = FALSE`).Scan(&complete); err != nil || complete != allowedSlots {
 		t.Fatalf("complete registrations = %d, want %d, err=%v", complete, allowedSlots, err)

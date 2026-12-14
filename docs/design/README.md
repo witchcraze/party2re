@@ -63,7 +63,7 @@ graph TD
 ### Client boundary and scheduling
 - [`action-preconditions.md`](action-preconditions.md) — Current catalog snapshot, availability gates, and known legacy differences.
 - [Scheduling](../architecture/valkey-keyspace.md#scheduled-work-lifecycle) — unfinished work and terminal recovery.
-- [`admin.md`](admin.md) — Administrative character inspection and controls.
+- [`admin.md`](admin.md) — Account bans and planned IP registration denial.
 
 ### 1. Account, Identity & Character Foundation
 - [`player-and-character.md`](player-and-character.md) — Account authentication, character identity, registration limits (999), wallet (999,999G), fatigue, naming hall, gender changes, and profile/image departures.

@@ -342,7 +342,6 @@ func TestHandleRegisterPlayer_Conflicts(t *testing.T) {
 		code, message string
 	}{
 		{coreplayer.ErrRegistrationLimitReached, "registration_limit_reached", "現在定員のため、新規登録は受け付けておりません"},
-		{coreplayer.ErrUsernameTaken, "name_taken", "その名前はすでに登録されています"},
 		{character.ErrNameAlreadyTaken, "name_taken", "その名前はすでに登録されています"},
 	} {
 		ps := &stubPlayerService{registerFn: func(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {

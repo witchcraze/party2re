@@ -12,10 +12,10 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
+	"github.com/witchcraze/party2re/internal/character"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/home"
@@ -214,7 +214,7 @@ func TestRegistrationReferralLifecycle(t *testing.T) {
 			if created.SmallMedals != 0 || created.Money != 200 || created.PlayerID == f.referrer.PlayerID {
 				t.Fatalf("joining character=%+v", created)
 			}
-			if _, err := f.create(ctx, "Joining", target); !errors.Is(err, coreplayer.ErrUsernameTaken) {
+			if _, err := f.create(ctx, "Joining", target); !errors.Is(err, character.ErrNameAlreadyTaken) {
 				t.Fatalf("retry must fail without a second reward: %v", err)
 			}
 			if scenario != "missing_depot" {
@@ -416,7 +416,7 @@ func TestRegistrationReferralConcurrentRetry(t *testing.T) {
 	for _, err := range results {
 		if err == nil {
 			successes++
-		} else if !errors.Is(err, coreplayer.ErrUsernameTaken) {
+		} else if !errors.Is(err, character.ErrNameAlreadyTaken) {
 			t.Fatalf("unexpected concurrent retry error: %v", err)
 		}
 	}

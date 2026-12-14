@@ -7070,7 +7070,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "name": {
-                      "description": "New character name, at most 8 characters.",
+                      "description": "New character and login name, at most 8 characters.",
                       "type": "string"
                     }
                   },
@@ -28390,6 +28390,7 @@
                     "type": "string"
                   },
                   "username": {
+                    "description": "The character's current name.",
                     "type": "string"
                   }
                 },

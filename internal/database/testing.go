@@ -191,21 +191,14 @@ var testPlayerTemplate = sync.OnceValues(func() (coreplayer.Player, error) {
 	return coreplayer.New("template", testPlayerPassword, time.Now())
 })
 
-// CreateTestPlayer creates and persists a player for testing purposes.
+// CreateTestPlayer creates and persists a player without a character, so it has no login name.
 func CreateTestPlayer(ctx context.Context, db *sql.DB) (coreplayer.Player, error) { //lint:ignore production-deadcode shared database setup for external test packages
-	username := fmt.Sprintf("tp_%s", id.New()[:12])
-	return CreateTestPlayerWithUsername(ctx, db, username)
-}
-
-// CreateTestPlayerWithUsername creates and persists a player with a designated username.
-// Domain constraints (max length 32 chars, valid password hashing, UTC timestamp) are enforced.
-func CreateTestPlayerWithUsername(ctx context.Context, db *sql.DB, username string) (coreplayer.Player, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	p, err := testPlayerTemplate()
 	if err != nil {
 		return coreplayer.Player{}, err
 	}
 	now := time.Now().UTC()
-	p.ID, p.Username, p.CreatedAt, p.UpdatedAt = id.New(), sanitizeTestName(username, 32, "tp"), now, now
+	p.ID, p.Username, p.CreatedAt, p.UpdatedAt = id.New(), "", now, now
 	repo, err := NewPlayerRepository(db)
 	if err != nil {
 		return coreplayer.Player{}, err

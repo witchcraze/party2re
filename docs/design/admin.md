@@ -1,49 +1,15 @@
 # Administration Specification
 
-## 1. Overview
-
-Administrative operations provide privileged server and account management tools for system operators. In legacy Party2 (`party2/admin.cgi`), administrative capabilities were concentrated into user inspection, user deletion/blacklisting, and player rescue.
-
-In Party2 Reconstruction, administrative operations are secured via authoritative HTTP endpoints guarded by master administrative API keys, providing:
-- **System Maintenance Mode**: Emergency maintenance toggle and schedule broadcast (`/admin/maintenance`).
-- **Player Account Management**: Multi-criteria player listing and account soft-banning (`/admin/players`, `/admin/players/{id}/ban`).
-- **Rescue Operations**: Emergency unstuck action clearing (`/admin/characters/{id}/unstuck`), rejected while feature activity remains like player rescue. Player rescue uses the separate Gateway `rescue_request` command under the [Rescue contract](rescue-and-helper.md#emergency-rescue).
-
----
-
-## 2. Authentication & Access Control
-
-### 2.1 Credentials
-All `/admin/*` routes enforce strict credential verification:
-1. **Header Inspection**:
-   - `X-Admin-Key: <key>`
-   - `Authorization: Bearer <key>`
-2. **Constant-Time Comparison**:
-   - Compares provided credentials against `h.adminAPIKey` using `crypto/subtle.ConstantTimeCompare` to defend against timing side-channel attacks.
-3. **Rejection Semantics**:
-   - `401 Unauthorized`: Credentials missing from the request.
-   - `403 Forbidden`: Credentials present but invalid, or server started without an administrative key configured (`PARTY2_ADMIN_API_KEY`, with `ADMIN_API_KEY` as the compatibility fallback).
-
----
+Administrators cannot edit gold or items; core domain invariants stay enforced.
+[Rescue](rescue-and-helper.md#emergency-rescue) owns the admin unstuck rules.
 
 ## 3. Player Administration
 
-### 3.1 Player Listing (`GET /admin/players`)
-- **Query Parameter**: `sort` (optional)
-  - `addr` (default): Sorted by `last_ip ASC, id ASC`. Reproduces legacy Party2 default sorting by user IP address.
-  - `name`: Sorted by `username ASC`.
-  - `updated_at` (or `ldate`): Sorted by `updated_at DESC, id ASC`. Displays most recently active players first.
-- **Response**: List of players containing `id`, `username`, `created_at`, `updated_at`, `last_ip`, `banned_at`, and `is_banned`.
+### 3.2 Account Soft-Ban
 
-### 3.2 Account Soft-Ban (`POST /admin/players/{id}/ban`)
-- **Boundary**: Account banning replaces legacy physical deletion (#200); it does not reject new accounts from the same IP. IP registration denial is a separate, optional policy described below.
-- **Semantics**: Sets `banned_at = CURRENT_TIMESTAMP(6)` in MariaDB `players` table.
-- **Session Revocation**: Synchronously purges all active player sessions from Valkey Master via `sessions.DeleteByPlayerID(ctx, playerID)`.
-- **Token Invalidation**: Deletes active Personal Access Tokens (PATs) for the player.
-- **Guild Cleanup**: Automatically removes all characters owned by the banned player from their respective guilds, transferring leadership or disbanding as necessary.
-- **Enforcement**:
-  - `POST /sessions` (Login): Returns HTTP `403 Forbidden` (`coreplayer.ErrPlayerBanned`).
-  - Authenticated character and gameplay requests: Synchronously purged sessions and deleted PATs return HTTP `401 Unauthorized`; any unrevoked session or PAT still resolving to the banned player returns HTTP `403 Forbidden` (`coreplayer.ErrPlayerBanned`).
+Account BAN replaces legacy physical deletion (#200), preserving referenced rows and
+audit logs. It does not reject new accounts from the same IP; that is the separate,
+optional policy below.
 
 ### 3.3 Optional IP Registration Denial (Planned)
 
@@ -68,12 +34,3 @@ policy preserves optional registration denial while replacing host matching with
 trusted IP matching and adding independent management/release. Verification of
 spoofed headers, proxy boundaries, shared addresses, unknown hosts, normal
 registration and independent release belongs to the implementation issue.
-
----
-
-Transport schemas: [OpenAPI](../api/openapi.json). Storage key lifetimes: [Valkey keyspace](../architecture/valkey-keyspace.md).
-
-## 5. Scope & Boundary Constraints
-
-- **Physical Deletion**: Hard physical database deletions are prohibited for administrative banning. Soft-banning preserves database integrity, foreign keys, and audit logs while immediately blocking access.
-- **Inventory/Gold Manipulation**: Arbitrary gold or item cheating/modifications by admin endpoints are explicitly excluded from scope (YAGNI). Economy invariants remain strictly enforced by core domain aggregates.

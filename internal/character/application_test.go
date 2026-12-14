@@ -410,6 +410,7 @@ func TestService_ChangeName(t *testing.T) {
 		"Hero@Name",             // At
 		"Hero＠Name",             // Fullwidth at
 		strings.Repeat("A", 33), // Too long
+		"0",                     // False in Perl
 	}
 	for _, inv := range invalidNames {
 		if _, err := service.ChangeName(context.Background(), char.ID, inv); !errors.Is(err, ErrInvalidName) {
