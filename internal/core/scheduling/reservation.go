@@ -19,8 +19,6 @@ type Scheduler interface {
 type Reservation struct {
 	ActionType string
 	ActorID    string
-	// LegacyActorID optionally names a second actor index that may hold earlier reservations.
-	LegacyActorID string
 	// IDPrefix starts the ID of a new reservation; a nonce completes it.
 	IDPrefix  string
 	ExecuteAt time.Time
@@ -30,30 +28,24 @@ type Reservation struct {
 // left alone whatever else is found; a Pending one only has its queue entry restored, as
 // do Pending actions of the same type that are overdue at now.
 func Reserve(ctx context.Context, s Scheduler, now time.Time, r Reservation) error {
-	actorIDs := []string{r.ActorID}
-	if r.LegacyActorID != "" {
-		actorIDs = append(actorIDs, r.LegacyActorID)
+	actions, err := s.FindPendingByActorID(ctx, r.ActorID)
+	if err != nil {
+		return fmt.Errorf("discover %s reservation: %w", r.ActionType, err)
 	}
 	var pending *ScheduledAction
 	processing := false
-	for _, actorID := range actorIDs {
-		actions, err := s.FindPendingByActorID(ctx, actorID)
-		if err != nil {
-			return fmt.Errorf("discover %s reservation: %w", r.ActionType, err)
-		}
-		for _, action := range actions {
-			switch {
-			case action.ActionType != r.ActionType:
-			case action.ExecuteAt.Equal(r.ExecuteAt):
-				if action.State == StateProcessing {
-					processing = true
-				} else if action.State == StatePending && pending == nil {
-					pending = &action
-				}
-			case action.State == StatePending && !action.ExecuteAt.After(now):
-				if err := s.RequeuePending(ctx, action); err != nil {
-					return fmt.Errorf("requeue %s reservation: %w", r.ActionType, err)
-				}
+	for _, action := range actions {
+		switch {
+		case action.ActionType != r.ActionType:
+		case action.ExecuteAt.Equal(r.ExecuteAt):
+			if action.State == StateProcessing {
+				processing = true
+			} else if action.State == StatePending && pending == nil {
+				pending = &action
+			}
+		case action.State == StatePending && !action.ExecuteAt.After(now):
+			if err := s.RequeuePending(ctx, action); err != nil {
+				return fmt.Errorf("requeue %s reservation: %w", r.ActionType, err)
 			}
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -21,7 +22,7 @@ type Service struct {
 	news              NewsPublisher
 	memories          corecharacter.MemoryRecorder
 	prizes            PrizeDelivery
-	scheduler         Scheduler
+	scheduler         core_scheduling.Scheduler
 	txProvider        TransactionProvider
 	nowFunc           func() time.Time
 	settlementActorID string
@@ -38,7 +39,7 @@ func WithTransactionProvider(tp TransactionProvider) Option {
 	}
 }
 
-func WithServiceScheduler(scheduler Scheduler) Option {
+func WithServiceScheduler(scheduler core_scheduling.Scheduler) Option {
 	return func(s *Service) {
 		s.scheduler = scheduler
 	}
@@ -59,7 +60,7 @@ func (s *Service) SettlementActorID() string {
 }
 
 // SetScheduler sets the scheduler used by the service if not already configured.
-func (s *Service) SetScheduler(scheduler Scheduler) {
+func (s *Service) SetScheduler(scheduler core_scheduling.Scheduler) {
 	s.scheduler = scheduler
 }
 
