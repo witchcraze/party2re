@@ -59,11 +59,12 @@ func Project(f runhost.SceneFacts) (Scene, error) {
 			return Scene{}, ErrInvalidScene
 		}
 		fallen := a.HP <= 0
-		hp, maxHP, percent, visible := runhost.ObserveActor(a).MemberHP(f.Team != "" && a.TeamID == f.Team)
+		obs := runhost.ObserveActor(a)
+		hp, maxHP, percent, visible := obs.MemberHP(f.Team != "" && a.TeamID == f.Team)
 		if !visible {
 			continue
 		}
-		m := SceneMember{Name: a.Name, NPC: a.NPC, Team: a.TeamID, Fallen: fallen, HP: hp, MaxHP: maxHP, HPPercent: percent}
+		m := SceneMember{Name: a.Name, NPC: obs.NPC, Team: a.TeamID, Fallen: fallen, HP: hp, MaxHP: maxHP, HPPercent: percent}
 		if !fallen {
 			m.Icon = a.Icon
 		}

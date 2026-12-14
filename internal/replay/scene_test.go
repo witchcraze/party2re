@@ -137,3 +137,23 @@ func TestEncodeSceneIsStableUTF8(t *testing.T) {
 		t.Fatalf("encoding = %s", encoded)
 	}
 }
+
+func TestProjectMarksLivingHelpersAndDecoysAsNPC(t *testing.T) {
+	hero := member("勇者", ally, 50, 100)
+	helper := member("Helper", ally, 50, 100)
+	helper.RosterIdentity = "guardian"
+	decoy := member("@Decoy", ally, 50, 100)
+	npc := member("案内人", ally, 50, 100)
+	npc.NPC = true
+
+	s, _ := project(t, baseFacts(hero, helper, decoy, npc))
+	if len(s.Members) != 4 {
+		t.Fatalf("members = %+v", s.Members)
+	}
+	wantNPC := []bool{false, true, true, true}
+	for i, want := range wantNPC {
+		if s.Members[i].NPC != want {
+			t.Fatalf("member %q NPC = %v, want %v", s.Members[i].Name, s.Members[i].NPC, want)
+		}
+	}
+}

@@ -271,3 +271,22 @@ func TestSleepPreemptsLiveLobbyAndWakesBackIntoRoom(t *testing.T) {
 		t.Fatalf("concurrent sleep gvg_leave = %d %s", status, raw)
 	}
 }
+
+func TestRunActorViewsRequiresNonEmptyTeamForAlliedFallen(t *testing.T) {
+	actors := []runhost.ObservedActor{
+		{ID: "hero", Name: "Hero", TeamID: "", HP: 100, MaxHP: 100},
+		{ID: "fallen", Name: "Fallen", TeamID: "", HP: 0, MaxHP: 100},
+		{ID: "ally", Name: "Ally", TeamID: "t1", HP: 100, MaxHP: 100},
+		{ID: "fallen-ally", Name: "FallenAlly", TeamID: "t1", HP: 0, MaxHP: 100},
+	}
+
+	views, self := runActorViews(actors, "hero")
+	if self == nil || len(views) != 2 || views[0].ID != "hero" || views[1].ID != "ally" {
+		t.Fatalf("empty team viewer got views=%+v self=%+v", views, self)
+	}
+
+	views, self = runActorViews(actors, "ally")
+	if self == nil || len(views) != 3 || views[2].ID != "fallen-ally" {
+		t.Fatalf("teamed viewer got views=%+v self=%+v", views, self)
+	}
+}
