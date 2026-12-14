@@ -1,14 +1,15 @@
 package runhost
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -108,13 +109,10 @@ func levelUpDue(s *corebattle.LifetimeState, requester corecharacter.Character, 
 // growTail applies at most one level using the EXP the command will settle.
 func (s *Service[R, P]) growTail(b *corebattle.LifetimeState, requester *corecharacter.Character, su *combatSetup, conditional bool, released, earned int, rng random.Generator) (bool, error) {
 	due, err := levelUpDue(b, *requester, conditional, released, earned)
-	if err != nil || !due || su != nil && requester.Level != su.level {
+	if err != nil || !due || requester.Level != su.level {
 		return false, err
 	}
-	var def job.Definition
-	if su != nil {
-		def = su.def
-	}
+	def := su.def
 	if def.ID == "" {
 		if s.cfg.Jobs == nil {
 			return false, ErrUnavailable
@@ -128,19 +126,23 @@ func (s *Service[R, P]) growTail(b *corebattle.LifetimeState, requester *corecha
 	if !conditional {
 		pending = released + earned // levelUpDue checked the sum.
 	}
-	return growRequester(b, requester.ID, requester, func(c *corecharacter.Character, held string) ([]corecharacter.Stats, error) {
+	growth, err := growRequester(b, corebattle.NarrateLevelUp, requester, func(c *corecharacter.Character, held string) (progression.LevelGrowth, error) {
 		return progression.ApplyTailLevel(c, def, rng, held, pending)
 	})
+	if err != nil || len(growth.Levels) == 0 {
+		return false, err
+	}
+	su.narrateLearned(b, requester)
+	return true, nil
 }
 
-// growRequester applies saved-EXP stock levels to the requester and mirrors the
-// uncapped growth onto the battle actor (system.cgi:49–67).
-func growRequester(b *corebattle.LifetimeState, actorID string, requester *corecharacter.Character, apply func(*corecharacter.Character, string) ([]corecharacter.Stats, error)) (bool, error) {
-	i := slices.IndexFunc(b.Actors, func(a corebattle.LifetimeActor) bool { return a.ID == actorID })
-	if i < 0 {
-		return false, ErrConflict
+// growRequester applies saved-EXP levels to the requester, mirrors the uncapped
+// growth onto the battle actor (system.cgi:49–67) and narrates its total as kind.
+func growRequester(b *corebattle.LifetimeState, kind corebattle.NarrationKind, requester *corecharacter.Character, apply func(*corecharacter.Character, string) (progression.LevelGrowth, error)) (progression.LevelGrowth, error) {
+	a := findActor(b.Actors, requester.ID)
+	if a == nil {
+		return progression.LevelGrowth{}, ErrConflict
 	}
-	a := &b.Actors[i]
 	held := ""
 	if a.HeldToolID != nil {
 		held = *a.HeldToolID
@@ -149,13 +151,48 @@ func growRequester(b *corebattle.LifetimeState, actorID string, requester *corec
 	}
 	startingLevel, startingSP := requester.Level, requester.SP
 	growth, err := apply(requester, held)
-	if err != nil {
-		return false, err
+	if err != nil || len(growth.Levels) == 0 {
+		return growth, err
 	}
 	cappedLevels := 0
 	if requester.OverLevel {
 		cappedLevels = max(0, progression.MaxLevel-startingLevel)
 	}
-	a.ApplyLevelGrowth(growth, requester.SP-startingSP, cappedLevels)
-	return len(growth) > 0, nil
+	a.ApplyLevelGrowth(growth.Levels, requester.SP-startingSP, cappedLevels)
+	for range growth.OrbGlows {
+		b.Narrate(corebattle.Narration{Kind: corebattle.NarrateSkillOrb, Item: held})
+	}
+	var total corecharacter.Stats
+	for _, gain := range growth.Levels {
+		total.MaxHP += gain.MaxHP
+		total.MaxMP += gain.MaxMP
+		total.Attack += gain.Attack
+		total.Defense += gain.Defense
+		total.Agility += gain.Agility
+	}
+	b.Narrate(
+		corebattle.Narration{Kind: kind, Actor: requester.ID, Amount: requester.Level},
+		corebattle.Narration{Kind: corebattle.NarrateStatGrowth, Stat: corebattle.StatHP, Amount: total.MaxHP},
+		corebattle.Narration{Kind: corebattle.NarrateStatGrowth, Stat: corebattle.StatMP, Amount: total.MaxMP},
+		corebattle.Narration{Kind: corebattle.NarrateStatGrowth, Stat: corebattle.StatAttack, Amount: total.Attack},
+		corebattle.Narration{Kind: corebattle.NarrateStatGrowth, Stat: corebattle.StatDefense, Amount: total.Defense},
+		corebattle.Narration{Kind: corebattle.NarrateStatGrowth, Stat: corebattle.StatAgility, Amount: total.Agility},
+	)
+	return growth, nil
+}
+
+// narrateLearned names the battle job's skills whose SP the requester's own SP
+// reached exactly, which an orb's extra SP can skip (_battle.cgi:347–353).
+func (su *combatSetup) narrateLearned(b *corebattle.LifetimeState, requester *corecharacter.Character) {
+	a := findActor(b.Actors, requester.ID)
+	entries, err := jobEntries(su.defs, b, &su.callback, a, a.Jobs.JobID, false)
+	if err != nil {
+		return // A job without a callback table teaches nothing.
+	}
+	burn := a.LateBreathSongBurn(b.Fields.Current(), requester.Gender)
+	for _, entry := range entries {
+		if entry.RequiredSP == requester.SP {
+			b.Narrate(corebattle.Narration{Kind: corebattle.NarrateSkillLearned, Actor: a.ID, Name: cmp.Or(skill.BindingLabel(entry, burn), entry.ID)})
+		}
+	}
 }

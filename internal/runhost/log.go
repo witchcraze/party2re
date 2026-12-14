@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -96,6 +97,8 @@ type LoggedNarration struct {
 	Name  string                     `json:"name,omitempty"`
 	Field string                     `json:"field,omitempty"`
 	Stats *corebattle.InspectedStats `json:"stats,omitempty"`
+	// Reward is an earnings fact's amounts.
+	Reward *corebattle.Reward `json:"reward,omitempty"`
 }
 
 // roomNames are the members' names as the room showed them before an
@@ -130,7 +133,7 @@ func loggedNarration(state *corebattle.LifetimeState, before map[string]LoggedNa
 	}
 	out := make([]LoggedNarration, len(facts))
 	for i, f := range facts {
-		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Status: f.Status, Name: f.Name, Field: f.Field, Stats: f.Stats}
+		out[i] = LoggedNarration{Kind: f.Kind, Actor: name(f.Actor), Target: name(f.Target), Amount: f.Amount, Stat: f.Stat, Category: f.Category, Status: f.Status, Name: f.Name, Field: f.Field, Stats: f.Stats, Reward: f.Reward}
 		if f.Item != "" {
 			out[i].Item = itemName(f.Item)
 		}
@@ -142,6 +145,40 @@ func loggedNarration(state *corebattle.LifetimeState, before map[string]LoggedNa
 				}
 			}
 		}
+	}
+	return out
+}
+
+// narrate files an operation's facts on the row legacy writes them to. The room
+// itself warps, advances and is resealed ($p_name).
+func (fx *Effects) narrate(r *State, state *corebattle.LifetimeState, before map[string]LoggedName, jobs job.DefinitionProvider) {
+	for _, f := range loggedNarration(state, before, jobs) {
+		switch f.Kind {
+		case corebattle.NarrateWarped, corebattle.NarrateStageAdvanced, corebattle.NarrateChallengeStarted, corebattle.NarrateResealed:
+			f.Actor = &LoggedName{Name: r.Admission.Name}
+		}
+		if f.Kind.NPCRow() {
+			fx.ResponseNarration = append(fx.ResponseNarration, f)
+		} else {
+			fx.Narration = append(fx.Narration, f)
+		}
+	}
+}
+
+// concludeTames follows each risen monster with where settlement sent it. A
+// response's own facts replace them all, as npc_turn replaces $npc_com.
+func concludeTames(facts []LoggedNarration, tames []battle.MonsterTameResult) []LoggedNarration {
+	var out []LoggedNarration
+	for _, f := range facts {
+		out = append(out, f)
+		if f.Kind != corebattle.NarrateMonsterRose || len(tames) == 0 {
+			continue
+		}
+		f.Kind = corebattle.NarrateMonsterJoined
+		if tames[0].BoxFull {
+			f.Kind = corebattle.NarrateMonsterTurnedAway
+		}
+		out, tames = append(out, f), tames[1:]
 	}
 	return out
 }

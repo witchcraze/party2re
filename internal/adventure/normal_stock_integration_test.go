@@ -137,6 +137,10 @@ func TestNormalStockLevelPersistsAndReplays(t *testing.T) {
 				a.Attack != 378 || a.Defense != 419 || a.Agility != 286 || a.HP != 41 || a.MP != 23 || a.ExtendedTurns != 4 || a.CMP != before.Battle.Actors[0].CMP {
 				t.Fatalf("unexpected room projection: %+v", a)
 			}
+			notice := assertNPCRow(t, r, append([]corebattle.NarrationKind{corebattle.NarrateStockLevelUp}, levelFacts[1:]...)...)
+			if notice[0].Amount != tc.wantLevel || notice[2].Amount != levels || notice[3].Amount != levels*3 {
+				t.Fatalf("stock notice = %+v", notice)
+			}
 			if r.Version != cmd.Version+1 || receipt.Version != r.Version || !r.LastActivity.Equal(f.clock.Now()) || !r.LastActions[c.ID].Equal(f.clock.Now()) {
 				t.Fatalf("unexpected receipt, version or activity: %+v", receipt)
 			}
@@ -203,8 +207,11 @@ func TestNormalStockLevelIncapacitationUsesOrdinaryTail(t *testing.T) {
 		t.Fatalf("ordinary tail did not run: level=%d SP=%d battle=%+v err=%v", got.Level, got.SP, r.Battle, err)
 	}
 	// ＠すとっく runs through action, so its row narrates the turn (_battle.cgi:686–689).
-	if n := r.Log[len(r.Log)-1].Narration; len(n) != 1 || n[0].Kind != corebattle.NarrateImmobile || n[0].Target == nil || n[0].Target.Name != c.Name {
+	if n := r.Log[len(r.Log)-2].Narration; len(n) != 1 || n[0].Kind != corebattle.NarrateImmobile || n[0].Target == nil || n[0].Target.Name != c.Name {
 		t.Fatalf("stock row narration = %+v", n)
+	}
+	if n := assertNPCRow(t, r, levelFacts...); n[0].Amount != 2 {
+		t.Fatalf("tail level-up = %+v", n)
 	}
 }
 

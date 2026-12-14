@@ -30,13 +30,23 @@ func ordinaryTestOperation(t *testing.T, r *State, ctx OperationContext, cmd Com
 	return &corebattle.PlayerOperation{First: parsed.First.PlayerAction, Tail: corebattle.PlayerTailContext{DamageContext: damage, DefeatContext: defeat}, ResponseEnabled: true}, nil
 }
 
+// applyTestOperation saves an operation with the opposing side a formation rebuilt.
+func applyTestOperation(r *State, op *corebattle.PlayerOperation, rng random.Generator) (corebattle.PlayerOperationResult, error) {
+	result, err := r.Battle.ApplyPlayerOperation(op, rng)
+	if err == nil && result.NormalAction && (op.First.EntryID == "front" || op.First.EntryID == "back") {
+		r.Enemies = slices.Clone(result.Target.EnemyIDs)
+		r.syncFormation()
+	}
+	return result, err
+}
+
 func applyOrdinaryTestAction(t *testing.T, r *State, ctx OperationContext, cmd Command, rng random.Generator) (corebattle.PlayerOperationResult, error) {
 	t.Helper()
 	op, err := ordinaryTestOperation(t, r, ctx, cmd)
 	if err != nil {
 		return corebattle.PlayerOperationResult{}, err
 	}
-	return r.applyPlayerOperation(op, rng)
+	return applyTestOperation(r, op, rng)
 }
 
 func TestOrdinaryFormationUsesMemberScanAndSurvivesReload(t *testing.T) {
@@ -130,7 +140,7 @@ func TestOrdinarySurvivalUsesSharedHealingAndLateCost(t *testing.T) {
 					}
 					return facts, err
 				}
-				result, applyErr := r.applyPlayerOperation(op, &fixedRNG{value: .5})
+				result, applyErr := applyTestOperation(r, op, &fixedRNG{value: .5})
 				if applyErr != nil || !result.Accepted || result.ResponseReached {
 					t.Fatalf("survival result: %+v %v", result, applyErr)
 				}
@@ -208,7 +218,7 @@ func TestOrdinaryActionsRejectWithoutChangingTheRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = r.applyPlayerOperation(op, rng); !errors.Is(err, failure) {
+	if _, err = applyTestOperation(r, op, rng); !errors.Is(err, failure) {
 		t.Fatalf("operation returned %v", err)
 	}
 	after, err = json.Marshal(r)

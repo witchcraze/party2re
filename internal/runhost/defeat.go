@@ -13,8 +13,9 @@ import (
 
 // defeatRewards binds the shared defeat routine (_battle.cgi:28–277) to a
 // single command's result. The caller publishes effects only after the
-// complete operation succeeds.
-func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character, blessing string, rng random.Generator, effects *Effects) *corebattle.DefeatRewards {
+// complete operation succeeds. conditional is try mode, whose earnings are
+// announced when they settle.
+func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character, blessing string, conditional bool, rng random.Generator, effects *Effects) *corebattle.DefeatRewards {
 	validate := func(s *corebattle.LifetimeState, c corebattle.TargetContext, id string) error {
 		actor, target := findActor(s.Actors, c.ActorID), findActor(s.Actors, id)
 		if actor == nil || target == nil {
@@ -79,9 +80,20 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 				}
 			}
 			dropped := reward.Crystals > 0
-			reward, err := modifyDefeatEarnings(reward, actor.Gear, room, wish, rng)
+			reward, blessed, err := modifyDefeatEarnings(reward, actor.Gear, room, wish, rng)
 			if err != nil {
 				return err
+			}
+			if blessed != "" {
+				s.Narrate(corebattle.Narration{Kind: blessed, Actor: actor.ID})
+			}
+			if !conditional {
+				credited := Reward(reward)
+				earned := corebattle.Narration{Kind: corebattle.NarrateEarned, Actor: actor.ID, Reward: &credited}
+				if dropped {
+					earned.Amount = 1
+				}
+				s.Narrate(earned)
 			}
 			if effects.Earnings == nil {
 				effects.Earnings = make(map[string]Earnings)
@@ -115,6 +127,9 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 				fact.Monster.SpeciesID = species.SpeciesAtSource(target.NPCLoadout.Source)
 			}
 			effects.Defeats = append(effects.Defeats, fact)
+			if fact.Capture {
+				s.Narrate(corebattle.Narration{Kind: corebattle.NarrateMonsterRose, Actor: actor.ID, Name: fact.Monster.MonsterName})
+			}
 			if room.Credited != nil {
 				room.Credited(identity, rng)
 			}
@@ -123,38 +138,27 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 	}
 }
 
-func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, room RoomCombat, wish string, rng random.Generator) (Earnings, error) {
+// modifyDefeatEarnings also names the blessing that hit, even for no bonus.
+func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, room RoomCombat, wish string, rng random.Generator) (Earnings, corebattle.NarrationKind, error) {
 	if room.Scale != nil {
 		e = room.Scale(e)
 	}
-	bonus := ChapelDefeatBonus(e, wish, rng.Intn)
+	var bonus Earnings
+	var blessed corebattle.NarrationKind
+	switch {
+	case battle.IsGoldBlessing(wish) && rng.Intn(4) == 0:
+		bonus.Gold, blessed = e.Gold/2, corebattle.NarrateGoldBlessed
+	case battle.IsExpBlessing(wish) && rng.Intn(4) == 0:
+		bonus.EXP, blessed = e.EXP/2, corebattle.NarrateEXPBlessed
+	}
 	if gear != nil && gear.WeaponID == "weapon-01" && gear.ArmorID == "armor-01" && rng.Intn(4) == 0 {
 		bonus.EXP += 5
 	}
 	e, err := AddEarnings(e, bonus)
-	if err != nil {
-		return Earnings{}, err
+	if err == nil && room.CooperativeBonus != nil {
+		e, err = room.CooperativeBonus(e)
 	}
-	if room.CooperativeBonus != nil {
-		return room.CooperativeBonus(e)
-	}
-	return e, nil
-}
-
-// ChapelDefeatBonus is a gold or EXP blessing's extra half of a defeat reward.
-func ChapelDefeatBonus(e Earnings, blessing string, rollIntn func(int) int) Earnings {
-	wish := strings.ToLower(strings.TrimSpace(blessing))
-	switch {
-	case battle.IsGoldBlessing(wish):
-		if rollIntn(4) == 0 {
-			return Earnings{Gold: e.Gold / 2}
-		}
-	case battle.IsExpBlessing(wish):
-		if rollIntn(4) == 0 {
-			return Earnings{EXP: e.EXP / 2}
-		}
-	}
-	return Earnings{}
+	return e, blessed, err
 }
 
 // win is legacy $win: a strong kill counts as a PvP win and capture never

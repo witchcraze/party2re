@@ -131,11 +131,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return err
 			}
 		case cmd.Action == StockLevelAction:
-			names := roomNames(&r.Battle)
-			if err := s.stockLevel(ctx, run, cmd, requester, now); err != nil {
+			if err := s.stockLevel(ctx, run, cmd, requester, now, &effects); err != nil {
 				return err
 			}
-			effects.Narration = loggedNarration(&r.Battle, names, s.cfg.Jobs)
 			effects.RoomActivity, effects.ActorActivity = true, true
 			op = &LoggedOperation{First: r.loggedStep(stockLabel, "", "")}
 		case cmd.Action == "chest" || cmd.Action == "exit" || cmd.Action == "kick" || slices.Contains(s.cfg.Room.Actions(), cmd.Action):
@@ -188,10 +186,16 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return err
 			}
 			tames = response.MonsterTames[cmd.ActorID]
+			effects.ResponseNarration = concludeTames(effects.ResponseNarration, tames)
 			if effects.Settled != nil {
 				if err := effects.Settled(ctx); err != nil {
 					return err
 				}
+				// A record raised by settlement precedes the advance (vs_challenge.cgi:46–52).
+				advance := effects.ResponseNarration
+				effects.ResponseNarration = nil
+				effects.narrate(r, &r.Battle, nil, s.cfg.Jobs)
+				effects.ResponseNarration = append(effects.ResponseNarration, advance...)
 			}
 			if releaseStock {
 				recipient := r.Recipients[cmd.ActorID]

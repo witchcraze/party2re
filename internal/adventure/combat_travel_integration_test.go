@@ -110,6 +110,10 @@ func TestCombatTravelSQLReceiptRollbackAndTryConversion(t *testing.T) {
 	if err != nil || r.Round != 11 || len(r.Enemies) != 0 || r.ClearPending || r.StageCleared || r.Mode != "normal" || r.Recipients[cmd.ActorID].Pending.Gold != 7 || r.Recipients[cmd.ActorID].Conditional.Gold != 0 {
 		t.Fatal(r, err)
 	}
+	assertNPCRow(t, r, corebattle.NarrateStageAdvanced)
+	if n := r.Log[len(r.Log)-2].Narration; len(n) != 1 || n[0].Kind != corebattle.NarrateTryEarned || n[0].Reward.Currency != 7 {
+		t.Fatalf("try settlement row = %+v", n)
+	}
 	f.send(t, run, 0, "exit", "")
 	c, err := f.chars.FindByID(context.Background(), cmd.ActorID)
 	if err != nil || c.Money != f.actors[0].Money+7 || c.Tired != 34 {

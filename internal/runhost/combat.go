@@ -172,14 +172,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		return fx, ErrUnavailable
 	}
 	fx.Consumed = addConsumed(fx.Consumed, *state, consumed)
-	for _, f := range loggedNarration(state, names, s.cfg.Jobs) {
-		if f.Kind.NPCRow() {
-			f.Actor = &LoggedName{Name: r.Admission.Name}
-			fx.ResponseNarration = append(fx.ResponseNarration, f)
-			continue
-		}
-		fx.Narration = append(fx.Narration, f)
-	}
+	fx.narrate(r, state, names, s.cfg.Jobs)
 	rooms.finishEncounterReplacement(state, &result.Target)
 	if err := r.ReconcileCombat(*state, result.Target); err != nil {
 		return fx, err
@@ -300,7 +293,9 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	if label := skill.BindingLabel(res.Choice, burn); label != "" {
 		fx.Response = &LoggedOperation{First: LoggedStep{Name: label}}
 	}
-	fx.ResponseNarration = nameRequesterAccessory(loggedNarration(&saved, names, s.cfg.Jobs), findActor(saved.Actors, requesterID))
+	// npc_turn replaces $npc_com, its own callback's notices included (_npc_action.cgi:139).
+	said := slices.DeleteFunc(loggedNarration(&saved, names, s.cfg.Jobs), func(f LoggedNarration) bool { return f.Kind.NPCRow() })
+	fx.ResponseNarration = nameRequesterAccessory(said, findActor(saved.Actors, requesterID))
 	r.Battle = saved
 	for id, items := range res.Consumed {
 		if r.Actor(id).NPC {

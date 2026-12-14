@@ -165,7 +165,7 @@ func TestNormalRunPairedChestClaim(t *testing.T) {
 	// Only the committed claim logged: its actor row, then the box's content.
 	if n := len(r.Log); n < 2 || r.Log[n-2].SpeakerCharacterID != r.Boxes[0].OpenedBy || r.Log[n-1].Treasure == nil ||
 		slices.ContainsFunc(r.Log[:n-2], func(row runhost.LogRow) bool {
-			return row.Treasure != nil || row.Operation.First.Name == "しらべる"
+			return row.Treasure != nil || row.Operation != nil && row.Operation.First.Name == "しらべる"
 		}) {
 		t.Fatalf("claim rows: %+v", r.Log)
 	}

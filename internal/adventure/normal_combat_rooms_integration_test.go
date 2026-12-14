@@ -289,6 +289,26 @@ func TestRunCombatNPCJob79TimeDrawsRandomTwice(t *testing.T) {
 	}
 }
 
+// The notice an NPC's first cosmic field appends to $npc_com is lost when
+// npc_turn assigns the NPC's text over it (_npc_action.cgi:139).
+func TestRunCombatNPCResponseReplacesItsNotice(t *testing.T) {
+	f := combatFixture(t, 1)
+	f.cfg.RNG = &stockRunRNG{} // The last choice, the cosmic field.
+	f.restart(t)
+	foe := runEnemy("foe", 900)
+	foe.Jobs = corebattle.BattleJobs{JobID: "job-29", SP: 150, OldJobID: "starter"}
+	foe.MP, foe.MaxMP = 1, 500                   // Enough for the cosmic field alone.
+	foe.ItemDefinitionIDs = []string{"item-158"} // Offers the extended skill.
+	cmd := combatRoom(t, f, f.actors[0], nil, foe)
+	r := accepted(t, f, combatCommand(cmd, "defend", "defend", "", ""))
+	has := func(kind corebattle.NarrationKind) bool {
+		return slices.ContainsFunc(r.Log[len(r.Log)-1].Narration, func(n runhost.LoggedNarration) bool { return n.Kind == kind })
+	}
+	if !has(corebattle.NarrateCosmic) || has(corebattle.NarrateTimeFlowed) {
+		t.Fatalf("response row = %+v", r.Log[len(r.Log)-1])
+	}
+}
+
 // An NPC's bypass jump keeps the encounter: npc_turn restores the members over
 // set_monster's list (_npc_action.cgi:141–151), so only reset_status_all and
 // the floor counter remain (_skill.cgi:6116–6133). Draw 4 selects job78.2 (the
@@ -311,6 +331,12 @@ func TestRunCombatNPCBypassJumpAdvancesFloorOnly(t *testing.T) {
 				runActorByID(r, foe.ID).MP != 40 || defended != (tc.floor == 1) {
 				t.Fatalf("floor %d encounter %d enemies %v NPC MP %d defended %v", r.Round, r.EncounterFloor, r.Enemies, runActorByID(r, foe.ID).MP, defended)
 			}
+			// npc_turn drops the stage-advance notice (_npc_action.cgi:139).
+			want := corebattle.NarratePassageMissing
+			if tc.floor == 2 {
+				want = corebattle.NarratePassageFound
+			}
+			assertNPCRow(t, r, want)
 		})
 	}
 }
