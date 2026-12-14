@@ -22,12 +22,11 @@ type mockScheduler struct {
 		Params     map[string]string
 		ExecuteAt  time.Time
 	}
-	scheduleErr           error
-	pendingActions        []core_scheduling.ScheduledAction
-	findPendingErr        error
-	findPendingErrByActor map[string]error
-	requeued              []core_scheduling.ScheduledAction
-	requeueErr            error
+	scheduleErr    error
+	pendingActions []core_scheduling.ScheduledAction
+	findPendingErr error
+	requeued       []core_scheduling.ScheduledAction
+	requeueErr     error
 }
 
 func (m *mockScheduler) ScheduleWithID(_ context.Context, id, actionType, actorID string, params map[string]string, executeAt time.Time) error {
@@ -45,9 +44,6 @@ func (m *mockScheduler) ScheduleWithID(_ context.Context, id, actionType, actorI
 }
 
 func (m *mockScheduler) FindPendingByActorID(_ context.Context, actorID string) ([]core_scheduling.ScheduledAction, error) {
-	if m.findPendingErrByActor != nil && m.findPendingErrByActor[actorID] != nil {
-		return nil, m.findPendingErrByActor[actorID]
-	}
 	if m.findPendingErr != nil {
 		return nil, m.findPendingErr
 	}
@@ -928,13 +924,13 @@ func TestContestSettlementHandler_ReconcileShortCircuitsAndRecovers(t *testing.T
 	}
 	sched.requeueErr = nil
 
-	// Mid-run Valkey reservation loss is detected and restored via SQL on next Reconcile.
+	// Mid-run Valkey reservation loss is restored for the cached round on next Reconcile.
 	sched.scheduledActions = nil
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatalf("recovery Reconcile failed: %v", err)
 	}
-	if got := repo.sqlReadCalls.Load(); got != 2 {
-		t.Fatalf("recovery sqlReadCalls = %d, want 2", got)
+	if got := repo.sqlReadCalls.Load(); got != 1 {
+		t.Fatalf("recovery sqlReadCalls = %d, want 1", got)
 	}
 	if len(sched.scheduledActions) != 1 {
 		t.Fatalf("expected restored scheduled action, got %d", len(sched.scheduledActions))
@@ -944,8 +940,8 @@ func TestContestSettlementHandler_ReconcileShortCircuitsAndRecovers(t *testing.T
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatalf("post-recovery steady-state Reconcile failed: %v", err)
 	}
-	if got := repo.sqlReadCalls.Load(); got != 2 {
-		t.Fatalf("post-recovery steady-state hit SQL: sqlReadCalls = %d, want 2", got)
+	if got := repo.sqlReadCalls.Load(); got != 1 {
+		t.Fatalf("post-recovery steady-state hit SQL: sqlReadCalls = %d, want 1", got)
 	}
 
 	// Settling resets cached target and schedules the next preparing round.

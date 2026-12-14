@@ -22,28 +22,17 @@ type isolatedGuildSchedRepo struct {
 }
 
 func (r *isolatedGuildSchedRepo) Schedule(ctx context.Context, action core_scheduling.ScheduledAction) error {
-	action.ActorID = r.storageActor(action.ActorID)
+	action.ActorID = r.actor
 	return r.ValkeyRepository.Schedule(ctx, action)
 }
 
 func (r *isolatedGuildSchedRepo) Save(ctx context.Context, action core_scheduling.ScheduledAction) error {
-	action.ActorID = r.storageActor(action.ActorID)
+	action.ActorID = r.actor
 	return r.ValkeyRepository.Save(ctx, action)
 }
 
-func (r *isolatedGuildSchedRepo) FindPendingByActorID(ctx context.Context, actorID string) ([]core_scheduling.ScheduledAction, error) {
-	actor := r.storageActor(actorID)
-	if actor == "" {
-		return nil, nil
-	}
-	return r.ValkeyRepository.FindPendingByActorID(ctx, actor)
-}
-
-func (r *isolatedGuildSchedRepo) storageActor(actorID string) string {
-	if actorID == "system" {
-		return ""
-	}
-	return r.actor
+func (r *isolatedGuildSchedRepo) FindPendingByActorID(ctx context.Context, _ string) ([]core_scheduling.ScheduledAction, error) {
+	return r.ValkeyRepository.FindPendingByActorID(ctx, r.actor)
 }
 
 func findDueByID(due []core_scheduling.ScheduledAction, actionID string) (core_scheduling.ScheduledAction, bool) {

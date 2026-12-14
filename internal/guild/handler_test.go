@@ -241,25 +241,6 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 		}
 	})
 
-	t.Run("preserves legacy system actor pending reservation", func(t *testing.T) {
-		legacyPending := core_scheduling.ScheduledAction{
-			ID:         guild.DailyInactivityCheckActionID(next),
-			ActionType: guild.ActionTypeGuildInactivityCheck,
-			ActorID:    "system",
-			ExecuteAt:  next,
-			State:      core_scheduling.StatePending,
-		}
-		sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{legacyPending}}
-		handler := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched))
-
-		if err := handler.Reconcile(ctx); err != nil {
-			t.Fatalf("Reconcile error = %v", err)
-		}
-		if len(sched.scheduledActions) != 1 || len(sched.requeuedActions) != 1 || sched.requeuedActions[0].ID != legacyPending.ID {
-			t.Fatalf("legacy pending reservation not preserved/requeued: scheduled=%+v requeued=%+v", sched.scheduledActions, sched.requeuedActions)
-		}
-	})
-
 	t.Run("propagates find and requeue errors", func(t *testing.T) {
 		findErr := errors.New("valkey smembers failed")
 		if err := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(&mockScheduler{findErr: findErr})).Reconcile(ctx); !errors.Is(err, findErr) {
@@ -390,35 +371,6 @@ func TestGuildHandlers_ReconcileRequeuesOverduePending(t *testing.T) {
 			}
 			if overdueRequeues != 2 || nextRequeues != 2 {
 				t.Fatalf("unexpected requeue counts: overdue=%d next=%d (%+v)", overdueRequeues, nextRequeues, sched.requeuedActions)
-			}
-		})
-
-		t.Run(tc.name+"/overdue on legacy system actor with next on primary actor", func(t *testing.T) {
-			overdueLegacy := core_scheduling.ScheduledAction{
-				ID:         tc.actionID(overdueAt),
-				ActionType: tc.actionType,
-				ActorID:    "system",
-				ExecuteAt:  overdueAt,
-				State:      core_scheduling.StatePending,
-			}
-			tomorrow := core_scheduling.ScheduledAction{
-				ID:         tc.actionID(next) + ":tomorrow",
-				ActionType: tc.actionType,
-				ActorID:    tc.actorID,
-				ExecuteAt:  next,
-				State:      core_scheduling.StateProcessing,
-			}
-			sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{tomorrow, overdueLegacy}}
-			h := tc.newHandler(sched)
-
-			if err := h.Reconcile(ctx); err != nil {
-				t.Fatalf("Reconcile error = %v", err)
-			}
-			if len(sched.scheduledActions) != 2 {
-				t.Fatalf("expected no new reservations, got %+v", sched.scheduledActions)
-			}
-			if len(sched.requeuedActions) != 1 || sched.requeuedActions[0].ID != overdueLegacy.ID {
-				t.Fatalf("expected only legacy overdue requeued, got %+v", sched.requeuedActions)
 			}
 		})
 

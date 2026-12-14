@@ -70,10 +70,9 @@ func (h *InactivityCheckHandler) reserveNext(ctx context.Context, now time.Time)
 	defer h.mu.Unlock()
 	next := timer.NextMidnightJST(now)
 	return core_scheduling.Reserve(ctx, h.scheduler, now, core_scheduling.Reservation{
-		ActionType:    ActionTypeGuildInactivityCheck,
-		ActorID:       InactivityCheckActorID,
-		LegacyActorID: "system",
-		IDPrefix:      DailyInactivityCheckActionID(next),
-		ExecuteAt:     next,
+		ActionType: ActionTypeGuildInactivityCheck,
+		ActorID:    InactivityCheckActorID,
+		IDPrefix:   DailyInactivityCheckActionID(next),
+		ExecuteAt:  next,
 	})
 }

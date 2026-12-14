@@ -16,13 +16,6 @@ const (
 	ActionTypeContestSettlement = "contest_settlement"
 )
 
-// Scheduler defines the scheduling capability needed for recurring actions.
-type Scheduler interface {
-	ScheduleWithID(ctx context.Context, id, actionType, actorID string, params map[string]string, executeAt time.Time) error
-	FindPendingByActorID(ctx context.Context, actorID string) ([]core_scheduling.ScheduledAction, error)
-	RequeuePending(ctx context.Context, action core_scheduling.ScheduledAction) error
-}
-
 // SettlementActionID returns the deterministic scheduled action ID for a contest round and execution time.
 func SettlementActionID(round int, targetTime time.Time) string {
 	return fmt.Sprintf("contest_settlement:%d:%d", round, targetTime.Unix())
@@ -50,7 +43,7 @@ func ParseSettlementActionID(actionID string) (int, time.Time, bool) {
 type SettlementOption func(*ContestSettlementHandler)
 
 // WithScheduler configures the scheduler used to re-enqueue recurring contest settlements.
-func WithScheduler(scheduler Scheduler) SettlementOption {
+func WithScheduler(scheduler core_scheduling.Scheduler) SettlementOption {
 	return func(h *ContestSettlementHandler) {
 		h.scheduler = scheduler
 	}
@@ -59,7 +52,7 @@ func WithScheduler(scheduler Scheduler) SettlementOption {
 // ContestSettlementHandler implements scheduling.ActionHandler to execute periodic contest settlements.
 type ContestSettlementHandler struct {
 	service   *Service
-	scheduler Scheduler
+	scheduler core_scheduling.Scheduler
 }
 
 // NewContestSettlementHandler creates a new ContestSettlementHandler.
@@ -76,8 +69,8 @@ func NewContestSettlementHandler(service *Service, opts ...SettlementOption) *Co
 	return h
 }
 
-// Reconcile reconciles the recurring contest settlement schedule, skipping SQL reads
-// on healthy steady-state ticks before the cached target end time when Valkey already holds a reservation.
+// Reconcile reconciles the recurring contest settlement schedule, reading the round from SQL
+// only when none is cached or the cached one has ended.
 func (h *ContestSettlementHandler) Reconcile(ctx context.Context) error {
 	if h.service == nil {
 		return nil

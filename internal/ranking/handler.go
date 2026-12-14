@@ -36,7 +36,7 @@ func WeeklyRotateActionID(t time.Time) string {
 type RefreshOption func(*RefreshHandler)
 
 // WithRefreshScheduler configures the scheduler used to maintain recurring daily publication.
-func WithRefreshScheduler(scheduler WeeklyRotationScheduler) RefreshOption {
+func WithRefreshScheduler(scheduler core_scheduling.Scheduler) RefreshOption {
 	return func(h *RefreshHandler) {
 		h.scheduler = scheduler
 	}
@@ -46,7 +46,7 @@ func WithRefreshScheduler(scheduler WeeklyRotationScheduler) RefreshOption {
 type RefreshHandler struct {
 	reconcileMu      sync.Mutex
 	service          *Service
-	scheduler        WeeklyRotationScheduler
+	scheduler        core_scheduling.Scheduler
 	verifiedBoundary time.Time
 }
 
@@ -112,7 +112,7 @@ func (h *RefreshHandler) Reconcile(ctx context.Context) error {
 	return h.scheduleDailyRefresh(ctx, next)
 }
 
-func hasPendingRankingSchedule(ctx context.Context, scheduler WeeklyRotationScheduler, actorID, actionType string, next time.Time) (bool, error) {
+func hasPendingRankingSchedule(ctx context.Context, scheduler core_scheduling.Scheduler, actorID, actionType string, next time.Time) (bool, error) {
 	if scheduler == nil {
 		return false, nil
 	}
@@ -157,19 +157,12 @@ func dailySnapshotsNeedRefresh(snapshots map[RankingType]RankingSnapshot, bounda
 type RotateWeeklyHandler struct {
 	reconcileMu sync.Mutex
 	service     *Service
-	scheduler   WeeklyRotationScheduler
+	scheduler   core_scheduling.Scheduler
 	verifiedDue time.Time
 }
 
-// WeeklyRotationScheduler manages the ranking wake-up reservation; SQL owns settlement progress.
-type WeeklyRotationScheduler interface {
-	ScheduleWithID(context.Context, string, string, string, map[string]string, time.Time) error
-	FindPendingByActorID(context.Context, string) ([]core_scheduling.ScheduledAction, error)
-	RequeuePending(context.Context, core_scheduling.ScheduledAction) error
-}
-
 // NewRotateWeeklyHandler creates a new RotateWeeklyHandler.
-func NewRotateWeeklyHandler(service *Service, scheduler WeeklyRotationScheduler) *RotateWeeklyHandler {
+func NewRotateWeeklyHandler(service *Service, scheduler core_scheduling.Scheduler) *RotateWeeklyHandler {
 	return &RotateWeeklyHandler{
 		service:   service,
 		scheduler: scheduler,
