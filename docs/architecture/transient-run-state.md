@@ -96,8 +96,8 @@ remains tracked in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
 **Casino inactivity** belongs to the scheduled worker. Before deleting an idle
 room, the sweep computes each non-spectator participant's sleep deadline from
-`character_activity.last_gameplay_at + 3600s` (falling back to room action/join
-time when no gameplay save exists, matching quest/match rooms), locks them in
+`character_activity.last_gameplay_at + 3600s`, matching quest/match rooms
+(falling back to room action/join time when no gameplay save exists), locks them in
 ascending character ID order inside a SQL transaction, records
 `characters.pending_wake = true` (including participants whose one-hour sleep
 has already elapsed), publishes any unexpired `CategorySleep` timer via

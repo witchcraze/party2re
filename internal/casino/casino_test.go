@@ -641,9 +641,11 @@ func (p *rollbackCharTxProvider) RunInTx(ctx context.Context, fn func(context.Co
 type stubCasinoActivityReader struct {
 	saves map[string]time.Time
 	err   error
+	calls []string
 }
 
 func (r *stubCasinoActivityReader) LastSave(_ context.Context, characterID string) (time.Time, error) {
+	r.calls = append(r.calls, characterID)
 	if r.err != nil {
 		return time.Time{}, r.err
 	}
@@ -654,6 +656,7 @@ func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Second)
+	jst := time.FixedZone("JST", 9*60*60)
 	roomRepo := newMockMemoryRoomRepo()
 
 	idle := casino.Room{ID: "idle-activity", Status: casino.RoomStatusWaiting, UpdatedAt: now.Add(-40 * time.Minute)}
@@ -666,8 +669,10 @@ func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, member := range []casino.RoomMember{
+		{RoomID: idle.ID, CharacterID: "saved-older-elapsed", JoinedAt: now.Add(-50 * time.Minute), LastActionAt: now.Add(-40 * time.Minute)},
 		{RoomID: idle.ID, CharacterID: "zero-save-action", JoinedAt: now.Add(-55 * time.Minute), LastActionAt: now.Add(-45 * time.Minute)},
 		{RoomID: idle.ID, CharacterID: "zero-save-joined", JoinedAt: now.Add(-42 * time.Minute)},
+		{RoomID: idle.ID, CharacterID: "spectator", IsSpectator: true, JoinedAt: now.Add(-40 * time.Minute)},
 	} {
 		if err := roomRepo.AddMember(ctx, member); err != nil {
 			t.Fatal(err)
@@ -675,15 +680,18 @@ func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
 	}
 
 	charRepo := &inMemoryCharRepo{chars: map[string]corecharacter.Character{
-		"saved-newer":      {ID: "saved-newer"},
-		"zero-save-action": {ID: "zero-save-action"},
-		"zero-save-joined": {ID: "zero-save-joined"},
+		"saved-newer":         {ID: "saved-newer"},
+		"saved-older-elapsed": {ID: "saved-older-elapsed"},
+		"zero-save-action":    {ID: "zero-save-action"},
+		"zero-save-joined":    {ID: "zero-save-joined"},
+		"spectator":           {ID: "spectator"},
 	}}
 	txProvider := &rollbackCharTxProvider{repo: charRepo}
 	readErr := errors.New("activity read failed")
 	activity := &stubCasinoActivityReader{
 		saves: map[string]time.Time{
-			"saved-newer": now.Add(-20 * time.Minute),
+			"saved-newer":         now.Add(-20 * time.Minute).In(jst),
+			"saved-older-elapsed": now.Add(-65 * time.Minute),
 		},
 		err: readErr,
 	}
@@ -709,16 +717,17 @@ func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
 	if len(deadlines) != 0 {
 		t.Fatalf("sleep deadlines written despite LastSave error: %v", deadlines)
 	}
-	if detail, err := roomRepo.GetRoomForPurge(ctx, idle.ID); err != nil || len(detail.Members) != 3 {
+	if detail, err := roomRepo.GetRoomForPurge(ctx, idle.ID); err != nil || len(detail.Members) != 5 {
 		t.Fatalf("room not retained after LastSave error: %+v err=%v", detail, err)
 	}
-	for _, id := range []string{"saved-newer", "zero-save-action", "zero-save-joined"} {
+	for _, id := range []string{"saved-newer", "saved-older-elapsed", "zero-save-action", "zero-save-joined", "spectator"} {
 		if charRepo.chars[id].PendingWake {
 			t.Fatalf("%s unexpectedly marked PendingWake after LastSave error", id)
 		}
 	}
 
 	activity.err = nil
+	activity.calls = nil
 	if err := casino.PurgeIdleRoomsAtForTest(svc, ctx, now); err != nil {
 		t.Fatalf("PurgeIdleRooms retry error = %v", err)
 	}
@@ -727,6 +736,9 @@ func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
 		"zero-save-action": now.Add(15 * time.Minute),
 		"zero-save-joined": now.Add(18 * time.Minute),
 	}
+	if len(deadlines) != len(want) {
+		t.Fatalf("sleep deadlines = %v, want %v", deadlines, want)
+	}
 	for id, wantUntil := range want {
 		gotUntil, ok := deadlines[id]
 		if !ok || !gotUntil.Equal(wantUntil) {
@@ -734,6 +746,20 @@ func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
 		}
 		if !charRepo.chars[id].PendingWake {
 			t.Errorf("%s missing PendingWake after purge", id)
+		}
+	}
+	if deadlines["saved-newer"].Location() != time.UTC {
+		t.Errorf("deadline[saved-newer] location = %v, want UTC", deadlines["saved-newer"].Location())
+	}
+	if !charRepo.chars["saved-older-elapsed"].PendingWake {
+		t.Errorf("saved-older-elapsed missing PendingWake after purge")
+	}
+	if charRepo.chars["spectator"].PendingWake {
+		t.Errorf("spectator unexpectedly marked PendingWake")
+	}
+	for _, calledID := range activity.calls {
+		if calledID == "spectator" {
+			t.Errorf("LastSave unexpectedly called for spectator")
 		}
 	}
 }
