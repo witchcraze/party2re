@@ -118,15 +118,17 @@ func TestGvGIdleTimeoutProductionWiring(t *testing.T) {
 		}
 	}
 
-	f.soc.worker = scheduling.NewWorker(f.soc.schedRepo, 50*time.Millisecond, logging.Nop())
-	if err := registerWorkers(f.soc, &cmbtServices{gvg: f.cmbt.gvg}, &miscServices{}); err != nil {
+	soc := *f.soc
+	soc.guild = nil // The daily decay would change every guild in the shared database.
+	soc.worker = scheduling.NewWorker(soc.schedRepo, 50*time.Millisecond, logging.Nop())
+	if err := registerWorkers(&soc, &cmbtServices{gvg: f.cmbt.gvg}, &miscServices{}); err != nil {
 		t.Fatal(err)
 	}
 	workerCtx, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		f.soc.worker.Run(workerCtx)
+		soc.worker.Run(workerCtx)
 	}()
 	tick := time.NewTicker(50 * time.Millisecond)
 	defer tick.Stop()

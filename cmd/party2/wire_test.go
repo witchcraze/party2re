@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/alchemy"
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/casino"
-	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -135,60 +134,6 @@ func (m *mockSchedRepo) Save(_ context.Context, _ core_scheduling.ScheduledActio
 
 func (m *mockSchedRepo) CancelByActorID(_ context.Context, _ string) (int, error) {
 	return 0, nil
-}
-
-type mockChapelRepo struct {
-	clearedID string
-}
-
-func (m *mockChapelRepo) GetBlessing(_ context.Context, _ string) (chapel.CharacterBlessing, error) {
-	return chapel.CharacterBlessing{ActiveBlessing: chapel.BlessingNone}, nil
-}
-
-func (m *mockChapelRepo) SelectBlessing(_ context.Context, _ string, _ chapel.BlessingType) (chapel.CharacterBlessing, error) {
-	return chapel.CharacterBlessing{}, nil
-}
-
-func (m *mockChapelRepo) ClearBlessing(_ context.Context, charID string) error {
-	m.clearedID = charID
-	return nil
-}
-
-func TestRegisterWorkerHandlers_ChapelReset(t *testing.T) {
-	repo := &mockSchedRepo{}
-	worker := scheduling.NewWorker(repo, time.Second, logging.Nop())
-	sched := scheduling.NewService(repo)
-
-	soc := &socServices{
-		worker: worker,
-		sched:  sched,
-	}
-
-	chapelRepo := &mockChapelRepo{}
-	chapelService, err := chapel.NewService(chapelRepo)
-	if err != nil {
-		t.Fatalf("NewService failed: %v", err)
-	}
-
-	soc.registerWorkerHandlers(chapelService, nil, nil)
-
-	// Dispatch residual chapel_reset action via worker: must be a no-op migration
-	// that does not clear character blessings.
-	ctx := context.Background()
-	action := core_scheduling.ScheduledAction{
-		ID:          "act-reset-test",
-		ActionType:  chapel.ActionTypeChapelReset,
-		ActorID:     "system",
-		ScheduledAt: time.Now(),
-		ExecuteAt:   time.Now(),
-		State:       core_scheduling.StatePending,
-	}
-
-	worker.ProcessAction(ctx, action)
-
-	if chapelRepo.clearedID != "" {
-		t.Errorf("expected residual chapel_reset to not clear blessings, but cleared %s", chapelRepo.clearedID)
-	}
 }
 
 type mockTavernService struct {
@@ -525,7 +470,7 @@ func TestRegisterWorkerHandlers_ContestSettlement(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	soc.registerWorkerHandlers(nil, nil, contestSvc)
+	soc.registerWorkerHandlers(nil, contestSvc)
 
 	// Dispatch contest_settlement action via worker
 	ctx := context.Background()
@@ -861,7 +806,7 @@ func TestContestPeriodicReconciliationWired(t *testing.T) {
 		sched:  scheduling.NewService(queue),
 		worker: scheduling.NewWorker(queue, time.Millisecond, logging.Nop()),
 	}
-	soc.registerWorkerHandlers(nil, nil, contestSvc)
+	soc.registerWorkerHandlers(nil, contestSvc)
 	if err := wireContestSettlement(soc.sched, contestSvc); err != nil {
 		t.Fatalf("wireContestSettlement failed: %v", err)
 	}

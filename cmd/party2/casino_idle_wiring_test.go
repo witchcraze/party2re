@@ -145,15 +145,17 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 		t.Fatalf("first participant deadline=%d, err=%v, want %d", firstDeadline, err, lastAction.Add(time.Hour).UnixMilli())
 	}
 
-	f.soc.worker = scheduling.NewWorker(f.soc.schedRepo, 100*time.Millisecond, logging.Nop())
-	if err := registerWorkers(f.soc, &cmbtServices{}, &miscServices{casino: f.misc.casino}); err != nil {
+	soc := *f.soc
+	soc.guild = nil // The daily decay would change every guild in the shared database.
+	soc.worker = scheduling.NewWorker(soc.schedRepo, 100*time.Millisecond, logging.Nop())
+	if err := registerWorkers(&soc, &cmbtServices{}, &miscServices{casino: f.misc.casino}); err != nil {
 		t.Fatal(err)
 	}
 	workerCtx, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		f.soc.worker.Run(workerCtx)
+		soc.worker.Run(workerCtx)
 	}()
 	defer func() {
 		stop()
