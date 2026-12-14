@@ -16,23 +16,9 @@ type ActionWaitWriter interface {
 	ImposeActionWaitUntil(ctx context.Context, characterID string, until time.Time) error
 }
 
-// WithActionWait configures the kick wait writer.
-func WithActionWait(writer ActionWaitWriter) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) {
-		s.actionWait = writer
-	}
-}
-
 // SetActionWait configures the kick wait writer after service construction.
 func (s *Service) SetActionWait(writer ActionWaitWriter) {
 	s.actionWait = writer
-}
-
-// WithClock overrides the clock used for lobby timeout and action wait deadlines.
-func WithClock(clock func() time.Time) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) {
-		s.clock = clock
-	}
 }
 
 // WithOnceQuota configures the shared once-dungeon quota.
@@ -68,24 +54,10 @@ func WithLifetimeActorBuilder(builder LifetimeActorBuilder) Option {
 	}
 }
 
-// WithRNG sets a custom random number generator function.
-func WithRNG(rng func(n int) int) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) {
-		s.rng = rng
-	}
-}
-
 // TavernExitSettler resets Tavern fullness and settles any standing delivery on lobby exit.
 type TavernExitSettler interface {
 	ResetFullness(ctx context.Context, characterID string) error
 	SettleDelivery(ctx context.Context, characterID string) (*DeliveryOutcome, error)
-}
-
-// WithTavernExitSettler configures the TavernExitSettler for waiting-lobby exits.
-func WithTavernExitSettler(settler TavernExitSettler) Option { //lint:ignore production-deadcode tracked in #3411
-	return func(s *Service) {
-		s.tavernExit = settler
-	}
 }
 
 // SetTavernExitSettler configures the TavernExitSettler on an existing service.

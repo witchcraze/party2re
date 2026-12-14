@@ -172,7 +172,8 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 
 	t.Run("success imposes 60s wait before removing member and returns notice names", func(t *testing.T) {
 		waits := &recordingKickWait{}
-		svc, repo, _, _ := setupTestService(t, WithActionWait(waits), WithClock(func() time.Time { return now }))
+		svc, repo, _, _ := setupTestService(t, WithClock(func() time.Time { return now }))
+		svc.SetActionWait(waits)
 		repo.parties["p"] = Party{ID: "p", Name: "冒険の旅", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},
@@ -205,7 +206,8 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 
 	t.Run("non-recruiting rejection skips wait", func(t *testing.T) {
 		waits := &recordingKickWait{}
-		svc, repo, _, _ := setupTestService(t, WithActionWait(waits), WithClock(func() time.Time { return now }))
+		svc, repo, _, _ := setupTestService(t, WithClock(func() time.Time { return now }))
+		svc.SetActionWait(waits)
 		repo.parties["p"] = Party{ID: "p", Name: "Active", LeaderCharacterID: "leader", Status: StatusInProgress}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},
@@ -222,7 +224,8 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 	t.Run("wait write failure leaves lobby intact without remove or compensatory add", func(t *testing.T) {
 		waitErr := errors.New("timer down")
 		waits := &recordingKickWait{err: waitErr}
-		svc, repo, charRepo, _ := setupTestService(t, WithActionWait(waits), WithClock(func() time.Time { return now }))
+		svc, repo, charRepo, _ := setupTestService(t, WithClock(func() time.Time { return now }))
+		svc.SetActionWait(waits)
 		charRepo.chars["member"] = corecharacter.Character{ID: "member", Name: "Member", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 		repo.parties["p"] = Party{ID: "p", Name: "Quest", LeaderCharacterID: "leader", Status: StatusRecruiting, MaxMembers: 4}
 		repo.parties["p2"] = Party{ID: "p2", Name: "Other", LeaderCharacterID: "other", Status: StatusRecruiting, MaxMembers: 4}
@@ -259,7 +262,8 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 	t.Run("remove failure keeps target in lobby without double membership", func(t *testing.T) {
 		removeErr := errors.New("lobby write down")
 		waits := &recordingKickWait{}
-		svc, repo, _, _ := setupTestService(t, WithActionWait(waits), WithClock(func() time.Time { return now }))
+		svc, repo, _, _ := setupTestService(t, WithClock(func() time.Time { return now }))
+		svc.SetActionWait(waits)
 		repo.parties["p"] = Party{ID: "p", Name: "Quest", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},

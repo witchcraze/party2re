@@ -75,7 +75,6 @@ func setupTamingIntegrationService(
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithDepotRepository(depotRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithMonsterTamer(realDBMonsterTamerAdapter{svc: monSvc}),
 	}
 	if useRunner {
 		runner, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
@@ -84,7 +83,9 @@ func setupTamingIntegrationService(
 		}
 		opts = append(opts, battle.WithTransactionRunner(runner))
 	}
-	return battle.NewService(opts...)
+	svc := battle.NewService(opts...)
+	svc.SetMonsterTamer(realDBMonsterTamerAdapter{svc: monSvc})
+	return svc
 }
 
 func TestPostBattleMonsterTaming_RealDB_RollbackAndRetry(t *testing.T) {

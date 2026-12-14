@@ -82,14 +82,14 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 			roomRepo, charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
-			pvp.WithPostExitHook(func(_ context.Context, characterID string) (*pvp.DeliveryOutcome, error) {
-				hookCalls = append(hookCalls, characterID)
-				return &pvp.DeliveryOutcome{ItemName: "soup", Paid: true}, nil
-			}),
 		)
 		if err != nil {
 			t.Fatal(err)
 		}
+		svc.SetPostExitHook(func(_ context.Context, characterID string) (*pvp.DeliveryOutcome, error) {
+			hookCalls = append(hookCalls, characterID)
+			return &pvp.DeliveryOutcome{ItemName: "soup", Paid: true}, nil
+		})
 		c1 := createTestCharacter("c1", "Alice", 500)
 		c1.Stats.HP, c1.Stats.MP, c1.Stats.MaxMP = 80, 12, 30
 		charRepo.add(c1)
@@ -169,13 +169,13 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 			roomRepo, charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
-			pvp.WithPostExitHook(func(context.Context, string) (*pvp.DeliveryOutcome, error) { hookCalls++; return nil, nil }),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),
 		)
 		if err != nil {
 			t.Fatal(err)
 		}
+		svc.SetPostExitHook(func(context.Context, string) (*pvp.DeliveryOutcome, error) { hookCalls++; return nil, nil })
 		c1 := createTestCharacter("c1", "Alice", 500)
 		charRepo.add(c1)
 		room, _ := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "Lost", Bet: 50})
@@ -215,13 +215,13 @@ func TestPvPKickMember(t *testing.T) {
 			roomRepo, charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
-			pvp.WithPostExitHook(func(context.Context, string) (*pvp.DeliveryOutcome, error) { hookCalls++; return nil, nil }),
-			pvp.WithActionWait(waits),
 			pvp.WithClock(func() time.Time { return now }),
 		)
 		if err != nil {
 			t.Fatal(err)
 		}
+		svc.SetPostExitHook(func(context.Context, string) (*pvp.DeliveryOutcome, error) { hookCalls++; return nil, nil })
+		svc.SetActionWait(waits)
 		leader := createTestCharacter("c1", "Alice", 500)
 		peer := createTestCharacter("c2", "Bob", 500)
 		outsider := createTestCharacter("c3", "Carol", 500)
@@ -281,8 +281,8 @@ func TestPvPKickMember(t *testing.T) {
 		svc, _ := pvp.NewService(
 			newMemoryRoomRepository(), charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
-			pvp.WithActionWait(waits),
 		)
+		svc.SetActionWait(waits)
 		c1 := createTestCharacter("c1", "Alice", 500)
 		c2 := createTestCharacter("c2", "Bob", 500)
 		charRepo.add(c1)
@@ -308,9 +308,9 @@ func TestPvPKickMember(t *testing.T) {
 		svc, _ := pvp.NewService(
 			rooms, charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
-			pvp.WithActionWait(waits),
 			pvp.WithClock(func() time.Time { return now }),
 		)
+		svc.SetActionWait(waits)
 		c1 := createTestCharacter("c1", "Alice", 500)
 		c2 := createTestCharacter("c2", "Bob", 500)
 		charRepo.add(c1)

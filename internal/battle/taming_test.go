@@ -246,9 +246,9 @@ func TestPostBattleExplicitCaptureSuccess(t *testing.T) {
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithMonsterTamer(tamer),
-		battle.WithMonsterDefeatRecorder(recorder),
 	)
+	svc.SetMonsterTamer(tamer)
+	svc.SetMonsterDefeatRecorder(recorder)
 
 	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
 		CharacterIDs:         []string{"c1"},
@@ -303,8 +303,8 @@ func TestPostBattleExplicitCaptureBoxFull(t *testing.T) {
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithMonsterTamer(tamer),
 	)
+	svc.SetMonsterTamer(tamer)
 
 	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
 		CharacterIDs:         []string{"c1"},
@@ -352,9 +352,9 @@ func TestPostBattleExplicitCapture_MultiCharacterPartyRecipientOnly(t *testing.T
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithMonsterTamer(tamer),
-		battle.WithMonsterDefeatRecorder(recorder),
 	)
+	svc.SetMonsterTamer(tamer)
+	svc.SetMonsterDefeatRecorder(recorder)
 
 	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
 		CharacterIDs:         []string{"c1", "c2"},
@@ -444,7 +444,6 @@ func TestPostBattleExplicitCaptureStorageError(t *testing.T) {
 					battle.WithCharacterRepository(charRepo),
 					battle.WithInventoryRepository(invRepo),
 					battle.WithEquipmentRepository(equipRepo),
-					battle.WithMonsterTamer(tamer),
 				}
 				if route == "single runner" {
 					runner, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
@@ -457,6 +456,7 @@ func TestPostBattleExplicitCaptureStorageError(t *testing.T) {
 				}
 
 				svc := battle.NewService(opts...)
+				svc.SetMonsterTamer(tamer)
 				defeats := []battle.ExplicitDefeat{{
 					Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "スライム"},
 					Capture: true,
@@ -539,8 +539,8 @@ func TestPostBattleExplicitCaptureBoxFullFollowedBySuccess(t *testing.T) {
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionRunner(runner),
-		battle.WithMonsterTamer(tamer),
 	)
+	svc.SetMonsterTamer(tamer)
 
 	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
 		CharacterIDs:         []string{"c1"},

@@ -129,9 +129,9 @@ func setupBattleCollectionIntegration(
 		battle.WithDepotRepository(depotRepo),
 		battle.WithTransactionProvider(txProv),
 		battle.WithTransactionRunner(txRunner),
-		battle.WithMonsterTamer(realDBMonsterTamerAdapter{svc: monSvc}),
-		battle.WithMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: colSvc}),
 	)
+	battleSvc.SetMonsterTamer(realDBMonsterTamerAdapter{svc: monSvc})
+	battleSvc.SetMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: colSvc})
 
 	return battleSvc, colSvc
 }

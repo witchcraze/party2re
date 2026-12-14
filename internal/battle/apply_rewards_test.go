@@ -32,9 +32,9 @@ func setupRewardTestService(blessing string, rngVal int) (*battle.Service, *mock
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithDepotRepository(depotRepo),
 		battle.WithTransactionProvider(txProv),
-		battle.WithBlessingProvider(blessingProv),
 		battle.WithRandomSource(fixedRNG{val: rngVal}),
 	)
+	svc.SetBlessingProvider(blessingProv)
 	return svc, charRepo, invRepo
 }
 
@@ -496,7 +496,6 @@ func TestApplyPostBattleResult_BlessingReadError(t *testing.T) {
 					battle.WithCharacterRepository(charRepo),
 					battle.WithInventoryRepository(invRepo),
 					battle.WithEquipmentRepository(equipRepo),
-					battle.WithBlessingProvider(blessingProv),
 					battle.WithRandomSource(fixedRNG{val: 0}),
 				}
 				if route == "single runner" {
@@ -510,6 +509,7 @@ func TestApplyPostBattleResult_BlessingReadError(t *testing.T) {
 				}
 
 				svc := battle.NewService(opts...)
+				svc.SetBlessingProvider(blessingProv)
 				req := battle.ApplyPostBattleRequest{
 					CharacterIDs: ids,
 					BattleResult: corebattle.PartyBattleResult{

@@ -289,11 +289,11 @@ func TestLeaveRoom_PendingDeliveryLocksCharacterBeforeHook(t *testing.T) {
 		roomRepo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
-		gvg.WithPostExitHook(hook),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetPostExitHook(hook)
 	detail, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "LockOrder", MaxMembers: 2, TargetWins: 1})
 	if err != nil {
 		t.Fatal(err)
@@ -341,11 +341,11 @@ func TestLeaveRoom_RejoinSameRoomAppliesNewExitSideEffectsAndRetryIdempotency(t 
 		roomRepo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
-		gvg.WithPostExitHook(hook),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetPostExitHook(hook)
 
 	detail, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "RejoinTest", MaxMembers: 4, TargetWins: 1})
 	if err != nil {
