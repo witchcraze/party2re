@@ -90,7 +90,7 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	su.ports.damage.Defeat = su.ports.defeat
 	su.contexts = su.ports.callbacks(su.room, &su.state, requester, inspection)
 	su.contexts.Tools.RequesterMaxHP = &requester.Stats.MaxHP
-	su.rooms = bindRoomPorts(r, su.room, &su.state, frame, &su.reset, &su.contexts, su.ports, assets)
+	su.rooms = bindRoomPorts(r, su.room, &su.state, frame, &su.reset, &su.contexts, &su.ports, assets)
 	var base skill.BattleDefinitions
 	base.RegisterPlayerCallbacks(su.contexts, len(frame.PartyIDs))
 	base.RegisterGemCallbacks(su.contexts, &su.ports.damage)

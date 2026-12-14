@@ -22,7 +22,11 @@ func (d *BattleDefinitions) RegisterJobAssets(c *corebattle.JobAssetContext) {
 					child.DefeatContext = f.Defeat
 				}
 				if f.Damage != nil {
+					damage := child.Damage
 					child.DamageContext = *f.Damage
+					if damage != nil {
+						child.Damage = damage
+					}
 					child.TargetContext = f.TargetContext
 				}
 				return s.ValidateJobAssets(&child, id, random.Default())
@@ -39,13 +43,21 @@ func (d *BattleDefinitions) RegisterJobAssets(c *corebattle.JobAssetContext) {
 					c.DefeatContext = f.Defeat
 				}
 				if f.Damage != nil {
+					damage := c.Damage
 					c.DamageContext = *f.Damage
+					if damage != nil {
+						c.Damage = damage
+					}
 					c.TargetContext = f.TargetContext
 				}
 				err := s.ApplyJobAssets(c, id, rng)
 				f.TargetContext, f.Arguments = c.TargetContext, c.Arguments
 				if f.Damage != nil {
+					damage := f.Damage.Damage
 					*f.Damage = c.DamageContext
+					if damage != nil {
+						f.Damage.Damage = damage
+					}
 				}
 				return err
 			},

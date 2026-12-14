@@ -38,15 +38,26 @@ func newRunPorts(frame corebattle.TargetContext, level *int, seals *corebattle.W
 }
 
 func (p *runPorts) bindEffectDamage(state *corebattle.LifetimeState, dst *corebattle.EffectContext) {
-	base := p.damage
-	if base.Defeat == nil {
-		base.Defeat = p.defeat
+	if dst == nil {
+		return
 	}
 	dst.Damage = func(target corebattle.TargetContext, hit corebattle.TargetEffect, rng random.Generator) error {
-		dmg := base
+		dmg := p.damage
+		if dmg.Defeat == nil {
+			dmg.Defeat = p.defeat
+		}
 		dmg.EffectContext, dmg.TargetContext = *dst, target
 		_, err := state.ApplyDamage(&dmg, hit, rng)
 		*dst = dmg.EffectContext
+		if err == nil {
+			if p.damage.End.DarknessDebit == nil && dmg.End.DarknessDebit != nil {
+				debit := *dmg.End.DarknessDebit
+				p.damage.End.DarknessDebit = &debit
+			}
+			if dmg.Cursor != (corebattle.TargetCursor{}) {
+				p.damage.Cursor = dmg.Cursor
+			}
+		}
 		return err
 	}
 }
@@ -271,6 +282,9 @@ func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackC
 	var base corebattle.DamageContext
 	if frame.Damage != nil {
 		base = *frame.Damage
+		defer func() {
+			frame.Damage.End, frame.Damage.Cursor = base.End, base.Cursor
+		}()
 	}
 	damage := base
 	work.Damage = &damage
@@ -280,6 +294,14 @@ func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackC
 	// Status callbacks replace the frame's Damage; later callbacks count there.
 	if work.Damage != nil {
 		damage = *work.Damage
+	}
+	if frame.Damage != nil {
+		if damage.End.DarknessDebit == nil && frame.Damage.End.DarknessDebit != nil {
+			damage.End.DarknessDebit = frame.Damage.End.DarknessDebit
+		}
+		if damage.Cursor == (corebattle.TargetCursor{}) && frame.Damage.Cursor != (corebattle.TargetCursor{}) {
+			damage.Cursor = frame.Damage.Cursor
+		}
 	}
 	cursor := damage.Cursor
 	if work.Defeat != nil && work.Defeat.Cursor != (corebattle.TargetCursor{}) {

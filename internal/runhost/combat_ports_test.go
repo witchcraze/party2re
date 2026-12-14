@@ -325,9 +325,9 @@ func TestRunHostCarriesRequestCursorToNPCResponse(t *testing.T) {
 	}
 }
 
-func effectDamageRunPortsFixture(t *testing.T, jobID string, items []string) (corebattle.LifetimeState, corebattle.CallbackContext, skill.BattleDefinitions, skill.PlayerCallbackContexts, *corebattle.DamageContext) {
+func effectDamageRunPortsFixture(t *testing.T, jobID string, items []string) (*corebattle.LifetimeState, corebattle.CallbackContext, skill.BattleDefinitions, skill.PlayerCallbackContexts, *corebattle.DamageContext) {
 	t.Helper()
-	state := corebattle.LifetimeState{
+	state := &corebattle.LifetimeState{
 		Actors: []corebattle.LifetimeActor{
 			{
 				Participant: corebattle.Participant{
@@ -367,7 +367,7 @@ func effectDamageRunPortsFixture(t *testing.T, jobID string, items []string) (co
 	ports := newRunPorts(target, &level, &seals, "", nil, false, &fixedRNG{value: .5})
 	ports.damage.Defeat = ports.defeat
 	ports.damage.GuaranteedHit = true
-	callbacks := ports.callbacks(RoomCombat{}, &state, &requester, nil)
+	callbacks := ports.callbacks(RoomCombat{}, state, &requester, nil)
 	var defs skill.BattleDefinitions
 	defs.RegisterPlayerCallbacks(callbacks, len(target.PartyIDs))
 	defs.RegisterGemCallbacks(callbacks, &ports.damage)
@@ -496,5 +496,201 @@ func TestRunPortsStatAgilityItem201Damage(t *testing.T) {
 				t.Fatalf("frame DamageCalls = %d, want %d", damage.DamageCalls, tc.wantCalls)
 			}
 		})
+	}
+}
+
+func TestRunPortsJob300StrikeRunFactsDefeatAndDarkness(t *testing.T) {
+	state, frame, defs, callbacks, _ := effectDamageRunPortsFixture(t, "job-300", nil)
+	state.Fields.Default = "darkness"
+	findActor(state.Actors, "enemy").HP = 10
+	var fx Effects
+	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", &fixedRNG{value: .5}, &fx)
+	// Verify bindEffectDamage reads p.damage dynamically rather than freezing it at callbacks() time.
+	frame.Damage.GuaranteedHit = false
+	frame.Damage.GuaranteedHit = true
+	rng := &queuedFloatRNG{t: t, floats: []float64{0.0}}
+
+	facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
+		return state.ApplyInvocations(work, defs.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-300-strike"}}, rng)
+	})
+	if err != nil {
+		t.Fatalf("job-300-strike through runFacts failed: %v", err)
+	}
+	rng.done()
+
+	enemy := findActor(state.Actors, "enemy")
+	if enemy.HP != 0 || len(fx.Defeats) != 1 {
+		t.Fatalf("expected lethal job-300-strike to defeat enemy, got HP=%d defeats=%d", enemy.HP, len(fx.Defeats))
+	}
+	if callbacks.Transformations.DamageCalls != 1 || facts.DamageCalls != 1 {
+		t.Fatalf("DamageCalls = transform:%d facts:%d, want 1/1", callbacks.Transformations.DamageCalls, facts.DamageCalls)
+	}
+	if facts.End.DarknessDebit == nil || *facts.End.DarknessDebit <= 0 {
+		t.Fatalf("expected positive DarknessDebit in facts.End, got %+v", facts.End.DarknessDebit)
+	}
+	if frame.Damage.End.DarknessDebit != nil {
+		t.Fatalf("expected runFacts to restore frame.Damage.End, got %+v", frame.Damage.End.DarknessDebit)
+	}
+}
+
+func TestRunPortsJobAssetsItem201ThroughBindRoomPorts(t *testing.T) {
+	state := corebattle.LifetimeState{
+		Actors: []corebattle.LifetimeActor{
+			{
+				Participant: corebattle.Participant{
+					ID: "player", Name: "Thief", TeamID: "party",
+					HP: 500, MaxHP: 500, MP: 200, MaxMP: 200,
+					Attack: 100, Defense: 50, Agility: 80,
+					BaseStats:         corebattle.BattleBaseStats{Attack: 100, Defense: 50, Agility: 80},
+					Gear:              &corebattle.BattleGearStats{},
+					ItemDefinitionIDs: []string{"item-201"},
+				},
+				HeldToolID: new("item-201"),
+				Jobs:       corebattle.BattleJobs{JobID: "job-78", SP: 150},
+				Hit:        100,
+				Tension:    1,
+			},
+			{
+				Participant: corebattle.Participant{
+					ID: "enemy", Name: "Golem", TeamID: "enemy",
+					HP: 1000, MaxHP: 1000, MP: 50, MaxMP: 50,
+					Attack: 50, Defense: 50, Agility: 50,
+					BaseStats: corebattle.BattleBaseStats{Attack: 50, Defense: 50, Agility: 50},
+					Gear:      &corebattle.BattleGearStats{},
+				},
+				NPC:     true,
+				Hit:     95,
+				Tension: 1,
+			},
+		},
+	}
+	target := corebattle.TargetContext{
+		ActorID:  "player",
+		PartyIDs: []string{"player"},
+		EnemyIDs: []string{"enemy"},
+	}
+	level := 20
+	seals := corebattle.WeaponSealTable{}
+	requester := corecharacter.Character{ID: "player", Level: level, Gender: "m"}
+	ports := newRunPorts(target, &level, &seals, "", nil, false, &fixedRNG{value: .5})
+	ports.damage.Defeat = ports.defeat
+	ports.damage.GuaranteedHit = true
+	callbacks := ports.callbacks(RoomCombat{}, &state, &requester, nil)
+	reset := ports.defeat.EquipmentResetContext
+	assets := &corebattle.JobAssets{RequesterID: "player", HeldToolID: new("item-201")}
+	runState := &State{Round: 1}
+	bindRoomPorts(runState, RoomCombat{}, &state, target, &reset, &callbacks, &ports, assets)
+
+	var defs skill.BattleDefinitions
+	defs.RegisterPlayerCallbacks(callbacks, len(target.PartyIDs))
+	defs.RegisterGemCallbacks(callbacks, &ports.damage)
+	frame := corebattle.CallbackContext{
+		TargetContext: target,
+		Arguments:     []string{"enemy"},
+		Damage:        &ports.damage,
+		Status:        ports.status,
+		Defeat:        ports.defeat,
+		Assets:        assets,
+	}
+
+	// Draws: job-78-entry-5 hit variance, item-201 enemy pick, item-201 damage variance.
+	rng := &queuedFloatRNG{t: t, floats: []float64{0.0, 0.0, 0.0}}
+	facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
+		return state.ApplyInvocations(work, defs.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-78-entry-5"}}, rng)
+	})
+	if err != nil {
+		t.Fatalf("job-78-entry-5 through bindRoomPorts failed: %v", err)
+	}
+	rng.done()
+
+	player := findActor(state.Actors, "player")
+	enemy := findActor(state.Actors, "enemy")
+	if player.Agility <= player.BaseStats.Agility {
+		t.Fatalf("expected agility buff on player, got %d (base %d)", player.Agility, player.BaseStats.Agility)
+	}
+	if enemy.HP >= enemy.MaxHP {
+		t.Fatalf("expected damage to enemy, got HP %d/%d", enemy.HP, enemy.MaxHP)
+	}
+	if facts.DamageCalls != 2 {
+		t.Fatalf("facts.DamageCalls = %d, want 2 (initial hit + item-201)", facts.DamageCalls)
+	}
+}
+
+func TestRunHostNPCResponseStatAgilityItem201(t *testing.T) {
+	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+	run := &testRun{State: State{
+		ID:        "run-npc-item201",
+		Kind:      "normal",
+		Round:     1,
+		Admission: Admission{Name: "冒険", Speed: 10},
+		LeaderID:  "player",
+		Roster:    []string{"player"},
+		Enemies:   []string{"boss"},
+		LastActions: map[string]time.Time{
+			"player": now.Add(-20 * time.Second),
+			"boss":   now.Add(-20 * time.Second),
+		},
+		Recipients: map[string]Recipient{
+			"player": {PlayerID: "owner"},
+		},
+		Battle: corebattle.LifetimeState{
+			Actors: []corebattle.LifetimeActor{
+				{
+					Participant: corebattle.Participant{
+						ID: "player", Name: "Alice", TeamID: "party",
+						HP: 500, MaxHP: 500, Attack: 50, Defense: 20, Agility: 50,
+						BaseStats: corebattle.BattleBaseStats{Attack: 50, Defense: 20, Agility: 50},
+						Gear:      &corebattle.BattleGearStats{},
+					},
+					Jobs: corebattle.BattleJobs{JobID: "job-1"},
+					Hit:  95, Tension: 1,
+				},
+				{
+					Participant: corebattle.Participant{
+						ID: "boss", Name: "BoostBoss", TeamID: "enemy",
+						HP: 1000, MaxHP: 1000, MP: 200, MaxMP: 200, Attack: 80, Defense: 50, Agility: 100,
+						BaseStats:         corebattle.BattleBaseStats{Attack: 80, Defense: 50, Agility: 100},
+						Gear:              &corebattle.BattleGearStats{AccessoryID: "item-201"},
+						ItemDefinitionIDs: []string{"item-201"},
+					},
+					Jobs: corebattle.BattleJobs{JobID: "job-402"},
+					NPC:  true, Hit: 100, Tension: 1,
+				},
+			},
+		},
+	}}
+	room := cursorCombatRoom{combat: RoomCombat{
+		NPCSkills: []corebattle.CallbackBinding{{
+			CallbackEntry: corebattle.CallbackEntry{ID: "npc-job-402-position-1"},
+			Invocation:    corebattle.CallbackInvocation{Kind: "entry", EntryID: "npc-job-402-position-1"},
+		}},
+	}}
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		Common: Common{
+			Jobs:  cursorJobProvider{},
+			Clock: fixedClock{now: now},
+			RNG:   &fixedRNG{value: 0.0},
+		},
+		Kind:       "normal",
+		Room:       room,
+		CombatRoom: room,
+	}}
+	requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 500}}
+	cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "boss"}
+
+	fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+	if err != nil {
+		t.Fatalf("execute failed: %v", err)
+	}
+	if fx.Responder != "BoostBoss" {
+		t.Fatalf("expected BoostBoss NPC response, got responder=%q", fx.Responder)
+	}
+	boss := run.Actor("boss")
+	if boss.Agility <= boss.BaseStats.Agility {
+		t.Fatalf("expected npc-job-402-position-1 to raise boss agility, got %d (base %d)", boss.Agility, boss.BaseStats.Agility)
+	}
+	player := run.Actor("player")
+	if player.HP >= player.MaxHP {
+		t.Fatalf("expected boss item-201 agility response to damage player, got HP=%d/%d", player.HP, player.MaxHP)
 	}
 }

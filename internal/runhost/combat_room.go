@@ -222,7 +222,7 @@ func (rooms *roomPorts) finishEncounterReplacement(state *corebattle.LifetimeSta
 
 // bindRoomPorts supplies the asset, stored-travel and encounter contexts. work
 // is the state the player step executes on.
-func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, frame corebattle.TargetContext, reset *corebattle.EquipmentResetContext, contexts *skill.PlayerCallbackContexts, p runPorts, assets *corebattle.JobAssets) *roomPorts {
+func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, frame corebattle.TargetContext, reset *corebattle.EquipmentResetContext, contexts *skill.PlayerCallbackContexts, p *runPorts, assets *corebattle.JobAssets) *roomPorts {
 	rooms := &roomPorts{}
 	if assets != nil {
 		var travel *corebattle.StoredToolTravel
@@ -238,6 +238,7 @@ func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, fr
 			travel = &stored
 		}
 		rooms.assets = &corebattle.JobAssetContext{DamageContext: p.damage, DefeatContext: p.defeat, Roster: contexts.Roster, Travel: travel}
+		p.bindEffectDamage(work, &rooms.assets.EffectContext)
 		contexts.JobAssets = rooms.assets
 	}
 	jobRoom := &corebattle.JobRoomContext{ActorID: frame.ActorID, NormalStage: room.NormalStage, Floor: r.Round, Cursor: reset.Cursor}
@@ -257,6 +258,7 @@ func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, fr
 		}
 	}
 	rooms.encounters = &corebattle.JobEncounterContext{DamageContext: p.damage, DefeatContext: p.defeat, Room: jobRoom}
+	p.bindEffectDamage(work, &rooms.encounters.EffectContext)
 	contexts.JobEncounters = rooms.encounters
 	return rooms
 }
