@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -196,10 +197,16 @@ func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom 
 			}
 			if name != "" {
 				out, err := h.writeSpeech(ctx, current, lobby, row, name)
-				if err == nil && recorded != nil {
-					err = recorded(ctx, current, roomID)
+				if err != nil {
+					return SpeechResult{}, err
 				}
-				return out, err
+				if recorded != nil {
+					if recErr := recorded(ctx, current, roomID); recErr != nil {
+						slog.WarnContext(ctx, "invite replay scene not recorded",
+							slog.String("action", action), slog.String("room_id", roomID), slog.String("error", recErr.Error()))
+					}
+				}
+				return out, nil
 			}
 			out := InviteCandidates{Message: "誰をさそいますか？", Candidates: []PlaceMember{}}
 			if h.placeMembers == nil {
@@ -281,7 +288,8 @@ func (h *Handler) writeSpeech(ctx context.Context, current playercontext.Result,
 			return SpeechResult{}, err
 		}
 		if err := h.recordLobbyScene(ctx, current, place.ID, place); err != nil {
-			return SpeechResult{}, err
+			slog.WarnContext(ctx, "lobby replay scene not recorded",
+				slog.String("party_id", place.ID), slog.String("error", err.Error()))
 		}
 		return SpeechResult{Text: row.Text, Private: recipientID != ""}, nil
 	}

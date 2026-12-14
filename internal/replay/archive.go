@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -115,6 +116,38 @@ func (s *ArchiveService) DeleteLobbyScenes(ctx context.Context, partyID string) 
 		return nil
 	}
 	return s.lobby.Delete(ctx, partyID)
+}
+
+// PrepareLobbyExitCopy reads staged pre-run scenes for partyID from the lobby store
+// (Valkey I/O only, outside SQL locks) and returns a closure that stages them into SQL
+// as a pending personal Replay copy for recipientID inside the caller's ambient
+// transaction. Returns (nil, nil) when no lobby store is configured or no scenes are staged.
+func (s *ArchiveService) PrepareLobbyExitCopy(ctx context.Context, partyID string) (func(context.Context, string) (string, error), error) {
+	if s.lobby == nil {
+		return nil, nil
+	}
+	if blank(partyID) {
+		return nil, ErrInvalidReplay
+	}
+	scenes, err := s.lobby.Read(ctx, partyID)
+	if err != nil {
+		return nil, err
+	}
+	if len(scenes) == 0 {
+		return nil, nil
+	}
+	return func(txCtx context.Context, recipientID string) (string, error) {
+		if blank(recipientID) {
+			return "", ErrInvalidReplay
+		}
+		sourceID := "party-exit:" + id.New()
+		for _, sc := range scenes {
+			if _, err := s.repo.AppendScene(txCtx, sourceID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceBytes); err != nil {
+				return "", err
+			}
+		}
+		return s.repo.StageCopy(txCtx, sourceID, id.New(), recipientID)
+	}, nil
 }
 
 // StageScene projects one eligible operation inside the caller's command transaction.
