@@ -6,16 +6,17 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 // waitingRoom starts a game for w1/w2, then w3 joins mid-game as 待機中
 // (party2/lib/casino.cgi:677-681).
-func waitingRoom(t *testing.T, game casino.GameType, coins map[string]int64) (*casino.Service, *mockPrizeCasinoRepo, *casino.MemoryRoomRepository, string) {
+func waitingRoom(t *testing.T, game casino.GameType, coins map[string]int64) (*casino.Service, *mockPrizeCasinoRepo, *casinotest.MemoryRoomRepository, string) {
 	t.Helper()
 	return startedRoom(t, game, coins, true)
 }
 
-func startedRoom(t *testing.T, game casino.GameType, coins map[string]int64, lateEntrant bool) (*casino.Service, *mockPrizeCasinoRepo, *casino.MemoryRoomRepository, string) {
+func startedRoom(t *testing.T, game casino.GameType, coins map[string]int64, lateEntrant bool) (*casino.Service, *mockPrizeCasinoRepo, *casinotest.MemoryRoomRepository, string) {
 	t.Helper()
 	ctx := context.Background()
 	accounts, rooms := newMockPrizeCasinoRepo(), newMockMemoryRoomRepo()
@@ -52,7 +53,7 @@ func startedRoom(t *testing.T, game casino.GameType, coins map[string]int64, lat
 	return svc, accounts, rooms, id
 }
 
-func setCard(t *testing.T, rooms *casino.MemoryRoomRepository, roomID, id string, card int) {
+func setCard(t *testing.T, rooms *casinotest.MemoryRoomRepository, roomID, id string, card int) {
 	t.Helper()
 	m, err := rooms.GetMember(context.Background(), roomID, id)
 	if err != nil {
@@ -73,7 +74,7 @@ func play(t *testing.T, svc *casino.Service, roomID, id, action string) *casino.
 	return d
 }
 
-func memberAction(t *testing.T, rooms *casino.MemoryRoomRepository, roomID, id string) string {
+func memberAction(t *testing.T, rooms *casinotest.MemoryRoomRepository, roomID, id string) string {
 	t.Helper()
 	m, err := rooms.GetMember(context.Background(), roomID, id)
 	if err != nil {
@@ -82,7 +83,7 @@ func memberAction(t *testing.T, rooms *casino.MemoryRoomRepository, roomID, id s
 	return m.Action
 }
 
-func assertWaitingRejected(t *testing.T, svc *casino.Service, accounts *mockPrizeCasinoRepo, rooms *casino.MemoryRoomRepository, roomID, action string) {
+func assertWaitingRejected(t *testing.T, svc *casino.Service, accounts *mockPrizeCasinoRepo, rooms *casinotest.MemoryRoomRepository, roomID, action string) {
 	t.Helper()
 	ctx := context.Background()
 	before, _ := rooms.GetRoom(ctx, roomID)

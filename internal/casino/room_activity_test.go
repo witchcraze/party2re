@@ -11,12 +11,13 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 func TestCharacterRoomObservationUsesActualAdmission(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	repo := casino.NewMemoryRoomRepository()
+	repo := casinotest.NewMemoryRoomRepository()
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"actor": {ID: "actor", PlayerID: "owner"}, "spectator": {ID: "spectator", PlayerID: "owner"}, "other": {ID: "other", PlayerID: "another"}}}
 	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
@@ -85,7 +86,7 @@ func (r *failedActivityIndex) GetCharacterRoom(context.Context, string) (string,
 func TestCharacterRoomObservationPropagatesIndexFailure(t *testing.T) {
 	t.Parallel()
 	want := errors.New("activity index failed")
-	repo := &failedActivityIndex{RoomRepository: casino.NewMemoryRoomRepository(), err: want}
+	repo := &failedActivityIndex{RoomRepository: casinotest.NewMemoryRoomRepository(), err: want}
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"actor": {ID: "actor", PlayerID: "owner"}}}
 	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
@@ -101,7 +102,7 @@ func TestCharacterRoomObservationPropagatesIndexFailure(t *testing.T) {
 		t.Fatalf("public index failure: %v %v", active, err)
 	}
 
-	blankRepo := &failedActivityIndex{RoomRepository: casino.NewMemoryRoomRepository(), err: nil}
+	blankRepo := &failedActivityIndex{RoomRepository: casinotest.NewMemoryRoomRepository(), err: nil}
 	blankSvc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(blankRepo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +120,7 @@ func TestCharacterRoomObservationPropagatesIndexFailure(t *testing.T) {
 func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	repo := casino.NewMemoryRoomRepository()
+	repo := casinotest.NewMemoryRoomRepository()
 	cfg := testutil.GetStressConfig()
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{}}
 	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))

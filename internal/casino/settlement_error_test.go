@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 type trackingTxProvider struct{ commits, rollbacks int }
@@ -48,7 +49,7 @@ func TestActionPublication_TransactionOutcome(t *testing.T) {
 				accounts := newMockPrizeCasinoRepo()
 				accounts.accounts["a"] = casino.Account{CharacterID: "a", Coins: 500}
 				accounts.accounts["b"] = casino.Account{CharacterID: "b", Coins: 500}
-				rooms := &publicationErrorRooms{RoomRepository: casino.NewMemoryRoomRepository()}
+				rooms := &publicationErrorRooms{RoomRepository: casinotest.NewMemoryRoomRepository()}
 				tx := &trackingTxProvider{}
 				svc, err := casino.NewService(accounts, casino.WithRoomRepository(rooms), casino.WithTransactionProvider(tx))
 				if err != nil {

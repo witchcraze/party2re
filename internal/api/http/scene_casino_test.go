@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -163,7 +164,7 @@ func (r *casinoSceneReads) GetRoomView(ctx context.Context, room, owner, actor s
 
 type casinoSceneFixture struct {
 	*gatewayFixture
-	rooms      *casino.MemoryRoomRepository
+	rooms      *casinotest.MemoryRoomRepository
 	accounts   *casinoSceneAccounts
 	characters *casinoSceneCharacters
 	service    *casino.Service
@@ -174,10 +175,10 @@ type casinoSceneFixture struct {
 }
 
 func newCasinoSceneFixture(t *testing.T) *casinoSceneFixture {
-	f := &casinoSceneFixture{gatewayFixture: newGatewayFixture(t), rooms: casino.NewMemoryRoomRepository(), accounts: &casinoSceneAccounts{}, store: &gatewayNavigationStore{selection: playercontext.Selection{Destination: "casino"}}}
+	f := &casinoSceneFixture{gatewayFixture: newGatewayFixture(t), rooms: casinotest.NewMemoryRoomRepository(), accounts: &casinoSceneAccounts{}, store: &gatewayNavigationStore{selection: playercontext.Selection{Destination: "casino"}}}
 	f.characters = &casinoSceneCharacters{f: f.gatewayFixture}
 	var err error
-	f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(f.characters))
+	f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(f.characters))
 	if err != nil {
 		t.Fatal(err)
 	}

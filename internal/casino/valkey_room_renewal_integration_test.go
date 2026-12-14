@@ -16,6 +16,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -410,7 +411,7 @@ func TestValkeyRoomRenewal_PreservesAdmissionDiscoveryAcrossOriginalDeadline(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -590,7 +591,7 @@ func TestValkeyRoomRenewal_LifecycleCleanupAndCrossRoomIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casino.NewMemoryDepartureRepository()), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -869,7 +870,7 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	departures := casino.NewMemoryDepartureRepository()
+	departures := casinotest.NewMemoryDepartureRepository()
 	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(departures), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)

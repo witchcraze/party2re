@@ -12,6 +12,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 func TestRoomProjections(t *testing.T) {
@@ -25,7 +26,7 @@ func TestRoomProjections(t *testing.T) {
 			phase := phaseCase.round
 			for _, viewer := range []string{"self", "other", "spectator", "outsider", ""} {
 				t.Run(string(game)+"/"+phaseCase.name+"/"+viewer, func(t *testing.T) {
-					repo := casino.NewMemoryRoomRepository()
+					repo := casinotest.NewMemoryRoomRepository()
 					room := casino.Room{ID: "room", Name: "room", GameType: game, Round: phase, Status: casino.RoomStatusWaiting, UpdatedAt: time.Now(), PasswordHash: "secret", HasPassword: true}
 					if phase > 0 {
 						room.Status = casino.RoomStatusInProgress
@@ -127,7 +128,7 @@ func (r failingProjectionRepo) ListIdleRoomIDs(context.Context, time.Time, int) 
 func TestRoomProjectionExpiryFailure(t *testing.T) {
 	t.Parallel()
 	failure := errors.New("expiry unavailable")
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(failingProjectionRepo{casino.NewMemoryRoomRepository(), failure}))
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(failingProjectionRepo{casinotest.NewMemoryRoomRepository(), failure}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +158,7 @@ func TestGameVisibilityExceptions(t *testing.T) {
 		{casino.GameTypeDoppel, "other", "待機中", -1, "待機中"},
 	} {
 		t.Run(string(tc.game)+"/"+tc.action, func(t *testing.T) {
-			repo := casino.NewMemoryRoomRepository()
+			repo := casinotest.NewMemoryRoomRepository()
 			if err := repo.CreateRoom(ctx, casino.Room{ID: "room", GameType: tc.game, Round: 1}, casino.RoomMember{RoomID: "room", CharacterID: "self", Card: 3, Action: tc.action}); err != nil {
 				t.Fatal(err)
 			}
@@ -184,7 +185,7 @@ func TestGameVisibilityExceptions(t *testing.T) {
 func TestRoomViewExpiredAndEmptyLobby(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	repo := casino.NewMemoryRoomRepository()
+	repo := casinotest.NewMemoryRoomRepository()
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"self": {ID: "self", PlayerID: "owner"}}}
 	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 func TestPurgeIdleRoomsDefersDeadlineExhaustedRoom(t *testing.T) {
@@ -19,7 +20,7 @@ func TestPurgeIdleRoomsDefersDeadlineExhaustedRoom(t *testing.T) {
 	}{
 		{
 			name:    "memory",
-			newRepo: func(t *testing.T) casino.RoomRepository { return casino.NewMemoryRoomRepository() },
+			newRepo: func(t *testing.T) casino.RoomRepository { return casinotest.NewMemoryRoomRepository() },
 		},
 		{
 			name: "valkey",
@@ -130,7 +131,7 @@ func (r *deferSpyRoomRepo) DeferIdleRoom(ctx context.Context, roomID string, cut
 func TestPurgeIdleRoomsSkipsDeferralOnParentCancel(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC().Truncate(time.Second)
-	base := casino.NewMemoryRoomRepository()
+	base := casinotest.NewMemoryRoomRepository()
 	spy := &deferSpyRoomRepo{RoomRepository: base}
 
 	r1 := casino.Room{ID: "room-1", Status: casino.RoomStatusWaiting, UpdatedAt: now.Add(-40 * time.Minute)}
@@ -173,7 +174,7 @@ func TestPurgeIdleRoomsBoundsBatchSize(t *testing.T) {
 	}{
 		{
 			name:    "memory",
-			newRepo: func(t *testing.T) casino.RoomRepository { return casino.NewMemoryRoomRepository() },
+			newRepo: func(t *testing.T) casino.RoomRepository { return casinotest.NewMemoryRoomRepository() },
 		},
 		{
 			name: "valkey",
