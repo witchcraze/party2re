@@ -74,7 +74,10 @@ func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now t
 	return members, deadlines, nil
 }
 
-func (r *MemoryRepository) RetryLobbyTimeout(_ context.Context, id string, now time.Time) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) RetryLobbyTimeout(ctx context.Context, id string, now time.Time) error { //lint:ignore production-deadcode tracked in #3408
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if score, ok := r.memLobbyDue[id]; ok && score < now.UnixMilli() {

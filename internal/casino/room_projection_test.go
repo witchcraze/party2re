@@ -120,7 +120,7 @@ type failingProjectionRepo struct {
 	failure error
 }
 
-func (r failingProjectionRepo) ListIdleRoomIDs(context.Context, time.Time) ([]string, error) {
+func (r failingProjectionRepo) ListIdleRoomIDs(context.Context, time.Time, int) ([]string, error) {
 	return nil, r.failure
 }
 

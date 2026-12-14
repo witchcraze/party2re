@@ -41,21 +41,23 @@ type RoomRepository interface {
 
 // MemoryRoomRepository is an in-memory thread-safe implementation of RoomRepository for tests.
 type MemoryRoomRepository struct {
-	mu        sync.RWMutex
-	rooms     map[string]RoomDetail
-	charRooms map[string]string
-	kicks     map[[2]string]kickReceipt
-	roomLocks map[string]*sync.Mutex
-	lockMu    sync.Mutex
+	mu         sync.RWMutex
+	rooms      map[string]RoomDetail
+	idleScores map[string]int64
+	charRooms  map[string]string
+	kicks      map[[2]string]kickReceipt
+	roomLocks  map[string]*sync.Mutex
+	lockMu     sync.Mutex
 }
 
 // NewMemoryRoomRepository creates a new in-memory room repository.
 func NewMemoryRoomRepository() *MemoryRoomRepository { //lint:ignore production-deadcode tracked in #3408
 	return &MemoryRoomRepository{
-		rooms:     make(map[string]RoomDetail),
-		charRooms: make(map[string]string),
-		kicks:     make(map[[2]string]kickReceipt),
-		roomLocks: make(map[string]*sync.Mutex),
+		rooms:      make(map[string]RoomDetail),
+		idleScores: make(map[string]int64),
+		charRooms:  make(map[string]string),
+		kicks:      make(map[[2]string]kickReceipt),
+		roomLocks:  make(map[string]*sync.Mutex),
 	}
 }
 
@@ -88,6 +90,10 @@ func (m *MemoryRoomRepository) saveRoom(room GvGRoom, members []GvGMember) { //l
 		Room:    roomCopy,
 		Members: membersCopy,
 	}
+	if m.idleScores == nil {
+		m.idleScores = make(map[string]int64)
+	}
+	m.idleScores[room.ID] = roomCopy.UpdatedAt.Unix()
 }
 
 func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail, error) { //lint:ignore production-deadcode tracked in #3408
@@ -113,6 +119,7 @@ func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, id string) error { 
 	defer m.mu.Unlock()
 
 	delete(m.rooms, id)
+	delete(m.idleScores, id)
 	return nil
 }
 

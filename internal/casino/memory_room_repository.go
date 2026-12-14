@@ -1,7 +1,9 @@
 package casino
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -9,21 +11,23 @@ import (
 
 // MemoryRoomRepository is a thread-safe in-memory room repository for local development and unit tests.
 type MemoryRoomRepository struct {
-	mu        sync.RWMutex
-	rooms     map[string]Room
-	members   map[string]map[string]RoomMember
-	charRooms map[string]string
-	roomLocks map[string]*sync.Mutex
-	lockMu    sync.Mutex
+	mu         sync.RWMutex
+	rooms      map[string]Room
+	idleScores map[string]int64
+	members    map[string]map[string]RoomMember
+	charRooms  map[string]string
+	roomLocks  map[string]*sync.Mutex
+	lockMu     sync.Mutex
 }
 
 // NewMemoryRoomRepository creates a new in-memory room repository.
 func NewMemoryRoomRepository() *MemoryRoomRepository { //lint:ignore production-deadcode tracked in #3409
 	return &MemoryRoomRepository{
-		rooms:     make(map[string]Room),
-		members:   make(map[string]map[string]RoomMember),
-		charRooms: make(map[string]string),
-		roomLocks: make(map[string]*sync.Mutex),
+		rooms:      make(map[string]Room),
+		idleScores: make(map[string]int64),
+		members:    make(map[string]map[string]RoomMember),
+		charRooms:  make(map[string]string),
+		roomLocks:  make(map[string]*sync.Mutex),
 	}
 }
 
@@ -59,6 +63,7 @@ func (m *MemoryRoomRepository) CreateRoom(_ context.Context, room Room, leader R
 	}
 
 	m.rooms[room.ID] = room
+	m.syncIdleScoreLocked(room)
 	if m.members[room.ID] == nil {
 		m.members[room.ID] = make(map[string]RoomMember)
 	}
@@ -121,6 +126,7 @@ func (m *MemoryRoomRepository) UpdateRoom(_ context.Context, room Room) error { 
 	defer m.mu.Unlock()
 
 	m.rooms[room.ID] = room
+	m.syncIdleScoreLocked(room)
 	if room.Status == RoomStatusDisbanded {
 		for charID, rID := range m.charRooms {
 			if rID == room.ID {
@@ -139,6 +145,7 @@ func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, roomID string) erro
 		r.Status = RoomStatusDisbanded
 		m.rooms[roomID] = r
 	}
+	delete(m.idleScores, roomID)
 	delete(m.members, roomID)
 	for charID, rID := range m.charRooms {
 		if rID == roomID {
@@ -148,17 +155,70 @@ func (m *MemoryRoomRepository) DeleteRoom(_ context.Context, roomID string) erro
 	return nil
 }
 
-func (m *MemoryRoomRepository) ListIdleRoomIDs(_ context.Context, cutoff time.Time) ([]string, error) { //lint:ignore production-deadcode tracked in #3409
+func (m *MemoryRoomRepository) syncIdleScoreLocked(room Room) { //lint:ignore production-deadcode tracked in #3409
+	if m.idleScores == nil {
+		m.idleScores = make(map[string]int64)
+	}
+	if room.Status == RoomStatusDisbanded {
+		delete(m.idleScores, room.ID)
+		return
+	}
+	m.idleScores[room.ID] = room.UpdatedAt.Unix()
+}
+
+func (m *MemoryRoomRepository) ListIdleRoomIDs(ctx context.Context, cutoff time.Time, limit int) ([]string, error) { //lint:ignore production-deadcode tracked in #3409
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if limit <= 0 {
+		return nil, nil
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
+	cutoffUnix := cutoff.Unix()
+	scoreOf := func(id string, r Room) int64 {
+		if s, ok := m.idleScores[id]; ok {
+			return s
+		}
+		return r.UpdatedAt.Unix()
+	}
 	var ids []string
 	for id, r := range m.rooms {
-		if r.Status != RoomStatusDisbanded && r.UpdatedAt.Before(cutoff) {
+		if r.Status != RoomStatusDisbanded && scoreOf(id, r) <= cutoffUnix {
 			ids = append(ids, id)
 		}
 	}
-	return ids, nil
+	slices.SortFunc(ids, func(a, b string) int {
+		if sa, sb := scoreOf(a, m.rooms[a]), scoreOf(b, m.rooms[b]); sa != sb {
+			return cmp.Compare(sa, sb)
+		}
+		return cmp.Compare(a, b)
+	})
+	return ids[:min(limit, len(ids))], nil
+}
+
+func (m *MemoryRoomRepository) DeferIdleRoom(ctx context.Context, roomID string, cutoff time.Time) error { //lint:ignore production-deadcode tracked in #3409
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.rooms[roomID]
+	if !ok || r.Status == RoomStatusDisbanded {
+		return nil
+	}
+	if m.idleScores == nil {
+		m.idleScores = make(map[string]int64)
+	}
+	cur, ok := m.idleScores[roomID]
+	if !ok {
+		cur = r.UpdatedAt.Unix()
+	}
+	if target := cutoff.Unix(); cur < target {
+		m.idleScores[roomID] = target
+	}
+	return nil
 }
 
 func (m *MemoryRoomRepository) GetRoomForPurge(_ context.Context, roomID string) (*RoomDetail, error) { //lint:ignore production-deadcode tracked in #3409

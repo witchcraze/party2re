@@ -18,6 +18,7 @@ const (
 	lobbyIdleTimeout   = 30 * time.Minute
 	lobbyIdleSleep     = time.Hour
 	lobbyIdleBatchSize = 50
+	idleDeferTimeout   = 5 * time.Second
 )
 
 type SleepTimer interface {
@@ -66,12 +67,25 @@ func (s *Service) SweepIdle(ctx context.Context) error {
 		if err == nil {
 			continue
 		}
-		errs = append(errs, s.idleStore.RetryLobbyTimeout(ctx, id, s.now()))
+		errs = append(errs, s.retryLobbyTimeout(ctx, id, s.now()))
 		if !errors.Is(err, ErrPartyNotRecruiting) && !errors.Is(err, runhost.ErrBusy) {
 			errs = append(errs, fmt.Errorf("party %s: %w", id, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func (s *Service) retryLobbyTimeout(ctx context.Context, id string, now time.Time) error {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return nil
+	}
+	deferCtx := ctx
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		var cancel context.CancelFunc
+		deferCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), idleDeferTimeout)
+		defer cancel()
+	}
+	return s.idleStore.RetryLobbyTimeout(deferCtx, id, now)
 }
 
 func (s *Service) sweepLobby(ctx context.Context, id string) error {

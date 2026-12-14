@@ -23,6 +23,9 @@ func newInMemoryValkeyClient() valkey.Client {
 	zsets := make(map[string]map[string]float64)
 
 	return valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		if err := ctx.Err(); err != nil {
+			return valkeytest.MakeErrorResult(err)
+		}
 		mu.Lock()
 		defer mu.Unlock()
 		args := cmd.Commands()
@@ -100,11 +103,36 @@ func newInMemoryValkeyClient() valkey.Client {
 			}
 		case "ZADD":
 			key := args[1]
+			var xx, gt bool
+			idx := 2
+			for idx < len(args) {
+				switch args[idx] {
+				case "XX":
+					xx = true
+					idx++
+				case "GT":
+					gt = true
+					idx++
+				default:
+					goto zaddScore
+				}
+			}
+		zaddScore:
+			score, _ := strconv.ParseFloat(args[idx], 64)
+			member := args[idx+1]
 			if zsets[key] == nil {
+				if xx {
+					return valkeytest.MakeIntResult(0)
+				}
 				zsets[key] = make(map[string]float64)
 			}
-			score, _ := strconv.ParseFloat(args[2], 64)
-			member := args[3]
+			cur, exists := zsets[key][member]
+			if xx && !exists {
+				return valkeytest.MakeIntResult(0)
+			}
+			if gt && exists && score <= cur {
+				return valkeytest.MakeIntResult(0)
+			}
 			zsets[key][member] = score
 			return valkeytest.MakeOKResult()
 		case "ZREM":
@@ -136,11 +164,37 @@ func newInMemoryValkeyClient() valkey.Client {
 		case "ZRANGEBYSCORE":
 			key := args[1]
 			maxScore, _ := strconv.ParseFloat(args[3], 64)
-			var res []string
+			type item struct {
+				m string
+				s float64
+			}
+			var list []item
 			for m, s := range zsets[key] {
 				if s <= maxScore {
-					res = append(res, m)
+					list = append(list, item{m, s})
 				}
+			}
+			sort.Slice(list, func(i, j int) bool {
+				if list[i].s != list[j].s {
+					return list[i].s < list[j].s
+				}
+				return list[i].m < list[j].m
+			})
+			offset, count := 0, len(list)
+			for i := 4; i+2 < len(args); i++ {
+				if args[i] == "LIMIT" {
+					offset, _ = strconv.Atoi(args[i+1])
+					count, _ = strconv.Atoi(args[i+2])
+					break
+				}
+			}
+			if offset >= len(list) || count <= 0 {
+				return valkeytest.MakeStringSliceResult(nil)
+			}
+			end := min(offset+count, len(list))
+			res := make([]string, 0, end-offset)
+			for _, it := range list[offset:end] {
+				res = append(res, it.m)
 			}
 			return valkeytest.MakeStringSliceResult(res)
 		default:

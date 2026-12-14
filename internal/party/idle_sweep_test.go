@@ -856,3 +856,122 @@ func TestLobbyDisposeHookOnLeaveAndSweepIdle(t *testing.T) {
 		t.Fatalf("disposed after idle sweep = %v, want [%s %s]", disposed, leaveLobby.ID, idleLobby.ID)
 	}
 }
+
+type sleepTimerFunc func(ctx context.Context, category, actor string, until time.Time) error
+
+func (f sleepTimerFunc) ExtendLockUntil(ctx context.Context, category, actor string, until time.Time) error {
+	return f(ctx, category, actor, until)
+}
+
+type retrySpyStore struct {
+	party.LobbyTimeoutRepository
+	retryCalls int
+	retryCtx   context.Context
+}
+
+func (s *retrySpyStore) RetryLobbyTimeout(ctx context.Context, id string, now time.Time) error {
+	s.retryCalls++
+	s.retryCtx = ctx
+	return s.LobbyTimeoutRepository.RetryLobbyTimeout(ctx, id, now)
+}
+
+func TestSweepIdleDefersDeadlineExhaustedLobby(t *testing.T) {
+	ctx := t.Context()
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	clock := func() time.Time { return now }
+	repo := party.NewMemoryRepository(party.WithLobbyClock(clock))
+	spy := &retrySpyStore{LobbyTimeoutRepository: repo}
+
+	stallFirst := true
+	var attempted []string
+	swept := map[string]bool{}
+	service := newIdleService(t, repo, spy, sleepTimerFunc(func(callCtx context.Context, _, actor string, _ time.Time) error {
+		attempted = append(attempted, actor)
+		if stallFirst && actor == "leader-1" {
+			<-callCtx.Done()
+			return callCtx.Err()
+		}
+		swept[actor] = true
+		return nil
+	}), clock)
+
+	l1 := sampleTestParty("lobby-1", "leader-1", "Lobby1")
+	seedIdleLobby(t, repo, l1)
+	now = now.Add(time.Minute)
+	l2 := sampleTestParty("lobby-2", "leader-2", "Lobby2")
+	seedIdleLobby(t, repo, l2)
+
+	// Both lobbies are due; lobby-1 is older than lobby-2.
+	now = now.Add(31 * time.Minute)
+
+	// Tick 1: lobby-1 exhausts the tick deadline; RetryLobbyTimeout must receive a bounded non-expired context.
+	tick1Ctx, cancel1 := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel1()
+	if err := service.SweepIdle(tick1Ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("tick 1 error = %v, want context.DeadlineExceeded", err)
+	}
+	if spy.retryCalls != 1 {
+		t.Fatalf("RetryLobbyTimeout calls = %d, want 1", spy.retryCalls)
+	}
+	if _, hasDeadline := spy.retryCtx.Deadline(); !hasDeadline {
+		t.Fatalf("RetryLobbyTimeout context had no deadline")
+	}
+	if swept["leader-2"] {
+		t.Fatalf("tick 1 swept leader-2 after deadline exhaustion")
+	}
+
+	// Tick 2: advance clock slightly so deferred lobby-1 is due again, behind lobby-2;
+	// lobby-2 is processed first even while lobby-1 still stalls.
+	now = now.Add(time.Second)
+	attempted = nil
+	tick2Ctx, cancel2 := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel2()
+	if err := service.SweepIdle(tick2Ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("tick 2 error = %v, want context.DeadlineExceeded", err)
+	}
+	if !swept["leader-2"] {
+		t.Fatalf("tick 2 did not sweep follower lobby-2; attempted = %v", attempted)
+	}
+	if len(attempted) < 1 || attempted[0] != "leader-2" {
+		t.Fatalf("tick 2 attempted = %v, want leader-2 first", attempted)
+	}
+	if _, err := repo.GetParty(ctx, l2.ID); !errors.Is(err, party.ErrNotFound) {
+		t.Fatalf("lobby-2 still present after tick 2: %v", err)
+	}
+
+	// Tick 3: once lobby-1 stops stalling, it is swept cleanly.
+	now = now.Add(time.Second)
+	stallFirst = false
+	if err := service.SweepIdle(ctx); err != nil {
+		t.Fatalf("tick 3 error = %v", err)
+	}
+	if !swept["leader-1"] {
+		t.Fatalf("tick 3 did not sweep recovered lobby-1")
+	}
+}
+
+func TestSweepIdleSkipsDeferralOnParentCancel(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	clock := func() time.Time { return now }
+	repo := party.NewMemoryRepository(party.WithLobbyClock(clock))
+	spy := &retrySpyStore{LobbyTimeoutRepository: repo}
+
+	parentCtx, cancelParent := context.WithCancel(t.Context())
+	defer cancelParent()
+
+	service := newIdleService(t, repo, spy, sleepTimerFunc(func(callCtx context.Context, _, _ string, _ time.Time) error {
+		cancelParent()
+		return callCtx.Err()
+	}), clock)
+
+	l1 := sampleTestParty("lobby-1", "leader-1", "Lobby1")
+	seedIdleLobby(t, repo, l1)
+	now = now.Add(31 * time.Minute)
+
+	if err := service.SweepIdle(parentCtx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("SweepIdle error = %v, want context.Canceled", err)
+	}
+	if spy.retryCalls != 0 {
+		t.Fatalf("RetryLobbyTimeout called %d times on parent cancel, want 0", spy.retryCalls)
+	}
+}

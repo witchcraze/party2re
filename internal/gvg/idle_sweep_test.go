@@ -335,3 +335,139 @@ func twoGuildLobby(t *testing.T, rooms gvg.RoomRepository) (svc *gvg.Service, ch
 	}
 	return svc, chars, leader, member, otherLeader
 }
+
+type sleepTimerFunc func(ctx context.Context, category, actor string, until time.Time) error
+
+func (f sleepTimerFunc) ExtendLockUntil(ctx context.Context, category, actor string, until time.Time) error {
+	return f(ctx, category, actor, until)
+}
+
+func TestGvGSweepIdleDefersDeadlineExhaustedRoom(t *testing.T) {
+	ctx := t.Context()
+	rooms := gvg.NewMemoryRoomRepository()
+	chars, guilds := newMockCharRepo(), newMockGuildRepo()
+	guilds.guilds["red"] = guild.Guild{ID: "red", Name: "Red", Color: "#CC0000"}
+	guilds.guilds["blue"] = guild.Guild{ID: "blue", Name: "Blue", Color: "#0000CC"}
+	for _, cid := range []string{"leader-1", "leader-2"} {
+		chars.characters[cid] = createTestCharacter(cid, cid, 100, 0)
+	}
+	guilds.charGuilds["leader-1"] = "red"
+	guilds.charGuilds["leader-2"] = "blue"
+
+	stallFirst := true
+	var attempted []string
+	swept := map[string]bool{}
+	svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithSleepTimer(sleepTimerFunc(func(callCtx context.Context, _, actor string, _ time.Time) error {
+		attempted = append(attempted, actor)
+		if stallFirst && actor == "leader-1" {
+			<-callCtx.Done()
+			return callCtx.Err()
+		}
+		swept[actor] = true
+		return nil
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r1, err := svc.CreateRoom(ctx, "leader-1", gvg.CreateRoomRequest{Name: "Room1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := svc.CreateRoom(ctx, "leader-2", gvg.CreateRoomRequest{Name: "Room2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ageRoom(t, rooms, r1.Room.ID, 40*time.Minute)
+	ageRoom(t, rooms, r2.Room.ID, 35*time.Minute)
+
+	// Tick 1: room-1 exhausts tick deadline; deferral must succeed with a bounded non-expired context.
+	tick1Ctx, cancel1 := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel1()
+	if err := svc.SweepIdle(tick1Ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("tick 1 error = %v, want context.DeadlineExceeded", err)
+	}
+	if swept["leader-2"] {
+		t.Fatalf("tick 1 swept leader-2 after deadline exhaustion")
+	}
+
+	// Tick 2: room-2 is attempted first and swept even while room-1 still stalls.
+	attempted = nil
+	tick2Ctx, cancel2 := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel2()
+	if err := svc.SweepIdle(tick2Ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("tick 2 error = %v, want context.DeadlineExceeded", err)
+	}
+	if !swept["leader-2"] {
+		t.Fatalf("tick 2 did not sweep follower room-2; attempted = %v", attempted)
+	}
+	if len(attempted) < 1 || attempted[0] != "leader-2" {
+		t.Fatalf("tick 2 attempted = %v, want leader-2 first", attempted)
+	}
+	if _, err := rooms.GetRoom(ctx, r2.Room.ID); !errors.Is(err, gvg.ErrRoomNotFound) {
+		t.Fatalf("room-2 still present after tick 2: %v", err)
+	}
+
+	// Tick 3: once room-1 stops stalling, it is swept cleanly.
+	stallFirst = false
+	if err := svc.SweepIdle(ctx); err != nil {
+		t.Fatalf("tick 3 error = %v", err)
+	}
+	if !swept["leader-1"] {
+		t.Fatalf("tick 3 did not sweep recovered room-1")
+	}
+}
+
+func TestGvGSweepIdleSkipsDeferralOnParentCancel(t *testing.T) {
+	rooms := gvg.NewMemoryRoomRepository()
+	chars, guilds := newMockCharRepo(), newMockGuildRepo()
+	guilds.guilds["red"] = guild.Guild{ID: "red", Name: "Red", Color: "#CC0000"}
+	guilds.guilds["blue"] = guild.Guild{ID: "blue", Name: "Blue", Color: "#0000CC"}
+	for _, cid := range []string{"leader-1", "leader-2"} {
+		chars.characters[cid] = createTestCharacter(cid, cid, 100, 0)
+	}
+	guilds.charGuilds["leader-1"] = "red"
+	guilds.charGuilds["leader-2"] = "blue"
+
+	parentCtx, cancelParent := context.WithCancel(t.Context())
+	defer cancelParent()
+
+	var attempted []string
+	cancelOnFirst := true
+	svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithSleepTimer(sleepTimerFunc(func(callCtx context.Context, _, actor string, _ time.Time) error {
+		attempted = append(attempted, actor)
+		if cancelOnFirst && actor == "leader-1" {
+			cancelParent()
+			return callCtx.Err()
+		}
+		return nil
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r1, err := svc.CreateRoom(t.Context(), "leader-1", gvg.CreateRoomRequest{Name: "Room1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := svc.CreateRoom(t.Context(), "leader-2", gvg.CreateRoomRequest{Name: "Room2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ageRoom(t, rooms, r1.Room.ID, 40*time.Minute)
+	ageRoom(t, rooms, r2.Room.ID, 35*time.Minute)
+
+	if err := svc.SweepIdle(parentCtx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("SweepIdle error = %v, want context.Canceled", err)
+	}
+
+	// Because deferral was skipped on parent cancellation, room-1 remains first on the next tick.
+	cancelOnFirst = false
+	attempted = nil
+	if err := svc.SweepIdle(t.Context()); err != nil {
+		t.Fatalf("follow-up SweepIdle error = %v", err)
+	}
+	if !reflect.DeepEqual(attempted, []string{"leader-1", "leader-2"}) {
+		t.Fatalf("follow-up attempted = %v, want [leader-1 leader-2]", attempted)
+	}
+}

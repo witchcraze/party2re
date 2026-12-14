@@ -15,6 +15,7 @@ const (
 	lobbyIdleTimeout   = 30 * time.Minute
 	lobbyIdleSleep     = time.Hour
 	lobbyIdleBatchSize = 50
+	idleDeferTimeout   = 5 * time.Second
 )
 
 // SleepTimer publishes the idle penalty's sleep without shortening a longer one.
@@ -66,10 +67,23 @@ func (s *Service) SweepIdle(ctx context.Context) error {
 			return errors.Join(append(errs, err)...)
 		}
 		if err := s.sweepRoom(ctx, id); err != nil && !errors.Is(err, errHandedOff) {
-			errs = append(errs, fmt.Errorf("gvg room %s: %w", id, err), s.repo.deferRoom(ctx, id, s.now()))
+			errs = append(errs, fmt.Errorf("gvg room %s: %w", id, err), s.deferIdleRoom(ctx, id, s.now()))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func (s *Service) deferIdleRoom(ctx context.Context, roomID string, now time.Time) error {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return nil
+	}
+	deferCtx := ctx
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		var cancel context.CancelFunc
+		deferCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), idleDeferTimeout)
+		defer cancel()
+	}
+	return s.repo.deferRoom(deferCtx, roomID, now)
 }
 
 func (s *Service) sweepRoom(ctx context.Context, roomID string) error {
