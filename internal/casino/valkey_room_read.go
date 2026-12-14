@@ -41,10 +41,19 @@ func (v *ValkeyRoomRepository) ListActiveRooms(ctx context.Context) ([]RoomDetai
 	return list, nil
 }
 
-func (v *ValkeyRoomRepository) ListIdleRoomIDs(ctx context.Context, cutoff time.Time) ([]string, error) {
+func (v *ValkeyRoomRepository) ListIdleRoomIDs(ctx context.Context, cutoff time.Time, limit int) ([]string, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
 	cmd := v.client.B().Zrangebyscore().Key(DefaultRoomsActiveIndexKey).
-		Min("-inf").Max(strconv.FormatInt(cutoff.Unix(), 10)).Build()
+		Min("-inf").Max(strconv.FormatInt(cutoff.Unix(), 10)).Limit(0, int64(limit)).Build()
 	return v.client.Do(ctx, cmd).AsStrSlice()
+}
+
+func (v *ValkeyRoomRepository) DeferIdleRoom(ctx context.Context, roomID string, cutoff time.Time) error {
+	cmd := v.client.B().Zadd().Key(DefaultRoomsActiveIndexKey).Xx().Gt().ScoreMember().
+		ScoreMember(float64(cutoff.Unix()), roomID).Build()
+	return v.client.Do(ctx, cmd).Error()
 }
 
 func (v *ValkeyRoomRepository) GetRoomForPurge(ctx context.Context, roomID string) (*RoomDetail, error) {

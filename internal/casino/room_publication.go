@@ -147,6 +147,7 @@ func (m *MemoryRoomRepository) UpdateRoomDetail(_ context.Context, detail RoomDe
 		}
 	}
 	m.rooms[detail.Room.ID] = detail.Room
+	m.syncIdleScoreLocked(detail.Room)
 	m.members[detail.Room.ID] = make(map[string]RoomMember, len(detail.Members))
 	for _, member := range detail.Members {
 		m.members[detail.Room.ID][member.CharacterID] = member

@@ -188,8 +188,12 @@ type RoomLifecycleRepository interface {
 	// ErrSecondarySync means the payload applied; SQL must still commit.
 	UpdateRoomDetail(ctx context.Context, detail RoomDetail) error
 	DeleteRoom(ctx context.Context, roomID string) error
-	ListIdleRoomIDs(ctx context.Context, cutoff time.Time) ([]string, error)
+}
+
+type RoomIdleRepository interface {
+	ListIdleRoomIDs(ctx context.Context, cutoff time.Time, limit int) ([]string, error)
 	GetRoomForPurge(ctx context.Context, roomID string) (*RoomDetail, error)
+	DeferIdleRoom(ctx context.Context, roomID string, cutoff time.Time) error
 }
 
 type RoomMemberRepository interface {
@@ -205,6 +209,7 @@ type RoomMemberRepository interface {
 
 type RoomRepository interface {
 	RoomLifecycleRepository
+	RoomIdleRepository
 	RoomMemberRepository
 	RoomLockRepository
 	DeparturePublisher

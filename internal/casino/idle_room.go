@@ -10,7 +10,11 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
-const idleRoomSleepDuration = time.Hour
+const (
+	idleRoomSleepDuration = time.Hour
+	idleRoomBatchSize     = 50
+	idleDeferTimeout      = 5 * time.Second
+)
 
 func WithIdleRoomSleep(apply func(context.Context, string, time.Time) error) Option {
 	return func(s *Service) { s.idleRoomSleep = apply }
@@ -26,7 +30,7 @@ func (s *Service) purgeIdleRooms(ctx context.Context, now time.Time) error {
 		return errors.New("room repository is required")
 	}
 	cutoff := now.Add(-IdleRoomTimeout)
-	ids, err := s.roomRepo.ListIdleRoomIDs(ctx, cutoff)
+	ids, err := s.roomRepo.ListIdleRoomIDs(ctx, cutoff, idleRoomBatchSize)
 	if err != nil {
 		return err
 	}
@@ -57,10 +61,23 @@ func (s *Service) purgeIdleRooms(ctx context.Context, now time.Time) error {
 			return s.roomRepo.DeleteRoom(lockedCtx, roomID)
 		})
 		if err != nil {
-			errs = append(errs, fmt.Errorf("purge casino room %s: %w", roomID, err))
+			errs = append(errs, fmt.Errorf("purge casino room %s: %w", roomID, err), s.deferIdleRoom(ctx, roomID, cutoff))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func (s *Service) deferIdleRoom(ctx context.Context, roomID string, cutoff time.Time) error {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return nil
+	}
+	deferCtx := ctx
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		var cancel context.CancelFunc
+		deferCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), idleDeferTimeout)
+		defer cancel()
+	}
+	return s.roomRepo.DeferIdleRoom(deferCtx, roomID, cutoff)
 }
 
 // sleepIdleParticipants records each participant's wake obligation in SQL and
