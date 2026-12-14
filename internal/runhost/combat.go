@@ -268,6 +268,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 			inspection[a.ID] = corebattle.InspectionContent{Empty: true}
 		}
 		callbacks := p.callbacks(room, work, requester, inspection)
+		p.bindEffectDamage(work, &f.Damage.EffectContext)
 		// Selection keys job-84-entry-2 by this flag; its line must match.
 		burn = callbacks.LateBreathSong != nil && callbacks.LateBreathSong.BurnStrike
 		callbacks.RequesterKills = requester.MonsterKills

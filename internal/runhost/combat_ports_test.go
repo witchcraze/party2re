@@ -324,3 +324,177 @@ func TestRunHostCarriesRequestCursorToNPCResponse(t *testing.T) {
 		})
 	}
 }
+
+func effectDamageRunPortsFixture(t *testing.T, jobID string, items []string) (corebattle.LifetimeState, corebattle.CallbackContext, skill.BattleDefinitions, skill.PlayerCallbackContexts, *corebattle.DamageContext) {
+	t.Helper()
+	state := corebattle.LifetimeState{
+		Actors: []corebattle.LifetimeActor{
+			{
+				Participant: corebattle.Participant{
+					ID: "player", Name: "Machinist", TeamID: "party",
+					HP: 500, MaxHP: 500, MP: 200, MaxMP: 200,
+					Attack: 120, Defense: 50, Agility: 80,
+					BaseStats:         corebattle.BattleBaseStats{Attack: 120, Defense: 50, Agility: 80},
+					Gear:              &corebattle.BattleGearStats{},
+					ItemDefinitionIDs: items,
+				},
+				Jobs:    corebattle.BattleJobs{JobID: jobID, SP: 150},
+				Hit:     100,
+				Tension: 1,
+			},
+			{
+				Participant: corebattle.Participant{
+					ID: "enemy", Name: "Golem", TeamID: "enemy",
+					HP: 1000, MaxHP: 1000, MP: 50, MaxMP: 50,
+					Attack: 50, Defense: 50, Agility: 50,
+					BaseStats: corebattle.BattleBaseStats{Attack: 50, Defense: 50, Agility: 50},
+					Gear:      &corebattle.BattleGearStats{},
+				},
+				NPC:     true,
+				Hit:     95,
+				Tension: 1,
+			},
+		},
+	}
+	target := corebattle.TargetContext{
+		ActorID:  "player",
+		PartyIDs: []string{"player"},
+		EnemyIDs: []string{"enemy"},
+	}
+	level := 20
+	seals := corebattle.WeaponSealTable{}
+	requester := corecharacter.Character{ID: "player", Level: level, Gender: "m"}
+	ports := newRunPorts(target, &level, &seals, "", nil, false, &fixedRNG{value: .5})
+	ports.damage.Defeat = ports.defeat
+	ports.damage.GuaranteedHit = true
+	callbacks := ports.callbacks(RoomCombat{}, &state, &requester, nil)
+	var defs skill.BattleDefinitions
+	defs.RegisterPlayerCallbacks(callbacks, len(target.PartyIDs))
+	defs.RegisterGemCallbacks(callbacks, &ports.damage)
+	frame := corebattle.CallbackContext{
+		TargetContext: target,
+		Arguments:     []string{"enemy"},
+		Damage:        &ports.damage,
+		Status:        ports.status,
+		Defeat:        ports.defeat,
+	}
+	return state, frame, defs, callbacks, &ports.damage
+}
+
+func TestRunPortsJob300DamageSkills(t *testing.T) {
+	t.Run("job-300-strike deals damage, preserves counters and restores temporary", func(t *testing.T) {
+		state, frame, defs, callbacks, damage := effectDamageRunPortsFixture(t, "job-300", nil)
+		findActor(state.Actors, "enemy").Temporary = corebattle.TemporaryStrongDefense
+		rng := &queuedFloatRNG{t: t, floats: []float64{0.0}}
+
+		err := state.ApplyInvocations(&frame, defs.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-300-strike"}}, rng)
+		if err != nil {
+			t.Fatalf("job-300-strike failed: %v", err)
+		}
+		rng.done()
+
+		enemy := findActor(state.Actors, "enemy")
+		if enemy.HP >= enemy.MaxHP {
+			t.Fatalf("expected job-300-strike damage to enemy, got HP %d/%d", enemy.HP, enemy.MaxHP)
+		}
+		if enemy.Temporary != corebattle.TemporaryStrongDefense {
+			t.Fatalf("enemy temporary = %q, want %q", enemy.Temporary, corebattle.TemporaryStrongDefense)
+		}
+		if callbacks.Transformations.DamageCalls != 1 || damage.DamageCalls != 1 {
+			t.Fatalf("DamageCalls = transform:%d frame:%d, want 1/1", callbacks.Transformations.DamageCalls, damage.DamageCalls)
+		}
+	})
+
+	t.Run("job-300-burst deals multi-hit breath damage, preserves counters and reverts form", func(t *testing.T) {
+		state, frame, defs, callbacks, damage := effectDamageRunPortsFixture(t, "job-300", nil)
+		// Draws: hit count (0.0 -> 2 hits), hit 1 variance, hit 2 target pick, hit 2 variance.
+		rng := &queuedFloatRNG{t: t, floats: []float64{0.0, 0.0, 0.0, 0.0}}
+
+		err := state.ApplyInvocations(&frame, defs.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-300-burst"}}, rng)
+		if err != nil {
+			t.Fatalf("job-300-burst failed: %v", err)
+		}
+		rng.done()
+
+		player := findActor(state.Actors, "player")
+		enemy := findActor(state.Actors, "enemy")
+		if enemy.HP >= enemy.MaxHP {
+			t.Fatalf("expected job-300-burst damage to enemy, got HP %d/%d", enemy.HP, enemy.MaxHP)
+		}
+		if player.Status != corebattle.StatusDofuu || player.Jobs.JobID != "job-82" {
+			t.Fatalf("player status=%q job=%q, want %q/%q", player.Status, player.Jobs.JobID, corebattle.StatusDofuu, "job-82")
+		}
+		if callbacks.Transformations.DamageCalls != 2 || damage.DamageCalls != 2 {
+			t.Fatalf("DamageCalls = transform:%d frame:%d, want 2/2", callbacks.Transformations.DamageCalls, damage.DamageCalls)
+		}
+	})
+}
+
+func TestRunPortsStatAgilityItem201Damage(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		jobID     string
+		entryID   string
+		arguments []string
+		draws     []float64
+		wantCalls int
+	}{
+		{
+			name:      "job-79-speed via Transformations",
+			jobID:     "job-79",
+			entryID:   "job-79-speed",
+			draws:     []float64{0.0, 0.0},
+			wantCalls: 1,
+		},
+		{
+			name:    "job-300-tune via Transformations",
+			jobID:   "job-300",
+			entryID: "job-300-tune",
+			// 2 loops: stat pick (0.0 -> StatAgility), item-201 enemy pick, item-201 damage variance.
+			draws:     []float64{0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
+			wantCalls: 2,
+		},
+		{
+			name:      "job-29-entry-1 via TimeMixedMagic",
+			jobID:     "job-29",
+			entryID:   "job-29-entry-1",
+			arguments: []string{"player"},
+			// item-201 enemy pick, item-201 damage variance.
+			draws:     []float64{0.0, 0.0},
+			wantCalls: 1,
+		},
+		{
+			name:      "gem_buff_spd_1 via RecoveryStatGems",
+			jobID:     "job-1",
+			entryID:   "gem_buff_spd_1",
+			arguments: []string{"player"},
+			// item-201 enemy pick, item-201 damage variance.
+			draws:     []float64{0.0, 0.0},
+			wantCalls: 1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state, frame, defs, _, damage := effectDamageRunPortsFixture(t, tc.jobID, []string{"item-201"})
+			frame.Arguments = tc.arguments
+			rng := &queuedFloatRNG{t: t, floats: tc.draws}
+
+			err := state.ApplyInvocations(&frame, defs.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: tc.entryID}}, rng)
+			if err != nil {
+				t.Fatalf("%s failed: %v", tc.entryID, err)
+			}
+			rng.done()
+
+			player := findActor(state.Actors, "player")
+			enemy := findActor(state.Actors, "enemy")
+			if player.Agility <= player.BaseStats.Agility {
+				t.Fatalf("expected agility buff on player, got %d (base %d)", player.Agility, player.BaseStats.Agility)
+			}
+			if enemy.HP >= enemy.MaxHP {
+				t.Fatalf("expected item-201 extra damage to enemy, got HP %d/%d", enemy.HP, enemy.MaxHP)
+			}
+			if damage.DamageCalls != tc.wantCalls {
+				t.Fatalf("frame DamageCalls = %d, want %d", damage.DamageCalls, tc.wantCalls)
+			}
+		})
+	}
+}

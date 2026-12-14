@@ -37,7 +37,21 @@ func newRunPorts(frame corebattle.TargetContext, level *int, seals *corebattle.W
 	}
 }
 
-func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, requester *corecharacter.Character, inspection map[string]corebattle.InspectionContent) skill.PlayerCallbackContexts {
+func (p *runPorts) bindEffectDamage(state *corebattle.LifetimeState, dst *corebattle.EffectContext) {
+	base := p.damage
+	if base.Defeat == nil {
+		base.Defeat = p.defeat
+	}
+	dst.Damage = func(target corebattle.TargetContext, hit corebattle.TargetEffect, rng random.Generator) error {
+		dmg := base
+		dmg.EffectContext, dmg.TargetContext = *dst, target
+		_, err := state.ApplyDamage(&dmg, hit, rng)
+		*dst = dmg.EffectContext
+		return err
+	}
+}
+
+func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, requester *corecharacter.Character, inspection map[string]corebattle.InspectionContent) skill.PlayerCallbackContexts {
 	d := p.damage
 	actor := findActor(state.Actors, d.ActorID)
 	held := ""
@@ -112,7 +126,7 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 			return s.ApplyStatDown(c, e, corebattle.StatMP, rng)
 		},
 	}
-	return skill.PlayerCallbackContexts{
+	cb := skill.PlayerCallbackContexts{
 		// Operation discovery fills the submitted text and names (operations).
 		Arithmetic:          &corebattle.ArithmeticContext{NameKey: skill.OperationNameKey, Defeat: d.Defeat},
 		BaseGuard:           &corebattle.BaseGuardContext{DamageContext: d, Status: p.status},
@@ -155,6 +169,43 @@ func (p runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, re
 		Books: &corebattle.BookContext{DamageContext: d},
 		Tools: &corebattle.OrdinaryToolContext{DamageContext: d, OrdinaryToolInput: corebattle.OrdinaryToolInput{Inspection: inspection}, EquipmentReset: reset, Death: p.defeat},
 	}
+	for _, dst := range []*corebattle.EffectContext{
+		&p.damage.EffectContext,
+		&cb.BaseGuard.EffectContext,
+		&cb.Martial.EffectContext,
+		&cb.BasicMagic.EffectContext,
+		&cb.Incidental.EffectContext,
+		&cb.BeastClone.EffectContext,
+		&cb.Ranged.EffectContext,
+		&cb.SongDanceDrain.EffectContext,
+		&cb.AdvancedMagic.EffectContext,
+		&cb.GuardianHealing.EffectContext,
+		&cb.RecoilDarkState.EffectContext,
+		&cb.WeaponWeatherStance.EffectContext,
+		&cb.TimeMixedMagic.EffectContext,
+		&cb.ProtectiveMagic.EffectContext,
+		&cb.CounterReset.EffectContext,
+		&cb.HybridBreath.EffectContext,
+		&cb.TreatmentChance.EffectContext,
+		&cb.HighPower.EffectContext,
+		&cb.TreatmentMischief.EffectContext,
+		&cb.ControlClimax.EffectContext,
+		&cb.Roster.EffectContext,
+		&cb.DuelCrown.EffectContext,
+		&cb.RitualDance.EffectContext,
+		&cb.DualAgility.EffectContext,
+		&cb.Transformations.EffectContext,
+		&cb.MachineFamiliar.EffectContext,
+		&cb.LateBreathSong.EffectContext,
+		&cb.Resources.EffectContext,
+		&cb.Status.EffectContext,
+		&cb.Fields.EffectContext,
+		&cb.Books.EffectContext,
+		&cb.Tools.EffectContext,
+	} {
+		p.bindEffectDamage(state, dst)
+	}
+	return cb
 }
 
 // bindRunAction supplies Validate/Execute for parsed entries that parsing
