@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
@@ -60,7 +61,7 @@ func gvgLeaveCommand(service GvGService) Option {
 		if err != nil {
 			return leaveResponse{}, err
 		}
-		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(res.RoomName, res.NewLeader)}
+		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(strings.TrimSpace(p.RoomID), res.RoomName, res.NewLeader)}
 		if d := res.Delivery; d != nil {
 			resp.DeliveryNotice = deliveryNoticeText(d.ItemName, d.Paid)
 		}

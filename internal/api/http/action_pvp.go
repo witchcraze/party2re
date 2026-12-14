@@ -76,7 +76,7 @@ func pvpLeaveCommand(service PvPService) Option {
 		if err != nil {
 			return leaveResponse{}, err
 		}
-		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(res.RoomName, res.NewLeader)}
+		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(p.RoomID, res.RoomName, res.NewLeader)}
 		if res.RefundedBet > 0 {
 			// Pre-start refund notice from _battle.cgi:1230-1234.
 			resp.Message += "\n賭け金の " + strconv.Itoa(res.RefundedBet) + " Gが返金されました"

@@ -84,8 +84,9 @@ func withActionCommand[P any](id string, execute func(context.Context, string, P
 // actorFirst prefixes with the actor's name ($m). The zero value is a private
 // $mes outcome. Results embed it unexported, so it is never serialized.
 type commandEcho struct {
-	verb                   string // Commands with a result-dependent verb, such as a Wishing Well stat.
-	partyID                string // The waiting lobby whose Replay records the command's scene.
+	verb                   string         // Commands with a result-dependent verb, such as a Wishing Well stat.
+	partyID                string         // The waiting lobby whose Replay records the command's scene.
+	place                  placelog.Place // Overrides the current scene's place, which an activity conflict hides.
 	target, outcome, reply string
 	actorFirst             bool
 }
@@ -347,7 +348,11 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				if e.actorFirst {
 					reply = char.Name + reply
 				}
-				h.appendNPCLog(r.Context(), current, row, name, reply, "")
+				if e.place != (placelog.Place{}) {
+					h.appendPlaceLog(r.Context(), e.place, current.Snapshot.Character, row, name, reply, "")
+				} else {
+					h.appendNPCLog(r.Context(), current, row, name, reply, "")
+				}
 				if e.partyID != "" {
 					if err := h.recordLobbyScene(r.Context(), current, e.partyID, placelog.Place{Kind: placelog.KindQuestRoom, ID: e.partyID}); err != nil {
 						slog.WarnContext(r.Context(), "lobby replay scene not recorded", slog.String("party_id", e.partyID), slog.String("error", err.Error()))

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
@@ -310,14 +311,15 @@ func TestWaitingRoomLeaveRows(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
 		room, newLeader string
-		err             bool
+		err, conflict   bool
 		status          int
 		rows            want
 	}{
-		{"member", "冒険", "", false, 200, want{actor}},
-		{"leader", "冒険", "Ally", false, 200, want{handover, actor}},
-		{"last member or replay", "", "", false, 200, nil},
-		{"refusal", "", "", true, 404, nil},
+		{"member", "冒険", "", false, false, 200, want{actor}},
+		{"leader", "冒険", "Ally", false, false, 200, want{handover, actor}},
+		{"leader in an activity conflict", "冒険", "Ally", false, true, 200, want{handover, actor}},
+		{"last member or replay", "", "", false, false, 200, nil},
+		{"refusal", "", "", true, false, 404, nil},
 	} {
 		for kind, setup := range map[string]func() (Option, string){
 			"party": func() (Option, string) {
@@ -346,6 +348,9 @@ func TestWaitingRoomLeaveRows(t *testing.T) {
 			t.Run(kind+" "+tc.name, func(t *testing.T) {
 				f := newBankGatewayFixture(t).gatewayFixture
 				f.char.Name = "Hero"
+				if tc.conflict {
+					f.actions = []scheduling.ScheduledAction{{ID: "overdue", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
+				}
 				pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 					return []playercontext.Activity{{Kind: kind, ID: "r1", Phase: "recruiting", Role: "member", Actions: []string{kind + "_leave"}}}, nil
 				}))

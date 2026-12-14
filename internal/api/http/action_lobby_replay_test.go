@@ -410,18 +410,26 @@ func TestPartyLeaveLogsAndRecordsReplayScene(t *testing.T) {
 	room := placelog.Place{Kind: placelog.KindQuestRoom, ID: "ROOM"}
 	for _, tc := range []struct {
 		name, partyKind string
-		last            bool
+		last, conflict  bool
 		stageErr        error
 		rows, scenes    int
 	}{
 		{name: "adventure", rows: 2, scenes: 1},
+		{name: "adventure in an activity conflict", conflict: true, rows: 2, scenes: 1},
 		{name: "last member", last: true},
 		{name: "dungeon", partyKind: party.KindDungeon, rows: 2},
 		{name: "challenge", partyKind: party.KindChallenge, rows: 2},
 		{name: "staging failure", stageErr: errors.New("valkey staging down"), rows: 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			archive, log, lobby, router := newLobbyReplayRouter(t, "party", "leader", tc.partyKind)
+			var opts []Option
+			if tc.conflict {
+				f := newBankGatewayFixture(t).gatewayFixture
+				opts = append(opts, WithPlayerContext(playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+					return []playercontext.Activity{{Kind: "party", ID: "ROOM", Phase: "recruiting", Role: "leader", Actions: []string{"party_leave"}}, {Kind: "pvp", ID: "other", Phase: "recruiting", Role: "member"}}, nil
+				}))))
+			}
+			archive, log, lobby, router := newLobbyReplayRouter(t, "party", "leader", tc.partyKind, opts...)
 			archive.stageErr = tc.stageErr
 			if tc.last {
 				lobby.detail.Members = lobby.detail.Members[:1]

@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -89,11 +90,11 @@ type leaveResponse struct {
 
 // leaveEcho logs ＠にげる, and the leader handover, in a room that keeps members;
 // without a roomName the leave set $mes (_battle.cgi:1330–1345).
-func leaveEcho(roomName, newLeader string) commandEcho {
+func leaveEcho(roomID, roomName, newLeader string) commandEcho {
 	if roomName == "" {
 		return commandEcho{}
 	}
-	echo := commandEcho{verb: "にげる"}
+	echo := commandEcho{place: placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}}
 	if newLeader != "" {
 		echo.reply = leaderChangeText(roomName, newLeader)
 	}
@@ -187,7 +188,7 @@ func partyLeaveCommand(service PartyService) Option {
 		if err != nil {
 			return leaveResponse{}, err
 		}
-		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(res.PartyName, res.NewLeader)}
+		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(p.PartyID, res.PartyName, res.NewLeader)}
 		if res.PartyName != "" {
 			resp.partyID = p.PartyID
 		}
