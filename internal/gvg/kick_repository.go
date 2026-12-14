@@ -3,7 +3,6 @@ package gvg
 import (
 	"context"
 	"encoding/json"
-	"time"
 
 	"github.com/valkey-io/valkey-go"
 )
@@ -31,21 +30,4 @@ func (v *ValkeyRoomRepository) saveKickReceipt(ctx context.Context, roomID strin
 	key := kickReceiptKeyPrefix + roomID + ":" + receipt.TargetID
 	expiry := receipt.Until.Add(lobbyIdleTimeout - KickActionWait)
 	return v.client.Do(ctx, v.client.B().Set().Key(key).Value(string(raw)).Pxat(expiry).Build()).Error()
-}
-
-func (m *MemoryRoomRepository) getKickReceipt(_ context.Context, roomID, targetID string) (kickReceipt, error) { //lint:ignore production-deadcode tracked in #3408
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	receipt := m.kicks[[2]string{roomID, targetID}]
-	if !time.Now().Before(receipt.Until.Add(lobbyIdleTimeout - KickActionWait)) {
-		return kickReceipt{}, nil
-	}
-	return receipt, nil
-}
-
-func (m *MemoryRoomRepository) saveKickReceipt(_ context.Context, roomID string, receipt kickReceipt) error { //lint:ignore production-deadcode tracked in #3408
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.kicks[[2]string{roomID, receipt.TargetID}] = receipt
-	return nil
 }

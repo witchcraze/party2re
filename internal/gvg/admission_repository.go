@@ -15,16 +15,6 @@ type admissionRepository interface {
 	publishRejectedJoin(ctx context.Context, detail RoomDetail) error
 }
 
-func (m *MemoryRoomRepository) publishRejectedJoin(_ context.Context, detail RoomDetail) error { //lint:ignore production-deadcode tracked in #3408
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, exists := m.rooms[detail.Room.ID]; !exists {
-		return ErrRoomNotFound
-	}
-	m.saveRoom(detail.Room, detail.Members)
-	return nil
-}
-
 // publishRejectedJoin runs under the waiting-lobby lock and preserves the idle deadline.
 func (v *ValkeyRoomRepository) publishRejectedJoin(ctx context.Context, detail RoomDetail) error {
 	data, err := marshalRoom(detail)
@@ -63,21 +53,6 @@ func (v *ValkeyRoomRepository) publishRejectedJoin(ctx context.Context, detail R
 		}
 		return err
 	})
-}
-
-func (m *MemoryRoomRepository) PublishAdmission(_ context.Context, detail RoomDetail, member GvGMember) error { //lint:ignore production-deadcode tracked in #3408
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if m.charRooms[member.CharacterID] != "" {
-		return ErrAlreadyInRoom
-	}
-	if _, exists := m.rooms[detail.Room.ID]; !member.IsLeader && !exists {
-		return ErrRoomNotFound
-	}
-	m.saveRoom(detail.Room, detail.Members)
-	m.mapMembers(detail.Room.ID, detail.Members)
-	return nil
 }
 
 // PublishAdmission claims the character and publishes their roster and prize together.

@@ -108,9 +108,6 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 	if err := rooms.SaveRoom(ctx, room, members); err != nil {
 		t.Fatal(err)
 	}
-	if err := rooms.SetCharacterRoom(ctx, "ally", room.ID); err != nil {
-		t.Fatal(err)
-	}
 	service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, &struct{ gvg.CharacterRepository }{})
 	if err != nil {
 		t.Fatal(err)

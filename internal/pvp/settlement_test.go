@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type transactionalCharRepo struct {
@@ -97,7 +98,7 @@ func TestSettlement_LeaveRoom_LeaderDisband_RollbackOnFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	charRepo := newTransactionalCharRepo()
-	roomRepo := pvp.NewMemoryRoomRepository()
+	roomRepo := newMemoryRoomRepository()
 
 	c1 := createTestCharacter("char-3", "Leader", 500)
 	c2 := createTestCharacter("char-1", "MemberA", 500)
@@ -110,7 +111,7 @@ func TestSettlement_LeaveRoom_LeaderDisband_RollbackOnFailure(t *testing.T) {
 		roomRepo,
 		charRepo,
 		pvp.WithTransactionProvider(charRepo),
-		pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
+		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
@@ -185,7 +186,7 @@ func TestSettlement_LeaveRoom_NonLeader_RollbackOnFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	charRepo := newTransactionalCharRepo()
-	roomRepo := pvp.NewMemoryRoomRepository()
+	roomRepo := newMemoryRoomRepository()
 
 	c1 := createTestCharacter("char-1", "Leader", 500)
 	c2 := createTestCharacter("char-2", "Member", 500)
@@ -196,7 +197,7 @@ func TestSettlement_LeaveRoom_NonLeader_RollbackOnFailure(t *testing.T) {
 		roomRepo,
 		charRepo,
 		pvp.WithTransactionProvider(charRepo),
-		pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
+		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)

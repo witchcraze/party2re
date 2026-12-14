@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -42,12 +43,12 @@ func (r failingReadRooms) GetRoom(context.Context, string) (pvp.RoomDetail, erro
 	return pvp.RoomDetail{}, r.err
 }
 
-func newClockedService(t *testing.T, outcome corebattle.Outcome, start time.Time) (*pvp.Service, *mockCharRepo, *pvp.MemoryRoomRepository, *pvp.MemoryTransitionRepository, timer.Service, *time.Time) {
+func newClockedService(t *testing.T, outcome corebattle.Outcome, start time.Time) (*pvp.Service, *mockCharRepo, *memoryRoomRepository, *pvptest.MemoryTransitionRepository, timer.Service, *time.Time) {
 	t.Helper()
 	now := start
 	charRepo := newMockCharRepo()
-	roomRepo := pvp.NewMemoryRoomRepository()
-	transRepo := pvp.NewMemoryTransitionRepository()
+	roomRepo := newMemoryRoomRepository()
+	transRepo := pvptest.NewMemoryTransitionRepository()
 	timers := timer.NewMemoryService()
 	svc, err := pvp.NewService(
 		roomRepo,
@@ -163,8 +164,8 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		chars := newMockCharRepo()
 		alice := createTestCharacter("char-1", "Alice", 500)
 		chars.add(alice)
-		rooms := pvp.NewMemoryRoomRepository()
-		trans := pvp.NewMemoryTransitionRepository()
+		rooms := newMemoryRoomRepository()
+		trans := pvptest.NewMemoryTransitionRepository()
 		timers := timer.NewMemoryService()
 		storageErr := errors.New("valkey unavailable")
 
@@ -193,8 +194,8 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		bob := createTestCharacter("char-2", "Bob", 500)
 		chars.add(alice)
 		chars.add(bob)
-		rooms := pvp.NewMemoryRoomRepository()
-		trans := pvp.NewMemoryTransitionRepository()
+		rooms := newMemoryRoomRepository()
+		trans := pvptest.NewMemoryTransitionRepository()
 		baseTimer := timer.NewMemoryService()
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failOnID: bob.ID, failErr: timerErr}
@@ -318,8 +319,8 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		bob := createTestCharacter("char-2", "Bob", 500)
 		chars.add(alice)
 		chars.add(bob)
-		rooms := pvp.NewMemoryRoomRepository()
-		trans := pvp.NewMemoryTransitionRepository()
+		rooms := newMemoryRoomRepository()
+		trans := pvptest.NewMemoryTransitionRepository()
 		timers := timer.NewMemoryService()
 
 		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
@@ -362,8 +363,8 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		chars := newMockCharRepo()
 		alice := createTestCharacter("char-1", "Alice", 500)
 		chars.add(alice)
-		rooms := pvp.NewMemoryRoomRepository()
-		trans := pvp.NewMemoryTransitionRepository()
+		rooms := newMemoryRoomRepository()
+		trans := pvptest.NewMemoryTransitionRepository()
 		baseTimer := timer.NewMemoryService()
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failErr: timerErr}
@@ -539,7 +540,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 		chars := newMockCharRepo()
 		alice := createTestCharacter("char-err", "Alice", 500)
 		chars.add(alice)
-		trans := pvp.NewMemoryTransitionRepository()
+		trans := pvptest.NewMemoryTransitionRepository()
 		timers := timer.NewMemoryService()
 		var failLocks atomic.Bool
 		sweepClient := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(c context.Context, cmd valkey.Completed) valkey.ValkeyResult {
@@ -687,9 +688,9 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Now().UTC().Truncate(time.Second)
 	now := t0
-	baseRooms := pvp.NewMemoryRoomRepository()
+	baseRooms := newMemoryRoomRepository()
 	rooms := &failingSaveRoomRepo{RoomRepository: baseRooms}
-	baseTrans := pvp.NewMemoryTransitionRepository()
+	baseTrans := pvptest.NewMemoryTransitionRepository()
 	trans := &failingCommitTransitionRepo{TransitionRepository: baseTrans}
 	chars := newMockCharRepo()
 	alice := createTestCharacter("char-pvp-speech-1", "Alice", 500)

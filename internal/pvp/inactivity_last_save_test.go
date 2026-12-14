@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type stubActivityReader map[string]time.Time
@@ -25,8 +26,8 @@ func TestPvPInactivity_SleepDeadlineAnchoredToLastSave(t *testing.T) {
 	now := t0
 
 	charRepo := newMockCharRepo()
-	roomRepo := pvp.NewMemoryRoomRepository()
-	transRepo := pvp.NewMemoryTransitionRepository()
+	roomRepo := newMemoryRoomRepository()
+	transRepo := pvptest.NewMemoryTransitionRepository()
 	baseTimers := timer.NewMemoryService()
 	timers := &failingTimer{Service: baseTimers}
 

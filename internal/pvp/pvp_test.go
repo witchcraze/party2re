@@ -13,6 +13,7 @@ import (
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type mockCharRepo struct {
@@ -63,10 +64,10 @@ func createTestCharacter(id, name string, money int) corecharacter.Character {
 	return char
 }
 
-func setupService() (*pvp.Service, *mockCharRepo, *pvp.MemoryRoomRepository) {
+func setupService() (*pvp.Service, *mockCharRepo, *memoryRoomRepository) {
 	charRepo := newMockCharRepo()
-	roomRepo := pvp.NewMemoryRoomRepository()
-	svc, _ := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	roomRepo := newMemoryRoomRepository()
+	svc, _ := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 	return svc, charRepo, roomRepo
 }
 

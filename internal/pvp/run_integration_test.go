@@ -44,7 +44,7 @@ type matchFixture struct {
 	db     *sql.DB
 	chars  *database.CharacterRepository
 	claims *database.PvPTransitionRepository
-	rooms  *pvp.MemoryRoomRepository
+	rooms  *memoryRoomRepository
 	store  runhost.Store[pvp.Run]
 	clock  *runClock
 	lobby  *pvp.Service
@@ -67,7 +67,7 @@ func newMatchFixture(t *testing.T, targetWins int, colors ...string) *matchFixtu
 func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *matchFixture {
 	t.Helper()
 	ctx := context.Background()
-	f := &matchFixture{db: database.OpenTestDB(t), clock: &runClock{}, rooms: pvp.NewMemoryRoomRepository()}
+	f := &matchFixture{db: database.OpenTestDB(t), clock: &runClock{}, rooms: newMemoryRoomRepository()}
 	f.clock.nanos.Store(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC).UnixNano())
 	var err error
 	if f.chars, err = database.NewCharacterRepository(f.db); err != nil {

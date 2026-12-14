@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type failingPublicationRooms struct {
@@ -25,8 +26,8 @@ func TestCreatePublicationRetryPreservesBet(t *testing.T) {
 	ctx := context.Background()
 	chars := newMockCharRepo()
 	chars.add(createTestCharacter("leader", "Leader", 1000))
-	rooms := &failingPublicationRooms{RoomRepository: pvp.NewMemoryRoomRepository(), failSave: true}
-	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	rooms := &failingPublicationRooms{RoomRepository: newMemoryRoomRepository(), failSave: true}
+	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}

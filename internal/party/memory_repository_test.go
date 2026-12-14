@@ -11,7 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pagination"
 )
 
-func cloneBattleActor(actor *battle.LifetimeActor) *battle.LifetimeActor { //lint:ignore production-deadcode tracked in #3408
+func cloneBattleActor(actor *battle.LifetimeActor) *battle.LifetimeActor {
 	if actor == nil {
 		return nil
 	}
@@ -28,12 +28,14 @@ type MemoryRepository struct {
 	memCharParty    map[string]string
 	memLobbyExp     map[string]time.Time
 	memLobbyDue     map[string]int64
+	memIdleAt       map[string]int64
+	memSleepUntils  map[string]map[string]int64
 	memPartyLocksMu sync.Mutex
 	memPartyLocks   map[string]string
 }
 
 // NewMemoryRepository creates an in-memory lobby repository for tests.
-func NewMemoryRepository(opts ...ValkeyRepositoryOption) *MemoryRepository { //lint:ignore production-deadcode tracked in #3408
+func NewMemoryRepository(opts ...ValkeyRepositoryOption) *MemoryRepository {
 	return &MemoryRepository{
 		repositoryConfig: newRepositoryConfig(opts),
 		memLobbies:       make(map[string]Party),
@@ -41,11 +43,13 @@ func NewMemoryRepository(opts ...ValkeyRepositoryOption) *MemoryRepository { //l
 		memCharParty:     make(map[string]string),
 		memLobbyExp:      make(map[string]time.Time),
 		memLobbyDue:      make(map[string]int64),
+		memIdleAt:        make(map[string]int64),
+		memSleepUntils:   make(map[string]map[string]int64),
 		memPartyLocks:    make(map[string]string),
 	}
 }
 
-func (r *MemoryRepository) SaveParty(_ context.Context, p Party, members ...Member) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) SaveParty(_ context.Context, p Party, members ...Member) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.clock().Before(r.memLobbyExp[p.ID]) {
@@ -66,19 +70,19 @@ func (r *MemoryRepository) SaveParty(_ context.Context, p Party, members ...Memb
 	return nil
 }
 
-func (r *MemoryRepository) hasOtherLobbyLocked(id, actor string) bool { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) hasOtherLobbyLocked(id, actor string) bool {
 	owner := r.memCharParty[actor]
 	return owner != id && r.clock().Before(r.memLobbyExp[owner])
 }
 
-func (r *MemoryRepository) touchLocked(p Party, renewIdle bool) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) touchLocked(p Party, renewIdle bool) {
 	now := r.clock()
-	if renewIdle || p.idleAt == 0 {
-		p.idleAt = now.Add(lobbyIdleTimeout).UnixMilli()
+	if renewIdle || r.memIdleAt[p.ID] == 0 {
+		r.memIdleAt[p.ID] = now.Add(lobbyIdleTimeout).UnixMilli()
 	}
 	r.memLobbies[p.ID] = p
 	r.memLobbyExp[p.ID] = now.Add(r.lobbyTTL)
-	r.memLobbyDue[p.ID] = p.idleAt
+	r.memLobbyDue[p.ID] = r.memIdleAt[p.ID]
 	for charID := range r.memMembers[p.ID] {
 		if owner := r.memCharParty[charID]; owner == "" || owner == p.ID {
 			r.memCharParty[charID] = p.ID
@@ -86,7 +90,7 @@ func (r *MemoryRepository) touchLocked(p Party, renewIdle bool) { //lint:ignore 
 	}
 }
 
-func (r *MemoryRepository) GetParty(_ context.Context, id string) (Party, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) GetParty(_ context.Context, id string) (Party, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	exp, ok := r.memLobbyExp[id]
@@ -100,7 +104,7 @@ func (r *MemoryRepository) GetParty(_ context.Context, id string) (Party, error)
 	return p, nil
 }
 
-func (r *MemoryRepository) ListParties(_ context.Context, status string, limit, offset int) ([]PartySummary, int, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) ListParties(_ context.Context, status string, limit, offset int) ([]PartySummary, int, error) {
 	limit, offset = pagination.NormalizeWithDefaults(limit, offset, 50, 100)
 
 	r.mu.RLock()
@@ -143,7 +147,7 @@ func (r *MemoryRepository) ListParties(_ context.Context, status string, limit, 
 	return activeList[offset:end], total, nil
 }
 
-func (r *MemoryRepository) UpdateParty(_ context.Context, p Party) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) UpdateParty(_ context.Context, p Party) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	exp, ok := r.memLobbyExp[p.ID]
@@ -157,7 +161,7 @@ func (r *MemoryRepository) UpdateParty(_ context.Context, p Party) error { //lin
 	return nil
 }
 
-func (r *MemoryRepository) DeleteParty(_ context.Context, id string) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) DeleteParty(_ context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for charID := range r.memMembers[id] {
@@ -169,14 +173,16 @@ func (r *MemoryRepository) DeleteParty(_ context.Context, id string) error { //l
 	return nil
 }
 
-func (r *MemoryRepository) deleteLobbyLocked(id string) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) deleteLobbyLocked(id string) {
 	delete(r.memLobbies, id)
 	delete(r.memLobbyExp, id)
 	delete(r.memLobbyDue, id)
+	delete(r.memIdleAt, id)
+	delete(r.memSleepUntils, id)
 	delete(r.memMembers, id)
 }
 
-func (r *MemoryRepository) AddMember(_ context.Context, m Member) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) AddMember(_ context.Context, m Member) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	exp, ok := r.memLobbyExp[m.PartyID]
@@ -213,7 +219,7 @@ func (r *MemoryRepository) AddMember(_ context.Context, m Member) error { //lint
 	return nil
 }
 
-func (r *MemoryRepository) GetMembers(_ context.Context, partyID string) ([]Member, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) GetMembers(_ context.Context, partyID string) ([]Member, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	membersMap, ok := r.memMembers[partyID]
@@ -234,7 +240,7 @@ func (r *MemoryRepository) GetMembers(_ context.Context, partyID string) ([]Memb
 	return list, nil
 }
 
-func (r *MemoryRepository) GetActivePartyByCharacter(_ context.Context, characterID string) (Party, Member, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) GetActivePartyByCharacter(_ context.Context, characterID string) (Party, Member, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	partyID, ok := r.memCharParty[characterID]
@@ -257,7 +263,7 @@ func (r *MemoryRepository) GetActivePartyByCharacter(_ context.Context, characte
 	return p, m, nil
 }
 
-func (r *MemoryRepository) RemoveMember(_ context.Context, partyID, characterID string) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) RemoveMember(_ context.Context, partyID, characterID string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	exp, ok := r.memLobbyExp[partyID]
@@ -294,7 +300,7 @@ func (r *MemoryRepository) RemoveMember(_ context.Context, partyID, characterID 
 	return nil
 }
 
-func (r *MemoryRepository) GetPartyForUpdate(ctx context.Context, id string) (Party, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) GetPartyForUpdate(ctx context.Context, id string) (Party, error) {
 	p, err := r.GetParty(ctx, id)
 	if err == nil && p.sleepUntil != 0 {
 		return Party{}, ErrPartyNotRecruiting
@@ -302,7 +308,7 @@ func (r *MemoryRepository) GetPartyForUpdate(ctx context.Context, id string) (Pa
 	return p, err
 }
 
-func (r *MemoryRepository) GetMember(ctx context.Context, partyID, characterID string) (Member, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) GetMember(ctx context.Context, partyID, characterID string) (Member, error) {
 	members, err := r.GetMembers(ctx, partyID)
 	if err != nil {
 		return Member{}, err
@@ -315,7 +321,7 @@ func (r *MemoryRepository) GetMember(ctx context.Context, partyID, characterID s
 	return Member{}, ErrCharacterNotInParty
 }
 
-func (r *MemoryRepository) WithPartyAdventureLock(ctx context.Context, partyID string, fn func(ctx context.Context) error) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) WithPartyAdventureLock(ctx context.Context, partyID string, fn func(ctx context.Context) error) error {
 	if partyID == "" {
 		return fn(ctx)
 	}
@@ -345,7 +351,7 @@ func (r *MemoryRepository) WithPartyAdventureLock(ctx context.Context, partyID s
 	return fn(lockedCtx)
 }
 
-func (r *MemoryRepository) CleanupParty(_ context.Context, state LobbyState) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) CleanupParty(_ context.Context, state LobbyState) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	id := state.Party.ID

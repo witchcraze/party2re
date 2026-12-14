@@ -9,6 +9,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type failingCharRepo struct {
@@ -31,8 +32,8 @@ func TestPvPInactivity_SkipsDeletedCharacter(t *testing.T) {
 	now := t0
 
 	charRepo := newMockCharRepo()
-	roomRepo := pvp.NewMemoryRoomRepository()
-	transRepo := pvp.NewMemoryTransitionRepository()
+	roomRepo := newMemoryRoomRepository()
+	transRepo := pvptest.NewMemoryTransitionRepository()
 	timers := timer.NewMemoryService()
 
 	alice := createTestCharacter("char-a", "Alice", 500)
@@ -90,8 +91,8 @@ func TestPvPInactivity_FailsOnUnexpectedCharRepoError(t *testing.T) {
 
 	baseRepo := newMockCharRepo()
 	charRepo := &failingCharRepo{mockCharRepo: baseRepo}
-	roomRepo := pvp.NewMemoryRoomRepository()
-	transRepo := pvp.NewMemoryTransitionRepository()
+	roomRepo := newMemoryRoomRepository()
+	transRepo := pvptest.NewMemoryTransitionRepository()
 	timers := timer.NewMemoryService()
 
 	alice := createTestCharacter("char-a", "Alice", 500)

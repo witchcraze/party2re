@@ -7,6 +7,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type boostedBuilder struct{}
@@ -23,8 +24,8 @@ func TestColosseum_JoinSnapshotsBattleLineMaxHP(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
-	svc, err := pvp.NewService(pvp.NewMemoryRoomRepository(), charRepo,
-		pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()), pvp.WithParticipantBuilder(boostedBuilder{}))
+	svc, err := pvp.NewService(newMemoryRoomRepository(), charRepo,
+		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithParticipantBuilder(boostedBuilder{}))
 	if err != nil {
 		t.Fatal(err)
 	}

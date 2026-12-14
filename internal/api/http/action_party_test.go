@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -215,7 +217,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 			"other": {ID: "other", PlayerID: "p-other", Name: "Other", Money: 100, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 		},
 	}
-	repo := party.NewMemoryRepository()
+	repo := newMemoryPartyRepo()
 	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue)
 	if err != nil {
 		t.Fatal(err)
@@ -437,7 +439,7 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 		},
 	}
 
-	baseRepo := party.NewMemoryRepository()
+	baseRepo := newMemoryPartyRepo()
 	faultRepo := &gatewayJoinFaultRepo{Repository: baseRepo, readErr: errors.New("valkey roster read failure")}
 	partySvc, err := party.NewService(faultRepo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue)
 	if err != nil {
@@ -598,4 +600,204 @@ func TestPartyPasswordTooLongRejection(t *testing.T) {
 	if status != http.StatusBadRequest || detail.Code != "INVALID_ACTION_PARAMS" {
 		t.Fatalf("partyLobbyRejection(ErrPasswordTooLong) = (%d, %+v), want (400, INVALID_ACTION_PARAMS)", status, detail)
 	}
+}
+
+type memoryPartyRepo struct {
+	mu      sync.RWMutex
+	parties map[string]party.Party
+	members map[string]map[string]party.Member
+	byChar  map[string]string
+}
+
+var _ party.Repository = (*memoryPartyRepo)(nil)
+
+func newMemoryPartyRepo() *memoryPartyRepo {
+	return &memoryPartyRepo{
+		parties: make(map[string]party.Party),
+		members: make(map[string]map[string]party.Member),
+		byChar:  make(map[string]string),
+	}
+}
+
+func (r *memoryPartyRepo) SaveParty(_ context.Context, p party.Party, members ...party.Member) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, exists := r.parties[p.ID]; exists {
+		return nil
+	}
+	for _, m := range members {
+		if owner := r.byChar[m.CharacterID]; owner != "" && owner != p.ID {
+			return party.ErrAlreadyInParty
+		}
+	}
+	r.parties[p.ID] = p
+	r.members[p.ID] = make(map[string]party.Member, len(members))
+	for _, m := range members {
+		r.members[p.ID][m.CharacterID] = m
+		r.byChar[m.CharacterID] = p.ID
+	}
+	return nil
+}
+
+func (r *memoryPartyRepo) GetParty(_ context.Context, id string) (party.Party, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	p, ok := r.parties[id]
+	if !ok {
+		return party.Party{}, party.ErrNotFound
+	}
+	return p, nil
+}
+
+func (r *memoryPartyRepo) GetPartyForUpdate(ctx context.Context, id string) (party.Party, error) {
+	return r.GetParty(ctx, id)
+}
+
+func (r *memoryPartyRepo) ListParties(_ context.Context, status string, limit, offset int) ([]party.PartySummary, int, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var list []party.PartySummary
+	for id, p := range r.parties {
+		if status != "" && p.Status != status {
+			continue
+		}
+		members := make([]party.Member, 0, len(r.members[id]))
+		for _, m := range r.members[id] {
+			members = append(members, m)
+		}
+		sort.Slice(members, func(i, j int) bool { return members[i].JoinedAt.Before(members[j].JoinedAt) })
+		names := make([]string, 0, len(members))
+		for _, m := range members {
+			names = append(names, m.CharacterName)
+		}
+		list = append(list, party.PartySummary{
+			ID:                p.ID,
+			Kind:              p.Kind,
+			Name:              p.Name,
+			StageID:           p.StageID,
+			LeaderCharacterID: p.LeaderCharacterID,
+			MemberNames:       names,
+			Speed:             p.Speed,
+			CurrentMembers:    len(members),
+			MaxMembers:        p.MaxMembers,
+			HasPassword:       p.PasswordHash != "",
+			AllowSpectators:   p.AllowSpectators,
+			NeedJoin:          p.NeedJoin,
+			Status:            p.Status,
+			CreatedAt:         p.CreatedAt,
+		})
+	}
+	return list, len(list), nil
+}
+
+func (r *memoryPartyRepo) UpdateParty(_ context.Context, p party.Party) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.parties[p.ID]; !ok {
+		return party.ErrNotFound
+	}
+	r.parties[p.ID] = p
+	return nil
+}
+
+func (r *memoryPartyRepo) DeleteParty(_ context.Context, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for charID := range r.members[id] {
+		if r.byChar[charID] == id {
+			delete(r.byChar, charID)
+		}
+	}
+	delete(r.parties, id)
+	delete(r.members, id)
+	return nil
+}
+
+func (r *memoryPartyRepo) AddMember(_ context.Context, m party.Member) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.parties[m.PartyID]
+	if !ok {
+		return party.ErrNotFound
+	}
+	if owner := r.byChar[m.CharacterID]; owner != "" && owner != m.PartyID {
+		return party.ErrAlreadyInParty
+	}
+	if r.members[m.PartyID] == nil {
+		r.members[m.PartyID] = make(map[string]party.Member)
+	}
+	maxMembers := p.MaxMembers
+	if maxMembers <= 0 {
+		maxMembers = party.MaxPartyMembers
+	}
+	if _, exists := r.members[m.PartyID][m.CharacterID]; !exists && len(r.members[m.PartyID]) >= maxMembers {
+		return party.ErrPartyFull
+	}
+	r.members[m.PartyID][m.CharacterID] = m
+	r.byChar[m.CharacterID] = m.PartyID
+	return nil
+}
+
+func (r *memoryPartyRepo) GetMembers(_ context.Context, partyID string) ([]party.Member, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var list []party.Member
+	for _, m := range r.members[partyID] {
+		list = append(list, m)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].IsLeader != list[j].IsLeader {
+			return list[i].IsLeader
+		}
+		return list[i].JoinedAt.Before(list[j].JoinedAt)
+	})
+	return list, nil
+}
+
+func (r *memoryPartyRepo) GetMember(ctx context.Context, partyID, characterID string) (party.Member, error) {
+	members, err := r.GetMembers(ctx, partyID)
+	if err != nil {
+		return party.Member{}, err
+	}
+	for _, m := range members {
+		if m.CharacterID == characterID {
+			return m, nil
+		}
+	}
+	return party.Member{}, party.ErrCharacterNotInParty
+}
+
+func (r *memoryPartyRepo) GetActivePartyByCharacter(_ context.Context, characterID string) (party.Party, party.Member, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	partyID, ok := r.byChar[characterID]
+	if !ok {
+		return party.Party{}, party.Member{}, party.ErrNotFound
+	}
+	p, ok := r.parties[partyID]
+	if !ok {
+		return party.Party{}, party.Member{}, party.ErrNotFound
+	}
+	m, ok := r.members[partyID][characterID]
+	if !ok {
+		return party.Party{}, party.Member{}, party.ErrNotFound
+	}
+	return p, m, nil
+}
+
+func (r *memoryPartyRepo) RemoveMember(_ context.Context, partyID, characterID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.parties[partyID]; !ok {
+		return party.ErrNotFound
+	}
+	delete(r.members[partyID], characterID)
+	if r.byChar[characterID] == partyID {
+		delete(r.byChar, characterID)
+	}
+	return nil
+}
+
+func (r *memoryPartyRepo) WithPartyAdventureLock(ctx context.Context, _ string, fn func(ctx context.Context) error) error {
+	return fn(ctx)
 }

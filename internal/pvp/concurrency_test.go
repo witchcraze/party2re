@@ -13,6 +13,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -105,7 +106,7 @@ func newTestValkeyClient() valkey.Client {
 func TestPVP_WithRoomLock_ReentrancyAndMutualExclusion_Memory(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	repo := pvp.NewMemoryRoomRepository()
+	repo := newMemoryRoomRepository()
 
 	// 1. Basic lock and reentrancy
 	err := repo.WithRoomLock(ctx, "room-1", func(ctx1 context.Context) error {
@@ -208,7 +209,7 @@ func testConcurrentJoinRoomStress(t *testing.T, roomRepo pvp.RoomRepository) {
 	ctx := context.Background()
 
 	charRepo := newMockCharRepo()
-	svc, err := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	svc, err := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatalf("failed to create pvp service: %v", err)
 	}
@@ -307,7 +308,7 @@ func testConcurrentJoinRoomStress(t *testing.T, roomRepo pvp.RoomRepository) {
 
 func TestPVP_ConcurrentJoinRoom_Memory(t *testing.T) {
 	t.Parallel()
-	testConcurrentJoinRoomStress(t, pvp.NewMemoryRoomRepository())
+	testConcurrentJoinRoomStress(t, newMemoryRoomRepository())
 }
 
 func TestPVP_ConcurrentJoinRoom_Valkey(t *testing.T) {

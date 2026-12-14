@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -66,7 +67,7 @@ func TestQuestValkeyRoomReadFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pvpService, err := pvp.NewService(arenas, chars, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	pvpService, err := pvp.NewService(arenas, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}
