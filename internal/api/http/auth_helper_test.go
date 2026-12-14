@@ -228,31 +228,40 @@ func TestLogoutFailureResponse(t *testing.T) {
 		name       string
 		credential string
 		err        error
+		wantStatus int
+		wantBody   string
 		cause      string
 	}{
 		{
 			name:       "storage failure",
 			credential: credential,
 			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")},
+			wantStatus: http.StatusInternalServerError,
+			wantBody:   `{"error":"internal server error"}`,
 			cause:      "read tcp: connection refused",
 		},
 		{
 			name:       "credential in cause",
 			credential: credential,
 			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("revoke failed for " + credential)},
+			wantStatus: http.StatusInternalServerError,
+			wantBody:   `{"error":"internal server error"}`,
 			cause:      redactedCause,
 		},
 		{
 			name:       "short credential",
 			credential: "e",
 			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")},
+			wantStatus: http.StatusInternalServerError,
+			wantBody:   `{"error":"internal server error"}`,
 			cause:      redactedCause,
 		},
 		{
 			name:       "missing session",
 			credential: credential,
 			err:        coreplayer.ErrInvalidSession,
-			cause:      coreplayer.ErrInvalidSession.Error(),
+			wantStatus: http.StatusUnauthorized,
+			wantBody:   `{"error":"session is invalid"}`,
 		},
 	} {
 		for _, level := range []slog.Level{slog.LevelInfo, slog.LevelDebug} {
@@ -266,8 +275,14 @@ func TestLogoutFailureResponse(t *testing.T) {
 				req.Header.Set("Authorization", "Bearer "+tc.credential)
 				rec := httptest.NewRecorder()
 				h.Router().ServeHTTP(rec, req)
-				if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != `{"error":"internal server error"}` {
-					t.Fatalf("logout failure response = %d %s", rec.Code, rec.Body.String())
+				if rec.Code != tc.wantStatus || strings.TrimSpace(rec.Body.String()) != tc.wantBody {
+					t.Fatalf("logout failure response = %d %s, want %d %s", rec.Code, rec.Body.String(), tc.wantStatus, tc.wantBody)
+				}
+				if tc.wantStatus == http.StatusUnauthorized {
+					if logs.Len() != 0 {
+						t.Fatalf("expected no 5xx error log for invalid session, got %s", logs.String())
+					}
+					return
 				}
 				var record struct {
 					Status int    `json:"status"`

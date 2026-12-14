@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/witchcraze/party2re/internal/api/http"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -25,17 +26,19 @@ type placeMemberLogout struct {
 }
 
 func (s placeMemberLogout) Logout(ctx context.Context, sessionID string) error {
-	if p, err := s.Authenticate(ctx, sessionID); err == nil {
-		char, err := s.characters.GetForPlayer(ctx, p.ID)
-		if err == nil {
-			if err := s.members.Leave(ctx, char.ID); err != nil {
-				slog.WarnContext(ctx, "place member not removed on logout", slog.String("character_id", char.ID), slog.String("error", err.Error()))
+	if !strings.HasPrefix(strings.TrimSpace(sessionID), coreplayer.APITokenPrefix) {
+		if p, err := s.Authenticate(ctx, sessionID); err == nil {
+			char, err := s.characters.GetForPlayer(ctx, p.ID)
+			if err == nil {
+				if err := s.members.Leave(ctx, char.ID); err != nil {
+					slog.WarnContext(ctx, "place member not removed on logout", slog.String("character_id", char.ID), slog.String("error", err.Error()))
+				}
+			} else if !errors.Is(err, corecharacter.ErrNotFound) {
+				slog.WarnContext(ctx, "place member not removed on logout", slog.String("error", err.Error()))
 			}
-		} else if !errors.Is(err, corecharacter.ErrNotFound) {
-			slog.WarnContext(ctx, "place member not removed on logout", slog.String("error", err.Error()))
+		} else if !errors.Is(err, coreplayer.ErrAuthentication) && !errors.Is(err, coreplayer.ErrPlayerBanned) {
+			slog.WarnContext(ctx, "place members not removed on logout because authentication failed")
 		}
-	} else if !errors.Is(err, coreplayer.ErrAuthentication) && !errors.Is(err, coreplayer.ErrPlayerBanned) {
-		slog.WarnContext(ctx, "place members not removed on logout because authentication failed")
 	}
 	return s.PlayerService.Logout(ctx, sessionID)
 }

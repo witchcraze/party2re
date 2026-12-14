@@ -118,6 +118,10 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.players.Logout(r.Context(), sessionID); err != nil {
+		if errors.Is(err, coreplayer.ErrInvalidSession) {
+			writeError(w, http.StatusUnauthorized, coreplayer.ErrInvalidSession)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, redactBearerError(err, sessionID, "session revocation failed (backend message redacted)"))
 		return
 	}
