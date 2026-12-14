@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type fakePresence struct {
@@ -39,7 +39,7 @@ func (f *fakePresence) Enter(_ context.Context, playerID, characterID string, me
 func getPresence(t *testing.T, opts ...Option) *httptest.ResponseRecorder {
 	t.Helper()
 	w := httptest.NewRecorder()
-	newGatewayFixture(t).router("rescue_request", timer.NewMemoryService(), opts...).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/presence", nil))
+	newGatewayFixture(t).router("rescue_request", timertest.NewMemoryService(), opts...).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/presence", nil))
 	return w
 }
 
@@ -96,7 +96,7 @@ func TestPresenceEnterMessage(t *testing.T) {
 			// Entry works in a state that stops ordinary commands, and changes none of it.
 			f.char.Stats.HP = 0
 			f.sleep = home.SleepStatus{Sleeping: true, RemainingSeconds: 60}
-			router := f.router("rescue_request", timer.NewMemoryService(), WithPresence(presence), activity.option(t))
+			router := f.router("rescue_request", timertest.NewMemoryService(), WithPresence(presence), activity.option(t))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_enter","params":`+tc.params+`}`, t.Context())
 			if !tc.ok {
 				if status != http.StatusBadRequest || len(presence.entries) != 0 || len(activity.saves) != 0 {
@@ -115,7 +115,7 @@ func TestPresenceEnterMessage(t *testing.T) {
 }
 
 func TestPresenceEnterFailureIsUnknown(t *testing.T) {
-	router := newGatewayFixture(t).router("rescue_request", timer.NewMemoryService(), WithPresence(&fakePresence{err: errors.New("storage down")}))
+	router := newGatewayFixture(t).router("rescue_request", timertest.NewMemoryService(), WithPresence(&fakePresence{err: errors.New("storage down")}))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_enter"}`, t.Context())
 	if status != http.StatusInternalServerError || actionErrorCode(t, raw) != "EXECUTION_FAILED" {
 		t.Fatalf("%d %s", status, raw["error"])
@@ -123,7 +123,7 @@ func TestPresenceEnterFailureIsUnknown(t *testing.T) {
 }
 
 func TestPresenceEnterWithoutServiceIsNotImplemented(t *testing.T) {
-	router := newGatewayFixture(t).router("rescue_request", timer.NewMemoryService(), WithPresence(nil))
+	router := newGatewayFixture(t).router("rescue_request", timertest.NewMemoryService(), WithPresence(nil))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_enter"}`, t.Context())
 	if status != http.StatusNotImplemented || actionErrorCode(t, raw) != "ACTION_NOT_IMPLEMENTED" {
 		t.Fatalf("%d %s", status, raw["error"])
@@ -137,7 +137,7 @@ func TestPresenceEnterRejectsVanishedOrForeignCharacter(t *testing.T) {
 		character.ErrForbidden:   http.StatusForbidden,
 		errors.New("store down"): http.StatusInternalServerError,
 	} {
-		router := newGatewayFixture(t).router("rescue_request", timer.NewMemoryService(), WithPresence(&fakePresence{err: err}))
+		router := newGatewayFixture(t).router("rescue_request", timertest.NewMemoryService(), WithPresence(&fakePresence{err: err}))
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_enter","params":{}}`, t.Context())
 		if status != want {
 			t.Errorf("%v: %d %s", err, status, raw["error"])

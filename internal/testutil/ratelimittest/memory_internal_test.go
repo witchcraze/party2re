@@ -1,4 +1,4 @@
-package ratelimit
+package ratelimittest
 
 import (
 	"context"

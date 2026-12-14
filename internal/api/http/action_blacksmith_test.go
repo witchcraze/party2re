@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 var blacksmithInputs = []struct{ action, params string }{
@@ -95,7 +96,7 @@ func TestBlacksmithGatewayInputs(t *testing.T) {
 		for _, params := range invalid {
 			t.Run(tc.action+params, func(t *testing.T) {
 				f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-				status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody(tc.action, params), nil)
+				status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody(tc.action, params), nil)
 				if status != 400 || f.executions != 0 || f.queryCalls != 0 {
 					t.Fatalf("invalid input executed: %d %s", status, got)
 				}
@@ -114,7 +115,7 @@ func TestBlacksmithGatewayRejectsNameAliases(t *testing.T) {
 	f := newGatewayFixture(t)
 	log := &fakePlaceLog{}
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(playercontext.NewService(f, f, timer.NewMemoryService())),
+		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())),
 		func(h *Handler) { h.homes = f })
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +144,7 @@ func TestBlacksmithGatewayOutcomes(t *testing.T) {
 					if refreshFailure {
 						f.afterExecute = func() { f.profileErr = errors.New("private profile failure") }
 					}
-					router := f.router(t, timer.NewMemoryService())
+					router := f.router(t, timertest.NewMemoryService())
 					status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), f.expectedContext)
 					if status != want || f.executions != 1 {
 						t.Fatalf("lost outcome: %d %s", status, got)
@@ -193,7 +194,7 @@ func TestBlacksmithGatewayOutcomes(t *testing.T) {
 		}
 	}
 	f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	router := f.router(t, timer.NewMemoryService())
+	router := f.router(t, timertest.NewMemoryService())
 	if status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"blacksmith_deposit"}`, nil); status != 200 {
 		t.Fatalf("empty input failed: %d %s", status, got)
 	}
@@ -230,7 +231,7 @@ func TestBlacksmithGatewayErrors(t *testing.T) {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			status, got := gatewayRequest(t, f.router(t, timer.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("blacksmith_seal", `{"seal_id":0}`), nil)
+			status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("blacksmith_seal", `{"seal_id":0}`), nil)
 			assertGatewayError(t, got, tc.code)
 			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
@@ -251,7 +252,7 @@ func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 		for _, condition := range []string{"anonymous", "foreign", "missing", "owner", "query", "sleep", "wake", "unfinished", "activity", "sleep read", "location"} {
 			t.Run(input.action+condition, func(t *testing.T) {
 				f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-				timers := timer.NewMemoryService()
+				timers := timertest.NewMemoryService()
 				path, token, want := "hero", "session", 409
 				var options []Option
 				switch condition {
@@ -289,7 +290,7 @@ func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 		}
 		f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 		f.char.Money, f.char.Crystal = 0, 0
-		status, observation := navigationGET(t, f.router(t, timer.NewMemoryService()))
+		status, observation := navigationGET(t, f.router(t, timertest.NewMemoryService()))
 		index := slices.IndexFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == input.action })
 		if status != 200 || index < 0 || f.executions != 0 {
 			t.Fatalf("missing discovery: %d %+v", status, observation)
@@ -322,7 +323,7 @@ func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 		}
 		for _, option := range []Option{WithBlacksmith(nil), func(*Handler) {}} {
 			g := newGatewayFixture(t)
-			h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timer.NewMemoryService())))
+			h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timertest.NewMemoryService())))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -336,7 +337,7 @@ func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 
 func TestBlacksmithRetiredPosts(t *testing.T) {
 	f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	router := f.router(t, timer.NewMemoryService())
+	router := f.router(t, timertest.NewMemoryService())
 	for _, suffix := range []string{"seal", "name", "storage/deposit", "storage/withdraw"} {
 		r := httptest.NewRequest(http.MethodPost, "/characters/hero/blacksmith/"+suffix, strings.NewReader(`{"seal_id":1,"slot":1}`))
 		r.Header.Set("Authorization", "Bearer session")

@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func TestNormalRunDailyAdmissionRollbackAndRetry(t *testing.T) {
@@ -19,7 +20,7 @@ func TestNormalRunDailyAdmissionRollbackAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.actors[0] = c
-	locks := timer.NewMemoryService()
+	locks := timertest.NewMemoryService()
 	quota := timer.NewOnceQuota(locks)
 	f.cfg.OnceQuota = quota
 	f.restart(t)

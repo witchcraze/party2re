@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/job"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func newWakeTestService(t *testing.T, tm TimerService, chars map[string]corecharacter.Character) (*Service, *mockCharRepo) {
@@ -113,7 +114,7 @@ func (b *blockingCostume) ResetCostume(ctx context.Context, _ string) error {
 func TestWake_ConcurrentWakeIsSerialized(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	svc, _ := newWakeTestService(t, tm, map[string]corecharacter.Character{
 		"c1": {ID: "c1", Name: "Hero", Tired: 50, Stats: corecharacter.Stats{HP: 1, MaxHP: 100}, PendingWake: true},
 	})
@@ -159,7 +160,7 @@ func TestWake_ConcurrentWakeIsSerialized(t *testing.T) {
 func TestWake_HookFailureRetainsPendingWakeInSQL(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	fullness := &mockFullnessResetter{err: errors.New("transient tavern error")}
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
@@ -198,7 +199,7 @@ func TestWake_HookFailureRetainsPendingWakeInSQL(t *testing.T) {
 func TestSleep_RejectedDuringWakeAndPreservesSubsequentSleepCycle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	svc, repo := newWakeTestService(t, tm, map[string]corecharacter.Character{
 		"c1": {ID: "c1", Name: "Hero", Tired: 70, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
 	})
@@ -286,7 +287,7 @@ func TestSleep_RejectedDuringWakeAndPreservesSubsequentSleepCycle(t *testing.T) 
 func TestWake_AbortsFinalizationIfNewSleepTimerActive(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	svc, repo := newWakeTestService(t, tm, map[string]corecharacter.Character{
 		"c1": {ID: "c1", Name: "Hero", Tired: 50, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
 	})
@@ -479,7 +480,7 @@ func TestSleep_RollbackSucceedsOnCanceledContextAndSurfacesRollbackError(t *test
 func TestWake_KeepAliveRenewsLeaseDuringSlowHook(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
@@ -564,7 +565,7 @@ func TestWake_KeepAliveRenewsLeaseDuringSlowHook(t *testing.T) {
 func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
@@ -651,7 +652,7 @@ func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
 func TestWake_ReleaseLockWithToken_MismatchDoesNotDelete(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 
 	// Worker 1 acquires lock with token-1
 	claimed, err := tm.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "token-1", time.Minute)
@@ -709,7 +710,7 @@ func (t *interceptReleaseWithClaimTimer) ReleaseLockWithClaim(ctx context.Contex
 func TestSleep_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	baseTM := timer.NewMemoryService()
+	baseTM := timertest.NewMemoryService()
 	const successorToken = "successor-token-sleep-dungeon-guard"
 	var intercepted bool
 	tm := &interceptReleaseWithClaimTimer{
@@ -768,7 +769,7 @@ func TestSleep_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState
 func TestWake_ClaimLostDuringCostumeHook_AbortsBeforeFinalizing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	if err := tm.SetLock(ctx, timer.CategoryAsleep, "c1", time.Hour); err != nil {
 		t.Fatalf("set asleep lock: %v", err)
 	}
@@ -847,7 +848,7 @@ func (b *blockingClaimCostumeResetter) ResetCostumeWithClaim(ctx context.Context
 func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
@@ -945,7 +946,7 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
@@ -998,7 +999,7 @@ func TestWake_CostumeRefusesUnsafeDeletionWhenTimerNil(t *testing.T) {
 	costumeRepo := costume.NewMemoryCostumeRepository()
 	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo)) // timer is nil
 
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	svc, err := NewService(
 		newMockHomeRepo(),
 		repo,
@@ -1043,7 +1044,7 @@ func (l *legacyCostumeHook) ResetCostume(ctx context.Context, characterID string
 func TestWake_LegacyCostumeResetter_ExecutesOnValidWake(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
@@ -1076,7 +1077,7 @@ func TestWake_LegacyCostumeResetter_ExecutesOnValidWake(t *testing.T) {
 func TestWake_PauseImmediatelyAfterOwnershipVerification_PreservesSuccessorNewCostume(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
@@ -1200,7 +1201,7 @@ func (f jobRestoreHook) RestoreActiveJob(ctx context.Context, characterID, jobID
 func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	tm := timer.NewMemoryService()
+	tm := timertest.NewMemoryService()
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero", Tired: 40, Stats: corecharacter.Stats{HP: 10, MaxHP: 100}},
@@ -1290,7 +1291,7 @@ func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 
 	for _, pausePoint := range []string{"asleep_error", "asleep_proceed", "job_revert_error", "job_revert_proceed"} {
 		t.Run(pausePoint, func(t *testing.T) {
-			tm := timer.NewMemoryService()
+			tm := timertest.NewMemoryService()
 			repo := &mockCharRepo{
 				chars: map[string]corecharacter.Character{
 					"c1": {

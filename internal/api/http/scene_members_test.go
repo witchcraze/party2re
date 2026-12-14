@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type fakePlaceMembers struct {
@@ -90,7 +91,7 @@ func TestFacilitySceneObservesMembersWithoutWriting(t *testing.T) {
 
 func TestCommandsRefreshMembershipBeforeRunning(t *testing.T) {
 	members := &fakePlaceMembers{}
-	f, timers, router := actionWaitRouterWith(t, "bank", timer.NewMemoryService(), playercontext.DefaultActionWait, WithPlaceMembers(members))
+	f, timers, router := actionWaitRouterWith(t, "bank", timertest.NewMemoryService(), playercontext.DefaultActionWait, WithPlaceMembers(members))
 	f.char.Name, f.char.Color = "Hero", "#123456"
 
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":10}}`, nil); status != 200 {
@@ -127,7 +128,7 @@ func TestCommandsRefreshMembershipBeforeRunning(t *testing.T) {
 }
 
 func TestMemberRefreshFailureFailsThePreflight(t *testing.T) {
-	f, _, router := actionWaitRouterWith(t, "bank", timer.NewMemoryService(), playercontext.DefaultActionWait, WithPlaceMembers(&fakePlaceMembers{writeErr: errors.New("valkey down")}))
+	f, _, router := actionWaitRouterWith(t, "bank", timertest.NewMemoryService(), playercontext.DefaultActionWait, WithPlaceMembers(&fakePlaceMembers{writeErr: errors.New("valkey down")}))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":10}}`, nil)
 	if status != 500 || actionErrorCode(t, raw) != "ACTION_PREFLIGHT_FAILED" || f.depositCalls != 0 {
 		t.Fatalf("refresh failure: %d %s, deposits %d", status, raw["error"], f.depositCalls)
@@ -136,7 +137,7 @@ func TestMemberRefreshFailureFailsThePreflight(t *testing.T) {
 
 func TestMovingLeavesThePlace(t *testing.T) {
 	members := &fakePlaceMembers{}
-	_, _, router := actionWaitRouterWith(t, "bank", timer.NewMemoryService(), playercontext.DefaultActionWait, WithPlaceMembers(members))
+	_, _, router := actionWaitRouterWith(t, "bank", timertest.NewMemoryService(), playercontext.DefaultActionWait, WithPlaceMembers(members))
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back"}`, nil); status != 200 {
 		t.Fatalf("scene_back: %d %s", status, raw["error"])
 	}
@@ -148,8 +149,8 @@ func TestMovingLeavesThePlace(t *testing.T) {
 func TestActivitySceneOffersPresenceRefreshAndEmptyMembers(t *testing.T) {
 	f := newGatewayFixture(t)
 	facts := []playercontext.Activity{{Kind: "gvg", ID: "run", Role: "member", Phase: "in_progress", Actions: []string{}}}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
-	router := f.router("rescue_request", timer.NewMemoryService(), WithPlayerContext(pc), WithPlaceMembers(&fakePlaceMembers{}))
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+	router := f.router("rescue_request", timertest.NewMemoryService(), WithPlayerContext(pc), WithPlaceMembers(&fakePlaceMembers{}))
 	status, obs := navigationGET(t, router)
 	if status != 200 || obs.Scene.Kind != "activity" || obs.Scene.Members == nil || len(obs.Scene.Members) != 0 {
 		t.Fatalf("activity scene: %d kind=%q members=%v", status, obs.Scene.Kind, obs.Scene.Members)

@@ -1,14 +1,16 @@
-package timer
+package timer_test
 
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"testing"
 	"time"
 )
 
 type errOnceQuotaStore struct {
-	OnceQuotaStore
+	timer.OnceQuotaStore
 	isLockedErr error
 	tryLockErr  error
 	releaseErr  error
@@ -38,16 +40,16 @@ func (s *errOnceQuotaStore) ReleaseLockWithToken(ctx context.Context, category, 
 func TestNewOnceQuota_PanicsOnNil(t *testing.T) {
 	defer func() {
 		if r := recover(); r == nil {
-			t.Fatal("expected panic when OnceQuotaStore is nil")
+			t.Fatal("expected panic when timer.OnceQuotaStore is nil")
 		}
 	}()
-	NewOnceQuota(nil)
+	timer.NewOnceQuota(nil)
 }
 
 func TestOnceQuota_AcquireReleaseAndReuse(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
-	quota := NewOnceQuota(svc)
+	svc := timertest.NewMemoryService()
+	quota := timer.NewOnceQuota(svc)
 
 	used, err := quota.Used(ctx, "c1")
 	if err != nil || used {
@@ -62,13 +64,13 @@ func TestOnceQuota_AcquireReleaseAndReuse(t *testing.T) {
 		t.Fatalf("after Acquire Used = %v, %v; want true", used, err)
 	}
 
-	// Competing acquire with another token is rejected with ErrOnceQuotaUsed.
-	if _, err := quota.Acquire(ctx, "c1", "run-2"); !errors.Is(err, ErrOnceQuotaUsed) {
-		t.Fatalf("competing Acquire err = %v, want ErrOnceQuotaUsed", err)
+	// Competing acquire with another token is rejected with timer.ErrOnceQuotaUsed.
+	if _, err := quota.Acquire(ctx, "c1", "run-2"); !errors.Is(err, timer.ErrOnceQuotaUsed) {
+		t.Fatalf("competing Acquire err = %v, want timer.ErrOnceQuotaUsed", err)
 	}
 	// Reacquire with a different token also rejects without releasing run-1.
-	if _, err := quota.Reacquire(ctx, "c1", "run-2"); !errors.Is(err, ErrOnceQuotaUsed) {
-		t.Fatalf("competing Reacquire err = %v, want ErrOnceQuotaUsed", err)
+	if _, err := quota.Reacquire(ctx, "c1", "run-2"); !errors.Is(err, timer.ErrOnceQuotaUsed) {
+		t.Fatalf("competing Reacquire err = %v, want timer.ErrOnceQuotaUsed", err)
 	}
 
 	// Reacquire with the same token clears the orphaned claim and re-claims.
@@ -88,7 +90,7 @@ func TestOnceQuota_AcquireReleaseAndReuse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Acquire stale-run: %v", err)
 	}
-	if err := svc.ReleaseLock(ctx, CategoryDungeonOnce, "c1"); err != nil {
+	if err := svc.ReleaseLock(ctx, timer.CategoryDungeonOnce, "c1"); err != nil {
 		t.Fatalf("simulate wake reset: %v", err)
 	}
 	successorRelease, err := quota.Acquire(ctx, "c1", "successor-run")
@@ -111,18 +113,18 @@ func TestOnceQuota_PropagatesStorageErrors(t *testing.T) {
 	ctx := context.Background()
 	boom := errors.New("valkey unavailable")
 
-	if _, err := NewOnceQuota(&errOnceQuotaStore{OnceQuotaStore: NewMemoryService(), isLockedErr: boom}).Used(ctx, "c1"); !errors.Is(err, boom) {
+	if _, err := timer.NewOnceQuota(&errOnceQuotaStore{OnceQuotaStore: timertest.NewMemoryService(), isLockedErr: boom}).Used(ctx, "c1"); !errors.Is(err, boom) {
 		t.Fatalf("Used err = %v, want %v", err, boom)
 	}
-	if _, err := NewOnceQuota(&errOnceQuotaStore{OnceQuotaStore: NewMemoryService(), tryLockErr: boom}).Acquire(ctx, "c1", "tok"); !errors.Is(err, boom) {
+	if _, err := timer.NewOnceQuota(&errOnceQuotaStore{OnceQuotaStore: timertest.NewMemoryService(), tryLockErr: boom}).Acquire(ctx, "c1", "tok"); !errors.Is(err, boom) {
 		t.Fatalf("Acquire err = %v, want %v", err, boom)
 	}
-	if _, err := NewOnceQuota(&errOnceQuotaStore{OnceQuotaStore: NewMemoryService(), releaseErr: boom}).Reacquire(ctx, "c1", "tok"); !errors.Is(err, boom) {
+	if _, err := timer.NewOnceQuota(&errOnceQuotaStore{OnceQuotaStore: timertest.NewMemoryService(), releaseErr: boom}).Reacquire(ctx, "c1", "tok"); !errors.Is(err, boom) {
 		t.Fatalf("Reacquire err = %v, want %v", err, boom)
 	}
 
-	store := &errOnceQuotaStore{OnceQuotaStore: NewMemoryService()}
-	release, err := NewOnceQuota(store).Acquire(ctx, "c1", "tok")
+	store := &errOnceQuotaStore{OnceQuotaStore: timertest.NewMemoryService()}
+	release, err := timer.NewOnceQuota(store).Acquire(ctx, "c1", "tok")
 	if err != nil {
 		t.Fatalf("Acquire: %v", err)
 	}

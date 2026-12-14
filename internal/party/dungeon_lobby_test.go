@@ -7,6 +7,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type fakeDungeonStages struct {
@@ -86,7 +87,7 @@ func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
 // room is rejected. An ordinary map and a joiner consume nothing.
 func TestDungeonLobbyOnceMapClaimsCreatorQuota(t *testing.T) {
 	ctx := context.Background()
-	quota := timer.NewOnceQuota(timer.NewMemoryService())
+	quota := timer.NewOnceQuota(timertest.NewMemoryService())
 	stages := &fakeDungeonStages{}
 	svc, _, chars, _ := setupTestService(t, WithDungeonStages(stages), WithOnceQuota(quota))
 	for _, id := range []string{"lead", "ally"} {

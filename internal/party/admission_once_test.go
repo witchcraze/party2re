@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type mockAdmissionTimer struct {
@@ -70,7 +71,7 @@ func createReadyPartyWithStage(
 
 func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewMemoryService()
+	timerSvc := timertest.NewMemoryService()
 	quota := timer.NewOnceQuota(timerSvc)
 	svc, _, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
 
@@ -142,7 +143,7 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 
 func TestPartyCreation_DailyOnceLock_CreationFailureCompensated(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewMemoryService()
+	timerSvc := timertest.NewMemoryService()
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timerSvc)))
 
 	leader, err := corecharacter.New("FailChar")
@@ -193,7 +194,7 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 	ctx := context.Background()
 	injectedErr := errors.New("valkey admission storage unavailable")
 	mockTimer := &mockAdmissionTimer{
-		Service:    timer.NewMemoryService(),
+		Service:    timertest.NewMemoryService(),
 		tryLockErr: injectedErr,
 	}
 
@@ -220,7 +221,7 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 
 func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewMemoryService()
+	timerSvc := timertest.NewMemoryService()
 	quota := timer.NewOnceQuota(timerSvc)
 	partySvc, _, partyCharRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
 
@@ -308,7 +309,7 @@ func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 
 func TestPartyAdmission_TokenMismatchPreventsUnownedLockRelease(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewMemoryService()
+	timerSvc := timertest.NewMemoryService()
 	quota := timer.NewOnceQuota(timerSvc)
 
 	charID := "char-owner-test"
@@ -348,7 +349,7 @@ func TestPartyAdmission_TokenMismatchPreventsUnownedLockRelease(t *testing.T) {
 
 func TestPartyAdmission_WakeRaceTokenProtection(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewMemoryService()
+	timerSvc := timertest.NewMemoryService()
 	quota := timer.NewOnceQuota(timerSvc)
 
 	charID := "char-wake-race"
@@ -383,7 +384,7 @@ func TestPartyAdmission_WakeRaceTokenProtection(t *testing.T) {
 
 func TestPartyCreation_DailyOnceLock_RollbackAfterPublicationKeepsQuota(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewMemoryService()
+	timerSvc := timertest.NewMemoryService()
 	commitErr := errors.New("commit failed")
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t,
 		WithOnceQuota(timer.NewOnceQuota(timerSvc)), WithTransactionProvider(&mockTransactionProvider{commitErr: commitErr}))
@@ -415,7 +416,7 @@ func TestPartyCreation_DailyOnceLock_RollbackAfterPublicationKeepsQuota(t *testi
 
 func TestPartyCreation_DailyOnceLock_PublishedLobbyRemovedBeforeCleanupKeepsQuota(t *testing.T) {
 	ctx := context.Background()
-	timerSvc := timer.NewMemoryService()
+	timerSvc := timertest.NewMemoryService()
 	commitErr := errors.New("commit failed")
 	tx := &mockTransactionProvider{commitErr: commitErr}
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timerSvc)), WithTransactionProvider(tx))

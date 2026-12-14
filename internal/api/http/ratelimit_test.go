@@ -19,6 +19,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ratelimit"
+	"github.com/witchcraze/party2re/internal/testutil/ratelimittest"
 )
 
 type stubRateLimiter struct {
@@ -33,7 +34,7 @@ func (s *stubRateLimiter) Allow(ctx context.Context, key string, limit int64, wi
 }
 
 func TestRateLimitMiddleware_PublicEndpointAllowedAndBlocked(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   2,
 		PublicWindow:  time.Minute,
@@ -143,7 +144,7 @@ func TestRateLimitMiddleware_FailOpenOnError(t *testing.T) {
 }
 
 func TestRateLimitMiddleware_DirectConnectionCannotSpoofRateLimitIdentity(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   1,
 		PublicWindow:  time.Minute,
@@ -199,7 +200,7 @@ func TestRateLimitMiddleware_DirectConnectionCannotSpoofRateLimitIdentity(t *tes
 }
 
 func TestRateLimitMiddleware_TrustedProxyForwardingHonorsClientIP(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   1,
 		PublicWindow:  time.Minute,
@@ -256,7 +257,7 @@ func TestRateLimitMiddleware_TrustedProxyForwardingHonorsClientIP(t *testing.T) 
 }
 
 func TestRateLimitMiddleware_RotatingInvalidBearerTokensThrottledByIP(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   10,
 		PublicWindow:  time.Minute,
@@ -320,7 +321,7 @@ func TestRateLimitMiddleware_RotatingInvalidBearerTokensThrottledByIP(t *testing
 }
 
 func TestRateLimitMiddleware_MultipleSessionsSharingNATNotThrottledBySingleUserLimit(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   10,
 		PublicWindow:  time.Minute,
@@ -392,7 +393,7 @@ func TestRateLimitMiddleware_MultipleSessionsSharingNATNotThrottledBySingleUserL
 }
 
 func TestRateLimitMiddleware_PATUsageHonorsTokenLimit(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   10,
 		PublicWindow:  time.Minute,
@@ -444,7 +445,7 @@ func TestRateLimitMiddleware_PATUsageHonorsTokenLimit(t *testing.T) {
 }
 
 func TestRateLimitMiddleware_SingleBearerTokenThrottledAcrossIPs(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   10,
 		PublicWindow:  time.Minute,
@@ -502,7 +503,7 @@ func TestRateLimitMiddleware_SingleBearerTokenThrottledAcrossIPs(t *testing.T) {
 }
 
 func TestRateLimitMiddleware_RemainingHeaderReflectsTighterBound(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   10,
 		PublicWindow:  time.Minute,
@@ -648,7 +649,7 @@ func TestRateLimitMiddleware_RemainingHeaderReflectsTighterBound(t *testing.T) {
 }
 
 func TestRateLimitMiddleware_UnauthenticatedGeneralEndpointHonorsHeadersAndLimits(t *testing.T) {
-	memLimiter := ratelimit.NewMemoryLimiter()
+	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
 		PublicLimit:   10,
 		PublicWindow:  time.Minute,

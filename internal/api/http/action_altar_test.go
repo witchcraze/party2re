@@ -12,8 +12,8 @@ import (
 
 	"github.com/witchcraze/party2re/internal/altar"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/wishingwell"
 )
 
@@ -61,7 +61,7 @@ func (f *faithGatewayFixture) Exchange(ctx context.Context, req wishingwell.Exch
 func (f *faithGatewayFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "altar", Parent: "town"}, playercontext.SceneDefinition{ID: "wishingwell", Parent: "town"}))
 	opts := append([]Option{WithAltar(f), WithWishingWell(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)

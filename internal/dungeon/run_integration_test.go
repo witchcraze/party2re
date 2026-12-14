@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type runClock struct{ nanos atomic.Int64 }
@@ -711,7 +712,7 @@ func TestRunOnceMapClaimsLeaderQuota(t *testing.T) {
 	ctx := context.Background()
 	once := testDungeon()
 	once.Once = true
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	quota := timer.NewOnceQuota(timers)
 	f.cfg.Dungeons, f.cfg.Quota = []dungeon.Dungeon{once}, quota
 	f.restart(t)

@@ -37,6 +37,12 @@ func WithClaim(ctx context.Context, claimCategory, claimToken string) context.Co
 	})
 }
 
+// ClaimFromContext extracts any claim category and token bound by WithClaim.
+func ClaimFromContext(ctx context.Context) (category, token string, ok bool) {
+	claim, ok := ctx.Value(claimContextKey{}).(claimSpec)
+	return claim.category, claim.token, ok
+}
+
 func (s *service) setLockWithClaim(ctx context.Context, claim claimSpec, key, targetID string, duration time.Duration) error {
 	claimKey, token, err := lockTokenKey(claim.category, targetID, claim.token)
 	if err != nil {

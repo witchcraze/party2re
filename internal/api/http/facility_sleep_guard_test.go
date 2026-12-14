@@ -11,11 +11,11 @@ import (
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type noopPlaceLog struct{}
@@ -70,7 +70,7 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		&stubShopService{},
 		apihttp.WithHome(mockHome),
 		apihttp.WithBank(&stubBankService{}),
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timer.NewMemoryService())),
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService())),
 		apihttp.WithJob(&stubJobService{}),
 		apihttp.WithDepot(&stubDepotService{}),
 		apihttp.WithContest(&stubContestService{}),

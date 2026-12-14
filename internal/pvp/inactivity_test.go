@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -49,7 +50,7 @@ func newClockedService(t *testing.T, outcome corebattle.Outcome, start time.Time
 	charRepo := newMockCharRepo()
 	roomRepo := newMemoryRoomRepository()
 	transRepo := pvptest.NewMemoryTransitionRepository()
-	timers := timer.NewMemoryService()
+	timers := timertest.NewMemoryService()
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
@@ -166,7 +167,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		chars.add(alice)
 		rooms := newMemoryRoomRepository()
 		trans := pvptest.NewMemoryTransitionRepository()
-		timers := timer.NewMemoryService()
+		timers := timertest.NewMemoryService()
 		storageErr := errors.New("valkey unavailable")
 
 		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
@@ -196,7 +197,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		chars.add(bob)
 		rooms := newMemoryRoomRepository()
 		trans := pvptest.NewMemoryTransitionRepository()
-		baseTimer := timer.NewMemoryService()
+		baseTimer := timertest.NewMemoryService()
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failOnID: bob.ID, failErr: timerErr}
 
@@ -321,7 +322,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		chars.add(bob)
 		rooms := newMemoryRoomRepository()
 		trans := pvptest.NewMemoryTransitionRepository()
-		timers := timer.NewMemoryService()
+		timers := timertest.NewMemoryService()
 
 		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "PendingLeave", Bet: 100})
@@ -365,7 +366,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		chars.add(alice)
 		rooms := newMemoryRoomRepository()
 		trans := pvptest.NewMemoryTransitionRepository()
-		baseTimer := timer.NewMemoryService()
+		baseTimer := timertest.NewMemoryService()
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failErr: timerErr}
 
@@ -541,7 +542,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 		alice := createTestCharacter("char-err", "Alice", 500)
 		chars.add(alice)
 		trans := pvptest.NewMemoryTransitionRepository()
-		timers := timer.NewMemoryService()
+		timers := timertest.NewMemoryService()
 		var failLocks atomic.Bool
 		sweepClient := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(c context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 			args := cmd.Commands()
@@ -698,7 +699,7 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	svc, err := pvp.NewService(
 		rooms, chars,
 		pvp.WithTransitionRepository(trans),
-		pvp.WithTimerService(timer.NewMemoryService()),
+		pvp.WithTimerService(timertest.NewMemoryService()),
 		pvp.WithClock(func() time.Time { return now }),
 	)
 	if err != nil {

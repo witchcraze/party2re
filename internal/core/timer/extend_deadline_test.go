@@ -1,8 +1,10 @@
-package timer
+package timer_test
 
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"os"
 	"reflect"
 	"strconv"
@@ -19,40 +21,41 @@ func TestExtendAbsoluteDeadline(t *testing.T) {
 	until := time.Now().Add(time.Hour)
 	for _, tc := range []struct {
 		name    string
-		initial *memTimerEntry
+		initial *timertest.Entry
 		until   time.Time
 		want    time.Time
 	}{
 		{"missing", nil, until, until},
-		{"shorter", &memTimerEntry{expiresAt: until.Add(-time.Minute), value: "1"}, until, until},
-		{"longer", &memTimerEntry{expiresAt: until.Add(time.Hour), value: "1"}, until, until.Add(time.Hour)},
-		{"persistent", &memTimerEntry{value: "token"}, until, time.Time{}},
+		{"shorter", &timertest.Entry{ExpiresAt: until.Add(-time.Minute), Value: "1"}, until, until},
+		{"longer", &timertest.Entry{ExpiresAt: until.Add(time.Hour), Value: "1"}, until, until.Add(time.Hour)},
+		{"persistent", &timertest.Entry{Value: "token"}, until, time.Time{}},
 		{"expired missing", nil, time.Now().Add(-time.Minute), time.Time{}},
-		{"expired preserves later", &memTimerEntry{expiresAt: until, value: "1"}, time.Now().Add(-time.Minute), until},
+		{"expired preserves later", &timertest.Entry{ExpiresAt: until, Value: "1"}, time.Now().Add(-time.Minute), until},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := NewMemoryService().(*memoryService)
-			key := PrefixTimer + CategorySleep + ":actor"
+			s := timertest.NewMemoryService()
+			key := timer.PrefixTimer + timer.CategorySleep + ":actor"
 			if tc.initial != nil {
-				s.memory[key] = *tc.initial
+				s.SetEntry(key, tc.initial.Value, tc.initial.ExpiresAt)
 			}
 			for range 2 {
-				if err := s.ExtendLockUntil(ctx, CategorySleep, "actor", tc.until); err != nil {
+				if err := s.ExtendLockUntil(ctx, timer.CategorySleep, "actor", tc.until); err != nil {
 					t.Fatal(err)
 				}
-				if got := s.memory[key].expiresAt; !got.Equal(tc.want) {
+				if entry, _ := s.Entry(key); !entry.ExpiresAt.Equal(tc.want) {
+					got := entry.ExpiresAt
 					t.Fatalf("deadline=%s, want %s", got, tc.want)
 				}
 			}
-			if tc.name == "persistent" && s.memory[key].value != "token" {
+			if entry, _ := s.Entry(key); tc.name == "persistent" && entry.Value != "token" {
 				t.Fatal("persistent value replaced")
 			}
-			if tc.name == "expired missing" && len(s.memory) != 0 {
+			if tc.name == "expired missing" && s.EntryCount() != 0 {
 				t.Fatal("expired obligation created a timer")
 			}
 		})
 	}
-	s := NewMemoryService()
+	s := timertest.NewMemoryService()
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	for _, tc := range []struct {
@@ -60,10 +63,10 @@ func TestExtendAbsoluteDeadline(t *testing.T) {
 		category, id string
 		want         error
 	}{
-		{cancelled, CategorySleep, "actor", context.Canceled},
-		{ctx, "", "actor", ErrInvalidCategory},
-		{ctx, CategorySleep, "", ErrEmptyID},
-		{WithClaim(ctx, CategoryWaking, "token"), CategorySleep, "actor", ErrInvalidAction},
+		{cancelled, timer.CategorySleep, "actor", context.Canceled},
+		{ctx, "", "actor", timer.ErrInvalidCategory},
+		{ctx, timer.CategorySleep, "", timer.ErrEmptyID},
+		{timer.WithClaim(ctx, timer.CategoryWaking, "token"), timer.CategorySleep, "actor", timer.ErrInvalidAction},
 	} {
 		if err := s.ExtendLockUntil(tc.ctx, tc.category, tc.id, until); !errors.Is(err, tc.want) {
 			t.Fatalf("error=%v, want %v", err, tc.want)
@@ -83,7 +86,7 @@ func TestExtendAbsoluteDeadlineRealValkey(t *testing.T) {
 	t.Cleanup(client.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	s := NewService(client)
+	s := timer.NewService(client)
 	until := time.Now().Add(time.Hour).Truncate(time.Millisecond)
 	for _, tc := range []struct {
 		name           string
@@ -101,24 +104,24 @@ func TestExtendAbsoluteDeadlineRealValkey(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			actor := id.New()
 			t.Cleanup(func() {
-				if err := s.ReleaseLock(context.Background(), CategorySleep, actor); err != nil {
+				if err := s.ReleaseLock(context.Background(), timer.CategorySleep, actor); err != nil {
 					t.Error(err)
 				}
 			})
 			if tc.persistent {
-				if err := s.SetLock(ctx, CategorySleep, actor, 0); err != nil {
+				if err := s.SetLock(ctx, timer.CategorySleep, actor, 0); err != nil {
 					t.Fatal(err)
 				}
 			} else if !tc.initial.IsZero() {
-				if err := s.SetLockUntil(ctx, CategorySleep, actor, tc.initial); err != nil {
+				if err := s.SetLockUntil(ctx, timer.CategorySleep, actor, tc.initial); err != nil {
 					t.Fatal(err)
 				}
 			}
 			for range 2 {
-				if err := s.ExtendLockUntil(ctx, CategorySleep, actor, tc.until); err != nil {
+				if err := s.ExtendLockUntil(ctx, timer.CategorySleep, actor, tc.until); err != nil {
 					t.Fatal(err)
 				}
-				key, err := timerKey(CategorySleep, actor)
+				key, err := timer.PrefixTimer+timer.CategorySleep+":"+actor, error(nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -154,11 +157,11 @@ func TestExtendAbsoluteDeadlineValkeyFailures(t *testing.T) {
 				}
 				return valkeytest.MakeIntResult(1)
 			}))
-			err := NewService(client).ExtendLockUntil(ctx, CategorySleep, "actor", until)
+			err := timer.NewService(client).ExtendLockUntil(ctx, timer.CategorySleep, "actor", until)
 			if failed := stage == "create failure" || stage == "extend failure"; (failed && !errors.Is(err, injected)) || (!failed && err != nil) {
 				t.Fatal(err)
 			}
-			key, timestamp := PrefixTimer+CategorySleep+":actor", strconv.FormatInt(until.UnixMilli(), 10)
+			key, timestamp := timer.PrefixTimer+timer.CategorySleep+":actor", strconv.FormatInt(until.UnixMilli(), 10)
 			want := [][]string{{"SET", key, "1", "NX", "PXAT", timestamp}}
 			if stage != "create failure" {
 				want = append(want, []string{"PEXPIREAT", key, timestamp, "GT"})

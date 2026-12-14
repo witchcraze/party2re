@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/replay"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type replayStub struct {
@@ -41,7 +41,7 @@ func TestReplaySceneRendersAndPagesTheActorsArchive(t *testing.T) {
 				{OccurredAt: time.Unix(1, 0), SpeakerKind: placelog.SpeakerCharacter, Name: "Hero", Color: "#123456", Text: "やあ"},
 			}})
 	}
-	service := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	service := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"},
 		playercontext.SceneDefinition{ID: "replay", Parent: "quest", Pageable: true}))
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, WithPlayerContext(service), WithReplay(stub))

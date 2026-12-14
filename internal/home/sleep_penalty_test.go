@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func TestWakeEnforcesDurablePenaltyWithoutTimer(t *testing.T) {
@@ -17,7 +18,7 @@ func TestWakeEnforcesDurablePenaltyWithoutTimer(t *testing.T) {
 	deadline := now.Add(time.Hour)
 	pending := true
 	chars := &mockCharRepo{chars: map[string]corecharacter.Character{"actor": {ID: "actor", Name: "Actor", PendingWake: true, Stats: corecharacter.Stats{HP: 1, MaxHP: 50, MaxMP: 30}, Tired: 50}}}
-	svc, err := NewService(newMockHomeRepo(), chars, WithTimer(timer.NewMemoryService()), WithCharacterUpdater(chars), WithNowFunc(func() time.Time { return now }))
+	svc, err := NewService(newMockHomeRepo(), chars, WithTimer(timertest.NewMemoryService()), WithCharacterUpdater(chars), WithNowFunc(func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestGetSleepStatusReadsPendingWakeBeforeDeadline(t *testing.T) {
 	chars := &mockCharRepo{chars: map[string]corecharacter.Character{
 		"actor": {ID: "actor", Name: "Actor"},
 	}}
-	baseTimer := timer.NewMemoryService()
+	baseTimer := timertest.NewMemoryService()
 	hookTimer := &concurrentPublishTimer{
 		Service: baseTimer,
 		onRemainingSleep: func() {

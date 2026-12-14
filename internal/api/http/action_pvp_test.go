@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type pvpLeaveFixture struct {
@@ -97,14 +98,14 @@ func TestPvPRecoveryGateway(t *testing.T) {
 			if err := rooms.DeleteRoom(ctx, room.Room.ID); err != nil {
 				t.Fatal(err)
 			}
-			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 				claim, err := f.service.GetCharacterClaim(ctx, actor)
 				if err != nil || claim == "" {
 					return nil, err
 				}
 				return []playercontext.Activity{{Kind: "pvp", ID: claim, Role: "member", Phase: "recovery_pending", Actions: []string{"pvp_leave"}}}, nil
 			}))
-			router := f.gatewayFixture.router("rescue_request", timer.NewMemoryService(), WithPvP(f), WithPlayerContext(pc))
+			router := f.gatewayFixture.router("rescue_request", timertest.NewMemoryService(), WithPvP(f), WithPlayerContext(pc))
 			status, observed := navigationGET(t, router)
 			var offered bool
 			for _, action := range observed.AvailableActions {
@@ -164,7 +165,7 @@ func (m *multiCharFixture) Update(_ context.Context, char corecharacter.Characte
 
 func TestPvPLeaveUnconfigured(t *testing.T) {
 	f := newGatewayFixture(t)
-	router := f.router("rescue_request", timer.NewMemoryService(), WithPvP(nil))
+	router := f.router("rescue_request", timertest.NewMemoryService(), WithPvP(nil))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_leave","params":{"room_id":"room"}}`, nil)
 	if status != 501 || f.queryCalls != 0 {
 		t.Fatalf("unconfigured command queried or executed: %d %s", status, raw)
@@ -255,7 +256,7 @@ func TestPvPKickGateway(t *testing.T) {
 	peer.Stats.HP, peer.Stats.MaxHP = 100, 100
 	store := &pvpKickWaitStore{
 		gatewayFixture: gw,
-		Service:        timer.NewMemoryService(),
+		Service:        timertest.NewMemoryService(),
 		chars:          map[string]corecharacter.Character{"hero": gw.char, "peer": peer},
 		waits:          make(map[string]time.Time),
 	}
@@ -370,7 +371,7 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 	if _, err := svc.JoinRoom(ctx, "peer", room.Room.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 		detail, err := svc.GetCharacterRoom(ctx, actor)
 		if err != nil {
 			return nil, nil
@@ -418,7 +419,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	store := &pvpKickLogStore{
 		pvpKickWaitStore: &pvpKickWaitStore{
 			gatewayFixture: gw,
-			Service:        timer.NewMemoryService(),
+			Service:        timertest.NewMemoryService(),
 			chars:          map[string]corecharacter.Character{"hero": gw.char, "peer": peer, "other": other},
 			waits:          make(map[string]time.Time),
 		},
@@ -631,11 +632,11 @@ func TestPvPTeamGateway(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			stub := &pvpTeamStub{err: tc.err}
-			pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "pvp", ID: "r1", Phase: pvp.StatusRecruiting, Role: "member", Actions: []string{"pvp_leave", "pvp_team"}}}, nil
 			}))
 			log := &fakePlaceLog{}
-			router := f.router("rescue_request", timer.NewMemoryService(), WithPvP(stub), WithPlayerContext(pc), WithPlaceLog(log))
+			router := f.router("rescue_request", timertest.NewMemoryService(), WithPvP(stub), WithPlayerContext(pc), WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_team","params":`+tc.params+`}`, nil)
 			if status != tc.status || !strings.Contains(string(raw["error"]), tc.text) {
 				t.Fatalf("%d %s", status, raw)

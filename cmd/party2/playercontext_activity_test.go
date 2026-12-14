@@ -16,7 +16,6 @@ import (
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
@@ -24,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -271,7 +271,7 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 			f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
 			readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, casino: f}
 			chars := &casinoActivityCharStub{chars: map[string]corecharacter.Character{"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 30, MaxHP: 40}}}}
-			pc := playercontext.NewService(chars, depotGatewayObservation{}, timer.NewMemoryService(), playercontext.WithActivities(readers.readOther))
+			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(readers.readOther))
 			h, err := apihttp.NewHandler(depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, &struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{}, apihttp.WithPlayerContext(pc))
 			if err != nil {
 				t.Fatal(err)
@@ -530,7 +530,7 @@ func TestContextActivityReadersShareRunObservation(t *testing.T) {
 	f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
 	readers := contextActivityReaders{runs: runs, party: f, pvp: pv, gvg: gv, casino: f}
 
-	pc := playercontext.NewService(chars, depotGatewayObservation{}, timer.NewMemoryService(),
+	pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(),
 		playercontext.WithRunObserver(readers.observeRun),
 		playercontext.WithActivities(readers.readOther),
 	)

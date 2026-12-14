@@ -1,8 +1,10 @@
-package timer
+package timer_test
 
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"os"
 	"strconv"
 	"testing"
@@ -14,59 +16,59 @@ import (
 
 func TestMemoryTimer_TryLock(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
-	ok, err := svc.TryLock(ctx, CategoryWaking, "c1", time.Minute)
+	ok, err := svc.TryLock(ctx, timer.CategoryWaking, "c1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("first TryLock = %v, %v; want acquired", ok, err)
 	}
-	ok, err = svc.TryLock(ctx, CategoryWaking, "c1", time.Minute)
+	ok, err = svc.TryLock(ctx, timer.CategoryWaking, "c1", time.Minute)
 	if err != nil || ok {
 		t.Fatalf("second TryLock = %v, %v; want contended", ok, err)
 	}
-	if ok, _ = svc.TryLock(ctx, CategoryWaking, "c2", time.Minute); !ok {
+	if ok, _ = svc.TryLock(ctx, timer.CategoryWaking, "c2", time.Minute); !ok {
 		t.Fatal("different target must not contend")
 	}
-	if err := svc.ReleaseLock(ctx, CategoryWaking, "c1"); err != nil {
+	if err := svc.ReleaseLock(ctx, timer.CategoryWaking, "c1"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _ = svc.TryLock(ctx, CategoryWaking, "c1", time.Minute); !ok {
+	if ok, _ = svc.TryLock(ctx, timer.CategoryWaking, "c1", time.Minute); !ok {
 		t.Fatal("released claim must be acquirable")
 	}
 }
 
 func TestMemoryTimer_TryLockExpiredClaimIsReacquirable(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
-	if ok, _ := svc.TryLock(ctx, CategoryWaking, "c1", 10*time.Millisecond); !ok {
+	svc := timertest.NewMemoryService()
+	if ok, _ := svc.TryLock(ctx, timer.CategoryWaking, "c1", 10*time.Millisecond); !ok {
 		t.Fatal("expected acquire")
 	}
 	time.Sleep(30 * time.Millisecond)
-	if ok, _ := svc.TryLock(ctx, CategoryWaking, "c1", time.Minute); !ok {
+	if ok, _ := svc.TryLock(ctx, timer.CategoryWaking, "c1", time.Minute); !ok {
 		t.Fatal("expired claim must be reacquirable")
 	}
 }
 
 func TestMemoryTimer_TryLockValidation(t *testing.T) {
-	svc := NewMemoryService()
-	if _, err := svc.TryLock(context.Background(), "", "c1", time.Second); !errors.Is(err, ErrInvalidCategory) {
-		t.Fatalf("err = %v, want ErrInvalidCategory", err)
+	svc := timertest.NewMemoryService()
+	if _, err := svc.TryLock(context.Background(), "", "c1", time.Second); !errors.Is(err, timer.ErrInvalidCategory) {
+		t.Fatalf("err = %v, want timer.ErrInvalidCategory", err)
 	}
-	if _, err := svc.TryLock(context.Background(), CategoryWaking, "", time.Second); !errors.Is(err, ErrEmptyID) {
-		t.Fatalf("err = %v, want ErrEmptyID", err)
+	if _, err := svc.TryLock(context.Background(), timer.CategoryWaking, "", time.Second); !errors.Is(err, timer.ErrEmptyID) {
+		t.Fatalf("err = %v, want timer.ErrEmptyID", err)
 	}
 }
 
 func TestValkeyTimer_TryLock(t *testing.T) {
 	ctx := context.Background()
-	key := PrefixTimer + CategoryWaking + ":c1"
+	key := timer.PrefixTimer + timer.CategoryWaking + ":c1"
 
 	var lastCmd []string
 	acquired := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		lastCmd = cmd.Commands()
 		return valkeytest.MakeOKResult()
 	}))
-	ok, err := NewService(acquired).TryLock(ctx, CategoryWaking, "c1", 30*time.Second)
+	ok, err := timer.NewService(acquired).TryLock(ctx, timer.CategoryWaking, "c1", 30*time.Second)
 	if err != nil || !ok {
 		t.Fatalf("TryLock = %v, %v; want acquired", ok, err)
 	}
@@ -78,7 +80,7 @@ func TestValkeyTimer_TryLock(t *testing.T) {
 	contended := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeNilResult()
 	}))
-	if ok, err := NewService(contended).TryLock(ctx, CategoryWaking, "c1", time.Second); err != nil || ok {
+	if ok, err := timer.NewService(contended).TryLock(ctx, timer.CategoryWaking, "c1", time.Second); err != nil || ok {
 		t.Fatalf("TryLock = %v, %v; want contended", ok, err)
 	}
 
@@ -86,59 +88,59 @@ func TestValkeyTimer_TryLock(t *testing.T) {
 	failing := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeErrorResult(boom)
 	}))
-	if _, err := NewService(failing).TryLock(ctx, CategoryWaking, "c1", time.Second); !errors.Is(err, boom) {
+	if _, err := timer.NewService(failing).TryLock(ctx, timer.CategoryWaking, "c1", time.Second); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want valkey error", err)
 	}
 }
 
 func TestMemoryTimer_TokenLockLifecycle(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
 	// 1. Acquire with tok1
-	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok1", time.Minute)
+	ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken tok1 = %v, %v; want true", ok, err)
 	}
 
 	// 2. Contention with tok2
-	ok, err = svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok2", time.Minute)
+	ok, err = svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok2", time.Minute)
 	if err != nil || ok {
 		t.Fatalf("TryLockWithToken tok2 = %v, %v; want false", ok, err)
 	}
 
 	// 3. Renew with wrong token fails
-	renewed, err := svc.RenewLock(ctx, CategoryWaking, "c1", "tok2", time.Minute)
+	renewed, err := svc.RenewLock(ctx, timer.CategoryWaking, "c1", "tok2", time.Minute)
 	if err != nil || renewed {
 		t.Fatalf("RenewLock tok2 = %v, %v; want false", renewed, err)
 	}
 
 	// 4. Renew with correct token succeeds
-	renewed, err = svc.RenewLock(ctx, CategoryWaking, "c1", "tok1", time.Minute)
+	renewed, err = svc.RenewLock(ctx, timer.CategoryWaking, "c1", "tok1", time.Minute)
 	if err != nil || !renewed {
 		t.Fatalf("RenewLock tok1 = %v, %v; want true", renewed, err)
 	}
 
 	// 5. Release with wrong token fails and preserves lock
-	released, err := svc.ReleaseLockWithToken(ctx, CategoryWaking, "c1", "tok2")
+	released, err := svc.ReleaseLockWithToken(ctx, timer.CategoryWaking, "c1", "tok2")
 	if err != nil || released {
 		t.Fatalf("ReleaseLockWithToken tok2 = %v, %v; want false", released, err)
 	}
-	if locked, _ := svc.IsLocked(ctx, CategoryWaking, "c1"); !locked {
+	if locked, _ := svc.IsLocked(ctx, timer.CategoryWaking, "c1"); !locked {
 		t.Fatal("lock should still be held after wrong token release")
 	}
 
 	// 6. Release with correct token succeeds
-	released, err = svc.ReleaseLockWithToken(ctx, CategoryWaking, "c1", "tok1")
+	released, err = svc.ReleaseLockWithToken(ctx, timer.CategoryWaking, "c1", "tok1")
 	if err != nil || !released {
 		t.Fatalf("ReleaseLockWithToken tok1 = %v, %v; want true", released, err)
 	}
-	if locked, _ := svc.IsLocked(ctx, CategoryWaking, "c1"); locked {
+	if locked, _ := svc.IsLocked(ctx, timer.CategoryWaking, "c1"); locked {
 		t.Fatal("lock should be released after correct token release")
 	}
 
 	// 7. tok2 can now acquire
-	ok, err = svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok2", time.Minute)
+	ok, err = svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok2", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken tok2 after release = %v, %v; want true", ok, err)
 	}
@@ -146,9 +148,9 @@ func TestMemoryTimer_TokenLockLifecycle(t *testing.T) {
 
 func TestMemoryTimer_TokenLockExpiredFailsRenewAndRelease(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
-	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok1", 10*time.Millisecond)
+	ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok1", 10*time.Millisecond)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken = %v, %v", ok, err)
 	}
@@ -156,13 +158,13 @@ func TestMemoryTimer_TokenLockExpiredFailsRenewAndRelease(t *testing.T) {
 	time.Sleep(30 * time.Millisecond)
 
 	// Renew expired returns false
-	renewed, err := svc.RenewLock(ctx, CategoryWaking, "c1", "tok1", time.Minute)
+	renewed, err := svc.RenewLock(ctx, timer.CategoryWaking, "c1", "tok1", time.Minute)
 	if err != nil || renewed {
 		t.Fatalf("RenewLock on expired = %v, %v; want false", renewed, err)
 	}
 
 	// Release expired returns false
-	released, err := svc.ReleaseLockWithToken(ctx, CategoryWaking, "c1", "tok1")
+	released, err := svc.ReleaseLockWithToken(ctx, timer.CategoryWaking, "c1", "tok1")
 	if err != nil || released {
 		t.Fatalf("ReleaseLockWithToken on expired = %v, %v; want false", released, err)
 	}
@@ -170,22 +172,22 @@ func TestMemoryTimer_TokenLockExpiredFailsRenewAndRelease(t *testing.T) {
 
 func TestMemoryTimer_TokenLockValidation(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
-	if _, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "", time.Minute); !errors.Is(err, ErrEmptyToken) {
-		t.Fatalf("TryLockWithToken empty token err = %v, want ErrEmptyToken", err)
+	if _, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "", time.Minute); !errors.Is(err, timer.ErrEmptyToken) {
+		t.Fatalf("TryLockWithToken empty token err = %v, want timer.ErrEmptyToken", err)
 	}
-	if _, err := svc.RenewLock(ctx, CategoryWaking, "c1", "", time.Minute); !errors.Is(err, ErrEmptyToken) {
-		t.Fatalf("RenewLock empty token err = %v, want ErrEmptyToken", err)
+	if _, err := svc.RenewLock(ctx, timer.CategoryWaking, "c1", "", time.Minute); !errors.Is(err, timer.ErrEmptyToken) {
+		t.Fatalf("RenewLock empty token err = %v, want timer.ErrEmptyToken", err)
 	}
-	if _, err := svc.ReleaseLockWithToken(ctx, CategoryWaking, "c1", ""); !errors.Is(err, ErrEmptyToken) {
-		t.Fatalf("ReleaseLockWithToken empty token err = %v, want ErrEmptyToken", err)
+	if _, err := svc.ReleaseLockWithToken(ctx, timer.CategoryWaking, "c1", ""); !errors.Is(err, timer.ErrEmptyToken) {
+		t.Fatalf("ReleaseLockWithToken empty token err = %v, want timer.ErrEmptyToken", err)
 	}
 }
 
 func TestValkeyTimer_TryLockWithToken(t *testing.T) {
 	ctx := context.Background()
-	key := PrefixTimer + CategoryWaking + ":c1"
+	key := timer.PrefixTimer + timer.CategoryWaking + ":c1"
 
 	var lastCmd []string
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
@@ -193,7 +195,7 @@ func TestValkeyTimer_TryLockWithToken(t *testing.T) {
 		return valkeytest.MakeOKResult()
 	}))
 
-	ok, err := NewService(client).TryLockWithToken(ctx, CategoryWaking, "c1", "my-uuid-token", 30*time.Second)
+	ok, err := timer.NewService(client).TryLockWithToken(ctx, timer.CategoryWaking, "c1", "my-uuid-token", 30*time.Second)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken = %v, %v; want true", ok, err)
 	}
@@ -204,108 +206,108 @@ func TestValkeyTimer_TryLockWithToken(t *testing.T) {
 
 func TestMemoryTimer_ReleaseLockWithClaim(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
 	// Setup waking claim and asleep lock
-	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
+	ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken: %v", err)
 	}
-	if err := svc.SetLock(ctx, CategoryAsleep, "c1", time.Hour); err != nil {
-		t.Fatalf("SetLock(CategoryAsleep): %v", err)
+	if err := svc.SetLock(ctx, timer.CategoryAsleep, "c1", time.Hour); err != nil {
+		t.Fatalf("SetLock(timer.CategoryAsleep): %v", err)
 	}
 
 	// Release with mismatched claim token fails and preserves lock
-	released, err := svc.ReleaseLockWithClaim(ctx, CategoryAsleep, "c1", CategoryWaking, "wrong-tok")
+	released, err := svc.ReleaseLockWithClaim(ctx, timer.CategoryAsleep, "c1", timer.CategoryWaking, "wrong-tok")
 	if err != nil || released {
 		t.Fatalf("ReleaseLockWithClaim wrong token = %v, %v; want false", released, err)
 	}
-	if locked, _ := svc.IsLocked(ctx, CategoryAsleep, "c1"); !locked {
+	if locked, _ := svc.IsLocked(ctx, timer.CategoryAsleep, "c1"); !locked {
 		t.Fatal("CategoryAsleep must be preserved on token mismatch")
 	}
 
 	// Release with matching claim token succeeds and deletes lock
-	released, err = svc.ReleaseLockWithClaim(ctx, CategoryAsleep, "c1", CategoryWaking, "tok-1")
+	released, err = svc.ReleaseLockWithClaim(ctx, timer.CategoryAsleep, "c1", timer.CategoryWaking, "tok-1")
 	if err != nil || !released {
 		t.Fatalf("ReleaseLockWithClaim matching token = %v, %v; want true", released, err)
 	}
-	if locked, _ := svc.IsLocked(ctx, CategoryAsleep, "c1"); locked {
+	if locked, _ := svc.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
 		t.Fatal("CategoryAsleep must be deleted on matching token")
 	}
 }
 
 func TestMemoryTimer_ReleaseLockWithClaim_DungeonOnce(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
 	// Setup claim and dungeon_once lock
-	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
+	ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken: %v", err)
 	}
-	if err := svc.SetLock(ctx, CategoryDungeonOnce, "c1", time.Hour); err != nil {
+	if err := svc.SetLock(ctx, timer.CategoryDungeonOnce, "c1", time.Hour); err != nil {
 		t.Fatalf("SetLock: %v", err)
 	}
 
 	// Release with wrong token fails and preserves lock
-	reset, err := svc.ReleaseLockWithClaim(ctx, CategoryDungeonOnce, "c1", CategoryWaking, "wrong-tok")
+	reset, err := svc.ReleaseLockWithClaim(ctx, timer.CategoryDungeonOnce, "c1", timer.CategoryWaking, "wrong-tok")
 	if err != nil || reset {
 		t.Fatalf("ReleaseLockWithClaim wrong token = %v, %v; want false", reset, err)
 	}
-	if locked, _ := svc.IsLocked(ctx, CategoryDungeonOnce, "c1"); !locked {
+	if locked, _ := svc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1"); !locked {
 		t.Fatal("dungeon_once lock must be preserved")
 	}
 
 	// Release with correct token succeeds and deletes lock
-	reset, err = svc.ReleaseLockWithClaim(ctx, CategoryDungeonOnce, "c1", CategoryWaking, "tok-1")
+	reset, err = svc.ReleaseLockWithClaim(ctx, timer.CategoryDungeonOnce, "c1", timer.CategoryWaking, "tok-1")
 	if err != nil || !reset {
 		t.Fatalf("ReleaseLockWithClaim matching token = %v, %v; want true", reset, err)
 	}
-	if locked, _ := svc.IsLocked(ctx, CategoryDungeonOnce, "c1"); locked {
+	if locked, _ := svc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1"); locked {
 		t.Fatal("dungeon_once lock must be deleted")
 	}
 }
 
 func TestMemoryTimer_SetLockWithClaim(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
-	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
+	ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken: %v", err)
 	}
 
-	// Wrong token returns ErrClaimLost and does not set the lock
-	wrongCtx := WithClaim(ctx, CategoryWaking, "wrong-tok")
-	if err := svc.SetLock(wrongCtx, CategorySleep, "c1", time.Minute); !errors.Is(err, ErrClaimLost) {
-		t.Fatalf("SetLock wrong token err = %v, want ErrClaimLost", err)
+	// Wrong token returns timer.ErrClaimLost and does not set the lock
+	wrongCtx := timer.WithClaim(ctx, timer.CategoryWaking, "wrong-tok")
+	if err := svc.SetLock(wrongCtx, timer.CategorySleep, "c1", time.Minute); !errors.Is(err, timer.ErrClaimLost) {
+		t.Fatalf("SetLock wrong token err = %v, want timer.ErrClaimLost", err)
 	}
-	if locked, _ := svc.IsLocked(ctx, CategorySleep, "c1"); locked {
+	if locked, _ := svc.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
 		t.Fatal("CategorySleep must not be set on claim mismatch")
 	}
 
 	// Matching token sets the lock
-	validCtx := WithClaim(ctx, CategoryWaking, "tok-1")
-	if err := svc.SetLock(validCtx, CategorySleep, "c1", time.Minute); err != nil {
+	validCtx := timer.WithClaim(ctx, timer.CategoryWaking, "tok-1")
+	if err := svc.SetLock(validCtx, timer.CategorySleep, "c1", time.Minute); err != nil {
 		t.Fatalf("SetLock matching token err = %v", err)
 	}
-	if locked, _ := svc.IsLocked(ctx, CategorySleep, "c1"); !locked {
+	if locked, _ := svc.IsLocked(ctx, timer.CategorySleep, "c1"); !locked {
 		t.Fatal("CategorySleep must be set on matching claim")
 	}
 }
 
 func TestValkeyTimer_SetLockWithClaim(t *testing.T) {
 	ctx := context.Background()
-	claimKey := PrefixTimer + CategoryWaking + ":c1"
-	targetKey := PrefixTimer + CategorySleep + ":c1"
+	claimKey := timer.PrefixTimer + timer.CategoryWaking + ":c1"
+	targetKey := timer.PrefixTimer + timer.CategorySleep + ":c1"
 
 	var lastCmd []string
 	allowed := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		lastCmd = cmd.Commands()
 		return valkeytest.MakeIntResult(1)
 	}))
-	claimCtx := WithClaim(ctx, CategoryWaking, "tok-1")
-	if err := NewService(allowed).SetLock(claimCtx, CategorySleep, "c1", 60*time.Second); err != nil {
+	claimCtx := timer.WithClaim(ctx, timer.CategoryWaking, "tok-1")
+	if err := timer.NewService(allowed).SetLock(claimCtx, timer.CategorySleep, "c1", 60*time.Second); err != nil {
 		t.Fatalf("SetLock with claim err = %v", err)
 	}
 	if len(lastCmd) < 7 || (lastCmd[0] != "EVALSHA" && lastCmd[0] != "EVAL") || lastCmd[3] != claimKey || lastCmd[4] != targetKey || lastCmd[5] != "tok-1" || lastCmd[6] != "60" {
@@ -315,39 +317,39 @@ func TestValkeyTimer_SetLockWithClaim(t *testing.T) {
 	denied := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeIntResult(0)
 	}))
-	if err := NewService(denied).SetLock(claimCtx, CategorySleep, "c1", 60*time.Second); !errors.Is(err, ErrClaimLost) {
-		t.Fatalf("SetLock denied claim err = %v, want ErrClaimLost", err)
+	if err := timer.NewService(denied).SetLock(claimCtx, timer.CategorySleep, "c1", 60*time.Second); !errors.Is(err, timer.ErrClaimLost) {
+		t.Fatalf("SetLock denied claim err = %v, want timer.ErrClaimLost", err)
 	}
 }
 
 func TestMemoryTimer_TryLockNoExpiry(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
 	// TryLock with duration <= 0 acquires persistent lock without TTL
-	ok, err := svc.TryLock(ctx, CategoryDungeonOnce, "c1", 0)
+	ok, err := svc.TryLock(ctx, timer.CategoryDungeonOnce, "c1", 0)
 	if err != nil || !ok {
 		t.Fatalf("first TryLock = %v, %v; want true", ok, err)
 	}
 
 	// Contended TryLock must fail
-	ok, err = svc.TryLock(ctx, CategoryDungeonOnce, "c1", 0)
+	ok, err = svc.TryLock(ctx, timer.CategoryDungeonOnce, "c1", 0)
 	if err != nil || ok {
 		t.Fatalf("second TryLock = %v, %v; want false", ok, err)
 	}
 
 	// IsLocked remains true indefinitely
-	locked, err := svc.IsLocked(ctx, CategoryDungeonOnce, "c1")
+	locked, err := svc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1")
 	if err != nil || !locked {
 		t.Fatalf("IsLocked = %v, %v; want true", locked, err)
 	}
 
 	// Release clears the lock
-	if err := svc.ReleaseLock(ctx, CategoryDungeonOnce, "c1"); err != nil {
+	if err := svc.ReleaseLock(ctx, timer.CategoryDungeonOnce, "c1"); err != nil {
 		t.Fatalf("ReleaseLock: %v", err)
 	}
 
-	locked, err = svc.IsLocked(ctx, CategoryDungeonOnce, "c1")
+	locked, err = svc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1")
 	if err != nil || locked {
 		t.Fatalf("IsLocked after release = %v, %v; want false", locked, err)
 	}
@@ -361,75 +363,75 @@ func TestValkeyTimer_TryLockNoExpiry(t *testing.T) {
 		return valkeytest.MakeOKResult()
 	}))
 
-	svc := NewService(client)
-	ok, err := svc.TryLock(ctx, CategoryDungeonOnce, "c1", 0)
+	svc := timer.NewService(client)
+	ok, err := svc.TryLock(ctx, timer.CategoryDungeonOnce, "c1", 0)
 	if err != nil || !ok {
 		t.Fatalf("TryLock with 0 duration: %v, %v; want true", ok, err)
 	}
 
 	// Must be SET key value NX without EX
-	if len(lastCmd) != 4 || lastCmd[0] != "SET" || lastCmd[1] != PrefixTimer+CategoryDungeonOnce+":c1" || lastCmd[2] != "1" || lastCmd[3] != "NX" {
+	if len(lastCmd) != 4 || lastCmd[0] != "SET" || lastCmd[1] != timer.PrefixTimer+timer.CategoryDungeonOnce+":c1" || lastCmd[2] != "1" || lastCmd[3] != "NX" {
 		t.Fatalf("expected SET key 1 NX without EX, got: %v", lastCmd)
 	}
 }
 
 func TestMemoryTimer_RenewLockNoExpiry(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
-	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
+	ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken = %v, %v; want true", ok, err)
 	}
 
-	renewed, err := svc.RenewLock(ctx, CategoryWaking, "c1", "tok-1", 0)
+	renewed, err := svc.RenewLock(ctx, timer.CategoryWaking, "c1", "tok-1", 0)
 	if err != nil || !renewed {
 		t.Fatalf("RenewLock with 0 duration = %v, %v; want true", renewed, err)
 	}
 
-	locked, err := svc.IsLocked(ctx, CategoryWaking, "c1")
+	locked, err := svc.IsLocked(ctx, timer.CategoryWaking, "c1")
 	if err != nil || !locked {
 		t.Fatalf("IsLocked after 0 duration renew = %v, %v; want true", locked, err)
 	}
 
-	rem, err := svc.GetRemainingLock(ctx, CategoryWaking, "c1")
+	rem, err := svc.GetRemainingLock(ctx, timer.CategoryWaking, "c1")
 	if err != nil || rem != 0 {
 		t.Fatalf("GetRemainingLock = %v, %v; want 0", rem, err)
 	}
 
 	// Contended TryLock must fail
-	ok, err = svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-2", 0)
+	ok, err = svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-2", 0)
 	if err != nil || ok {
 		t.Fatalf("contended TryLock = %v, %v; want false", ok, err)
 	}
 
 	// Wrong token renew fails
-	renewed, err = svc.RenewLock(ctx, CategoryWaking, "c1", "wrong-tok", 0)
+	renewed, err = svc.RenewLock(ctx, timer.CategoryWaking, "c1", "wrong-tok", 0)
 	if err != nil || renewed {
 		t.Fatalf("RenewLock with wrong token = %v, %v; want false", renewed, err)
 	}
 
 	// Release with token clears the persistent lock
-	released, err := svc.ReleaseLockWithToken(ctx, CategoryWaking, "c1", "tok-1")
+	released, err := svc.ReleaseLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1")
 	if err != nil || !released {
 		t.Fatalf("ReleaseLockWithToken = %v, %v; want true", released, err)
 	}
 
-	locked, err = svc.IsLocked(ctx, CategoryWaking, "c1")
+	locked, err = svc.IsLocked(ctx, timer.CategoryWaking, "c1")
 	if err != nil || locked {
 		t.Fatalf("IsLocked after release = %v, %v; want false", locked, err)
 	}
 
 	// Negative duration renew also acquires/maintains persistent lock
-	ok, err = svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
+	ok, err = svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("reacquire TryLockWithToken = %v, %v; want true", ok, err)
 	}
-	renewed, err = svc.RenewLock(ctx, CategoryWaking, "c1", "tok-1", -5*time.Second)
+	renewed, err = svc.RenewLock(ctx, timer.CategoryWaking, "c1", "tok-1", -5*time.Second)
 	if err != nil || !renewed {
 		t.Fatalf("RenewLock with negative duration = %v, %v; want true", renewed, err)
 	}
-	locked, err = svc.IsLocked(ctx, CategoryWaking, "c1")
+	locked, err = svc.IsLocked(ctx, timer.CategoryWaking, "c1")
 	if err != nil || !locked {
 		t.Fatalf("IsLocked after negative duration renew = %v, %v; want true", locked, err)
 	}
@@ -437,44 +439,44 @@ func TestMemoryTimer_RenewLockNoExpiry(t *testing.T) {
 
 func TestMemoryTimer_SetLockWithClaimNoExpiry(t *testing.T) {
 	ctx := context.Background()
-	svc := NewMemoryService()
+	svc := timertest.NewMemoryService()
 
-	ok, err := svc.TryLockWithToken(ctx, CategoryWaking, "c1", "tok-1", time.Minute)
+	ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken = %v, %v; want true", ok, err)
 	}
 
-	claimCtx := WithClaim(ctx, CategoryWaking, "tok-1")
-	if err := svc.SetLock(claimCtx, CategoryDungeonOnce, "c1", 0); err != nil {
+	claimCtx := timer.WithClaim(ctx, timer.CategoryWaking, "tok-1")
+	if err := svc.SetLock(claimCtx, timer.CategoryDungeonOnce, "c1", 0); err != nil {
 		t.Fatalf("SetLock with claim and 0 duration err = %v", err)
 	}
 
-	locked, err := svc.IsLocked(ctx, CategoryDungeonOnce, "c1")
+	locked, err := svc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1")
 	if err != nil || !locked {
 		t.Fatalf("IsLocked after claimed 0 duration SetLock = %v, %v; want true", locked, err)
 	}
 
-	rem, err := svc.GetRemainingLock(ctx, CategoryDungeonOnce, "c1")
+	rem, err := svc.GetRemainingLock(ctx, timer.CategoryDungeonOnce, "c1")
 	if err != nil || rem != 0 {
 		t.Fatalf("GetRemainingLock = %v, %v; want 0", rem, err)
 	}
 
 	// Negative duration claim SetLock also creates persistent lock
-	if err := svc.SetLock(claimCtx, CategoryDungeonOnce, "c1", -10*time.Second); err != nil {
+	if err := svc.SetLock(claimCtx, timer.CategoryDungeonOnce, "c1", -10*time.Second); err != nil {
 		t.Fatalf("SetLock with claim and negative duration err = %v", err)
 	}
-	locked, err = svc.IsLocked(ctx, CategoryDungeonOnce, "c1")
+	locked, err = svc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1")
 	if err != nil || !locked {
 		t.Fatalf("IsLocked after claimed negative duration SetLock = %v, %v; want true", locked, err)
 	}
 
 	// Wrong claim token fails and does not modify lock
-	wrongCtx := WithClaim(ctx, CategoryWaking, "wrong-tok")
-	if err := svc.SetLock(wrongCtx, CategoryDungeonOnce, "c1", 0); !errors.Is(err, ErrClaimLost) {
-		t.Fatalf("SetLock with wrong claim err = %v; want ErrClaimLost", err)
+	wrongCtx := timer.WithClaim(ctx, timer.CategoryWaking, "wrong-tok")
+	if err := svc.SetLock(wrongCtx, timer.CategoryDungeonOnce, "c1", 0); !errors.Is(err, timer.ErrClaimLost) {
+		t.Fatalf("SetLock with wrong claim err = %v; want timer.ErrClaimLost", err)
 	}
 
-	locked, err = svc.IsLocked(ctx, CategoryDungeonOnce, "c1")
+	locked, err = svc.IsLocked(ctx, timer.CategoryDungeonOnce, "c1")
 	if err != nil || !locked {
 		t.Fatalf("IsLocked after failed wrong claim = %v, %v; want true", locked, err)
 	}
@@ -482,7 +484,7 @@ func TestMemoryTimer_SetLockWithClaimNoExpiry(t *testing.T) {
 
 func TestValkeyTimer_RenewLockNoExpiry_Mock(t *testing.T) {
 	ctx := context.Background()
-	key := PrefixTimer + CategoryWaking + ":c1"
+	key := timer.PrefixTimer + timer.CategoryWaking + ":c1"
 
 	var lastCmd []string
 	allowed := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
@@ -490,7 +492,7 @@ func TestValkeyTimer_RenewLockNoExpiry_Mock(t *testing.T) {
 		return valkeytest.MakeIntResult(1)
 	}))
 
-	ok, err := NewService(allowed).RenewLock(ctx, CategoryWaking, "c1", "tok-1", 0)
+	ok, err := timer.NewService(allowed).RenewLock(ctx, timer.CategoryWaking, "c1", "tok-1", 0)
 	if err != nil || !ok {
 		t.Fatalf("RenewLock with 0 duration err = %v, ok = %v", err, ok)
 	}
@@ -501,7 +503,7 @@ func TestValkeyTimer_RenewLockNoExpiry_Mock(t *testing.T) {
 	denied := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeIntResult(0)
 	}))
-	ok, err = NewService(denied).RenewLock(ctx, CategoryWaking, "c1", "tok-1", 0)
+	ok, err = timer.NewService(denied).RenewLock(ctx, timer.CategoryWaking, "c1", "tok-1", 0)
 	if err != nil || ok {
 		t.Fatalf("RenewLock denied err = %v, ok = %v", err, ok)
 	}
@@ -509,16 +511,16 @@ func TestValkeyTimer_RenewLockNoExpiry_Mock(t *testing.T) {
 
 func TestValkeyTimer_SetLockWithClaimNoExpiry_Mock(t *testing.T) {
 	ctx := context.Background()
-	claimKey := PrefixTimer + CategoryWaking + ":c1"
-	targetKey := PrefixTimer + CategorySleep + ":c1"
+	claimKey := timer.PrefixTimer + timer.CategoryWaking + ":c1"
+	targetKey := timer.PrefixTimer + timer.CategorySleep + ":c1"
 
 	var lastCmd []string
 	allowed := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		lastCmd = cmd.Commands()
 		return valkeytest.MakeIntResult(1)
 	}))
-	claimCtx := WithClaim(ctx, CategoryWaking, "tok-1")
-	if err := NewService(allowed).SetLock(claimCtx, CategorySleep, "c1", 0); err != nil {
+	claimCtx := timer.WithClaim(ctx, timer.CategoryWaking, "tok-1")
+	if err := timer.NewService(allowed).SetLock(claimCtx, timer.CategorySleep, "c1", 0); err != nil {
 		t.Fatalf("SetLock with claim and 0 duration err = %v", err)
 	}
 	if len(lastCmd) < 7 || (lastCmd[0] != "EVALSHA" && lastCmd[0] != "EVAL") || lastCmd[3] != claimKey || lastCmd[4] != targetKey || lastCmd[5] != "tok-1" || lastCmd[6] != "0" {
@@ -528,8 +530,8 @@ func TestValkeyTimer_SetLockWithClaimNoExpiry_Mock(t *testing.T) {
 	denied := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeIntResult(0)
 	}))
-	if err := NewService(denied).SetLock(claimCtx, CategorySleep, "c1", 0); !errors.Is(err, ErrClaimLost) {
-		t.Fatalf("SetLock denied claim err = %v, want ErrClaimLost", err)
+	if err := timer.NewService(denied).SetLock(claimCtx, timer.CategorySleep, "c1", 0); !errors.Is(err, timer.ErrClaimLost) {
+		t.Fatalf("SetLock denied claim err = %v, want timer.ErrClaimLost", err)
 	}
 }
 
@@ -546,12 +548,12 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 	t.Cleanup(client.Close)
 
 	ctx := context.Background()
-	svc := NewService(client)
+	svc := timer.NewService(client)
 
 	var wakingKey string
 	t.Run("RenewLock", func(t *testing.T) {
 		targetID := "integ-renew-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-		wakingKey = PrefixTimer + CategoryWaking + ":" + targetID
+		wakingKey = timer.PrefixTimer + timer.CategoryWaking + ":" + targetID
 		token := "tok-persist-1"
 
 		t.Cleanup(func() {
@@ -560,7 +562,7 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 			}
 		})
 
-		ok, err := svc.TryLockWithToken(ctx, CategoryWaking, targetID, token, 30*time.Second)
+		ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, targetID, token, 30*time.Second)
 		if err != nil || !ok {
 			t.Fatalf("TryLockWithToken: %v, %v", ok, err)
 		}
@@ -572,7 +574,7 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 		}
 
 		// Renew with 0 duration
-		renewed, err := svc.RenewLock(ctx, CategoryWaking, targetID, token, 0)
+		renewed, err := svc.RenewLock(ctx, timer.CategoryWaking, targetID, token, 0)
 		if err != nil || !renewed {
 			t.Fatalf("RenewLock 0 duration: %v, %v", renewed, err)
 		}
@@ -583,13 +585,13 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 			t.Fatalf("TTL after 0 duration renew = %v, %v; want -1", ttl, err)
 		}
 
-		locked, err := svc.IsLocked(ctx, CategoryWaking, targetID)
+		locked, err := svc.IsLocked(ctx, timer.CategoryWaking, targetID)
 		if err != nil || !locked {
 			t.Fatalf("IsLocked = %v, %v; want true", locked, err)
 		}
 
 		// Mismatched token does not renew and does not change TTL
-		renewed, err = svc.RenewLock(ctx, CategoryWaking, targetID, "wrong-token", 10*time.Second)
+		renewed, err = svc.RenewLock(ctx, timer.CategoryWaking, targetID, "wrong-token", 10*time.Second)
 		if err != nil || renewed {
 			t.Fatalf("RenewLock wrong token = %v, %v; want false", renewed, err)
 		}
@@ -599,7 +601,7 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 		}
 
 		// Renew back to positive TTL works
-		renewed, err = svc.RenewLock(ctx, CategoryWaking, targetID, token, 60*time.Second)
+		renewed, err = svc.RenewLock(ctx, timer.CategoryWaking, targetID, token, 60*time.Second)
 		if err != nil || !renewed {
 			t.Fatalf("RenewLock positive duration: %v, %v", renewed, err)
 		}
@@ -609,7 +611,7 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 		}
 
 		// Renew with negative duration also makes lock persistent
-		renewed, err = svc.RenewLock(ctx, CategoryWaking, targetID, token, -5*time.Second)
+		renewed, err = svc.RenewLock(ctx, timer.CategoryWaking, targetID, token, -5*time.Second)
 		if err != nil || !renewed {
 			t.Fatalf("RenewLock negative duration: %v, %v", renewed, err)
 		}
@@ -630,8 +632,8 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 	var claimKey, targetKey string
 	t.Run("SetLockWithClaim", func(t *testing.T) {
 		claimTargetID := "integ-claim-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-		claimKey = PrefixTimer + CategoryWaking + ":" + claimTargetID
-		targetKey = PrefixTimer + CategoryDungeonOnce + ":" + claimTargetID
+		claimKey = timer.PrefixTimer + timer.CategoryWaking + ":" + claimTargetID
+		targetKey = timer.PrefixTimer + timer.CategoryDungeonOnce + ":" + claimTargetID
 		claimToken := "tok-claim-1"
 
 		t.Cleanup(func() {
@@ -640,13 +642,13 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 			}
 		})
 
-		ok, err := svc.TryLockWithToken(ctx, CategoryWaking, claimTargetID, claimToken, 30*time.Second)
+		ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, claimTargetID, claimToken, 30*time.Second)
 		if err != nil || !ok {
 			t.Fatalf("TryLockWithToken claim: %v, %v", ok, err)
 		}
 
-		claimCtx := WithClaim(ctx, CategoryWaking, claimToken)
-		if err := svc.SetLock(claimCtx, CategoryDungeonOnce, claimTargetID, 0); err != nil {
+		claimCtx := timer.WithClaim(ctx, timer.CategoryWaking, claimToken)
+		if err := svc.SetLock(claimCtx, timer.CategoryDungeonOnce, claimTargetID, 0); err != nil {
 			t.Fatalf("SetLock with claim and 0 duration: %v", err)
 		}
 
@@ -656,13 +658,13 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 			t.Fatalf("target key TTL = %v, %v; want -1", ttl, err)
 		}
 
-		locked, err := svc.IsLocked(ctx, CategoryDungeonOnce, claimTargetID)
+		locked, err := svc.IsLocked(ctx, timer.CategoryDungeonOnce, claimTargetID)
 		if err != nil || !locked {
 			t.Fatalf("IsLocked target key = %v, %v; want true", locked, err)
 		}
 
 		// SetLock with claim and negative duration also creates/maintains persistent lock
-		if err := svc.SetLock(claimCtx, CategoryDungeonOnce, claimTargetID, -10*time.Second); err != nil {
+		if err := svc.SetLock(claimCtx, timer.CategoryDungeonOnce, claimTargetID, -10*time.Second); err != nil {
 			t.Fatalf("SetLock with claim and negative duration: %v", err)
 		}
 		ttl, err = client.Do(ctx, client.B().Ttl().Key(targetKey).Build()).AsInt64()
@@ -671,9 +673,9 @@ func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
 		}
 
 		// Wrong claim token fails and preserves lock
-		wrongCtx := WithClaim(ctx, CategoryWaking, "wrong-claim-token")
-		if err := svc.SetLock(wrongCtx, CategoryDungeonOnce, claimTargetID, 10*time.Second); !errors.Is(err, ErrClaimLost) {
-			t.Fatalf("SetLock with wrong claim err = %v; want ErrClaimLost", err)
+		wrongCtx := timer.WithClaim(ctx, timer.CategoryWaking, "wrong-claim-token")
+		if err := svc.SetLock(wrongCtx, timer.CategoryDungeonOnce, claimTargetID, 10*time.Second); !errors.Is(err, timer.ErrClaimLost) {
+			t.Fatalf("SetLock with wrong claim err = %v; want timer.ErrClaimLost", err)
 		}
 		ttl, err = client.Do(ctx, client.B().Ttl().Key(targetKey).Build()).AsInt64()
 		if err != nil || ttl != -1 {

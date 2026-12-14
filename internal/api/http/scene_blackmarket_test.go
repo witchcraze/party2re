@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/blackmarket"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type blackMarketSceneService struct {
@@ -52,7 +52,7 @@ func blackMarketSceneRouter(t *testing.T, service BlackMarketService, jobLevel i
 	f := newGatewayFixture(t)
 	f.char.JobLevel = jobLevel
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "blackmarket"}}
-	pc := playercontext.NewService(f, f, timer.NewMemoryService(), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "oracle", Parent: "town"},
 		playercontext.SceneDefinition{ID: "blackmarket", Parent: "oracle", Pageable: true, CanEnter: playercontext.ByCharacter(blackmarket.CheckEligibility)}))
 	options := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}

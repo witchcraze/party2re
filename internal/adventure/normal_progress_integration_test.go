@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type normalBlessings struct {
@@ -367,7 +368,7 @@ func TestNormalRunCombatTravelCreditsDestinationOnFloor11(t *testing.T) {
 
 	t.Run("stage-26 to stage-15 does not attach stage-26 season", func(t *testing.T) {
 		f := newNormalFixture(t, 1)
-		f.cfg.OnceQuota = timer.NewOnceQuota(timer.NewMemoryService())
+		f.cfg.OnceQuota = timer.NewOnceQuota(timertest.NewMemoryService())
 		installTravel(t, f)
 		addTravelTool(t, f, 0, "item-066")
 		c := f.actors[0]
@@ -389,7 +390,7 @@ func TestNormalRunCombatTravelCreditsDestinationOnFloor11(t *testing.T) {
 
 	t.Run("stage-26 without travel credits stage-26 season", func(t *testing.T) {
 		f := newNormalFixture(t, 1)
-		f.cfg.OnceQuota = timer.NewOnceQuota(timer.NewMemoryService())
+		f.cfg.OnceQuota = timer.NewOnceQuota(timertest.NewMemoryService())
 		f.restart(t)
 		c := f.actors[0]
 		entry, err := f.svc.Enroll(context.Background(), c.PlayerID, "daily-clear", runhost.Admission{ActorID: c.ID, Name: "season-clear", StageID: "stage-26", Mode: "normal", Speed: 3})

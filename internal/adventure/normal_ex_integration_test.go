@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func exCommand(t *testing.T, f *normalFixture, runID, key, action string) runhost.Command {
@@ -117,7 +118,7 @@ func TestNormalRunStage26EXDrawOnceAfterSeason(t *testing.T) {
 	if err := f.chars.Update(context.Background(), c); err != nil {
 		t.Fatal(err)
 	}
-	f.cfg.OnceQuota = timer.NewOnceQuota(timer.NewMemoryService())
+	f.cfg.OnceQuota = timer.NewOnceQuota(timertest.NewMemoryService())
 	f.restart(t)
 	f.store.failWrite.Store(true)
 	if _, err := f.svc.Enroll(context.Background(), c.PlayerID, "daily", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3}); err == nil {
