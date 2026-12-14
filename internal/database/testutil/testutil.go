@@ -20,7 +20,6 @@ var (
 // Database test fixtures
 var (
 	CreateTestPlayer             = database.CreateTestPlayer
-	CreateTestPlayerWithUsername = database.CreateTestPlayerWithUsername
 	CreateTestCharacter          = database.CreateTestCharacter
 	CreateTestCharacterWithFunds = database.CreateTestCharacterWithFunds
 	CreateTestGuildWithLeader    = database.CreateTestGuildWithLeader

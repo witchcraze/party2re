@@ -26,7 +26,11 @@ func TestPlayerRepositorySaveAndFind(t *testing.T) {
 	}
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	player, err := coreplayer.New("testplayer_"+now.Format("150405.000000"), "securepassword123", now)
+	char, err := CreateTestCharacter(context.Background(), db, "Login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	player, err := coreplayer.New("unstored", "securepassword123", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,24 +44,17 @@ func TestPlayerRepositorySaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindByID() error = %v", err)
 	}
-	if gotByID.ID != player.ID || gotByID.Username != player.Username || gotByID.PasswordHash != player.PasswordHash || !gotByID.CreatedAt.Equal(player.CreatedAt) {
+	if gotByID.ID != player.ID || gotByID.Username != "" || gotByID.PasswordHash != player.PasswordHash || !gotByID.CreatedAt.Equal(player.CreatedAt) {
 		t.Fatalf("FindByID() = %#v, want %#v", gotByID, player)
 	}
 
-	// FindByUsername
-	gotByName, err := repository.FindByUsername(context.Background(), player.Username)
+	// FindByUsername resolves the character's name
+	gotByName, err := repository.FindByUsername(context.Background(), char.Name)
 	if err != nil {
 		t.Fatalf("FindByUsername() error = %v", err)
 	}
-	if gotByName.ID != player.ID || gotByName.Username != player.Username || gotByName.PasswordHash != player.PasswordHash || !gotByName.CreatedAt.Equal(player.CreatedAt) {
-		t.Fatalf("FindByUsername() = %#v, want %#v", gotByName, player)
-	}
-
-	// Duplicate Save on username should fail
-	duplicatePlayer := player
-	duplicatePlayer.ID = player.ID[:len(player.ID)-4] + "dupl"
-	if err := repository.Save(context.Background(), duplicatePlayer); err == nil {
-		t.Fatal("Save() duplicate username expected error, got nil")
+	if gotByName.ID != char.PlayerID || gotByName.Username != char.Name {
+		t.Fatalf("FindByUsername() = %#v, want player %s named %s", gotByName, char.PlayerID, char.Name)
 	}
 
 	// FindByID not found

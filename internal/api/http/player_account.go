@@ -57,7 +57,7 @@ func (h *Handler) handleRegisterPlayer(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, coreplayer.ErrRegistrationLimitReached):
 			writeAppError(w, http.StatusConflict, "registration_limit_reached", "現在定員のため、新規登録は受け付けておりません")
-		case errors.Is(err, coreplayer.ErrUsernameTaken), errors.Is(err, character.ErrNameAlreadyTaken):
+		case errors.Is(err, character.ErrNameAlreadyTaken):
 			writeAppError(w, http.StatusConflict, "name_taken", "その名前はすでに登録されています")
 		case errors.Is(err, corecharacter.ErrInvalidName), errors.Is(err, corecharacter.ErrInvalidGender), errors.Is(err, corecharacter.ErrInvalidStarterJob),
 			errors.Is(err, coreplayer.ErrInvalidPassword), errors.Is(err, coreplayer.ErrPasswordTooLong):

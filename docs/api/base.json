@@ -7800,7 +7800,7 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "New character name, at most 8 characters."
+                      "description": "New character and login name, at most 8 characters."
                     }
                   },
                   "additionalProperties": false,

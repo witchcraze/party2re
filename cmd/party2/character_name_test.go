@@ -8,7 +8,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -23,7 +22,7 @@ func TestCharacterNameEqualityAndRetry(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"Hero", "か\u3099"} {
-		if _, err := f.create(ctx, name, ""); !errors.Is(err, coreplayer.ErrUsernameTaken) {
+		if _, err := f.create(ctx, name, ""); !errors.Is(err, character.ErrNameAlreadyTaken) {
 			t.Fatalf("duplicate/NFC-equivalent name %q: %v", name, err)
 		}
 	}
@@ -77,7 +76,7 @@ func TestCharacterNameAssignmentRaces(t *testing.T) {
 			for _, err := range testutil.RunRace(operations...) {
 				if err == nil {
 					successes++
-				} else if !errors.Is(err, character.ErrNameAlreadyTaken) && !errors.Is(err, coreplayer.ErrUsernameTaken) {
+				} else if !errors.Is(err, character.ErrNameAlreadyTaken) {
 					t.Fatalf("unexpected name assignment error: %v", err)
 				}
 			}

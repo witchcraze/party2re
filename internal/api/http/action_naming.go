@@ -62,11 +62,11 @@ func namingCommands(characters CharacterService) Option {
 				return NamingResult{}, err
 			}
 			h.leavePlace(ctx, actor) // the member row carries the old name (leave_member)
-			// Legacy also warns that the login name changed; here accounts log in by username.
 			return namingResult(char, commandEcho{
 				target:  char.Name,
 				outcome: fmt.Sprintf("%sは %d Gをささげました", before.Name, character.NameChangeCost),
-				reply:   fmt.Sprintf("今から %s は %s と名乗るがよい", before.Name, char.Name),
+				reply: fmt.Sprintf("今から %s は %s と名乗るがよい\nログインするときのプレイヤー名も変わったから注意するんじゃぞ！\n念のため、一度ログアウトしてログインしたほうがよいぞ",
+					before.Name, char.Name),
 			}), nil
 		}, nameChangeRejection)(h)
 		withEchoCommand("gender_change", func(ctx context.Context, actor string, p genderChangeRequest) (NamingResult, error) {
