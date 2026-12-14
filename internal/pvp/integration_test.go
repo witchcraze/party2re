@@ -6,6 +6,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 func TestPvPIntegration_DisbandRefundTransactional(t *testing.T) {
@@ -35,12 +36,12 @@ func TestPvPIntegration_DisbandRefundTransactional(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	roomRepo := pvp.NewMemoryRoomRepository()
+	roomRepo := newMemoryRoomRepository()
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
 		pvp.WithTransactionProvider(txProvider),
-		pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()),
+		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 	)
 	if err != nil {
 		t.Fatal(err)

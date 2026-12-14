@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type pvpLeaveFixture struct {
@@ -83,9 +84,9 @@ func TestPvPRecoveryGateway(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
 			f := &pvpLeaveFixture{gatewayFixture: newGatewayFixture(t)}
-			rooms := pvp.NewMemoryRoomRepository()
+			rooms := pvptest.NewMemoryRoomRepository()
 			var err error
-			f.service, err = pvp.NewService(rooms, f, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+			f.service, err = pvp.NewService(rooms, f, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -258,8 +259,8 @@ func TestPvPKickGateway(t *testing.T) {
 		chars:          map[string]corecharacter.Character{"hero": gw.char, "peer": peer},
 		waits:          make(map[string]time.Time),
 	}
-	rooms := pvp.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	rooms := pvptest.NewMemoryRoomRepository()
+	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -356,8 +357,8 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 	peer.PlayerID = "peer-owner"
 	peer.Stats.HP, peer.Stats.MaxHP = 100, 100
 	chars := &multiCharFixture{chars: map[string]corecharacter.Character{"hero": f.char, "peer": peer}}
-	rooms := pvp.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	rooms := pvptest.NewMemoryRoomRepository()
+	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,8 +423,8 @@ func TestPvPKickPlaceLog(t *testing.T) {
 			waits:          make(map[string]time.Time),
 		},
 	}
-	rooms := pvp.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	rooms := pvptest.NewMemoryRoomRepository()
+	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}

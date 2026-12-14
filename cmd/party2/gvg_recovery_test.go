@@ -70,9 +70,6 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 			if err := rooms.SaveRoom(ctx, gvg.GvGRoom{ID: "g1", Status: gvg.StatusRecruiting, LeaderCharacterID: "hero", MaxMembers: 8}, members); err != nil {
 				t.Fatal(err)
 			}
-			if err := rooms.SetCharacterRoom(ctx, "hero", "g1"); err != nil {
-				t.Fatal(err)
-			}
 
 			f := &activityFixtures{}
 			readers := contextActivityReaders{party: f, pvp: &pvpActivityFixture{}, gvg: service, casino: f}

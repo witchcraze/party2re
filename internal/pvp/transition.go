@@ -2,10 +2,8 @@ package pvp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -279,133 +277,7 @@ func (s *Service) recoverRoom(ctx context.Context, roomID, characterID string) (
 	return recovered, err
 }
 
-// MemoryTransitionRepository is an explicitly injected test adapter.
-type MemoryTransitionRepository struct {
-	mu     sync.Mutex
-	states map[string][]byte
-	claims map[string]string
-}
-
-func NewMemoryTransitionRepository() *MemoryTransitionRepository { //lint:ignore production-deadcode tracked in #3408
-	return &MemoryTransitionRepository{states: make(map[string][]byte), claims: make(map[string]string)}
-}
-
 // CanTransitionFrom checks whether a transition kind is allowed from the prior room status.
 func CanTransitionFrom(prevStatus, kind string) bool {
 	return prevStatus != StatusDisbanded
-}
-
-func (r *MemoryTransitionRepository) FindTransition(_ context.Context, roomID string) (Transition, error) { //lint:ignore production-deadcode tracked in #3408
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var t Transition
-	if data := r.states[roomID]; len(data) > 0 {
-		if err := json.Unmarshal(data, &t); err != nil {
-			return Transition{}, err
-		}
-	}
-	if t.LastActivityAt.IsZero() {
-		t.LastActivityAt = t.Detail.Room.CreatedAt
-	}
-	t.Detail.Room.FinancialVersion = t.Version
-	t.Detail.Room.PasswordHash = t.PasswordHash
-	t.Detail.Room.LastActivityAt = t.LastActivityAt
-	return t, nil
-}
-
-func (r *MemoryTransitionRepository) FindCharacterClaim(_ context.Context, characterID string) (string, error) { //lint:ignore production-deadcode tracked in #3408
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.claims[characterID], nil
-}
-
-func (r *MemoryTransitionRepository) CommitTransition(ctx context.Context, t Transition, mutate func(context.Context) error) error { //lint:ignore production-deadcode tracked in #3408
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var previous Transition
-	if data := r.states[t.Detail.Room.ID]; len(data) > 0 {
-		if err := json.Unmarshal(data, &previous); err != nil {
-			return err
-		}
-	}
-	if previous.Version+1 != t.Version || previous.Pending || !CanTransitionFrom(previous.Detail.Room.Status, t.Kind) {
-		return ErrTransitionConflict
-	}
-	last := previous.LastActivityAt
-	if last.IsZero() {
-		last = previous.Detail.Room.CreatedAt
-	}
-	if IsActivityTransitionKind(t.Kind) && !last.IsZero() && t.LastActivityAt.After(last.Add(InactivityTimeout)) {
-		return ErrRoomInactive
-	}
-	if t.AddedID != "" && r.claims[t.AddedID] != "" {
-		return ErrAlreadyInRoom
-	}
-	data, err := json.Marshal(t)
-	if err != nil {
-		return err
-	}
-	if err := mutate(ctx); err != nil {
-		return err
-	}
-	if t.AddedID != "" {
-		r.claims[t.AddedID] = t.Detail.Room.ID
-	}
-	r.states[t.Detail.Room.ID] = data
-	return nil
-}
-
-func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff time.Time, limit int) ([]string, error) { //lint:ignore production-deadcode tracked in #3408
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var due []Transition
-	seen := make(map[string]bool)
-	for _, roomID := range r.claims {
-		if seen[roomID] {
-			continue
-		}
-		seen[roomID] = true
-		var t Transition
-		if data := r.states[roomID]; len(data) > 0 {
-			if err := json.Unmarshal(data, &t); err != nil {
-				return nil, err
-			}
-		}
-		if t.LastActivityAt.IsZero() {
-			t.LastActivityAt = t.Detail.Room.CreatedAt
-		}
-		if t.Pending || (!t.LastActivityAt.IsZero() && t.LastActivityAt.Before(cutoff)) {
-			due = append(due, t)
-		}
-	}
-	slices.SortFunc(due, func(a, b Transition) int { return a.LastActivityAt.Compare(b.LastActivityAt) })
-	ids := make([]string, 0, min(len(due), limit))
-	for _, t := range due[:min(len(due), limit)] {
-		ids = append(ids, t.Detail.Room.ID)
-	}
-	return ids, nil
-}
-
-func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, roomID string, version int) error { //lint:ignore production-deadcode tracked in #3408
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var t Transition
-	if err := json.Unmarshal(r.states[roomID], &t); err != nil {
-		return err
-	}
-	if t.Version != version {
-		return ErrTransitionConflict
-	}
-	for _, characterID := range t.RemovedIDs {
-		if r.claims[characterID] == roomID {
-			delete(r.claims, characterID)
-		}
-	}
-	t.Pending = false
-	data, err := json.Marshal(t)
-	if err != nil {
-		return err
-	}
-	r.states[roomID] = data
-	return nil
 }

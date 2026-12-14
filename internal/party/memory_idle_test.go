@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func (r *MemoryRepository) DueLobbies(_ context.Context, now time.Time, limit int) ([]string, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) DueLobbies(_ context.Context, now time.Time, limit int) ([]string, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	var ids []string
@@ -24,7 +24,7 @@ func (r *MemoryRepository) DueLobbies(_ context.Context, now time.Time, limit in
 	return ids[:min(limit, len(ids))], nil
 }
 
-func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now time.Time, memberDeadlines map[string]time.Time) ([]Member, map[string]time.Time, error) { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now time.Time, memberDeadlines map[string]time.Time) ([]Member, map[string]time.Time, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	p, ok := r.memLobbies[id]
@@ -35,16 +35,16 @@ func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now t
 	if p.Status != StatusRecruiting {
 		return nil, nil, ErrPartyNotRecruiting
 	}
-	if p.idleAt >= now.UnixMilli() {
+	if r.memIdleAt[id] >= now.UnixMilli() {
 		return nil, nil, nil
 	}
 	starting := p.sleepUntil == 0
 	if starting {
 		p.sleepUntil = now.Add(lobbyIdleSleep).UnixMilli()
 		if len(memberDeadlines) > 0 {
-			p.sleepUntils = make(map[string]int64, len(memberDeadlines))
+			r.memSleepUntils[id] = make(map[string]int64, len(memberDeadlines))
 			for charID, until := range memberDeadlines {
-				p.sleepUntils[charID] = until.UTC().UnixMilli()
+				r.memSleepUntils[id][charID] = until.UTC().UnixMilli()
 			}
 		}
 		r.memLobbies[id] = p
@@ -62,7 +62,7 @@ func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now t
 			r.memCharParty[actor] = id
 		}
 		members = append(members, member)
-		if ms, ok := p.sleepUntils[actor]; ok {
+		if ms, ok := r.memSleepUntils[id][actor]; ok {
 			deadlines[actor] = time.UnixMilli(ms).UTC()
 		} else {
 			deadlines[actor] = defaultUntil
@@ -74,7 +74,7 @@ func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now t
 	return members, deadlines, nil
 }
 
-func (r *MemoryRepository) RetryLobbyTimeout(ctx context.Context, id string, now time.Time) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) RetryLobbyTimeout(ctx context.Context, id string, now time.Time) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -86,7 +86,7 @@ func (r *MemoryRepository) RetryLobbyTimeout(ctx context.Context, id string, now
 	return nil
 }
 
-func (r *MemoryRepository) RenewLobby(_ context.Context, id, characterID string, now time.Time) error { //lint:ignore production-deadcode tracked in #3408
+func (r *MemoryRepository) RenewLobby(_ context.Context, id, characterID string, now time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	p, ok := r.memLobbies[id]
@@ -99,7 +99,7 @@ func (r *MemoryRepository) RenewLobby(_ context.Context, id, characterID string,
 	if _, member := r.memMembers[id][characterID]; !member && !p.AllowSpectators {
 		return ErrCharacterNotInParty
 	}
-	p.idleAt = now.Add(lobbyIdleTimeout).UnixMilli()
+	r.memIdleAt[id] = now.Add(lobbyIdleTimeout).UnixMilli()
 	r.touchLocked(p, false)
 	return nil
 }

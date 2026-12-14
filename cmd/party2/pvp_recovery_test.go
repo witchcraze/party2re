@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/rescue"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type pvpRecoveryRescueState struct {
@@ -35,8 +36,8 @@ func TestPvPRecoveryClearsContextAndRescueActivity(t *testing.T) {
 	chars := &casinoActivityCharStub{chars: map[string]corecharacter.Character{
 		"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Money: 100, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 	}}
-	rooms := pvp.NewMemoryRoomRepository()
-	service, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvp.NewMemoryTransitionRepository()))
+	rooms := pvptest.NewMemoryRoomRepository()
+	service, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
 	if err != nil {
 		t.Fatal(err)
 	}
