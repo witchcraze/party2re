@@ -13,11 +13,13 @@ import (
 
 type logoutPlayers struct {
 	http.PlayerService
-	authErr   error
-	loggedOut bool
+	authErr    error
+	authCalled bool
+	loggedOut  bool
 }
 
 func (p *logoutPlayers) Authenticate(_ context.Context, sessionID string) (coreplayer.Player, error) {
+	p.authCalled = true
 	if p.authErr != nil {
 		return coreplayer.Player{}, p.authErr
 	}
@@ -88,5 +90,19 @@ func TestLogoutLeavesCharacterAndAlwaysLogsOut(t *testing.T) {
 	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
 	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || len(members.left) != 0 {
 		t.Fatalf("session lookup failed: %v %v %v", err, players.loggedOut, members.left)
+	}
+}
+
+func TestLogoutSkipsPATPlaceMemberRemoval(t *testing.T) {
+	hero := &corecharacter.Character{ID: "a", PlayerID: "p"}
+	for _, token := range []string{
+		coreplayer.APITokenPrefix + "secret",
+		"  " + coreplayer.APITokenPrefix + "secret",
+	} {
+		players, members := &logoutPlayers{}, &leaveRecorder{}
+		s := placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
+		if err := s.Logout(context.Background(), token); err != nil || !players.loggedOut || players.authCalled || len(members.left) != 0 {
+			t.Fatalf("token %q: err=%v loggedOut=%v authCalled=%v left=%v", token, err, players.loggedOut, players.authCalled, members.left)
+		}
 	}
 }
