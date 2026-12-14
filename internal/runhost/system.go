@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 )
@@ -205,10 +206,8 @@ func (s *Service[R, P]) disposeIdle(ctx context.Context, runID string) error {
 		version := r.Version
 		r.Version++
 		r.Retained = false
-		for _, id := range r.releaseWatchers() {
-			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
-				return err
-			}
+		if err := s.saveReleasedWatchers(ctx, r); err != nil {
+			return err
 		}
 		return s.cfg.Store.SaveRun(ctx, *run, version)
 	})
@@ -327,9 +326,15 @@ func (s *Service[R, P]) timeoutIdle(ctx context.Context, runID string) error {
 			return ErrConflict
 		}
 		ctx = commandContext(ctx, r.ID)
+		var alive []string
 		if err := economy.LockInOrder(ctx, r.Roster, func(ctx context.Context, id string) error {
-			_, err := s.cfg.Characters.FindByIDForUpdate(ctx, id)
-			return err
+			if _, err := s.cfg.Characters.FindByIDForUpdate(ctx, id); errors.Is(err, corecharacter.ErrNotFound) {
+				return nil // a deleted member is skipped (system.cgi regist_you_data)
+			} else if err != nil {
+				return err
+			}
+			alive = append(alive, id)
+			return nil
 		}); err != nil {
 			return err
 		}
@@ -338,10 +343,13 @@ func (s *Service[R, P]) timeoutIdle(ctx context.Context, runID string) error {
 		}
 		version := r.Version
 		r.Version++
-		for _, id := range append(slices.Clone(r.Roster), r.releaseWatchers()...) {
+		for _, id := range alive {
 			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
 				return err
 			}
+		}
+		if err := s.saveReleasedWatchers(ctx, r); err != nil {
+			return err
 		}
 		return s.cfg.Store.SaveRun(ctx, *run, version)
 	})
@@ -349,4 +357,18 @@ func (s *Service[R, P]) timeoutIdle(ctx context.Context, runID string) error {
 		return err
 	}
 	return s.recoverTimeout(ctx, runID, nil)
+}
+
+func (s *Service[R, P]) saveReleasedWatchers(ctx context.Context, r *State) error {
+	for _, id := range r.releaseWatchers() {
+		if _, err := s.cfg.Characters.FindByID(ctx, id); errors.Is(err, corecharacter.ErrNotFound) {
+			continue // a deleted watcher is skipped (system.cgi regist_you_data)
+		} else if err != nil {
+			return err
+		}
+		if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -2,11 +2,13 @@ package runhost
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -86,6 +88,13 @@ func (s *Service[R, P]) timeout(ctx context.Context, run *R, now time.Time) erro
 	ids := slices.Clone(r.Roster)
 	slices.Sort(ids)
 	for _, id := range ids {
+		c, err := s.cfg.Characters.FindByID(ctx, id)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			continue // a deleted member is skipped (system.cgi regist_you_data)
+		}
+		if err != nil {
+			return err
+		}
 		until := now.Add(time.Hour)
 		if s.cfg.Activity != nil {
 			lastSave, err := s.cfg.Activity.LastSave(ctx, id)
@@ -99,10 +108,6 @@ func (s *Service[R, P]) timeout(ctx context.Context, run *R, now time.Time) erro
 		p := r.Recipients[id]
 		p.Disposition, p.TimerPending, p.PenaltyUntil = "timeout", until.After(now), until
 		r.Recipients[id] = p
-		c, err := s.cfg.Characters.FindByID(ctx, id)
-		if err != nil {
-			return err
-		}
 		c.PendingWake = true
 		if err := s.cfg.Characters.Update(ctx, c); err != nil {
 			return err
@@ -153,7 +158,9 @@ func (s *Service[R, P]) recoverTimeout(ctx context.Context, runID string, owner 
 		var ids []string
 		ctx = commandContext(ctx, r.ID)
 		if err := economy.LockInOrder(ctx, r.Roster, func(ctx context.Context, id string) error {
-			if _, err := s.cfg.Characters.FindByIDForUpdate(ctx, id); err != nil {
+			if _, err := s.cfg.Characters.FindByIDForUpdate(ctx, id); errors.Is(err, corecharacter.ErrNotFound) {
+				return nil // a deleted member is skipped (system.cgi regist_you_data)
+			} else if err != nil {
 				return err
 			}
 			ids = append(ids, id)

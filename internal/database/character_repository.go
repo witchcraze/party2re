@@ -238,6 +238,7 @@ func (r *CharacterRepository) deleteLockedCharacter(ctx context.Context, id stri
 		`DELETE FROM character_item_collection WHERE character_id = ?`,
 		`DELETE FROM character_collection_completions WHERE character_id = ?`,
 		`DELETE FROM guild_members WHERE character_id = ?`,
+		`DELETE FROM run_enrollments WHERE character_id = ?`,
 		`DELETE FROM run_recipients WHERE character_id = ?`,
 		`DELETE FROM replay_latest_slots WHERE recipient_id = ?`,
 		`DELETE FROM replay_archive_copies WHERE recipient_id = ?`,

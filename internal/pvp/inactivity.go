@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
@@ -147,6 +148,9 @@ func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now 
 	if err := s.commitTransition(ctx, t, func(txCtx context.Context) error {
 		for _, id := range lockIDs {
 			c, err := s.characters.FindByIDForUpdate(txCtx, id)
+			if errors.Is(err, corecharacter.ErrNotFound) {
+				continue // a deleted member is skipped (system.cgi regist_you_data)
+			}
 			if err != nil {
 				return err
 			}
