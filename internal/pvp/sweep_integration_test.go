@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/pvp"
@@ -175,6 +176,53 @@ func TestPvPSweepRacesLiveMutationsIntegration(t *testing.T) {
 		t.Fatalf("overdue race failed: %+v", overdue)
 	}
 	assertSweptTimeout(t, f, timeoutAt)
+}
+
+// A publisher delayed past its lock can index a room that is already gone; only the sweep's prune finds it.
+func TestPvPSweepPrunesOrphanedIndexEntriesIntegration(t *testing.T) {
+	t.Parallel()
+	f, clock, _, now := newSweepFixture(t)
+	ctx := context.Background()
+	const orphan = "orphan"
+	if err := f.client.Do(ctx, f.client.B().Zadd().Key(pvp.DefaultRoomsActiveIndexKey).ScoreMember().ScoreMember(float64(now.Unix()), orphan).Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
+	indexed := func() bool {
+		t.Helper()
+		err := f.client.Do(ctx, f.client.B().Zscore().Key(pvp.DefaultRoomsActiveIndexKey).Member(orphan).Build()).Error()
+		if err != nil && !valkey.IsValkeyNil(err) {
+			t.Fatal(err)
+		}
+		return err == nil
+	}
+
+	clock.Store(now.Add(pvp.InactivityTimeout).UnixNano())
+	if err := f.service.SweepInactiveRooms(ctx); err != nil || !indexed() {
+		t.Fatalf("entry pruned at the inclusive 1800s boundary: indexed=%t err=%v", indexed(), err)
+	}
+
+	timeoutAt := now.Add(pvp.InactivityTimeout + time.Second)
+	clock.Store(timeoutAt.UnixNano())
+	wrongTypeKey := pvp.DefaultRoomKeyPrefix + f.room.Room.ID + ":fault"
+	if err := f.client.Do(ctx, f.client.B().Set().Key(wrongTypeKey).Value("wrongtype").Ex(pvp.DefaultLobbyTTL).Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
+	healthy := f.rooms.RoomRepository
+	faulty, err := pvp.NewValkeyRoomRepository(&pvpCommandFailure{Client: f.client, command: "ZREMRANGEBYSCORE",
+		key: pvp.DefaultRoomsActiveIndexKey, wrongTypeKey: wrongTypeKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.rooms.RoomRepository = faulty
+	if err := f.service.SweepInactiveRooms(ctx); err == nil || !indexed() {
+		t.Fatalf("sweep hid the pruning failure: indexed=%t err=%v", indexed(), err)
+	}
+	assertSweptTimeout(t, f, timeoutAt)
+	f.rooms.RoomRepository = healthy
+
+	if err := f.service.SweepInactiveRooms(ctx); err != nil || indexed() {
+		t.Fatalf("retried sweep kept the orphan: indexed=%t err=%v", indexed(), err)
+	}
 }
 
 // A failed sweep publication stays pending with its fixed deadline; the next tick completes it.

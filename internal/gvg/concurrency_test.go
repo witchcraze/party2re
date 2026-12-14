@@ -97,8 +97,6 @@ func newTestValkeyClient() valkey.Client {
 				res = append(res, it.m)
 			}
 			return valkeytest.MakeStringSliceResult(res)
-		case "ZREMRANGEBYSCORE":
-			return valkeytest.MakeIntResult(0)
 		default:
 			return valkeytest.MakeOKResult()
 		}
