@@ -182,7 +182,7 @@ func runActorViews(actors []runhost.ObservedActor, viewerID string) ([]RunActorV
 	}
 	views := make([]RunActorView, 0, len(actors))
 	for _, a := range actors {
-		hp, maxHP, percent, visible := a.MemberHP(self != nil && a.TeamID == team)
+		hp, maxHP, percent, visible := a.MemberHP(self != nil && team != "" && a.TeamID == team)
 		if visible {
 			views = append(views, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: hp, MaxHP: maxHP,
 				HPPercent: percent, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})
