@@ -93,6 +93,12 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 			}
 			delivery, err := s.applyExitSideEffects(txCtx, char.ID, departing)
 			result = LeaveResult{RefundedBet: refundAmount, Delivery: delivery}
+			if hasRemaining {
+				result.RoomName = detail.Room.Name
+				if departing.IsLeader {
+					result.NewLeader = detail.Room.LeaderName
+				}
+			}
 			return err
 		})
 	})

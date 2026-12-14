@@ -475,8 +475,8 @@ func TestPartyService_JoinAndLeave(t *testing.T) {
 	}
 
 	// 5. Member leaves party
-	if _, err := svc.LeaveParty(context.Background(), partyID, m1.ID); err != nil {
-		t.Fatalf("LeaveParty failed: %v", err)
+	if left, err := svc.LeaveParty(context.Background(), partyID, m1.ID); err != nil || left != (LeaveResult{PartyName: "AdventureSquad"}) {
+		t.Fatalf("LeaveParty = %+v, %v", left, err)
 	}
 	detailAfterLeave, _ := svc.GetParty(context.Background(), partyID)
 	if len(detailAfterLeave.Members) != 1 {
@@ -518,8 +518,8 @@ func TestPartyService_KickAndLeave(t *testing.T) {
 	}
 
 	// 3. The leader leaving hands leadership to the earliest remaining member.
-	if _, err := svc.LeaveParty(context.Background(), partyID, leader.ID); err != nil {
-		t.Fatalf("LeaveParty(leader) failed: %v", err)
+	if left, err := svc.LeaveParty(context.Background(), partyID, leader.ID); err != nil || left != (LeaveResult{PartyName: "PartyX", NewLeader: m1.Name}) {
+		t.Fatalf("LeaveParty(leader) = %+v, %v", left, err)
 	}
 	after, err := svc.GetParty(context.Background(), partyID)
 	if err != nil || after.Party.LeaderCharacterID != m1.ID || len(after.Members) != 2 || after.Members[0].CharacterID != m1.ID || !after.Members[0].IsLeader {
@@ -536,8 +536,8 @@ func TestPartyService_KickAndLeave(t *testing.T) {
 	}
 
 	// 5. The last member leaving deletes the lobby.
-	if _, err := svc.LeaveParty(context.Background(), partyID, m1.ID); err != nil {
-		t.Fatalf("LeaveParty(last) failed: %v", err)
+	if left, err := svc.LeaveParty(context.Background(), partyID, m1.ID); err != nil || left != (LeaveResult{}) {
+		t.Fatalf("LeaveParty(last) = %+v, %v", left, err)
 	}
 	if _, err := svc.GetParty(context.Background(), partyID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound after the last leave, got %v", err)

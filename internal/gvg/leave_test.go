@@ -178,7 +178,11 @@ func TestRecruitingMutationsRecoverCommittedDeparture(t *testing.T) {
 			case "join", "last member":
 				_, err = svc.JoinRoom(ctx, "c3", roomID, "")
 			case "leave":
-				_, err = svc.LeaveRoom(ctx, "c2", roomID)
+				// The recovered leave of c1 made c2 the leader; only c2's own leave is reported.
+				var left gvg.LeaveResult
+				if left, err = svc.LeaveRoom(ctx, "c2", roomID); left != (gvg.LeaveResult{RoomName: "TestWar", NewLeader: "Enemy"}) {
+					t.Fatalf("leave result = %+v", left)
+				}
 			}
 			if _, mapErr := rooms.GetCharacterRoom(ctx, "c1"); !errors.Is(mapErr, gvg.ErrRoomNotFound) {
 				t.Fatalf("departed leader still mapped: %v", mapErr)
@@ -214,8 +218,8 @@ func TestLeaveRoom_PreStartLeaderHandoverAndUnclampedGP(t *testing.T) {
 	svc, rooms, chars, roomID := setupTwoGuildRoom(t)
 
 	// Initial 2 + c2(+1) + c3(+1) = 4 GP. Leader c1 leaves -> transfers leadership to c2, deducts 2 GP -> 2 GP.
-	if _, err := svc.LeaveRoom(ctx, "c1", roomID); err != nil {
-		t.Fatalf("leader leave failed: %v", err)
+	if left, err := svc.LeaveRoom(ctx, "c1", roomID); err != nil || left != (gvg.LeaveResult{RoomName: "TestWar", NewLeader: "Ally"}) {
+		t.Fatalf("leader leave = %+v, %v", left, err)
 	}
 	if _, err := svc.GetCharacterRoom(ctx, "c1"); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatalf("expected c1 unmapped, got %v", err)
@@ -240,8 +244,8 @@ func TestLeaveRoom_PreStartLeaderHandoverAndUnclampedGP(t *testing.T) {
 		if _, err := svc.JoinRoom(ctx, "c1", roomID, ""); err != nil {
 			t.Fatalf("rejoin failed: %v", err)
 		}
-		if _, err := svc.LeaveRoom(ctx, "c1", roomID); err != nil {
-			t.Fatalf("re-leave failed: %v", err)
+		if left, err := svc.LeaveRoom(ctx, "c1", roomID); err != nil || left != (gvg.LeaveResult{RoomName: "TestWar"}) {
+			t.Fatalf("re-leave = %+v, %v", left, err)
 		}
 	}
 	detail, err = rooms.GetRoom(ctx, roomID)
@@ -516,8 +520,8 @@ func TestLeaveRoom_SaveFailurePreservesMappingAndBlocksSecondRoom(t *testing.T) 
 	}
 
 	// Retry LeaveRoom finishes room publication and mapping removal without repeating exit effects.
-	if _, err := svc.LeaveRoom(ctx, "c1", room1.Room.ID); err != nil {
-		t.Fatalf("LeaveRoom retry failed: %v", err)
+	if left, err := svc.LeaveRoom(ctx, "c1", room1.Room.ID); err != nil || left != (gvg.LeaveResult{RoomName: "Room1", NewLeader: "Member"}) {
+		t.Fatalf("LeaveRoom retry = %+v, %v", left, err)
 	}
 	if settler.calls != 1 {
 		t.Fatalf("settler calls = %d, want 1", settler.calls)
@@ -531,6 +535,9 @@ func TestLeaveRoom_SaveFailurePreservesMappingAndBlocksSecondRoom(t *testing.T) 
 	}
 	if _, err := svc.GetCharacterRoom(ctx, "c1"); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatalf("expected c1 unmapped after retry, got %v", err)
+	}
+	if left, err := svc.LeaveRoom(ctx, "c2", room1.Room.ID); err != nil || left != (gvg.LeaveResult{}) {
+		t.Fatalf("last leave = %+v, %v", left, err)
 	}
 }
 

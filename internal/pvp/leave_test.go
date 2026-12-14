@@ -124,6 +124,40 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		}
 	})
 
+	t.Run("reports the room and the new leader while members remain", func(t *testing.T) {
+		charRepo := newMockCharRepo()
+		svc, err := pvp.NewService(newMemoryRoomRepository(), charRepo,
+			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithPostBattleSettler(&recordingSettler{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for id, name := range map[string]string{"c1": "Alice", "c2": "Bob", "c3": "Carol"} {
+			charRepo.add(createTestCharacter(id, name, 500))
+		}
+		room, err := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range []string{"c2", "c3"} {
+			if _, err := svc.JoinRoom(ctx, id, room.Room.ID, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, want := range []struct {
+			id  string
+			res pvp.LeaveResult
+		}{
+			{"c1", pvp.LeaveResult{RefundedBet: 50, RoomName: "Arena", NewLeader: "Bob"}},
+			{"c1", pvp.LeaveResult{}}, // Already applied.
+			{"c3", pvp.LeaveResult{RefundedBet: 50, RoomName: "Arena"}},
+			{"c2", pvp.LeaveResult{RefundedBet: 50}},
+		} {
+			if got, err := svc.LeaveRoom(ctx, want.id, room.Room.ID); err != nil || got != want.res {
+				t.Fatalf("LeaveRoom(%s) = %+v, %v; want %+v", want.id, got, err, want.res)
+			}
+		}
+	})
+
 	t.Run("timeout and missing-room abandon do not apply exit fatigue or hooks", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
 		charRepo := newMockCharRepo()

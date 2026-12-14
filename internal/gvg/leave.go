@@ -93,7 +93,17 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 				// Another write published this exit and the character joined again.
 				return nil
 			}
-			return s.publishDeparture(ctx, &current, member)
+			leader := current.Room.LeaderCharacterID
+			if err := s.publishDeparture(ctx, &current, member); err != nil {
+				return err
+			}
+			if len(current.Members) > 0 {
+				result.RoomName = current.Room.Name
+				if current.Room.LeaderCharacterID != leader {
+					result.NewLeader = current.Room.LeaderName
+				}
+			}
+			return nil
 		})
 		if errors.Is(err, errHandedOff) {
 			return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, nil)

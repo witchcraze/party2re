@@ -383,7 +383,15 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 				disposed = true
 				return nil
 			}
-			return s.repo.RemoveMember(txCtx, partyID, characterID)
+			if err := s.repo.RemoveMember(txCtx, partyID, characterID); err != nil {
+				return err
+			}
+			result.PartyName = p.Name
+			if p.LeaderCharacterID == characterID {
+				// GetMembers lists the remaining members in join order.
+				result.NewLeader = slices.Delete(members, idx, idx+1)[0].CharacterName
+			}
+			return nil
 		}); err != nil {
 			return err
 		}

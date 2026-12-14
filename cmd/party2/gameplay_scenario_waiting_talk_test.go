@@ -144,11 +144,16 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 		t.Fatalf("outsider wrote the lobby log: %s", log)
 	}
 
-	// The start carries the lobby's log into the run, private rows included.
+	// The leader's leave hands the lobby to the member, whose start carries its
+	// log into the run, private rows included.
 	a.elapseActionWait(leader)
-	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "party_start", nil, http.StatusOK)
-	a.exitRunCleanup(leaderToken, leader, started.Result.RunID)
+	a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_leave", nil, http.StatusOK)
+	a.elapseActionWait(member)
+	started := a.runCommand(memberToken, member, a.runContext(memberToken, member), "party_start", nil, http.StatusOK)
 	a.exitRunCleanup(memberToken, member, started.Result.RunID)
+	if log := texts(memberToken, member); !strings.Contains(log, "talkのリーダーが"+memberName+"になりました\n＠にげる\n") {
+		t.Fatalf("run log lost the leader's leave: %s", log)
+	}
 	if log := texts(memberToken, member); !strings.Contains(log, "member-comment") || !strings.Contains(log, "spectator-secret") ||
 		strings.Index(log, "spectator-comment") > strings.Index(log, "member-comment") {
 		t.Fatalf("member's run log after the start: %s", log)

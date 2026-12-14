@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
@@ -53,14 +54,14 @@ type gvgLeaveParams struct {
 
 func gvgLeaveCommand(service GvGService) Option {
 	if service == nil {
-		return withActionCommand[gvgLeaveParams]("gvg_leave", nil, nil)
+		return withEchoCommand[gvgLeaveParams, leaveResponse]("gvg_leave", nil, nil)
 	}
-	return withActionCommand("gvg_leave", func(ctx context.Context, actor string, p gvgLeaveParams) (any, error) {
+	return withEchoCommand("gvg_leave", func(ctx context.Context, actor string, p gvgLeaveParams) (leaveResponse, error) {
 		res, err := service.LeaveRoom(ctx, actor, p.RoomID)
 		if err != nil {
-			return nil, err
+			return leaveResponse{}, err
 		}
-		resp := leaveResponse{Message: escapeMessage}
+		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(strings.TrimSpace(p.RoomID), res.RoomName, res.NewLeader)}
 		if d := res.Delivery; d != nil {
 			resp.DeliveryNotice = deliveryNoticeText(d.ItemName, d.Paid)
 		}
