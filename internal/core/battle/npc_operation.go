@@ -140,12 +140,18 @@ func (s *LifetimeState) FinishNPCTails(c *EquipmentTailContext, field *NamedFiel
 			return err
 		}
 	}
-	field.TargetContext = c.TargetContext
+	field.TargetContext, field.Cursor = c.TargetContext, c.Cursor
+	if field.Death != nil {
+		field.Death.Cursor = c.Cursor
+	}
 	tail.NPC = true
 	if err := s.ApplyNamedFieldTail(field, tail, rng); err != nil {
 		return err
 	}
-	c.TargetContext = field.TargetContext
+	c.TargetContext, c.Cursor = field.TargetContext, field.Cursor
+	if c.Defeat != nil {
+		c.Defeat.Cursor = c.Cursor
+	}
 	for _, id := range npcTailsAfterField {
 		if err := s.ApplyEquipmentTail(c, id, rng); err != nil {
 			return err

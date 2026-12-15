@@ -217,3 +217,21 @@ func TestNamedFieldWholeRainbowRejectsUnsupportedLaterStat(t *testing.T) {
 		t.Fatal(err, s)
 	}
 }
+
+func TestBurnCreationCarriesDefeatCursor(t *testing.T) {
+	s, c := namedFieldFixture()
+	// The initial reset ends on the survivor, then the area hit resets enemy again.
+	last := s.actor("dead_enemy")
+	last.HP = last.MaxHP
+	for _, a := range []*LifetimeActor{s.actor("enemy"), last} {
+		a.Gear.AccessoryID = "item-159"
+		a.ItemDefinitionIDs = []string{"item-159"}
+	}
+	if err := s.ApplyNamedField(&c, "job-84-entry-4", &playerOperationRNG{}); err != nil {
+		t.Fatal(err)
+	}
+	want := TargetCursor{Source: "item159", ActorID: "enemy"}
+	if s.actor("enemy").HP > 0 || s.actor("dead_enemy").HP <= 0 || c.Cursor != want || c.Death.Cursor != want {
+		t.Fatalf("damage=%+v defeat=%+v want=%+v", c.Cursor, c.Death.Cursor, want)
+	}
+}

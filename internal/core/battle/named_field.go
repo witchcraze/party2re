@@ -193,9 +193,9 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 				return nil
 			}
 			original := c.TargetContext
-			originalNPC, originalDefeat := c.ActorNPC, c.Defeat
+			originalNPC := c.ActorNPC
 			defer func() {
-				c.TargetContext, c.ActorNPC, c.Defeat = original, originalNPC, originalDefeat
+				c.TargetContext, c.ActorNPC = original, originalNPC
 				if c.Death != nil {
 					c.Death.TargetContext = original
 				}
@@ -203,7 +203,7 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			s.Narrate(Narration{Kind: NarrateHaunted, Actor: s.FindCallingHelper(original, 64), Target: r.TargetID})
 			c.TargetContext = possessionContext(original, r.TargetID)
 			c.ActorNPC = s.actor(r.TargetID).NPC
-			c.DamageContext.Defeat = c.Death
+			defer bindDamageDefeat(&c.DamageContext, c.Death)()
 			for range 2 {
 				if _, err := s.applyNormalStrike(&c.DamageContext, "", rng); err != nil {
 					return err
@@ -217,6 +217,9 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 	case "burn":
 		reset := c.Death.EquipmentResetContext
 		reset.TargetContext = c.TargetContext
+		if c.Cursor != (TargetCursor{}) {
+			reset.Cursor = c.Cursor
+		}
 		for _, a := range s.Actors {
 			if err := s.ApplyEquipmentReset(&reset, a.ID, rng); err != nil {
 				return err
@@ -232,10 +235,11 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			}
 		}
 		damage := c.DamageContext
-		damage.Defeat = c.Death
+		restore := bindDamageDefeat(&damage, c.Death)
 		if _, err := s.ApplyAreaDamage(&damage, 300, CategoryBreath, true, rng); err != nil {
 			return err
 		}
+		restore()
 		c.DamageContext = damage
 		a := s.actor(c.ActorID)
 		if a.Jobs.JobID == "job-84" && a.Icon == c.RequesterIcon {

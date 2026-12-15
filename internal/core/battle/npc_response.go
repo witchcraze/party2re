@@ -92,7 +92,14 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	}
 	if frame.Defeat != nil {
 		frame.Defeat.TargetContext = frame.TargetContext
+		if frame.Damage.Cursor != (TargetCursor{}) {
+			frame.Defeat.Cursor = frame.Damage.Cursor
+		}
 		frame.Damage.Defeat = frame.Defeat
+	}
+	if op.Field.Death != nil {
+		death := *op.Field.Death
+		op.Field.Death = &death
 	}
 	work.npcResponse = &npcResponseFacts{}
 	if a.Curse > 0 {
@@ -110,6 +117,9 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 		}
 		if err := work.releaseCurse(&frame, rng); err != nil {
 			return NPCOperationResult{}, err
+		}
+		if frame.Defeat != nil {
+			frame.Damage.Cursor = frame.Defeat.Cursor
 		}
 	}
 	var result NPCOperationResult
@@ -187,6 +197,9 @@ func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *Callba
 		}
 		result.Choice = choice.CallbackBinding
 		if frame.Damage != nil {
+			if frame.Defeat != nil {
+				frame.Damage.Cursor = frame.Defeat.Cursor
+			}
 			c.DamageContext = *frame.Damage
 		}
 		c.Defeat = frame.Defeat
@@ -198,6 +211,10 @@ func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *Callba
 		if err := s.FinishNPCNormalAction(&c, rng); err != nil {
 			return result, err
 		}
+	}
+	// Kinju or poison can reset the NPC after the last callback.
+	if c.Defeat != nil {
+		c.Cursor = c.Defeat.Cursor
 	}
 	if err := s.FinishNPCTails(&c, field, tail, rng); err != nil {
 		return result, err
