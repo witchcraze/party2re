@@ -670,3 +670,99 @@ func TestExplicitCaptureWithoutMonsterTamer(t *testing.T) {
 		})
 	}
 }
+
+func TestExplicitCaptureResolvesCanonicalSpeciesID(t *testing.T) {
+	ctx := context.Background()
+	charRepo := newMockCharRepo()
+	invRepo := newMockInvRepo()
+	equipRepo := newMockEquipRepo()
+	_ = charRepo.Update(ctx, corecharacter.Character{
+		ID:    "c1",
+		Name:  "Tamer",
+		JobID: "job-12",
+		Stats: corecharacter.Stats{HP: 100, MaxHP: 100},
+	})
+	inv, _ := coreinventory.New("c1")
+	_ = invRepo.Save(ctx, inv)
+	equip, _ := coreequipment.New("c1")
+	_ = equipRepo.Save(ctx, equip)
+
+	cases := []struct {
+		name   string
+		record battle.DefeatedMonsterRecord
+		wantID string
+	}{
+		{
+			name: "legacy icon overrides empty species and encounter id",
+			record: battle.DefeatedMonsterRecord{
+				MonsterID:   "king-01-boss-1",
+				SpeciesID:   "",
+				Icon:        "mon/042.gif",
+				MonsterName: "ボス",
+			},
+			wantID: "monster-042",
+		},
+		{
+			name: "legacy icon overrides pre-transform species id",
+			record: battle.DefeatedMonsterRecord{
+				MonsterID:   "king-01-boss-1",
+				SpeciesID:   "monster-001",
+				Icon:        "mon/042.gif",
+				MonsterName: "変身ボス",
+			},
+			wantID: "monster-042",
+		},
+		{
+			name: "non-legacy icon falls back to species id",
+			record: battle.DefeatedMonsterRecord{
+				MonsterID:   "nm10-slime",
+				SpeciesID:   "monster-002",
+				Icon:        "assets/images/placeholders/battle/monster-default.svg",
+				MonsterName: "スライム",
+			},
+			wantID: "monster-002",
+		},
+		{
+			name: "missing icon and species id falls back to monster id",
+			record: battle.DefeatedMonsterRecord{
+				MonsterID:   "monster-003",
+				MonsterName: "ゴブリン",
+			},
+			wantID: "monster-003",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tamer := &mockMonsterTamer{}
+			svc := battle.NewService(
+				battle.WithCharacterRepository(charRepo),
+				battle.WithInventoryRepository(invRepo),
+				battle.WithEquipmentRepository(equipRepo),
+			)
+			svc.SetMonsterTamer(tamer)
+			resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
+				CharacterIDs:         []string{"c1"},
+				RecipientCharacterID: "c1",
+				BattleResult: corebattle.PartyBattleResult{
+					Outcome:     corebattle.OutcomeWin,
+					RemainingHP: map[string]int{"c1": 100},
+				},
+				ExplicitDefeats: []battle.ExplicitDefeat{{
+					Monster: tc.record,
+					Capture: true,
+				}},
+			})
+			if err != nil {
+				t.Fatalf("ApplyPostBattleResult error: %v", err)
+			}
+			wantCall := "c1:" + tc.wantID + ":" + tc.record.MonsterName
+			if len(tamer.calls) != 1 || tamer.calls[0] != wantCall {
+				t.Fatalf("TameMonster calls = %v, want [%q]", tamer.calls, wantCall)
+			}
+			if got := resp.MonsterTames["c1"]; len(got) != 1 || got[0].MonsterID != tc.wantID {
+				t.Fatalf("MonsterTames = %+v, want MonsterID %q", got, tc.wantID)
+			}
+		})
+	}
+}

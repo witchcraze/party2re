@@ -269,3 +269,20 @@ func TestSpecialUsesHelperStatsAndSummonerModifiers(t *testing.T) {
 	}
 	rng.done()
 }
+
+func TestDuplicateHelperCopiesSpeciesID(t *testing.T) {
+	s, c := rosterFixture()
+	origID := addRosterHelper(t, &s, &c, 63)
+	orig := s.actor(origID)
+	orig.Icon = "mon/042.gif"
+	orig.SpeciesID = "monster-042"
+
+	r, err := s.duplicateHelper(&c, &targetRNG{t: t, draws: []float64{0, 0, 0, 0, 0, 0, 0, 0}})
+	if err != nil || !r.Applied {
+		t.Fatalf("duplicateHelper = (%+v, %v), want applied", r, err)
+	}
+	dup := s.actor(r.HelperID)
+	if dup.Icon != "mon/042.gif" || dup.SpeciesID != "monster-042" {
+		t.Fatalf("duplicated helper: Icon=%q SpeciesID=%q, want mon/042.gif and monster-042", dup.Icon, dup.SpeciesID)
+	}
+}
