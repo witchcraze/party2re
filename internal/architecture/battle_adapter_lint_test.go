@@ -108,8 +108,8 @@ func checkFileBattleAdapterRules(fset *token.FileSet, node *ast.File, filename s
 }
 
 // TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures scans all production Go code
-// across the repository to ensure no feature package directly invokes corebattle.NewParticipantFromCharacter
-// or corebattle.NewParticipantFromCharacterWithHP, enforcing .agents/rules/03-architecture.md §11.
+// across the repository to ensure no feature package directly invokes corebattle.ParticipantBuilder.FromCharacter
+// (or defensive guards for retired NewParticipantFromCharacter* helpers), enforcing .agents/rules/03-architecture.md §11.
 func TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures(t *testing.T) {
 	repoRoot := "../.."
 	fset := token.NewFileSet()

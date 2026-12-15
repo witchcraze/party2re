@@ -111,7 +111,7 @@ func checkFileCoreRules(fset *token.FileSet, node *ast.File, filename string) []
 						file:    filename,
 						line:    pos.Line,
 						field:   fieldName,
-						message: "direct mutation of character progression field '" + fieldName + "' is prohibited; use progression.ApplyExperience instead",
+						message: "direct mutation of character progression field '" + fieldName + "' is prohibited; use progression.ApplyExperienceWithJobFull instead",
 					})
 				}
 
@@ -166,7 +166,7 @@ func checkFileCoreRules(fset *token.FileSet, node *ast.File, filename string) []
 							file:    filename,
 							line:    pos.Line,
 							field:   fieldName,
-							message: "direct mutation of character progression field '" + fieldName + "' is prohibited; use progression.ApplyExperience instead",
+							message: "direct mutation of character progression field '" + fieldName + "' is prohibited; use progression.ApplyExperienceWithJobFull instead",
 						})
 					}
 
@@ -477,7 +477,7 @@ func Reward(c *Character, exp int) {
 }`,
 			expectError: true,
 			field:       "Experience",
-			errSnippet:  "use progression.ApplyExperience",
+			errSnippet:  "use progression.ApplyExperienceWithJobFull",
 		},
 		{
 			name: "Violation: Experience direct assignment",
@@ -488,7 +488,7 @@ func SetExp(c *Character) {
 }`,
 			expectError: true,
 			field:       "Experience",
-			errSnippet:  "use progression.ApplyExperience",
+			errSnippet:  "use progression.ApplyExperienceWithJobFull",
 		},
 		{
 			name: "Violation: Level direct increment",
@@ -499,7 +499,7 @@ func LevelUp(c *Character) {
 }`,
 			expectError: true,
 			field:       "Level",
-			errSnippet:  "use progression.ApplyExperience",
+			errSnippet:  "use progression.ApplyExperienceWithJobFull",
 		},
 		{
 			name: "Violation: Level direct assignment",
@@ -510,7 +510,7 @@ func SetLevel(c *Character) {
 }`,
 			expectError: true,
 			field:       "Level",
-			errSnippet:  "use progression.ApplyExperience",
+			errSnippet:  "use progression.ApplyExperienceWithJobFull",
 		},
 
 		// 2. Currency (Money & SmallMedals)

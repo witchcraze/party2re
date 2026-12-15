@@ -288,7 +288,7 @@ func TestApplyExperience_OverLevel_GrowthTo150(t *testing.T) {
 
 	result, err := ApplyExperienceWithJobFull(&char, needed100-char.Experience, def, random, ApplyExperienceOptions{})
 	if err != nil {
-		t.Fatalf("ApplyExperienceWithJob failed: %v", err)
+		t.Fatalf("ApplyExperienceWithJobFull failed: %v", err)
 	}
 	if result.LevelsGained != 1 || char.Level != 100 {
 		t.Fatalf("expected level 100 with 1 level gained, got level %d with %d gained", char.Level, result.LevelsGained)
