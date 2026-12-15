@@ -1,5 +1,5 @@
 # Stage 1: browser client, generated from the published OpenAPI document.
-FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS web
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS web
 
 WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
