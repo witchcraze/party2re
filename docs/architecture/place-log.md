@@ -51,13 +51,13 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 ### Members
 
 - **Storage**
-  - Kept per place in Valkey Master under the log's place identity ([keyspace](valkey-keyspace.md), [settings](../development/environment-variables.md)), separate from global presence; loss on Valkey failure is accepted.
+  - Lists use the log's place identity, separate from global presence ([keyspace](valkey-keyspace.md), [settings](../development/environment-variables.md)).
   - A character is listed in one place at a time and stays listed at exact `$limit_member_time` expiry because legacy drops a row only when `now - limit > last` (`lib/system.cgi:470-520,960-975`).
 - **Refresh** (decided 2026-11-13 in [#1943](https://github.com/witchcraze/party2re/issues/1943))
   - Every owned Gateway command refreshes the actor in its current place before running, even if rejected (matching legacy `read_member`); refresh failure fails preflight.
   - `presence_refresh` stands in for the legacy page reload; GET never refreshes.
 - **Leave & observation**
-  - Successful `scene_enter`, `scene_back`, place-changing `scene_select` or logout (`DELETE /sessions`) removes the actor; failed removal is logged and expires.
+  - Successful `scene_enter`, `scene_back`, place-changing `scene_select` and logout remove the actor. Account deletion, inactivity expiry and bans remove visitors after commit. Failed removals are logged and entries expire.
   - Scenes with a place log expose `scene.members` (facility NPCs or observed home residents first, then characters in arrival order, without character IDs); store failure fails observation.
 
 ### Casino rooms

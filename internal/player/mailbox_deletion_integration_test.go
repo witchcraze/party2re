@@ -181,7 +181,7 @@ func TestCharacterDeletionRacingLetterDelivery(t *testing.T) {
 		for i := range from {
 			from[i] = newChar()
 		}
-		fns := []func() error{func() error { return chars.DeleteByPlayerID(ctx, target.PlayerID, nil) }}
+		fns := []func() error{func() error { _, err := chars.DeleteByPlayerID(ctx, target.PlayerID, nil); return err }}
 		for _, s := range from {
 			fns = append(fns, func() error {
 				err := homes.CreateLetter(ctx, home.Letter{
@@ -208,7 +208,7 @@ func TestCharacterDeletionRacingLetterDelivery(t *testing.T) {
 			t.Fatalf("round %d: %d letters keep a copy for the deleted recipient", round, leaked)
 		}
 		for _, s := range from {
-			if err := chars.DeleteByPlayerID(ctx, s.PlayerID, nil); err != nil {
+			if _, err := chars.DeleteByPlayerID(ctx, s.PlayerID, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

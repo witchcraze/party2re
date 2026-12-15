@@ -221,9 +221,11 @@ func TestCharacterShareCardProductionWiring(t *testing.T) {
 
 func TestHomeShareCardProductionWiring(t *testing.T) {
 	t.Parallel()
-	a := newScenarioApp(t)
-	_, _, _, owner := a.registerAccount(true)
-	_, guestName, guestToken, guest := a.registerAccount(true)
+	a := newIsolatedScenarioApp(t)
+	a.adminKey = "share-card-test"
+	a.restart()
+	_, _, _, owner := a.registerAccount(false)
+	_, guestName, guestToken, guest := a.registerAccount(false)
 	get := func() string {
 		t.Helper()
 		r := httptest.NewRequest(nethttp.MethodGet, "/share/homes/"+owner, nil)
@@ -249,5 +251,24 @@ func TestHomeShareCardProductionWiring(t *testing.T) {
 	a.command(guestToken, guest, "scene_enter", map[string]any{"destination": "bank"}, nethttp.StatusOK)
 	if strings.Contains(get(), guestName) {
 		t.Error("guest still listed after leaving")
+	}
+
+	playerID, otherName, _, other := a.registerAccount(false)
+	members := placelog.NewMembers(a.valkey, placelog.DefaultMemberTTL)
+	for _, row := range []placelog.Member{{CharacterID: guest, Name: guestName}, {CharacterID: other, Name: otherName}} {
+		if err := members.Refresh(t.Context(), placelog.Place{Kind: "home", ID: owner}, row, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if body := get(); !strings.Contains(body, guestName) || !strings.Contains(body, otherName) {
+		t.Fatal("missing visitors before account changes")
+	}
+	a.call(guestToken, nethttp.MethodDelete, "/players/me", "{}", nethttp.StatusOK, nil)
+	if body := get(); strings.Contains(body, guestName) || !strings.Contains(body, otherName) {
+		t.Error("deletion should remove only the deleted visitor")
+	}
+	a.callWithHeaders("", nethttp.MethodPost, "/admin/players/"+playerID+"/ban", "", map[string]string{"X-Admin-Key": a.adminKey}, nethttp.StatusOK, nil)
+	if strings.Contains(get(), otherName) {
+		t.Error("banned guest still listed")
 	}
 }

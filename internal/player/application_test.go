@@ -171,6 +171,7 @@ type sessionRepositoryStub struct {
 	saveErr       error
 	findErr       error
 	revokeErr     error
+	revokeCalled  bool
 	deleteByIDErr error
 	kept          []string // keepID of each RevokeOthers call
 }
@@ -194,7 +195,21 @@ func (r *sessionRepositoryStub) FindByID(context.Context, string) (coreplayer.Se
 }
 
 func (r *sessionRepositoryStub) Revoke(context.Context, string, time.Time) error {
+	r.revokeCalled = true
 	return r.revokeErr
+}
+
+func TestLogoutRejectsPATBeforeRevoke(t *testing.T) {
+	sessions := &sessionRepositoryStub{}
+	svc, err := NewService(&playerRepositoryStub{}, sessions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, token := range []string{"p2_sk_example", "  p2_sk_example  "} {
+		if err := svc.Logout(t.Context(), token); !errors.Is(err, coreplayer.ErrInvalidSession) || sessions.revokeCalled {
+			t.Fatalf("Logout error = %v, revoke called = %t", err, sessions.revokeCalled)
+		}
+	}
 }
 
 func (r *sessionRepositoryStub) DeleteByPlayerID(context.Context, string) error {
@@ -391,14 +406,15 @@ func (c *charServiceStub) GetForPlayer(ctx context.Context, playerID string) (co
 	return *c.char, nil
 }
 
-func (c *charServiceStub) DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
+func (c *charServiceStub) DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) (string, error) {
 	if c.deleteErr != nil {
-		return c.deleteErr
+		return "", c.deleteErr
 	}
 	if c.char != nil {
 		c.deleted = append(c.deleted, c.char.ID)
+		return c.char.ID, nil
 	}
-	return nil
+	return "", nil
 }
 
 type guildMembershipCleanerStub struct {
@@ -415,8 +431,9 @@ func (s *guildMembershipCleanerStub) RemoveFromGuilds(ctx context.Context, chara
 }
 
 type txProviderStub struct {
-	called bool
-	err    error
+	committed bool
+	called    bool
+	err       error
 }
 
 func (t *txProviderStub) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -424,7 +441,9 @@ func (t *txProviderStub) RunInTx(ctx context.Context, fn func(ctx context.Contex
 	if t.err != nil {
 		return t.err
 	}
-	return fn(ctx)
+	err := fn(ctx)
+	t.committed = err == nil
+	return err
 }
 
 func TestDeleteAccount(t *testing.T) {
@@ -1295,7 +1314,11 @@ func TestService_BanPlayerFailsWithoutInvalidatingSessions(t *testing.T) {
 			tx := &txProviderStub{}
 			sessions := &sessionRepositoryStub{value: coreplayer.Session{ID: "s1", PlayerID: p.ID}}
 			svc, _ := NewService(&playerRepositoryStub{value: p}, sessions,
-				WithCharacterService(deps.chars), WithGuildCleaner(deps.cleaner), WithTransactionProvider(tx))
+				WithCharacterService(deps.chars), WithGuildCleaner(deps.cleaner), WithTransactionProvider(tx),
+				WithPlaceLeave(func(context.Context, string) error {
+					t.Error("place membership must survive a rolled-back ban")
+					return nil
+				}))
 			if err := svc.BanPlayer(ctx, p.ID); !errors.Is(err, deps.want) || !tx.called {
 				t.Fatalf("BanPlayer() = %v (tx %v), want %v inside a transaction", err, tx.called, deps.want)
 			}
@@ -1408,4 +1431,36 @@ func TestChangePassword(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestAccountPlaceCleanup(t *testing.T) {
+	for _, action := range []string{"delete", "expire", "ban"} {
+		t.Run(action, func(t *testing.T) {
+			tx := &txProviderStub{}
+			chars := &charServiceStub{char: &corecharacter.Character{ID: "visitor"}}
+			var left []string
+			leave := func(_ context.Context, id string) error {
+				if !tx.committed {
+					t.Error("left before commit")
+				}
+				left = append(left, id)
+				return errors.New("Valkey unavailable")
+			}
+			svc, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithTransactionProvider(tx), WithCharacterService(chars), WithPlaceLeave(leave))
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch action {
+			case "delete":
+				err = svc.DeleteAccount(t.Context(), "account", "")
+			case "expire":
+				err = svc.ExpireAccount(t.Context(), "account", func(context.Context, string) error { return nil })
+			case "ban":
+				err = svc.BanPlayer(t.Context(), "account")
+			}
+			if err != nil || len(left) != 1 || left[0] != "visitor" {
+				t.Fatalf("left = %v, error = %v", left, err)
+			}
+		})
+	}
 }
