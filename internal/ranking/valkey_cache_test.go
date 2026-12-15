@@ -264,10 +264,10 @@ func TestService_ValkeyCache_HitAndInvalidation(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepo()
 	repo.pvpRankings = []ranking.CharacterRankingEntry{
-		{Rank: 1, CharacterID: "char-0", CharacterName: "Leader", Level: 60, Score: 200},
+		{Rank: 1, CharacterID: "char-0", CharacterName: "Leader", Score: 200},
 	}
 	repo.monsterKillsRankings = []ranking.CharacterRankingEntry{
-		{Rank: 1, CharacterID: "char-1", CharacterName: "Alice", Level: 50, Score: 100},
+		{Rank: 1, CharacterID: "char-1", CharacterName: "Alice", Score: 100},
 	}
 
 	mockCache := newMockSnapshotCache()

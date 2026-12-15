@@ -280,6 +280,18 @@ func TestPresenceProfileFieldsAndGuild(t *testing.T) {
 	if row := f.observe(t)[0]; row.IconURL != "https://i.imgur.com/AvHTest.gif" {
 		t.Fatalf("safe icon not published: %+v", row)
 	}
+
+	// join_guild.cgi sanka leaves $m{guild} empty until approval.
+	applicant := f.character(t, "PresApp")
+	if _, err := f.db.Exec(`INSERT INTO guild_members (guild_id, character_id, role, is_pending) VALUES (?, ?, 'member', TRUE)`, guildID, applicant.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.at(2).enter(t, applicant, nil)
+	for _, row := range f.observe(t) {
+		if row.CharacterID == applicant.ID && (row.GuildID != "" || row.GuildName != "") {
+			t.Fatalf("pending application published as guild: %+v", row)
+		}
+	}
 }
 
 func TestPresenceUnsafeStoredDataFailsObservation(t *testing.T) {

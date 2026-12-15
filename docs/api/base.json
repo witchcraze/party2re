@@ -18407,22 +18407,22 @@
           "character_name": {
             "type": "string"
           },
-          "gender": {
+          "color": {
             "type": "string"
           },
-          "job_id": {
+          "guild_name": {
             "type": "string"
           },
-          "level": {
-            "type": "integer"
+          "icon": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
           },
           "rank": {
             "type": "integer"
           },
           "score": {
-            "type": "integer"
-          },
-          "secondary_score": {
             "type": "integer"
           }
         },
@@ -18430,9 +18430,9 @@
           "rank",
           "character_id",
           "character_name",
-          "job_id",
-          "gender",
-          "level",
+          "guild_name",
+          "color",
+          "icon",
           "score"
         ],
         "type": "object",

@@ -49,7 +49,7 @@ type LegendRepository interface {
 
 // WeeklyJobChangeRepository defines data access for active weekly job change tracking.
 type WeeklyJobChangeRepository interface {
-	IncrementJobChangeCount(ctx context.Context, characterID string) error
+	IncrementJobChangeCount(ctx context.Context, characterID, jobID string) error
 	GetActiveWeeklyJobChangeRanking(ctx context.Context, limit, offset int) ([]CharacterRankingEntry, int, error)
 	ResetWeeklyJobChanges(ctx context.Context) error
 	LockWeeklyJobChangesForUpdate(ctx context.Context) error

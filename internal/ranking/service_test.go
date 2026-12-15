@@ -188,7 +188,7 @@ func (m *mockRankingRepository) GetAlchemyRanking(ctx context.Context, limit int
 	return paginateSlice(m.alchemyRankings, limit, 0), nil
 }
 
-func (m *mockRankingRepository) IncrementJobChangeCount(ctx context.Context, characterID string) error {
+func (m *mockRankingRepository) IncrementJobChangeCount(ctx context.Context, characterID, jobID string) error {
 	if m.err != nil {
 		return m.err
 	}
@@ -282,16 +282,16 @@ func paginateSlice[T any](items []T, limit, offset int) []T {
 func TestService_GetAuthenticCombatRankings(t *testing.T) {
 	repo := newMockRepo()
 	repo.monsterKillsRankings = []ranking.CharacterRankingEntry{
-		{Rank: 1, CharacterID: "c1", CharacterName: "MonsterSlayer", Score: 150, Level: 30},
-		{Rank: 2, CharacterID: "c2", CharacterName: "Hunter", Score: 95, Level: 28},
+		{Rank: 1, CharacterID: "c1", CharacterName: "MonsterSlayer", Score: 150},
+		{Rank: 2, CharacterID: "c2", CharacterName: "Hunter", Score: 95},
 	}
 
 	repo.maoCountRankings = []ranking.CharacterRankingEntry{
-		{Rank: 1, CharacterID: "c3", CharacterName: "DemonBane", Score: 5, Level: 50},
+		{Rank: 1, CharacterID: "c3", CharacterName: "DemonBane", Score: 5},
 	}
 
 	repo.heroCountRankings = []ranking.CharacterRankingEntry{
-		{Rank: 1, CharacterID: "c4", CharacterName: "LegendaryHero", Score: 12, Level: 45},
+		{Rank: 1, CharacterID: "c4", CharacterName: "LegendaryHero", Score: 12},
 	}
 
 	svc, _ := ranking.NewService(repo)

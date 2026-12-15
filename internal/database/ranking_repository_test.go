@@ -12,7 +12,7 @@ import (
 )
 
 func TestRankingRepository_Integration(t *testing.T) {
-	db := CreateTestDatabase(t, "players", "characters", "character_depots", "job_popularity_stats", "ranking_snapshots")
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "job_popularity_stats", "ranking_snapshots", "guilds", "guild_members")
 
 	rankingRepo, err := NewRankingRepository(db)
 	if err != nil {
@@ -97,17 +97,33 @@ func TestRankingRepository_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// c1 is in a guild and has a comment; c2 only applied to the guild, so it has none (guild.cgi sets $m{guild} on approval).
+	guildName := prefix + "g"
+	if _, err := db.ExecContext(ctx, `UPDATE characters SET color = '#123456', login_message = 'yo' WHERE id = ?`, c1.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO guilds (id, name, leader_character_id, notice) VALUES (?, ?, ?, '')`, prefix+"gid", guildName, c1.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO guild_members (guild_id, character_id, role, is_pending) VALUES (?, ?, 'leader', FALSE), (?, ?, 'member', TRUE)`,
+		prefix+"gid", c1.ID, prefix+"gid", c2.ID); err != nil {
+		t.Fatal(err)
+	}
+	want := [2]ranking.CharacterRankingEntry{
+		{CharacterID: c1.ID, CharacterName: c1.Name, GuildName: guildName, Color: "#123456", Icon: "job/1_m.gif", Message: "yo"},
+		{CharacterID: c2.ID, CharacterName: c2.Name, Color: c2.Color, Icon: "job/2_f.gif"},
+	}
+
 	for _, tc := range []struct {
-		name      string
-		query     func(context.Context, int) ([]ranking.CharacterRankingEntry, error)
-		scores    [2]int64
-		secondary [2]int64
+		name   string
+		query  func(context.Context, int) ([]ranking.CharacterRankingEntry, error)
+		scores [2]int64
 	}{
-		{"pvp", rankingRepo.GetPvPVictoryRanking, [2]int64{25, 5}, [2]int64{0, 0}},
-		{"monster kills", rankingRepo.GetMonsterKillsRanking, [2]int64{88, 30}, [2]int64{80, 90}},
-		{"mao", rankingRepo.GetMaoCountRanking, [2]int64{5, 1}, [2]int64{80, 90}},
-		{"hero", rankingRepo.GetHeroCountRanking, [2]int64{14, 2}, [2]int64{80, 90}},
-		{"helper", rankingRepo.GetHelperRanking, [2]int64{10, 2}, [2]int64{80, 90}},
+		{"pvp", rankingRepo.GetPvPVictoryRanking, [2]int64{25, 5}},
+		{"monster kills", rankingRepo.GetMonsterKillsRanking, [2]int64{88, 30}},
+		{"mao", rankingRepo.GetMaoCountRanking, [2]int64{5, 1}},
+		{"hero", rankingRepo.GetHeroCountRanking, [2]int64{14, 2}},
+		{"helper", rankingRepo.GetHelperRanking, [2]int64{10, 2}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			entries, err := tc.query(ctx, 2)
@@ -117,10 +133,10 @@ func TestRankingRepository_Integration(t *testing.T) {
 			if len(entries) != 2 {
 				t.Fatalf("got %d entries, want 2", len(entries))
 			}
-			for i, id := range []string{c1.ID, c2.ID} {
-				e := entries[i]
-				if e.CharacterID != id || e.Rank != i+1 || e.Score != tc.scores[i] || e.SecondaryScore != tc.secondary[i] {
-					t.Errorf("entry %d = %+v, want character %s, rank %d, scores %d and %d", i, e, id, i+1, tc.scores[i], tc.secondary[i])
+			for i, w := range want {
+				w.Rank, w.Score = i+1, tc.scores[i]
+				if entries[i] != w {
+					t.Errorf("entry %d = %+v, want %+v", i, entries[i], w)
 				}
 			}
 		})

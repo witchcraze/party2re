@@ -2,7 +2,9 @@
 
 ## Overview
 
-Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ranking.cgi`, `legend.cgi`) cover leaderboards, the hall of fame and the weekly job-change ranking. Categories, ordering, pagination and caching are owned by code and [OpenAPI](../api/openapi.json); schemas by the migrations.
+Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ranking.cgi`, `legend.cgi`) cover leaderboards, the hall of fame and the weekly job-change ranking. Categories, columns, ordering, pagination and caching are owned by code and [OpenAPI](../api/openapi.json); schemas by the migrations.
+
+**Known gap ([#1837](https://github.com/witchcraze/party2re/issues/1837), [#1924](https://github.com/witchcraze/party2re/issues/1924)):** board and Hall of Fame icons are derived from job and gender; temporary costume and God-wish appearance overrides are not yet applied until appearance persistence is unified.
 
 ## `ranking.cgi` boards
 
@@ -21,10 +23,8 @@ Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ran
 - After downtime, all active counts are finalized once at recovery, including writes after the missed boundary. Separate results for missed weeks are never fabricated, and the next rotation is the first Sunday strictly after recovery.
 - Reads return only the finalized previous-week snapshot (empty before the first rotation; #2801).
 
+**Finding: first change uncounted.** `party2/lib/job_change.cgi:706–708` (`add_week_ranking_job_change`) registers a character's first change of the week as `name<>0<>`: no count, guild, color or icon. Each later change adds 1 and rewrites the guild, color and icon as they are after that change, so the count is one less than the changes made and the board shows values from the latest change, not from publication. Go reproduces this until Version 1.0 ([#3894](https://github.com/witchcraze/party2re/issues/3894)).
+
 ## Job popularity
 
 **Decisions:** Past job changes cannot be reconstructed, so popularity starts at zero and accumulates only from changes after migration 097. Unlike legacy `job_ranking.cgi` (updated immediately on job change because its per-job log is small), Go publishes `job_popularity` in the same daily **00:00 JST** snapshot (`#2801`) so no public ranking endpoint exposes live reads.
-
-## Hall of fame
-
-- **Known gap ([#1837](https://github.com/witchcraze/party2re/issues/1837), [#1924](https://github.com/witchcraze/party2re/issues/1924)):** Temporary costume and God-wish appearance overrides are not yet applied to Hall of Fame icons until appearance persistence is unified.

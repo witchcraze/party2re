@@ -59,7 +59,7 @@ func publishPresence(ctx context.Context, exec sqlContextExecutor, characterID s
 	err := exec.QueryRowContext(ctx, `
 		SELECT c.name, c.color, COALESCE(g.id, ''), COALESCE(g.name, ''), COALESCE(p.avatar_url, ''), COALESCE(p.aura_effect, 0), c.login_message
 		FROM characters c
-		LEFT JOIN guild_members gm ON gm.character_id = c.id
+		LEFT JOIN guild_members gm ON gm.character_id = c.id AND gm.is_pending = FALSE
 		LEFT JOIN guilds g ON g.id = gm.guild_id
 		LEFT JOIN character_profiles p ON p.character_id = c.id
 		WHERE c.id = ? AND NOT EXISTS (
