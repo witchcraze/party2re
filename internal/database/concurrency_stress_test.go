@@ -557,11 +557,11 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 		depotRepo,
 		fleamarket.WithTransactionProvider(txProvider),
 		fleamarket.WithItemDefinitionProvider(itemCatalog),
-		fleamarket.WithPaymentHolder(stressFleaPaymentHolder{depots: depotRepo}),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	fleaMarketSvc.SetPaymentHolder(stressFleaPaymentHolder{depots: depotRepo})
 	sumRemittances := func(characterID string) int64 {
 		remittances, rErr := depotRepo.ListRemittances(ctx, characterID)
 		if rErr != nil {

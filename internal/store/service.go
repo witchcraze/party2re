@@ -29,7 +29,6 @@ type Service struct {
 	collection        CollectionRecorder
 	helper            HelperProvider
 	txProvider        TxProvider
-	idGen             func() string
 	nowFunc           func() time.Time
 }
 
@@ -86,18 +85,6 @@ func WithInventoryRepository(inv InventoryRepository) Option {
 	}
 }
 
-func WithCollectionRecorder(cr CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.collection = cr
-	}
-}
-
-func WithHelperProvider(h HelperProvider) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.helper = h
-	}
-}
-
 func (s *Service) SetCollectionRecorder(cr CollectionRecorder) {
 	s.collection = cr
 }
@@ -106,22 +93,8 @@ func (s *Service) SetHelperProvider(h HelperProvider) {
 	s.helper = h
 }
 
-func WithTxProvider(tx TxProvider) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.txProvider = tx
-	}
-}
-
-func WithIDGen(fn func() string) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.idGen = fn
-	}
-}
-
-func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.nowFunc = fn
-	}
+func nextStoreID() string {
+	return fmt.Sprintf("store_%d", time.Now().UnixNano())
 }
 
 func NewService(
@@ -138,7 +111,6 @@ func NewService(
 		depotRepo:   depotRepo,
 		itemCatalog: itemCatalog,
 		txProvider:  txProvider,
-		idGen:       func() string { return fmt.Sprintf("store_%d", time.Now().UnixNano()) },
 		nowFunc:     time.Now,
 	}
 	for _, opt := range opts {
@@ -218,7 +190,7 @@ func (s *Service) BuildStore(ctx context.Context, characterID, townID, houseStyl
 		// Legacy keeps the name, wallpaper, interiors and listings of an expired store.
 		storeID, storeName, wallpaper := existing.ID, existing.StoreName, existing.Wallpaper
 		if storeID == "" {
-			storeID, storeName, wallpaper = s.idGen(), "@"+char.Name+"の店@", "none"
+			storeID, storeName, wallpaper = nextStoreID(), "@"+char.Name+"の店@", "none"
 		}
 		taken, err := s.repo.ActiveStoreNameExists(txCtx, storeName, now)
 		if err != nil {

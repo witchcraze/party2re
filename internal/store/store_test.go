@@ -1302,3 +1302,32 @@ func TestListBarterItemAcceptsEmptyWish(t *testing.T) {
 		t.Fatalf("withdraw: %v", err)
 	}
 }
+
+func TestStore_ExactExpiryBoundary(t *testing.T) {
+	now := time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC)
+	if (store.Store{ExpiresAt: now}).IsActive(now) {
+		t.Fatal("Store.IsActive(now) = true when ExpiresAt == now, want false")
+	}
+	if !(store.Store{ExpiresAt: now.Add(time.Nanosecond)}).IsActive(now) {
+		t.Fatal("Store.IsActive(now) = false when ExpiresAt > now, want true")
+	}
+
+	svc, repo, _, _, _ := setupTestService(t)
+	repo.stores["c1"] = store.Store{
+		ID:          "store-expired",
+		CharacterID: "c1",
+		StoreName:   "境界店",
+		TownID:      "town1",
+		HouseStyle:  "001",
+		Wallpaper:   "farm",
+		ExpiresAt:   now,
+	}
+
+	rebuilt, err := svc.BuildStore(context.Background(), "c1", "town2", "005")
+	if err != nil {
+		t.Fatalf("BuildStore at exact ExpiresAt == now failed: %v", err)
+	}
+	if rebuilt.StoreName != "境界店" || !rebuilt.ExpiresAt.Equal(now.Add(store.StoreCycleDays*24*time.Hour)) {
+		t.Fatalf("rebuilt store = %+v", rebuilt)
+	}
+}

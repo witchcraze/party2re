@@ -78,20 +78,6 @@ type Service struct {
 // Option configures Service.
 type Option func(*Service)
 
-// WithNow configures custom clock for testing.
-func WithNow(now func() time.Time) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.now = now
-	}
-}
-
-// WithRNG configures custom random generator for testing.
-func WithRNG(rng RNG) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.rng = rng
-	}
-}
-
 // WithTransactionProvider sets the transaction provider.
 func WithTransactionProvider(txProvider TransactionProvider) Option {
 	return func(s *Service) {

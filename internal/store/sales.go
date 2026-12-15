@@ -86,7 +86,7 @@ func (s *Service) ListGoldItem(ctx context.Context, characterID, depotItemInstan
 		}
 
 		saleObj := Sale{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			StoreID:          st.ID,
 			CharacterID:      characterID,
 			SlotNumber:       slotNumber,
@@ -205,7 +205,7 @@ func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInst
 		}
 
 		saleObj := Sale{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			StoreID:          st.ID,
 			CharacterID:      characterID,
 			SlotNumber:       slotNumber,
@@ -273,7 +273,7 @@ func (s *Service) WithdrawListing(ctx context.Context, characterID, saleID strin
 		}
 
 		dep.Deliver(coreitem.Instance{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			DefinitionID:     sale.ItemDefinitionID,
 			Quantity:         sale.Quantity,
 			EnhancementLevel: sale.EnhancementLevel,

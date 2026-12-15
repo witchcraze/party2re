@@ -86,7 +86,7 @@ func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, saleID string) 
 		}
 
 		buyerDepot.Deliver(coreitem.Instance{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			DefinitionID:     sale.ItemDefinitionID,
 			Quantity:         sale.Quantity,
 			EnhancementLevel: sale.EnhancementLevel,
@@ -195,7 +195,7 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, saleID, custo
 
 		// Add traded item to seller depot
 		sellerDepot.Deliver(coreitem.Instance{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			DefinitionID:     tradedItem.DefinitionID,
 			Quantity:         1,
 			EnhancementLevel: tradedItem.EnhancementLevel,
@@ -203,7 +203,7 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, saleID, custo
 
 		// Add sale item to buyer depot
 		buyerDepot.Deliver(coreitem.Instance{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			DefinitionID:     sale.ItemDefinitionID,
 			Quantity:         sale.Quantity,
 			EnhancementLevel: sale.EnhancementLevel,

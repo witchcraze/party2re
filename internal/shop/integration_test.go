@@ -283,13 +283,11 @@ func TestShopIntegration_MandatoryInductionRollback(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	inductor := &shopLegendInductor{err: errors.New("mandatory shop legend failure")}
-	colSvc, err := collection.NewService(colRepo, 180, 141,
-		collection.WithTotalWeapons(1),
-		collection.WithLegendInductor(inductor),
-	)
+	colSvc, err := collection.NewService(colRepo, 180, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
+	colSvc.SetLegendInductor(inductor)
 
 	shopService, err := shop.NewService(charRepo, invRepo, catalog,
 		shop.WithTransactionProvider(txProvider),
@@ -306,7 +304,7 @@ func TestShopIntegration_MandatoryInductionRollback(t *testing.T) {
 	}
 
 	// 1. Initial purchase attempt fails because legend induction fails
-	_, err = shopService.PurchaseInShop(ctx, char.ID, shop.ShopTypeWeapon, "weapon-01")
+	_, err = shopService.PurchaseInShop(ctx, char.ID, shop.ShopTypeItem, "item-001")
 	if err == nil {
 		t.Fatal("expected Purchase to fail when collection legend induction fails")
 	}
@@ -323,18 +321,18 @@ func TestShopIntegration_MandatoryInductionRollback(t *testing.T) {
 	if err != nil || len(inv.Items) != 0 {
 		t.Errorf("inventory item count = %d; want 0", len(inv.Items))
 	}
-	colEntries, err := colRepo.GetItemCollection(ctx, char.ID, "weapon")
+	colEntries, err := colRepo.GetItemCollection(ctx, char.ID, "item")
 	if err != nil || len(colEntries) != 0 {
-		t.Errorf("collection weapon count = %d; want 0", len(colEntries))
+		t.Errorf("collection item count = %d; want 0", len(colEntries))
 	}
-	isCompleted, err := colRepo.IsCompleted(ctx, char.ID, "weapon")
+	isCompleted, err := colRepo.IsCompleted(ctx, char.ID, "item")
 	if err != nil || isCompleted {
-		t.Errorf("weapon milestone completed = %v; want false", isCompleted)
+		t.Errorf("item milestone completed = %v; want false", isCompleted)
 	}
 
 	// 3. Resolve failure and retry purchase
 	inductor.err = nil
-	res, err := shopService.PurchaseInShop(ctx, char.ID, shop.ShopTypeWeapon, "weapon-01")
+	res, err := shopService.PurchaseInShop(ctx, char.ID, shop.ShopTypeItem, "item-001")
 	if err != nil {
 		t.Fatalf("expected Purchase to succeed after resolving inductor failure: %v", err)
 	}
@@ -354,20 +352,20 @@ func TestShopIntegration_MandatoryInductionRollback(t *testing.T) {
 	if err != nil || len(inv.Items) != 1 {
 		t.Errorf("persisted inventory items = %d; want 1", len(inv.Items))
 	}
-	colEntries, err = colRepo.GetItemCollection(ctx, char.ID, "weapon")
+	colEntries, err = colRepo.GetItemCollection(ctx, char.ID, "item")
 	if err != nil || len(colEntries) != 1 {
 		t.Errorf("persisted collection items = %d; want 1", len(colEntries))
 	}
-	isCompleted, err = colRepo.IsCompleted(ctx, char.ID, "weapon")
+	isCompleted, err = colRepo.IsCompleted(ctx, char.ID, "item")
 	if err != nil || !isCompleted {
-		t.Errorf("weapon milestone completed = %v; want true", isCompleted)
+		t.Errorf("item milestone completed = %v; want true", isCompleted)
 	}
 	if len(inductor.calls) != 1 {
 		t.Errorf("inductor calls = %d; want 1", len(inductor.calls))
 	}
 
 	// 5. Subsequent duplicate purchase succeeds without redundant induction
-	_, err = shopService.PurchaseInShop(ctx, char.ID, shop.ShopTypeWeapon, "weapon-01")
+	_, err = shopService.PurchaseInShop(ctx, char.ID, shop.ShopTypeItem, "item-001")
 	if err != nil {
 		t.Fatalf("subsequent purchase failed: %v", err)
 	}

@@ -334,20 +334,12 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	return func(s *Service) { s.txProvider = txProvider }
 }
 
-func WithTransactionRunner(runner TransactionRunner) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) { s.runner = runner }
-}
-
 func WithEconomy(eco *economy.Service) Option {
 	return func(s *Service) { s.runner = eco }
 }
 
 func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
 	return func(s *Service) { s.itemDefs = provider }
-}
-
-func WithCollectionRecorder(recorder CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) { s.collector = recorder }
 }
 
 func (s *Service) SetCollectionRecorder(recorder CollectionRecorder) {

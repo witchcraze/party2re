@@ -150,10 +150,6 @@ func TestCorrectItemKindCollectionCategoriesMigration(t *testing.T) {
 		repo,
 		collection.DefaultTotalMonsters,
 		collection.DefaultTotalItems,
-		collection.WithLegendInductor(collection.LegendInductorFunc(func(context.Context, string, string) error {
-			legendCalls++
-			return nil
-		})),
 		collection.WithMemoryRecorder(func(context.Context, string, corecharacter.MemoryKind, string) error {
 			memoryCalls++
 			return nil
@@ -162,6 +158,10 @@ func TestCorrectItemKindCollectionCategoriesMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetLegendInductor(collectionLegendInductorFunc(func(context.Context, string, string) error {
+		legendCalls++
+		return nil
+	}))
 
 	// Verify charRepair item, armor, and weapon collections and timestamps.
 	repairItems, _, err := svc.GetItemCollection(ctx, charRepair.ID, "item")
@@ -274,4 +274,10 @@ func TestCorrectItemKindCollectionCategoriesMigration(t *testing.T) {
 	`).Scan(&migCount); err != nil || migCount != 1 {
 		t.Fatalf("schema_migrations count = %d, err=%v, want 1", migCount, err)
 	}
+}
+
+type collectionLegendInductorFunc func(ctx context.Context, category, characterID string) error
+
+func (f collectionLegendInductorFunc) RecordLegend(ctx context.Context, category, characterID string) error {
+	return f(ctx, category, characterID)
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
@@ -42,7 +43,7 @@ func (s *Service) activeHelperItems(ctx context.Context) ([]string, error) {
 	if s.helper == nil {
 		return nil, nil
 	}
-	return s.helper.GetActiveHelperItemIDs(ctx, s.now())
+	return s.helper.GetActiveHelperItemIDs(ctx, time.Now())
 }
 
 // helperExcludes reports whether a helper request hides itemID from a listing.

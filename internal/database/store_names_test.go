@@ -44,7 +44,7 @@ func newStoreNameFixture(t *testing.T) *storeNameFixture {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	svc := store.NewService(repo, chars, nil, nil, database.NewTransactionProvider(db), store.WithGuildPoints(gp), store.WithNowFunc(func() time.Time { return now }))
+	svc := store.NewService(repo, chars, nil, nil, database.NewTransactionProvider(db), store.WithGuildPoints(gp))
 	return &storeNameFixture{ctx: ctx, db: db, repo: repo, chars: chars, svc: svc, now: now}
 }
 
@@ -54,7 +54,7 @@ func (f *storeNameFixture) seed(t *testing.T, name, town string, active bool) st
 	if err != nil {
 		t.Fatal(err)
 	}
-	expires := f.now
+	expires := f.now.Add(-time.Hour)
 	if active {
 		expires = f.now.Add(time.Hour)
 	}
@@ -101,7 +101,10 @@ func TestStoreNameSequentialClaims(t *testing.T) {
 		for _, occupied := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/occupied=%t", op, occupied), func(t *testing.T) {
 				f := newStoreNameFixture(t)
-				f.seed(t, "共有店", "town1", false) // Earlier expired row must not hide an active match.
+				expired := f.seed(t, "共有店", "town1", false) // Earlier expired row must not hide an active match.
+				if exists, err := f.repo.ActiveStoreNameExists(f.ctx, "共有店", expired.ExpiresAt); err != nil || exists {
+					t.Fatalf("ActiveStoreNameExists at exact ExpiresAt == now = (%v, %v), want (false, nil)", exists, err)
+				}
 				if occupied {
 					f.seed(t, "共有店", "town2", true)
 				}
@@ -111,11 +114,13 @@ func TestStoreNameSequentialClaims(t *testing.T) {
 				}
 				actor := f.seed(t, name, "town3", op == "rename")
 				var err error
+				before := time.Now().UTC().Truncate(time.Second)
 				if op == "rebuild" {
 					_, err = f.svc.BuildStore(f.ctx, actor.CharacterID, "town4", "021")
 				} else {
 					err = f.svc.ChangeStoreName(f.ctx, actor.CharacterID, "共有店")
 				}
+				after := time.Now().UTC().Truncate(time.Second).Add(time.Second)
 				if occupied {
 					if !errors.Is(err, store.ErrStoreNameTaken) {
 						t.Fatalf("claim = %v, want name taken", err)
@@ -132,7 +137,9 @@ func TestStoreNameSequentialClaims(t *testing.T) {
 					t.Fatalf("claim lost registered state: %+v", got)
 				}
 				if op == "rebuild" {
-					if !got.ExpiresAt.Equal(f.now.Add(store.StoreCycleDays*24*time.Hour)) || gold != store.StorePrice || points != store.StoreCycleDays*10 {
+					minExpiry := before.Add(store.StoreCycleDays * 24 * time.Hour)
+					maxExpiry := after.Add(store.StoreCycleDays * 24 * time.Hour)
+					if got.ExpiresAt.Before(minExpiry) || got.ExpiresAt.After(maxExpiry) || gold != store.StorePrice || points != store.StoreCycleDays*10 {
 						t.Fatalf("rebuild state: %+v gold=%d points=%d", got, gold, points)
 					}
 				} else {
@@ -157,7 +164,7 @@ func TestStoreNameConcurrentClaims(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			f.svc = store.NewService(rendezvous, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithGuildPoints(gp), store.WithNowFunc(func() time.Time { return f.now }))
+			f.svc = store.NewService(rendezvous, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithGuildPoints(gp))
 			var actors [2]store.Store
 			var ops [2]func() error
 			for i, op := range pair {
@@ -180,7 +187,7 @@ func TestStoreNameConcurrentClaims(t *testing.T) {
 			wins, active := 0, 0
 			for i, err := range testutil.RunRace(ops[:]...) {
 				got := f.load(t, actors[i].CharacterID)
-				if got.StoreName == "競合店" && got.IsActive(f.now) {
+				if got.StoreName == "競合店" && got.IsActive(time.Now().UTC()) {
 					active++
 				}
 				switch {
@@ -272,7 +279,7 @@ func TestStoreNameFailuresRollBack(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				svc := store.NewService(repo, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithGuildPoints(gp), store.WithNowFunc(func() time.Time { return f.now }))
+				svc := store.NewService(repo, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithGuildPoints(gp))
 				if op == "rebuild" {
 					_, err = svc.BuildStore(f.ctx, actor.CharacterID, "town2", "005")
 				} else {
