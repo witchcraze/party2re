@@ -27,6 +27,9 @@ type actionCommand struct {
 	// verbatim skips only the legacy stripping of string parameters: unsafe text is
 	// still rejected, including the line breaks that stripping would remove.
 	verbatim bool
+	// credentials skips both, as the REST registration and login routes do:
+	// passwords are compared byte for byte and never displayed or stored.
+	credentials bool
 	// callerSession passes the request's bearer credential under callerSessionKey.
 	callerSession bool
 }
@@ -191,7 +194,10 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, errors.New("action service not configured"))
 			return
 		}
-		params, err := checkTextParams(req.Params, !command.verbatim)
+		params, err := req.Params, error(nil)
+		if !command.credentials {
+			params, err = checkTextParams(req.Params, !command.verbatim)
+		}
 		var execute func(context.Context, string, string, playercontext.Result) (any, error)
 		if err == nil {
 			execute, err = command.prepare(params)

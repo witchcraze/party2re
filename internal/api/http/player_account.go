@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -118,6 +119,7 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, errors.New("missing session"))
 		return
 	}
+	characterID := h.loggingOutCharacter(r.Context(), sessionID)
 	if err := h.players.Logout(r.Context(), sessionID); err != nil {
 		if errors.Is(err, coreplayer.ErrInvalidSession) {
 			writeError(w, http.StatusUnauthorized, coreplayer.ErrInvalidSession)
@@ -126,7 +128,32 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, redactBearerError(err, sessionID, "session revocation failed (backend message redacted)"))
 		return
 	}
+	if characterID != "" {
+		h.leavePlace(r.Context(), characterID) // ＠ろぐあうと leaves the place (lib/system.cgi:944-946)
+	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// loggingOutCharacter resolves the session's character before its revocation.
+// Logout never waits for it: without a character the member entry expires on its own.
+func (h *Handler) loggingOutCharacter(ctx context.Context, sessionID string) string {
+	if h.placeMembers == nil {
+		return ""
+	}
+	player, err := h.players.Authenticate(ctx, sessionID)
+	if errors.Is(err, coreplayer.ErrAuthentication) || errors.Is(err, coreplayer.ErrPlayerBanned) {
+		return "" // the revocation answers for the session
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "logout player not resolved", slog.String("error", redactBearerError(err, sessionID, "authentication lookup failed (backend message redacted)").Error()))
+		return ""
+	}
+	char, err := h.characters.GetForPlayer(ctx, player.ID)
+	if err != nil {
+		slog.WarnContext(ctx, "logout character not resolved", slog.String("player_id", player.ID), slog.String("error", err.Error()))
+		return ""
+	}
+	return char.ID
 }
 
 type deletePlayerRequest struct {

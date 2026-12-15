@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -457,6 +458,45 @@ func TestHandleLogout_Success(t *testing.T) {
 
 	if rec.Code != http.StatusNoContent {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusNoContent)
+	}
+}
+
+// leavingMembers records Leave; logout never reads or refreshes members.
+type leavingMembers struct {
+	apihttp.PlaceMembers
+	left []string
+}
+
+func (m *leavingMembers) Leave(_ context.Context, characterID string) error {
+	m.left = append(m.left, characterID)
+	return nil
+}
+
+func TestHandleLogout_LeavesThePlace(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		logoutErr error
+		status    int
+		left      []string
+	}{
+		{"success", nil, http.StatusNoContent, []string{"char-1"}},
+		{"rejected", coreplayer.ErrInvalidSession, http.StatusUnauthorized, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			members := &leavingMembers{}
+			ps := &stubPlayerService{
+				authenticateFn: alwaysAuthPlayer(coreplayer.Player{ID: "p1"}),
+				logoutFn:       func(context.Context, string) error { return tc.logoutErr },
+			}
+			h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithPlaceMembers(members))
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodDelete, "/sessions", nil)
+			req.Header.Set("Authorization", bearerToken("sess1"))
+			h.Router().ServeHTTP(rec, req)
+			if rec.Code != tc.status || !slices.Equal(members.left, tc.left) {
+				t.Fatalf("status = %d, left = %v; want %d, %v", rec.Code, members.left, tc.status, tc.left)
+			}
+		})
 	}
 }
 

@@ -118,8 +118,9 @@ func TestNamingHallCommands(t *testing.T) {
 func TestNamingHallPasswordChange(t *testing.T) {
 	f := newNamingFixture(t)
 	_, router := f.router(t, "naming_hall")
-	// U+0301 is stripped from ordinary text (decode_pt) but kept in a password.
-	const current, next = "old-password-123", "new-password-\u0301-456"
+	// Passwords pass verbatim, as at registration and login: decode_pt's U+0301,
+	// a ZWJ emoji and a tab are neither stripped nor rejected as unsafe text.
+	const current, next = `old-password-\u200d-123`, `new-password-\u0301\u0301\u0301\t👩\u200d💻-456`
 	body := saleGatewayBody("password_change", `{"current_password":"`+current+`","new_password":"`+next+`"}`)
 	if status, _ := gatewayRequest(t, router, "hero", "", "application/json", body, nil); status != 401 || len(f.passwords) != 0 {
 		t.Fatalf("unauthenticated change: %d %v", status, f.passwords)
@@ -128,7 +129,7 @@ func TestNamingHallPasswordChange(t *testing.T) {
 	if got := tavernResult[PasswordChangeResult](t, raw); status != 200 || got.Message != passwordChangedReply {
 		t.Fatalf("%d %+v", status, got)
 	}
-	if want := [][4]string{{"owner", "session", current, "new-password-\u0301-456"}}; fmt.Sprint(f.passwords) != fmt.Sprint(want) {
+	if want := [][4]string{{"owner", "session", "old-password-\u200d-123", "new-password-\u0301\u0301\u0301\t👩\u200d💻-456"}}; fmt.Sprint(f.passwords) != fmt.Sprint(want) {
 		t.Fatalf("ChangePassword calls %q, want %q", f.passwords, want)
 	}
 	// Both rows are whispered to the actor and carry neither password.

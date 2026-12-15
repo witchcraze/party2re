@@ -112,14 +112,13 @@ func namingCommands(characters CharacterService) Option {
 			}
 			keep, _ := ctx.Value(callerSessionKey{}).(string)
 			if err := h.players.ChangePassword(ctx, char.PlayerID, keep, p.CurrentPassword, p.NewPassword); err != nil {
-				return PasswordChangeResult{}, err
+				return PasswordChangeResult{}, redactBearerError(err, keep, "password change failed (backend message redacted)")
 			}
 			// Legacy whispers ＠ぱすわーど>new password to the actor; the password itself is never stored.
 			return PasswordChangeResult{Message: passwordChangedReply, commandEcho: commandEcho{reply: passwordChangedReply, whisper: true}}, nil
 		}, passwordChangeRejection)(h)
-		// Passwords are compared byte for byte, so legacy text stripping must not alter them.
 		command := h.actionCommands["password_change"]
-		command.verbatim, command.callerSession = true, true
+		command.credentials, command.callerSession = true, true
 		h.actionCommands["password_change"] = command
 	}
 }
