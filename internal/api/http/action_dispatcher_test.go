@@ -24,6 +24,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/rescue"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -791,4 +792,102 @@ func TestActionGatewayContextRefreshFailureLogsCause(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestActionGatewayRunBusyFallback(t *testing.T) {
+	wrappedBusy := errors.Join(errors.New("private storage context"), runhost.ErrBusy)
+
+	t.Run("unmapped facility reject maps runhost.ErrBusy to 409 RUN_BUSY", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			reject func(error) (int, ErrorDetail)
+		}{
+			{"homeActionRejection", homeActionRejection},
+			{"nil reject", nil},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				f := newGatewayFixture(t)
+				f.executionErr = wrappedBusy
+				timers := timertest.NewMemoryService()
+				option := func(h *Handler) {
+					c := h.actionCommands["bank_deposit"]
+					c.reject = tc.reject
+					h.actionCommands["bank_deposit"] = c
+				}
+				status, got := gatewayRequest(t, f.router("bank_deposit", timers, option), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":10}}`, nil)
+				if status != http.StatusConflict || f.executions != 1 {
+					t.Fatalf("status=%d executions=%d response=%s", status, f.executions, got)
+				}
+				assertGatewayError(t, got, runBusyCode)
+				assertGatewayContext(t, got)
+				var detail ErrorDetail
+				if err := json.Unmarshal(got["error"], &detail); err != nil {
+					t.Fatalf("decode error: %v", err)
+				}
+				if detail.Message != "A character has unfinished run work." || strings.Contains(detail.Message, "private storage context") {
+					t.Fatalf("unexpected error detail: %+v", detail)
+				}
+				if rem, err := timers.GetRemainingLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil || rem != 0 {
+					t.Fatalf("action wait not released: rem=%v err=%v", rem, err)
+				}
+			})
+		}
+	})
+
+	t.Run("home_sleep real handler maps runhost.ErrBusy to 409 RUN_BUSY", func(t *testing.T) {
+		f := newHomeGatewayFixture(t)
+		f.executionErr = wrappedBusy
+		status, got := f.request(f.router(f.timers), "home_sleep", "")
+		if status != http.StatusConflict || f.executions != 1 {
+			t.Fatalf("status=%d executions=%d response=%s", status, f.executions, got)
+		}
+		assertGatewayError(t, got, runBusyCode)
+		assertGatewayContext(t, got)
+	})
+
+	t.Run("feature-specific ErrBusy mappings take precedence", func(t *testing.T) {
+		for _, tc := range []struct {
+			name        string
+			reject      func(error) (int, ErrorDetail)
+			wantCode    string
+			wantMessage string
+		}{
+			{"partyLobbyRejection", partyLobbyRejection, "PARTY_NOT_RECRUITING", "クエスト途中から参加することはできません"},
+			{"runRejection", runRejection, runBusyCode, "A participant has unfinished work."},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				f := newGatewayFixture(t)
+				f.executionErr = runhost.ErrBusy
+				option := func(h *Handler) {
+					c := h.actionCommands["bank_deposit"]
+					c.reject = tc.reject
+					h.actionCommands["bank_deposit"] = c
+				}
+				status, got := gatewayRequest(t, f.router("bank_deposit", timertest.NewMemoryService(), option), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":10}}`, nil)
+				if status != http.StatusConflict {
+					t.Fatalf("status=%d response=%s", status, got)
+				}
+				assertGatewayError(t, got, tc.wantCode)
+				var detail ErrorDetail
+				if err := json.Unmarshal(got["error"], &detail); err != nil || detail.Message != tc.wantMessage {
+					t.Fatalf("got detail=%+v err=%v, want message=%q", detail, err, tc.wantMessage)
+				}
+			})
+		}
+	})
+
+	t.Run("ErrRecovery joined with ErrBusy stays 500 EXECUTION_FAILED", func(t *testing.T) {
+		f := newGatewayFixture(t)
+		f.executionErr = errors.Join(runhost.ErrRecovery, runhost.ErrBusy)
+		option := func(h *Handler) {
+			c := h.actionCommands["bank_deposit"]
+			c.reject = runRejection
+			h.actionCommands["bank_deposit"] = c
+		}
+		status, got := gatewayRequest(t, f.router("bank_deposit", timertest.NewMemoryService(), option), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":10}}`, nil)
+		if status != http.StatusInternalServerError || f.queryCalls != 1 {
+			t.Fatalf("status=%d queryCalls=%d response=%s", status, f.queryCalls, got)
+		}
+		assertGatewayError(t, got, "EXECUTION_FAILED")
+	})
 }
