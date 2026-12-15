@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/validation"
 	"github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -142,15 +143,16 @@ func ConfigFromEnv() (Config, error) {
 
 // parsePublicBaseURL returns the URL without a trailing slash; empty disables share pages.
 func parsePublicBaseURL(raw string) (string, error) {
-	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	if raw == "" {
 		return "", nil
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") {
-		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL without credentials, query or fragment")
+	// The preview URL must remain a single CSP source.
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		strings.ContainsAny(raw, "?#;,") || validation.ContainsWhitespace(raw) {
+		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL without credentials, query, fragment, whitespace, semicolons or commas")
 	}
-	return raw, nil
+	return strings.TrimRight(u.String(), "/"), nil
 }
 
 // parseInactivityRetention never falls back to a default period: deletion is permanent.

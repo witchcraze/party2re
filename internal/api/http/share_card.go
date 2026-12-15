@@ -140,10 +140,10 @@ const (
 `
 )
 
-// shareCSP lets any site frame a script-free page; links open outside the sandbox.
-var shareCSP = func() string {
+// shareCSPFormat lets any site frame a script-free page; links open outside the sandbox.
+var shareCSPFormat = func() string {
 	style := sha256.Sum256([]byte(shareStyle))
-	return "default-src 'none'; img-src 'self' https://i.imgur.com; style-src 'sha256-" + base64.StdEncoding.EncodeToString(style[:]) +
+	return "default-src 'none'; img-src %s https://i.imgur.com; style-src 'sha256-" + base64.StdEncoding.EncodeToString(style[:]) +
 		"'; base-uri 'none'; form-action 'none'; frame-ancestors *; sandbox allow-popups allow-popups-to-escape-sandbox"
 }()
 
@@ -160,6 +160,7 @@ func (h *Handler) serveSharePage(w http.ResponseWriter, r *http.Request, render 
 		writeError(w, http.StatusNotImplemented, errors.New("share pages are not configured"))
 		return
 	}
+	w.Header().Set("Content-Security-Policy", fmt.Sprintf(shareCSPFormat, h.publicBaseURL+sharePreviewPath))
 	page, err := render(r.Context(), r.PathValue("id"))
 	switch {
 	case errors.Is(err, corecharacter.ErrNotFound):
@@ -230,7 +231,6 @@ func renderSharePage(page *template.Template, view any) ([]byte, error) {
 // writeSharePage replaces the API's frame denial for this response only.
 func writeSharePage(w http.ResponseWriter, status int, page []byte) {
 	w.Header().Del("X-Frame-Options")
-	w.Header().Set("Content-Security-Policy", shareCSP)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)

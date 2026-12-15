@@ -91,7 +91,8 @@ func TestCharacterShareCard(t *testing.T) {
 			t.Errorf("CSP %q lacks %q", csp, want)
 		}
 	}
-	if strings.Contains(csp, "allow-scripts") || w.Header().Get("X-Frame-Options") != "" {
+	if !strings.Contains(csp, "img-src https://game.example/share/preview.png https://i.imgur.com;") ||
+		strings.Contains(csp, "allow-scripts") || strings.Contains(csp, "allow-same-origin") || w.Header().Get("X-Frame-Options") != "" {
 		t.Errorf("framing headers: %v", w.Header())
 	}
 	other := getShare(t, fakeCards{card: shareCard()}, shareBase, "/health")
@@ -155,13 +156,15 @@ func TestHomeShareCard(t *testing.T) {
 	card := HomeCard{ShareOwner: shareOwner(), Phrase: `<i>やあ</i>`, Members: []HomeCardMember{
 		{Name: "スラ"}, {Name: `"><script>x</script>`, Color: "#12abEF", IconURL: "https://i.imgur.com/abcde.gif"},
 	}}
-	w := getShare(t, fakeCards{home: card}, shareBase, "/share/homes/hero-1")
+	w := getShare(t, fakeCards{home: card}, "https://game.example:8443/api", "/share/homes/hero-1")
 	body := w.Body.String()
-	if w.Code != http.StatusOK || w.Header().Get("Content-Security-Policy") != shareCSP || w.Header().Get("X-Frame-Options") != "" {
+	csp := w.Header().Get("Content-Security-Policy")
+	if w.Code != http.StatusOK || !strings.Contains(csp, "img-src https://game.example:8443/api/share/preview.png https://i.imgur.com;") ||
+		w.Header().Get("X-Frame-Options") != "" {
 		t.Fatalf("%d %v", w.Code, w.Header())
 	}
 	for _, want := range []string{
-		`<link rel="canonical" href="https://game.example/share/homes/hero-1">`,
+		`<link rel="canonical" href="https://game.example:8443/api/share/homes/hero-1">`,
 		`<meta property="og:title" content="ゆうしゃの家 | ＠パーティーII">`,
 		`<h1>【ゆうしゃの家】</h1>`,
 		`<font color="` + npcColor + `">スラ</font><img src="../preview.png"`,
