@@ -91,6 +91,7 @@ func (room stageRoom) Open(ctx context.Context, r *Run) (func(context.Context) e
 		return nil, nil
 	}
 	// Solo rooms and pre-upgrade lobbies capture the record at enrollment.
+	r.Admission.StageName = room.s.cfg.Tiers[r.Admission.StageID].Name
 	var err error
 	r.Record, err = ReadStageRecord(ctx, room.s.cfg.HallOfFame, r.Admission.StageID)
 	return nil, err

@@ -73,7 +73,7 @@ type runFixture struct {
 // zero RNG and never reaches its treasure threshold. A negative stage number passes the creator's job-change gate and
 // keeps this test's record apart from the shared database's.
 func weakTier(tier string) map[string]challenge.ChallengeTier {
-	weak := challenge.ChallengeTier{ID: tier, MaxParticipants: 4, TreasureRound: 1 << 20, Monsters: []challenge.ChallengeMonster{{
+	weak := challenge.ChallengeTier{ID: tier, Name: "試練の塔", MaxParticipants: 4, TreasureRound: 1 << 20, Monsters: []challenge.ChallengeMonster{{
 		Name: "Test", HP: 2, ExperienceReward: 20, GoldReward: 5,
 		Combat: corebattle.LifetimeActor{Participant: corebattle.Participant{Status: corebattle.StatusKinju, Icon: "upload/test"}, Jobs: corebattle.BattleJobs{JobID: "starter", OldJobID: "starter"}},
 	}}}
@@ -348,6 +348,9 @@ func TestRunWavesWithExplicitCommands(t *testing.T) {
 	entry, err := f.svc.Enroll(ctx, c.PlayerID, "start", runhost.Admission{ActorID: c.ID, StageID: f.tier, Speed: 3, Name: "trial"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if a := entry.SoloAnnouncement; a == nil || a.StageName != "試練の塔" {
+		t.Fatalf("solo announcement = %+v", a)
 	}
 	runID := entry.Command.RunID
 	if r := f.run(t, runID); r.Round != 0 || len(r.Enemies) != 0 {
