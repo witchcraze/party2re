@@ -25,7 +25,7 @@ func (f *fakePresence) Observe(context.Context) (character.PresenceObservation, 
 	if f.err != nil {
 		return character.PresenceObservation{}, f.err
 	}
-	return character.PresenceObservation{ObservedAt: time.Unix(1700000000, 0).UTC(), OnlineCount: len(f.rows), Characters: f.rows}, nil
+	return character.PresenceObservation{ObservedAt: time.Unix(1700000000, 0).UTC(), OnlineCount: len(f.rows), LoginLimit: character.LoginLimit, Characters: f.rows}, nil
 }
 
 func (f *fakePresence) Enter(_ context.Context, playerID, characterID string, message *string) error {
@@ -50,7 +50,7 @@ func TestGetPresence(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
 		t.Fatalf("%d %s: %v", w.Code, w.Body, err)
 	}
-	if got.OnlineCount != 1 || got.Characters[0].LoginMessage != text || strings.Contains(w.Body.String(), "<img") {
+	if got.OnlineCount != 1 || got.LoginLimit != 999 || got.Characters[0].LoginMessage != text || strings.Contains(w.Body.String(), "<img") {
 		t.Fatalf("text is not safe JSON data: %s", w.Body)
 	}
 	if w.Header().Get("Cache-Control") != "no-store" {
