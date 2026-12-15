@@ -33,7 +33,7 @@ type casinoRoomService interface {
 	RecoverCharacterDeparture(ctx context.Context, characterID string) error
 	StartGame(ctx context.Context, roomID string, leaderID string) (*casino.RoomDetail, error)
 	PlayRoomAction(ctx context.Context, roomID string, characterID string, action string) (*casino.RoomDetail, error)
-	RenewRoom(ctx context.Context, roomID, characterID string) error
+	RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error
 }
 
 type casinoSlotParams struct {

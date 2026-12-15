@@ -65,7 +65,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from the lobby.
 
 - **Speech**: offers `place_say` to participants and spectators; rooms register no `ささやき` (`_casino.cgi:10-33`), so typed `＠ささやき>name text` is public speech and `place_whisper` is not offered.
-- **Lifetime**: speech renews the room's idle lifetime (`casino.cgi:124-129`), checked first (`404` and no row if ended or unadmitted); only admitted members observe the log.
+- **Lifetime**: speech checks admission first (`404` and no row if ended or unadmitted), appends the log row, and then renews the room's idle lifetime (`casino.cgi:124-129`); a failed append leaves the idle deadline unchanged, a committed append whose renewal fails finishes with a bounded outcome after one retry so callers need not blindly resubmit, and only admitted members observe the log.
 - **Members**: rooms keep no member list (`_casino.cgi` replaces `read_member`); `scene.members` is `[]`, room commands do not refresh members, and room entry leaves the lobby's list.
 
 ### Waiting quest rooms

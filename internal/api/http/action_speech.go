@@ -272,12 +272,15 @@ func (h *Handler) writeSpeech(ctx context.Context, current playercontext.Result,
 	}
 	row := placelog.Entry{OccurredAt: time.Now().UTC(), SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: char.ID,
 		Name: char.Name, Color: char.Color, Text: text, RecipientCharacterID: recipientID}
-	// Writing a room's log keeps the room alive (casino.cgi:124-129); the
-	// renewal also rejects a speaker whose room ended or who left it.
+	// Writing a room's log keeps the room alive (casino.cgi:124-129): admission
+	// runs first, then the log append, then the renewal under the room lock.
 	if place.Kind == placeKindCasinoRoom {
-		if err := h.casino.RenewRoom(ctx, place.ID, char.ID); err != nil {
+		if err := h.casino.RenewRoom(ctx, place.ID, char.ID, func(ctx context.Context) error {
+			return h.placeLog.Append(ctx, place, row)
+		}); err != nil {
 			return SpeechResult{}, err
 		}
+		return SpeechResult{Text: row.Text, Private: recipientID != ""}, nil
 	}
 	// So does a waiting quest room's (quest.cgi:86–91): admission runs first,
 	// then the log append, then the renewal inside the room's lobby boundary.

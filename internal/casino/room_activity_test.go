@@ -132,7 +132,7 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 	if err := repo.CreateRoom(ctx, room, casino.RoomMember{RoomID: "room", CharacterID: "leader"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RenewRoom(ctx, "room", "outsider"); !errors.Is(err, casino.ErrMemberNotFound) {
+	if err := svc.RenewRoom(ctx, "room", "outsider", nil); !errors.Is(err, casino.ErrMemberNotFound) {
 		t.Fatalf("outsider renewal: %v", err)
 	}
 
@@ -141,7 +141,7 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 			_, err := svc.JoinRoom(ctx, "room", fmt.Sprintf("joiner-%d", worker), "", 0)
 			return err
 		}
-		return svc.RenewRoom(ctx, "room", "leader")
+		return svc.RenewRoom(ctx, "room", "leader", nil)
 	})
 	if res.Failures != 0 {
 		t.Fatalf("stress failures: %+v", res)
@@ -164,7 +164,132 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 	if err := repo.UpdateRoom(ctx, *got); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RenewRoom(ctx, "room", "leader"); !errors.Is(err, casino.ErrRoomNotFound) {
+	if err := svc.RenewRoom(ctx, "room", "leader", nil); !errors.Is(err, casino.ErrRoomNotFound) {
 		t.Fatalf("expired renewal: %v", err)
+	}
+}
+
+type failingRenewRoomRepo struct {
+	casino.RoomRepository
+	updateCalls         int
+	failUpdateRemaining int
+	updateErr           error
+}
+
+func (r *failingRenewRoomRepo) UpdateRoomDetail(ctx context.Context, detail casino.RoomDetail) error {
+	r.updateCalls++
+	if r.failUpdateRemaining > 0 {
+		r.failUpdateRemaining--
+		return r.updateErr
+	}
+	return r.RoomRepository.UpdateRoomDetail(ctx, detail)
+}
+
+func TestRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	base := casinotest.NewMemoryRoomRepository()
+	repo := &failingRenewRoomRepo{RoomRepository: base}
+	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{}}
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old := time.Now().UTC().Add(-20 * time.Minute).Truncate(time.Second)
+	room := casino.Room{ID: "room", Name: "room", Status: casino.RoomStatusWaiting, GameType: casino.GameTypeIndian, MaxPlayers: 4, UpdatedAt: old}
+	if err := base.CreateRoom(ctx, room, casino.RoomMember{RoomID: "room", CharacterID: "leader", LastActionAt: old}); err != nil {
+		t.Fatal(err)
+	}
+	memberActionAt := func() time.Time {
+		t.Helper()
+		members, err := base.ListMembers(ctx, "room")
+		if err != nil || len(members) != 1 {
+			t.Fatalf("list members: %+v %v", members, err)
+		}
+		return members[0].LastActionAt
+	}
+
+	// 1. Outsider is rejected without calling publish or advancing timestamps.
+	pubCalls := 0
+	if err := svc.RenewRoom(ctx, "room", "outsider", func(context.Context) error { pubCalls++; return nil }); !errors.Is(err, casino.ErrMemberNotFound) {
+		t.Fatalf("outsider renew = %v, want ErrMemberNotFound", err)
+	}
+	if pubCalls != 0 {
+		t.Fatalf("outsider called publish %d times", pubCalls)
+	}
+
+	// 2. Known publish failure leaves UpdatedAt and LastActionAt unchanged.
+	appendErr := errors.New("placelog append failed")
+	if err := svc.RenewRoom(ctx, "room", "leader", func(context.Context) error { pubCalls++; return appendErr }); !errors.Is(err, appendErr) {
+		t.Fatalf("publish failure = %v, want %v", err, appendErr)
+	}
+	got, err := base.GetRoom(ctx, "room")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pubCalls != 1 || repo.updateCalls != 0 || !got.UpdatedAt.Equal(old) || !memberActionAt().Equal(old) {
+		t.Fatalf("publish failure mutated room: pub=%d updates=%d updated=%s lastAction=%s want %s", pubCalls, repo.updateCalls, got.UpdatedAt, memberActionAt(), old)
+	}
+
+	// 3. Transient UpdateRoomDetail failure after committed publish retries once and succeeds.
+	repo.updateCalls = 0
+	repo.failUpdateRemaining = 1
+	repo.updateErr = errors.New("valkey save transient")
+	if err := svc.RenewRoom(ctx, "room", "leader", func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("transient update failure = %v, want nil", err)
+	}
+	got, err = base.GetRoom(ctx, "room")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repo.updateCalls != 2 || !got.UpdatedAt.After(old) || !memberActionAt().After(old) {
+		t.Fatalf("transient retry: updates=%d updated=%s lastAction=%s old=%s", repo.updateCalls, got.UpdatedAt, memberActionAt(), old)
+	}
+
+	// 4. Persistent UpdateRoomDetail failure after committed publish returns bounded nil (1 retry max).
+	repo.updateCalls = 0
+	repo.failUpdateRemaining = 5
+	if err := svc.RenewRoom(ctx, "room", "leader", func(context.Context) error { pubCalls++; return nil }); err != nil {
+		t.Fatalf("persistent update failure = %v, want bounded nil", err)
+	}
+	if repo.updateCalls != 2 {
+		t.Fatalf("persistent update retry count = %d, want 2", repo.updateCalls)
+	}
+
+	// 5. Direct renewal without publish propagates UpdateRoomDetail failure without swallowing.
+	repo.updateCalls = 0
+	repo.failUpdateRemaining = 1
+	if err := svc.RenewRoom(ctx, "room", "leader", nil); !errors.Is(err, repo.updateErr) {
+		t.Fatalf("nil-publish update failure = %v, want %v", err, repo.updateErr)
+	}
+	if repo.updateCalls != 1 {
+		t.Fatalf("nil-publish update calls = %d, want 1", repo.updateCalls)
+	}
+
+	// 6. Expired and disbanded rooms reject without calling publish.
+	repo.failUpdateRemaining = 0
+	snapshot, err := base.GetRoom(ctx, "room")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{"expired", "disbanded"} {
+		cur := *snapshot
+		if state == "expired" {
+			cur.UpdatedAt = time.Now().UTC().Add(-casino.IdleRoomTimeout - time.Minute)
+		} else {
+			cur.UpdatedAt = time.Now().UTC()
+			cur.Status = casino.RoomStatusDisbanded
+		}
+		if err := base.UpdateRoom(ctx, cur); err != nil {
+			t.Fatal(err)
+		}
+		beforePub := pubCalls
+		if err := svc.RenewRoom(ctx, "room", "leader", func(context.Context) error { pubCalls++; return nil }); !errors.Is(err, casino.ErrRoomNotFound) {
+			t.Fatalf("%s renew = %v, want ErrRoomNotFound", state, err)
+		}
+		if pubCalls != beforePub {
+			t.Fatalf("%s called publish: before=%d after=%d", state, beforePub, pubCalls)
+		}
 	}
 }
