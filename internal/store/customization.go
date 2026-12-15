@@ -148,7 +148,7 @@ func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID stri
 		}
 
 		interiorObj := Interior{
-			ID:          s.idGen(),
+			ID:          nextStoreID(),
 			StoreID:     st.ID,
 			CharacterID: characterID,
 			FurnitureID: cleanFurniture,

@@ -29,7 +29,6 @@ type Service struct {
 	collection        CollectionRecorder
 	helper            HelperProvider
 	txProvider        TxProvider
-	idGen             func() string
 	nowFunc           func() time.Time
 }
 
@@ -94,6 +93,10 @@ func (s *Service) SetHelperProvider(h HelperProvider) {
 	s.helper = h
 }
 
+func nextStoreID() string {
+	return fmt.Sprintf("store_%d", time.Now().UnixNano())
+}
+
 func NewService(
 	repo StoreRepository,
 	charRepo CharacterRepository,
@@ -108,7 +111,6 @@ func NewService(
 		depotRepo:   depotRepo,
 		itemCatalog: itemCatalog,
 		txProvider:  txProvider,
-		idGen:       func() string { return fmt.Sprintf("store_%d", time.Now().UnixNano()) },
 		nowFunc:     time.Now,
 	}
 	for _, opt := range opts {
@@ -188,7 +190,7 @@ func (s *Service) BuildStore(ctx context.Context, characterID, townID, houseStyl
 		// Legacy keeps the name, wallpaper, interiors and listings of an expired store.
 		storeID, storeName, wallpaper := existing.ID, existing.StoreName, existing.Wallpaper
 		if storeID == "" {
-			storeID, storeName, wallpaper = s.idGen(), "@"+char.Name+"の店@", "none"
+			storeID, storeName, wallpaper = nextStoreID(), "@"+char.Name+"の店@", "none"
 		}
 		taken, err := s.repo.ActiveStoreNameExists(txCtx, storeName, now)
 		if err != nil {

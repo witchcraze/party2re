@@ -101,7 +101,10 @@ func TestStoreNameSequentialClaims(t *testing.T) {
 		for _, occupied := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/occupied=%t", op, occupied), func(t *testing.T) {
 				f := newStoreNameFixture(t)
-				f.seed(t, "共有店", "town1", false) // Earlier expired row must not hide an active match.
+				expired := f.seed(t, "共有店", "town1", false) // Earlier expired row must not hide an active match.
+				if exists, err := f.repo.ActiveStoreNameExists(f.ctx, "共有店", expired.ExpiresAt); err != nil || exists {
+					t.Fatalf("ActiveStoreNameExists at exact ExpiresAt == now = (%v, %v), want (false, nil)", exists, err)
+				}
 				if occupied {
 					f.seed(t, "共有店", "town2", true)
 				}
