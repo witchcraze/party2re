@@ -94,6 +94,7 @@ type commandEcho struct {
 	verb                   string         // Commands with a result-dependent verb, such as a Wishing Well stat.
 	partyID                string         // The waiting lobby whose Replay records the command's scene.
 	place                  placelog.Place // Overrides the current scene's place, which an activity conflict hides.
+	speaker                string         // Overrides the scene NPC, such as a guild room's @<guild>.
 	target, outcome, reply string
 	actorFirst, whisper    bool
 }
@@ -362,6 +363,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				if npc != nil {
 					name = npc.name
 				}
+				name = cmp.Or(e.speaker, name)
 				reply := e.reply
 				if e.actorFirst {
 					reply = char.Name + reply

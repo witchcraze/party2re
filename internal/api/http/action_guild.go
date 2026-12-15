@@ -12,6 +12,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -63,6 +64,7 @@ type GuildService interface {
 // GuildResult is a guild command's reply: the replying NPC and its line, plus
 // the paid character's state for fee-charging commands.
 type GuildResult struct {
+	commandEcho
 	NPCName   string                   `json:"npc_name"`
 	Message   string                   `json:"message"`
 	Outcome   guild.AssignOutcome      `json:"outcome,omitempty"`
@@ -127,16 +129,21 @@ func WithGuild(g GuildService) Option {
 			}
 			return run(current)
 		}
-		room := func(gd guild.Guild, message string) GuildResult {
-			return GuildResult{NPCName: "@" + gd.Name, Message: message}
+		// Room commands log to the guild's own room as @<guild> (guild.cgi $npc_name).
+		room := func(gd guild.Guild, message string, echo commandEcho) GuildResult {
+			echo.place, echo.speaker = placelog.Place{Kind: "guild", ID: gd.ID}, "@"+gd.Name
+			return GuildResult{commandEcho: echo, NPCName: "@" + gd.Name, Message: message}
 		}
 		guildCommand(h, "guild_create", func(ctx context.Context, owner, actor string, p guildCreateRequest) (GuildResult, error) {
 			created, _, char, err := g.Create(ctx, actor, p.Name)
 			if err != nil {
 				return GuildResult{}, err
 			}
-			result := GuildResult{NPCName: guildAssociationNPC, Message: "＠新ギルド " + created.Name + "の設立を許可します！", Guild: &created}
+			message := "＠新ギルド " + created.Name + "の設立を許可します！"
+			result := GuildResult{commandEcho: commandEcho{target: created.Name, reply: message}, NPCName: guildAssociationNPC, Message: message, Guild: &created}
 			result.Character = new(toCharacterResponse(char))
+			// The new room's log opens with the association's grant (join_guild.cgi tsukuru).
+			h.appendNPCRow(ctx, placelog.Place{Kind: "guild", ID: created.ID}, guildAssociationNPC, "ギルドの設立を許可します＠ギルド>"+created.Name, "")
 			// The founder moves into the new room (join_guild.cgi tsukuru sets $m{lib}).
 			// The guild already exists, so a failed move is logged and left to ＠いどう.
 			if h.playerContext != nil && h.playerContext.NavigationConfigured() {
@@ -163,7 +170,8 @@ func WithGuild(g GuildService) Option {
 			if err := g.ApplyToJoin(ctx, p.GuildID, actor); err != nil {
 				return GuildResult{}, err
 			}
-			return GuildResult{NPCName: guildAssociationNPC, Message: detail.Guild.Name + "のギルマス " + master.Name + " に参加申請の手紙を送りました。ギルマスからの返事を待ちましょう"}, nil
+			message := detail.Guild.Name + "のギルマス " + master.Name + " に参加申請の手紙を送りました。ギルマスからの返事を待ちましょう"
+			return GuildResult{commandEcho: commandEcho{target: detail.Guild.Name, reply: message}, NPCName: guildAssociationNPC, Message: message}, nil
 		})
 		guildCommand(h, "guild_mark", func(ctx context.Context, _, actor string, p guildMarkRequest) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
@@ -171,7 +179,9 @@ func WithGuild(g GuildService) Option {
 				if err != nil {
 					return GuildResult{}, err
 				}
-				return GuildResult{NPCName: guildAssociationNPC, Message: gd.Name + "のギルドマークを " + strings.TrimSpace(p.Mark) + " に変更しました", Character: new(toCharacterResponse(char))}, nil
+				mark := strings.TrimSpace(p.Mark)
+				message := gd.Name + "のギルドマークを " + mark + " に変更しました"
+				return GuildResult{commandEcho: commandEcho{target: mark, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
 			})
 		})
 		guildCommand(h, "guild_wallpaper", func(ctx context.Context, _, actor string, p guildWallpaperRequest) (GuildResult, error) {
@@ -181,7 +191,8 @@ func WithGuild(g GuildService) Option {
 					return GuildResult{}, err
 				}
 				base := strings.TrimSuffix(strings.TrimSpace(p.Wallpaper), ".gif")
-				return GuildResult{NPCName: guildAssociationNPC, Message: gd.Name + "の壁紙を " + base + " に変更しました", Character: new(toCharacterResponse(char))}, nil
+				message := gd.Name + "の壁紙を " + base + " に変更しました"
+				return GuildResult{commandEcho: commandEcho{target: base, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
 			})
 		})
 		guildCommand(h, "guild_leave", func(ctx context.Context, _, actor string, _ struct{}) (GuildResult, error) {
@@ -189,7 +200,8 @@ func WithGuild(g GuildService) Option {
 				if err := g.Leave(ctx, gd.ID, actor); err != nil {
 					return GuildResult{}, err
 				}
-				return GuildResult{NPCName: guildAssociationNPC, Message: gd.Name + "から脱退しました"}, nil
+				message := gd.Name + "から脱退しました"
+				return GuildResult{commandEcho: commandEcho{reply: message}, NPCName: guildAssociationNPC, Message: message}, nil
 			})
 		})
 		guildCommand(h, "guild_disband", func(ctx context.Context, _, actor string, _ struct{}) (GuildResult, error) {
@@ -197,7 +209,8 @@ func WithGuild(g GuildService) Option {
 				if err := g.Disband(ctx, gd.ID, actor); err != nil {
 					return GuildResult{}, err
 				}
-				return GuildResult{NPCName: guildAssociationNPC, Message: gd.Name + "を解散させました"}, nil
+				message := gd.Name + "を解散させました"
+				return GuildResult{commandEcho: commandEcho{reply: message}, NPCName: guildAssociationNPC, Message: message}, nil
 			})
 		})
 		guildCommand(h, "guild_callout", func(ctx context.Context, _, actor string, p guildMessageRequest) (GuildResult, error) {
@@ -205,7 +218,8 @@ func WithGuild(g GuildService) Option {
 				if err := g.BroadcastCallout(ctx, gd.ID, actor, p.Message); err != nil {
 					return GuildResult{}, err
 				}
-				return room(gd, gd.Name+"のメンバー全員に手紙を送りました"), nil
+				message := gd.Name + "のメンバー全員に手紙を送りました"
+				return room(gd, message, commandEcho{target: strings.TrimSpace(p.Message), reply: message}), nil
 			})
 		})
 		guildCommand(h, "guild_color", func(ctx context.Context, _, actor string, p guildColorRequest) (GuildResult, error) {
@@ -213,7 +227,10 @@ func WithGuild(g GuildService) Option {
 				if err := g.UpdateColor(ctx, gd.ID, actor, p.Color); err != nil {
 					return GuildResult{}, err
 				}
-				return room(gd, "ギルドカラーを"+strings.ToUpper(strings.TrimSpace(p.Color))+"に変更しました"), nil
+				// The change is the actor's own row; there is no NPC reply (guild.cgi color $com .=).
+				color := strings.TrimSpace(p.Color)
+				message := "ギルドカラーを" + strings.ToUpper(color) + "に変更しました"
+				return room(gd, message, commandEcho{target: color, outcome: message}), nil
 			})
 		})
 		guildCommand(h, "guild_message", func(ctx context.Context, _, actor string, p guildMessageRequest) (GuildResult, error) {
@@ -221,7 +238,8 @@ func WithGuild(g GuildService) Option {
 				if err := g.UpdateNotice(ctx, gd.ID, actor, p.Message); err != nil {
 					return GuildResult{}, err
 				}
-				return room(gd, "ギルドメッセージを変更しました"), nil
+				message := "ギルドメッセージを変更しました"
+				return room(gd, message, commandEcho{target: strings.TrimSpace(p.Message), outcome: message}), nil
 			})
 		})
 		guildCommand(h, "guild_assign", func(ctx context.Context, _, actor string, p guildAssignRequest) (GuildResult, error) {
@@ -238,12 +256,13 @@ func WithGuild(g GuildService) Option {
 					return GuildResult{}, err
 				}
 				// guild.cgi:ataeru $npc_com; a plain retitle has none.
-				result := room(gd, map[guild.AssignOutcome]string{
+				message := map[guild.AssignOutcome]string{
 					guild.AssignApproved:                fmt.Sprintf("%sを%sに参加することを許可しました", target.Name, gd.Name),
 					guild.AssignRejected:                target.Name + "の参加を拒否しました",
 					guild.AssignExpelled:                fmt.Sprintf("%sを%sから追放しました", target.Name, gd.Name),
-					guild.AssignStaleApplicationRemoved: target.Name + "はすでに別のギルドに加入しています",
-				}[outcome])
+					guild.AssignStaleApplicationRemoved: target.Name + "は他のギルドに参加したようです",
+				}[outcome]
+				result := room(gd, message, commandEcho{target: target.Name + "＠やくしょく>" + strings.TrimSpace(p.Title), reply: message})
 				result.Outcome = outcome
 				return result, nil
 			})
@@ -257,6 +276,7 @@ func guildCommand[P any](h *Handler, id string, run func(ctx context.Context, ow
 	if !known {
 		panic("guild command is not in the catalog: " + id)
 	}
+	legacyVerb(id)
 	h.actionCommands[id] = actionCommand{reject: guildRejection, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 		var p P
 		if err := decodeActionParams(raw, def.RequiredParams, &p); err != nil {

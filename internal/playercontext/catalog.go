@@ -440,17 +440,17 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "password_change", Label: "ぱすわーど", LegacyVerb: "ぱすわーど", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"current_password", "new_password"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "gender_change", Label: "せいてんかん", LegacyVerb: "せいてんかん", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"gender"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Guild association (join_guild.cgi); ＠かいめい is disabled in legacy and omitted.
-	{ID: "guild_create", Label: "つくる", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "guild_apply", Label: "さんか", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"guild_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "guild_mark", Label: "まーく", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"mark"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "guild_wallpaper", Label: "かべがみ", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"wallpaper"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "guild_leave", Label: "だったい", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "guild_disband", Label: "かいさん", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_create", LegacyVerb: "つくる", Label: "つくる", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_apply", LegacyVerb: "さんか", Label: "さんか", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"guild_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_mark", LegacyVerb: "まーく", Label: "まーく", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"mark"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_wallpaper", LegacyVerb: "かべがみ", Label: "かべがみ", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"wallpaper"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_leave", LegacyVerb: "だったい", Label: "だったい", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_disband", LegacyVerb: "かいさん", Label: "かいさん", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Own guild room (guild.cgi); ＠めんばー is the room observation.
-	{ID: "guild_callout", Label: "よびかける", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"message"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "guild_color", Label: "からー", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"color"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "guild_message", Label: "めっせーじ", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"message"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "guild_assign", Label: "あたえる", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"member_id", "title"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_callout", LegacyVerb: "よびかける", Label: "よびかける", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"message"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_color", LegacyVerb: "からー", Label: "からー", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"color"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_message", LegacyVerb: "めっせーじ", Label: "めっせーじ", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"message"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "guild_assign", LegacyVerb: "あたえる", Label: "あたえる", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"member_id", "title"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 
 	// =========================================================================
 	// Category: social (Companions, Quests & Public Facilities)

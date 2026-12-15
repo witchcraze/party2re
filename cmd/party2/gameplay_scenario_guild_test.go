@@ -367,7 +367,7 @@ func TestGameplayScenario_GuildClearsStaleApplication(t *testing.T) {
 			if err := json.Unmarshal(got.Result, &reply); err != nil {
 				t.Fatal(err)
 			}
-			if reply.Outcome != "stale_application_removed" || reply.Message != applicant.Name+"はすでに別のギルドに加入しています" || got.Context.Scene.LocationID != "guild" {
+			if reply.Outcome != "stale_application_removed" || reply.Message != applicant.Name+"は他のギルドに参加したようです" || got.Context.Scene.LocationID != "guild" {
 				t.Fatalf("stale application reply = %+v, scene = %q", reply, got.Context.Scene.LocationID)
 			}
 
