@@ -53,11 +53,39 @@ func TestNamedFieldBurnCompleteBodyAndMissingResetGate(t *testing.T) {
 	s.actor("self").Jobs.JobID = "job-84"
 	c.RequesterIcon = s.actor("self").Icon
 	c.RequesterGender = "female"
+	want := TargetCursor{Source: "item150", ActorID: "ally"}
+	c.Cursor = want
 	rng := &targetRNG{t: t, draws: []float64{0, 0}}
 	if err := s.ApplyNamedField(&c, "job-84-entry-4", rng); err != nil || s.actor("enemy").HP != 676 || s.actor("ally").HP != 1 || s.actor("self").Tension != 1.7 || s.Fields.Turns != 5 || c.AreaDamageCalls != 1 || s.actor("self").Icon != nativeFormIcon("job-84-ex", "female") {
 		t.Fatal(err, s, c)
 	}
+	if c.Cursor != want || c.Death.Cursor != want {
+		t.Fatal(c.Cursor, c.Death.Cursor)
+	}
 	rng.done()
+}
+
+func TestNamedFieldGraveDefeatCursor(t *testing.T) {
+	s, roster := rosterFixture()
+	addRosterHelper(t, &s, &roster, 64)
+	a := s.actor("enemy")
+	a.Attack, a.BaseStats.Attack, a.Agility = 100, 100, 100
+	victim := a.Clone()
+	victim.ID, victim.HP = "victim", 1
+	victim.Gear.AccessoryID = "item-159"
+	victim.ItemDefinitionIDs = []string{"item-159"}
+	s.Actors = append(s.Actors, victim)
+	roster.EnemyIDs = append(roster.EnemyIDs, victim.ID)
+	c := NamedFieldContext{DamageContext: roster.DamageContext, Arguments: []string{"enemy"}, Death: nativeDefeatContext(roster.TargetContext)}
+	c.GuaranteedHit = true
+	rng := &playerOperationRNG{values: []float64{0, 0}}
+	if err := s.ApplyNamedField(&c, "job-64-grave", rng); err != nil {
+		t.Fatal(err)
+	}
+	want := TargetCursor{Source: "item159", ActorID: victim.ID}
+	if s.actor(victim.ID).HP > 0 || c.Cursor != want || c.Death.Cursor != want || c.Defeat != nil || c.shareCursor {
+		t.Fatal(s.actor(victim.ID).HP, c.Cursor, c.Death.Cursor, c.Defeat, c.shareCursor)
+	}
 }
 
 func TestNamedFieldGraveCompletePossessionBody(t *testing.T) {
