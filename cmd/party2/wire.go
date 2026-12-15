@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/ranking"
@@ -65,6 +66,7 @@ func wireApp(
 	if err := core.initPlayerAndChar(soc.guildRepo, soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, referrals.DeliverReferral, imageUnlocks{adventureRecords}, cfg.Player.MaxPlayers, logger); err != nil {
 		return nil, err
 	}
+	player.WithPlaceLeave(soc.placeMembers.Leave)(core.playerService)
 	misc, err := newMiscServices(db, core, soc, econ, valkeyClient)
 	if err != nil {
 		return nil, err

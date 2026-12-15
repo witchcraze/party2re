@@ -60,7 +60,7 @@ type APITokenRepository interface {
 type CharacterService interface {
 	CreateWithOptions(ctx context.Context, playerID, name string, options corecharacter.CreationOptions) (corecharacter.Character, error)
 	GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error)
-	DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) error
+	DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) (string, error)
 }
 
 type GuildMembershipCleaner interface {
@@ -125,6 +125,7 @@ type Service struct {
 	characters   CharacterService
 	txProvider   TransactionProvider
 	guildCleaner GuildMembershipCleaner
+	leavePlace   func(context.Context, string) error
 	logger       logging.Logger
 	now          func() time.Time
 	maxPlayers   int
@@ -244,6 +245,9 @@ func (s *Service) Login(ctx context.Context, username, password string, clientIP
 }
 
 func (s *Service) Logout(ctx context.Context, sessionID string) error {
+	if strings.HasPrefix(strings.TrimSpace(sessionID), coreplayer.APITokenPrefix) {
+		return coreplayer.ErrInvalidSession
+	}
 	if err := s.sessions.Revoke(ctx, sessionID, s.now()); err != nil {
 		return err
 	}
@@ -394,6 +398,7 @@ func (s *Service) ExpireAccount(ctx context.Context, playerID string, confirm fu
 }
 
 func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
+	var characterID string
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		// Rank 1 before characters, as BanPlayer does, so a concurrent ban serializes instead of deadlocking.
 		// Character deletion's Rank 0 rows follow; no Rank 0 holder waits on a player row.
@@ -401,7 +406,9 @@ func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm fu
 			return err
 		}
 		if s.characters != nil {
-			if err := s.characters.DeleteByPlayerID(txCtx, playerID, confirm); err != nil {
+			var err error
+			characterID, err = s.characters.DeleteByPlayerID(txCtx, playerID, confirm)
+			if err != nil {
 				return err
 			}
 		}
@@ -414,13 +421,7 @@ func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm fu
 		return err
 	}
 
-	// Valkey sessions are outside the SQL transaction, so they are dropped only after commit.
-	// A session surviving a failure here no longer resolves to a player.
-	if err := s.sessions.DeleteByPlayerID(ctx, playerID); err != nil {
-		s.logger.Error(ctx, "player.delete.sessions", err, slog.String("player_id", playerID))
-	}
-
-	s.logger.Info(ctx, "player.delete", slog.String("player_id", playerID))
+	s.cleanupAfterCommit(ctx, "player.delete", playerID, characterID)
 	return nil
 }
 
@@ -445,6 +446,7 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 	p.Ban(now)
 
 	// The ban, token removal and guild departure (admin.cgi:109) commit together.
+	var characterID string
 	err = s.runInTx(ctx, func(txCtx context.Context) error {
 		if err := s.players.UpdateBannedAt(txCtx, playerID, &now); err != nil {
 			return err
@@ -454,7 +456,7 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 				return err
 			}
 		}
-		if s.characters == nil || s.guildCleaner == nil {
+		if s.characters == nil || (s.guildCleaner == nil && s.leavePlace == nil) {
 			return nil
 		}
 		char, err := s.characters.GetForPlayer(txCtx, playerID)
@@ -464,6 +466,10 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 		if err != nil {
 			return err
 		}
+		characterID = char.ID
+		if s.guildCleaner == nil {
+			return nil
+		}
 		return s.guildCleaner.RemoveFromGuilds(txCtx, char.ID)
 	})
 	if err != nil {
@@ -471,11 +477,6 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 		return err
 	}
 
-	// Valkey sessions are dropped after commit; banned players are rejected at authentication anyway.
-	if err := s.sessions.DeleteByPlayerID(ctx, playerID); err != nil {
-		s.logger.Error(ctx, "player.ban.sessions", err, slog.String("player_id", playerID))
-	}
-
-	s.logger.Info(ctx, "player.ban", slog.String("player_id", playerID))
+	s.cleanupAfterCommit(ctx, "player.ban", playerID, characterID)
 	return nil
 }
