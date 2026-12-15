@@ -196,10 +196,11 @@ func (r *PlayerRepository) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// CountActive returns the number of active, non-banned player accounts.
+// CountActive returns the number of active, non-banned playable player accounts,
+// excluding the reserved non-playable system principal.
 func (r *PlayerRepository) CountActive(ctx context.Context) (int, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM players WHERE banned_at IS NULL`)
+		`SELECT COUNT(*) FROM players WHERE banned_at IS NULL AND id <> 'system'`)
 	var count int
 	if err := row.Scan(&count); err != nil {
 		return 0, err

@@ -170,9 +170,21 @@ func TestPlayerRepositoryCountActiveAndLock(t *testing.T) {
 	db, repository := playerIsolatedDB(t)
 
 	ctx := context.Background()
+	// Seed the reserved non-playable system principal as migration 015 does.
+	if _, err := db.ExecContext(ctx, `INSERT INTO players (id, password_hash, created_at) VALUES ('system', 'system_hash', UTC_TIMESTAMP(6))`); err != nil {
+		t.Fatalf("seed system principal: %v", err)
+	}
+	var systemCount int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM players WHERE id = 'system'`).Scan(&systemCount); err != nil || systemCount != 1 {
+		t.Fatalf("expected seeded system principal row, count=%d err=%v", systemCount, err)
+	}
+
 	initialCount, err := repository.CountActive(ctx)
 	if err != nil {
 		t.Fatalf("CountActive() initial failed: %v", err)
+	}
+	if initialCount != 0 {
+		t.Fatalf("CountActive() with only system principal = %d, want 0", initialCount)
 	}
 
 	prefix := "counttest_" + time.Now().Format("150405_")
@@ -256,6 +268,10 @@ func TestPlayerRepositoryCountActiveAndLock(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("RunInTx with LockRegistrationForUpdate failed: %v", err)
+	}
+
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM players WHERE id = 'system'`).Scan(&systemCount); err != nil || systemCount != 1 {
+		t.Fatalf("expected system principal to remain preserved, count=%d err=%v", systemCount, err)
 	}
 }
 
