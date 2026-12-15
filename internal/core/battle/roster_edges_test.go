@@ -184,6 +184,28 @@ func TestToolIdentitiesJobPayloadAndNoEffectPrerequisites(t *testing.T) {
 	}
 }
 
+func TestHelperEncounterIdentityOnOverwrite(t *testing.T) {
+	s, c := rosterFixture()
+	rng := random.NewDeterministic(1)
+	p := HelperPayload{Identity: "helper", Name: "Helper", Stats: [5]float64{10}}
+	id := s.putHelper(&c, p, rng).HelperID
+	if got := s.actor(id).EncounterIdentity; got != "" {
+		t.Fatalf("player helper encounter identity = %q, want empty", got)
+	}
+
+	c.ActorID, c.PartyIDs, c.EnemyIDs = "enemy", c.EnemyIDs, c.PartyIDs
+	p.EncounterIdentity = "stage-source"
+	s.putHelper(&c, p, rng)
+	if got := s.actor(id).EncounterIdentity; got != p.EncounterIdentity {
+		t.Fatalf("explicit encounter identity = %q, want %q", got, p.EncounterIdentity)
+	}
+	p.EncounterIdentity = ""
+	s.putHelper(&c, p, rng)
+	if got := s.actor(id).EncounterIdentity; got != p.Identity {
+		t.Fatalf("fallback encounter identity = %q, want %q", got, p.Identity)
+	}
+}
+
 func TestRosterAdmissionKeepsStateCountersAndRNGUnchanged(t *testing.T) {
 	for _, id := range []string{"job-61-special", "job-62-special", "job-63-special", "job-64-special", "job-66-special", "job-67-special", "job-71-special", "job-80-special", "job-87-special", "job-87-venom", "job-64-grave", "tool-110"} {
 		s, c := rosterFixture()
