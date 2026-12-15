@@ -145,16 +145,24 @@ func activityLocation(facts []Activity) string {
 	return nonSleep
 }
 
+// AllowsSleepRecovery also applies when sleep begins after the snapshot was read.
+func (s *Snapshot) AllowsSleepRecovery(action ActionDefinition, location string) bool {
+	if action.ActivityExempt {
+		return true
+	}
+	if !action.Recovery {
+		return false
+	}
+	return slices.ContainsFunc(s.Activities, func(a Activity) bool {
+		return a.Kind == action.ActivityKind && slices.Contains(a.Actions, action.ID) &&
+			(location == "activity_conflict" || a.Phase == "recovery_pending" ||
+				(a.Phase == "idle_due" && action.ID == "run_recover"))
+	})
+}
+
 func continuationAllowed(action ActionDefinition, s *Snapshot, location string) bool {
 	if s.Sleeping {
-		if !action.Recovery {
-			return false
-		}
-		return slices.ContainsFunc(s.Activities, func(a Activity) bool {
-			return a.Kind == action.ActivityKind &&
-				(a.Phase == "recovery_pending" || a.Phase == "idle_due" || location == "activity_conflict") &&
-				slices.Contains(a.Actions, action.ID)
-		})
+		return s.AllowsSleepRecovery(action, location)
 	}
 	if !action.Recovery && location != action.ActivityKind {
 		return false
