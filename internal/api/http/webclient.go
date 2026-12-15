@@ -5,9 +5,10 @@ import (
 	"net/http"
 )
 
-// webClientCSP only forbids framing: index.html carries the page's resource
-// policy in a meta element, which cannot express frame-ancestors.
-const webClientCSP = "frame-ancestors 'none'"
+// webClientPageCSP only forbids framing: index.html carries the page's resource
+// policy in a meta element, which cannot express frame-ancestors. Assets keep the
+// default policy.
+const webClientPageCSP = "frame-ancestors 'none'"
 
 // WithWebClient serves the built browser client at / and /assets/.
 func WithWebClient(fsys fs.FS) Option {
@@ -17,6 +18,7 @@ func WithWebClient(fsys fs.FS) Option {
 }
 
 func (h *Handler) handleWebIndex(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Security-Policy", webClientPageCSP)
 	h.serveWebClient(w, r, "index.html")
 }
 
@@ -29,7 +31,6 @@ func (h *Handler) serveWebClient(w http.ResponseWriter, r *http.Request, name st
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Security-Policy", webClientCSP)
 	// Asset names are not content-hashed, so clients revalidate every load.
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFileFS(w, r, h.webClient, name)

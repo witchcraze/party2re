@@ -22,7 +22,9 @@ async function loadPresence(): Promise<PresenceState> {
   try {
     const { data, error, response } = await api.GET("/api/v1/presence");
     if (data) return { kind: "loaded", observation: data };
-    const code = error && "code" in error ? error.code : undefined;
+    // A non-JSON error body (such as a proxy's HTML 502) arrives as a string.
+    const code =
+      typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : undefined;
     return { kind: "failed", errorKey: code ? `error.${code}` : `error.http.${response.status}` };
   } catch (err) {
     return { kind: "failed", errorKey: err instanceof TypeError ? "error.network" : "error.unknown" };

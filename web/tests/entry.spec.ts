@@ -11,6 +11,10 @@ async function stubPresence(page: Page, status: number, body: unknown): Promise<
   await page.route("**/api/v1/presence", (route) => route.fulfill({ status, json: body }));
 }
 
+async function stubRawPresence(page: Page, status: number, contentType: string, body: string): Promise<void> {
+  await page.route("**/api/v1/presence", (route) => route.fulfill({ status, contentType, body }));
+}
+
 function observation(characters: Character[]) {
   return { observed_at: "2026-12-15T00:00:00Z", online_count: characters.length, login_limit: 999, characters };
 }
@@ -83,6 +87,8 @@ test.describe("presence states", () => {
     ["maintenance", (page) => stubPresence(page, 503, { error: "x", code: "MAINTENANCE_MODE" }), "The game is under maintenance."],
     ["unknown code", (page) => stubPresence(page, 503, { error: "x", code: "NOT_IN_DICTIONARY" }), "Please reload in a moment."],
     ["prototype key", (page) => stubPresence(page, 503, { error: "x", code: "constructor" }), "Please reload in a moment."],
+    ["plain-text rate limit", (page) => stubRawPresence(page, 429, "text/plain", "Too Many Requests"), "Too many requests. Please reload in a moment."],
+    ["HTML proxy error", (page) => stubRawPresence(page, 502, "text/html", "<h1>502 Bad Gateway</h1>"), "Please reload in a moment."],
     ["network", async (page) => void (await page.route("**/api/v1/presence", (route) => route.abort())), "Cannot reach the server."],
   ];
   for (const [name, stub, detail] of failures) {

@@ -4,7 +4,7 @@ New dependencies must satisfy the [dependency and license gate](../../.agents/ru
 
 ## License record
 
-[`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) is the authoritative human-readable record for software dependencies. It records every direct and indirect dependency in [`go.mod`](../../go.mod) every direct standalone analysis tool in [`tools/go.mod`](../../tools/go.mod) and every direct browser client dependency in [`web/package.json`](../../web/package.json), and must be updated in the same Issue or PR that adds or updates any of them (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)). Keep `README.md` linked to it rather than duplicating the inventory.
+[`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) is the authoritative human-readable record for software dependencies. It records every direct and indirect dependency in [`go.mod`](../../go.mod), every direct standalone analysis tool in [`tools/go.mod`](../../tools/go.mod) and every direct browser client dependency in [`web/package.json`](../../web/package.json), and must be updated in the same Issue or PR that adds or updates any of them (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)). Keep `README.md` linked to it rather than duplicating the inventory.
 
 For each direct dependency, record:
 

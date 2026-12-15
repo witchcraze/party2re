@@ -25,9 +25,9 @@ func TestWebClient(t *testing.T) {
 	h := newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 		apihttp.WithWebClient(client), apihttp.WithMaintenance(maint))
 
-	for _, tc := range []struct{ path, contentType string }{
-		{"/", "text/html"},
-		{"/assets/app.js", "javascript"},
+	for _, tc := range []struct{ path, contentType, csp string }{
+		{"/", "text/html", "frame-ancestors 'none'"},
+		{"/assets/app.js", "javascript", "default-src 'none'"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			rec := serve(t, h, tc.path)
@@ -38,7 +38,7 @@ func TestWebClient(t *testing.T) {
 				t.Errorf("Content-Type = %q, want %s", got, tc.contentType)
 			}
 			for header, want := range map[string]string{
-				"Content-Security-Policy": "frame-ancestors 'none'",
+				"Content-Security-Policy": tc.csp,
 				"X-Frame-Options":         "DENY",
 				"X-Content-Type-Options":  "nosniff",
 				"Cache-Control":           "no-cache",
