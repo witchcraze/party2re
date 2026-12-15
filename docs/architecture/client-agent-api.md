@@ -1,10 +1,11 @@
 # Client and agent API
 
-## Browser contract (planned)
+## Browser contract
 
-The browser and agents use the same Gateway. The browser ships static TypeScript
-compiled for same-origin delivery. Generate its types and HTTP bindings from
-[OpenAPI](../api/openapi.json). Use Japanese and English dictionaries for controls,
+The browser and agents use the same Gateway. The server embeds the static TypeScript
+client from [`web/`](../../web/package.json) and serves it same-origin at `/`. Its types
+and HTTP bindings are generated from [OpenAPI](../api/openapi.json) at build time, never
+copied. Use Japanese and English dictionaries for controls,
 error codes and known IDs. Start with the browser locale and allow switching.
 Keep player text verbatim and fall back to source labels for untranslated content.
 

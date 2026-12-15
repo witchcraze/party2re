@@ -1,4 +1,14 @@
-# Stage 1: build
+# Stage 1: browser client, generated from the published OpenAPI document.
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS web
+
+WORKDIR /build/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY docs/api/openapi.json /build/docs/api/openapi.json
+COPY web/ ./
+RUN npm run build
+
+# Stage 2: build
 FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie AS builder
 
 ARG TARGETOS
@@ -14,10 +24,11 @@ RUN go mod download
 
 # Copy source and build a statically linked binary.
 COPY . .
+COPY --from=web /build/web/dist ./web/dist
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build -trimpath -ldflags="-s -w" -o /out/party2 ./cmd/party2
 
-# Stage 2: minimal runtime image.
+# Stage 3: minimal runtime image.
 # distroless/static contains CA certificates and timezone data but no shell,
 # no package manager, and no runtime toolchain.
 FROM gcr.io/distroless/static-debian13:nonroot

@@ -398,7 +398,8 @@ func extractRegisteredRoutes(handlerFilePath string) ([]Route, error) {
 				if len(parts) == 2 {
 					routes = append(routes, Route{
 						Method: parts[0],
-						Path:   parts[1],
+						// "/{$}" matches only "/", which OpenAPI spells as "/".
+						Path: strings.TrimSuffix(parts[1], "{$}"),
 					})
 				}
 			}

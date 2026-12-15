@@ -164,6 +164,12 @@ case "$method $path" in
         fi
         write_resp "200" '{"character":{"id":"char-1"},"scene":{"location_id":"town"}}'
         ;;
+    "GET /")
+        write_resp "200" '<script type="module" src="/assets/app.js"></script>'
+        ;;
+    "GET /assets/app.js")
+        write_resp "200" 'export {};'
+        ;;
     "DELETE /players/me")
         write_resp "200" '{"deleted":true}'
         ;;
@@ -235,6 +241,8 @@ func TestDockerSmoke_HappyPath(t *testing.T) {
 		{method: "POST", url: "http://127.0.0.1:49152/sessions"},
 		{method: "GET", url: "http://127.0.0.1:49152/players/me/character"},
 		{method: "GET", url: "http://127.0.0.1:49152/api/v1/characters/char-1/context"},
+		{method: "GET", url: "http://127.0.0.1:49152/"},
+		{method: "GET", url: "http://127.0.0.1:49152/assets/app.js"},
 		{method: "DELETE", url: "http://127.0.0.1:49152/players/me"},
 	} {
 		found := false

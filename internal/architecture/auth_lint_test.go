@@ -110,6 +110,8 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		regexp.MustCompile(`^GET /share/characters/\{id\}$`),
 		regexp.MustCompile(`^GET /share/homes/\{id\}$`),
 		regexp.MustCompile(`^GET /share/preview\.png$`),
+		regexp.MustCompile(`^GET /$`),
+		regexp.MustCompile(`^GET /assets/\{file\}$`),
 	}
 
 	adminRoutes := map[string]bool{
@@ -229,8 +231,9 @@ func extractRegisteredRoutes(t *testing.T, pkg *ast.Package) []RouteInfo {
 
 					if handlerName != "" {
 						routes = append(routes, RouteInfo{
-							Method:      parts[0],
-							Path:        parts[1],
+							Method: parts[0],
+							// "/{$}" matches only "/", which OpenAPI spells as "/".
+							Path:        strings.TrimSuffix(parts[1], "{$}"),
 							HandlerName: handlerName,
 						})
 					}

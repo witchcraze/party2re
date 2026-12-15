@@ -4,7 +4,7 @@ New dependencies must satisfy the [dependency and license gate](../../.agents/ru
 
 ## License record
 
-[`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) is the authoritative human-readable record for software dependencies. It records every direct and indirect dependency in [`go.mod`](../../go.mod) and every direct standalone analysis tool in [`tools/go.mod`](../../tools/go.mod), and must be updated in the same Issue or PR that adds or updates any of them (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)). Keep `README.md` linked to it rather than duplicating the inventory.
+[`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) is the authoritative human-readable record for software dependencies. It records every direct and indirect dependency in [`go.mod`](../../go.mod) every direct standalone analysis tool in [`tools/go.mod`](../../tools/go.mod) and every direct browser client dependency in [`web/package.json`](../../web/package.json), and must be updated in the same Issue or PR that adds or updates any of them (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)). Keep `README.md` linked to it rather than duplicating the inventory.
 
 For each direct dependency, record:
 
@@ -15,13 +15,13 @@ For each direct dependency, record:
 - relevant copyright and distribution notices;
 - relevant transitive dependency licenses when they affect distribution.
 
-[`go.mod`](../../go.mod), [`go.sum`](../../go.sum), and [`tools/go.mod`](../../tools/go.mod) are the authoritative machine-readable dependency and toolchain manifests. Software dependency records do not replace provenance and license records for creative assets.
+[`go.mod`](../../go.mod), [`go.sum`](../../go.sum), [`tools/go.mod`](../../tools/go.mod), `web/package.json` and `web/package-lock.json` are the authoritative machine-readable dependency and toolchain manifests. Software dependency records do not replace provenance and license records for creative assets.
 
 ## Scheduled updates
 
-[`.github/dependabot.yml`](../../.github/dependabot.yml) schedules update PRs for Go modules, standalone analysis tools, GitHub Actions, and Docker base images. Update PRs use normal CI and manual review without automatic merges.
+[`.github/dependabot.yml`](../../.github/dependabot.yml) schedules update PRs for Go modules, standalone analysis tools, browser client packages, GitHub Actions, and Docker base images. Update PRs use normal CI and manual review without automatic merges.
 
-When reviewing an update PR, keep the Go version aligned across `go.mod`, `tools/go.mod`, `Dockerfile`, and `Dockerfile.dev`, and review and refresh `THIRD_PARTY_LICENSES.md` when Go module or tool versions change (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)).
+When reviewing an update PR, keep the Go version aligned across `go.mod`, `tools/go.mod`, `Dockerfile`, and `Dockerfile.dev`, and review and refresh `THIRD_PARTY_LICENSES.md` when Go module, tool or browser client package versions change (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)).
 
 ## Project license
 

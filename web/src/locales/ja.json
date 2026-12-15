@@ -1,0 +1,13 @@
+{
+  "title": "Party2",
+  "language.label": "言語",
+  "online.heading": "ログイン中のプレイヤー",
+  "online.loading": "読み込み中…",
+  "online.empty": "ログイン中のプレイヤーはいません。",
+  "online.count": "ログイン中 {count} 人",
+  "error.load": "ログイン中のプレイヤーを読み込めませんでした。",
+  "error.unknown": "しばらくしてから再読み込みしてください。",
+  "error.network": "サーバーに接続できません。",
+  "error.http.429": "アクセスが集中しています。しばらくしてから再読み込みしてください。",
+  "error.MAINTENANCE_MODE": "ただいまメンテナンス中です。"
+}

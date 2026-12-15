@@ -1,0 +1,6 @@
+/node_modules/
+/dist/*
+!/dist/.gitkeep
+/src/api/schema.gen.ts
+/test-results/
+/playwright-report/

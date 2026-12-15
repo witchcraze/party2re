@@ -1,0 +1,64 @@
+import type { components } from "./api/schema.gen";
+import { t, translate, type Language } from "./i18n";
+
+type Observation = components["schemas"]["PresenceObservation"];
+type Character = components["schemas"]["PresenceCharacter"];
+
+export type PresenceState =
+  | { kind: "loading" }
+  | { kind: "loaded"; observation: Observation }
+  | { kind: "failed"; errorKey: string };
+
+// The profile avatar contract; anything else is not loaded even if the server sends it.
+const avatarURL = /^https:\/\/i\.imgur\.com\/[A-Za-z0-9]{5,10}\.gif$/;
+const color = /^#[0-9A-Fa-f]{6}$/;
+
+/** Player text goes through textContent inside <bdi> so markup is inert and bidi input stays isolated. */
+function playerText(text: string): HTMLElement {
+  const element = document.createElement("bdi");
+  element.textContent = text;
+  return element;
+}
+
+function entry(character: Character): HTMLLIElement {
+  const item = document.createElement("li");
+  if (color.test(character.color)) item.style.color = character.color;
+  if (avatarURL.test(character.icon_url)) {
+    const icon = document.createElement("img");
+    icon.src = character.icon_url;
+    icon.alt = "";
+    icon.width = 32;
+    icon.height = 32;
+    icon.referrerPolicy = "no-referrer";
+    item.append(icon);
+  }
+  const name = playerText(character.name);
+  name.className = "name";
+  item.append(name);
+  if (character.guild_name) item.append("＠", playerText(character.guild_name));
+  item.append("＠", playerText(character.login_message));
+  return item;
+}
+
+export function renderPresence(state: PresenceState, language: Language): void {
+  const status = document.getElementById("online-status")!;
+  const list = document.getElementById("online-list")!;
+  const count = document.getElementById("online-count")!;
+  list.replaceChildren();
+  count.textContent = "";
+  status.classList.toggle("error", state.kind === "failed");
+  switch (state.kind) {
+    case "loading":
+      status.textContent = t(language, "online.loading");
+      return;
+    case "failed":
+      status.textContent = `${t(language, "error.load")} ${translate(language, state.errorKey, t(language, "error.unknown"))}`;
+      return;
+    case "loaded": {
+      const { characters, online_count } = state.observation;
+      status.textContent = characters.length === 0 ? t(language, "online.empty") : "";
+      list.append(...characters.map(entry));
+      count.textContent = t(language, "online.count", { count: online_count });
+    }
+  }
+}

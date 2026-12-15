@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"io/fs"
 	"net/netip"
 
 	"github.com/witchcraze/party2re/internal/logging"
@@ -23,6 +24,7 @@ type Handler struct {
 	activity       ActivityRecorder
 	presence       PresenceService
 	shareCards     ShareCardReader
+	webClient      fs.FS
 	publicBaseURL  string
 	adventures     AdventureService
 	recordEntry    AdventureRecordService

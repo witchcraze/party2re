@@ -98,8 +98,8 @@ func (h *Handler) maintenanceMiddleware(next http.Handler) http.Handler {
 		}
 
 		path := r.URL.Path
-		// Whitelist public system endpoints
-		if path == "/health" || path == "/openapi.json" || path == "/maintenance" {
+		// Whitelist public system endpoints and the browser client, which reports maintenance itself.
+		if path == "/health" || path == "/openapi.json" || path == "/maintenance" || path == "/" || strings.HasPrefix(path, "/assets/") {
 			next.ServeHTTP(w, r)
 			return
 		}

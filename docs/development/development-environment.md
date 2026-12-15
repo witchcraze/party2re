@@ -21,6 +21,8 @@ guides. Versions are not listed here; the Go version is defined by
 - [Docker Engine](https://docs.docker.com/engine/install/) with the
   [Compose plugin](https://docs.docker.com/compose/install/linux/) (`docker compose`)
 - [git](https://git-scm.com/downloads/linux), GNU make and bash
+- [Node.js](https://nodejs.org/) 22 or later with npm, only to build or test the
+  browser client in [`web/`](../../web/package.json)
 
 **When Go is used.** Changing code requires host Go: `make fmt`, `make test`,
 `make check`, `make check-changed` and the pre-push hook run it (`make check`
@@ -103,6 +105,14 @@ make run
 ```
 
 The host port is the Makefile `PORT` variable (default `8080`); override it with `make run PORT=8088`.
+
+The server embeds the browser client from `web/dist` when it compiles, so build the
+client first to serve the entry page at `/` (otherwise `/` returns 404):
+
+```sh
+npm --prefix web ci
+npm --prefix web run build
+```
 
 ### 4. Verify Host HTTP Reachability
 
