@@ -167,7 +167,7 @@ func TestCombatTravelRejectsWithoutMutation(t *testing.T) {
 }
 
 func TestCombatTravel150ReplacementAndReload(t *testing.T) {
-	for _, state := range []string{"absent", "ready", "collision", "treasure"} {
+	for _, state := range []string{"absent", "ready", "collision", "treasure", "enemy-helper"} {
 		t.Run(state, func(t *testing.T) {
 			s, r, rng, reset := travelFixture(t)
 			r.Round, r.EncounterFloor, r.EncounterStageID = 2, 2, "stage-00"
@@ -189,6 +189,20 @@ func TestCombatTravel150ReplacementAndReload(t *testing.T) {
 				}
 				r.Enemies = []string{a.ID}
 				r.Battle.Actors = append(r.Battle.Actors, a)
+				if state == "enemy-helper" {
+					var summon corebattle.RosterContext
+					summon.ActorID, summon.PartyIDs, summon.EnemyIDs = a.ID, r.Enemies, reset.PartyIDs
+					summon.RequesterLevel = new(10)
+					p := corebattle.HelperPayload{Identity: "dummy", Name: "Dummy", Stats: [5]float64{10}}
+					result, err := r.Battle.AddHelper(&summon, p, rng)
+					if err != nil || !result.Applied {
+						t.Fatal(result, err)
+					}
+					r.Enemies = summon.PartyIDs
+					if got := r.Actor(result.HelperID).EncounterIdentity; got != p.Identity {
+						t.Errorf("helper encounter identity = %q, want %q", got, p.Identity)
+					}
+				}
 				reset.EnemyIDs = append([]string(nil), r.Enemies...)
 				r.LastActions[a.ID] = time.Unix(1, 0)
 			}

@@ -112,6 +112,9 @@ func (s *LifetimeState) AddHelper(c *RosterContext, p HelperPayload, rng random.
 // (_add_party's same-name overwrite; its duplicate listing is not kept).
 func (s *LifetimeState) putHelper(c *RosterContext, p HelperPayload, rng random.Generator) RosterResult {
 	a := s.actor(c.ActorID)
+	if a.NPC && p.EncounterIdentity == "" {
+		p.EncounterIdentity = p.Identity
+	}
 	values := summonStats(p.Stats, c.RequesterItemID == "item-165", rng)
 	helper := LifetimeActor{Participant: Participant{
 		Name: p.Name, TeamID: a.TeamID,
