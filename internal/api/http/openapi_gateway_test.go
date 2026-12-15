@@ -398,7 +398,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on GuildResult")
 		}
 
-		guildAssignStale := decodeGatewayFixture(t, `{"success":true,"action":"guild_assign","result":{"npc_name":"@銀の盾","message":"勇者はすでに別のギルドに加入しています","outcome":"stale_application_removed"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		guildAssignStale := decodeGatewayFixture(t, `{"success":true,"action":"guild_assign","result":{"npc_name":"@銀の盾","message":"勇者は他のギルドに参加したようです","outcome":"stale_application_removed"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, guildAssignStale); err != nil {
 			t.Fatalf("valid guild_assign stale result: %v", err)
 		}

@@ -14788,7 +14788,7 @@
       },
       "GuildResult": {
         "additionalProperties": false,
-        "description": "Guild command reply. Includes outcome for guild_assign (stale_application_removed when clearing an application for a character who has already joined another guild), the paid character for guild_create, guild_mark and guild_wallpaper, and the created guild plus room selection when guild_create moved the founder in. A plain guild_assign retitle emits an empty message.",
+        "description": "Guild command reply. Includes outcome for guild_assign (stale_application_removed when clearing an application for a character who has already joined another guild), the paid character for guild_create, guild_mark and guild_wallpaper, and the created guild plus room selection when guild_create moved the founder in. A plain guild_assign retitle emits an empty message. guild_color and guild_message name no NPC (empty npc_name): message is the actor's own outcome.",
         "properties": {
           "character": {
             "$ref": "#/components/schemas/CharacterResponse"

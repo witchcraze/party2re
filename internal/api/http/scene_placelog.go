@@ -86,17 +86,18 @@ func placeLogEntries(rows []placelog.Entry) []PlaceLogEntry {
 // appendKickPlaceLog posts the private legacy kick notice to the destination
 // lobby place log (_skill.cgi:827-828, _casino.cgi:178); a lost row is display-only.
 func (h *Handler) appendKickPlaceLog(ctx context.Context, place placelog.Place, roomName, leaderName, targetCharID string) {
-	if h.placeLog == nil || roomName == "" || leaderName == "" {
+	if roomName == "" || leaderName == "" {
 		return
 	}
-	row := placelog.Entry{
-		OccurredAt:           time.Now().UTC(),
-		SpeakerKind:          placelog.SpeakerNPC,
-		Name:                 "＠",
-		Color:                npcColor,
-		Text:                 fmt.Sprintf("%sのリーダー%sからきっくされました", roomName, leaderName),
-		RecipientCharacterID: targetCharID,
+	h.appendNPCRow(ctx, place, "＠", fmt.Sprintf("%sのリーダー%sからきっくされました", roomName, leaderName), targetCharID)
+}
+
+// appendNPCRow posts one NPC row to a place; a lost row is display-only.
+func (h *Handler) appendNPCRow(ctx context.Context, place placelog.Place, name, text, recipient string) {
+	if h.placeLog == nil {
+		return
 	}
+	row := placelog.Entry{OccurredAt: time.Now().UTC(), SpeakerKind: placelog.SpeakerNPC, Name: name, Color: npcColor, Text: text, RecipientCharacterID: recipient}
 	if err := h.placeLog.Append(ctx, place, row); err != nil {
 		slog.WarnContext(ctx, "place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
 	}
