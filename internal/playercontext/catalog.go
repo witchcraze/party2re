@@ -434,8 +434,9 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "job_restore", LegacyVerb: "おもいだす", Label: "転職の神殿で元の職業に戻る", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "job_future_recall", LegacyVerb: "よびおこす", Label: "転職の神殿で未来の記憶を呼び起こす", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"memory_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "medal_claim", LegacyVerb: "こうかん", Label: "小さなメダル景品交換", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	// Naming Hall (name_change.cgi); ＠ぱすわーど awaits #3662.
+	// Naming Hall (name_change.cgi).
 	{ID: "name_change", Label: "なまえ", LegacyVerb: "なまえ", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "password_change", Label: "ぱすわーど", LegacyVerb: "ぱすわーど", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"current_password", "new_password"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "gender_change", Label: "せいてんかん", LegacyVerb: "せいてんかん", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"gender"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Guild association (join_guild.cgi); ＠かいめい is disabled in legacy and omitted.
 	{ID: "guild_create", Label: "つくる", Category: "guild", OperationID: "executeCharacterAction", RequiredParams: []string{"name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},

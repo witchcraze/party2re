@@ -27,6 +27,11 @@ type actionCommand struct {
 	// verbatim skips only the legacy stripping of string parameters: unsafe text is
 	// still rejected, including the line breaks that stripping would remove.
 	verbatim bool
+	// credentials skips both, as the REST registration and login routes do:
+	// passwords are compared byte for byte and never displayed or stored.
+	credentials bool
+	// callerSession passes the request's bearer credential under callerSessionKey.
+	callerSession bool
 }
 
 // actionReplay recovers a committed result without action eligibility or a new wait.
@@ -81,14 +86,15 @@ func withActionCommand[P any](id string, execute func(context.Context, string, P
 // commandEcho is a successful command's place-log echo: the target display
 // (names and amounts, never IDs), the outcome the command appends to the
 // actor's own row ($com .=) and the facility's $npc_com reply, which
-// actorFirst prefixes with the actor's name ($m). The zero value is a private
-// $mes outcome. Results embed it unexported, so it is never serialized.
+// actorFirst prefixes with the actor's name ($m) and whisper addresses both rows
+// to the actor ($to_name = $m). The zero value is a private $mes outcome.
+// Results embed it unexported, so it is never serialized.
 type commandEcho struct {
 	verb                   string         // Commands with a result-dependent verb, such as a Wishing Well stat.
 	partyID                string         // The waiting lobby whose Replay records the command's scene.
 	place                  placelog.Place // Overrides the current scene's place, which an activity conflict hides.
 	target, outcome, reply string
-	actorFirst             bool
+	actorFirst, whisper    bool
 }
 
 func (e commandEcho) placeEcho() commandEcho { return e }
@@ -188,7 +194,10 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, errors.New("action service not configured"))
 			return
 		}
-		params, err := checkTextParams(req.Params, !command.verbatim)
+		params, err := req.Params, error(nil)
+		if !command.credentials {
+			params, err = checkTextParams(req.Params, !command.verbatim)
+		}
 		var execute func(context.Context, string, string, playercontext.Result) (any, error)
 		if err == nil {
 			execute, err = command.prepare(params)
@@ -310,7 +319,11 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			visit = h.activity.Begin(visit, char.ID)
 			r = r.WithContext(visit)
 		}
-		result, err := execute(visit, player.ID, char.ID, current)
+		execCtx := visit
+		if command.callerSession {
+			execCtx = context.WithValue(visit, callerSessionKey{}, sessionIDFromRequest(r))
+		}
+		result, err := execute(execCtx, player.ID, char.ID, current)
 		if err != nil {
 			// Rejected and unknown outcomes never keep the wait.
 			if releaseErr := claim.Release(r.Context()); releaseErr != nil {
@@ -348,10 +361,14 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				if e.actorFirst {
 					reply = char.Name + reply
 				}
+				recipient := ""
+				if e.whisper {
+					recipient = char.ID
+				}
 				if e.place != (placelog.Place{}) {
-					h.appendPlaceLog(r.Context(), e.place, current.Snapshot.Character, row, name, reply, "")
+					h.appendPlaceLog(r.Context(), e.place, current.Snapshot.Character, row, name, reply, recipient)
 				} else {
-					h.appendNPCLog(r.Context(), current, row, name, reply, "")
+					h.appendNPCLog(r.Context(), current, row, name, reply, recipient)
 				}
 				if e.partyID != "" {
 					if err := h.recordLobbyScene(r.Context(), current, e.partyID, placelog.Place{Kind: placelog.KindQuestRoom, ID: e.partyID}); err != nil {

@@ -127,6 +127,23 @@ func (r *PlayerRepository) List(ctx context.Context, sort string) ([]coreplayer.
 	return players, nil
 }
 
+// UpdatePasswordHash replaces the stored bcrypt hash.
+func (r *PlayerRepository) UpdatePasswordHash(ctx context.Context, id, hash string) error {
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx,
+		`UPDATE players SET password_hash = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?`, hash, id)
+	if err != nil {
+		return err
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return ErrPlayerNotFound
+	}
+	return nil
+}
+
 func (r *PlayerRepository) UpdateBannedAt(ctx context.Context, id string, bannedAt *time.Time) error {
 	var bannedVal any
 	if bannedAt != nil {

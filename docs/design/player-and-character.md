@@ -32,10 +32,6 @@ name (`new_entry.cgi:130–131,155–206`). The first save, depot, birth memory,
 Development databases require an explicit rebuild from empty. Existing accounts
 are not migrated.
 
-Registration accepts Japanese and symbols in passwords, with a minimum of 15
-Unicode code points and a bcrypt limit of 72 UTF-8 bytes. The eight-character
-name limit prevents reuse of the login name as the password.
-
 ### 2.10 Registration Referral Delivery
 
 Registration rewards the referrer once (`new_entry.cgi:33–39,66–70,214–217`).
@@ -146,3 +142,19 @@ Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) 
 - **Aura Effect (`lib/custom_image.cgi:71`):** Approved departure — Go validates `0`–`8`, whereas legacy stores the submitted `effect1` value unchecked.
 - **Pre-unlock avatar retention (`lib/custom_image.cgi:54,68–70`):** Approved departure — before the avatar unlock, own-Home `いめーじ` keeps an already-stored avatar instead of overwriting `$m{avatar}` with empty.
 - **Public bio entries (`lib/profile.cgi:58–78`):** Non-obvious finding — editable `job` and `sex` profile entries are player-written text, not the character's actual job or gender.
+
+### 2.17 Passwords
+
+Registration and the Naming Hall's `＠ぱすわーど` accept Japanese and symbols,
+with at least 15 Unicode code points and at most 72 UTF-8 bytes (bcrypt),
+instead of legacy's 4–12 alphanumerics. The eight-character name limit
+prevents reuse of the login name as the password.
+
+**Decision ([#3662](https://github.com/witchcraze/party2re/issues/3662)):**
+`＠ぱすわーど` stays a free Naming Hall command, as in legacy. Bearer sessions
+do not re-authenticate each request, so it requires the current password. In
+legacy the old password stops working everywhere at once; here the player's
+other login sessions end, while the calling session and API tokens, which are
+separately revocable credentials, survive. Legacy whispers the command line,
+new password included, into the actor's log; the echo omits the password,
+because plaintext credentials are never stored.

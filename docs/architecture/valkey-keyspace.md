@@ -20,7 +20,7 @@ standalone deployment and would require co-location for Cluster.
 | Key Pattern / Template | Storage Tier | Data Type | Expiration Policy (TTL) | Value / Serialization Format | Owner Module | Mutating Operations & Invalidation Hooks |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `party2:playercontext:navigation:<character_id>` | Valkey Master | `String` | 7 days (`604800s`), renewed only by navigation writes | JSON (ephemeral navigation selection) | `internal/playercontext` | Ephemeral primary interaction state (no SQL table); missing or expired selection defaults to town without writing, last write wins, and authoritative room/run/sleep keys stay separate. |
-| `party2:session:<token>` | Valkey Master | String | Fixed at login, normally 7 days | Session JSON | `internal/player` | Removed on logout, ban, or account deletion. |
+| `party2:session:<token>` | Valkey Master | String | Fixed at login, normally 7 days | Session JSON | `internal/player` | Removed on logout, ban, account deletion, or another session's password change. |
 | `party2:player:sessions:<player_id>` | Valkey Master | Sorted set | Retained through the longest indexed token lifetime | Tokens scored by expiry | `internal/player` | Discovers sessions for account-wide cleanup. |
 | `party2:maintenance:status` | SQL-backed projection | `String` | None (Persistent / Admin managed) | JSON | `internal/maintenance` | Backed by `system_maintenance` in MariaDB. |
 | `party2:scheduled:pending` | Valkey Master | Sorted set | No TTL | Action IDs scored by execution time | `internal/scheduling` | [Scheduled work lifecycle](#scheduled-work-lifecycle). |

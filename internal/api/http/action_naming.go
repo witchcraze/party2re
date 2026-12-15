@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -23,6 +24,22 @@ type nameChangeRequest struct {
 type genderChangeRequest struct {
 	Gender string `json:"gender"`
 }
+
+type passwordChangeRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// PasswordChangeResult is the NPC's reply; neither password is echoed or logged.
+type PasswordChangeResult struct {
+	Message string `json:"message"`
+	commandEcho
+}
+
+// callerSessionKey carries the request's bearer credential, the session a password change keeps.
+type callerSessionKey struct{}
+
+const passwordChangedReply = "ログインするときのパスワードを新しいものに変更したぞ\n念のため、一度ログアウトしてログインしたほうがよいぞ"
 
 // NamingHallSceneData is the actor's gender and the fees of ＠なまえ and ＠せいてんかん.
 type NamingHallSceneData struct {
@@ -49,7 +66,7 @@ type genderRefusal struct {
 
 func (e genderRefusal) Unwrap() error { return e.error }
 
-// namingCommands connects ＠なまえ and ＠せいてんかん (name_change.cgi).
+// namingCommands connects ＠なまえ, ＠ぱすわーど and ＠せいてんかん (name_change.cgi).
 func namingCommands(characters CharacterService) Option {
 	return func(h *Handler) {
 		withEchoCommand("name_change", func(ctx context.Context, actor string, p nameChangeRequest) (NamingResult, error) {
@@ -88,6 +105,24 @@ func namingCommands(characters CharacterService) Option {
 					genderLabels[before.Gender], to, char.Name, to),
 			}), nil
 		}, genderChangeRejection)(h)
+		withEchoCommand("password_change", func(ctx context.Context, actor string, p passwordChangeRequest) (PasswordChangeResult, error) {
+			char, err := characters.Get(ctx, actor)
+			if err != nil {
+				return PasswordChangeResult{}, err
+			}
+			keep, _ := ctx.Value(callerSessionKey{}).(string)
+			if err := h.players.ChangePassword(ctx, char.PlayerID, keep, p.CurrentPassword, p.NewPassword); err != nil {
+				if status, _ := passwordChangeRejection(err); status == 0 { // known rejections must stay matchable
+					err = redactBearerError(err, keep, "password change failed (backend message redacted)")
+				}
+				return PasswordChangeResult{}, err
+			}
+			// Legacy whispers ＠ぱすわーど>new password to the actor; the password itself is never stored.
+			return PasswordChangeResult{Message: passwordChangedReply, commandEcho: commandEcho{reply: passwordChangedReply, whisper: true}}, nil
+		}, passwordChangeRejection)(h)
+		command := h.actionCommands["password_change"]
+		command.credentials, command.callerSession = true, true
+		h.actionCommands["password_change"] = command
 	}
 }
 
@@ -116,6 +151,19 @@ func nameChangeRejection(err error) (int, ErrorDetail) {
 	}
 }
 
+func passwordChangeRejection(err error) (int, ErrorDetail) {
+	switch {
+	case errors.Is(err, coreplayer.ErrAuthentication):
+		return http.StatusForbidden, ErrorDetail{Code: "NAMING_WRONG_PASSWORD", Message: "現在のパスワードが違います"}
+	case errors.Is(err, coreplayer.ErrInvalidPassword), errors.Is(err, coreplayer.ErrPasswordTooLong):
+		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_PASSWORD", Message: "パスワードは15文字以上、72バイト以内で、プレイヤー名と同じものは使えません"}
+	case errors.Is(err, corecharacter.ErrNotFound):
+		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
+	default:
+		return 0, ErrorDetail{}
+	}
+}
+
 func genderChangeRejection(err error) (int, ErrorDetail) {
 	var facts genderRefusal
 	errors.As(err, &facts)
@@ -135,19 +183,18 @@ func genderChangeRejection(err error) (int, ErrorDetail) {
 	}
 }
 
-// namingHallFacility is 命名の館. Its lines omit the password change, which Go
-// does not offer (#3662).
+// namingHallFacility is 命名の館.
 var namingHallFacility = facility{
-	title: "命名の館", commands: []string{"name_change", "gender_change"}, placeLog: true,
+	title: "命名の館", commands: []string{"name_change", "password_change", "gender_change"}, placeLog: true,
 	read: func(_ *Handler, _ context.Context, r playercontext.Result) (any, error) {
 		return NamingHallSceneData{Parent: "town", Gender: r.Snapshot.Character.Gender,
 			NameChangeCost: character.NameChangeCost, GenderChangeCost: character.GenderChangeCost}, nil
 	},
 	npc: &npcProfile{name: namingNPCName, words: []string{
-		"ここは命名の館じゃ。ここではお主の名前や性別を変えることができるのじゃ",
+		"ここは命名の館じゃ。ここではお主の名前やパスワード、性別を変えることができのじゃ",
 		"名前を変えるということは運命を変えるということじゃ。とても大きなことなのじゃ",
 		"命名神の怒りに触れる名前にすると、存在が消されるらしいから気をつけることじゃ",
-		fmt.Sprintf("料金は以下の通りとなっておる。\n名前変更 %d G\n性別変更%d G", character.NameChangeCost, character.GenderChangeCost),
+		fmt.Sprintf("料金は以下の通りとなっておる。\n名前変更 %d G\nパスワード変更 無料\n性別変更%d G", character.NameChangeCost, character.GenderChangeCost),
 		"ギルドに参加している場合は、名前を変更することができんぞ",
 	}},
 }

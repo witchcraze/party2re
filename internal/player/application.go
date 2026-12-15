@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -21,7 +20,14 @@ var ErrRegistrationLimitReached = coreplayer.ErrRegistrationLimitReached
 
 const SessionDuration = 7 * 24 * time.Hour
 
+// RegistrationCapacity serializes registrations against the population limit.
+type RegistrationCapacity interface {
+	CountActive(ctx context.Context) (int, error)
+	LockRegistrationForUpdate(ctx context.Context) error
+}
+
 type PlayerRepository interface {
+	RegistrationCapacity
 	Save(context.Context, coreplayer.Player) error
 	FindByUsername(context.Context, string) (coreplayer.Player, error)
 	FindByID(context.Context, string) (coreplayer.Player, error)
@@ -30,8 +36,7 @@ type PlayerRepository interface {
 	List(ctx context.Context, sort string) ([]coreplayer.Player, error)
 	UpdateBannedAt(ctx context.Context, id string, bannedAt *time.Time) error
 	UpdateLastLogin(ctx context.Context, id string, ip string, at time.Time) error
-	CountActive(ctx context.Context) (int, error)
-	LockRegistrationForUpdate(ctx context.Context) error
+	UpdatePasswordHash(ctx context.Context, id, hash string) error
 }
 
 type SessionRepository interface {
@@ -39,6 +44,8 @@ type SessionRepository interface {
 	FindByID(context.Context, string) (coreplayer.Session, error)
 	Revoke(context.Context, string, time.Time) error
 	DeleteByPlayerID(context.Context, string) error
+	// RevokeOthers deletes every session of the player except keepID.
+	RevokeOthers(ctx context.Context, playerID, keepID string) error
 }
 
 type APITokenRepository interface {
@@ -154,8 +161,8 @@ func (s *Service) Register(ctx context.Context, username, password string, optio
 	if err != nil || name == "0" {
 		return coreplayer.Player{}, corecharacter.ErrInvalidName
 	}
-	if password == username || utf8.RuneCountInString(password) < 15 {
-		return coreplayer.Player{}, coreplayer.ErrInvalidPassword
+	if err := coreplayer.CheckNewPassword(username, password); err != nil {
+		return coreplayer.Player{}, err
 	}
 	if err := options.Validate(); err != nil {
 		s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "invalid_request"))
@@ -331,6 +338,30 @@ func (s *Service) RevokeAPIToken(ctx context.Context, playerID, tokenID string) 
 		return err
 	}
 	s.logger.Info(ctx, "player.revoke_token", slog.String("player_id", playerID), slog.String("pat_id", tokenID))
+	return nil
+}
+
+// ChangePassword replaces the password and ends the login sessions opened with
+// the old one, except keepSessionID. API tokens are separate credentials and survive.
+func (s *Service) ChangePassword(ctx context.Context, playerID, keepSessionID, current, next string) error {
+	p, err := s.players.FindByID(ctx, playerID)
+	if err != nil {
+		return err
+	}
+	if err := p.ChangePassword(current, next, s.now()); err != nil {
+		s.logger.Warn(ctx, "player.change_password", slog.String("player_id", playerID), slog.String("reason", err.Error()))
+		return err
+	}
+	if err := s.players.UpdatePasswordHash(ctx, playerID, p.PasswordHash); err != nil {
+		s.logger.Error(ctx, "player.change_password", err, slog.String("player_id", playerID))
+		return err
+	}
+	// The password is already changed; a failure here leaves old sessions active, so it is reported.
+	if err := s.sessions.RevokeOthers(ctx, playerID, keepSessionID); err != nil {
+		s.logger.Error(ctx, "player.change_password.sessions", err, slog.String("player_id", playerID))
+		return err
+	}
+	s.logger.Info(ctx, "player.change_password", slog.String("player_id", playerID))
 	return nil
 }
 

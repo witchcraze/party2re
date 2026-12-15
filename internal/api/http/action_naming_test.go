@@ -11,14 +11,24 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type namingFixture struct {
 	*gatewayFixture
-	log     *fakePlaceLog
-	members *fakePlaceMembers
+	log       *fakePlaceLog
+	members   *fakePlaceMembers
+	passwords [][4]string // player, kept session, current and new password of each change
+}
+
+func (f *namingFixture) ChangePassword(ctx context.Context, playerID, keepSessionID, current, next string) error {
+	if _, err := f.execute(ctx, "hero", 0); err != nil {
+		return err
+	}
+	f.passwords = append(f.passwords, [4]string{playerID, keepSessionID, current, next})
+	return nil
 }
 
 func (f *namingFixture) ChangeName(ctx context.Context, actor, name string) (corecharacter.Character, error) {
@@ -48,7 +58,7 @@ func (f *namingFixture) router(t *testing.T, destination string) (*gatewayNaviga
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "naming_hall", Parent: "town"}))
-	h, err := NewHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithPlayerContext(pc), WithPlaceLog(f.log), WithPlaceMembers(f.members),
 		func(h *Handler) { h.homes, h.jobs = f.gatewayFixture, &townJobs{} })
 	if err != nil {
@@ -65,7 +75,7 @@ func TestNamingHallSceneObservesFees(t *testing.T) {
 	if status != 200 || observation.Scene.Title != "命名の館" || data != (NamingHallSceneData{Parent: "town", Gender: "m", NameChangeCost: 500000, GenderChangeCost: 10000}) {
 		t.Fatalf("%d %+v", status, data)
 	}
-	for _, action := range []string{"name_change", "gender_change", "npc_talk", "npc_inspect", "place_say", "scene_back"} {
+	for _, action := range []string{"name_change", "password_change", "gender_change", "npc_talk", "npc_inspect", "place_say", "scene_back"} {
 		if !offered(observation, action) {
 			t.Fatalf("missing %s", action)
 		}
@@ -105,8 +115,37 @@ func TestNamingHallCommands(t *testing.T) {
 	}
 }
 
+func TestNamingHallPasswordChange(t *testing.T) {
+	f := newNamingFixture(t)
+	_, router := f.router(t, "naming_hall")
+	// Passwords pass verbatim, as at registration and login: decode_pt's U+0301,
+	// a ZWJ emoji and a tab are neither stripped nor rejected as unsafe text.
+	const current, next = `old-password-\u200d-123`, `new-password-\u0301\u0301\u0301\t👩\u200d💻-456`
+	body := saleGatewayBody("password_change", `{"current_password":"`+current+`","new_password":"`+next+`"}`)
+	if status, _ := gatewayRequest(t, router, "hero", "", "application/json", body, nil); status != 401 || len(f.passwords) != 0 {
+		t.Fatalf("unauthenticated change: %d %v", status, f.passwords)
+	}
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil)
+	if got := tavernResult[PasswordChangeResult](t, raw); status != 200 || got.Message != passwordChangedReply {
+		t.Fatalf("%d %+v", status, got)
+	}
+	if want := [][4]string{{"owner", "session", "old-password-\u200d-123", "new-password-\u0301\u0301\u0301\t👩\u200d💻-456"}}; fmt.Sprint(f.passwords) != fmt.Sprint(want) {
+		t.Fatalf("ChangePassword calls %q, want %q", f.passwords, want)
+	}
+	// Both rows are whispered to the actor and carry neither password.
+	if len(f.log.rows) != 2 || f.log.rows[1].Text != "＠ぱすわーど" || f.log.rows[0].Text != passwordChangedReply {
+		t.Fatalf("place log %+v", f.log.rows)
+	}
+	for _, row := range f.log.rows {
+		if row.RecipientCharacterID != "hero" || strings.Contains(row.Text, "password-") {
+			t.Fatalf("row %+v is public or holds a password", row)
+		}
+	}
+}
+
 func TestNamingHallCommandErrors(t *testing.T) {
 	const rename, regender = `{"name":"賢者"}`, `{"gender":"m"}`
+	const repassword = `{"current_password":"old-password-123","new_password":"new-password-456"}`
 	for _, tc := range []struct {
 		action, params string
 		err            error
@@ -128,6 +167,13 @@ func TestNamingHallCommandErrors(t *testing.T) {
 		{"gender_change", regender, character.ErrGenderIncompatibleWithJob, "NAMING_JOB_GENDER_FIXED", "職業が 戦士 は性転換することはできぬぞ", 409},
 		{"gender_change", regender, corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{"gender_change", regender, errors.New("storage"), "EXECUTION_FAILED", "", 500},
+		{"password_change", repassword, coreplayer.ErrAuthentication, "NAMING_WRONG_PASSWORD", "現在のパスワードが違います", 403},
+		// A rejection whose text contains the caller's token ("session") keeps its status.
+		{"password_change", repassword, fmt.Errorf("session %w", coreplayer.ErrAuthentication), "NAMING_WRONG_PASSWORD", "現在のパスワードが違います", 403},
+		{"password_change", repassword, coreplayer.ErrInvalidPassword, "NAMING_INVALID_PASSWORD", "15文字以上", 400},
+		{"password_change", repassword, coreplayer.ErrPasswordTooLong, "NAMING_INVALID_PASSWORD", "72バイト以内", 400},
+		{"password_change", repassword, errors.New("storage"), "EXECUTION_FAILED", "", 500},
+		{"password_change", `{"current_password":"old-password-123"}`, nil, "INVALID_ACTION_PARAMS", "", 400},
 	} {
 		t.Run(tc.action+tc.code, func(t *testing.T) {
 			f := newNamingFixture(t)
@@ -150,7 +196,8 @@ func TestNamingHallCommandErrors(t *testing.T) {
 func TestNamingHallCommandsNeedTheScene(t *testing.T) {
 	f := newNamingFixture(t)
 	_, router := f.router(t, "town")
-	for action, params := range map[string]string{"name_change": `{"name":"賢者"}`, "gender_change": `{"gender":"f"}`} {
+	for action, params := range map[string]string{"name_change": `{"name":"賢者"}`, "gender_change": `{"gender":"f"}`,
+		"password_change": `{"current_password":"old-password-123","new_password":"new-password-456"}`} {
 		status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(action, params), nil)
 		assertGatewayError(t, got, "ACTION_UNAVAILABLE")
 		if status != 409 || f.executions != 0 {

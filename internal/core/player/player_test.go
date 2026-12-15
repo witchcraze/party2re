@@ -175,3 +175,36 @@ func BenchmarkHashPassword(b *testing.B) {
 		}
 	}
 }
+
+func TestPlayerChangePassword(t *testing.T) {
+	const current = "current-password-1"
+	p, err := New("alice", current, time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, current, next string
+		want                error
+	}{
+		{"wrong current", "wrong-password-12", "another-password-1", ErrAuthentication},
+		{"shorter than 15 code points", current, "パスワード一二三四五六七八九", ErrInvalidPassword},
+		{"player name", current, "alice", ErrInvalidPassword},
+		{"over 72 bytes", current, strings.Repeat("あ", 25), ErrPasswordTooLong},
+	} {
+		changed := p
+		if err := changed.ChangePassword(tc.current, tc.next, time.Unix(200, 0)); !errors.Is(err, tc.want) {
+			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
+		}
+		if changed != p {
+			t.Errorf("%s: rejected change mutated the player", tc.name)
+		}
+	}
+
+	next := "パスワード一二三四五六七八九十" // 15 code points, Japanese accepted
+	if err := p.ChangePassword(current, next, time.Unix(200, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if !p.Authenticate(next) || p.Authenticate(current) || !p.UpdatedAt.Equal(time.Unix(200, 0)) {
+		t.Fatalf("after change: new=%v old=%v updated=%v", p.Authenticate(next), p.Authenticate(current), p.UpdatedAt)
+	}
+}

@@ -14,8 +14,8 @@ govern use of the original game as a behavioral reference.
 
 Owns account identity, credentials, and bans. MariaDB owns accounts and
 [personal access token digests](interfaces.md#personal-access-tokens-and-dual-authentication).
-The account ban and deletion flows clean up [Valkey sessions](valkey-keyspace.md#current-key-inventory)
-after committing their MariaDB changes.
+Ban, deletion and password change end the account's [Valkey sessions](valkey-keyspace.md#current-key-inventory)
+after committing their MariaDB changes; a password change keeps the caller's.
 
 ### Character
 

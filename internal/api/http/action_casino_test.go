@@ -702,6 +702,9 @@ func (r *raceSafeGatewayChars) Logout(context.Context, string) error { return ni
 func (r *raceSafeGatewayChars) DeleteAccount(context.Context, string, string) error {
 	return nil
 }
+func (r *raceSafeGatewayChars) ChangePassword(context.Context, string, string, string, string) error {
+	return nil
+}
 func (r *raceSafeGatewayChars) CreateAPIToken(context.Context, string, string, *time.Time) (coreplayer.APIToken, string, error) {
 	return coreplayer.APIToken{}, "", nil
 }
