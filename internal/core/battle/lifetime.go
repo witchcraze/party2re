@@ -1,5 +1,17 @@
 package battle
 
+import "slices"
+
+func (s *LifetimeState) appendMemberIDs(ids []string) []string {
+	for i := range s.Actors {
+		id := s.Actors[i].ID
+		if !slices.Contains(s.RetainedEnemyIDs, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
 // LifetimeState is the shared, serializable effect portion of an explicit battle.
 // Encounter admission, receipts, timestamps and rewards belong to the consumer.
 type LifetimeState struct {
@@ -12,9 +24,11 @@ type LifetimeState struct {
 	RosterSequence   uint64                     `json:"roster_sequence"`
 	// StoredToolHistory is job50's used definitions per color for the room.
 	StoredToolHistory map[string]map[string]bool `json:"stored_tool_history,omitempty"`
-	npcResponse       *npcResponseFacts
-	narration         []Narration
-	rollbacks         *[]func()
+	// RetainedEnemyIDs remain enemy targets after replacement but are no longer members.
+	RetainedEnemyIDs []string `json:"-"`
+	npcResponse      *npcResponseFacts
+	narration        []Narration
+	rollbacks        *[]func()
 }
 
 // LifetimeActor keeps current resources and effect facts together. Participant
