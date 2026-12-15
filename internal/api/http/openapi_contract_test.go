@@ -44,6 +44,8 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		"GET /share/characters/{id}":           "HTML, covered by TestCharacterShareCard",
 		"GET /share/homes/{id}":                "HTML, covered by TestHomeShareCard",
 		"GET /share/preview.png":               "PNG, covered by TestCharacterShareCard",
+		"GET /":                                "browser client, covered by TestWebClient",
+		"GET /assets/{file}":                   "browser client, covered by TestWebClient",
 		"GET /api/v1/characters/{id}/context":  "covered by the shared Gateway request helpers",
 	}
 

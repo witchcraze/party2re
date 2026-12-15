@@ -25,6 +25,8 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /share/characters/{id}", h.handleShareCharacter)
 	mux.HandleFunc("GET /share/homes/{id}", h.handleShareHome)
 	mux.HandleFunc("GET /share/preview.png", h.handleSharePreview)
+	mux.HandleFunc("GET /{$}", h.handleWebIndex)
+	mux.HandleFunc("GET /assets/{file}", h.handleWebAsset)
 
 	mux.HandleFunc("POST /players", h.handleRegisterPlayer)
 	mux.HandleFunc("GET /players/me/character", h.handleGetMyCharacter)

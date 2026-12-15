@@ -32,6 +32,31 @@ jobs:
       - name: Run static analysis
         run: go vet ./...
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      # Regenerates the bindings from docs/api/openapi.json, type-checks them and bundles.
+      - name: Build browser client
+        run: npm run build
+
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: npm test
+
   docker-smoke:
     runs-on: ubuntu-latest
     steps:

@@ -25,6 +25,7 @@ import (
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/web"
 )
 
 type appWiring struct {
@@ -224,6 +225,7 @@ func newHTTPHandler(
 		http.WithRateLimiter(soc.limiter),
 		http.WithAdminAPIKey(cfg.Admin.APIKey),
 		http.WithAllowedOrigins(http.ParseCORSOrigins(cfg.CORS.AllowedOrigins)...),
+		http.WithWebClient(web.Dist()),
 	}
 	if cfg.Server.TrustedProxies != "" {
 		prefixes, err := http.ParseTrustedProxies(cfg.Server.TrustedProxies)

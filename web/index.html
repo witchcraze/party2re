@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <!-- The page's resource policy; the server adds frame-ancestors, which a meta policy cannot carry. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://i.imgur.com; connect-src 'self'; base-uri 'none'; form-action 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Party2</title>
+    <link rel="stylesheet" href="/assets/app.css">
+    <script type="module" src="/assets/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1 data-i18n="title">Party2</h1>
+      <div role="group" aria-labelledby="language-label">
+        <span id="language-label" class="visually-hidden" data-i18n="language.label"></span>
+        <button type="button" data-language="ja" lang="ja">日本語</button>
+        <button type="button" data-language="en" lang="en">English</button>
+      </div>
+    </header>
+    <main>
+      <section aria-labelledby="online-heading">
+        <h2 id="online-heading" data-i18n="online.heading"></h2>
+        <p id="online-status" role="status"></p>
+        <ul id="online-list"></ul>
+        <p id="online-count"></p>
+      </section>
+    </main>
+  </body>
+</html>

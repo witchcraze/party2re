@@ -157,6 +157,13 @@ if [ "$got_char_id" != "$char_id" ]; then
 fi
 printf '%s' "$LAST_BODY" | json_field scene.location_id >/dev/null
 
+request GET / 200
+case "$LAST_BODY" in
+*'src="/assets/app.js"'*) ;;
+*) echo "ERROR: GET / did not serve the browser client" >&2; exit 1 ;;
+esac
+request GET /assets/app.js 200
+
 request DELETE /players/me 200 "$(printf '{"password":"%s"}' "$smoke_pass")" "$token"
 
 echo "==> [docker_smoke] Production image smoke test passed."

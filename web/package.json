@@ -1,0 +1,23 @@
+{
+  "name": "party2re-web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "esbuild": "0.28.2",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run generate && npm run typecheck && node scripts/build.mjs",
+    "test": "playwright test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

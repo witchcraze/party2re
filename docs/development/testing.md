@@ -76,6 +76,11 @@ The [Makefile](../../Makefile) owns local verification and service targets. Non-
 - `make down` also stops the [test stack](#4-container-roles) and discards its tmpfs data.
 - `make check` clears Go's test cache only when `migrations/*.sql` or `compose.test.yaml` changes (`make check-clean` discards the test stack and forces a full run with `FORCE_VERIFY=1`); image updates such as a new `mariadb:latest` are exercised only by CI or `make check-clean`. Because `make check` rewrites generated OpenAPI files on every run and Go caches file reads per package, keep tests reading source or generated files in `internal/architecture` away from slow DB packages.
 
+The browser client in [`web/`](../../web/package.json) has its own checks, which CI
+always runs: `npm run build` regenerates the bindings from OpenAPI and type-checks
+them, catching schema drift, and `npm test` runs the browser tests against the built
+page (install a browser once with `npx playwright install chromium`).
+
 Environment reset/disposal is described in [development-environment.md](development-environment.md#database-initialization-and-migration).
 
 `make test-stress` runs the full Go suite with `PARTY2_STRESS_ENABLED=1`, so

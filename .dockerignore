@@ -13,6 +13,13 @@ Dockerfile.dev
 compose.yaml
 compose.test.yaml
 docs/
+!docs/api/openapi.json
 assets/
 AGENTS.md
 THIRD_PARTY_LICENSES.md
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+web/src/api/schema.gen.ts
+web/test-results/
+web/playwright-report/

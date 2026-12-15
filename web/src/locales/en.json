@@ -1,0 +1,13 @@
+{
+  "title": "Party2",
+  "language.label": "Language",
+  "online.heading": "Players online",
+  "online.loading": "Loading…",
+  "online.empty": "No players are online.",
+  "online.count": "{count} online",
+  "error.load": "Could not load the players online.",
+  "error.unknown": "Please reload in a moment.",
+  "error.network": "Cannot reach the server.",
+  "error.http.429": "Too many requests. Please reload in a moment.",
+  "error.MAINTENANCE_MODE": "The game is under maintenance."
+}

@@ -162,56 +162,13 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		t.Fatalf("failed to unmarshal OpenAPI spec: %v", err)
 	}
 
-	rootDir := "../.."
-	handlerPath := filepath.Join(rootDir, "internal", "api", "http", "handler.go")
-
-	fset := token.NewFileSet()
-	node, err := parser.ParseFile(fset, handlerPath, nil, 0)
+	packages, err := parser.ParseDir(token.NewFileSet(), "../api/http", func(file os.FileInfo) bool {
+		return !strings.HasSuffix(file.Name(), "_test.go")
+	}, 0)
 	if err != nil {
-		t.Fatalf("failed to parse handler.go: %v", err)
+		t.Fatal(err)
 	}
-
-	type routeItem struct {
-		Method string
-		Path   string
-	}
-	var registeredRoutes []routeItem
-
-	ast.Inspect(node, func(n ast.Node) bool {
-		fn, ok := n.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "Router" {
-			return true
-		}
-
-		ast.Inspect(fn.Body, func(bn ast.Node) bool {
-			call, ok := bn.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok || sel.Sel.Name != "HandleFunc" {
-				return true
-			}
-
-			if len(call.Args) >= 1 {
-				lit, ok := call.Args[0].(*ast.BasicLit)
-				if !ok || lit.Kind != token.STRING {
-					return true
-				}
-				pattern := strings.Trim(lit.Value, "\"")
-				parts := strings.SplitN(pattern, " ", 2)
-				if len(parts) == 2 {
-					registeredRoutes = append(registeredRoutes, routeItem{
-						Method: parts[0],
-						Path:   parts[1],
-					})
-				}
-			}
-			return true
-		})
-		return false
-	})
-
+	registeredRoutes := extractRegisteredRoutes(t, packages["http"])
 	if len(registeredRoutes) == 0 {
 		t.Fatal("no routes extracted from handler.go Router()")
 	}

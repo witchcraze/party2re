@@ -1,6 +1,7 @@
 package architecture_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -85,7 +86,7 @@ func parseThirdPartyLicenseRows(data []byte) map[string]string {
 		line := strings.TrimSpace(rawLine)
 		if heading, ok := strings.CutPrefix(line, "## "); ok {
 			switch strings.TrimSpace(heading) {
-			case "Direct dependencies", "Development tools", "Indirect dependencies":
+			case "Direct dependencies", "Development tools", "Indirect dependencies", "Browser client dependencies":
 				inInventorySection = true
 			default:
 				inInventorySection = false
@@ -160,6 +161,17 @@ func checkThirdPartyLicensesSync(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	webPackageData, err := os.ReadFile(filepath.Join(root, "web", "package.json"))
+	if err != nil {
+		return nil, err
+	}
+	var webPackage struct {
+		Dependencies    map[string]string `json:"dependencies"`
+		DevDependencies map[string]string `json:"devDependencies"`
+	}
+	if err := json.Unmarshal(webPackageData, &webPackage); err != nil {
+		return nil, fmt.Errorf("web/package.json: %w", err)
+	}
 	licensesData, err := os.ReadFile(filepath.Join(root, "THIRD_PARTY_LICENSES.md"))
 	if err != nil {
 		return nil, err
@@ -204,6 +216,20 @@ func checkThirdPartyLicensesSync(root string) ([]string, error) {
 		}
 	}
 
+	for _, deps := range []map[string]string{webPackage.Dependencies, webPackage.DevDependencies} {
+		for pkg, version := range deps {
+			gotVer, ok := licensed[pkg]
+			if !ok {
+				problems = append(problems, fmt.Sprintf("web/package.json requires %s %s, missing from THIRD_PARTY_LICENSES.md (review license and update THIRD_PARTY_LICENSES.md)", pkg, version))
+				continue
+			}
+			matched[pkg] = true
+			if gotVer != version {
+				problems = append(problems, fmt.Sprintf("%s: web/package.json has %s, THIRD_PARTY_LICENSES.md has %s (review license changes and update THIRD_PARTY_LICENSES.md)", pkg, version, gotVer))
+			}
+		}
+	}
+
 	var extra []string
 	for pkg := range licensed {
 		if !matched[pkg] {
@@ -212,7 +238,7 @@ func checkThirdPartyLicensesSync(root string) ([]string, error) {
 	}
 	slices.Sort(extra)
 	for _, pkg := range extra {
-		problems = append(problems, fmt.Sprintf("THIRD_PARTY_LICENSES.md lists %s %s, which is not in go.mod or direct tools/go.mod", pkg, licensed[pkg]))
+		problems = append(problems, fmt.Sprintf("THIRD_PARTY_LICENSES.md lists %s %s, which is not in go.mod, direct tools/go.mod or web/package.json", pkg, licensed[pkg]))
 	}
 
 	return problems, nil
@@ -421,7 +447,14 @@ func TestThirdPartyLicensesSync_SelfTest(t *testing.T) {
 	}
 	write("go.mod", "module example.com/app\n\ngo 1.27.4\n\nrequire example.com/a v1.0.0\n\nrequire (\n\texample.com/b v2.0.0 // indirect\n)\n")
 	write("tools/go.mod", "module example.com/app/tools\n\ngo 1.27.4\n\nrequire (\n\texample.com/t v0.5.0\n\texample.com/ignored v0.1.0 // indirect\n)\n")
+	write("web/package.json", `{"dependencies":{"w":"1.0.0"},"devDependencies":{"@scope/d":"2.0.0"}}`)
 	write("THIRD_PARTY_LICENSES.md", strings.Join([]string{
+		"## Browser client dependencies",
+		"| Package | Version | Purpose | License | Source |",
+		"| --- | --- | --- | --- | --- |",
+		"| `w` | 1.0.0 | W | MIT | https://example.com/w |",
+		"| `@scope/d` | 2.0.0 | D | MIT | https://example.com/d |",
+		"",
 		"## Direct dependencies",
 		"| Package | Version | Purpose | License | Source |",
 		"| --- | --- | --- | --- | --- |",
@@ -458,6 +491,16 @@ func TestThirdPartyLicensesSync_SelfTest(t *testing.T) {
 	}
 	if len(probs) != 1 || !strings.Contains(probs[0], "example.com/a") {
 		t.Fatalf("drifted version = %v, want drift for example.com/a", probs)
+	}
+
+	write("go.mod", "module example.com/app\n\ngo 1.27.4\n\nrequire example.com/a v1.0.0\n\nrequire (\n\texample.com/b v2.0.0 // indirect\n)\n")
+	write("web/package.json", `{"dependencies":{"w":"1.0.1"},"devDependencies":{"@scope/d":"2.0.0"}}`)
+	probs, err = checkThirdPartyLicensesSync(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(probs) != 1 || !strings.Contains(probs[0], "web/package.json has 1.0.1") {
+		t.Fatalf("drifted npm version = %v, want drift for w", probs)
 	}
 }
 
